@@ -1,5 +1,17 @@
 import Foundation
 
+public enum MoneyHost: Hashable, Sendable {
+    case money(month: String?)
+    case payments
+
+    public var link: AppLink {
+        switch self {
+        case .money(let month): .money(month: month)
+        case .payments: .payments
+        }
+    }
+}
+
 public enum AppLink: Hashable, Sendable {
     case home
     case find
@@ -16,6 +28,8 @@ public enum AppLink: Hashable, Sendable {
     case payments
     case payouts(returned: Bool)
     case gettingPaid
+    case howIGetPaid(from: MoneyHost)
+    case howIGetPaidEditor(from: MoneyHost)
     case onboarding
     case schedule
     case coachCalendar(view: String? = nil)
@@ -159,6 +173,7 @@ public enum AppLink: Hashable, Sendable {
         case .payments: "/settings/payments"
         case .payouts: "/settings/payouts"
         case .gettingPaid: "/settings/getting-paid"
+        case .howIGetPaid(let host), .howIGetPaidEditor(let host): host.link.path
         case .onboarding: "/onboarding"
         case .schedule: "/schedule"
         case .coachCalendar(let view): "/calendar" + (view.map { "?view=\($0)" } ?? "")

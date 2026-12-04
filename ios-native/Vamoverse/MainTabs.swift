@@ -51,7 +51,7 @@ struct MainTabs: View {
     private func root(_ tab: AppTab) -> some View {
         switch tab {
         case .calendar: if account.isProvider { CoachCalendarScreen() } else { HomeScreen(account: account) }
-        case .chat: ChatScreen(account: account)
+        case .chat: MessagesScreen()
         case .find: FindScreen()
         case .me: MeScreen(account: account)
         }
@@ -127,25 +127,9 @@ struct TopBar: ToolbarContent {
     let account: Account
     @Environment(SessionStore.self) private var session
 
-    @Environment(Navigator.self) private var navigator
-
     var body: some ToolbarContent {
         if session.assistantEnabled {
             ToolbarItem(placement: .topBarLeading) { AssistantButton() }
-        }
-        ToolbarItemGroup(placement: .topBarTrailing) {
-            Button { if account.isProvider { navigator.present(.notifications) } else { navigator.open(.notifications, isProvider: false) } } label: {
-                Image(systemName: "bell")
-                    .overlay(alignment: .topTrailing) {
-                        if session.unread > 0 {
-                            Circle().fill(Color.accentColor).frame(width: 8, height: 8).offset(x: 2, y: -2)
-                        }
-                    }
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
-            }
-            .accessibilityLabel(session.unread > 0 ? "Notifications, \(session.unread) unread" : "Notifications")
-            .accessibilityIdentifier("topbar.notifications")
         }
     }
 }

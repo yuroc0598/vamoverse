@@ -149,7 +149,6 @@ extension AppLink {
             }) else { continue }
             return (route.screen, props)
         }
-        let first = segments.first ?? "home"
-        return (first.wholeMatch(of: /[A-Za-z][A-Za-z0-9]{0,40}/) != nil ? first : "other", [:])
+        return ("other", [:])
     }
 }

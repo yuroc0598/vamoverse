@@ -26,6 +26,7 @@ enum EventText {
 
 struct EventRow: View {
     let event: EventCard
+    var typeLine: String? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -34,7 +35,11 @@ struct EventRow: View {
                 Spacer()
                 if event.status != "published" { StatusBadge(text: EventText.status(event.status), variant: event.status == "cancelled" ? "error" : "muted") }
             }
-            Text([EventText.kind(event.kind), EventText.dateRange(event.startDate, event.endDate), event.dayCount > 1 ? "\(event.dayCount) days" : nil, event.locationName]
+            if let typeLine {
+                Text(typeLine).font(.caption.weight(.semibold)).foregroundStyle(.secondary).accessibilityIdentifier("find.typeLine")
+            }
+            Text([FindTypeLine.eventKindLabelText(kind: event.kind, label: EventText.kind(event.kind), typeLine: typeLine), EventText.dateRange(event.startDate, event.endDate),
+                  FindTypeLine.eventDayCountText(kind: event.kind, dayCount: event.dayCount, typeLine: typeLine), event.locationName]
                     .compactMap { $0 }.joined(separator: " · "))
                 .font(.subheadline).foregroundStyle(.secondary)
             let levels = event.levels.compactMap(\.label)
@@ -83,8 +88,8 @@ struct EventScreen: View {
                     if !limits.isEmpty { Label(limits.joined(separator: " · "), systemImage: "chart.bar").font(.subheadline) }
                     if let dates = EventText.dateRange(e.startDate, e.endDate) { Label(dates, systemImage: "calendar").font(.subheadline) }
                     Label(EventText.methods(e.methods), systemImage: "creditcard").font(.subheadline)
-                    if let place = e.locationName {
-                        Label(place + (e.locationAddress.map { ", \($0)" } ?? ""), systemImage: "mappin.and.ellipse").font(.subheadline)
+                    if MapsLink.visible(e.locationName) != nil || MapsLink.visible(e.locationAddress) != nil {
+                        Label { PlaceLink(name: e.locationName, address: e.locationAddress) } icon: { Image(systemName: "mappin.and.ellipse") }.font(.subheadline)
                     }
                     if let note = e.locationNote { Text(note).font(.caption).foregroundStyle(.secondary) }
                 }

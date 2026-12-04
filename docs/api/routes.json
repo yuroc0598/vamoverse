@@ -370,6 +370,7 @@
   ],
   "webOnly": [
     "/dev/simulate",
-    "/pay/return"
+    "/pay/return",
+    "/money/how-i-get-paid"
   ]
 }

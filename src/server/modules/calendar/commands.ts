@@ -31,7 +31,7 @@ export const calendarCommands = {
   }),
 
   'calendar.list': command({
-    summary: 'Everything you’re part of for a date range (YYYY-MM-DD, at most 92 days, within 12 months back and ahead): lessons you teach, your own lessons, each kid’s, and camp days, including invites, requests, waitlist spots, held and unpaid ones. Each item has its time in your zone (pass timezone from the device), who it belongs to (for the person chips and colours), a pay tag, a status, a clash line, and the page to open.',
+    summary: 'Everything you’re part of for a date range (YYYY-MM-DD, at most 92 days, within 12 months back and ahead): lessons you teach, your own lessons, each kid’s, and camp days, including invites, requests, waitlist spots, held and unpaid ones. Each item has its time in your zone (pass timezone from the device), who it belongs to (for the person chips and colours), a pay tag, a status, a clash line, and the page to open. The pay tag is paid, not_paid, pay_at_court or sent. sent is the payer’s open “I paid” claim waiting for the other person; only this tag matches the payer’s Money row and detail orderStatus, and for a whole order its label names the whole order’s amount. paid, not_paid, pay_at_court and an item with no tag are unchanged from before.',
     access: 'user',
     mutates: false,
     input: z.object({ from: isoDate, to: isoDate, timezone: z.string().max(64).nullish() }),
@@ -83,7 +83,7 @@ export const calendarCommands = {
   }),
 
   'calendar.days': command({
-    summary: 'Your calendar for a date range (YYYY-MM-DD, your time zone, up to 42 days): every day with its title and everything on it in time order (lessons, group lessons, hitting, camp and tournament days) with who is coming, who hasn’t paid, and alerts. Each day also lists blocks: times you blocked off (once or weekly) with the note only you see.',
+    summary: 'Your calendar for a date range (YYYY-MM-DD, your time zone, up to 42 days): every day with its title and everything on it in time order (lessons, group lessons, hitting, camp and tournament days) with who is coming, who hasn’t paid, and alerts. Each day also lists blocks: times you blocked off (once or weekly), labelled Busy; the note is only in timeOff.list.',
     access: 'provider',
     mutates: false,
     input: z.object({ from: isoDate, to: isoDate }),

@@ -35,6 +35,23 @@ export function zonedParts(instant: Date, timeZone: string) {
   }
 }
 
+export function gmtOffsetText(seconds: number): string {
+  if (seconds === 0) return 'GMT'
+  const abs = Math.abs(seconds)
+  const minutes = Math.floor((abs % 3600) / 60)
+  return `GMT${seconds < 0 ? '−' : '+'}${Math.floor(abs / 3600)}${minutes ? `:${String(minutes).padStart(2, '0')}` : ''}`
+}
+
+export function ambiguousOffsetText(instant: Date | string, timeZone: string): string | null {
+  const at = new Date(instant)
+  const wall = zonedParts(at, timeZone)
+  const repeated = [-3600, -1800, 1800, 3600].some((shift) => {
+    const other = zonedParts(new Date(at.getTime() + shift * 1000), timeZone)
+    return other.date === wall.date && other.time === wall.time
+  })
+  return repeated ? gmtOffsetText(Math.round(offsetMs(at, timeZone) / 1000)) : null
+}
+
 function offsetMs(instant: Date, timeZone: string): number {
   return zonedParts(instant, timeZone).utcMsOfWallClock - Math.floor(instant.getTime() / 1000) * 1000
 }

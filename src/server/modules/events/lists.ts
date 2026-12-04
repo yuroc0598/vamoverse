@@ -4,6 +4,7 @@ import type { Db } from '../../db'
 import type { Actor } from '../users/accounts'
 import { getEventRow, REG_OPEN_SQL, type EventKind, type HostRole } from './events'
 import { listOptions, toEventCard, type EventCard } from './views'
+import { regDaysSql } from './coverage'
 
 const DAY_MS = 86_400_000
 
@@ -61,14 +62,14 @@ export async function eventSchedule(db: Db, actor: Actor, from: Date, to: Date):
     `SELECT DISTINCT ON (d.id) e.id AS "eventId", d.id AS "dayId", e.kind, e.title, d.starts_at AS "startsAt", d.ends_at AS "endsAt", e.timezone,
        d.status, COALESCE(h.role, 'attendee') AS role,
        CASE WHEN h.role IS NOT NULL THEN (SELECT count(*) FROM event_registrations r2 JOIN event_options o2 ON o2.id = r2.option_id
-         WHERE o2.event_id = e.id AND d.id = ANY(o2.day_ids) AND r2.status IN ('held','confirmed','offered'))::int END AS "seatsTaken",
+         WHERE o2.event_id = e.id AND d.id = ANY(${regDaysSql('r2', 'o2')}) AND r2.status IN ('held','confirmed','offered'))::int END AS "seatsTaken",
        COALESCE(c.name, e.location_name) AS "locationName"
      FROM event_days d JOIN events e ON e.id = d.event_id LEFT JOIN courts c ON c.id = e.court_id
      LEFT JOIN event_hosts h ON h.event_id = e.id AND h.user_id = $1 AND h.status = 'accepted'
      WHERE d.starts_at >= $2 AND d.starts_at < $3 AND e.status IN ('draft','published','completed','cancelled')
        AND (h.id IS NOT NULL OR EXISTS (
          SELECT 1 FROM event_registrations r JOIN event_options o ON o.id = r.option_id LEFT JOIN players p ON p.id = r.player_id
-         WHERE r.event_id = e.id AND d.id = ANY(o.day_ids) AND r.status IN ${REG_OPEN_SQL}
+         WHERE r.event_id = e.id AND d.id = ANY(${regDaysSql('r', 'o')}) AND r.status IN ${REG_OPEN_SQL}
            AND (r.booked_by_user_id = $1 OR p.user_id = $1 OR p.guardian_user_id = $1)))
        AND (e.status <> 'draft' OR h.id IS NOT NULL)
      ORDER BY d.id, d.starts_at`, [actor.userId, from, to])

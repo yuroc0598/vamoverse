@@ -67,6 +67,17 @@ public struct CalendarItem: Decodable, Sendable, Equatable, Hashable, Identifiab
     public let link: Link
 }
 
+public struct CalendarBlock: Decodable, Sendable, Equatable, Hashable, Identifiable {
+    public let id: String
+    public let title: String
+    public let note: String?
+    public let startsAt: Date
+    public let endsAt: Date
+    public let timeText: String
+    public let weekly: Bool
+    public let repeatText: String?
+}
+
 public struct CalendarDay: Decodable, Sendable, Equatable, Hashable, Identifiable {
     public let date: String
     public let title: String
@@ -75,7 +86,22 @@ public struct CalendarDay: Decodable, Sendable, Equatable, Hashable, Identifiabl
     public let addStart: ProviderSettings.DefaultStart?
     public let emptyText: String
     public let items: [CalendarItem]
+    public let blocks: [CalendarBlock]?
     public var id: String { date }
+
+    private enum Keys: String, CodingKey { case date, title, isToday, canAdd, addStart, emptyText, items, blocks }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        date = try c.decode(String.self, forKey: .date)
+        title = try c.decode(String.self, forKey: .title)
+        isToday = try c.decode(Bool.self, forKey: .isToday)
+        canAdd = try c.decodeIfPresent(Bool.self, forKey: .canAdd)
+        addStart = try c.decodeIfPresent(ProviderSettings.DefaultStart.self, forKey: .addStart)
+        emptyText = try c.decode(String.self, forKey: .emptyText)
+        items = try c.decode([CalendarItem].self, forKey: .items)
+        blocks = (try? c.decodeIfPresent([CalendarBlock].self, forKey: .blocks)) ?? nil
+    }
 }
 
 public struct CalendarDays: Decodable, Sendable, Equatable {

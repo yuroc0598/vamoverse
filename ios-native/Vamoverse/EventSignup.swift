@@ -93,7 +93,7 @@ struct EventSignUpSheet: View {
                         }
                     }
                     if !free && !payOptions.isEmpty {
-                        Section("How you’ll pay") {
+                        Section("How I’ll pay") {
                             if payOptions.count > 1 {
                                 PayOptionPicker(options: payOptions, selection: Binding { method ?? "" } set: { method = $0 }, showsFee: false)
                             }

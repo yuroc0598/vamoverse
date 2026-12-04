@@ -18,13 +18,14 @@ import type { Effects } from '../bookings/engine'
 import type { Actor } from '../users/accounts'
 import { assertJuniorBookable } from '../users/guardians'
 import { requireManagedPlayer } from '../users/players'
-import { eventSpan, getEventRow, requireEventRow, REG_OPEN_SQL, REG_SEAT_SQL, type EventRow } from './events'
+import { eventSpan, getEventRow, refuseUnfinishedPricing, requireEventRow, REG_OPEN_SQL, REG_SEAT_SQL, type EventRow } from './events'
 import { registrationPath } from './links'
 import { entryForCode, newPartnerCode, onEntryClosing, pairRegistrations, pairWaitingPartner } from './pairing'
 import { currentWaiver, eligibilityFor, INELIGIBLE_MESSAGES, limitsFor, listDays, listOptions, signupState, REGISTRATION_COLUMNS, REGISTRATION_FROM, type RegistrationView } from './views'
 import { addRefundDue, paidYouText } from '../payments/refunds-due'
 import { cancelOpenPayments, claimKey, recordReceipt, SNAPSHOT_COLUMNS, undoCheck, type MarkPaidUndo, changeReceiptMethod, fixCheck, reverseAllReceipts } from '../payments/receipts'
 import { payLine, claimCoachText, claimLeft, claimPreviewText, claimColumns, clearClaimIfSettled, CLEAR_CLAIM, PAID_WITH_CLAIMED_METHOD, paidByCardTooText, sentClaimOf, type ClaimColumns, type SentClaim, askBackText } from '../payments/direct'
+import { regDaysSql } from './coverage'
 
 const HOLD_MS = 30 * 60_000
 const OFFER_MS = 12 * 3_600_000
@@ -42,7 +43,7 @@ export const FEE_LEFT_SQL = `(SELECT COALESCE(sum(p.processing_fee_cents - p.fee
 
 const ROW_COLUMNS = `r.id, r.event_id AS "eventId", r.option_id AS "optionId", r.provider_id AS "providerId", r.player_id AS "playerId",
   r.player_name AS "playerName", r.booked_by_user_id AS "bookedByUserId", r.status, r.pay_method AS "payMethod", r.price_cents AS "priceCents",
-  r.payment_status AS "paymentStatus", r.balance_due_cents AS "balanceDueCents", r.photo_consent AS "photoConsent", o.day_ids AS "dayIds", r.paid_external_cents AS "paidExternalCents", ${claimColumns('r')},
+  r.payment_status AS "paymentStatus", r.balance_due_cents AS "balanceDueCents", r.photo_consent AS "photoConsent", ${regDaysSql('r', 'o')} AS "dayIds", r.paid_external_cents AS "paidExternalCents", ${claimColumns('r')},
   (SELECT COALESCE(sum(p.amount_cents - p.refund_requested_cents), 0) FROM payments p
      WHERE p.registration_id = r.id AND p.status IN ('succeeded','partially_refunded','refunded'))::int AS "paidCents",
   ${FEE_LEFT_SQL} AS "feeLeftCents"`
@@ -97,6 +98,7 @@ export interface RegisterInput {
 
 export async function register(t: Db, actor: Actor, input: RegisterInput, ip: string | null, opts: { order?: { id: string; feeShareCents: number; position?: number } } = {}): Promise<{ registrationId: string; paymentId: string | null; message: string; status: string }> {
   const event = await requireEventRow(t, input.eventId, { forUpdate: true })
+  refuseUnfinishedPricing(event)
   const span = await eventSpan(t, event.id)
   const state = signupState(event, span?.firstStartsAt ?? null)
   if (!state.open) throw fail.forbidden(INELIGIBLE_MESSAGES[state.reason!], { reason: state.reason! })
@@ -535,15 +537,25 @@ function refundsLine(refundedCents: number, direct: DirectRefund[]): string {
   return [card, outside].filter(Boolean).join(' ') || 'Nobody gets money back.'
 }
 
+export const SELECTED_DAYS_CANCEL_BLOCKED = 'This camp has sign-ups for chosen days, so a single day can’t be cancelled yet.'
+
+export async function refuseSelectedDayCancellation(t: Db, dayIds: string[]): Promise<void> {
+  if (!dayIds.length) return
+  const chosen = await maybeOne(t,
+    `SELECT 1 FROM event_registrations r WHERE r.day_ids IS NOT NULL AND r.day_ids && $1::text[] AND r.status IN ${REG_SEAT_SQL} LIMIT 1`, [dayIds])
+  if (chosen) throw fail.conflict(SELECTED_DAYS_CANCEL_BLOCKED, { reason: 'selected_days_cancel_blocked' })
+}
+
 export async function cancelEventDay(t: Db, event: EventRow, dayId: string, reason: string | null): Promise<{ notified: number; refundedCents: number; owedReducedCents: number; directRefunds: DirectRefund[]; refundsLine: string; effects: Effects }> {
   const day = await maybeOne<{ startsAt: Date; status: string; date: string }>(t, `SELECT starts_at AS "startsAt", status, date::text AS date FROM event_days WHERE id = $1 AND event_id = $2 FOR UPDATE`, [dayId, event.id])
   if (!day) throw fail.notFound('Day')
   if (day.status !== 'scheduled') throw fail.conflict('That day is already cancelled.', { reason: 'day_cancelled' })
   if (new Date(day.startsAt).getTime() <= Date.now()) throw fail.conflict('That day has already started.', { reason: 'started' })
+  await refuseSelectedDayCancellation(t, [dayId])
   await t.query(`UPDATE event_days SET status = 'cancelled', cancel_reason = $2 WHERE id = $1`, [dayId, reason])
   const regs = await t.query<RegistrationRow>(
     `SELECT ${ROW_COLUMNS} FROM event_registrations r JOIN event_options o ON o.id = r.option_id
-     WHERE r.event_id = $1 AND $2 = ANY(o.day_ids) AND r.status IN ('held','confirmed','offered') FOR UPDATE OF r`, [event.id, dayId])
+     WHERE r.event_id = $1 AND $2 = ANY(${regDaysSql('r', 'o')}) AND r.status IN ('held','confirmed','offered') FOR UPDATE OF r`, [event.id, dayId])
   const effects = noEffects()
   let refundedCents = 0
   let owedReducedCents = 0
@@ -844,6 +856,7 @@ export interface OrderEntry { playerId: string; optionId: string }
 
 export async function registerOrder(t: Db, actor: Actor, input: Omit<RegisterInput, 'optionId' | 'playerId' | 'partner'> & { entries: OrderEntry[]; requestId: string }, ip: string | null): Promise<{ orderId: string; registrationIds: string[]; paymentIds: string[] }> {
   const event = await requireEventRow(t, input.eventId, { forUpdate: true })
+  refuseUnfinishedPricing(event)
   const existing = await findOrder(t, actor.userId, input.requestId)
   if (existing) {
     const regs = await t.query<{ id: string }>(`SELECT id FROM event_registrations WHERE order_id = $1 ORDER BY order_position, created_at, id`, [existing.id])

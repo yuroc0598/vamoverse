@@ -123,7 +123,7 @@ private struct BookPanel: View {
                 Toggle("Use your package (\(page.credits) left)", isOn: $useCredit)
             }
             if !creditPays && payOptions.count > 1 {
-                Text("How you’ll pay").font(.subheadline.weight(.medium))
+                Text("How I’ll pay").font(.subheadline.weight(.medium))
                 PayOptionPicker(options: payOptions, selection: Binding { method ?? "" } set: { method = $0 }, showsFee: false)
             }
             if !creditPays && !full { QuoteLines(quote: quote) }
@@ -151,9 +151,11 @@ private struct BookPanel: View {
                     .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { addingLevel = nil } } }
             }
         }
-        .checkoutSession($checkout) { _ in
-            if let link = afterCheckout { navigator.open(link, isProvider: session.account?.isProvider ?? false) }
+        .bookingCheckout($checkout) { outcome in
+            let link = afterCheckout
             afterCheckout = nil
+            guard !outcome.isIgnored else { return }
+            if let link { navigator.open(link, isProvider: session.account?.isProvider ?? false) }
             Task { await reload() }
         }
     }
@@ -201,6 +203,7 @@ private struct BookPanel: View {
             return
         }
         pending = true
+        let captured = checkoutScope(session)
         Task {
             defer { pending = false }
             let input = CreateBookingInput(sessionId: page.session.id, playerIds: playerIds, useCredit: useCredit && playerIds.count <= 1,
@@ -217,10 +220,17 @@ private struct BookPanel: View {
                 return
             }
             requestId = UUID().uuidString
+            guard captured != nil, checkoutScope(session) == captured else { return }
             let link = AppLink.parse(result.manageUrl)
             if let url = result.checkoutUrl {
-                afterCheckout = link
-                checkout = HostedPage(url: url)
+                if case .booking(let bookingId, _) = link,
+                   let page = HostedPage.booking(url: url, bookingId: bookingId, capturedViewer: captured, session: session) {
+                    afterCheckout = link
+                    checkout = page
+                } else {
+                    navigator.open(link, isProvider: session.account?.isProvider ?? false)
+                    await reload()
+                }
             } else {
                 navigator.open(link, isProvider: session.account?.isProvider ?? false)
                 await reload()

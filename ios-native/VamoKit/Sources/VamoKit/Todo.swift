@@ -31,6 +31,7 @@ public struct MePage: Decodable, Sendable, Equatable {
     public struct Group: Decodable, Sendable, Equatable, Identifiable {
         public let key: String
         public let title: String
+        public let heading: String?
         public let rows: [Row]
         public var id: String { key }
     }
@@ -46,6 +47,7 @@ public struct MePage: Decodable, Sendable, Equatable {
         public let action: String?
         public let share: Share?
         public let photoUrl: String?
+        public let username: String?
         public var id: String { key }
     }
     public let groups: [Group]

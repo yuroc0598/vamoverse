@@ -1,0 +1,99 @@
+import Foundation
+
+public struct SettingsEntry: Sendable, Equatable, Identifiable {
+    public let id: String
+    public let title: String
+    public let path: String
+
+    public init(id: String, title: String, path: String) {
+        self.id = id
+        self.title = title
+        self.path = path
+    }
+}
+
+public struct SettingsLayout: Sendable, Equatable {
+    public enum Item: Sendable, Equatable {
+        case link(SettingsEntry)
+        case visibility
+    }
+
+    public let top: [MePage.Row]
+    public let account: [SettingsEntry]
+    public let general: [Item]
+    public let signOut: MePage.Row?
+    public let delete: MePage.Row?
+
+    static let handled: Set<String> = ["profile", "account", "notifications", "calendarSync"]
+
+    init(_ page: MePage, placed: Set<String> = []) {
+        let all = page.groups.flatMap(\.rows)
+        signOut = all.first(where: MeLayout.isSignOut)
+        delete = all.first(where: MeLayout.isDelete)
+        func entry(_ key: String, id: String, title: String) -> SettingsEntry? {
+            all.first { $0.key == key && $0.path != nil }.flatMap { row in row.path.map { SettingsEntry(id: id, title: title, path: $0) } }
+        }
+        account = [
+            entry("profile", id: "settings.profile", title: "Profile"),
+            entry("account", id: "me.account", title: "Password & security"),
+        ].compactMap { $0 }
+        general = [
+            entry("notifications", id: "me.notifications", title: "Notifications").map(Item.link),
+            Item.visibility,
+            entry("calendarSync", id: "me.calendarSync", title: "Calendar sync").map(Item.link),
+        ].compactMap { $0 }
+        let settingsRows = page.groups.first { $0.key == "settings" }?.rows ?? []
+        let start = all.first { $0.key == "start" && !placed.contains("start") }
+        var seen = placed.union(["start"])
+        var rest: [MePage.Row] = []
+        for row in settingsRows where !MeLayout.isSignOut(row) && !MeLayout.isDelete(row) && !Self.handled.contains(row.key) {
+            if seen.insert(row.key).inserted { rest.append(row) }
+        }
+        top = (start.map { [$0] } ?? []) + rest.filter { $0.key == "addChild" } + rest.filter { $0.key != "addChild" }
+    }
+}
+
+public struct MeLayout: Sendable, Equatable {
+    public struct Block: Sendable, Equatable, Identifiable {
+        public let key: String
+        public let heading: String?
+        public let rows: [MePage.Row]
+        public var id: String { key }
+    }
+
+    public let profile: MePage.Row?
+    public let share: MePage.Row.Share?
+    public let blocks: [Block]
+    public let settings: SettingsLayout
+
+    public static func isSignOut(_ row: MePage.Row) -> Bool { row.action == "signOut" }
+    public static func isDelete(_ row: MePage.Row) -> Bool { row.key == "delete" }
+
+    public init(_ page: MePage) {
+        let all = page.groups.flatMap(\.rows)
+        profile = all.first { $0.key == "profile" }
+        share = all.first { $0.action == "share" }?.share
+        var blocks: [Block] = []
+        var seen = Set<String>()
+        for group in page.groups where group.key != "settings" {
+            let rows = group.rows.filter { row in
+                !Self.isSignOut(row) && !Self.isDelete(row) && row.action != "share" && row.key != "start"
+                    && row.key != "profile" && !SettingsLayout.handled.contains(row.key) && seen.insert(row.key).inserted
+            }
+            if rows.isEmpty { continue }
+            let heading = group.heading ?? (group.key == "family" ? group.title : nil)
+            blocks.append(Block(key: group.key, heading: heading, rows: rows))
+        }
+        self.blocks = blocks
+        settings = SettingsLayout(page, placed: seen)
+    }
+
+    public static let helpCenter: [(title: String, text: String)] = [
+        ("Bookings", "Find lessons on Calendar. Open a lesson for changes and cancellations."),
+        ("Payments", "Find money paid and received in Me → Money."),
+    ]
+
+    public static func legalURLs(base: URL) -> [(title: String, url: URL)] {
+        [("Terms", base.appending(path: "terms")), ("Privacy", base.appending(path: "privacy"))]
+    }
+}

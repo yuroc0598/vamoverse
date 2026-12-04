@@ -1,0 +1,115 @@
+{
+  "data": {
+    "members": [
+      {
+        "label": "Alex Rivera",
+        "username": "alexrivera",
+        "photoUrl": null,
+        "me": true,
+        "coach": true,
+        "shownAs": "real",
+        "profile": {
+          "type": "provider",
+          "slug": "alex-rivera"
+        }
+      },
+      {
+        "label": "Dave Kim",
+        "username": "davekim",
+        "photoUrl": null,
+        "me": false,
+        "coach": false,
+        "shownAs": "real",
+        "profile": null,
+        "players": [
+          {
+            "playerId": "ply_77a7ffdfe8014edba5f1ed15bd96e0ff",
+            "name": "Leo Kim"
+          }
+        ]
+      },
+      {
+        "label": "Sam Okafor",
+        "username": "samokafor",
+        "photoUrl": null,
+        "me": false,
+        "coach": false,
+        "shownAs": "real",
+        "profile": {
+          "type": "provider",
+          "slug": "sam-okafor"
+        },
+        "players": [
+          {
+            "playerId": "ply_df7a5da15e854c7c91e32eb6db2d5042",
+            "name": "Sam Okafor"
+          }
+        ]
+      },
+      {
+        "label": "Maya Chen",
+        "username": "mayachen",
+        "photoUrl": null,
+        "me": false,
+        "coach": false,
+        "shownAs": "real",
+        "profile": {
+          "type": "person",
+          "playerId": "ply_ca1bd0ff5c72481eb3289489aa74bd6e"
+        },
+        "players": [
+          {
+            "playerId": "ply_ca1bd0ff5c72481eb3289489aa74bd6e",
+            "name": "Maya Chen"
+          }
+        ]
+      },
+      {
+        "label": "Sarah Patel",
+        "username": "sarahpatel",
+        "photoUrl": null,
+        "me": false,
+        "coach": false,
+        "shownAs": "real",
+        "profile": {
+          "type": "person",
+          "playerId": "ply_f1b963a2e94f4656a108d4b73f86f2fe"
+        },
+        "players": [
+          {
+            "playerId": "ply_d50c7f9973624d6287c01a86f0f9ae31",
+            "name": "Ravi Patel"
+          },
+          {
+            "playerId": "ply_f1b963a2e94f4656a108d4b73f86f2fe",
+            "name": "Sarah Patel"
+          }
+        ]
+      },
+      {
+        "label": "Ken Ito",
+        "username": "kenito",
+        "photoUrl": null,
+        "me": false,
+        "coach": false,
+        "shownAs": "real",
+        "profile": null,
+        "players": [
+          {
+            "playerId": "ply_5473a25af78a4922a97b05f7f1675f1e",
+            "name": "Kai Ito"
+          },
+          {
+            "playerId": "ply_8572f6010f6b4fa18067ae43dfe183b3",
+            "name": "Ren Ito"
+          }
+        ]
+      }
+    ],
+    "muted": false,
+    "showName": false,
+    "showNameParentWarning": false,
+    "canLeave": false,
+    "leaveReason": null
+  }
+}

@@ -7,7 +7,7 @@ export function feeText(o: Pick<PayOption, 'processingFeeCents'>): string {
   return o.processingFeeCents ? FEE_COPY.feeLine.replace('{fee}', formatMoney(o.processingFeeCents)) : FEE_COPY.noFee
 }
 
-export function PayOptionPicker({ options, value, onChange, name, title = 'How you’ll pay', hideFee = false, first = null }: { options: (PayOption & { timingText?: string })[]; value: PayMethod | null; onChange: (m: PayMethod) => void; name: string; title?: string; hideFee?: boolean; first?: PayMethod | null }) {
+export function PayOptionPicker({ options, value, onChange, name, title = 'How I’ll pay', hideFee = false, first = null }: { options: (PayOption & { timingText?: string })[]; value: PayMethod | null; onChange: (m: PayMethod) => void; name: string; title?: string; hideFee?: boolean; first?: PayMethod | null }) {
   if (options.length < 2) return null
   const ordered = first ? [...options.filter((o) => o.method === first), ...options.filter((o) => o.method !== first)] : options
   return (

@@ -6,6 +6,7 @@ import { fail } from '../../errors'
 import { newId } from '../../ids'
 import { isoDate, optionalText, wallTime } from '../../schemas'
 import { providerTimeZone } from './profile'
+import { diffHours, type StoredHour } from '../availability/plan'
 
 const hoursBlock = z.object({ weekday: z.number().int().min(0).max(6), startTime: wallTime, endTime: wallTime, courtId: z.string().nullish() })
 
@@ -37,12 +38,31 @@ export async function setHours(db: Db, providerId: string, input: z.output<typeo
     if (found.length !== courts.length) throw fail.notFound('Court')
   }
   await tx(async (t) => {
-    await t.query(`DELETE FROM provider_hours WHERE provider_id = $1`, [providerId])
-    for (const b of blocks) {
-      await t.query(`INSERT INTO provider_hours (provider_id, weekday, start_time, end_time, court_id) VALUES ($1, $2, $3, $4, $5)`,
-        [providerId, b.weekday, b.startTime, b.endTime, b.courtId ?? null])
+    await t.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [providerId])
+    const stored = await t.query<StoredHour>(
+      `SELECT weekday, to_char(start_time, 'HH24:MI') AS "startTime", to_char(end_time, 'HH24:MI') AS "endTime", court_id AS "courtId", court_explicit AS "courtExplicit"
+       FROM provider_hours WHERE provider_id = $1 ORDER BY weekday, start_time FOR UPDATE`, [providerId])
+    const counts = new Map((await t.query<{ weekday: number; startTime: string; n: number }>(
+      `SELECT weekday, to_char(rule_start_time, 'HH24:MI') AS "startTime", count(*)::int AS n FROM provider_availability_skips WHERE provider_id = $1 GROUP BY 1, 2`, [providerId]))
+      .map((r) => [`${r.weekday}:${r.startTime}`, r.n]))
+    const diff = diffHours(stored, blocks.map((b) => ({ weekday: b.weekday, startTime: b.startTime, endTime: b.endTime, courtId: b.courtId ?? null })), counts)
+    if (diff.blocked) throw fail.conflict(HOURS_COPY.exceptionsAttached, { reason: 'availability_exceptions_attached', rules: diff.refusals })
+    for (const r of diff.remove) await t.query(`DELETE FROM provider_hours WHERE provider_id = $1 AND weekday = $2 AND start_time = ($3 || ':00')::time`, [providerId, r.weekday, r.startTime])
+    for (const r of diff.update) {
+      await t.query(`UPDATE provider_hours SET end_time = $4, court_id = $5, court_explicit = $6 WHERE provider_id = $1 AND weekday = $2 AND start_time = ($3 || ':00')::time`,
+        [providerId, r.weekday, r.startTime, r.endTime, r.court.courtId, r.court.explicit])
     }
-    if (input.gapMinutes !== undefined) await t.query(`UPDATE providers SET gap_minutes = $2 WHERE id = $1`, [providerId, input.gapMinutes])
+    for (const r of diff.insert) {
+      await t.query(`INSERT INTO provider_hours (provider_id, weekday, start_time, end_time, court_id, court_explicit, id) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [providerId, r.weekday, r.startTime, r.endTime, r.court.courtId, r.court.explicit, newId('avr')])
+    }
+    let gapChanged = false
+    if (input.gapMinutes !== undefined) {
+      const current = (await maybeOne<{ gap: number }>(t, `SELECT gap_minutes AS gap FROM providers WHERE id = $1`, [providerId]))!.gap
+      gapChanged = current !== input.gapMinutes
+      if (gapChanged) await t.query(`UPDATE providers SET gap_minutes = $2 WHERE id = $1`, [providerId, input.gapMinutes])
+    }
+    if (gapChanged || diff.remove.length || diff.update.length || diff.insert.length) await t.query(`UPDATE providers SET availability_revision = availability_revision + 1 WHERE id = $1`, [providerId])
   })
   return getHours(db, providerId)
 }
@@ -63,15 +83,21 @@ export async function addTimeOff(db: Db, providerId: string, input: z.output<typ
   if (input.until && (!input.weekly || input.until < input.date)) throw fail.badRequest(HOURS_COPY.untilAfterStart, { reason: 'time_off_invalid', field: 'until' })
   const zone = await providerTimeZone(db, providerId)
   const id = newId('blk')
-  await db.query(
-    `INSERT INTO provider_time_off (id, provider_id, starts_at, ends_at, weekly, repeat_until, note) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-    [id, providerId, zonedToUtc(input.date, input.startTime, zone), zonedToUtc(input.date, input.endTime, zone), input.weekly, input.weekly ? input.until ?? null : null, input.note ?? null])
+  await tx(async (t) => {
+    await t.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [providerId])
+    await t.query(
+      `INSERT INTO provider_time_off (id, provider_id, starts_at, ends_at, weekly, repeat_until, note) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [id, providerId, zonedToUtc(input.date, input.startTime, zone), zonedToUtc(input.date, input.endTime, zone), input.weekly ? true : false, input.weekly ? input.until ?? null : null, input.note ?? null])
+  })
   return (await listTimeOff(db, providerId)).find((b) => b.id === id)!
 }
 
 export async function removeTimeOff(db: Db, providerId: string, id: string): Promise<void> {
-  const rows = await db.query(`DELETE FROM provider_time_off WHERE id = $1 AND provider_id = $2 RETURNING id`, [id, providerId])
-  if (!rows.length) throw fail.notFound('Block')
+  await tx(async (t) => {
+    await t.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [providerId])
+    const rows = await t.query(`DELETE FROM provider_time_off WHERE id = $1 AND provider_id = $2 RETURNING id`, [id, providerId])
+    if (!rows.length) throw fail.notFound('Block')
+  })
 }
 
 export async function listTimeOff(db: Db, providerId: string): Promise<TimeOff[]> {

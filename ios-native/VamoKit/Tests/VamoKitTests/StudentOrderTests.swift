@@ -1,0 +1,97 @@
+import Foundation
+import Testing
+@testable import VamoKit
+
+struct StudentOrderTests {
+    enum Next { case absent, null, at(String) }
+
+    private func client(_ name: String, id: String? = nil, status: String = "active", upcoming: Int = 0, next: Next = .absent, last: String? = nil) throws -> Client {
+        let nextJSON: String
+        switch next {
+        case .absent: nextJSON = ""
+        case .null: nextJSON = #","nextSessionAt":null"#
+        case .at(let when): nextJSON = #","nextSessionAt":"\#(when)""#
+        }
+        let lastJSON = last.map { "\"\($0)\"" } ?? "null"
+        let json = #"{"playerId":"\#(id ?? name)","playerName":"\#(name)","photoUrl":null,"junior":false,"age":null,"upcomingText":null,"contactName":"\#(name)","contactUsername":null,"ratingText":null,"whoText":null,"status":"\#(status)","notes":null,"upcoming":\#(upcoming),"lastSessionAt":\#(lastJSON)\#(nextJSON),"owedCents":0}"#
+        return try VamoJSON.decoder().decode(Client.self, from: Data(json.utf8))
+    }
+
+    private func names(_ clients: [Client]) -> [String] { StudentOrder.sorted(clients).map(\.playerName) }
+
+    @Test func aPresentDateAnExplicitNullAndAMissingKeyDecodeDifferently() throws {
+        #expect(try client("Ana", upcoming: 1, next: .at("2026-12-05T18:00:00.000Z")).nextSession == .at(Date(timeIntervalSince1970: 1_796_493_600)))
+        #expect(try client("Ana", upcoming: 1, next: .null).nextSession == .noUpcoming)
+        #expect(try client("Ana", upcoming: 1, next: .absent).nextSession == .notSent)
+    }
+
+    @Test func theEarliestFutureStartComesFirstEvenWhenNamesRunTheOtherWay() throws {
+        let latest = try client("Ann", upcoming: 1, next: .at("2026-12-09T18:00:00.000Z"))
+        let soonest = try client("Zed", upcoming: 2, next: .at("2026-12-04T09:00:00.000Z"))
+        let middle = try client("Mia", upcoming: 1, next: .at("2026-12-06T09:00:00.000Z"))
+        #expect(names([latest, soonest, middle]) == ["Zed", "Mia", "Ann"])
+        #expect(names([soonest, middle, latest]) == ["Zed", "Mia", "Ann"])
+    }
+
+    @Test func aTournamentOnlyStudentWithAnExplicitNullSortsWithThePastDespiteTheUpcomingCount() throws {
+        let tournamentOnly = try client("Aaron", upcoming: 1, next: .null, last: "2026-10-01T18:00:00.000Z")
+        let lesson = try client("Zoe", upcoming: 1, next: .at("2026-12-20T18:00:00.000Z"))
+        let recent = try client("Mia", next: .null, last: "2026-11-28T18:00:00.000Z")
+        #expect(names([tournamentOnly, lesson, recent]) == ["Zoe", "Mia", "Aaron"])
+        #expect(StudentOrder.hasNextLesson(tournamentOnly) == false)
+    }
+
+    @Test func aTournamentOnlyStudentWhoNeverPlayedSortsAfterEveryoneWithAPastLesson() throws {
+        let tournamentOnly = try client("Aaron", upcoming: 1, next: .null)
+        let played = try client("Zed", next: .null, last: "2026-09-01T18:00:00.000Z")
+        #expect(names([tournamentOnly, played]) == ["Zed", "Aaron"])
+    }
+
+    @Test func aMissingKeyFallsBackToTheLegacyCountOnly() throws {
+        let legacyUpcoming = try client("Zed", upcoming: 2, next: .absent)
+        let legacyPast = try client("Ann", upcoming: 0, next: .absent, last: "2026-11-01T18:00:00.000Z")
+        #expect(names([legacyPast, legacyUpcoming]) == ["Zed", "Ann"])
+        #expect(StudentOrder.hasNextLesson(legacyUpcoming))
+        #expect(StudentOrder.hasNextLesson(legacyPast) == false)
+    }
+
+    @Test func datedStudentsPrecedeLegacyOnesAndLegacyOnesKeepNameOrder() throws {
+        let zed = try client("Zed", upcoming: 1, next: .absent)
+        let ann = try client("Ann", upcoming: 1, next: .absent)
+        let dated = try client("Mid", upcoming: 1, next: .at("2026-12-04T09:00:00.000Z"))
+        #expect(names([zed, ann, dated]) == ["Mid", "Ann", "Zed"])
+    }
+
+    @Test func peopleWithANextLessonPrecedeEveryoneWithOnlyPastLessons() throws {
+        let past = try client("Ann", next: .null, last: "2026-12-01T18:00:00.000Z")
+        let upcoming = try client("Zoe", upcoming: 1, next: .at("2026-12-20T18:00:00.000Z"))
+        #expect(names([past, upcoming]) == ["Zoe", "Ann"])
+    }
+
+    @Test func pastLessonsAreOrderedMostRecentFirstThenNeverPlayedByName() throws {
+        let old = try client("Old", next: .null, last: "2026-10-01T18:00:00.000Z")
+        let recent = try client("Recent", next: .null, last: "2026-11-28T18:00:00.000Z")
+        let never2 = try client("Zack", next: .null)
+        let never1 = try client("Abby", next: .null)
+        #expect(names([old, never2, recent, never1]) == ["Recent", "Old", "Abby", "Zack"])
+    }
+
+    @Test func ties_breakByNameThenId() throws {
+        let when = "2026-12-05T18:00:00.000Z"
+        let b = try client("bea", id: "p2", upcoming: 1, next: .at(when))
+        let a = try client("Ana", id: "p1", upcoming: 1, next: .at(when))
+        let a2 = try client("Ana", id: "p0", upcoming: 1, next: .at(when))
+        #expect(StudentOrder.sorted([b, a, a2]).map(\.playerId) == ["p0", "p1", "p2"])
+    }
+
+    @Test func archivedStudentsNeverCountAsHavingANextLesson() throws {
+        let archived = try client("Arch", status: "archived", upcoming: 3, next: .at("2026-12-04T09:00:00.000Z"), last: "2026-11-01T18:00:00.000Z")
+        let active = try client("Zed", upcoming: 1, next: .at("2026-12-30T09:00:00.000Z"))
+        #expect(names([archived, active]) == ["Zed", "Arch"])
+        #expect(StudentOrder.hasNextLesson(archived) == false)
+    }
+
+    @Test func emptyInputStaysEmpty() {
+        #expect(StudentOrder.sorted([]).isEmpty)
+    }
+}

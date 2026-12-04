@@ -1,0 +1,45 @@
+import { command } from '../../commands/define'
+import { availabilityDaysInput, readAvailabilitySnapshot } from './derive'
+import { addAvailability, availabilityAddInput, availabilityBlockInput, blockAvailability, availabilityEditInput, availabilityRemoveInput, editAvailability, removeAvailability } from './write'
+
+export const availabilityCommands = {
+  'availability.days': command({
+    summary: 'When you are available, day by day (YYYY-MM-DD, your time zone, up to 42 days): your weekly hours and one-time times minus everything already on your calendar, with the court each time uses and the revision to send back when you change it. Pass role when you offer both private lessons and paid hitting. Read-only.',
+    access: 'provider',
+    mutates: false,
+    input: availabilityDaysInput,
+    run: ({ actor }, input) => readAvailabilitySnapshot(actor.providerId, input),
+  }),
+
+  'availability.add': command({
+    summary: 'Make one time available: once, or every week from that date. Times are UTC instants (Z); date is the provider-local day. Send the revision from availability.days. Returns the refreshed days.',
+    access: 'provider',
+    mutates: true,
+    input: availabilityAddInput,
+    run: ({ actor, db }, input) => addAvailability(db, actor.providerId, input),
+  }),
+
+  'availability.block': command({
+    summary: 'Block this time (Busy): once, or every week from that date, optionally until a date at least a week later, with a note only you see. Times are UTC instants (Z); date is the provider-local day. Send the revision from availability.days. Refuses a time that has passed and any overlap with a booking, other Busy or an Available block, and never clips or rewrites them. Returns the refreshed days (Busy shows no note).',
+    access: 'provider',
+    mutates: true,
+    input: availabilityBlockInput,
+    run: ({ actor, db }, input) => blockAvailability(db, actor.providerId, input),
+  }),
+
+  'availability.edit': command({
+    summary: 'Change one Available time: just this date (scope once) or every week. visible is the exact UTC span you selected; next is the new span. Send the revision from availability.days. Returns the refreshed days.',
+    access: 'provider',
+    mutates: true,
+    input: availabilityEditInput,
+    run: ({ actor, db }, input) => editAvailability(db, actor.providerId, input),
+  }),
+
+  'availability.remove': command({
+    summary: 'Remove the selected part of an Available time: just this date (scope once) or every week. visible is the exact UTC span you selected. Send the revision from availability.days. Returns the refreshed days.',
+    access: 'provider',
+    mutates: true,
+    input: availabilityRemoveInput,
+    run: ({ actor, db }, input) => removeAvailability(db, actor.providerId, input),
+  }),
+}

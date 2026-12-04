@@ -18,6 +18,8 @@ final class SessionStore {
     private(set) var resettingPassword = false
     private(set) var unread = 0
     private(set) var dataVersion = 0
+    private(set) var signInGeneration = 0
+    private(set) var confirmedGeneration = 0
 
     func dataChanged() { dataVersion += 1 }
     private(set) var assistantEnabled = false
@@ -34,6 +36,7 @@ final class SessionStore {
         }
         self.tokens = tokens
         let refresher = TokenRefresher(tokens: tokens, baseURL: baseURL)
+        PhotoCache.shared.configure(token: { await refresher.current() })
         let relay = RefusalRelay()
         api = APIClient(baseURL: baseURL, token: { await refresher.current() }, refresh: { () async throws(APIError) in try await refresher.refresh() },
                         refused: { await relay.refused($0) })
@@ -66,23 +69,34 @@ final class SessionStore {
     }
 
     func reload() async {
+        let generation = signInGeneration
         do {
-            if let account = try await api.run(.accountMe) {
-                phase = .signedIn(account)
+            let fetched = try await api.run(.accountMe)
+            guard generation == signInGeneration else { return }
+            if let account = fetched {
+                enter(account, generation: generation)
                 await afterSignIn()
             } else {
                 signOut()
             }
         } catch {
+            guard generation == signInGeneration else { return }
             if error.reason == "identity_conflict" || error.isUnauthorized { signOut(notice: error.message); return }
             if case .signedIn = phase { return }
             phase = .unavailable(error)
         }
     }
 
+    private func enter(_ account: Account, generation: Int) {
+        if case .signedIn(let previous) = phase, previous.userId != account.userId { PhotoCache.shared.clear() }
+        phase = .signedIn(account)
+        confirmedGeneration = generation
+    }
+
     func refreshAccount() async {
-        guard case .signedIn(let current) = phase, let fresh = try? await api.run(.accountMe), fresh.userId == current.userId, fresh != current else { return }
-        phase = .signedIn(fresh)
+        let generation = signInGeneration
+        guard case .signedIn(let current) = phase, let fresh = try? await api.run(.accountMe), generation == signInGeneration, fresh.userId == current.userId else { return }
+        if fresh != current { enter(fresh, generation: generation) } else { confirmedGeneration = generation }
     }
 
     private(set) var wantsPhoneStep = false
@@ -99,6 +113,7 @@ final class SessionStore {
 
     func signedIn(_ result: AuthSignedIn, resetting: Bool = false) async {
         resettingPassword = resetting
+        signInGeneration += 1
         tokens.save(result.session)
         signedOutNotice = nil
         wantsPhoneStep = false
@@ -110,12 +125,22 @@ final class SessionStore {
         guard AppConfig.usesDevSignIn else { throw APIError(code: "forbidden", message: "Development sign-in is off in this build.", status: 403) }
         let signedIn = try await api.devSignIn(email: email.trimmingCharacters(in: .whitespaces), verify: AppConfig.devAutoVerify, devKey: AppConfig.devKey,
                                                ttlSeconds: AppConfig.devTokenSeconds)
+        signInGeneration += 1
+        let generation = signInGeneration
         tokens.save(signedIn)
-        guard let account = try await api.run(.accountMe) else {
+        let fetched: Account?
+        do throws(APIError) {
+            fetched = try await api.run(.accountMe)
+        } catch {
+            guard generation == signInGeneration else { return }
+            throw error
+        }
+        guard generation == signInGeneration else { return }
+        guard let account = fetched else {
             tokens.clear()
             throw APIError(code: "unauthorized", message: "Please sign in.", status: 401)
         }
-        phase = .signedIn(account)
+        enter(account, generation: generation)
         await afterSignIn()
     }
 
@@ -146,6 +171,8 @@ final class SessionStore {
     }
 
     func signOut() {
+        signInGeneration += 1
+        PhotoCache.shared.clear()
         if let token = tokens.read() {
             let device = account != nil ? UserDefaults.standard.string(forKey: Self.deviceTokenKey) : nil
             let refreshToken = tokens.readRefreshToken()

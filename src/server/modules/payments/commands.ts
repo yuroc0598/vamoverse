@@ -1,5 +1,6 @@
 import { answerClaimCheck } from './claim-checks'
 import { familyReceipts } from './family-receipts'
+import { moneyLedger } from './ledger'
 import { familyToPay } from './to-pay'
 import { z } from 'zod'
 import { command } from '../../commands/define'
@@ -11,11 +12,19 @@ import { remindRegistration } from '../events/signups'
 import { MONTH_PATTERN, moneyMonth, moneyMonthCsv } from './month'
 import { defaultPaymentMethod } from './core'
 import { effectivePlan, PLANS } from './plans'
-import { MAX_QR_BASE64, removeQr, updatePayHow, uploadQr } from './payhow'
+import { getPaid, MAX_QR_BASE64, removeQr, updatePayHow, uploadQr } from './payhow'
 
 const qrKind = z.enum(['venmo', 'zelle'])
 
 export const paymentCommands = {
+  'payHow.get': command({
+    summary: 'How you get paid, in one place: Venmo, Zelle, Card payouts and Cash, each with whether it is on and a one-line summary (your own settings only), plus `ready`, which is only the stored pay-setup stamp (set the first time you save a Venmo handle, a Zelle contact or a QR code, or turn cash on; saving cash off never sets it). It does not say whether you can take bookings: cash is on by default, and a connected card can take bookings with no stamp. For booking readiness use the setup steps (`coach.setupSteps`). The edit commands and the Pay sheet use the same stored settings.',
+    access: 'provider',
+    mutates: false,
+    input: z.object({}),
+    run: ({ actor, db }) => getPaid(db, actor.providerId),
+  }),
+
   'payHow.update': command({
     summary: 'Set how players pay you outside the app: your Venmo username, and the email or mobile your Zelle uses (null clears).',
     access: 'provider',
@@ -142,6 +151,14 @@ export const paymentCommands = {
     run: async ({ actor, db }) => {
       return familyToPay(db, actor.userId)
     },
+  }),
+
+  'money.ledger': command({
+    summary: 'Your money as one list, from your side: what you pay (minus) and what you get paid (plus). Pending = to pay, sent and waiting, or card failed; Completed = paid, received and refunded, grouped by month in your time zone, newest first. A several-player order is one row. Pending, pendingCount and pendingIncomplete come with the first page only (no `before`). pendingIncomplete is true when the pending read found a payment it could not show as a row (for example a mixed or partly settled order); it never says which. On the first page false only means that read found no such row; it does not prove nothing is owed. With `before`, Pending is not read: pending is empty and false is a placeholder, not a completeness signal. Completed pages hold whole months only: nextBefore is the oldest month shown and goes back in as `before` for the next older months; a single month too large to show whole fails with unavailable and reason ledger_month_too_large instead of being cut. Each Pending row also carries actions and destination, read-only and taken from the same rules the commands enforce: actions lists only what the viewer may do now, each as an existing command with its exact target (an orderId only for a whole order the viewer pays or manages, otherwise one bookingId or registrationId that the command confines to that row) and, for I paid and Got it, the allowed methods; a whole order carries Got it only after the payer has said they paid (there is no bulk Got it or bulk Remind for an unpaid order), and Remind is only for one standalone booking or sign-up; a single held booking or sign-up carries checkout (the existing Pay command for that booking or sign-up) and, for the person who booked it, release (checkout.letGo); a held order carries neither, because those commands resolve a member to the whole order; a standalone booking whose chosen way the session no longer takes (not paid, no claim sent) carries changeMethod with the direct ways the session still takes, never an order member (the command changes one booking and would split the order’s one way to pay); actions are otherwise empty for payer rows whose claim is already sent, pay-later rows, rows of an order that is not shown whole, and anyone without authority. destination is the lesson or event page of that same row; for a whole order it is only the coach’s lesson or event page when every member is in that one session or camp, and null for the family’s orders, held rows and order members. For the coach only, a standalone booking (no order) with no claim yet, paid outside the app by cash, Venmo or Zelle and whose pay window has not opened, is also listed with Got it alone (never Remind): the same command, ways, default way, amount and confirmation as the existing coming-up row, only on this list. Completed rows have no destination and, for the coach, only a paid-outside receipt of exactly one booking or sign-up carries changePaid (the other ways, as the existing fix) and markNotPaid (with its confirmation); an order paid in one go, a receipt with a refund due, and every payer row carry none. Neither field says anything about pendingIncomplete, and they do not make this list a replacement for the existing Money view until its coverage check passes.',
+    access: 'user',
+    mutates: false,
+    input: z.object({ timezone: z.string().max(64).nullish(), before: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).nullish() }),
+    run: ({ actor, db }, input) => moneyLedger(db, actor, input),
   }),
 
   'payments.mine': command({

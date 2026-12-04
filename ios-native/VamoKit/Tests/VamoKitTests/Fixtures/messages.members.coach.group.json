@@ -1,0 +1,34 @@
+{
+  "data": {
+    "members": [
+      {
+        "label": "Alex Rivera",
+        "username": "alexrivera",
+        "photoUrl": null,
+        "me": true,
+        "coach": true
+      },
+      {
+        "label": "Dave Kim",
+        "username": "davekim",
+        "photoUrl": null,
+        "me": false,
+        "coach": false,
+        "players": [
+          {
+            "playerId": "ply_e032258185c44d739040245822655978",
+            "name": "Leo Kim"
+          },
+          {
+            "playerId": "ply_133968e85d0543ce9dc89c80fedc99cf",
+            "name": "Mia Kim"
+          }
+        ]
+      }
+    ],
+    "muted": false,
+    "showName": false,
+    "canLeave": false,
+    "leaveReason": null
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "data": {
+    "members": [
+      {
+        "label": "Alex Rivera",
+        "username": "alexrivera",
+        "photoUrl": null,
+        "me": false,
+        "coach": true
+      },
+      {
+        "label": "Maya Chen",
+        "username": "mayachen",
+        "photoUrl": null,
+        "me": true,
+        "coach": false
+      }
+    ],
+    "muted": true,
+    "showName": true,
+    "canLeave": true,
+    "leaveReason": null
+  }
+}

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/server/db'
-import { daysFromToday, formatDateTime, weekdayOf, zonedToUtc } from '@/lib/time'
+import { daysFromToday, formatDateTime, weekdayOf, zonedParts, zonedToUtc } from '@/lib/time'
 import { resetDb } from '../helpers/db'
 import { answerClaimChecks, makePaidSeries, makeProvider, makeSeries, makeUser, payCheckout, startSession, verifySafety, openPayWindow, inviteCode } from '../helpers/factories'
 import { as } from '../helpers/run'
@@ -633,7 +633,7 @@ describe('a payment the coach marked paid can be fixed any time', () => {
     await db.query(`UPDATE outside_receipts SET received_at = now() - interval '1 day' WHERE booking_id = $1`, [booking.id])
     return { coach, sarah, sessionId, bookingId: booking.id }
   }
-  const month = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(new Date(Date.now() - 86_400_000)).slice(0, 7)
+  const month = () => zonedParts(new Date(Date.now() - 86_400_000), 'America/Los_Angeles').date.slice(0, 7)
   const receipts = (bookingId: string) => db.query<{ amount: number; method: string | null; reverses: string | null }>(`SELECT amount_cents AS amount, method, reverses_id AS reverses FROM outside_receipts WHERE booking_id = $1 ORDER BY created_at, amount_cents`, [bookingId])
 
   it('changes the method the next day with a reversing entry, and Money and the student page agree', async () => {
@@ -847,7 +847,7 @@ describe('website recheck round 2', () => {
       await openPayWindow(sessionIds[0])
       await as(coach)('bookings.markPaid', { bookingId: booking.id, method: 'venmo' })
     }
-    const month = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(new Date()).slice(0, 7)
+    const month = zonedParts(new Date(), 'America/Los_Angeles').date.slice(0, 7)
     const m = await as(coach)('money.month', { month } as never)
     expect(m.monthText.endsWith(' · 4 paid by cash, Venmo or Zelle: $160')).toBe(true)
     const { dave, leo } = await juniorStudent(coach)

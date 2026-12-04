@@ -28,13 +28,13 @@ export default async function FindPage({ searchParams }: { searchParams: Promise
   const href = (t: string) => `/find?${new URLSearchParams({ ...(params.area ? { area: params.area } : {}), ...(params.q ? { q: params.q } : {}), type: t })}`
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">{FIND_COPY.title}</h1>
+      <h1 className="text-[clamp(1.5rem,3.4vw,2.15rem)] font-[760] leading-[1.12] tracking-[-0.045em]">{FIND_COPY.title}</h1>
       <form className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]" role="search">
         <input type="hidden" name="type" value={type} />
         <label className="sr-only" htmlFor="area">Area</label>
-        <input id="area" name="area" defaultValue={params.area} placeholder="City or courts (e.g. Fremont)" className="h-11 rounded-xl border px-4 text-base sm:text-sm" />
+        <input id="area" name="area" defaultValue={params.area} placeholder="City or courts (e.g. Fremont)" className="h-11 rounded-lg border border-[#d5d5d9] bg-[#fafafa] px-4 text-base sm:text-sm" />
         <label className="sr-only" htmlFor="q">Name or keyword</label>
-        <input id="q" name="q" defaultValue={params.q} placeholder="Name or keyword" className="h-11 rounded-xl border px-4 text-base sm:text-sm" />
+        <input id="q" name="q" defaultValue={params.q} placeholder="Name or keyword" className="h-11 rounded-lg border border-[#d5d5d9] bg-[#fafafa] px-4 text-base sm:text-sm" />
         <Button>Search</Button>
       </form>
       <nav className="flex gap-2" aria-label="Type">
@@ -47,9 +47,9 @@ export default async function FindPage({ searchParams }: { searchParams: Promise
       {events.length > 0 && (
         <section>
           <h2 className="mb-2 font-semibold">{FIND_COPY.events}</h2>
-          <div className="space-y-2">
+          <div className="border-y bg-white">
             {events.map((e) => (
-              <Link key={e.id} href={`/e/${e.id}`} className="block rounded-xl border bg-white p-4 hover:border-clay-500">
+              <Link key={e.id} href={`/e/${e.id}`} className="relative block min-h-[62px] px-4 py-2.5 after:pointer-events-none after:absolute after:bottom-0 after:left-4 after:right-0 after:h-px after:bg-border last:after:hidden hover:bg-[#fafafa]">
                 <div className="flex justify-between gap-3">
                   <div>
                     <div className="font-semibold">{e.title}</div>
@@ -71,9 +71,9 @@ export default async function FindPage({ searchParams }: { searchParams: Promise
         </section>
       )}
 
-      {type !== 'events' && <section className="space-y-2">
+      {type !== 'events' && <section className="border-y bg-white">
         {providers.length === 0 ? <EmptyState title="No one matches yet" description="Try a nearby city or clear the filters." /> : providers.map((p) => (
-          <Link key={p.id} href={`/p/${p.slug}`} className="block rounded-xl border bg-white p-4 hover:border-clay-500">
+          <Link key={p.id} href={`/p/${p.slug}`} className="relative block min-h-[62px] px-4 py-2.5 after:pointer-events-none after:absolute after:bottom-0 after:left-4 after:right-0 after:h-px after:bg-border last:after:hidden hover:bg-[#fafafa]">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <div className="font-semibold">{p.name} {p.safetyVerified && <ShieldCheck className="inline h-4 w-4 text-green-700" aria-label="Safety check completed" />}</div>
@@ -97,7 +97,7 @@ export default async function FindPage({ searchParams }: { searchParams: Promise
       {sessions.length > 0 && (
         <section>
           <h2 className="mb-2 font-semibold">Open group lessons this week and next</h2>
-          <div className="space-y-2">{sessions.map((s) => <SessionRow key={s.id} session={s} href={`/s/${s.id}`} />)}</div>
+          <div className="border-y bg-white">{sessions.map((s) => <SessionRow key={s.id} session={s} href={`/s/${s.id}`} flat />)}</div>
         </section>
       )}
     </div>

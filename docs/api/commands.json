@@ -532,6 +532,446 @@
       }
     },
     {
+      "name": "availability.add",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Make one time available: once, or every week from that date. Times are UTC instants (Z); date is the provider-local day. Send the revision from availability.days. Returns the refreshed days.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "startsAt": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?Z$"
+          },
+          "endsAt": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?Z$"
+          },
+          "recurrence": {
+            "type": "string",
+            "enum": [
+              "once",
+              "weekly"
+            ]
+          },
+          "court": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "mode": {
+                    "type": "string",
+                    "const": "default"
+                  }
+                },
+                "required": [
+                  "mode"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "mode": {
+                    "type": "string",
+                    "const": "explicit"
+                  },
+                  "courtId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  }
+                },
+                "required": [
+                  "mode",
+                  "courtId"
+                ]
+              }
+            ]
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "private",
+              "hitting"
+            ]
+          },
+          "range": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              "to": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              }
+            },
+            "required": [
+              "from",
+              "to"
+            ]
+          }
+        },
+        "required": [
+          "date",
+          "startsAt",
+          "endsAt",
+          "recurrence",
+          "court",
+          "revision"
+        ]
+      }
+    },
+    {
+      "name": "availability.block",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Block this time (Busy): once, or every week from that date, optionally until a date at least a week later, with a note only you see. Times are UTC instants (Z); date is the provider-local day. Send the revision from availability.days. Refuses a time that has passed and any overlap with a booking, other Busy or an Available block, and never clips or rewrites them. Returns the refreshed days (Busy shows no note).",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "startsAt": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?Z$"
+          },
+          "endsAt": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?Z$"
+          },
+          "recurrence": {
+            "type": "string",
+            "enum": [
+              "once",
+              "weekly"
+            ]
+          },
+          "until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "private",
+              "hitting"
+            ]
+          },
+          "range": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              "to": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              }
+            },
+            "required": [
+              "from",
+              "to"
+            ]
+          }
+        },
+        "required": [
+          "date",
+          "startsAt",
+          "endsAt",
+          "recurrence",
+          "revision"
+        ]
+      }
+    },
+    {
+      "name": "availability.days",
+      "access": "provider",
+      "mutates": false,
+      "summary": "When you are available, day by day (YYYY-MM-DD, your time zone, up to 42 days): your weekly hours and one-time times minus everything already on your calendar, with the court each time uses and the revision to send back when you change it. Pass role when you offer both private lessons and paid hitting. Read-only.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "private",
+              "hitting"
+            ]
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      }
+    },
+    {
+      "name": "availability.edit",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Change one Available time: just this date (scope once) or every week. visible is the exact UTC span you selected; next is the new span. Send the revision from availability.days. Returns the refreshed days.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "occurrenceRef": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 200
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "once",
+              "every_week"
+            ]
+          },
+          "visible": {
+            "type": "object",
+            "properties": {
+              "startsAt": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?Z$"
+              },
+              "endsAt": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?Z$"
+              }
+            },
+            "required": [
+              "startsAt",
+              "endsAt"
+            ]
+          },
+          "next": {
+            "type": "object",
+            "properties": {
+              "startsAt": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?Z$"
+              },
+              "endsAt": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?Z$"
+              }
+            },
+            "required": [
+              "startsAt",
+              "endsAt"
+            ]
+          },
+          "court": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "mode": {
+                    "type": "string",
+                    "const": "default"
+                  }
+                },
+                "required": [
+                  "mode"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "mode": {
+                    "type": "string",
+                    "const": "explicit"
+                  },
+                  "courtId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  }
+                },
+                "required": [
+                  "mode",
+                  "courtId"
+                ]
+              }
+            ]
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "private",
+              "hitting"
+            ]
+          },
+          "range": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              "to": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              }
+            },
+            "required": [
+              "from",
+              "to"
+            ]
+          }
+        },
+        "required": [
+          "occurrenceRef",
+          "scope",
+          "visible",
+          "next",
+          "court",
+          "revision"
+        ]
+      }
+    },
+    {
+      "name": "availability.remove",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Remove the selected part of an Available time: just this date (scope once) or every week. visible is the exact UTC span you selected. Send the revision from availability.days. Returns the refreshed days.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "occurrenceRef": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 200
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "once",
+              "every_week"
+            ]
+          },
+          "visible": {
+            "type": "object",
+            "properties": {
+              "startsAt": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?Z$"
+              },
+              "endsAt": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?Z$"
+              }
+            },
+            "required": [
+              "startsAt",
+              "endsAt"
+            ]
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "private",
+              "hitting"
+            ]
+          },
+          "range": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              "to": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              }
+            },
+            "required": [
+              "from",
+              "to"
+            ]
+          }
+        },
+        "required": [
+          "occurrenceRef",
+          "scope",
+          "visible",
+          "revision"
+        ]
+      }
+    },
+    {
       "name": "bookings.acceptInvite",
       "access": "user",
       "mutates": true,
@@ -943,7 +1383,7 @@
       "name": "bookings.get",
       "access": "user",
       "mutates": false,
-      "summary": "Get one booking with its session, payment state, and what cancelling would cost.",
+      "summary": "Get one booking with its session, payment state, and what cancelling would cost. orderStatus is the status of a pending payment for the eligible payer (the booker or the player’s guardian) or the provider, or null. It carries ref (the order id when scope is order, otherwise the booking or registration id), scope (order, booking or registration), side (pay for the payer, receive for the provider), state (due, sent or failed), held (true while a card checkout is still held; the state is then due), method, amountCents, person and label. For scope order the amount is the whole order; for scope booking or registration it is that one booking or registration, which is also how a fully pay-later order (card after the lesson) is reported, one status per booking. null does not mean nothing is owed: it is also null when the order is paid, mixed or partly settled or partly claimed, for the provider of a booking before its pay window opens (a registration’s provider has no such wait), and for anyone who is not that booker, guardian or provider, such as a co-host. Use the existing payment fields for those. It never decides what can be done: Pay, I paid, held and every other action are still gated by the existing payment fields. confirmationTitle is a ready-to-show headline or null: it is set only when the signed-in viewer is the guardian of the booked child, the booking is that one child’s confirmed lesson with the plain headline, and it is not part of a series or order summary; when set, show it instead of headline.title and leave the player name out of the line under it, and when null nothing changes. It is plain text of at most 100 characters.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -1060,7 +1500,7 @@
       "name": "bookings.mine",
       "access": "user",
       "mutates": false,
-      "summary": "Your bookings (and your juniors’): upcoming or past.",
+      "summary": "Your bookings (and your juniors’): upcoming or past. Each row carries orderStatus: your own payer-side status, the same value bookings.get returns for that booking (null does not mean nothing is owed; see bookings.get). canShowPayerCardStatus is true only when you booked it or you are the player’s current guardian; it is permission to show payment wording on that row, not proof that you paid or that it is settled, and it stays false on rows you only appear in as the player.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -1324,7 +1764,7 @@
       "name": "calendar.days",
       "access": "provider",
       "mutates": false,
-      "summary": "Your calendar for a date range (YYYY-MM-DD, your time zone, up to 42 days): every day with its title and everything on it in time order (lessons, group lessons, hitting, camp and tournament days) with who is coming, who hasn’t paid, and alerts. Each day also lists blocks: times you blocked off (once or weekly) with the note only you see.",
+      "summary": "Your calendar for a date range (YYYY-MM-DD, your time zone, up to 42 days): every day with its title and everything on it in time order (lessons, group lessons, hitting, camp and tournament days) with who is coming, who hasn’t paid, and alerts. Each day also lists blocks: times you blocked off (once or weekly), labelled Busy; the note is only in timeOff.list.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -1361,7 +1801,7 @@
       "name": "calendar.list",
       "access": "user",
       "mutates": false,
-      "summary": "Everything you’re part of for a date range (YYYY-MM-DD, at most 92 days, within 12 months back and ahead): lessons you teach, your own lessons, each kid’s, and camp days, including invites, requests, waitlist spots, held and unpaid ones. Each item has its time in your zone (pass timezone from the device), who it belongs to (for the person chips and colours), a pay tag, a status, a clash line, and the page to open.",
+      "summary": "Everything you’re part of for a date range (YYYY-MM-DD, at most 92 days, within 12 months back and ahead): lessons you teach, your own lessons, each kid’s, and camp days, including invites, requests, waitlist spots, held and unpaid ones. Each item has its time in your zone (pass timezone from the device), who it belongs to (for the person chips and colours), a pay tag, a status, a clash line, and the page to open. The pay tag is paid, not_paid, pay_at_court or sent. sent is the payer’s open “I paid” claim waiting for the other person; only this tag matches the payer’s Money row and detail orderStatus, and for a whole order its label names the whole order’s amount. paid, not_paid, pay_at_court and an item with no tag are unchanged from before.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -2731,6 +3171,17 @@
             "default": true,
             "type": "boolean"
           },
+          "bring": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "schedule": {
             "type": "object",
             "properties": {
@@ -2980,6 +3431,46 @@
               ]
             }
           },
+          "pricing": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "mode": {
+                    "type": "string",
+                    "const": "full"
+                  },
+                  "priceCents": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "mode",
+                  "priceCents"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "mode": {
+                    "type": "string",
+                    "const": "per_day"
+                  },
+                  "pricePerDayCents": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "mode",
+                  "pricePerDayCents"
+                ]
+              }
+            ]
+          },
           "waiverBody": {
             "anyOf": [
               {
@@ -3031,8 +3522,7 @@
           "title",
           "capacity",
           "refund",
-          "schedule",
-          "options"
+          "schedule"
         ]
       }
     },
@@ -3295,7 +3785,7 @@
       "name": "events.mine",
       "access": "user",
       "mutates": false,
-      "summary": "Your sign-ups for camps and matches (and your juniors’), upcoming or past, with the next match once a draw is published.",
+      "summary": "Your sign-ups for camps and matches (and your juniors’), upcoming or past, with the next match once a draw is published. Each row carries orderStatus: your own payer-side status, the same value events.registration returns for that sign-up (null does not mean nothing is owed; see events.registration).",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -3631,7 +4121,7 @@
       "name": "events.registration",
       "access": "user",
       "mutates": false,
-      "summary": "One sign-up: the event, the days it covers, payment, what cancelling would cost.",
+      "summary": "One sign-up: the event, the days it covers, payment, what cancelling would cost. orderStatus is the status of a pending payment for the eligible payer (the booker or the player’s guardian) or the provider, or null. It carries ref (the order id when scope is order, otherwise the booking or registration id), scope (order, booking or registration), side (pay for the payer, receive for the provider), state (due, sent or failed), held (true while a card checkout is still held; the state is then due), method, amountCents, person and label. For scope order the amount is the whole order; for scope booking or registration it is that one booking or registration, which is also how a fully pay-later order (card after the lesson) is reported, one status per booking. null does not mean nothing is owed: it is also null when the order is paid, mixed or partly settled or partly claimed, for the provider of a booking before its pay window opens (a registration’s provider has no such wait), and for anyone who is not that booker, guardian or provider, such as a co-host. Use the existing payment fields for those. It never decides what can be done: Pay, I paid, held and every other action are still gated by the existing payment fields.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -4107,6 +4597,17 @@
           "listed": {
             "type": "boolean"
           },
+          "bring": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "options": {
             "minItems": 1,
             "maxItems": 10,
@@ -4310,6 +4811,46 @@
                 "priceCents"
               ]
             }
+          },
+          "pricing": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "mode": {
+                    "type": "string",
+                    "const": "full"
+                  },
+                  "priceCents": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "mode",
+                  "priceCents"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "mode": {
+                    "type": "string",
+                    "const": "per_day"
+                  },
+                  "pricePerDayCents": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "mode",
+                  "pricePerDayCents"
+                ]
+              }
+            ]
           },
           "dayPlan": {
             "maxItems": 120,
@@ -4559,6 +5100,17 @@
           "listed": {
             "type": "boolean"
           },
+          "bring": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "options": {
             "minItems": 1,
             "maxItems": 10,
@@ -4762,6 +5314,46 @@
                 "priceCents"
               ]
             }
+          },
+          "pricing": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "mode": {
+                    "type": "string",
+                    "const": "full"
+                  },
+                  "priceCents": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "mode",
+                  "priceCents"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "mode": {
+                    "type": "string",
+                    "const": "per_day"
+                  },
+                  "pricePerDayCents": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "mode",
+                  "pricePerDayCents"
+                ]
+              }
+            ]
           },
           "dayPlan": {
             "maxItems": 120,
@@ -5777,7 +6369,7 @@
       "name": "messages.members",
       "access": "user",
       "mutates": false,
-      "summary": "Who is in a conversation (other families show under their made-up group name unless they chose to show their name and photo; the coach sees real names and each family’s players), whether you muted it, whether you show your name in this group, and whether you can leave it (not while you’re booked in that group).",
+      "summary": "Who is in a conversation (other families show under their made-up group name unless they chose to show their name and photo; the coach sees real names and each family’s players), whether you muted it, whether you show your name in this group, whether you can leave it (not while you’re booked in that group), and showNameParentWarning: true only when your place in this group comes from your child’s booking, sign-up or being added by the coach (so the app can ask before you show your name and photo), and false when you are only here for yourself, are the coach, or are in a 1:1. Each member also says shownAs (real or alias) and profile, with the same meaning and rules as senderProfile in messages.read: {type: provider, slug}, or {type: person, playerId} for a coach’s own active client, or null (aliases, parents of kids, members you have no page for); a child is never a target.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5817,14 +6409,15 @@
       "name": "messages.read",
       "access": "user",
       "mutates": false,
-      "summary": "Messages in one conversation (marks it read). A 1:1 starts with one grey line saying how it began (first booking or joining through the coach’s link); nothing else is posted automatically. In groups other families show under a made-up two-word name with a plain avatar unless they chose to show their name and photo in that group; the coach sees real names. Also the group’s live subtitle and what you can do here: why you can’t send, where a private reply goes, the family’s players and Book.",
+      "summary": "Messages in one conversation (marks it read). A 1:1 starts with one grey line saying how it began (first booking or joining through the coach’s link); nothing else is posted automatically. In groups other families show under a made-up two-word name with a plain avatar unless they chose to show their name and photo in that group; the coach sees real names. Also the group’s live subtitle and what you can do here: why you can’t send, where a private reply goes, the family’s players and Book. Each text message also says shownAs (real if the sender’s real name is shown to you, alias if they show under a made-up name) and senderProfile (where the sender’s real profile can be opened by you, or null). System lines and updates have no sender, so both are null. senderProfile is {type: provider, slug} for a coach’s public page, or {type: person, playerId} when you are a coach and the sender’s own adult profile is an active, not removed, person on your client list (the existing coach-only person page, web only for now; the iPhone app leaves it inactive and must not substitute another page); in every other case, including aliases, parents of kids and members you have no page for, it is null and no other identifier is given. A child is never a target. In a 1:1 (direct or pair) thread.peer is the other person: label, photoUrl, shownAs (always real in a 1:1) and profile (the same provider page or person target a sender gets, or null); it is null in groups and never carries a child, a handle or an id.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "threadId": {
             "type": "string"
-          }
+          },
+          "chatBoundary": {}
         },
         "required": [
           "threadId"
@@ -5877,7 +6470,7 @@
       "name": "messages.send",
       "access": "user",
       "mutates": true,
-      "summary": "Send a message in a conversation.",
+      "summary": "Send a message in a conversation. The reply’s senderShownAs is always real and senderProfile is always null; read the conversation again (messages.read) to get a profile target.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5889,7 +6482,8 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 4000
-          }
+          },
+          "chatBoundary": {}
         },
         "required": [
           "threadId",
@@ -6027,6 +6621,40 @@
           "checkId",
           "got"
         ]
+      }
+    },
+    {
+      "name": "money.ledger",
+      "access": "user",
+      "mutates": false,
+      "summary": "Your money as one list, from your side: what you pay (minus) and what you get paid (plus). Pending = to pay, sent and waiting, or card failed; Completed = paid, received and refunded, grouped by month in your time zone, newest first. A several-player order is one row. Pending, pendingCount and pendingIncomplete come with the first page only (no `before`). pendingIncomplete is true when the pending read found a payment it could not show as a row (for example a mixed or partly settled order); it never says which. On the first page false only means that read found no such row; it does not prove nothing is owed. With `before`, Pending is not read: pending is empty and false is a placeholder, not a completeness signal. Completed pages hold whole months only: nextBefore is the oldest month shown and goes back in as `before` for the next older months; a single month too large to show whole fails with unavailable and reason ledger_month_too_large instead of being cut. Each Pending row also carries actions and destination, read-only and taken from the same rules the commands enforce: actions lists only what the viewer may do now, each as an existing command with its exact target (an orderId only for a whole order the viewer pays or manages, otherwise one bookingId or registrationId that the command confines to that row) and, for I paid and Got it, the allowed methods; a whole order carries Got it only after the payer has said they paid (there is no bulk Got it or bulk Remind for an unpaid order), and Remind is only for one standalone booking or sign-up; a single held booking or sign-up carries checkout (the existing Pay command for that booking or sign-up) and, for the person who booked it, release (checkout.letGo); a held order carries neither, because those commands resolve a member to the whole order; a standalone booking whose chosen way the session no longer takes (not paid, no claim sent) carries changeMethod with the direct ways the session still takes, never an order member (the command changes one booking and would split the order’s one way to pay); actions are otherwise empty for payer rows whose claim is already sent, pay-later rows, rows of an order that is not shown whole, and anyone without authority. destination is the lesson or event page of that same row; for a whole order it is only the coach’s lesson or event page when every member is in that one session or camp, and null for the family’s orders, held rows and order members. For the coach only, a standalone booking (no order) with no claim yet, paid outside the app by cash, Venmo or Zelle and whose pay window has not opened, is also listed with Got it alone (never Remind): the same command, ways, default way, amount and confirmation as the existing coming-up row, only on this list. Completed rows have no destination and, for the coach, only a paid-outside receipt of exactly one booking or sign-up carries changePaid (the other ways, as the existing fix) and markNotPaid (with its confirmation); an order paid in one go, a receipt with a refund due, and every payer row carry none. Neither field says anything about pendingIncomplete, and they do not make this list a replacement for the existing Money view until its coverage check passes.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "before": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
       }
     },
     {
@@ -8006,6 +8634,17 @@
           "priceCents",
           "kinds"
         ]
+      }
+    },
+    {
+      "name": "payHow.get",
+      "access": "provider",
+      "mutates": false,
+      "summary": "How you get paid, in one place: Venmo, Zelle, Card payouts and Cash, each with whether it is on and a one-line summary (your own settings only), plus `ready`, which is only the stored pay-setup stamp (set the first time you save a Venmo handle, a Zelle contact or a QR code, or turn cash on; saving cash off never sets it). It does not say whether you can take bookings: cash is on by default, and a connected card can take bookings with no stamp. For booking readiness use the setup steps (`coach.setupSteps`). The edit commands and the Pay sheet use the same stored settings.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
       }
     },
     {

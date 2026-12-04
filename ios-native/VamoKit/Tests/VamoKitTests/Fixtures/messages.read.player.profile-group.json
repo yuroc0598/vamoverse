@@ -1,0 +1,54 @@
+{
+  "data": {
+    "thread": {
+      "id": "cnv_b6c622e6b7254ff59bdba81bd8c88a65",
+      "kind": "event",
+      "mode": "chat",
+      "muted": false,
+      "blocked": false,
+      "coach": false,
+      "past": false,
+      "title": "Fremont Open",
+      "username": null,
+      "subtitle": "Jan 2–3",
+      "cantSend": null,
+      "replyPrivately": null,
+      "people": [],
+      "bookThemIn": null,
+      "canBlock": false,
+      "iBlocked": false
+    },
+    "messages": [
+      {
+        "id": "msg_ab01452ad3a8467fbbdc8c76d55ed539",
+        "kind": "text",
+        "body": "Hi from Maya",
+        "createdAt": "2026-12-03T13:30:37.034Z",
+        "mine": true,
+        "fromCoach": false,
+        "senderName": "Maya Chen",
+        "senderUsername": "mayachen",
+        "senderPhotoUrl": null,
+        "system": null,
+        "update": null,
+        "senderShownAs": "real",
+        "senderProfile": null
+      },
+      {
+        "id": "msg_5fde42e796cd425981499dab7b4e52b8",
+        "kind": "text",
+        "body": "Hi from Dave",
+        "createdAt": "2026-12-03T13:30:37.081Z",
+        "mine": false,
+        "fromCoach": false,
+        "senderName": "Mellow Pony",
+        "senderUsername": null,
+        "senderPhotoUrl": null,
+        "system": null,
+        "update": null,
+        "senderShownAs": "alias",
+        "senderProfile": null
+      }
+    ]
+  }
+}

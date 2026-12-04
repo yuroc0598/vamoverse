@@ -51,6 +51,7 @@ struct Loaded<T: Sendable, Content: View>: View {
             value = try await load()
             error = nil
         } catch {
+            if error.isSuperseded { return }
             session.handle(error)
             if value == nil { self.error = error }
         }
@@ -184,6 +185,7 @@ struct StatusBadge: View {
 struct SessionRow<Aside: View>: View {
     let session: SessionView
     var showPrice = true
+    var typeLine: String? = nil
     @ViewBuilder var aside: () -> Aside
 
     var body: some View {
@@ -192,6 +194,9 @@ struct SessionRow<Aside: View>: View {
                 Text(VamoFormat.sessionRange(start: session.startsAt, end: session.endsAt, timeZone: session.timezone))
                     .font(.subheadline).foregroundStyle(.secondary)
                 Text(session.title).font(.headline).strikethrough(session.isCancelled)
+                if let typeLine {
+                    Text(typeLine).font(.caption.weight(.semibold)).foregroundStyle(.secondary).accessibilityIdentifier("find.typeLine")
+                }
                 Text(details).font(.caption).foregroundStyle(.secondary)
                 if let who = session.whoText { Text(who).font(.caption) }
             }
@@ -203,7 +208,7 @@ struct SessionRow<Aside: View>: View {
     }
 
     private var details: String {
-        [Labels.shared.offeringKind(session.kind) == session.title ? nil : Labels.shared.offeringKind(session.kind),
+        [typeLine != nil || Labels.shared.offeringKind(session.kind) == session.title ? nil : Labels.shared.offeringKind(session.kind),
          VamoFormat.levelLabel(system: session.levelSystem, min: session.levelMin, max: session.levelMax),
          session.locationName,
          showPrice ? VamoFormat.priceLabel(cents: session.priceCents, methods: session.methods) : nil]
@@ -212,8 +217,8 @@ struct SessionRow<Aside: View>: View {
 }
 
 extension SessionRow where Aside == StatusBadge {
-    init(session: SessionView, showPrice: Bool = true) {
-        self.init(session: session, showPrice: showPrice) {
+    init(session: SessionView, showPrice: Bool = true, typeLine: String? = nil) {
+        self.init(session: session, showPrice: showPrice, typeLine: typeLine) {
             let invitedOnly = (session.invitedCount ?? 0) > 0 && (session.invitedCount ?? 0) >= session.seatsTaken
             let tag = Labels.shared.rosterStatus("invited")
             let mine = session.mine.flatMap(SessionRow.mineBadge)
@@ -241,11 +246,12 @@ struct SessionDetails: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             row("calendar") { Text(VamoFormat.sessionRange(start: session.startsAt, end: session.endsAt, timeZone: session.timezone)).accessibilityIdentifier("session.when") }
-            if let place = session.locationName {
+            if session.locationName != nil {
                 row("mappin.and.ellipse") {
                     VStack(alignment: .leading, spacing: 2) {
-                        Link(destination: mapsURL(place)) { Text(place).underline().tapTarget() }
-                        if let address = session.locationAddress, !address.isEmpty { Text(address).foregroundStyle(.secondary) }
+                        if MapsLink.visible(session.locationName) != nil || MapsLink.visible(session.locationAddress) != nil {
+                            PlaceLink(name: session.locationName, address: session.locationAddress)
+                        }
                         if let note = session.locationNote, !note.isEmpty { Text(note).foregroundStyle(.secondary) }
                         if session.courtStatus == "booked" {
                             Text("Court booked" + (session.courtConfirmation.map { " · #\($0)" } ?? "")).foregroundStyle(.green)
@@ -295,13 +301,6 @@ struct SessionDetails: View {
         return line
     }
 
-    private func mapsURL(_ place: String) -> URL {
-        let query = [place, session.locationAddress].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
-        var components = URLComponents(string: "https://maps.apple.com/")!
-        components.queryItems = [URLQueryItem(name: "q", value: query)]
-        return components.url!
-    }
-
     private func row(_ icon: String, @ViewBuilder content: () -> some View) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Image(systemName: icon).frame(width: 18).foregroundStyle(.secondary).accessibilityHidden(true)
@@ -313,6 +312,13 @@ struct SessionDetails: View {
 struct HostedPage: Identifiable, Equatable {
     let id = UUID()
     let url: URL
+    var bound: ActiveCheckout? = nil
+
+    @MainActor
+    static func booking(url: URL, bookingId: String, capturedViewer: String?, session: SessionStore) -> HostedPage? {
+        guard let bound = ActiveCheckout.bind(bookingId: bookingId, capturedViewer: capturedViewer, currentViewer: checkoutScope(session)) else { return nil }
+        return HostedPage(url: url, bound: bound)
+    }
 }
 
 extension View {
@@ -332,6 +338,52 @@ private struct CheckoutSession: ViewModifier {
             let returned = try? await webAuthenticationSession.authenticate(using: url, callbackURLScheme: "vamoverse", preferredBrowserSession: .ephemeral)
             page = nil
             onClose(returned)
+        }
+    }
+}
+
+extension View {
+    func bookingCheckout(_ page: Binding<HostedPage?>, onOutcome: @escaping (CheckoutOutcome) -> Void) -> some View {
+        modifier(BookingCheckoutSession(page: page, onOutcome: onOutcome))
+    }
+}
+
+private struct BookingCheckoutSession: ViewModifier {
+    @Binding var page: HostedPage?
+    let onOutcome: (CheckoutOutcome) -> Void
+    @Environment(\.webAuthenticationSession) private var webAuthenticationSession
+    @Environment(SessionStore.self) private var session
+    @Environment(Navigator.self) private var navigator
+
+    func body(content: Content) -> some View {
+        content.onChange(of: page?.id, initial: true) { _, id in
+            guard let current = page, current.id == id else { return }
+            guard let bound = current.bound, !navigator.checkouts.hasFinished(current.id) else { page = nil; return }
+            let web = webAuthenticationSession
+            let sessionStore = session
+            let navigator = navigator
+            let close = onOutcome
+            let binding = $page
+            let began = navigator.checkouts.begin(current, expected: bound, currentViewer: checkoutScope(sessionStore), viewer: { checkoutScope(sessionStore) }, authenticate: { url in
+                do {
+                    return .url(try await web.authenticate(using: url, callbackURLScheme: "vamoverse", preferredBrowserSession: .ephemeral))
+                } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
+                    return .cancelled
+                } catch {
+                    return .failed
+                }
+            }, finish: { outcome in
+                binding.wrappedValue = nil
+                if outcome.refreshesBooking {
+                    navigator.noteCheckoutReturn(bookingId: bound.bookingId, viewer: bound.viewerKey)
+                    sessionStore.dataChanged()
+                }
+                close(outcome)
+            })
+            if began == .refused {
+                binding.wrappedValue = nil
+                close(.refused)
+            }
         }
     }
 }
@@ -857,6 +909,29 @@ struct ActivitySheet: UIViewControllerRepresentable {
     let items: [Any]
     func makeUIViewController(context: Context) -> UIActivityViewController { UIActivityViewController(activityItems: items, applicationActivities: nil) }
     func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
+}
+
+struct PlaceLink: View {
+    let name: String?
+    let address: String?
+
+    var body: some View {
+        let shownName = MapsLink.visible(name)
+        let shownAddress = MapsLink.visible(address)
+        let content = VStack(alignment: .leading, spacing: 2) {
+            if let shownName { Text(shownName).underline(MapsLink.url(name: name, address: address) != nil) }
+            if let shownAddress { Text(shownAddress).foregroundStyle(.secondary) }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        if let url = MapsLink.url(name: name, address: address) {
+            Link(destination: url) { content.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle()) }
+                .accessibilityLabel(MapsLink.accessibilityLabel(name: name, address: address) ?? "")
+                .accessibilityHint("Opens Apple Maps")
+                .accessibilityIdentifier("place.link")
+        } else {
+            content
+        }
+    }
 }
 
 extension View {

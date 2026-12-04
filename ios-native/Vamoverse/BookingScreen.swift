@@ -5,9 +5,25 @@ struct BookingScreen: View {
     let bookingId: String
     let token: String?
     @Environment(SessionStore.self) private var session
+    @Environment(Navigator.self) private var navigator
+    @State private var reads = BookingReadBox()
 
     var body: some View {
-        Loaded(load: { () async throws(APIError) in try await session.api.run(.bookingsGet, BookingInput(bookingId: bookingId, token: token)) }) { detail, reload in
+        Loaded(load: { () async throws(APIError) in
+            let scope = checkoutReadScope(session)
+            let ticket = reads.order.begin(scope: scope, returnEpoch: navigator.returnEpoch(bookingId: bookingId, viewer: scope.viewer))
+            let afterReturn = navigator.readsTokenless(bookingId: bookingId, viewer: scope.viewer)
+            let result = await attempt { () async throws(APIError) in
+                try await session.api.run(.bookingsGet, PaidReadback.renderInput(bookingId: bookingId, token: token, afterAcceptedReturn: afterReturn))
+            }
+            let now = checkoutReadScope(session)
+            let accepted = reads.order.accepts(ticket, current: now, currentEpoch: navigator.returnEpoch(bookingId: bookingId, viewer: now.viewer))
+            switch BookingReadGate.settle(result, accepted: accepted) {
+            case .value(let detail): return detail
+            case .failure(let error): throw error
+            case .dropped: throw APIError.superseded
+            }
+        }) { detail, reload in
             BookingContent(detail: detail, token: token, reload: reload)
         }
         .navigationBarTitleDisplayMode(.inline)
@@ -65,15 +81,16 @@ private struct BookingContent: View {
                     Text(detail.session.title).font(.title3.bold())
                     SessionDetails(session: detail.session, showSeats: false)
                     if let price = detail.priceText { Text(price).font(.subheadline.weight(.medium)).accessibilityIdentifier("booking.price") }
-                    if let paid = VamoFormat.paidLine(paidCents: detail.paidCents, refundedCents: detail.refundedCents) {
+                    let lines = BookingPaymentLines.make(detail)
+                    if let paid = lines.paid {
                         Text(paid).font(.subheadline).foregroundStyle(.secondary).accessibilityIdentifier("booking.payment")
                     }
-                    if booking.paymentStatus == "paid_external" {
-                        Text(Labels.shared.paymentLabel(booking.paymentStatus, method: booking.payMethod)).font(.subheadline).foregroundStyle(.secondary)
+                    if let external = lines.external {
+                        Text(external).font(.subheadline).foregroundStyle(.secondary)
                             .accessibilityIdentifier("booking.payment")
                     }
-                    if booking.paymentStatus == "credit" {
-                        Text("Paid with your package.").font(.subheadline).foregroundStyle(.secondary)
+                    if let credit = lines.credit {
+                        Text(credit).font(.subheadline).foregroundStyle(.secondary)
                     }
                     RefundNotes(direct: detail.refundDirect, sent: detail.refundSent, id: "booking")
                 }
@@ -87,8 +104,19 @@ private struct BookingContent: View {
         }
         .background(Color(.systemGroupedBackground).ignoresSafeArea())
         .refreshable { await reload() }
-        .checkoutSession($checkout) { _ in
-            Task { await refetchAfterCheckout() }
+        .bookingCheckout($checkout) { outcome in
+            guard !outcome.isIgnored else { return }
+            let viewer = checkoutScope(session)
+            _ = navigator.takeCheckoutReturn(bookingId: booking.id, viewer: viewer)
+            let owner = navigator.beginReturnRefresh(bookingId: booking.id, viewer: viewer)
+            Task { await refetchAfterCheckout(owner: owner) }
+        }
+        .task {
+            let viewer = checkoutScope(session)
+            if navigator.takeCheckoutReturn(bookingId: booking.id, viewer: viewer) {
+                let owner = navigator.beginReturnRefresh(bookingId: booking.id, viewer: viewer)
+                await refetchAfterCheckout(owner: owner)
+            }
         }
         .sheet(isPresented: $addingToCalendar) {
             CalendarSheet(title: "\(detail.session.title) · \(detail.session.providerName)", start: detail.session.startsAt, end: detail.session.endsAt,
@@ -107,8 +135,9 @@ private struct BookingContent: View {
         return HStack(alignment: .top, spacing: 12) {
             Image(systemName: icon).font(.title2).foregroundStyle(color).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
-                Text(detail.headline.title).font(.title3.bold())
-                Text(detail.summaryText ?? "\(detail.playerName) · \(detail.session.title)" + (detail.headline.body.map { " · \($0)" } ?? "")).font(.subheadline)
+                let text = BookingHeadlineText.make(detail)
+                Text(text.title).font(.title3.bold())
+                Text(text.subtitle).font(.subheadline)
             }
         }
         .padding(16)
@@ -279,8 +308,9 @@ private struct BookingContent: View {
     }
 
     private func pay() async {
+        let captured = checkoutScope(session)
         if let link = await run({ () async throws(APIError) in try await session.api.run(.bookingsCheckout, BookingInput(bookingId: booking.id, token: token)) }) {
-            checkout = HostedPage(url: link.checkoutUrl)
+            checkout = HostedPage.booking(url: link.checkoutUrl, bookingId: booking.id, capturedViewer: captured, session: session)
         }
     }
 
@@ -298,16 +328,18 @@ private struct BookingContent: View {
     }
 
     private func payBalance() async {
+        let captured = checkoutScope(session)
         if let link = await run({ () async throws(APIError) in try await session.api.run(.bookingsPayBalance, BookingInput(bookingId: booking.id, token: token)) }) {
-            checkout = HostedPage(url: link.checkoutUrl)
+            checkout = HostedPage.booking(url: link.checkoutUrl, bookingId: booking.id, capturedViewer: captured, session: session)
         }
     }
 
     private func accept(allInSeries: Bool) async {
+        let captured = checkoutScope(session)
         guard let result = await run({ () async throws(APIError) in
             try await session.api.run(.bookingsAcceptInvite, AcceptInviteInput(bookingId: booking.id, token: token, allInSeries: allInSeries, method: chosen?.method))
         }) else { await reload(); return }
-        if let url = result.checkoutUrl { checkout = HostedPage(url: url) } else { await reload() }
+        if let url = result.checkoutUrl { checkout = HostedPage.booking(url: url, bookingId: booking.id, capturedViewer: captured, session: session) } else { await reload() }
     }
 
     private func changeMethod() async {
@@ -339,13 +371,14 @@ private struct BookingContent: View {
         }
     }
 
-    private func refetchAfterCheckout() async {
+    private func refetchAfterCheckout(owner: Int?) async {
+        defer { navigator.endReturnRefresh(owner) }
         checkingPayment = true
         defer { checkingPayment = false }
         await reload()
         for _ in 0..<3 {
-            let fresh = try? await session.api.run(.bookingsGet, BookingInput(bookingId: booking.id, token: token))
-            if let fresh, fresh.headline.tone != "wait" { break }
+            let fresh = try? await session.api.run(.bookingsGet, PaidReadback.input(bookingId: booking.id))
+            if let fresh, PaidReadback.state(fresh) != .pending { break }
             try? await Task.sleep(for: .seconds(2))
         }
         await reload()

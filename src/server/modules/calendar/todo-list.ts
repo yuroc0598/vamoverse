@@ -87,11 +87,11 @@ async function playerCards(db: Db, actor: Actor): Promise<TodoCard[]> {
       actions: [open('confirm', T.confirm, `/r/${r.id}`)] })
   }
   for (const item of (await familyToPay(db, actor.userId))?.items ?? []) {
-    if (item.waiting) continue
+    if (item.waiting || item.atCourt) continue
     const cash = item.method === 'cash'
     const due = item.dueText ? item.dueText.replace(/^Pay by /, 'by ') : null
-    const head = (item.feeKind ? T.payFee.replace('{fee}', item.feeKind === 'no_show' ? T.noShowFee : T.lateFee) : T.pay).replace('{amount}', item.amountText).replace('{title}', item.title).replace('{name}', item.names)
-    cards.push({ id: `pay:${item.bookingId ?? item.registrationId}`, kind: 'pay', badge: false, path: item.link,
+    const head = (item.feeKind ? T.payFee.replace('{fee}', item.feeKind === 'no_show' ? T.noShowFee : T.lateFee) : T.pay).replace('{amount}', item.amountText).replace('{title}', item.title).replace(' ({name})', item.whose ? ` (${item.whose})` : '')
+    cards.push({ id: `pay:${item.bookingId ?? item.registrationId}`, kind: 'pay', badge: true, path: item.link,
       text: `${head}${due ? ` · ${due}` : ''}`,
       detail: [item.cardFailed ? T.cardFailed : item.method ? PAY_METHOD_LABELS[item.method as keyof typeof PAY_METHOD_LABELS] : null, item.note].filter(Boolean).join(' · ') || null,
       actions: [cash ? open('open', T.open, item.link) : open('pay', T.pay_, item.link)] })
@@ -145,7 +145,7 @@ async function coachCards(db: Db, providerId: string): Promise<TodoCard[]> {
       actions: [run('all', T.allCame, 'attendance.everyoneCame', { sessionId: s.id }), open('mark', T.attendanceButton, `/sessions/${s.id}`, 'secondary')] })
   }
   for (const r of await listToRefund(db, providerId)) {
-    cards.push({ id: `sendback:${r.bookingId ?? r.registrationId}`, kind: 'send_back', badge: false, path: '/money',
+    cards.push({ id: `sendback:${r.bookingId ?? r.registrationId}`, kind: 'send_back', badge: true, path: '/money',
       text: TODO_COPY.sendBack.replace('{name}', first(r.payerName)).replace('{amount}', formatMoney(r.amountCents)).replace('{method}', SENT_BY[r.method]),
       actions: [open('open', T.open, '/money')] })
   }
@@ -154,5 +154,5 @@ async function coachCards(db: Db, providerId: string): Promise<TodoCard[]> {
 
 export async function todoList(db: Db, actor: Actor): Promise<{ badge: number; cards: TodoCard[] }> {
   const cards = [...(actor.providerId ? await coachCards(db, actor.providerId) : []), ...(await playerCards(db, actor))]
-  return { badge: cards.filter((c) => c.badge).length, cards }
+  return { badge: cards.length, cards }
 }

@@ -1,0 +1,44 @@
+import Foundation
+
+public enum DirectMenuItem: Sendable, Equatable, Hashable {
+    case settings
+}
+
+public enum DirectChat {
+    public static func isOneToOne(_ thread: Conversation.Thread) -> Bool { ChatList.oneToOneKinds.contains(thread.kind) }
+
+    public static func settingsRows(_ thread: Conversation.Thread, muted: Bool?) -> [SettingsRow] {
+        guard isOneToOne(thread), let muted else { return [] }
+        return [.mute(muted: muted)]
+    }
+
+    public static func menu(_ thread: Conversation.Thread, muted: Bool?) -> [DirectMenuItem] {
+        settingsRows(thread, muted: muted).isEmpty ? [] : [.settings]
+    }
+
+    public static func hasMuteRow(_ thread: Conversation.Thread, muted: Bool?) -> Bool {
+        settingsRows(thread, muted: muted).contains { $0.isMute }
+    }
+
+    public static func settingsSubtitle(_ thread: Conversation.Thread) -> String? {
+        guard isOneToOne(thread) else { return nil }
+        let name = thread.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty ? nil : name
+    }
+
+    public static func muteFeedback(muted: Bool) -> String? { nil }
+
+    public static func restriction(_ thread: Conversation.Thread) -> String? {
+        guard isOneToOne(thread), let text = thread.cantSend else { return nil }
+        return text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : text
+    }
+
+    public enum Footer: Sendable, Equatable {
+        case composer
+        case restricted(String)
+    }
+
+    public static func footer(_ thread: Conversation.Thread) -> Footer {
+        restriction(thread).map(Footer.restricted) ?? .composer
+    }
+}

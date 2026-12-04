@@ -21,7 +21,7 @@ import { registrationOrderBalanceUrl } from '../events/checkout'
 import { getRegistration, settleOutside } from '../events/registrations'
 import { markRegistrationOrderSent, registrationNotReceived } from '../events/sent'
 import { listOptions } from '../events/views'
-import { getEventRow } from '../events/events'
+import { getEventRow, refuseUnfinishedPricing } from '../events/events'
 import { enqueue } from '../notifications/outbox'
 import { letGoHeldBooking } from '../bookings/engine'
 import { letGoHeldRegistration } from '../events/registrations'
@@ -93,6 +93,7 @@ export const orderCommands = {
       } else if (input.eventId) {
         const event = await getEventRow(db, input.eventId)
         if (!event) throw fail.notFound('Event')
+        refuseUnfinishedPricing(event)
         const options = await listOptions(db, event)
         const entries = input.entries?.length ? input.entries : []
         if (!entries.length) throw fail.badRequest('Pick who’s playing.', { reason: 'players_required', field: 'entries' })

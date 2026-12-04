@@ -1,4 +1,5 @@
 import { claimStateFor, type ClaimState } from '../payments/claim-checks'
+import { orderStatusFor, type OrderStatus } from '../payments/order-status'
 import { heldFor, type HeldNotice } from '../payments/holds'
 import { orderSummary, playersText, type OrderSummary } from '../payments/orders'
 import { MARK_PAID_COPY, EVENT_COPY, ADMIT_COPY, admitConfirmText, PAY_COPY, PAY_METHOD_LABELS, formatMoney, markPaidConfirm, MONEY_FATE_COPY, moneyFateText, notPaidAmount, paymentLabel, PAYMENT_REMINDER_COPY, TO_PAY_COPY   } from '@/lib/format'
@@ -24,6 +25,7 @@ import { remindedText, remindedTodayError, whoText } from '../bookings/owed'
 import { startsDayWord } from '../notifications/reminders'
 import { REGISTRATION_STATUS_LABELS, eventDateRange } from '@/lib/events-format'
 import { listDays, publicHosts, REGISTRATION_COLUMNS, REGISTRATION_FROM, toEventView, type EventDayView, type EventView, type RegistrationView } from './views'
+import { regDaysSql } from './coverage'
 
 const MANUAL_GAP_MS = 24 * 3_600_000
 
@@ -194,7 +196,7 @@ export async function attendanceFor(db: Db, event: EventRow, dayId: string): Pro
     `SELECT r.id AS "registrationId", r.player_name AS "playerName", p.guardian_user_id IS NOT NULL AS junior, NOT r.photo_consent AS "noPhotos", a.status
      FROM event_registrations r JOIN event_options o ON o.id = r.option_id LEFT JOIN players p ON p.id = r.player_id
      LEFT JOIN event_attendance a ON a.registration_id = r.id AND a.event_day_id = $2
-     WHERE r.event_id = $1 AND $2 = ANY(o.day_ids) AND r.status = 'confirmed' ORDER BY r.player_name`, [event.id, dayId])
+     WHERE r.event_id = $1 AND $2 = ANY(${regDaysSql('r', 'o')}) AND r.status = 'confirmed' ORDER BY r.player_name`, [event.id, dayId])
   return { day, rows, timezone: event.timezone }
 }
 
@@ -226,6 +228,7 @@ export async function registrationAccess(db: Db, actor: Actor, id: string, token
 
 export interface RegistrationDetail {
   hold: HeldNotice | null
+  orderStatus: OrderStatus | null
   registration: RegistrationView; event: EventView; hosts: { name: string; slug: string | null }[]; days: EventDayView[]; photoConsent: boolean
   access: RegistrationAccess; pendingPayment: boolean; refundedCents: number; balanceDueCents: number; canPayBalance: boolean; refundDirect: RefundDue | null; refundSent: RefundSent | null; paidCents: number
   payByCard: CardQuote | null
@@ -282,6 +285,7 @@ export async function registrationDetail(db: Db, actor: Actor, id: string, token
   return {
     order: await orderSummary(db, (await maybeOne<{ orderId: string | null }>(db, `SELECT order_id AS "orderId" FROM event_registrations WHERE id = $1`, [id]))?.orderId),
     registration, event: await toEventView(db, event), hosts: await publicHosts(db, event.id), days, photoConsent: reg.photoConsent, access,
+    orderStatus: await orderStatusFor(db, actor, { kind: 'registration', id }, access === 'owner' ? 'pay' : 'receive'),
     hold: access === 'owner' && reg.status === 'held'
       ? await heldFor(db, 'registration_id', id, (await maybeOne<{ until: Date | null }>(db, `SELECT hold_expires_at AS until FROM event_registrations WHERE id = $1`, [id]))?.until ?? null, event.timezone,
         (await maybeOne<{ self: boolean }>(db, `SELECT p.user_id IS NOT NULL AND p.user_id = r.booked_by_user_id AS self FROM event_registrations r JOIN players p ON p.id = r.player_id WHERE r.id = $1`, [id]))?.self ? null : reg.playerName.trim().split(/\s+/)[0]) : null,

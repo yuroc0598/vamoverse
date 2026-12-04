@@ -13,6 +13,7 @@ import {
   REG_OPEN_SQL, REG_SEAT_SQL, eventSpan, getEventRow, refundRuleLabel, type EventKind, type EventLevelLimit,
   type EventRow, type EventStatus, type HostRole,
 } from './events'
+import { regDaysSql } from './coverage'
 
 export interface EventPermissions {
   canViewSignups: boolean; canEditEvent: boolean; canEditWaiver: boolean; canPublish: boolean; canCancel: boolean; canDelete: boolean
@@ -70,6 +71,7 @@ export interface EventView {
   methods: PayMethod[]; capacity: number | null; ageMin: number | null; ageMax: number | null; level: EventLevelLimit | null
   signupDeadline: Date | null; refund: { fullRefundDaysBefore: number; lateRefundPct: number }; refundSummary: string
   listed: boolean; cancelReason: string | null; startDate: string | null; endDate: string | null
+  pricing: { mode: 'options' | 'full' | 'per_day'; pricePerDayCents: number | null }; bring: string | null
 }
 
 function levelOf(e: Pick<EventRow, 'levelSystem' | 'levelMin' | 'levelMax' | 'levelTiers' | 'requireLinkedRating'>): EventLevelLimit | null {
@@ -86,6 +88,7 @@ export async function toEventView(db: Db, e: EventRow): Promise<EventView> {
     refund: { fullRefundDaysBefore: e.refundFullDaysBefore, lateRefundPct: e.lateRefundPct },
     refundSummary: !e.methods.length ? 'Free: cancel any time.' : refundRuleLabel(e.refundFullDaysBefore, e.lateRefundPct),
     listed: e.listed, cancelReason: e.cancelReason, startDate: span?.startDate ?? null, endDate: span?.endDate ?? null,
+    pricing: { mode: e.pricingMode, pricePerDayCents: e.pricePerDayCents }, bring: e.bring,
   }
 }
 
@@ -97,7 +100,7 @@ export async function listDays(db: Db, eventId: string): Promise<EventDayView[]>
        (d.status = 'scheduled' AND d.starts_at > now()) AS "canCancel",
        ARRAY(SELECT skill FROM event_day_focus f WHERE f.event_day_id = d.id ORDER BY ${SKILL_ORDER_SQL}) AS skills,
        (SELECT count(*) FROM event_registrations r JOIN event_options o ON o.id = r.option_id
-         WHERE o.event_id = d.event_id AND d.id = ANY(o.day_ids) AND r.status IN ${REG_SEAT_SQL})::int AS "seatsTaken"
+         WHERE o.event_id = d.event_id AND d.id = ANY(${regDaysSql('r', 'o')}) AND r.status IN ${REG_SEAT_SQL})::int AS "seatsTaken"
      FROM event_days d WHERE d.event_id = $1 ORDER BY d.date`, [eventId])
 }
 

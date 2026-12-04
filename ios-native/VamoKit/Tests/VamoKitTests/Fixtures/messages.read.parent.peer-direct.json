@@ -1,0 +1,68 @@
+{
+  "data": {
+    "thread": {
+      "id": "cnv_487a24974f5a425f80314a67a15b312a",
+      "kind": "direct",
+      "mode": null,
+      "muted": false,
+      "blocked": false,
+      "coach": false,
+      "past": false,
+      "title": "Alex Rivera",
+      "username": "alexrivera",
+      "subtitle": null,
+      "cantSend": null,
+      "replyPrivately": null,
+      "people": [],
+      "bookThemIn": null,
+      "canBlock": true,
+      "iBlocked": false,
+      "peer": {
+        "label": "Alex Rivera",
+        "photoUrl": null,
+        "shownAs": "real",
+        "profile": {
+          "type": "provider",
+          "slug": "alex-rivera"
+        }
+      }
+    },
+    "messages": [
+      {
+        "id": "msg_015fc716a514455caa758a6ee0e18294",
+        "kind": "system",
+        "body": "Noah booked a private lesson with Alex · Fri Dec 4, 4 AM",
+        "createdAt": "2026-12-03T15:48:04.957Z",
+        "mine": false,
+        "fromCoach": false,
+        "senderName": "",
+        "senderUsername": null,
+        "senderPhotoUrl": null,
+        "system": {
+          "kind": "booked"
+        },
+        "update": null,
+        "senderShownAs": null,
+        "senderProfile": null
+      },
+      {
+        "id": "msg_b049d147bf0a489ab611b86f5970f4d0",
+        "kind": "text",
+        "body": "Leo can bring his own racquet on Friday for the tournament.",
+        "createdAt": "2026-12-03T15:48:05.376Z",
+        "mine": false,
+        "fromCoach": true,
+        "senderName": "Alex Rivera",
+        "senderUsername": "alexrivera",
+        "senderPhotoUrl": null,
+        "system": null,
+        "update": null,
+        "senderShownAs": "real",
+        "senderProfile": {
+          "type": "provider",
+          "slug": "alex-rivera"
+        }
+      }
+    ]
+  }
+}

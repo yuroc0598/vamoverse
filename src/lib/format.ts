@@ -244,6 +244,11 @@ export const PHOTO_SHEET_COPY = {
 
 export const CHAT_LIST_COPY = {
   new: 'New',
+  newMenu: 'New',
+  newMessage: 'New message',
+  back: 'Chat',
+  requestsRow: 'Requests ({n})',
+  noRequests: 'No requests.',
   search: 'Search',
   all: 'All',
   groups: 'Groups',
@@ -265,6 +270,8 @@ export const CHAT_LIST_COPY = {
 } as const
 
 export const THREAD_COPY = {
+  more: 'More',
+  settings: 'Settings',
   message: 'Message',
   send: 'Send',
   noMessages: 'No messages yet.',
@@ -492,6 +499,52 @@ export function upcomingText(c: { lessons: number; camps: number; tournaments: n
   return parts.length ? parts.join(' · ') : STUDENT_COPY.nothingBooked
 }
 
+export const CHAT_UPDATE_KINDS = [
+  'booking_confirmed', 'booking_moved', 'booking_cancelled', 'invite', 'payment_remind', 'payment_sent',
+  'lesson_moved', 'court_changed', 'lesson_cancelled', 'camp_day_cancelled', 'camp_day_plan',
+] as const
+export type ChatUpdateKind = (typeof CHAT_UPDATE_KINDS)[number]
+export type ChatUpdateActor = 'coach' | 'family' | 'system'
+
+export interface ChatUpdateLine { text: string; self?: string }
+
+export interface ChatUpdateCopy {
+  scope: 'direct' | 'group'
+  title: string
+  actors: readonly ChatUpdateActor[]
+  required: readonly string[]
+  optional?: Readonly<Record<string, string>>
+  coach: ChatUpdateLine | null
+  others: ChatUpdateLine | null
+}
+
+export const CHAT_UPDATE_COPY: Record<ChatUpdateKind, ChatUpdateCopy> = {
+  booking_confirmed: { scope: 'direct', title: 'Booking confirmed', actors: ['coach', 'family', 'system'], required: ['family', 'item', 'coach', 'when'],
+    coach: { text: '{family} booked {item} for {when}.' }, others: { text: '{item} with {coach} is booked for {when}.', self: 'I booked {item} with {coach} for {when}.' } },
+  booking_moved: { scope: 'direct', title: 'Lesson moved', actors: ['coach'], required: ['item', 'coach', 'from', 'to', 'day'],
+    coach: { text: 'I moved {item} from {from} to {to} on {day}.', self: 'I moved {item} from {from} to {to} on {day}.' }, others: { text: '{coach} moved {item} from {from} to {to} on {day}. Can I make it?' } },
+  booking_cancelled: { scope: 'direct', title: 'Lesson cancelled', actors: ['coach'], required: ['item', 'coach', 'when'],
+    coach: { text: 'I cancelled {item} on {when}.' }, others: { text: '{coach} cancelled {item} on {when}.' } },
+  invite: { scope: 'direct', title: 'Invite', actors: ['coach'], required: ['family', 'item', 'coach'],
+    coach: { text: 'I invited {family} to {item}.' }, others: { text: '{coach} invited me to {item}.' } },
+  payment_remind: { scope: 'direct', title: 'Payment', actors: ['coach'], required: ['family', 'item', 'coach', 'amount'],
+    coach: { text: 'I reminded {family} to pay {amount} for {item}.' }, others: { text: '{coach} reminded me to pay {amount} for {item}.' } },
+  payment_sent: { scope: 'direct', title: 'Payment', actors: ['family'], required: ['family', 'item', 'amount', 'method'],
+    coach: { text: '{family} says they sent {amount} by {method} for {item}. Did I get it?' }, others: null },
+  lesson_moved: { scope: 'group', title: 'Lesson moved', actors: ['coach'], required: ['coach', 'title', 'day', 'from', 'to'],
+    coach: { text: 'I moved {day}’s {title} from {from} to {to}.' }, others: { text: '{coach} moved {day}’s {title} from {from} to {to}.' } },
+  court_changed: { scope: 'group', title: 'Court changed', actors: ['coach'], required: ['coach', 'title', 'day', 'court', 'place'],
+    coach: { text: 'I moved {day}’s {title} to {court} at {place}.' }, others: { text: '{coach} moved {day}’s {title} to {court} at {place}.' } },
+  lesson_cancelled: { scope: 'group', title: 'Lesson cancelled', actors: ['coach'], required: ['coach', 'title', 'day'],
+    coach: { text: 'I cancelled {day}’s {title}.' }, others: { text: '{coach} cancelled {day}’s {title}.' } },
+  camp_day_cancelled: { scope: 'group', title: 'Camp cancelled', actors: ['coach'], required: ['coach', 'title', 'day'],
+    coach: { text: 'I cancelled {day}’s {title}.' }, others: { text: '{coach} cancelled {day}’s {title}.' } },
+  camp_day_plan: { scope: 'group', title: 'Day plan', actors: ['coach'], required: ['coach', 'title', 'day'],
+    coach: { text: 'I posted {day}’s plan.' }, others: { text: '{coach} posted {day}’s plan.' } },
+}
+
+export const CHAT_UPDATE_GROUP_FORBIDDEN = ['kid', 'family', 'amount', 'method', 'item'] as const
+
 export const MESSAGE_COPY = {
   removedStudent: 'You can message {coach} again once you book with them.',
   removedByCoach: '{name} isn’t on your client list anymore.',
@@ -634,6 +687,16 @@ export const ME_COPY = {
   account: 'Account',
   signOut: 'Sign out',
   deleteAccount: 'Delete account',
+} as const
+
+export const SETTINGS_PAGE_COPY = {
+  title: 'Settings',
+  account: 'Account',
+  profile: 'Profile',
+  password: 'Password & security',
+  general: 'General',
+  terms: 'Terms',
+  privacy: 'Privacy',
 } as const
 
 export const ME_TABS_COPY = {
@@ -1407,6 +1470,7 @@ export const ERROR_REASONS: Record<string, string> = {
   qr_wrong_kind: 'This QR code is for the other app.',
   method_in_use: 'Something you offer still takes this. Remove it there first.',
   method_required: 'Choose how you’ll pay.',
+  ledger_month_too_large: 'That month has too many payments to show at once. Try again later.',
   method_not_accepted: 'That way of paying isn’t offered here.',
   no_payment_method: 'Choose at least one way to get paid.',
   method_not_set_up: 'Set this up in How you get paid first.',
@@ -1650,6 +1714,8 @@ export const HOURS_COPY = {
   untilAfterStart: 'Repeat until has to be after the first day.',
   gap: 'Time between lessons',
   blockTitle: 'Blocked',
+  busy: 'Busy',
+  exceptionsAttached: 'These hours have saved one-time changes. Change those first.',
   weekly: 'Every week',
   blockThis: 'Block this time',
 } as const
@@ -1660,6 +1726,7 @@ export const BOOKING_COPY = {
   howWillYouPay: 'How will you pay?',
   methodChanged: 'You’ll pay by {method}.',
   payByTitle: 'You’re booked · pay {coach} by {when}',
+  bookedWithCoach: '{child} is booked with {coach} · {when}',
   claimPendingTitle: 'Waiting for {coach} to confirm',
   amountChangedRefund: 'The amount changed before your payment went through, so we refunded it in full. {amount} is still to pay.',
   sharedOne: 'Shared with 1 other family',
@@ -1780,6 +1847,35 @@ export function windowText(hours: number): string {
 }
 
 export const cardWithFee = (cents: number, fee: number) => (fee ? `${formatMoney(cents + fee)} (${formatMoney(cents)} + ${formatMoney(fee)} card fee)` : formatMoney(cents))
+
+export const LEDGER_COPY = {
+  toPay: 'To pay',
+  waitingForPayment: 'Waiting for payment',
+  iSent: 'I paid {amount} · waiting for {person}',
+  sentWaiting: 'Sent by {method} · waiting for me',
+  received: 'Received',
+  paid: 'Paid',
+  paidByCard: 'Paid by card',
+  paidAtCourt: 'Paid at court',
+  paidBy: 'Paid by {method}',
+  refundReceived: 'Refund received',
+  refundSent: 'Refund sent',
+} as const
+
+export const GET_PAID_COPY = {
+  notSet: 'Not set',
+  qrOnly: 'QR code only',
+  payoutsConnected: 'Payouts connected',
+  payoutsNotConnected: 'Payouts not connected',
+  on: 'On',
+  off: 'Off',
+} as const
+
+export const HOW_I_GET_PAID_COPY = {
+  title: 'How I get paid',
+  none: 'No methods',
+  back: 'Money',
+} as const
 
 export const MONEY_PAGE_COPY = {
   title: 'Money',

@@ -1,0 +1,30 @@
+{
+  "data": {
+    "members": [
+      {
+        "label": "Alex Rivera",
+        "username": "alexrivera",
+        "photoUrl": null,
+        "me": true,
+        "coach": true
+      },
+      {
+        "label": "Sarah Patel",
+        "username": "sarahpatel",
+        "photoUrl": null,
+        "me": false,
+        "coach": false,
+        "players": [
+          {
+            "playerId": "ply_007d2502a365484295ef8c3812a4e41f",
+            "name": "Ava Patel"
+          }
+        ]
+      }
+    ],
+    "muted": false,
+    "showName": false,
+    "canLeave": false,
+    "leaveReason": null
+  }
+}

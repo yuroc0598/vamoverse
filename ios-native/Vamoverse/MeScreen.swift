@@ -5,81 +5,282 @@ import VamoKit
 struct MeScreen: View {
     let account: Account
     @Environment(SessionStore.self) private var session
+    @State private var store = MeSnapshotStore()
 
     struct Data: Sendable {
         let page: MePage
         let details: AccountDetails
+
+        func replacing(findVisibility: FindVisibility) -> Data { Data(page: page, details: details.replacing(findVisibility: findVisibility)) }
     }
 
     var body: some View {
         Loaded(load: { () async throws(APIError) in
-            let api = session.api
-            async let page = attempt { () async throws(APIError) in try await api.run(.meGet) }
-            async let details = attempt { () async throws(APIError) in try await api.run(.accountGet) }
-            return Data(page: try await page.get(), details: try await details.get())
-        }) { data, reload in
-            MeContent(account: session.account ?? account, data: data, reload: reload)
+            try await store.load(session)
+        }) { _, reload in
+            MeContent(account: session.account ?? account, store: store, reload: reload)
         }
         .navigationTitle("Me")
+    }
+
+    @MainActor
+    static func load(_ session: SessionStore) async throws(APIError) -> Data {
+        let api = session.api
+        async let page = attempt { () async throws(APIError) in try await api.run(.meGet) }
+        async let details = attempt { () async throws(APIError) in try await api.run(.accountGet) }
+        return Data(page: try await page.get(), details: try await details.get())
+    }
+}
+
+@MainActor
+func meScope(_ session: SessionStore) -> String? {
+    session.account.map { MeScope.key(userId: $0.userId, generation: session.signInGeneration) }
+}
+
+@MainActor @Observable
+final class MeSnapshotStore {
+    private(set) var held = HeldSnapshot<MeScreen.Data>()
+
+    func visible(for viewer: String?) -> MeScreen.Data? { held.visible(for: viewer) }
+
+    func load(_ session: SessionStore) async throws(APIError) -> MeScreen.Data {
+        let viewer = meScope(session)
+        let ticket = held.begin(for: viewer)
+        let fresh: MeScreen.Data
+        do throws(APIError) { fresh = try await MeScreen.load(session) } catch {
+            guard !Task.isCancelled, held.owns(ticket, startedFor: viewer, current: meScope(session)) else { throw .superseded }
+            throw error
+        }
+        guard let shown = held.complete(ticket, with: fresh, startedFor: viewer, current: meScope(session), alive: !Task.isCancelled) else { throw .superseded }
+        return shown
+    }
+
+    func refresh(_ session: SessionStore) async {
+        _ = try? await load(session)
+    }
+
+    func confirmFindVisibility(_ value: FindVisibility, viewer: String?) {
+        held.writeThrough(for: viewer) { $0 = $0.replacing(findVisibility: value) }
     }
 }
 
 private struct MeContent: View {
     let account: Account
+    let store: MeSnapshotStore
+    let reload: @MainActor () async -> Void
+    @Environment(SessionStore.self) private var session
+
+    var body: some View {
+        if let data = store.visible(for: meScope(session)) {
+            MeList(account: account, data: data, store: store, reload: reload)
+        } else {
+            Color.clear
+        }
+    }
+}
+
+private struct MeList: View {
+    let account: Account
     let data: MeScreen.Data
+    let store: MeSnapshotStore
     let reload: @MainActor () async -> Void
     @Environment(SessionStore.self) private var session
     @State private var editingName = false
+    @State private var showingShare = false
 
-    private var profileRow: MePage.Row? { data.page.groups.first { $0.key == "you" }?.rows.first { $0.key == "profile" } }
+    private var layout: MeLayout { MeLayout(data.page) }
+    private var profileRow: MePage.Row? { layout.profile }
 
     var body: some View {
         List {
-            Section {
-                HStack(spacing: 14) {
-                    PhotoButton(playerId: nil, name: data.details.displayName, photoUrl: data.details.photoUrl, size: 64, saved: reload)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Button { editingName = true } label: {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(data.details.displayName).font(.title3.weight(.semibold)).foregroundStyle(.primary)
-                                Text("@\(data.details.username)").font(.subheadline).foregroundStyle(.secondary)
-                            }
-                            .frame(minHeight: 44, alignment: .leading)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityElement(children: .combine)
-                        .accessibilityHint("Edit name and username")
-                        .accessibilityIdentifier("me.name")
-                        if let profileRow, let detail = profileRow.detail, let path = profileRow.path {
-                            NavigationLink(value: AppLink.parse(path)) {
-                                Text(detail).font(.subheadline).foregroundStyle(Color.accentColor).tapTarget()
-                            }
-                            .accessibilityIdentifier("me.profile")
-                        }
-                    }
-                }
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier("me.header")
-            }
-            ForEach(data.page.groups) { group in
-                let rows = group.rows.filter { $0.key != "profile" }
-                if !rows.isEmpty || group.key == "settings" {
-                    Section(group.title) {
-                        if group.key == "settings" { FindVisibilityRow(current: data.details.findVisibility) }
-                        ForEach(rows) { row in MeRow(row: row, kidPhoto: row.key.hasPrefix("kid:") ? row.photoUrl ?? "" : nil) }
-                    }
+            Section { header }
+            ForEach(layout.blocks) { block in
+                sectioned(block.heading) {
+                    ForEach(block.rows) { row in MeRow(row: row, kidPhoto: row.key.hasPrefix("kid:") ? row.photoUrl ?? "" : nil) }
                 }
             }
             Section {
-                Link(destination: session.api.baseURL.appending(path: "terms")) { Text("Terms").tapTarget(alignment: .center) }
-                Link(destination: session.api.baseURL.appending(path: "privacy")) { Text("Privacy").tapTarget(alignment: .center) }
+                NavigationLink { SettingsScreen(store: store) } label: { Text("Settings").frame(minHeight: 44, alignment: .leading) }
+                    .accessibilityIdentifier("me.settings")
             }
         }
         .refreshable { await reload() }
         .sheet(isPresented: $editingName) {
             NameSheet(details: data.details) { await reload() }
         }
+        .navigationDestination(isPresented: $showingShare) {
+            if let share = layout.share { MeShareScreen(share: share) }
+        }
+    }
+
+    private var header: some View {
+        HStack(spacing: 14) {
+            PhotoButton(playerId: nil, name: data.details.displayName, photoUrl: data.details.photoUrl, size: 64, saved: reload)
+            VStack(alignment: .leading, spacing: 4) {
+                Button { editingName = true } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(data.details.displayName).font(.title3.weight(.semibold)).foregroundStyle(.primary)
+                        Text("@\(data.details.username)").font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    .frame(minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .combine)
+                .accessibilityHint("Edit name and username")
+                .accessibilityIdentifier("me.name")
+                if let profileRow, let detail = profileRow.detail, let path = profileRow.path {
+                    NavigationLink(value: AppLink.parse(path)) {
+                        Text(detail).font(.subheadline).foregroundStyle(Color.accentColor).tapTarget()
+                    }
+                    .accessibilityIdentifier("me.profile")
+                }
+            }
+            if layout.share != nil {
+                Spacer(minLength: 0)
+                Button { showingShare = true } label: {
+                    Image(systemName: "qrcode").font(.title3).frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Share my page")
+                .accessibilityIdentifier("me.share")
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("me.header")
+    }
+
+    @ViewBuilder
+    private func sectioned<Content: View>(_ heading: String?, @ViewBuilder content: () -> Content) -> some View {
+        if let heading { Section(heading) { content() } } else { Section { content() } }
+    }
+}
+
+struct MeShareScreen: View {
+    let share: MePage.Row.Share
+    @Environment(Toasts.self) private var toasts
+
+    var body: some View {
+        List {
+            Section {
+                VStack(spacing: 14) {
+                    QRCodeView(text: share.url, label: "QR code for my page").frame(width: 200, height: 200)
+                    Text(share.url).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center).textSelection(.enabled)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
+            }
+            Section {
+                Button("Copy link") {
+                    UIPasteboard.general.string = share.url
+                    toasts.success("Link copied.")
+                }
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("me.share.copy")
+                if let url = URL(string: share.url) {
+                    ShareLink(item: url, message: Text(share.text)) { Text("Share").frame(minHeight: 44, alignment: .leading) }
+                        .accessibilityIdentifier("me.share.send")
+                }
+            }
+        }
+        .navigationTitle("Share my page")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+struct SettingsScreen: View {
+    let store: MeSnapshotStore
+    @Environment(SessionStore.self) private var session
+
+    var body: some View {
+        Group {
+            if let data = store.visible(for: meScope(session)) {
+                SettingsContent(data: data, store: store, reload: { await store.refresh(session) })
+            } else {
+                Color.clear
+            }
+        }
+        .task { await store.refresh(session) }
+        .navigationTitle("Settings")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct SettingsContent: View {
+    let data: MeScreen.Data
+    let store: MeSnapshotStore
+    let reload: @MainActor () async -> Void
+
+    private var settings: SettingsLayout { MeLayout(data.page).settings }
+
+    var body: some View {
+        List {
+            if !settings.top.isEmpty {
+                Section { ForEach(settings.top) { row in MeRow(row: row) } }
+            }
+            if !settings.account.isEmpty {
+                Section("Account") { ForEach(settings.account) { entry in SettingsLink(entry: entry) } }
+            }
+            Section("General") {
+                ForEach(Array(settings.general.enumerated()), id: \.offset) { _, item in
+                    switch item {
+                    case .link(let entry): SettingsLink(entry: entry)
+                    case .visibility: FindVisibilityRow(current: data.details.findVisibility) { value, savedFor in store.confirmFindVisibility(value, viewer: savedFor) }
+                    }
+                }
+            }
+            Section("Help") {
+                NavigationLink { HelpScreen() } label: { Text("Help & support").frame(minHeight: 44, alignment: .leading) }
+                    .accessibilityIdentifier("me.help")
+                NavigationLink { LegalScreen() } label: { Text("Terms & privacy").frame(minHeight: 44, alignment: .leading) }
+                    .accessibilityIdentifier("me.legal")
+            }
+            if settings.signOut != nil || settings.delete != nil {
+                Section {
+                    if let signOut = settings.signOut { MeRow(row: signOut) }
+                    if let delete = settings.delete { MeRow(row: delete) }
+                }
+            }
+        }
+        .refreshable { await reload() }
+    }
+}
+
+private struct SettingsLink: View {
+    let entry: SettingsEntry
+
+    var body: some View {
+        NavigationLink(value: AppLink.parse(entry.path)) { Text(entry.title).frame(minHeight: 44, alignment: .leading) }
+            .accessibilityIdentifier(entry.id)
+    }
+}
+
+struct HelpScreen: View {
+    var body: some View {
+        List {
+            ForEach(MeLayout.helpCenter, id: \.title) { entry in
+                Section(entry.title) { Text(entry.text).font(.subheadline) }
+            }
+        }
+        .navigationTitle("Help & support")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+struct LegalScreen: View {
+    @Environment(SessionStore.self) private var session
+
+    var body: some View {
+        List {
+            ForEach(MeLayout.legalURLs(base: session.api.baseURL), id: \.title) { entry in
+                Section(entry.title) {
+                    Link(destination: entry.url) { Text("Read \(entry.title.lowercased())").tapTarget() }
+                        .accessibilityIdentifier("legal.\(entry.title.lowercased())")
+                }
+            }
+        }
+        .navigationTitle("Terms & privacy")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -99,7 +300,7 @@ private struct MeRow: View {
             NavigationLink(value: AppLink.provider(slug: slug)) { label }
                 .accessibilityIdentifier("me.\(row.key)")
         } else if let path = row.path {
-            NavigationLink(value: AppLink.parse(path)) { label }
+            NavigationLink(value: AppLink.parse(path)) { label.foregroundStyle(row.key == "delete" ? Color.red : Color.primary) }
                 .accessibilityIdentifier("me.\(row.key)")
         } else {
             label
@@ -138,13 +339,20 @@ extension FindVisibility {
 
 private struct FindVisibilityRow: View {
     let current: FindVisibility
+    let confirmed: (FindVisibility, String?) -> Void
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
-    @State private var choice: FindVisibility?
-    @State private var saving = false
+    @State private var choice: OptimisticChoice<FindVisibility>
+    @State private var visible = true
+
+    init(current: FindVisibility, confirmed: @escaping (FindVisibility, String?) -> Void) {
+        self.current = current
+        self.confirmed = confirmed
+        _choice = State(initialValue: OptimisticChoice(confirmed: current))
+    }
 
     var body: some View {
-        let shown = choice ?? current
+        let shown = choice.shown
         Menu {
             ForEach(FindVisibility.allCases, id: \.self) { option in
                 Button { pick(option) } label: {
@@ -161,23 +369,37 @@ private struct FindVisibilityRow: View {
             .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
-        .disabled(saving)
+        .disabled(choice.isSaving)
         .accessibilityLabel("Who can find me")
         .accessibilityValue(shown.label)
         .accessibilityIdentifier("me.findVisibility")
+        .onChange(of: current) { _, value in choice.sync(value) }
+        .onAppear { visible = true }
+        .onDisappear { visible = false }
     }
 
     private func pick(_ value: FindVisibility) {
-        guard value != (choice ?? current), !saving else { return }
-        let before = choice
-        choice = value
-        saving = true
+        let viewer = meScope(session)
+        guard let token = choice.begin(value) else { return }
         Task {
-            defer { saving = false }
-            if await perform(session, toasts, refresh: false, { () async throws(APIError) in try await session.api.run(.accountPatch, AccountPatchInput(findVisibility: value)) }) != nil {
-                toasts.success(value.savedText)
-            } else {
-                choice = before
+            guard SaveEffects.maySend(startedFor: viewer, current: meScope(session)) else {
+                choice.discard(token)
+                return
+            }
+            var failure: APIError?
+            do throws(APIError) { _ = try await session.api.run(.accountPatch, AccountPatchInput(findVisibility: value)) } catch { failure = error }
+            let current = meScope(session)
+            guard SaveEffects.mayComplete(startedFor: viewer, current: current) else {
+                choice.discard(token)
+                return
+            }
+            if let failure {
+                choice.finish(token, success: false)
+                if SaveEffects.mayHandle(startedFor: viewer, current: current, visible: visible) { session.handle(failure) }
+                if SaveEffects.mayToast(startedFor: viewer, current: current, visible: visible) { toasts.error(failure) }
+            } else if let done = choice.finish(token, success: true) {
+                confirmed(done, viewer)
+                if SaveEffects.mayToast(startedFor: viewer, current: current, visible: visible) { toasts.success(done.savedText) }
             }
         }
     }
@@ -329,6 +551,7 @@ struct PhotoButton: View {
         }
         let input = PhotoSetInput(playerId: playerId, image: "data:image/jpeg;base64,\(base64)")
         if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.photosSet, input) }) != nil {
+            PhotoCache.shared.clear()
             toasts.success(mine ? "Photo saved." : "Saved. Only \(first)’s coaches see it.")
             await saved()
         }
@@ -338,10 +561,16 @@ struct PhotoButton: View {
         busy = true
         defer { busy = false }
         if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.photosRemove, PhotoRemoveInput(playerId: playerId)) }) != nil {
+            PhotoCache.shared.clear()
             toasts.success("Photo removed.")
             await saved()
         }
     }
+}
+
+private struct AvatarKey: Hashable {
+    let url: URL?
+    let epoch: Int
 }
 
 struct Avatar: View {
@@ -354,13 +583,13 @@ struct Avatar: View {
         name.split(separator: " ").prefix(2).compactMap(\.first).map(String.init).joined().uppercased()
     }
 
-    @State private var loaded: (url: URL, image: UIImage)?
+    @State private var loaded: EpochTagged<(url: URL, image: UIImage)>?
 
     private var url: URL? { photoUrl.flatMap { URL(string: $0, relativeTo: session.api.baseURL)?.absoluteURL } }
 
     var body: some View {
         Group {
-            if let url, let image = loaded?.url == url ? loaded?.image : PhotoCache.shared.image(for: url) {
+            if let url, let image = shown(for: url) {
                 Image(uiImage: image).resizable().scaledToFill()
             } else {
                 placeholder
@@ -369,10 +598,17 @@ struct Avatar: View {
         .frame(width: size, height: size)
         .clipShape(Circle())
         .accessibilityHidden(true)
-        .task(id: url) {
-            guard let url else { loaded = nil; return }
-            if let image = await PhotoCache.shared.load(url) { loaded = (url, image) }
+        .task(id: AvatarKey(url: url, epoch: PhotoCache.shared.epoch)) {
+            loaded = nil
+            guard let url else { return }
+            let epoch = PhotoCache.shared.epoch
+            if let image = await PhotoCache.shared.load(url) { loaded = EpochTagged((url, image), epoch: epoch) }
         }
+    }
+
+    private func shown(for url: URL) -> UIImage? {
+        if let current = loaded?.visible(at: PhotoCache.shared.epoch), current.url == url { return current.image }
+        return PhotoCache.shared.image(for: url)
     }
 
     private var placeholder: some View {
@@ -383,25 +619,38 @@ struct Avatar: View {
     }
 }
 
-@MainActor
+@MainActor @Observable
 final class PhotoCache {
     static let shared = PhotoCache()
-    private let images = NSCache<NSURL, UIImage>()
+    private(set) var epoch = 0
+    @ObservationIgnored private let images = NSCache<NSURL, UIImage>()
+    @ObservationIgnored private let source = PhotoTokenSource()
+    @ObservationIgnored private let vault: PhotoVault
+
+    private init() {
+        let source = source
+        vault = PhotoVault { PhotoStore(origin: AppConfig.baseURL, token: { await source.current() }) }
+    }
+
+    func configure(token: @escaping @Sendable () async -> String?) {
+        source.set(token)
+        clear()
+    }
 
     func image(for url: URL) -> UIImage? { images.object(forKey: url as NSURL) }
 
     func load(_ url: URL) async -> UIImage? {
         if let image = image(for: url) { return image }
-        for attempt in 0..<3 {
-            if attempt > 0 { try? await Task.sleep(for: .milliseconds(400 * attempt)) }
-            guard !Task.isCancelled else { return nil }
-            if let (data, response) = try? await URLSession.shared.data(from: url),
-               (response as? HTTPURLResponse)?.statusCode == 200, let image = UIImage(data: data) {
-                images.setObject(image, forKey: url as NSURL)
-                return image
-            }
-        }
-        return nil
+        let lease = vault.lease()
+        guard let data = await lease.store.data(for: url), vault.isCurrent(lease), let image = UIImage(data: data) else { return nil }
+        images.setObject(image, forKey: url as NSURL)
+        return image
+    }
+
+    func clear() {
+        vault.rotate()
+        images.removeAllObjects()
+        epoch += 1
     }
 }
 

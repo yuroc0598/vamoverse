@@ -236,7 +236,7 @@ struct ToPaySections: View {
     static func billLine(_ item: ToPay.Item) -> String {
         let fee = item.feeKind == "no_show" ? Labels.shared.paymentPurpose("no_show_fee") : item.feeKind == "late_cancel" ? Labels.shared.paymentPurpose("late_cancel_fee") : nil
         let failed = item.cardFailed == true ? Labels.shared.markPaidCopy("cardFailed", fallback: "Card didn’t go through") : nil
-        return [fee, failed, item.note, item.dueText ?? item.whenText, item.howText].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+        return ToPayLine.text(fee: fee, failed: failed, note: item.note, whenText: item.whenText, dueText: item.dueText, howText: item.howText)
     }
 }
 

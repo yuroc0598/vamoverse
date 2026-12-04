@@ -31,7 +31,7 @@ import { getOrder, MAX_ORDER_PLAYERS } from '../payments/orders'
 import { newId } from '../../ids'
 import { confirmedManyText, payingText, spanText } from './series-span'
 import { seriesBookingIds, suggestedMethod } from './invite-texts'
-import { closeCheckouts } from '../payments/core'
+import { closeCheckouts, expireCheckouts } from '../payments/core'
 import { checkEligibility } from './eligibility'
 import { bookingAccess, getBookingDetail, listMyBookings, listRoster } from './queries'
 import { bookFamily } from './family'
@@ -134,9 +134,10 @@ export const bookingCommands = {
       const waitlist = await Promise.all([...new Set(input.waitlistPlayerIds ?? [])].map((id) => requireManagedPlayer(db, actor, id)))
       const request = await Promise.all([...new Set(input.requestPlayerIds ?? [])].map((id) => requireManagedPlayer(db, actor, id)))
       ;[...players, ...waitlist, ...request].forEach(requireLevel)
-      const providerId = (await requireSession(db, input.sessionId)).providerId
+      const target = await requireSession(db, input.sessionId)
+      const providerId = target.providerId
       await requireNotBlocked(db, providerId, actor.userId)
-      await requireCanTakeBookings(db, providerId)
+      await requireCanTakeBookings(db, providerId, target.priceCents)
       if (players.length > 1 || waitlist.length || request.length || input.repeat) {
         return bookFamily(db, actor, {
           sessionId: input.sessionId, players, waitlist, request, method: input.method ?? null, useCredit: input.useCredit,
@@ -159,7 +160,7 @@ export const bookingCommands = {
   }),
 
   'bookings.mine': command({
-    summary: 'Your bookings (and your juniors’): upcoming or past.',
+    summary: 'Your bookings (and your juniors’): upcoming or past. Each row carries orderStatus: your own payer-side status, the same value bookings.get returns for that booking (null does not mean nothing is owed; see bookings.get). canShowPayerCardStatus is true only when you booked it or you are the player’s current guardian; it is permission to show payment wording on that row, not proof that you paid or that it is settled, and it stays false on rows you only appear in as the player.',
     access: 'user',
     mutates: false,
     input: z.object({ scope: z.enum(['upcoming', 'past']).default('upcoming') }),
@@ -167,7 +168,7 @@ export const bookingCommands = {
   }),
 
   'bookings.get': command({
-    summary: 'Get one booking with its session, payment state, and what cancelling would cost.',
+    summary: 'Get one booking with its session, payment state, and what cancelling would cost. orderStatus is the status of a pending payment for the eligible payer (the booker or the player’s guardian) or the provider, or null. It carries ref (the order id when scope is order, otherwise the booking or registration id), scope (order, booking or registration), side (pay for the payer, receive for the provider), state (due, sent or failed), held (true while a card checkout is still held; the state is then due), method, amountCents, person and label. For scope order the amount is the whole order; for scope booking or registration it is that one booking or registration, which is also how a fully pay-later order (card after the lesson) is reported, one status per booking. null does not mean nothing is owed: it is also null when the order is paid, mixed or partly settled or partly claimed, for the provider of a booking before its pay window opens (a registration’s provider has no such wait), and for anyone who is not that booker, guardian or provider, such as a co-host. Use the existing payment fields for those. It never decides what can be done: Pay, I paid, held and every other action are still gated by the existing payment fields. confirmationTitle is a ready-to-show headline or null: it is set only when the signed-in viewer is the guardian of the booked child, the booking is that one child’s confirmed lesson with the plain headline, and it is not part of a series or order summary; when set, show it instead of headline.title and leave the player name out of the line under it, and when null nothing changes. It is plain text of at most 100 characters.',
     access: 'user',
     mutates: false,
     input: z.object({ bookingId: z.string(), token: tokenField }),
@@ -213,8 +214,8 @@ export const bookingCommands = {
     input: z.object({ bookingId: z.string(), token: tokenField, method: z.enum(['venmo', 'zelle', 'cash']) }),
     run: async ({ actor, db }, { bookingId, token, method }) => {
       await requirePlayerSide(db, actor, bookingId, token, 'pay')
-      await closeCheckouts(db, { bookingId })
-      const booking = await tx((t) => changeBookingMethod(t, bookingId, method))
+      const { booking, pages } = await tx((t) => changeBookingMethod(t, bookingId, method))
+      await expireCheckouts(pages)
       return { booking, message: BOOKING_COPY.methodChanged.replace('{method}', PAY_METHOD_LABELS[method]) }
     },
   }),
@@ -263,7 +264,11 @@ export const bookingCommands = {
       const booking = await requirePlayerSide(db, actor, bookingId, token, 'accept')
       if (booking.playerId) requireLevel((await getPlayer(db, booking.playerId))!)
       await requireNotBlocked(db, booking.providerId, booking.bookedByUserId)
-      await requireCanTakeBookings(db, booking.providerId)
+      const seriesPrice = allInSeries
+        ? (await db.query<{ top: number }>(`SELECT COALESCE(max(b.price_cents), 0)::int AS top FROM bookings b JOIN sessions s ON s.id = b.session_id
+            WHERE b.offering_id = $1 AND b.player_id IS NOT DISTINCT FROM $2 AND b.status = 'invited' AND s.status = 'scheduled' AND s.starts_at > now()`, [booking.offeringId, booking.playerId]))[0].top
+        : 0
+      await requireCanTakeBookings(db, booking.providerId, Math.max(booking.priceCents, seriesPrice))
       const series = allInSeries
       const { confirmed, firstCheckout, doneIds } = await tx(async (t) => {
         await t.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [booking.providerId])

@@ -1,0 +1,82 @@
+{
+  "data": {
+    "thread": {
+      "id": "cnv_a379a3040c264a0485417287bebc7312",
+      "kind": "direct",
+      "mode": null,
+      "muted": false,
+      "blocked": true,
+      "coach": true,
+      "past": false,
+      "title": "Maya Chen",
+      "username": "mayachen",
+      "subtitle": null,
+      "cantSend": "You can’t message Maya Chen.",
+      "replyPrivately": null,
+      "people": [
+        {
+          "playerId": "ply_147a19ec2b6c450c8a0eec7f14e01bb4",
+          "name": "Maya Chen"
+        }
+      ],
+      "bookThemIn": null,
+      "canBlock": true,
+      "iBlocked": false
+    },
+    "messages": [
+      {
+        "id": "msg_bb0b1f520def4d42bf16ffc4e9040743",
+        "kind": "system",
+        "body": "Maya joined through Alex’s link",
+        "createdAt": "2026-12-03T14:42:45.358Z",
+        "mine": false,
+        "fromCoach": false,
+        "senderName": "",
+        "senderUsername": null,
+        "senderPhotoUrl": null,
+        "system": {
+          "kind": "joined"
+        },
+        "update": null,
+        "senderShownAs": null,
+        "senderProfile": null
+      },
+      {
+        "id": "msg_2eb62b3b4dcd426897f5fb03ef087364",
+        "kind": "text",
+        "body": "Hi Alex! Could we work on my second serve at the clinic this week?",
+        "createdAt": "2026-12-03T14:42:45.557Z",
+        "mine": false,
+        "fromCoach": false,
+        "senderName": "Maya Chen",
+        "senderUsername": "mayachen",
+        "senderPhotoUrl": null,
+        "system": null,
+        "update": null,
+        "senderShownAs": "real",
+        "senderProfile": {
+          "type": "person",
+          "playerId": "ply_147a19ec2b6c450c8a0eec7f14e01bb4"
+        }
+      },
+      {
+        "id": "msg_cc9a5a78a7704c928faf6691d090e711",
+        "kind": "text",
+        "body": "Absolutely. Bring a basket of balls and we’ll start with the toss.",
+        "createdAt": "2026-12-03T14:42:45.564Z",
+        "mine": true,
+        "fromCoach": true,
+        "senderName": "Alex Rivera",
+        "senderUsername": "alexrivera",
+        "senderPhotoUrl": null,
+        "system": null,
+        "update": null,
+        "senderShownAs": "real",
+        "senderProfile": {
+          "type": "provider",
+          "slug": "alex-rivera"
+        }
+      }
+    ]
+  }
+}

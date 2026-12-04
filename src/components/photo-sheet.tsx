@@ -21,7 +21,7 @@ function readAsDataUrl(file: File): Promise<string> {
   })
 }
 
-export function PhotoButton({ name, photoUrl, playerId, size = 64 }: { name: string; photoUrl: string | null; playerId?: string; size?: number }) {
+export function PhotoButton({ name, photoUrl, playerId, size = 64, shape = 'round' }: { name: string; photoUrl: string | null; playerId?: string; size?: number; shape?: 'round' | 'square' }) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [pending, setPending] = useState(false)
@@ -69,8 +69,8 @@ export function PhotoButton({ name, photoUrl, playerId, size = 64 }: { name: str
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} aria-label={title} data-log={playerId ? 'family.photo' : 'me.photo'}
-        className="relative shrink-0 rounded-full" style={{ width: size, height: size }}>
-        <Avatar name={name} photoUrl={photoUrl} size={size} />
+        className={shape === 'square' ? 'relative shrink-0' : 'relative shrink-0 rounded-full'} style={{ width: size, height: size }}>
+        <Avatar name={name} photoUrl={photoUrl} size={size} shape={shape} />
         <span className="absolute -bottom-0.5 -right-0.5 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-gray-900 text-white" aria-hidden>
           <Camera className="h-3 w-3" />
         </span>

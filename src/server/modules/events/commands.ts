@@ -5,6 +5,7 @@ import { closeCheckouts } from '../payments/core'
 import { z } from 'zod'
 import { PAY_METHODS, SENT_METHODS } from '@/lib/pay-methods'
 import { getPayHow } from '../payments/payhow'
+import { payerStatuses } from '../payments/order-status'
 import { command } from '../../commands/define'
 import { appUrl } from '../../config'
 import { dryRun, maybeOne, tx, type Db } from '../../db'
@@ -23,7 +24,7 @@ import type { Actor } from '../users/accounts'
 import { listFamily } from '../users/players'
 import {
   audienceBlocker, createBlocker, createEvent, eventInput, eventUpdateInput, MAX_DIVISION_CAPACITY, MAX_EVENT_CAPACITY, MAX_OPTIONS,
-  getEventRow, requireEventRow, updateEvent, type EventRow,
+  getEventRow, refuseUnfinishedPricing, requireEventRow, updateEvent, type EventRow,
 } from './events'
 import { registrationBalanceUrl, registrationCheckoutUrl, registrationOrderBalanceUrl, registrationOrderCheckoutUrl } from './checkout'
 import { MAX_ORDER_PLAYERS, orderSummary } from '../payments/orders'
@@ -185,6 +186,7 @@ export const eventCommands = {
     input: eventId,
     run: async ({ actor, db }, { eventId: id }) => {
       const { access } = await requireRole(db, actor, id, 'creator', 'canPublish')
+      refuseUnfinishedPricing((await requireEventRow(db, id)))
       const future = await maybeOne(db, `SELECT 1 FROM event_days WHERE event_id = $1 AND status = 'scheduled' AND starts_at > now()`, [id])
       if (!future) throw fail.badRequest('Add a day in the future before publishing.', { reason: 'schedule_empty' })
       await db.query(`UPDATE events SET status = 'published', published_at = now(), updated_at = now() WHERE id = $1 AND status = 'draft'`, [id])
@@ -362,12 +364,13 @@ export const eventCommands = {
   }),
 
   'events.mine': command({
-    summary: 'Your sign-ups for camps and matches (and your juniors’), upcoming or past, with the next match once a draw is published.',
+    summary: 'Your sign-ups for camps and matches (and your juniors’), upcoming or past, with the next match once a draw is published. Each row carries orderStatus: your own payer-side status, the same value events.registration returns for that sign-up (null does not mean nothing is owed; see events.registration).',
     access: 'user',
     mutates: false,
     input: z.object({ scope: z.enum(['upcoming', 'past']).default('upcoming') }),
     run: async ({ actor, db }, { scope }) => {
       const rows = await myRegistrations(db, actor, scope)
+      const payerStatus = await payerStatuses(db, actor.userId, { registrationIds: rows.map((r) => r.id) })
       const out = []
       for (const r of rows) {
         const event = (await getEventRow(db, r.eventId))!
@@ -376,14 +379,14 @@ export const eventCommands = {
         const days = (await listDays(db, r.eventId)).filter((d) => reg.dayIds.includes(d.id))
         const live = days.filter((d) => d.status === 'scheduled').map((d) => d.date)
         const statusText = r.status === 'confirmed' ? MINE_COPY.signedUp : REGISTRATION_STATUS_LABELS[r.status] ?? r.status
-        out.push({ ...r, event: await toEventCard(db, event), days, nextMatch, groupLine: [r.optionLabel, live.length ? optionDaysText(live, r.optionLabel) : null].filter(Boolean).join(' · '), statusText })
+        out.push({ ...r, event: await toEventCard(db, event), days, nextMatch, groupLine: [r.optionLabel, live.length ? optionDaysText(live, r.optionLabel) : null].filter(Boolean).join(' · '), statusText, orderStatus: payerStatus({ kind: 'registration', id: r.id }) })
       }
       return out
     },
   }),
 
   'events.registration': command({
-    summary: 'One sign-up: the event, the days it covers, payment, what cancelling would cost.',
+    summary: 'One sign-up: the event, the days it covers, payment, what cancelling would cost. orderStatus is the status of a pending payment for the eligible payer (the booker or the player’s guardian) or the provider, or null. It carries ref (the order id when scope is order, otherwise the booking or registration id), scope (order, booking or registration), side (pay for the payer, receive for the provider), state (due, sent or failed), held (true while a card checkout is still held; the state is then due), method, amountCents, person and label. For scope order the amount is the whole order; for scope booking or registration it is that one booking or registration, which is also how a fully pay-later order (card after the lesson) is reported, one status per booking. null does not mean nothing is owed: it is also null when the order is paid, mixed or partly settled or partly claimed, for the provider of a booking before its pay window opens (a registration’s provider has no such wait), and for anyone who is not that booker, guardian or provider, such as a co-host. Use the existing payment fields for those. It never decides what can be done: Pay, I paid, held and every other action are still gated by the existing payment fields.',
     access: 'user',
     mutates: false,
     input: z.object({ registrationId: z.string(), token: z.string().max(64).nullish() }),

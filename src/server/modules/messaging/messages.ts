@@ -6,9 +6,10 @@ import type { Actor } from '../users/accounts'
 import { eitherBlocked, isBlocked, requireNotBlocked } from '../clients/blocks'
 import { canSee } from '../discovery/players'
 import { isConnected, notConnected } from '../connections/connections'
-import { CONNECT_COPY, MESSAGE_COPY } from '@/lib/format'
+import { CONNECT_COPY, MESSAGE_COPY, type ChatUpdateKind } from '@/lib/format'
 import { assignAliases } from './aliases'
 import { groupSubtitles } from './subtitles'
+import { UPDATE_VISIBLE_SQL } from './visibility'
 
 type ThreadKind = 'direct' | 'offering' | 'event' | 'group' | 'pair'
 const oneToOne = (kind: ThreadKind) => kind === 'direct' || kind === 'pair'
@@ -31,9 +32,11 @@ export interface Thread {
   swipeLeft: 'delete' | 'mute' | 'unmute'
 }
 
-export interface Message { id: string; kind: 'text' | 'system'; body: string; createdAt: Date; mine: boolean; fromCoach: boolean; senderName: string; senderUsername: string | null; senderPhotoUrl: string | null; system: { kind: 'booked' | 'joined' } | null }
+export interface Message { id: string; kind: 'text' | 'system'; body: string; createdAt: Date; mine: boolean; fromCoach: boolean; senderName: string; senderUsername: string | null; senderPhotoUrl: string | null; system: { kind: 'booked' | 'joined' } | null; update: { kind: ChatUpdateKind; title: string; action: null } | null; senderShownAs: ShownAs | null; senderProfile: ProfileTarget | null }
 
 interface Person { playerId: string; name: string }
+
+export interface ThreadPeer { label: string; photoUrl: string | null; shownAs: 'real'; profile: ProfileTarget | null }
 
 export interface ThreadView {
   id: string
@@ -52,6 +55,7 @@ export interface ThreadView {
   bookThemIn: { players: Person[] } | null
   canBlock: boolean
   iBlocked: boolean
+  peer: ThreadPeer | null
 }
 
 export interface Convo {
@@ -81,26 +85,27 @@ const PAST_SQL = `CASE c.kind
     WHEN 'event' THEN (SELECT e.status IN ('cancelled', 'completed') OR COALESCE((SELECT max(d.ends_at) FROM event_days d WHERE d.event_id = e.id) < now(), false) FROM events e WHERE e.id = c.event_id)
     ELSE false END`
 const SHOWN_SQL = `(cm.hidden_at IS NULL OR (c.kind NOT IN ('direct', 'pair') AND NOT ${PAST_SQL})
-  OR EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = c.id AND m.created_at > cm.hidden_at))`
+  OR EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = c.id AND m.created_at > cm.hidden_at AND ${UPDATE_VISIBLE_SQL('m', 'cm.user_id', 'c', 'pr')}))`
 const HOST_SQL = (user: string) => `(${user} = pr.user_id OR (c.kind = 'event' AND EXISTS (SELECT 1 FROM event_hosts h WHERE h.event_id = c.event_id AND h.user_id = ${user} AND h.status = 'accepted')))`
 
-function qualifyingSql(kind: ThreadKind): string | null {
+function qualifyingSql(kind: ThreadKind, childSourcesOnly = false): string | null {
   if (kind === 'offering') {
     return `SELECT b.booked_by_user_id AS u, max(b.created_at) AS since FROM conversations c
-      JOIN bookings b ON b.offering_id = c.offering_id JOIN sessions s ON s.id = b.session_id
-      WHERE c.id = $1 AND ${IN_GROUP} AND (${ACTIVE('b.player_id', 'c.provider_id')} OR ${UPCOMING_BOOKING}) GROUP BY 1`
+      JOIN bookings b ON b.offering_id = c.offering_id JOIN sessions s ON s.id = b.session_id${childSourcesOnly ? ' JOIN players cp ON cp.id = b.player_id' : ''}
+      WHERE c.id = $1 AND ${IN_GROUP} AND (${ACTIVE('b.player_id', 'c.provider_id')} OR ${UPCOMING_BOOKING})${childSourcesOnly ? ' AND cp.guardian_user_id = b.booked_by_user_id' : ''} GROUP BY 1`
   }
   if (kind === 'event') {
-    return `SELECT h.user_id AS u, '-infinity'::timestamptz AS since FROM conversations c JOIN event_hosts h ON h.event_id = c.event_id
+    const hosts = childSourcesOnly ? '' : `SELECT h.user_id AS u, '-infinity'::timestamptz AS since FROM conversations c JOIN event_hosts h ON h.event_id = c.event_id
       WHERE c.id = $1 AND h.status = 'accepted' AND h.user_id IS NOT NULL
       UNION ALL
-      SELECT r.booked_by_user_id, max(r.created_at) FROM conversations c JOIN event_registrations r ON r.event_id = c.event_id JOIN events e ON e.id = r.event_id
-      WHERE c.id = $1 AND ${OPEN_REG} AND (${ACTIVE('r.player_id', 'e.creator_provider_id')} OR ${UPCOMING_REG} OR e.status = 'cancelled') GROUP BY 1`
+      `
+    return `${hosts}SELECT r.booked_by_user_id${childSourcesOnly ? ' AS u' : ''}, max(r.created_at)${childSourcesOnly ? ' AS since' : ''} FROM conversations c JOIN event_registrations r ON r.event_id = c.event_id JOIN events e ON e.id = r.event_id${childSourcesOnly ? ' JOIN players cp ON cp.id = r.player_id' : ''}
+      WHERE c.id = $1 AND ${OPEN_REG} AND (${ACTIVE('r.player_id', 'e.creator_provider_id')} OR ${UPCOMING_REG} OR e.status = 'cancelled')${childSourcesOnly ? ' AND cp.guardian_user_id = r.booked_by_user_id' : ''} GROUP BY 1`
   }
   if (kind === 'group') {
     return `SELECT COALESCE(p.user_id, p.guardian_user_id) AS u, max(gm.added_at) AS since FROM conversations c
       JOIN student_group_members gm ON gm.group_id = c.group_id JOIN players p ON p.id = gm.player_id
-      WHERE c.id = $1 AND (${ACTIVE('p.id', 'c.provider_id')} OR EXISTS (SELECT 1 FROM bookings b JOIN sessions s ON s.id = b.session_id
+      WHERE c.id = $1${childSourcesOnly ? ' AND p.guardian_user_id IS NOT NULL' : ''} AND (${ACTIVE('p.id', 'c.provider_id')} OR EXISTS (SELECT 1 FROM bookings b JOIN sessions s ON s.id = b.session_id
         WHERE b.player_id = p.id AND b.provider_id = c.provider_id AND ${UPCOMING_BOOKING})) GROUP BY 1`
   }
   return null
@@ -251,20 +256,21 @@ export async function listThreads(db: Db, actor: Actor): Promise<Thread[]> {
   for (const t of synced) await syncMembers(db, t.id, t.kind)
   const rows = await db.query<Omit<Thread, 'title' | 'username' | 'photoUrl' | 'subtitle' | 'swipeLeft'> & { title: string; providerUserId: string | null; coachName: string | null; directName: string | null; otherName: string | null;
     coachUsername: string | null; directUsername: string | null; otherUsername: string | null; coachPhoto: string | null; directPhoto: string | null; otherPhoto: string | null }>(
-    `SELECT c.id, c.kind, c.provider_id AS "providerId", c.title, c.mode, c.last_message_at AS "lastMessageAt",
+    `SELECT c.id, c.kind, c.provider_id AS "providerId", c.title, c.mode,
+       GREATEST(c.last_message_at, (SELECT max(m.created_at) FROM messages m WHERE m.conversation_id = c.id AND m.kind = 'update' AND ${UPDATE_VISIBLE_SQL('m', 'cm.user_id', 'c', 'pr')})) AS "lastMessageAt",
        pu.display_name AS "coachName", du.display_name AS "directName", pr.user_id AS "providerUserId", ou.display_name AS "otherName",
        pu.username AS "coachUsername", du.username AS "directUsername", ou.username AS "otherUsername",
        pu.avatar_url AS "coachPhoto", du.avatar_url AS "directPhoto", ou.avatar_url AS "otherPhoto",
        cm.muted_at IS NOT NULL AS muted, ${PAST_SQL} AS past,
-       (SELECT body FROM messages m WHERE m.conversation_id = c.id ORDER BY created_at DESC LIMIT 1) AS "lastMessage",
-       GREATEST((SELECT count(*) FROM messages m WHERE m.conversation_id = c.id AND m.kind = 'text' AND m.sender_user_id <> $1
+       (SELECT CASE WHEN m.kind = 'update' THEN m.title ELSE m.body END FROM messages m WHERE m.conversation_id = c.id AND ${UPDATE_VISIBLE_SQL('m', 'cm.user_id', 'c', 'pr')} ORDER BY created_at DESC LIMIT 1) AS "lastMessage",
+       GREATEST((SELECT count(*) FROM messages m WHERE m.conversation_id = c.id AND ((m.kind = 'text' AND m.sender_user_id <> $1) OR (m.kind = 'update' AND ${UPDATE_VISIBLE_SQL('m', 'cm.user_id', 'c', 'pr')}))
           AND m.created_at > COALESCE(cm.last_read_at, 'epoch'))::int, CASE WHEN cm.marked_unread THEN 1 ELSE 0 END) AS unread
      FROM conversation_members cm JOIN conversations c ON c.id = cm.conversation_id
      LEFT JOIN providers pr ON pr.id = c.provider_id LEFT JOIN users pu ON pu.id = pr.user_id LEFT JOIN users du ON du.id = c.direct_user_id
      LEFT JOIN users ou ON c.kind = 'pair' AND ou.id = CASE WHEN c.pair_user_a = $1 THEN c.pair_user_b ELSE c.pair_user_a END
-     WHERE cm.user_id = $1 AND cm.left_at IS NULL AND (c.kind NOT IN ('direct', 'pair') OR EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = c.id))
+     WHERE cm.user_id = $1 AND cm.left_at IS NULL AND (c.kind NOT IN ('direct', 'pair') OR EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = c.id AND ${UPDATE_VISIBLE_SQL('m', 'cm.user_id', 'c', 'pr')}))
        AND ${SHOWN_SQL}
-     ORDER BY c.last_message_at DESC NULLS LAST, c.created_at DESC`, [actor.userId])
+     ORDER BY "lastMessageAt" DESC NULLS LAST, c.created_at DESC`, [actor.userId])
   const subtitles = await groupSubtitles(db, rows.map((r) => r.id))
   return rows.map(({ providerUserId, coachName, directName, otherName, coachUsername, directUsername, otherUsername, coachPhoto, directPhoto, otherPhoto, ...r }): Thread => ({
     ...r, title: r.kind === 'pair' ? otherName ?? '' : r.kind !== 'direct' ? r.title : actor.userId === providerUserId ? directName ?? r.title : coachName ?? '',
@@ -276,9 +282,11 @@ export async function listThreads(db: Db, actor: Actor): Promise<Thread[]> {
 
 export async function unreadCount(db: Db, userId: string): Promise<number> {
   return (await maybeOne<{ n: number }>(db,
-    `SELECT COALESCE(sum(GREATEST((SELECT count(*) FROM messages m WHERE m.conversation_id = cm.conversation_id AND m.kind = 'text' AND m.sender_user_id <> $1
+    `SELECT COALESCE(sum(GREATEST((SELECT count(*) FROM messages m WHERE m.conversation_id = cm.conversation_id AND ((m.kind = 'text' AND m.sender_user_id <> $1)
+         OR (m.kind = 'update' AND ${UPDATE_VISIBLE_SQL('m', 'cm.user_id', 'c', 'pr')}))
          AND m.created_at > COALESCE(cm.last_read_at, 'epoch'))::int, CASE WHEN cm.marked_unread THEN 1 ELSE 0 END)), 0)::int AS n
-     FROM conversation_members cm WHERE cm.user_id = $1 AND cm.left_at IS NULL AND cm.muted_at IS NULL`, [userId]))!.n
+     FROM conversation_members cm JOIN conversations c ON c.id = cm.conversation_id LEFT JOIN providers pr ON pr.id = c.provider_id
+     WHERE cm.user_id = $1 AND cm.left_at IS NULL AND cm.muted_at IS NULL`, [userId]))!.n
 }
 
 async function sourcePlayers(db: Db, convo: Convo, userId: string): Promise<Person[]> {
@@ -308,6 +316,32 @@ interface Shown { mine: boolean; host: boolean; showName: boolean; alias: string
 
 const visible = (viewerHost: boolean, s: Shown) => viewerHost || s.host || s.showName || s.mine
 
+export type ShownAs = 'real' | 'alias'
+export type ProfileTarget = { type: 'provider'; slug: string } | { type: 'person'; playerId: string }
+
+const shownAsOf = (viewerHost: boolean, s: Shown): ShownAs => (visible(viewerHost, s) ? 'real' : 'alias')
+
+async function profileTargets(db: Db, viewerUserId: string, subjects: { userId: string; shownAs: ShownAs }[]): Promise<Map<string, ProfileTarget | null>> {
+  const out = new Map<string, ProfileTarget | null>()
+  for (const subject of subjects) out.set(subject.userId, null)
+  const real = [...new Set(subjects.filter((x) => x.shownAs === 'real').map((x) => x.userId))]
+  if (!real.length) return out
+  const providers = await db.query<{ userId: string; slug: string }>(`SELECT p.user_id AS "userId", p.slug FROM providers p JOIN users u ON u.id = p.user_id WHERE p.user_id = ANY($1::text[]) AND u.deleted_at IS NULL`, [real])
+  const viewerProvider = await maybeOne<{ id: string }>(db, `SELECT id FROM providers WHERE user_id = $1`, [viewerUserId])
+  const people = viewerProvider
+    ? await db.query<{ userId: string; playerId: string }>(
+      `SELECT DISTINCT ON (p.user_id) p.user_id AS "userId", p.id AS "playerId" FROM players p JOIN clients c ON c.player_id = p.id
+       WHERE c.provider_id = $1 AND c.status = 'active' AND p.removed_at IS NULL AND p.guardian_user_id IS NULL AND p.user_id = ANY($2::text[])
+         AND NOT EXISTS (SELECT 1 FROM users du WHERE du.id = p.user_id AND du.deleted_at IS NOT NULL) ORDER BY p.user_id, p.id`, [viewerProvider.id, real])
+    : []
+  for (const userId of real) {
+    const provider = providers.find((x) => x.userId === userId)
+    const person = people.find((x) => x.userId === userId)
+    out.set(userId, provider ? { type: 'provider', slug: provider.slug } : person ? { type: 'person', playerId: person.playerId } : null)
+  }
+  return out
+}
+
 function memberLabel(viewerHost: boolean, s: Shown): string {
   return visible(viewerHost, s) ? s.name : s.alias ?? MESSAGE_COPY.memberNoName
 }
@@ -319,29 +353,35 @@ export async function readThread(db: Db, actor: Actor, conversationId: string): 
   const convo = await requireMember(db, actor, conversationId)
   const direct = oneToOne(convo.kind)
   const viewerHost = await isHost(db, convo, actor.userId)
-  const rows = await db.query<{ id: string; kind: 'text' | 'system'; body: string; createdAt: Date; mine: boolean; host: boolean; showName: boolean; alias: string | null; name: string | null; username: string | null; photoUrl: string | null; systemKind: 'booked' | 'joined' | null }>(
-    `SELECT * FROM (SELECT m.id, m.kind, m.body, m.created_at AS "createdAt", COALESCE(m.sender_user_id = $2, false) AS mine,
+  const rows = await db.query<{ id: string; kind: 'text' | 'system' | 'update'; body: string; senderUserId: string | null; createdAt: Date; mine: boolean; host: boolean; showName: boolean; alias: string | null; name: string | null; username: string | null; photoUrl: string | null; systemKind: 'booked' | 'joined' | null; updateKind: ChatUpdateKind | null; updateTitle: string | null }>(
+    `SELECT * FROM (SELECT m.id, m.kind, m.body, m.sender_user_id AS "senderUserId", m.created_at AS "createdAt", COALESCE(m.sender_user_id = $2, false) AS mine,
        COALESCE(${HOST_SQL('m.sender_user_id')}, false) AS host, COALESCE(sm.show_name, false) AS "showName", sm.alias, u.display_name AS name, u.username,
-       u.avatar_url AS "photoUrl", m.system_kind AS "systemKind"
+       u.avatar_url AS "photoUrl", m.system_kind AS "systemKind", m.update_kind AS "updateKind", m.title AS "updateTitle"
        FROM messages m JOIN conversations c ON c.id = m.conversation_id LEFT JOIN providers pr ON pr.id = c.provider_id
        LEFT JOIN users u ON u.id = m.sender_user_id LEFT JOIN conversation_members sm ON sm.conversation_id = m.conversation_id AND sm.user_id = m.sender_user_id
-       WHERE m.conversation_id = $1 ORDER BY m.created_at DESC LIMIT 200) recent ORDER BY "createdAt"`, [conversationId, actor.userId])
+       WHERE m.conversation_id = $1 AND ${UPDATE_VISIBLE_SQL('m', '$2', 'c', 'pr')} ORDER BY m.created_at DESC LIMIT 200) recent ORDER BY "createdAt"`, [conversationId, actor.userId])
+  const shownAsFor = (r: (typeof rows)[number]): ShownAs => (direct ? 'real' : shownAsOf(viewerHost, { ...r, name: r.name ?? '' }))
+  const targets = await profileTargets(db, actor.userId, rows.filter((r) => r.kind === 'text' && r.senderUserId).map((r) => ({ userId: r.senderUserId!, shownAs: shownAsFor(r) })))
   const messages: Message[] = rows.map((r) => {
     const shown = { ...r, name: r.name ?? '' }
     return {
-      id: r.id, kind: r.kind, body: r.body, createdAt: r.createdAt, mine: r.mine, fromCoach: r.host,
-      senderName: r.kind === 'system' ? '' : direct ? shown.name : memberLabel(viewerHost, shown),
-      senderUsername: r.kind === 'system' ? null : direct ? r.username : memberUsername(viewerHost, shown),
-      senderPhotoUrl: r.kind === 'system' ? null : direct ? r.photoUrl : memberPhoto(viewerHost, shown),
+      id: r.id, kind: r.kind === 'text' ? 'text' : 'system', body: r.body, createdAt: r.createdAt, mine: r.mine, fromCoach: r.host,
+      senderName: r.kind !== 'text' ? '' : direct ? shown.name : memberLabel(viewerHost, shown),
+      senderUsername: r.kind !== 'text' ? null : direct ? r.username : memberUsername(viewerHost, shown),
+      senderPhotoUrl: r.kind !== 'text' ? null : direct ? r.photoUrl : memberPhoto(viewerHost, shown),
       system: r.systemKind ? { kind: r.systemKind } : null,
+      update: r.kind === 'update' && r.updateKind && r.updateTitle ? { kind: r.updateKind, title: r.updateTitle, action: null } : null,
+      senderShownAs: r.kind === 'text' ? shownAsFor(r) : null,
+      senderProfile: r.kind === 'text' && r.senderUserId && shownAsFor(r) === 'real' ? targets.get(r.senderUserId) ?? null : null,
     }
   })
   await db.query(`UPDATE conversation_members SET last_read_at = now(), marked_unread = false WHERE conversation_id = $1 AND user_id = $2`, [conversationId, actor.userId])
   const extra = (await maybeOne<{ directName: string | null; past: boolean }>(db,
     `SELECT du.display_name AS "directName", ${PAST_SQL} AS past FROM conversations c LEFT JOIN users du ON du.id = c.direct_user_id WHERE c.id = $1`, [conversationId]))!
   const coach = actor.userId === convo.providerUserId
-  const other = direct ? await maybeOne<{ name: string; username: string }>(db, `SELECT display_name AS name, username FROM users WHERE id = $1`,
+  const other = direct ? await maybeOne<{ id: string; name: string; username: string; photoUrl: string | null }>(db, `SELECT id, display_name AS name, username, avatar_url AS "photoUrl" FROM users WHERE id = $1`,
     [convo.kind === 'pair' ? otherOf(convo, actor.userId) : coach ? convo.directUserId : convo.providerUserId]) : null
+  const peerProfile = other && other.id !== actor.userId ? (await profileTargets(db, actor.userId, [{ userId: other.id, shownAs: 'real' }])).get(other.id) ?? null : null
   const blocks = direct ? await blockState(db, convo, actor.userId) : null
   const blocked = Boolean(blocks && (blocks.mine || blocks.theirs))
   return {
@@ -356,6 +396,7 @@ export async function readThread(db: Db, actor: Actor, conversationId: string): 
       bookThemIn: coach && !blocked ? await bookThemIn(db, convo) : null,
       canBlock: Boolean(blocks && (coach || !blocks.theirs)),
       iBlocked: Boolean(blocks?.mine),
+      peer: other && other.id !== actor.userId ? { label: other.name, photoUrl: other.photoUrl, shownAs: 'real', profile: peerProfile } : null,
     },
     messages,
   }
@@ -394,7 +435,7 @@ export async function sendMessage(db: Db, actor: Actor, conversationId: string, 
         link, dedupeKey: `msg:${id}:${r.userId}`, ...(emailed ? { email: false as const } : {}),
       })
     }
-    return { id, kind: 'text' as const, body, createdAt: new Date(), mine: true, fromCoach: host, senderName: actor.displayName, senderUsername: actor.username, senderPhotoUrl: me.photoUrl, system: null }
+    return { id, kind: 'text' as const, body, createdAt: new Date(), mine: true, fromCoach: host, senderName: actor.displayName, senderUsername: actor.username, senderPhotoUrl: me.photoUrl, system: null, update: null, senderShownAs: 'real' as const, senderProfile: null }
   })
 }
 
@@ -509,7 +550,7 @@ export async function groupThread(db: Db, providerId: string, groupId: string): 
   return groupConvo(db, { kind: 'group', providerId, title: group.name, mode: group.juniors ? 'announcement' : 'chat', column: 'group_id', value: groupId })
 }
 
-export interface Member { label: string; username: string | null; photoUrl: string | null; me: boolean; coach: boolean; players?: Person[] }
+export interface Member { label: string; username: string | null; photoUrl: string | null; me: boolean; coach: boolean; shownAs: ShownAs; profile: ProfileTarget | null; players?: Person[] }
 
 async function leaveBlocker(db: Db, convo: Convo, userId: string): Promise<string | null> {
   if (convo.kind === 'offering') {
@@ -528,25 +569,37 @@ async function leaveBlocker(db: Db, convo: Convo, userId: string): Promise<strin
   return null
 }
 
-export async function listMembers(db: Db, actor: Actor, conversationId: string): Promise<{ members: Member[]; muted: boolean; showName: boolean; canLeave: boolean; leaveReason: string | null }> {
+async function parentNameWarning(db: Db, convo: Convo, viewerHost: boolean, userId: string): Promise<boolean> {
+  if (oneToOne(convo.kind) || viewerHost) return false
+  const sql = qualifyingSql(convo.kind, true)
+  if (!sql) return false
+  return Boolean(await maybeOne(db, `SELECT 1 FROM (${sql}) q WHERE q.u = $2 AND ${NOT_BLOCKED} LIMIT 1`, [convo.id, userId]))
+}
+
+export async function listMembers(db: Db, actor: Actor, conversationId: string): Promise<{ members: Member[]; muted: boolean; showName: boolean; showNameParentWarning: boolean; canLeave: boolean; leaveReason: string | null }> {
   const convo = await requireMember(db, actor, conversationId)
   const viewerHost = await isHost(db, convo, actor.userId)
   const rows = await db.query<{ userId: string; name: string; username: string; host: boolean; showName: boolean; alias: string | null; photoUrl: string | null }>(
     `SELECT u.id AS "userId", u.display_name AS name, u.username, ${HOST_SQL('u.id')} AS host, m.show_name AS "showName", m.alias, u.avatar_url AS "photoUrl"
      FROM conversation_members m JOIN users u ON u.id = m.user_id JOIN conversations c ON c.id = m.conversation_id LEFT JOIN providers pr ON pr.id = c.provider_id
      WHERE m.conversation_id = $1 AND m.left_at IS NULL ORDER BY ${HOST_SQL('u.id')} DESC, m.joined_at, u.id`, [conversationId])
+  const memberShownAs = (r: (typeof rows)[number]): ShownAs => (oneToOne(convo.kind) ? 'real' : shownAsOf(viewerHost, { ...r, mine: r.userId === actor.userId }))
+  const targets = await profileTargets(db, actor.userId, rows.map((r) => ({ userId: r.userId, shownAs: memberShownAs(r) })))
   const members: Member[] = []
   for (const r of rows) {
     const me = r.userId === actor.userId
     const shown = { ...r, mine: me }
-    const member: Member = oneToOne(convo.kind) ? { label: r.name, username: r.username, photoUrl: r.photoUrl, me, coach: r.host }
-      : { label: memberLabel(viewerHost, shown), username: memberUsername(viewerHost, shown), photoUrl: memberPhoto(viewerHost, shown), me, coach: r.host }
+    const shownAs = memberShownAs(r)
+    const profile = shownAs === 'real' ? targets.get(r.userId) ?? null : null
+    const member: Member = oneToOne(convo.kind) ? { label: r.name, username: r.username, photoUrl: r.photoUrl, me, coach: r.host, shownAs, profile }
+      : { label: memberLabel(viewerHost, shown), username: memberUsername(viewerHost, shown), photoUrl: memberPhoto(viewerHost, shown), me, coach: r.host, shownAs, profile }
     if (viewerHost && !r.host) member.players = convo.kind === 'direct' ? await familyPlayers(db, convo.providerId!, r.userId, false) : await sourcePlayers(db, convo, r.userId)
     members.push(member)
   }
   const leaveReason = oneToOne(convo.kind) || viewerHost ? null : await leaveBlocker(db, convo, actor.userId)
   const showName = rows.find((r) => r.userId === actor.userId)?.showName ?? false
-  return { members, muted: convo.muted, showName, canLeave: !oneToOne(convo.kind) && !viewerHost && !leaveReason, leaveReason }
+  const showNameParentWarning = await parentNameWarning(db, convo, viewerHost, actor.userId)
+  return { members, muted: convo.muted, showName, showNameParentWarning, canLeave: !oneToOne(convo.kind) && !viewerHost && !leaveReason, leaveReason }
 }
 
 export async function setShowName(db: Db, actor: Actor, conversationId: string, show: boolean): Promise<void> {

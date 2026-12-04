@@ -10,6 +10,109 @@ public struct PayHow: Decodable, Sendable, Equatable {
     public let methodChoices: [MethodChoice]
 }
 
+public struct GetPaid: Decodable, Sendable, Equatable {
+    public struct Method: Decodable, Sendable, Equatable, Identifiable {
+        public let method: PayMethod
+        public let on: Bool
+        public let summary: String
+        public let hasQr: Bool
+        public let reason: String?
+        public var id: String { method }
+    }
+
+    public let payHow: PayHow
+    public let takesCash: Bool
+    public let methods: [Method]
+    public let ready: Bool
+
+    private enum CodingKeys: String, CodingKey { case takesCash, methods, ready }
+
+    public init(from decoder: any Decoder) throws {
+        payHow = try PayHow(from: decoder)
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        takesCash = try c.decode(Bool.self, forKey: .takesCash)
+        methods = try c.decode([Method].self, forKey: .methods)
+        ready = try c.decode(Bool.self, forKey: .ready)
+    }
+}
+
+public struct HowIGetPaidRow: Sendable, Equatable, Identifiable {
+    public let id: String
+    public let title: String
+    public let summary: String
+    public let on: Bool
+    public let qr: String?
+}
+
+public enum HowIGetPaid {
+    public static func title(for method: PayMethod) -> String {
+        switch method {
+        case "venmo": "Venmo"
+        case "zelle": "Zelle"
+        case "card": "Card"
+        case "cash": "Cash at court"
+        default: method.prefix(1).uppercased() + method.dropFirst()
+        }
+    }
+
+    public static func rows(_ paid: GetPaid) -> [HowIGetPaidRow] {
+        paid.methods.map { method in
+            let qr: String? = switch method.method {
+            case "venmo": method.hasQr ? paid.payHow.venmoQr.flatMap { $0.isEmpty ? nil : $0 } : nil
+            case "zelle": method.hasQr ? paid.payHow.zelleQr.flatMap { $0.isEmpty ? nil : $0 } : nil
+            default: nil
+            }
+            return HowIGetPaidRow(id: method.method, title: title(for: method.method), summary: method.summary, on: method.on, qr: qr)
+        }
+    }
+
+    public static func subtitleTitle(for method: PayMethod) -> String {
+        method == "cash" ? "Cash" : title(for: method)
+    }
+
+    public static func subtitle(_ paid: GetPaid?) -> String? {
+        guard let paid else { return nil }
+        let enabled = paid.methods.filter(\.on).map { subtitleTitle(for: $0.method) }
+        return enabled.isEmpty ? "No methods" : enabled.joined(separator: " · ")
+    }
+
+    public enum Link: Sendable, Equatable {
+        case none
+        case payouts
+    }
+
+    public static func entryVisible(liveIsProvider: Bool?) -> Bool { liveIsProvider == true }
+
+    public static func isDenied(_ error: APIError) -> Bool { error.status == 403 || error.code == "forbidden" }
+
+    public static func shouldHandle(_ error: APIError) -> Bool { !isDenied(error) }
+
+    public enum Presentation: Sendable, Equatable {
+        case hidden
+        case loading
+        case loaded(GetPaid)
+        case failed(APIError)
+    }
+
+    public static func presentation(liveIsProvider: Bool?, value: GetPaid?, failure: APIError?) -> Presentation {
+        guard entryVisible(liveIsProvider: liveIsProvider) else { return .hidden }
+        if let value { return .loaded(value) }
+        if let failure { return .failed(failure) }
+        return .loading
+    }
+
+    public static let editMethodsTitle = "Edit payment methods"
+    public static let sharedEditMethods: Set<PayMethod> = ["venmo", "zelle"]
+
+    public static func link(for method: PayMethod) -> Link { method == "card" ? .payouts : .none }
+
+    public static func showsSharedEdit(_ rows: [HowIGetPaidRow]) -> Bool { rows.contains { sharedEditMethods.contains($0.id) } }
+}
+
+extension Command where Input == NoInput, Output == GetPaid {
+    public static var payHowGet: Self { .init("payHow.get") }
+}
+
 public struct MethodChoice: Codable, Sendable, Equatable, Hashable, Identifiable {
     public let value: PayMethod
     public let allowed: Bool

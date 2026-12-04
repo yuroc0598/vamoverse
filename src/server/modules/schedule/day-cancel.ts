@@ -5,8 +5,9 @@ import { fail } from '../../errors'
 import { addEffects, cancelSession, noEffects, type Effects } from '../bookings/engine'
 import { OPEN_STATUSES } from '../bookings/status'
 import { requireEventRow } from '../events/events'
-import { cancelEventDay } from '../events/registrations'
+import { cancelEventDay, refuseSelectedDayCancellation } from '../events/registrations'
 import { providerTimeZone } from '../providers/profile'
+import { regDaysSql } from '../events/coverage'
 
 export interface DayCancel {
   dayText: string
@@ -53,13 +54,14 @@ export async function cancelDay(t: Db, providerId: string, userId: string, date:
   if (!sessions.length && !days.length) throw fail.badRequest(DAY_CANCEL_COPY.nothing, { reason: 'nothing_to_cancel' })
   const sessionIds = sessions.map((s) => s.id)
   const dayIds = days.map((d) => d.id)
+  await refuseSelectedDayCancellation(t, dayIds)
   const people = await t.query<{ key: string; payer: string; name: string; bookingId: string | null; registrationId: string | null; sessionId: string | null; dayIds: string[] | null }>(
     `SELECT key, payer, name, "bookingId", "registrationId", "sessionId", "dayIds" FROM (
        SELECT COALESCE(b.player_id, b.id) AS key, b.booked_by_user_id AS payer, b.player_name AS name, b.id AS "bookingId", NULL AS "registrationId", b.session_id AS "sessionId", NULL::text[] AS "dayIds", s.starts_at AS at, b.created_at AS made
        FROM bookings b JOIN sessions s ON s.id = b.session_id WHERE b.session_id = ANY($1) AND b.status = ANY($3)
        UNION ALL
-       SELECT COALESCE(r.player_id, r.id), r.booked_by_user_id, r.player_name, NULL, r.id, NULL, o.day_ids, (SELECT min(d.starts_at) FROM event_days d WHERE d.id = ANY($2) AND d.id = ANY(o.day_ids)), r.created_at
-       FROM event_registrations r JOIN event_options o ON o.id = r.option_id WHERE o.day_ids && $2::text[] AND r.status IN ('held','confirmed','offered') AND NOT (r.status = 'held' AND r.hold_expires_at < now()) AND NOT (r.status = 'offered' AND r.offer_expires_at < now())
+       SELECT COALESCE(r.player_id, r.id), r.booked_by_user_id, r.player_name, NULL, r.id, NULL, ${regDaysSql('r', 'o')}, (SELECT min(d.starts_at) FROM event_days d WHERE d.id = ANY($2) AND d.id = ANY(${regDaysSql('r', 'o')})), r.created_at
+       FROM event_registrations r JOIN event_options o ON o.id = r.option_id WHERE ${regDaysSql('r', 'o')} && $2::text[] AND r.status IN ('held','confirmed','offered') AND NOT (r.status = 'held' AND r.hold_expires_at < now()) AND NOT (r.status = 'offered' AND r.offer_expires_at < now())
      ) p ORDER BY at, made`, [sessionIds, dayIds, OPEN_STATUSES])
   const firstNames = (list: { name: string }[]) => [...new Set(list.map((p) => p.name.trim().split(/\s+/)[0]))]
   const item = (kind: 'lesson' | 'camp_day', title: string, at: Date, who: { name: string }[]) => {

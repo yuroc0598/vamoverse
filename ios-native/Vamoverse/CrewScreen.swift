@@ -24,18 +24,11 @@ struct StudentsScreen: View {
             async let settings = attempt { () async throws(APIError) in try await api.run(.providerSettings) }
             return Data(clients: try await clients.get(), timeZone: try await settings.get().timezone)
         }) { data, reload in
-            let current = data.clients.filter { $0.upcoming > 0 && $0.status != "archived" }
-            let past = data.clients.filter { !($0.upcoming > 0 && $0.status != "archived") }
             List {
                 if data.clients.isEmpty {
                     Text(query.isEmpty ? "No one has booked yet." : "No one by that name.").foregroundStyle(.secondary).accessibilityIdentifier("students.empty")
                 }
-                if !current.isEmpty {
-                    Section("Current") { ForEach(current) { ClientRow(client: $0, timeZone: data.timeZone, reload: reload) } }
-                }
-                if !past.isEmpty {
-                    Section("Past") { ForEach(past) { ClientRow(client: $0, timeZone: data.timeZone, reload: reload) } }
-                }
+                ForEach(StudentOrder.sorted(data.clients)) { ClientRow(client: $0, timeZone: data.timeZone, reload: reload) }
             }
             .refreshable { await reload() }
         }

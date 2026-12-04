@@ -3,6 +3,7 @@ import { tx, type Db } from '../../db'
 import { fail } from '../../errors'
 import type { EventRow } from '../events/events'
 import { addEffects, lockSession, markAttendance, noEffects, type Effects } from './engine'
+import { regDaysSql } from '../events/coverage'
 
 export async function everyoneCameToSession(db: Db, providerId: string, sessionId: string): Promise<{ marked: number; effects: Effects }> {
   return tx(async (t) => {
@@ -24,7 +25,7 @@ export async function everyoneCameToDay(db: Db, event: EventRow, dayId: string, 
     const rows = await t.query<{ id: string }>(
       `INSERT INTO event_attendance (registration_id, event_day_id, status, marked_by_user_id)
        SELECT r.id, $2, 'present', $3 FROM event_registrations r JOIN event_options o ON o.id = r.option_id
-       WHERE r.event_id = $1 AND $2 = ANY(o.day_ids) AND r.status = 'confirmed'
+       WHERE r.event_id = $1 AND $2 = ANY(${regDaysSql('r', 'o')}) AND r.status = 'confirmed'
        ON CONFLICT (registration_id, event_day_id) DO NOTHING RETURNING registration_id AS id`, [event.id, dayId, userId])
     return rows.length
   })

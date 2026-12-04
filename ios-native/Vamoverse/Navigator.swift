@@ -59,6 +59,21 @@ final class Navigator {
     var coachNav: CoachNav?
     var sheet: AppLink?
     var sheetPath: [AppLink] = []
+    @ObservationIgnored let checkouts = CheckoutRunner()
+    @ObservationIgnored private var returnState = CheckoutReturnState()
+    @ObservationIgnored var checkoutScopeProvider: (@MainActor () -> ReadScope)?
+
+    private func synced() {
+        if let provider = checkoutScopeProvider { returnState.transition(to: provider()) }
+    }
+
+    @discardableResult
+    func noteCheckoutReturn(bookingId: String, viewer: String) -> Bool { synced(); return returnState.noteReturn(bookingId: bookingId, viewer: viewer) }
+    func takeCheckoutReturn(bookingId: String, viewer: String?) -> Bool { synced(); return returnState.takePending(bookingId: bookingId, viewer: viewer) }
+    func beginReturnRefresh(bookingId: String, viewer: String?) -> Int? { synced(); return returnState.beginRefresh(bookingId: bookingId, viewer: viewer) }
+    func endReturnRefresh(_ token: Int?) { returnState.endRefresh(token) }
+    func readsTokenless(bookingId: String, viewer: String?) -> Bool { synced(); return returnState.readsTokenless(bookingId: bookingId, viewer: viewer) }
+    func returnEpoch(bookingId: String, viewer: String?) -> Int { synced(); return returnState.epoch(bookingId: bookingId, viewer: viewer) }
 
     func present(_ link: AppLink) {
         sheetPath = []
@@ -139,7 +154,7 @@ final class Navigator {
 
     private func rootTab(for link: AppLink, isProvider: Bool) -> AppTab? {
         switch link {
-        case .home, .schedule: .calendar
+        case .home, .schedule, .notifications: .calendar
         case .coachCalendar: isProvider ? .calendar : nil
         case .find: .find
         case .messages: .chat
@@ -155,21 +170,22 @@ struct LinkDestination: View {
 
     var body: some View {
         switch link {
-        case .home: if account.isProvider { CoachCalendarScreen() } else { HomeScreen(account: account) }
+        case .home, .notifications: if account.isProvider { CoachCalendarScreen() } else { HomeScreen(account: account) }
         case .find: FindScreen()
         case .provider(let slug, let invite): ProviderScreen(slug: slug, invite: invite, account: account)
         case .session(let id): SessionScreen(sessionId: id)
         case .booking(let id, let token): BookingScreen(bookingId: id, token: token)
-        case .messages: ChatScreen(account: account)
+        case .messages: MessagesScreen()
         case .conversation(let id): ConversationScreen(threadId: id)
-        case .notifications: NotificationsScreen()
         case .settings: MeScreen(account: account)
         case .account: AccountScreen(account: account)
         case .family(let welcome, let kid): FamilyScreen(welcome: welcome, kid: kid)
         case .business(let welcome): BusinessScreen(account: account, welcome: welcome)
-        case .payments: if account.isProvider { MoneyScreen(part: .pay) } else { MoneyScreen(isProvider: false) }
+        case .payments: if account.isProvider { MoneyScreen(part: .pay, host: .payments) } else { MoneyScreen(isProvider: false) }
         case .payouts(let returned): PayoutsScreen(returned: returned)
-        case .gettingPaid: MoneyScreen(part: .how)
+        case .gettingPaid: GettingPaidScreen()
+        case .howIGetPaid(let host): HowIGetPaidScreen(host: host)
+        case .howIGetPaidEditor: GettingPaidScreen()
         case .schedule, .coachCalendar: CoachCalendarScreen()
         case .calendarWeek(let start): CalendarWeekScreen(start: start)
         case .lessons: LessonsScreen(kind: "lessons")
@@ -185,7 +201,7 @@ struct LinkDestination: View {
         case .offering(let id): OfferingScreen(offeringId: id)
         case .crew: StudentsScreen(account: account)
         case .student(let id): StudentScreen(playerId: id)
-        case .money(let month): MoneyScreen(isProvider: account.isProvider, month: month)
+        case .money(let month): MoneyScreen(isProvider: account.isProvider, month: month, host: .money(month: month))
         case .hosting: HostingScreen()
         case .newEvent(let kind, let date): EventFormScreen(eventId: nil, kind: kind, date: date)
         case .editEvent(let id): EventFormScreen(eventId: id)

@@ -1,0 +1,37 @@
+export const CALENDAR_DRAFT_COPY = {
+  makeAvailable: 'Make available',
+  blockThisTime: 'Block this time',
+  editTime: 'Edit time',
+  available: 'Available',
+  remove: 'Remove',
+  removeTitle: 'Remove available time?',
+  justThisTime: 'Just this time',
+  everyWeek: 'Every week',
+  once: 'Once',
+  start: 'Start',
+  end: 'End',
+  court: 'Court',
+  save: 'Save',
+  saved: 'Saved.',
+  removed: 'Removed.',
+  minimum: 'Pick at least {n} minutes.',
+  passed: 'Pick a time that hasn’t passed.',
+  blockSub: '{date}. People can’t book me then.',
+  justThisDay: 'Just this day.',
+  weekly: 'Weekly',
+  untilLabel: 'Until (optional)',
+  clearDate: 'Clear date',
+  notePlaceholder: 'Note (only I can see it)',
+  blockButton: 'Block',
+  endAfterStart: 'Pick an end time after the start.',
+  untilEarly: 'Pick a date at least one week after the first block.',
+  blockedOnce: 'Blocked. My page skips it.',
+  repeatNoEnd: 'Every {weekday}. No end date.',
+  repeatUntil: 'Every {weekday} until {date}.',
+  skips: 'My page skips it.',
+  staleReselect: 'Your calendar changed. Select the available time again.',
+} as const
+
+export const slotLabel = (date: string, time: string): string => `${date} at ${time}: set availability`
+
+export const availableLabel = (date: string, range: string): string => `${CALENDAR_DRAFT_COPY.available} · ${date} · ${range}`

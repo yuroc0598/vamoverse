@@ -15,6 +15,7 @@ import { orderCommands } from '../modules/payments/order-commands'
 import { progressCommands } from '../modules/progress/commands'
 import { photoCommands } from '../modules/photos/commands'
 import { connectionCommands } from '../modules/connections/commands'
+import { availabilityCommands } from '../modules/availability/commands'
 import { providerCommands } from '../modules/providers/commands'
 import { scheduleCommands } from '../modules/schedule/commands'
 import { userCommands } from '../modules/users/commands'
@@ -22,6 +23,7 @@ import { userCommands } from '../modules/users/commands'
 export const commands = {
   ...userCommands,
   ...providerCommands,
+  ...availabilityCommands,
   ...scheduleCommands,
   ...bookingCommands,
   ...paymentCommands,

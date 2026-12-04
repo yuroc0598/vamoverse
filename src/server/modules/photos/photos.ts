@@ -62,7 +62,18 @@ export async function removePhoto(db: Db, actor: Actor, playerId: string | undef
   return { photoUrl: null }
 }
 
-export async function getPhoto(db: Db, id: string): Promise<{ bytes: Buffer; contentType: string } | null> {
+export interface PhotoFile { bytes: Buffer; contentType: string; protectedKid: boolean }
+
+export async function getPhoto(db: Db, id: string, viewer: Actor | null): Promise<PhotoFile | null> {
   if (!ID.test(id)) return null
-  return maybeOne<{ bytes: Buffer; contentType: string }>(db, `SELECT bytes, content_type AS "contentType" FROM photos WHERE id = $1`, [id])
+  const row = await maybeOne<{ bytes: Buffer; contentType: string; owner: string; playerId: string | null; guardian: string | null; removed: boolean; current: boolean; coached: boolean }>(db,
+    `SELECT ph.bytes, ph.content_type AS "contentType", ph.user_id AS owner, ph.player_id AS "playerId", p.guardian_user_id AS guardian,
+       (p.removed_at IS NOT NULL) AS removed, (p.avatar_url = $2) AS current,
+       ($3::text IS NOT NULL AND EXISTS (SELECT 1 FROM clients c WHERE c.provider_id = $3 AND c.player_id = ph.player_id AND c.status = 'active')) AS coached
+     FROM photos ph LEFT JOIN players p ON p.id = ph.player_id WHERE ph.id = $1`, [id, `${PHOTO_PATH}${id}`, viewer?.providerId ?? null])
+  if (!row) return null
+  if (!row.playerId) return { bytes: row.bytes, contentType: row.contentType, protectedKid: false }
+  if (!viewer || viewer.resettingPassword || row.removed || !row.current) return null
+  const allowed = row.owner === viewer.userId || row.guardian === viewer.userId || row.coached
+  return allowed ? { bytes: row.bytes, contentType: row.contentType, protectedKid: true } : null
 }

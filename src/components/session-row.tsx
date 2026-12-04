@@ -5,13 +5,13 @@ import { KIND_LABELS, levelLabel, priceLabel, seatsLabel, SERIES_GAP_COPY } from
 import { formatDayHeading, formatSessionRange } from '@/lib/time'
 import type { SessionView } from '@/server/modules/schedule/sessions'
 
-export function SessionRow({ session, href, showPrice = true, aside, priceText = null }: {
-  session: SessionView; href: string; showPrice?: boolean; aside?: React.ReactNode; priceText?: string | null
+export function SessionRow({ session, href, showPrice = true, aside, priceText = null, flat = false }: {
+  session: SessionView; href: string; showPrice?: boolean; aside?: React.ReactNode; priceText?: string | null; flat?: boolean
 }) {
   const level = levelLabel(session.levelSystem, session.levelMin, session.levelMax)
   const cancelled = session.status === 'cancelled'
   return (
-    <Link href={href} className="flex items-start justify-between gap-3 rounded-xl border bg-white p-4 transition-colors hover:border-clay-500">
+    <Link href={href} className={flat ? 'relative flex min-h-[62px] items-start justify-between gap-3 px-4 py-2.5 transition-colors after:pointer-events-none after:absolute after:bottom-0 after:left-4 after:right-0 after:h-px after:bg-border last:after:hidden hover:bg-[#fafafa]' : 'flex items-start justify-between gap-3 rounded-xl border bg-white p-4 transition-colors hover:border-clay-500'}>
       <div className="min-w-0">
         <div className="text-sm text-muted-foreground">{formatSessionRange(session.startsAt, session.endsAt, session.timezone)}</div>
         <div className={`font-semibold ${cancelled ? 'line-through' : ''}`}>{session.title}</div>

@@ -5,7 +5,7 @@ import { maybeOne, tx, type Db } from '../../db'
 import { AppError, fail } from '../../errors'
 import { enqueue } from '../notifications/outbox'
 import { createCheckoutPayment, expireCheckouts, openCheckout } from '../payments/core'
-import { cancelOrderCheckouts, createOrder, feeShares, findOrder, getOrder, playersText, reshareOrder, reuseGroup, type OrderRow } from '../payments/orders'
+import { cancelOrderCheckouts, createOrder, feeShares, findOrder, getOrder, orderHasOpenClaim, orderIsPayLater, playersText, reshareOrder, reuseGroup, type OrderRow } from '../payments/orders'
 import { getPayee, checkSentMethod } from '../payments/direct'
 import { returnUrl } from '../../return-url'
 import type { Player } from '../users/players'
@@ -117,24 +117,27 @@ export async function bookingOrderCheckoutUrl(db: Db, orderId: string): Promise<
 }
 
 export async function bookingOrderBalanceUrl(db: Db, order: OrderRow): Promise<string> {
-  const owing: { b: Booking; owed: OwedBooking }[] = []
-  const claimed: string[] = []
-  for (const b of await orderBookings(db, order.id)) {
-    const owed = await getOwed(db, b.id)
-    if (owed && !owed.sentAt) owing.push({ b, owed })
-    else if (owed) claimed.push(owed.providerName)
-  }
-  if (!owing.length && claimed.length) throw fail.conflict(CLAIMS_COPY.waitingConfirm.replaceAll('{coach}', claimed[0].trim().split(/\s+/)[0]), { reason: 'claim_pending' })
-  if (!owing.length) throw fail.conflict('This is already paid.', { reason: 'nothing_owed' })
-  if (owing.some((o) => !o.owed.canPayByCard)) throw fail.conflict(`${owing[0].owed.providerName} doesn’t take cards. Pay them another way.`, { reason: 'coach_cannot_take_cards' })
-  const shares = feeShares(owing.map((o) => o.owed.amountCents))
-  const ids = await tx(async (t) => {
+  const { ids, owing } = await tx(async (t) => {
+    const { bookings } = await lockBookingOrder(t, order.id)
+    const owing: { b: Booking; owed: OwedBooking }[] = []
+    const claimed: string[] = []
+    for (const b of bookings) {
+      const owed = await getOwed(t, b.id)
+      if (owed && !owed.sentAt) owing.push({ b, owed })
+      else if (owed) claimed.push(owed.providerName)
+    }
+    const waiting = (coach: string) => fail.conflict(CLAIMS_COPY.waitingConfirm.replaceAll('{coach}', coach.trim().split(/\s+/)[0]), { reason: 'claim_pending' })
+    if (!owing.length && claimed.length) throw waiting(claimed[0])
+    if (!(await orderIsPayLater(t, order.id)) && (claimed.length || (await orderHasOpenClaim(t, 'bookings', order.id)))) throw waiting(claimed[0] ?? owing[0]?.owed.providerName ?? '')
+    if (!owing.length) throw fail.conflict('This is already paid.', { reason: 'nothing_owed' })
+    if (owing.some((o) => !o.owed.canPayByCard)) throw fail.conflict(`${owing[0].owed.providerName} doesn’t take cards. Pay them another way.`, { reason: 'coach_cannot_take_cards' })
+    const shares = feeShares(owing.map((o) => o.owed.amountCents))
     await t.query(`UPDATE payments SET status = 'canceled', updated_at = now() WHERE booking_id = ANY($1) AND status = 'pending' AND mode = 'checkout'`, [owing.map((o) => o.b.id)])
     const out: string[] = []
     for (const [i, o] of owing.entries()) {
       out.push(await createCheckoutPayment(t, { providerId: o.owed.providerId, payerUserId: o.owed.bookedByUserId, bookingId: o.b.id, orderId: order.id, purpose: 'booking', amountCents: o.owed.amountCents, processingFeeCents: shares[i] }))
     }
-    return out
+    return { ids: out, owing }
   })
   const names = playersText(owing.map((o) => o.b.playerName))
   return openCheckout(db, ids[0], {

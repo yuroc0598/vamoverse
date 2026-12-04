@@ -21,6 +21,7 @@ struct VamoverseApp: App {
                     ActivitySetup.start()
                     appDelegate.session = session
                     appDelegate.navigator = navigator
+                    navigator.checkoutScopeProvider = { [session] in checkoutReadScope(session) }
                     if let link = AppConfig.openLinkOnLaunch { navigator.pending = AppLink.parse(link) }
                 }
                 .tint(.accentColor)
@@ -113,6 +114,7 @@ struct RootView: View {
     }
 
     private func open(_ url: URL) {
+        if navigator.checkouts.deliver(url) { return }
         let link = AppLink.parse(url.absoluteString)
         navigator.pending = link
     }

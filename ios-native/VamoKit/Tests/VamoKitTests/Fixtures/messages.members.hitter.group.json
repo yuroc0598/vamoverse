@@ -1,0 +1,52 @@
+{
+  "data": {
+    "members": [
+      {
+        "label": "Alex Rivera",
+        "username": "alexrivera",
+        "photoUrl": null,
+        "me": false,
+        "coach": true
+      },
+      {
+        "label": "Buoyant Ladybug",
+        "username": null,
+        "photoUrl": null,
+        "me": false,
+        "coach": false
+      },
+      {
+        "label": "Sam Okafor",
+        "username": "samokafor",
+        "photoUrl": null,
+        "me": true,
+        "coach": false
+      },
+      {
+        "label": "Calm Sprout",
+        "username": null,
+        "photoUrl": null,
+        "me": false,
+        "coach": false
+      },
+      {
+        "label": "Sunlit Bluebird",
+        "username": null,
+        "photoUrl": null,
+        "me": false,
+        "coach": false
+      },
+      {
+        "label": "Majestic Catfish",
+        "username": null,
+        "photoUrl": null,
+        "me": false,
+        "coach": false
+      }
+    ],
+    "muted": false,
+    "showName": false,
+    "canLeave": false,
+    "leaveReason": "You can leave once you’re not booked in it."
+  }
+}

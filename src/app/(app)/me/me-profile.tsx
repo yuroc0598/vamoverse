@@ -52,11 +52,11 @@ export function MeProfile({ name, username, detail, detailPath, photoUrl }: { na
   }
 
   return (
-    <div className="flex items-center gap-4 px-1">
-      <PhotoButton name={name} photoUrl={photoUrl} />
+    <div className="flex min-h-[112px] items-center gap-4 border-y bg-white px-4 py-3.5">
+      <PhotoButton name={name} photoUrl={photoUrl} size={72} shape="square" />
       <div className="min-w-0">
       <button type="button" onClick={start} aria-label={C.editLabel} className="block text-left" data-log="me.editName">
-        <span className="block text-2xl font-bold">{name}</span>
+        <span className="block text-[clamp(1.28rem,3.1vw,1.7rem)] font-[740] leading-[1.15] tracking-[-0.035em] [overflow-wrap:anywhere]">{name}</span>
         {username && <span className="block text-sm text-muted-foreground">@{username}</span>}
       </button>
       {detail && (detailPath

@@ -1,0 +1,17 @@
+{
+  "data": {
+    "id": "msg_ab01452ad3a8467fbbdc8c76d55ed539",
+    "kind": "text",
+    "body": "Hi from Maya",
+    "createdAt": "2026-12-03T13:30:37.041Z",
+    "mine": true,
+    "fromCoach": false,
+    "senderName": "Maya Chen",
+    "senderUsername": "mayachen",
+    "senderPhotoUrl": null,
+    "system": null,
+    "update": null,
+    "senderShownAs": "real",
+    "senderProfile": null
+  }
+}

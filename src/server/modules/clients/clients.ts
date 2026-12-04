@@ -21,6 +21,7 @@ import { eventDateRange, REGISTRATION_STATUS_LABELS } from '@/lib/events-format'
 import { formatMoney, INVITE_COPY, MESSAGE_COPY, lessonWhat, studentComingUpTitle, markPaidConfirm, notPaidAmount, paymentLabel, ROSTER_STATUS_LABELS, STUDENT_COPY, upcomingText } from '@/lib/format'
 import { whoText } from '../bookings/owed'
 import { ratingText, type Level } from './people'
+import { regDaysSql } from '../events/coverage'
 
 export interface Client {
   playerId: string
@@ -39,6 +40,7 @@ export interface Client {
   upcomingText: string
   whoText: string
   lastSessionAt: Date | null
+  nextSessionAt: Date | null
   owedCents: number
 }
 
@@ -64,6 +66,13 @@ export async function listClients(db: Db, providerId: string, opts: { search?: s
            AND (SELECT max(d.ends_at) FROM event_days d WHERE d.event_id = e.id AND d.status = 'scheduled') > now())::int AS "upcomingTournaments",
        (SELECT max(s.starts_at) FROM bookings b JOIN sessions s ON s.id = b.session_id
          WHERE b.player_id = p.id AND b.provider_id = c.provider_id AND b.status = 'attended') AS "lastSessionAt",
+       (SELECT min(at) FROM (
+         SELECT s.starts_at AS at FROM bookings b JOIN sessions s ON s.id = b.session_id
+           WHERE b.player_id = p.id AND b.provider_id = c.provider_id AND b.status = 'confirmed' AND s.status = 'scheduled' AND s.starts_at > now()
+         UNION ALL
+         SELECT d.starts_at FROM event_registrations r JOIN events e ON e.id = r.event_id JOIN event_options eo ON eo.id = r.option_id JOIN event_days d ON d.id = ANY(${regDaysSql('r', 'eo')})
+           WHERE r.player_id = p.id AND r.provider_id = c.provider_id AND r.status = 'confirmed' AND e.kind = 'camp' AND e.status = 'published'
+             AND d.status = 'scheduled' AND d.starts_at > now()) x) AS "nextSessionAt",
        (SELECT COALESCE(sum(${unclaimedSql('b', OWED_AMOUNT_SQL, PLAYER_OWES_SQL)}), 0) FROM bookings b JOIN sessions s ON s.id = b.session_id
          WHERE b.player_id = p.id AND b.provider_id = c.provider_id AND ${COACH_OWED_SQL})::int
        + (SELECT COALESCE(sum(${unclaimedSql('r', 'COALESCE(r.balance_due_cents, r.price_cents)')}), 0) FROM event_registrations r
@@ -167,8 +176,8 @@ export async function getStudent(db: Db, providerId: string, playerId: string): 
   comingRows.sort((a, b) => (whenOf.get(a.bookingId) ?? 0) - (whenOf.get(b.bookingId) ?? 0))
   const camps = await db.query<{ eventId: string; registrationId: string; title: string; startDate: string; endDate: string; status: string }>(
     `SELECT e.id AS "eventId", r.id AS "registrationId", e.title || ' · ' || o.label AS title,
-       (SELECT min(date)::text FROM event_days d WHERE d.id = ANY(o.day_ids) AND d.status = 'scheduled') AS "startDate",
-       (SELECT max(date)::text FROM event_days d WHERE d.id = ANY(o.day_ids) AND d.status = 'scheduled') AS "endDate", r.status
+       (SELECT min(date)::text FROM event_days d WHERE d.id = ANY(${regDaysSql('r', 'o')}) AND d.status = 'scheduled') AS "startDate",
+       (SELECT max(date)::text FROM event_days d WHERE d.id = ANY(${regDaysSql('r', 'o')}) AND d.status = 'scheduled') AS "endDate", r.status
      FROM event_registrations r JOIN events e ON e.id = r.event_id JOIN event_options o ON o.id = r.option_id
      WHERE r.player_id = $1 AND r.provider_id = $2 AND r.status IN ${REG_OPEN_SQL} ORDER BY 4`, [playerId, providerId])
   const lessonsWhere = (where: string) => db.query<{ bookingId: string; title: string; startsAt: Date; endsAt: Date; timezone: string; amountCents: number }>(

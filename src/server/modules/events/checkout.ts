@@ -4,7 +4,7 @@ import { cardFeeNow } from '@/lib/fees'
 import { maybeOne, tx, type Db } from '../../db'
 import { fail } from '../../errors'
 import { createCheckoutPayment, expireCheckouts, openCheckout } from '../payments/core'
-import { cancelOrderCheckouts, feeShares, playersText, reshareOrder, reuseGroup } from '../payments/orders'
+import { cancelOrderCheckouts, feeShares, orderHasOpenClaim, playersText, reshareOrder, reuseGroup } from '../payments/orders'
 import { returnUrl } from '../../return-url'
 import { getEventRow } from './events'
 import { registrationPath } from './links'
@@ -41,20 +41,31 @@ export async function registrationCheckoutUrl(db: Db, regId: string): Promise<st
 }
 
 export async function registrationBalanceUrl(db: Db, regId: string): Promise<string> {
-  const reg = await getRegistration(db, regId)
-  if (!reg) throw fail.notFound('Sign-up')
-  if (reg.status !== 'confirmed' || (reg.paymentStatus !== 'due' && reg.paymentStatus !== 'failed')) throw fail.conflict('This is already paid.', { reason: 'nothing_owed' })
-  const takesCards = await maybeOne<{ ok: boolean; card: boolean }>(db,
-    `SELECT pr.charges_enabled AND pr.stripe_account_id IS NOT NULL AS ok, 'card' = ANY(e.pay_methods) AS card
-     FROM providers pr JOIN events e ON e.id = $2 WHERE pr.id = $1`, [reg.providerId, reg.eventId])
-  if (!takesCards?.card) throw fail.badRequest('This doesn’t take cards. Pay the organizer another way.', { reason: 'method_not_accepted', method: 'card' })
-  if (!takesCards.ok) throw fail.conflict('The organizer doesn’t take cards. Pay them another way.', { reason: 'coach_cannot_take_cards' })
-  const amount = reg.balanceDueCents ?? reg.priceCents
-  if (sentClaimOf(reg)) throw fail.conflict(CLAIMS_COPY.waitingConfirm.replaceAll('{coach}', await organizerFirstName(db, reg.eventId)), { reason: 'claim_pending' })
-  let pending = await maybeOne<{ id: string }>(db,
-    `SELECT id FROM payments WHERE registration_id = $1 AND status = 'pending' AND mode = 'checkout' AND amount_cents = $2 ORDER BY created_at DESC LIMIT 1`, [regId, amount])
-  if (!pending) pending = { id: await tx((t) => createCheckoutPayment(t, { providerId: reg.providerId, payerUserId: reg.bookedByUserId, purpose: 'event', amountCents: amount, registrationId: regId, processingFeeCents: cardFeeNow(amount) })) }
-  return open(db, regId, pending.id, null)
+  const pendingId = await tx(async (t) => {
+    const head = await getRegistration(t, regId)
+    if (!head) throw fail.notFound('Sign-up')
+    await t.query(`SELECT 1 FROM events WHERE id = $1 FOR UPDATE`, [head.eventId])
+    const orderId = (await maybeOne<{ orderId: string | null }>(t, `SELECT order_id AS "orderId" FROM event_registrations WHERE id = $1`, [regId]))?.orderId ?? null
+    if (orderId) await t.query(`SELECT 1 FROM event_registrations WHERE order_id = $1 ORDER BY order_position, created_at, id FOR UPDATE`, [orderId])
+    else await t.query(`SELECT 1 FROM event_registrations WHERE id = $1 FOR UPDATE`, [regId])
+    const reg = await getRegistration(t, regId)
+    if (!reg) throw fail.notFound('Sign-up')
+    if (reg.status !== 'confirmed' || (reg.paymentStatus !== 'due' && reg.paymentStatus !== 'failed')) throw fail.conflict('This is already paid.', { reason: 'nothing_owed' })
+    const takesCards = await maybeOne<{ ok: boolean; card: boolean }>(t,
+      `SELECT pr.charges_enabled AND pr.stripe_account_id IS NOT NULL AS ok, 'card' = ANY(e.pay_methods) AS card
+       FROM providers pr JOIN events e ON e.id = $2 WHERE pr.id = $1`, [reg.providerId, reg.eventId])
+    if (!takesCards?.card) throw fail.badRequest('This doesn’t take cards. Pay the organizer another way.', { reason: 'method_not_accepted', method: 'card' })
+    if (!takesCards.ok) throw fail.conflict('The organizer doesn’t take cards. Pay them another way.', { reason: 'coach_cannot_take_cards' })
+    const amount = reg.balanceDueCents ?? reg.priceCents
+    if (sentClaimOf(reg) || (orderId && (await orderHasOpenClaim(t, 'event_registrations', orderId)))) {
+      throw fail.conflict(CLAIMS_COPY.waitingConfirm.replaceAll('{coach}', await organizerFirstName(t, reg.eventId)), { reason: 'claim_pending' })
+    }
+    let pending = await maybeOne<{ id: string }>(t,
+      `SELECT id FROM payments WHERE registration_id = $1 AND status = 'pending' AND mode = 'checkout' AND amount_cents = $2 ORDER BY created_at DESC LIMIT 1`, [regId, amount])
+    if (!pending) pending = { id: await createCheckoutPayment(t, { providerId: reg.providerId, payerUserId: reg.bookedByUserId, purpose: 'event', amountCents: amount, registrationId: regId, processingFeeCents: cardFeeNow(amount) }) }
+    return pending.id
+  })
+  return open(db, regId, pendingId, null)
 }
 
 export async function registrationOrderCheckoutUrl(db: Db, orderId: string): Promise<string> {
@@ -99,28 +110,29 @@ async function organizerFirstName(db: Db, eventId: string): Promise<string> {
 }
 
 export async function registrationOrderBalanceUrl(db: Db, orderId: string): Promise<string> {
-  const regs = await db.query<{ id: string }>(`SELECT id FROM event_registrations WHERE order_id = $1 ORDER BY order_position, created_at, id`, [orderId])
-  const owing: { reg: NonNullable<Awaited<ReturnType<typeof getRegistration>>>; cents: number }[] = []
-  let claimedEvent: string | null = null
-  for (const { id } of regs) {
-    const reg = await getRegistration(db, id)
-    const cents = reg && reg.status === 'confirmed' && ['due', 'failed'].includes(reg.paymentStatus) && !reg.sentAt ? reg.balanceDueCents ?? reg.priceCents : 0
-    if (reg && cents > 0) owing.push({ reg, cents })
-    else if (reg && reg.sentAt && reg.status === 'confirmed' && ['due', 'failed'].includes(reg.paymentStatus)) claimedEvent = reg.eventId
-  }
-  if (!owing.length && claimedEvent) throw fail.conflict(CLAIMS_COPY.waitingConfirm.replaceAll('{coach}', await organizerFirstName(db, claimedEvent)), { reason: 'claim_pending' })
-  if (!owing.length) throw fail.conflict('This is already paid.', { reason: 'nothing_owed' })
-  const event = (await getEventRow(db, owing[0].reg.eventId))!
-  const takesCards = await maybeOne<{ ok: boolean }>(db, `SELECT charges_enabled AND stripe_account_id IS NOT NULL AS ok FROM providers WHERE id = $1`, [event.creatorProviderId])
-  if (!event.methods.includes('card') || !takesCards?.ok) throw fail.conflict('The organizer doesn’t take cards. Pay them another way.', { reason: 'coach_cannot_take_cards' })
-  const shares = feeShares(owing.map((o) => o.cents))
-  const ids = await tx(async (t) => {
+  const { ids, owing, event } = await tx(async (t) => {
+    await t.query(`SELECT 1 FROM events WHERE id IN (SELECT event_id FROM event_registrations WHERE order_id = $1) FOR UPDATE`, [orderId])
+    const regs = await t.query<{ id: string }>(`SELECT id FROM event_registrations WHERE order_id = $1 ORDER BY order_position, created_at, id FOR UPDATE`, [orderId])
+    const owing: { reg: NonNullable<Awaited<ReturnType<typeof getRegistration>>>; cents: number }[] = []
+    let claimedEvent: string | null = null
+    for (const { id } of regs) {
+      const reg = await getRegistration(t, id)
+      const cents = reg && reg.status === 'confirmed' && ['due', 'failed'].includes(reg.paymentStatus) && !reg.sentAt ? reg.balanceDueCents ?? reg.priceCents : 0
+      if (reg && cents > 0) owing.push({ reg, cents })
+      else if (reg && reg.sentAt && reg.status === 'confirmed' && ['due', 'failed'].includes(reg.paymentStatus)) claimedEvent = reg.eventId
+    }
+    if (claimedEvent) throw fail.conflict(CLAIMS_COPY.waitingConfirm.replaceAll('{coach}', await organizerFirstName(t, claimedEvent)), { reason: 'claim_pending' })
+    if (!owing.length) throw fail.conflict('This is already paid.', { reason: 'nothing_owed' })
+    const event = (await getEventRow(t, owing[0].reg.eventId))!
+    const takesCards = await maybeOne<{ ok: boolean }>(t, `SELECT charges_enabled AND stripe_account_id IS NOT NULL AS ok FROM providers WHERE id = $1`, [event.creatorProviderId])
+    if (!event.methods.includes('card') || !takesCards?.ok) throw fail.conflict('The organizer doesn’t take cards. Pay them another way.', { reason: 'coach_cannot_take_cards' })
+    const shares = feeShares(owing.map((o) => o.cents))
     await t.query(`UPDATE payments SET status = 'canceled', updated_at = now() WHERE registration_id = ANY($1) AND status = 'pending' AND mode = 'checkout'`, [owing.map((o) => o.reg.id)])
     const out: string[] = []
     for (const [i, o] of owing.entries()) {
       out.push(await createCheckoutPayment(t, { providerId: o.reg.providerId, payerUserId: o.reg.bookedByUserId, purpose: 'event', amountCents: o.cents, registrationId: o.reg.id, orderId, processingFeeCents: shares[i] }))
     }
-    return out
+    return { ids: out, owing, event }
   })
   return openCheckout(db, ids[0], {
     description: `${event.title} · ${playersText(owing.map((o) => o.reg.playerName))}`,

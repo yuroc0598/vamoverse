@@ -4,7 +4,9 @@ import { maybeOne, type Db } from '../../db'
 import { fail } from '../../errors'
 import type { Actor } from '../users/accounts'
 import { shownMethodSql } from '../payments/direct'
+import { groupStatusOf, pendingGroups } from '../payments/order-status'
 import { loadEntries, timeRangeText } from './coach'
+import { regDaysSql } from '../events/coverage'
 
 export type ItemKind = keyof typeof CALENDAR_NOUNS
 type Whose = { key: string; label: string; color: number }
@@ -22,7 +24,7 @@ export interface ListItem {
   place: string | null
   who: string | null
   whose: Whose
-  pay: { key: 'paid' | 'not_paid' | 'pay_at_court'; label: string } | null
+  pay: { key: 'paid' | 'not_paid' | 'pay_at_court' | 'sent'; label: string } | null
   notPaid: string | null
   status: { key: string; label: string } | null
   alerts: string[]
@@ -126,16 +128,6 @@ export async function calendarList(db: Db, actor: Actor, input: { from: string; 
      WHERE (b.booked_by_user_id = $1 OR p.user_id = $1 OR p.guardian_user_id = $1) AND pr.user_id <> $1
        AND b.status IN ('confirmed','attended','no_show','invited','requested','waitlisted','offered','held') AND s.starts_at >= $2 AND s.starts_at < $3
      ORDER BY s.starts_at, b.created_at`, [actor.userId, start, end])
-  for (const b of bookings) {
-    const whose = b.self ? who.me : who.kids.get(b.playerId ?? '') ?? who.me
-    items.push({
-      id: `booking:${b.id}`, kind: offeringKind(b.kind), startsAt: b.startsAt, endsAt: b.endsAt, ...place(b.timezone, b.startsAt, b.endsAt), title: b.title, place: b.place,
-      who: whose.key === 'me' ? b.coach : C.kidWho.replace('{kid}', firstName(b.playerName)).replace('{coach}', b.coach), whose,
-      pay: payTag(b), notPaid: null, status: b.cancelled ? { key: 'cancelled', label: C.cancelled } : statusOf(b.status, b.coach, b.status === 'held' ? b.holdUntil : b.offerUntil, viewTz ?? b.timezone),
-      alerts: [], clash: null, path: `/b/${b.id}`, link: { sessionId: b.sessionId, eventId: null, dayId: null, bookingId: b.id, registrationId: null },
-    })
-  }
-
   const signups = await db.query<{ id: string; dayId: string; eventId: string; kind: string; title: string; timezone: string; startsAt: Date; endsAt: Date; place: string | null; status: string; paymentStatus: string; payMethod: string | null; price: number; playerId: string | null; playerName: string; self: boolean; holdUntil: Date | null; offerUntil: Date | null; dayNumber: number; dayCount: number; coach: string | null }>(
     `SELECT r.id, d.id AS "dayId", e.id AS "eventId", e.kind, e.title, e.timezone, d.starts_at AS "startsAt", d.ends_at AS "endsAt", COALESCE(c.name, e.location_name) AS place,
        r.status, r.payment_status AS "paymentStatus", ${shownMethodSql('r')} AS "payMethod", r.price_cents AS price, r.player_id AS "playerId", r.player_name AS "playerName",
@@ -143,12 +135,27 @@ export async function calendarList(db: Db, actor: Actor, input: { from: string; 
        (SELECT count(*) FROM event_days d2 WHERE d2.event_id = e.id AND d2.status = 'scheduled' AND d2.starts_at <= d.starts_at)::int AS "dayNumber",
        (SELECT count(*) FROM event_days d2 WHERE d2.event_id = e.id AND d2.status = 'scheduled')::int AS "dayCount",
        (SELECT hu.display_name FROM event_hosts h JOIN users hu ON hu.id = h.user_id WHERE h.event_id = e.id AND h.role = 'creator' LIMIT 1) AS coach
-     FROM event_registrations r JOIN event_options o ON o.id = r.option_id JOIN event_days d ON d.id = ANY(o.day_ids) JOIN events e ON e.id = r.event_id
+     FROM event_registrations r JOIN event_options o ON o.id = r.option_id JOIN event_days d ON d.id = ANY(${regDaysSql('r', 'o')}) JOIN events e ON e.id = r.event_id
      LEFT JOIN players p ON p.id = r.player_id LEFT JOIN courts c ON c.id = e.court_id
      WHERE (r.booked_by_user_id = $1 OR p.user_id = $1 OR p.guardian_user_id = $1) AND r.status IN ('held','confirmed','waitlisted','offered')
        AND NOT EXISTS (SELECT 1 FROM event_hosts h WHERE h.event_id = e.id AND h.user_id = $1 AND h.status = 'accepted')
        AND d.status = 'scheduled' AND e.status IN ('published','completed') AND d.starts_at >= $2 AND d.starts_at < $3
      ORDER BY d.starts_at, r.created_at`, [actor.userId, start, end])
+  const claims = (await pendingGroups(db, actor, { bookingIds: bookings.map((b) => b.id), registrationIds: [...new Set(signups.map((r) => r.id))] })).groups
+  const payOf = (kind: 'booking' | 'registration', id: string, fallback: ListItem['pay']): ListItem['pay'] => {
+    const status = groupStatusOf(claims, { kind, id }, 'pay')
+    return status?.state === 'sent' ? { key: 'sent', label: status.label } : fallback
+  }
+  for (const b of bookings) {
+    const whose = b.self ? who.me : who.kids.get(b.playerId ?? '') ?? who.me
+    items.push({
+      id: `booking:${b.id}`, kind: offeringKind(b.kind), startsAt: b.startsAt, endsAt: b.endsAt, ...place(b.timezone, b.startsAt, b.endsAt), title: b.title, place: b.place,
+      who: whose.key === 'me' ? b.coach : C.kidWho.replace('{kid}', firstName(b.playerName)).replace('{coach}', b.coach), whose,
+      pay: payOf('booking', b.id, payTag(b)), notPaid: null, status: b.cancelled ? { key: 'cancelled', label: C.cancelled } : statusOf(b.status, b.coach, b.status === 'held' ? b.holdUntil : b.offerUntil, viewTz ?? b.timezone),
+      alerts: [], clash: null, path: `/b/${b.id}`, link: { sessionId: b.sessionId, eventId: null, dayId: null, bookingId: b.id, registrationId: null },
+    })
+  }
+
   for (const r of signups) {
     const whose = r.self ? who.me : who.kids.get(r.playerId ?? '') ?? who.me
     const coach = r.coach ?? ''
@@ -156,7 +163,7 @@ export async function calendarList(db: Db, actor: Actor, input: { from: string; 
       id: `signup:${r.id}:${r.dayId}`, kind: r.kind === 'match' ? 'tournament' : 'camp', startsAt: r.startsAt, endsAt: r.endsAt, ...place(r.timezone, r.startsAt, r.endsAt),
       title: r.dayCount > 1 ? C.campDay.replace('{title}', r.title).replace('{n}', String(r.dayNumber)) : r.title, place: r.place,
       who: whose.key === 'me' ? coach : C.kidWho.replace('{kid}', firstName(r.playerName)).replace('{coach}', coach), whose,
-      pay: payTag({ ...r, cardTiming: 'at_booking' }), notPaid: null, status: statusOf(r.status, coach, r.status === 'held' ? r.holdUntil : r.offerUntil, viewTz ?? r.timezone),
+      pay: payOf('registration', r.id, payTag({ ...r, cardTiming: 'at_booking' })), notPaid: null, status: statusOf(r.status, coach, r.status === 'held' ? r.holdUntil : r.offerUntil, viewTz ?? r.timezone),
       alerts: [], clash: null, path: `/r/${r.id}`, link: { sessionId: null, eventId: r.eventId, dayId: r.dayId, bookingId: null, registrationId: r.id },
     })
   }
@@ -175,7 +182,7 @@ export async function calendarList(db: Db, actor: Actor, input: { from: string; 
   return { today, chips: who.chips, items, empty: items.length ? null : await emptyState(db, actor), nextDate: await nextDate(db, actor, end, rangeTz) }
 }
 
-async function fallbackZone(db: Db, actor: Actor): Promise<string | null> {
+export async function fallbackZone(db: Db, actor: Actor): Promise<string | null> {
   const row = await maybeOne<{ saved: string | null; coach: string | null; nearest: string | null }>(db,
     `SELECT (SELECT timezone FROM users WHERE id = $1) AS saved,
        (SELECT timezone FROM providers WHERE id = $2) AS coach,
@@ -208,7 +215,7 @@ async function nextDate(db: Db, actor: Actor, after: Date, tz: string): Promise<
        UNION ALL SELECT min(d.starts_at) FROM event_days d JOIN event_hosts h ON h.event_id = d.event_id AND h.user_id = $1 AND h.status = 'accepted' WHERE d.status = 'scheduled' AND d.starts_at >= $3
        UNION ALL SELECT min(s.starts_at) FROM bookings b JOIN sessions s ON s.id = b.session_id LEFT JOIN players p ON p.id = b.player_id
          WHERE (b.booked_by_user_id = $1 OR p.user_id = $1 OR p.guardian_user_id = $1) AND b.status IN ('confirmed','invited','requested','waitlisted','offered','held') AND s.starts_at >= $3
-       UNION ALL SELECT min(d.starts_at) FROM event_registrations r JOIN event_options o ON o.id = r.option_id JOIN event_days d ON d.id = ANY(o.day_ids) LEFT JOIN players p ON p.id = r.player_id
+       UNION ALL SELECT min(d.starts_at) FROM event_registrations r JOIN event_options o ON o.id = r.option_id JOIN event_days d ON d.id = ANY(${regDaysSql('r', 'o')}) LEFT JOIN players p ON p.id = r.player_id
          WHERE (r.booked_by_user_id = $1 OR p.user_id = $1 OR p.guardian_user_id = $1) AND r.status IN ('held','confirmed','waitlisted','offered') AND d.status = 'scheduled' AND d.starts_at >= $3
      ) x`, [actor.userId, actor.providerId, after])
   return row?.at ? zonedParts(new Date(row.at), tz).date : null

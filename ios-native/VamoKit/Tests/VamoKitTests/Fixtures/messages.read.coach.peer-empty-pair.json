@@ -1,0 +1,32 @@
+{
+  "data": {
+    "thread": {
+      "id": "cnv_1c3b06c02e214d2d92333e42fd42e0c0",
+      "kind": "pair",
+      "mode": null,
+      "muted": false,
+      "blocked": false,
+      "coach": false,
+      "past": false,
+      "title": "Sam Okafor",
+      "username": "samokafor",
+      "subtitle": "0 players",
+      "cantSend": null,
+      "replyPrivately": null,
+      "people": [],
+      "bookThemIn": null,
+      "canBlock": true,
+      "iBlocked": false,
+      "peer": {
+        "label": "Sam Okafor",
+        "photoUrl": null,
+        "shownAs": "real",
+        "profile": {
+          "type": "provider",
+          "slug": "sam-okafor"
+        }
+      }
+    },
+    "messages": []
+  }
+}

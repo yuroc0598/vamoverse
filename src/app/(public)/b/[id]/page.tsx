@@ -1,3 +1,4 @@
+import { openClaimLabel } from '@/lib/order-status-label'
 import Link from 'next/link'
 import { StartThreadButton } from '@/components/start-thread-button'
 import { CheckCircle2, Clock, XCircle } from 'lucide-react'
@@ -14,6 +15,12 @@ import { qrSvg } from '@/server/qr-svg'
 import { BookingActions, PayByCardButton, ChangeMethod } from './booking-actions'
 import { MoveAskCard } from './cant-make-it'
 import { HoldNotice } from '@/components/hold-notice'
+
+function ConfirmationTitle({ text }: { text: string }) {
+  const cut = text.lastIndexOf(' · ')
+  if (cut <= 0) return <>{text}</>
+  return <><span className="inline-block">{text.slice(0, cut)}</span>{' · '}<span className="inline-block">{text.slice(cut + 3)}</span></>
+}
 
 const ICON = { good: CheckCircle2, wait: Clock, bad: XCircle }
 const TONE = { good: 'bg-green-50 text-green-900', wait: 'bg-amber-50 text-amber-900', bad: 'bg-gray-100 text-gray-800' }
@@ -41,9 +48,11 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
   const moveAsk = detail.moveAsk
   const Icon = ICON[h.tone]
   const { booking, session } = detail
+  const claimLabel = detail.hold ? null : openClaimLabel(detail.orderStatus)
+  const confirmation = claimLabel ? null : detail.confirmationTitle
   const claimInHeadline = !detail.hold && h.title === BOOKING_COPY.claimPendingTitle.replace('{coach}', session.providerName.trim().split(/\s+/)[0] || session.providerName)
   const howToPay = detail.howToPay
-    ? <HowToPayCard howToPay={detail.howToPay} sentShownAbove={claimInHeadline} target={{ bookingId: booking.id, orderId: detail.order?.id ?? null }} token={token ?? null}
+    ? <HowToPayCard howToPay={detail.howToPay} sentShownAbove={claimInHeadline || Boolean(claimLabel)} target={{ bookingId: booking.id, orderId: detail.order?.id ?? null }} token={token ?? null}
         qr={{ venmo: await qrSvg(detail.howToPay.venmo?.qr), zelle: await qrSvg(detail.howToPay.zelle?.qr) }}
         otherWays={detail.howToPay.method && detail.payByCard ? <PayByCardButton bookingId={booking.id} token={token ?? null} quote={detail.payByCard} /> : null} />
     : null
@@ -61,8 +70,8 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
       <section className={`flex items-start gap-3 rounded-2xl p-5 ${TONE[h.tone]}`}>
         <Icon className="mt-0.5 h-6 w-6 shrink-0" aria-hidden />
         <div>
-          <h1 className="text-xl font-bold">{h.title}</h1>
-          <p className="text-sm">{detail.playerName} · {session.title}{h.body ? ` · ${h.body}` : ''}</p>
+          <h1 className="text-xl font-bold">{claimLabel ?? (confirmation ? <ConfirmationTitle text={confirmation} /> : h.title)}</h1>
+          <p className="text-sm">{confirmation ? null : `${detail.playerName} · `}{session.title}{h.body && !claimLabel ? ` · ${h.body}` : ''}</p>
           {detail.summaryText && <p className="mt-1 text-sm font-medium">{detail.summaryText}</p>}
         </div>
       </section>

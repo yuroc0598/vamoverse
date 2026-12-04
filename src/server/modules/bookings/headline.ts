@@ -5,6 +5,8 @@ import type { Booking } from './engine'
 import { cashWhen, dueAfterFailure, payDeadline } from './owed'
 import type { SessionView } from '../schedule/sessions'
 
+export const NEUTRAL_BOOKED = 'You’re booked'
+
 export interface BookingHeadline {
   tone: 'good' | 'wait' | 'bad'
   title: string
@@ -40,7 +42,7 @@ export function bookingHeadline(booking: Booking, session: SessionView, opts: { 
         }
         return wait(`You’re booked · pay ${session.providerName}`)
       }
-      return good(booking.paymentStatus === 'due' && collectionOf(booking) === 'card_after' ? 'Booked; you’ll be charged afterwards' : 'You’re booked')
+      return good(booking.paymentStatus === 'due' && collectionOf(booking) === 'card_after' ? 'Booked; you’ll be charged afterwards' : NEUTRAL_BOOKED)
     case 'attended':
       if ((booking.paymentStatus === 'failed' || owesDirect) && opts.claimText) return wait(BOOKING_COPY.claimPendingTitle.replace('{coach}', session.providerName.trim().split(/\s+/)[0] || session.providerName), opts.claimText)
       if (owesDirect) return wait(`Done · pay ${session.providerName}`)

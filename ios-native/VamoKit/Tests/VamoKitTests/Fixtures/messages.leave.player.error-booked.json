@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "conflict",
+    "message": "You can leave once you’re not booked in it."
+  }
+}

@@ -14,6 +14,8 @@ interface ContextFor<A extends Access> {
   userAgent?: string | null
   ip: string | null
   requestId: string
+  authKind?: 'web' | 'app' | null
+  authSessionKey?: string | null
 }
 
 export interface CommandDef<A extends Access = Access, S extends z.ZodType = z.ZodType, R = unknown> {
@@ -23,6 +25,7 @@ export interface CommandDef<A extends Access = Access, S extends z.ZodType = z.Z
   assistant?: boolean
   verifiedPhone?: 'exempt' | 'required'
   levelGate?: 'exempt'
+  chatBoundary?: 'web-session'
   input: S
   run(ctx: ContextFor<A>, input: z.output<S>): Promise<R>
 }

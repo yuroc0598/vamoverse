@@ -16,6 +16,7 @@ import { listOwedRegistrations } from '../events/signups'
 import { unclaimed, sentClaimOf } from '../payments/direct'
 import { providerTimeZone } from '../providers/profile'
 import { startOn, usualStart } from '../schedule/offerings'
+import { regDaysSql } from '../events/coverage'
 
 export interface CalendarItem {
   id: string
@@ -142,7 +143,7 @@ export async function loadEntries(db: Db, providerId: string, userId: string, fr
   }>(
     `SELECT d.id, e.id AS "eventId", e.kind, e.title, d.starts_at AS "startsAt", d.ends_at AS "endsAt",
        (d.status = 'cancelled' OR e.status = 'cancelled') AS cancelled, COALESCE(c.name, e.location_name) AS place, e.capacity,
-       (SELECT count(*) FROM event_registrations r JOIN event_options o ON o.id = r.option_id WHERE r.event_id = e.id AND d.id = ANY(o.day_ids) AND r.status = 'confirmed')::int AS "signedUp",
+       (SELECT count(*) FROM event_registrations r JOIN event_options o ON o.id = r.option_id WHERE r.event_id = e.id AND d.id = ANY(${regDaysSql('r', 'o')}) AND r.status = 'confirmed')::int AS "signedUp",
        (SELECT count(*) FROM event_days d2 WHERE d2.event_id = e.id AND d2.status = 'scheduled' AND d2.starts_at <= d.starts_at)::int AS "dayNumber",
        (SELECT count(*) FROM event_days d2 WHERE d2.event_id = e.id AND d2.status = 'scheduled')::int AS "dayCount"
      FROM event_days d JOIN events e ON e.id = d.event_id
@@ -174,7 +175,7 @@ export async function loadEntries(db: Db, providerId: string, userId: string, fr
      UNION ALL
      SELECT r.id || ':' || d.id, 'signup', e.title, (SELECT hu.display_name FROM event_hosts h JOIN users hu ON hu.id = h.user_id WHERE h.event_id = e.id AND h.role = 'creator' LIMIT 1),
        r.player_name, d.starts_at, d.ends_at, (d.status = 'cancelled' OR e.status = 'cancelled'), COALESCE(c.name, e.location_name)
-     FROM event_registrations r JOIN event_options o ON o.id = r.option_id JOIN event_days d ON d.id = ANY(o.day_ids) JOIN events e ON e.id = r.event_id
+     FROM event_registrations r JOIN event_options o ON o.id = r.option_id JOIN event_days d ON d.id = ANY(${regDaysSql('r', 'o')}) JOIN events e ON e.id = r.event_id
      LEFT JOIN players p ON p.id = r.player_id LEFT JOIN courts c ON c.id = e.court_id
      WHERE (r.booked_by_user_id = $1 OR p.user_id = $1 OR p.guardian_user_id = $1) AND r.status = 'confirmed'
        AND NOT EXISTS (SELECT 1 FROM event_hosts h WHERE h.event_id = e.id AND h.user_id = $1 AND h.status = 'accepted')
@@ -205,7 +206,7 @@ function dayTitle(date: string, today: string, timeZone: string): string {
   return date === today ? COACH_CALENDAR_COPY.today.replace('{date}', label) : date === addDays(today, 1) ? COACH_CALENDAR_COPY.tomorrow.replace('{date}', label) : label
 }
 
-interface CalendarBlock { id: string; title: string; note: string | null; startsAt: Date; endsAt: Date; timeText: string; weekly: boolean; repeatText: string | null }
+interface CalendarBlock { id: string; title: string; hasNote: boolean; startsAt: Date; endsAt: Date; timeText: string; weekly: boolean; repeatText: string | null }
 
 export interface CalendarDay { date: string; title: string; isToday: boolean; canAdd: boolean; addStart: { date: string; time: string } | null; emptyText: string; items: CalendarItem[]; blocks: CalendarBlock[] }
 
@@ -218,7 +219,7 @@ export async function calendarDays(db: Db, providerId: string, userId: string, f
   const blocks = await blocksBetween(db, providerId, zonedToUtc(from, '00:00', timeZone), zonedToUtc(addDays(to, 1), '00:00', timeZone), timeZone)
   const blockRows = blocks.map((b) => ({
     date: zonedParts(new Date(b.startsAt), timeZone).date,
-    block: { id: b.id, title: b.note ?? HOURS_COPY.blockTitle, note: b.note, startsAt: b.startsAt, endsAt: b.endsAt, timeText: timeRangeText(b.startsAt, b.endsAt, timeZone), weekly: b.weekly, repeatText: b.weekly ? HOURS_COPY.weekly : null },
+    block: { id: b.id, title: HOURS_COPY.busy, hasNote: b.note !== null, startsAt: b.startsAt, endsAt: b.endsAt, timeText: timeRangeText(b.startsAt, b.endsAt, timeZone), weekly: b.weekly, repeatText: b.weekly ? HOURS_COPY.weekly : null },
   }))
   const days: CalendarDay[] = []
   const usual = await usualStart(db, providerId)

@@ -11,21 +11,22 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        background: "#FAF9F6",
-        foreground: "#111827",
+        background: "#FAFAFA",
+        foreground: "#19191B",
+        alert: "#D52836",
         clay: {
-          DEFAULT: "#D95D39",
-          50: "#FDEEE9",
-          100: "#FBDACD",
-          500: "#D95D39",
-          600: "#C14F2F",
-          700: "#A84328",
+          DEFAULT: "#9A3412",
+          50: "#FFF1E8",
+          100: "#FDE2D0",
+          500: "#9A3412",
+          600: "#7C2D12",
+          700: "#6B2610",
         },
         court: {
-          DEFAULT: "#2A4B8D",
-          50: "#E8EEF8",
-          500: "#2A4B8D",
-          600: "#233E75",
+          DEFAULT: "#9A3412",
+          50: "#FFF1E8",
+          500: "#9A3412",
+          600: "#7C2D12",
         },
         ball: {
           DEFAULT: "#DFFF00",

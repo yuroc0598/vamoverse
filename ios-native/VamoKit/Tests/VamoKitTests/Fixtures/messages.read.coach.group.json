@@ -1,0 +1,37 @@
+{
+  "data": {
+    "thread": {
+      "id": "cnv_79f1891b67854558b283ed5cfe9fd302",
+      "kind": "event",
+      "mode": "announcement",
+      "muted": false,
+      "blocked": false,
+      "coach": true,
+      "past": false,
+      "title": "Junior Camp",
+      "username": null,
+      "subtitle": "Dec 28, 2026 – Jan 1, 2027",
+      "cantSend": null,
+      "replyPrivately": null,
+      "people": [],
+      "bookThemIn": null,
+      "canBlock": false,
+      "iBlocked": false
+    },
+    "messages": [
+      {
+        "id": "msg_21f5602c8862473194905d7dd6948c31",
+        "kind": "text",
+        "body": "Welcome to camp! Courts 1–4, bring water and a hat.",
+        "createdAt": "2026-12-03T10:18:43.240Z",
+        "mine": true,
+        "fromCoach": true,
+        "senderName": "Alex Rivera",
+        "senderUsername": "alexrivera",
+        "senderPhotoUrl": null,
+        "system": null,
+        "update": null
+      }
+    ]
+  }
+}

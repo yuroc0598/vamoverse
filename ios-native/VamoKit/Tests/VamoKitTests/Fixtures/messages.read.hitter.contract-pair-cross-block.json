@@ -1,0 +1,60 @@
+{
+  "data": {
+    "thread": {
+      "id": "cnv_6dfb6151f08f4c1cb452b79f18cc413e",
+      "kind": "pair",
+      "mode": null,
+      "muted": false,
+      "blocked": true,
+      "coach": false,
+      "past": false,
+      "title": "Alex Rivera",
+      "username": "alexrivera",
+      "subtitle": "0 players",
+      "cantSend": "You can’t message Alex Rivera.",
+      "replyPrivately": null,
+      "people": [],
+      "bookThemIn": null,
+      "canBlock": false,
+      "iBlocked": false
+    },
+    "messages": [
+      {
+        "id": "msg_f4c2c355f6ec4a66a549afd659d7b0d5",
+        "kind": "text",
+        "body": "Hi Sam, court 2 is free",
+        "createdAt": "2026-12-03T14:43:47.756Z",
+        "mine": false,
+        "fromCoach": false,
+        "senderName": "Alex Rivera",
+        "senderUsername": "alexrivera",
+        "senderPhotoUrl": null,
+        "system": null,
+        "update": null,
+        "senderShownAs": "real",
+        "senderProfile": {
+          "type": "provider",
+          "slug": "alex-rivera"
+        }
+      },
+      {
+        "id": "msg_b0a5b4621b434185bb2d993835b2e175",
+        "kind": "text",
+        "body": "Hi Alex, I will take it",
+        "createdAt": "2026-12-03T14:43:47.778Z",
+        "mine": true,
+        "fromCoach": false,
+        "senderName": "Sam Okafor",
+        "senderUsername": "samokafor",
+        "senderPhotoUrl": null,
+        "system": null,
+        "update": null,
+        "senderShownAs": "real",
+        "senderProfile": {
+          "type": "provider",
+          "slug": "sam-okafor"
+        }
+      }
+    ]
+  }
+}

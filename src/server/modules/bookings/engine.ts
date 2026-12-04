@@ -89,10 +89,14 @@ export async function lockSession(t: Db, sessionId: string): Promise<SessionView
 }
 
 async function lockBooking(t: Db, bookingId: string, providerId?: string): Promise<{ session: SessionView; booking: Booking }> {
+  const first = await requireBooking(t, bookingId)
+  if (providerId && first.providerId !== providerId) throw fail.notFound('Booking')
+  await t.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [first.providerId])
   const current = await requireBooking(t, bookingId)
-  if (providerId && current.providerId !== providerId) throw fail.notFound('Booking')
   const session = await lockSession(t, current.sessionId)
-  return { session, booking: await requireBooking(t, bookingId, { forUpdate: true }) }
+  const booking = await requireBooking(t, bookingId, { forUpdate: true })
+  if (booking.sessionId !== session.id) throw fail.conflict('This booking just changed. Please try again.')
+  return { session, booking }
 }
 
 export async function lockOwnBooking(t: Db, providerId: string, bookingId: string): Promise<Booking> {
@@ -1316,11 +1320,12 @@ export async function onChargeResult(t: Db, payment: Payment, ok: boolean, messa
   }
 }
 
-export async function changeBookingMethod(t: Db, bookingId: string, method: 'venmo' | 'zelle' | 'cash'): Promise<Booking> {
+export async function changeBookingMethod(t: Db, bookingId: string, method: 'venmo' | 'zelle' | 'cash'): Promise<{ booking: Booking; pages: string[] }> {
   const { session, booking } = await lockBooking(t, bookingId)
   if (!['confirmed', 'attended', 'no_show', 'late_cancelled'].includes(booking.status) || !['due', 'failed'].includes(booking.paymentStatus)) throw fail.conflict('This is already paid.', { reason: 'nothing_owed' })
   if (!session.methods.includes(method)) throw fail.badRequest(`${firstName(session.providerName)} doesn’t take that way to pay.`, { reason: 'method_not_offered' })
+  const pages = await cancelOpenCheckouts(t, { bookingId })
   await cancelOpenPayments(t, 'booking_id', bookingId)
   await t.query(`UPDATE bookings SET pay_method = $2, card_timing = NULL, payment_status = CASE WHEN payment_status = 'failed' THEN 'due' ELSE payment_status END, updated_at = now() WHERE id = $1`, [bookingId, method])
-  return (await getBooking(t, bookingId))!
+  return { booking: (await getBooking(t, bookingId))!, pages }
 }

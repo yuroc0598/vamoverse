@@ -80,7 +80,13 @@ struct ActivityTests {
         #expect(AppLink.provider(slug: "maria-lopez").activityScreen.props.isEmpty)
         #expect(AppLink.conversation(id: "cnv_99aa").activityScreen.name == "conversation")
         #expect(AppLink.find.activityScreen.name == "find")
-        #expect(AppLink.web(path: "/join/ABC123").activityScreen.name == "join")
+        #expect(AppLink.web(path: "/join/ABC123").activityScreen.name == "other")
+        #expect(AppLink.web(path: "/join/ABC123").activityScreen.props.isEmpty)
+        #expect(AppLink.web(path: "/Maria123").activityScreen.name == "other")
+        #expect(AppLink.web(path: "/synthetic-secret-123/abc?token=zzz").activityScreen.name == "other")
+        #expect(AppLink.web(path: "/synthetic-secret-123/abc?token=zzz").activityScreen.props.isEmpty)
+        #expect(AppLink.web(path: "/").activityScreen.name == "home")
+        #expect(AppLink.web(path: "/find").activityScreen.name == "find")
     }
 
     @Test func sendsABatchAndRecordsHowLongTheLastScreenWasOpen() async throws {

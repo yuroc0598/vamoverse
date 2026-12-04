@@ -16,6 +16,7 @@ export default defineConfig([
     '.next-e2e/**',
     'e2e-results/**',
     'out/**',
+    'mocks/**',
     'coverage/**',
     'ios-wrapper/**',
     'ios-native/build/**',

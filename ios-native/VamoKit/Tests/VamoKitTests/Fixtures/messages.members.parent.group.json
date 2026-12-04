@@ -1,0 +1,24 @@
+{
+  "data": {
+    "members": [
+      {
+        "label": "Alex Rivera",
+        "username": "alexrivera",
+        "photoUrl": null,
+        "me": false,
+        "coach": true
+      },
+      {
+        "label": "Dave Kim",
+        "username": "davekim",
+        "photoUrl": null,
+        "me": true,
+        "coach": false
+      }
+    ],
+    "muted": false,
+    "showName": false,
+    "canLeave": false,
+    "leaveReason": "You can leave once you’re not booked in it."
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "data": {
+    "thread": {
+      "id": "cnv_1c3b06c02e214d2d92333e42fd42e0c0",
+      "kind": "pair",
+      "mode": null,
+      "muted": false,
+      "blocked": false,
+      "coach": false,
+      "past": false,
+      "title": "Deleted user",
+      "username": "deleted_d7a34790b6f5",
+      "subtitle": "0 players",
+      "cantSend": null,
+      "replyPrivately": null,
+      "people": [],
+      "bookThemIn": null,
+      "canBlock": true,
+      "iBlocked": false,
+      "peer": {
+        "label": "Deleted user",
+        "photoUrl": null,
+        "shownAs": "real",
+        "profile": null
+      }
+    },
+    "messages": [
+      {
+        "id": "msg_9c3e4d3a3f694006848f0ac8b576bfe5",
+        "kind": "text",
+        "body": "Court 2 is free tonight",
+        "createdAt": "2026-12-03T15:49:09.625Z",
+        "mine": true,
+        "fromCoach": false,
+        "senderName": "Alex Rivera",
+        "senderUsername": "alexrivera",
+        "senderPhotoUrl": null,
+        "system": null,
+        "update": null,
+        "senderShownAs": "real",
+        "senderProfile": {
+          "type": "provider",
+          "slug": "alex-rivera"
+        }
+      },
+      {
+        "id": "msg_b60e2541da4b4b438417331c3ac75474",
+        "kind": "text",
+        "body": "I will take it",
+        "createdAt": "2026-12-03T15:49:09.653Z",
+        "mine": false,
+        "fromCoach": false,
+        "senderName": "Deleted user",
+        "senderUsername": "deleted_d7a34790b6f5",
+        "senderPhotoUrl": null,
+        "system": null,
+        "update": null,
+        "senderShownAs": "real",
+        "senderProfile": null
+      }
+    ]
+  }
+}

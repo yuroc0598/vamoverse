@@ -12,6 +12,8 @@ import { SESSION_SELECT, getSession, type SessionView } from '../schedule/sessio
 import type { Actor } from '../users/accounts'
 import { BOOKING_COLUMNS, bookingCard, cancellationTerms, payable, requireBooking, type Booking, type CancellationTerms, moveAskText, whoseBooking } from './engine'
 import { bookingHeadline, type BookingHeadline } from './headline'
+import { confirmationTitleFor } from './confirmation'
+import { openClaimLabel } from '@/lib/order-status-label'
 import { verifyBookingToken } from './links'
 import { OPEN_STATUSES } from './status'
 import { TO_PAY_COPY, MARK_PAID_COPY, ADMIT_COPY, admitConfirmText, BOOKING_COPY, INVITE_COPY, formatMoney, MOVE_COPY, OFFERING_NOUNS, PAY_METHOD_LABELS, lessonWhat, markPaidConfirm, moneyFateText, notPaidAmount, paymentLabel, ROSTER_PAYMENT_LABELS, type Tier   } from '@/lib/format'
@@ -26,6 +28,7 @@ import { bookingHowToPay } from './sent'
 import { outsideMethods, paidFixes, type OutsideMethod, type PaidFix } from '../payments/paid-fix'
 import { bookedTexts, inviteTexts, seriesCancelTexts, type CancelAll, type InvitePicker, type SeriesWaiting } from './invite-texts'
 import { heldFor, type HeldNotice } from '../payments/holds'
+import { orderStatusFor, PAYER_SQL, payerStatuses, type OrderStatus } from '../payments/order-status'
 import { bookingTags, focusView, LIVE_BOOKING_SQL, sessionFocus, type EditableFocus, type FocusView } from '../progress/progress'
 
 export type BookingAccess = 'owner' | 'provider'
@@ -43,6 +46,7 @@ export async function bookingAccess(db: Db, actor: Actor, booking: Booking, toke
 
 export interface BookingDetail {
   booking: Booking
+  orderStatus: OrderStatus | null
   hold: HeldNotice | null
   moveAsk: { text: string; okLabel: string; cantLabel: string } | null
   session: SessionView
@@ -52,6 +56,7 @@ export interface BookingDetail {
   cancelTerms: CancellationTerms | null
   access: BookingAccess
   headline: BookingHeadline
+  confirmationTitle: string | null
   balanceDueCents: number
   canPayBalance: boolean
   payByCard: CardQuote | null
@@ -171,8 +176,12 @@ export async function getBookingDetail(db: Db, actor: Actor, bookingId: string, 
   const orCard = cardDueCents !== null && otherWays.length
     ? { plainCents: cardCents, how: `Pay ${TO_PAY_COPY.orCard.replace('{amount}', formatMoney(cardCents)).replace('{ways}', otherWays.map((m) => (m === 'cash' ? 'cash' : PAY_METHOD_LABELS[m])).join(' or ')).replace('{card}', formatMoney(cardDueCents))}` } : null
   const hitting = session!.kind === 'hitting'
+  const orderStatus = await orderStatusFor(db, actor, { kind: 'booking', id: booking.id }, access === 'provider' ? 'receive' : 'pay')
+  const headline = closedTogether ? { ...bookingHeadline(booking, session!, { playerIsBooker, claimText, waitText, requestText, cardDueCents, orCard, failedAt, owedCents: leftCents || null }), title: closedTogether } : bookingHeadline(booking, session!, { playerIsBooker, claimText, waitText, requestText, cardDueCents, orCard, failedAt, owedCents: leftCents || null })
+  const confirmationTitle = await confirmationTitleFor(db, actor, { booking, session: session!, access, headline, grouped: Boolean(closedTogether || booked.summaryText || order), claimOpen: openClaimLabel(orderStatus) !== null })
   return {
     order,
+    orderStatus,
     focus: hitting ? null : focusView((await sessionFocus(db, [booking.sessionId])).get(booking.sessionId) ?? []),
     tags: hitting ? null : { ...focusView(await bookingTags(db, booking.id)), canEdit: access === 'owner' && LIVE_BOOKING_SQL.includes(`'${booking.status}'`) },
     balanceDueCents: leftCents,
@@ -185,11 +194,12 @@ export async function getBookingDetail(db: Db, actor: Actor, bookingId: string, 
     moveAsk: await moveAskFor(db, booking, session!, access),
     booking, session: session!, playerName: order ? order.playersText : booking.playerName, pendingPayment: Boolean(pending), refundedCents: payment?.n ?? 0, access,
     cancelTerms: open ? cancellationTerms(booking, session!, { byProvider: access === 'provider', claim: sentClaimOf((await claimFor(db, 'bookings', booking.id))!), ...(await bookingCard(db, booking.id)) }) : null,
-    headline: closedTogether ? { ...bookingHeadline(booking, session!, { playerIsBooker, claimText, waitText, requestText, cardDueCents, orCard, failedAt, owedCents: leftCents || null }), title: closedTogether } : bookingHeadline(booking, session!, { playerIsBooker, claimText, waitText, requestText, cardDueCents, orCard, failedAt, owedCents: leftCents || null }),
+    headline,
+    confirmationTitle,
     confirmAll, invite, ...booked, ...cancels, priceText, shareText: access === 'provider' ? null : await shareTextFor(db, booking, session!),
     suggestedMethod: invite ? invite.preferredMethod : null,
     claimState: access === 'provider' ? null : await claimStateFor(db, { bookingId: booking.id }),
-    changeMethod: access !== 'provider' && booking.payMethod && booking.payMethod !== 'card' && !session!.methods.includes(booking.payMethod) && ['due', 'failed'].includes(booking.paymentStatus) && !owed?.sentAt
+    changeMethod: access !== 'provider' && ['confirmed', 'attended', 'no_show', 'late_cancelled'].includes(booking.status) && booking.payMethod && booking.payMethod !== 'card' && !session!.methods.includes(booking.payMethod) && ['due', 'failed'].includes(booking.paymentStatus) && !owed?.sentAt
       ? { title: BOOKING_COPY.howWillYouPay, options: payOptionsFor(payable(session!)) } : null,
     calendarUrl: ['confirmed', 'held', 'offered', 'invited'].includes(booking.status) && new Date(session!.endsAt).getTime() > Date.now() ? `/api/bookings/${booking.id}/calendar${token ? `?t=${encodeURIComponent(token)}` : ''}` : null,
     cancelConfirm: open && access !== 'provider' ? BOOKING_COPY.cancelOne.replace('{whose}', playerIsBooker ? 'your' : `${booking.playerName.trim().split(/\s+/)[0]}’s`).replace('{noun}', OFFERING_NOUNS[session!.kind])
@@ -197,11 +207,11 @@ export async function getBookingDetail(db: Db, actor: Actor, bookingId: string, 
   }
 }
 
-export interface MyBooking extends Booking { session: SessionView; priceText: string | null; inviteGroup: { text: string; count: number; actionLabel: string } | null }
+export interface MyBooking extends Booking { session: SessionView; priceText: string | null; inviteGroup: { text: string; count: number; actionLabel: string } | null; orderStatus: OrderStatus | null; canShowPayerCardStatus: boolean }
 
 export async function listMyBookings(db: Db, userId: string, scope: 'upcoming' | 'past'): Promise<MyBooking[]> {
-  const rows = await db.query<Booking & { shownMethod: Booking['payMethod'] }>(
-    `SELECT ${BOOKING_COLUMNS}, ${shownMethodSql('b')} AS "shownMethod" FROM bookings b
+  const rows = await db.query<Booking & { shownMethod: Booking['payMethod']; canShowPayerCardStatus: boolean }>(
+    `SELECT ${BOOKING_COLUMNS}, ${shownMethodSql('b')} AS "shownMethod", ${PAYER_SQL('b', 'p', '$1')} AS "canShowPayerCardStatus" FROM bookings b
      LEFT JOIN players p ON p.id = b.player_id JOIN sessions s ON s.id = b.session_id
      WHERE (b.booked_by_user_id = $1 OR p.user_id = $1 OR p.guardian_user_id = $1)
        AND ${scope === 'upcoming' ? `s.ends_at > now() AND b.status = ANY($2)` : `(s.ends_at <= now() OR NOT (b.status = ANY($2)))`}
@@ -210,6 +220,7 @@ export async function listMyBookings(db: Db, userId: string, scope: 'upcoming' |
   const sessions = await db.query<SessionView>(`${SESSION_SELECT} WHERE s.id = ANY($1)`, [[...new Set(rows.map((r) => r.sessionId))]])
   const byId = new Map(sessions.map((s) => [s.id, s]))
   const self = new Set((await db.query<{ id: string }>(`SELECT id FROM players WHERE user_id = $1`, [userId])).map((p) => p.id))
+  const payerStatus = await payerStatuses(db, userId, { bookingIds: rows.map((r) => r.id) })
   const groups = new Map<string, Booking[]>()
   if (scope === 'upcoming') for (const r of rows) if (r.status === 'invited' && r.playerId) groups.set(`${r.offeringId}:${r.playerId}`, [...(groups.get(`${r.offeringId}:${r.playerId}`) ?? []), r])
   const out: MyBooking[] = []
@@ -223,7 +234,7 @@ export async function listMyBookings(db: Db, userId: string, scope: 'upcoming' |
       const whose = self.has(r.playerId!) ? 'Your' : `${r.playerName.trim().split(/\s+/)[0] || r.playerName}’s`
       inviteGroup = { text: INVITE_COPY.homeGroup.replace('{whose}', whose).replace('{lessons}', lessonsNoun(session.kind)).replace('{days}', days).replace('{range}', range).replace('{n}', String(group.length)), count: group.length, actionLabel: INVITE_COPY.homeGroupAction }
     }
-    out.push({ ...r, session, priceText: chosenPriceText({ ...r, payMethod: shownMethod }), inviteGroup })
+    out.push({ ...r, session, priceText: chosenPriceText({ ...r, payMethod: shownMethod }), inviteGroup, orderStatus: payerStatus({ kind: 'booking', id: r.id }) })
   }
   return out
 }

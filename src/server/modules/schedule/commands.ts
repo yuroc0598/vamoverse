@@ -363,7 +363,7 @@ export const scheduleCommands = {
     run: async ({ actor, db }, { slug }) => {
       const provider = await requirePublicProvider(db, slug)
       const { openTimes, canTakeBookings } = await setupFlow(db, provider.id)
-      const listed = canTakeBookings ? await listPublicSessions(db, provider.id) : []
+      const listed = (await listPublicSessions(db, provider.id)).filter((s) => canTakeBookings || s.priceCents === 0)
       const states = actor ? await mySessionStates(db, actor.userId, listed.map((s) => s.id)) : null
       const sessions = states ? listed.map((s) => ({ ...s, mine: states.get(s.id) ?? null })) : listed
       const cards = canTakeBookings ? await eventCards(db, provider.id) : []

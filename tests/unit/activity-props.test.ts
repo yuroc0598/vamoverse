@@ -40,8 +40,16 @@ describe('screen names from a path', () => {
     expect(screenOf('/messages/cnv_0123456789abcdef')).toEqual({ screen: 'conversation', props: { id: 'cnv_0123456789abcdef' } })
   })
 
-  it('names web-only pages by their first part only', () => {
-    expect(screenOf('/join/ABC123')).toEqual({ screen: 'join', props: {} })
+  it('reports one fixed name with no props for a path no route matches, so typed text never reaches diagnostics', () => {
+    expect(screenOf('/join/ABC123')).toEqual({ screen: 'other', props: {} })
+    expect(screenOf('/maria.lopez@example.com')).toEqual({ screen: 'other', props: {} })
+    expect(screenOf('/call-me-at-4155550101/secret?token=abc')).toEqual({ screen: 'other', props: {} })
+    expect(screenOf('/%E2%9C%93typed%20text')).toEqual({ screen: 'other', props: {} })
+  })
+
+  it('still labels recognized routes and keeps only allowed ids', () => {
     expect(screenOf('/')).toMatchObject({ screen: 'home' })
+    expect(screenOf('/b/bkg_0123456789abcdef')).toEqual({ screen: 'booking', props: { id: 'bkg_0123456789abcdef' } })
+    expect(screenOf('/p/maria-lopez?ref=abc')).toEqual({ screen: 'provider', props: {} })
   })
 })

@@ -2,7 +2,8 @@ import { cache } from 'react'
 import { cookies, headers } from 'next/headers'
 import { db } from '../db'
 import type { Actor } from '../modules/users/accounts'
-import { actorForToken } from './token-actor'
+import type { SessionKind } from './sessions'
+import { authForToken } from './token-actor'
 import { webCookieName } from './web-session'
 
 export function bearerToken(authorization: string | null): string | undefined {
@@ -10,9 +11,15 @@ export function bearerToken(authorization: string | null): string | undefined {
   return match ? (match[1] ?? '').trim() : undefined
 }
 
-export const currentActor = cache(async (): Promise<Actor | null> => {
+export interface Auth { actor: Actor; kind: SessionKind; via: 'cookie' | 'bearer'; authSessionKey: string }
+
+export const resolveAuth = cache(async (): Promise<Auth | null> => {
   const [store, requestHeaders] = await Promise.all([cookies(), headers()])
   const bearer = bearerToken(requestHeaders.get('authorization'))
   const token = bearer === undefined ? store.get(webCookieName())?.value : bearer
-  return token ? actorForToken(db, token) : null
+  if (!token) return null
+  const found = await authForToken(db, token)
+  return found ? { ...found, via: bearer === undefined ? 'cookie' : 'bearer' } : null
 })
+
+export const currentActor = cache(async (): Promise<Actor | null> => (await resolveAuth())?.actor ?? null)

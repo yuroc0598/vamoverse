@@ -1,0 +1,91 @@
+{
+  "data": {
+    "thread": {
+      "id": "cnv_f55a91630ac1432a9bb03d80e4590d7e",
+      "kind": "direct",
+      "mode": null,
+      "muted": false,
+      "blocked": true,
+      "coach": true,
+      "past": false,
+      "title": "Maya Chen",
+      "username": "mayachen",
+      "subtitle": null,
+      "cantSend": "You can’t message Maya Chen.",
+      "replyPrivately": null,
+      "people": [
+        {
+          "playerId": "ply_5e76a1cc02bd41bf8561af53c56f1a21",
+          "name": "Maya Chen"
+        }
+      ],
+      "bookThemIn": null,
+      "canBlock": true,
+      "iBlocked": false,
+      "peer": {
+        "label": "Maya Chen",
+        "photoUrl": null,
+        "shownAs": "real",
+        "profile": {
+          "type": "person",
+          "playerId": "ply_5e76a1cc02bd41bf8561af53c56f1a21"
+        }
+      }
+    },
+    "messages": [
+      {
+        "id": "msg_24bf473fa24d4197b531ce3474a2e960",
+        "kind": "system",
+        "body": "Maya joined through Alex’s link",
+        "createdAt": "2026-12-03T15:48:05.013Z",
+        "mine": false,
+        "fromCoach": false,
+        "senderName": "",
+        "senderUsername": null,
+        "senderPhotoUrl": null,
+        "system": {
+          "kind": "joined"
+        },
+        "update": null,
+        "senderShownAs": null,
+        "senderProfile": null
+      },
+      {
+        "id": "msg_940f87e8acab44faa2b0d6013025a531",
+        "kind": "text",
+        "body": "Hi Alex! Could we work on my second serve at the clinic this week?",
+        "createdAt": "2026-12-03T15:48:05.212Z",
+        "mine": false,
+        "fromCoach": false,
+        "senderName": "Maya Chen",
+        "senderUsername": "mayachen",
+        "senderPhotoUrl": null,
+        "system": null,
+        "update": null,
+        "senderShownAs": "real",
+        "senderProfile": {
+          "type": "person",
+          "playerId": "ply_5e76a1cc02bd41bf8561af53c56f1a21"
+        }
+      },
+      {
+        "id": "msg_b08f34e5f5f94c959655ad4e59bae668",
+        "kind": "text",
+        "body": "Absolutely. Bring a basket of balls and we’ll start with the toss.",
+        "createdAt": "2026-12-03T15:48:05.219Z",
+        "mine": true,
+        "fromCoach": true,
+        "senderName": "Alex Rivera",
+        "senderUsername": "alexrivera",
+        "senderPhotoUrl": null,
+        "system": null,
+        "update": null,
+        "senderShownAs": "real",
+        "senderProfile": {
+          "type": "provider",
+          "slug": "alex-rivera"
+        }
+      }
+    ]
+  }
+}

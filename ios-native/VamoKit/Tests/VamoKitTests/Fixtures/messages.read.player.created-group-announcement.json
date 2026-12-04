@@ -1,0 +1,40 @@
+{
+  "data": {
+    "thread": {
+      "id": "cnv_eb6e74aeeded4b8abf2dfafea3d05445",
+      "kind": "group",
+      "mode": "announcement",
+      "muted": false,
+      "blocked": false,
+      "coach": false,
+      "past": false,
+      "title": "Saturday hitters",
+      "username": null,
+      "subtitle": "1 player",
+      "cantSend": "Only Alex Rivera can post here. Your reply goes to them privately.",
+      "replyPrivately": {
+        "providerId": "pro_5f03e5886e174264aaedf86637729954",
+        "connected": true
+      },
+      "people": [],
+      "bookThemIn": null,
+      "canBlock": false,
+      "iBlocked": false
+    },
+    "messages": [
+      {
+        "id": "msg_4b95b97af04f4ac088ebe1b2db8edf3c",
+        "kind": "text",
+        "body": "Welcome to Saturday hitters.",
+        "createdAt": "2026-12-03T10:19:00.526Z",
+        "mine": false,
+        "fromCoach": true,
+        "senderName": "Alex Rivera",
+        "senderUsername": "alexrivera",
+        "senderPhotoUrl": null,
+        "system": null,
+        "update": null
+      }
+    ]
+  }
+}
