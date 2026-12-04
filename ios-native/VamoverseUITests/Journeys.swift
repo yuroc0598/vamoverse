@@ -1375,9 +1375,9 @@ final class Journeys: XCTestCase {
     func test45_CoachSeesPaymentClaimOnMoney() {
         let amount = env("VAMO_CLAIM_AMOUNT")
         let app = launch(as: "alex@demo.vamoverse.app", open: "/money")
-        let segment = app.segmentedControls["money.segment"]
+        let segment = app.otherElements["money.segment"]
         XCTAssertTrue(segment.waitForExistence(timeout: 30), "the Completed | Pending selector")
-        let pendingSegment = segment.buttons["Pending"]
+        let pendingSegment = segment.buttons["money.segment.pending"]
         if !pendingSegment.isSelected { pendingSegment.tap() }
         let claim = NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@ AND label CONTAINS %@ AND label CONTAINS %@",
                                 " says they paid \(amount)", env("VAMO_CLAIM_PLAYER"), env("VAMO_CLAIM_METHOD"), "Pending plus \(amount)")

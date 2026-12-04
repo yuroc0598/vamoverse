@@ -470,6 +470,7 @@ struct RowAction: Identifiable {
     let id: String
     let label: String
     var role: ButtonRole? = nil
+    var prominent = false
     var disabled = false
     var confirm: Confirm? = nil
     var choices: [Choice]? = nil
@@ -599,10 +600,11 @@ struct RowActionBar: View {
     @ViewBuilder
     private var buttons: some View {
         ForEach(Array(shown.prefix(2))) { action in
-            Button(action.label, role: action.role) { start(action) }
-                .lineLimit(1).fixedSize()
-                .disabled(action.disabled || busy)
-                .accessibilityIdentifier(action.id)
+            if action.prominent {
+                barButton(action).buttonStyle(.borderedProminent)
+            } else {
+                barButton(action)
+            }
         }
         if shown.count > 2 {
             Menu {
@@ -616,6 +618,13 @@ struct RowActionBar: View {
             }
             .accessibilityIdentifier("row.more")
         }
+    }
+
+    private func barButton(_ action: RowAction) -> some View {
+        Button(action.label, role: action.role) { start(action) }
+            .lineLimit(1).fixedSize()
+            .disabled(action.disabled || busy)
+            .accessibilityIdentifier(action.id)
     }
 
     private func start(_ action: RowAction) {

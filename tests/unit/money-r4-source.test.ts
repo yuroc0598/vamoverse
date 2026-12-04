@@ -1,0 +1,53 @@
+import { readFileSync } from 'fs'
+import { describe, expect, it } from 'vitest'
+import { ledgerActionIsPrimary } from '@/app/(app)/money/money-ledger-row-data'
+
+const swift = (name: string) => readFileSync(`ios-native/Vamoverse/${name}`, 'utf8')
+const screen = swift('MoneyLedgerScreen.swift')
+const rowView = swift('MoneyLedgerRowView.swift')
+const components = swift('Components.swift')
+
+describe('Money iOS selector source contract', () => {
+  it('replaces the stock picker with the underline tabs, Completed first then Pending', () => {
+    expect(screen).not.toContain('Picker("Money"')
+    expect(screen).not.toContain('.pickerStyle(.segmented)')
+    expect(screen).toContain('MoneySegmentBar(selection:')
+    expect(screen).toContain('ForEach([MoneyLedgerSegment.completed, .pending], id: \\.self)')
+  })
+
+  it('marks the chosen tab selected for accessibility and keeps stable identifiers and 44pt targets', () => {
+    expect(screen).toContain('.accessibilityAddTraits(selected ? .isSelected : [])')
+    expect(screen).toContain('.accessibilityIdentifier("money.segment")')
+    expect(screen).toContain('.accessibilityIdentifier("money.segment.\\(segment.rawValue)")')
+    expect(screen).toContain('.accessibilityLabel("Money")')
+    expect(screen).toContain('minHeight: 44')
+    expect(screen).toContain('.frame(height: 2)')
+  })
+
+  it('still counts a tap as an explicit segment choice, so the default and refresh rules are untouched', () => {
+    expect(screen).toContain('MoneySegmentBar(selection: Binding(get: { selection }, set: { segmentChosen = true; selection = $0 }))')
+    expect(screen).toContain('@State private var selection = MoneyLedgerSegment.pending')
+  })
+})
+
+describe('Money action emphasis is Money-only and matches Web', () => {
+  const swiftKeys = /let prominent = \[([^\]]+)\]\.contains\(action\.key\)/.exec(rowView)?.[1]
+    .split(',').map((key) => key.trim().replace(/"/g, '')) ?? []
+
+  it('iOS and Web call the same four action keys primary and nothing else', () => {
+    expect(swiftKeys.sort()).toEqual(['checkout', 'gotIt', 'iRefunded', 'pay'])
+    const known = ['pay', 'iPaid', 'gotIt', 'iRefunded', 'remind', 'checkout', 'letGo', 'changeMethod', 'changePaid', 'markNotPaid']
+    const commands: Record<string, string> = {
+      pay: 'orders.payByCard', iPaid: 'orders.markSent', gotIt: 'orders.markPaid', iRefunded: 'bookings.refundSent', remind: 'money.remind',
+      checkout: 'bookings.checkout', letGo: 'checkout.letGo', changeMethod: 'bookings.changeMethod', changePaid: 'bookings.changePaid', markNotPaid: 'bookings.markNotPaid',
+    }
+    for (const key of known) expect(ledgerActionIsPrimary({ key, command: commands[key], input: {} })).toBe(swiftKeys.includes(key))
+  })
+
+  it('the shared row action defaults to quiet and only the Money row opts in', () => {
+    expect(components).toContain('var prominent = false')
+    expect(components).toContain('if action.prominent {')
+    const users = ['MoneyLedgerRowView.swift', 'HowIGetPaidScreen.swift', 'CalendarTodoHost.swift', 'TodoSection.swift', 'InboxScreens.swift', 'PaymentViews.swift'].filter((file) => swift(file).includes('prominent:'))
+    expect(users).toEqual(['MoneyLedgerRowView.swift'])
+  })
+})

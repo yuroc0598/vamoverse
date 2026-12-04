@@ -2,7 +2,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { MoneyLedgerRowView } from '@/app/(app)/money/money-ledger-row'
-import { ledgerActionRequest, type MoneyRowData } from '@/app/(app)/money/money-ledger-row-data'
+import { ledgerActionIsPrimary, ledgerActionRequest, type MoneyRowData } from '@/app/(app)/money/money-ledger-row-data'
 
 const row: MoneyRowData = {
   id: 'booking:1', kind: 'booking', ref: '1', side: 'pay', amountCents: -3575, amountText: '−$35.75',
@@ -53,5 +53,26 @@ describe('Money ledger row', () => {
     expect(ledgerActionRequest(descriptor, 'cash')).toBeNull()
     expect(ledgerActionRequest(descriptor, 'venmo')).toEqual({ command: 'orders.markSent', input: { orderId: 'ord_1', method: 'venmo' } })
     expect(descriptor.input).toEqual({ orderId: 'ord_1' })
+  })
+
+  it('keeps a flat row with an inset divider aligned to the text column, never a boxed card', () => {
+    const html = render({}, true)
+    expect(html).toContain('after:left-[38px]')
+    expect(html).toContain('after:h-px')
+    expect(html).not.toMatch(/rounded-(xl|2xl)|shadow/)
+  })
+
+  it('draws Got it, Pay and I refunded as the one primary and Remind or I paid as the quiet secondary', () => {
+    const action = (key: string, command: string, extra: object = {}) => ({ key, command, input: {}, ...extra })
+    expect(ledgerActionIsPrimary(action('gotIt', 'money.refundGotIt'))).toBe(true)
+    expect(ledgerActionIsPrimary(action('pay', 'orders.payByCard'))).toBe(true)
+    expect(ledgerActionIsPrimary(action('iRefunded', 'bookings.refundSent'))).toBe(true)
+    expect(ledgerActionIsPrimary(action('remind', 'money.remind'))).toBe(false)
+    expect(ledgerActionIsPrimary(action('iPaid', 'orders.markSent'))).toBe(false)
+    expect(ledgerActionIsPrimary(action('gotIt', 'unknown.command'))).toBe(false)
+    const both = render({ side: 'receive', amountText: '+$60', actions: [action('gotIt', 'orders.markPaid'), action('remind', 'money.remind')] }, true)
+    expect(both.indexOf('Got it')).toBeGreaterThan(-1)
+    expect(both).toContain('bg-clay-500')
+    expect(both.match(/min-h-11/g)?.length).toBeGreaterThanOrEqual(2)
   })
 })
