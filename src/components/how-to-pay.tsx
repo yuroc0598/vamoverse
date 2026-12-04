@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { useCommand } from '@/lib/client/api'
 import { FEE_COPY, INVITE_COPY, PAY_COPY, PAY_METHOD_LABELS, formatMoney } from '@/lib/format'
 import type { DirectMethod, SentMethod } from '@/lib/pay-methods'
+import { validPayScope } from '@/lib/pay-scope'
 import type { HowToPay } from '@/server/modules/payments/direct'
 
 type Target = ({ bookingId: string; registrationId?: never } | { registrationId: string; bookingId?: never }) & { orderId?: string | null }
@@ -64,19 +65,20 @@ export const CARD_PENDING_REASON = 'card_checkout_pending'
 const CARD_PENDING_STATUS = 409
 const CARD_PENDING_CODE = 'conflict'
 
-export function payScope(h: HowToPay, target: Target, token: string | null): string {
+export function cardScope(h: HowToPay, target: Target, marker: string | null): string {
   return JSON.stringify([
-    target.bookingId ?? null, target.registrationId ?? null, target.orderId ?? null, token,
+    target.bookingId ?? null, target.registrationId ?? null, target.orderId ?? null, marker,
     h.method, h.payNow, h.canMarkSent, h.sentLabel, h.amountCents, Boolean(h.venmo), Boolean(h.zelle), h.cash,
     h.sent ? [h.sent.method, h.sent.amountCents, h.sent.at] : null, h.notReceivedAt ?? null,
   ])
 }
 
-export function HowToPayCard({ howToPay: h, target, token, qr, otherWays = null, sentShownAbove = false }: {
-  howToPay: HowToPay; target: Target; token: string | null; qr: { venmo: string | null; zelle: string | null }; otherWays?: React.ReactNode; sentShownAbove?: boolean
+export function HowToPayCard({ howToPay: h, target, token, qr, otherWays = null, sentShownAbove = false, payScope = null }: {
+  howToPay: HowToPay; target: Target; token: string | null; qr: { venmo: string | null; zelle: string | null }; otherWays?: React.ReactNode; sentShownAbove?: boolean; payScope?: string | null
 }) {
   const router = useRouter()
-  const scope = payScope(h, target, token)
+  const marker = target.bookingId && validPayScope(payScope) ? payScope : null
+  const scope = cardScope(h, target, marker)
   const [notice, setNotice] = useState<string | null>(null)
   const current = useRef(scope)
   const initiated = useRef<string | null>(null)
@@ -89,7 +91,7 @@ export function HowToPayCard({ howToPay: h, target, token, qr, otherWays = null,
     if (initiated.current !== null && initiated.current === current.current) setNotice(initiated.current)
   }, [])
   const cardPending = notice === scope
-  const quiet = target.bookingId ? { reason: CARD_PENDING_REASON, status: CARD_PENDING_STATUS, code: CARD_PENDING_CODE, onRefused: refused } : undefined
+  const quiet = marker ? { reason: CARD_PENDING_REASON, status: CARD_PENDING_STATUS, code: CARD_PENDING_CODE, onRefused: refused } : undefined
   const markBooking = useCommand('bookings.markSent', { quiet })
   const markEvent = useCommand('events.markSent')
   const markOrder = useCommand('orders.markSent', { quiet })
@@ -163,7 +165,7 @@ export function HowToPayCard({ howToPay: h, target, token, qr, otherWays = null,
           ))}
         </div>
       )}
-      {h.canMarkSent && sentShown.length > 0 && target.bookingId && (
+      {h.canMarkSent && sentShown.length > 0 && marker && (
         <p role="status" className={cardPending ? 'rounded-xl bg-amber-50 p-3 text-sm text-amber-900' : undefined}>{cardPending ? PAY_COPY.cardStillProcessing : null}</p>
       )}
       {(!h.method || others) && otherWays}

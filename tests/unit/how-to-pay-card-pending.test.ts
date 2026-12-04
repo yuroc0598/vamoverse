@@ -36,7 +36,7 @@ vi.mock('react', async (load) => ({
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: ui.refresh, push: vi.fn(), replace: vi.fn() }) }))
 vi.mock('sonner', () => ({ toast: { error: ui.toastError, success: ui.toastSuccess } }))
 
-const { HowToPayCard, CARD_PENDING_REASON, payScope } = await import('@/components/how-to-pay')
+const { HowToPayCard, CARD_PENDING_REASON, cardScope } = await import('@/components/how-to-pay')
 const { useCommand } = await import('@/lib/client/api')
 const { PAY_COPY } = await import('@/lib/format')
 
@@ -51,7 +51,10 @@ const howToPay = {
 type Target = { bookingId: string; orderId?: string | null } | { registrationId: string; orderId?: string | null }
 type Props = Parameters<typeof HowToPayCard>[0]
 
-const props = (target: Target): Props => ({ howToPay, target: target as never, token: 'tok', qr: { venmo: null, zelle: null }, sentShownAbove: false })
+const MARKER = 'AbCdEfGhIjKlMnOpQrStUv'
+const MARKER_B = 'ZyXwVuTsRqPoNmLkJiHgFe'
+
+const props = (target: Target, marker: string | null | undefined = MARKER): Props => ({ howToPay, target: target as never, token: 'tok', qr: { venmo: null, zelle: null }, sentShownAbove: false, payScope: marker })
 
 function render(p: Props): ReactElement {
   hooks.at = 0
@@ -369,7 +372,7 @@ describe('source pins', () => {
     const optIns = files.filter((f) => /useCommand\([^)]*quiet/.test(readFileSync(f, 'utf8')))
     expect(optIns).toEqual(['src/components/how-to-pay.tsx'])
     const card = readFileSync('src/components/how-to-pay.tsx', 'utf8')
-    expect(card).toContain("const quiet = target.bookingId ? {")
+    expect(card).toContain("const quiet = marker ? {")
     expect(card).toContain("useCommand('events.markSent')")
     expect(card).toContain("useCommand('bookings.markSent', { quiet })")
     expect(card).toContain("useCommand('orders.markSent', { quiet })")
@@ -484,24 +487,25 @@ describe('the notice is bound to its initiating target and to the authoritative 
     expect(lines(render(props(B)))).toEqual([])
   })
 
-  it('the scope covers target, link token and the authoritative payment and claim fields, and ignores identity and unrelated fields', () => {
+  it('the scope covers target, marker and the authoritative payment and claim fields, and ignores identity, the link token and unrelated fields', () => {
     const base = props(A)
-    const s = payScope(base.howToPay, base.target as never, 'tok')
-    expect(payScope(clone(base).howToPay, { ...(base.target as object) } as never, 'tok')).toBe(s)
-    expect(payScope(withState({ payeeName: 'Someone Else', note: 'x', amountText: '$1' }, base).howToPay, base.target as never, 'tok')).toBe(s)
+    const s = cardScope(base.howToPay, base.target as never, MARKER)
+    expect(cardScope(clone(base).howToPay, { ...(base.target as object) } as never, MARKER)).toBe(s)
+    expect(cardScope(withState({ payeeName: 'Someone Else', note: 'x', amountText: '$1' }, base).howToPay, base.target as never, MARKER)).toBe(s)
+    expect(cardScope.length).toBe(3)
     const changed = [
-      payScope(base.howToPay, { bookingId: 'bkg_B' } as never, 'tok'),
-      payScope(base.howToPay, { bookingId: 'bkg_A', orderId: 'ord_1' } as never, 'tok'),
-      payScope(base.howToPay, base.target as never, 'other'),
-      payScope(base.howToPay, base.target as never, null),
-      payScope(withState({ canMarkSent: false }, base).howToPay, base.target as never, 'tok'),
-      payScope(withState({ method: 'zelle' }, base).howToPay, base.target as never, 'tok'),
-      payScope(withState({ payNow: true }, base).howToPay, base.target as never, 'tok'),
-      payScope(withState({ amountCents: 7000 }, base).howToPay, base.target as never, 'tok'),
-      payScope(withState({ sentLabel: 'Sent' }, base).howToPay, base.target as never, 'tok'),
-      payScope(withState({ sent: { method: 'venmo', at: '2026-12-04T10:00:00.000Z', amountCents: 6000, backCents: 0 } }, base).howToPay, base.target as never, 'tok'),
-      payScope(withState({ notReceivedAt: '2026-12-04T10:00:00.000Z' }, base).howToPay, base.target as never, 'tok'),
-      payScope(withState({ zelle: { qr: null, contact: 'a@b.c' } }, base).howToPay, base.target as never, 'tok'),
+      cardScope(base.howToPay, { bookingId: 'bkg_B' } as never, MARKER),
+      cardScope(base.howToPay, { bookingId: 'bkg_A', orderId: 'ord_1' } as never, MARKER),
+      cardScope(base.howToPay, base.target as never, MARKER_B),
+      cardScope(base.howToPay, base.target as never, null),
+      cardScope(withState({ canMarkSent: false }, base).howToPay, base.target as never, MARKER),
+      cardScope(withState({ method: 'zelle' }, base).howToPay, base.target as never, MARKER),
+      cardScope(withState({ payNow: true }, base).howToPay, base.target as never, MARKER),
+      cardScope(withState({ amountCents: 7000 }, base).howToPay, base.target as never, MARKER),
+      cardScope(withState({ sentLabel: 'Sent' }, base).howToPay, base.target as never, MARKER),
+      cardScope(withState({ sent: { method: 'venmo', at: '2026-12-04T10:00:00.000Z', amountCents: 6000, backCents: 0 } }, base).howToPay, base.target as never, MARKER),
+      cardScope(withState({ notReceivedAt: '2026-12-04T10:00:00.000Z' }, base).howToPay, base.target as never, MARKER),
+      cardScope(withState({ zelle: { qr: null, contact: 'a@b.c' } }, base).howToPay, base.target as never, MARKER),
     ]
     expect(new Set([s, ...changed]).size).toBe(changed.length + 1)
   })
@@ -538,13 +542,86 @@ describe('parity with the app: HTTP 409 plus the conflict code plus the exact re
     expect([refused.mock.calls.length, ui.toastError.mock.calls.length]).toEqual([1, 2])
   })
 
-  it('source: the card binds scope with a layout effect, requires 409 and conflict, and takes no viewer, actor or auth input', async () => {
+  it('source: the card binds scope with a layout effect, requires 409 and conflict, and takes only the opaque marker (no viewer, actor or auth input)', async () => {
     const { readFileSync } = await import('fs')
     const card = readFileSync('src/components/how-to-pay.tsx', 'utf8')
     expect(card).toContain('const CARD_PENDING_STATUS = 409')
     expect(card).toContain("const CARD_PENDING_CODE = 'conflict'")
     expect(card).toContain('useLayoutEffect(')
-    expect(card).toContain('payScope(h, target, token)')
+    expect(card).toContain('cardScope(h, target, marker)')
     expect(card).not.toMatch(/userId|viewer|actor|authSession|cookie|session/i)
+    expect(card.slice(card.indexOf('export function cardScope'), card.indexOf('export function HowToPayCard'))).not.toMatch(/token/)
   })
+})
+
+
+describe('the opaque viewer marker: a replaced session invalidates, a missing or malformed marker keeps the toast', () => {
+  const EMPTY = '<p role="status"></p>'
+  const A = { bookingId: 'bkg_A' }
+  const targets: [string, Target][] = [['direct booking', A], ['booking order', { ...A, orderId: 'ord_A' }]]
+
+  for (const [label, target] of targets) {
+    for (const bad of [null, undefined, '', 'short', 'AbCdEfGhIjKlMnOpQrStU', 'AbCdEfGhIjKlMnOpQrStUvW', 'AbCdEfGhIjKlMnOpQrSt!v', ' AbCdEfGhIjKlMnOpQrStUv', 5, {}] as const) {
+      it(`${label}: a link token with ${JSON.stringify(bad) ?? 'undefined'} as the marker gives the default toast, no quiet handler and no status region`, async () => {
+        refusal('card_checkout_pending')
+        const p = { ...props(target), payScope: bad as never }
+        expect(markup(render(p))).not.toContain('role="status"')
+        const after = await click(p)
+        expect(ui.toastError).toHaveBeenCalledTimes(1)
+        expect(ui.toastError).toHaveBeenCalledWith('Server says no.')
+        expect(markup(after)).not.toContain('role="status"')
+        expect(markup(after)).not.toContain(LINE)
+        expect(ui.refresh).not.toHaveBeenCalled()
+        expect(ui.posts).toHaveLength(1)
+      })
+    }
+
+    it(`${label}: a replaced session (new marker, identical data) clears a shown notice and it does not return when the old marker comes back`, async () => {
+      refusal('card_checkout_pending')
+      const pa = props(target, MARKER)
+      expect(lines(await click(pa))).toHaveLength(1)
+      expect(regions(render(props(target, MARKER_B)))).toEqual([EMPTY])
+      expect(regions(render(pa))).toEqual([EMPTY])
+    })
+
+    it(`${label}: a refusal that returns after a same-data refresh with a new marker is discarded: no region update, no toast, no refresh`, async () => {
+      const d = deferred()
+      const inflight = paidButton(render(props(target, MARKER))).props.onClick!()
+      expect(regions(render(props(target, MARKER_B)))).toEqual([EMPTY])
+      d.refuse()
+      await inflight
+      expect(regions(render(props(target, MARKER_B)))).toEqual([EMPTY])
+      expect(ui.toastError).not.toHaveBeenCalled()
+      expect(ui.refresh).not.toHaveBeenCalled()
+    })
+
+    it(`${label}: a refusal for the current marker after a same-data refresh with the SAME marker is still shown`, async () => {
+      const d = deferred()
+      const pa = props(target, MARKER)
+      const inflight = paidButton(render(pa)).props.onClick!()
+      render(clone(pa))
+      d.refuse()
+      await inflight
+      expect(lines(render(clone(pa)))).toHaveLength(1)
+    })
+
+    it(`${label}: the link token is not part of the notice state: changing it keeps the notice, and no state or ref holds it`, async () => {
+      refusal('card_checkout_pending')
+      const secret = 'SECRET-LINK-TOKEN-123'
+      const pa = { ...props(target), token: secret }
+      expect(lines(await click(pa))).toHaveLength(1)
+      expect(JSON.stringify([hooks.store, hooks.refs.map((r) => r.current), hooks.effects])).not.toContain(secret)
+      expect(lines(render({ ...pa, token: 'another-token' }))).toHaveLength(1)
+      expect(JSON.stringify(ui.posts[0].body).includes(secret)).toBe('orderId' in target ? false : true)
+    })
+
+    it(`${label}: the marker never appears in the markup and is never sent to the server`, async () => {
+      refusal('card_checkout_pending')
+      const pa = props(target)
+      const after = await click(pa)
+      expect(markup(render(pa))).not.toContain(MARKER)
+      expect(markup(after)).not.toContain(MARKER)
+      expect(JSON.stringify(ui.posts)).not.toContain(MARKER)
+    })
+  }
 })

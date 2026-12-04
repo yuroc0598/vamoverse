@@ -8,6 +8,8 @@ import { BackLink } from '@/components/back-to-me'
 import { backTo } from '@/lib/back'
 import { collectionOf } from '@/lib/pay-methods'
 import { orNotFound, requireSignedIn } from '@/server/auth/guards'
+import { payScopeOf } from '@/server/auth/pay-scope'
+import { resolveAuth } from '@/server/auth/session'
 import { AppError } from '@/server/errors'
 import { runAs } from '@/server/commands/run'
 import { HowToPayCard } from '@/components/how-to-pay'
@@ -51,8 +53,10 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
   const claimLabel = detail.hold ? null : openClaimLabel(detail.orderStatus)
   const confirmation = claimLabel ? null : detail.confirmationTitle
   const claimInHeadline = !detail.hold && h.title === BOOKING_COPY.claimPendingTitle.replace('{coach}', session.providerName.trim().split(/\s+/)[0] || session.providerName)
+  const auth = await resolveAuth()
+  const payScope = auth?.kind === 'web' ? payScopeOf(auth.authSessionKey, auth.actor.userId, booking.id) : null
   const howToPay = detail.howToPay
-    ? <HowToPayCard howToPay={detail.howToPay} sentShownAbove={claimInHeadline || Boolean(claimLabel)} target={{ bookingId: booking.id, orderId: detail.order?.id ?? null }} token={token ?? null}
+    ? <HowToPayCard payScope={payScope} howToPay={detail.howToPay} sentShownAbove={claimInHeadline || Boolean(claimLabel)} target={{ bookingId: booking.id, orderId: detail.order?.id ?? null }} token={token ?? null}
         qr={{ venmo: await qrSvg(detail.howToPay.venmo?.qr), zelle: await qrSvg(detail.howToPay.zelle?.qr) }}
         otherWays={detail.howToPay.method && detail.payByCard ? <PayByCardButton bookingId={booking.id} token={token ?? null} quote={detail.payByCard} /> : null} />
     : null
