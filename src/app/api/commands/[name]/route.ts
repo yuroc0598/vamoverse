@@ -16,7 +16,7 @@ import { recordCommandFailed } from '@/server/activity/record'
 
 export const maxDuration = 300
 
-const PRIVATE_WHEN_SIGNED_IN = new Set(['schedule.public', 'messages.searchThread', 'messages.openSearchHit'])
+const PRIVATE_WHEN_SIGNED_IN = new Set(['schedule.public', 'messages.searchThread', 'messages.openSearchHit', 'find.search', 'players.search'])
 const SIGN_IN_COMMANDS = new Set(['auth.start', 'auth.sendCode', 'auth.verifyCode', 'auth.signIn', 'auth.refresh', 'auth.signOut', 'auth.signOutWithProof'])
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ name: string }> }) {

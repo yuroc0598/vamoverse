@@ -49,16 +49,28 @@ function phoneOf(query: string): string | null {
 const roleOf = (r: { offersCoaching: boolean | null; offersHitting: boolean | null }): PlayerRole =>
   r.offersCoaching && r.offersHitting ? 'both' : r.offersCoaching ? 'coach' : r.offersHitting ? 'hitter' : 'player'
 
-export async function searchPlayers(db: Db, actor: Actor, query: string): Promise<{ results: PlayerResult[]; phone: string | null }> {
+export interface PlayerSearchOptions {
+  adultOnly?: boolean
+  role?: 'coach' | 'hitter' | 'player'
+  level?: 'low' | 'high'
+  area?: string
+  nearMiles?: number
+  limit?: number
+}
+
+export async function searchPlayers(db: Db, actor: Actor, query: string, options: PlayerSearchOptions = {}): Promise<{ results: PlayerResult[]; phone: string | null; nearApplied?: boolean; nearCity?: string | null }> {
   await enforceRateLimit(db, `players.search:${actor.userId}`, 30, 60)
   const text = query.trim()
   const phone = phoneOf(text)
   const handle = /^@/.test(text) ? text.slice(1) : null
-  if (!phone && text.length === 1) return { results: [], phone: null }
+  if (!phone && text.length === 1) return { results: [], phone: null, ...(options.nearMiles !== undefined ? { nearApplied: false, nearCity: null } : {}) }
   const coach = Boolean(actor.providerId)
-  const here = cityKey((await maybeOne<{ city: string | null }>(db,
-    `SELECT COALESCE(u.city, pr.home_area) AS city FROM users u LEFT JOIN providers pr ON pr.user_id = u.id WHERE u.id = $1`, [actor.userId]))?.city ?? null)
+  const ownCity = (await maybeOne<{ city: string | null }>(db,
+    `SELECT COALESCE(u.city, pr.home_area) AS city FROM users u LEFT JOIN providers pr ON pr.user_id = u.id WHERE u.id = $1`, [actor.userId]))?.city ?? null
+  const here = cityKey(ownCity)
   const near = distancesFrom(here)
+  const nearApplied = options.nearMiles !== undefined && near.keys.length > 0
+  const area = options.area ? cityKey(options.area) : null
   const like = (handle ?? text).replace(/[%_\\]/g, (c) => `\\${c}`)
   const rows = await db.query<Level & { userId: string; playerId: string | null; providerId: string | null; slug: string | null; name: string; username: string; photoUrl: string | null;
     offersCoaching: boolean | null; offersHitting: boolean | null; city: string | null }>(
@@ -76,14 +88,18 @@ export async function searchPlayers(db: Db, actor: Actor, query: string): Promis
          ELSE true END)
        AND ($4::boolean OR pr.id IS NOT NULL OR u.plays_tennis)
        AND ${VISIBLE_SQL('$1', 'u.id')}
-     ORDER BY COALESCE(${CITY_KEY_SQL('place.home')} = $5::text, false) DESC, near.miles NULLS LAST, u.display_name, u.id LIMIT 20`,
-    [actor.userId, phone, like, coach, here, near.keys, near.miles, handle !== null])
-  const kids = coach && rows.length ? await db.query<{ guardian: string; playerId: string; name: string; age: number | null }>(
+       AND ($9::text IS NULL OR ($9 = 'coach' AND COALESCE(pr.offers_coaching, false)) OR ($9 = 'hitter' AND COALESCE(pr.offers_hitting, false)) OR ($9 = 'player' AND pr.id IS NULL))
+       AND ($10::text IS NULL OR ($10 = 'low' AND pl.ntrp IS NOT NULL AND pl.ntrp <= 3.5) OR ($10 = 'high' AND pl.ntrp IS NOT NULL AND pl.ntrp >= 4.0))
+       AND ($11::text IS NULL OR ${CITY_KEY_SQL('place.home')} = $11)
+       AND ($12::float8 IS NULL OR (near.miles IS NOT NULL AND near.miles <= $12))
+     ORDER BY COALESCE(${CITY_KEY_SQL('place.home')} = $5::text, false) DESC, near.miles NULLS LAST, u.display_name, u.id LIMIT $13::int`,
+    [actor.userId, phone, like, coach, here, near.keys, near.miles, handle !== null, options.role ?? null, options.level ?? null, area, nearApplied ? options.nearMiles : null, options.limit ?? 20])
+  const kids = coach && !options.adultOnly && rows.length ? await db.query<{ guardian: string; playerId: string; name: string; age: number | null }>(
     `SELECT guardian_user_id AS guardian, id AS "playerId", display_name AS name, date_part('year', age(birth_date))::int AS age
      FROM players WHERE guardian_user_id = ANY($1) AND removed_at IS NULL ORDER BY display_name`, [rows.map((r) => r.userId)]) : []
   const states = await connectionStates(db, actor.userId, rows.map((r) => r.userId))
   return {
-    phone,
+    phone, ...(options.nearMiles !== undefined ? { nearApplied, nearCity: nearApplied ? ownCity?.trim() || null : null } : {}),
     results: rows.map((r) => {
       const role = roleOf(r)
       return {

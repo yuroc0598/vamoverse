@@ -15,14 +15,15 @@ import { ratingText, type Level } from '../clients/people'
 import { weeklyText } from '../messaging/subtitles'
 import { FIND_CARD_COPY, formatMoney, levelLimitLabel } from '@/lib/format'
 import { eventDateRange } from '@/lib/events-format'
-import { formatDateTime, formatTime, zonedParts } from '@/lib/time'
+import { formatDateTime, formatSessionRange, formatTime, zonedParts } from '@/lib/time'
 
 const WHAT = ['private', 'semi_private', 'group', 'hitting', 'camp', 'tournament'] as const
 type What = typeof WHAT[number]
 
 export const findSearchInput = z.object({
   what: z.array(z.enum(WHAT)).max(6).optional(),
-  forPlayerId: z.string().optional(),
+  forPlayerId: z.string().nullable().optional(),
+  audience: z.enum(['adults', 'kids']).optional(),
   matchLevel: z.boolean().default(true),
   days: z.array(z.number().int().min(0).max(6)).max(7).optional(),
   times: z.array(z.enum(['morning', 'afternoon', 'evening'])).max(3).optional(),
@@ -49,6 +50,56 @@ interface SessionCard {
   needsOk: string | null
   link: string
   startsAt: Date | null
+}
+
+interface FindCard extends Omit<SessionCard, 'startsAt'> {
+  lessonKind: 'private' | 'semi_private' | 'group' | 'hitting' | null
+  typeText: string
+  providerSlug: string | null
+  providerPhotoUrl: string | null
+  startsAt: Date | null
+  endsAt: Date | null
+  timezone: string
+  rangeText: string | null
+  capacity: number | null
+  spotsLeft: number | null
+  availability: 'open' | 'waitlist'
+  weekly: boolean
+  recurrence: string | null
+  dayCount: number | null
+  amountCents: number | null
+  amountIsFrom: boolean
+  target: { kind: 'session' | 'event'; id: string }
+}
+
+interface Raw {
+  card: SessionCard
+  at: number | null
+  kind: What
+  lessonKind: FindCard['lessonKind']
+  capacity: number | null
+  spotsLeft: number | null
+  availability: FindCard['availability']
+  dayCount: number | null
+  amountCents: number | null
+  amountIsFrom: boolean
+  target: FindCard['target']
+  endsAt: Date | null
+  timezone: string
+  rangeText: string | null
+  providerId: string | null
+  offeringId: string | null
+  hostSlug: string | null
+}
+
+function typeText(kind: What, capacity: number | null, weekly: boolean, dayCount: number | null): string {
+  const T = FIND_CARD_COPY.types
+  if (kind === 'tournament') return T.tournament
+  if (kind === 'camp') return dayCount ? T.camp.replace('{days}', count(T.days, dayCount)) : T.campPlain
+  if (kind === 'hitting') return T.hitting
+  if (kind === 'private') return T.private
+  const size = capacity === 2 ? T.two : T.upTo.replace('{n}', String(capacity ?? 6))
+  return T.group.replace('{weekly}', weekly ? T.weekly : '').replace('{size}', size)
 }
 
 const first = (name: string) => name.trim().split(/\s+/)[0] || name
@@ -118,8 +169,8 @@ function eventCard(e: EventCard, needsOk: boolean): SessionCard {
   }
 }
 
-async function searchPlayer(db: Db, actor: Actor | null, forPlayerId?: string): Promise<Player | null> {
-  if (!actor) return null
+async function searchPlayer(db: Db, actor: Actor | null, forPlayerId?: string | null): Promise<Player | null> {
+  if (!actor || forPlayerId === null) return null
   return forPlayerId ? requireManagedPlayer(db, actor, forPlayerId) : getPlayer(db, actor.playerId)
 }
 
@@ -131,6 +182,8 @@ async function yourCoaches(db: Db, actor: Actor | null): Promise<CoachChip[]> {
      WHERE c.status = 'active' AND p.removed_at IS NULL AND (p.user_id = $1 OR p.guardian_user_id = $1) AND pr.user_id <> $1 ORDER BY name`, [actor.userId])
 }
 
+const SESSION_KINDS = ['private', 'semi_private', 'group', 'hitting'] as const
+
 const KIND_OF: Record<string, What> = { private: 'private', semi_private: 'semi_private', group: 'group', hitting: 'hitting' }
 
 export async function findSearch(db: Db, actor: Actor | null, input: z.output<typeof findSearchInput>) {
@@ -139,15 +192,27 @@ export async function findSearch(db: Db, actor: Actor | null, input: z.output<ty
   const narrowed = Boolean(input.what?.length || input.days?.length || input.times?.length || input.maxPriceCents !== undefined)
   const affordable = (cents: number) => input.maxPriceCents === undefined || cents <= input.maxPriceCents
   const text = input.q || null
-  const sessions = await db.query<SessionView>(
+  const viewer = actor?.userId ?? null
+  const kinds = SESSION_KINDS.filter((k) => what.has(k))
+  const sessions = kinds.length ? await db.query<SessionView>(
     `${SESSION_SELECT}
      WHERE ${LISTED_SESSION_SQL('pr', 's')} AND s.status = 'scheduled' AND s.starts_at > now() AND s.starts_at < now() + interval '14 days'
        AND o.status = 'active' AND o.visibility = 'public' AND ${COACH_FREE_SQL}
-       AND ($1::text IS NULL OR pr.user_id <> $1)
+       AND u.deleted_at IS NULL
+       AND ($1::text IS NULL OR (pr.user_id <> $1
+         AND NOT EXISTS (SELECT 1 FROM provider_blocks pb WHERE pb.provider_id = pr.id AND pb.user_id = $1)
+         AND NOT EXISTS (SELECT 1 FROM user_blocks ub WHERE (ub.blocker_user_id = $1 AND ub.blocked_user_id = pr.user_id) OR (ub.blocker_user_id = pr.user_id AND ub.blocked_user_id = $1))))
        AND ($2::text IS NULL OR o.title ILIKE '%' || $2 || '%' OR u.display_name ILIKE '%' || $2 || '%' OR pr.home_area ILIKE '%' || $2 || '%'
             OR c.name ILIKE '%' || $2 || '%' OR c.address ILIKE '%' || $2 || '%' OR o.location_name ILIKE '%' || $2 || '%')
        AND ($3::text IS NULL OR pr.home_area ILIKE '%' || $3 || '%' OR c.name ILIKE '%' || $3 || '%' OR c.address ILIKE '%' || $3 || '%' OR o.location_name ILIKE '%' || $3 || '%')
-     ORDER BY s.starts_at LIMIT 400`, [actor?.userId ?? null, text, input.area || null])
+       AND o.kind = ANY($4::text[])
+       AND ($5::int IS NULL OR s.price_cents <= $5)
+       AND ($6::int[] IS NULL OR extract(dow FROM s.starts_at AT TIME ZONE o.timezone)::int = ANY($6::int[]))
+       AND ($7::text[] IS NULL OR (CASE WHEN extract(hour FROM s.starts_at AT TIME ZONE o.timezone) < 12 THEN 'morning'
+              WHEN extract(hour FROM s.starts_at AT TIME ZONE o.timezone) < 17 THEN 'afternoon' ELSE 'evening' END) = ANY($7::text[]))
+       AND ($8::text IS NULL OR (CASE WHEN $8 = 'adults' THEN o.audience IN ('adults', 'all') ELSE o.audience IN ('juniors', 'all') END))
+     ORDER BY s.starts_at LIMIT 400`,
+    [viewer, text, input.area || null, kinds, input.maxPriceCents ?? null, input.days?.length ? input.days : null, input.times?.length ? input.times : null, input.audience ?? null]) : []
   const usable: { s: SessionView; needsOk: boolean }[] = []
   for (const s of sessions) {
     if (!what.has(KIND_OF[s.kind]) || !affordable(s.priceCents) || !fitsWhen(s.startsAt, s.timezone, input.days, input.times)) continue
@@ -155,20 +220,69 @@ export async function findSearch(db: Db, actor: Actor | null, input: z.output<ty
     if (f === 'no' || (f === 'needsOk' && input.matchLevel)) continue
     usable.push({ s, needsOk: f === 'needsOk' })
   }
-  const cardKinds = new Set(input.what?.length ? input.what : ['semi_private', 'group'])
-  const sessionCards = usable.filter((u) => cardKinds.has(KIND_OF[u.s.kind])).map((u) => sessionCard(u.s, u.needsOk))
+  const raws: Raw[] = usable.map(({ s, needsOk }) => {
+    const spotsLeft = Math.max(0, s.capacity - s.seatsTaken)
+    const kind = KIND_OF[s.kind]
+    return {
+      card: sessionCard(s, needsOk), at: new Date(s.startsAt).getTime(), kind, lessonKind: kind as FindCard['lessonKind'], capacity: s.capacity, spotsLeft,
+      availability: spotsLeft > 0 ? 'open' as const : 'waitlist' as const, dayCount: null, amountCents: s.priceCents, amountIsFrom: false,
+      target: { kind: 'session' as const, id: s.id }, endsAt: s.endsAt, timezone: s.timezone, rangeText: formatSessionRange(s.startsAt, s.endsAt, s.timezone),
+      providerId: s.providerId, offeringId: s.offeringId, hostSlug: s.providerSlug,
+    }
+  })
   const eventKinds = (['camp', 'tournament'] as const).filter((k) => what.has(k))
   const ownSlug = actor?.providerId ? (await maybeOne<{ slug: string }>(db, `SELECT slug FROM providers WHERE id = $1`, [actor.providerId]))?.slug ?? null : null
+  const eventPool: EventCard[] = []
   for (const kind of eventKinds) {
     for (const e of await findEvents(db, { kind: kind === 'camp' ? 'camp' : 'match', area: input.area, query: input.q })) {
       if (ownSlug && e.hosts.some((h) => h.slug === ownSlug)) continue
+      if (input.audience && !(input.audience === 'adults' ? ['adults', 'all'] : ['juniors', 'all']).includes(e.audience)) continue
+      if (e.full && !e.waitlistOpen) continue
       if (!affordable(e.priceFromCents) || (e.firstStartsAt && !fitsWhen(e.firstStartsAt, e.timezone, input.days, input.times))) continue
-      const f = await eventFit(db, e, player)
-      if (f === 'no' || (f === 'needsOk' && input.matchLevel)) continue
-      sessionCards.push(eventCard(e, f === 'needsOk'))
+      eventPool.push(e)
     }
   }
-  sessionCards.sort((a, b) => (a.startsAt ? new Date(a.startsAt).getTime() : Infinity) - (b.startsAt ? new Date(b.startsAt).getTime() : Infinity))
+  const hostSlugs = [...new Set(eventPool.flatMap((e) => e.hosts.map((h) => h.slug).filter((x): x is string => Boolean(x))))]
+  const hosts = hostSlugs.length ? await db.query<{ slug: string; photoUrl: string | null; hidden: boolean }>(
+    `SELECT pr.slug, u.avatar_url AS "photoUrl",
+       (u.deleted_at IS NOT NULL OR ($2::text IS NOT NULL AND (EXISTS (SELECT 1 FROM provider_blocks pb WHERE pb.provider_id = pr.id AND pb.user_id = $2)
+         OR EXISTS (SELECT 1 FROM user_blocks ub WHERE (ub.blocker_user_id = $2 AND ub.blocked_user_id = pr.user_id) OR (ub.blocker_user_id = pr.user_id AND ub.blocked_user_id = $2))))) AS hidden
+     FROM providers pr JOIN users u ON u.id = pr.user_id WHERE pr.slug = ANY($1::text[])`, [hostSlugs, viewer]) : []
+  const hostInfo = new Map(hosts.map((h) => [h.slug, h]))
+  for (const e of eventPool) {
+    if (e.hosts.some((h) => h.slug && hostInfo.get(h.slug)?.hidden)) continue
+    const f = await eventFit(db, e, player)
+    if (f === 'no' || (f === 'needsOk' && input.matchLevel)) continue
+    const kind = e.kind === 'camp' ? 'camp' as const : 'tournament' as const
+    const card = eventCard(e, f === 'needsOk')
+    raws.push({
+      card, at: card.startsAt ? new Date(card.startsAt).getTime() : null, kind, lessonKind: null, capacity: null, spotsLeft: e.spotsLeft,
+      availability: e.full ? 'waitlist' as const : 'open' as const, dayCount: e.dayCount > 0 ? e.dayCount : null, amountCents: e.priceFromCents > 0 ? e.priceFromCents : null,
+      amountIsFrom: e.priceFromCents > 0, target: { kind: 'event' as const, id: e.id }, endsAt: null, timezone: e.timezone, rangeText: card.whenText || null,
+      providerId: null, offeringId: null, hostSlug: e.hosts[0]?.slug ?? null,
+    })
+  }
+  raws.sort((a, b) => (a.at ?? Infinity) - (b.at ?? Infinity))
+  const usableSessions = usable
+  const cardKinds = new Set<string>(input.what?.length ? input.what : [...SESSION_KINDS, 'camp', 'tournament'])
+  const shown = raws.filter((r) => cardKinds.has(r.kind)).slice(0, 50)
+  const offeringRows = shown.some((r) => r.offeringId) ? await db.query<{ id: string; weekdays: number[] | null; startTime: string }>(
+    `SELECT id, repeat_weekdays AS weekdays, start_time::text AS "startTime" FROM offerings WHERE id = ANY($1::text[])`, [shown.flatMap((r) => (r.offeringId ? [r.offeringId] : []))]) : []
+  const offerings = new Map(offeringRows.map((o) => [o.id, o]))
+  const photoRows = shown.some((r) => r.providerId) ? await db.query<{ id: string; photoUrl: string | null }>(
+    `SELECT pr.id, u.avatar_url AS "photoUrl" FROM providers pr JOIN users u ON u.id = pr.user_id WHERE pr.id = ANY($1::text[])`, [shown.flatMap((r) => (r.providerId ? [r.providerId] : []))]) : []
+  const photos = new Map(photoRows.map((p) => [p.id, p.photoUrl]))
+  const sessionCards: FindCard[] = shown.map((r) => {
+    const o = r.offeringId ? offerings.get(r.offeringId) : undefined
+    const weekly = Boolean(o?.weekdays?.length)
+    const { startsAt, ...card } = r.card
+    return {
+      ...card, lessonKind: r.lessonKind, typeText: typeText(r.kind, r.capacity, weekly, r.dayCount), providerSlug: r.hostSlug,
+      providerPhotoUrl: r.providerId ? photos.get(r.providerId) ?? null : r.hostSlug ? hostInfo.get(r.hostSlug)?.photoUrl ?? null : null,
+      startsAt, endsAt: r.endsAt, timezone: r.timezone, rangeText: r.rangeText, capacity: r.capacity, spotsLeft: r.spotsLeft, availability: r.availability,
+      weekly, recurrence: weekly && o ? weeklyText(o.weekdays!, o.startTime) : null, dayCount: r.dayCount, amountCents: r.amountCents, amountIsFrom: r.amountIsFrom, target: r.target,
+    }
+  })
   const people = await db.query<CoachChip & Level & { offersCoaching: boolean; offersHitting: boolean; area: string | null; rates: (number | null)[] }>(
     `SELECT pr.id AS "providerId", pr.slug, u.display_name AS name, u.avatar_url AS "photoUrl", pr.offers_coaching AS "offersCoaching", pr.offers_hitting AS "offersHitting",
        pr.home_area AS area, ARRAY[pr.rate_private_cents, pr.rate_semi_private_cents, pr.rate_group_cents, pr.rate_hitting_cents] AS rates,
@@ -184,7 +298,7 @@ export async function findSearch(db: Db, actor: Actor | null, input: z.output<ty
   const cards: PersonCard[] = []
   for (const p of people) {
     if (!((wantsCoaching && p.offersCoaching) || (what.has('hitting') && p.offersHitting))) continue
-    const next = usable.find((u) => u.s.providerId === p.providerId && u.s.capacity > u.s.seatsTaken)?.s ?? null
+    const next = usableSessions.find((u) => u.s.providerId === p.providerId && u.s.capacity > u.s.seatsTaken)?.s ?? null
     if (narrowed && !next) continue
     const rateIndex = (['private', 'semi_private', 'group', 'hitting'] as const).map((k, i) => (what.has(k) ? i : -1)).filter((i) => i >= 0)
     const rates = rateIndex.map((i) => p.rates[i]).filter((r): r is number => r !== null && r > 0)
@@ -200,7 +314,7 @@ export async function findSearch(db: Db, actor: Actor | null, input: z.output<ty
     level: player ? { forName: player.displayName, text: ratingText(player) } : null,
     yourCoaches: await yourCoaches(db, actor),
     people: cards.slice(0, 50),
-    sessions: sessionCards.slice(0, 50).map(({ startsAt: _s, ...card }) => card),
+    sessions: sessionCards,
   }
 }
 
