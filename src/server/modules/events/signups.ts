@@ -23,6 +23,7 @@ import { claimColumns, sentClaimOf, unclaimed, type ClaimColumns, type HowToPay,
 import { registrationHowToPay } from './sent'
 import { remindedText, remindedTodayError, whoText } from '../bookings/owed'
 import { startsDayWord } from '../notifications/reminders'
+import { postRegistrationReminderLine } from '../messaging/payment-remind'
 import { REGISTRATION_STATUS_LABELS, eventDateRange } from '@/lib/events-format'
 import { listDays, publicHosts, REGISTRATION_COLUMNS, REGISTRATION_FROM, toEventView, type EventDayView, type EventView, type RegistrationView } from './views'
 import { regDaysSql } from './coverage'
@@ -334,12 +335,12 @@ export async function listOwedRegistrations(db: Db, providerId: string): Promise
   })
 }
 
-interface OwedForReminder { sentAt: Date | null; registrationId: string; bookedByUserId: string; playerName: string; title: string; firstStartsAt: Date; lastEndsAt: Date; timezone: string; organizer: string; amountCents: number; canPayByCard: boolean; lastRemindedAt: Date | null }
+interface OwedForReminder { sentAt: Date | null; registrationId: string; bookedByUserId: string; playerName: string; title: string; firstStartsAt: Date; lastEndsAt: Date; timezone: string; organizer: string; amountCents: number; canPayByCard: boolean; lastRemindedAt: Date | null; eventKind: string; orderId: string | null }
 
 const LAST_ENDS_SQL = `COALESCE((SELECT max(ends_at) FROM event_days d WHERE d.event_id = e.id AND d.status = 'scheduled'), (SELECT max(ends_at) FROM event_days d WHERE d.event_id = e.id))`
 
 const OWED_REMINDER_SELECT = `
-  SELECT r.id AS "registrationId", r.sent_at AS "sentAt", r.booked_by_user_id AS "bookedByUserId", r.player_name AS "playerName", e.title, e.timezone, u.display_name AS organizer,
+  SELECT r.id AS "registrationId", e.kind AS "eventKind", r.order_id AS "orderId", r.sent_at AS "sentAt", r.booked_by_user_id AS "bookedByUserId", r.player_name AS "playerName", e.title, e.timezone, u.display_name AS organizer,
     (SELECT min(starts_at) FROM event_days d WHERE d.event_id = e.id) AS "firstStartsAt",
     ${LAST_ENDS_SQL} AS "lastEndsAt",
     COALESCE(r.balance_due_cents, r.price_cents) AS "amountCents", (pr.charges_enabled AND pr.stripe_account_id IS NOT NULL AND 'card' = ANY(e.pay_methods)) AS "canPayByCard",
@@ -361,6 +362,7 @@ export async function remindRegistration(db: Db, providerId: string, registratio
   const id = newId('prm')
   const [{ sentAt }] = await db.query<{ sentAt: Date }>(`INSERT INTO payment_reminders (id, registration_id, kind, sent_by_user_id) VALUES ($1, $2, 'manual', $3) RETURNING sent_at AS "sentAt"`, [id, registrationId, byUserId])
   await enqueue(db, { userId: o.bookedByUserId, kind: 'payment.reminder', ...reminderText(o), link: registrationPath(registrationId), dedupeKey: `unpaid-manual:${id}` })
+  if (o.eventKind === 'camp' && o.orderId === null) await postRegistrationReminderLine(db, { providerId, payerUserId: o.bookedByUserId, registrationId, reminderId: id, title: o.title, amountCents: o.amountCents })
   return { remindedAt: sentAt, nextAllowedAt: new Date(new Date(sentAt).getTime() + MANUAL_GAP_MS) }
 }
 

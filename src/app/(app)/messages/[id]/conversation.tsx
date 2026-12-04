@@ -1,5 +1,6 @@
 "use client"
 import { useEffect, useMemo, useRef, useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { Avatar } from '@/components/avatar'
@@ -17,12 +18,12 @@ import { runWhileLive } from '@/lib/surface-life'
 import { isSessionChanged, startThreadPolling, type ThreadPollHandle } from '@/lib/thread-poll'
 import { cn } from '@/lib/utils'
 
-export interface Item { id: string; kind: 'text' | 'system'; senderName: string; senderPhotoUrl: string | null; body: string; createdAt: string; mine: boolean; fromCoach: boolean; senderShownAs: unknown; senderProfile: unknown }
+export interface Item { id: string; kind: 'text' | 'system'; senderName: string; senderPhotoUrl: string | null; body: string; createdAt: string; mine: boolean; fromCoach: boolean; senderShownAs: unknown; senderProfile: unknown; updateAction?: { label: string; path: string } | null }
 
 const POLL_MS = 5000
-const toItem = (m: Omit<Item, 'createdAt'> & { createdAt: Date | string }): Item => ({
+const toItem = (m: Omit<Item, 'createdAt' | 'updateAction'> & { createdAt: Date | string; update?: { action: { label: string; path: string } | null } | null }): Item => ({
   id: m.id, kind: m.kind, senderName: m.senderName, senderPhotoUrl: m.senderPhotoUrl, body: m.body, createdAt: new Date(m.createdAt).toISOString(), mine: m.mine, fromCoach: m.fromCoach,
-  senderShownAs: m.senderShownAs, senderProfile: m.senderProfile,
+  senderShownAs: m.senderShownAs, senderProfile: m.senderProfile, updateAction: m.update?.action ?? null,
 })
 
 export function Conversation({ threadId, chatBoundary, initial, initialDraft = '', group, cantSend, replyPrivately, jump = null }: {
@@ -252,7 +253,10 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
       <ol className="flex-1 space-y-3 overflow-y-auto rounded-lg border bg-muted p-4" aria-live="polite">
         {messages.length === 0 && <li className="text-center text-sm text-muted-foreground">{C.noMessages}</li>}
         {messages.map((m) => m.kind === 'system' ? (
-          <li key={m.id} className="text-center text-xs text-muted-foreground">{m.body}</li>
+          <li key={m.id} className="text-center text-xs text-muted-foreground">
+            {m.body}
+            {m.updateAction && <> <Link href={m.updateAction.path} className="inline-flex min-h-11 items-center font-semibold text-clay-700 underline">{m.updateAction.label}</Link></>}
+          </li>
         ) : (
           <li key={m.id} data-msg={m.id} className={cn('flex items-end gap-2 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-clay-500', jump && m.id === jump.anchorId && 'outline outline-2 outline-clay-500', m.mine ? 'justify-end' : 'justify-start')} {...(pinnable(pins.canPin, m.kind, group) ? pinHandlers(m.id) : jump && m.id === jump.anchorId ? { tabIndex: -1 } : {})}>
             {group && !m.mine && <AvatarTap action={resolveTap({ shownAs: m.senderShownAs, profile: m.senderProfile, mine: m.mine, row: m.kind, name: m.senderName, from: `/messages/${threadId}` })} name={m.senderName} photoUrl={tapPhoto(m.senderShownAs, m.senderPhotoUrl)} size={28} />}

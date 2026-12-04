@@ -6,7 +6,7 @@ import type { Actor } from '../users/accounts'
 import { eitherBlocked, isBlocked, requireNotBlocked } from '../clients/blocks'
 import { canSee } from '../discovery/players'
 import { isConnected, notConnected } from '../connections/connections'
-import { CONNECT_COPY, MESSAGE_COPY, type ChatUpdateKind } from '@/lib/format'
+import { CHAT_UPDATE_ACTIONS, CONNECT_COPY, MESSAGE_COPY, type ChatUpdateKind } from '@/lib/format'
 import { assignAliases } from './aliases'
 import { groupSubtitles } from './subtitles'
 import { mentionableUsers, mentionRef, invalidMention, resolveMentions } from './mentions'
@@ -37,7 +37,7 @@ export interface Thread {
   swipeLeft: 'delete' | 'mute' | 'unmute'
 }
 
-export interface Message { id: string; mentionsMe: boolean; kind: 'text' | 'system'; body: string; createdAt: Date; mine: boolean; fromCoach: boolean; senderName: string; senderUsername: string | null; senderPhotoUrl: string | null; system: { kind: 'booked' | 'joined' } | null; update: { kind: ChatUpdateKind; title: string; action: null } | null; senderShownAs: ShownAs | null; senderProfile: ProfileTarget | null }
+export interface Message { id: string; mentionsMe: boolean; kind: 'text' | 'system'; body: string; createdAt: Date; mine: boolean; fromCoach: boolean; senderName: string; senderUsername: string | null; senderPhotoUrl: string | null; system: { kind: 'booked' | 'joined' } | null; update: { kind: ChatUpdateKind; title: string; action: { label: string; path: string } | null } | null; senderShownAs: ShownAs | null; senderProfile: ProfileTarget | null }
 
 interface Person { playerId: string; name: string }
 
@@ -380,7 +380,7 @@ export async function presentMessages(db: Db, actor: Actor, convo: Convo, rows: 
       senderUsername: r.kind !== 'text' ? null : direct ? r.username : memberUsername(viewerHost, shown),
       senderPhotoUrl: r.kind !== 'text' ? null : direct ? r.photoUrl : memberPhoto(viewerHost, shown),
       system: r.systemKind ? { kind: r.systemKind } : null,
-      update: r.kind === 'update' && r.updateKind && r.updateTitle ? { kind: r.updateKind, title: r.updateTitle, action: null } : null,
+      update: r.kind === 'update' && r.updateKind && r.updateTitle ? { kind: r.updateKind, title: r.updateTitle, action: CHAT_UPDATE_ACTIONS[r.updateKind] ?? null } : null,
       senderShownAs: r.kind === 'text' ? shownAsFor(r) : null,
       senderProfile: r.kind === 'text' && r.senderUserId && shownAsFor(r) === 'real' ? targets.get(r.senderUserId) ?? null : null,
     }

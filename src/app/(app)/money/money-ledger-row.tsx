@@ -26,6 +26,7 @@ export function MoneyLedgerRowView({ row, isPending, reload }: { row: MoneyRowDa
       <span className="min-w-0 py-1">
         <span className="block break-words text-sm font-semibold">{[row.person, row.title].filter(Boolean).join(' · ')}</span>
         {detail && <span className="mt-0.5 block break-words text-xs text-muted-foreground">{detail}</span>}
+        {isPending && row.remindedText && <span className="block break-words text-xs font-semibold text-clay-700">{row.remindedText}</span>}
       </span>
       <span className="justify-self-end text-right text-sm tabular-nums">
         {isPending && <span className="sr-only">{pendingAmountSpeech(row.amountText)}</span>}
