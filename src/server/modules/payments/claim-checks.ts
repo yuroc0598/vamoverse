@@ -28,11 +28,13 @@ export async function openClaimCheck(t: Db, input: { providerId: string; target:
 interface CheckRow {
   id: string; providerId: string; bookingId: string | null; registrationId: string | null; claimCents: number; method: 'venmo' | 'zelle'; claimedAt: Date
   backCents: number; feeCents: number; kind: 'closed' | 'no_show'; reason: string; payerId: string; payerName: string; playerName: string; coachName: string
-  title: string; startsAt: Date | null; timezone: string
+  title: string; startsAt: Date | null; timezone: string; sharedOrder: boolean
 }
 
 const CHECK_SELECT = `
   SELECT c.id, c.provider_id AS "providerId", c.booking_id AS "bookingId", c.registration_id AS "registrationId", c.claim_cents AS "claimCents", c.method,
+    (EXISTS (SELECT 1 FROM bookings other WHERE other.order_id = b.order_id AND other.id <> b.id)
+      OR EXISTS (SELECT 1 FROM event_registrations other WHERE other.order_id = r.order_id AND other.id <> r.id)) AS "sharedOrder",
     c.claimed_at AS "claimedAt", c.back_cents AS "backCents", c.fee_cents AS "feeCents", c.kind, c.reason,
     COALESCE(b.booked_by_user_id, r.booked_by_user_id) AS "payerId", pu.display_name AS "payerName", COALESCE(b.player_name, r.player_name) AS "playerName",
     cu.display_name AS "coachName", COALESCE(o.title, e.title) AS title, s.starts_at AS "startsAt", COALESCE(o.timezone, e.timezone) AS timezone
@@ -51,12 +53,12 @@ function whatText(c: CheckRow): string {
   return CLAIMS_COPY.forEvent.replace('{kid}', kid).replace('{title}', c.title)
 }
 
-export interface ClaimCheckRow { id: string; bookingId: string | null; registrationId: string | null; text: string; yesLabel: string; noLabel: string }
+export interface ClaimCheckRow { id: string; bookingId: string | null; registrationId: string | null; sharedOrder?: boolean; text: string; yesLabel: string; noLabel: string }
 
 export async function openClaimChecks(db: Db, providerId: string): Promise<ClaimCheckRow[]> {
   const rows = await db.query<CheckRow>(`${CHECK_SELECT} WHERE c.provider_id = $1 AND c.answered_at IS NULL ORDER BY c.created_at`, [providerId])
   return rows.map((c) => ({
-    id: c.id, bookingId: c.bookingId, registrationId: c.registrationId, yesLabel: CLAIMS_COPY.yes, noLabel: CLAIMS_COPY.no,
+    id: c.id, bookingId: c.bookingId, registrationId: c.registrationId, sharedOrder: c.sharedOrder, yesLabel: CLAIMS_COPY.yes, noLabel: CLAIMS_COPY.no,
     text: CLAIMS_COPY.question.replace('{payer}', first(c.payerName)).replace('{amount}', formatMoney(c.claimCents)).replace('{method}', PAY_METHOD_LABELS[c.method]).replace('{what}', whatText(c)),
   }))
 }

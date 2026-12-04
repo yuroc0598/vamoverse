@@ -15,3 +15,9 @@ it('renders both authorized answers for a legacy-only claim check, separate from
   expect(html.match(/<button\b/g)).toHaveLength(checks.rows.length * 2)
   expect(renderToStaticMarkup(createElement(MoneyClaimChecks, { checks: null }))).toBe('')
 })
+
+it('does not mount individual answers for a shared-order claim check', () => {
+  const checks = summary.data.claimChecks
+  const shared = { ...checks, rows: checks.rows.map((r) => ({ ...r, sharedOrder: true })) }
+  expect(renderToStaticMarkup(createElement(MoneyClaimChecks, { checks: shared }))).toBe('')
+})

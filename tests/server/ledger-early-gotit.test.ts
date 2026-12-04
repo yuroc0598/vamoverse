@@ -89,13 +89,29 @@ describe('the coach early-payment Got it: a ledger-only row for a standalone fut
     expect((await ledger(coach)).pendingIncomplete).toBe(false)
   })
 
-  it('an order is never substituted: a two-kid future order gives the coach no early row (the legacy upcoming rows are per member), and the members keep their legacy rows', async () => {
+  it('a shared future order has one exact Got it and no Remind, without changing the legacy upcoming rows', async () => {
     const { coach, dave, noah, leo, lesson } = await world()
     const sessionId = await lesson({ kind: 'group', capacity: 4, priceCents: 4000 })
-    await as(dave)('bookings.create', { sessionId, playerIds: [noah, leo], method: 'venmo', requestId: 'req-early-order-1' })
-    expect(await pending(coach)).toEqual([])
+    const booked = await as(dave)('bookings.create', { sessionId, playerIds: [noah, leo], method: 'venmo', requestId: 'req-early-order-1' })
+    const orderId = booked.order!.id
+    expect((await pending(coach))).toEqual([expect.objectContaining({
+      kind: 'order', ref: orderId, amountCents: 8000, actions: [expect.objectContaining({ key: 'gotIt', command: 'orders.markPaid', input: { orderId }, confirm: expect.stringContaining('$80') })],
+    })])
     expect((await ledger(coach)).pendingIncomplete).toBe(false)
     expect(await comingUp(coach)).toHaveLength(2)
+    await expect(as(coach)('money.remind', { orderId })).rejects.toMatchObject({ details: { reason: 'not_started' } })
+    await expect(as(dave)('orders.markPaid', { orderId, method: 'venmo' })).rejects.toMatchObject({ code: 'not_found' })
+    await expect(as(coach)('orders.markPaid', { orderId, bookingId: booked.booking.id, method: 'venmo' } as never)).rejects.toMatchObject({ code: 'bad_request' })
+    const memberId = booked.bookings[0].id
+    await expect(as(coach)('orders.markPaid', { orderId: memberId, method: 'venmo' })).rejects.toMatchObject({ code: 'not_found' })
+    await expect(as(coach)('money.remind', { orderId: memberId })).rejects.toMatchObject({ code: 'not_found' })
+    await as(coach)('orders.markPaid', { orderId, method: 'venmo' })
+    for (const [viewer, amountCents] of [[coach, 8000], [dave, -8000]] as const) {
+      const next = await ledger(viewer)
+      expect(next.pending).toEqual([])
+      expect(next.completed.flatMap((m) => m.rows)).toEqual([expect.objectContaining({ kind: 'order', ref: orderId, state: 'paid', amountCents, actions: [] })])
+    }
+    await expect(as(coach)('orders.markPaid', { orderId, method: 'venmo' })).rejects.toMatchObject({ details: { reason: 'nothing_owed' } })
   })
 
   it('no card timing or charging: a card booking charged the day before and a charging booking have no Got it in the legacy upcoming list and no early row', async () => {

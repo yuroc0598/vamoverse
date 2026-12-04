@@ -15,9 +15,12 @@ struct MoneyLedgerScreen: View {
         let snapshot = ledger.snapshot
         let hasRows = selection == .pending ? !(snapshot?.pending.isEmpty ?? true) : !(snapshot?.completed.isEmpty ?? true)
         List {
-            if let checks, !checks.rows.isEmpty {
-                Section(checks.title) {
-                    ForEach(checks.rows) { row in ClaimCheckRow(row: row, reload: refresh) }
+            if let checks {
+                let standalone = checks.rows.filter { $0.sharedOrder != true }
+                if !standalone.isEmpty {
+                    Section(checks.title) {
+                        ForEach(standalone) { row in ClaimCheckRow(row: row, reload: refresh) }
+                    }
                 }
             }
             if status != .loaded {

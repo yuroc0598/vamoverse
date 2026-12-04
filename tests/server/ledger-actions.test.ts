@@ -123,16 +123,17 @@ describe('method choices come from what the payee actually takes for that bookin
 })
 
 describe('whole orders: one row, the exact order command, payer or manager authority, no member action, no child link', () => {
-  async function twoKidOrder() {
+  async function twoKidOrder(started = true) {
     const w = await world()
     const sessionId = await w.lesson({ kind: 'group', capacity: 4, priceCents: 4000 })
     const booked = await as(w.dave)('bookings.create', { sessionId, playerIds: [w.noah, w.leo], method: 'venmo', requestId: 'req-ledger-actions-1' })
-    await startSession(sessionId)
+    if (started) await startSession(sessionId)
     return { ...w, sessionId, booked, orderId: booked.order!.id }
   }
 
-  it('lesson order: payer I paid on the order; the coach has no bulk Got it before a claim (held: no confirmation text exists) and no Remind; the session page only for the coach, since every member is in that one session', async () => {
+  it('a due shared lesson order offers one exact Got it and one reminder to its coach', async () => {
     const { coach, dave, orderId, sessionId } = await twoKidOrder()
+    const other = await makeProvider('Other coach')
     const mine = await pending(dave)
     expect(mine).toHaveLength(1)
     expect(mine[0]).toMatchObject({ kind: 'order', ref: orderId, destination: null })
@@ -140,7 +141,34 @@ describe('whole orders: one row, the exact order command, payer or manager autho
     const theirs = await pending(coach)
     expect(theirs).toHaveLength(1)
     expect(theirs[0]).toMatchObject({ kind: 'order', ref: orderId, destination: { kind: 'lesson', path: `/sessions/${sessionId}` } })
-    expect(theirs[0].actions).toEqual([])
+    expect(theirs[0].actions).toEqual([
+      expect.objectContaining({ key: 'gotIt', command: 'orders.markPaid', input: { orderId } }),
+      { key: 'remind', command: 'money.remind', input: { orderId } },
+    ])
+    expect(await pending(other)).toEqual([])
+    const before = await businessSnapshot()
+    await expect(as(other)('money.remind', { orderId })).rejects.toMatchObject({ code: 'not_found' })
+    await expect(as(other)('orders.markPaid', { orderId, method: 'venmo' })).rejects.toMatchObject({ code: 'not_found' })
+    await expect(as(coach)('money.remind', { orderId, bookingId: 'other' } as never)).rejects.toMatchObject({ code: 'bad_request' })
+    expect(await businessSnapshot()).toBe(before)
+    await as(coach)('money.remind', { orderId })
+    const notices = await db.query<{ body: string }>(`SELECT body FROM notifications WHERE user_id = $1 AND kind = 'payment.reminder'`, [dave.userId])
+    expect(notices).toEqual([{ body: 'Noah and Leo · $80.' }])
+    expect((await pending(coach))[0].actions.map((a) => a.key)).toEqual(['gotIt'])
+    await expect(as(coach)('money.remind', { orderId })).rejects.toMatchObject({ details: { reason: 'reminded_today' } })
+  })
+
+  it('cancelling one member does not turn a shared order into a per-member Money action', async () => {
+    const { coach, dave, orderId, booked, sessionId } = await twoKidOrder(false)
+    await as(coach)('bookings.cancel', { bookingId: booked.bookings[0].id })
+    await startSession(sessionId)
+    const rows = await pending(coach)
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ kind: 'order', ref: orderId, amountCents: 4000, actions: [
+      expect.objectContaining({ key: 'gotIt', command: 'orders.markPaid', input: { orderId } }),
+      { key: 'remind', command: 'money.remind', input: { orderId } },
+    ] })
+    expect((await pending(dave))[0]).toMatchObject({ kind: 'order', ref: orderId, amountCents: -4000 })
   })
 
   it('that session page really holds the whole order for the coach: the roster of the destination lists both members', async () => {
@@ -233,7 +261,7 @@ describe('camps', () => {
     ])
   })
 
-  it('two-kid camp order: payer I paid on the order, coach nothing before a claim; the camp page only for the coach (one event); both registrations are on that page', async () => {
+  it('a due two-player camp order has exact coach actions and only the coach can open the camp from Money', async () => {
     const { coach, dave, noah, leo, camp } = await world()
     const c = await camp()
     const signed = await as(dave)('events.register', { eventId: c.eventId, photoConsent: true, method: 'venmo', requestId: 'req-ledger-camp-2', entries: [{ playerId: noah, optionId: c.optionId }, { playerId: leo, optionId: c.optionId }] })
@@ -243,7 +271,12 @@ describe('camps', () => {
     expect(mine.actions).toEqual([expect.objectContaining({ key: 'iPaid', command: 'orders.markSent', input: { orderId } })])
     const [theirs] = await pending(coach)
     expect(theirs).toMatchObject({ kind: 'order', ref: orderId, destination: { kind: 'event', path: `/events/${c.eventId}` } })
-    expect(theirs.actions).toEqual([])
+    expect(theirs.actions).toEqual([
+      expect.objectContaining({ key: 'gotIt', command: 'orders.markPaid', input: { orderId } }),
+      { key: 'remind', command: 'money.remind', input: { orderId } },
+    ])
+    await as(coach)('money.remind', { orderId })
+    expect(await db.query(`SELECT id FROM notifications WHERE user_id = $1 AND kind = 'payment.reminder'`, [dave.userId])).toHaveLength(1)
     const listed = await as(coach)('events.registrations', { eventId: c.eventId })
     expect(JSON.stringify(listed)).toContain(signed.registrations[0].id)
     expect(JSON.stringify(listed)).toContain(signed.registrations[1].id)

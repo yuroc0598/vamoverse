@@ -1,76 +1,31 @@
 import SwiftUI
 import VamoKit
 
-enum MoneyPart: String, CaseIterable, Hashable {
-    case getPaid, pay
-
-    var title: String {
-        switch self {
-        case .getPaid: Labels.shared.moneyPage("youGetPaid", fallback: "You get paid")
-        case .pay: Labels.shared.moneyPage("youPay", fallback: "You pay")
-        }
-    }
-}
-
 struct MoneyScreen: View {
     var isProvider = true
     var month: String?
     var host: MoneyHost = .money(month: nil)
-    @State private var part: MoneyPart
-    @State private var pays = false
     @Environment(SessionStore.self) private var session
 
-    init(isProvider: Bool = true, month: String? = nil, part: MoneyPart = .getPaid, host: MoneyHost = .money(month: nil)) {
+    init(isProvider: Bool = true, month: String? = nil, host: MoneyHost = .money(month: nil)) {
         self.isProvider = isProvider
         self.month = month
         self.host = host
-        _part = State(initialValue: isProvider ? part : .pay)
-        _pays = State(initialValue: part == .pay)
-    }
-
-    private var isLedger: Bool {
-        #if DEBUG
-        month == nil && host != .payments && UserDefaults.standard.bool(forKey: "VamoMoneyLedgerPreview")
-        #else
-        false
-        #endif
     }
 
     var body: some View {
         Group {
-            if isLedger {
+            if host == .payments {
+                YouPayList()
+            } else if let month, isProvider {
+                YouGetPaidList(month: month == "" ? nil : month)
+            } else {
                 MoneyLedgerScreen()
                     .id(session.signInGeneration)
-            } else {
-                switch part {
-                case .getPaid: YouGetPaidList(month: month == "" ? nil : month)
-                case .pay: YouPayList()
-                }
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            if isProvider {
-                VStack(spacing: 0) {
-                    HowIGetPaidEntry(host: host)
-                    if !isLedger && MoneyNav.showsPicker(isProvider: isProvider, pays: pays) {
-                        Picker("Money", selection: $part) {
-                            ForEach(MoneyPart.allCases, id: \.self) { Text($0.title).tag($0) }
-                        }
-                        .pickerStyle(.segmented)
-                        .padding(.horizontal)
-                        .padding(.vertical, 8)
-                        .background(.bar)
-                        .accessibilityIdentifier("money.part")
-                    }
-                }
-            }
-        }
-        .task {
-            guard !isLedger, isProvider, !pays else { return }
-            async let mine = try? session.api.run(.paymentsMine)
-            async let toPay = try? session.api.run(.paymentsToPay)
-            let (m, t) = await (mine, toPay)
-            if !(t?.items.isEmpty ?? true) || !(m?.payments.isEmpty ?? true) || m?.card != nil { pays = true }
+            if isProvider { HowIGetPaidEntry(host: host) }
         }
         .navigationTitle(Labels.shared.moneyPage("title", fallback: "Money"))
     }
@@ -107,9 +62,6 @@ struct YouGetPaidList: View {
             let tz = data.settings.timezone
             List {
                 Section {
-                    if let notPaid = m.notPaidTodo {
-                        Text(notPaid).font(.subheadline.weight(.medium)).listRowBackground(Color.yellow.opacity(0.12)).accessibilityIdentifier("money.notPaidTodo")
-                    }
                     if let notice = navigator.coachNav?.moneyNotice {
                         NavigationLink(value: AppLink.payouts(returned: false)) { Text(notice).font(.subheadline) }
                             .listRowBackground(Color.yellow.opacity(0.12))
@@ -140,45 +92,12 @@ struct YouGetPaidList: View {
                 } footer: {
                     Text("\(month.map(VamoFormat.monthLabel) ?? Self.line("last30Days")). \(Labels.shared.moneyCopy("cardProcessing"))")
                 }
-                if let month { monthSection(month, r, reload) }
-                if let checks = m.claimChecks, !checks.rows.isEmpty {
-                    Section(checks.title) {
-                        ForEach(checks.rows) { row in ClaimCheckRow(row: row, reload: reload) }
-                    }
-                }
-                if let claims = m.claims, !claims.rows.isEmpty {
-                    Section(claims.title) {
-                        ForEach(claims.rows) { row in ClaimRow(row: row, reload: reload) }
-                    }
-                }
-                if !m.toRefund.isEmpty {
-                    Section {
-                        ForEach(m.toRefund) { r in ToRefundRow(item: r, reload: reload) }
-                    } header: {
-                        Text(Labels.shared.pay("toRefundTitle"))
-                    } footer: {
-                        Text(Labels.shared.pay("toRefundHelp"))
-                    }
-                }
-                Section {
-                    if m.owed.isEmpty && (m.owedEvents ?? []).isEmpty { Text(Labels.shared.moneyCopy("allPaid")).font(.subheadline).foregroundStyle(.secondary) }
-                    ForEach(m.owed) { o in OwedRow(owed: o, timeZone: tz, reload: reload) }
-                    ForEach(m.owedEvents ?? []) { o in OwedEventRow(owed: o, timeZone: tz, reload: reload) }
-                } header: {
-                    Text(m.notPaidTitle)
-                } footer: {
-                    Text(Labels.shared.moneyCopy("notPaidHelp"))
-                }
-                if let coming = m.comingUp, !coming.rows.isEmpty {
-                    Section(coming.title) {
-                        ForEach(coming.rows) { row in ComingUpRow(row: row, timeZone: tz, reload: reload) }
-                    }
-                }
+                if let month { monthSection(month, r) }
                 if month == nil {
                     if let rows = m.rows {
                         Section(Self.line("last30Days")) {
                             if rows.isEmpty { Text("No money moved in the last 30 days.").font(.subheadline).foregroundStyle(.secondary) }
-                            ForEach(rows) { row in MoneyRowLine(row: row, timeZone: tz, reload: reload) }
+                            ForEach(rows) { row in MoneyRowLine(row: row, timeZone: tz) }
                         }
                     } else {
                         Section("Recent payments") { PaymentRows(payments: m.recent, timeZone: tz, side: .coach) { $0.payerName ?? "" } }
@@ -196,10 +115,10 @@ struct YouGetPaidList: View {
         .sheet(item: $csv) { ActivitySheet(items: [$0.url]).ignoresSafeArea() }
     }
 
-    private func monthSection(_ month: String, _ r: MoneyMonth, _ reload: @escaping @MainActor () async -> Void) -> some View {
+    private func monthSection(_ month: String, _ r: MoneyMonth) -> some View {
         Section {
             if r.rows.isEmpty { Text("No money moved this month.").font(.subheadline).foregroundStyle(.secondary) }
-            ForEach(r.rows) { row in MoneyRowLine(row: row, timeZone: r.timezone, reload: reload) }
+            ForEach(r.rows) { row in MoneyRowLine(row: row, timeZone: r.timezone) }
         } header: {
             HStack {
                 Text(VamoFormat.monthLabel(month))
@@ -637,18 +556,8 @@ private struct ActionRow<Content: View>: View {
 private struct MoneyRowLine: View {
     let row: MoneyRow
     let timeZone: String
-    var reload: (@MainActor () async -> Void)? = nil
-    @Environment(SessionStore.self) private var session
-    @Environment(Toasts.self) private var toasts
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            line
-            if let fix = row.fix, let reload { RowActionBar(actions: paidFixActions(fix, session: session, toasts: toasts, reload: reload)) }
-        }
-    }
-
-    private var line: some View {
         let link = StudentNameLink(name: row.whoText ?? row.payerName, playerId: row.playerId, student: row.student)
         return VStack(alignment: .leading, spacing: 2) {
             if let link { link } else { Text(row.whoText ?? row.payerName).font(.subheadline.weight(.medium)).frame(minHeight: 44, alignment: .leading) }

@@ -331,6 +331,7 @@ public struct MoneySummary: Decodable, Sendable, Equatable {
             public let id: String
             public let bookingId: String?
             public let registrationId: String?
+            public let sharedOrder: Bool?
             public let text: String
             public let yesLabel: String
             public let noLabel: String
