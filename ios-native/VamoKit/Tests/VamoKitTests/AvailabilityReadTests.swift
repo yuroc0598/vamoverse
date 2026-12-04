@@ -178,6 +178,26 @@ struct AvailabilityReadTests {
         #expect(invalid(overlappingAcross) == .span("overlapping fragments across occurrences"))
     }
 
+    @Test func aCollapsedOccurrenceWithNoFragmentsIsKnownAndAnyOtherNonForwardSourceIsInvalid() throws {
+        func withOccurrence(source: (Date, Date), collapsed: Bool, fragments: [P.JSON]) throws -> AvailabilityRead {
+            try simple { json in
+                var occurrence = P.occurrence("r:1@\(date)", source: source, fragments: fragments)
+                occurrence["collapsed"] = collapsed
+                json["occurrences"] = [occurrence]
+            }
+        }
+        let collapsed = try withOccurrence(source: (P.at(date, 10), P.at(date, 10)), collapsed: true, fragments: [])
+        let day = try knownDay(collapsed)
+        #expect(day.occurrences.count == 1 && day.occurrences[0].collapsed && day.occurrences[0].fragments.isEmpty)
+        let reversed = try withOccurrence(source: (P.at(date, 11), P.at(date, 10)), collapsed: true, fragments: [])
+        #expect(try knownDay(reversed).occurrences[0].collapsed)
+        #expect(invalid(try withOccurrence(source: (P.at(date, 10), P.at(date, 10)), collapsed: false, fragments: [])) == .span("source"))
+        #expect(invalid(try withOccurrence(source: (P.at(date, 10), P.at(date, 10)), collapsed: true, fragments: [P.fragment("f", P.at(date, 10), P.at(date, 11))])) == .span("collapsed source"))
+        #expect(invalid(try withOccurrence(source: (P.at(date, 10), P.at(date, 12)), collapsed: true, fragments: [])) == .span("collapsed source"))
+        let ordinary = try withOccurrence(source: (P.at(date, 10), P.at(date, 12)), collapsed: false, fragments: [P.fragment("f", P.at(date, 10), P.at(date, 12))])
+        #expect(try knownDay(ordinary).occurrences[0].fragments.count == 1)
+    }
+
     @Test func courtShapesAreStrictAndAnExplicitDeletedCourtNeverReadsAsResolved() throws {
         func withCourt(_ court: P.JSON) throws -> AvailabilityRead {
             try simple { json in

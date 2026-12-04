@@ -159,7 +159,12 @@ enum AvailabilityValidator {
             if courtState == .resolved, wire.court.id == nil { return fail(.structure("resolved court without id")) }
             if courtState != .resolved, wire.court.id != nil { return fail(.structure("unresolved court with id")) }
             if wire.key.isEmpty { return fail(.structure("key")) }
-            guard wire.source.endsAt.instant.date > wire.source.startsAt.instant.date else { return fail(.span("source")) }
+            let sourceForward = wire.source.endsAt.instant.date > wire.source.startsAt.instant.date
+            if wire.collapsed {
+                guard !sourceForward, wire.fragments.isEmpty else { return fail(.span("collapsed source")) }
+            } else {
+                guard sourceForward else { return fail(.span("source")) }
+            }
             let sourceStart = offset(wire.source.startOffset, at: wire.source.startsAt.instant.date, frame: frame, zone: zone)
             let sourceEnd = offset(wire.source.endOffset, at: wire.source.endsAt.instant.date, frame: frame, zone: zone)
             if let problem = sourceStart.problem ?? sourceEnd.problem { return fail(.offsets("source: \(problem)")) }
