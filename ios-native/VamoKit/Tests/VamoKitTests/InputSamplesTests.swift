@@ -249,6 +249,7 @@ struct InputSamplesTests {
         Sample(.playersSearch, PlayersSearchInput(query: "")),
         Sample(.playersSearch, PlayersSearchInput(query: "", nearMiles: 20)),
         Sample(.playersSearch, PlayersSearchInput(query: "@dave", adultOnly: true, role: "hitter", level: "high", area: "San Jose")),
+        Sample(.playersProfile, PlayerProfileInput(userId: "usr_2")),
     ]
 
     @Test func everySampleEncodes() throws {

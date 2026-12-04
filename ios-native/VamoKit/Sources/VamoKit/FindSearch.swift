@@ -214,11 +214,12 @@ public struct FindSessionCard: Decodable, Sendable, Equatable, Identifiable {
     public let capacity: Int?
     public let weekly: Bool?
     public let dayCount: Int?
+    public let availability: String?
     public let target: FindTarget?
 
     private enum Keys: String, CodingKey {
         case kind, sessionId, eventId, title, providerName, whenText, levelText, kidsOnly, spotsText, priceText, needsOk, link
-        case lessonKind, typeText, providerSlug, providerPhotoUrl, rangeText, capacity, weekly, dayCount, target
+        case lessonKind, typeText, providerSlug, providerPhotoUrl, rangeText, capacity, weekly, dayCount, availability, target
     }
 
     public init(from decoder: Decoder) throws {
@@ -243,6 +244,7 @@ public struct FindSessionCard: Decodable, Sendable, Equatable, Identifiable {
         capacity = (try? c.decodeIfPresent(Int.self, forKey: .capacity)) ?? nil
         weekly = (try? c.decodeIfPresent(Bool.self, forKey: .weekly)) ?? nil
         dayCount = (try? c.decodeIfPresent(Int.self, forKey: .dayCount)) ?? nil
+        availability = (try? c.decodeIfPresent(String.self, forKey: .availability)) ?? nil
         target = (try? c.decodeIfPresent(FindTarget.self, forKey: .target)) ?? nil
     }
 
@@ -301,6 +303,33 @@ public enum FindCardText {
         }
     }
 
+    public struct Lines: Equatable, Sendable {
+        public let title: String
+        public let type: String?
+        public let facts: String
+        public let extra: String?
+        public let needsOk: String?
+        public let kidsOnly: Bool
+    }
+
+    public static let available = "Available"
+
+    private static func join(_ parts: [String?]) -> String {
+        parts.compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    public static func lines(_ card: FindSessionCard) -> Lines {
+        let slot = card.lessonKind == "private" || card.lessonKind == "hitting"
+        let when = (card.rangeText?.isEmpty == false ? card.rangeText : nil) ?? card.whenText
+        if slot {
+            let full = card.availability == "waitlist"
+            return Lines(title: card.providerName, type: typeLine(card), facts: join([full ? card.spotsText : available, when, card.priceText]),
+                         extra: nil, needsOk: card.needsOk, kidsOnly: card.kidsOnly)
+        }
+        let extra = join([card.providerName, card.spotsText, card.priceText])
+        return Lines(title: card.title, type: typeLine(card), facts: join([when, card.levelText]), extra: extra.isEmpty ? nil : extra, needsOk: card.needsOk, kidsOnly: card.kidsOnly)
+    }
+
     public static func whenLine(_ card: FindSessionCard) -> String {
         [card.rangeText ?? card.whenText, card.levelText].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
     }
@@ -322,6 +351,7 @@ public enum FindCardText {
 public enum FindRoute {
     public static func session(_ card: FindSessionCard) -> AppLink? {
         if let target = card.target {
+            guard FindSafe.isID(target.id) else { return nil }
             switch target.kind {
             case "session": return .session(id: target.id)
             case "event": return .event(id: target.id)

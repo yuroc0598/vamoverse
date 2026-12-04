@@ -17,6 +17,11 @@ enum FindLook {
     static let chipInsetX: CGFloat = 9
     static let chipInsetY: CGFloat = 6
     static let chipTarget: CGFloat = 44
+    static let chipVisual: CGFloat = 40
+    static let chipRowGap: CGFloat = 2
+    static let groupInsetY: CGFloat = 4
+    static let sessionsLabelWidth: CGFloat = 40
+    static let playersLabelWidth: CGFloat = 44
     static let sideUnderline: CGFloat = 2
     static let rowInset: CGFloat = 16
     static let photoGap: CGFloat = 12
@@ -71,10 +76,11 @@ struct FindChipLook: ViewModifier {
         let light = scheme == .light
         content
             .font(.footnote.weight(selected ? .bold : .semibold))
-            .lineLimit(1)
+            .multilineTextAlignment(.center)
             .foregroundStyle(light ? (selected ? CalendarPalette.accent : CalendarPalette.ink) : (selected ? Color.accentColor : Color.primary))
             .padding(.horizontal, FindLook.chipInsetX)
             .padding(.vertical, FindLook.chipInsetY)
+            .frame(minHeight: FindLook.chipVisual)
             .background(light ? (selected ? CalendarPalette.tint : CalendarPalette.surface) : (selected ? Color.accentColor.opacity(0.15) : Color.clear), in: RoundedRectangle(cornerRadius: FindLook.chipRadius))
             .overlay(RoundedRectangle(cornerRadius: FindLook.chipRadius).strokeBorder(light ? (selected ? CalendarPalette.accent : FindLook.chipBorder) : (selected ? Color.accentColor : Color.secondary.opacity(0.4)), lineWidth: 1))
             .frame(minHeight: FindLook.chipTarget)
@@ -116,6 +122,7 @@ struct FindTagLook: ViewModifier {
 
 struct FindFlow: Layout {
     var spacing: CGFloat = 6
+    var rowSpacing: CGFloat = FindLook.chipRowGap
 
     private func rows(_ width: CGFloat, _ subviews: Subviews) -> (frames: [CGRect], size: CGSize) {
         var frames: [CGRect] = []
@@ -124,10 +131,11 @@ struct FindFlow: Layout {
         var rowHeight: CGFloat = 0
         var used: CGFloat = 0
         for view in subviews {
-            let size = view.sizeThatFits(.unspecified)
+            var size = view.sizeThatFits(.unspecified)
+            if size.width > width, width.isFinite { size = view.sizeThatFits(ProposedViewSize(width: width, height: nil)) }
             if x > 0, x + size.width > width {
                 x = 0
-                y += rowHeight
+                y += rowHeight + rowSpacing
                 rowHeight = 0
             }
             frames.append(CGRect(x: x, y: y, width: size.width, height: size.height))
