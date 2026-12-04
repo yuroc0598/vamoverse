@@ -184,6 +184,7 @@
       "body": "{player} · {date} · {amount}.",
       "payByCard": "Pay by card here, or pay {coach} another way.",
       "payDirectly": "Please pay {coach}.",
+      "checkPayment": "Please check your payment to {coach}.",
       "sendReminder": "Send reminder",
       "remindedToday": "Reminded today",
       "reminded": "Reminded {when}",

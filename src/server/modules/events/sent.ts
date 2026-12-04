@@ -1,14 +1,13 @@
 import { formatMoney, ORDER_COPY, PAY_METHOD_LABELS } from '@/lib/format'
 import type { SentMethod } from '@/lib/pay-methods'
-import { formatDateTime } from '@/lib/time'
 import { maybeOne, type Db } from '../../db'
 import { playersText } from '../payments/orders'
 import { fail } from '../../errors'
 import { enqueue } from '../notifications/outbox'
-import { checkSentMethod, getPayee, howToPay, notMarkedSent, notReceivedText, payNote, sentText, type HowToPay } from '../payments/direct'
+import { checkSentMethod, getPayee, howToPay, payNote, sentText, type HowToPay } from '../payments/direct'
 import { eventSpan, getEventRow, type EventRow } from './events'
 import { registrationPath } from './links'
-import { markRefundSent, refundSentText, voidClaimRefunds } from '../payments/refunds-due'
+import { markRefundSent, refundSentText} from '../payments/refunds-due'
 import { getRegistration, registrationOwed, type RegistrationRow } from './registrations'
 
 async function firstDay(db: Db, event: EventRow): Promise<Date> {
@@ -45,21 +44,6 @@ export async function markRegistrationSent(t: Db, id: string, method: SentMethod
     userId: payee.userId, kind: 'payment.sent', title: sentText(reg.playerName, owed, method),
     body: `${event.title}. Check your ${PAY_METHOD_LABELS[method]} and mark it paid.`,
     link: `/events/${event.id}?tab=signups`, dedupeKey: `payment.sent:${id}:${new Date(sentAt).getTime()}`,
-  })
-}
-
-export async function registrationNotReceived(t: Db, id: string, quiet = false): Promise<void> {
-  const { reg, event, owed } = await lockOwed(t, id)
-  if (!owed || !reg.sentAt) notMarkedSent()
-  await voidClaimRefunds(t, { registrationId: id }, reg.sentAt)
-  const [{ at }] = await t.query<{ at: Date }>(
-    `UPDATE event_registrations SET sent_method = NULL, sent_at = NULL, sent_cents = NULL, sent_back_cents = 0, not_received_at = now(), updated_at = now() WHERE id = $1 RETURNING not_received_at AS at`, [id])
-  if (quiet) return
-  const when = formatDateTime(await firstDay(t, event), event.timezone, { hour: undefined, minute: undefined })
-  await enqueue(t, {
-    userId: reg.bookedByUserId, kind: 'payment.not_received', title: notReceivedText(event.creatorName),
-    body: `${event.title} · ${when} · ${formatMoney(owed)}. Check that it went to ${event.creatorName}, or pay another way.`,
-    link: registrationPath(id), dedupeKey: `payment.not_received:${id}:${new Date(at).getTime()}`,
   })
 }
 

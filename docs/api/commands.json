@@ -1624,24 +1624,6 @@
       }
     },
     {
-      "name": "bookings.notReceived",
-      "access": "provider",
-      "mutates": true,
-      "summary": "Tell a player their Venmo or Zelle payment hasn’t arrived yet. Payment reminders start again.",
-      "input": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "bookingId": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "bookingId"
-        ]
-      }
-    },
-    {
       "name": "bookings.payBalance",
       "access": "user",
       "mutates": true,
@@ -3903,24 +3885,6 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {}
-      }
-    },
-    {
-      "name": "events.notReceived",
-      "access": "user",
-      "mutates": true,
-      "summary": "Tell a family their Venmo or Zelle payment hasn’t arrived yet (organizers who handle money). Payment reminders start again.",
-      "input": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "registrationId": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "registrationId"
-        ]
       }
     },
     {
@@ -6885,7 +6849,7 @@
       "name": "money.claimAnswer",
       "access": "provider",
       "mutates": true,
-      "summary": "Answer whether a payment a family said they sent (Venmo/Zelle) actually arrived, for a cancelled lesson or sign-up. Yes records it and sets up any money to send back; No tells the family there is nothing to send back.",
+      "summary": "Confirm that a payment a family said they sent (Venmo/Zelle) arrived, for a cancelled lesson or sign-up (got is always true). It records the payment and sets up any money to send back; there is no negative answer.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -6894,7 +6858,8 @@
             "type": "string"
           },
           "got": {
-            "type": "boolean"
+            "type": "boolean",
+            "const": true
           }
         },
         "required": [
@@ -6907,7 +6872,7 @@
       "name": "money.ledger",
       "access": "user",
       "mutates": false,
-      "summary": "Your money as one list, from your side: what you pay (minus) and what you get paid (plus). Pending = to pay, sent and waiting, or card failed; Completed = paid, received and refunded, grouped by month in your time zone, newest first. A several-player order is one row. Pending, pendingCount and pendingIncomplete come with the first page only (no `before`). pendingIncomplete is true when the pending read found a payment it could not show as a row (for example a mixed or partly settled order); it never says which. On the first page false only means that read found no such row; it does not prove nothing is owed. With `before`, Pending is not read: pending is empty and false is a placeholder, not a completeness signal. Completed pages hold whole months only: nextBefore is the oldest month shown and goes back in as `before` for the next older months; a single month too large to show whole fails with unavailable and reason ledger_month_too_large instead of being cut. Each Pending row also carries actions and destination, read-only and taken from the same rules the commands enforce: actions lists only what the viewer may do now, each as an existing command with its exact target (an orderId only for a whole order the viewer pays or manages, otherwise one bookingId or registrationId that the command confines to that row) and, for I paid and Got it, the allowed methods; a shared order carries coach Got it for the exact order even before payment is due, and one order-scoped Remind only while due, unclaimed and not recently reminded; Money never offers Not yet or per-member payment actions on a shared order; a single held booking or sign-up carries checkout (the existing Pay command for that booking or sign-up) and, for the person who booked it, release (checkout.letGo); a held order carries neither, because those commands resolve a member to the whole order; a standalone booking whose chosen way the session no longer takes (not paid, no claim sent) carries changeMethod with the direct ways the session still takes, never an order member (the command changes one booking and would split the order’s one way to pay); actions are otherwise empty for payer rows whose claim is already sent, pay-later rows, rows of an order that is not shown whole, and anyone without authority. destination is the lesson or event page of that same row; for a whole order it is only the coach’s lesson or event page when every member is in that one session or camp, and null for the family’s orders, held rows and order members. For the coach only, a standalone booking (no order) paid outside the app by cash, Venmo or Zelle and whose pay window has not opened is also listed, with or without a payer claim, with Got it alone (never Remind): the same command, ways, default way, amount and confirmation as the existing coming-up row, only on this list. Completed payments have no destination and, for the coach, only a paid-outside receipt of exactly one booking or sign-up carries changePaid (the other ways, as the existing fix) and markNotPaid (with its confirmation); an order paid in one go, a receipt with a refund due, and every payer receipt carry none. An unsent direct refund is Pending for the coach with I refunded for exactly that obligation. Once sent, it is Completed for the coach and Pending for the payer with Got it until acknowledged. Card refunds and historical direct refunds already sent are Completed with no actions. This does not change the meaning of pendingIncomplete.",
+      "summary": "Your money as one list, from your side: what you pay (minus) and what you get paid (plus). Pending = to pay, sent and waiting, or card failed; Completed = paid, received and refunded, grouped by month in your time zone, newest first. A several-player order is one row. Pending, pendingCount and pendingIncomplete come with the first page only (no `before`). pendingIncomplete is true when the pending read found a payment it could not show as a row (for example a mixed or partly settled order); it never says which. On the first page false only means that read found no such row; it does not prove nothing is owed. With `before`, Pending is not read: pending is empty and false is a placeholder, not a completeness signal. Completed pages hold whole months only: nextBefore is the oldest month shown and goes back in as `before` for the next older months; a single month too large to show whole fails with unavailable and reason ledger_month_too_large instead of being cut. Each Pending row also carries actions and destination, read-only and taken from the same rules the commands enforce: actions lists only what the viewer may do now, each as an existing command with its exact target (an orderId only for a whole order the viewer pays or manages, otherwise one bookingId or registrationId that the command confines to that row) and, for I paid and Got it, the allowed methods; a shared order carries coach Got it for the exact order even before payment is due, and one order-scoped Remind only while due and not recently reminded, claimed or not; Money never offers Not yet or per-member payment actions on a shared order; a single held booking or sign-up carries checkout (the existing Pay command for that booking or sign-up) and, for the person who booked it, release (checkout.letGo); a held order carries neither, because those commands resolve a member to the whole order; a standalone booking whose chosen way the session no longer takes (not paid, no claim sent) carries changeMethod with the direct ways the session still takes, never an order member (the command changes one booking and would split the order’s one way to pay); actions are otherwise empty for payer rows whose claim is already sent, pay-later rows, rows of an order that is not shown whole, and anyone without authority. destination is the lesson or event page of that same row; for a whole order it is only the coach’s lesson or event page when every member is in that one session or camp, and null for the family’s orders, held rows and order members. For the coach only, a standalone booking (no order) paid outside the app by cash, Venmo or Zelle and whose pay window has not opened is also listed, with or without a payer claim, with Got it alone (never Remind): the same command, ways, default way, amount and confirmation as the existing coming-up row, only on this list. Completed payments have no destination and, for the coach, only a paid-outside receipt of exactly one booking or sign-up carries changePaid (the other ways, as the existing fix) and markNotPaid (with its confirmation); an order paid in one go, a receipt with a refund due, and every payer receipt carry none. An unsent direct refund is Pending for the coach with I refunded for exactly that obligation. Once sent, it is Completed for the coach and Pending for the payer with Got it until acknowledged. Card refunds and historical direct refunds already sent are Completed with no actions. This does not change the meaning of pendingIncomplete.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -6999,7 +6964,7 @@
       "name": "money.remind",
       "access": "provider",
       "mutates": true,
-      "summary": "Send one payment reminder for an exact booking, sign-up or whole order, only when payment is due and no recent reminder bars it.",
+      "summary": "Send one payment reminder for an exact booking, sign-up or whole order, only when payment is due and no recent reminder bars it. When the family already said they sent it, the reminder asks them to check their payment and the claim stays open.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "anyOf": [
@@ -8722,24 +8687,6 @@
         "required": [
           "orderId",
           "method"
-        ]
-      }
-    },
-    {
-      "name": "orders.notReceived",
-      "access": "user",
-      "mutates": true,
-      "summary": "Tell a family the Venmo or Zelle total they sent for several players hasn’t arrived (one answer for all of them).",
-      "input": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "orderId": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "orderId"
         ]
       }
     },

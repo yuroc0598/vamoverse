@@ -269,7 +269,6 @@ export interface RosterEntry {
   markPaidConfirm: string | null
   paymentText: string | null
   markPaidLabel: string
-  notReceivedLabel: string
   whoText: string
   noShowConfirm: string | null
   removeConfirm: string | null
@@ -288,11 +287,10 @@ interface RosterActions {
   approve: boolean
   decline: boolean
   attendance: boolean
-  notReceived: boolean
   refundSent: boolean
 }
 
-type RosterRow = Omit<RosterEntry, 'markPaidLabel' | 'notReceivedLabel' | 'owedCents' | 'removeConfirm' | 'paidFix' | 'markPaidMethods' | 'markPaidMethod' | 'remindedText' | 'admitLabel' | 'admitConfirm' | 'markPaidConfirm' | 'paymentText' | 'whoText' | 'noShowConfirm' | 'canRemind' | 'actions' | 'ratings' | 'sentClaim' | 'refundDirect' | 'refundSent'> & { owed: boolean; playerOwes: boolean; owedAmount: number; cardTiming: Booking['cardTiming'] }
+type RosterRow = Omit<RosterEntry, 'markPaidLabel' | 'owedCents' | 'removeConfirm' | 'paidFix' | 'markPaidMethods' | 'markPaidMethod' | 'remindedText' | 'admitLabel' | 'admitConfirm' | 'markPaidConfirm' | 'paymentText' | 'whoText' | 'noShowConfirm' | 'canRemind' | 'actions' | 'ratings' | 'sentClaim' | 'refundDirect' | 'refundSent'> & { owed: boolean; playerOwes: boolean; owedAmount: number; cardTiming: Booking['cardTiming'] }
 type RosterLevel = { utrSingles: number | null; utrDoubles: number | null; ntrp: number | null; wtn: number | null; utrProfileId: string | null }
 
 function rosterActions(r: RosterRow, started: boolean, remindable: boolean, claimed: boolean, scheduled = true): Omit<RosterActions, 'refundSent'> {
@@ -306,7 +304,6 @@ function rosterActions(r: RosterRow, started: boolean, remindable: boolean, clai
     approve: r.status === 'requested',
     decline: r.status === 'requested',
     attendance: started && (r.status === 'confirmed' || ((r.status === 'attended' || r.status === 'no_show') && !settledOnline)),
-    notReceived: claimed,
   }
 }
 
@@ -374,13 +371,13 @@ export async function listRoster(db: Db, providerId: string, sessionId: string):
       markPaidConfirm: owed || early ? markPaidConfirm(r.playerName, unclaimed(owedAmount, sentClaim) || owedAmount, session ? lessonWhat(session.title, session.startsAt, session.timezone) : null) : null,
       paymentText: CLOSED_ROSTER.includes(r.status) ? moneyFateText({ cardBackCents, cardFeeBackCents, sentBackCents: refundSentCents, openBackCents: refundOpenCents, openBackMethod: refundOpenMethod }) ?? rosterPaymentText(r.status, r.paymentStatus, r.payMethod, 0, false)
         : [rosterPaymentText(r.status, r.paymentStatus, r.payMethod, owed ? unclaimed(owedAmount, sentClaim) : 0, Boolean(sentClaim)), owed && r.paymentStatus === 'failed' && !sentClaim ? MARK_PAID_COPY.cardFailed : null, owed && !sentClaim && notReceivedAt ? MARK_PAID_COPY.notArrived : null].filter(Boolean).join(' · ') || null,
-      markPaidLabel: sentClaim ? MARK_PAID_COPY.gotIt : MARK_PAID_COPY.button, notReceivedLabel: MARK_PAID_COPY.notYet,
+      markPaidLabel: sentClaim ? MARK_PAID_COPY.gotIt : MARK_PAID_COPY.button,
       whoText: whoText(r.playerName, r.junior ? r.contactName : null),
       noShowConfirm: started && session && (r.status === 'confirmed' || r.status === 'attended') ? noShowConfirmText({ ...r, payerName: r.contactName, sentMethod, sentAt, sentCents, notReceivedAt, priceCents: owedAmount, cardLeftCents, cardTiming }, session) : null,
       removeConfirm: OPEN_STATUSES.includes(r.status) ? `${removeConfirmText({ ...r, payerName: r.contactName, sentMethod, sentAt, sentCents, notReceivedAt, priceCents: owedAmount, cardLeftCents })}${freedLine && ['confirmed', 'held', 'offered'].includes(r.status) ? ` ${freedLine}` : ''}` : null,
       paidFix: fixes.get(r.bookingId) ?? null, markPaidMethods: rowWays(r),
       markPaidMethod: rowWays(r).find((m) => m === (sentMethod ?? r.payMethod)) ?? null,
-      owedCents: owed ? unclaimed(owedAmount, sentClaim) : 0, remindedText: remindedText(r.lastRemindedAt, timeZone), canRemind: remindable, sentClaim,
+      owedCents: owed ? unclaimed(owedAmount, sentClaim) : 0, remindedText: owed ? remindedText(r.lastRemindedAt, timeZone) : null, canRemind: remindable, sentClaim,
       ...refundViews({ refundOpenCents, refundOpenMethod, refundSentCents, refundSentMethod, refundSentAt }, { playerName: r.contactName, payeeName: session?.providerName ?? '', timeZone: session?.timezone ?? 'UTC' }),
       ...withClash(admitTexts(admittable(r.status) ? r : null, session), admittable(r.status) ? clash.get(r.bookingId) ?? null : null),
       actions: { ...rosterActions({ ...r, owed, playerOwes, owedAmount, cardTiming }, started, remindable, Boolean(sentClaim), scheduled), markPaid: owed || early, admit: admittable(r.status), refundSent: refundOpenCents > 0 },

@@ -24,7 +24,6 @@
       "markPaidConfirm": null,
       "paymentText": "Paid · Card",
       "markPaidLabel": "Mark paid",
-      "notReceivedLabel": "Not yet",
       "whoText": "Maya Chen",
       "noShowConfirm": null,
       "removeConfirm": "Remove Maya Chen? Maya gets $41.51 back on their card. Maya will be told.",
@@ -51,7 +50,6 @@
         "approve": false,
         "decline": false,
         "attendance": false,
-        "notReceived": false,
         "refundSent": false
       }
     },
@@ -79,7 +77,6 @@
       "markPaidConfirm": "Mark Sarah Patel’s $40 for 3.5 Doubles Clinic on Thu, Dec 3 paid? How did they pay?",
       "paymentText": "$40 not paid",
       "markPaidLabel": "Mark paid",
-      "notReceivedLabel": "Not yet",
       "whoText": "Sarah Patel",
       "noShowConfirm": null,
       "removeConfirm": "Remove Sarah Patel? Nothing was paid, so there’s nothing to refund. Sarah will be told.",
@@ -106,7 +103,6 @@
         "approve": false,
         "decline": false,
         "attendance": false,
-        "notReceived": false,
         "refundSent": false
       }
     }

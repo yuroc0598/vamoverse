@@ -244,7 +244,7 @@ function actionsOf(group: PendingMember[], whole: boolean, orderLive: number, mo
     const input = pinned ? { ...target, ledgerSnapshot: orderPaymentSnapshot(lead.orderId!, amountCents, group.map((m) => m.id)) } : target
     out.push({ key: 'gotIt', command: `${ns}.markPaid`, input, methods: ways, defaultMethod, confirm })
   }
-  if (lead.state !== 'sent' && (whole ? money && everyone(group, (m) => !m.early && m.baseCents > 0 && canRemindNow(m)) : !lead.orderId && !lead.early && canRemindNow(lead))) {
+  if ((whole ? money && everyone(group, (m) => !m.early && m.baseCents > 0 && canRemindNow(m)) : !lead.orderId && !lead.early && canRemindNow(lead))) {
     out.push({ key: 'remind', command: 'money.remind', input: target })
   }
   return out

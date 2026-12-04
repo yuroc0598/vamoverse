@@ -380,7 +380,7 @@ function cutoverVerdict(fixtureOpen: boolean, verdicts: Verdict[]): { open: bool
 }
 const COMMAND_CLASS: Record<string, CommandClass> = {
   'bookings.markPaid': 'dynamic_comparison', 'events.markPaid': 'dynamic_comparison', 'orders.markPaid': 'dynamic_comparison',
-  'bookings.notReceived': 'dynamic_comparison', 'events.notReceived': 'dynamic_comparison', 'orders.notReceived': 'dynamic_comparison',
+  
   'bookings.unmarkPaid': 'dynamic_comparison', 'events.unmarkPaid': 'dynamic_comparison', 'money.remind': 'dynamic_comparison',
   'bookings.markSent': 'dynamic_comparison', 'events.markSent': 'dynamic_comparison', 'orders.markSent': 'dynamic_comparison',
   'bookings.payBalance': 'dynamic_comparison', 'events.payBalance': 'dynamic_comparison',
@@ -405,8 +405,6 @@ const MANUAL_DISPATCH: Record<string, string> = {
   'app/(app)/money/money-ledger-row.tsx: call(request.command, request.input as never)': 'An existing command and authorized input from the row descriptor, checked by ledgerActionRequest before dispatch',
   'app/(app)/money/money-ledger-row.tsx: run(asking, event.currentTarget.dataset.method)': 'The selected row descriptor and a method chosen from that descriptor',
   'app/(app)/money/money-ledger-row.tsx: run(action)': 'The row descriptor for a visible action with no extra confirmation or method selection',
-  'app/(app)/money/remind-button.tsx: run(true)': 'local ClaimAnswerButtons helper, always money.claimAnswer with got=true',
-  'app/(app)/money/remind-button.tsx: run(false)': 'local ClaimAnswerButtons helper, always money.claimAnswer with got=false',
 }
 const PINNED_SOURCES: Record<string, { literal: string[]; nonLiteral: string[] }> = {
   'app/(app)/money/get-paid.tsx': { literal: ['credits.sold', 'money.month', 'money.summary', 'provider.settings'], nonLiteral: [] },
@@ -416,8 +414,8 @@ const PINNED_SOURCES: Record<string, { literal: string[]; nonLiteral: string[] }
   'app/(app)/money/money-ledger-screen.tsx': { literal: ['money.ledger', 'money.summary'], nonLiteral: [] },
   'app/(app)/money/month-controls.tsx': { literal: ['money.monthCsv'], nonLiteral: [] },
   'app/(app)/money/remind-button.tsx': {
-    literal: ['bookings.changePaid', 'bookings.markNotPaid', 'bookings.markPaid', 'bookings.notReceived', 'bookings.refundSent', 'bookings.unmarkPaid', 'events.changePaid', 'events.markNotPaid', 'events.markPaid', 'events.notReceived', 'events.refundSent', 'events.unmarkPaid', 'money.claimAnswer', 'money.remind', 'orders.markPaid', 'orders.notReceived'],
-    nonLiteral: ['run(true)', 'run(false)'],
+    literal: ['bookings.changePaid', 'bookings.markNotPaid', 'bookings.markPaid', 'bookings.refundSent', 'bookings.unmarkPaid', 'events.changePaid', 'events.markNotPaid', 'events.markPaid', 'events.refundSent', 'events.unmarkPaid', 'money.claimAnswer', 'money.remind', 'orders.markPaid'],
+    nonLiteral: [],
   },
   'app/(app)/money/you-pay.tsx': { literal: ['payments.mine', 'payments.toPay'], nonLiteral: [] },
   'app/(app)/r/[id]/page.tsx': { literal: ['events.registration'], nonLiteral: [] },

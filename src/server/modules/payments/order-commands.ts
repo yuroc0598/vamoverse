@@ -4,24 +4,23 @@ import { isoDate } from '../../schemas'
 import { z } from 'zod'
 import { closeCheckouts } from './core'
 import { processingFeeCents } from '@/lib/fees'
-import { PAY_COPY, CLAIMS_COPY, FEE_COPY, formatMoney, nameList, PAY_METHOD_LABELS  } from '@/lib/format'
+import { CLAIMS_COPY, FEE_COPY, formatMoney, nameList, PAY_METHOD_LABELS  } from '@/lib/format'
 import { PAY_METHODS, SENT_METHODS } from '@/lib/pay-methods'
 import { command } from '../../commands/define'
 import { maybeOne, tx, type Db } from '../../db'
 import { fail } from '../../errors'
 import type { Actor } from '../users/accounts'
 import { listFamily, requireManagedPlayer } from '../users/players'
-import { markPaidExternally, requireBooking } from '../bookings/engine'
+import { markPaidExternally} from '../bookings/engine'
 import { OWED_AMOUNT_SQL } from '../bookings/owed'
 import { bookingPath } from '../bookings/links'
 import { bookingOrderBalanceUrl, lockBookingOrder, markBookingOrderSent } from '../bookings/orders'
-import { bookingNotReceived } from '../bookings/sent'
 import { requireSession } from '../schedule/sessions'
 import { requirePerms } from '../events/commands'
 import { registrationPath } from '../events/links'
 import { registrationOrderBalanceUrl } from '../events/checkout'
 import { getRegistration, settleOutside } from '../events/registrations'
-import { markRegistrationOrderSent, registrationNotReceived } from '../events/sent'
+import { markRegistrationOrderSent} from '../events/sent'
 import { listOptions } from '../events/views'
 import { getEventRow, refuseUnfinishedPricing } from '../events/events'
 import { enqueue } from '../notifications/outbox'
@@ -189,39 +188,6 @@ export const orderCommands = {
       })
       await closeCheckouts(db, { orderId })
       return orderPage(db, order)
-    },
-  }),
-
-  'orders.notReceived': command({
-    summary: 'Tell a family the Venmo or Zelle total they sent for several players hasn’t arrived (one answer for all of them).',
-    access: 'user',
-    mutates: true,
-    input: z.object({ orderId: z.string() }),
-    run: async ({ actor, db }, { orderId }) => {
-      const order = await requireOrderManager(db, actor, orderId)
-      const cleared = await tx(async (t) => {
-        const items = (await orderItems(t, order)).filter((i) => i.sentAt)
-        if (!items.length) throw fail.conflict('They haven’t said they sent it.', { reason: 'not_sent' })
-        let total = 0
-        for (const i of items) {
-          const cents = (await maybeOne<{ cents: number }>(t, `SELECT sent_cents AS cents FROM ${order.kind === 'booking' ? 'bookings' : 'event_registrations'} WHERE id = $1`, [i.id]))?.cents ?? 0
-          total += cents
-          if (order.kind === 'booking') await bookingNotReceived(t, order.providerId, i.id, true)
-          else await registrationNotReceived(t, i.id, true)
-        }
-        const target = order.kind === 'booking' ? await requireBooking(t, items[0].id) : null
-        const reg = order.kind === 'event' ? await getRegistration(t, items[0].id) : null
-        const title = target ? (await requireSession(t, target.sessionId)).title : (await getEventRow(t, reg!.eventId))!.title
-        const coach = target ? (await requireSession(t, target.sessionId)).providerName : (await getEventRow(t, reg!.eventId))!.creatorName
-        await enqueue(t, {
-          userId: order.payerUserId, kind: 'payment.not_received', title: `${coach.trim().split(/\s+/)[0]} hasn’t got your payment yet`,
-          body: `${title} · ${playersText(items.map((i) => i.playerName))} · ${formatMoney(total)}. Check that it went to ${coach}, or pay another way.`,
-          link: target ? bookingPath(target.id) : registrationPath(reg!.id), dedupeKey: `order.not_received:${order.id}:${Date.now()}`,
-        })
-        return items.map((i) => i.playerName)
-      })
-      await closeCheckouts(db, { orderId })
-      return { ...(await orderPage(db, order)), message: PAY_COPY.notReceivedDone.replace('{player}', playersText(cleared)) }
     },
   }),
 

@@ -805,7 +805,7 @@ export const TODO_LIST_COPY = {
   confirm: 'Confirm',
   pay_: 'Pay',
   gotIt: 'Got it',
-  notYet: 'Not yet',
+  remind: 'Remind',
   message: 'Message',
   letIn: 'Let in',
   allCame: 'All came',
@@ -813,7 +813,6 @@ export const TODO_LIST_COPY = {
   open: 'Open',
   declineInvite: 'Decline this invite?',
   declineRequest: 'Turn down {name}?',
-  notYetConfirm: 'Tell {name} the money hasn’t arrived?',
 } as const
 
 export const SERIES_MOVE_COPY = {
@@ -1436,6 +1435,7 @@ export const PAYMENT_REMINDER_COPY = {
   body: '{player} · {date} · {amount}.',
   payByCard: 'Pay by card here, or pay {coach} another way.',
   payDirectly: 'Please pay {coach}.',
+  checkPayment: 'Please check your payment to {coach}.',
   sendReminder: 'Send reminder',
   remindedToday: 'Reminded today',
   reminded: 'Reminded {when}',

@@ -16,7 +16,7 @@ import { optionalText, personName } from '../../schemas'
 import type { Effects } from '../bookings/engine'
 import { runEffects } from '../payments/settlement'
 import { defaultCampWeek, timeZoneText, todayIn } from '@/lib/time'
-import { PAY_COPY, BOOKING_COPY, ERROR_REASONS, MARK_PAID_COPY, MINE_COPY, PAID_FIX_COPY, PAY_METHOD_LABELS   } from '@/lib/format'
+import { BOOKING_COPY, ERROR_REASONS, MARK_PAID_COPY, MINE_COPY, PAID_FIX_COPY, PAY_METHOD_LABELS   } from '@/lib/format'
 import { UNDO_MINUTES } from '../payments/receipts'
 import { listCourts } from '../providers/courts'
 import { requireProvider } from '../providers/profile'
@@ -34,7 +34,7 @@ import {
   requireRegistration, settleOutside, unsettleOutside, changeRegistrationPaidMethod, markRegistrationNotPaid, withdrawRegistration, type DirectRefund,
 } from './registrations'
 import { attendanceFor, listRegistrations, markAttendance, myRegistrations, registrationAccess, registrationDetail, registrationsCsv } from './signups'
-import { markRegistrationSent, registrationNotReceived, registrationRefundSent } from './sent'
+import { markRegistrationSent, registrationRefundSent } from './sent'
 import { inviteHost, leaveEvent, removeHost, respondHost } from './hosts'
 import { eventSchedule, findEvents, hostingEvents, range } from './lists'
 import { nextMatchFor, publicName, requireDivision } from './draws'
@@ -615,21 +615,6 @@ export const eventCommands = {
       await closeCheckouts(db, { registrationId })
       const reg = await requireRegistration(db, registrationId)
       return registrationDetail(db, actor, registrationId, token, (await getEventRow(db, reg.eventId))!)
-    },
-  }),
-
-  'events.notReceived': command({
-    summary: 'Tell a family their Venmo or Zelle payment hasn’t arrived yet (organizers who handle money). Payment reminders start again.',
-    access: 'user',
-    mutates: true,
-    input: z.object({ registrationId: z.string() }),
-    run: async ({ actor, db }, { registrationId }) => {
-      const reg = await requireRegistration(db, registrationId)
-      await requirePerms(db, actor, reg.eventId, 'canManageMoney')
-      await tx((t) => registrationNotReceived(t, registrationId))
-      await closeCheckouts(db, { registrationId })
-      const player = reg.playerName
-      return { ...(await registrationView(db, registrationId)), message: PAY_COPY.notReceivedDone.replace('{player}', player.trim().split(/\s+/)[0] || player) }
     },
   }),
 

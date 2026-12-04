@@ -57,7 +57,7 @@ describe('pending rows carry only the actions their existing commands allow, wit
     ])
   })
 
-  it('after “I paid”: the payer has no action (no second claim, no Pay), the coach keeps Got it without a confirm and has no Remind', async () => {
+  it('after “I paid”: the payer has no action (no second claim, no Pay), the coach keeps Got it without a confirm and can Remind without clearing the claim', async () => {
     const { coach, dave, noah, lesson } = await world()
     const sessionId = await lesson()
     const booked = await as(dave)('bookings.create', { sessionId, playerIds: [noah], method: 'venmo' })
@@ -66,8 +66,18 @@ describe('pending rows carry only the actions their existing commands allow, wit
     const [mine] = await pending(dave)
     expect(mine).toMatchObject({ state: 'sent', actions: [], destination: { path: `/b/${booked.booking.id}` } })
     const [theirs] = await pending(coach)
-    expect(keys(theirs.actions)).toEqual(['gotIt'])
+    expect(keys(theirs.actions)).toEqual(['gotIt', 'remind'])
     expect(theirs.actions[0]).toMatchObject({ defaultMethod: 'venmo', confirm: null })
+    expect(theirs.actions[1]).toMatchObject({ command: 'money.remind', input: { bookingId: booked.booking.id } })
+    await as(coach)('money.remind', { bookingId: booked.booking.id })
+    const claim = await db.query<{ sent_at: Date | null; sent_method: string | null; not_received_at: Date | null }>(`SELECT sent_at, sent_method, not_received_at FROM bookings WHERE id = $1`, [booked.booking.id])
+    expect(claim[0].sent_at).toBeInstanceOf(Date)
+    expect(claim[0]).toMatchObject({ sent_method: 'venmo', not_received_at: null })
+    const notice = await db.query<{ body: string }>(`SELECT body FROM notifications WHERE user_id = $1 AND kind = 'payment.reminder'`, [dave.userId])
+    expect(notice).toHaveLength(1)
+    expect(notice[0].body).toMatch(/Please check your payment to .+\./)
+    expect(notice[0].body).not.toContain('Please pay')
+    expect(keys((await pending(coach))[0].actions)).toEqual(['gotIt'])
   })
 
   it('cash lesson: no I paid for the payer (nothing to send), Got it with cash and Remind for the coach', async () => {
@@ -255,7 +265,16 @@ describe('whole orders: one row, the exact order command, payer or manager autho
     const { coach, dave, orderId } = await twoKidOrder()
     await as(dave)('orders.markSent', { orderId, method: 'venmo' })
     expect((await pending(dave))[0]).toMatchObject({ state: 'sent', actions: [] })
-    expect((await pending(coach))[0].actions).toEqual([expect.objectContaining({ key: 'gotIt', command: 'orders.markPaid', input: { orderId, ledgerSnapshot: expect.stringMatching(/^[a-f0-9]{64}$/) } })])
+    expect((await pending(coach))[0].actions).toEqual([
+      expect.objectContaining({ key: 'gotIt', command: 'orders.markPaid', input: { orderId, ledgerSnapshot: expect.stringMatching(/^[a-f0-9]{64}$/) } }),
+      expect.objectContaining({ key: 'remind', command: 'money.remind', input: { orderId } }),
+    ])
+    await as(coach)('money.remind', { orderId })
+    const left = await db.query<{ sent_at: Date | null }>(`SELECT sent_at FROM bookings WHERE order_id = $1`, [orderId])
+    expect(left.every((r) => r.sent_at instanceof Date)).toBe(true)
+    const notice = await db.query<{ body: string }>(`SELECT body FROM notifications WHERE user_id = $1 AND kind = 'payment.reminder'`, [dave.userId])
+    expect(notice[0].body).toContain('Please check your payment to')
+    expect((await pending(coach))[0].actions.map((a) => a.key)).toEqual(['gotIt'])
   })
 
   it('a partly claimed order maps to no row and no action: the existing view stays the source (pendingIncomplete true)', async () => {
