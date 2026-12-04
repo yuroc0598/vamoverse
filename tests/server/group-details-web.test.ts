@@ -148,7 +148,7 @@ describe('the thread: pin bar and the coach-only Pin action', () => {
     expect(conv).toContain("e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')")
     expect(conv).toContain("if (e.pointerType === 'mouse') return")
     const form = readFileSync('src/app/(app)/messages/[id]/info/announce/announce-form.tsx', 'utf8')
-    expect(form).toContain("call('messages.announce', { threadId, body })")
+    expect(form).toContain("call('messages.announce', announceInput(threadId, body, chatBoundary))")
     expect(form).toContain('G.announceBlank')
   })
 })
