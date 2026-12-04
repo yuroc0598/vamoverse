@@ -29,6 +29,7 @@ import { outsideMethods, paidFixes, type OutsideMethod, type PaidFix } from '../
 import { bookedTexts, inviteTexts, seriesCancelTexts, type CancelAll, type InvitePicker, type SeriesWaiting } from './invite-texts'
 import { heldFor, type HeldNotice } from '../payments/holds'
 import { orderStatusFor, PAYER_SQL, payerStatuses, type OrderStatus } from '../payments/order-status'
+import { canUsePrepaidForBooking, prepaidBalance, prepaidPaymentBlock } from './prepaid'
 import { bookingTags, focusView, LIVE_BOOKING_SQL, sessionFocus, type EditableFocus, type FocusView } from '../progress/progress'
 
 export type BookingAccess = 'owner' | 'provider'
@@ -52,6 +53,7 @@ export interface BookingDetail {
   session: SessionView
   playerName: string
   pendingPayment: boolean
+  prepaidLessonsLeft: number
   refundedCents: number
   cancelTerms: CancellationTerms | null
   access: BookingAccess
@@ -184,6 +186,8 @@ export async function getBookingDetail(db: Db, actor: Actor, bookingId: string, 
     orderStatus,
     focus: hitting ? null : focusView((await sessionFocus(db, [booking.sessionId])).get(booking.sessionId) ?? []),
     tags: hitting ? null : { ...focusView(await bookingTags(db, booking.id)), canEdit: access === 'owner' && LIVE_BOOKING_SQL.includes(`'${booking.status}'`) },
+    prepaidLessonsLeft: access === 'owner' && actor.userId === booking.bookedByUserId && canUsePrepaidForBooking(booking, session!)
+      && !(await prepaidPaymentBlock(db, booking.id)) ? await prepaidBalance(db, actor.userId, session!) : 0,
     balanceDueCents: leftCents,
     canPayBalance: Boolean(owedNow?.canPayByCard) && access !== 'provider' && cardCents > 0,
     payByCard: owedNow?.canPayByCard && access !== 'provider' && cardCents > 0 ? { amountCents: cardCents, processingFeeCents: cardFee, totalCents: cardCents + cardFee } : null,

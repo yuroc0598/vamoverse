@@ -9,7 +9,8 @@ import { forEachIsolated } from '../../isolate'
 import { fail } from '../../errors'
 import { newId } from '../../ids'
 import { enqueue } from '../notifications/outbox'
-import { creditBalance, lockUsableCredit, returnCredit, spendCredit } from '../packages/packages'
+import { returnCredit } from '../packages/packages'
+import { canUsePrepaidForBooking, prepaidPaymentBlock, requirePrepaidChoice, takePrepaidLesson } from './prepaid'
 import { choosePayMethod, type PayChoice } from '../payments/payhow'
 import { cancelOpenCheckouts, createCheckoutPayment, createOffSessionPayment, defaultPaymentMethod, requestRefund, type Payment } from '../payments/core'
 import { reshareOrder } from '../payments/orders'
@@ -88,7 +89,7 @@ export async function lockSession(t: Db, sessionId: string): Promise<SessionView
   return requireSession(t, sessionId)
 }
 
-async function lockBooking(t: Db, bookingId: string, providerId?: string): Promise<{ session: SessionView; booking: Booking }> {
+export async function lockBooking(t: Db, bookingId: string, providerId?: string): Promise<{ session: SessionView; booking: Booking }> {
   const first = await requireBooking(t, bookingId)
   if (providerId && first.providerId !== providerId) throw fail.notFound('Booking')
   await t.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [first.providerId])
@@ -197,17 +198,10 @@ interface Allocation {
   checkout: 'booking' | 'card_setup' | null
 }
 
-async function decideAllocation(t: Db, session: SessionView, choice: PayChoice, payerUserId: string, useCredit: boolean, holdStatus: 'held' | 'offered' | 'invited'): Promise<Allocation> {
-  const confirmed = (paymentStatus: PaymentStatus, packagePurchaseId: string | null = null): Allocation =>
-    ({ status: 'confirmed', paymentStatus, packagePurchaseId, expiresAt: null, checkout: null })
+async function decideAllocation(t: Db, session: SessionView, choice: PayChoice, payerUserId: string, holdStatus: 'held' | 'offered' | 'invited'): Promise<Allocation> {
+  const confirmed = (paymentStatus: PaymentStatus): Allocation =>
+    ({ status: 'confirmed', paymentStatus, packagePurchaseId: null, expiresAt: null, checkout: null })
   if (session.priceCents <= 0) return confirmed('none')
-  if (session.acceptsCredits && useCredit) {
-    const credit = await lockUsableCredit(t, payerUserId, session.providerId, session.kind)
-    if (credit) {
-      await spendCredit(t, credit)
-      return confirmed('credit', credit)
-    }
-  }
   const collection = collectionOf(choice)
   if (collection === 'none') throw fail.badRequest('Choose how you’ll pay.', { reason: 'method_required' })
   if (collection === 'direct') return confirmed('due')
@@ -240,6 +234,17 @@ async function applyAllocation(t: Db, bookingId: string, session: SessionView, b
 
 export interface PlaceOrder { id: string; feeShareCents: number; position?: number }
 
+export async function usePrepaidOnBooking(t: Db, bookingId: string, payerUserId: string): Promise<void> {
+  const { session, booking } = await lockBooking(t, bookingId)
+  if (booking.bookedByUserId !== payerUserId) throw fail.notFound('Booking')
+  if (booking.paymentStatus === 'credit') return
+  if (!canUsePrepaidForBooking(booking, session)) throw fail.conflict('Prepaid can only be used for one eligible unpaid private lesson.', { reason: 'prepaid_not_eligible' })
+  const blocked = await prepaidPaymentBlock(t, bookingId)
+  if (blocked) throw fail.conflict('There’s already a payment for this lesson in progress.', { reason: blocked })
+  const purchaseId = await takePrepaidLesson(t, payerUserId, session)
+  await t.query(`UPDATE bookings SET payment_status = 'credit', package_purchase_id = $2, pay_method = NULL, card_timing = NULL, updated_at = now() WHERE id = $1`, [bookingId, purchaseId])
+}
+
 function outcomeMessage(status: BookingStatus, session: SessionView, checkout: string | null, choice: PayChoice): string {
   switch (status) {
     case 'confirmed': return `You’re booked for ${session.title}.`
@@ -261,6 +266,9 @@ export async function placeBooking(t: Db, input: {
     `SELECT ${BOOKING_COLUMNS} FROM bookings b WHERE b.session_id = $1 AND b.player_id = $2 AND b.status = ANY($3)`,
     [session.id, player.id, OPEN_STATUSES])
   if (existing) {
+    if (input.useCredit && !input.byProvider && existing.paymentStatus !== 'credit') {
+      throw fail.conflict('This lesson is already booked. Open the booking to see how you can pay.', { reason: 'prepaid_existing_booking' })
+    }
     const pending = await maybeOne<{ id: string }>(t, `SELECT id FROM payments WHERE booking_id = $1 AND status = 'pending' AND mode = 'checkout'`, [existing.id])
     return { booking: existing, paymentId: pending?.id ?? null, message: outcomeMessage(existing.status, session, pending?.id ?? null, choiceOf(existing)) }
   }
@@ -282,6 +290,11 @@ export async function placeBooking(t: Db, input: {
   if (!input.byProvider) await addClient(t, session.providerId, player.id, 'booking')
 
   let paymentId: string | null = null
+  const prepaid = !input.byProvider && input.useCredit
+  if (prepaid) {
+    requirePrepaidChoice(session, input.method, !input.order)
+    if ((eligibility.ok && eligibility.needsApproval) || genders.length >= session.capacity) throw fail.conflict('Prepaid can only be used when a lesson is available to book.', { reason: 'prepaid_not_eligible' })
+  }
   if (eligibility.ok && eligibility.needsApproval && !input.byProvider) {
     await setChoice(t, id, choosePayMethod(payable(session), input.method))
     await notifyProvider(t, session, 'booking.requested', `${player.displayName} asked to join`, `${session.title}, ${when(session)}. ${eligibility.reason}`)
@@ -295,11 +308,12 @@ export async function placeBooking(t: Db, input: {
     let allocation: Allocation
     if (input.byProvider) {
       allocation = { status: 'invited', paymentStatus: session.priceCents <= 0 ? 'none' : 'due', packagePurchaseId: null, expiresAt: inviteExpiry(session), checkout: null }
+    } else if (prepaid) {
+      allocation = { status: 'confirmed', paymentStatus: 'credit', packagePurchaseId: await takePrepaidLesson(t, bookedByUserId, session), expiresAt: null, checkout: null }
     } else {
-      const creditInstead = session.acceptsCredits && input.useCredit && (await creditBalance(t, bookedByUserId, session.providerId, session.kind)) > 0
-      const choice = choosePayMethod(payable(session), input.method, creditInstead)
+      const choice = choosePayMethod(payable(session), input.method)
       await setChoice(t, id, choice)
-      allocation = await decideAllocation(t, session, choice, bookedByUserId, input.useCredit, 'held')
+      allocation = await decideAllocation(t, session, choice, bookedByUserId, 'held')
     }
     paymentId = await applyAllocation(t, id, session, bookedByUserId, allocation, input.order ?? null)
     if (allocation.status === 'confirmed' && !input.order) await postSystemMessage(t, { kind: 'booked', bookingIds: [id] })
@@ -356,7 +370,7 @@ async function tellFamilies(t: Db, session: SessionView, given: { candidate: Boo
 }
 
 async function giveSpot(t: Db, session: SessionView, candidate: Booking, admitted = false, tell = true): Promise<Allocation> {
-  const allocation = await decideAllocation(t, session, choiceOf(candidate), candidate.bookedByUserId, true, 'offered')
+  const allocation = await decideAllocation(t, session, choiceOf(candidate), candidate.bookedByUserId, 'offered')
   await applyAllocation(t, candidate.id, session, candidate.bookedByUserId, allocation)
   if (tell) await tellSpot(t, session, candidate, allocation, admitted)
   return allocation
@@ -768,7 +782,7 @@ export async function approveRequest(t: Db, providerId: string, bookingId: strin
     await t.query(`UPDATE bookings SET status = 'waitlisted', waitlisted_at = clock_timestamp(), updated_at = now() WHERE id = $1`, [booking.id])
     await notifyBooker(t, booking, 'booking.approved', `Approved for ${session.title}`, `${when(session)}. It’s full right now, so you’re first in line on the waitlist.`)
   } else {
-    const allocation = await decideAllocation(t, session, choiceOf(booking), booking.bookedByUserId, true, 'offered')
+    const allocation = await decideAllocation(t, session, choiceOf(booking), booking.bookedByUserId, 'offered')
     await applyAllocation(t, booking.id, session, booking.bookedByUserId, allocation)
     if (allocation.status === 'confirmed') await postSystemMessage(t, { kind: 'booked', bookingIds: [booking.id] })
     const coach = firstName(session.providerName)
@@ -857,12 +871,11 @@ export async function acceptInvite(t: Db, bookingId: string, method?: PayMethod 
   if (booking.status !== 'invited') throw fail.conflict('This invite was already answered.')
   if (session.offeringStatus !== 'active') throw fail.conflict(INVITE_COPY.seriesStopped, { reason: 'series_stopped' })
   assertNotStarted(session)
-  const creditInstead = session.acceptsCredits && (await creditBalance(t, booking.bookedByUserId, session.providerId, session.kind)) > 0
-  const picked = choosePayMethod(payable(session), method ?? booking.payMethod, creditInstead)
+  const picked = choosePayMethod(payable(session), method ?? booking.payMethod)
   const choice = picked.payMethod === 'card' && picked.cardTiming !== 'after_session' && await isWeekly(t, booking.offeringId) ? { ...picked, cardTiming: 'day_before' as const } : picked
   await setChoice(t, booking.id, choice)
   if (booking.playerId) await addClient(t, session.providerId, booking.playerId, 'booking')
-  const allocation = await decideAllocation(t, session, choice, booking.bookedByUserId, true, 'invited')
+  const allocation = await decideAllocation(t, session, choice, booking.bookedByUserId, 'invited')
   await applyAllocation(t, booking.id, session, booking.bookedByUserId,
     allocation.status === 'invited' ? { ...allocation, expiresAt: booking.offerExpiresAt ?? inviteExpiry(session) } : allocation)
   if (allocation.status === 'confirmed' && !quiet) {

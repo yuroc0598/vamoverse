@@ -62,7 +62,7 @@ describe('charges', () => {
 
   it('packages and owed balances show the fee before the checkout opens', async () => {
     const { coach } = await makePaidSeries()
-    const saved = await as(coach)('packages.save', { name: '10 privates', credits: 10, priceCents: 80_000, validDays: 180, kinds: ['private'], active: true })
+    const saved = await as(coach)('packages.save', { name: '10 privates', credits: 10, priceCents: 80_000, validDays: 180, durationMinutes: 60, kinds: ['private'], active: true })
     expect(saved).toMatchObject({ priceCents: 80_000, processingFeeCents: processingFeeCents(80_000), totalCents: 80_000 + processingFeeCents(80_000) })
     expect((await as(coach)('packages.list', {}))[0]).toMatchObject({ processingFeeCents: processingFeeCents(80_000) })
   })
