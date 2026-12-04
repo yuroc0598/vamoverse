@@ -27,6 +27,12 @@ public enum ControlBlock: Sendable, Equatable {
     case prerequisite(AvailabilityPrerequisite)
     case courtsNoneListed
     case courtsUnknown
+    case blockUnconfirmed
+    case outcomeUnknown
+}
+
+public enum BlockContract {
+    public static let confirmed = false
 }
 
 public struct CalendarControls: Sendable, Equatable {
@@ -47,6 +53,7 @@ public struct DayModelLayout: Sendable, Equatable {
     public let minimum: AvailabilityMinimum
     public let courts: AvailabilityCourts
     public let prerequisite: AvailabilityPrerequisite?
+    public let blockControl: ControlAvailability
 }
 
 public enum DayModelRender: Sendable, Equatable {
@@ -68,10 +75,11 @@ public struct CalendarModel: Sendable, Equatable {
     public private(set) var availability: CalendarLayerState<AvailabilityRead> = .loading
     public private(set) var calendar: CalendarLayerState<CalendarDays> = .loading
     public private(set) var needsReconcile = false
+    public let blockContractConfirmed: Bool
     private var counter = 0
     private var newest = 0
 
-    public init() {}
+    public init(blockContractConfirmed: Bool = BlockContract.confirmed) { self.blockContractConfirmed = blockContractConfirmed }
 
     public mutating func begin(scope started: CalendarScope, role requested: AvailabilityRole?) -> Ticket? {
         guard started.userId != nil else { return nil }
@@ -81,7 +89,7 @@ public struct CalendarModel: Sendable, Equatable {
         case .week: range = CivilDate.week(from: started.date)
         }
         guard let range else { return nil }
-        if let current = scope, current.accepts(started) == false || self.role != requested { self = CalendarModel() }
+        if let current = scope, current.accepts(started) == false || self.role != requested { self = CalendarModel(blockContractConfirmed: blockContractConfirmed) }
         scope = started
         role = requested
         dates = range
@@ -130,7 +138,7 @@ public struct CalendarModel: Sendable, Equatable {
 
     public mutating func scopeChanged(current: CalendarScope) {
         guard let started = scope, started.accepts(current) == false else { return }
-        self = CalendarModel()
+        self = CalendarModel(blockContractConfirmed: blockContractConfirmed)
     }
 
     public var isStale: Bool { availability.isStale || calendar.isStale || needsReconcile }
@@ -150,6 +158,8 @@ public struct CalendarModel: Sendable, Equatable {
         needsReconcile = true
         return replaced > 0
     }
+
+    public mutating func markUnknownOutcome() { needsReconcile = true }
 
     public var providerTimezone: String? { availability.displayValue?.timezone }
     public var revision: Int64? { availability.displayValue?.revision }
@@ -184,7 +194,8 @@ public struct CalendarModel: Sendable, Equatable {
         let stale = isStale
         let coverage = DayCoverage(booked: stale ? .stale : .complete, busy: stale ? .stale : .complete)
         return .layout(DayModelLayout(layout: layout, day: day, controls: Self.controls(read: read, day: day, stale: stale), coverage: coverage, isStale: stale, timezone: read.timezone,
-                                     revision: read.revision, role: read.role, minimum: read.minimum, courts: read.courts, prerequisite: read.prerequisite))
+                                     revision: read.revision, role: read.role, minimum: read.minimum, courts: read.courts, prerequisite: read.prerequisite,
+                                     blockControl: Self.blockControl(read: read, day: day, stale: stale, confirmed: blockContractConfirmed)))
     }
 
     static func uncoveredItems(_ items: [CalendarItem], occupied: [AvailabilityOccupied], frame: DayFrame) -> Int {
@@ -240,6 +251,16 @@ public struct CalendarModel: Sendable, Equatable {
             }
         }
         return sources
+    }
+
+    static func blockControl(read: AvailabilityRead, day: AvailabilityKnownDay, stale: Bool, confirmed: Bool) -> ControlAvailability {
+        if !confirmed { return .hidden(.blockUnconfirmed) }
+        if !read.capabilities.block.allowed { return .hidden(.capabilityClosed(blockedBy: read.capabilities.block.blockedBy)) }
+        if read.revision == nil { return .hidden(.noRevision) }
+        if stale { return .hidden(.stale) }
+        if day.past { return .hidden(.dayPast) }
+        if day.blockable != true { return .hidden(.dayNotWritable) }
+        return .enabled
     }
 
     static func controls(read: AvailabilityRead, day: AvailabilityKnownDay, stale: Bool) -> CalendarControls {

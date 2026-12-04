@@ -165,7 +165,7 @@ extension Command where Input == AvailabilityEditInput, Output == AvailabilityWr
 extension Command where Input == AvailabilityRemoveInput, Output == AvailabilityWriteResult { public static var availabilityRemove: Self { .init("availability.remove") } }
 
 public struct CalendarRefusal: Sendable {
-    public enum Field: String, Sendable, Equatable { case start, end, court, recurrence, none }
+    public enum Field: String, Sendable, Equatable { case start, end, court, recurrence, until, none }
 
     public struct Overlap: Sendable, Equatable {
         public let startsAt: Date?
@@ -189,6 +189,9 @@ public struct CalendarRefusal: Sendable {
         case roleNotOffered
         case overlapsBusy(Overlap)
         case overlapsAvailable(Overlap)
+        case overlapsBooked(Overlap)
+        case untilTooEarly
+        case weeklyClockChange
         case staleRevision
         case staleFragment
         case targetNotActiveOnDate
@@ -234,6 +237,9 @@ public struct CalendarRefusal: Sendable {
         case "role_not_offered": reason = .roleNotOffered
         case "overlaps_busy": reason = .overlapsBusy(overlap)
         case "overlaps_available": reason = .overlapsAvailable(overlap)
+        case "overlaps_booked": reason = .overlapsBooked(overlap)
+        case "until_too_early": reason = .untilTooEarly
+        case "weekly_clock_change": reason = .weeklyClockChange
         case "stale_revision": reason = .staleRevision
         case "stale_fragment": reason = .staleFragment
         case "target_not_active_on_date": reason = .targetNotActiveOnDate

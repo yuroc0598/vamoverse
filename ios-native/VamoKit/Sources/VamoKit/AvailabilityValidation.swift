@@ -74,6 +74,7 @@ struct WireDay: Sendable {
     let startsAt: StrictInstant
     let endsAt: StrictInstant
     let writable: Bool?
+    let blockable: Bool?
     let occurrences: [WireOccurrence]
     let busy: [WireBusy]
     let occupied: [WireOccupied]
@@ -83,7 +84,7 @@ enum WireDayOutcome: Decodable, Sendable {
     case day(WireDay)
     case unreadable(date: String?)
 
-    private enum Keys: String, CodingKey { case date, weekday, past, state, unknownBecause, startsAt, endsAt, writable, occurrences, busy, occupied }
+    private enum Keys: String, CodingKey { case date, weekday, past, state, unknownBecause, startsAt, endsAt, writable, blockable, occurrences, busy, occupied }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
@@ -100,6 +101,7 @@ enum WireDayOutcome: Decodable, Sendable {
                 startsAt: try c.decode(WireInstantField.self, forKey: .startsAt).instant,
                 endsAt: try c.decode(WireInstantField.self, forKey: .endsAt).instant,
                 writable: (try? c.decodeIfPresent(Bool.self, forKey: .writable)) ?? nil,
+                blockable: (try? c.decodeIfPresent(Bool.self, forKey: .blockable)) ?? nil,
                 occurrences: known ? try c.decode([WireOccurrence].self, forKey: .occurrences) : [],
                 busy: known ? try c.decode([WireBusy].self, forKey: .busy) : [],
                 occupied: known ? try c.decode([WireOccupied].self, forKey: .occupied) : [])
@@ -208,6 +210,6 @@ enum AvailabilityValidator {
             if let problem = a.problem ?? b.problem { return fail(.offsets("occupied: \(problem)")) }
             occupied.append(AvailabilityOccupied(start: start, end: end, startsBeforeDay: wire.startsBeforeDay, endsAfterDay: wire.endsAfterDay, startOffset: a.value, endOffset: b.value))
         }
-        return .known(AvailabilityKnownDay(date: day.date, weekday: day.weekday, past: day.past, frame: frame, writable: day.writable, occurrences: occurrences, busy: busy, occupied: occupied))
+        return .known(AvailabilityKnownDay(date: day.date, weekday: day.weekday, past: day.past, frame: frame, writable: day.writable, blockable: day.blockable, occurrences: occurrences, busy: busy, occupied: occupied))
     }
 }
