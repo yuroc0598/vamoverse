@@ -4,7 +4,7 @@ import { daysFromToday } from '@/lib/time'
 import { loadActor, type Actor } from '@/server/modules/users/accounts'
 import { seed } from '../../scripts/seed-data'
 import { resetDb } from '../helpers/db'
-import { connectPayouts, makeProvider, makeSeries, makeUser, startSession, verifySafety } from '../helpers/factories'
+import { connectPayouts, makeProvider, makeSeries, makeUser, startSession, verifySafety, legacyNotReceived } from '../helpers/factories'
 import { as } from '../helpers/run'
 
 const y = new Date().getUTCFullYear()
@@ -105,9 +105,9 @@ describe('a parent’s claim before the pay window, in both shapes', () => {
     const open = await pending(coach)
     expect(open).toHaveLength(1)
     expect(open[0].id).toBe(early[0].id)
-    expect(open[0].actions.map((a) => a.key)).toEqual(['gotIt'])
+    expect(open[0].actions.map((a) => a.key)).toEqual(['gotIt', 'remind'])
 
-    await as(coach)('bookings.notReceived', { bookingId })
+    await legacyNotReceived({ bookingId })
     const after = await pending(coach)
     expect(after).toEqual([expect.objectContaining({ id: early[0].id, state: 'due' })])
     expect((await todoClaims(coach))).toEqual([])

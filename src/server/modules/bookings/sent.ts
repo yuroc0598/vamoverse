@@ -1,13 +1,13 @@
-import { formatMoney, PAY_METHOD_LABELS } from '@/lib/format'
+import { PAY_METHOD_LABELS } from '@/lib/format'
 import type { SentMethod } from '@/lib/pay-methods'
 import { formatDateTime } from '@/lib/time'
 import { maybeOne, type Db } from '../../db'
 import { enqueue } from '../notifications/outbox'
-import { checkSentMethod, getPayee, howToPay, notMarkedSent, notReceivedText, payNote, sentText, type HowToPay } from '../payments/direct'
-import { lockBooking, lockOwnBooking, requireBooking, type Booking } from './engine'
+import { checkSentMethod, getPayee, howToPay, payNote, sentText, type HowToPay } from '../payments/direct'
+import { lockBooking, lockOwnBooking, type Booking } from './engine'
 import { refuseWhileCheckoutPending } from './pending-checkout'
 import { bookingPath } from './links'
-import { markRefundSent, refundSentText, voidClaimRefunds } from '../payments/refunds-due'
+import { markRefundSent, refundSentText} from '../payments/refunds-due'
 import { getOwed, type OwedBooking } from './owed'
 import { fail } from '../../errors'
 
@@ -40,21 +40,6 @@ export async function markBookingSent(t: Db, bookingId: string, method: SentMeth
     body: `${owed.sessionTitle}, ${day(owed)}. Check your ${PAY_METHOD_LABELS[method]} and mark it paid.`,
     link: `/sessions/${owed.sessionId}`, dedupeKey: `payment.sent:${bookingId}:${new Date(sentAt).getTime()}`,
   })
-}
-
-export async function bookingNotReceived(t: Db, providerId: string, bookingId: string, quiet = false): Promise<Booking> {
-  await lockOwnBooking(t, providerId, bookingId)
-  const owed = await getOwed(t, bookingId)
-  if (!owed?.sentAt) notMarkedSent()
-  await voidClaimRefunds(t, { bookingId }, owed.sentAt)
-  const [{ at }] = await t.query<{ at: Date }>(
-    `UPDATE bookings SET sent_method = NULL, sent_at = NULL, sent_cents = NULL, sent_back_cents = 0, not_received_at = now(), updated_at = now() WHERE id = $1 RETURNING not_received_at AS at`, [bookingId])
-  if (!quiet) await enqueue(t, {
-    userId: owed.bookedByUserId, kind: 'payment.not_received', title: notReceivedText(owed.providerName),
-    body: `${owed.sessionTitle} · ${day(owed)} · ${formatMoney(owed.amountCents)}. Check that it went to ${owed.providerName}, or pay another way.`,
-    link: bookingPath(bookingId), dedupeKey: `payment.not_received:${bookingId}:${new Date(at).getTime()}`,
-  })
-  return requireBooking(t, bookingId)
 }
 
 export async function bookingRefundSent(t: Db, providerId: string, bookingId: string, byUserId: string, refundId?: string): Promise<boolean> {

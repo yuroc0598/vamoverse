@@ -15,7 +15,6 @@
       "optionLabel": "Whole week",
       "status": "confirmed",
       "markPaidLabel": "Mark paid",
-      "notReceivedLabel": "Not yet",
       "statusLabel": "Signed up",
       "whoText": "Leo Kim · parent Dave Kim",
       "paymentText": "Paid · Card",
@@ -64,7 +63,6 @@
         "message": true,
         "pair": false,
         "unpair": false,
-        "notReceived": false,
         "refundSent": false,
         "admit": false
       },
@@ -88,7 +86,6 @@
       "optionLabel": "Mon–Wed",
       "status": "confirmed",
       "markPaidLabel": "Mark paid",
-      "notReceivedLabel": "Not yet",
       "statusLabel": "Signed up",
       "whoText": "Mia Kim · parent Dave Kim",
       "paymentText": "$270 not paid",
@@ -133,7 +130,6 @@
         "message": true,
         "pair": false,
         "unpair": false,
-        "notReceived": false,
         "refundSent": false,
         "admit": false
       },
@@ -157,7 +153,6 @@
       "optionLabel": "Whole week",
       "status": "held",
       "markPaidLabel": "Mark paid",
-      "notReceivedLabel": "Not yet",
       "statusLabel": "Held until 5:30 PM",
       "whoText": "Ren Ito · parent Ken Ito",
       "paymentText": null,
@@ -202,7 +197,6 @@
         "message": true,
         "pair": false,
         "unpair": false,
-        "notReceived": false,
         "refundSent": false,
         "admit": false
       },
@@ -226,7 +220,6 @@
       "optionLabel": "Mon–Wed",
       "status": "waitlisted",
       "markPaidLabel": "Mark paid",
-      "notReceivedLabel": "Not yet",
       "statusLabel": "Waitlist",
       "whoText": "Ava Patel · parent Sarah Patel",
       "paymentText": null,
@@ -271,7 +264,6 @@
         "message": true,
         "pair": false,
         "unpair": false,
-        "notReceived": false,
         "refundSent": false,
         "admit": true
       },

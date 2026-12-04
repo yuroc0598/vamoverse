@@ -1,6 +1,6 @@
 import { formatMoney, PAYMENT_REMINDER_COPY } from '@/lib/format'
 import type { ProviderActor } from '../../commands/define'
-import type { Db } from '../../db'
+import { maybeOne, type Db } from '../../db'
 import { fail } from '../../errors'
 import { newId } from '../../ids'
 import { bookingPath } from '../bookings/links'
@@ -32,7 +32,7 @@ export async function remindOrder(t: Db, actor: ProviderActor, orderId: string):
 
   const { groups } = await pendingGroups(t, actor, scope, { early: true })
   const group = groups.find((g) => g.status.scope === 'order' && g.status.side === 'receive' && g.status.ref === orderId)
-  if (!group || group.status.state === 'sent') throw fail.conflict('There is no payment to remind this family about.', { reason: 'nothing_owed' })
+  if (!group) throw fail.conflict('There is no payment to remind this family about.', { reason: 'nothing_owed' })
   if (group.members.some((m) => m.early)) throw fail.conflict(PAYMENT_REMINDER_COPY.notYet, { reason: 'not_started' })
   if (!group.actions.some((a) => a.key === 'remind' && a.input.orderId === orderId)) {
     const recent = group.members.map((m) => m.lastRemindedAt).filter((at): at is Date => at !== null).sort((a, b) => +b - +a)[0]
@@ -41,6 +41,7 @@ export async function remindOrder(t: Db, actor: ProviderActor, orderId: string):
   }
 
   const lead = group.members[0]
+  const coach = await maybeOne<{ name: string }>(t, `SELECT u.display_name AS name FROM providers pr JOIN users u ON u.id = pr.user_id WHERE pr.id = $1`, [actor.providerId])
   const reminderId = newId('prm')
   const col = lead.kind === 'booking' ? 'booking_id' : 'registration_id'
   const [{ sentAt }] = await t.query<{ sentAt: Date }>(
@@ -52,7 +53,7 @@ export async function remindOrder(t: Db, actor: ProviderActor, orderId: string):
     userId: order.payerUserId,
     kind: 'payment.reminder',
     title: PAYMENT_REMINDER_COPY.title.replace('{title}', lead.eventTitle ?? lead.title).replace('{date}', lead.whenText),
-    body: `${playersText(group.members.map((m) => m.player))} · ${formatMoney(group.status.amountCents)}.`,
+    body: `${playersText(group.members.map((m) => m.player))} · ${formatMoney(group.status.amountCents)}.${group.status.state === 'sent' ? ` ${PAYMENT_REMINDER_COPY.checkPayment.replace('{coach}', coach?.name ?? '')}` : ''}`,
     link: lead.kind === 'booking' ? bookingPath(lead.id) : registrationPath(lead.id),
     dedupeKey: `order.remind:${reminderId}`,
   })

@@ -133,11 +133,9 @@
         ],
         "markPaidMethod": null,
         "actions": {
-          "notReceived": false,
           "markPaid": true
         },
         "markPaidLabel": "Mark paid",
-        "notReceivedLabel": "Not yet",
         "playerId": "ply_46371185b406447ab1c71691d1b2a558",
         "student": true
       },
@@ -165,11 +163,9 @@
         ],
         "markPaidMethod": "venmo",
         "actions": {
-          "notReceived": false,
           "markPaid": true
         },
         "markPaidLabel": "Mark paid",
-        "notReceivedLabel": "Not yet",
         "playerId": "ply_7a34335603494baf88ec0dd82504a5a4",
         "student": true
       }
@@ -305,9 +301,7 @@
         "canRemind": true,
         "sentClaim": null,
         "markPaidLabel": "Mark paid",
-        "notReceivedLabel": "Not yet",
         "actions": {
-          "notReceived": false,
           "markPaid": true
         },
         "methodText": "Cash",
@@ -334,9 +328,7 @@
         "canRemind": true,
         "sentClaim": null,
         "markPaidLabel": "Mark paid",
-        "notReceivedLabel": "Not yet",
         "actions": {
-          "notReceived": false,
           "markPaid": true
         },
         "methodText": "Cash",
@@ -363,9 +355,7 @@
         "canRemind": true,
         "sentClaim": null,
         "markPaidLabel": "Mark paid",
-        "notReceivedLabel": "Not yet",
         "actions": {
-          "notReceived": false,
           "markPaid": true
         },
         "methodText": "Cash",
@@ -392,9 +382,7 @@
         "canRemind": true,
         "sentClaim": null,
         "markPaidLabel": "Mark paid",
-        "notReceivedLabel": "Not yet",
         "actions": {
-          "notReceived": false,
           "markPaid": true
         },
         "methodText": "Cash",
@@ -421,9 +409,7 @@
         "canRemind": true,
         "sentClaim": null,
         "markPaidLabel": "Mark paid",
-        "notReceivedLabel": "Not yet",
         "actions": {
-          "notReceived": false,
           "markPaid": true
         },
         "methodText": "Cash",
@@ -450,9 +436,7 @@
         "canRemind": true,
         "sentClaim": null,
         "markPaidLabel": "Mark paid",
-        "notReceivedLabel": "Not yet",
         "actions": {
-          "notReceived": false,
           "markPaid": true
         },
         "methodText": "Cash",
@@ -479,9 +463,7 @@
         "canRemind": true,
         "sentClaim": null,
         "markPaidLabel": "Mark paid",
-        "notReceivedLabel": "Not yet",
         "actions": {
-          "notReceived": false,
           "markPaid": true
         },
         "methodText": "Cash",
@@ -508,9 +490,7 @@
         "canRemind": true,
         "sentClaim": null,
         "markPaidLabel": "Mark paid",
-        "notReceivedLabel": "Not yet",
         "actions": {
-          "notReceived": false,
           "markPaid": true
         },
         "methodText": "Venmo",
@@ -537,9 +517,7 @@
         "canRemind": true,
         "sentClaim": null,
         "markPaidLabel": "Mark paid",
-        "notReceivedLabel": "Not yet",
         "actions": {
-          "notReceived": false,
           "markPaid": true
         },
         "methodText": "Venmo",

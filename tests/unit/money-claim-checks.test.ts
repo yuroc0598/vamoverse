@@ -11,7 +11,7 @@ it('renders only the positive answer for a legacy-only claim check, separate fro
   const html = renderToStaticMarkup(createElement(MoneyClaimChecks, { checks, reload: vi.fn(async () => {}) }))
   expect(html).toContain('id="claim-checks"')
   expect(html).toContain(checks.rows[0].yesLabel)
-  expect(html).not.toContain(checks.rows[0].noLabel)
+  expect(html).not.toContain('No, it never came')
   expect(html.match(/<button\b/g)).toHaveLength(checks.rows.length)
   expect(renderToStaticMarkup(createElement(MoneyClaimChecks, { checks: null }))).toBe('')
 })

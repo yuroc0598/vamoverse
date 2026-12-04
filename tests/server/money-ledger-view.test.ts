@@ -58,7 +58,7 @@ describe('money.ledger: one list from the viewer’s side', () => {
     expect((await ledger(coach)).pending).toEqual([expect.objectContaining({ state: 'due', label: 'Waiting for payment', amountCents: 9000, person: 'Dave' })])
     await as(dave)('bookings.markSent', { bookingId: booked.booking.id, method: 'venmo' })
     expect((await ledger(dave)).pending).toEqual([expect.objectContaining({ state: 'sent', label: 'I paid $90 · waiting for Alex', amountCents: -9000, method: 'venmo', actions: [] })])
-    expect((await ledger(coach)).pending).toEqual([expect.objectContaining({ state: 'sent', label: 'Dave says they paid $90', amountCents: 9000, method: 'venmo', actions: [expect.objectContaining({ key: 'gotIt', command: 'bookings.markPaid' })] })])
+    expect((await ledger(coach)).pending).toEqual([expect.objectContaining({ state: 'sent', label: 'Dave says they paid $90', amountCents: 9000, method: 'venmo', actions: [expect.objectContaining({ key: 'gotIt', command: 'bookings.markPaid' }), expect.objectContaining({ key: 'remind', command: 'money.remind' })] })])
     await db.query(`UPDATE bookings SET sent_at = now() - interval '1 year' WHERE id = $1`, [booked.booking.id])
     expect((await ledger(dave)).pending).toEqual([expect.objectContaining({ state: 'sent', amountCents: -9000, actions: [] })])
     expect(completedRows(await ledger(dave))).toEqual([])

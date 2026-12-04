@@ -5,7 +5,7 @@ import { maybeOne, type Db } from '../../db'
 import { fail } from '../../errors'
 import { newId } from '../../ids'
 import { enqueue } from '../notifications/outbox'
-import { claimColumns, clearClaimIfSettled, paidByCardTooText, type ClaimColumns } from '../payments/direct'
+import { claimColumns, clearClaimIfSettled, paidByCardTooText, sentClaimOf, type ClaimColumns } from '../payments/direct'
 import { providerTimeZone } from '../providers/profile'
 import { bookingPath } from './links'
 
@@ -135,7 +135,7 @@ export function canRemind(owed: Pick<OwedBooking, 'lastRemindedAt' | 'playerOwes
 
 function reminderText(o: OwedBooking): { title: string; body: string } {
   const when = formatDateTime(o.startsAt, o.timezone, { hour: undefined, minute: undefined })
-  const how = o.canPayByCard ? `Pay by card here, or pay ${o.providerName} another way.` : `Please pay ${o.providerName}.`
+  const how = sentClaimOf(o) ? PAYMENT_REMINDER_COPY.checkPayment.replace('{coach}', o.providerName) : o.canPayByCard ? `Pay by card here, or pay ${o.providerName} another way.` : `Please pay ${o.providerName}.`
   return { title: PAYMENT_REMINDER_COPY.title.replace('{title}', o.sessionTitle).replace('{date}', formatDateTime(o.startsAt, o.timezone)), body: `${o.playerName} · ${when} · ${formatMoney(o.amountCents)}. ${how}` }
 }
 

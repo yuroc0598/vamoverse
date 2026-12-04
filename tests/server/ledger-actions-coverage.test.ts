@@ -380,7 +380,7 @@ function cutoverVerdict(fixtureOpen: boolean, verdicts: Verdict[]): { open: bool
 }
 const COMMAND_CLASS: Record<string, CommandClass> = {
   'bookings.markPaid': 'dynamic_comparison', 'events.markPaid': 'dynamic_comparison', 'orders.markPaid': 'dynamic_comparison',
-  'bookings.unmarkPaid': 'dynamic_comparison', 'events.unmarkPaid': 'dynamic_comparison',
+  'bookings.unmarkPaid': 'dynamic_comparison', 'events.unmarkPaid': 'dynamic_comparison', 'money.remind': 'dynamic_comparison',
   'bookings.markSent': 'dynamic_comparison', 'events.markSent': 'dynamic_comparison', 'orders.markSent': 'dynamic_comparison',
   'bookings.payBalance': 'dynamic_comparison', 'events.payBalance': 'dynamic_comparison',
   'bookings.usePrepaid': 'static_gap', 'money.claimAnswer': 'static_gap',
