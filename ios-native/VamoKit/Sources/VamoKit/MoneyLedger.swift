@@ -32,6 +32,8 @@ public struct MoneyLedgerRow: Decodable, Identifiable, Sendable {
     public let amountCents: Int
     public let amountText: String
     public let person: String
+    public let what: String?
+    public let photoUrl: String?
     public let title: String
     public let whenText: String
     public let at: Date

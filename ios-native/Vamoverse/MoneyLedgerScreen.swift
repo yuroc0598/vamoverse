@@ -51,12 +51,6 @@ struct MoneyLedgerScreen: View {
                     }
                 }
             }
-            Section {
-                if session.account?.isProvider == true {
-                    NavigationLink(Labels.shared.moneyLine("last30Days"), value: AppLink.money(month: ""))
-                }
-                NavigationLink("Receipts", value: AppLink.payments)
-            }
         }
         .listStyle(.plain)
         .safeAreaInset(edge: .top, spacing: 0) {
