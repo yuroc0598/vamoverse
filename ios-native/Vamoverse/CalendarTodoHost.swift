@@ -25,7 +25,15 @@ struct CalendarTodoHost: View {
     }
 
     var body: some View {
-        Group {
+        VStack(spacing: 0) {
+            Color.clear.frame(height: 0).accessibilityHidden(true)
+                .task { await load() }
+                .onChange(of: session.dataVersion) { _, _ in Task { await load() } }
+                .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await load() } } }
+                .onChange(of: scope) { _, current in
+                    gate.scopeChanged(current: current)
+                    Task { await load() }
+                }
             if let todo = visible {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
@@ -47,13 +55,6 @@ struct CalendarTodoHost: View {
                 .onPreferenceChange(TodoHostHeightKey.self) { contentHeight = $0 }
                 .accessibilityIdentifier("calendar.todoHost")
             }
-        }
-        .task { await load() }
-        .onChange(of: session.dataVersion) { _, _ in Task { await load() } }
-        .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await load() } } }
-        .onChange(of: scope) { _, current in
-            gate.scopeChanged(current: current)
-            Task { await load() }
         }
     }
 
