@@ -1714,6 +1714,8 @@ export const HOURS_COPY = {
   untilAfterStart: 'Repeat until has to be after the first day.',
   gap: 'Time between lessons',
   blockTitle: 'Blocked',
+  busy: 'Busy',
+  exceptionsAttached: 'These hours have saved one-time changes. Change those first.',
   weekly: 'Every week',
   blockThis: 'Block this time',
 } as const

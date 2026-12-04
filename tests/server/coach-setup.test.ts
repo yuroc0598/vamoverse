@@ -94,19 +94,21 @@ describe('bookable hours', () => {
 })
 
 describe('blocked time', () => {
-  it('shows once and weekly blocks with their note on the coach’s own calendar, across a clock change, and nowhere else', async () => {
+  it('shows once and weekly blocks as Busy on the coach’s own calendar, keeps the note in the owner’s time-off list only, across a clock change', async () => {
     const coach = await makeProvider('Alex Rivera')
     const once = await as(coach)('timeOff.add', { date: '2027-03-03', startTime: '09:00', endTime: '10:00', note: 'Dentist' })
     expect(once).toMatchObject({ weekly: false, until: null, note: 'Dentist' })
     await as(coach)('timeOff.add', { date: '2027-03-02', startTime: '12:00', endTime: '13:00', weekly: true, until: '2027-03-16' })
     const days = (await as(coach)('calendar.days', { from: '2027-03-01', to: '2027-03-21' })).days
-    const blocks = days.flatMap((d) => d.blocks.map((b) => [d.date, b.timeText, b.title, b.repeatText]))
+    const blocks = days.flatMap((d) => d.blocks.map((b) => [d.date, b.timeText, b.title, b.repeatText, b.hasNote]))
     expect(blocks).toEqual([
-      ['2027-03-02', '12:00 – 1:00 PM', 'Blocked', 'Every week'],
-      ['2027-03-03', '9:00 – 10:00 AM', 'Dentist', null],
-      ['2027-03-09', '12:00 – 1:00 PM', 'Blocked', 'Every week'],
-      ['2027-03-16', '12:00 – 1:00 PM', 'Blocked', 'Every week'],
+      ['2027-03-02', '12:00 – 1:00 PM', 'Busy', 'Every week', false],
+      ['2027-03-03', '9:00 – 10:00 AM', 'Busy', null, true],
+      ['2027-03-09', '12:00 – 1:00 PM', 'Busy', 'Every week', false],
+      ['2027-03-16', '12:00 – 1:00 PM', 'Busy', 'Every week', false],
     ])
+    expect(JSON.stringify(days)).not.toContain('Dentist')
+    expect((await as(coach)('timeOff.list', {})).map((b) => b.note)).toContain('Dentist')
     expect(days.every((d) => d.items.length === 0)).toBe(true)
     const other = await makeProvider('Other Coach')
     expect((await as(other)('calendar.days', { from: '2027-03-01', to: '2027-03-21' })).days.flatMap((d) => d.blocks)).toEqual([])

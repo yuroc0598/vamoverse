@@ -206,7 +206,7 @@ function dayTitle(date: string, today: string, timeZone: string): string {
   return date === today ? COACH_CALENDAR_COPY.today.replace('{date}', label) : date === addDays(today, 1) ? COACH_CALENDAR_COPY.tomorrow.replace('{date}', label) : label
 }
 
-interface CalendarBlock { id: string; title: string; note: string | null; startsAt: Date; endsAt: Date; timeText: string; weekly: boolean; repeatText: string | null }
+interface CalendarBlock { id: string; title: string; hasNote: boolean; startsAt: Date; endsAt: Date; timeText: string; weekly: boolean; repeatText: string | null }
 
 export interface CalendarDay { date: string; title: string; isToday: boolean; canAdd: boolean; addStart: { date: string; time: string } | null; emptyText: string; items: CalendarItem[]; blocks: CalendarBlock[] }
 
@@ -219,7 +219,7 @@ export async function calendarDays(db: Db, providerId: string, userId: string, f
   const blocks = await blocksBetween(db, providerId, zonedToUtc(from, '00:00', timeZone), zonedToUtc(addDays(to, 1), '00:00', timeZone), timeZone)
   const blockRows = blocks.map((b) => ({
     date: zonedParts(new Date(b.startsAt), timeZone).date,
-    block: { id: b.id, title: b.note ?? HOURS_COPY.blockTitle, note: b.note, startsAt: b.startsAt, endsAt: b.endsAt, timeText: timeRangeText(b.startsAt, b.endsAt, timeZone), weekly: b.weekly, repeatText: b.weekly ? HOURS_COPY.weekly : null },
+    block: { id: b.id, title: HOURS_COPY.busy, hasNote: b.note !== null, startsAt: b.startsAt, endsAt: b.endsAt, timeText: timeRangeText(b.startsAt, b.endsAt, timeZone), weekly: b.weekly, repeatText: b.weekly ? HOURS_COPY.weekly : null },
   }))
   const days: CalendarDay[] = []
   const usual = await usualStart(db, providerId)
