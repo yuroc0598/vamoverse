@@ -8,6 +8,7 @@ export interface PinItem {
   sentAt: string
   author: PinAuthor
   jump: { messageId: string } | null
+  mentionSpans?: unknown
 }
 
 export interface PinPage { items: PinItem[]; next: string | null }

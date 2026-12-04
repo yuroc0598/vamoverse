@@ -825,7 +825,7 @@ struct ConversationScreen: View {
             if ChatProfileTap.showsAvatar(message, threadKind: threadKind) { avatar(message, threadKind: threadKind) }
             VStack(alignment: message.mine ? .trailing : .leading, spacing: 2) {
                 if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(ChatMutedStyle()) }
-                Text(message.body)
+                Text(message.displayText)
                     .padding(.horizontal, 12).padding(.vertical, 8)
                     .chatBubbleLook(mine: message.mine)
                     .contextMenu { pinMenu(message) }
@@ -1371,8 +1371,10 @@ private struct MessageComposer: View, Equatable {
     }
 
     private func send() {
-        let body = group ? draft.body(replacingSelectionsWith: "@member") : draft.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        let refs = group ? draft.refs : []
+        let outgoing = group ? draft.outgoing() : nil
+        let body = outgoing?.body ?? draft.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let refs = outgoing?.refs ?? []
+        let spans = outgoing?.spans ?? []
         let snapshot = draft
         let started = context
         guard !body.isEmpty, !sending, !draft.unverified else { return }
@@ -1388,7 +1390,7 @@ private struct MessageComposer: View, Equatable {
             }
             guard started.accepts(context, cancelled: Task.isCancelled) else { return }
             do throws(APIError) {
-                _ = try await session.api.run(.messagesSend, SendMessageInput(threadId: threadId, body: body, mentions: refs.isEmpty ? nil : refs))
+                _ = try await session.api.run(.messagesSend, SendMessageInput(threadId: threadId, body: body, mentions: refs.isEmpty ? nil : refs, mentionSpans: spans.isEmpty ? nil : spans))
                 guard started.accepts(context, cancelled: Task.isCancelled) else { return }
                 if draft == snapshot { draft = MentionDraft() }
                 mentionInvalid = false

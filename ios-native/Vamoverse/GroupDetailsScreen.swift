@@ -193,7 +193,7 @@ struct PinnedMessageScreen: View {
             Section {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(record.author.label).font(.subheadline.weight(.semibold))
-                    Text(record.text).fixedSize(horizontal: false, vertical: true)
+                    Text(record.displayText).fixedSize(horizontal: false, vertical: true)
                     Text(VamoFormat.dateTime(record.sentAt, timeZone: defaultTimeZone)).font(.caption).foregroundStyle(.secondary)
                 }
                 .accessibilityElement(children: .combine)
@@ -247,7 +247,7 @@ struct AnchoredMessagesScreen: View {
     private func bubble(_ message: ChatMessage, anchor: Bool) -> some View {
         VStack(alignment: message.mine ? .trailing : .leading, spacing: 2) {
             if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(.secondary) }
-            Text(message.body)
+            Text(message.displayText)
                 .padding(.horizontal, 12).padding(.vertical, 8)
                 .background(message.mine ? Color.accentColor.opacity(0.18) : Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
                 .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(anchor ? Color.accentColor : Color.clear, lineWidth: 2))
@@ -288,13 +288,13 @@ struct PinBarView: View {
                 NavigationLink { PinnedMessageScreen(record: pin) } label: {
                     HStack(spacing: 8) {
                         Text(GroupDetailsCopy.pinIcon).accessibilityHidden(true)
-                        Text(pin.text).font(.subheadline).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
+                        Text(pin.displayText).font(.subheadline).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .frame(minHeight: 44)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("\(pin.label): \(pin.text)")
+                .accessibilityLabel("\(pin.label): \(pin.displayString)")
                 .accessibilityIdentifier("pinbar.open")
                 if count > 1 {
                     Button(GroupDetailsCopy.nextPin(index: shown, count: count)) { index = GroupRecords.nextIndex(after: shown, count: count) }

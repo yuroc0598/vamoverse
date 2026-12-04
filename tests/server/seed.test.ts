@@ -284,3 +284,13 @@ describe('the seed gives the test accounts ready-made scenarios', () => {
     for (const r of page.comingUp?.rows ?? []) if (!r.markPaidConfirm) expect(r.markPaidMethods).toEqual([])
   })
 })
+
+describe('the seed binds its clinic chat mention with an explicit span', () => {
+  it('shows Alex Sarah Patel in the clinic chat and nothing for any other seeded text', async () => {
+    const [row] = await db.query<{ id: string; threadId: string }>(`SELECT m.id, m.conversation_id AS "threadId" FROM messages m WHERE m.body LIKE 'Sarah, are you coming%'`)
+    const seen = (await as(alex)('messages.read', { threadId: row.threadId })).messages
+    expect(seen.find((m) => m.id === row.id)).toMatchObject({ mentionSpans: [{ start: 33, end: 40, label: 'Sarah Patel' }] })
+    expect(seen.filter((m) => m.id !== row.id).every((m) => !('mentionSpans' in m))).toBe(true)
+    expect(await db.query(`SELECT 1 FROM chat_message_mention_spans`)).toHaveLength(1)
+  })
+})
