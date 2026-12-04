@@ -123,7 +123,7 @@ describe('todo.list', () => {
     const todo = await as(r.dave)('todo.list', {})
     const card = todo.cards.find((c) => c.kind === 'move_ok')!
     expect(card).toMatchObject({ badge: true, text: expect.stringMatching(/^Alex moved your Adult Clinic from [A-Z][a-z]{2} 5 to 3 PM\. Can you make it\?$/), path: `/b/${r.ownBooking.id}` })
-    expect(card.actions.map((a) => [a.label, a.command ?? a.path])).toEqual([['OK', 'bookings.moveAnswer'], ['Can’t go', `/b/${r.ownBooking.id}`]])
+    expect(card.actions.map((a) => [a.label, a.command ?? a.path])).toEqual([['OK', 'bookings.moveAnswer'], ['Can’t make it', `/b/${r.ownBooking.id}`]])
     expect((await as(r.dave)('bookings.get', { bookingId: r.ownBooking.id })).moveAsk).toMatchObject({ okLabel: 'OK', cantLabel: 'Can’t go', text: card.text })
     expect(todo.badge).toBe(todo.cards.filter((c) => c.badge).length)
     await as(r.dave)(card.actions[0].command as never, card.actions[0].input as never)

@@ -801,7 +801,7 @@ export const TODO_LIST_COPY = {
   kids: '{kid}’s',
   you: 'you',
   ok: 'OK',
-  cantGo: 'Can’t go',
+  cantGo: 'Can’t make it',
   accept: 'Accept',
   decline: 'Decline',
   confirm: 'Confirm',
