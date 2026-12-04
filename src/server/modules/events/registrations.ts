@@ -537,7 +537,7 @@ function refundsLine(refundedCents: number, direct: DirectRefund[]): string {
   return [card, outside].filter(Boolean).join(' ') || 'Nobody gets money back.'
 }
 
-export const SELECTED_DAYS_CANCEL_BLOCKED = 'This camp has sign-ups for chosen days, so a single day can’t be cancelled yet.'
+const SELECTED_DAYS_CANCEL_BLOCKED = 'This camp has sign-ups for chosen days, so a single day can’t be cancelled yet.'
 
 export async function refuseSelectedDayCancellation(t: Db, dayIds: string[]): Promise<void> {
   if (!dayIds.length) return

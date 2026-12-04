@@ -33,10 +33,6 @@ function sessionEvent(session: SessionView, opts: { uid: string; url: string; ca
   ].filter(Boolean) as string[]
 }
 
-export function sessionInvite(session: SessionView, opts: { uid: string; url: string; cancelled?: boolean }): string {
-  return sessionsInvite([{ session, ...opts }], opts.cancelled)
-}
-
 export function sessionsInvite(items: ({ session: SessionView } & { uid: string; url: string; cancelled?: boolean })[], cancelled = false): string {
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Vamoverse//Sessions//EN', 'CALSCALE:GREGORIAN', `METHOD:${cancelled ? 'CANCEL' : 'PUBLISH'}`,
     ...items.flatMap(({ session, ...opts }) => sessionEvent(session, opts)), 'END:VCALENDAR']

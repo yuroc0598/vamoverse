@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/server/db'
 import * as channels from '@/server/modules/notifications/channels'
 import { deliverPending, renderSms } from '@/server/modules/notifications/dispatcher'
-import { sessionInvite } from '@/server/modules/notifications/ics'
+import { sessionsInvite } from '@/server/modules/notifications/ics'
 import { enqueue } from '@/server/modules/notifications/outbox'
 import { enqueueReminders } from '@/server/modules/notifications/reminders'
 import { getSession } from '@/server/modules/schedule/sessions'
@@ -93,7 +93,7 @@ describe('reminders and calendar', () => {
   it('builds a valid calendar invite', async () => {
     const coach = await makeProvider()
     const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Clinic, 3.5; doubles' })
-    const ics = sessionInvite((await getSession(db, sessionId))!, { uid: 'bkg_1', url: 'https://vamoverse.app/b/bkg_1' })
+    const ics = sessionsInvite([{ session: (await getSession(db, sessionId))!, uid: 'bkg_1', url: 'https://vamoverse.app/b/bkg_1' }])
     expect(ics).toContain('BEGIN:VEVENT\r\n')
     expect(ics).toContain('SUMMARY:Clinic\\, 3.5\\; doubles · Coach Alex')
     expect(ics).toMatch(/DTSTART:\d{8}T\d{6}Z/)
