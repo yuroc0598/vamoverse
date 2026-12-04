@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactElement } from 'react'
 
-const hooks = vi.hoisted(() => ({ store: [] as unknown[], at: 0, memo: [] as { fn: unknown; deps: unknown[] }[] }))
+const hooks = vi.hoisted(() => ({ store: [] as unknown[], at: 0, memo: [] as { fn: unknown; deps: unknown[] }[], refs: [] as { current: unknown }[], effects: [] as unknown[][], queue: [] as (() => void)[] }))
 const ui = vi.hoisted(() => ({ refresh: vi.fn(), toastError: vi.fn(), toastSuccess: vi.fn(), posts: [] as { url: string; body: unknown }[] }))
 
 vi.mock('react', async (load) => ({
@@ -11,6 +11,19 @@ vi.mock('react', async (load) => ({
     const i = hooks.at++
     if (!(i in hooks.store)) hooks.store[i] = initial
     return [hooks.store[i] as T, (value: T) => { hooks.store[i] = value }] as const
+  },
+  useRef: <T,>(initial: T) => {
+    const i = hooks.at++
+    if (!(i in hooks.refs)) hooks.refs[i] = { current: initial }
+    return hooks.refs[i] as { current: T }
+  },
+  useLayoutEffect: (fn: () => void, deps: unknown[]) => {
+    const i = hooks.at++
+    const prev = hooks.effects[i]
+    if (!prev || prev.length !== deps.length || prev.some((d, k) => !Object.is(d, deps[k]))) {
+      hooks.effects[i] = deps
+      hooks.queue.push(fn)
+    }
   },
   useCallback: <T,>(fn: T, deps: unknown[]) => {
     const i = hooks.at++
@@ -23,7 +36,7 @@ vi.mock('react', async (load) => ({
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: ui.refresh, push: vi.fn(), replace: vi.fn() }) }))
 vi.mock('sonner', () => ({ toast: { error: ui.toastError, success: ui.toastSuccess } }))
 
-const { HowToPayCard, CARD_PENDING_REASON } = await import('@/components/how-to-pay')
+const { HowToPayCard, CARD_PENDING_REASON, payScope } = await import('@/components/how-to-pay')
 const { useCommand } = await import('@/lib/client/api')
 const { PAY_COPY } = await import('@/lib/format')
 
@@ -41,6 +54,10 @@ type Props = Parameters<typeof HowToPayCard>[0]
 const props = (target: Target): Props => ({ howToPay, target: target as never, token: 'tok', qr: { venmo: null, zelle: null }, sentShownAbove: false })
 
 function render(p: Props): ReactElement {
+  hooks.at = 0
+  HowToPayCard(p)
+  const queued = hooks.queue.splice(0)
+  for (const effect of queued) effect()
   hooks.at = 0
   return HowToPayCard(p) as ReactElement
 }
@@ -69,11 +86,29 @@ function answer(status: number, error?: { message?: string; code?: string; detai
   }))
 }
 
+function deferred() {
+  let resolve!: (response: Response) => void
+  vi.stubGlobal('fetch', vi.fn(async (url: unknown, init?: RequestInit) => {
+    ui.posts.push({ url: String(url), body: JSON.parse(String(init?.body)) })
+    return new Promise<Response>((done) => { resolve = done })
+  }))
+  return {
+    refuse: (reason = 'card_checkout_pending', status = 409, code = 'conflict') => resolve(new Response(JSON.stringify({ error: { message: 'Server says no.', code, details: { reason } } }), { status })),
+    succeed: () => resolve(new Response(JSON.stringify({ data: { ok: true } }), { status: 200 })),
+  }
+}
+
+const withState = (patch: Record<string, unknown>, p: Props): Props => ({ ...p, howToPay: { ...(howToPay as object), ...patch } as never })
+const clone = (p: Props): Props => ({ ...p, howToPay: JSON.parse(JSON.stringify(p.howToPay)) as never, target: { ...(p.target as object) } as never, qr: { ...p.qr } })
+
 const refusal = (reason: string | undefined) => answer(409, { message: 'Server says no.', code: 'conflict', details: reason ? { reason } : undefined })
 
 beforeEach(() => {
   hooks.store.length = 0
   hooks.memo.length = 0
+  hooks.refs.length = 0
+  hooks.effects.length = 0
+  hooks.queue.length = 0
   hooks.at = 0
   vi.clearAllMocks()
   ui.posts.length = 0
@@ -340,5 +375,176 @@ describe('source pins', () => {
     expect(card).toContain("useCommand('orders.markSent', { quiet })")
     expect(files.filter((f) => readFileSync(f, 'utf8').includes(LINE))).toEqual(['src/lib/format.ts'])
     expect(files.filter((f) => /card_checkout_pending/.test(readFileSync(f, 'utf8'))).sort()).toEqual(['src/components/how-to-pay.tsx'])
+  })
+})
+
+
+describe('the notice is bound to its initiating target and to the authoritative payment and claim state', () => {
+  const EMPTY = '<p role="status"></p>'
+  const A = { bookingId: 'bkg_A' }
+  const B = { bookingId: 'bkg_B' }
+
+  for (const [label, withOrder] of [['direct booking', false], ['booking order', true]] as const) {
+    const target = (t: { bookingId: string }) => (withOrder ? { ...t, orderId: `ord_${t.bookingId}` } : t)
+
+    it(`${label}: a refusal that returns after navigating to another booking never populates the new card, toasts or refreshes`, async () => {
+      const d = deferred()
+      const pa = props(target(A))
+      const inflight = paidButton(render(pa)).props.onClick!()
+      const afterNav = render(props(target(B)))
+      expect(regions(afterNav)).toEqual([EMPTY])
+      d.refuse()
+      await inflight
+      expect(regions(render(props(target(B))))).toEqual([EMPTY])
+      expect(ui.toastError).not.toHaveBeenCalled()
+      expect(ui.refresh).not.toHaveBeenCalled()
+      expect(markup(render(props(target(B))))).not.toContain(LINE)
+    })
+
+    it(`${label}: a line shown for one booking is gone on the first render of another and does not return when coming back`, async () => {
+      refusal('card_checkout_pending')
+      await click(props(target(A)))
+      expect(lines(render(props(target(A))))).toHaveLength(1)
+      expect(regions(render(props(target(B))))).toEqual([EMPTY])
+      expect(regions(render(props(target(A))))).toEqual([EMPTY])
+    })
+
+    it(`${label}: a refusal returning after the claim or payment state changed does not populate the region`, async () => {
+      const d = deferred()
+      const pa = props(target(A))
+      const inflight = paidButton(render(pa)).props.onClick!()
+      render(withState({ sent: { method: 'venmo', at: '2026-12-04T10:00:00.000Z', amountCents: 6000, backCents: 0 } }, pa))
+      d.refuse()
+      await inflight
+      expect(regions(render(withState({ sent: { method: 'venmo', at: '2026-12-04T10:00:00.000Z', amountCents: 6000, backCents: 0 } }, pa)))).toEqual([EMPTY])
+      expect(ui.toastError).not.toHaveBeenCalled()
+    })
+
+    it(`${label}: removing the I paid control clears a shown line and restoring it does not bring the line back`, async () => {
+      refusal('card_checkout_pending')
+      const pa = props(target(A))
+      expect(lines(await click(pa))).toHaveLength(1)
+      const removed = render(withState({ canMarkSent: false }, pa))
+      expect(markup(removed)).not.toContain('role="status"')
+      expect(markup(removed)).not.toContain(LINE)
+      const restored = render(pa)
+      expect(regions(restored)).toEqual([EMPTY])
+      expect(markup(restored)).not.toContain(LINE)
+    })
+
+    it(`${label}: a refusal returning after the control was removed and restored is discarded`, async () => {
+      const d = deferred()
+      const pa = props(target(A))
+      const inflight = paidButton(render(pa)).props.onClick!()
+      expect(markup(render(withState({ canMarkSent: false }, pa)))).not.toContain('role="status"')
+      expect(regions(render(pa))).toEqual([EMPTY])
+      d.refuse()
+      await inflight
+      expect(regions(render(pa))).toEqual([EMPTY])
+      expect(ui.toastError).not.toHaveBeenCalled()
+    })
+
+    it(`${label}: an identical re-render with new object identities keeps a shown line and still accepts an in-flight refusal`, async () => {
+      refusal('card_checkout_pending')
+      const pa = props(target(A))
+      await click(pa)
+      expect(lines(render(clone(pa)))).toHaveLength(1)
+      hooks.store.length = 0
+      hooks.refs.length = 0
+      hooks.effects.length = 0
+      hooks.memo.length = 0
+      const d = deferred()
+      const inflight = paidButton(render(pa)).props.onClick!()
+      expect(regions(render(clone(pa)))).toEqual([EMPTY])
+      d.refuse()
+      await inflight
+      expect(lines(render(clone(pa)))).toHaveLength(1)
+      expect(ui.toastError).not.toHaveBeenCalled()
+      expect(ui.refresh).not.toHaveBeenCalled()
+    })
+
+    it(`${label}: a late SUCCESS after navigating away still refreshes like any success and shows no line`, async () => {
+      const d = deferred()
+      const inflight = paidButton(render(props(target(A)))).props.onClick!()
+      render(props(target(B)))
+      d.succeed()
+      await inflight
+      expect(ui.refresh).toHaveBeenCalledTimes(1)
+      expect(lines(render(props(target(B))))).toEqual([])
+    })
+  }
+
+  it('a late NON-matching error after navigating away still toasts exactly as before', async () => {
+    const d = deferred()
+    const inflight = paidButton(render(props(A))).props.onClick!()
+    render(props(B))
+    d.refuse('claim_pending')
+    await inflight
+    expect(ui.toastError).toHaveBeenCalledTimes(1)
+    expect(lines(render(props(B)))).toEqual([])
+  })
+
+  it('the scope covers target, link token and the authoritative payment and claim fields, and ignores identity and unrelated fields', () => {
+    const base = props(A)
+    const s = payScope(base.howToPay, base.target as never, 'tok')
+    expect(payScope(clone(base).howToPay, { ...(base.target as object) } as never, 'tok')).toBe(s)
+    expect(payScope(withState({ payeeName: 'Someone Else', note: 'x', amountText: '$1' }, base).howToPay, base.target as never, 'tok')).toBe(s)
+    const changed = [
+      payScope(base.howToPay, { bookingId: 'bkg_B' } as never, 'tok'),
+      payScope(base.howToPay, { bookingId: 'bkg_A', orderId: 'ord_1' } as never, 'tok'),
+      payScope(base.howToPay, base.target as never, 'other'),
+      payScope(base.howToPay, base.target as never, null),
+      payScope(withState({ canMarkSent: false }, base).howToPay, base.target as never, 'tok'),
+      payScope(withState({ method: 'zelle' }, base).howToPay, base.target as never, 'tok'),
+      payScope(withState({ payNow: true }, base).howToPay, base.target as never, 'tok'),
+      payScope(withState({ amountCents: 7000 }, base).howToPay, base.target as never, 'tok'),
+      payScope(withState({ sentLabel: 'Sent' }, base).howToPay, base.target as never, 'tok'),
+      payScope(withState({ sent: { method: 'venmo', at: '2026-12-04T10:00:00.000Z', amountCents: 6000, backCents: 0 } }, base).howToPay, base.target as never, 'tok'),
+      payScope(withState({ notReceivedAt: '2026-12-04T10:00:00.000Z' }, base).howToPay, base.target as never, 'tok'),
+      payScope(withState({ zelle: { qr: null, contact: 'a@b.c' } }, base).howToPay, base.target as never, 'tok'),
+    ]
+    expect(new Set([s, ...changed]).size).toBe(changed.length + 1)
+  })
+})
+
+describe('parity with the app: HTTP 409 plus the conflict code plus the exact reason', () => {
+  const others: [string, number, string][] = [
+    ['409 with a different code', 409, 'bad_request'], ['403 with the conflict code', 403, 'conflict'], ['422 with the conflict code', 422, 'conflict'],
+    ['400 with the conflict code', 400, 'conflict'], ['500 with the conflict code', 500, 'conflict'], ['409 with an empty code', 409, ''],
+  ]
+  for (const target of [{ bookingId: 'bkg_1' }, { bookingId: 'bkg_1', orderId: 'ord_1' }] as const) {
+    for (const [label, status, code] of others) {
+      it(`booking ${'orderId' in target ? 'order' : 'direct'}: the exact reason on ${label} still toasts and shows no line`, async () => {
+        answer(status, { message: 'Server says no.', code, details: { reason: 'card_checkout_pending' } })
+        const after = await click(props(target))
+        expect(ui.toastError).toHaveBeenCalledTimes(1)
+        expect(lines(after)).toEqual([])
+        expect(ui.refresh).not.toHaveBeenCalled()
+      })
+    }
+  }
+
+  it('useCommand requires every supplied matcher: a wrong status or code with the right reason is not quiet', async () => {
+    const refused = vi.fn()
+    hooks.at = 0
+    const cmd = useCommand('bookings.markSent', { quiet: { reason: 'card_checkout_pending', status: 409, code: 'conflict', onRefused: refused } })
+    answer(409, { message: 'no', code: 'conflict', details: { reason: 'card_checkout_pending' } })
+    await cmd.run({ bookingId: 'b', token: null, method: 'venmo' })
+    expect([refused.mock.calls.length, ui.toastError.mock.calls.length]).toEqual([1, 0])
+    answer(400, { message: 'no', code: 'conflict', details: { reason: 'card_checkout_pending' } })
+    await cmd.run({ bookingId: 'b', token: null, method: 'venmo' })
+    answer(409, { message: 'no', code: 'forbidden', details: { reason: 'card_checkout_pending' } })
+    await cmd.run({ bookingId: 'b', token: null, method: 'venmo' })
+    expect([refused.mock.calls.length, ui.toastError.mock.calls.length]).toEqual([1, 2])
+  })
+
+  it('source: the card binds scope with a layout effect, requires 409 and conflict, and takes no viewer, actor or auth input', async () => {
+    const { readFileSync } = await import('fs')
+    const card = readFileSync('src/components/how-to-pay.tsx', 'utf8')
+    expect(card).toContain('const CARD_PENDING_STATUS = 409')
+    expect(card).toContain("const CARD_PENDING_CODE = 'conflict'")
+    expect(card).toContain('useLayoutEffect(')
+    expect(card).toContain('payScope(h, target, token)')
+    expect(card).not.toMatch(/userId|viewer|actor|authSession|cookie|session/i)
   })
 })

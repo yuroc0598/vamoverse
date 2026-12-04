@@ -1,5 +1,5 @@
 'use client'
-import { useCallback, useState } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -61,20 +61,42 @@ function openVenmo(appUrl: string, webUrl: string) {
 }
 
 export const CARD_PENDING_REASON = 'card_checkout_pending'
+const CARD_PENDING_STATUS = 409
+const CARD_PENDING_CODE = 'conflict'
+
+export function payScope(h: HowToPay, target: Target, token: string | null): string {
+  return JSON.stringify([
+    target.bookingId ?? null, target.registrationId ?? null, target.orderId ?? null, token,
+    h.method, h.payNow, h.canMarkSent, h.sentLabel, h.amountCents, Boolean(h.venmo), Boolean(h.zelle), h.cash,
+    h.sent ? [h.sent.method, h.sent.amountCents, h.sent.at] : null, h.notReceivedAt ?? null,
+  ])
+}
 
 export function HowToPayCard({ howToPay: h, target, token, qr, otherWays = null, sentShownAbove = false }: {
   howToPay: HowToPay; target: Target; token: string | null; qr: { venmo: string | null; zelle: string | null }; otherWays?: React.ReactNode; sentShownAbove?: boolean
 }) {
   const router = useRouter()
-  const [cardPending, setCardPending] = useState(false)
-  const refused = useCallback(() => setCardPending(true), [])
-  const quiet = target.bookingId ? { reason: CARD_PENDING_REASON, onRefused: refused } : undefined
+  const scope = payScope(h, target, token)
+  const [notice, setNotice] = useState<string | null>(null)
+  const current = useRef(scope)
+  const initiated = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    current.current = scope
+    initiated.current = null
+    setNotice(null)
+  }, [scope])
+  const refused = useCallback(() => {
+    if (initiated.current !== null && initiated.current === current.current) setNotice(initiated.current)
+  }, [])
+  const cardPending = notice === scope
+  const quiet = target.bookingId ? { reason: CARD_PENDING_REASON, status: CARD_PENDING_STATUS, code: CARD_PENDING_CODE, onRefused: refused } : undefined
   const markBooking = useCommand('bookings.markSent', { quiet })
   const markEvent = useCommand('events.markSent')
   const markOrder = useCommand('orders.markSent', { quiet })
   const pending = markBooking.pending || markEvent.pending || markOrder.pending
   const markSent = async (method: SentMethod) => {
-    setCardPending(false)
+    setNotice(null)
+    initiated.current = scope
     const done = target.orderId ? await markOrder.run({ orderId: target.orderId, method }) : target.bookingId
       ? await markBooking.run({ bookingId: target.bookingId, token, method })
       : await markEvent.run({ registrationId: target.registrationId!, token, method })
