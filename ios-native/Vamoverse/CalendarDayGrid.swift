@@ -411,6 +411,7 @@ struct CalendarDayGridScreen: View {
     @State private var write = CalendarWriteSession()
     @State private var sheetMode: AvailabilitySheetMode = .summary
     @State private var sheetDetent: PresentationDetent = .medium
+    @State private var presentedTarget: GridTarget?
     @AccessibilityFocusState private var focusedTarget: GridTarget?
     @AccessibilityFocusState private var menuFocused: Bool
 
@@ -441,9 +442,8 @@ struct CalendarDayGridScreen: View {
         .onChange(of: scope) { _, current in
             selection.scopeChanged(current: current)
             model.scopeChanged(current: current)
-            if selection.stage == .none { clearSheetState() }
         }
-        .sheet(isPresented: sheetBinding) {
+        .sheet(isPresented: sheetBinding, onDismiss: sheetDismissed) {
             if let target = effectiveTarget() {
                 AvailabilitySheet(mode: sheetMode, target: target, layout: dayOf(target).flatMap { layout(for: $0) }, form: $form, removeReady: removeReady(target),
                                   edit: { openEdit(target) }, remove: { choice in Task { await removeTarget(target, choice: choice) } },
@@ -578,6 +578,7 @@ struct CalendarDayGridScreen: View {
         guard selection.openSheet(on: target, scope: scope, current: scope) else { return }
         form = nil
         sheetMode = .summary
+        presentedTarget = target
     }
 
     private func openMake() {
@@ -585,6 +586,7 @@ struct CalendarDayGridScreen: View {
               selection.menuAction(current: scope) else { return }
         form = CalendarForm.make(date: day, startingAt: target.start, layout: layout, targeting: fresh)
         sheetMode = .make
+        presentedTarget = target
     }
 
     private func openEdit(_ target: GridTarget) {
@@ -627,7 +629,7 @@ struct CalendarDayGridScreen: View {
         if let current = form, current.kind != .make, let reselected = current.target {
             return GridTarget(kind: .available, id: reselected.fragmentId, start: reselected.visible.startsAt, end: reselected.visible.endsAt)
         }
-        return selection.target
+        return selection.target ?? presentedTarget
     }
 
     private func refreshDraft() {
@@ -668,14 +670,16 @@ struct CalendarDayGridScreen: View {
     private func clearSheetState() {
         form = nil
         sheetMode = .summary
+        presentedTarget = nil
+    }
+
+    private func sheetDismissed() {
+        guard selection.stage != .sheet else { return }
+        clearSheetState()
     }
 
     private func closeSheet() {
-        guard let closed = selection.finalClose(current: scope) else {
-            if selection.stage == .none { clearSheetState() }
-            return
-        }
-        clearSheetState()
+        guard let closed = selection.finalClose(current: scope) else { return }
         focusedTarget = GridFocus.restoreTarget(original: closed, visible: visibleTargets())
     }
 

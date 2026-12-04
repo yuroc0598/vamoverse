@@ -145,4 +145,29 @@ struct CalendarMountedWiringTests {
         #expect(repeatSelectionSpoken)
         #expect(removeUsesHeldFormOnlyWhenReady)
     }
+
+    @Test(.enabled(if: CalendarMountedWiringTests.appSources != nil)) func theSheetFormIsRetainedUntilThePresentationHasEndedForSaveCancelAndInvalidation() {
+        let screen = Self.source("CalendarDayGrid.swift")
+        let close = Self.section(of: screen, from: "private func closeSheet() {", to: "private func visibleTargets()")
+        let dismissed = Self.section(of: screen, from: "private func sheetDismissed() {", to: "private func closeSheet() {")
+        let scopeChange = Self.section(of: screen, from: ".onChange(of: scope) { _, current in", ".sheet(isPresented: sheetBinding")
+        let make = Self.section(of: screen, from: "private func openMake() {", "private func openEdit(")
+        let available = Self.section(of: screen, from: "private func availableTapped(", "private func openMake() {")
+        let effective = Self.section(of: screen, from: "private func effectiveTarget() -> GridTarget? {", "private func refreshDraft() {")
+        let submit = Self.section(of: screen, from: "private func submit() async {", "private var sheetBinding")
+        let closeKeepsTheFormAndMode = close.contains("selection.finalClose(current: scope)") && close.contains("GridFocus.restoreTarget(original: closed, visible: visibleTargets())") && !close.contains("clearSheetState") && !close.contains("form = nil") && !close.contains("sheetMode")
+        let dismissalOwnsTheClearing = screen.contains(".sheet(isPresented: sheetBinding, onDismiss: sheetDismissed) {") && dismissed.contains("guard selection.stage != .sheet else { return }") && dismissed.contains("clearSheetState()")
+        let clearedOnlyAfterDismissal = screen.components(separatedBy: "clearSheetState()").count - 1 == 2
+        let invalidationDoesNotClear = scopeChange.contains("selection.scopeChanged(current: current)") && scopeChange.contains("model.scopeChanged(current: current)") && !scopeChange.contains("clearSheetState") && !scopeChange.contains("form = nil")
+        let targetRetainedForTheDismissal = make.contains("presentedTarget = target") && available.contains("presentedTarget = target") && effective.contains("return selection.target ?? presentedTarget")
+        let saveClosesAfterTheRereadOnly = submit.contains("case .applied:\n            await fetch(scope, role: role)\n            closeSheet()") && !submit.contains("form = nil") && !submit.contains("clearSheetState")
+        let cancelAndSwipeUseTheSamePath = Self.source("CalendarDayGrid.swift").contains("done: { closeSheet() })") && screen.contains("set: { shown in if !shown { closeSheet() } }")
+        #expect(closeKeepsTheFormAndMode)
+        #expect(dismissalOwnsTheClearing)
+        #expect(clearedOnlyAfterDismissal)
+        #expect(invalidationDoesNotClear)
+        #expect(targetRetainedForTheDismissal)
+        #expect(saveClosesAfterTheRereadOnly)
+        #expect(cancelAndSwipeUseTheSamePath)
+    }
 }
