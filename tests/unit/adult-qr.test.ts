@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { NextRequest } from 'next/server'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { QrConnectContent } from '@/app/q/[code]/qr-connect-panel'
 import { qrAdult, qrCodeAt, qrLoginPath, qrOutcome, qrShareUrl } from '@/lib/adult-qr'
 import { screenOf } from '@/lib/activity'
 import { qrCommand } from '@/lib/client/adult-qr'
@@ -44,6 +47,22 @@ describe('adult QR clients', () => {
     expect(qrOutcome({ available: false, state: 'sent' })).toBeNull()
     expect(qrOutcome({ state: 'none' })).toBeNull()
     expect(qrOutcome({ state: 'received' })).toBe('received')
+  })
+
+  it('renders a request button only for a freshly resolved adult without a relationship', () => {
+    const onConnect = vi.fn()
+    const render = (view: Parameters<typeof QrConnectContent>[0]['view'], pending = false) => renderToStaticMarkup(createElement(QrConnectContent, { view, pending, onConnect }))
+    const adult = { name: 'Synthetic Adult', photoUrl: null, state: 'none' as const }
+    const ready = { kind: 'ready' as const, adult }
+    expect(render({ kind: 'unavailable' })).toMatch(/Connect<\/h1><p>This link isn’t available\.<\/p>/)
+    expect(render({ kind: 'unavailable' })).not.toMatch(/<button|<img|Synthetic Adult/)
+    expect(render({ kind: 'signIn', href: qrLoginPath(code) })).toContain(qrLoginPath(code))
+    expect(render(ready)).toMatch(/Connect with Synthetic Adult.*<button[^>]*>Connect<\/button>/)
+    expect(render(ready, true)).toMatch(/<button[^>]*disabled[^>]*>Connect<\/button>/)
+    expect(render({ ...ready, adult: { ...adult, state: 'sent' } })).toMatch(/Request sent\./)
+    expect(render({ ...ready, adult: { ...adult, state: 'received' } })).toMatch(/href="\/messages\?view=requests"[^>]*>Requests<\/a>/)
+    for (const state of ['sent', 'received', 'connected'] as const) expect(render({ ...ready, adult: { ...adult, state } })).not.toContain('<button')
+    expect(onConnect).not.toHaveBeenCalled()
   })
 
   it('uses the exact private wire and never propagates server error descriptions', async () => {

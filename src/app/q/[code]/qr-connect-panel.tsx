@@ -72,6 +72,10 @@ function ConnectForPage({ valid, boundary }: Props) {
     setView(state ? { kind: 'ready', adult: { ...view.adult, state } } : { kind: 'unavailable' })
   }
 
+  return <QrConnectContent view={view} pending={pending} onConnect={connect} />
+}
+
+export function QrConnectContent({ view, pending, onConnect }: { view: View; pending: boolean; onConnect: () => void }) {
   const adult = view.kind === 'ready' ? view.adult : null
   return (
     <div className="space-y-4">
@@ -84,7 +88,7 @@ function ConnectForPage({ valid, boundary }: Props) {
           <QrPortrait key={adult.photoUrl ?? ''} photoUrl={adult.photoUrl} name={adult.name} />
           <span className="break-words font-semibold [overflow-wrap:anywhere]">{adult.name}</span>
         </div>
-        {adult.state === 'none' && <Button type="button" className="w-full" disabled={pending} onClick={() => void connect()}>Connect</Button>}
+        {adult.state === 'none' && <Button type="button" className="w-full" disabled={pending} onClick={onConnect}>Connect</Button>}
         {adult.state === 'sent' && <p role="status">Request sent.</p>}
         {adult.state === 'received' && <a className={cn(buttonVariants(), 'w-full')} href={qrRequestsPath}>Requests</a>}
         {adult.state === 'connected' && <p>We’re already connected.</p>}
