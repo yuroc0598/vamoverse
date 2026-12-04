@@ -217,15 +217,18 @@ describe('source pins: server-only derivation, never accepted back, never a URL 
     }
     walk('src')
     expect(uses.map((u) => u.file).sort()).toEqual([
-      'src/server/auth/chat-boundary.ts', 'src/server/auth/pay-scope.ts', 'src/server/modules/bookings/links.ts', 'src/server/modules/events/links.ts',
-      'src/server/modules/messaging/mentions.ts',
+      'src/server/auth/calendar-scope.ts', 'src/server/auth/chat-boundary.ts', 'src/server/auth/pay-scope.ts',
+      'src/server/modules/bookings/links.ts', 'src/server/modules/events/links.ts', 'src/server/modules/messaging/mentions.ts',
     ])
-    const inputs = ['booking:X', 'registration:X', 'chat-session:v1:X', 'chat-mention:v1:X', JSON.stringify(['pay-card', 1, 'k', 'u', 'b'])]
+    const pay = JSON.stringify(['pay-card', 1, 'k', 'u', 'b'])
+    const calendar = JSON.stringify(['calendar-scope', 1, 'k', 'u', []])
+    const inputs = ['booking:X', 'registration:X', 'chat-session:v1:X', 'chat-mention:v1:X', pay, calendar]
     for (const a of inputs) for (const b of inputs) if (a !== b) {
       expect(a.startsWith(b.slice(0, Math.min(b.length, 8)))).toBe(false)
     }
     expect(uses.find((u) => u.file.endsWith('pay-scope.ts'))!.arg).toContain("'pay-card'")
-    expect(inputs[4].startsWith('["pay-card",1,')).toBe(true)
+    expect(pay.startsWith('["pay-card",1,')).toBe(true)
+    expect(uses.find((u) => u.file.endsWith('calendar-scope.ts'))!.arg).toContain("'calendar-scope'")
     expect(uses.find((u) => u.file.endsWith('mentions.ts'))!.arg).toContain('chat-mention:v1:')
   })
 
