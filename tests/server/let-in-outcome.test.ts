@@ -1,11 +1,15 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/server/db'
 import { addDays, daysFromToday, formatDateTime, formatTime } from '@/lib/time'
 import { resetDb } from '../helpers/db'
 import { connectPayouts, makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
 import { as } from '../helpers/run'
 
-beforeEach(resetDb)
+beforeEach(async () => {
+  await resetDb()
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-03T20:00:00Z') })
+})
+afterEach(() => { vi.useRealTimers() })
 
 async function room(opts: { price?: number; methods?: string[]; capacity?: number; cardTiming?: string } = {}) {
   const coach = await makeProvider('Sam Okafor', { coaching: false, hitting: true })
