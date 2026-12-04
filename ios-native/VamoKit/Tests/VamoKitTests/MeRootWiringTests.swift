@@ -39,3 +39,26 @@ struct MeRootWiringTests {
         #expect(settings.contains(".accessibilityIdentifier(\"profile.name\")") && settings.contains("NameSheet(details: data.details) { await reload() }"))
     }
 }
+
+struct MeRootPolishWiringTests {
+    private static let appSources: URL? = {
+        var directory = URL(fileURLWithPath: #filePath)
+        for _ in 0..<4 { directory.deleteLastPathComponent() }
+        let candidate = directory.appendingPathComponent("Vamoverse", isDirectory: true)
+        return FileManager.default.fileExists(atPath: candidate.appendingPathComponent("MeLook.swift").path) ? candidate : nil
+    }()
+
+    private static func source(_ name: String) -> String {
+        guard let root = appSources else { return "" }
+        return (try? String(contentsOf: root.appendingPathComponent(name), encoding: .utf8)) ?? ""
+    }
+
+    @Test(.enabled(if: MeRootPolishWiringTests.appSources != nil)) func lessonsCarriesTheRacketAndThePortraitIsPlainWithPhotoEditingInProfile() {
+        let look = Self.source("MeLook.swift")
+        #expect(look.contains("case \"lessons\": \"tennis.racket\"") && !look.contains("case \"lessons\": \"calendar\""))
+        let me = Self.source("MeScreen.swift")
+        #expect(me.contains("MePortrait(name: data.details.displayName, photoUrl: data.details.photoUrl)"))
+        let settings = Self.source("SettingsScreens.swift")
+        #expect(settings.contains("PhotoButton(playerId: nil, name: data.details.displayName, photoUrl: data.details.photoUrl, size: 44, saved: reload)"))
+    }
+}

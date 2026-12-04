@@ -47,8 +47,8 @@ struct MeVisualWiringTests {
             #expect(look.contains(token), "\(token)")
         }
         #expect(look.contains("size: scheme == .light ? MeLook.portraitSize : 64,"))
-        #expect(look.contains("corner: scheme == .light ? MeLook.portraitCorner : nil, outline: scheme == .light ? CalendarPalette.line : nil, saved: saved)"))
-        #expect(look.contains("PhotoButton(playerId: nil, name: name, photoUrl: photoUrl,"))
+        #expect(look.contains("corner: scheme == .light ? MeLook.portraitCorner : nil)") && look.contains("AvatarClipShape(corner: MeLook.portraitCorner).stroke(CalendarPalette.line, lineWidth: 1)"))
+        #expect(look.contains("Avatar(name: name, photoUrl: photoUrl,") && !look.contains("PhotoButton") && !look.contains("camera"), "the Me portrait is a plain portrait: no camera badge, no edit action")
         let list = Self.section(of: look, from: "struct MeListStyle: ViewModifier {", to: "struct MeNameFont")
         for token in ["let light = scheme == .light", ".scrollContentBackground(light ? .hidden : .automatic)", ".background(light ? CalendarPalette.quiet : Color.clear)", ".listSectionSpacing(light ? .compact : .default)", ".listRowSeparatorTint(light ? CalendarPalette.line : nil)"] {
             #expect(list.contains(token), "\(token)")
@@ -89,7 +89,7 @@ struct MeVisualWiringTests {
         #expect(me.contains(".sheet(isPresented: $editingName) {") && me.contains(".navigationDestination(isPresented: $showingShare) {"))
         #expect(me.contains("Text(\"Sign out\")") || me.contains("settings.signOut") )
         let header = Self.section(of: me, from: "private var header: some View {", to: "@ViewBuilder\n    private func sectioned")
-        #expect(header.contains("MePortrait(name: data.details.displayName, photoUrl: data.details.photoUrl, saved: reload)") && !header.contains("Avatar("))
+        #expect(header.contains("MePortrait(name: data.details.displayName, photoUrl: data.details.photoUrl)") && !header.contains("Avatar(") && !header.contains("PhotoButton"))
         #expect(me.contains("Text(data.details.displayName).meNameFont().foregroundStyle(CalendarInkStyle())") && me.contains("Text(\"@\\(data.details.username)\").font(.subheadline).foregroundStyle(CalendarMutedStyle())"))
     }
 }

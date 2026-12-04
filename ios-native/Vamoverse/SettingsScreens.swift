@@ -30,6 +30,11 @@ struct AccountScreen: View {
                         .contentShape(Rectangle())
                     }
                     .accessibilityIdentifier("profile.name")
+                    HStack {
+                        Text("Photo")
+                        Spacer()
+                        PhotoButton(playerId: nil, name: data.details.displayName, photoUrl: data.details.photoUrl, size: 44, saved: reload)
+                    }
                 } header: {
                     Text("Name and username")
                 }
