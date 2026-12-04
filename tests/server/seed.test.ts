@@ -174,7 +174,7 @@ describe('the seed gives the test accounts ready-made scenarios', () => {
     expect(line.howText).toMatch(/^\$90 by Venmo, or \$93(\.\d\d)? by card$/)
     expect(line.dueText).toMatch(/^Was due [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}$/)
     const card = (await as(maya)('todo.list', {})).cards.find((c) => c.kind === 'pay' && c.path.includes(line.bookingId!))!
-    expect(card.text).toMatch(/^I need to pay \$90 for Private lesson\.$/)
+    expect(card.text).toMatch(/^I need to pay \$90 for private lesson\.$/)
     expect(card.text).not.toContain('Maya')
     const page = await as(maya)('bookings.get', { bookingId: line.bookingId! })
     expect(page.headline.title).toBe('Card didn’t go through · $90 to pay')
@@ -250,7 +250,7 @@ describe('the seed gives the test accounts ready-made scenarios', () => {
     const kenCard = (await as(ken)('todo.list', {})).cards.find((c) => c.kind === 'pay' && c.text.includes('Junior small group'))!
     expect(kenCard.text).toMatch(/^I need to pay \$120 for Junior small group \(Kai and Ren\)\.$/)
     const maya = await byPhone('+14155550103')
-    const failed = (await as(maya)('todo.list', {})).cards.find((c) => c.kind === 'pay' && c.text.includes('Private lesson'))!
+    const failed = (await as(maya)('todo.list', {})).cards.find((c) => c.kind === 'pay' && c.text.includes('private lesson'))!
     expect(failed.detail).toBe('Card didn’t go through')
     await db.query(`UPDATE event_registrations SET hold_expires_at = now() - interval '1 minute' WHERE status = 'held'`)
     const [camp] = await db.query<{ id: string }>(`SELECT id FROM events WHERE title = 'Junior Camp'`)
