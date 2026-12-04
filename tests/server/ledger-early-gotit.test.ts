@@ -95,7 +95,7 @@ describe('the coach early-payment Got it: a ledger-only row for a standalone fut
     const booked = await as(dave)('bookings.create', { sessionId, playerIds: [noah, leo], method: 'venmo', requestId: 'req-early-order-1' })
     const orderId = booked.order!.id
     expect((await pending(coach))).toEqual([expect.objectContaining({
-      kind: 'order', ref: orderId, amountCents: 8000, actions: [expect.objectContaining({ key: 'gotIt', command: 'orders.markPaid', input: { orderId }, confirm: expect.stringContaining('$80') })],
+      kind: 'order', ref: orderId, amountCents: 8000, actions: [expect.objectContaining({ key: 'gotIt', command: 'orders.markPaid', input: { orderId, ledgerSnapshot: expect.stringMatching(/^[a-f0-9]{64}$/) }, confirm: expect.stringContaining('$80') })],
     })])
     expect((await ledger(coach)).pendingIncomplete).toBe(false)
     expect(await comingUp(coach)).toHaveLength(2)

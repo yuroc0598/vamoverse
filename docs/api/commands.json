@@ -8445,7 +8445,7 @@
       "name": "orders.markPaid",
       "access": "user",
       "mutates": true,
-      "summary": "Mark several players paid at once, when the family paid the total outside the app (one “Yes, got it”).",
+      "summary": "Mark several players paid at once after the family pays outside the app. Money supplies ledgerSnapshot to require the displayed total and exact owing members to match under lock before settling.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -8467,6 +8467,10 @@
                 "type": "null"
               }
             ]
+          },
+          "ledgerSnapshot": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
           }
         },
         "required": [

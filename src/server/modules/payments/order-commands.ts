@@ -12,6 +12,7 @@ import { fail } from '../../errors'
 import type { Actor } from '../users/accounts'
 import { listFamily, requireManagedPlayer } from '../users/players'
 import { markPaidExternally, requireBooking } from '../bookings/engine'
+import { OWED_AMOUNT_SQL } from '../bookings/owed'
 import { bookingPath } from '../bookings/links'
 import { bookingOrderBalanceUrl, lockBookingOrder, markBookingOrderSent } from '../bookings/orders'
 import { bookingNotReceived } from '../bookings/sent'
@@ -29,6 +30,23 @@ import { letGoHeldRegistration } from '../events/registrations'
 import { runEffects } from './settlement'
 import { HOLD_COPY } from '@/lib/format'
 import { getOrder, MAX_ORDER_PLAYERS, orderItems, orderSummary, playersText, type OrderRow } from './orders'
+import { orderPaymentSnapshot, REGISTRATION_OUTSIDE_CENTS_SQL } from './order-payment-snapshot'
+
+async function checkLedgerSnapshot(t: Db, order: OrderRow, ids: string[], expected: string | undefined): Promise<void> {
+  if (expected === undefined) return
+  if (order.kind === 'event') await t.query(`SELECT id FROM payments WHERE registration_id = ANY($1::text[]) ORDER BY id FOR UPDATE`, [ids])
+  const amounts = order.kind === 'booking'
+    ? await t.query<{ id: string; cents: number }>(`SELECT b.id, ${OWED_AMOUNT_SQL} AS cents FROM bookings b WHERE b.id = ANY($1::text[])`, [ids])
+    : await t.query<{ id: string; cents: number }>(`SELECT r.id, ${REGISTRATION_OUTSIDE_CENTS_SQL} AS cents FROM event_registrations r WHERE r.id = ANY($1::text[])`, [ids])
+  const current = orderPaymentSnapshot(order.id, amounts.reduce((sum, row) => sum + row.cents, 0), amounts.map((row) => row.id))
+  if (current !== expected) throw fail.conflict('This order changed. Refresh Money and check the new total before confirming.', { reason: 'order_payment_changed' })
+}
+
+async function lockRegistrationOrder(t: Db, orderId: string): Promise<void> {
+  const events = await t.query<{ eventId: string }>(`SELECT DISTINCT event_id AS "eventId" FROM event_registrations WHERE order_id = $1 ORDER BY event_id`, [orderId])
+  for (const { eventId } of events) await getEventRow(t, eventId, { forUpdate: true })
+  await t.query(`SELECT id FROM event_registrations WHERE order_id = $1 ORDER BY order_position, created_at, id FOR UPDATE`, [orderId])
+}
 
 async function requirePayer(db: Db, actor: Actor, orderId: string): Promise<OrderRow> {
   const order = await getOrder(db, orderId)
@@ -134,17 +152,18 @@ export const orderCommands = {
   }),
 
   'orders.markPaid': command({
-    summary: 'Mark several players paid at once, when the family paid the total outside the app (one “Yes, got it”).',
+    summary: 'Mark several players paid at once after the family pays outside the app. Money supplies ledgerSnapshot to require the displayed total and exact owing members to match under lock before settling.',
     access: 'user',
     mutates: true,
-    input: z.strictObject({ orderId: z.string(), method: z.enum(['cash', 'venmo', 'zelle']).nullish() }),
-    run: async ({ actor, db }, { orderId, method }) => {
+    input: z.strictObject({ orderId: z.string(), method: z.enum(['cash', 'venmo', 'zelle']).nullish(), ledgerSnapshot: z.string().regex(/^[a-f0-9]{64}$/).optional() }),
+    run: async ({ actor, db }, { orderId, method, ledgerSnapshot }) => {
       const order = await requireOrderManager(db, actor, orderId)
       await tx(async (t) => {
         const claimed: { name: string; cents: number; method: string | null }[] = []
         if (order.kind === 'booking') {
-          const { bookings } = await lockBookingOrder(t, orderId)
+          const { bookings } = await lockBookingOrder(t, orderId, { allSessions: ledgerSnapshot !== undefined })
           const owing = bookings.filter((b) => ['due', 'failed', 'charging'].includes(b.paymentStatus) && ['confirmed', 'attended', 'late_cancelled', 'no_show'].includes(b.status))
+          await checkLedgerSnapshot(t, order, owing.map((b) => b.id), ledgerSnapshot)
           if (!owing.length) throw fail.conflict('This is already paid.', { reason: 'nothing_owed' })
           for (const b of owing) {
             const claim = await maybeOne<{ cents: number; method: string | null }>(t, `SELECT sent_cents AS cents, sent_method AS method FROM bookings WHERE id = $1 AND sent_at IS NOT NULL`, [b.id])
@@ -154,7 +173,9 @@ export const orderCommands = {
           const session = await requireSession(t, owing[0].sessionId)
           await tellGotIt(t, order, claimed, session.title, session.providerName, bookingPath(owing[0].id))
         } else {
+          if (ledgerSnapshot !== undefined) await lockRegistrationOrder(t, orderId)
           const items = (await orderItems(t, order)).filter((i) => i.status === 'confirmed' && ['due', 'failed'].includes(i.paymentStatus))
+          await checkLedgerSnapshot(t, order, items.map((i) => i.id), ledgerSnapshot)
           if (!items.length) throw fail.conflict('This is already paid.', { reason: 'nothing_owed' })
           for (const i of items) {
             const claim = await maybeOne<{ cents: number; method: string | null }>(t, `SELECT sent_cents AS cents, sent_method AS method FROM event_registrations WHERE id = $1 AND sent_at IS NOT NULL`, [i.id])
