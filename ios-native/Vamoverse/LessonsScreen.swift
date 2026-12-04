@@ -5,6 +5,7 @@ struct LessonsScreen: View {
     let kind: String
     @Environment(SessionStore.self) private var session
     @Environment(Navigator.self) private var navigator
+    @Environment(\.dismiss) private var dismiss
     @State private var editing: LessonItem?
 
     private static let quickKinds: Set<String> = ["private", "semi_private", "hitting"]
@@ -58,9 +59,25 @@ struct LessonsScreen: View {
                 LessonPriceSheet(item: item) { await reload() }
             }
         }
-        .navigationTitle(hitting ? "Paid hitting" : "Lessons")
+        .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(true)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button { dismiss() } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "chevron.left").font(.body.weight(.semibold))
+                        Text(title).font(.headline)
+                    }
+                }
+                .accessibilityLabel("Back")
+                .accessibilityIdentifier("lessons.back")
+            }
+            ToolbarItem(placement: .principal) { Text("") }
+        }
     }
+
+    private var title: String { hitting ? "Paid hitting" : "Lessons" }
 
     @ViewBuilder
     private func row(_ item: LessonItem) -> some View {
@@ -81,8 +98,14 @@ struct LessonsScreen: View {
                     Spacer()
                     if let status = item.statusLabel { StatusBadge(text: status, variant: "muted") }
                 }
-                Text(item.isEvent ? "\(item.kindLabel) · \(item.summary)" : item.summary).font(.subheadline).foregroundStyle(.secondary)
-                if let series = item.seriesText { Text(series).font(.caption).foregroundStyle(.secondary) }
+                if item.isEvent {
+                    Text("\(item.kindLabel) · \(item.summary)").font(.subheadline).foregroundStyle(.secondary)
+                } else if let lines = item.factLines {
+                    ForEach(lines, id: \.self) { line in Text(line).font(.subheadline).foregroundStyle(.secondary) }
+                } else {
+                    Text(item.summary).font(.subheadline).foregroundStyle(.secondary)
+                    if let series = item.seriesText { Text(series).font(.caption).foregroundStyle(.secondary) }
+                }
                 Text(item.cancelText).font(.caption).foregroundStyle(.secondary)
             }
     }

@@ -5,7 +5,7 @@ import { getEventRow } from '../events/events'
 import { listOptions, toEventCard } from '../events/views'
 import { seriesStatuses } from '../schedule/series-status'
 import { clockText, daysText } from '../schedule/series-notice'
-import { CANCEL_RULE_COPY, FIND_CARD_COPY, formatMoney, WEEKDAY_LABELS, type OfferingKind } from '@/lib/format'
+import { CANCEL_RULE_COPY, FIND_CARD_COPY, formatMoney, OFFERING_FACT_COPY, WEEKDAY_LABELS, type OfferingKind } from '@/lib/format'
 import { addDays, formatDateTime, formatTime, todayIn, weekdayOf, zonedParts, zonedToUtc } from '@/lib/time'
 import { CALENDAR_KIND_LABELS, COACH_ADD_LABELS, COACH_CALENDAR_COPY, COACH_MENU_LABELS, COACH_TAB_LABELS, MONEY_NOTICE, type CalendarKind } from '@/lib/calendar-format'
 import { maybeOne, type Db } from '../../db'
@@ -313,11 +313,13 @@ function seriesText(o: { repeatWeekdays: number[] | null; startTime: string; eve
   return [`${every} ${clockText(o.startTime)}`, o.students, span].filter(Boolean).join(' · ')
 }
 
-interface OfferingCard { id: string; title: string; kind: OfferingKind; kindLabel: string; summary: string; priceText: string; cancelText: string; seriesText: string | null; statusLabel: string | null }
+interface OfferingFacts { capacity: number; durationMinutes: number; priceCents: number | null; perPlayer: boolean; audience: 'adults' | 'juniors' | 'all'; recurring: boolean }
 
-type OfferingRow = { id: string; title: string; kind: OfferingKind; startDate: string; startTime: string; durationMinutes: number; repeatWeekdays: number[] | null; priceCents: number; methods: string[]; everyWeeks: number; weeksLeft: number; endDate: string | null; students: string | null }
+interface OfferingCard { id: string; title: string; kind: OfferingKind; kindLabel: string; summary: string; priceText: string; cancelText: string; seriesText: string | null; statusLabel: string | null; facts: OfferingFacts; factLines: string[] }
 
-const OFFERING_CARD_SQL = (today: string) => `o.id, o.title, o.kind, o.start_date::text AS "startDate", o.start_time::text AS "startTime", o.duration_minutes AS "durationMinutes",
+type OfferingRow = { id: string; title: string; kind: OfferingKind; capacity: number; audience: 'adults' | 'juniors' | 'all'; startDate: string; startTime: string; durationMinutes: number; repeatWeekdays: number[] | null; priceCents: number; methods: string[]; everyWeeks: number; weeksLeft: number; endDate: string | null; students: string | null }
+
+const OFFERING_CARD_SQL = (today: string) => `o.id, o.title, o.kind, o.capacity, o.audience, o.start_date::text AS "startDate", o.start_time::text AS "startTime", o.duration_minutes AS "durationMinutes",
        o.repeat_weekdays AS "repeatWeekdays", o.price_cents AS "priceCents", o.pay_methods AS methods, o.repeat_every_weeks AS "everyWeeks",
        CASE WHEN o.end_date IS NULL OR o.end_date < ${today}::date THEN 0
          ELSE ceil((((o.end_date - GREATEST(${today}::date, o.start_date)) / 7) + 1)::numeric / GREATEST(o.repeat_every_weeks, 1))::int END AS "weeksLeft",
@@ -337,7 +339,16 @@ async function offeringCards(db: Db, rows: OfferingRow[], timeZone: string, prov
     const price = o.priceCents > 0 && o.methods.length ? formatMoney(o.priceCents) : 'Free'
     const kind = kindOf(o.kind)
     const cancelText = price === 'Free' ? CANCEL_RULE_COPY.free : freeUntilHours(windowHours)
-    return { id: o.id, title: o.title, kind: o.kind, kindLabel: CALENDAR_KIND_LABELS[kind], summary: `${when} · ${timeRangeText(startsAt, endsAt, timeZone)} · ${price}`, priceText: price, cancelText, seriesText: o.repeatWeekdays?.length ? seriesText(o) : null, statusLabel: statuses.get(o.id) ?? null }
+    const recurring = Boolean(o.repeatWeekdays?.length)
+    const series = recurring ? seriesText(o) : null
+    const free = price === 'Free'
+    const perPlayer = !free && o.capacity > 1
+    const facts: OfferingFacts = { capacity: o.capacity, durationMinutes: o.durationMinutes, priceCents: free ? null : o.priceCents, perPlayer, audience: o.audience, recurring }
+    const factLines = [
+      [o.audience === 'juniors' ? OFFERING_FACT_COPY.juniors : null, o.capacity === 1 ? OFFERING_FACT_COPY.onePlayer : OFFERING_FACT_COPY.upTo.replace('{n}', String(o.capacity)), OFFERING_FACT_COPY.minutes.replace('{n}', String(o.durationMinutes)), free ? price : perPlayer ? OFFERING_FACT_COPY.perPlayer.replace('{price}', price) : price].filter(Boolean).join(' · '),
+      series,
+    ].filter((line): line is string => Boolean(line))
+    return { id: o.id, title: o.title, kind: o.kind, kindLabel: CALENDAR_KIND_LABELS[kind], summary: `${when} · ${timeRangeText(startsAt, endsAt, timeZone)} · ${price}`, priceText: price, cancelText, seriesText: series, statusLabel: statuses.get(o.id) ?? null, facts, factLines }
   })
 }
 
