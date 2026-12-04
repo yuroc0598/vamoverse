@@ -50,13 +50,13 @@ struct HowIGetPaidEntry: View {
                         Spacer(minLength: 0)
                         Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
                     }
-                    .frame(minHeight: 44, alignment: .leading)
+                    .frame(minHeight: 55, alignment: .leading)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .padding(.horizontal)
-                .padding(.top, 4)
                 .background(.bar)
+                .overlay(alignment: .bottom) { Divider() }
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("money.howIGetPaid")
             }

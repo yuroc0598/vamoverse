@@ -24,6 +24,10 @@ export function ledgerActionLabel(action: LedgerAction): string | undefined {
   return commands.some((command) => command === action.command) ? label : undefined
 }
 
+export function ledgerActionIsPrimary(action: LedgerAction): boolean {
+  return ledgerActionLabel(action) !== undefined && ['gotIt', 'pay', 'checkout', 'iRefunded'].includes(action.key)
+}
+
 export function ledgerActionRequest(action: LedgerAction, method?: string) {
   if (!ledgerActionLabel(action)) return null
   if (action.methods !== undefined ? !method || !action.methods.includes(method) : method !== undefined) return null

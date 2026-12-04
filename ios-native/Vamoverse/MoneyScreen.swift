@@ -28,6 +28,7 @@ struct MoneyScreen: View {
             if isProvider { HowIGetPaidEntry(host: host) }
         }
         .navigationTitle(Labels.shared.moneyPage("title", fallback: "Money"))
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

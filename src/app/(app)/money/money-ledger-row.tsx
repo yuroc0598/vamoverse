@@ -8,7 +8,7 @@ import { Avatar } from '@/components/avatar'
 import { Button } from '@/components/ui/button'
 import { call } from '@/lib/client/api'
 import { cn } from '@/lib/utils'
-import { ledgerActionLabel, ledgerActionRequest, moneyMethodLabel, pendingAmountSpeech, type MoneyRowData } from './money-ledger-row-data'
+import { ledgerActionIsPrimary, ledgerActionLabel, ledgerActionRequest, moneyMethodLabel, pendingAmountSpeech, type MoneyRowData } from './money-ledger-row-data'
 
 type Action = MoneyRowData['actions'][number]
 const primary = 'grid min-h-[52px] w-full grid-cols-[28px_minmax(0,1fr)_minmax(min(30%,76px),auto)] items-center gap-2.5 rounded-md text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-clay-700'
@@ -62,12 +62,12 @@ export function MoneyLedgerRowView({ row, isPending, reload }: { row: MoneyRowDa
   }
 
   return (
-    <li className="border-b py-1 last:border-b-0">
+    <li className="relative py-1 after:pointer-events-none after:absolute after:bottom-0 after:left-[38px] after:right-0 after:h-px after:bg-gray-200 last:after:hidden">
       {row.destination ? <Link href={row.destination.path} className={cn(primary, 'hover:bg-gray-50')}>{copy}</Link> : <div className={primary}>{copy}</div>}
       {offered.length > 0 && (
         <div className="flex flex-wrap gap-x-2 pl-[38px]">
           {offered.map((action) => (
-            <Button key={action.key} type="button" className="min-h-11 shadow-none" size="sm" variant="outline" disabled={busy} onClick={(event) => {
+            <Button key={action.key} type="button" className="min-h-11 min-w-[44px] shadow-none" size="sm" variant={ledgerActionIsPrimary(action) ? 'default' : 'outline'} disabled={busy} onClick={(event) => {
               if (action.confirm || action.methods) {
                 opener.current = event.currentTarget
                 setAsking(action)
