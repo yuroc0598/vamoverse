@@ -115,14 +115,17 @@ async function coachCards(db: Db, providerId: string): Promise<TodoCard[]> {
         run('no', T.notYet, `${target.cmd}.notReceived`, target.input, 'secondary', { text: T.notYetConfirm.replace('{name}', first(c.payerName)), confirmLabel: T.notYet }),
       ] })
   }
-  const requests = await db.query<{ id: string; playerName: string; title: string; startsAt: Date; timezone: string; sessionId: string }>(
-    `SELECT b.id, b.player_name AS "playerName", o.title, s.starts_at AS "startsAt", o.timezone, s.id AS "sessionId"
-     FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id
+  const requests = await db.query<{ id: string; playerName: string; title: string; startsAt: Date; timezone: string; sessionId: string; messageableKind: boolean }>(
+    `SELECT b.id, b.player_name AS "playerName", o.title, s.starts_at AS "startsAt", o.timezone, s.id AS "sessionId",
+       (pr.offers_hitting AND o.kind = 'hitting' AND o.status = 'active' AND b.price_cents > 0 AND s.price_cents > 0) AS "messageableKind"
+     FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id JOIN providers pr ON pr.id = b.provider_id
      WHERE b.provider_id = $1 AND b.status = 'requested' AND s.status = 'scheduled' AND s.starts_at > now() ORDER BY s.starts_at, b.created_at`, [providerId])
   for (const r of requests) {
     cards.push({ id: `request:${r.id}`, kind: 'join_request', badge: true, path: `/sessions/${r.sessionId}`,
       text: T.request.replace('{name}', r.playerName).replace('{title}', r.title).replace('{when}', when(r.startsAt, r.timezone)),
-      actions: [run('approve', T.letIn, 'bookings.approve', { bookingId: r.id }), run('decline', T.decline, 'bookings.decline', { bookingId: r.id }, 'secondary', { text: T.declineRequest.replace('{name}', first(r.playerName)), confirmLabel: T.decline })] })
+      actions: [run('approve', T.letIn, 'bookings.approve', { bookingId: r.id }),
+        run('decline', T.decline, 'bookings.decline', { bookingId: r.id }, 'secondary', { text: T.declineRequest.replace('{name}', first(r.playerName)), confirmLabel: T.decline }),
+        ...(r.messageableKind ? [run('message', T.message, 'messages.start', { bookingId: r.id }, 'secondary')] : [])] })
   }
   const waiting = await db.query<{ id: string; playerName: string; contactName: string; payMethod: string | null; sessionId: string }>(
     `SELECT b.id, b.player_name AS "playerName", u.display_name AS "contactName", b.pay_method AS "payMethod", s.id AS "sessionId"

@@ -116,12 +116,37 @@ private struct TodoCardRow: View {
         Task { await run(action) }
     }
 
+    private func messageRequest(_ action: TodoList.Action) async {
+        guard let input = RequestChatInput(action: action, rowID: card.id),
+              let userId = session.account?.userId, session.confirmedGeneration == session.signInGeneration else { return }
+        let generation = session.signInGeneration
+        let tab = navigator.selected
+        let link = navigator.currentLink
+        func isCurrent() -> Bool {
+            session.signInGeneration == generation && session.confirmedGeneration == generation &&
+                session.account?.userId == userId && navigator.selected == tab && navigator.currentLink == link
+        }
+        do {
+            let started = try await session.api.run(.messagesStartForBooking, input)
+            guard isCurrent(), !started.threadId.isEmpty else { return }
+            navigator.open(.conversation(id: started.threadId), isProvider: true)
+        } catch {
+            guard isCurrent() else { return }
+            session.handle(error)
+            toasts.error(error)
+        }
+    }
+
     private static let letInCommand = "bookings.approve"
 
     private func run(_ action: TodoList.Action) async {
-        guard let name = action.command else { return }
+        guard let name = action.command, !busy else { return }
         busy = true
         defer { busy = false }
+        if action.key == "message", name == RequestChatInput.command {
+            await messageRequest(action)
+            return
+        }
         let input = action.input ?? .object([:])
         let isLetIn = name == Self.letInCommand
         if let output = await perform(session, toasts, refresh: !isLetIn, { () async throws(APIError) in try await session.api.run(Command<JSONValue, JSONValue>(name), input) }) {
