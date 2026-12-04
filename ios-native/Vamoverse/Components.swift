@@ -460,6 +460,8 @@ struct RowAction: Identifiable {
         var inline = false
     }
 
+    enum Emphasis { case standard, primary, secondary }
+
     struct Choice: Identifiable {
         let label: String
         var preferred = false
@@ -470,7 +472,7 @@ struct RowAction: Identifiable {
     let id: String
     let label: String
     var role: ButtonRole? = nil
-    var prominent = false
+    var emphasis = Emphasis.standard
     var disabled = false
     var confirm: Confirm? = nil
     var choices: [Choice]? = nil
@@ -600,10 +602,10 @@ struct RowActionBar: View {
     @ViewBuilder
     private var buttons: some View {
         ForEach(Array(shown.prefix(2))) { action in
-            if action.prominent {
-                barButton(action).buttonStyle(.borderedProminent)
-            } else {
-                barButton(action)
+            switch action.emphasis {
+            case .primary: barButton(action).buttonStyle(.borderedProminent).tint(.primary)
+            case .secondary: barButton(action).buttonStyle(AccentOutlineButtonStyle())
+            case .standard: barButton(action)
             }
         }
         if shown.count > 2 {
@@ -637,6 +639,20 @@ struct RowActionBar: View {
             await action.run()
             busy = false
         }
+    }
+}
+
+struct AccentOutlineButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .padding(.horizontal, 14)
+            .frame(minHeight: 44)
+            .foregroundStyle(Color.accentColor)
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.accentColor, lineWidth: 1))
+            .opacity(isEnabled ? (configuration.isPressed ? 0.6 : 1) : 0.4)
+            .contentShape(Rectangle())
     }
 }
 

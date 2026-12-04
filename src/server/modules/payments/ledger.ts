@@ -296,15 +296,19 @@ function completedRows(events: MoneyEvent[], kind: Kind, actor: Actor): LedgerRo
   return out
 }
 
+const PHOTO_USER_OK = (viewer: string) => `(u.adult_confirmed_at IS NOT NULL AND u.onboarded_at IS NOT NULL AND u.deleted_at IS NULL
+  AND NOT EXISTS (SELECT 1 FROM user_blocks ub WHERE (ub.blocker_user_id = ${viewer} AND ub.blocked_user_id = u.id) OR (ub.blocker_user_id = u.id AND ub.blocked_user_id = ${viewer}))
+  AND NOT EXISTS (SELECT 1 FROM provider_blocks pb JOIN providers bp ON bp.id = pb.provider_id WHERE (bp.user_id = ${viewer} AND pb.user_id = u.id) OR (bp.user_id = u.id AND pb.user_id = ${viewer})))`
+
 async function withPhotos(db: Db, actor: Actor, rows: LedgerRow[]): Promise<void> {
   const providers = [...new Set(rows.filter((r) => r.side === 'pay').flatMap((r) => counterpart.get(r) || []))]
   const payers = actor.providerId ? [...new Set(rows.filter((r) => r.side === 'receive').flatMap((r) => counterpart.get(r) || []))] : []
   const [provider, payer] = await Promise.all([
-    providers.length ? db.query<{ id: string; photoUrl: string | null }>(`SELECT u.id, u.avatar_url AS "photoUrl" FROM users u JOIN providers pr ON pr.user_id = u.id WHERE u.id = ANY($1::text[])`, [providers]) : [],
+    providers.length ? db.query<{ id: string; photoUrl: string | null }>(`SELECT u.id, u.avatar_url AS "photoUrl" FROM users u JOIN providers pr ON pr.user_id = u.id WHERE u.id = ANY($1::text[]) AND ${PHOTO_USER_OK('$2')}`, [providers, actor.userId]) : [],
     payers.length ? db.query<{ id: string; photoUrl: string | null }>(
-      `SELECT u.id, u.avatar_url AS "photoUrl" FROM users u WHERE u.id = ANY($1::text[]) AND EXISTS (
+      `SELECT u.id, u.avatar_url AS "photoUrl" FROM users u WHERE u.id = ANY($1::text[]) AND ${PHOTO_USER_OK('$3')} AND EXISTS (
          SELECT 1 FROM clients c JOIN players p ON p.id = c.player_id
-         WHERE c.provider_id = $2 AND c.status = 'active' AND p.user_id = u.id AND p.guardian_user_id IS NULL AND p.removed_at IS NULL)`, [payers, actor.providerId]) : [],
+         WHERE c.provider_id = $2 AND c.status = 'active' AND p.user_id = u.id AND p.guardian_user_id IS NULL AND p.removed_at IS NULL)`, [payers, actor.providerId, actor.userId]) : [],
   ])
   const pool = { pay: new Map(provider.map((r) => [r.id, r.photoUrl])), receive: new Map(payer.map((r) => [r.id, r.photoUrl])) }
   for (const row of rows) row.photoUrl = pool[row.side].get(counterpart.get(row) ?? '') ?? null

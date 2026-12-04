@@ -11,6 +11,8 @@ import { cn } from '@/lib/utils'
 import { ledgerActionIsPrimary, ledgerActionLabel, ledgerActionRequest, moneyMethodLabel, pendingAmountSpeech, type MoneyRowData } from './money-ledger-row-data'
 
 type Action = MoneyRowData['actions'][number]
+const primaryAction = 'border-gray-900 bg-gray-900 text-white hover:bg-gray-800 active:bg-gray-800'
+const secondaryAction = 'border-clay-500 bg-white text-clay-500 hover:bg-clay-50 active:bg-clay-50'
 const primary = 'grid min-h-[52px] w-full grid-cols-[28px_minmax(0,1fr)_minmax(min(30%,76px),auto)] items-center gap-2.5 rounded-md text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-clay-700'
 
 export function MoneyLedgerRowView({ row, isPending, reload }: { row: MoneyRowData; isPending: boolean; reload: () => Promise<void> }) {
@@ -67,7 +69,7 @@ export function MoneyLedgerRowView({ row, isPending, reload }: { row: MoneyRowDa
       {offered.length > 0 && (
         <div className="flex flex-wrap gap-x-2 pl-[38px]">
           {offered.map((action) => (
-            <Button key={action.key} type="button" className="min-h-11 min-w-[44px] shadow-none" size="sm" variant={ledgerActionIsPrimary(action) ? 'default' : 'outline'} disabled={busy} onClick={(event) => {
+            <Button key={action.key} type="button" className={cn('min-h-11 min-w-[44px] shadow-none', ledgerActionIsPrimary(action) ? primaryAction : secondaryAction)} size="sm" variant="outline" disabled={busy} onClick={(event) => {
               if (action.confirm || action.methods) {
                 opener.current = event.currentTarget
                 setAsking(action)

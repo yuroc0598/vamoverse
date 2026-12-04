@@ -31,7 +31,7 @@ describe('Money iOS selector source contract', () => {
 })
 
 describe('Money action emphasis is Money-only and matches Web', () => {
-  const swiftKeys = /let prominent = \[([^\]]+)\]\.contains\(action\.key\)/.exec(rowView)?.[1]
+  const swiftKeys = /let emphasis: RowAction\.Emphasis = \[([^\]]+)\]\.contains\(action\.key\) \? \.primary : \.secondary/.exec(rowView)?.[1]
     .split(',').map((key) => key.trim().replace(/"/g, '')) ?? []
 
   it('iOS and Web call the same four action keys primary and nothing else', () => {
@@ -45,9 +45,10 @@ describe('Money action emphasis is Money-only and matches Web', () => {
   })
 
   it('the shared row action defaults to quiet and only the Money row opts in', () => {
-    expect(components).toContain('var prominent = false')
-    expect(components).toContain('if action.prominent {')
-    const users = ['MoneyLedgerRowView.swift', 'HowIGetPaidScreen.swift', 'CalendarTodoHost.swift', 'TodoSection.swift', 'InboxScreens.swift', 'PaymentViews.swift'].filter((file) => swift(file).includes('prominent:'))
+    expect(components).toContain('var emphasis = Emphasis.standard')
+    expect(components).toContain('case .primary: barButton(action).buttonStyle(.borderedProminent).tint(.primary)')
+    expect(components).toContain('case .secondary: barButton(action).buttonStyle(AccentOutlineButtonStyle())')
+    const users = ['MoneyLedgerRowView.swift', 'HowIGetPaidScreen.swift', 'CalendarTodoHost.swift', 'TodoSection.swift', 'InboxScreens.swift', 'PaymentViews.swift'].filter((file) => swift(file).includes('emphasis:'))
     expect(users).toEqual(['MoneyLedgerRowView.swift'])
   })
 })
@@ -78,4 +79,3 @@ describe('Money iOS row and footer source contract', () => {
     expect(money).toContain('YouPayList()')
   })
 })
-
