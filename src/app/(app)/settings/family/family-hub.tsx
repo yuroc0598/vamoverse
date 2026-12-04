@@ -1,18 +1,21 @@
 "use client"
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { ChevronLeft, ChevronRight, UserPlus } from 'lucide-react'
 import { Avatar } from '@/components/avatar'
 import { HUB_ICON, HUB_ROW, HubBlock, HubItem, SubHeader } from '@/components/hub-rows'
-import { resolveFamilyAnchor, settleFamilyView, type FamilyView } from '@/lib/family-hub'
+import { familyBackTarget, resolveFamilyAnchor, settleFamilyView, type FamilyView } from '@/lib/family-hub'
 import { ME_COPY, ME_TABS_COPY } from '@/lib/format'
 
 export interface FamilyKid { id: string; name: string; photoUrl: string | null; level: string | null; detail: React.ReactNode }
 
 const BACK = 'flex h-11 w-9 shrink-0 items-center justify-center text-clay-600 hover:text-clay-700'
 
-export function FamilyHub({ kids, add, welcome }: { kids: FamilyKid[]; add: React.ReactNode; welcome: boolean }) {
+export function FamilyHub({ kids, add, welcome, returnTo }: { kids: FamilyKid[]; add: React.ReactNode; welcome: boolean; returnTo: string | null }) {
+  const router = useRouter()
   const [chosen, setChosen] = useState<FamilyView>({ kind: 'index' })
   const pushed = useRef(false)
+  const directAdd = useRef(false)
   const ids = kids.map((k) => k.id)
   const managed = useRef(ids)
   useEffect(() => { managed.current = ids })
@@ -23,10 +26,11 @@ export function FamilyHub({ kids, add, welcome }: { kids: FamilyKid[]; add: Reac
       if (!window.location.hash) return
       const landed = resolveFamilyAnchor(window.location.hash, managed.current)
       window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search)
+      directAdd.current = landed.kind === 'add'
       if (landed.kind !== 'index') setChosen(landed)
     }
     land()
-    const onPop = () => { pushed.current = false; setChosen({ kind: 'index' }) }
+    const onPop = () => { pushed.current = false; directAdd.current = false; setChosen({ kind: 'index' }) }
     window.addEventListener('popstate', onPop)
     window.addEventListener('hashchange', land)
     return () => {
@@ -38,13 +42,17 @@ export function FamilyHub({ kids, add, welcome }: { kids: FamilyKid[]; add: Reac
   const open = useCallback((next: FamilyView) => {
     window.history.pushState({ vamoFamily: true }, '')
     pushed.current = true
+    directAdd.current = false
     setChosen(next)
     window.scrollTo(0, 0)
   }, [])
   const close = useCallback(() => {
-    if (pushed.current) window.history.back()
+    const target = familyBackTarget({ view, pushed: pushed.current, directAdd: directAdd.current, returnTo })
+    directAdd.current = false
+    if (target.kind === 'route') router.push(target.href)
+    else if (target.kind === 'history') window.history.back()
     else setChosen({ kind: 'index' })
-  }, [])
+  }, [view, returnTo, router])
 
   const kid = view.kind === 'child' ? kids.find((k) => k.id === view.id) : null
   if (view.kind !== 'index') {

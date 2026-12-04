@@ -153,6 +153,18 @@ describe('Me: r4 light profile band and flat groups', () => {
     expect(first.markup).not.toContain(first.key)
   })
 
+  it('Family accepts only the fixed Profile opener as a return and never echoes anything else', async () => {
+    const dave = await makeUser('Dave Kim')
+    const { default: FamilyPage } = await import('@/app/(app)/settings/family/page')
+    const s = await createSession(db, dave.userId, 'web')
+    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+    const returnFor = async (from: unknown) => ((await FamilyPage({ searchParams: Promise.resolve({ from } as never) })) as ReactElement<{ returnTo: string | null }>).props.returnTo
+    expect(await returnFor('profile')).toBe('/settings/profile')
+    for (const bad of [undefined, 'https://evil.example/x', '/settings/profile', ['profile']]) expect(await returnFor(bad)).toBeNull()
+    const markup = renderToStaticMarkup((await FamilyPage({ searchParams: Promise.resolve({ from: 'https://evil.example/x' }) })) as ReactElement)
+    expect(markup).not.toContain('evil.example')
+  })
+
   it('Family return targets are normalised: a foreign next is dropped, a local one kept', async () => {
     const dave = await makeUser('Dave Kim')
     await as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: '2016-01-05', guardianConsent: true, level: { tier: 'green_ball' } } as never)

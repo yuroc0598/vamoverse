@@ -26,3 +26,25 @@ describe('Family hub local selection', () => {
     expect(settleFamilyView({ kind: 'add' }, [])).toEqual({ kind: 'add' })
   })
 })
+
+import { familyBackTarget, familyReturnTarget } from '@/lib/family-hub'
+
+describe('Family hub return to the Profile opener', () => {
+  it('accepts only the fixed profile origin and never an arbitrary redirect', () => {
+    expect(familyReturnTarget('profile')).toBe('/settings/profile')
+    for (const bad of [undefined, '', 'Profile', '/settings/profile', 'https://evil.example/x', '//evil.example', ['profile'], 'profile ', 'settings', null]) expect(familyReturnTarget(bad), String(bad)).toBeNull()
+  })
+
+  it('goes back to Profile only from an Add form that was landed on directly', () => {
+    const add = { kind: 'add' } as const
+    expect(familyBackTarget({ view: add, pushed: false, directAdd: true, returnTo: '/settings/profile' })).toEqual({ kind: 'route', href: '/settings/profile' })
+  })
+
+  it('keeps the ordinary Back: pushed panes use history, local panes return to the index, no opener means the index', () => {
+    const add = { kind: 'add' } as const
+    expect(familyBackTarget({ view: add, pushed: true, directAdd: false, returnTo: '/settings/profile' })).toEqual({ kind: 'history' })
+    expect(familyBackTarget({ view: add, pushed: false, directAdd: true, returnTo: null })).toEqual({ kind: 'index' })
+    expect(familyBackTarget({ view: add, pushed: false, directAdd: false, returnTo: '/settings/profile' })).toEqual({ kind: 'index' })
+    expect(familyBackTarget({ view: { kind: 'child', id: 'ply_a' }, pushed: false, directAdd: true, returnTo: '/settings/profile' })).toEqual({ kind: 'index' })
+  })
+})

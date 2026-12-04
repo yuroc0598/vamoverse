@@ -9,3 +9,16 @@ export function resolveFamilyAnchor(hash: string, managedIds: readonly string[])
 export function settleFamilyView(view: FamilyView, managedIds: readonly string[]): FamilyView {
   return view.kind === 'child' && !managedIds.includes(view.id) ? { kind: 'index' } : view
 }
+
+export const FAMILY_RETURN_PROFILE = '/settings/profile'
+
+export function familyReturnTarget(from: unknown): string | null {
+  return from === 'profile' ? FAMILY_RETURN_PROFILE : null
+}
+
+export type FamilyBack = { kind: 'history' } | { kind: 'index' } | { kind: 'route'; href: string }
+
+export function familyBackTarget(input: { view: FamilyView; pushed: boolean; directAdd: boolean; returnTo: string | null }): FamilyBack {
+  if (input.view.kind === 'add' && input.directAdd && input.returnTo) return { kind: 'route', href: input.returnTo }
+  return input.pushed ? { kind: 'history' } : { kind: 'index' }
+}
