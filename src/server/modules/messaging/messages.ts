@@ -86,7 +86,7 @@ const OPEN_REG = `(r.status = 'confirmed' OR (r.status = 'cancelled' AND e.statu
 const ACTIVE = (player: string, provider: string) => `EXISTS (SELECT 1 FROM clients cl WHERE cl.player_id = ${player} AND cl.provider_id = ${provider} AND cl.status = 'active')`
 const UPCOMING_BOOKING = `b.status IN ('confirmed','invited','requested','held','offered') AND s.status = 'scheduled' AND s.starts_at > now()`
 const UPCOMING_REG = `r.status IN ('held','confirmed','waitlisted','offered') AND e.status = 'published' AND (SELECT max(d.ends_at) FROM event_days d WHERE d.event_id = e.id) > now()`
-const NOT_BLOCKED = `NOT EXISTS (SELECT 1 FROM provider_blocks bl JOIN conversations cb ON cb.provider_id = bl.provider_id WHERE cb.id = $1 AND bl.user_id = q.u)`
+export const NOT_BLOCKED = `NOT EXISTS (SELECT 1 FROM provider_blocks bl JOIN conversations cb ON cb.provider_id = bl.provider_id WHERE cb.id = $1 AND bl.user_id = q.u)`
 const GROUP_OFFERING = (o: string) => `${o}.kind IN ('group', 'semi_private')`
 export const PAST_SQL = `CASE c.kind
     WHEN 'offering' THEN NOT EXISTS (SELECT 1 FROM sessions s WHERE s.offering_id = c.offering_id AND s.status = 'scheduled' AND s.ends_at > now())
@@ -96,7 +96,7 @@ const SHOWN_SQL = `(cm.hidden_at IS NULL OR (c.kind NOT IN ('direct', 'pair') AN
   OR EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = c.id AND m.created_at > cm.hidden_at AND ${UPDATE_VISIBLE_SQL('m', 'cm.user_id', 'c', 'pr')}))`
 export const HOST_SQL = (user: string) => `(${user} = pr.user_id OR (c.kind = 'event' AND EXISTS (SELECT 1 FROM event_hosts h WHERE h.event_id = c.event_id AND h.user_id = ${user} AND h.status = 'accepted')))`
 
-function qualifyingSql(kind: ThreadKind, childSourcesOnly = false): string | null {
+export function qualifyingSql(kind: ThreadKind, childSourcesOnly = false): string | null {
   if (kind === 'offering') {
     return `SELECT b.booked_by_user_id AS u, max(b.created_at) AS since FROM conversations c
       JOIN bookings b ON b.offering_id = c.offering_id JOIN sessions s ON s.id = b.session_id${childSourcesOnly ? ' JOIN players cp ON cp.id = b.player_id' : ''}
@@ -139,7 +139,7 @@ const CONVO_SQL = `SELECT c.id, c.kind, c.provider_id AS "providerId", pr.user_i
     c.pair_user_a AS "pairA", c.pair_user_b AS "pairB"
   FROM conversations c LEFT JOIN providers pr ON pr.id = c.provider_id LEFT JOIN users pu ON pu.id = pr.user_id`
 
-async function loadConvo(db: Db, conversationId: string): Promise<Convo | null> {
+export async function loadConvo(db: Db, conversationId: string): Promise<Convo | null> {
   const row = await maybeOne<Omit<Convo, 'pairUsers'> & { pairA: string | null; pairB: string | null }>(db, `${CONVO_SQL} WHERE c.id = $1`, [conversationId])
   if (!row) return null
   const { pairA, pairB, ...convo } = row

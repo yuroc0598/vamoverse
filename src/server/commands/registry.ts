@@ -8,6 +8,7 @@ import { eventCommands } from '../modules/events/commands'
 import { drawCommands } from '../modules/events/draw-commands'
 import { calendarCommands } from '../modules/calendar/commands'
 import { messagingCommands } from '../modules/messaging/commands'
+import { threadSearchCommands } from '../modules/messaging/search-commands'
 import { notificationCommands } from '../modules/notifications/commands'
 import { packageCommands } from '../modules/packages/commands'
 import { paymentCommands } from '../modules/payments/commands'
@@ -34,6 +35,7 @@ export const commands = {
   ...notificationCommands,
   ...deviceCommands,
   ...messagingCommands,
+  ...threadSearchCommands,
   ...discoveryCommands,
   ...eventCommands,
   ...drawCommands,
