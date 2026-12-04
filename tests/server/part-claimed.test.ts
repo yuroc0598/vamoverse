@@ -259,7 +259,7 @@ describe('reviewer round on waiting bills, hold expiry and the no-show notice', 
     expect(items[1].dueText).toBe('Waiting for Alex to confirm your $60')
     expect(items[0].dueText).not.toContain('Waiting')
     const cards = (await as(dave)('todo.list', {})).cards.filter((c) => c.kind === 'pay')
-    expect(cards.map((c) => c.text)).toEqual([expect.stringMatching(/^I need to pay \$60 for Junior Clinic \(Mia\)\.$/)])
+    expect(cards.map((c) => c.text)).toEqual([expect.stringMatching(/^I need to pay \$60 for Mia’s Junior Clinic\.$/)])
   })
 
   it('a hold that fails to expire does not break the pages that release holds', async () => {

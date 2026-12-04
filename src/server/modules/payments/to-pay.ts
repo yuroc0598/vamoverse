@@ -26,6 +26,7 @@ interface ToPayItem {
   method: string | null
   names: string
   whose: string
+  soloKid: string | null
   atCourt: boolean
   coachName: string
   note: string | null
@@ -93,7 +94,7 @@ export async function familyToPay(db: Db, userId: string): Promise<ToPay | null>
      FROM event_registrations r JOIN events e ON e.id = r.event_id JOIN event_options o ON o.id = r.option_id LEFT JOIN players p ON p.id = r.player_id
      WHERE (r.booked_by_user_id = $1 OR p.guardian_user_id = $1) AND r.status = 'held' AND r.hold_expires_at > now()
      ORDER BY until, pos`, [userId])
-  const rows: (Omit<ToPayItem, 'whose' | 'atCourt'> & { self: boolean; due: Due | null; card: Card; orCard: OrCard; claim: string | null; claimCents: number })[] = [
+  const rows: (Omit<ToPayItem, 'whose' | 'soloKid' | 'atCourt'> & { self: boolean; due: Due | null; card: Card; orCard: OrCard; claim: string | null; claimCents: number })[] = [
     ...held.filter((h) => h.amountCents > 0).map((h) => ({
       names: first(h.playerName), self: h.self, coachName: '', note: null, waiting: false, cardFailed: false, feeKind: null,
       card: null as Card, orCard: null as OrCard, claim: null, claimCents: 0, orderId: h.orderId, due: null, dueText: TO_PAY_COPY.heldUntil.replace('{time}', formatTime(h.until, h.timezone).replace(/\u202f/g, ' ')),
@@ -120,7 +121,7 @@ export async function familyToPay(db: Db, userId: string): Promise<ToPay | null>
       amountCents: c.amountCents, amountText: formatMoney(c.amountCents), howText: c.claimCents !== null ? payHowText(c.coach, c.sentMethod ?? c.method) : payHowText(c.coach, c.method, c.status === 'failed'), method: c.claimCents !== null ? c.sentMethod ?? c.method : c.status === 'failed' ? 'card' : c.method, link: registrationPath(c.id),
     })),
   ]
-  type Row = Omit<ToPayItem, 'whose' | 'atCourt'> & { self: boolean; kids: string[]; due: Due | null; card: Card; orCard: OrCard; claim: string | null; claimCents: number; lines: number; failedCents: number }
+  type Row = Omit<ToPayItem, 'whose' | 'soloKid' | 'atCourt'> & { self: boolean; kids: string[]; due: Due | null; card: Card; orCard: OrCard; claim: string | null; claimCents: number; lines: number; failedCents: number }
   const grouped: Row[] = []
   const byOrder = new Map<string, { item: Row; names: string[] }>()
   for (const r of rows) {
@@ -163,7 +164,7 @@ export async function familyToPay(db: Db, userId: string): Promise<ToPay | null>
     const waitingLine = claim ? TO_PAY_COPY.waitingConfirm.replace('{coach}', claim).replace('{amount}', formatMoney(claimCents)) : null
     const line = waitingLine ?? (due ? dueText(due, item.amountCents) : item.dueText)
     const atCourt = Boolean(due && due.method === 'cash' && !due.failed && !claim && new Date(dueAfterFailure(new Date(due.startsAt), due.failedAt)).getTime() > Date.now())
-    return { ...item, dueText: line, howText: line?.startsWith('Bring ') ? null : item.howText, whose: kids.length ? playersText(kids) : '', atCourt }
+    return { ...item, dueText: line, howText: line?.startsWith('Bring ') ? null : item.howText, whose: kids.length ? playersText(kids) : '', soloKid: lines === kids.length && new Set(kids).size === 1 ? kids[0] : null, atCourt }
   })
   if (!items.length) return null
   const payable = items.filter((i) => i.amountCents > 0)

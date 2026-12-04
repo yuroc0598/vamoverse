@@ -53,7 +53,7 @@ describe('To do holds only what the person must act on now', () => {
     const mia = (await as(dave)('family.addJunior', { displayName: 'Mia Kim', birthDate: `${new Date().getUTCFullYear() - 10}-03-03`, guardianConsent: true, level: { tier: 'green_ball' } }))!
     await as(dave)('bookings.create', { sessionId, playerIds: [mia.id], method: 'venmo' })
     const [card] = await payCards(dave)
-    expect(card.text).toMatch(/^I need to pay \$30 for Juniors \(Mia\)\.$/)
+    expect(card.text).toMatch(/^I need to pay \$30 for Mia’s Juniors\.$/)
     expect(card.text).not.toContain('Dave')
 
     const own = await makeSeries(coach, { title: 'Clinic', capacity: 4, priceCents: 6000, methods: ['venmo'], repeatWeekdays: null, startDate: daysFromToday(6) })
@@ -63,6 +63,26 @@ describe('To do holds only what the person must act on now', () => {
     expect(mine).toHaveLength(1)
     expect(mine[0]).toMatch(/^I need to pay \$60 for Clinic\.$/)
     expect(mine[0]).not.toMatch(/Maya|\(/)
+  })
+
+  it('puts a single managed child’s possessive before the real offering title, never twice, and leaves a two-child order as it was', async () => {
+    const coach = await venmoCoach()
+    const dave = await makeUser('Dave Kim')
+    const junior = async (displayName: string) => (await as(dave)('family.addJunior', { displayName, birthDate: `${new Date().getUTCFullYear() - 10}-03-03`, guardianConsent: true, level: { tier: 'green_ball' } }))!
+    const mia = await junior('Mia Kim')
+    const leo = await junior('Leo Kim')
+    const series = (title: string, priceCents: number, day: number) => makeSeries(coach, { title, audience: 'juniors', capacity: 6, priceCents, methods: ['venmo'], repeatWeekdays: null, startDate: daysFromToday(day) })
+    const development = await series('Junior Development (10–14)', 3500, 5)
+    const owned = await series('Mia’s Clinic', 3000, 6)
+    const camp = await series('Camp Day', 2500, 7)
+    await as(dave)('bookings.create', { sessionId: development.sessionIds[0], playerIds: [leo.id], method: 'venmo' })
+    await as(dave)('bookings.create', { sessionId: owned.sessionIds[0], playerIds: [mia.id], method: 'venmo' })
+    await as(dave)('bookings.create', { sessionId: camp.sessionIds[0], playerIds: [mia.id, leo.id], method: 'venmo' })
+    const texts = (await payCards(dave)).map((c) => c.text)
+    expect(texts).toContain('I need to pay $35 for Leo’s Junior Development (10–14).')
+    expect(texts).toContain('I need to pay $30 for Mia’s Clinic.')
+    expect(texts.filter((t) => t.includes('Camp Day'))).toEqual([expect.stringMatching(/^I need to pay \$50 for Camp Day \((Mia and Leo|Leo and Mia)\)\.$/)])
+    expect(texts.some((t) => /Mia’s Mia’s|Leo’s Leo’s/.test(t))).toBe(false)
   })
 
   it('the Calendar tab badge is exactly the number of To do cards: the spec’s payment plus an invite is 2', async () => {

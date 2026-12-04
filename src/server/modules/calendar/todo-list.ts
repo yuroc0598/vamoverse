@@ -50,6 +50,13 @@ function seriesInviteText(series: { startsAt: Date; timezone: string; kind: Offe
     .replace('{days}', daysText(weekdays, true)).replace('{date}', formatDateTime(series[0].startsAt, timezone, { weekday: undefined, hour: undefined, minute: undefined }))
 }
 
+function payWhat(item: { title: string; whose: string; soloKid: string | null }): string {
+  if (!item.soloKid) return item.whose ? `${item.title} (${item.whose})` : item.title
+  const kid = first(item.soloKid)
+  const owns = new RegExp(`^${kid.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[’']s\\s`, 'i')
+  return owns.test(item.title) ? item.title : `${T.kids.replace('{kid}', kid)} ${item.title}`
+}
+
 async function coachPhotos(db: Db, bookingIds: string[], registrationIds: string[]): Promise<Map<string, string | null>> {
   if (!bookingIds.length && !registrationIds.length) return new Map()
   const rows = await db.query<{ id: string; photo: string | null }>(
@@ -109,7 +116,7 @@ async function playerCards(db: Db, actor: Actor): Promise<TodoCard[]> {
   const photos = await coachPhotos(db, owed.flatMap((i) => (i.bookingId ? [i.bookingId] : [])), owed.flatMap((i) => (i.registrationId ? [i.registrationId] : [])))
   for (const item of owed) {
     const cash = item.method === 'cash'
-    const head = (item.feeKind ? T.payFee.replace('{fee}', item.feeKind === 'no_show' ? T.noShowFee : T.lateFee) : T.pay).replace('{amount}', item.amountText).replace('{title}', item.title).replace(' ({name})', item.whose ? ` (${item.whose})` : '')
+    const head = (item.feeKind ? T.payFee.replace('{fee}', item.feeKind === 'no_show' ? T.noShowFee : T.lateFee) : T.pay).replace('{amount}', item.amountText).replace('{what}', payWhat(item))
     cards.push({ id: `pay:${item.bookingId ?? item.registrationId}`, kind: 'pay', badge: true, path: item.link,
       text: head, person: person(item.coachName, photos.get(item.bookingId ?? item.registrationId ?? '')),
       detail: [item.cardFailed ? T.cardFailed : null, item.note].filter(Boolean).join(' · ') || null,
