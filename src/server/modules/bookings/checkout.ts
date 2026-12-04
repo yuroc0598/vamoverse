@@ -13,18 +13,25 @@ import { bookingPath } from './links'
 import { returnUrl } from '../../return-url'
 import { getOwed } from './owed'
 import { sentClaimOf } from '../payments/direct'
+import { isPerLesson } from './payment-scope'
+import { repeatCardBookings, repeatCardCheckout } from './repeat-card'
 
 const MIN_CHECKOUT_MS = 31 * 60_000
 const MAX_CHECKOUT_MS = 23 * 3_600_000
 
 export async function bookingCheckoutUrl(db: Db, bookingId: string): Promise<string> {
-  const booking: Booking = await requireBooking(db, bookingId)
+  let booking: Booking = await requireBooking(db, bookingId)
   if (!['held', 'offered', 'invited'].includes(booking.status) || booking.paymentStatus !== 'due') {
     throw fail.conflict(booking.status === 'confirmed' ? 'This booking is already confirmed.' : 'This booking can no longer be paid.')
   }
-  const session = await requireSession(db, booking.sessionId)
+  let session = await requireSession(db, booking.sessionId)
   assertNotStarted(session)
-  let pending = await maybeOne<{ id: string }>(db, `SELECT id FROM payments WHERE booking_id = $1 AND status = 'pending' AND mode = 'checkout' ORDER BY created_at DESC LIMIT 1`, [booking.id])
+  const repeat = isPerLesson(session) && booking.status === 'held' && booking.cardTiming === 'day_before' ? await repeatCardCheckout(db, booking.id) : null
+  if (repeat && repeat.bookingId !== booking.id) {
+    booking = await requireBooking(db, repeat.bookingId)
+    session = await requireSession(db, booking.sessionId)
+  }
+  let pending = repeat ?? await maybeOne<{ id: string }>(db, `SELECT id FROM payments WHERE booking_id = $1 AND status = 'pending' AND mode = 'checkout' ORDER BY created_at DESC LIMIT 1`, [booking.id])
   if (!pending) {
     const now = collectionOf(booking) === 'card_now'
     const id = await tx((t) => createCheckoutPayment(t, {
@@ -38,7 +45,7 @@ export async function bookingCheckoutUrl(db: Db, bookingId: string): Promise<str
   const expiresAt = new Date(Math.min(Date.now() + MAX_CHECKOUT_MS, Math.max(Date.now() + MIN_CHECKOUT_MS, deadline)))
   const setup = collectionOf(booking) !== 'card_now'
   return openCheckout(db, pending.id, {
-    description: setup ? await cardSetupText(db, booking, session) : `${session.title} · ${formatDateTime(session.startsAt, session.timezone)}`,
+    description: setup ? await cardSetupText(db, booking, session, Boolean(repeat)) : `${session.title} · ${formatDateTime(session.startsAt, session.timezone)}`,
     successUrl: setup ? returnUrl(`${bookingPath(booking.id)}&saved=1`, 'card_saved') : returnUrl(`${bookingPath(booking.id)}&paid=1`, 'paid'),
     cancelUrl: returnUrl(`/s/${session.id}`, 'cancelled'),
     expiresAt,
@@ -80,15 +87,25 @@ export async function balanceCheckoutUrl(db: Db, bookingId: string): Promise<str
   })
 }
 
-export async function cardSetupText(db: Db, booking: Booking, session: Awaited<ReturnType<typeof requireSession>>): Promise<string> {
+export async function cardSetupText(db: Db, booking: Booking, session: Awaited<ReturnType<typeof requireSession>>, repeat = false): Promise<string> {
   const amount = cardWithFee(booking.priceCents, booking.feeShareCents ?? processingFeeCents(booking.priceCents))
   if (booking.cardTiming !== 'day_before') return INVITE_COPY.saveCardAfter.replace('{amount}', amount)
-  const dates = await db.query<{ startsAt: Date }>(
+  const windowMs = session.cancelWindowHours * 3_600_000
+  const chargeOn = (at: Date) => new Date(Math.max(Date.now(), new Date(at).getTime() - windowMs))
+  const repeatRows = repeat ? (await repeatCardBookings(db, booking.id)).filter((b) => b.status === 'held' && new Date(b.startsAt).getTime() > Date.now()) : null
+  const isDueNow = (at: Date) => new Date(at).getTime() - windowMs <= Date.now()
+  if (repeatRows?.some((b) => b.priceCents !== booking.priceCents || isDueNow(b.startsAt))) {
+    const charges = repeatRows.map((b) => {
+      const when = isDueNow(b.startsAt) ? 'after saving your card' : `on ${formatDateTime(chargeOn(b.startsAt), session.timezone, { hour: undefined, minute: undefined })}`
+      return `${cardWithFee(b.priceCents, processingFeeCents(b.priceCents))} ${when}`
+    })
+    return `Save your card. Each lesson is charged separately: ${charges.join('; ')}.`
+  }
+  const dates = repeatRows ?? await db.query<{ startsAt: Date }>(
     `SELECT s.starts_at AS "startsAt" FROM bookings b JOIN sessions s ON s.id = b.session_id
      WHERE b.offering_id = $1 AND b.player_id IS NOT DISTINCT FROM $2 AND b.status IN ('invited','confirmed') AND s.status = 'scheduled' AND s.starts_at > now() ORDER BY s.starts_at`,
     [booking.offeringId, booking.playerId])
-  const windowMs = session.cancelWindowHours * 3_600_000
-  const charges = (dates.length ? dates.map((d) => d.startsAt) : [session.startsAt]).map((at) => new Date(Math.max(Date.now(), new Date(at).getTime() - windowMs)))
+  const charges = (dates.length ? dates.map((d) => d.startsAt) : [session.startsAt]).map(chargeOn)
   if (charges.length === 1) return INVITE_COPY.saveCardOne.replace('{amount}', amount).replace('{date}', formatDateTime(charges[0], session.timezone, { hour: undefined, minute: undefined }))
   return INVITE_COPY.saveCardText.replace('{amount}', amount).replace('{window}', windowText(session.cancelWindowHours)).replace('{dates}', datesList(charges, session.timezone))
 }
