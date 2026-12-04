@@ -73,6 +73,8 @@ struct CalendarMountedWiringTests {
         let addEditRemove = submit.contains(".availabilityAdd") && submit.contains(".availabilityEdit") && submit.contains(".availabilityRemove")
         let singleSend = submit.components(separatedBy: "session.api.run(.availability").count - 1 == 3
         let refusedRereads = submit.contains("case .refused:\n            await fetch(scope, role: role)")
+        let failedRereadsToo = submit.contains("case .failed(let error):\n            session.handle(error)\n            await fetch(scope, role: role)")
+        let everyOutcomeThatMayHaveCommittedRereads = submit.components(separatedBy: "await fetch(scope, role: role)").count - 1 == 3
         let noRetry = !submit.contains("await submit()") && !submit.contains("while ")
         let noRetargetOnRefusal = !submit.contains("reselect(")
         let reselectOnlyFromAnExplicitAvailableTap = screen.components(separatedBy: "reselect(targeting:").count - 1 == 1
@@ -81,6 +83,8 @@ struct CalendarMountedWiringTests {
         #expect(addEditRemove)
         #expect(singleSend)
         #expect(refusedRereads)
+        #expect(failedRereadsToo)
+        #expect(everyOutcomeThatMayHaveCommittedRereads)
         #expect(noRetry)
         #expect(noRetargetOnRefusal)
         #expect(reselectOnlyFromAnExplicitAvailableTap)

@@ -658,6 +658,7 @@ struct CalendarDayGridScreen: View {
             await fetch(scope, role: role)
         case .failed(let error):
             session.handle(error)
+            await fetch(scope, role: role)
         case .dropped:
             break
         }
