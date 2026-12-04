@@ -33,7 +33,7 @@ enum CalendarTestData {
 
     static func days(_ date: String, items: [CalendarItem], blocks: [CalendarBlock]?, timezone: String = zoneId, includeDay: Bool = true) throws -> CalendarDays {
         func object(_ item: CalendarItem) -> [String: Any] {
-            ["id": item.id, "kind": item.kind, "kindLabel": item.kindLabel, "title": item.title, "startsAt": iso(item.startsAt), "endsAt": iso(item.endsAt), 
+            ["id": item.id, "kind": item.kind, "kindLabel": item.kindLabel, "title": item.title, "startsAt": iso(item.startsAt), "endsAt": iso(item.endsAt),
              "timeText": item.timeText, "alerts": item.alerts, "open": item.open, "cancelled": item.cancelled, "link": [String: String]()]
         }
         var day: [String: Any] = ["date": date, "title": "Day", "isToday": false, "canAdd": false, "addStart": NSNull(), "emptyText": "Free", "items": items.map(object)]
