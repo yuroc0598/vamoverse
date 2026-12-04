@@ -28,6 +28,8 @@ private struct FamilyHub: View {
     let reload: @MainActor () async -> Void
     @State private var pane = Pane.index
     @State private var landed = false
+    @State private var addOpener = false
+    @Environment(\.dismiss) private var dismiss
 
     private enum Pane: Equatable {
         case index
@@ -55,7 +57,7 @@ private struct FamilyHub: View {
             .toolbar {
                 if shown != .index {
                     ToolbarItem(placement: .topBarLeading) {
-                        Button { pane = .index } label: { Label("Family", systemImage: "chevron.left") }
+                        Button { goBack() } label: { Label("Family", systemImage: "chevron.left") }
                             .accessibilityIdentifier("family.back")
                     }
                 }
@@ -63,7 +65,7 @@ private struct FamilyHub: View {
             .task {
                 guard !landed else { return }
                 landed = true
-                if kid == FamilyAnchor.add { pane = .add } else if let kid, juniors.contains(where: { $0.id == kid }) { pane = .child(kid) } else if startsOnAdd { pane = .add }
+                if kid == FamilyAnchor.add { pane = .add; addOpener = true } else if let kid, juniors.contains(where: { $0.id == kid }) { pane = .child(kid) } else if startsOnAdd { pane = .add }
             }
     }
 
@@ -90,7 +92,7 @@ private struct FamilyHub: View {
         case .add:
             Form {
                 if welcome { welcomeNote }
-                AddJuniorSection(reload: reload, added: { pane = .index })
+                AddJuniorSection(reload: reload, added: { addOpener = false; pane = .index })
             }
             .refreshable { await reload() }
         case .child(let id):
@@ -98,6 +100,15 @@ private struct FamilyHub: View {
                 Form { JuniorSection(junior: junior, reload: reload, removed: { pane = .index }) }
                     .refreshable { await reload() }
             }
+        }
+    }
+
+    private func goBack() {
+        if shown == .add && addOpener {
+            addOpener = false
+            dismiss()
+        } else {
+            pane = .index
         }
     }
 

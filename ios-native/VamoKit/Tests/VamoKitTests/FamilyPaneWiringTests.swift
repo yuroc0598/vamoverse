@@ -18,8 +18,8 @@ struct FamilyPaneWiringTests {
     @Test(.enabled(if: FamilyPaneWiringTests.appSources != nil)) func theFamilyScreenIsAnIndexThatOpensOneOwnedChildOrTheAddFormAndBacksOutLocally() {
         let family = Self.source("FamilyScreen.swift")
         for token in ["private enum Pane: Equatable {", "case child(String)", "Button { pane = .child(junior.id) } label: { kidRow(junior) }", ".accessibilityIdentifier(\"family.kid\")", ".accessibilityIdentifier(\"family.add\")",
-                      ".navigationBarBackButtonHidden(shown != .index)", "Button { pane = .index } label: { Label(\"Family\", systemImage: \"chevron.left\") }", ".accessibilityIdentifier(\"family.back\")",
-                      "AddJuniorSection(reload: reload, added: { pane = .index })", "JuniorSection(junior: junior, reload: reload, removed: { pane = .index })"] {
+                      ".navigationBarBackButtonHidden(shown != .index)", "Button { goBack() } label: { Label(\"Family\", systemImage: \"chevron.left\") }", ".accessibilityIdentifier(\"family.back\")",
+                      "AddJuniorSection(reload: reload, added: { addOpener = false; pane = .index })", "JuniorSection(junior: junior, reload: reload, removed: { pane = .index })"] {
             #expect(family.contains(token), "\(token)")
         }
         #expect(!family.contains("NavigationLink"), "no pushed child route, so no child identifier travels in a link")
@@ -38,10 +38,19 @@ struct FamilyPaneWiringTests {
 
     @Test(.enabled(if: FamilyPaneWiringTests.appSources != nil)) func theEstablishedAddAnchorOpensTheAddFormEvenWithNoChildren() {
         let family = Self.source("FamilyScreen.swift")
-        #expect(family.contains("static let add = \"add\"") && family.contains("if kid == FamilyAnchor.add { pane = .add }"))
+        #expect(family.contains("static let add = \"add\"") && family.contains("if kid == FamilyAnchor.add { pane = .add; addOpener = true }"))
         #expect(AppLink.parse("/settings/family#add") == .family(welcome: false, kid: "add"))
         #expect(AppLink.parse("/settings/family#ply_1") == .family(welcome: false, kid: "ply_1"))
         #expect(AppLink.parse("/settings/family") == .family(welcome: false))
+    }
+
+    @Test(.enabled(if: FamilyPaneWiringTests.appSources != nil)) func anAddFormLandedOnFromAnOpenerGoesBackToTheOpenerAndOrdinaryBackStaysLocal() {
+        let family = Self.source("FamilyScreen.swift")
+        for token in ["@State private var addOpener = false", "if kid == FamilyAnchor.add { pane = .add; addOpener = true }", "if shown == .add && addOpener {", "dismiss()", "pane = .index"] {
+            #expect(family.contains(token), "\(token)")
+        }
+        #expect(family.contains("startsOnAdd: welcome || navigator.resume?.backAfterAddingChild == true"), "resume and welcome keep landing on Add with a local Back")
+        #expect(!family.contains("addOpener = true } else if startsOnAdd"), "only the explicit add anchor counts as an opener")
     }
 
     @Test(.enabled(if: FamilyPaneWiringTests.appSources != nil)) func theAddChildResumeStillOpensTheFormAndReturnsToTheCaller() {
