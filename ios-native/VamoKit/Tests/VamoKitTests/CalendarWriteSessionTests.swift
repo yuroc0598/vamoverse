@@ -237,4 +237,25 @@ struct CalendarWriteSessionTests {
         guard case .useList(let reason) = model.renderDay(date) else { Issue.record("an unknown day must fall back to the list"); return }
         #expect(reason == .availabilityUnknown(.rulesOverlap))
     }
+
+    @Test func aFormKeptAfterAScopeOrSignInChangeCanNeverSubmitBecauseBeginRefusesAndTheModelHasBeenReset() throws {
+        var model = try model()
+        var form = makeForm()
+        var session = CalendarWriteSession()
+        let newerSignIn = CalendarScope(userId: "usr_alex", signInGeneration: 4, providerKey: "prov_1", date: date, view: .day)
+        let signedOut = CalendarScope(userId: nil, signInGeneration: 3, providerKey: "prov_1", date: date, view: .day)
+        let otherProvider = CalendarScope(userId: "usr_alex", signInGeneration: 3, providerKey: "prov_2", date: date, view: .day)
+        let otherUser = CalendarScope(userId: "usr_sam", signInGeneration: 3, providerKey: "prov_1", date: date, view: .day)
+        let nextDay = CalendarScope(userId: "usr_alex", signInGeneration: 3, providerKey: "prov_1", date: "2026-12-08", view: .day)
+        for changed in [newerSignIn, signedOut, otherProvider, otherUser, nextDay] {
+            let refused = session.begin(form: &form, model: model, scope: changed)
+            #expect(refused == nil && form.phase == .editing && session.inFlight == nil, "\(changed)")
+        }
+        model.scopeChanged(current: newerSignIn)
+        #expect(model.revision == nil && model.scope == nil)
+        let afterReset = session.begin(form: &form, model: model, scope: scope)
+        #expect(afterReset == nil && form.phase == .editing && form.targeting.scope == scope)
+        let started = session.begin(form: &form, model: try self.model(), scope: scope)
+        #expect(started != nil)
+    }
 }
