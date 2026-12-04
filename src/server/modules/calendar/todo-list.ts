@@ -1,4 +1,4 @@
-import { type OfferingKind, TODO_COPY, TODO_LIST_COPY as T } from '@/lib/format'
+import { KIND_LABELS, type OfferingKind, TODO_COPY, TODO_LIST_COPY as T } from '@/lib/format'
 import { formatDateTime, formatTime, zonedParts } from '@/lib/time'
 import type { Db } from '../../db'
 import type { Actor } from '../users/accounts'
@@ -50,11 +50,19 @@ function seriesInviteText(series: { startsAt: Date; timezone: string; kind: Offe
     .replace('{days}', daysText(weekdays, true)).replace('{date}', formatDateTime(series[0].startsAt, timezone, { weekday: undefined, hour: undefined, minute: undefined }))
 }
 
-function payWhat(item: { title: string; whose: string }, soloKid: string | undefined): string {
-  if (!soloKid) return item.whose ? `${item.title} (${item.whose})` : item.title
+function payWhat(item: { title: string; whose: string }, soloKid: string | undefined, generic: boolean): string {
+  const title = generic ? `${item.title.charAt(0).toLowerCase()}${item.title.slice(1)}` : item.title
+  if (!soloKid) return item.whose ? `${title} (${item.whose})` : title
   const kid = first(soloKid)
   const owns = new RegExp(`^${kid.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[’']s\\s`, 'i')
-  return owns.test(item.title) ? item.title : `${T.kids.replace('{kid}', kid)} ${item.title}`
+  return owns.test(title) ? title : `${T.kids.replace('{kid}', kid)} ${title}`
+}
+
+async function genericTitles(db: Db, bookingIds: string[]): Promise<Set<string>> {
+  if (!bookingIds.length) return new Set()
+  const rows = await db.query<{ id: string; kind: OfferingKind; title: string }>(
+    `SELECT b.id, o.kind, o.title FROM bookings b JOIN offerings o ON o.id = b.offering_id WHERE b.id = ANY($1::text[])`, [bookingIds])
+  return new Set(rows.filter((r) => r.title === KIND_LABELS[r.kind]).map((r) => r.id))
 }
 
 async function coachPhotos(db: Db, bookingIds: string[], registrationIds: string[]): Promise<Map<string, string | null>> {
@@ -114,10 +122,11 @@ async function playerCards(db: Db, actor: Actor): Promise<TodoCard[]> {
   }
   const { toPay, solo } = await toPayRead(db, actor.userId)
   const owed = (toPay?.items ?? []).filter((item) => !item.waiting && !item.atCourt)
+  const generic = await genericTitles(db, owed.flatMap((i) => (i.bookingId ? [i.bookingId] : [])))
   const photos = await coachPhotos(db, owed.flatMap((i) => (i.bookingId ? [i.bookingId] : [])), owed.flatMap((i) => (i.registrationId ? [i.registrationId] : [])))
   for (const item of owed) {
     const cash = item.method === 'cash'
-    const head = (item.feeKind ? T.payFee.replace('{fee}', item.feeKind === 'no_show' ? T.noShowFee : T.lateFee) : T.pay).replace('{amount}', item.amountText).replace('{what}', payWhat(item, solo.get(item.bookingId ?? item.registrationId ?? '')))
+    const head = (item.feeKind ? T.payFee.replace('{fee}', item.feeKind === 'no_show' ? T.noShowFee : T.lateFee) : T.pay).replace('{amount}', item.amountText).replace('{what}', payWhat(item, solo.get(item.bookingId ?? item.registrationId ?? ''), generic.has(item.bookingId ?? '')))
     cards.push({ id: `pay:${item.bookingId ?? item.registrationId}`, kind: 'pay', badge: true, path: item.link,
       text: head, person: person(item.coachName, photos.get(item.bookingId ?? item.registrationId ?? '')),
       detail: [item.cardFailed ? T.cardFailed : null, item.note].filter(Boolean).join(' · ') || null,

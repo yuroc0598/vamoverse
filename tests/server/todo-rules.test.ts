@@ -117,6 +117,28 @@ describe('To do holds only what the person must act on now', () => {
     expect(wire).not.toMatch(/soloKid|managed|playerId|playerIds|kidName|allManaged/)
   })
 
+  it('writes the generic lesson type in sentence case and leaves authored titles exactly as they are', async () => {
+    const coach = await venmoCoach()
+    const dave = await makeUser('Dave Kim')
+    const mia = (await as(dave)('family.addJunior', { displayName: 'Mia Kim', birthDate: `${new Date().getUTCFullYear() - 10}-03-03`, guardianConsent: true, level: { tier: 'green_ball' } }))!
+    const series = (title: string, kind: 'private' | 'group', priceCents: number, day: number) => makeSeries(coach, { kind, title, audience: 'all', capacity: kind === 'private' ? 1 : 4, priceCents, methods: ['venmo'], repeatWeekdays: null, startDate: daysFromToday(day) })
+    const generic = await series('Private lesson', 'private', 9000, 5)
+    const authored = await series('Private Lesson Pro', 'private', 8000, 6)
+    const named = await series('Junior Development (10–14)', 'group', 3500, 7)
+    const mine = await series('Private lesson', 'private', 7000, 8)
+    await as(dave)('bookings.create', { sessionId: generic.sessionIds[0], playerIds: [mia.id], method: 'venmo' })
+    await as(dave)('bookings.create', { sessionId: authored.sessionIds[0], playerIds: [mia.id], method: 'venmo' })
+    await as(dave)('bookings.create', { sessionId: named.sessionIds[0], playerIds: [mia.id], method: 'venmo' })
+    await as(dave)('bookings.create', { sessionId: mine.sessionIds[0], method: 'venmo' })
+    const texts = (await payCards(dave)).map((c) => c.text).sort()
+    expect(texts).toEqual([
+      'I need to pay $35 for Mia’s Junior Development (10–14).',
+      'I need to pay $70 for private lesson.',
+      'I need to pay $80 for Mia’s Private Lesson Pro.',
+      'I need to pay $90 for Mia’s private lesson.',
+    ].sort())
+  })
+
   it('the Calendar tab badge is exactly the number of To do cards: the spec’s payment plus an invite is 2', async () => {
     const coach = await venmoCoach()
     const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Cardio Tennis', capacity: 4, priceCents: 2500, methods: ['venmo'], repeatWeekdays: null, startDate: daysFromToday(4) })
