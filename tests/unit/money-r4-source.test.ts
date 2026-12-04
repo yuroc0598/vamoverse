@@ -31,7 +31,7 @@ describe('Money iOS selector source contract', () => {
 })
 
 describe('Money action emphasis is Money-only and matches Web', () => {
-  const swiftKeys = /let prominent = \[([^\]]+)\]\.contains\(action\.key\)/.exec(rowView)?.[1]
+  const swiftKeys = /let emphasis: RowAction\.Emphasis = \[([^\]]+)\]\.contains\(action\.key\) \? \.primary : \.secondary/.exec(rowView)?.[1]
     .split(',').map((key) => key.trim().replace(/"/g, '')) ?? []
 
   it('iOS and Web call the same four action keys primary and nothing else', () => {
@@ -45,9 +45,37 @@ describe('Money action emphasis is Money-only and matches Web', () => {
   })
 
   it('the shared row action defaults to quiet and only the Money row opts in', () => {
-    expect(components).toContain('var prominent = false')
-    expect(components).toContain('if action.prominent {')
-    const users = ['MoneyLedgerRowView.swift', 'HowIGetPaidScreen.swift', 'CalendarTodoHost.swift', 'TodoSection.swift', 'InboxScreens.swift', 'PaymentViews.swift'].filter((file) => swift(file).includes('prominent:'))
+    expect(components).toContain('var emphasis = Emphasis.standard')
+    expect(components).toContain('case .primary: barButton(action).buttonStyle(.borderedProminent).tint(.primary)')
+    expect(components).toContain('case .secondary: barButton(action).buttonStyle(AccentOutlineButtonStyle())')
+    const users = ['MoneyLedgerRowView.swift', 'HowIGetPaidScreen.swift', 'CalendarTodoHost.swift', 'TodoSection.swift', 'InboxScreens.swift', 'PaymentViews.swift'].filter((file) => swift(file).includes('emphasis:'))
     expect(users).toEqual(['MoneyLedgerRowView.swift'])
+  })
+})
+
+describe('Money iOS row and footer source contract', () => {
+  const model = readFileSync('ios-native/VamoKit/Sources/VamoKit/MoneyLedger.swift', 'utf8')
+
+  it('reads the activity and the counterparty photo from the server row, never from a name', () => {
+    expect(model).toContain('public let what: String?')
+    expect(model).toContain('public let photoUrl: String?')
+    expect(rowView).toContain('Avatar(name: row.person, photoUrl: row.photoUrl, size: 28)')
+    expect(rowView).toContain('row.what.flatMap { $0.isEmpty ? nil : $0 } ?? row.title')
+    expect(rowView).not.toContain('photoUrl: nil')
+    expect(rowView).not.toMatch(/components\(separatedBy: " · "\)/)
+  })
+
+  it('keeps line one on a single line and the whole label available to VoiceOver', () => {
+    expect(rowView).toContain('Text(heading).font(.subheadline.weight(.semibold)).foregroundStyle(.primary).lineLimit(1)')
+    expect(rowView).toContain('.accessibilityElement(children: .combine)')
+  })
+
+  it('no longer shows Last 30 days or Receipts in the Money footer, while the report and receipts screens remain', () => {
+    expect(screen).not.toContain('Receipts')
+    expect(screen).not.toContain('last30Days')
+    expect(screen).not.toContain('AppLink.payments')
+    const money = readFileSync('ios-native/Vamoverse/MoneyScreen.swift', 'utf8')
+    expect(money).toContain('struct YouGetPaidList')
+    expect(money).toContain('YouPayList()')
   })
 })

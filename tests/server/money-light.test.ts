@@ -45,7 +45,9 @@ describe('Money: r4 compact header and flat provider entry', () => {
     expect(html).not.toContain('How I get paid')
     expect(html).toContain('>Completed<')
     expect(html).toContain('>Pending<')
-    expect(html).toContain('href="/settings/payments"')
+    expect(html).not.toContain('href="/settings/payments"')
+    expect(html).not.toContain('Last 30 days')
+    expect(html).not.toContain('>Receipts<')
   })
 
   it('the provider entry is a flat 55px row with a hairline, linking to the existing How I get paid page', async () => {

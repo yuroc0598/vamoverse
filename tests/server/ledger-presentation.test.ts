@@ -1,0 +1,162 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import { db } from '@/server/db'
+import { daysFromToday } from '@/lib/time'
+import { resetDb } from '../helpers/db'
+import { connectPayouts, makeProvider, makeSeries, makeUser, startSession, verifySafety } from '../helpers/factories'
+import { as } from '../helpers/run'
+import type { Actor } from '@/server/modules/users/accounts'
+
+beforeEach(resetDb)
+
+const y = new Date().getUTCFullYear()
+const ledger = (who: Actor) => as(who)('money.ledger', { timezone: 'America/Los_Angeles', before: null })
+
+async function world() {
+  const coach = await makeProvider('Alex Rivera')
+  await connectPayouts(coach)
+  await verifySafety(coach)
+  await as(coach)('payHow.update', { venmoHandle: 'alex-tennis', zelleContact: 'alex@example.com', takesCash: true })
+  const lesson = async (days = 4) => (await makeSeries(coach, {
+    title: 'Open doubles', kind: 'private', capacity: 1, audience: 'all', methods: ['venmo'], priceCents: 9000, startDate: daysFromToday(days), startTime: '09:00', repeatWeekdays: null,
+  })).sessionIds[0]
+  const avatar = (userId: string, file: string) => db.query(`UPDATE users SET avatar_url = $2 WHERE id = $1`, [userId, `/uploads/${file}.png`])
+  return { coach, lesson, avatar }
+}
+
+describe('ledger rows carry the activity name and the counterparty photo', () => {
+  it('the activity is the offering title alone, not the title with the player appended', async () => {
+    const { coach, lesson } = await world()
+    const maya = await makeUser('Maya Chen')
+    const sessionId = await lesson()
+    await as(maya)('bookings.create', { sessionId, method: 'venmo' })
+    await startSession(sessionId)
+    const [row] = (await ledger(coach)).pending
+    expect(row).toMatchObject({ side: 'receive', person: 'Maya', what: 'Open doubles' })
+    expect(row.what).not.toContain('·')
+    const [mine] = (await ledger(maya)).pending
+    expect(mine).toMatchObject({ side: 'pay', person: 'Alex', what: 'Open doubles' })
+  })
+
+  it('the payer sees the provider’s public photo, and nothing when the provider has none', async () => {
+    const { coach, lesson, avatar } = await world()
+    const maya = await makeUser('Maya Chen')
+    const sessionId = await lesson()
+    await as(maya)('bookings.create', { sessionId, method: 'venmo' })
+    await startSession(sessionId)
+    expect((await ledger(maya)).pending[0].photoUrl).toBeNull()
+    await avatar(coach.userId, 'alex')
+    expect((await ledger(maya)).pending[0].photoUrl).toBe('/uploads/alex.png')
+  })
+
+  it('the provider sees the payer’s own photo only for an active adult client', async () => {
+    const { coach, lesson, avatar } = await world()
+    const maya = await makeUser('Maya Chen')
+    const sessionId = await lesson()
+    await as(maya)('bookings.create', { sessionId, method: 'venmo' })
+    await startSession(sessionId)
+    await avatar(maya.userId, 'maya')
+    expect((await ledger(coach)).pending[0].photoUrl).toBe('/uploads/maya.png')
+    await db.query(`UPDATE clients SET status = 'archived' WHERE provider_id = $1`, [coach.providerId])
+    expect((await ledger(coach)).pending[0].photoUrl).toBeNull()
+  })
+
+  it('a parent who is not themself an active client has no photo shown for a junior’s booking, and the child’s photo is never used', async () => {
+    const { coach, lesson, avatar } = await world()
+    const dave = await makeUser('Dave Kim')
+    const noah = (await as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: `${y - 10}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!.id
+    const sessionId = await lesson()
+    await as(dave)('bookings.create', { sessionId, playerIds: [noah], method: 'venmo' })
+    await startSession(sessionId)
+    await avatar(dave.userId, 'dave')
+    await db.query(`UPDATE players SET avatar_url = '/api/photos/noah' WHERE id = $1`, [noah])
+    const [row] = (await ledger(coach)).pending
+    expect(row).toMatchObject({ side: 'receive', person: 'Dave' })
+    expect(row.photoUrl).toBeNull()
+  })
+
+  it('completed rows keep the same activity name and photos after the coach confirms', async () => {
+    const { coach, lesson, avatar } = await world()
+    const maya = await makeUser('Maya Chen')
+    const sessionId = await lesson()
+    const booked = await as(maya)('bookings.create', { sessionId, method: 'venmo' })
+    await startSession(sessionId)
+    await avatar(maya.userId, 'maya')
+    await avatar(coach.userId, 'alex')
+    await as(coach)('bookings.markPaid', { bookingId: booked.booking.id, method: 'venmo' })
+    const received = (await ledger(coach)).completed.flatMap((m) => m.rows)[0]
+    expect(received).toMatchObject({ side: 'receive', person: 'Maya', what: 'Open doubles', photoUrl: '/uploads/maya.png' })
+    const paid = (await ledger(maya)).completed.flatMap((m) => m.rows)[0]
+    expect(paid).toMatchObject({ side: 'pay', person: 'Alex', what: 'Open doubles', photoUrl: '/uploads/alex.png' })
+  })
+
+  it('fails closed for the payer’s photo when the account is deleted, unconfirmed as an adult, or blocked in either direction', async () => {
+    const { coach, lesson, avatar } = await world()
+    const maya = await makeUser('Maya Chen')
+    const sessionId = await lesson()
+    await as(maya)('bookings.create', { sessionId, method: 'venmo' })
+    await startSession(sessionId)
+    await avatar(maya.userId, 'maya')
+    const photo = async () => (await ledger(coach)).pending[0].photoUrl
+    expect(await photo()).toBe('/uploads/maya.png')
+
+    await db.query(`UPDATE users SET adult_confirmed_at = NULL WHERE id = $1`, [maya.userId])
+    expect(await photo()).toBeNull()
+    await db.query(`UPDATE users SET adult_confirmed_at = now() WHERE id = $1`, [maya.userId])
+    expect(await photo()).toBe('/uploads/maya.png')
+
+    await db.query(`UPDATE users SET deleted_at = now() WHERE id = $1`, [maya.userId])
+    expect(await photo()).toBeNull()
+    await db.query(`UPDATE users SET deleted_at = NULL WHERE id = $1`, [maya.userId])
+
+    await db.query(`INSERT INTO user_blocks (blocker_user_id, blocked_user_id) VALUES ($1, $2)`, [coach.userId, maya.userId])
+    expect(await photo()).toBeNull()
+    await db.query(`DELETE FROM user_blocks`)
+    await db.query(`INSERT INTO user_blocks (blocker_user_id, blocked_user_id) VALUES ($1, $2)`, [maya.userId, coach.userId])
+    expect(await photo()).toBeNull()
+    await db.query(`DELETE FROM user_blocks`)
+    await db.query(`INSERT INTO provider_blocks (provider_id, user_id) VALUES ($1, $2)`, [coach.providerId, maya.userId])
+    expect(await photo()).toBeNull()
+    await db.query(`DELETE FROM provider_blocks`)
+    expect(await photo()).toBe('/uploads/maya.png')
+  })
+
+  it('fails closed for the provider’s photo when the provider is deleted, unconfirmed, or blocked either way', async () => {
+    const { coach, lesson, avatar } = await world()
+    const maya = await makeUser('Maya Chen')
+    const sessionId = await lesson()
+    await as(maya)('bookings.create', { sessionId, method: 'venmo' })
+    await startSession(sessionId)
+    await avatar(coach.userId, 'alex')
+    const photo = async () => (await ledger(maya)).pending[0].photoUrl
+    expect(await photo()).toBe('/uploads/alex.png')
+    await db.query(`UPDATE users SET deleted_at = now() WHERE id = $1`, [coach.userId])
+    expect(await photo()).toBeNull()
+    await db.query(`UPDATE users SET deleted_at = NULL WHERE id = $1`, [coach.userId])
+    await db.query(`UPDATE users SET adult_confirmed_at = NULL WHERE id = $1`, [coach.userId])
+    expect(await photo()).toBeNull()
+    await db.query(`UPDATE users SET adult_confirmed_at = now() WHERE id = $1`, [coach.userId])
+    expect(await photo()).toBe('/uploads/alex.png')
+    await db.query(`INSERT INTO user_blocks (blocker_user_id, blocked_user_id) VALUES ($1, $2)`, [maya.userId, coach.userId])
+    expect(await photo()).toBeNull()
+    await db.query(`DELETE FROM user_blocks`)
+    await db.query(`INSERT INTO provider_blocks (provider_id, user_id) VALUES ($1, $2)`, [coach.providerId, maya.userId])
+    expect(await photo()).toBeNull()
+  })
+
+  it('a parent who is also directly an active client of this coach shows their own photo, never the child’s', async () => {
+    const { coach, lesson, avatar } = await world()
+    const dave = await makeUser('Dave Kim')
+    await as(dave)('bookings.create', { sessionId: await lesson(), method: 'venmo' })
+    const noah = (await as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: `${y - 10}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!.id
+    const kidSession = await lesson(6)
+    await as(dave)('bookings.create', { sessionId: kidSession, playerIds: [noah], method: 'venmo' })
+    await startSession(kidSession)
+    await avatar(dave.userId, 'dave')
+    await db.query(`UPDATE players SET avatar_url = '/api/photos/noah' WHERE id = $1`, [noah])
+    const rows = (await ledger(coach)).pending.filter((r) => r.person === 'Dave')
+    expect(rows.length).toBeGreaterThan(0)
+    for (const row of rows) expect(row.photoUrl).toBe('/uploads/dave.png')
+    expect(JSON.stringify(rows)).not.toContain('noah.png')
+    expect(JSON.stringify(rows)).not.toContain('/api/photos/noah')
+  })
+})

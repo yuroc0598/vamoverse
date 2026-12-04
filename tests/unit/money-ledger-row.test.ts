@@ -6,7 +6,7 @@ import { ledgerActionIsPrimary, ledgerActionRequest, type MoneyRowData } from '@
 
 const row: MoneyRowData = {
   id: 'booking:1', kind: 'booking', ref: '1', side: 'pay', amountCents: -3575, amountText: '−$35.75',
-  person: 'Alex', title: 'Leo’s private lesson', whenText: 'Dec 5', at: '2026-12-05T22:00:00Z',
+  person: 'Alex', what: 'Open doubles', photoUrl: null, title: 'Open doubles · Leo', whenText: 'Dec 5', at: '2026-12-05T22:00:00Z',
   state: 'sent', label: 'I paid $35.75 · waiting for Alex', method: 'venmo', remindedText: null, actions: [], destination: null,
 }
 
@@ -72,7 +72,9 @@ describe('Money ledger row', () => {
     expect(ledgerActionIsPrimary(action('gotIt', 'unknown.command'))).toBe(false)
     const both = render({ side: 'receive', amountText: '+$60', actions: [action('gotIt', 'orders.markPaid'), action('remind', 'money.remind')] }, true)
     expect(both.indexOf('Got it')).toBeGreaterThan(-1)
-    expect(both).toContain('bg-clay-500')
+    expect(both).toMatch(/border-gray-900 bg-gray-900 text-white[^>]*>Got it/)
+    expect(both).toMatch(/border-clay-500 bg-white text-clay-500[^>]*>Remind/)
+    expect(both).not.toContain('bg-clay-500 text-white')
     expect(both.match(/min-h-11/g)?.length).toBeGreaterThanOrEqual(2)
   })
 })
