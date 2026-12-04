@@ -50,8 +50,21 @@ describe('Native Settings source contract', () => {
     expect(row).toContain('.disabled(choice.isSaving)')
   })
 
-  it('still lists Add child in Settings, since a no-child adult has no other Family entry', () => {
+  it('leaves Add child out of the Settings list, keeping Start coaching and every other server row', () => {
     const body = me.slice(me.indexOf('private struct SettingsContent'), me.indexOf('private struct SettingsLink'))
-    expect(body).toContain('ForEach(settings.top) { row in MeRow(row: row) }')
+    expect(body).toContain('private var topRows: [MePage.Row] { settings.top.filter { $0.key != "addChild" } }')
+    expect(body).toContain('if !topRows.isEmpty {')
+    expect(body).toContain('ForEach(topRows) { row in MeRow(row: row) }')
+    expect(body).not.toContain('ForEach(settings.top)')
+  })
+
+  it('offers Add a child in Settings → Profile only when the family has no junior, through the same Family Add destination', () => {
+    const settings = readFileSync('ios-native/Vamoverse/SettingsScreens.swift', 'utf8')
+    const account = settings.slice(settings.indexOf('struct AccountScreen'), settings.indexOf('private struct SignInDetailsSection'))
+    expect(account).toContain('hasChildren: family.contains { $0.isJunior }')
+    expect(account).toContain('if !data.hasChildren {')
+    expect(account).toContain('NavigationLink(value: AppLink.parse("/settings/family#add")) { HubLabel(title: "Add a child", symbol: "person.badge.plus") }')
+    expect(account).toContain('.accessibilityIdentifier("profile.addChild")')
+    expect(account).not.toMatch(/AppLink\.family\([^)]*kid:/)
   })
 })

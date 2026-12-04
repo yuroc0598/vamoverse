@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { meGroupRows, settingsLayout, settingsOptional, type FindLevel, type SettingsOptional } from '@/lib/settings-layout'
+import { canAddFirstChild, FIRST_CHILD_HREF, meGroupRows, settingsLayout, settingsOptional, type FindLevel, type SettingsOptional } from '@/lib/settings-layout'
 
 const labels = {
   account: 'Account', profile: 'Profile', password: 'Password & security', general: 'General', notifications: 'Notifications', calendarSync: 'Calendar sync',
@@ -23,12 +23,20 @@ describe('settings landing', () => {
     expect(hrefs(layout)).toEqual(['/settings/profile', '/settings/account#password', '/settings/account#notifications', '/settings/calendar', '/help', '/settings/legal', '/settings/account#delete'])
   })
 
-  it('keeps the first-child entry for a household with no children and Start coaching only for non-providers', () => {
+  it('keeps the first-child entry out of the Settings list, and Start coaching only for non-providers', () => {
     const layout = settingsLayout(opt({ addChild: true, startCoaching: true }), labels)
-    expect(keys(layout.sections[0].items)).toEqual(['profile', 'password', 'addChild'])
+    expect(keys(layout.sections[0].items)).toEqual(['profile', 'password'])
     expect(keys(layout.sections[1].items)).toEqual(['start', 'notifications', 'findMe', 'calendarSync'])
-    expect(hrefs(layout)).toContain('/settings/family#add')
+    expect(hrefs(layout)).not.toContain(FIRST_CHILD_HREF)
     expect(hrefs(layout)).toContain('/settings/business?welcome=1')
+  })
+
+  it('offers the first-child entry inside Profile only when me.get still lists it, and never when the read fails', async () => {
+    const groups = (rows: string[]) => async () => ({ groups: [{ key: 'settings', rows: rows.map(row) }] })
+    expect(FIRST_CHILD_HREF).toBe('/settings/family#add')
+    expect(await canAddFirstChild(groups(['addChild', 'notifications']))).toBe(true)
+    expect(await canAddFirstChild(groups(['notifications']))).toBe(false)
+    expect(await canAddFirstChild(boom('me.get'))).toBe(false)
   })
 
   it('ends with Sign out and then Delete account, last', () => {
@@ -66,7 +74,7 @@ describe('settings when an optional read fails', () => {
     const optional = await settingsOptional({ me: meRead(['addChild', 'notifications'], ['start']), account: boom('account.get') })
     expect(optional).toEqual({ addChild: true, startCoaching: true, findVisibility: null })
     const layout = settingsLayout(optional, labels)
-    expect(keys(layout.sections[0].items)).toEqual(['profile', 'password', 'addChild'])
+    expect(keys(layout.sections[0].items)).toEqual(['profile', 'password'])
     expect(keys(layout.sections[1].items)).toEqual(['start', 'notifications', 'calendarSync'])
     expect(keys(layout.bottom)).toEqual(['signOut', 'delete'])
   })

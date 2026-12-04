@@ -8,14 +8,22 @@ struct AccountScreen: View {
     struct Data: Sendable {
         let details: AccountDetails
         let me: Player?
+        let hasChildren: Bool
     }
 
     var body: some View {
         Loaded(load: { () async throws(APIError) in
-            Data(details: try await session.api.run(.accountGet), me: try await session.api.run(.familyList).first { $0.id == account.playerId })
+            let family = try await session.api.run(.familyList)
+            return Data(details: try await session.api.run(.accountGet), me: family.first { $0.id == account.playerId }, hasChildren: family.contains { $0.isJunior })
         }, reloadsOnDataChange: false) { data, reload in
             Form {
                 AccountSection(account: account, details: data.details, reload: reload)
+                if !data.hasChildren {
+                    Section {
+                        NavigationLink(value: AppLink.parse("/settings/family#add")) { HubLabel(title: "Add a child", symbol: "person.badge.plus") }
+                            .accessibilityIdentifier("profile.addChild")
+                    }
+                }
                 SignInDetailsSection(details: data.details, reload: reload)
                 if let me = data.me {
                     Section {

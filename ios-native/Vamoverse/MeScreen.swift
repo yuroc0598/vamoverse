@@ -228,11 +228,12 @@ private struct SettingsContent: View {
     let reload: @MainActor () async -> Void
 
     private var settings: SettingsLayout { MeLayout(data.page).settings }
+    private var topRows: [MePage.Row] { settings.top.filter { $0.key != "addChild" } }
 
     var body: some View {
         List {
-            if !settings.top.isEmpty {
-                Section { ForEach(settings.top) { row in MeRow(row: row) } }
+            if !topRows.isEmpty {
+                Section { ForEach(topRows) { row in MeRow(row: row) } }
             }
             if !settings.account.isEmpty {
                 Section("Account") { ForEach(settings.account) { entry in SettingsLink(entry: entry) } }

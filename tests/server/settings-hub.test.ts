@@ -17,6 +17,7 @@ vi.mock('next/headers', () => ({
     return { get: (name: string) => (jar.has(name) ? { name, value: jar.get(name)! } : undefined), getAll: () => [...jar].map(([name, value]) => ({ name, value })) }
   },
 }))
+vi.mock('next/image', () => ({ default: () => null }))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
   notFound: () => { throw new Error('NEXT_NOT_FOUND') },
@@ -24,26 +25,33 @@ vi.mock('next/navigation', () => ({
 }))
 
 const { default: SettingsPage } = await import('@/app/(app)/settings/page')
+const { default: ProfilePage } = await import('@/app/(app)/settings/profile/page')
 
 beforeEach(resetDb)
 
-async function html(userId: string): Promise<string> {
+async function html(userId: string, page: typeof SettingsPage | typeof ProfilePage = SettingsPage): Promise<string> {
   const s = await createSession(db, userId, 'web')
   request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
-  return renderToStaticMarkup((await SettingsPage()) as ReactElement)
+  return renderToStaticMarkup((await page()) as ReactElement)
 }
 
-describe('Settings keeps the way to add a first child until another Family entry exists', () => {
-  it('a coach with no children and a no-child player both still see Add child in Settings', async () => {
+describe('the first-child entry lives in Settings → Profile, only for adults with no children', () => {
+  it('a coach and a player with no children reach the existing Add screen from Profile, and Settings itself no longer lists it', async () => {
     const coach = await makeProvider('Alex Rivera')
     const player = await makeUser('Maya Chen')
-    for (const who of [coach, player]) expect(await html(who.userId)).toContain('href="/settings/family#add"')
+    for (const who of [coach, player]) {
+      expect(await html(who.userId)).not.toContain('/settings/family#add')
+      const profile = await html(who.userId, ProfilePage)
+      expect(profile).toContain('href="/settings/family#add"')
+      expect(profile).toContain('>Add a child<')
+    }
   })
 
-  it('a parent with a child keeps it in the Family block only, not in Settings', async () => {
+  it('a parent with a child sees no Add a child link in Settings or Profile', async () => {
     const dave = await makeUser('Dave Kim')
     await as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: `${new Date().getUTCFullYear() - 10}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } } as never)
     expect(await html(dave.userId)).not.toContain('/settings/family#add')
+    expect(await html(dave.userId, ProfilePage)).not.toContain('/settings/family#add')
   })
 
   it('shows Who can find me with no visible value while the chooser and its checked state stay', async () => {

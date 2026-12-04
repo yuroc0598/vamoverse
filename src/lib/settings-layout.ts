@@ -30,7 +30,7 @@ export interface SettingsOptional {
   findVisibility: FindLevel | null
 }
 
-const ADD_CHILD = '/settings/family#add'
+export const FIRST_CHILD_HREF = '/settings/family#add'
 const START_COACHING = '/settings/business?welcome=1'
 const NOTIFICATIONS = '/settings/account#notifications'
 const CALENDAR_SYNC = '/settings/calendar'
@@ -44,7 +44,6 @@ const link = (key: string, title: string, href: string): SettingsItem => ({ kind
 
 export function settingsLayout(optional: SettingsOptional, labels: SettingsLabels): SettingsLayout {
   const account: SettingsItem[] = [link('profile', labels.profile, ACCOUNT_PROFILE), link('password', labels.password, ACCOUNT_PASSWORD)]
-  if (optional.addChild === true) account.push(link('addChild', labels.addChild, ADD_CHILD))
   const general: SettingsItem[] = []
   if (optional.startCoaching === true) general.push(link('start', labels.startCoaching, START_COACHING))
   general.push(link('notifications', labels.notifications, NOTIFICATIONS))
@@ -72,6 +71,14 @@ export async function settingsOptional(reads: { me: () => Promise<MeGroups>; acc
     addChild: settingsRows ? settingsRows.some((r) => r.key === 'addChild') : null,
     startCoaching: coachingRows ? coachingRows.some((r) => r.key === 'start') : null,
     findVisibility: account.status === 'fulfilled' ? account.value.findVisibility : null,
+  }
+}
+
+export async function canAddFirstChild(read: () => Promise<MeGroups>): Promise<boolean> {
+  try {
+    return (await read()).groups.find((g) => g.key === 'settings')?.rows.some((r) => r.key === 'addChild') ?? false
+  } catch {
+    return false
   }
 }
 

@@ -1,4 +1,4 @@
-import { CalendarDays, CircleHelp, Lock, Rocket, Settings, ShieldCheck, UserPlus, UserRound, type LucideIcon } from 'lucide-react'
+import { CalendarDays, CircleHelp, Lock, Rocket, Settings, ShieldCheck, UserRound, type LucideIcon } from 'lucide-react'
 import { ME_COPY, ME_TABS_COPY, SETTINGS_PAGE_COPY as C } from '@/lib/format'
 import { settingsLayout, settingsOptional, type SettingsItem } from '@/lib/settings-layout'
 import { BandHeading, HubBlock, HubItem, HubRow, SubHeader } from '@/components/hub-rows'
@@ -8,7 +8,7 @@ import { FindMeRow } from '../me/find-me-row'
 import { SignOutButton } from '../me/sign-out-button'
 
 const ICONS: Record<string, LucideIcon> = {
-  profile: UserRound, password: ShieldCheck, addChild: UserPlus, start: Rocket, notifications: Settings,
+  profile: UserRound, password: ShieldCheck, start: Rocket, notifications: Settings,
   calendarSync: CalendarDays, help: CircleHelp, legal: Lock,
 }
 
