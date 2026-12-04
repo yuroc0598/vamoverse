@@ -255,4 +255,3 @@ describe('ledger rows carry the activity name and the counterparty photo', () =>
     expect(payer.amountText.startsWith('+')).toBe(true)
   })
 })
-

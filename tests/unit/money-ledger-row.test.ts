@@ -110,12 +110,15 @@ describe('Money ledger row', () => {
     expect(screen).toContain('completed.map((month) => (')
   })
 
-  it('keeps the true minus in the text and draws a visible bar of fixed width beside it, so no font can shrink the sign', () => {
+  it('keeps the true minus visible as text in its own sign span, with no hidden duplicate, no drawn bar and no ASCII hyphen', () => {
     const html = render({ side: 'receive', amountCents: -4000, amountText: '\u2212$40', label: 'Refunded', state: 'refunded' }, false)
-    expect(html).toMatch(/<span class="sr-only">\u2212<\/span><span aria-hidden="true" class="[^"]*inline-block h-\[0\.11em\] w-\[0\.6em\][^"]*bg-current"><\/span>\$40/)
-    expect(textOf(html).includes('\u2212$40')).toBe(true)
+    expect(html).toMatch(/<span class="[^"]*inline-block[^"]*min-w-\[0\.66em\][^"]*text-\[1\.25em\][^"]*font-bold[^"]*">\u2212<\/span>\$40/)
+    expect(html).not.toContain('sr-only">\u2212')
+    expect(html).not.toContain('bg-current')
+    expect(html).not.toContain('aria-hidden="true" class="mr-')
     expect([...textOf(html).slice(textOf(html).indexOf('\u2212'), textOf(html).indexOf('\u2212') + 3)].map((c) => c.codePointAt(0))).toEqual([0x2212, 0x24, 0x34])
-    expect(render({ amountText: '+$40' }, false)).not.toContain('h-[0.11em]')
+    expect(textOf(html)).not.toContain('-')
+    expect(render({ amountText: '+$40' }, false)).not.toContain('min-w-[0.66em]')
   })
 
   it('shows initials behind a photo so a photo that is still loading never leaves a blank slot', () => {
@@ -130,4 +133,3 @@ describe('Money ledger row', () => {
     expect(render({ person: 'Maya', photoUrl: '/uploads/not-a-photo.png' }, true)).not.toContain('<img')
   })
 })
-

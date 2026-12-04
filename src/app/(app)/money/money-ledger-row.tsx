@@ -32,8 +32,7 @@ function AmountText({ text }: { text: string }) {
   if (!text.startsWith(MINUS)) return <>{text}</>
   return (
     <>
-      <span className="sr-only">{MINUS}</span>
-      <span aria-hidden className="mr-[0.1em] inline-block h-[0.11em] w-[0.6em] -translate-y-[0.3em] rounded-[1px] bg-current" />
+      <span className="mr-[0.04em] inline-block min-w-[0.66em] text-center text-[1.25em] font-bold leading-none">{MINUS}</span>
       {text.slice(MINUS.length)}
     </>
   )
