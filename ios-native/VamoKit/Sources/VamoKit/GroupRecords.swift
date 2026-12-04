@@ -19,6 +19,27 @@ public struct PinRecord: Decodable, Sendable, Equatable, Identifiable {
     public let sentAt: Date
     public let author: GroupRecordAuthor
     public let jump: GroupJump?
+    public let mentionSpans: [MentionSpan]?
+
+    public var displayText: AttributedString { MentionText.attributed(body: text, spans: mentionSpans) }
+    public var displayString: String { MentionText.plain(body: text, spans: mentionSpans) }
+
+    public init(id: String, kind: String, label: String, text: String, sentAt: Date, author: GroupRecordAuthor, jump: GroupJump?, mentionSpans: [MentionSpan]? = nil) {
+        self.id = id; self.kind = kind; self.label = label; self.text = text; self.sentAt = sentAt; self.author = author; self.jump = jump
+        self.mentionSpans = kind == "message" ? MentionText.validated(mentionSpans, in: text) : nil
+    }
+
+    private enum Keys: String, CodingKey { case id, kind, label, text, sentAt, author, jump, mentionSpans }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        let kind = try c.decode(String.self, forKey: .kind)
+        let text = try c.decode(String.self, forKey: .text)
+        self.init(id: try c.decode(String.self, forKey: .id), kind: kind, label: try c.decode(String.self, forKey: .label), text: text,
+                  sentAt: try c.decode(Date.self, forKey: .sentAt), author: try c.decode(GroupRecordAuthor.self, forKey: .author),
+                  jump: try c.decodeIfPresent(GroupJump.self, forKey: .jump),
+                  mentionSpans: (try? c.decodeIfPresent([MentionSpan].self, forKey: .mentionSpans)) ?? nil)
+    }
 }
 
 public struct AnnouncementRecord: Decodable, Sendable, Equatable, Identifiable {

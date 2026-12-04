@@ -420,14 +420,19 @@ public struct ChatMessage: Decodable, Sendable, Equatable, Identifiable {
     public let senderPhotoUrl: String?
     public let senderShownAs: ChatShownAs?
     public let senderProfile: ChatProfileTarget?
+    public let mentionSpans: [MentionSpan]?
+
+    public var displayText: AttributedString { MentionText.attributed(body: body, spans: mentionSpans) }
+    public var displayString: String { MentionText.plain(body: body, spans: mentionSpans) }
 
     public init(id: String, senderName: String, body: String, createdAt: Date, mine: Bool, kind: String? = nil, senderPhotoUrl: String? = nil,
-                senderShownAs: ChatShownAs? = nil, senderProfile: ChatProfileTarget? = nil) {
+                senderShownAs: ChatShownAs? = nil, senderProfile: ChatProfileTarget? = nil, mentionSpans: [MentionSpan]? = nil) {
         self.id = id; self.senderName = senderName; self.body = body; self.createdAt = createdAt; self.mine = mine; self.kind = kind
         self.senderPhotoUrl = senderPhotoUrl; self.senderShownAs = senderShownAs; self.senderProfile = senderProfile
+        self.mentionSpans = MentionText.isTextKind(kind) ? MentionText.validated(mentionSpans, in: body) : nil
     }
 
-    private enum Keys: String, CodingKey { case id, senderName, body, createdAt, mine, kind, senderPhotoUrl, senderShownAs, senderProfile }
+    private enum Keys: String, CodingKey { case id, senderName, body, createdAt, mine, kind, senderPhotoUrl, senderShownAs, senderProfile, mentionSpans }
 
     private struct Target: Decodable {
         let type: String?
@@ -451,6 +456,8 @@ public struct ChatMessage: Decodable, Sendable, Equatable, Identifiable {
         case ("person", _, let playerId?): senderProfile = .person(playerId: playerId)
         default: senderProfile = nil
         }
+        let spans = (try? c.decodeIfPresent([MentionSpan].self, forKey: .mentionSpans)) ?? nil
+        mentionSpans = MentionText.isTextKind(kind) ? MentionText.validated(spans, in: body) : nil
     }
 }
 
