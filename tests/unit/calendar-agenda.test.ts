@@ -3,6 +3,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { CalendarContent } from '@/components/calendar-list/calendar-content'
 import { agendaTitle, buildAgenda, isDashed, whoseColor } from '@/lib/calendar-agenda'
+import { monthEnd, monthModel, monthStart, nextMonth, prevMonth } from '@/lib/calendar-month'
 import { inScope, scopeOf, selectedKey, type CalendarScope, type ScopeItem } from '@/lib/calendar-scope'
 import type { calendarList, ListItem } from '@/server/modules/calendar/list'
 
@@ -107,6 +108,35 @@ describe('the viewer-scoped filter keeps children out of the URL and out of the 
   })
 })
 
+describe('month model', () => {
+  it('finds the month edges, the leading blanks and the neighbouring months across a year end', () => {
+    expect([monthStart('2026-12-17'), monthEnd('2026-12-17')]).toEqual(['2026-12-01', '2026-12-31'])
+    expect(monthEnd('2028-02-10')).toBe('2028-02-29')
+    expect(monthEnd('2027-02-10')).toBe('2027-02-28')
+    expect([prevMonth('2027-01-15'), nextMonth('2026-12-17')]).toEqual(['2026-12-01', '2027-01-01'])
+    const model = monthModel('2026-12-17', TODAY, [])
+    expect(model.title).toBe('December 2026')
+    expect(model.weeks.every((w) => w.length === 7)).toBe(true)
+    expect(model.weeks[0].slice(0, 3)).toEqual([null, null, expect.objectContaining({ date: '2026-12-01', day: 1 })])
+    expect(model.weeks.flat().filter(Boolean)).toHaveLength(31)
+    expect(model.weeks.flat().find((c) => c?.date === TODAY)?.isToday).toBe(true)
+  })
+
+  it('marks a day only from authorized dated items, one mark per colour, at most three, and never from cancelled ones', () => {
+    const items = [
+      scopeItem('2026-12-09', { whose: { key: 'teach', label: 'I teach', color: 0 } }), scopeItem('2026-12-09', { whose: { key: 'me', label: 'I play', color: 1 } }),
+      scopeItem('2026-12-09', { whose: { key: 'kid0', label: 'Mia', color: 2 } }), scopeItem('2026-12-09', { whose: { key: 'kid1', label: 'Leo', color: 3 } }),
+      scopeItem('2026-12-10', { status: { key: 'cancelled', label: 'Cancelled' } }), scopeItem('2026-12-11'), scopeItem('2026-12-11'),
+    ]
+    const cells = monthModel('2026-12-01', TODAY, items).weeks.flat().filter(Boolean)
+    const at = (d: string) => cells.find((c) => c?.date === d)!
+    expect(at('2026-12-09')).toMatchObject({ marks: [0, 1, 2], items: 4 })
+    expect(at('2026-12-10')).toMatchObject({ marks: [], items: 0 })
+    expect(at('2026-12-11')).toMatchObject({ marks: [1], items: 2 })
+    expect(at('2026-12-12')).toMatchObject({ marks: [], items: 0 })
+  })
+})
+
 describe('rendering', () => {
   const scopeOfRead = (r: CalendarListRead): CalendarScope => scopeOf(r)
 
@@ -115,20 +145,20 @@ describe('rendering', () => {
       listItem('2026-12-06', { title: 'Adult Clinic', pay: { key: 'not_paid', label: 'Not paid' }, clash: 'Clashes with your group lesson at 8 PM', status: { key: 'waitlisted', label: 'Waitlist' } }),
       listItem('2026-12-06', { title: 'Junior Clinic', whose: who.mia, who: 'Mia · Alex Rivera', zoneNote: 'Pacific Time' }),
     ])
-    const html = renderToStaticMarkup(createElement(CalendarContent, { scope: scopeOfRead(rows), zone: NY }))
+    const html = renderToStaticMarkup(createElement(CalendarContent, { scope: scopeOfRead(rows), mode: 'list', zone: NY, date: TODAY }))
     for (const text of ['Today · Fri, Dec 4', 'Nothing today.', 'Sun, Dec 6', 'Adult Clinic', 'Not paid', 'Fremont Tennis Center · Alex Rivera', 'Waitlist', 'Clashes with your group lesson at 8 PM', 'Mia · Alex Rivera', 'Pacific Time', 'border-dashed', '5 PM', '6 PM', 'href="/b/']) expect(html).toContain(text)
     expect(html).not.toContain(MIA_ID)
   })
 
   it('says what to do when there is nothing at all, with the server’s link', () => {
-    const html = renderToStaticMarkup(createElement(CalendarContent, { scope: scopeOfRead(read([], [], { empty: { text: 'Nothing booked yet.', action: { label: 'Find a coach', path: '/find' } } })), zone: NY }))
+    const html = renderToStaticMarkup(createElement(CalendarContent, { scope: scopeOfRead(read([], [], { empty: { text: 'Nothing booked yet.', action: { label: 'Find a coach', path: '/find' } } })), mode: 'list', zone: NY, date: TODAY }))
     expect(html).toContain('Nothing booked yet.')
     expect(html).toContain('href="/find"')
     expect(html).not.toContain('Today ·')
   })
 
   it('draws the chips as pressed-state buttons with no link, no identifier and everyone chosen first', () => {
-    const html = renderToStaticMarkup(createElement(CalendarContent, { scope: scopeOfRead(twoKids()), zone: NY }))
+    const html = renderToStaticMarkup(createElement(CalendarContent, { scope: scopeOfRead(twoKids()), mode: 'list', zone: NY, date: TODAY }))
     expect(html).toContain('role="group"')
     for (const label of ['All', 'I play', 'Mia', 'Leo']) expect(html).toContain(`>${label}</button>`)
     expect(html.match(/<button type="button" aria-pressed="(true|false)"/g)).toHaveLength(4)
@@ -137,5 +167,12 @@ describe('rendering', () => {
     expect(html).not.toContain(MIA_ID)
     expect(html).not.toContain(LEO_ID)
     expect(html).not.toMatch(/<a[^>]*>(All|Mia|Leo|I play)</)
+  })
+
+  it('renders the month grid with day links to the Day view, today marked, dots, and month links that carry only a view and a date', () => {
+    const html = renderToStaticMarkup(createElement(CalendarContent, { scope: scopeOfRead(twoKids()), mode: 'month', zone: NY, date: '2026-12-01' }))
+    for (const text of ['December 2026', 'href="/calendar?view=day&amp;date=2026-12-06"', 'data-date="2026-12-04"', 'bg-clay-50', 'bg-[#581c87]', 'href="/calendar?view=month&amp;date=2027-01-01"', 'href="/calendar?view=month&amp;date=2026-11-01"', 'href="/calendar?view=month&amp;date=2026-12-04"']) expect(html).toContain(text)
+    expect(html).not.toContain('who=')
+    expect(html).not.toContain(MIA_ID)
   })
 })

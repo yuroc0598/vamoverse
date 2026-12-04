@@ -13,6 +13,7 @@ import { gridFrom, writesEnabled, type SourceDay } from '@/lib/calendar-grid/rea
 import { PageHeader } from '@/components/page'
 import { PlayerBookings } from '@/components/player-bookings'
 import { AGENDA_SPAN } from '@/lib/calendar-agenda'
+import { monthEnd, monthStart } from '@/lib/calendar-month'
 import { scopeOf } from '@/lib/calendar-scope'
 import { COACH_CALENDAR_COPY } from '@/lib/calendar-format'
 import { CALENDAR_VIEW_COOKIE, CALENDAR_VIEW_LABELS, WEEK_START, calendarHref, calendarState, inCalendarRange, type CalendarState, type CalendarView } from '@/lib/calendar-view'
@@ -27,7 +28,7 @@ import { weekStartOf } from '@/server/modules/calendar/coach'
 import { RememberView } from './remember-view'
 
 const PLAYER_VIEWS: readonly CalendarView[] = ['list']
-const COACH_VIEWS: readonly CalendarView[] = ['list', 'day', 'week']
+const COACH_VIEWS: readonly CalendarView[] = ['list', 'day', 'week', 'month']
 
 type Params = { view?: string; date?: string; who?: string }
 
@@ -47,7 +48,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
       <RememberView view={state.view} />
       <PageHeader light title="Calendar" />
       <TodoStrip title={TODO_TITLE} cards={todo.cards} />
-      <CalendarContent key={scope.signature} scope={scope} zone={zone} />
+      <CalendarContent key={scope.signature} scope={scope} mode="list" zone={zone} date={today} />
       <PlayerBookings actor={actor} extrasOnly />
     </div>
   )
@@ -75,7 +76,23 @@ async function CoachCalendar({ params, saved }: { params: Params; saved: string 
         </>} />
         {setup && <CoachSetupCard setup={setup} />}
         <TodoStrip title={TODO_TITLE} cards={todo.cards} />
-        <CalendarContent key={scope.signature} scope={scope} zone={zone} />
+        <CalendarContent key={scope.signature} scope={scope} mode="list" zone={zone} date={today} />
+      </div>
+    )
+  }
+  if (state.view === 'month') {
+    const zone = await viewerTimeZone()
+    const scope = scopeOf(await run('calendar.list', { from: monthStart(state.date), to: monthEnd(state.date), timezone: zone }))
+    return (
+      <div className="mx-auto max-w-3xl space-y-6">
+        <RememberView view={state.view} />
+        <PageHeader light title="Calendar" actions={<>
+          {tabs(state.date)}
+          <AddMenu items={nav.add} />
+        </>} />
+        {setup && <CoachSetupCard setup={setup} />}
+        <TodoStrip title={TODO_TITLE} cards={todo.cards} />
+        <CalendarContent key={scope.signature} scope={scope} mode="month" zone={zone} date={state.date} />
       </div>
     )
   }

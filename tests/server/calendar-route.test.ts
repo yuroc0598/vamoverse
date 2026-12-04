@@ -108,7 +108,8 @@ describe('the real Calendar route', () => {
     const tree = await page(player.userId, {})
     const [content] = findDeep(tree, CalendarContent)
     expect(content).toBeDefined()
-    const props = content.props as unknown as { zone: string; scope: { items: unknown[]; chips: unknown[]; empty: { text: string } | null } }
+    const props = content.props as unknown as { mode: string; zone: string; scope: { items: unknown[]; chips: unknown[]; empty: { text: string } | null } }
+    expect(props.mode).toBe('list')
     expect(props.scope.items).toEqual([])
     expect(props.scope.chips).toEqual([])
     expect(props.scope.empty?.text).toBe('Nothing booked yet.')
@@ -140,17 +141,23 @@ describe('the real Calendar route', () => {
     expect(JSON.stringify(findDeep(withParam, CalendarContent)[0].props)).not.toContain(mia)
   })
 
-  it('offers a coach List, Day and Week, with List showing the agenda instead of the grid', async () => {
+  it('offers a coach List, Day, Week and Month, with List showing the agenda and Month the month grid instead of the grid', async () => {
     const c = await makeProvider('Coach')
     await db.query(`UPDATE providers SET private_minutes = 60, timezone = 'America/Los_Angeles' WHERE id = $1`, [c.providerId])
     const labels = (tree: unknown) => (findDeep(tree, Segments)[0].props as unknown as { options: { label: string; href: string; active: boolean }[] }).options
     const list = await page(c.userId, { view: 'list' })
-    expect(findDeep(list, CalendarContent)).toHaveLength(1)
+    expect((findDeep(list, CalendarContent)[0].props as unknown as { mode: string }).mode).toBe('list')
     expect(find(list, CalendarGrid)).toHaveLength(0)
-    expect(labels(list).map((o) => [o.label, o.active])).toEqual([['List', true], ['Day', false], ['Week', false]])
+    expect(labels(list).map((o) => [o.label, o.active])).toEqual([['List', true], ['Day', false], ['Week', false], ['Month', false]])
     expect(labels(list)[1].href).toMatch(/^\/calendar\?view=day&date=\d{4}-\d{2}-\d{2}$/)
+    const month = await page(c.userId, { view: 'month', date: D })
+    const content = findDeep(month, CalendarContent)[0].props as unknown as { mode: string; date: string }
+    expect(content.mode).toBe('month')
+    expect(content.date).toBe(D)
+    expect(find(month, CalendarGrid)).toHaveLength(0)
+    expect(labels(month).map((o) => [o.label, o.active])).toEqual([['List', false], ['Day', false], ['Week', false], ['Month', true]])
     const day = await page(c.userId, { view: 'day', date: D })
     expect(findDeep(day, CalendarContent)).toHaveLength(0)
-    expect(labels(day).map((o) => [o.label, o.active])).toEqual([['List', false], ['Day', true], ['Week', false]])
+    expect(labels(day).map((o) => [o.label, o.active])).toEqual([['List', false], ['Day', true], ['Week', false], ['Month', false]])
   })
 })

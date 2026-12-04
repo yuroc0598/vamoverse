@@ -35,7 +35,7 @@ function buttons(node: unknown, out: Node[] = []): Node[] {
   return out
 }
 
-const draw = (scope: CalendarScope) => CalendarContent({ scope, zone: 'America/New_York' }) as ReactElement
+const draw = (scope: CalendarScope) => CalendarContent({ scope, mode: 'list', zone: 'America/New_York', date: '2026-12-04' }) as ReactElement
 const titlesShown = (scope: CalendarScope) => { const html = renderToStaticMarkup(draw(scope)); return ['Mia Clinic', 'Leo Clinic', 'Own Lesson'].filter((t) => html.includes(t)) }
 const choose = (scope: CalendarScope, label: string) => { const b = buttons(draw(scope)).find((x) => x.props.children === label); b!.props.onClick!() }
 

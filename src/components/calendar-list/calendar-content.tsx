@@ -2,16 +2,20 @@
 
 import Link from 'next/link'
 import { useState } from 'react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { EmptyState } from '@/components/page'
 import { buildAgenda, isDashed, whoseColor } from '@/lib/calendar-agenda'
 import { CALENDAR_LIST_COPY } from '@/lib/calendar-format'
+import { monthModel, MONTH_DOTS, nextMonth, prevMonth } from '@/lib/calendar-month'
 import { inScope, selectedKey, type CalendarScope, type ScopeItem } from '@/lib/calendar-scope'
+import { calendarHref, inCalendarRange } from '@/lib/calendar-view'
 import { formatTime } from '@/lib/time'
 import { cn } from '@/lib/utils'
 
 const clock = (at: string, zone: string) => formatTime(at, zone).replace(':00 ', ' ')
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
-export function CalendarContent({ scope, zone }: { scope: CalendarScope; zone: string }) {
+export function CalendarContent({ scope, mode, zone, date }: { scope: CalendarScope; mode: 'list' | 'month'; zone: string; date: string }) {
   const [picked, setPicked] = useState<{ signature: string; key: string } | null>(null)
   const selected = selectedKey(scope.chips, picked && picked.signature === scope.signature ? picked.key : null)
   const items = inScope(scope.items, selected)
@@ -27,7 +31,7 @@ export function CalendarContent({ scope, zone }: { scope: CalendarScope; zone: s
           ))}
         </div>
       )}
-      <Agenda scope={scope} items={items} zone={zone} />
+      {mode === 'list' ? <Agenda scope={scope} items={items} zone={zone} /> : <Month scope={scope} items={items} date={date} />}
     </div>
   )
 }
@@ -70,5 +74,43 @@ function AgendaRow({ item, zone }: { item: ScopeItem; zone: string }) {
         {item.clash && <div className="text-xs font-semibold text-red-700">{item.clash}</div>}
       </div>
     </Link>
+  )
+}
+
+function Month({ scope, items, date }: { scope: CalendarScope; items: ScopeItem[]; date: string }) {
+  const model = monthModel(date, scope.today, items)
+  const prev = prevMonth(date)
+  const next = nextMonth(date)
+  const arrow = 'flex h-11 w-11 items-center justify-center rounded-lg text-clay-500 hover:bg-gray-100'
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        {inCalendarRange(prev, scope.today)
+          ? <Link href={calendarHref({ view: 'month', date: prev })} className={arrow} aria-label="Earlier"><ChevronLeft className="h-5 w-5" aria-hidden /></Link>
+          : <span className={cn(arrow, 'opacity-30')} aria-hidden><ChevronLeft className="h-5 w-5" /></span>}
+        <h2 className="text-center text-[1.06rem] font-bold tracking-[-0.02em]">{model.title}</h2>
+        <div className="flex items-center gap-1">
+          <Link href={calendarHref({ view: 'month', date: scope.today })} className="flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-court-500 hover:bg-gray-100">Today</Link>
+          {inCalendarRange(next, scope.today)
+            ? <Link href={calendarHref({ view: 'month', date: next })} className={arrow} aria-label="Later"><ChevronRight className="h-5 w-5" aria-hidden /></Link>
+            : <span className={cn(arrow, 'opacity-30')} aria-hidden><ChevronRight className="h-5 w-5" /></span>}
+        </div>
+      </div>
+      <div className="grid grid-cols-7 gap-1 text-center" role="grid" aria-label={model.title}>
+        {WEEKDAYS.map((w) => <div key={w} role="columnheader" className="py-1 text-xs font-semibold text-muted-foreground">{w}</div>)}
+        {model.weeks.flat().map((cell, i) => cell === null
+          ? <div key={`blank-${i}`} role="gridcell" aria-hidden />
+          : (
+            <Link key={cell.date} role="gridcell" href={calendarHref({ view: 'day', date: cell.date })} data-date={cell.date}
+              aria-label={`${cell.date}${cell.items ? `, ${cell.items} ${cell.items === 1 ? 'item' : 'items'}` : ''}`}
+              className={cn('flex min-h-11 flex-col items-center justify-center rounded-lg text-sm hover:bg-gray-100', cell.isToday && 'bg-clay-50 font-bold text-clay-700')}>
+              {cell.day}
+              <span className="mt-0.5 flex h-1.5 gap-0.5" aria-hidden>
+                {cell.marks.map((m) => <i key={m} className={cn('block h-1.5 w-1.5 rounded-full', MONTH_DOTS[m])} />)}
+              </span>
+            </Link>
+          ))}
+      </div>
+    </div>
   )
 }
