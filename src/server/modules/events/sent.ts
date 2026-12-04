@@ -63,9 +63,9 @@ export async function registrationNotReceived(t: Db, id: string, quiet = false):
   })
 }
 
-export async function registrationRefundSent(t: Db, id: string, byUserId: string): Promise<boolean> {
+export async function registrationRefundSent(t: Db, id: string, byUserId: string, refundId?: string): Promise<boolean> {
   const { reg, event } = await lockOwed(t, id)
-  const done = await markRefundSent(t, { registrationId: id }, byUserId)
+  const done = await markRefundSent(t, { registrationId: id }, byUserId, refundId)
   if (!done) return false
   await enqueue(t, {
     userId: reg.bookedByUserId, kind: 'payment.refund_sent', title: refundSentText(event.creatorName, done.amountCents, done.method),

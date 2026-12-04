@@ -15,11 +15,11 @@ const y = new Date().getUTCFullYear()
 type Class =
   | 'same' | 'removed_by_approval' | 'replaced_by_order_command'
   | 'gap_member_action_on_order' | 'gap_order_scope_broader' | 'gap_before_pay_window' | 'gap_unmappable_order' | 'gap_pay_later_or_held' | 'gap_guardian_order'
-  | 'gap_legacy_shows_refused' | 'gap_order_method_change' | 'gap_not_yet' | 'gap_claim_answer' | 'gap_refund_sent' | 'gap_fix_paid' | 'gap_undo_after_got_it' | 'gap_confirmation_differs'
+  | 'gap_legacy_shows_refused' | 'gap_order_method_change' | 'gap_not_yet' | 'gap_claim_answer' | 'gap_fix_paid' | 'gap_undo_after_got_it' | 'gap_confirmation_differs'
 const APPROVED_REMOVALS: string[] = []
 const PASSES: Class[] = ['same', 'removed_by_approval']
 
-interface Legacy { who: 'provider' | 'payer'; item: string; action: 'gotIt' | 'remind' | 'notYet' | 'pay' | 'iPaid' | 'claimAnswer' | 'refundSent' | 'fixPaid' | 'undo' | 'waiting' | 'checkout' | 'letGo' | 'changeMethod'; command: string; input: Record<string, string>; method?: string | null; methods?: string[]; confirm?: string | null; claimed?: boolean; before?: boolean; held?: boolean; booker?: boolean; detailOnly?: boolean }
+interface Legacy { who: 'provider' | 'payer'; item: string; action: 'gotIt' | 'remind' | 'notYet' | 'pay' | 'iPaid' | 'claimAnswer' | 'refundSent' | 'fixPaid' | 'undo' | 'waiting' | 'checkout' | 'letGo' | 'changeMethod'; command: string; input: Record<string, string>; method?: string | null; methods?: string[]; confirm?: string | null; claimed?: boolean; before?: boolean; held?: boolean; booker?: boolean; detailOnly?: boolean; amountCents?: number }
 interface Verdict { legacy: Legacy; cls: Class | string }
 
 async function world() {
@@ -164,7 +164,7 @@ async function providerLegacy(coach: Actor): Promise<Legacy[]> {
   }
   for (const r of summary.toRefund) {
     const ns = r.bookingId ? 'bookings' : 'events'
-    out.push({ who: 'provider', item: `refund ${r.bookingId ?? r.registrationId}`, action: 'refundSent', command: `${ns}.refundSent`, input: r.bookingId ? { bookingId: r.bookingId } : { registrationId: r.registrationId! } })
+    out.push({ who: 'provider', item: `refund ${r.bookingId ?? r.registrationId}`, action: 'refundSent', command: `${ns}.refundSent`, input: r.bookingId ? { bookingId: r.bookingId } : { registrationId: r.registrationId! }, amountCents: r.amountCents })
   }
   for (const r of summary.rows) {
     if (!r.fix) continue
@@ -226,7 +226,11 @@ async function classify(legacy: Legacy, viewer: Actor): Promise<Verdict> {
   const rows = l.pending.filter((r) => r.side === side)
   if (legacy.action === 'notYet') return { legacy, cls: APPROVED_REMOVALS.includes(legacy.command) ? 'removed_by_approval' : 'gap_not_yet' }
   if (legacy.action === 'claimAnswer') return { legacy, cls: 'gap_claim_answer' }
-  if (legacy.action === 'refundSent') return { legacy, cls: 'gap_refund_sent' }
+  if (legacy.action === 'refundSent') {
+    const matches = rows.filter((r) => r.actions.some((a) => a.key === 'iRefunded' && a.command === legacy.command && a.input.refundId &&
+      Object.entries(legacy.input).every(([k, v]) => a.input[k] === v)))
+    return { legacy, cls: matches.length && matches.reduce((cents, row) => cents - row.amountCents, 0) === legacy.amountCents ? 'same' : `MISSING refund ${legacy.item}` }
+  }
   if (legacy.action === 'fixPaid') {
     const rowsDone = l.completed.flatMap((m) => m.rows).filter((r) => r.side === 'receive')
     const found = rowsDone.flatMap((r) => r.actions).find((a) => a.command === legacy.command && JSON.stringify(a.input) === JSON.stringify(legacy.input))
@@ -301,13 +305,13 @@ const PARITY_EVIDENCE: Record<string, string> = {
   'bookings.markNotPaid': 'Completed outside receipt of exactly one booking with the existing not-paid confirmation, run from its descriptor (ledger-fix-paid); an order paid in one go stays the named gap gap_fix_paid',
   'events.markNotPaid': 'Completed outside receipt of exactly one registration with the existing not-paid confirmation, run from its descriptor (ledger-fix-paid); an order paid in one go stays the named gap gap_fix_paid',
   'bookings.changeMethod': 'OWED-NOW rows only (an outside way is owed by the payer as soon as it is booked, so future confirmed bookings are included): standalone booking, the existing player-side predicate (way chosen is no longer taken, due or failed, no claim) and the session’s direct ways, run from its descriptor (ledger-change-method); the detail now uses the command’s booking-status eligibility (an offered booking shows none; every accepted status keeps it), an order member stays gap_order_method_change; a legacy detail action on a booking the ledger has no row for would now be reported as unclassified, not named; the projection’s positive-amount check never decides alone (a free offering has no accepted ways)',
+  'bookings.refundSent': 'Each booking obligation uses its exact refundId; the rows sum to the legacy refund total.',
+  'events.refundSent': 'Each registration obligation uses its exact refundId; the rows sum to the legacy refund total.',
   'checkout.letGo': 'standalone held row, booker only (the real command refuses a guardian who did not book, which legacy still shows as gap_legacy_shows_refused); held orders stay the named gap gap_pay_later_or_held',
 }
 const APPROVED_STATIC: Record<string, string> = {}
 
 const STATIC_GAP_DECISIONS: Record<string, string> = {
-  'bookings.refundSent': 'needs a row shape for money the coach owes back (kind, side, sign, destination): refunds due are not Pending rows today',
-  'events.refundSent': 'needs a row shape for money the coach owes back (kind, side, sign, destination): refunds due are not Pending rows today',
   'money.claimAnswer': 'claim checks are questions about a cancelled lesson or sign-up that is not in Pending: needs a row or attachment shape and a destination',
 }
 
@@ -322,7 +326,6 @@ const GAP_CLASS_REASONS: Record<string, string> = {
   gap_order_method_change: 'no order-level change of the one way to pay; the member command would split the order',
   gap_not_yet: 'Not yet has no approved removal and no equivalent descriptor',
   gap_claim_answer: 'claim checks need a row shape and destination',
-  gap_refund_sent: 'refunds due need a row shape and destination',
   gap_fix_paid: 'an order paid in one go has per-member legacy fixes and one aggregated row',
   gap_undo_after_got_it: 'undo travels with the same markPaid response only where the ledger offers the identical command',
   gap_confirmation_differs: 'the legacy claim and owed cards carry a confirmation text where the projection has none',
@@ -330,13 +333,13 @@ const GAP_CLASS_REASONS: Record<string, string> = {
 
 const GAP_CLASSES = [
   'gap_member_action_on_order', 'gap_order_scope_broader', 'gap_before_pay_window', 'gap_unmappable_order', 'gap_pay_later_or_held', 'gap_guardian_order',
-  'gap_legacy_shows_refused', 'gap_order_method_change', 'gap_not_yet', 'gap_claim_answer', 'gap_refund_sent', 'gap_fix_paid',
+  'gap_legacy_shows_refused', 'gap_order_method_change', 'gap_not_yet', 'gap_claim_answer', 'gap_fix_paid',
   'gap_undo_after_got_it', 'gap_confirmation_differs',
 ] as const satisfies readonly Class[]
 
 const CUTOVER_RECORD = {
   pendingIncludesEarlyRows: true,
-  remainingGaps: ['order_and_claimed_upcoming', 'not_yet', 'refund_sent', 'claim_answer'],
+  remainingGaps: ['order_and_claimed_upcoming', 'not_yet', 'claim_answer'],
 }
 
 const ROSTER_SURFACES: Record<string, string[]> = {
@@ -367,7 +370,7 @@ const COMMAND_CLASS: Record<string, CommandClass> = {
   'bookings.unmarkPaid': 'dynamic_comparison', 'events.unmarkPaid': 'dynamic_comparison', 'money.remind': 'dynamic_comparison',
   'bookings.markSent': 'dynamic_comparison', 'events.markSent': 'dynamic_comparison', 'orders.markSent': 'dynamic_comparison',
   'bookings.payBalance': 'dynamic_comparison', 'events.payBalance': 'dynamic_comparison',
-  'money.claimAnswer': 'static_gap', 'bookings.refundSent': 'static_gap', 'events.refundSent': 'static_gap',
+  'money.claimAnswer': 'static_gap', 'bookings.refundSent': 'dynamic_comparison', 'events.refundSent': 'dynamic_comparison',
   'bookings.changePaid': 'dynamic_comparison', 'events.changePaid': 'dynamic_comparison', 'bookings.markNotPaid': 'dynamic_comparison', 'events.markNotPaid': 'dynamic_comparison',
   'bookings.checkout': 'dynamic_comparison', 'events.checkout': 'dynamic_comparison', 'checkout.letGo': 'dynamic_comparison', 'bookings.changeMethod': 'dynamic_comparison',
   'credits.sold': 'read', 'money.month': 'read', 'money.summary': 'read', 'provider.settings': 'read', 'payHow.get': 'read',
@@ -480,7 +483,7 @@ describe('coverage of the existing Money view: every legacy action is compared b
       expect(stillGap || evidenced || approved, `${command} left the static gaps without parity evidence or an approval`).toBe(true)
     }
     expect(staticGaps).toEqual(STATIC_GAP_COMMANDS.filter((c) => !PARITY_EVIDENCE[c] && !APPROVED_STATIC[c]).sort())
-    expect(Object.keys(PARITY_EVIDENCE).sort()).toEqual(['bookings.changeMethod', 'bookings.changePaid', 'bookings.checkout', 'bookings.markNotPaid', 'checkout.letGo', 'events.changePaid', 'events.checkout', 'events.markNotPaid'])
+    expect(Object.keys(PARITY_EVIDENCE).sort()).toEqual(['bookings.changeMethod', 'bookings.changePaid', 'bookings.checkout', 'bookings.markNotPaid', 'bookings.refundSent', 'checkout.letGo', 'events.changePaid', 'events.checkout', 'events.markNotPaid', 'events.refundSent'])
     expect(APPROVED_STATIC).toEqual({})
     expect(COMMAND_CLASS['money.monthCsv']).toBe('outside_pending')
     expect(OUTSIDE_PENDING['money.monthCsv']).toMatch(/CSV/)
@@ -535,10 +538,9 @@ describe('coverage of the existing Money view: every legacy action is compared b
     expect(ledgerNow.pendingCount).toBe(1)
     expect(ledgerNow.pending).toHaveLength(1)
     expect(CUTOVER_RECORD.pendingIncludesEarlyRows).toBe(true)
-    expect(CUTOVER_RECORD.remainingGaps.sort()).toEqual(['claim_answer', 'not_yet', 'order_and_claimed_upcoming', 'refund_sent'])
+    expect(CUTOVER_RECORD.remainingGaps.sort()).toEqual(['claim_answer', 'not_yet', 'order_and_claimed_upcoming'])
     expect(GAP_CLASS_REASONS.gap_not_yet).toBeTruthy()
     expect(GAP_CLASS_REASONS.gap_claim_answer).toBeTruthy()
-    expect(GAP_CLASS_REASONS.gap_refund_sent).toBeTruthy()
     expect(GAP_CLASS_REASONS.gap_before_pay_window).toMatch(/order member or a claimed booking/)
   })
 
@@ -587,7 +589,7 @@ describe('coverage of the existing Money view: every legacy action is compared b
     expect(missing(verdicts)).toEqual([])
     expect(names(verdicts).sort()).toEqual([
       'gap_before_pay_window', 'gap_claim_answer', 'gap_confirmation_differs', 'gap_fix_paid', 'gap_member_action_on_order', 'gap_not_yet',
-      'gap_refund_sent', 'gap_undo_after_got_it', 'gap_unmappable_order', 'same',
+      'gap_undo_after_got_it', 'gap_unmappable_order', 'same',
     ])
     for (const cls of names(verdicts)) if (cls.startsWith('gap_')) expect(GAP_CLASS_REASONS[cls], cls).toBeTruthy()
     expect(await gate(coach, verdicts)).toMatchObject({ fixtureOpen: false, pendingIncomplete: true })

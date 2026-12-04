@@ -76,10 +76,13 @@ function pendingRow(group: StatusGroup): LedgerRow {
   const amountCents = pay ? -status.amountCents : status.amountCents
   const names = pay || whole ? playersText([...new Set(members.map((m) => first(m.player)))]) : first(lead.player)
   const title = whole ? `${lead.title.split(' · ')[0]} · ${names}` : `${lead.title} · ${first(lead.player)}`
+  const label = !pay && status.state === 'sent'
+    ? LEDGER_COPY.reportedPaid.replace('{person}', status.person).replace('{amount}', formatMoney(status.amountCents))
+    : status.label
   return {
     id: whole ? `pending:order:${status.ref}:${lead.role}` : `pending:${lead.kind}:${lead.id}:${lead.role}`,
     kind: status.scope, ref: status.ref, side: status.side,
-    amountCents, amountText: signed(amountCents), person: status.person, title, whenText: lead.whenText, at: lead.at, state: status.state, label: status.label, method: status.method,
+    amountCents, amountText: signed(amountCents), person: status.person, title, whenText: lead.whenText, at: lead.at, state: status.state, label, method: status.method,
     actions: group.actions, destination: group.destination,
   }
 }
@@ -144,12 +147,80 @@ async function outsideReceipts(db: Db, actor: Actor, before: Date, cap: number):
        AND (u.id = $1 OR x.provider_id = $2)) q ORDER BY at DESC, "rowId" LIMIT ${cap + 1}`, [actor.userId, actor.providerId ?? null, before])
 }
 
-async function directRefundsSent(db: Db, actor: Actor, before: Date, cap: number): Promise<MoneyEvent[]> {
-  return db.query<MoneyEvent>(
-    `SELECT * FROM (SELECT d.id AS "rowId", d.sent_at AS at, d.amount_cents AS price, 0 AS fee, d.method AS method, ${DIRECT_COLUMNS('d')}
-     FROM refunds_due d ${DIRECT_FROM('d')}
-     WHERE d.sent_at IS NOT NULL AND d.sent_at < $3 AND (u.id = $1 OR d.provider_id = $2)) q ORDER BY at DESC, "rowId" LIMIT ${cap + 1}`, [actor.userId, actor.providerId ?? null, before])
+interface DirectRefundEvent extends MoneyEvent {
+  createdAt: Date
+  sentAt: Date | null
+  needsAck: boolean
+  ackRequired: boolean
+  pending: boolean
+  sessionId: string | null
+  eventId: string | null
 }
+
+async function directRefundEvents(db: Db, actor: Actor, before: Date, cap: number, includePending: boolean): Promise<DirectRefundEvent[]> {
+  return db.query<DirectRefundEvent>(
+    `WITH visible AS NOT MATERIALIZED (
+       SELECT d.id AS "rowId", COALESCE(d.sent_at, d.created_at) AS at, d.created_at AS "createdAt", d.sent_at AS "sentAt",
+         d.payer_ack_required AS "ackRequired", (d.payer_ack_required AND d.payer_acknowledged_at IS NULL) AS "needsAck",
+         b.session_id AS "sessionId", er.event_id AS "eventId", d.amount_cents AS price, 0 AS fee, d.method AS method, ${DIRECT_COLUMNS('d')}
+       FROM refunds_due d ${DIRECT_FROM('d')}
+       WHERE u.id = $1 OR d.provider_id = $2
+     ), completed AS (
+       SELECT * FROM visible WHERE "sentAt" < $3 AND ("providerId" = $2 OR ("payerId" = $1 AND NOT "needsAck"))
+       ORDER BY at DESC, "rowId" LIMIT ${cap + 1}
+     )
+     SELECT *, false AS pending FROM completed
+     UNION ALL
+     SELECT *, true AS pending FROM visible WHERE $4::boolean AND
+       (("sentAt" IS NULL AND "providerId" = $2) OR ("sentAt" IS NOT NULL AND "payerId" = $1 AND "needsAck"))
+     ORDER BY pending, at DESC, "rowId"`,
+    [actor.userId, actor.providerId ?? null, before, includePending])
+}
+
+function directRefundRows(events: DirectRefundEvent[], actor: Actor): LedgerRow[] {
+  return events.flatMap((e) => {
+    const kind = e.bookingId ? 'booking' : 'registration'
+    const ref = e.bookingId ?? e.registrationId!
+    const player = first(e.player)
+    const title = [e.title, player].filter(Boolean).join(' · ')
+    const whenText = eventWhenText(e)
+    const m = method(e.method)
+    const sides = [] as LedgerRow[]
+    const row = (side: LedgerRow['side'], state: LedgerState, actions: StatusAction[]): LedgerRow => {
+      const payer = side === 'pay'
+      const person = first(payer ? e.providerName : e.payerName)
+      const label = payer
+        ? LEDGER_COPY.refundedBy.replace('{person}', person).replace('{amount}', formatMoney(e.price))
+        : state === 'due' ? LEDGER_COPY.refundTo.replace('{person}', person) : LEDGER_COPY.refunded
+      const amountCents = payer ? e.price : -e.price
+      const path = payer
+        ? (kind === 'booking' ? `/b/${ref}` : `/r/${ref}`)
+        : (e.sessionId ? `/sessions/${e.sessionId}` : e.eventId ? `/events/${e.eventId}` : null)
+      return {
+        id: `directRefund:${e.rowId}:${side}`, kind, ref, side, amountCents, amountText: signed(amountCents),
+        person, title, whenText, at: new Date(e.sentAt ?? e.createdAt), state, label, method: m, actions,
+        destination: path ? { kind: kind === 'booking' ? 'lesson' : 'event', path } : null,
+      }
+    }
+    if (e.pending) {
+      if (e.sentAt) {
+        sides.push(row('pay', 'sent', [{ key: 'gotIt', command: 'money.refundGotIt', input: { refundId: e.rowId } }]))
+      } else {
+        const command = kind === 'booking' ? 'bookings.refundSent' : 'events.refundSent'
+        const input = { [kind === 'booking' ? 'bookingId' : 'registrationId']: ref, refundId: e.rowId }
+        sides.push(row('receive', 'due', [{ key: 'iRefunded', command, input }]))
+      }
+    } else {
+      if (e.providerId === actor.providerId) sides.push(row('receive', 'refunded', []))
+      if (e.payerId === actor.userId && !e.needsAck) sides.push(row('pay', 'refunded', []))
+    }
+    return sides
+  })
+}
+
+const eventWhenText = (e: MoneyEvent) => e.startsAt && e.timezone
+  ? formatDateTime(e.startsAt, e.timezone, { hour: undefined, minute: undefined })
+  : e.firstDay && e.lastDay ? eventDateRange(e.firstDay, e.lastDay) : ''
 
 type Kind = 'pay' | 'outside' | 'refund' | 'directRefund'
 
@@ -168,7 +239,7 @@ function completedRows(events: MoneyEvent[], kind: Kind, actor: Actor): LedgerRo
     const orderId = list.find((e) => e.orderId)?.orderId ?? null
     const refKind: LedgerRow['kind'] = orderId ? 'order' : lead.purchaseId ? 'purchase' : lead.bookingId ? 'booking' : lead.registrationId ? 'registration' : 'payment'
     const ref = orderId ?? lead.purchaseId ?? lead.bookingId ?? lead.registrationId ?? lead.key
-    const whenText = lead.startsAt && lead.timezone ? formatDateTime(lead.startsAt, lead.timezone, { hour: undefined, minute: undefined }) : lead.firstDay && lead.lastDay ? eventDateRange(lead.firstDay, lead.lastDay) : ''
+    const whenText = eventWhenText(lead)
     const title = [lead.title ?? '', names.length && !lead.purchaseId ? playersText(names) : ''].filter(Boolean).join(' · ')
     const m = method(lead.method)
     const sides: ('pay' | 'receive')[] = [...(lead.payerId === actor.userId ? ['pay' as const] : []), ...(actor.providerId && lead.providerId === actor.providerId ? ['receive' as const] : [])]
@@ -186,7 +257,9 @@ function completedRows(events: MoneyEvent[], kind: Kind, actor: Actor): LedgerRo
       } else {
         state = 'refunded'
         cents = payer ? price + (kind === 'refund' ? fee : 0) : -price
-        label = payer ? LEDGER_COPY.refundReceived : LEDGER_COPY.refundSent
+        label = kind === 'refund'
+          ? (payer ? LEDGER_COPY.refundedBy.replace('{person}', first(lead.providerName)).replace('{amount}', formatMoney(cents)) : LEDGER_COPY.refunded)
+          : (payer ? LEDGER_COPY.refundReceived : LEDGER_COPY.refundSent)
       }
       out.push({
         id: `${kind}:${refKind}:${key}:${side}`, kind: refKind, ref, side, amountCents: cents, amountText: signed(cents),
@@ -203,15 +276,19 @@ export async function moneyLedger(db: Db, actor: Actor, input: { timezone?: stri
   const upperMonth = input.before ?? null
   const upper = upperMonth ? zonedToUtc(`${upperMonth}-01`, '00:00', timezone) : new Date(Date.now() + 2 * 86_400_000)
   const [pay, refund, outside, direct, pendingResult] = await Promise.all([
-    cardPayments(db, actor, upper, cap), cardRefunds(db, actor, upper, cap), outsideReceipts(db, actor, upper, cap), directRefundsSent(db, actor, upper, cap),
+    cardPayments(db, actor, upper, cap), cardRefunds(db, actor, upper, cap), outsideReceipts(db, actor, upper, cap), directRefundEvents(db, actor, upper, cap, !upperMonth),
     upperMonth ? Promise.resolve<PendingResult>({ rows: [], omitted: 0 }) : pendingWithInventory(db, actor),
   ])
-  const pending = pendingResult.rows
-  const truncated = [pay, refund, outside, direct].filter((list) => list.length > cap)
+  const pending = [...pendingResult.rows, ...directRefundRows(direct.filter((e) => e.pending), actor)]
+    .sort((a, b) => b.at.getTime() - a.at.getTime() || a.id.localeCompare(b.id))
+  const directCompleted = direct.filter((e) => !e.pending)
+  const truncated = [pay, refund, outside, directCompleted].filter((list) => list.length > cap)
   const boundary = truncated.length ? Math.max(...truncated.map((list) => Math.min(...list.map((e) => new Date(e.at).getTime())))) : null
+  const directPage = directCompleted.slice(0, cap)
   const rows = [
     ...completedRows(pay.slice(0, cap), 'pay', actor), ...completedRows(outside.slice(0, cap), 'outside', actor),
-    ...completedRows(refund.slice(0, cap), 'refund', actor), ...completedRows(direct.slice(0, cap), 'directRefund', actor),
+    ...completedRows(refund.slice(0, cap), 'refund', actor), ...completedRows(directPage.filter((e) => !e.ackRequired), 'directRefund', actor),
+    ...directRefundRows(directPage.filter((e) => e.ackRequired), actor),
   ]
   await withPaidFixes(db, rows)
   const byMonth = new Map<string, LedgerRow[]>()

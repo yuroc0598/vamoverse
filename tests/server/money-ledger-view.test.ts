@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/server/db'
 import { daysFromToday } from '@/lib/time'
 import { processingFeeCents } from '@/lib/fees'
+import { formatMoney } from '@/lib/format'
 import { moneyLedger, pendingWithInventory } from '@/server/modules/payments/ledger'
 import { resetDb } from '../helpers/db'
 import { connectPayouts, makeProvider, makeSeries, makeUser, payCheckout, startSession, verifySafety } from '../helpers/factories'
@@ -48,7 +49,7 @@ describe('money.ledger: one list from the viewer’s side', () => {
     expect(mine.completed[0].month).toBe(theirs.completed[0].month)
   })
 
-  it('a Venmo lesson goes To pay → I paid / Sent by Venmo → Paid by Venmo / Received, one row each time', async () => {
+  it('a Venmo lesson stays Pending after I paid until the coach confirms it', async () => {
     const { coach, dave, mia, lesson } = await family()
     const { sessionIds: [sessionId] } = await lesson('Private lesson', { kind: 'private', capacity: 1 })
     const booked = await as(dave)('bookings.create', { sessionId, playerIds: [mia], method: 'venmo' })
@@ -56,8 +57,11 @@ describe('money.ledger: one list from the viewer’s side', () => {
     expect((await ledger(dave)).pending).toEqual([expect.objectContaining({ state: 'due', label: 'To pay', amountCents: -9000 })])
     expect((await ledger(coach)).pending).toEqual([expect.objectContaining({ state: 'due', label: 'Waiting for payment', amountCents: 9000, person: 'Dave' })])
     await as(dave)('bookings.markSent', { bookingId: booked.booking.id, method: 'venmo' })
-    expect((await ledger(dave)).pending).toEqual([expect.objectContaining({ state: 'sent', label: 'I paid $90 · waiting for Alex', amountCents: -9000, method: 'venmo' })])
-    expect((await ledger(coach)).pending).toEqual([expect.objectContaining({ state: 'sent', label: 'Sent by Venmo · waiting for me', amountCents: 9000, method: 'venmo' })])
+    expect((await ledger(dave)).pending).toEqual([expect.objectContaining({ state: 'sent', label: 'I paid $90 · waiting for Alex', amountCents: -9000, method: 'venmo', actions: [] })])
+    expect((await ledger(coach)).pending).toEqual([expect.objectContaining({ state: 'sent', label: 'Dave says they paid $90', amountCents: 9000, method: 'venmo', actions: [expect.objectContaining({ key: 'gotIt', command: 'bookings.markPaid' })] })])
+    await db.query(`UPDATE bookings SET sent_at = now() - interval '1 year' WHERE id = $1`, [booked.booking.id])
+    expect((await ledger(dave)).pending).toEqual([expect.objectContaining({ state: 'sent', amountCents: -9000, actions: [] })])
+    expect(completedRows(await ledger(dave))).toEqual([])
     await as(coach)('bookings.markPaid', { bookingId: booked.booking.id, method: 'venmo' })
     const mine = await ledger(dave)
     const theirs = await ledger(coach)
@@ -133,26 +137,112 @@ describe('money.ledger: one list from the viewer’s side', () => {
     expect(completedRows(await ledger(coach))).toEqual([expect.objectContaining({ kind: 'order', amountCents: 48000, label: 'Received' })])
   })
 
-  it('card refunds and direct refunds sent show on both sides with opposite signs', async () => {
-    const { coach, dave, mia, leo, lesson } = await family()
-    const { sessionIds: [cardSession] } = await lesson('Private lesson', { kind: 'private', capacity: 1 })
-    const card = await as(dave)('bookings.create', { sessionId: cardSession, playerIds: [mia], method: 'card' })
+  it('automatic card refunds are Completed for both sides with the right amount and no action', async () => {
+    const { coach, dave, mia, lesson } = await family()
+    const { sessionIds: [sessionId] } = await lesson('Private lesson', { kind: 'private', capacity: 1 })
+    const card = await as(dave)('bookings.create', { sessionId, playerIds: [mia], method: 'card' })
     await payCheckout(card.checkoutUrl)
     await as(coach)('bookings.cancel', { bookingId: card.booking.id })
     const fee = processingFeeCents(9000)
-    const refunds = completedRows(await ledger(dave)).filter((r) => r.state === 'refunded')
-    expect(refunds).toEqual([expect.objectContaining({ label: 'Refund received', amountCents: 9000 + fee })])
-    expect(completedRows(await ledger(coach)).filter((r) => r.state === 'refunded')).toEqual([expect.objectContaining({ label: 'Refund sent', amountCents: -9000 })])
+    const familyLedger = await ledger(dave)
+    const coachLedger = await ledger(coach)
+    expect(familyLedger.pending).toEqual([])
+    expect(coachLedger.pending).toEqual([])
+    expect(completedRows(familyLedger).filter((r) => r.state === 'refunded')).toEqual([
+      expect.objectContaining({ label: `Alex refunded ${formatMoney(9000 + fee)}`, method: 'card', amountCents: 9000 + fee, actions: [] }),
+    ])
+    expect(completedRows(coachLedger).filter((r) => r.state === 'refunded')).toEqual([
+      expect.objectContaining({ label: 'Refunded', method: 'card', amountCents: -9000, actions: [] }),
+    ])
+  })
 
-    const { sessionIds: [cashSession] } = await lesson('Private cash', { kind: 'private', capacity: 1, startTime: '07:00' })
-    const cash = await as(dave)('bookings.create', { sessionId: cashSession, playerIds: [leo], method: 'cash' })
-    await as(coach)('bookings.markPaid', { bookingId: cash.booking.id, method: 'cash' })
-    await as(coach)('bookings.cancel', { bookingId: cash.booking.id })
-    const openRefund = await ledger(coach)
-    expect(completedRows(openRefund).filter((r) => r.label === 'Refund sent' && r.method === 'cash')).toEqual([])
-    await as(coach)('bookings.refundSent', { bookingId: cash.booking.id })
-    expect(completedRows(await ledger(dave)).filter((r) => r.label === 'Refund received' && r.method === 'cash')).toEqual([expect.objectContaining({ amountCents: 9000 })])
-    expect(completedRows(await ledger(coach)).filter((r) => r.label === 'Refund sent' && r.method === 'cash')).toEqual([expect.objectContaining({ amountCents: -9000 })])
+  it.each(['cash', 'venmo', 'zelle'] as const)('a %s refund goes from coach Pending to payer Pending, then Completed', async (method) => {
+    const { coach, dave, mia, lesson } = await family()
+    const other = await makeProvider('Other Coach')
+    await as(coach)('payHow.update', { zelleContact: 'coach@example.test' })
+    const { sessionIds: [sessionId] } = await lesson('Private lesson', { kind: 'private', capacity: 1, methods: [method] })
+    const { booking } = await as(dave)('bookings.create', { sessionId, playerIds: [mia], method })
+    await as(coach)('bookings.markPaid', { bookingId: booking.id, method })
+    await as(coach)('bookings.cancel', { bookingId: booking.id })
+    const [owed] = (await ledger(coach)).pending
+    const send = owed.actions[0].input as { bookingId: string; refundId: string }
+    expect(owed).toMatchObject({ kind: 'booking', ref: booking.id, state: 'due', label: 'Refund to Dave', amountCents: -9000, amountText: '−$90', method,
+      actions: [{ key: 'iRefunded', command: 'bookings.refundSent', input: { bookingId: booking.id, refundId: expect.any(String) } }],
+      destination: { kind: 'lesson', path: `/sessions/${sessionId}` } })
+    expect((await ledger(dave)).pending).toEqual([])
+    expect((await ledger(other)).pending).toEqual([])
+    await expect(as(dave)('money.refundGotIt', { refundId: send.refundId })).rejects.toMatchObject({ code: 'not_found' })
+    await expect(as(other)('bookings.refundSent', send)).rejects.toBeDefined()
+    expect(await as(coach)('bookings.refundSent', send)).toEqual({ sent: true })
+    expect(await as(coach)('bookings.refundSent', send)).toEqual({ sent: false })
+    expect((await ledger(coach)).pending).toEqual([])
+    expect(completedRows(await ledger(coach)).find((r) => r.id === owed.id)).toMatchObject({ state: 'refunded', label: 'Refunded', amountCents: -9000, actions: [] })
+    await db.query(`UPDATE refunds_due SET sent_at = now() - interval '1 year' WHERE id = $1`, [send.refundId])
+    const awaiting = await ledger(dave)
+    expect(awaiting.pendingCount).toBe(1)
+    expect(awaiting.pending).toEqual([expect.objectContaining({ state: 'sent', label: 'Alex refunded $90', amountCents: 9000, amountText: '+$90', method,
+      actions: [{ key: 'gotIt', command: 'money.refundGotIt', input: { refundId: send.refundId } }], destination: { kind: 'lesson', path: `/b/${booking.id}` } })])
+    expect(completedRows(awaiting).some((r) => r.state === 'refunded')).toBe(false)
+    expect((await ledger(dave, 'UTC', '2026-12')).pending).toEqual([])
+    expect((await ledger(other)).pending).toEqual([])
+    await expect(as(other)('money.refundGotIt', { refundId: send.refundId })).rejects.toMatchObject({ code: 'not_found' })
+    await expect(as(coach)('money.refundGotIt', { refundId: send.refundId })).rejects.toMatchObject({ code: 'not_found' })
+    expect(await as(dave)('money.refundGotIt', { refundId: send.refundId })).toEqual({ acknowledged: true })
+    const after = await ledger(dave)
+    expect(after.pending).toEqual([])
+    expect(completedRows(after).find((r) => r.id === awaiting.pending[0].id)).toMatchObject({ state: 'refunded', amountCents: 9000, actions: [] })
+    const worldAfterAck = await world()
+    expect(await as(dave)('money.refundGotIt', { refundId: send.refundId })).toEqual({ acknowledged: true })
+    expect(await world()).toBe(worldAfterAck)
+  })
+
+  it('a direct event refund action touches only the displayed obligation and leaves the family order intact', async () => {
+    const { coach, dave, mia, leo } = await family()
+    const made = await as(coach)('events.create', {
+      title: 'Junior Camp', audience: 'juniors', methods: ['venmo'], capacity: 10, ageMin: 8, ageMax: 14,
+      schedule: { startDate: daysFromToday(20), endDate: daysFromToday(22), startTime: '09:00', endTime: '12:00' },
+      refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 }, options: [{ label: 'All three days', priceCents: 24000 }],
+    } as never)
+    await as(coach)('events.publish', { eventId: made.event.id })
+    const optionId = (await as(coach)('events.get', { eventId: made.event.id })).options[0].id
+    const signed = await as(dave)('events.register', { eventId: made.event.id, photoConsent: true, method: 'venmo', requestId: 'req-ledger-camp-refund', entries: [{ playerId: mia, optionId }, { playerId: leo, optionId }] })
+    const orderId = signed.order!.id
+    await as(dave)('orders.markSent', { orderId, method: 'venmo' })
+    await as(coach)('orders.markPaid', { orderId, method: 'venmo' })
+    await as(coach)('events.cancel', { eventId: made.event.id, reason: null })
+    const pending = (await ledger(coach)).pending
+    expect(pending).toHaveLength(2)
+    expect(pending.every((r) => r.kind === 'registration' && r.amountCents === -24000 && r.actions[0].command === 'events.refundSent')).toBe(true)
+    const [a, b] = pending.map((r) => r.actions[0].input as { registrationId: string; refundId: string })
+    expect(await as(coach)('events.refundSent', { ...a, refundId: b.refundId })).toEqual({ sent: false })
+    expect(await as(coach)('events.refundSent', a)).toEqual({ sent: true })
+    expect((await ledger(coach)).pending).toEqual([expect.objectContaining({ ref: b.registrationId })])
+    expect((await ledger(dave)).pending).toEqual([expect.objectContaining({ ref: a.registrationId, amountCents: 24000, destination: { kind: 'event', path: `/r/${a.registrationId}` } })])
+    expect(await as(dave)('money.refundGotIt', { refundId: a.refundId })).toEqual({ acknowledged: true })
+    const completed = completedRows(await ledger(dave))
+    expect(completed).toHaveLength(2)
+    expect(completed).toContainEqual(expect.objectContaining({ kind: 'order', ref: orderId, state: 'paid', amountCents: -48000 }))
+    expect(completed).toContainEqual(expect.objectContaining({ kind: 'registration', ref: a.registrationId, state: 'refunded', amountCents: 24000 }))
+  })
+
+  it('keeps existing direct-refund history without asking the payer to confirm old refunds', async () => {
+    const { coach, dave, mia, leo, lesson } = await family()
+    const { sessionIds: [sessionId] } = await lesson('Junior Clinic', { audience: 'juniors', priceCents: 4000 })
+    const booked = await as(dave)('bookings.create', { sessionId, playerIds: [mia, leo], method: 'cash', requestId: 'req-legacy-refund' })
+    await startSession(sessionId)
+    const orderId = booked.order!.id
+    await as(coach)('orders.markPaid', { orderId, method: 'cash' })
+    await db.query(`INSERT INTO refunds_due (id, provider_id, booking_id, amount_cents, method, reason, sent_at)
+      VALUES ('rfd_legacy_1', $1, $2, 2000, 'cash', 'Legacy refund', now()), ('rfd_legacy_2', $1, $3, 3000, 'cash', 'Legacy refund', now())`,
+    [coach.providerId, booked.bookings[0].id, booked.bookings[1].id])
+    for (const [viewer, amountCents] of [[dave, 5000], [coach, -5000]] as const) {
+      const result = await ledger(viewer)
+      expect(result.pending).toEqual([])
+      expect(completedRows(result).filter((r) => r.state === 'refunded')).toEqual([
+        expect.objectContaining({ kind: 'order', ref: orderId, amountCents, actions: [] }),
+      ])
+    }
+    await expect(as(dave)('money.refundGotIt', { refundId: 'rfd_legacy_1' })).rejects.toMatchObject({ code: 'not_found' })
   })
 })
 

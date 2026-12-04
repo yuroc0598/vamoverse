@@ -2,6 +2,7 @@ import { formatMoney, PAY_METHOD_LABELS, REFUND_REASON_COPY } from '@/lib/format
 import { formatDateTime } from '@/lib/time'
 import type { DirectMethod } from '@/lib/pay-methods'
 import { maybeOne, type Db } from '../../db'
+import { fail } from '../../errors'
 import { newId } from '../../ids'
 import { claimKey, reverseReceipt } from './receipts'
 import { openClaimCheck } from './claim-checks'
@@ -66,14 +67,32 @@ export async function refundsFor(db: Db, target: RefundTarget, ctx: { playerName
   return refundViews(sums!, { ...ctx, forPlayer: true })
 }
 
-export async function markRefundSent(t: Db, target: RefundTarget, byUserId: string): Promise<{ amountCents: number; method: DirectMethod; ids: string[] } | null> {
+export async function markRefundSent(t: Db, target: RefundTarget, byUserId: string, refundId?: string): Promise<{ amountCents: number; method: DirectMethod; ids: string[] } | null> {
   const { col, id } = where(target)
   const rows = await t.query<{ id: string; amountCents: number; method: DirectMethod }>(
-    `UPDATE refunds_due SET sent_at = now(), sent_by_user_id = $2 WHERE ${col} = $1 AND sent_at IS NULL
-     RETURNING id, amount_cents AS "amountCents", method`, [id, byUserId])
+    `UPDATE refunds_due SET sent_at = now(), sent_by_user_id = $2, payer_ack_required = true
+     WHERE ${col} = $1 AND sent_at IS NULL AND ($3::text IS NULL OR id = $3)
+     RETURNING id, amount_cents AS "amountCents", method`, [id, byUserId, refundId ?? null])
   if (!rows.length) return null
-  await t.query(`DELETE FROM notifications WHERE kind = 'payment.refund_directly' AND dedupe_key LIKE 'payment.refund_directly:%' AND position($1 in dedupe_key) > 0`, [id])
+  await t.query(`DELETE FROM notifications WHERE kind = 'payment.refund_directly' AND dedupe_key LIKE 'payment.refund_directly:%' AND position($1 in dedupe_key) > 0
+    AND NOT EXISTS (SELECT 1 FROM refunds_due WHERE ${col} = $1 AND sent_at IS NULL)`, [id])
   return { amountCents: rows.reduce((s, r) => s + r.amountCents, 0), method: rows[0].method, ids: rows.map((r) => r.id).sort() }
+}
+
+export async function acknowledgeRefund(db: Db, payerId: string, refundId: string): Promise<{ acknowledged: true }> {
+  const rows = await db.query<{ id: string }>(
+    `WITH eligible AS (
+       SELECT d.id FROM refunds_due d
+       LEFT JOIN bookings b ON b.id = d.booking_id
+       LEFT JOIN event_registrations r ON r.id = d.registration_id
+       WHERE d.id = $1 AND d.sent_at IS NOT NULL AND d.payer_ack_required
+         AND COALESCE(b.booked_by_user_id, r.booked_by_user_id) = $2
+     ), acknowledged AS (
+       UPDATE refunds_due d SET payer_acknowledged_at = clock_timestamp()
+       FROM eligible e WHERE d.id = e.id AND d.payer_acknowledged_at IS NULL RETURNING d.id
+     ) SELECT id FROM eligible`, [refundId, payerId])
+  if (!rows.length) throw fail.notFound('Refund')
+  return { acknowledged: true }
 }
 
 export function refundSentText(payeeName: string, amountCents: number, method: DirectMethod): string {

@@ -1865,6 +1865,10 @@ export const LEDGER_COPY = {
   paidBy: 'Paid by {method}',
   refundReceived: 'Refund received',
   refundSent: 'Refund sent',
+  reportedPaid: '{person} says they paid {amount}',
+  refundTo: 'Refund to {person}',
+  refundedBy: '{person} refunded {amount}',
+  refunded: 'Refunded',
 } as const
 
 export const GET_PAID_COPY = {

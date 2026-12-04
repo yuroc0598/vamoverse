@@ -52,9 +52,9 @@ export async function bookingNotReceived(t: Db, providerId: string, bookingId: s
   return requireBooking(t, bookingId)
 }
 
-export async function bookingRefundSent(t: Db, providerId: string, bookingId: string, byUserId: string): Promise<boolean> {
+export async function bookingRefundSent(t: Db, providerId: string, bookingId: string, byUserId: string, refundId?: string): Promise<boolean> {
   const booking = await lockOwnBooking(t, providerId, bookingId)
-  const done = await markRefundSent(t, { bookingId }, byUserId)
+  const done = await markRefundSent(t, { bookingId }, byUserId, refundId)
   if (!done) return false
   const coach = await maybeOne<{ name: string; title: string }>(t,
     `SELECT u.display_name AS name, o.title FROM bookings b JOIN providers pr ON pr.id = b.provider_id JOIN users u ON u.id = pr.user_id JOIN offerings o ON o.id = b.offering_id WHERE b.id = $1`, [bookingId])
