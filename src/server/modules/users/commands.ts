@@ -257,13 +257,13 @@ export const userCommands = {
   }),
 
   'auth.signOut': command({
-    summary: 'Sign out of this device.',
+    summary: 'Sign out of this device. Send the refresh token (or the access token) and, to stop push notifications on this device, its APNs token: the session and only that device token of the same account are removed together.',
     access: 'public',
     mutates: true,
     assistant: false,
-    input: z.object({ token: z.string().max(4000).nullish() }),
-    run: async ({ db, token: bearer }, { token }) => {
-      await signOutSession(db, token || bearer || null)
+    input: z.object({ token: z.string().max(4000).nullish(), deviceToken: z.string().max(256).nullish() }),
+    run: async ({ db, token: bearer }, { token, deviceToken }) => {
+      await signOutSession(db, token || bearer || null, deviceToken ?? null)
       return { ok: true }
     },
   }),

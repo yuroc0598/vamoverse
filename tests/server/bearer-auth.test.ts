@@ -96,9 +96,11 @@ describe('bearer auth', () => {
     const token = await appToken(user.userId)
     const signOut = vi.spyOn(auth, 'signOutSession').mockResolvedValue()
     await call('auth.signOut', { authorization: `Bearer ${token}` })
-    expect(signOut).toHaveBeenLastCalledWith(expect.anything(), token)
+    expect(signOut).toHaveBeenLastCalledWith(expect.anything(), token, null)
     await call('auth.signOut', { authorization: `Bearer ${token}` }, { token: 'from-body' })
-    expect(signOut).toHaveBeenLastCalledWith(expect.anything(), 'from-body')
+    expect(signOut).toHaveBeenLastCalledWith(expect.anything(), 'from-body', null)
+    await call('auth.signOut', { authorization: `Bearer ${token}` }, { token: 'from-body', deviceToken: 'a'.repeat(64) })
+    expect(signOut).toHaveBeenLastCalledWith(expect.anything(), 'from-body', 'a'.repeat(64))
     signOut.mockRestore()
   })
 

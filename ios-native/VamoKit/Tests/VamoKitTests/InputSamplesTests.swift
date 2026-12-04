@@ -28,6 +28,7 @@ struct InputSamplesTests {
         Sample(.authSignIn, AuthSignInInput(phone: "+14155550199", password: "correct horse")),
         Sample(.authRefresh, AuthRefreshInput(refreshToken: "abc")),
         Sample(.authSignOut, AuthSignOutInput(token: "usr_1.2.sig")),
+        Sample(.authSignOut, AuthSignOutInput(token: "aus_1.refresh-secret", deviceToken: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")),
         Sample(.accountSetPassword, SetPasswordInput(password: "correct horse")),
         Sample(.accountSetPassword, SetPasswordInput(password: "correct horse", currentPassword: "old horse battery")),
         Sample(.coachSetup, NoInput()),

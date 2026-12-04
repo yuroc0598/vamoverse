@@ -94,14 +94,26 @@ export async function takePasswordReset(db: Db, token: string | null): Promise<b
   return rows.length > 0
 }
 
-export async function revokeSession(db: Db, token: string): Promise<void> {
+interface PresentedSession { id: string; userId: string; revoked: boolean }
+
+async function presentedSession(db: Db, token: string): Promise<PresentedSession | null> {
   const refresh = splitRefresh(token)
   if (refresh) {
-    const hash = tokenHash(refresh.secret)
-    await db.query(`UPDATE auth_sessions SET revoked_at = now() WHERE id = $1 AND revoked_at IS NULL AND (refresh_hash = $2 OR prev_refresh_hash = $2)`, [refresh.id, hash])
-    return
+    return maybeOne<PresentedSession>(db,
+      `SELECT id, user_id AS "userId", revoked_at IS NOT NULL AS revoked FROM auth_sessions
+       WHERE id = $1 AND (refresh_hash = $2 OR prev_refresh_hash = $2) FOR UPDATE`, [refresh.id, tokenHash(refresh.secret)])
   }
-  await db.query(`UPDATE auth_sessions SET revoked_at = now() WHERE access_hash = $1 AND revoked_at IS NULL`, [tokenHash(token)])
+  return maybeOne<PresentedSession>(db,
+    `SELECT id, user_id AS "userId", revoked_at IS NOT NULL AS revoked FROM auth_sessions WHERE access_hash = $1 FOR UPDATE`, [tokenHash(token)])
+}
+
+export async function revokeSession(db: Db, token: string, deviceToken: string | null = null): Promise<void> {
+  await tx(async (t) => {
+    const session = await presentedSession(t, token)
+    if (!session) return
+    if (!session.revoked) await t.query(`UPDATE auth_sessions SET revoked_at = now() WHERE id = $1`, [session.id])
+    if (deviceToken) await t.query(`DELETE FROM devices WHERE token = $1 AND user_id = $2`, [deviceToken, session.userId])
+  })
 }
 
 export async function revokeUserSessions(db: Db, userId: string, keepToken: string | null = null): Promise<void> {

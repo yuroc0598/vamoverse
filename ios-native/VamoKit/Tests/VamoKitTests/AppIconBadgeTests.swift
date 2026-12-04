@@ -86,33 +86,34 @@ struct AppIconBadgeTests {
         #expect(nothingMarksRead)
     }
 
-    @Test(.enabled(if: AppIconBadgeTests.appSources != nil)) func signOutClearsTheIconOnlyAfterABoundedTokenUnregisterAndALateCompletionNeverOverwritesALaterSignIn() {
+    @Test(.enabled(if: AppIconBadgeTests.appSources != nil)) func signOutSendsOneRequestWithTheRefreshTokenAndTheDeviceTokenAndOnlyTheBadgeClearIsBoundedAndALateCompletionNeverOverwritesALaterSignIn() {
         let store = Self.source("SessionStore.swift")
         let signOut = Self.section(of: store, from: "    func signOut() {", to: "    func passwordSaved() async {")
-        let deadlineAt = signOut.range(of: "Deadline.race(seconds: Self.unregisterSeconds)")?.lowerBound
+        let deadlineAt = signOut.range(of: "Deadline.race(seconds: Self.signOutBadgeSeconds) { await request.value }")?.lowerBound
         let clearAt = signOut.range(of: "if generation == signInGeneration { setIconBadge(0) }")?.lowerBound
-        let serverSignOutAt = signOut.range(of: ".authSignOut")?.lowerBound
         var ordered = false
-        if let deadlineAt, let clearAt, let serverSignOutAt { ordered = deadlineAt < clearAt && clearAt < serverSignOutAt }
-        let unregisterInsideTheDeadline = Self.section(of: signOut, from: "Deadline.race(seconds: Self.unregisterSeconds)", to: "bearer = unregistered ?? token").contains(".devicesUnregister")
-        let shortBound = store.contains("private static let unregisterSeconds = 3.0")
+        if let deadlineAt, let clearAt { ordered = deadlineAt < clearAt }
+        let oneRequestWithBothCredentials = signOut.contains("SignOutRequest.input(refreshToken: tokens.readRefreshToken(), accessToken: token, deviceToken: device)") && Self.count(of: ".authSignOut", in: signOut) == 1
+        let requestIsDetachedSoTheDeadlineNeverCancelsIt = signOut.contains("let request = Task.detached { () async -> Bool in") && !Self.section(of: signOut, from: "Deadline.race(seconds: Self.signOutBadgeSeconds)", to: "setIconBadge(0)").contains(".authSignOut")
+        let shortBound = store.contains("private static let signOutBadgeSeconds = 3.0")
         let generationCapturedAfterTheBump = signOut.contains("signInGeneration += 1\n        let generation = signInGeneration")
         let localSignOutDoesNotWait = store.contains("    func signOut() {") && !store.contains("func signOut() async") && signOut.contains("tokens.clear()") && signOut.contains("phase = .signedOut")
-        let timeoutUsesTheOriginalCredentials = signOut.contains("bearer = unregistered ?? token")
-        let noDeviceClearsAtOnce = signOut.contains("if !awaitsUnregister { setIconBadge(0) }") && signOut.contains("awaitsUnregister = device != nil")
+        let noDeviceClearsAtOnce = signOut.contains("if !awaitsSignOut { setIconBadge(0) }") && signOut.contains("awaitsSignOut = waits") && signOut.contains("let waits = device != nil")
+        let noRotationNoSeparateUnregister = !store.contains("freshBearer") && !store.contains("SignOutUnregister") && !signOut.contains(".devicesUnregister") && !signOut.contains(".authRefresh")
         let nothingMarkedRead = !signOut.contains("markRead") && !signOut.contains("notificationsRead")
-        let unregisterOnlyAfterATimelyRefresh = signOut.contains("await SignOutUnregister.run(\n                            refresh: { await Self.freshBearer(") && signOut.contains("unregister: { fresh in _ = try? await APIClient(baseURL: baseURL, token: { [fresh] in fresh }).run(.devicesUnregister, DeviceTokenInput(token: device)) })")
         let noStructuredGroupHoldsTheDeadline = !store.contains("withTaskGroup") && !store.contains("withThrowingTaskGroup")
         #expect(!signOut.isEmpty)
         #expect(noStructuredGroupHoldsTheDeadline)
-        #expect(unregisterOnlyAfterATimelyRefresh)
+        #expect(oneRequestWithBothCredentials)
+        #expect(requestIsDetachedSoTheDeadlineNeverCancelsIt)
         #expect(ordered)
-        #expect(unregisterInsideTheDeadline)
         #expect(shortBound)
         #expect(generationCapturedAfterTheBump)
         #expect(localSignOutDoesNotWait)
-        #expect(timeoutUsesTheOriginalCredentials)
         #expect(noDeviceClearsAtOnce)
+        #expect(noRotationNoSeparateUnregister)
         #expect(nothingMarkedRead)
     }
+
+    private static func count(of needle: String, in text: String) -> Int { text.components(separatedBy: needle).count - 1 }
 }

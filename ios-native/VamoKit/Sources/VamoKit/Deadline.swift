@@ -28,12 +28,3 @@ public enum Deadline {
         }
     }
 }
-
-public enum SignOutUnregister {
-    public static func run(refresh: @Sendable () async -> String, unregister: @Sendable (String) async -> Void) async -> String {
-        let bearer = await refresh()
-        if Task.isCancelled { return bearer }
-        await unregister(bearer)
-        return bearer
-    }
-}

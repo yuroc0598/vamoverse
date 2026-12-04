@@ -205,15 +205,7 @@ final class SessionStore {
         _ = try? await api.run(.devicesRegister, RegisterDeviceInput(token: token, environment: AppConfig.apnsEnvironment))
     }
 
-    private static let unregisterSeconds = 3.0
-
-    nonisolated private static func freshBearer(token: String, refreshToken: String?, expiresAt: Date?, baseURL: URL) async -> String {
-        if let refreshToken, let expiresAt, expiresAt.timeIntervalSinceNow < 60,
-           let fresh = try? await APIClient(baseURL: baseURL, token: { nil }).run(.authRefresh, AuthRefreshInput(refreshToken: refreshToken)) {
-            return fresh.session.token
-        }
-        return token
-    }
+    private static let signOutBadgeSeconds = 3.0
 
     func signOut() {
         signInGeneration += 1
@@ -221,26 +213,21 @@ final class SessionStore {
         PhotoCache.shared.clear()
         clearLetIn()
         let device = account != nil ? UserDefaults.standard.string(forKey: Self.deviceTokenKey) : nil
-        var awaitsUnregister = false
+        var awaitsSignOut = false
         if let token = tokens.read() {
-            let refreshToken = tokens.readRefreshToken()
-            let expiresAt = tokens.readExpiresAt()
+            let input = SignOutRequest.input(refreshToken: tokens.readRefreshToken(), accessToken: token, deviceToken: device)
             let baseURL = api.baseURL
-            awaitsUnregister = device != nil
+            let waits = device != nil
+            awaitsSignOut = waits
             Task {
-                var bearer = token
-                if let device {
-                    let unregistered = await Deadline.race(seconds: Self.unregisterSeconds) { () async -> String in
-                        await SignOutUnregister.run(
-                            refresh: { await Self.freshBearer(token: token, refreshToken: refreshToken, expiresAt: expiresAt, baseURL: baseURL) },
-                            unregister: { fresh in _ = try? await APIClient(baseURL: baseURL, token: { [fresh] in fresh }).run(.devicesUnregister, DeviceTokenInput(token: device)) })
-                    }
-                    bearer = unregistered ?? token
-                    if generation == signInGeneration { setIconBadge(0) }
-                } else {
-                    bearer = await Self.freshBearer(token: token, refreshToken: refreshToken, expiresAt: expiresAt, baseURL: baseURL)
+                let request = Task.detached { () async -> Bool in
+                    _ = try? await APIClient(baseURL: baseURL, token: { nil }).run(.authSignOut, input)
+                    return true
                 }
-                _ = try? await APIClient(baseURL: baseURL, token: { [bearer] in bearer }).run(.authSignOut, AuthSignOutInput(token: bearer))
+                if waits {
+                    _ = await Deadline.race(seconds: Self.signOutBadgeSeconds) { await request.value }
+                    if generation == signInGeneration { setIconBadge(0) }
+                }
             }
         }
         tokens.clear()
@@ -248,7 +235,7 @@ final class SessionStore {
         unread = 0
         assistantEnabled = false
         phase = .signedOut
-        if !awaitsUnregister { setIconBadge(0) }
+        if !awaitsSignOut { setIconBadge(0) }
     }
 
     func passwordSaved() async {
