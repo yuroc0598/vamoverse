@@ -251,11 +251,11 @@ private struct SettingsContent: View {
                 NavigationLink { LegalScreen() } label: { HubLabel(title: "Terms & privacy", symbol: "doc.text") }
                     .accessibilityIdentifier("me.legal")
             }
-            if settings.signOut != nil || settings.delete != nil {
-                Section {
-                    if let signOut = settings.signOut { MeRow(row: signOut) }
-                    if let delete = settings.delete { MeRow(row: delete) }
-                }
+            if let signOut = settings.signOut {
+                Section { MeRow(row: signOut, centered: true) }
+            }
+            if let delete = settings.delete {
+                Section { MeRow(row: delete, centered: true) }
             }
         }
         .meListStyle()
@@ -324,13 +324,16 @@ struct LegalScreen: View {
 private struct MeRow: View {
     let row: MePage.Row
     var kidPhoto: String? = nil
+    var centered = false
     var hub = false
     @Environment(SessionStore.self) private var session
 
     var body: some View {
         if row.action == "signOut" {
-            Button(row.title, role: .destructive) { session.signOut() }
-                .accessibilityIdentifier("settings.signOut")
+            Button(role: .destructive) { session.signOut() } label: {
+                Text(row.title).frame(maxWidth: .infinity, minHeight: 44, alignment: centered ? .center : .leading)
+            }
+            .accessibilityIdentifier("settings.signOut")
         } else if row.action == "share", let share = row.share, let url = URL(string: share.url) {
             ShareLink(item: url, message: Text(share.text)) { label }
                 .accessibilityIdentifier("me.\(row.key)")
@@ -362,7 +365,7 @@ private struct MeRow: View {
                 if let detail = row.detail { Text(detail).font(.caption).foregroundStyle(.secondary) }
             }
         }
-        .frame(minHeight: 44, alignment: .leading)
+        .frame(maxWidth: centered ? .infinity : nil, minHeight: 44, alignment: centered ? .center : .leading)
     }
 }
 
