@@ -2,6 +2,7 @@ import Foundation
 
 public enum GridCopy {
     public static let busy = "Busy"
+    public static let available = "Available"
 }
 
 public struct GridHourRow: Sendable, Equatable, Identifiable {
@@ -13,7 +14,19 @@ public struct GridHourRow: Sendable, Equatable, Identifiable {
 }
 
 public enum GridEntryKind: String, Sendable, Equatable {
-    case booked, busy
+    case booked, busy, occupied, available
+}
+
+public struct GridFragmentInfo: Sendable, Equatable {
+    public let fragmentId: String
+    public let occurrenceKey: String
+    public let recurrence: AvailabilityRecurrence
+    public let bookable: Bool
+    public let clipped: Bool
+    public let courtIntent: AvailabilityCourt.Intent
+    public let courtState: AvailabilityCourt.State
+    public let courtId: String?
+    public let courtName: String?
 }
 
 public struct GridEntry: Sendable, Equatable, Identifiable {
@@ -32,6 +45,24 @@ public struct GridEntry: Sendable, Equatable, Identifiable {
     public let timeText: String
     public let visibleLabel: String
     public let accessibilityLabel: String
+    public let startOffset: Int?
+    public let endOffset: Int?
+    public let fragment: GridFragmentInfo?
+}
+
+struct GridSource {
+    let id: String
+    let kind: GridEntryKind
+    let sourceId: String
+    let start: Date
+    let end: Date
+    let cancelled: Bool
+    let timeText: String
+    let visible: String
+    let accessible: String
+    var startOffset: Int? = nil
+    var endOffset: Int? = nil
+    var fragment: GridFragmentInfo? = nil
 }
 
 public struct GridBusyBlock: Sendable, Equatable, Hashable, Identifiable {
@@ -175,6 +206,21 @@ public struct DayGridLayout: Sendable, Equatable {
     public var windowMinutes: Int { windowEndMinutes - windowStartMinutes }
 
     public static func make(date: String, timeZoneId: String, items: [CalendarItem], blocks: [GridBusyBlock]?) -> DayGridLayout? {
+        var sources: [GridSource] = []
+        for item in items {
+            sources.append(GridSource(id: "item:\(item.id)", kind: .booked, sourceId: item.id, start: item.startsAt, end: item.endsAt, cancelled: item.cancelled,
+                                      timeText: item.timeText, visible: item.title, accessible: "\(item.title), \(item.timeText)"))
+        }
+        for block in blocks ?? [] {
+            var spoken = "\(GridCopy.busy), \(block.timeText)"
+            if let repeatText = block.repeatText, !repeatText.isEmpty { spoken += ", \(repeatText)" }
+            sources.append(GridSource(id: "busy:\(block.id):\(SafeMinutes.stableSeconds(block.startsAt.timeIntervalSince1970))", kind: .busy, sourceId: block.id, start: block.startsAt, end: block.endsAt,
+                                      cancelled: false, timeText: block.timeText, visible: GridCopy.busy, accessible: spoken))
+        }
+        return build(date: date, timeZoneId: timeZoneId, sources: sources, busyKnown: blocks != nil, itemCount: items.count, blockCount: blocks?.count ?? 0)
+    }
+
+    static func build(date: String, timeZoneId: String, sources: [GridSource], busyKnown: Bool, itemCount: Int, blockCount: Int) -> DayGridLayout? {
         guard let frame = DayFrame.make(date: date, timeZoneId: timeZoneId), frame.isSupported, let zone = TimeZone(identifier: timeZoneId) else { return nil }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = zone
@@ -182,31 +228,8 @@ public struct DayGridLayout: Sendable, Equatable {
         let dayEnd = frame.end
         let dayLength = frame.lengthMinutes
 
-        struct Source {
-            let id: String
-            let kind: GridEntryKind
-            let sourceId: String
-            let start: Date
-            let end: Date
-            let cancelled: Bool
-            let timeText: String
-            let visible: String
-            let accessible: String
-        }
-        var sources: [Source] = []
-        for item in items {
-            sources.append(Source(id: "item:\(item.id)", kind: .booked, sourceId: item.id, start: item.startsAt, end: item.endsAt, cancelled: item.cancelled,
-                                  timeText: item.timeText, visible: item.title, accessible: "\(item.title), \(item.timeText)"))
-        }
-        for block in blocks ?? [] {
-            var spoken = "\(GridCopy.busy), \(block.timeText)"
-            if let repeatText = block.repeatText, !repeatText.isEmpty { spoken += ", \(repeatText)" }
-            sources.append(Source(id: "busy:\(block.id):\(SafeMinutes.stableSeconds(block.startsAt.timeIntervalSince1970))", kind: .busy, sourceId: block.id, start: block.startsAt, end: block.endsAt,
-                                  cancelled: false, timeText: block.timeText, visible: GridCopy.busy, accessible: spoken))
-        }
-
         struct Placed {
-            let source: Source
+            let source: GridSource
             let top: Int
             let height: Int
             let clippedStart: Bool
@@ -217,13 +240,13 @@ public struct DayGridLayout: Sendable, Equatable {
         for source in sources {
             let usable = source.start.timeIntervalSince1970.isFinite && source.end.timeIntervalSince1970.isFinite && source.end > source.start
             guard usable else {
-                if source.kind == .booked { bookedInvalid += 1 } else { busyInvalid += 1 }
+                if source.kind == .booked || source.kind == .occupied { bookedInvalid += 1 } else { busyInvalid += 1 }
                 continue
             }
             let startMinute = SafeMinutes.floorMinutes(source.start.timeIntervalSince(dayStart))
             let endMinute = SafeMinutes.ceilMinutes(source.end.timeIntervalSince(dayStart))
             if endMinute <= 0 || startMinute >= dayLength {
-                if source.kind == .booked { bookedOutside += 1 } else { busyOutside += 1 }
+                if source.kind == .booked || source.kind == .occupied { bookedOutside += 1 } else { busyOutside += 1 }
                 continue
             }
             let top = max(startMinute, 0)
@@ -282,11 +305,12 @@ public struct DayGridLayout: Sendable, Equatable {
             GridEntry(id: pair.placed.source.id, kind: pair.placed.source.kind, sourceId: pair.placed.source.sourceId, start: pair.placed.source.start, end: pair.placed.source.end,
                       topMinutes: pair.placed.top - windowStart, heightMinutes: pair.placed.height, column: pair.column, columnCount: counts[index],
                       clippedStart: pair.placed.clippedStart, clippedEnd: pair.placed.clippedEnd, cancelled: pair.placed.source.cancelled,
-                      timeText: pair.placed.source.timeText, visibleLabel: pair.placed.source.visible, accessibilityLabel: pair.placed.source.accessible)
+                      timeText: pair.placed.source.timeText, visibleLabel: pair.placed.source.visible, accessibilityLabel: pair.placed.source.accessible,
+                      startOffset: pair.placed.source.startOffset, endOffset: pair.placed.source.endOffset, fragment: pair.placed.source.fragment)
         }
         return DayGridLayout(date: date, timeZoneId: timeZoneId, dayStart: dayStart, dayEnd: dayEnd, dayLengthMinutes: dayLength, windowStartMinutes: windowStart,
-                             windowEndMinutes: windowEnd, rows: rows, entries: entries, busyKnown: blocks != nil,
-                             booked: LayerFit(total: items.count, outside: bookedOutside, invalid: bookedInvalid),
-                             busy: LayerFit(total: blocks?.count ?? 0, outside: busyOutside, invalid: busyInvalid))
+                             windowEndMinutes: windowEnd, rows: rows, entries: entries, busyKnown: busyKnown,
+                             booked: LayerFit(total: itemCount, outside: bookedOutside, invalid: bookedInvalid),
+                             busy: LayerFit(total: blockCount, outside: busyOutside, invalid: busyInvalid))
     }
 }
