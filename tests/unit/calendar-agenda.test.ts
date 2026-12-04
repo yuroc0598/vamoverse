@@ -75,6 +75,14 @@ describe('agenda model', () => {
 })
 
 describe('the viewer-scoped filter keeps children out of the URL and out of the props', () => {
+  it('never forwards a child chip’s portrait path to the browser', () => {
+    const PHOTO = '/api/photos/pho_eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee'
+    const scope = scopeOf(read([listItem('2026-12-06', { whose: who.mia })], [ALL, { ...who.me, label: 'I play' }, { ...who.mia, photoUrl: PHOTO }]))
+    expect(scope.chips.map((c) => Object.keys(c).sort())).toEqual(Array(3).fill(['color', 'key', 'label']))
+    expect(JSON.stringify(scope)).not.toContain(PHOTO)
+    expect(JSON.stringify(scope)).not.toContain('photoUrl')
+  })
+
   it('replaces every managed-child key with an opaque local one, in the chips and on the items, and carries no identifier', () => {
     const scope = scopeOf(twoKids())
     expect(scope.chips.map((c) => [c.key, c.label])).toEqual([['all', 'All'], ['me', 'I play'], ['kid0', 'Mia'], ['kid1', 'Leo']])

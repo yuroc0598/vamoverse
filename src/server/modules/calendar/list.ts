@@ -10,6 +10,7 @@ import { regDaysSql } from '../events/coverage'
 
 export type ItemKind = keyof typeof CALENDAR_NOUNS
 type Whose = { key: string; label: string; color: number }
+type Chip = Whose | { key: 'all'; label: string; color: null } | (Whose & { photoUrl: string | null })
 
 export interface ListItem {
   id: string
@@ -56,8 +57,8 @@ const clock = (at: Date, tz: string) => formatTime(at, tz).replace(/ /g, ' ').
 const KIND_OF: Record<Exclude<CalendarKind, 'booking'>, ItemKind> = { lesson: 'lesson', group_lesson: 'group', hitting: 'hitting', camp: 'camp', tournament: 'tournament' }
 const offeringKind = (k: string): ItemKind => (k === 'group' ? 'group' : k === 'hitting' ? 'hitting' : 'lesson')
 
-async function whoseLookup(db: Db, actor: Actor): Promise<{ teach: Whose | null; me: Whose; kids: Map<string, Whose>; chips: (Whose | { key: 'all'; label: string; color: null })[] }> {
-  const kids = await db.query<{ id: string; name: string }>(`SELECT id, display_name AS name FROM players WHERE guardian_user_id = $1 AND removed_at IS NULL ORDER BY display_name, id`, [actor.userId])
+async function whoseLookup(db: Db, actor: Actor): Promise<{ teach: Whose | null; me: Whose; kids: Map<string, Whose>; chips: Chip[] }> {
+  const kids = await db.query<{ id: string; name: string; photo: string | null }>(`SELECT id, display_name AS name, avatar_url AS photo FROM players WHERE guardian_user_id = $1 AND removed_at IS NULL ORDER BY display_name, id`, [actor.userId])
   const plays = await maybeOne(db,
     `SELECT 1 FROM bookings b LEFT JOIN players p ON p.id = b.player_id JOIN providers pr ON pr.id = b.provider_id
      WHERE (p.user_id = $1 OR (b.player_id IS NULL AND b.booked_by_user_id = $1)) AND pr.user_id <> $1
@@ -68,7 +69,8 @@ async function whoseLookup(db: Db, actor: Actor): Promise<{ teach: Whose | null;
   const teach = actor.providerId ? { key: 'teach', label: hittingOnly ? C.paidHitting : C.teach, color: 0 } : null
   const me = { key: 'me', label: C.me, color: 1 }
   const kidMap = new Map(kids.map((k, i) => [k.id, { key: k.id, label: firstName(k.name), color: 2 + i }]))
-  const kinds = [teach, plays ? { ...me, label: C.play } : null, ...kidMap.values()].filter((w): w is Whose => Boolean(w))
+  const photos = new Map(kids.map((k) => [k.id, k.photo]))
+  const kinds: Chip[] = [...(teach ? [teach] : []), ...(plays ? [{ ...me, label: C.play }] : []), ...[...kidMap.values()].map((k) => ({ ...k, photoUrl: photos.get(k.key) ?? null }))]
   return { teach, me, kids: kidMap, chips: kinds.length > 1 ? [{ key: 'all' as const, label: C.all, color: null }, ...kinds] : [] }
 }
 

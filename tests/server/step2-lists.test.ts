@@ -34,7 +34,7 @@ describe('calendar.list', () => {
     const from = todayIn(NY)
     const list = await as(r.dave)('calendar.list', { from, to: addDays(from, 13), timezone: NY })
     expect(list.chips).toEqual([
-      { key: 'all', label: 'All', color: null }, { key: 'teach', label: 'I teach', color: 0 }, { key: 'me', label: 'I play', color: 1 }, { key: r.mia, label: 'Mia', color: 2 },
+      { key: 'all', label: 'All', color: null }, { key: 'teach', label: 'I teach', color: 0 }, { key: 'me', label: 'I play', color: 1 }, { key: r.mia, label: 'Mia', color: 2, photoUrl: null },
     ])
     const byPath = new Map(list.items.map((i) => [i.path, i]))
     const mine = byPath.get(`/b/${r.ownBooking.id}`)!
@@ -44,6 +44,36 @@ describe('calendar.list', () => {
     expect(kid).toMatchObject({ who: 'Mia · Alex Rivera', whose: { key: r.mia, label: 'Mia', color: 2 }, pay: { key: 'not_paid', label: 'Not paid' }, clash: 'Clashes with your group lesson at 8 PM' })
     expect(teach).toMatchObject({ title: 'Dave’s Group', whose: { key: 'teach', color: 0 }, pay: null, clash: null })
     expect(list.empty).toBeNull()
+  })
+
+  it('gives only a guardian’s child chips the child’s existing photo path, never a role chip, an item, another viewer, a removed child or a coach', async () => {
+    const r = await busyParentCoach()
+    const photo = '/api/photos/pho_cccccccccccccccccccccccccccccccc'
+    await db.query(`UPDATE players SET avatar_url = $2 WHERE id = $1`, [r.mia, photo])
+    const second = (await as(r.dave)('family.addJunior', { displayName: 'Zed Kim', birthDate: `${y - 8}-05-05`, guardianConsent: true, level: { tier: 'green_ball' } }))!.id
+    const gone = (await as(r.dave)('family.addJunior', { displayName: 'Old Kim', birthDate: `${y - 9}-06-06`, guardianConsent: true, level: { tier: 'green_ball' } }))!.id
+    await db.query(`UPDATE players SET avatar_url = '/api/photos/pho_dddddddddddddddddddddddddddddddd', removed_at = now() WHERE id = $1`, [gone])
+    const from = todayIn(NY)
+    const range = { from, to: addDays(from, 13), timezone: NY }
+    const mine = await as(r.dave)('calendar.list', range)
+    const chip = (key: string) => mine.chips.find((c) => c.key === key) as Record<string, unknown> | undefined
+    expect(chip(r.mia)).toEqual({ key: r.mia, label: 'Mia', color: 2, photoUrl: photo })
+    expect(chip(second)).toEqual({ key: second, label: 'Zed', color: 3, photoUrl: null })
+    expect(chip(gone)).toBeUndefined()
+    for (const key of ['all', 'teach', 'me']) expect(chip(key) && 'photoUrl' in chip(key)!).toBeFalsy()
+    expect(mine.items.every((i) => !('photoUrl' in i.whose))).toBe(true)
+    expect(JSON.stringify(mine)).not.toContain('pho_dddd')
+    expect(JSON.stringify(mine.items)).not.toContain(photo)
+    await db.query(`INSERT INTO clients (id, provider_id, player_id, status) VALUES ('cli_chip', $1, $2, 'active') ON CONFLICT DO NOTHING`, [r.alex.providerId, r.mia]).catch(() => undefined)
+    const coach = await as(r.alex)('calendar.list', range)
+    expect(JSON.stringify(coach)).not.toContain(photo)
+    expect(coach.chips.some((c) => 'photoUrl' in c)).toBe(false)
+    const stranger = await makeUser('Stranger Danger')
+    const theirs = await as(stranger)('calendar.list', range)
+    expect(JSON.stringify(theirs)).not.toContain(photo)
+    expect(theirs.chips).toEqual([])
+    const loner = await makeUser('No Kids')
+    expect((await as(loner)('calendar.list', range)).chips).toEqual([])
   })
 
   it('labels the teach chip Paid hitting only for a hitting-only provider and keeps its key, colour and items', async () => {
