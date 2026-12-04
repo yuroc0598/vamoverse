@@ -678,7 +678,7 @@ struct ConversationScreen: View {
                     }
                     switch DirectChat.footer(conversation.thread) {
                     case .composer:
-                        MessageComposer(threadId: threadId, group: GroupChat.isGroup(conversation.thread)) { await refresh() }.equatable()
+                        MessageComposer(threadId: threadId, group: GroupChat.isGroup(conversation.thread), liveContext: { currentContext() }) { await refresh() }.equatable()
                     case .restricted(let text):
                         Text(text)
                             .font(.subheadline).foregroundStyle(.secondary)
@@ -1162,6 +1162,7 @@ private struct GroupTitleView: View {
 private struct MessageComposer: View, Equatable {
     let threadId: String
     let group: Bool
+    let liveContext: @MainActor () -> GroupContext
     let sent: @MainActor () async -> Void
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
@@ -1176,9 +1177,7 @@ private struct MessageComposer: View, Equatable {
 
     nonisolated static func == (lhs: MessageComposer, rhs: MessageComposer) -> Bool { lhs.threadId == rhs.threadId && lhs.group == rhs.group }
 
-    private var context: GroupContext {
-        GroupContext.live(userId: session.account?.userId, threadId: threadId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration)
-    }
+    private var context: GroupContext { liveContext() }
 
     private var query: MentionDraft.Query? {
         guard group, !sending, let selection, selection.length == 0 else { return nil }
