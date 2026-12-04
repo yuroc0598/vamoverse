@@ -57,7 +57,8 @@ struct CalendarReadOnlyTests {
         let seventh = try #require(DayGridLayout.agenda(date: "2026-12-07", timeZoneId: Self.ny, items: [night, elsewhere]))
         #expect(sixth.entries.map(\.sourceId) == ["night"])
         #expect(seventh.entries.map(\.sourceId) == ["night"])
-        #expect(sixth.entries.first?.clippedEnd == false)
+        #expect(sixth.entries.first?.clippedEnd == true && sixth.entries.first?.clippedStart == false)
+        #expect(seventh.entries.first?.clippedStart == true && seventh.entries.first?.clippedEnd == false)
     }
 
     @Test func aCancelledItemIsDrawnStruckAndAnUnknownZoneHasNoGrid() throws {

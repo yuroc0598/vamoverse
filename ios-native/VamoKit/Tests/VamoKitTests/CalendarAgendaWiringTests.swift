@@ -29,7 +29,7 @@ struct CalendarAgendaWiringTests {
 
     @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func onlyTheCalendarSurfacesUseTheAgendaAndNoOtherOwnersScreenDoes() {
         let users = Self.allSources().filter { $0.text.contains("CalendarAgenda") || $0.text.contains("AgendaRow") || $0.text.contains("AgendaChipBar") || $0.text.contains("CoachAgendaHost") }.map(\.name)
-        #expect(users == ["CalendarAgendaLook.swift", "CalendarAgendaViews.swift", "CoachCalendar.swift", "HomeScreen.swift"])
+        #expect(users == ["CalendarAgendaLook.swift", "CalendarAgendaViews.swift", "CalendarReadOnlyHost.swift", "CalendarReadOnlyViews.swift", "CoachCalendar.swift", "HomeScreen.swift"])
         for other in ["CalendarDayGrid.swift", "CalendarAvailabilitySheet.swift", "FindScreen.swift", "MoneyScreen.swift", "InboxScreens.swift", "TodoSection.swift", "CalendarTodoHost.swift"] {
             let text = Self.source(other)
             for token in ["CalendarAgenda", "AgendaRow", "AgendaChip", "AgendaLook", "CalendarViewSwitch"] { #expect(!text.contains(token), "\(other) \(token)") }
@@ -57,12 +57,13 @@ struct CalendarAgendaWiringTests {
         #expect(home.contains("let zone = TimeZone.current.identifier") && home.contains("CalendarAgenda.agendaInput(today: today, zone: zone)") && !home.contains("AgendaMonthView"))
     }
 
-    @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func playersAndParentsGetTheListOnlyWithNoViewSwitchAndNoDayWeekOrMonthControl() {
+    @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func playersAndParentsGetTheReadOnlyListDayWeekMonthSwitchBackedOnlyByTheAuthorizedListAndNeverTheProviderHostOrEditing() {
         let home = Self.source("HomeScreen.swift")
-        for token in ["CalendarViewSwitch", "CalendarViewTab", "AgendaMonthView", "CoachAgendaHost", "dayDate", "calendarDays"] { #expect(!home.contains(token), "\(token)") }
-        #expect(home.contains("if let todo = data.todo { TodoSection(list: todo, reload: reload) }"))
-        let order = ["TodoSection(list: todo", "AgendaChipBar(scope: scope", "AgendaSections(scope: scope"].compactMap { home.range(of: $0)?.lowerBound }
-        #expect(order.count == 3 && order == order.sorted())
+        for token in ["CoachAgendaHost", "AgendaMonthView", "dayDate", "calendarDays", "calendarWeeks", "CalendarDayGridScreen", "CalendarAvailabilitySheet", "availability", "Availability"] { #expect(!home.contains(token), "\(token)") }
+        #expect(home.contains("@State private var tab = CalendarViewTab.list") && home.contains("Section { CalendarViewSwitch(selection: $tab) }") && home.contains("onDay: { anchor = $0; tab = .day }"))
+        #expect(home.contains("if let todo = data.todo { TodoSection(list: todo, reload: reload) }") && home.contains("PlayerRangeHost(tab: tab, anchor: anchor ?? CalendarAgenda.today(zone: data.zone) ?? \"\", choice: $choice,"))
+        let order = ["TodoSection(list: todo", "CalendarViewSwitch(selection: $tab)", "PlayerRangeHost(tab: tab", "AgendaChipBar(scope: scope", "AgendaSections(scope: scope"].compactMap { home.range(of: $0)?.lowerBound }
+        #expect(order.count == 5 && order == order.sorted())
     }
 
     @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func theProviderSwitchSitsBelowTheIndependentTodoHostAndOnlyListAndMonthShowAChipFilter() {
