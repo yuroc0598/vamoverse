@@ -252,27 +252,28 @@ describe('viewer-safe reads', () => {
     expect((await as(w.coach)('messages.threads', {}))[0].id).toBe(w.direct)
   })
 
-  it('keeps the stored conversation timestamp as the baseline and only extends it with the latest update the viewer can see', async () => {
+  it('takes the preview and its time from the same latest row the viewer can see, ignoring the stored conversation timestamp and updates they cannot see', async () => {
     const w = await world()
     await db.query(`UPDATE conversations SET last_message_at = now() - interval '5 days' WHERE id = $1`, [w.direct])
     await db.query(`UPDATE conversations SET last_message_at = now() - interval '1 day' WHERE id = $1`, [w.group])
-    const stored = (await db.query<{ at: Date }>(`SELECT last_message_at AS at FROM conversations WHERE id = $1`, [w.direct]))[0].at
+    const text = async (id: string) => (await db.query<{ at: Date }>(`SELECT created_at AS at FROM messages WHERE conversation_id = $1 AND kind = 'text' ORDER BY created_at DESC, id DESC LIMIT 1`, [id]))[0].at
     const mayaList = async () => (await as(w.maya)('messages.threads', {}))
     let list = await mayaList()
     expect(list.map((t) => t.id)).toEqual([w.group, w.direct])
-    expect(list.find((t) => t.id === w.direct)).toMatchObject({ lastMessage: 'Welcome Maya', lastMessageAt: stored })
+    expect(list.find((t) => t.id === w.direct)).toMatchObject({ lastMessage: 'Welcome Maya', lastMessageAt: await text(w.direct), lastMessageMine: false })
+    expect(list.find((t) => t.id === w.group)).toMatchObject({ lastMessage: 'Welcome all', lastMessageAt: await text(w.group), lastMessageMine: false })
     await db.query(`INSERT INTO messages (id, conversation_id, body, kind, update_kind, audience, recipient_user_id, event_key, title, subject_type, subject_id)
       VALUES ($1, $2, 'coach only', 'update', 'booking_moved', 'coach', $3, 'booking_moved:bkg_1:hidden', 'Lesson moved', 'booking', 'bkg_1')`, [newId('msg'), w.direct, w.coach.userId])
     list = await mayaList()
     expect(list.map((t) => t.id)).toEqual([w.group, w.direct])
-    expect(list.find((t) => t.id === w.direct)).toMatchObject({ lastMessage: 'Welcome Maya', lastMessageAt: stored })
+    expect(list.find((t) => t.id === w.direct)).toMatchObject({ lastMessage: 'Welcome Maya', lastMessageAt: await text(w.direct) })
     await postUpdate(db, directMoved(w, 'visible'))
+    const seen = (await db.query<{ at: Date }>(`SELECT created_at AS at FROM messages WHERE conversation_id = $1 AND kind = 'update' AND recipient_user_id = $2`, [w.direct, w.maya.userId]))[0].at
     list = await mayaList()
     expect(list.map((t) => t.id)).toEqual([w.direct, w.group])
-    expect(list[0]).toMatchObject({ lastMessage: 'Lesson moved' })
-    expect(list[0].lastMessageAt!.getTime()).toBeGreaterThan(stored.getTime())
+    expect(list[0]).toMatchObject({ lastMessage: 'Lesson moved', lastMessageAt: seen, lastMessageMine: false })
     await as(w.maya)('messages.send', { threadId: w.direct, body: 'Works for me' })
-    expect((await mayaList())[0]).toMatchObject({ id: w.direct, lastMessage: 'Works for me' })
+    expect((await mayaList())[0]).toMatchObject({ id: w.direct, lastMessage: 'Works for me', lastMessageMine: true, lastMessageAt: await text(w.direct) })
   })
 
   it('counts a visible update as unread for its viewer only, and muted chats stay out of the badge', async () => {
