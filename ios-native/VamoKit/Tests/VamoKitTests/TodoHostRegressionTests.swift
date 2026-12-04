@@ -42,7 +42,7 @@ struct TodoHostRegressionTests {
             let used = Self.count(of: "TodoSection(", in: text)
             if used > 0 { totals[name] = used }
         }
-        #expect(totals == ["CalendarTodoHost.swift": 1, "CoachCalendar.swift": 2, "HomeScreen.swift": 1])
+        #expect(totals == ["CalendarTodoHost.swift": 1, "HomeScreen.swift": 1])
         var hosts: [String: Int] = [:]
         for (name, text) in Self.allSources() where name != "CalendarTodoHost.swift" {
             let used = Self.count(of: "CalendarTodoHost", in: text)
@@ -50,12 +50,8 @@ struct TodoHostRegressionTests {
         }
         #expect(hosts == ["CoachCalendar.swift": 1])
         let coach = Self.source("CoachCalendar.swift")
-        let flagOn = Self.section(of: coach, from: "if CalendarGridFlag.enabled {", to: "} else if view == \"week\" {")
-        let today = Self.section(of: coach, from: "struct TodayAndTomorrow: View {", to: "struct CalendarWeeksList: View {")
-        let weeks = Self.section(of: coach, from: "struct CalendarWeeksList: View {", to: "struct WeekCard: View {")
-        #expect(Self.count(of: "TodoSection(", in: flagOn) == 0 && Self.count(of: "CalendarTodoHost()", in: flagOn) == 1)
-        #expect(Self.count(of: "TodoSection(", in: today) == 1 && Self.count(of: "TodoSection(", in: weeks) == 1)
-        #expect(!today.contains("CalendarTodoHost") && !weeks.contains("CalendarTodoHost"))
+        let screen = Self.section(of: coach, from: "struct CoachCalendarScreen: View {", to: "struct CalendarWeekScreen: View {")
+        #expect(Self.count(of: "TodoSection(", in: screen) == 0 && Self.count(of: "CalendarTodoHost()", in: screen) == 1)
         let grid = Self.source("CalendarDayGrid.swift")
         let fallbacks = Self.section(of: grid, from: "    private var fallbackList: some View {", to: "    private func selectionMenuActions()")
         #expect(!fallbacks.isEmpty && !fallbacks.contains("TodoSection") && !fallbacks.contains("CalendarTodoHost") && !grid.contains("TodoSection"))

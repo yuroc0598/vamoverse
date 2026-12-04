@@ -35,7 +35,6 @@ public struct CoachNav: Decodable, Sendable, Equatable {
     public let tabs: [Tab]
     public let add: [Item]
     public let menu: [Item]
-    public let unreadNotifications: Int
     public let today: String
     public let moneyNotice: String?
 }

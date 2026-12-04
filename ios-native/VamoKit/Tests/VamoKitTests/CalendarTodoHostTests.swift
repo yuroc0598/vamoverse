@@ -29,23 +29,16 @@ struct CalendarTodoHostTests {
         #expect(present || !required)
     }
 
-    @Test(.enabled(if: CalendarTodoHostTests.appSources != nil)) func theDefaultOnProviderCalendarMountsTheTodoHostExactlyOnceAboveTheGridAndNotOnTheLegacyBranches() {
+    @Test(.enabled(if: CalendarTodoHostTests.appSources != nil)) func theProviderCalendarMountsTheTodoHostExactlyOnceAboveTheGrid() {
         let coach = Self.source("CoachCalendar.swift")
-        let screen = Self.section(of: coach, from: "struct CoachCalendarScreen: View {", to: "struct TodayAndTomorrow: View {")
-        let flagBranch = Self.section(of: screen, from: "if CalendarGridFlag.enabled {", to: "} else if view == \"week\" {")
-        let legacy = Self.section(of: screen, from: "} else if view == \"week\" {", to: ".task { setup")
-        let hostAboveTheGrid = flagBranch.contains("VStack(spacing: 0) {\n                    CalendarTodoHost()\n                    CalendarDayGridScreen(")
-        let onceInTheFlagBranch = Self.count(of: "CalendarTodoHost(", in: flagBranch) == 1
+        let screen = Self.section(of: coach, from: "struct CoachCalendarScreen: View {", to: "struct CalendarWeekScreen: View {")
+        let hostAboveTheGrid = screen.contains("VStack(spacing: 0) {\n            CalendarTodoHost()\n            CalendarDayGridScreen(")
         let onceInTheFile = Self.count(of: "CalendarTodoHost(", in: coach) == 1
-        let notOnLegacyBranches = !legacy.contains("CalendarTodoHost") && !Self.section(of: coach, from: "struct TodayAndTomorrow: View {", to: "struct CalendarWeeksList: View {").contains("CalendarTodoHost")
-        let legacyBranchesUnchanged = legacy.contains("CalendarWeeksList(today: today, setup: $setup)") && legacy.contains("TodayAndTomorrow(today: today, setup: $setup)")
-        let gridKeepsItsIdentity = flagBranch.contains(".id(view)")
-        #expect(!screen.isEmpty && !flagBranch.isEmpty && !legacy.isEmpty)
+        let gridKeepsItsIdentity = screen.contains(".id(view)")
+        #expect(!screen.isEmpty)
         #expect(hostAboveTheGrid)
-        #expect(onceInTheFlagBranch)
         #expect(onceInTheFile)
-        #expect(notOnLegacyBranches)
-        #expect(legacyBranchesUnchanged)
+        #expect(!coach.contains("CalendarGridFlag") && !coach.contains("TodayAndTomorrow") && !coach.contains("CalendarWeeksList"))
         #expect(gridKeepsItsIdentity)
     }
 

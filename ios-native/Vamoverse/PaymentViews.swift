@@ -145,27 +145,6 @@ enum PayText {
     }
 }
 
-struct CardTotalLines: View {
-    let priceCents: Int
-    let processingFeeCents: Int
-    let totalCents: Int
-
-    var body: some View {
-        VStack(spacing: 4) {
-            line(Labels.shared.fee("price"), priceCents)
-            line(Labels.shared.fee("processingFee"), processingFeeCents)
-            line(Labels.shared.fee("total"), totalCents).fontWeight(.semibold)
-        }
-        .font(.subheadline)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("pay.cardTotal")
-    }
-
-    private func line(_ label: String, _ cents: Int) -> some View {
-        HStack { Text(label); Spacer(); Text(VamoFormat.money(cents)) }
-    }
-}
-
 struct PayByCardButton: View {
     let quote: PayByCard
     var id = "booking.payBalance"
@@ -182,61 +161,6 @@ struct PayByCardButton: View {
                     .accessibilityIdentifier("\(id).fee")
             }
         }
-    }
-}
-
-struct ToPaySections: View {
-    let toPay: ToPay
-
-    private var bills: [ToPay.Item] { toPay.items.filter { $0.waiting != true } }
-    private var waiting: [ToPay.Item] { toPay.items.filter { $0.waiting == true } }
-    private var waitingTitle: String {
-        let coaches = Set(waiting.compactMap(\.coachName))
-        if coaches.count == 1, let coach = coaches.first {
-            return Labels.shared.moneyPage("waitingFor", fallback: "Waiting for {coach}").replacingOccurrences(of: "{coach}", with: coach)
-        }
-        return Labels.shared.moneyPage("waitingSeveral", fallback: "Waiting to confirm")
-    }
-
-    var body: some View {
-        if !bills.isEmpty {
-            Section(toPay.title) {
-                ForEach(bills) { item in
-                    NavigationLink(value: AppLink.parse(item.link)) {
-                        HStack(alignment: .top) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("\(item.playerName) · \(item.title)").fontWeight(.medium)
-                                Text(Self.billLine(item)).font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("toPay.line")
-                            }
-                            Spacer()
-                            Text(item.amountText).fontWeight(.medium)
-                        }
-                        .frame(minHeight: 44)
-                    }
-                    .accessibilityIdentifier("toPay.item")
-                }
-            }
-        }
-        if !waiting.isEmpty {
-            Section(waitingTitle) {
-                ForEach(waiting) { item in
-                    NavigationLink(value: AppLink.parse(item.link)) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("\(item.playerName) · \(item.title)")
-                            Text(item.dueText ?? item.whenText).font(.caption.weight(.medium)).foregroundStyle(.blue).accessibilityIdentifier("toPay.waiting")
-                        }
-                        .frame(minHeight: 44)
-                    }
-                    .accessibilityIdentifier("toPay.waitingItem")
-                }
-            }
-        }
-    }
-
-    static func billLine(_ item: ToPay.Item) -> String {
-        let fee = item.feeKind == "no_show" ? Labels.shared.paymentPurpose("no_show_fee") : item.feeKind == "late_cancel" ? Labels.shared.paymentPurpose("late_cancel_fee") : nil
-        let failed = item.cardFailed == true ? Labels.shared.markPaidCopy("cardFailed", fallback: "Card didn’t go through") : nil
-        return ToPayLine.text(fee: fee, failed: failed, note: item.note, whenText: item.whenText, dueText: item.dueText, howText: item.howText)
     }
 }
 
@@ -407,30 +331,6 @@ struct HowToPayCard: View {
     }
 }
 
-struct RefundSentButton: View {
-    let confirm: String
-    let run: @MainActor () async -> Bool
-    @State private var busy = false
-    @State private var asking = false
-
-    var body: some View {
-        Button(Labels.shared.pay("refundSentButton")) { asking = true }
-            .disabled(busy)
-            .accessibilityIdentifier("refundSent")
-            .alert(confirm, isPresented: $asking) {
-                Button("Cancel", role: .cancel) {}
-                Button(Labels.shared.pay("refundSentYes")) {
-                    guard !busy else { return }
-                    busy = true
-                    Task {
-                        _ = await run()
-                        busy = false
-                    }
-                }
-            }
-    }
-}
-
 struct RefundSentLine: View {
     let sent: RefundSent?
     let id: String
@@ -468,24 +368,6 @@ struct SentClaimLine: View {
                 .font(.caption.weight(.medium)).foregroundStyle(.blue)
                 .accessibilityIdentifier(id)
         }
-    }
-}
-
-struct NotReceivedButton: View {
-    let player: String
-    var label: String? = nil
-    let run: () async -> Void
-    @State private var confirming = false
-
-    var body: some View {
-        Button(label ?? Labels.shared.pay("notReceivedButton")) { confirming = true }
-            .accessibilityIdentifier("notReceived")
-            .alert(Labels.shared.pay("notReceivedConfirm", ["player": player]), isPresented: $confirming) {
-                Button("Cancel", role: .cancel) {}
-                Button(label ?? Labels.shared.pay("notReceivedButton")) {
-                    Task { await run() }
-                }
-            }
     }
 }
 

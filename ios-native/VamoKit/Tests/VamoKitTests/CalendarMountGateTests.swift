@@ -4,7 +4,7 @@ import Testing
 
 struct CalendarMountGateTests {
     @Test(.enabled(if: ProcessInfo.processInfo.environment["VK_APP_SOURCES"] != nil))
-    func theFoundationIsReferencedOnlyByTheFlaggedGridScreenAndItsSheetAndTheOneMountRetainsItsOverride() throws {
+    func theFoundationIsReferencedOnlyByTheGridScreenAndItsSheetAndTheOneMountIsUnconditional() throws {
         let root = try #require(ProcessInfo.processInfo.environment["VK_APP_SOURCES"])
         let names = try FileManager.default.contentsOfDirectory(atPath: root).filter { $0.hasSuffix(".swift") }
         #expect(!names.isEmpty)
@@ -22,14 +22,9 @@ struct CalendarMountGateTests {
         let coach = try String(contentsOfFile: root + "/CoachCalendar.swift", encoding: .utf8)
         let mounts = coach.components(separatedBy: "CalendarDayGridScreen(").count - 1
         #expect(mounts <= 1)
-        if mounts == 1 {
-            let lines = coach.components(separatedBy: "\n")
-            let index = try #require(lines.firstIndex { $0.contains("CalendarDayGridScreen(") })
-            let guardLine = lines[..<index].last { $0.contains("if ") || $0.contains("else if") } ?? ""
-            #expect(guardLine.contains("CalendarGridFlag.enabled"))
-            let grid = try String(contentsOfFile: root + "/CalendarDayGrid.swift", encoding: .utf8)
-            #expect(grid.contains("return defaults.object(forKey: key) == nil ? true : defaults.bool(forKey: key)"))
-        }
+        #expect(mounts == 1)
+        let grid = try String(contentsOfFile: root + "/CalendarDayGrid.swift", encoding: .utf8)
+        #expect(!coach.contains("CalendarGridFlag") && !grid.contains("CalendarGridFlag") && !grid.contains("VamoCalendarGrid"))
     }
 
     @Test func theOldSessionAndTheUncheckedLayoutBuildersAreGoneFromThePublicSurfaceSoTheModelIsTheOnlyPath() throws {

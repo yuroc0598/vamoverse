@@ -158,26 +158,15 @@ struct CoachAddMenu: View {
 struct CoachCalendarScreen: View {
     @AppStorage(CoachPrefs.calendarView) private var view = "day"
     @Environment(Navigator.self) private var navigator
-    @Environment(SessionStore.self) private var session
-    @State private var setup: CoachSetup?
 
     private var today: String { navigator.coachNav?.today ?? CalendarDates.phoneToday }
 
     var body: some View {
-        Group {
-            if CalendarGridFlag.enabled {
-                VStack(spacing: 0) {
-                    CalendarTodoHost()
-                    CalendarDayGridScreen(date: view == "week" ? CalendarDates.startOfWeek(today) : today, view: view == "week" ? .week : .day)
-                        .id(view)
-                }
-            } else if view == "week" {
-                CalendarWeeksList(today: today, setup: $setup)
-            } else {
-                TodayAndTomorrow(today: today, setup: $setup)
-            }
+        VStack(spacing: 0) {
+            CalendarTodoHost()
+            CalendarDayGridScreen(date: view == "week" ? CalendarDates.startOfWeek(today) : today, view: view == "week" ? .week : .day)
+                .id(view)
         }
-        .task { setup = (try? await session.api.run(.coachSetup)) ?? nil }
         .safeAreaInset(edge: .top) {
             Picker("View", selection: $view) {
                 Text(Labels.shared.coachCalendar("todayAndTomorrow")).tag("day")
@@ -192,191 +181,6 @@ struct CoachCalendarScreen: View {
         .navigationTitle(navigator.coachNav?.tabs.first { $0.key == "calendar" }?.label ?? "Calendar")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { CoachAddMenu() } }
-    }
-}
-
-struct TodayAndTomorrow: View {
-    let today: String
-    @Binding var setup: CoachSetup?
-    @Environment(SessionStore.self) private var session
-
-    var body: some View {
-        Loaded(load: { () async throws(APIError) in
-            (try await session.api.run(.calendarDays, DateRangeInput(from: today, to: CalendarDates.add(1, to: today))), try? await session.api.run(.todoList))
-        }) { loaded, reload in
-            let (data, todo) = loaded
-            List {
-                CoachSetupSection(setup: $setup)
-                if let todo { TodoSection(list: todo, reload: reload) }
-                ForEach(data.days) { day in
-                    Section {
-                        if day.items.isEmpty {
-                            Text(day.emptyText).foregroundStyle(CalendarMutedStyle()).accessibilityIdentifier("calendar.empty")
-                        }
-                        ForEach(day.items) { item in CalendarItemRow(item: item) }
-                    } header: {
-                        HStack {
-                            Text(day.title).foregroundStyle(CalendarDayTitleStyle(isToday: day.isToday)).calendarHeaderCase()
-                            Spacer()
-                            if !day.items.isEmpty, day.date >= data.today { CancelDayLink(date: day.date) }
-                        }
-                    }
-                    .calendarRowBackground(isToday: day.isToday)
-                }
-                Section {
-                    NavigationLink(value: AppLink.calendarWeek(start: CalendarDates.startOfWeek(data.today))) {
-                        Label(Labels.shared.coachCalendar("seeThisWeek"), systemImage: "calendar")
-                    }
-                    .accessibilityIdentifier("calendar.seeWeek")
-                }
-            }
-            .calendarListStyle()
-            .refreshable {
-                session.clearLetIn()
-                await reload()
-            }
-        }
-        .id(today)
-    }
-}
-
-struct CalendarWeeksList: View {
-    let today: String
-    @Binding var setup: CoachSetup?
-    @Environment(SessionStore.self) private var session
-    @Environment(Toasts.self) private var toasts
-    @State private var weeks: [CalendarWeek] = []
-    @State private var todo: TodoList?
-    @State private var hidden = false
-    @State private var error: APIError?
-    @State private var busy = false
-
-    var body: some View {
-        List {
-            CoachSetupSection(setup: $setup)
-            if let todo { TodoSection(list: todo, reload: loadTodo) }
-            if !weeks.isEmpty {
-                Section {
-                    Button { Task { await earlier() } } label: { Label(Labels.shared.coachCalendar("earlierWeeks"), systemImage: "chevron.up") }
-                        .disabled(busy)
-                        .accessibilityIdentifier("calendar.earlier")
-                }
-            }
-            ForEach(weeks) { week in
-                NavigationLink(value: AppLink.calendarWeek(start: week.start)) { WeekCard(week: week) }
-                    .onAppear { if week == weeks.last { Task { await later() } } }
-                    .calendarRowBackground()
-            }
-        }
-        .calendarListStyle()
-        .overlay {
-            if weeks.isEmpty {
-                if let error {
-                    ContentUnavailableView {
-                        Label(error.code == "network" ? "Can’t reach Vamoverse" : "Something went wrong", systemImage: "exclamationmark.triangle")
-                    } description: {
-                        Text(error.message)
-                    } actions: {
-                        Button("Try again") { Task { await later() } }.buttonStyle(.borderedProminent)
-                    }
-                } else {
-                    ProgressView()
-                }
-            }
-        }
-        .task {
-            if weeks.isEmpty { await later() }
-            await loadTodo()
-        }
-        .onDisappear { hidden = true }
-        .onAppear {
-            guard hidden, !weeks.isEmpty else { return }
-            hidden = false
-            Task {
-                await refresh()
-                await loadTodo()
-            }
-        }
-        .onChange(of: session.dataVersion) { _, _ in
-            Task {
-                if !weeks.isEmpty { await refresh() }
-                await loadTodo()
-            }
-        }
-        .refreshable {
-            session.clearLetIn()
-            weeks = []
-            await later()
-            await loadTodo()
-        }
-    }
-
-    @MainActor
-    private func loadTodo() async {
-        if let fresh = try? await session.api.run(.todoList), fresh != todo { todo = fresh }
-    }
-
-    private func fetch(from: String) async -> [CalendarWeek]? {
-        do {
-            let result = try await session.api.run(.calendarWeeks, CalendarWeeksInput(from: from, count: 8, weekStart: CalendarDates.weekStart))
-            error = nil
-            return result.weeks
-        } catch {
-            session.handle(error)
-            if weeks.isEmpty { self.error = error } else { toasts.error(error) }
-            return nil
-        }
-    }
-
-    private func refresh() async {
-        guard !busy, let first = weeks.first else { return }
-        busy = true
-        defer { busy = false }
-        do {
-            let fresh = try await session.api.run(.calendarWeeks, CalendarWeeksInput(from: first.start, count: min(26, weeks.count), weekStart: CalendarDates.weekStart))
-            weeks = fresh.weeks
-        } catch {
-            session.handle(error)
-        }
-    }
-
-    private func later() async {
-        guard !busy else { return }
-        busy = true
-        defer { busy = false }
-        let from = weeks.last.map { CalendarDates.add(7, to: $0.start) } ?? CalendarDates.startOfWeek(today)
-        guard let more = await fetch(from: from) else { return }
-        let known = Set(weeks.map(\.start))
-        weeks += more.filter { !known.contains($0.start) }
-    }
-
-    private func earlier() async {
-        guard !busy, let first = weeks.first else { return }
-        busy = true
-        defer { busy = false }
-        guard let more = await fetch(from: CalendarDates.add(-56, to: first.start)) else { return }
-        let known = Set(weeks.map(\.start))
-        weeks = more.filter { !known.contains($0.start) } + weeks
-    }
-}
-
-struct WeekCard: View {
-    let week: CalendarWeek
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(week.title).font(.headline)
-            if let emptyText = week.emptyText {
-                Text(emptyText).font(.subheadline).foregroundStyle(CalendarMutedStyle())
-            }
-            if Features.courtHours, let hours = week.hours { Text(hours).font(.subheadline.weight(.medium)) }
-            if let notBooked = week.notBooked { Text(notBooked).font(.subheadline).foregroundStyle(.orange) }
-            if let counts = week.counts { Text(counts).font(.subheadline).foregroundStyle(CalendarMutedStyle()) }
-            if let events = week.events { Text(events).font(.subheadline).foregroundStyle(CalendarMutedStyle()) }
-        }
-        .padding(.vertical, 4)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("calendar.week")
     }
 }
 

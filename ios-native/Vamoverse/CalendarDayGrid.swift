@@ -1,14 +1,6 @@
 import SwiftUI
 import VamoKit
 
-enum CalendarGridFlag {
-    static let key = "VamoCalendarGrid"
-    static var enabled: Bool {
-        let defaults = UserDefaults.standard
-        return defaults.object(forKey: key) == nil ? true : defaults.bool(forKey: key)
-    }
-}
-
 private struct GridViewport: Equatable {
     var offset: CGFloat = 0
     var height: CGFloat = 0
