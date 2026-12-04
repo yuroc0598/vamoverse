@@ -60,11 +60,71 @@ export function editBindings(bindings: readonly Binding[], edit: DraftEdit | nul
   })
 }
 
+export const MEMBER_TOKEN = '@member'
+
+export interface MentionSpan { ref: string; start: number; end: number }
+
+const JOINS_BACK = /^[\p{M}\u200c\u200d\ufe0e\ufe0f\u{1F3FB}-\u{1F3FF}\u{E0020}-\u{E007F}\udc00-\udfff]/u
+const JOINS_FORWARD = /[\u0600-\u0605\u06dd\u070f\u0890\u0891\u08e2\u0d4e\u200d\ud800-\udbff]$|[\u{110bd}\u{110cd}\u{111c2}\u{111c3}\u{1193f}\u{11941}\u{11a3a}\u{11a84}-\u{11a89}\u{11d46}\u{11f02}]$/u
+
+const onBoundaries = (body: string, spans: readonly MentionSpan[]): boolean =>
+  spans.every((s) => !JOINS_BACK.test(body.slice(s.end)) && !JOINS_FORWARD.test(body.slice(Math.max(0, s.start - 2), s.start)))
+
 export function mentionPayload(text: string, bindings: readonly Binding[]) {
-  const mentions = [...new Set(bindings.map((b) => b.ref))]
-  let body = text
-  for (const { start, end } of [...bindings].reverse()) {
-    body = `${body.slice(0, start)}@member${body.slice(end)}`
+  let body = ''
+  let at = 0
+  let exact = true
+  const placed: MentionSpan[] = []
+  for (const b of [...bindings].sort((x, y) => x.start - y.start)) {
+    if (b.start < at || b.end <= b.start || b.end > text.length) { exact = false; continue }
+    body += text.slice(at, b.start)
+    placed.push({ ref: b.ref, start: body.length, end: body.length + MEMBER_TOKEN.length })
+    body += MEMBER_TOKEN
+    at = b.end
   }
-  return { body: body.trim(), ...(mentions.length ? { mentions } : {}) }
+  body += text.slice(at)
+  const lead = body.length - body.trimStart().length
+  const trimmed = body.trim()
+  const spans = placed.map((s) => ({ ref: s.ref, start: s.start - lead, end: s.end - lead }))
+  const mentions = [...new Set(placed.map((s) => s.ref))]
+  const safe = exact && spans.every((s) => s.start >= 0 && s.end <= trimmed.length && trimmed.slice(s.start, s.end) === MEMBER_TOKEN) && onBoundaries(trimmed, spans)
+  return {
+    body: trimmed,
+    ...(mentions.length ? { mentions, ...(safe ? { mentionSpans: spans } : {}) } : {}),
+  }
+}
+
+export interface MentionSegment { text: string; mention: boolean }
+
+const LABEL_MAX = 120
+const SPANS_MAX = 500
+const unsafeLabel = /[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/
+
+export const projectedSpans = (source: unknown): unknown =>
+  source && typeof source === 'object' && 'mentionSpans' in source ? (source as { mentionSpans?: unknown }).mentionSpans : undefined
+
+export function mentionSegments(body: string, spans: unknown): MentionSegment[] {
+  const neutral = [{ text: body, mention: false }]
+  if (!Array.isArray(spans) || !spans.length || spans.length > SPANS_MAX) return neutral
+  const valid: { start: number; end: number; label: string }[] = []
+  for (const raw of spans as unknown[]) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue
+    const { start, end, label } = raw as Record<string, unknown>
+    if (typeof start !== 'number' || typeof end !== 'number' || !Number.isSafeInteger(start) || !Number.isSafeInteger(end)) continue
+    if (start < 0 || end <= start || end > body.length || body.slice(start, end) !== MEMBER_TOKEN) continue
+    if (typeof label !== 'string' || !label || label !== label.trim() || label.length > LABEL_MAX || unsafeLabel.test(label)) continue
+    valid.push({ start, end, label })
+  }
+  if (!valid.length) return neutral
+  valid.sort((a, b) => a.start - b.start)
+  if (valid.some((span, i) => i > 0 && span.start < valid[i - 1].end)) return neutral
+  const out: MentionSegment[] = []
+  let at = 0
+  for (const span of valid) {
+    if (span.start > at) out.push({ text: body.slice(at, span.start), mention: false })
+    out.push({ text: `@${span.label}`, mention: true })
+    at = span.end
+  }
+  if (at < body.length) out.push({ text: body.slice(at), mention: false })
+  return out
 }
