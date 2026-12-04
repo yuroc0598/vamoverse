@@ -26,17 +26,28 @@ struct SessionScreen: View {
                     }
                     if page.isOwner {
                         NavigationLink(value: AppLink.manageSession(id: page.session.id)) { linkCard("Manage this \(Labels.shared.offeringNoun(page.session.kind))") }
-                    } else if let active = page.activeBooking {
-                        NavigationLink(value: AppLink.booking(id: active.id, token: nil)) {
-                            linkCard("You have a booking here (\(active.status)). View or change it →")
-                        }
-                        .accessibilityIdentifier("session.existingBooking")
-                    } else if page.bookable {
-                        BookPanel(page: page, reload: reload)
-                    } else if let busy = page.busyText {
-                        Text(busy).font(.subheadline).foregroundStyle(.secondary).frame(maxWidth: .infinity).accessibilityIdentifier("session.busy")
                     } else {
-                        Text("This \(Labels.shared.offeringNoun(page.session.kind)) is no longer open for booking.").font(.subheadline).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+                        ForEach(page.listedBookings, id: \.id) { active in
+                            let player = page.session.kind == "hitting" ? page.family.first { $0.id == active.playerId } : nil
+                            NavigationLink(value: AppLink.booking(id: active.id, token: nil)) {
+                                if let player, player.isJunior {
+                                    linkCard("\(player.displayName) has a booking here (\(active.status)). View or change it →")
+                                } else {
+                                    linkCard("You have a booking here (\(active.status)). View or change it →")
+                                }
+                            }
+                            .accessibilityIdentifier(active.id == page.listedBookings.first?.id ? "session.existingBooking" : "session.existingBooking.\(active.id)")
+                        }
+                        if page.showsBookPanel {
+                            BookPanel(page: page, reload: reload)
+                                .id(page.listedBookings.map(\.id))
+                        } else if page.listedBookings.isEmpty {
+                            if let busy = page.busyText {
+                                Text(busy).font(.subheadline).foregroundStyle(.secondary).frame(maxWidth: .infinity).accessibilityIdentifier("session.busy")
+                            } else {
+                                Text("This \(Labels.shared.offeringNoun(page.session.kind)) is no longer open for booking.").font(.subheadline).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+                            }
+                        }
                     }
                 }
                 .padding()
@@ -76,7 +87,8 @@ private struct BookPanel: View {
     private var creditPays: Bool { page.credits > 0 && useCredit && !full && playerIds.count <= 1 }
     private var chosen: PayOption? { payOptions.count == 1 ? payOptions[0] : payOptions.first { $0.method == method } }
     private var needsChoice: Bool { !creditPays && payOptions.count > 1 && chosen == nil }
-    private var selected: [Player] { page.family.filter { playerIds.contains($0.id) } }
+    private var family: [Player] { page.bookableFamily }
+    private var selected: [Player] { family.filter { playerIds.contains($0.id) } }
     private var quoteInput: OrderQuoteInput {
         OrderQuoteInput(sessionId: page.session.id, playerIds: visitor ? nil : playerIds, method: creditPays ? nil : chosen?.method)
     }
@@ -96,11 +108,11 @@ private struct BookPanel: View {
                 Text("Join the waitlist. If a spot opens we’ll text and email you right away; nothing is charged until then.")
                     .font(.subheadline).foregroundStyle(.secondary)
             }
-            if page.family.count > 1 {
+            if family.count > 1 {
                 Text("Who’s playing?").font(.subheadline.weight(.medium))
-                ForEach(page.family) { player in playerRow(player) }
+                ForEach(family) { player in playerRow(player) }
             }
-            if !visitor && (page.family.count > 1 || page.session.audience != "adults") {
+            if !visitor && (family.count > 1 || page.session.audience != "adults") {
                 HStack {
                     Text("Adding a child?").font(.subheadline).foregroundStyle(.secondary)
                     Button("Add them in Family") {
@@ -139,7 +151,7 @@ private struct BookPanel: View {
             .accessibilityIdentifier("book.submit")
         }
         .onAppear { start(); resumeAfterAddingChild() }
-        .onChange(of: page.family.map(\.id)) { _, _ in resumeAfterAddingChild() }
+        .onChange(of: family.map(\.id)) { _, _ in resumeAfterAddingChild() }
         .task(id: quoteInput) {
             guard !full, visitor || !playerIds.isEmpty else { quote = nil; return }
             quote = try? await session.api.run(.ordersQuote, quoteInput)
@@ -163,7 +175,9 @@ private struct BookPanel: View {
     private func playerRow(_ player: Player) -> some View {
         let on = playerIds.contains(player.id)
         return Button {
-            if on { playerIds.removeAll { $0 == player.id } } else { playerIds.append(player.id) }
+            if page.paysPerLesson { playerIds = [player.id] }
+            else if on { playerIds.removeAll { $0 == player.id } }
+            else { playerIds.append(player.id) }
         } label: {
             HStack {
                 Image(systemName: on ? "checkmark.circle.fill" : "circle").foregroundStyle(on ? Color.accentColor : Color.secondary)
@@ -179,10 +193,11 @@ private struct BookPanel: View {
 
     private func resumeAfterAddingChild() {
         guard let resume = navigator.resume, !resume.backAfterAddingChild, case .session(let id) = resume.link, id == page.session.id else { return }
-        let known = Set(page.family.map(\.id))
-        guard !resume.playerIds.isEmpty, resume.playerIds.allSatisfy(known.contains) else { return }
+        guard !resume.playerIds.isEmpty else { return }
+        let wanted = page.bookingPlayerSelection(resume.playerIds)
+        guard page.paysPerLesson || wanted.count == resume.playerIds.count else { return }
         navigator.resume = nil
-        playerIds = resume.playerIds
+        playerIds = wanted
         if let chosen = resume.method { method = chosen }
     }
 
@@ -192,9 +207,8 @@ private struct BookPanel: View {
         let sessionId = page.session.id
         let resume = navigator.takeResume { if case .session(let id) = $0 { id == sessionId } else { false } }
         if let method = resume?.method { self.method = method }
-        let ids = page.family.map(\.id)
-        let wanted = (resume?.playerIds ?? []).filter(ids.contains)
-        playerIds = !wanted.isEmpty ? wanted : page.family.count == 1 ? [page.family[0].id] : []
+        let wanted = page.bookingPlayerSelection(resume?.playerIds ?? [])
+        playerIds = !wanted.isEmpty ? wanted : family.count == 1 ? [family[0].id] : []
     }
 
     private func book() {
@@ -202,6 +216,7 @@ private struct BookPanel: View {
             visitorSignUp?.start(Resume(link: .session(id: page.session.id), method: chosen?.method))
             return
         }
+        guard !page.paysPerLesson || playerIds.count == 1 else { return }
         pending = true
         let captured = checkoutScope(session)
         Task {
