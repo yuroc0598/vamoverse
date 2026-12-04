@@ -4,7 +4,8 @@ import * as Dialog from '@radix-ui/react-dialog'
 import Link from 'next/link'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { Avatar } from '@/components/avatar'
+import { Avatar, initialsOf } from '@/components/avatar'
+import { photoSrc } from '@/lib/photo-src'
 import { Button } from '@/components/ui/button'
 import { call } from '@/lib/client/api'
 import { cn } from '@/lib/utils'
@@ -15,6 +16,29 @@ const primaryAction = 'border-gray-900 bg-gray-900 text-white hover:bg-gray-800 
 const secondaryAction = 'border-clay-500 bg-white text-clay-500 hover:bg-clay-50 active:bg-clay-50'
 const primary = 'grid min-h-[52px] w-full grid-cols-[28px_minmax(0,1fr)_minmax(min(30%,76px),auto)] items-center gap-2.5 rounded-md text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-clay-700'
 
+const MINUS = '\u2212'
+
+function MoneyAvatar({ name, photoUrl }: { name: string; photoUrl: string | null }) {
+  if (!photoSrc(photoUrl)) return <Avatar name={name} photoUrl={photoUrl} size={28} />
+  return (
+    <span className="relative flex h-7 w-7 shrink-0">
+      <span aria-hidden className="absolute inset-0 flex items-center justify-center rounded-full bg-gray-100 text-xs font-semibold text-muted-foreground">{initialsOf(name)}</span>
+      <Avatar name={name} photoUrl={photoUrl} size={28} className="relative" />
+    </span>
+  )
+}
+
+function AmountText({ text }: { text: string }) {
+  if (!text.startsWith(MINUS)) return <>{text}</>
+  return (
+    <>
+      <span className="sr-only">{MINUS}</span>
+      <span aria-hidden className="mr-[0.1em] inline-block h-[0.11em] w-[0.6em] -translate-y-[0.3em] rounded-[1px] bg-current" />
+      {text.slice(MINUS.length)}
+    </>
+  )
+}
+
 export function MoneyLedgerRowView({ row, isPending, reload }: { row: MoneyRowData; isPending: boolean; reload: () => Promise<void> }) {
   const inFlight = useRef(false)
   const opener = useRef<HTMLButtonElement | null>(null)
@@ -24,7 +48,7 @@ export function MoneyLedgerRowView({ row, isPending, reload }: { row: MoneyRowDa
   const offered = row.actions.filter((action) => ledgerActionLabel(action) && action.methods?.length !== 0)
   const copy = (
     <>
-      <Avatar name={row.person} photoUrl={row.photoUrl} size={28} />
+      <MoneyAvatar name={row.person} photoUrl={row.photoUrl} />
       <span className="min-w-0 py-1">
         <span className="block truncate text-sm font-semibold">{[row.person, row.what].filter(Boolean).join(' · ')}</span>
         {detail && <span className="mt-0.5 block truncate text-xs text-muted-foreground">{detail}</span>}
@@ -32,7 +56,7 @@ export function MoneyLedgerRowView({ row, isPending, reload }: { row: MoneyRowDa
       </span>
       <span className="justify-self-end text-right text-sm tabular-nums">
         {isPending && <span className="sr-only">{pendingAmountSpeech(row.amountText)}</span>}
-        <span aria-hidden={isPending || undefined} className={cn('inline-block rounded-[5px] border px-1.5 py-0.5 font-semibold leading-tight', isPending ? 'border-dashed border-gray-500 bg-gray-50' : 'border-transparent')}>{row.amountText}</span>
+        <span aria-hidden={isPending || undefined} className={cn('inline-block rounded-[5px] border px-1.5 py-0.5 font-semibold leading-tight', isPending ? 'border-dashed border-gray-500 bg-gray-50' : 'border-transparent')}><AmountText text={row.amountText} /></span>
       </span>
     </>
   )

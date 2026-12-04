@@ -11,6 +11,8 @@ const row: MoneyRowData = {
   state: 'sent', label: 'I paid $35.75 · waiting for Alex', method: 'venmo', remindedText: null, actions: [], destination: null,
 }
 
+const textOf = (html: string) => html.replace(/<[^>]*>/g, '')
+
 function render(overrides: Partial<MoneyRowData>, isPending: boolean) {
   return renderToStaticMarkup(createElement(MoneyLedgerRowView, { row: { ...row, ...overrides }, isPending, reload: vi.fn() }))
 }
@@ -20,7 +22,7 @@ describe('Money ledger row', () => {
     const html = render({}, true)
     expect(html).toContain('border-dashed')
     expect(html).toContain('Pending minus $35.75')
-    expect(html).toContain('−$35.75')
+    expect(textOf(html)).toContain('\u2212$35.75')
     expect(html).toContain('Fri, Dec 5 · Venmo · I paid $35.75 · waiting for Alex')
     expect(html).not.toMatch(/<button|<a\s/)
   })
@@ -95,8 +97,9 @@ describe('Money ledger row', () => {
 
   it('renders a debit with the true minus sign U+2212, never a hyphen', () => {
     const html = render({}, true)
-    expect(html).toContain('\u2212$35.75')
-    expect(html).not.toContain('-$35.75')
+    expect(textOf(html)).toContain('\u2212$35.75')
+    expect(textOf(html)).not.toContain('-$35.75')
+    expect(textOf(html)).not.toContain('-')
     expect(html).toContain('Pending minus $35.75')
   })
 
@@ -106,4 +109,25 @@ describe('Money ledger row', () => {
     expect(screen).not.toContain('px-4 pt-2 text-sm font-semibold text-muted-foreground')
     expect(screen).toContain('completed.map((month) => (')
   })
+
+  it('keeps the true minus in the text and draws a visible bar of fixed width beside it, so no font can shrink the sign', () => {
+    const html = render({ side: 'receive', amountCents: -4000, amountText: '\u2212$40', label: 'Refunded', state: 'refunded' }, false)
+    expect(html).toMatch(/<span class="sr-only">\u2212<\/span><span aria-hidden="true" class="[^"]*inline-block h-\[0\.11em\] w-\[0\.6em\][^"]*bg-current"><\/span>\$40/)
+    expect(textOf(html).includes('\u2212$40')).toBe(true)
+    expect([...textOf(html).slice(textOf(html).indexOf('\u2212'), textOf(html).indexOf('\u2212') + 3)].map((c) => c.codePointAt(0))).toEqual([0x2212, 0x24, 0x34])
+    expect(render({ amountText: '+$40' }, false)).not.toContain('h-[0.11em]')
+  })
+
+  it('shows initials behind a photo so a photo that is still loading never leaves a blank slot', () => {
+    const photo = '/api/photos/pho_0123456789abcdef0123456789abcdef'
+    const html = render({ person: 'Maya', photoUrl: photo }, true)
+    expect(html).toMatch(/<span aria-hidden="true" class="absolute inset-0 flex items-center justify-center rounded-full bg-gray-100[^"]*">M<\/span><img[^>]*src="\/api\/photos\/pho_0123456789abcdef0123456789abcdef"/)
+    expect(render({ person: 'Maya Chen', photoUrl: photo }, false)).toContain('>MC</span><img')
+    const none = render({ person: 'Maya', photoUrl: null }, true)
+    expect(none).toContain('>M</span>')
+    expect(none).not.toContain('<img')
+    expect((none.match(/>M<\/span>/g) ?? []).length).toBe(1)
+    expect(render({ person: 'Maya', photoUrl: '/uploads/not-a-photo.png' }, true)).not.toContain('<img')
+  })
 })
+
