@@ -22,6 +22,7 @@ async function room(opts: { price?: number; methods?: string[]; capacity?: numbe
 
 const approve = (coach: Awaited<ReturnType<typeof makeProvider>>, bookingId: string) => as(coach)('bookings.approve', { bookingId }) as Promise<Record<string, unknown>>
 
+const localDay = (date: string) => new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(`${date}T12:00:00Z`)).replace(', ', ' ')
 const startOf = async (sessionId: string) => (await db.query<{ startsAt: Date; timezone: string }>(`SELECT s.starts_at AS "startsAt", o.timezone FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE s.id = $1`, [sessionId]))[0]
 const coachItems = async (coach: Awaited<ReturnType<typeof makeProvider>>, from: string, to = from) =>
   ((await as(coach)('calendar.days', { from, to } as never)) as unknown as { days: { items: { who: string; alerts: string[] }[] }[] }).days.flatMap((d) => d.items)
@@ -40,7 +41,7 @@ describe('Let in returns a server-authoritative outcome', () => {
     const res = await approve(coach, placed.booking.id)
     const { startsAt, timezone } = await startOf(sessionId)
     const whenText = `${formatDateTime(startsAt, timezone, { hour: undefined, minute: undefined }).replace(', ', ' ')}, ${formatTime(startsAt, timezone)}`
-    expect(whenText).toBe('Sat Dec 12, 9:00 AM')
+    expect(whenText).toBe(`${localDay(date)}, 9:00 AM`)
     expect(res).toMatchObject({ id: placed.booking.id, status: 'confirmed', outcome: 'confirmed', whenText, confirmedLine: `Kai is in · ${whenText}`, message: 'Kai is in. Kai Ito was told.' })
     expect(await statusOf(placed.booking.id)).toBe('confirmed')
     expect((await coachItems(coach, date)).map((i) => [i.who, i.alerts])).toEqual([['Kai Ito', []]])
@@ -93,10 +94,10 @@ describe('Let in returns a server-authoritative outcome', () => {
 
 describe('the in line inserts the player name as literal text in one template pass', () => {
   it('a first name containing $& or {when} is not expanded and the time stays intact', async () => {
-    const { coach, sessionId } = await room({ price: 6000 })
+    const { coach, sessionId, date } = await room({ price: 6000 })
     const kai = await makeUser('$&{when} Ito')
     const placed = await as(kai)('bookings.create', { sessionId, method: 'cash' })
     const res = await approve(coach, placed.booking.id)
-    expect(res).toMatchObject({ outcome: 'confirmed', whenText: 'Sat Dec 12, 9:00 AM', confirmedLine: '$&{when} is in · Sat Dec 12, 9:00 AM' })
+    expect(res).toMatchObject({ outcome: 'confirmed', whenText: `${localDay(date)}, 9:00 AM`, confirmedLine: `$&{when} is in · ${localDay(date)}, 9:00 AM` })
   })
 })

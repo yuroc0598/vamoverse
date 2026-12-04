@@ -1391,7 +1391,6 @@ export const ERROR_REASONS: Record<string, string> = {
   undo_expired: 'It’s been more than 10 minutes, so this can’t be undone here.',
   undo_blocked: 'Something else happened to this money since, so it can’t be undone.',
   phone_not_verified: 'Verify your mobile number to continue.',
-  card_checkout_pending: 'My card payment is still processing.',
   invalid_phone: 'Enter a valid mobile number.',
   no_account: 'There’s no account with this number. Go back and enter it to make one.',
   wrong_password: 'That number and password don’t match.',

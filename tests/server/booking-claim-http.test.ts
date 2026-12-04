@@ -5,7 +5,7 @@ import { webCookieName } from '@/server/auth/web-session'
 import { createCheckoutPayment } from '@/server/modules/payments/core'
 import { db, tx } from '@/server/db'
 import { daysFromToday } from '@/lib/time'
-import { ERROR_REASONS } from '@/lib/format'
+import { PAY_COPY } from '@/lib/format'
 import { resetDb } from '../helpers/db'
 import { connectPayouts, makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
 import { as } from '../helpers/run'
@@ -58,7 +58,7 @@ describe('the card-checkout-pending refusal over the real command route', () => 
     const res = await http('bookings.markSent', { bookingId: booked.booking.id, method: 'venmo' }, f.dave.userId)
     expect(res.status).toBe(409)
     expect(errorOf(res)).toMatchObject({ code: 'conflict', details: { reason: 'card_checkout_pending' } })
-    expect(errorOf(res).message).toBe(ERROR_REASONS.card_checkout_pending)
+    expect(errorOf(res).message).toBe(PAY_COPY.cardStillProcessing)
     expect(await world()).toBe(before)
   })
 
