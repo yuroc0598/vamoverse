@@ -60,7 +60,7 @@ struct CalendarVisualWiringTests {
         let users = Self.allSources().filter { $0.text.contains("calendarListStyle()") && $0.name != "CalendarPalette.swift" }.map(\.name)
         #expect(users == ["CoachCalendar.swift", "HomeScreen.swift"])
         let coach = Self.source("CoachCalendar.swift")
-        #expect(coach.components(separatedBy: ".calendarListStyle()").count - 1 == 3)
+        #expect(coach.components(separatedBy: ".calendarListStyle()").count - 1 == 1)
         #expect(Self.source("HomeScreen.swift").components(separatedBy: ".calendarListStyle()").count - 1 == 1)
         for mounted in ["CalendarDayGrid.swift", "CalendarAvailabilitySheet.swift"] {
             let text = Self.source(mounted)
@@ -68,11 +68,9 @@ struct CalendarVisualWiringTests {
                 #expect(!text.contains(token), "\(mounted) \(token)")
             }
         }
-        let root = Self.section(of: coach, from: "struct CoachCalendarScreen: View {", to: "struct TodayAndTomorrow: View {")
+        let root = Self.section(of: coach, from: "struct CoachCalendarScreen: View {", to: "struct CalendarWeekScreen: View {")
         #expect(!root.contains(".tint(") && !root.contains("CalendarPalette") && !root.contains("calendarListStyle") && !root.contains("calendarRowBackground") && !root.contains("calendarHeaderCase"))
-        for token in ["CalendarDayGridScreen(date: view == \"week\"", "if CalendarGridFlag.enabled {", "} else if view == \"week\" {\n                CalendarWeeksList(today: today, setup: $setup)", "TodayAndTomorrow(today: today, setup: $setup)"] {
-            #expect(coach.contains(token), "\(token)")
-        }
+        #expect(coach.contains("CalendarDayGridScreen(date: view == \"week\"") && !coach.contains("CalendarGridFlag"))
     }
 
     @Test(.enabled(if: CalendarVisualWiringTests.appSources != nil)) func headersAreNormalCaseTodayUsesTheTintAndNoStringIdentifierOrActionChanged() {
@@ -80,18 +78,17 @@ struct CalendarVisualWiringTests {
         let todo = Self.source("TodoSection.swift")
         #expect(todo.contains("Text(list.cards.isEmpty ? \"To do\" : \"To do · \\(list.cards.count)\").calendarHeaderCase()"))
         #expect(todo.contains(".calendarRowBackground()"))
-        #expect(coach.contains("Text(day.title).foregroundStyle(CalendarDayTitleStyle(isToday: day.isToday)).calendarHeaderCase()"))
-        #expect(coach.contains(".calendarRowBackground(isToday: day.isToday)\n                }"))
+        #expect(coach.contains("Text(day.title).foregroundStyle(CalendarDayTitleStyle(isToday: day.isToday)).fontWeight(day.isToday ? .bold : .regular).calendarHeaderCase()"))
         #expect(coach.contains(".calendarRowBackground(isToday: day.isToday, legacyTodayWash: true)"))
         #expect(!coach.contains("Color.accentColor") && !coach.contains(".opacity(0.08)"))
         #expect(coach.components(separatedBy: ".textCase(nil)").count - 1 == 2)
-        for identifier in ["calendar.empty", "calendar.seeWeek", "calendar.earlier", "calendar.week", "calendar.cancelDay.", "week.previous", "week.next", "week.title", "calendar.view"] {
+        for identifier in ["calendar.cancelDay.", "week.previous", "week.next", "week.title", "calendar.view"] {
             #expect(coach.contains("\"\(identifier)"), "\(identifier)")
         }
         for identifier in ["todo.\\(card.kind)", "todo.confirm", "todo.confirm.yes", "todo.confirm.back", "todo.\\(card.kind).\\(action.key)"] {
             #expect(todo.contains("\"\(identifier)\""), "\(identifier)")
         }
-        for label in ["Labels.shared.coachCalendar(\"todayAndTomorrow\")", "Labels.shared.coachCalendar(\"byWeek\")", "Labels.shared.coachCalendar(\"seeThisWeek\")", "Labels.shared.coachCalendar(\"earlierWeeks\")", "Labels.shared.coachCalendar(\"free\")", ".navigationBarTitleDisplayMode(.inline)"] {
+        for label in ["Labels.shared.coachCalendar(\"todayAndTomorrow\")", "Labels.shared.coachCalendar(\"byWeek\")", "Labels.shared.coachCalendar(\"free\")", ".navigationBarTitleDisplayMode(.inline)"] {
             #expect(coach.contains(label), "\(label)")
         }
         #expect(todo.contains("toasts.success(message)"))
@@ -102,7 +99,6 @@ struct CalendarVisualWiringTests {
         let todo = Self.source("TodoSection.swift")
         let coach = Self.source("CoachCalendar.swift")
         #expect(todo.contains("Text(card.text).font(.subheadline).foregroundStyle(CalendarInkStyle())") && todo.contains("Text(detail).font(.caption).foregroundStyle(CalendarMutedStyle())"))
-        #expect(coach.contains("if let notBooked = week.notBooked { Text(notBooked).font(.subheadline).foregroundStyle(.orange) }"))
         #expect(coach.components(separatedBy: ".frame(width: 44, height: 44)").count - 1 == 3 && coach.contains(".frame(minHeight: 44)"))
         for banned in [".foregroundStyle(.red)", ".foregroundStyle(.green)", ".foregroundStyle(.orange)"] { #expect(!Self.source("CalendarPalette.swift").contains(banned)) }
     }

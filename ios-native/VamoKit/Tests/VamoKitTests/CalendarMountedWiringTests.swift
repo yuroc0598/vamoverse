@@ -27,21 +27,21 @@ struct CalendarMountedWiringTests {
         #expect(present || !required)
     }
 
-    @Test(.enabled(if: CalendarMountedWiringTests.appSources != nil)) func theMountedGridDefaultsOnMountsOnceAndReadsOnlyThroughTheModelWithListFallbacks() {
+    @Test(.enabled(if: CalendarMountedWiringTests.appSources != nil)) func theMountedGridMountsOnceWithoutAFlagAndReadsOnlyThroughTheModelWithListFallbacks() {
         let screen = Self.source("CalendarDayGrid.swift")
         let coach = Self.source("CoachCalendar.swift")
-        let flagDefaultsOnWithOverride = screen.contains("static let key = \"VamoCalendarGrid\"") && screen.contains("return defaults.object(forKey: key) == nil ? true : defaults.bool(forKey: key)")
-        let mountedBehindTheFlag = coach.contains("if CalendarGridFlag.enabled {\n                VStack(spacing: 0) {\n                    CalendarTodoHost()\n                    CalendarDayGridScreen(date: view == \"week\" ? CalendarDates.startOfWeek(today) : today, view: view == \"week\" ? .week : .day)")
+        let noFlag = !screen.contains("CalendarGridFlag") && !screen.contains("VamoCalendarGrid") && !coach.contains("CalendarGridFlag")
+        let mountedUnconditionally = coach.contains("VStack(spacing: 0) {\n            CalendarTodoHost()\n            CalendarDayGridScreen(date: view == \"week\" ? CalendarDates.startOfWeek(today) : today, view: view == \"week\" ? .week : .day)")
         let oneMount = coach.components(separatedBy: "CalendarDayGridScreen(").count - 1 == 1
-        let otherRoutesKept = coach.contains("} else if view == \"week\" {\n                CalendarWeeksList(today: today, setup: $setup)") && coach.contains("TodayAndTomorrow(today: today, setup: $setup)")
+        let legacyListsGone = !coach.contains("TodayAndTomorrow") && !coach.contains("CalendarWeeksList") && !coach.contains("WeekCard")
         let dayThroughModel = screen.contains("switch model.renderDay(date) {") && screen.contains("case .useList:\n            fallbackList")
         let weekThroughModel = screen.contains("switch model.renderWeek() {") && screen.contains("case .useList:\n            weekFallbackList")
         let gutterRefusalFallsBack = screen.contains("GutterLabels.labels(for: layout.layout.rows, timeZoneId: layout.timezone)") && screen.contains("} else {\n                fallbackList")
         let noUncheckedLayout = !screen.contains("DayGridLayout.make(") && !screen.contains("DayGridLayout.build(") && !screen.contains("CalendarDaySession") && !screen.contains("WeekGridLayout.make(")
-        #expect(flagDefaultsOnWithOverride)
-        #expect(mountedBehindTheFlag)
+        #expect(noFlag)
+        #expect(mountedUnconditionally)
         #expect(oneMount)
-        #expect(otherRoutesKept)
+        #expect(legacyListsGone)
         #expect(dayThroughModel)
         #expect(weekThroughModel)
         #expect(gutterRefusalFallsBack)

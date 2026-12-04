@@ -104,5 +104,4 @@ enum Features {
     static let draws = false
     static let proPlan = false
     static let coHosts = false
-    static let courtHours = false
 }
