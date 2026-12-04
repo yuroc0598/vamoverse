@@ -129,4 +129,93 @@ struct CalendarDaySessionTests {
             }
         }
     }
+
+    private func bounds(_ date: String, zone: String = CalendarTestData.zoneId) throws -> DayBounds {
+        let layout = try #require(DayGridLayout.make(date: date, timeZoneId: zone, items: [], blocks: []))
+        return DayBounds(start: layout.dayStart, end: layout.dayEnd)
+    }
+
+    @Test func theGridRendersOnlyWhenTheComputedProviderDayBoundsEqualTheAdvertisedUtcBoundsExactly() throws {
+        let session = try loaded()
+        let exact = try bounds(date)
+        guard case .layout(let layout, let coverage) = session.render(advertised: exact) else { Issue.record("expected a grid"); return }
+        #expect(layout.dayStart == exact.start && layout.dayEnd == exact.end && coverage.isComplete)
+        let viewerZone = try bounds(date, zone: "Asia/Tokyo")
+        let other = session.render(advertised: viewerZone)
+        #expect(other == .useList(.boundsMismatch(advertised: viewerZone, computed: exact)))
+        let oneSecondOff = DayBounds(start: exact.start.addingTimeInterval(1), end: exact.end)
+        let shortDay = DayBounds(start: exact.start, end: exact.end.addingTimeInterval(-3600))
+        let wrongDate = try bounds("2026-12-08")
+        for wrong in [oneSecondOff, shortDay, wrongDate] {
+            #expect(session.render(advertised: wrong) == .useList(.boundsMismatch(advertised: wrong, computed: exact)))
+        }
+        #expect(session.render(advertised: nil) == .useList(.boundsNotAdvertised))
+    }
+
+    @Test func daylightSavingDaysCompareByTheirTrueElapsedBoundsNotAFixedTwentyFourHours() throws {
+        for (day, hours) in [("2026-03-08", 23), ("2026-11-01", 25), ("2026-12-07", 24)] {
+            let advertised = try bounds(day)
+            #expect(advertised.end.timeIntervalSince(advertised.start) == TimeInterval(hours * 3600), "\(day)")
+            var session = CalendarDaySession()
+            let dayScope = CalendarScope(userId: "usr_alex", signInGeneration: 3, providerKey: "prov_1", date: day, view: .day)
+            let issued = session.begin(scope: dayScope)
+            let ticket = try #require(issued)
+            let applied = session.apply(try D.days(day, items: [], blocks: []), ticket: ticket, current: dayScope, cancelled: false)
+            #expect(applied)
+            guard case .layout(let layout, _) = session.render(advertised: advertised) else { Issue.record("expected a grid for \(day)"); return }
+            #expect(layout.dayLengthMinutes == hours * 60, "\(day)")
+            let fixed = DayBounds(start: advertised.start, end: advertised.start.addingTimeInterval(24 * 3600))
+            if hours != 24 { #expect(session.render(advertised: fixed) != .layout(layout, coverage: session.coverage), "\(day)") }
+        }
+    }
+
+    @Test func bookedAndBusyCoverageIsExposedSeparatelySoAMissingOrPartialDayNeverLooksCompleteOrEmpty() throws {
+        let complete = try loaded()
+        #expect(complete.coverage == DayCoverage(booked: .complete, busy: .complete) && complete.coverage.isComplete)
+        let noBusy = try loaded(blocks: nil)
+        #expect(noBusy.coverage == DayCoverage(booked: .complete, busy: .unknown) && !noBusy.coverage.isComplete)
+        let exact = try bounds(date)
+        guard case .layout(_, let partial) = noBusy.render(advertised: exact) else { Issue.record("expected a grid"); return }
+        #expect(partial.busy == .unknown && !partial.isComplete)
+        var failing = try loaded()
+        let refreshIssued = failing.begin(scope: scope)
+        let refresh = try #require(refreshIssued)
+        let failed = failing.fail(network, ticket: refresh, current: scope, cancelled: false)
+        #expect(failed && failing.coverage == DayCoverage(booked: .stale, busy: .stale) && !failing.coverage.isComplete)
+        var first = CalendarDaySession()
+        #expect(first.coverage == DayCoverage(booked: .loading, busy: .loading))
+        let firstIssued = first.begin(scope: scope)
+        let firstTicket = try #require(firstIssued)
+        let firstFailed = first.fail(network, ticket: firstTicket, current: scope, cancelled: false)
+        #expect(firstFailed && first.coverage == DayCoverage(booked: .unknown, busy: .unknown))
+        let missing = try loaded(includeDay: false)
+        #expect(missing.coverage == DayCoverage(booked: .unknown, busy: .unknown))
+    }
+
+    @Test func anUnloadedUnknownFailedOrUnreadableReadUsesTheListAndNeverRendersAnEmptyGrid() throws {
+        let exact = try bounds(date)
+        let fresh = CalendarDaySession()
+        #expect(fresh.render(advertised: exact) == .useList(.notLoaded))
+        var loading = CalendarDaySession()
+        let loadingTicket = loading.begin(scope: scope)
+        #expect(loadingTicket != nil && loading.render(advertised: exact) == .useList(.notLoaded))
+        let missingDay = try loaded(includeDay: false)
+        #expect(missingDay.render(advertised: exact) == .useList(.unknown))
+        var failedFirst = CalendarDaySession()
+        let firstIssued = failedFirst.begin(scope: scope)
+        let first = try #require(firstIssued)
+        let failed = failedFirst.fail(network, ticket: first, current: scope, cancelled: false)
+        #expect(failed && failedFirst.render(advertised: exact) == .useList(.unknown))
+        var stale = try loaded()
+        let refreshIssued = stale.begin(scope: scope)
+        let refresh = try #require(refreshIssued)
+        let staleFailed = stale.fail(network, ticket: refresh, current: scope, cancelled: false)
+        guard case .layout(let kept, let coverage) = stale.render(advertised: exact) else { Issue.record("expected the last known grid"); return }
+        #expect(staleFailed && stale.isStale && kept.entries.count == 1 && coverage.booked == .stale && !coverage.isComplete)
+        var badZone = CalendarDaySession()
+        let zoneIssued = badZone.begin(scope: scope)
+        let zoneTicket = try #require(zoneIssued)
+        let zoneApplied = badZone.apply(try D.days(date, items: [], blocks: [], timezone: "Not/AZone"), ticket: zoneTicket, current: scope, cancelled: false)
+        #expect(zoneApplied && badZone.render(advertised: exact) == .useList(.unreadable))
+    }
 }
