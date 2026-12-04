@@ -87,6 +87,9 @@ private struct MeList: View {
     @Environment(SessionStore.self) private var session
     @State private var editingName = false
     @State private var showingShare = false
+    @State private var showingAdultQR = false
+
+    private var canShareAdultQR: Bool { account.adultConfirmed && !account.isProvider && layout.share == nil }
 
     private var layout: MeLayout { MeLayout(data.page) }
     private var profileRow: MePage.Row? { layout.profile }
@@ -111,6 +114,9 @@ private struct MeList: View {
         }
         .navigationDestination(isPresented: $showingShare) {
             if let share = layout.share { MeShareScreen(share: share) }
+        }
+        .navigationDestination(isPresented: $showingAdultQR) {
+            if canShareAdultQR { AdultQRShareScreen() }
         }
     }
 
@@ -137,19 +143,29 @@ private struct MeList: View {
                     .accessibilityIdentifier("me.profile")
                 }
             }
-            if layout.share != nil {
+            if layout.share != nil || canShareAdultQR {
                 Spacer(minLength: 0)
-                Button { showingShare = true } label: {
-                    Image(systemName: "qrcode").font(.title3).frame(width: 44, height: 44).contentShape(Rectangle())
+                Group {
+                    if layout.share != nil {
+                        Button { showingShare = true } label: { qrGlyph }
+                            .accessibilityLabel("Share my page")
+                            .accessibilityIdentifier("me.share")
+                    } else {
+                        Button { showingAdultQR = true } label: { qrGlyph }
+                            .accessibilityLabel("Share my QR")
+                            .accessibilityIdentifier("me.adultQR")
+                    }
                 }
                 .buttonStyle(.borderless)
                 .meQRLook()
-                .accessibilityLabel("Share my page")
-                .accessibilityIdentifier("me.share")
             }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("me.header")
+    }
+
+    private var qrGlyph: some View {
+        Image(systemName: "qrcode").font(.title3).frame(width: 44, height: 44).contentShape(Rectangle())
     }
 
     @ViewBuilder

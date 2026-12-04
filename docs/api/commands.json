@@ -9331,6 +9331,43 @@
       }
     },
     {
+      "name": "qr.connect",
+      "access": "user",
+      "mutates": true,
+      "summary": "Send a connection request to the adult who shared the QR link.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "code": {}
+        }
+      }
+    },
+    {
+      "name": "qr.mine",
+      "access": "user",
+      "mutates": false,
+      "summary": "Get a private link to share your own adult non-provider profile.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "qr.resolve",
+      "access": "user",
+      "mutates": false,
+      "summary": "Preview an adult QR link without sending a connection request.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "code": {}
+        }
+      }
+    },
+    {
       "name": "safety.submit",
       "access": "provider",
       "mutates": true,

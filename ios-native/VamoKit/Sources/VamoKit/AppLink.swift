@@ -16,6 +16,7 @@ public enum AppLink: Hashable, Sendable {
     case home
     case find
     case provider(slug: String, invite: String? = nil)
+    case qrConnect(code: AdultQRCode?)
     case session(id: String)
     case booking(id: String, token: String?)
     case messages
@@ -76,6 +77,7 @@ public enum AppLink: Hashable, Sendable {
 
     public static func parse(_ link: String) -> AppLink {
         guard let components = URLComponents(string: link) else { return .web(path: link) }
+        if let qr = AdultQRLink.parse(components) { return qr }
         var segments = components.path.split(separator: "/").map(String.init)
         if components.scheme == "vamoverse", let host = components.host { segments.insert(host, at: 0) }
         let query = Dictionary(components.queryItems?.map { ($0.name, $0.value ?? "") } ?? [], uniquingKeysWith: { first, _ in first })
@@ -161,6 +163,7 @@ public enum AppLink: Hashable, Sendable {
         case .home: "/today"
         case .find: "/find"
         case .provider(let slug, let invite): "/p/\(slug)" + (invite.map { "?invite=\($0)" } ?? "")
+        case .qrConnect(let code): code?.path ?? "/q"
         case .session(let id): "/s/\(id)"
         case .booking(let id, let token): "/b/\(id)" + (token.map { "?t=\($0)" } ?? "")
         case .messages: "/messages"

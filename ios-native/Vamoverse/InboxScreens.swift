@@ -56,6 +56,8 @@ struct MessagesScreen: View {
         }
         .navigationTitle("Chat")
         .toolbar { ToolbarItem(placement: .topBarTrailing) { plusMenu } }
+        .onAppear { openRequestsFromQR() }
+        .onChange(of: navigator.requestsFromQR) { _, _ in openRequestsFromQR() }
         .navigationDestination(isPresented: $showRequests) {
             if let requests { RequestsListScreen(model: requests) }
         }
@@ -278,6 +280,12 @@ struct MessagesScreen: View {
         if let started = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesStart, target) }) {
             navigator.open(.conversation(id: started.threadId), isProvider: isProvider)
         }
+    }
+
+    private func openRequestsFromQR() {
+        guard navigator.selected == .chat, navigator.requestsFromQR else { return }
+        navigator.requestsFromQR = false
+        if !showRequests { beginRequests() }
     }
 
     private func beginRequests() {

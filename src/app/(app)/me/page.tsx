@@ -7,6 +7,9 @@ import { meGroupRows } from '@/lib/settings-layout'
 import { cn } from '@/lib/utils'
 import { requireOnboarded } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
+import { resolveAuth } from '@/server/auth/session'
+import { chatBoundaryOf } from '@/server/auth/chat-boundary'
+import { appUrl } from '@/server/config'
 import type { CommandOutput } from '@/server/commands/registry'
 import { MeProfile } from './me-profile'
 
@@ -40,10 +43,12 @@ export default async function MePage() {
   const profile = you.find((r) => r.key === 'profile')
   const publicPage = you.find((r) => r.key === 'publicPage')
   const share = you.find((r) => r.key === 'share')
+  const auth = actor.adultConfirmed && !actor.providerId && !share?.share ? await resolveAuth() : null
+  const qr = auth?.kind === 'web' && auth.via === 'cookie' ? { boundary: chatBoundaryOf(auth.authSessionKey), origin: appUrl() } : null
   return (
     <div className="mx-auto max-w-2xl space-y-5">
       <h1 className="px-1 text-[clamp(1.5rem,3.4vw,2.15rem)] font-[760] leading-[1.12] tracking-[-0.045em]">{ME_TABS_COPY.me}</h1>
-      <MeProfile name={account.displayName || profile?.title || actor.displayName} username={account.username} detail={profile?.detail ?? null} detailPath={profile?.path ?? null} photoUrl={account.photoUrl} />
+      <MeProfile name={account.displayName || profile?.title || actor.displayName} username={account.username} detail={profile?.detail ?? null} detailPath={profile?.path ?? null} photoUrl={account.photoUrl} qr={qr} />
       {(publicPage?.path || share?.share) && (
         <div className="grid grid-cols-2 gap-3">
           {publicPage?.path && <Link href={publicPage.path} className={cn(buttonVariants({ variant: 'outline' }), 'h-11 w-full')}>{publicPage.title}</Link>}

@@ -3,6 +3,7 @@ import { useEffect } from "react"
 import { usePathname } from "next/navigation"
 import { installGlobalErrorHandlers } from "@/lib/logger"
 import { trackScreen, trackTap } from "@/lib/client/activity"
+import { isQrPath } from "@/lib/adult-qr"
 
 function tapName(target: EventTarget | null): string | null {
   const tagged = target instanceof Element ? target.closest("[data-log]") : null
@@ -31,7 +32,7 @@ export function LogInit() {
   }, [])
 
   useEffect(() => {
-    if (pathname) trackScreen(pathname)
+    if (pathname && !isQrPath(pathname)) trackScreen(pathname)
   }, [pathname])
 
   return null
