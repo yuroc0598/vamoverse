@@ -37,7 +37,7 @@ struct MoneyScreen: View {
                     .id(session.signInGeneration)
             } else {
                 switch part {
-                case .getPaid: YouGetPaidList(month: month)
+                case .getPaid: YouGetPaidList(month: month == "" ? nil : month)
                 case .pay: YouPayList()
                 }
             }
@@ -260,7 +260,7 @@ struct MoneyTile: View {
     }
 }
 
-private struct ClaimCheckRow: View {
+struct ClaimCheckRow: View {
     let row: MoneySummary.ClaimChecks.Row
     let reload: @MainActor () async -> Void
     @Environment(SessionStore.self) private var session

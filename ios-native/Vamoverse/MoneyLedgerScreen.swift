@@ -7,12 +7,19 @@ struct MoneyLedgerScreen: View {
     @State private var selection = MoneyLedgerSegment.pending
     @State private var segmentChosen = false
     @State private var ledger = MoneyLedgerRead()
+    @State private var checks: MoneySummary.ClaimChecks?
+    @State private var claimsRequest = 0
 
     var body: some View {
         let status = ledger.status(selection)
         let snapshot = ledger.snapshot
         let hasRows = selection == .pending ? !(snapshot?.pending.isEmpty ?? true) : !(snapshot?.completed.isEmpty ?? true)
         List {
+            if let checks, !checks.rows.isEmpty {
+                Section(checks.title) {
+                    ForEach(checks.rows) { row in ClaimCheckRow(row: row, reload: refresh) }
+                }
+            }
             if status != .loaded {
                 Section {
                     statusRow(status)
@@ -40,6 +47,12 @@ struct MoneyLedgerScreen: View {
                             .onAppear { Task { await read(before: before) } }
                     }
                 }
+            }
+            Section {
+                if session.account?.isProvider == true {
+                    NavigationLink(Labels.shared.moneyLine("last30Days"), value: AppLink.money(month: ""))
+                }
+                NavigationLink("Receipts", value: AppLink.payments)
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
@@ -75,7 +88,10 @@ struct MoneyLedgerScreen: View {
             if status == .failed || status == .incomplete {
                 Button("Try again") {
                     let before = ledger.retryBefore(selection)
-                    Task { await read(before: before) }
+                    Task {
+                        if let before { await read(before: before) }
+                        else { await refresh() }
+                    }
                 }
                 .frame(minHeight: 44)
                 .accessibilityIdentifier("money.retry")
@@ -94,7 +110,22 @@ struct MoneyLedgerScreen: View {
     }
 
     @MainActor
-    private func refresh() async { await read() }
+    private func refresh() async {
+        async let claims: Void = readClaimChecks()
+        await read()
+        await claims
+    }
+
+    @MainActor
+    private func readClaimChecks() async {
+        guard session.account?.isProvider == true else { return }
+        claimsRequest += 1
+        let request = claimsRequest
+        let generation = session.signInGeneration
+        let summary = try? await session.api.run(.moneySummary, MoneyInput())
+        guard request == claimsRequest, generation == session.signInGeneration, let summary else { return }
+        checks = summary.claimChecks
+    }
 
     @MainActor
     private func read(before: String? = nil) async {

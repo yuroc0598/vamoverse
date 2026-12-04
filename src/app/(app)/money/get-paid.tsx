@@ -6,7 +6,8 @@ import { formatDateTime, todayIn } from '@/lib/time'
 import { eventDateRange } from '@/lib/events-format'
 import type { ProviderActor } from '@/server/commands/define'
 import { runAs } from '@/server/commands/run'
-import { ClaimAnswerButtons, FixPaidButton, MarkPaidButton, NotReceivedButton, RefundSentButton, RemindButton } from './remind-button'
+import { FixPaidButton, MarkPaidButton, NotReceivedButton, RefundSentButton, RemindButton } from './remind-button'
+import { MoneyClaimChecks } from './money-claim-checks'
 import type { PaidFix } from '@/server/modules/payments/paid-fix'
 import { MonthControls } from './month-controls'
 import { MONEY_NOTICE } from '@/lib/calendar-format'
@@ -73,18 +74,7 @@ export async function YouGetPaid({ actor, month, title }: { actor: ProviderActor
           <MoneyRowList rows={report.rows} timeZone={tz} empty="No money moved this month." />
         </Section>
       )}
-      {money.claimChecks && (
-        <Section id="claim-checks" className="scroll-mt-20" title={money.claimChecks.title}>
-          <ul className="divide-y text-sm">
-            {money.claimChecks.rows.map((c) => (
-              <li key={c.id} className="flex flex-col gap-2 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-                <span>{c.text}</span>
-                <ClaimAnswerButtons checkId={c.id} yesLabel={c.yesLabel} noLabel={c.noLabel} />
-              </li>
-            ))}
-          </ul>
-        </Section>
-      )}
+      <MoneyClaimChecks checks={money.claimChecks} />
       {money.claims && (
         <Section id="claims" className="scroll-mt-20" title={money.claims.title}>
           <ul className="divide-y text-sm">

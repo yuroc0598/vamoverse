@@ -3,13 +3,16 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { call } from '@/lib/client/api'
 import { beginMoneyLedgerRead, finishMoneyLedgerRead, initialMoneyLedgerRead, moneyLedgerStatus, MONEY_LEDGER_READ_COPY as copy, type MoneyLedgerRead, type MoneyLedgerSegment } from '@/lib/money-ledger-read'
+import { MoneyClaimChecks, type MoneyClaimChecksData } from './money-claim-checks'
 import { MoneyLedgerRowView } from './money-ledger-row'
 
 const segments = ['completed', 'pending'] as const
 
-export function MoneyLedgerScreen({ timeZone }: { timeZone: string }) {
+export function MoneyLedgerScreen({ timeZone, isProvider }: { timeZone: string; isProvider: boolean }) {
   const [segment, setSegment] = useState<MoneyLedgerSegment>('pending')
   const [ledger, setLedger] = useState(initialMoneyLedgerRead)
+  const [checks, setChecks] = useState<MoneyClaimChecksData | null>(null)
+  const claimsRequest = useRef(0)
   const current = useRef(initialMoneyLedgerRead)
   const segmentChosen = useRef(false)
   const tail = useRef<HTMLDivElement>(null)
@@ -38,7 +41,17 @@ export function MoneyLedgerScreen({ timeZone }: { timeZone: string }) {
     update(settled)
   }, [timeZone, update])
 
-  const reload = useCallback(() => read(), [read])
+  const readClaimChecks = useCallback(async () => {
+    if (!isProvider) return
+    const request = ++claimsRequest.current
+    try {
+      const summary = await call('money.summary', {})
+      if (request === claimsRequest.current) setChecks(summary.claimChecks)
+    } catch {
+      return
+    }
+  }, [isProvider])
+  const reload = useCallback(async () => { await Promise.all([read(), readClaimChecks()]) }, [read, readClaimChecks])
   useEffect(() => {
     void reload()
     const onVisible = () => { if (document.visibilityState === 'visible') void reload() }
@@ -71,6 +84,7 @@ export function MoneyLedgerScreen({ timeZone }: { timeZone: string }) {
 
   return (
     <section className="space-y-3">
+      {isProvider && <MoneyClaimChecks checks={checks} reload={reload} />}
       <div className="flex border-b" role="group" aria-label="Money">
         {segments.map((choice) => (
           <button key={choice} type="button" aria-pressed={segment === choice} onClick={() => { segmentChosen.current = true; setSegment(choice) }}
@@ -84,7 +98,7 @@ export function MoneyLedgerScreen({ timeZone }: { timeZone: string }) {
           <div className={status === 'empty' ? 'px-4 py-3 text-sm text-muted-foreground' : 'border-l-2 bg-muted px-4 py-3 text-sm'}>
             <p role="status">{message}</p>
             {retry && (
-              <button type="button" className="min-h-11 font-semibold text-primary" onClick={() => void read(!pending && ledger.older === 'failed' ? cursor : null)}>
+              <button type="button" className="min-h-11 font-semibold text-primary" onClick={() => void (!pending && ledger.older === 'failed' && cursor ? read(cursor) : reload())}>
                 {copy.retry}
               </button>
             )}
