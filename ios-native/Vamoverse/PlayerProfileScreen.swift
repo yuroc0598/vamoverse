@@ -13,13 +13,14 @@ struct PlayerProfileScreen: View {
     }
 
     private var title: String {
-        if case .loaded(let profile) = load.phase, profile.providerSlug == nil { return profile.name }
+        if case .loaded(let profile) = load.phase(for: checkoutReadScope(session)), profile.providerSlug == nil { return profile.name }
         return "Find"
     }
 
     var body: some View {
+        let key = LoadKey(userId: userId, scope: checkoutReadScope(session))
         Group {
-            switch load.phase {
+            switch load.phase(for: key.scope) {
             case .loading:
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -37,7 +38,7 @@ struct PlayerProfileScreen: View {
         }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
-        .task(id: LoadKey(userId: userId, scope: checkoutReadScope(session))) { await fetch() }
+        .task(id: key) { await fetch(key) }
     }
 
     private func content(_ profile: PlayerProfile) -> some View {
@@ -60,7 +61,7 @@ struct PlayerProfileScreen: View {
         VStack(spacing: 12) {
             Text(message).font(.subheadline).multilineTextAlignment(.center)
             if message != PlayerProfileText.unavailable {
-                Button("Try again") { Task { await fetch() } }.buttonStyle(.bordered).frame(minHeight: 44)
+                Button("Try again") { Task { await fetch(LoadKey(userId: userId, scope: checkoutReadScope(session))) } }.buttonStyle(.bordered).frame(minHeight: 44)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -69,10 +70,11 @@ struct PlayerProfileScreen: View {
         .accessibilityIdentifier(message == PlayerProfileText.unavailable ? "player.unavailable" : "player.error")
     }
 
-    private func fetch() async {
-        let ticket = load.begin(scope: checkoutReadScope(session))
+    private func fetch(_ key: LoadKey) async {
+        guard FindBoundary.mayDispatch(ticket: key.scope, current: checkoutReadScope(session), signedIn: session.account != nil) else { return }
+        let ticket = load.begin(scope: key.scope)
         do throws(APIError) {
-            let profile = try await session.api.run(.playersProfile, PlayerProfileInput(userId: userId))
+            let profile = try await session.api.run(.playersProfile, PlayerProfileInput(userId: key.userId))
             load.accept(profile, ticket: ticket, current: checkoutReadScope(session))
         } catch {
             if Task.isCancelled { return }

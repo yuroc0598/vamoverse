@@ -39,10 +39,10 @@ struct FindCorrectionsWiringTests {
 
     @Test(.enabled(if: FindCorrectionsWiringTests.present)) func theProfileScreenReadsOnlyTheBoundedDisplayCommandAndShowsOnlyDisplayFacts() {
         let screen = Self.app("PlayerProfileScreen.swift")
-        for token in ["session.api.run(.playersProfile, PlayerProfileInput(userId: userId))", "Avatar(name: profile.name, photoUrl: profile.photoUrl, size: 72, corner: 12)", "PlayerProfileText.line(profile)",
+        for token in ["session.api.run(.playersProfile, PlayerProfileInput(userId: key.userId))", "Avatar(name: profile.name, photoUrl: profile.photoUrl, size: 72, corner: 12)", "PlayerProfileText.line(profile)",
                       "ProviderScreen(slug: slug, invite: nil, account: account)", "if let slug = profile.providerSlug {", "load.accept(profile, ticket: ticket, current: checkoutReadScope(session))",
                       "load.fail(PlayerProfileText.message(error), ticket: ticket, current: checkoutReadScope(session))", "if Task.isCancelled { return }", "session.handle(error)",
-                      ".task(id: LoadKey(userId: userId, scope: checkoutReadScope(session)))", "if message != PlayerProfileText.unavailable {", "\"player.unavailable\"", "\"player.error\"", "\"player.profile\"", "\"player.loading\""] {
+                      ".task(id: key) { await fetch(key) }", "if message != PlayerProfileText.unavailable {", "\"player.unavailable\"", "\"player.error\"", "\"player.profile\"", "\"player.loading\""] {
             #expect(screen.contains(token), "\(token)")
         }
         for token in ["playerId", "connection", "kids", "contact", "phone", "href", "AsyncImage", "URL(string:", "UIImage(", "UserDefaults", "print(", "AppLink.parse", "FindLook", "Add", "Message", "Book", "friend"] {
@@ -117,5 +117,42 @@ struct FindCorrectionsWiringTests {
             let text = Self.app(other)
             for token in ["PlayerProfileScreen", "findFilterRow", "FindCardText", "PlayersText"] { #expect(!text.contains(token), "\(other) \(token)") }
         }
+    }
+
+    @Test(.enabled(if: FindCorrectionsWiringTests.present)) func theViewerBoundaryResetsLocalStateReconcilesTheChildAndReadsOnlyForTheCurrentScope() {
+        let find = Self.app("FindScreen.swift")
+        for token in ["private var mayRead: Bool { FindBoundary.mayRead(readScope, signedIn: signedIn) }", "guard mayRead else { return .pending }", "guard mayRead else { return .waiting }", "guard signedIn, FindBoundary.mayDispatch(ticket: scope, current: readScope, signedIn: signedIn) else { return }",
+                      ".onChange(of: FindBoundary.key(readScope)) { old, new in if FindBoundary.resets(from: old, to: new) { resetLocal() } }",
+                      ".onChange(of: readyViewer) { _, viewer in if let viewer { filters = filters.reconciled(viewer) } }",
+                      "case (.sessions, .ready(let viewer)): return .sessions(sessionsQuery, filters.reconciled(viewer), viewer, scope)",
+                      "switch family.phase(for: readScope) {", "switch sessionsLoad.phase(for: readScope) {", "switch playersLoad.phase(for: readScope) {",
+                      "fetchSessions(text, selected, viewer, scope)", "fetchPlayers(text, selected, scope)", "let ticket = sessionsLoad.begin(scope: scope)", "let ticket = playersLoad.begin(scope: scope)"] {
+            #expect(find.contains(token), "\(token)")
+        }
+        let reset = find.components(separatedBy: "    private func resetLocal() {\n").last?.components(separatedBy: "\n    }\n").first ?? ""
+        let body = ["side = .sessions", "sessionsQuery = \"\"", "filters = FindFilters()", "playersQuery = \"\"", "playersFilters = PlayersFilters()", "lastQuery = \"\"", "focused = nil"]
+        #expect(body.allSatisfy { reset.contains($0) } && reset.components(separatedBy: "\n").count == body.count)
+        #expect(find.components(separatedBy: "resetLocal()").count - 1 == 2 && find.components(separatedBy: "filters.reconciled(").count - 1 == 2)
+        #expect(find.components(separatedBy: ".phase").count - 1 == find.components(separatedBy: ".phase(for: readScope)").count - 1)
+        let profile = Self.app("PlayerProfileScreen.swift")
+        #expect(profile.components(separatedBy: ".phase(for: ").count - 1 == 2 && profile.components(separatedBy: ".phase").count - 1 == 2)
+    }
+
+    @Test(.enabled(if: FindCorrectionsWiringTests.present)) func everyReadIsFencedBeforeItsTicketBeginsAndBeforeItDispatchesSoAStaleTaskCannotSubmitAnOldQueryOrChild() {
+        let find = Self.app("FindScreen.swift")
+        let guardText = "FindBoundary.mayDispatch(ticket: scope, current: readScope, signedIn: signedIn)"
+        let reads: [(String, String, String)] = [("private func fetchSessions(", "sessionsLoad.begin(scope: scope)", "session.api.run(.findSearch"), ("private func fetchPlayers(", "playersLoad.begin(scope: scope)", "session.api.run(.playersSearch"),
+                                                 ("private func loadFamily(", "family.begin(scope: scope)", "session.api.run(.familyList")]
+        for (function, begin, run) in reads {
+            let body = find.components(separatedBy: function).last?.components(separatedBy: "\n    private func").first ?? ""
+            let positions = [guardText, begin, run].compactMap { body.range(of: $0)?.lowerBound }
+            #expect(positions.count == 3 && positions == positions.sorted(), "\(function)")
+        }
+        let profile = Self.app("PlayerProfileScreen.swift")
+        let fetch = profile.components(separatedBy: "    private func fetch(_ key: LoadKey) async {").last ?? ""
+        let order = ["FindBoundary.mayDispatch(ticket: key.scope, current: checkoutReadScope(session), signedIn: session.account != nil)", "load.begin(scope: key.scope)", "session.api.run(.playersProfile"].compactMap { fetch.range(of: $0)?.lowerBound }
+        #expect(order.count == 3 && order == order.sorted())
+        #expect(find.contains("let key = runKey") && find.contains("let scope = readScope") && profile.contains("let key = LoadKey(userId: userId, scope: checkoutReadScope(session))"))
+        #expect(!find.contains("await loadFamily()") && !find.contains("await run(runKey)") && !profile.contains("await fetch()"))
     }
 }

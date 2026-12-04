@@ -118,15 +118,15 @@ struct FindVisualWiringTests {
 
     @Test(.enabled(if: FindVisualWiringTests.appSources != nil)) func resultsAreStaleAndViewerScopedLoadingAndErrorsAreRealAndTypingShowsResultsFirst() {
         let find = Self.source("FindScreen.swift")
-        for token in ["FindLoad<FindSearchResult>", "FindLoad<PlayersSearchResult>", "FindLoad<[Player]>", ".begin(scope: checkoutReadScope(session))", "current: checkoutReadScope(session)",
-                      "if Task.isCancelled { return }", "try? await Task.sleep(for: .milliseconds(300))", ".task(id: runKey)", ".task(id: checkoutReadScope(session))", ".refreshable { await fetch(runKey) }",
+        for token in ["FindLoad<FindSearchResult>", "FindLoad<PlayersSearchResult>", "FindLoad<[Player]>", ".begin(scope: scope)", "current: checkoutReadScope(session)",
+                      "if Task.isCancelled { return }", "try? await Task.sleep(for: .milliseconds(300))", ".task(id: key) { await run(key) }", ".task(id: scope) { await loadFamily(scope) }", ".refreshable { await fetch(runKey) }",
                       "FindStateRow.loading", "FindStateRow.failed(message)", "FindStateRow.empty(", "Button(\"Try again\", action: retry)", "session.handle(error)"] {
             #expect(find.contains(token), "\(token)")
         }
         #expect(find.contains("if typing {\n            sessionResults\n            sessionFilters\n        } else {\n            sessionFilters\n            sessionResults\n        }"))
         #expect(find.contains("if typing {\n            playersResults\n            playersFilterRows\n        } else {\n            playersFilterRows\n            playersResults\n        }"))
         #expect(find.contains("@MainActor\nprivate enum FindStateRow {") && find.components(separatedBy: "private enum FindStateRow").count - 1 == 1)
-        #expect(find.contains("guard signedIn else { return }") && find.contains("case .loaded(let players): return .ready(FindViewer(family: players))"))
+        #expect(find.contains("guard signedIn, FindBoundary.mayDispatch(ticket: scope, current: readScope, signedIn: signedIn) else { return }") && find.contains("case .loaded(let players): return .ready(FindViewer(family: players))"))
         #expect(!find.contains("try? await session.api") && !find.contains("?? []"))
     }
 
