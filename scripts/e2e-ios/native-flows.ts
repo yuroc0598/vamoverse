@@ -825,8 +825,8 @@ export const nativeJourneys: NativeStep[] = [
     },
   },
   {
-    name: 'The coach sees "says they paid" on the roster and marks it not received; the parent sees it (S5)',
-    test: 'Journeys/test41_CoachSaysNotReceived',
+    name: 'The coach sees "says they paid" on the roster with Got it and no Not yet (S5)',
+    test: 'Journeys/test41_CoachSeesPaymentClaimOnRoster',
     prepare: async (db, shared) => {
       const owed = await leoOwedLesson(db)
       await db.query(`UPDATE bookings SET sent_method = 'venmo', sent_at = now() - interval '1 hour', sent_cents = price_cents, not_received_at = NULL WHERE id = $1`, [owed.bookingId])
@@ -836,8 +836,8 @@ export const nativeJourneys: NativeStep[] = [
     check: async (db, shared) => {
       const row = await one<{ method: string | null; notReceived: Date | null; paymentStatus: string }>(db, `
         SELECT sent_method AS method, not_received_at AS "notReceived", payment_status AS "paymentStatus" FROM bookings WHERE id = $1`, [shared.owedLesson!.bookingId])
-      check(row.method === null && row.notReceived !== null && row.paymentStatus === 'due', `Booking is ${JSON.stringify(row)}`)
-      return 'claim cleared, not received recorded, still due'
+      check(row.method === 'venmo' && row.notReceived === null && row.paymentStatus === 'due', `Booking is ${JSON.stringify(row)}`)
+      return 'claim still open, nothing recorded, still due'
     },
   },
   {
@@ -894,8 +894,8 @@ export const nativeJourneys: NativeStep[] = [
     },
   },
   {
-    name: 'The coach marks a claim not received from the Money tab (S5)',
-    test: 'Journeys/test45_CoachNotReceivedOnMoney',
+    name: 'The coach sees a claim on the Money tab with Got it and no Not yet (S5)',
+    test: 'Journeys/test45_CoachSeesPaymentClaimOnMoney',
     prepare: async (db, shared) => {
       const owed = await leoOwedLesson(db)
       const alex = await alexInfo(db)
@@ -907,8 +907,8 @@ export const nativeJourneys: NativeStep[] = [
     },
     check: async (db, shared) => {
       const row = await one<{ method: string | null; notReceived: Date | null }>(db, `SELECT sent_method AS method, not_received_at AS "notReceived" FROM bookings WHERE id = $1`, [shared.owedLesson!.bookingId])
-      check(row.method === null && row.notReceived !== null, `Booking is ${JSON.stringify(row)}`)
-      return 'Not received from Money; claim cleared'
+      check(row.method === 'venmo' && row.notReceived === null, `Booking is ${JSON.stringify(row)}`)
+      return 'Claim still open on Money; nothing recorded'
     },
   },
   {
@@ -1364,7 +1364,7 @@ export const nativeJourneys: NativeStep[] = [
     },
   },
   {
-    name: 'A coach answers To do on the calendar: Not yet asks in the card, Back sends nothing, then Not yet is sent; then lets a player in',
+    name: 'A coach answers To do on the calendar: a claim offers Got it and no Not yet, Turn down asks in the card and Back sends nothing; then lets a player in',
     test: 'Journeys/test71_CoachClearsToDoOnTheCalendar',
     prepare: async (db, shared) => {
       const request = await one<{ id: string }>(db, `
@@ -1377,7 +1377,7 @@ export const nativeJourneys: NativeStep[] = [
     check: async (db, shared) => {
       const row = await one<{ status: string }>(db, `SELECT status FROM bookings WHERE id = $1`, [shared.requestId])
       check(row.status !== 'requested', `Expected the request to be let in, still ${row.status}`)
-      return `The join request is ${row.status}; Not yet asked first, Back sent nothing, then the server's answer showed`
+      return `The join request is ${row.status}; Turn down asked first and Back sent nothing`
     },
   },
   {
