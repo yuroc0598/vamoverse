@@ -32,7 +32,7 @@ public enum ControlBlock: Sendable, Equatable {
 }
 
 public enum BlockContract {
-    public static let confirmed = false
+    public static let confirmed = true
 }
 
 public struct CalendarControls: Sendable, Equatable {

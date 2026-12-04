@@ -65,6 +65,7 @@ public enum CalendarWriteRequest: Sendable, Equatable {
     case add(AvailabilityAddInput)
     case edit(AvailabilityEditInput)
     case remove(AvailabilityRemoveInput)
+    case block(AvailabilityBlockInput)
 }
 
 public struct CalendarForm: Sendable, Equatable {
@@ -159,6 +160,11 @@ public struct CalendarForm: Sendable, Equatable {
     }
 
     var creates: Bool { kind == .make || kind == .block }
+
+    public var successLine: String? {
+        guard kind == .block, phase == .done else { return nil }
+        return repeatChoice == .everyWeek ? BlockCopy.weekly(date: date, until: until) : BlockCopy.once
+    }
 
     public var firstEligibleUntil: String? { kind == .block ? CivilDate.add(date, days: 7) : nil }
 
@@ -257,7 +263,10 @@ public struct CalendarForm: Sendable, Equatable {
             guard let start, let end, let target else { return nil }
             return .edit(AvailabilityEditInput(occurrenceRef: target.occurrenceKey, scope: scope, visible: target.visible, next: UTCSpan(startsAt: start, endsAt: end), court: choice, revision: targeting.revision, role: targeting.role))
         case .block:
-            return nil
+            guard let start, let end else { return nil }
+            let weekly = repeatChoice == .everyWeek
+            return .block(AvailabilityBlockInput(date: date, startsAt: start, endsAt: end, recurrence: weekly ? .weekly : .once, until: weekly ? until : nil, note: note.trimmed,
+                                                 revision: targeting.revision, role: targeting.role))
         case .remove:
             guard let target else { return nil }
             return .remove(AvailabilityRemoveInput(occurrenceRef: target.occurrenceKey, scope: scope, visible: target.visible, revision: targeting.revision, role: targeting.role))

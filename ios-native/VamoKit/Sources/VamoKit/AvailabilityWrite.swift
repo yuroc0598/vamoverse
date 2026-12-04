@@ -139,6 +139,37 @@ public struct AvailabilityRemoveInput: Encodable, Sendable, Equatable {
     }
 }
 
+public struct AvailabilityBlockInput: Encodable, Sendable, Equatable {
+    public let date: String
+    public let startsAt: Date
+    public let endsAt: Date
+    public let recurrence: AvailabilityRecurrence
+    public let until: String?
+    public let note: String?
+    public let revision: Int64
+    public let role: AvailabilityRole?
+    public let range: AvailabilityRange?
+
+    public init(date: String, startsAt: Date, endsAt: Date, recurrence: AvailabilityRecurrence, until: String?, note: String?, revision: Int64, role: AvailabilityRole?, range: AvailabilityRange? = nil) {
+        self.date = date; self.startsAt = startsAt; self.endsAt = endsAt; self.recurrence = recurrence; self.until = until; self.note = note; self.revision = revision; self.role = role; self.range = range
+    }
+
+    private enum Keys: String, CodingKey { case date, startsAt, endsAt, recurrence, until, note, revision, role, range }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: Keys.self)
+        try c.encode(date, forKey: .date)
+        try c.encode(UTCInstantText.string(startsAt), forKey: .startsAt)
+        try c.encode(UTCInstantText.string(endsAt), forKey: .endsAt)
+        try c.encode(recurrence.rawValue, forKey: .recurrence)
+        if let until { try c.encode(until, forKey: .until) }
+        if let note, !note.isEmpty { try c.encode(note, forKey: .note) }
+        try c.encode(revision, forKey: .revision)
+        if let role { try c.encode(role.rawValue, forKey: .role) }
+        if let range { try c.encode(range, forKey: .range) }
+    }
+}
+
 public struct AvailabilityWriteResult: Decodable, Sendable {
     public let unchanged: Bool
     public let revision: Int64?
@@ -163,6 +194,7 @@ public struct AvailabilityWriteResult: Decodable, Sendable {
 extension Command where Input == AvailabilityAddInput, Output == AvailabilityWriteResult { public static var availabilityAdd: Self { .init("availability.add") } }
 extension Command where Input == AvailabilityEditInput, Output == AvailabilityWriteResult { public static var availabilityEdit: Self { .init("availability.edit") } }
 extension Command where Input == AvailabilityRemoveInput, Output == AvailabilityWriteResult { public static var availabilityRemove: Self { .init("availability.remove") } }
+extension Command where Input == AvailabilityBlockInput, Output == AvailabilityWriteResult { public static var availabilityBlock: Self { .init("availability.block") } }
 
 public struct CalendarRefusal: Sendable {
     public enum Field: String, Sendable, Equatable { case start, end, court, recurrence, until, none }
