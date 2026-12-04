@@ -23,6 +23,7 @@ export const COACH_CALENDAR_COPY = {
   noOneBooked: 'No one booked yet',
   notConfirmed: 'not confirmed',
   invitedWho: 'invited · not confirmed yet',
+  offeredWho: 'Spot offered',
   cancelled: 'Cancelled',
   bookCourt: 'Book a court',
   seeThisWeek: 'See this week',

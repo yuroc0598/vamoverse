@@ -3,7 +3,7 @@ import { requireCanReach, requireNotBlocked } from '../clients/blocks'
 import { requireCanTakeBookings } from '../providers/setup'
 import { z } from 'zod'
 import { PAY_METHODS, SENT_METHODS } from '@/lib/pay-methods'
-import { formatDateTime } from '@/lib/time'
+import { formatDateTime, formatTime } from '@/lib/time'
 import { PAY_COPY, ADMIT_COPY, BOOKING_COPY, CANCEL_RULE_COPY, cancelDoneText, formatMoney, MOVE_COPY, REMOVE_COPY, MARK_PAID_COPY, PAID_FIX_COPY, PAY_METHOD_LABELS, TOLD_COPY    } from '@/lib/format'
 import { UNDO_MINUTES } from '../payments/receipts'
 import { payOptionsFor } from '../payments/payhow'
@@ -389,7 +389,14 @@ export const bookingCommands = {
     run: async ({ actor, db }, { bookingId }) => {
       const booking = await tx((t) => approveRequest(t, actor.providerId, bookingId))
       const payer = (await maybeOne<{ name: string }>(db, `SELECT display_name AS name FROM users WHERE id = $1`, [booking.bookedByUserId]))?.name ?? booking.playerName
-      return { ...booking, message: (booking.status === 'waitlisted' ? ADMIT_COPY.firstInLine : ADMIT_COPY.inTold).replace('{name}', booking.playerName.trim().split(/\s+/)[0]).replace('{payer}', payer) }
+      const session = await requireSession(db, booking.sessionId)
+      const name = booking.playerName.trim().split(/\s+/)[0]
+      const whenText = `${formatDateTime(session.startsAt, session.timezone, { hour: undefined, minute: undefined }).replace(', ', ' ')}, ${formatTime(session.startsAt, session.timezone)}`
+      const outcome = booking.status === 'confirmed' ? 'confirmed' : booking.status === 'waitlisted' ? 'waitlisted' : 'offered'
+      return {
+        ...booking, message: (booking.status === 'waitlisted' ? ADMIT_COPY.firstInLine : ADMIT_COPY.inTold).replace('{name}', name).replace('{payer}', payer),
+        outcome, whenText, confirmedLine: outcome === 'confirmed' ? ADMIT_COPY.inLine.replace(/\{(name|when)\}/g, (_, key: string) => (key === 'name' ? name : whenText)) : null,
+      }
     },
   }),
 

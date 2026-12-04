@@ -991,6 +991,7 @@ export const ADMIT_COPY = {
   noticeIn: '{coach} made room for you: you’re in {title}',
   noticeInKid: '{coach} made room for {kid}: {kid} is in {title}',
   inTold: '{name} is in. {payer} was told.',
+  inLine: '{name} is in · {when}',
   letIn: '{coach} let you in.',
   firstInLine: '{name} is first on the waitlist. {payer} was told.',
   payBy: 'Pay {amount} by {when}.',
