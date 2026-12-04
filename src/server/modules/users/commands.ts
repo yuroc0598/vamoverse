@@ -8,6 +8,8 @@ import { deleteAccount, getAccount, loadActor, setEmail, type Actor } from './ac
 import { addJunior, addJuniorInput, insertJunior, removeJunior } from './guardians'
 import { ERROR_REASONS, JUNIOR_TIERS, ME_TABS_COPY, TIERS, TIER_LABELS } from '@/lib/format'
 import { requireManagedPlayer, getPlayer, levelInput, listFamily, playerUpdateInput, renamePlayer, resolveLevel, updatePlayer, type LevelInput } from './players'
+import { mintSignOutProof, redeemSignOutProof } from '../../auth/sign-out-proofs'
+import { deviceToken, registrationOf } from '../devices/devices'
 import { sendCode, setPassword, signInWithPassword, signOutSession, refreshSession, startSignIn, verifyCode } from './auth'
 import { formatPhone } from '@/lib/phone'
 import { appLayout } from './tabs'
@@ -257,13 +259,40 @@ export const userCommands = {
   }),
 
   'auth.signOut': command({
-    summary: 'Sign out of this device. Send the refresh token (or the access token) and, to stop push notifications on this device, its APNs token: the session and only that device token of the same account are removed together.',
+    summary: 'Sign out of this device. Send the refresh token (or the access token) and, to stop push notifications on this device, its APNs token: the session and only that device token of the same account are removed together, and only when this session (or an older build, before sessions were recorded) registered it.',
     access: 'public',
     mutates: true,
     assistant: false,
     input: z.object({ token: z.string().max(4000).nullish(), deviceToken: z.string().max(256).nullish() }),
     run: async ({ db, token: bearer }, { token, deviceToken }) => {
       await signOutSession(db, token || bearer || null, deviceToken ?? null)
+      return { ok: true }
+    },
+  }),
+
+  'auth.signOutProof': command({
+    summary: 'Get a one-purpose sign-out proof for this app session (null for a web session). It can only be sent to auth.signOutWithProof, which signs out exactly this session and unlinks only the registration this same session wrote for deviceToken, if any (a device another session registered is never bound); it is not a login, refresh or bearer credential. The session keeps its latest few proofs; an older one can still sign the session out but can never remove a newer registration.',
+    access: 'user',
+    verifiedPhone: 'exempt',
+    levelGate: 'exempt',
+    mutates: true,
+    assistant: false,
+    input: z.object({ deviceToken: deviceToken.nullish() }),
+    run: async ({ actor, db, authKind, authSessionKey }, { deviceToken: token }) => ({
+      signOutProof: await mintSignOutProof(db, {
+        sessionId: authSessionKey, userId: actor.userId, authKind, registration: token ? await registrationOf(db, actor.userId, token, authSessionKey) : null,
+      }),
+    }),
+  }),
+
+  'auth.signOutWithProof': command({
+    summary: 'Finish a sign-out that could not reach the server: send the sign-out proof (no other credential). It signs out the one session it was made for and unlinks only the device registration it was bound to, so a later registration of the same device is never removed. Repeating it is harmless. A proof that is unknown, wrong or expired is refused for good with reason invalid_sign_out_proof.',
+    access: 'public',
+    mutates: true,
+    assistant: false,
+    input: z.object({ proof: z.string().max(200) }),
+    run: async ({ db }, { proof }) => {
+      await redeemSignOutProof(db, proof)
       return { ok: true }
     },
   }),
