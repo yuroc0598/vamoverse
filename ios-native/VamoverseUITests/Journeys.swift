@@ -466,6 +466,9 @@ final class Journeys: XCTestCase {
     @MainActor
     func test09_ParentCannotRemoveJunior() {
         let app = launch(as: "dave@demo.vamoverse.app", open: "/settings/family")
+        let kid = app.buttons["family.kid"].firstMatch
+        XCTAssertTrue(kid.waitForExistence(timeout: 20), "the children on the Family index")
+        kid.tap()
         let remove = app.buttons["family.remove"].firstMatch
         XCTAssertTrue(remove.waitForExistence(timeout: 20), "Leo on the Family screen")
         remove.tap()
@@ -2173,7 +2176,7 @@ final class Journeys: XCTestCase {
         openSettings(app)
         let start = app.buttons["me.start"]
         XCTAssertTrue(start.waitForExistence(timeout: 15), "Start coaching in Settings for a player")
-        XCTAssertTrue(app.buttons["me.addChild"].exists || scrolledTo(app.buttons["me.addChild"], in: app).exists, "the existing first-child path")
+        XCTAssertFalse(app.buttons["me.addChild"].exists, "Add child is not a Settings row")
         for title in ["Account", "General", "Help"] {
             XCTAssertTrue(app.staticTexts[title].exists || scrolledTo(app.staticTexts[title], in: app).exists, "\(title) section")
         }

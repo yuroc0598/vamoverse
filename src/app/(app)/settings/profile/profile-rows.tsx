@@ -1,9 +1,9 @@
 "use client"
 import { useCallback, useState } from 'react'
 import Link from 'next/link'
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, UserPlus } from 'lucide-react'
 import { Avatar } from '@/components/avatar'
-import { HUB_ROW, HubBlock, HubItem } from '@/components/hub-rows'
+import { HUB_ICON, HUB_ROW, HubBlock, HubItem } from '@/components/hub-rows'
 import { PhotoButton } from '@/components/photo-sheet'
 import { PROFILE_COPY as C } from '@/lib/format'
 import { NameEditSheet } from '../../me/name-edit-sheet'
@@ -20,7 +20,7 @@ function Line({ title, value }: { title: string; value: string }) {
   )
 }
 
-export function ProfileRows({ name, username, photoUrl, phone, email, rating }: { name: string; username: string | null; photoUrl: string | null; phone: string | null; email: string | null; rating: string | null }) {
+export function ProfileRows({ name, username, photoUrl, phone, email, rating, addChildHref }: { name: string; username: string | null; photoUrl: string | null; phone: string | null; email: string | null; rating: string | null; addChildHref: string | null }) {
   const [open, setOpen] = useState(false)
   const close = useCallback(() => setOpen(false), [])
   return (
@@ -55,6 +55,16 @@ export function ProfileRows({ name, username, photoUrl, phone, email, rating }: 
           </Link>
         </HubItem>
       </HubBlock>
+      {addChildHref && (
+        <HubBlock>
+          <HubItem>
+            <Link href={addChildHref} className={HUB_ROW} data-log="profile.addChild">
+              <UserPlus className={HUB_ICON} aria-hidden />
+              <span className="min-w-0 flex-1">{C.addChild}</span>{chevron}
+            </Link>
+          </HubItem>
+        </HubBlock>
+      )}
       <NameEditSheet name={name} username={username} open={open} onClose={close} />
     </>
   )

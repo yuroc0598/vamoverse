@@ -773,6 +773,7 @@ export const PROFILE_COPY = {
   email: 'Email',
   photo: 'Photo',
   addRating: 'Add rating',
+  addChild: 'Add a child',
   none: 'Not set',
 } as const
 

@@ -6,35 +6,135 @@ struct FamilyScreen: View {
     var kid: String? = nil
     @Environment(SessionStore.self) private var session
     @Environment(Navigator.self) private var navigator
-    @State private var scrolled = false
 
     var body: some View {
         Loaded(load: { () async throws(APIError) in try await session.api.run(.familyList).filter(\.isJunior) }) { juniors, reload in
-            ScrollViewReader { proxy in
-                Form {
-                    if welcome {
-                        Text("You’re in. Add your juniors so you can book for them.").foregroundStyle(.green)
+            FamilyHub(welcome: welcome, kid: kid, startsOnAdd: welcome || navigator.resume?.backAfterAddingChild == true, juniors: juniors, reload: reload)
+        }
+        .id(meScope(session) ?? "")
+        .onDisappear { if navigator.resume?.backAfterAddingChild == true { navigator.resume = nil } }
+    }
+}
+
+private enum FamilyAnchor {
+    static let add = "add"
+}
+
+private struct FamilyHub: View {
+    let welcome: Bool
+    let kid: String?
+    let startsOnAdd: Bool
+    let juniors: [Player]
+    let reload: @MainActor () async -> Void
+    @State private var pane = Pane.index
+    @State private var landed = false
+
+    private enum Pane: Equatable {
+        case index
+        case add
+        case child(String)
+    }
+
+    private var shown: Pane {
+        if case .child(let id) = pane, !juniors.contains(where: { $0.id == id }) { return .index }
+        return pane
+    }
+
+    private var title: String {
+        switch shown {
+        case .index: "Family"
+        case .add: "Add child"
+        case .child(let id): juniors.first { $0.id == id }?.displayName ?? "Family"
+        }
+    }
+
+    var body: some View {
+        content
+            .navigationTitle(title)
+            .navigationBarBackButtonHidden(shown != .index)
+            .toolbar {
+                if shown != .index {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button { pane = .index } label: { Label("Family", systemImage: "chevron.left") }
+                            .accessibilityIdentifier("family.back")
                     }
-                    ForEach(juniors) { junior in JuniorSection(junior: junior, reload: reload).id(junior.id) }
-                    AddJuniorSection(reload: reload)
-                }
-                .refreshable { await reload() }
-                .task {
-                    guard !scrolled, let kid, juniors.contains(where: { $0.id == kid }) else { return }
-                    scrolled = true
-                    try? await Task.sleep(for: .milliseconds(150))
-                    proxy.scrollTo(kid, anchor: .top)
                 }
             }
+            .task {
+                guard !landed else { return }
+                landed = true
+                if kid == FamilyAnchor.add { pane = .add } else if let kid, juniors.contains(where: { $0.id == kid }) { pane = .child(kid) } else if startsOnAdd { pane = .add }
+            }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch shown {
+        case .index:
+            List {
+                if welcome { welcomeNote }
+                if !juniors.isEmpty {
+                    Section {
+                        ForEach(juniors) { junior in
+                            Button { pane = .child(junior.id) } label: { kidRow(junior) }
+                                .accessibilityIdentifier("family.kid")
+                        }
+                    }
+                }
+                Section {
+                    Button { pane = .add } label: { HubLabel(title: "Add child", symbol: "person.badge.plus") }
+                        .accessibilityIdentifier("family.add")
+                }
+            }
+            .refreshable { await reload() }
+        case .add:
+            Form {
+                if welcome { welcomeNote }
+                AddJuniorSection(reload: reload, added: { pane = .index })
+            }
+            .refreshable { await reload() }
+        case .child(let id):
+            if let junior = juniors.first(where: { $0.id == id }) {
+                Form { JuniorSection(junior: junior, reload: reload, removed: { pane = .index }) }
+                    .refreshable { await reload() }
+            }
         }
-        .navigationTitle("Family")
-        .onDisappear { if navigator.resume?.backAfterAddingChild == true { navigator.resume = nil } }
+    }
+
+    private var welcomeNote: some View {
+        Text("You’re in. Add your juniors so you can book for them.").foregroundStyle(.green)
+    }
+
+    private func kidRow(_ junior: Player) -> some View {
+        HStack(spacing: 12) {
+            Avatar(name: junior.displayName, photoUrl: junior.photoUrl, size: 36)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(junior.displayName).foregroundStyle(.primary)
+                if let line = levelLine(junior) { Text(line).font(.caption).foregroundStyle(.secondary) }
+            }
+            Spacer()
+            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+        }
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
+    }
+
+    private func levelLine(_ junior: Player) -> String? {
+        var parts: [String] = []
+        if let utr = junior.utrSingles { parts.append("UTR \(utr.formatted(.number.precision(.fractionLength(0...2))))") }
+        if let ntrp = junior.ntrp { parts.append("NTRP \(ntrp.formatted(.number.precision(.fractionLength(0...1))))") }
+        if let wtn = junior.wtn { parts.append("WTN \(wtn.formatted(.number.precision(.fractionLength(0...1))))") }
+        if !parts.isEmpty { return parts.joined(separator: " · ") }
+        guard let tier = junior.tier else { return nil }
+        let words = tier.replacingOccurrences(of: "_", with: " ")
+        return words.prefix(1).uppercased() + words.dropFirst()
     }
 }
 
 private struct JuniorSection: View {
     let junior: Player
     let reload: @MainActor () async -> Void
+    var removed: () -> Void = {}
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @State private var confirmRemove = false
@@ -95,6 +195,7 @@ private struct JuniorSection: View {
             session.dataChanged()
             toasts.success("\(first) removed.")
             await reload()
+            removed()
         } catch {
             session.handle(error)
             if error.reason == "kid_has_upcoming" { refusedTitle = error.detail("title"); refused = error.message } else { toasts.error(error) }
@@ -104,6 +205,7 @@ private struct JuniorSection: View {
 
 private struct AddJuniorSection: View {
     let reload: @MainActor () async -> Void
+    var added: () -> Void = {}
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @Environment(Navigator.self) private var navigator
@@ -140,16 +242,17 @@ private struct AddJuniorSection: View {
             defer { adding = false }
             let input = AddJuniorInput(displayName: name, birthDate: calendarDate(birthDate), gender: gender.isEmpty ? nil : gender,
                                        level: level.input.isEmpty ? nil : level.input, guardianConsent: consent)
-            if let added = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.familyAddJunior, input) }) {
+            if let newJunior = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.familyAddJunior, input) }) {
                 toasts.success("Junior added")
                 name = ""; gender = ""; consent = false; level = LevelDraft()
                 if navigator.resume?.backAfterAddingChild == true {
-                    navigator.resume?.playerIds.append(added.id)
+                    navigator.resume?.playerIds.append(newJunior.id)
                     navigator.resume?.backAfterAddingChild = false
                     navigator.pop()
                     return
                 }
                 await reload()
+                added()
             }
         }
     }
