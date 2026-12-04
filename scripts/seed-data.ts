@@ -392,6 +392,16 @@ export async function seed(): Promise<boolean> {
   })
   await coach('events.publish', { eventId: winterJunior.event.id })
 
+  const outsideSlot = await openAt(alex.providerId, 5, '17:00', 60)
+  const outside = await coach('offerings.create', { holidays: 'keep',
+    kind: 'private', title: 'Leo’s private lesson', capacity: 1, priceCents: 9000, methods: ['venmo'], audience: 'juniors', courtId: court.id,
+    startDate: outsideSlot.date, startTime: outsideSlot.time, durationMinutes: 60, allowOverlap: true,
+  })
+  const outsideBooked = await runAs(dave)('bookings.create', { sessionId: outside.sessionId!, playerIds: [leo.id], method: 'venmo' })
+  await runAs(dave)('bookings.markSent', { bookingId: outsideBooked.booking.id, method: 'venmo' })
+  await coach('bookings.markPaid', { bookingId: outsideBooked.booking.id, method: 'venmo' })
+  await coach('sessions.cancel', { sessionId: outside.sessionId! })
+
   return true
 }
 
