@@ -29,9 +29,12 @@ struct SessionScreen: View {
                     } else {
                         ForEach(page.listedBookings, id: \.id) { active in
                             let player = page.session.kind == "hitting" ? page.family.first { $0.id == active.playerId } : nil
-                            let who = player.flatMap { $0.isJunior ? "\($0.displayName) has" : nil } ?? "You have"
                             NavigationLink(value: AppLink.booking(id: active.id, token: nil)) {
-                                linkCard("\(who) a booking here (\(active.status)). View or change it →")
+                                if let player, player.isJunior {
+                                    linkCard("\(player.displayName) has a booking here (\(active.status)). View or change it →")
+                                } else {
+                                    linkCard("You have a booking here (\(active.status)). View or change it →")
+                                }
                             }
                             .accessibilityIdentifier(active.id == page.listedBookings.first?.id ? "session.existingBooking" : "session.existingBooking.\(active.id)")
                         }
