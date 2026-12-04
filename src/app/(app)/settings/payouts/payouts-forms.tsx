@@ -8,7 +8,7 @@ import { formatMoney } from '@/lib/format'
 import type { CommandInput } from '@/server/commands/registry'
 import type { Package } from '@/server/modules/packages/packages'
 
-function useRedirect<N extends 'payouts.connect' | 'plan.subscribe' | 'plan.manage'>(name: N) {
+function useRedirect<N extends 'payouts.connect'>(name: N) {
   const command = useCommand(name)
   return { pending: command.pending, go: async () => { const r = await command.run({} as CommandInput<N>); if (r) window.location.assign(r.url) } }
 }
@@ -16,14 +16,6 @@ function useRedirect<N extends 'payouts.connect' | 'plan.subscribe' | 'plan.mana
 export function PayoutsButton({ connected }: { connected: boolean }) {
   const connect = useRedirect('payouts.connect')
   return <Button variant={connected ? 'outline' : 'default'} disabled={connect.pending} onClick={connect.go}>{connected ? 'Update bank details' : 'Set up card payments'}</Button>
-}
-
-export function PlanButtons({ current }: { current: 'free' | 'pro' }) {
-  const subscribe = useRedirect('plan.subscribe')
-  const manage = useRedirect('plan.manage')
-  return current === 'free'
-    ? <Button disabled={subscribe.pending} onClick={subscribe.go}>Switch to Pro</Button>
-    : <Button variant="outline" disabled={manage.pending} onClick={manage.go}>Manage or cancel Pro</Button>
 }
 
 const EMPTY = { name: '', credits: 10, priceCents: null as number | null, validDays: '180', durationMinutes: '' }

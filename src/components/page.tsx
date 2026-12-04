@@ -44,17 +44,3 @@ export function EmptyState({ title, description, action }: { title: string; desc
     </div>
   )
 }
-
-export function SubNav({ items, active }: { items: { href: string; label: string }[]; active: string }) {
-  return (
-    <nav className="-mx-4 mb-6 flex gap-1 overflow-x-auto border-b px-4 md:mx-0 md:px-0" aria-label="Section">
-      {items.map((item) => (
-        <Link key={item.href} href={item.href} aria-current={active === item.href ? 'page' : undefined}
-          className={cn('flex min-h-11 shrink-0 items-center whitespace-nowrap border-b-2 px-3 text-sm font-medium',
-            active === item.href ? 'border-clay-500 text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground')}>
-          {item.label}
-        </Link>
-      ))}
-    </nav>
-  )
-}
