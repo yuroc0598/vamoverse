@@ -2,6 +2,7 @@ import { Section } from '@/components/page'
 import { PhotoButton } from '@/components/photo-sheet'
 import { PlayerProfileForm } from '@/components/player-profile-form'
 import { ratingValueText, TIER_LABELS } from '@/lib/format'
+import { familyReturnTarget } from '@/lib/family-hub'
 import { safeNext } from '@/lib/navigation'
 import { chatBoundaryOf } from '@/server/auth/chat-boundary'
 import { requireOnboarded } from '@/server/auth/guards'
@@ -12,11 +13,11 @@ import { FamilyHub } from './family-hub'
 
 export const dynamic = 'force-dynamic'
 
-export default async function FamilySettingsPage({ searchParams }: { searchParams: Promise<{ welcome?: string; next?: string }> }) {
+export default async function FamilySettingsPage({ searchParams }: { searchParams: Promise<{ welcome?: string; next?: string; from?: string }> }) {
   const actor = await requireOnboarded()
   const auth = await resolveAuth()
   const juniors = (await runAs(actor)('family.list', {})).filter((p) => p.guardianUserId)
-  const { welcome, next: rawNext } = await searchParams
+  const { welcome, next: rawNext, from } = await searchParams
   const next = rawNext ? safeNext(rawNext) : null
   const level = (j: (typeof juniors)[number]) => {
     const parts = [j.utrSingles != null ? `UTR ${j.utrSingles}` : null, j.ntrp != null ? `NTRP ${ratingValueText('ntrp', j.ntrp)}` : null, j.wtn != null ? `WTN ${j.wtn}` : null].filter(Boolean)
@@ -36,5 +37,5 @@ export default async function FamilySettingsPage({ searchParams }: { searchParam
       <AddJuniorForm next={next} />
     </Section>
   )
-  return <FamilyHub key={auth ? chatBoundaryOf(auth.authSessionKey) : 'signed-out'} kids={kids} add={add} welcome={Boolean(welcome)} />
+  return <FamilyHub key={auth ? chatBoundaryOf(auth.authSessionKey) : 'signed-out'} kids={kids} add={add} welcome={Boolean(welcome)} returnTo={familyReturnTarget(from)} />
 }
