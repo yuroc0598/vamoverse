@@ -69,7 +69,7 @@ struct CoachCalendarAnchorTests {
         #expect(screen.contains("let target = CoachCalendarAnchor.target(from: tab, to: chosen, current: current, today: today)\n            dayDate = target\n            anchor = target"))
         #expect(!screen.contains("dayDate = nil"))
         #expect(screen.contains("CalendarDayGridScreen(date: tab == .week ? CalendarDates.startOfWeek(current) : (dayDate ?? today), view: tab == .week ? .week : .day, onDate: { anchor = $0 })"))
-        #expect(screen.contains("private var gridIdentity: String { tab == .week ? \"week\" : \"day:\\(dayDate ?? today)\" }"))
+        #expect(screen.contains("private var gridIdentity: String { \"\\(tab == .week ? \"week\" : \"day:\\(dayDate ?? today)\"):\\(todayStamp)\" }"))
         #expect(coach.components(separatedBy: "CalendarDayGridScreen(").count - 1 == 1)
     }
 

@@ -152,6 +152,7 @@ struct AgendaMonthView: View {
     let anchor: String
     let onMove: (String) -> Void
     let onDate: (String) -> Void
+    var showsToday = true
     @Environment(\.colorScheme) private var scheme
 
     private var light: Bool { scheme == .light }
@@ -190,8 +191,10 @@ struct AgendaMonthView: View {
             Spacer(minLength: 0)
             Text(model.title).font(.headline).accessibilityAddTraits(.isHeader).accessibilityIdentifier("calendar.month.title")
             Spacer(minLength: 0)
-            Button { onMove(today) } label: { Text("Today").font(.subheadline.weight(.semibold)).frame(minHeight: AgendaLook.target).padding(.horizontal, 8).contentShape(Rectangle()) }
-                .accessibilityIdentifier("calendar.month.today")
+            if showsToday {
+                Button { onMove(today) } label: { Text("Today").font(.subheadline.weight(.semibold)).frame(minHeight: AgendaLook.target).padding(.horizontal, 8).contentShape(Rectangle()) }
+                    .accessibilityIdentifier("calendar.month.today")
+            }
             if CalendarAgenda.inRange(next, today: today) {
                 Button { onMove(next) } label: { Image(systemName: "chevron.right").frame(width: AgendaLook.target, height: AgendaLook.target).contentShape(Rectangle()) }
                     .accessibilityLabel("Later")
@@ -261,13 +264,13 @@ struct CoachAgendaHost: View {
 
     let mode: Mode
     @Binding var choice: CalendarChipChoice
+    @Binding var monthDate: String?
     let onDate: (String) -> Void
 
     @Environment(SessionStore.self) private var session
     @Environment(\.scenePhase) private var scenePhase
     @State private var read = ScopedRead<Snapshot>()
     @State private var loadError: APIError?
-    @State private var monthDate: String?
 
     struct Snapshot: Sendable {
         let mode: Mode
@@ -328,7 +331,7 @@ struct CoachAgendaHost: View {
                 VStack(spacing: 0) {
                     AgendaChipBar(scope: scope, choice: $choice).padding(.horizontal, 16).padding(.top, 8)
                     AgendaMonthView(model: CalendarAgenda.month(snapshot.month, today: scope.today, items: scope.visibleItems(selected), zone: snapshot.zone),
-                                    today: scope.today, anchor: snapshot.month, onMove: { monthDate = $0 }, onDate: onDate)
+                                    today: scope.today, anchor: snapshot.month, onMove: { monthDate = $0 }, onDate: onDate, showsToday: false)
                 }
             }
             .refreshable { await load(loadKey) }

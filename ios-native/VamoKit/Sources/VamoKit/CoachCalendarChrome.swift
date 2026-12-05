@@ -1,0 +1,17 @@
+import Foundation
+
+public enum CoachCalendarChrome {
+    public static let plusFill = CalendarPaletteSpec.tint
+    public static let plusGlyph = CalendarPaletteSpec.accent
+    public static let plusRadius = 8.0
+    public static let target = 44.0
+
+    public static func showsToday(tab: CalendarViewTab, current: String, monthAnchor: String?, today: String) -> Bool {
+        switch tab {
+        case .list: false
+        case .day: current != today
+        case .week: AgendaWeek.start(of: current) != AgendaWeek.start(of: today)
+        case .month: monthAnchor.map { CalendarAgenda.monthStart($0) != CalendarAgenda.monthStart(today) } ?? false
+        }
+    }
+}
