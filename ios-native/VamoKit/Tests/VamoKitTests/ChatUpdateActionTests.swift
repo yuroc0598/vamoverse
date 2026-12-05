@@ -103,7 +103,7 @@ struct ChatUpdateActionTests {
         #expect(tap([payment()]) == .money(month: nil))
         #expect(tap([payment()], kind: "pair") == .money(month: nil))
         #expect(tap([payment()], ok: false) == nil)
-        for kind in ["offering", "event", "group", "mystery", ""] { #expect(tap([payment()], kind: kind) == nil, kind) }
+        for kind in ["offering", "event", "group", "mystery", ""] { #expect(tap([payment()], kind: kind) == nil, "\(kind)") }
         for other in [GroupContext(userId: "usr_other", threadId: "cnv_1", signInGeneration: 1), GroupContext(userId: "usr_maya", threadId: "cnv_2", signInGeneration: 1),
                       GroupContext(userId: "usr_maya", threadId: "cnv_1", signInGeneration: 2), GroupContext(userId: nil, threadId: "cnv_1", signInGeneration: 1)] {
             #expect(tap([payment()], current: other) == nil)
@@ -158,13 +158,17 @@ struct ChatUpdateActionTests {
         if let body, let button, let time { #expect(body < button && button < time) }
         #expect(line.contains("if let action = message.updateAction, let link = ChatRowCopy.actionLink(message) {"))
         #expect(line.contains(".frame(minHeight: 44)") && line.contains(".accessibilityIdentifier(\"conversation.update.action\")") && line.contains(".accessibilityElement(children: .contain)"))
-        #expect(!line.contains("session.api") && !line.contains("Task {") && !line.contains("Link(") && !line.contains("openURL"))
+        #expect(!line.contains("session.api") && !line.contains("Task {") && !line.contains("openURL"))
+        #expect(!line.contains("NavigationLink(") && !line.contains(" Link(") && !line.contains("(Link(") && !line.contains("{ Link(") && !line.contains("Link(destination"), "no standalone SwiftUI Link or NavigationLink in the system line")
+        #expect(line.components(separatedBy: "ChatRowCopy.actionLink(message)").count - 1 == 1, "the typed action reaches the row only through the one actionLink helper")
+        #expect(line.components(separatedBy: "navigator.open(").count - 1 == 0, "the line itself never opens anything; the activation function owns the single navigator.open")
         #expect(line.contains("let rendered = loadedContext") && inbox.contains("    @ViewBuilder\n    private func directSystemLine(_ message: ChatMessage) -> some View {"))
         #expect(inbox.components(separatedBy: "navigator.open(link, isProvider: session.account?.isProvider ?? false)").count - 1 == 1)
         let activate = inbox.components(separatedBy: "    private func activateUpdate(_ id: String, expecting: AppLink, rendered: GroupContext?) {")[1].components(separatedBy: "\n    }\n")[0]
         #expect(activate.contains("ChatRowCopy.tapLink(messageId: id, expecting: expecting, in: conversation.messages, threadKind: conversation.thread.kind, rendered: rendered, loaded: loadedContext, current: tapContext, readSucceeded: readSucceeded)"))
         #expect(activate.contains("tapContext.accepts(currentContext())") && activate.contains("navigator.open(link, isProvider: session.account?.isProvider ?? false)"))
-        #expect(!activate.contains("session.api") && !activate.contains("Task {"))
+        #expect(!activate.contains("session.api") && !activate.contains("Task {") && !activate.contains("openURL") && !activate.contains("NavigationLink(") && !activate.contains(" Link("))
+        #expect(!inbox.contains("openURL"), "nothing in the Inbox screens opens a URL")
         #expect(inbox.components(separatedBy: "GroupContext.live(").count - 1 == 6)
         #expect(inbox.contains("if message.kind == \"text\" { directBubble(message, threadKind: threadKind) } else { directSystemLine(message) }"))
         #expect(inbox.contains("if open { ForEach(run.messages) { directSystemLine($0) } }"))
