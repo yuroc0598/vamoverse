@@ -1247,12 +1247,7 @@ private struct GroupSettingsScreen: View {
                 NavigationLink {
                     NotificationsScreen(threadId: threadId, notify: $notify, mute: $mute, context: context, reconcile: reconcile)
                 } label: {
-                    HStack {
-                        Text(NotifyCopy.title)
-                        Spacer()
-                        Text(NotifyOptions.summary(setting)).foregroundStyle(.secondary)
-                    }
-                    .frame(minHeight: 44)
+                    GroupSettingsRowLabel(title: NotifyCopy.title, summary: NotifyOptions.summary(setting))
                 }
                 .accessibilityIdentifier("group.settings.notifications")
             }
@@ -1278,6 +1273,7 @@ private struct GroupSettingsScreen: View {
         } message: { _ in Text(GroupChatCopy.leaveConfirmMessage) }
         .navigationTitle(GroupChatCopy.settings)
         .navigationBarTitleDisplayMode(.inline)
+        .modifier(GroupSettingsSubtitleLook(title: thread.title))
         .onChange(of: thread.mode, initial: true) { _, new in authoritative = new; mode = nil; modeFor = nil }
         .onChange(of: PostingGate.capable(canSetMode: GroupChat.canSetMode(thread), accepted: accepted), initial: true) { _, able in capable = able }
         .onChange(of: context()) { _, _ in clearIntents(); mode = nil; modeFor = nil }
@@ -1336,12 +1332,7 @@ private struct GroupSettingsScreen: View {
                 await setMode(value, intended: intended)
             }
         } label: {
-            HStack {
-                Text(GroupChatCopy.whoCanSend)
-                Spacer()
-                if let shown = shownMode { Text(GroupChatCopy.postingValue(shown)).foregroundStyle(.secondary) }
-            }
-            .frame(minHeight: 44)
+            GroupSettingsRowLabel(title: GroupChatCopy.whoCanSend, summary: shownMode.map { GroupChatCopy.postingValue($0) })
         }
         .accessibilityIdentifier("group.settings.posting")
     }
@@ -1487,6 +1478,7 @@ private struct PostingScreen: View {
     let context: @MainActor () -> GroupContext
     let choose: @MainActor (String, GroupContext) async -> Void
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
 
     private var denied: Bool { deniedFor?.accepts(context()) == true }
     private var shown: String? { PostingGate.shown(authoritative: authoritative, override: mode, overrideContext: modeFor, current: context()) }
@@ -1499,14 +1491,19 @@ private struct PostingScreen: View {
                 Section {
                     ForEach([("chat", GroupChatCopy.everyone), ("announcement", GroupChatCopy.onlyMe)], id: \.0) { value, title in
                         Button { tap(value) } label: {
-                            HStack {
-                                Text(title).foregroundStyle(.primary)
-                                Spacer()
-                                if shown == value { Image(systemName: "checkmark") }
+                            if scheme == .light {
+                                GroupChoiceLightLabel(title: title, selected: shown == value, hasChoice: true).foregroundStyle(.primary)
+                            } else {
+                                HStack {
+                                    Text(title).foregroundStyle(.primary)
+                                    Spacer()
+                                    if shown == value { Image(systemName: "checkmark") }
+                                }
+                                .frame(minHeight: 44)
+                                .contentShape(Rectangle())
                             }
-                            .frame(minHeight: 44)
-                            .contentShape(Rectangle())
                         }
+                        .modifier(GroupChoiceRowLook(selected: shown == value))
                         .disabled(busy)
                         .accessibilityIdentifier("group.settings.mode.\(value)")
                         .accessibilityAddTraits(shown == value ? .isSelected : [])
@@ -1542,6 +1539,7 @@ private struct NotificationsScreen: View {
     @Environment(Toasts.self) private var toasts
     @State private var choosingMute = false
     @State private var pending = false
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         List {
@@ -1567,14 +1565,19 @@ private struct NotificationsScreen: View {
 
     private func optionRow(_ option: NotifyOption) -> some View {
         Button { select(option) } label: {
-            HStack {
-                Text(option.label)
-                Spacer()
-                if option.selected { Image(systemName: "checkmark").foregroundStyle(Color.accentColor) }
+            if scheme == .light {
+                GroupChoiceLightLabel(title: option.label, selected: option.selected, hasChoice: option.choice != nil)
+            } else {
+                HStack {
+                    Text(option.label)
+                    Spacer()
+                    if option.selected { Image(systemName: "checkmark").foregroundStyle(Color.accentColor) }
+                }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
             }
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
         }
+        .modifier(GroupChoiceRowLook(selected: option.selected))
         .foregroundStyle(.primary)
         .disabled(pending)
         .accessibilityIdentifier("group.notify.\(option.id)")
