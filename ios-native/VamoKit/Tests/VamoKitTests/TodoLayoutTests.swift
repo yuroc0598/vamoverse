@@ -1,0 +1,65 @@
+import Foundation
+import Testing
+@testable import VamoKit
+
+struct TodoLayoutTests {
+    private static let appSources: URL? = {
+        var directory = URL(fileURLWithPath: #filePath)
+        for _ in 0..<4 { directory.deleteLastPathComponent() }
+        let candidate = directory.appendingPathComponent("Vamoverse", isDirectory: true)
+        return FileManager.default.fileExists(atPath: candidate.appendingPathComponent("TodoSection.swift").path) ? candidate : nil
+    }()
+
+    private static func source(_ name: String) -> String {
+        guard let root = appSources else { return "" }
+        return (try? String(contentsOf: root.appendingPathComponent(name), encoding: .utf8)) ?? ""
+    }
+
+    private static func section(of text: String, from start: String, to end: String) -> String {
+        guard let from = text.range(of: start), let to = text.range(of: end, range: from.upperBound..<text.endIndex) else { return "" }
+        return String(text[from.lowerBound..<to.lowerBound])
+    }
+
+    @Test func theCoachHeadingShowsTheActualCountInParenthesesAndTheOtherHostsKeepTheirs() {
+        for count in [1, 2, 4, 5, 12] {
+            #expect(TodoLayout.heading(cardCount: count, coach: true) == "To do (\(count))")
+            #expect(TodoLayout.heading(cardCount: count, coach: false) == "To do · \(count)")
+        }
+        #expect(TodoLayout.heading(cardCount: 0, coach: true) == "To do" && TodoLayout.heading(cardCount: 0, coach: false) == "To do", "a held-only list keeps the plain heading")
+    }
+
+    @Test func theCoachPortraitIsTwentyPointsWithATwelvePointGap() {
+        #expect(TodoLayout.coachAvatarSize == 20 && TodoLayout.coachAvatarGap == 12)
+    }
+
+    @Test(.enabled(if: TodoLayoutTests.appSources != nil)) func onlyTheCoachCalendarHostOptsInAndPlayerHomeIsUnchanged() {
+        #expect(Self.source("CalendarTodoHost.swift").contains("TodoSection(list: todo, reload: load, coachLayout: true)"))
+        #expect(Self.source("HomeScreen.swift").contains("TodoSection(list: todo, reload: reload)") && !Self.source("HomeScreen.swift").contains("coachLayout"))
+        let todo = Self.source("TodoSection.swift")
+        #expect(todo.contains("var coachLayout = false") && todo.components(separatedBy: "var coachLayout = false").count - 1 == 2)
+    }
+
+    @Test(.enabled(if: TodoLayoutTests.appSources != nil)) func theCoachRowLeadsWithTheDecorativePortraitAndSharesOneColumnWithTheTextAndEveryAction() {
+        let todo = Self.source("TodoSection.swift")
+        let coach = Self.section(of: todo, from: "        if coachLayout {", to: "        } else {")
+        #expect(coach.contains("HStack(alignment: .top, spacing: TodoLayout.coachAvatarGap) {"))
+        #expect(coach.contains("if let person = card.person { Avatar(name: person.name, photoUrl: person.photoUrl, size: TodoLayout.coachAvatarSize) }"), "the existing Avatar with exactly the projected person, no extra decode")
+        #expect(coach.contains("column(showsAvatar: false)"))
+        let column = Self.section(of: todo, from: "    private func column(showsAvatar: Bool) -> some View {", to: "    private func open(")
+        #expect(column.contains("Button { open(card.path) } label: {") && column.components(separatedBy: "Button { open(card.path) } label: {").count - 1 == 1, "one row navigation target")
+        #expect(column.contains("if showsAvatar { if let person = card.person { Avatar(name: person.name, photoUrl: person.photoUrl, size: 32) } }"))
+        #expect(column.contains("if let action = confirming, let confirm = action.confirm {") && column.contains("ForEach(card.actions, id: \\.key) { action in"), "the actions live in the same column as the text")
+        #expect(column.contains(".buttonStyle(AppActionStyle(role: action.style == \"primary\" ? .primary : .secondary))") && column.contains("tap(action)"))
+        #expect(!column.contains(".frame(width: TodoLayout") && !column.contains("padding(.leading"), "no hard-coded indent: the column starts after the portrait slot")
+        #expect(!coach.contains("Button") && !coach.contains(".onTapGesture"), "the portrait is decorative, not a tap target")
+    }
+
+    @Test(.enabled(if: TodoLayoutTests.appSources != nil)) func aRowWithoutAPersonHasNoPortraitSlotAndNothingElseOnTheRowChanged() {
+        let todo = Self.source("TodoSection.swift")
+        #expect(todo.contains("if let person = card.person { Avatar(name: person.name, photoUrl: person.photoUrl, size: TodoLayout.coachAvatarSize) }"))
+        #expect(!todo.contains("Spacer().frame(width:") && !todo.contains("Color.clear.frame(width: TodoLayout"))
+        for token in ["session.recordLetIn(rowKey: card.id, position: position, output: output)", "TodoHeldRows.order(cardIds:", "LetInConfirmedRow(line: line)", "private static let letInCommand = \"bookings.approve\"", "action.style == \"primary\""] {
+            #expect(todo.contains(token), "\(token)")
+        }
+    }
+}

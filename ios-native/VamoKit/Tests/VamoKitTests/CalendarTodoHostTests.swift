@@ -47,7 +47,7 @@ struct CalendarTodoHostTests {
         let body = Self.section(of: host, from: "    var body: some View {", to: "    private func load() async {")
         let refresh = Self.section(of: body, from: ".refreshable {", to: ".frame(height:")
         let loadBody = Self.section(of: host, from: "    private func load() async {", to: "\n    }\n}\n")
-        let sharedSection = Self.count(of: "TodoSection(list: todo, reload: load)", in: host) == 1 && Self.count(of: "TodoSection(", in: host) == 1
+        let sharedSection = Self.count(of: "TodoSection(list: todo, reload: load, coachLayout: true)", in: host) == 1 && Self.count(of: "TodoSection(", in: host) == 1
         let hostIsTheOnlyNewSite = !Self.source("CalendarDayGrid.swift").contains("TodoSection(") && !Self.source("CalendarAvailabilitySheet.swift").contains("TodoSection(")
         let sameCommand = host.contains("try? await session.api.run(.todoList)") && Self.count(of: ".todoList", in: host) == 1
         let loadsOnAppearDataChangeAndForeground = host.contains(".task { await load() }") && host.contains(".onChange(of: session.dataVersion) { _, _ in Task { await load() } }") && host.contains(".onChange(of: scenePhase) { _, phase in if phase == .active { Task { await load() } } }")

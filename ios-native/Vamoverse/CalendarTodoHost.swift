@@ -37,7 +37,7 @@ struct CalendarTodoHost: View {
             if let todo = visible {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
-                        TodoSection(list: todo, reload: load)
+                        TodoSection(list: todo, reload: load, coachLayout: true)
                     }
                     .padding(.horizontal)
                     .padding(.vertical, 4)

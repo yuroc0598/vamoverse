@@ -4,6 +4,7 @@ import VamoKit
 struct TodoSection: View {
     let list: TodoList
     let reload: @MainActor () async -> Void
+    var coachLayout = false
     @Environment(SessionStore.self) private var session
     @Environment(Navigator.self) private var navigator
 
@@ -28,14 +29,14 @@ struct TodoSection: View {
                         if let line = session.letIn.confirmation(for: id) {
                             LetInConfirmedRow(line: line)
                         } else if let card = list.cards.first(where: { $0.id == id }) {
-                            TodoCardRow(card: card, position: index, reload: reload)
+                            TodoCardRow(card: card, position: index, reload: reload, coachLayout: coachLayout)
                         }
                     case .held(let id):
                         if let line = session.letIn.confirmation(for: id) { LetInConfirmedRow(line: line) }
                     }
                 }
             } header: {
-                Text(list.cards.isEmpty ? "To do" : "To do · \(list.cards.count)").calendarHeaderCase()
+                Text(TodoLayout.heading(cardCount: list.cards.count, coach: coachLayout)).calendarHeaderCase()
             }
             .calendarRowBackground()
             .onChange(of: navigationSignature) { _, _ in session.clearLetIn() }
@@ -60,6 +61,7 @@ private struct TodoCardRow: View {
     let card: TodoList.Card
     let position: Int
     let reload: @MainActor () async -> Void
+    var coachLayout = false
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @Environment(Navigator.self) private var navigator
@@ -67,10 +69,25 @@ private struct TodoCardRow: View {
     @State private var busy = false
 
     var body: some View {
+        if coachLayout {
+            HStack(alignment: .top, spacing: TodoLayout.coachAvatarGap) {
+                if let person = card.person { Avatar(name: person.name, photoUrl: person.photoUrl, size: TodoLayout.coachAvatarSize) }
+                column(showsAvatar: false)
+            }
+            .disabled(busy)
+            .padding(.vertical, 4)
+        } else {
+            column(showsAvatar: true)
+                .disabled(busy)
+                .padding(.vertical, 4)
+        }
+    }
+
+    private func column(showsAvatar: Bool) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Button { open(card.path) } label: {
                 HStack(alignment: .top, spacing: 10) {
-                    if let person = card.person { Avatar(name: person.name, photoUrl: person.photoUrl, size: 32) }
+                    if showsAvatar { if let person = card.person { Avatar(name: person.name, photoUrl: person.photoUrl, size: 32) } }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(card.text).font(.subheadline).foregroundStyle(CalendarInkStyle()).fixedSize(horizontal: false, vertical: true)
                         if let detail = card.detail { Text(detail).font(.caption).foregroundStyle(CalendarMutedStyle()) }
@@ -102,8 +119,6 @@ private struct TodoCardRow: View {
                 }
             }
         }
-        .disabled(busy)
-        .padding(.vertical, 4)
     }
 
     private func open(_ path: String) {
