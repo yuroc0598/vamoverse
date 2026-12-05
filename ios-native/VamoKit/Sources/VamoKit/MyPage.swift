@@ -27,7 +27,7 @@ public enum MyPage {
     }
 
     public static func startCoachingEligible(isProvider: Bool, adultConfirmed: Bool, page: MePage?) -> Bool {
-        !isProvider && adultConfirmed && role(page) == .player
+        !isProvider && adultConfirmed && page != nil
     }
 }
 
@@ -59,8 +59,7 @@ public enum StartCoachingGate {
 
     public static func verdict(started: StartCoachingKey?, current: StartCoachingKey?, page: MePage?) -> MyPageVerdict? {
         guard let started, started == current, let page else { return nil }
-        let role = MyPage.role(page)
-        return MyPageVerdict(key: started, role: role, startCoaching: role == .player)
+        return MyPageVerdict(key: started, role: MyPage.role(page), startCoaching: true)
     }
 
     public static func accepts(started: StartCoachingKey?, current: StartCoachingKey?, page: MePage?) -> Bool {
