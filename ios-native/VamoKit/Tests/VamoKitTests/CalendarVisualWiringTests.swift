@@ -48,7 +48,12 @@ struct CalendarVisualWiringTests {
             #expect(!text.contains("preferredColorScheme") && !text.contains("overrideUserInterfaceStyle") && !text.contains("UIUserInterfaceStyle"), "\(name)")
         }
         let uses = Self.allSources().filter { $0.name != "CalendarPalette.swift" && $0.text.contains("CalendarPalette.") }.map(\.name)
-        #expect(uses.allSatisfy { ["ChatLook.swift", "FindLook.swift", "MeLook.swift", "MoneyLedgerScreen.swift", "CalendarAgendaLook.swift", "CalendarAgendaViews.swift", "CalendarReadOnlyViews.swift", "Components.swift"].contains($0) })
+        #expect(uses.filter { $0 != "MyPageScreen.swift" }.allSatisfy { ["ChatLook.swift", "FindLook.swift", "MeLook.swift", "MoneyLedgerScreen.swift", "CalendarAgendaLook.swift", "CalendarAgendaViews.swift", "CalendarReadOnlyViews.swift", "Components.swift"].contains($0) })
+        let myPage = Self.source("MyPageScreen.swift")
+        #expect(uses.contains("MyPageScreen.swift") && myPage.components(separatedBy: "CalendarPalette.").count - 1 == 2, "My page uses the palette exactly twice")
+        #expect(myPage.contains(".overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(CalendarPalette.line, lineWidth: 1))"), "the card border is CalendarPalette.line")
+        #expect(myPage.contains(".background(scheme == .light ? CalendarPalette.quiet : Color.clear)"), "the page background is CalendarPalette.quiet in light and clear otherwise")
+        #expect(myPage.components(separatedBy: "CalendarPalette.line").count - 1 == 1 && myPage.components(separatedBy: "CalendarPalette.quiet").count - 1 == 1 && !myPage.contains("CalendarPaletteSpec") && !myPage.contains("Color(hex:"))
         let components = Self.source("Components.swift")
         let actions = Self.section(of: components, from: "struct AppActionStyle: ButtonStyle {", to: "struct KeypadField")
         #expect(components.components(separatedBy: "CalendarPalette.").count == 2)

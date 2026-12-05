@@ -70,9 +70,10 @@ struct MeVisualWiringTests {
             for token in forbidden { #expect(!text.contains(token), "\(name) \(token)") }
         }
         let myPage = Self.source("MyPageScreen.swift")
-        for token in [".meListStyle()", ".meNameFont()", "MePortrait("] {
+        for token in [".meNameFont()", "MePortrait("] {
             #expect(myPage.components(separatedBy: token).count - 1 == 1, "\(token)")
         }
+        #expect(!myPage.contains(".meListStyle()") && !myPage.contains("meQRLook"))
         let me = Self.source("MeScreen.swift")
         #expect(me.components(separatedBy: ".meListStyle()").count - 1 == 2)
         #expect(me.components(separatedBy: ".meQRLook()").count - 1 == 1 && me.components(separatedBy: ".meNameFont()").count - 1 == 1 && me.components(separatedBy: "MePortrait(").count - 1 == 1)

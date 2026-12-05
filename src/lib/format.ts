@@ -476,6 +476,8 @@ export const MY_PAGE_COPY = {
   title: 'My page',
   edit: 'Edit',
   startCoaching: 'Start coaching',
+  rolePlayer: 'Player',
+  roleParent: 'Parent',
 } as const
 
 export const PUBLIC_EDIT_COPY = {

@@ -7,10 +7,13 @@ struct MyPageTests {
         ["key": key, "title": key]
     }
 
-    private func page(_ settingsRows: [String]?) throws -> MePage {
+    private func page(_ settingsRows: [String]?, family: Bool = false) throws -> MePage {
         var groups: [[String: Any]] = []
         if let settingsRows {
             groups.append(["key": "settings", "title": "Settings", "rows": settingsRows.map { row($0) }])
+        }
+        if family {
+            groups.append(["key": "family", "title": "Family", "rows": [row("family")]])
         }
         let body: [String: Any] = ["groups": groups]
         return try VamoJSON.decoder().decode(MePage.self, from: JSONSerialization.data(withJSONObject: body))
@@ -90,5 +93,37 @@ struct MyPageTests {
         #expect(!StartCoachingGate.accepts(started: started, current: started, page: nil))
         #expect(!StartCoachingGate.accepts(started: started, current: started, page: try page(["notifications"])))
         #expect(!StartCoachingGate.accepts(started: started, current: started, page: try page(nil)))
+    }
+
+    @Test func theRoleIsPlayerOnTheFirstChildRowParentOnTheFamilyGroupAndOmittedOtherwise() throws {
+        #expect(MyPage.role(try page(["addChild"])) == .player)
+        #expect(MyPage.role(try page(["notifications"], family: true)) == .parent)
+        #expect(MyPage.role(try page(["notifications"])) == nil)
+        #expect(MyPage.role(try page(["addChild"], family: true)) == nil)
+        #expect(MyPage.role(try page(nil)) == nil)
+        #expect(MyPage.role(nil) == nil)
+        #expect(MyPageRole.player.rawValue == "Player" && MyPageRole.parent.rawValue == "Parent")
+    }
+
+    @Test func contradictoryStateShowsNoRoleAndGrantsNoStartCoaching() throws {
+        let started = key()
+        let both = try page(["addChild"], family: true)
+        let verdict = try #require(StartCoachingGate.verdict(started: started, current: key(), page: both))
+        #expect(verdict.role == nil && !verdict.startCoaching)
+        #expect(!StartCoachingGate.accepts(started: started, current: key(), page: both))
+        #expect(!MyPage.startCoachingEligible(isProvider: false, adultConfirmed: true, page: both))
+        let neither = try page(["notifications"])
+        #expect(!(try #require(StartCoachingGate.verdict(started: started, current: key(), page: neither))).startCoaching)
+    }
+
+    @Test func theVerdictCarriesTheRoleAndTheGateOnlyForTheKeyItStartedWith() throws {
+        let started = key()
+        let verdict = try #require(StartCoachingGate.verdict(started: started, current: key(), page: try page(["addChild"])))
+        #expect(verdict.role == .player && verdict.startCoaching && verdict.key == started)
+        let parent = try #require(StartCoachingGate.verdict(started: started, current: key(), page: try page(["notifications"], family: true)))
+        #expect(parent.role == .parent && !parent.startCoaching)
+        #expect(StartCoachingGate.verdict(started: started, current: key(version: 8), page: try page(["addChild"])) == nil)
+        #expect(StartCoachingGate.verdict(started: started, current: key(), page: nil) == nil)
+        #expect(StartCoachingGate.verdict(started: nil, current: nil, page: try page(["addChild"])) == nil)
     }
 }
