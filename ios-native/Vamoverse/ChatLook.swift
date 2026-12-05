@@ -282,6 +282,71 @@ struct ChatAuthorLook: ViewModifier {
     }
 }
 
+struct DirectSettingsListLook: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        if scheme == .light {
+            content
+                .listStyle(.plain)
+                .scrollContentBackground(.hidden)
+                .background(CalendarPalette.quiet)
+                .listRowSeparatorTint(CalendarPalette.line)
+        } else {
+            content
+        }
+    }
+}
+
+struct DirectSettingsRowLook: ViewModifier {
+    let icon: String?
+    let position: DirectSettingsPosition?
+    @Environment(\.colorScheme) private var scheme
+    @ScaledMetric(relativeTo: .body) private var minHeight = DirectSettingsSpec.rowMinHeight
+
+    func body(content: Content) -> some View {
+        if scheme == .light {
+            HStack(spacing: DirectSettingsSpec.iconGap) {
+                if let icon {
+                    Image(systemName: icon)
+                        .foregroundStyle(CalendarPalette.accent)
+                        .frame(width: DirectSettingsSpec.iconColumn)
+                        .accessibilityHidden(true)
+                }
+                content
+            }
+            .frame(minHeight: minHeight)
+            .listRowInsets(EdgeInsets(top: 0, leading: DirectSettingsSpec.rowInset, bottom: 0, trailing: DirectSettingsSpec.rowInset))
+            .listRowBackground(CalendarPalette.surface)
+            .listRowSeparator(position?.isFirst == true ? .hidden : .automatic, edges: .top)
+            .listRowSeparator(position?.isLast == true ? .hidden : .automatic, edges: .bottom)
+            .alignmentGuide(.listRowSeparatorLeading) { _ in CGFloat(DirectSettingsSpec.separatorLeading) }
+        } else {
+            content
+        }
+    }
+}
+
+struct DirectSettingsLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: DirectSettingsSpec.iconGap) {
+            configuration.icon
+                .foregroundStyle(CalendarPalette.accent)
+                .frame(width: DirectSettingsSpec.iconColumn)
+                .accessibilityHidden(true)
+            configuration.title
+        }
+    }
+}
+
+struct DirectSettingsLabel: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        if scheme == .light { content.labelStyle(DirectSettingsLabelStyle()) } else { content }
+    }
+}
+
 struct ChatBubbleLook: ViewModifier {
     let mine: Bool
     @Environment(\.colorScheme) private var scheme
@@ -350,6 +415,9 @@ extension View {
     func chatThreadBackground() -> some View { modifier(ChatThreadBackground()) }
     func chatBubbleLook(mine: Bool) -> some View { modifier(ChatBubbleLook(mine: mine)) }
     func chatUpdateStripLook() -> some View { modifier(ChatUpdateStripLook()) }
+    func directSettingsList() -> some View { modifier(DirectSettingsListLook()) }
+    func directSettingsRow(icon: String?, position: DirectSettingsPosition?) -> some View { modifier(DirectSettingsRowLook(icon: icon, position: position)) }
+    func directSettingsLabel() -> some View { modifier(DirectSettingsLabel()) }
     func chatAuthorLook(mine: Bool) -> some View { modifier(ChatAuthorLook(mine: mine)) }
     func chatBubbleOrAnnouncementLook(mine: Bool, announcement: Bool) -> some View { modifier(ChatBubbleOrAnnouncementLook(mine: mine, announcement: announcement)) }
     func chatFieldLook() -> some View { modifier(ChatFieldLook()) }

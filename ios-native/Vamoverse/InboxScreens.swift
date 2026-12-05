@@ -1674,11 +1674,16 @@ private struct DirectSettingsScreen: View {
     let reconcile: @MainActor (GroupContext) async -> Void
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
+    @Environment(\.colorScheme) private var scheme
     @State private var machine = MuteMachine()
     @State private var actions = DirectActionMachine()
     @State private var asking: DirectAction?
 
     private var available: [DirectAction] { DirectChat.actions(thread) }
+
+    private var positions: DirectSettingsLayout.Positions {
+        DirectSettingsLayout.positions(hasMute: !DirectChat.settingsRows(thread, muted: mute.value).isEmpty, actions: available)
+    }
 
     @ViewBuilder
     private var settingsPortrait: some View {
@@ -1704,17 +1709,21 @@ private struct DirectSettingsScreen: View {
                         .frame(minHeight: 44)
                         .disabled(machine.activeID != nil || actions.busy)
                         .accessibilityIdentifier("direct.settings.mute")
+                        .directSettingsRow(icon: DirectSettingsSpec.muteIcon, position: positions.mute)
                 }
             }
             ForEach(available, id: \.self) { action in
                 Button(role: action == .unblock ? nil : .destructive) { startAction(action) } label: {
-                    Label(DirectActionCopy.label(action), systemImage: action == .report ? "flag" : "hand.raised")
+                    Label(DirectActionCopy.label(action), systemImage: DirectSettingsIcons.name(for: action, light: scheme == .light))
+                        .directSettingsLabel()
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 }
                 .disabled(machine.activeID != nil || actions.busy)
                 .accessibilityIdentifier("direct.settings.\(action.rawValue)")
+                .directSettingsRow(icon: nil, position: positions.actions[action])
             }
         }
+        .directSettingsList()
         .alert(asking.flatMap { DirectActionCopy.title($0, name: confirmName) } ?? "", isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } })) {
             Button(asking.map(DirectActionCopy.label) ?? "", role: .destructive) { answer(true) }
             Button(DirectActionCopy.cancel, role: .cancel) { answer(false) }
