@@ -48,7 +48,7 @@ struct LetInRowWiringTests {
         let todo = Self.source("TodoSection.swift")
         let confirmed = Self.section(of: todo, from: "private struct LetInConfirmedRow: View {", to: "private struct TodoCardRow: View {")
         let body = Self.section(of: todo, from: "    var body: some View {\n        let rows = slots", to: "private struct LetInConfirmedRow: View {")
-        let replacesTheRow = body.contains("if let line = session.letIn.confirmation(for: id) {\n                            LetInConfirmedRow(line: line)\n                        } else if let card = list.cards.first(where: { $0.id == id }) {\n                            TodoCardRow(card: card, position: index, reload: reload)")
+        let replacesTheRow = body.contains("if let line = session.letIn.confirmation(for: id) {\n                            LetInConfirmedRow(line: line)\n                        } else if let card = list.cards.first(where: { $0.id == id }) {\n                            TodoCardRow(card: card, position: index, reload: reload, coachLayout: coachLayout)")
         let heldAfterTheCardLeavesTheList = body.contains("case .held(let id):\n                        if let line = session.letIn.confirmation(for: id) { LetInConfirmedRow(line: line) }") && body.contains("if !rows.isEmpty {") && todo.contains("TodoHeldRows.order(cardIds: list.cards.map(\\.id), held: heldPositions)")
         let noActionOnTheConfirmation = !confirmed.contains("Button") && !confirmed.contains("NavigationLink") && !confirmed.contains("onTapGesture") && !confirmed.contains("Task {") && confirmed.contains("Text(line)")
         let noTimerOrDelay = !todo.contains("Task.sleep") && !todo.contains("Timer") && !todo.contains("asyncAfter") && !todo.contains("DispatchQueue")
