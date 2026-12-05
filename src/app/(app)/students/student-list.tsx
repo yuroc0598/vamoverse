@@ -1,12 +1,13 @@
 "use client"
+import Link from 'next/link'
 import { useState } from 'react'
-import { BackToMe } from '@/components/back-to-me'
-import { ListRow, ListSection } from '@/components/me-list'
-import { ME_LISTS_COPY } from '@/lib/format'
+import { ChevronLeft, ChevronRight, Search } from 'lucide-react'
+import { Avatar } from '@/components/avatar'
+import { ME_LISTS_COPY, ME_TABS_COPY } from '@/lib/format'
 
-interface Person { playerId: string; name: string; contactName: string; username: string | null; detail: string; searchUsername: string; current: boolean; photoUrl: string | null }
+interface Person { playerId: string; name: string; contactName: string; searchUsername: string; fact: string | null; photoUrl: string | null }
 
-export function StudentList({ title, people }: { title: string; people: Person[] }) {
+export function StudentList({ title, hitter, people }: { title: string; hitter: boolean; people: Person[] }) {
   const [q, setQ] = useState('')
   const query = q.trim().toLowerCase()
   const at = query.startsWith('@')
@@ -14,23 +15,39 @@ export function StudentList({ title, people }: { title: string; people: Person[]
   const hits = people.filter((p) => !bare || (at
     ? p.searchUsername.toLowerCase().startsWith(bare)
     : p.name.toLowerCase().includes(bare) || p.contactName.toLowerCase().includes(bare) || p.searchUsername.toLowerCase().startsWith(bare)))
-  const current = hits.filter((p) => p.current)
-  const past = hits.filter((p) => !p.current)
-  const row = (p: Person) => <ListRow key={p.playerId} href={`/people/${p.playerId}?from=%2Fstudents`} title={p.name} lines={[p.detail]} avatar={{ photoUrl: p.photoUrl }} />
   return (
-    <div className="mx-auto max-w-2xl space-y-5">
-      <BackToMe />
-      <h1 className="px-1 text-2xl font-bold">{title}</h1>
-      <div role="search">
-        <label htmlFor="people-search" className="sr-only">{ME_LISTS_COPY.search}</label>
+    <div className="mx-auto max-w-2xl space-y-3">
+      <div className="flex min-h-11 items-center gap-1.5">
+        <Link href="/me" aria-label={ME_TABS_COPY.me} data-log="students.back" className="flex h-11 w-9 shrink-0 items-center justify-center text-clay-600 hover:text-clay-700">
+          <ChevronLeft className="h-6 w-6" aria-hidden />
+        </Link>
+        <h1 className="min-w-0 truncate text-[17px] font-bold">{title}</h1>
+      </div>
+      <div role="search" className="flex min-h-11 items-center gap-2 rounded-[7px] bg-[#f3f4f6] px-2.5 text-[#565960]">
+        <Search className="h-[17px] w-[17px] shrink-0" aria-hidden />
+        <label htmlFor="people-search" className="sr-only">{hitter ? ME_LISTS_COPY.searchPlayers : ME_LISTS_COPY.searchStudents}</label>
         <input id="people-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={ME_LISTS_COPY.search}
           autoCapitalize="none" autoCorrect="off" spellCheck={false}
-          className="h-11 w-full rounded-xl border px-4 text-base sm:text-sm" />
+          className="min-w-0 flex-1 bg-transparent text-base text-foreground outline-none placeholder:text-[#565960] sm:text-sm" />
       </div>
-      {!people.length && <p className="px-1 text-sm text-muted-foreground">{ME_LISTS_COPY.nobodyYet}</p>}
+      {!people.length && <p className="px-1 text-sm text-muted-foreground">{hitter ? ME_LISTS_COPY.noPlayersYet : ME_LISTS_COPY.noStudentsYet}</p>}
       {people.length > 0 && !hits.length && <p className="px-1 text-sm text-muted-foreground">{ME_LISTS_COPY.noMatch}</p>}
-      {current.length > 0 && <ListSection title={ME_LISTS_COPY.current}>{current.map(row)}</ListSection>}
-      {past.length > 0 && <ListSection title={ME_LISTS_COPY.past}>{past.map(row)}</ListSection>}
+      {hits.length > 0 && (
+        <ul aria-label={title} className="bg-white [&>li]:relative [&>li:not(:last-child)]:after:pointer-events-none [&>li:not(:last-child)]:after:absolute [&>li:not(:last-child)]:after:bottom-0 [&>li:not(:last-child)]:after:left-[62px] [&>li:not(:last-child)]:after:right-0 [&>li:not(:last-child)]:after:h-px [&>li:not(:last-child)]:after:bg-[#ededee]">
+          {hits.map((p) => (
+            <li key={p.playerId}>
+              <Link href={`/people/${p.playerId}?from=%2Fstudents`} className="flex min-h-[60px] w-full items-center gap-3 px-1 py-2 text-left hover:bg-[#f9f9fa] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-court-500">
+                <Avatar name={p.name} photoUrl={p.photoUrl} size={36} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[15px] font-semibold">{p.name}</span>
+                  {p.fact && <span className="block truncate text-[13px] text-[#565960]">{p.fact}</span>}
+                </span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-[#a8a9ae]" aria-hidden />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   )
 }
