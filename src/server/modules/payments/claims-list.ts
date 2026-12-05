@@ -54,7 +54,7 @@ export async function readClaims(db: Db, providerId: string): Promise<{ title: s
      FROM event_registrations r JOIN events e ON e.id = r.event_id JOIN event_options o ON o.id = r.option_id
      JOIN users u ON u.id = r.booked_by_user_id LEFT JOIN players pl ON pl.id = r.player_id
      WHERE e.creator_provider_id = $1 AND r.sent_at IS NOT NULL AND r.not_received_at IS NULL AND r.payment_status IN ('due','failed') AND r.status = 'confirmed'
-     ORDER BY 9`, [providerId])
+     ORDER BY o.label`, [providerId])
   const said = (cents: number, method: string) => CLAIMS_COPY.says.replace('{amount}', formatMoney(cents)).replace('{method}', PAY_METHOD_LABELS[method as 'venmo'] ?? method)
   const rows: (ClaimRowInternal & { sentAt: Date })[] = [
     ...lessons.map((l) => ({

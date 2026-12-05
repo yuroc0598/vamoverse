@@ -218,6 +218,35 @@ describe('Calendar To do portraits: only an authorized, confirmed adult and only
   })
 })
 
+describe('open camp claims keep their option-label order whatever their portraits are', () => {
+  it('lists camp claims by option label in Money and in the Calendar To do, even when the portrait order is the opposite and one has none', async () => {
+    const w = await world()
+    const start = daysFromToday(10)
+    const created = await as(w.alex)('events.create', {
+      title: 'Winter Camp', audience: 'adults', methods: ['venmo'], capacity: 10,
+      schedule: { startDate: start, endDate: daysFromToday(13), startTime: '09:00', endTime: '12:00' },
+      refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 },
+      options: [{ label: 'Charlie pass', priceCents: 30000 }, { label: 'Alpha pass', priceCents: 10000 }, { label: 'Bravo pass', priceCents: 20000 }, { label: 'Delta pass', priceCents: 15000 }],
+    } as never)
+    await as(w.alex)('events.publish', { eventId: created.event.id })
+    const options = new Map((await as(w.alex)('events.get', { eventId: created.event.id })).options.map((o) => [o.label, o.id]))
+    const [ann, bea, cy, dee] = await Promise.all([makeUser('Ann Lee'), makeUser('Bea Lee'), makeUser('Cy Lee'), makeUser('Dee Lee')])
+    const plan: [Actor, string, string | null][] = [[ann, 'Alpha pass', photo('f')], [bea, 'Bravo pass', photo('e')], [cy, 'Charlie pass', photo('d')], [dee, 'Delta pass', null]]
+    for (const [who, label, portrait] of [...plan].reverse()) {
+      if (portrait) await setPhoto(who.userId, portrait)
+      const signed = await as(who)('events.register', { eventId: created.event.id, optionId: options.get(label)!, playerId: who.playerId!, photoConsent: true, method: 'venmo' } as never)
+      await as(who)('events.markSent', { registrationId: signed.registration.id, method: 'venmo' })
+    }
+    const expected = ['Alpha pass', 'Bravo pass', 'Charlie pass', 'Delta pass']
+    const money = (await as(w.alex)('money.summary', {})).claims!.rows.filter((r) => r.title.startsWith('Winter Camp'))
+    expect(money.map((r) => r.title.split(' · ')[1])).toEqual(expected)
+    const todo = (await cards(w.alex)).filter((c) => c.kind === 'claim' && c.text.includes('Winter Camp'))
+    expect(todo.map((c) => c.person?.name)).toEqual(['Ann', 'Bea', 'Cy', 'Dee'])
+    expect(todo.map((c) => c.person?.photoUrl)).toEqual([photo('f'), photo('e'), photo('d'), null])
+    expect(money.map((r) => r.amountCents)).toEqual([10000, 20000, 30000, 15000])
+  })
+})
+
 describe('the portrait policy is the Money ledger’s', () => {
   it('shares the exact adult, deleted and block predicate with Money', () => {
     const ledger = readFileSync('src/server/modules/payments/ledger.ts', 'utf8')
