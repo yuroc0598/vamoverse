@@ -231,6 +231,24 @@ describe('messages.updateGroupDetails: stored overrides and derived facts', () =
     expect((await current(w)).place).toEqual({ name: 'Own place', note: null })
   })
 
+  it('an untouched Save of source text with surrounding whitespace changes nothing and never freezes a trimmed override', async () => {
+    const w = await world()
+    await db.query(`UPDATE offerings SET description = '  Drills and points  ', location_name = ' Fremont Courts ', location_note = '  Park by gate B  ' WHERE id = $1`, [w.series.offering.id])
+    await db.query(`INSERT INTO chat_group_details (conversation_id, plan) VALUES ($1, '  Serve first  ')`, [w.threadId])
+    const shown = await current(w)
+    expect(shown.description).toBe('  Drills and points  ')
+    expect(shown.place).toEqual({ name: ' Fremont Courts ', note: '  Park by gate B  ' })
+    expect(shown.plan).toBe('  Serve first  ')
+    const before = await snapshot()
+    const stored = async () => (await db.query<{ text: string }>(`SELECT row_to_json(d)::text AS text FROM chat_group_details d`))[0].text
+    const row = await stored()
+    expect(await save(w.coach, w.threadId, { time: shown.time, place: shown.place, description: shown.description, plan: shown.plan })).toEqual({ changed: false })
+    expect(await stored()).toBe(row)
+    expect(await snapshot()).toEqual(before)
+    expect(await save(w.coach, w.threadId, { time: 'Custom time', place: shown.place, description: shown.description, plan: shown.plan })).toEqual({ changed: true })
+    expect(await db.query(`SELECT time_text, place_name, place_note, description, plan FROM chat_group_details`)).toEqual([{ time_text: 'Custom time', place_name: null, place_note: null, description: null, plan: '  Serve first  ' }])
+  })
+
   it('never syncs members: a Save succeeds and refuses without creating, ending or re-joining any member row', async () => {
     const w = await world()
     await db.query(`DELETE FROM conversation_members WHERE conversation_id = $1`, [w.threadId])

@@ -15,7 +15,9 @@ export interface GroupDetailsEdit {
 
 type Place = NonNullable<Facts['place']>
 
-const samePlace = (a: Facts['place'], b: Place): boolean => Boolean(a) && a!.name === b.name && (a!.note ?? null) === (b.note ?? null)
+const trimmed = (value: string | null | undefined): string | null => value?.trim() || null
+
+const samePlace = (a: Facts['place'], b: Place): boolean => Boolean(a) && trimmed(a!.name) === b.name && trimmed(a!.note) === (b.note ?? null)
 
 async function ownerOf(db: Db, actor: Actor, threadId: string) {
   const convo = await maybeOne<{ kind: string; providerUserId: string | null; ended: boolean; participant: boolean }>(db,
@@ -42,8 +44,8 @@ export async function updateGroupDetails(actor: Actor, input: GroupDetailsEdit):
     let description = own?.description ?? null
     let plan = own?.plan ?? null
     let changed = false
-    if (input.time !== shownTime(own, facts)) {
-      timeText = input.time === facts.time ? null : input.time
+    if (input.time !== trimmed(shownTime(own, facts))) {
+      timeText = input.time === trimmed(facts.time) ? null : input.time
       changed = true
     }
     if (!samePlace(shownPlace(own, facts), input.place)) {
@@ -52,11 +54,11 @@ export async function updateGroupDetails(actor: Actor, input: GroupDetailsEdit):
       placeNote = derived ? null : input.place.note
       changed = true
     }
-    if (input.description !== shownDescription(own, facts)) {
-      description = input.description === facts.description ? null : input.description ?? (facts.description === null ? null : '')
+    if (input.description !== trimmed(shownDescription(own, facts))) {
+      description = input.description === trimmed(facts.description) ? null : input.description ?? (trimmed(facts.description) === null ? null : '')
       changed = true
     }
-    if (input.plan !== (own?.plan ?? null)) {
+    if (input.plan !== trimmed(own?.plan)) {
       plan = input.plan
       changed = true
     }
