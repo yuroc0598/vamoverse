@@ -2193,8 +2193,8 @@ final class Journeys: XCTestCase {
         XCTAssertFalse(app.buttons["me.notifications"].exists, "Notifications moved into Settings")
         XCTAssertFalse(app.buttons["settings.signOut"].exists, "Sign out moved into Settings")
         openSettings(app)
-        let start = app.buttons["me.start"]
-        XCTAssertTrue(start.waitForExistence(timeout: 15), "Start coaching in Settings for a player")
+        XCTAssertTrue(app.buttons["me.help"].waitForExistence(timeout: 15) || scrolledTo(app.buttons["me.help"], in: app).exists, "Settings is open")
+        XCTAssertFalse(app.buttons["me.start"].exists, "the legacy Start coaching row is gone from Settings; My page carries the CTA")
         XCTAssertFalse(app.buttons["me.addChild"].exists, "Add child is not a Settings row")
         for title in ["Account", "General", "Help"] {
             XCTAssertTrue(app.staticTexts[title].exists || scrolledTo(app.staticTexts[title], in: app).exists, "\(title) section")
