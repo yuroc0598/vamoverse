@@ -96,7 +96,8 @@ struct GroupSystemEmitWireTests {
       "senderProfile": null
     }
   ]
-}"""#
+}
+"""#
 
     static let appSources: URL? = {
         var directory = URL(fileURLWithPath: #filePath)
