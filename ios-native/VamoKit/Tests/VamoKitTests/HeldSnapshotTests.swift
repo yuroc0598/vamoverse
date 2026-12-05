@@ -232,4 +232,52 @@ struct HeldSnapshotTests {
         let m26 = held.complete(next, with: 3, startedFor: "usr_1", current: "usr_1", alive: true)
         #expect(m26 == 3)
     }
+
+    @Test func anAuthoritativeCompletionReturnsTheFreshReadOnlyWhenItsTicketOwnsTheLoad() {
+        var held = HeldSnapshot(scope: "usr_1", value: 1)
+        let ticket = held.begin(for: "usr_1")
+        let owned = held.completeAuthoritative(ticket, with: 7, startedFor: "usr_1", current: "usr_1")
+        #expect(owned == 7 && held.visible(for: "usr_1") == 7)
+    }
+
+    @Test func aTicketThatLostToALaterPendingLoadCannotSettleFromTheOldCache() {
+        var held = HeldSnapshot(scope: "usr_1", value: 1)
+        let older = held.begin(for: "usr_1")
+        let newer = held.begin(for: "usr_1")
+        let warm = held.complete(older, with: 9, startedFor: "usr_1", current: "usr_1")
+        #expect(warm == 1, "the existing warm completion still hands back the cached value")
+        let strict = held.completeAuthoritative(older, with: 9, startedFor: "usr_1", current: "usr_1")
+        #expect(strict == nil && held.visible(for: "usr_1") == 1)
+        let winner = held.completeAuthoritative(newer, with: 4, startedFor: "usr_1", current: "usr_1")
+        #expect(winner == 4 && held.visible(for: "usr_1") == 4)
+    }
+
+    @Test func aTicketThatStartedBeforeAWriteThroughCannotSettleAndTheWriteThroughValueSurvives() {
+        var held = HeldSnapshot(scope: "usr_1", value: 1)
+        let beforeWrite = held.begin(for: "usr_1")
+        let wrote = held.writeThrough(for: "usr_1") { $0 = 5 }
+        #expect(wrote)
+        let warm = held.complete(beforeWrite, with: 1, startedFor: "usr_1", current: "usr_1")
+        #expect(warm == 5, "the warm completion returns the written-through cache")
+        let strict = held.completeAuthoritative(beforeWrite, with: 1, startedFor: "usr_1", current: "usr_1")
+        #expect(strict == nil && held.visible(for: "usr_1") == 5)
+        let afterWrite = held.begin(for: "usr_1")
+        let fresh = held.completeAuthoritative(afterWrite, with: 6, startedFor: "usr_1", current: "usr_1")
+        #expect(fresh == 6 && held.visible(for: "usr_1") == 6)
+    }
+
+    @Test func anAuthoritativeCompletionFailsClosedForAnotherViewerAGenerationChangeOrACancelledRead() {
+        var held = HeldSnapshot(scope: "usr_1", value: 1)
+        let ticket = held.begin(for: "usr_1")
+        let otherViewer = held.completeAuthoritative(ticket, with: 8, startedFor: "usr_1", current: "usr_2")
+        #expect(otherViewer == nil)
+        let cancelled = held.completeAuthoritative(ticket, with: 8, startedFor: "usr_1", current: "usr_1", alive: false)
+        #expect(cancelled == nil)
+        let signedOut = held.completeAuthoritative(ticket, with: 8, startedFor: "usr_1", current: nil)
+        #expect(signedOut == nil)
+        let noViewer = held.completeAuthoritative(ticket, with: 8, startedFor: nil, current: nil)
+        #expect(noViewer == nil)
+        let mismatch = held.completeAuthoritative(ticket, with: 8, startedFor: "usr_2", current: "usr_1")
+        #expect(mismatch == nil && held.visible(for: "usr_1") == 1, "nothing was stored")
+    }
 }

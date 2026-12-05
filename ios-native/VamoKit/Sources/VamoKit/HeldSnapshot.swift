@@ -55,6 +55,11 @@ public struct HeldSnapshot<Value: Sendable>: Sendable {
         guard alive, let current, current == viewer else { return nil }
         return visible(for: current)
     }
+
+    public mutating func completeAuthoritative(_ ticket: Int, with fresh: Value, startedFor viewer: String?, current: String?, alive: Bool = true) -> Value? {
+        guard alive, let current, current == viewer, finish(ticket, with: fresh, for: current) else { return nil }
+        return fresh
+    }
 }
 
 public enum SaveEffects {
