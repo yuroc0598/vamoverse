@@ -682,7 +682,7 @@ struct ConversationScreen: View {
         return Group {
             if let conversation, visible {
                 VStack(spacing: 0) {
-                    if DirectChat.isOneToOne(conversation.thread) { ChatHeaderDivider() }
+                    if DirectChat.isOneToOne(conversation.thread) || GroupChat.isGroup(conversation.thread) { ChatHeaderDivider() }
                     if GroupChat.isGroup(conversation.thread), let pins, pinsFor?.accepts(currentContext()) == true {
                         PinBarView(pins: pins, index: $pinIndex, pinsContext: pinsFor, current: { currentContext() }, stillShown: { pinsFor?.accepts(currentContext()) == true })
                     }
@@ -861,13 +861,39 @@ struct ConversationScreen: View {
             if ChatProfileTap.showsAvatar(message, threadKind: threadKind) { avatar(message, threadKind: threadKind) }
             VStack(alignment: message.mine ? .trailing : .leading, spacing: 2) {
                 if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(ChatMutedStyle()) }
-                bubbleContent(message)
+                groupBubbleBody(message)
                     .padding(.horizontal, 12).padding(.vertical, 8)
                     .chatBubbleOrAnnouncementLook(mine: message.mine, announcement: message.isAnnouncement)
                     .contextMenu { pinMenu(message) }
+                Text(ChatMessageTime.text(message.createdAt, now: Date(), calendar: ChatMessageTime.calendar())).font(.caption2).foregroundStyle(ChatMutedStyle())
             }
+            if message.mine { groupOwnFace(message, threadKind: threadKind) }
         }
         .frame(maxWidth: .infinity, alignment: message.mine ? .trailing : .leading)
+    }
+
+    @ViewBuilder
+    private func groupBubbleBody(_ message: ChatMessage) -> some View {
+        if message.mine && message.kind == "text" {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(ChatRowCopy.me).font(.caption.weight(.semibold)).opacity(0.85)
+                bubbleContent(message)
+            }
+        } else {
+            bubbleContent(message)
+        }
+    }
+
+    @ViewBuilder
+    private func groupOwnFace(_ message: ChatMessage, threadKind: String) -> some View {
+        switch ChatProfileTap.groupOwnFace(message, threadKind: threadKind, loaded: loadedContext, current: currentContext()) {
+        case .none:
+            EmptyView()
+        case .generated(let name):
+            Avatar(name: name, photoUrl: nil, size: avatarSize).frame(minWidth: 44, minHeight: 44).accessibilityHidden(true)
+        case .photo(let name, let url):
+            Avatar(name: name, photoUrl: url, size: avatarSize).frame(minWidth: 44, minHeight: 44).accessibilityHidden(true)
+        }
     }
 
     private func directRows(_ conversation: Conversation) -> [ChatRow] {
