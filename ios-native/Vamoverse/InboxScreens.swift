@@ -755,7 +755,7 @@ struct ConversationScreen: View {
                         ToolbarItem(placement: .topBarLeading) { peerAvatar(conversation.thread) }
                     }
                     if DirectChat.isOneToOne(conversation.thread), !DirectChat.menu(conversation.thread, muted: muteState.value).isEmpty {
-                        ToolbarItem(placement: .topBarTrailing) { DirectMenuButton(openSearch: { showSearch = true }) { showSettings = true } }
+                        DirectMoreToolbar(openSearch: { showSearch = true }, openSettings: { showSettings = true }, restingBackingHidden: scheme == .light)
                     }
                 }
             } else if let failed {
@@ -1608,6 +1608,37 @@ private struct NotificationsScreen: View {
             session.handle(error)
             toasts.error(error)
         }
+    }
+}
+
+private struct DirectMoreToolbar: ToolbarContent {
+    let openSearch: () -> Void
+    let openSettings: () -> Void
+    let restingBackingHidden: Bool
+
+    var body: some ToolbarContent {
+        if restingBackingHidden {
+            backingless
+        } else {
+            standard
+        }
+    }
+
+    @ToolbarContentBuilder private var standard: some ToolbarContent {
+        ToolbarItem(placement: .topBarTrailing) { DirectMenuButton(openSearch: openSearch, openSettings: openSettings) }
+    }
+
+    @ToolbarContentBuilder private var backingless: some ToolbarContent {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            ToolbarItem(placement: .topBarTrailing) { DirectMenuButton(openSearch: openSearch, openSettings: openSettings) }
+                .sharedBackgroundVisibility(.hidden)
+        } else {
+            standard
+        }
+        #else
+        standard
+        #endif
     }
 }
 
