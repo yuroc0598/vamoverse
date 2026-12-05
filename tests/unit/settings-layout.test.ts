@@ -3,11 +3,11 @@ import { canAddFirstChild, FIRST_CHILD_HREF, meGroupRows, settingsLayout, settin
 
 const labels = {
   account: 'Account', profile: 'Profile', password: 'Password & security', general: 'General', notifications: 'Notifications', calendarSync: 'Calendar sync',
-  addChild: 'Add child', startCoaching: 'Start coaching', termsPrivacy: 'Terms & privacy', helpHeading: 'Help', help: 'Help & support', signOut: 'Sign out', deleteAccount: 'Delete account',
+  addChild: 'Add child', termsPrivacy: 'Terms & privacy', helpHeading: 'Help', help: 'Help & support', signOut: 'Sign out', deleteAccount: 'Delete account',
 }
 const row = (key: string) => ({ key })
 const keys = (items: { kind: string; key?: string }[]) => items.map((i) => (i.kind === 'link' ? i.key : i.kind))
-const opt = (over: Partial<SettingsOptional> = {}): SettingsOptional => ({ addChild: false, startCoaching: false, findVisibility: 'everyone', ...over })
+const opt = (over: Partial<SettingsOptional> = {}): SettingsOptional => ({ addChild: false, findVisibility: 'everyone', ...over })
 const meRead = (settings: string[], coaching: string[]) => async () => ({ groups: [{ key: 'settings', rows: settings.map(row) }, { key: 'coaching', rows: coaching.map(row) }] })
 const accountRead = (value: FindLevel = 'connections') => async () => ({ findVisibility: value })
 const boom = (what: string) => async (): Promise<never> => { throw new Error(`${what} failed`) }
@@ -23,12 +23,13 @@ describe('settings landing', () => {
     expect(hrefs(layout)).toEqual(['/settings/profile', '/settings/account#password', '/settings/account#notifications', '/settings/calendar', '/help', '/settings/legal', '/settings/account#delete'])
   })
 
-  it('keeps the first-child entry out of the Settings list, and Start coaching only for non-providers', () => {
-    const layout = settingsLayout(opt({ addChild: true, startCoaching: true }), labels)
+  it('keeps the first-child entry and the legacy Start coaching row out of the Settings list', () => {
+    const layout = settingsLayout(opt({ addChild: true }), labels)
     expect(keys(layout.sections[0].items)).toEqual(['profile', 'password'])
-    expect(keys(layout.sections[1].items)).toEqual(['start', 'notifications', 'findMe', 'calendarSync'])
+    expect(keys(layout.sections[1].items)).toEqual(['notifications', 'findMe', 'calendarSync'])
     expect(hrefs(layout)).not.toContain(FIRST_CHILD_HREF)
-    expect(hrefs(layout)).toContain('/settings/business?welcome=1')
+    expect(hrefs(layout).filter((h) => h.includes('/settings/business'))).toEqual([])
+    expect(JSON.stringify(layout)).not.toMatch(/Start coaching|"start"|welcome=1/)
   })
 
   it('offers the first-child entry inside Profile only when me.get still lists it, and never when the read fails', async () => {
@@ -42,7 +43,7 @@ describe('settings landing', () => {
   })
 
   it('ends with Sign out and then Delete account, last', () => {
-    const layout = settingsLayout(opt({ addChild: true, startCoaching: true }), labels)
+    const layout = settingsLayout(opt({ addChild: true }), labels)
     expect(keys(layout.bottom)).toEqual(['signOut', 'delete'])
     expect(layout.bottom[1]).toMatchObject({ kind: 'link', href: '/settings/account#delete', danger: true })
   })
@@ -55,7 +56,7 @@ describe('settings landing', () => {
 
 describe('settings when an optional read fails', () => {
   it('still renders the static Account links, Sign out and Delete when BOTH reads are unknown', () => {
-    const layout = settingsLayout(opt({ addChild: null, startCoaching: null, findVisibility: null }), labels)
+    const layout = settingsLayout(opt({ addChild: null, findVisibility: null }), labels)
     expect(keys(layout.sections[0].items)).toEqual(['profile', 'password'])
     expect(keys(layout.sections[1].items)).toEqual(['notifications', 'calendarSync'])
     expect(keys(layout.sections[2].items)).toEqual(['help', 'legal'])
@@ -63,9 +64,9 @@ describe('settings when an optional read fails', () => {
     expect(hrefs(layout)).toContain('/settings/account#delete')
   })
 
-  it('me.get failing drops only Add child and Start coaching, keeps the account value for Find visibility', async () => {
+  it('me.get failing drops only Add child, keeps the account value for Find visibility', async () => {
     const optional = await settingsOptional({ me: boom('me.get'), account: accountRead('connections') })
-    expect(optional).toEqual({ addChild: null, startCoaching: null, findVisibility: 'connections' })
+    expect(optional).toEqual({ addChild: null, findVisibility: 'connections' })
     const layout = settingsLayout(optional, labels)
     expect(keys(layout.sections[0].items)).toEqual(['profile', 'password'])
     expect(keys(layout.sections[1].items)).toEqual(['notifications', 'findMe', 'calendarSync'])
@@ -74,22 +75,22 @@ describe('settings when an optional read fails', () => {
 
   it('account.get failing drops only Find visibility and keeps the me.get decisions', async () => {
     const optional = await settingsOptional({ me: meRead(['addChild', 'notifications'], ['start']), account: boom('account.get') })
-    expect(optional).toEqual({ addChild: true, startCoaching: true, findVisibility: null })
+    expect(optional).toEqual({ addChild: true, findVisibility: null })
     const layout = settingsLayout(optional, labels)
     expect(keys(layout.sections[0].items)).toEqual(['profile', 'password'])
-    expect(keys(layout.sections[1].items)).toEqual(['start', 'notifications', 'calendarSync'])
+    expect(keys(layout.sections[1].items)).toEqual(['notifications', 'calendarSync'])
     expect(keys(layout.bottom)).toEqual(['signOut', 'delete'])
   })
 
   it('both reads failing never throws and still ends with Sign out then Delete', async () => {
     const optional = await settingsOptional({ me: boom('me.get'), account: boom('account.get') })
-    expect(optional).toEqual({ addChild: null, startCoaching: null, findVisibility: null })
+    expect(optional).toEqual({ addChild: null, findVisibility: null })
     expect(keys(settingsLayout(optional, labels).bottom)).toEqual(['signOut', 'delete'])
   })
 
-  it('reads the facts from healthy responses: no children, a coach, a player', async () => {
-    expect(await settingsOptional({ me: meRead(['notifications'], ['lessons']), account: accountRead('everyone') })).toEqual({ addChild: false, startCoaching: false, findVisibility: 'everyone' })
-    expect(await settingsOptional({ me: meRead(['addChild'], ['start']), account: accountRead('none') })).toEqual({ addChild: true, startCoaching: true, findVisibility: 'none' })
+  it('reads the facts from healthy responses: no children, a coach, a player, and never the legacy start row', async () => {
+    expect(await settingsOptional({ me: meRead(['notifications'], ['lessons']), account: accountRead('everyone') })).toEqual({ addChild: false, findVisibility: 'everyone' })
+    expect(await settingsOptional({ me: meRead(['addChild'], ['start']), account: accountRead('none') })).toEqual({ addChild: true, findVisibility: 'none' })
   })
 })
 

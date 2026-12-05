@@ -1,4 +1,4 @@
-import { CalendarDays, CircleHelp, Lock, Rocket, Settings, ShieldCheck, UserRound, type LucideIcon } from 'lucide-react'
+import { CalendarDays, CircleHelp, Lock, Settings, ShieldCheck, UserRound, type LucideIcon } from 'lucide-react'
 import { ME_COPY, ME_TABS_COPY, SETTINGS_PAGE_COPY as C } from '@/lib/format'
 import { settingsLayout, settingsOptional, type SettingsItem } from '@/lib/settings-layout'
 import { BandHeading, HubBlock, HubItem, HubRow, SubHeader } from '@/components/hub-rows'
@@ -8,7 +8,7 @@ import { FindMeRow } from '../me/find-me-row'
 import { SignOutButton } from '../me/sign-out-button'
 
 const ICONS: Record<string, LucideIcon> = {
-  profile: UserRound, password: ShieldCheck, start: Rocket, notifications: Settings,
+  profile: UserRound, password: ShieldCheck, notifications: Settings,
   calendarSync: CalendarDays, help: CircleHelp, legal: Lock,
 }
 
@@ -18,7 +18,7 @@ export default async function SettingsPage() {
   const optional = await settingsOptional({ me: () => run('me.get', {}), account: () => run('account.get', {}) })
   const layout = settingsLayout(optional, {
     account: C.account, profile: C.profile, password: C.password, general: C.general, termsPrivacy: C.termsPrivacy, helpHeading: C.helpHeading, help: C.help,
-    notifications: ME_COPY.notifications, calendarSync: ME_COPY.calendarSync, addChild: ME_COPY.addChild, startCoaching: ME_COPY.startCoaching,
+    notifications: ME_COPY.notifications, calendarSync: ME_COPY.calendarSync, addChild: ME_COPY.addChild,
     signOut: ME_COPY.signOut, deleteAccount: ME_COPY.deleteAccount,
   })
   const render = (item: SettingsItem) => {
