@@ -21,7 +21,7 @@ const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
 export type CalendarMode = 'list' | 'day' | 'week' | 'month'
 
-export function CalendarContent({ scope, mode, zone, date }: { scope: CalendarScope; mode: CalendarMode; zone: string; date: string }) {
+export function CalendarContent({ scope, mode, zone, date, hideToday = false }: { scope: CalendarScope; mode: CalendarMode; zone: string; date: string; hideToday?: boolean }) {
   const [picked, setPicked] = useState<{ signature: string; key: string } | null>(null)
   const selected = selectedKey(scope.chips, picked && picked.signature === scope.signature ? picked.key : null)
   const items = inScope(scope.items, selected)
@@ -40,7 +40,7 @@ export function CalendarContent({ scope, mode, zone, date }: { scope: CalendarSc
       {mode === 'list' && <Agenda scope={scope} items={items} zone={zone} />}
       {mode === 'day' && <Day scope={scope} items={items} zone={zone} date={date} />}
       {mode === 'week' && <Week scope={scope} items={items} zone={zone} date={date} />}
-      {mode === 'month' && <Month scope={scope} items={items} date={date} />}
+      {mode === 'month' && <Month scope={scope} items={items} date={date} hideToday={hideToday} />}
     </div>
   )
 }
@@ -86,7 +86,7 @@ function AgendaRow({ item, zone }: { item: ScopeItem; zone: string }) {
   )
 }
 
-function Month({ scope, items, date }: { scope: CalendarScope; items: ScopeItem[]; date: string }) {
+function Month({ scope, items, date, hideToday }: { scope: CalendarScope; items: ScopeItem[]; date: string; hideToday: boolean }) {
   const model = monthModel(date, scope.today, items)
   const prev = prevMonth(date)
   const next = nextMonth(date)
@@ -99,7 +99,7 @@ function Month({ scope, items, date }: { scope: CalendarScope; items: ScopeItem[
           : <span className={cn(arrow, 'opacity-30')} aria-hidden><ChevronLeft className="h-5 w-5" /></span>}
         <h2 className="text-center text-[1.06rem] font-bold tracking-[-0.02em]">{model.title}</h2>
         <div className="flex items-center gap-1">
-          <Link href={calendarHref({ view: 'month', date: scope.today })} className="flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-court-500 hover:bg-gray-100">Today</Link>
+          {!hideToday && <Link href={calendarHref({ view: 'month', date: scope.today })} className="flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-court-500 hover:bg-gray-100">Today</Link>}
           {inCalendarRange(next, scope.today)
             ? <Link href={calendarHref({ view: 'month', date: next })} className={arrow} aria-label="Later"><ChevronRight className="h-5 w-5" aria-hidden /></Link>
             : <span className={cn(arrow, 'opacity-30')} aria-hidden><ChevronRight className="h-5 w-5" /></span>}

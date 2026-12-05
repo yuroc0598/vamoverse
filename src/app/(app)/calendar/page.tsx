@@ -6,7 +6,7 @@ import { CoachSetupCard } from '@/components/coach-setup-card'
 import { TodoStrip } from '@/components/todo-strip'
 import { TODO_TITLE } from '@/lib/format'
 import { CancelDay } from '@/components/cancel-day'
-import { AddMenu, CalendarCard, MoreMenu, Segments, calendarItemHref } from '@/components/calendar-card'
+import { AddMenu, CalendarCard, CalendarHeader, Segments, calendarItemHref } from '@/components/calendar-card'
 import { CalendarGrid } from '@/components/calendar-grid/calendar-grid'
 import { CalendarContent } from '@/components/calendar-list/calendar-content'
 import { gridFrom, writesEnabled, type SourceDay } from '@/lib/calendar-grid/read'
@@ -15,6 +15,7 @@ import { PlayerBookings } from '@/components/player-bookings'
 import { AGENDA_SPAN } from '@/lib/calendar-agenda'
 import { weekDatesOf } from '@/lib/calendar-days'
 import { monthEnd, monthStart } from '@/lib/calendar-month'
+import { todayOffScreen } from '@/lib/calendar-today'
 import { scopeOf } from '@/lib/calendar-scope'
 import { COACH_CALENDAR_COPY } from '@/lib/calendar-format'
 import { CALENDAR_VIEW_COOKIE, CALENDAR_VIEW_LABELS, WEEK_START, calendarHref, calendarState, inCalendarRange, type CalendarState, type CalendarView } from '@/lib/calendar-view'
@@ -75,6 +76,7 @@ async function CoachCalendar({ params, saved }: { params: Params; saved: string 
   const [nav, setup, todo, requestHeaders] = await Promise.all([run('coach.nav', {}), run('coach.setup', {}), run('todo.list', {}), headers()])
   const fallback = userAgent({ headers: requestHeaders }).device.type === 'mobile' ? 'day' : 'week'
   const state = calendarState(params, { today: nav.today, saved, fallback, available: COACH_VIEWS })
+  const header = <CalendarHeader today={todayOffScreen(state.view, state.date, nav.today) ? calendarHref({ ...state, date: nav.today }) : null} addItems={nav.add} moreItems={MORE_ITEMS} />
   const tabs = (dayInView: string) => (
     <Segments light full options={COACH_VIEWS.map((v) => ({ href: calendarHref({ view: v, date: v === 'day' ? dayInView : state.date }), label: CALENDAR_VIEW_LABELS[v], active: v === state.view }))} />
   )
@@ -85,7 +87,7 @@ async function CoachCalendar({ params, saved }: { params: Params; saved: string 
     return (
       <div className="mx-auto max-w-3xl space-y-6">
         <RememberView view={state.view} />
-        <PageHeader light title="Calendar" actions={<><AddMenu items={nav.add} /><MoreMenu items={MORE_ITEMS} /></>} />
+        {header}
         {setup && <CoachSetupCard setup={setup} />}
         <TodoStrip title={TODO_TITLE} cards={todo.cards} />
         {tabs(state.date)}
@@ -99,11 +101,11 @@ async function CoachCalendar({ params, saved }: { params: Params; saved: string 
     return (
       <div className="mx-auto max-w-3xl space-y-6">
         <RememberView view={state.view} />
-        <PageHeader light title="Calendar" actions={<><AddMenu items={nav.add} /><MoreMenu items={MORE_ITEMS} /></>} />
+        {header}
         {setup && <CoachSetupCard setup={setup} />}
         <TodoStrip title={TODO_TITLE} cards={todo.cards} />
         {tabs(state.date)}
-        <CalendarContent key={scope.signature} scope={scope} mode="month" zone={zone} date={state.date} />
+        <CalendarContent key={scope.signature} scope={scope} mode="month" zone={zone} date={state.date} hideToday />
       </div>
     )
   }
@@ -142,7 +144,7 @@ async function CoachCalendar({ params, saved }: { params: Params; saved: string 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <RememberView view={state.view} />
-      <PageHeader light title="Calendar" actions={<><AddMenu items={nav.add} /><MoreMenu items={MORE_ITEMS} /></>} />
+      {header}
       {setup && <CoachSetupCard setup={setup} />}
       <TodoStrip title={TODO_TITLE} cards={todo.cards} />
       {tabs(dayInView)}
@@ -179,12 +181,9 @@ function DateNav({ state, today, step, title }: { state: CalendarState; today: s
         ? <Link href={calendarHref({ ...state, date: prev })} className={arrow} aria-label="Earlier"><ChevronLeft className="h-5 w-5" aria-hidden /></Link>
         : <span className={cn(arrow, 'opacity-30')} aria-hidden><ChevronLeft className="h-5 w-5" /></span>}
       <h2 className="text-center text-[1.06rem] font-bold tracking-[-0.02em] tabular-nums">{title}</h2>
-      <div className="flex items-center gap-1">
-        <Link href={calendarHref({ ...state, date: today })} className="flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-court-500 hover:bg-gray-100">Today</Link>
-        {inCalendarRange(next, today)
-          ? <Link href={calendarHref({ ...state, date: next })} className={arrow} aria-label="Later"><ChevronRight className="h-5 w-5" aria-hidden /></Link>
-          : <span className={cn(arrow, 'opacity-30')} aria-hidden><ChevronRight className="h-5 w-5" /></span>}
-      </div>
+      {inCalendarRange(next, today)
+        ? <Link href={calendarHref({ ...state, date: next })} className={arrow} aria-label="Later"><ChevronRight className="h-5 w-5" aria-hidden /></Link>
+        : <span className={cn(arrow, 'opacity-30')} aria-hidden><ChevronRight className="h-5 w-5" /></span>}
     </div>
   )
 }

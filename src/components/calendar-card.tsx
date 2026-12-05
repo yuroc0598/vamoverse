@@ -65,11 +65,24 @@ const addHref = (key: keyof typeof ADD_HREFS, start?: { date: string; time: stri
   return `${ADD_HREFS[key]}${ADD_HREFS[key].includes('?') ? '&' : '?'}${query}`
 }
 
+export function CalendarHeader({ today, addItems, moreItems }: { today: string | null; addItems: { key: keyof typeof ADD_HREFS; label: string }[]; moreItems: { href: string; label: string }[] }) {
+  return (
+    <div className="mb-6 flex items-center justify-between gap-2">
+      <h1 className="min-w-0 text-[clamp(1.5rem,3.4vw,2.15rem)] font-[760] leading-[1.12] tracking-[-0.045em]">Calendar</h1>
+      <div className="flex shrink-0 items-center">
+        {today && <Link href={today} className="flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-[#9a3412] hover:bg-[#fff2e9]">Today</Link>}
+        <MoreMenu items={moreItems} />
+        <AddMenu items={addItems} tone="light" />
+      </div>
+    </div>
+  )
+}
+
 export function MoreMenu({ items }: { items: { href: string; label: string }[] }) {
   if (!items.length) return null
   return (
     <details className="relative">
-      <summary aria-label="More" className="flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded-xl text-xl font-semibold text-clay-700 hover:bg-clay-50">⋯</summary>
+      <summary aria-label="More" className="flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded-lg text-xl font-semibold text-[#9a3412] hover:bg-[#fff2e9]">⋯</summary>
       <div className="absolute right-0 z-30 mt-2 w-56 max-w-[calc(100vw-2rem)] rounded-xl border bg-white p-1 shadow-lg">
         {items.map((i) => <Link key={i.href} href={i.href} className="flex min-h-11 items-center rounded-lg px-3 text-sm hover:bg-gray-50">{i.label}</Link>)}
       </div>
@@ -77,12 +90,12 @@ export function MoreMenu({ items }: { items: { href: string; label: string }[] }
   )
 }
 
-export function AddMenu({ items, start, small }: { items: { key: keyof typeof ADD_HREFS; label: string }[]; start?: { date: string; time: string }; small?: boolean }) {
+export function AddMenu({ items, start, small, tone }: { items: { key: keyof typeof ADD_HREFS; label: string }[]; start?: { date: string; time: string }; small?: boolean; tone?: 'light' }) {
   if (!items.length) return null
   return (
     <details className="relative">
-      <summary className={cn('flex cursor-pointer list-none items-center justify-center rounded-xl font-semibold', small ? 'h-11 w-11 text-lg text-clay-700 hover:bg-clay-50' : 'h-11 w-11 bg-clay-500 text-xl text-white')} aria-label={start ? `Add on ${start.date}` : 'Add'}>+</summary>
-      <div className={cn('absolute z-30 mt-2 w-56 max-w-[calc(100vw-2rem)] rounded-xl border bg-white p-1 shadow-lg', small ? 'right-0' : 'left-0 sm:left-auto sm:right-0')}>
+      <summary className={cn('flex cursor-pointer list-none items-center justify-center font-semibold', tone === 'light' ? 'rounded-lg' : 'rounded-xl', small ? 'h-11 w-11 text-lg text-clay-700 hover:bg-clay-50' : tone === 'light' ? 'h-11 w-11 bg-[#fff2e9] text-xl text-[#9a3412]' : 'h-11 w-11 bg-clay-500 text-xl text-white')} aria-label={start ? `Add on ${start.date}` : 'Add'}>+</summary>
+      <div className={cn('absolute z-30 mt-2 w-56 max-w-[calc(100vw-2rem)] rounded-xl border bg-white p-1 shadow-lg', small || tone === 'light' ? 'right-0' : 'left-0 sm:left-auto sm:right-0')}>
         {items.map((i) => <Link key={i.key} href={addHref(i.key, start)} className="flex min-h-11 items-center rounded-lg px-3 text-sm hover:bg-gray-50">{i.label}</Link>)}
       </div>
     </details>
