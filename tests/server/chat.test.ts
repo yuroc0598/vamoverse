@@ -456,7 +456,7 @@ describe('review fixes, round 2', () => {
     await db.query(`INSERT INTO users (id, email, display_name) SELECT 'usr_big' || i, 'big' || i || '@example.com', 'Big ' || i FROM generate_series(1, 300) i`)
     await db.query(`INSERT INTO conversation_members (conversation_id, user_id) SELECT $1, 'usr_big' || i FROM generate_series(1, 300) i`, [conv.id])
     const { assignAliases } = await import('@/server/modules/messaging/aliases')
-    await assignAliases(db, conv.id)
+    await assignAliases(conv.id)
     const rows = await db.query<{ alias: string; noun: string }>(`SELECT alias, alias_noun AS noun FROM conversation_members WHERE conversation_id = $1`, [conv.id])
     expect(rows).toHaveLength(300)
     expect(new Set(rows.map((r) => r.noun)).size).toBe(300)
