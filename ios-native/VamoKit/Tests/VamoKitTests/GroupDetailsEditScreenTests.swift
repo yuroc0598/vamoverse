@@ -63,7 +63,7 @@ struct GroupDetailsEditScreenTests {
         #expect(GroupDetailsEditCopy.savedRefreshFailed == "Saved, but couldn’t refresh details." && GroupDetailsEditCopy.saveUnconfirmed == "Couldn’t confirm the save.")
         #expect(screen.contains("GroupDetailsEditCopy.savedRefreshFailed") && screen.contains("GroupDetailsEditCopy.saveUnconfirmed"))
         #expect(screen.contains("case .savedButRefreshFailed(let changed):") && screen.contains("notice = .refreshFailed"))
-        #expect(screen.contains(".disabled(busy || notice == .refreshFailed)") && screen.contains(".accessibilityIdentifier(\"edit.retryRead\")"))
+        #expect(screen.contains(".disabled(busy || notice == .refreshFailed || !live)") && screen.contains(".accessibilityIdentifier(\"edit.retryRead\")"))
         #expect(Self.count(of: "Button(", in: screen) == 2)
     }
 

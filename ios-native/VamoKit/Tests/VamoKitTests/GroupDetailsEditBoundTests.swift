@@ -11,7 +11,8 @@ extension APIClientTests {
         #expect(saved == GroupDetailsSaved(changed: false))
         let request = try #require(StubProtocol.requests.first)
         #expect(request.httpMethod == "POST" && request.url?.path() == "/api/commands/messages.updateGroupDetails")
-        let object = try #require(try JSONSerialization.jsonObject(with: try #require(request.httpBody)) as? [String: Any])
+        let body = try #require(request.httpBody)
+        let object = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
         #expect(Set(object.keys) == ["threadId", "time", "place", "description", "plan"] && object["description"] is NSNull && object["plan"] is NSNull)
         StubProtocol.reset { _ in (200, Data(#"{"data":{"changed":"yes"}}"#.utf8)) }
         do { _ = try await client().runBound(.messagesUpdateGroupDetails, Self.editInput) { true }; Issue.record("expected a decoding failure") } catch {
