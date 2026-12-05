@@ -18,7 +18,7 @@ describe('Native Settings source contract', () => {
   it('gives Help and Terms & privacy an icon, and leaves the legal and Contact us screens as they were', () => {
     expect(me).toContain('HubLabel(title: "Help & support", symbol: "questionmark.circle")')
     expect(me).toContain('HubLabel(title: "Terms & privacy", symbol: "lock")')
-    expect(me).toContain('HubLabel(title: "Who can find me", symbol: "eye")')
+    expect(me).toContain('HubLabel(title: "Who can find me", symbol: "eye", neutralTitle: true)')
     expect(me).toContain('ForEach(MeLayout.legalURLs(base: session.api.baseURL), id: \\.title)')
     expect(me).toContain('ContactUsPlaceholder.title')
     expect(look).toContain('struct HubLabel: View')
@@ -80,5 +80,27 @@ describe('Native Settings source contract', () => {
     expect(account).toContain('NavigationLink(value: AppLink.parse("/settings/family#add")) { HubLabel(title: "Add a child", symbol: "person.badge.plus") }')
     expect(account).toContain('.accessibilityIdentifier("profile.addChild")')
     expect(account).not.toMatch(/AppLink\.family\([^)]*kid:/)
+  })
+
+  it('draws the Who can find me title in the primary colour directly on its text, since a Menu label otherwise takes the accent tint, while the other rows and the icon are unchanged', () => {
+    const row = me.slice(me.indexOf('private struct FindVisibilityRow'))
+    expect(row).toContain('HubLabel(title: "Who can find me", symbol: "eye", neutralTitle: true)')
+    expect(row).not.toContain('HubLabel(title: "Who can find me", symbol: "eye").foregroundStyle(.primary)')
+    expect(row).toContain('Image(systemName: "chevron.up.chevron.down").font(.caption).foregroundStyle(.secondary)')
+    const label = look.slice(look.indexOf('struct HubLabel: View'), look.indexOf('enum HubSymbol'))
+    expect(label).toContain('var neutralTitle = false')
+    expect(label).toContain('if neutralTitle {\n                Text(title).foregroundStyle(Color.primary)\n            } else {\n                Text(title)\n            }')
+    expect(label).toContain('Image(systemName: symbol).foregroundStyle(Color.accentColor).frame(width: 24)')
+    const uses = [...me.matchAll(/HubLabel\(([^)]*)\)/g)].map((m) => m[1]).filter((args) => args.includes('neutralTitle'))
+    expect(uses).toEqual(['title: "Who can find me", symbol: "eye", neutralTitle: true'])
+  })
+
+  it('keeps the Help group, the Sign out then Delete rows and the Account and General order as they were', () => {
+    const body = me.slice(me.indexOf('private struct SettingsContent'), me.indexOf('private struct SettingsLink'))
+    expect(body).toContain('HubLabel(title: "Help & support", symbol: "questionmark.circle")')
+    expect(body).toContain('HubLabel(title: "Terms & privacy", symbol: "lock")')
+    expect(body.indexOf('Section("Help")')).toBeLessThan(body.indexOf('MeRow(row: signOut, centered: true)'))
+    expect(body.indexOf('MeRow(row: signOut, centered: true)')).toBeLessThan(body.indexOf('MeRow(row: delete, centered: true)'))
+    expect(body).toContain('if let startRow { MeRow(row: startRow, hub: true) }')
   })
 })
