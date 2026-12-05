@@ -85,7 +85,7 @@ struct MyPageScreen: View {
             confirmed = nil
             return
         }
-        openingSetup = true
+        openingSetup = key
     }
 
     @MainActor

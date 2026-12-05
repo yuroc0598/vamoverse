@@ -64,9 +64,14 @@ struct MeVisualWiringTests {
         }
     }
 
-    @Test(.enabled(if: MeVisualWiringTests.appSources != nil)) func theStyleTouchesOnlyTheMeAndSettingsListsAndPhotoButtonDefaultsKeepEveryOtherCallerUnchanged() {
+    @Test(.enabled(if: MeVisualWiringTests.appSources != nil)) func theStyleTouchesOnlyMeMyPageAndSettingsAndPhotoButtonDefaultsKeepEveryOtherCallerUnchanged() {
         for (name, text) in Self.allSources() where !["MeLook.swift", "MeScreen.swift"].contains(name) {
-            for token in ["meListStyle", "meNameFont", "meQRLook", "MePortrait", "MeLook"] { #expect(!text.contains(token), "\(name) \(token)") }
+            let forbidden = name == "MyPageScreen.swift" ? ["meQRLook", "MeLook"] : ["meListStyle", "meNameFont", "meQRLook", "MePortrait", "MeLook"]
+            for token in forbidden { #expect(!text.contains(token), "\(name) \(token)") }
+        }
+        let myPage = Self.source("MyPageScreen.swift")
+        for token in [".meListStyle()", ".meNameFont()", "MePortrait("] {
+            #expect(myPage.components(separatedBy: token).count - 1 == 1, "\(token)")
         }
         let me = Self.source("MeScreen.swift")
         #expect(me.components(separatedBy: ".meListStyle()").count - 1 == 2)
