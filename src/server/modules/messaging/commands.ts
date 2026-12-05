@@ -3,6 +3,7 @@ import { command } from '../../commands/define'
 import { fail } from '../../errors'
 import { block, blockUser, unblock, unblockUser } from '../clients/blocks'
 import { groupDetails, groupRecords } from './group-details'
+import { updateGroupDetails } from './group-details-edit'
 import { announce, pinMessage, unpin } from './group-actions'
 import { readAround } from './anchored-read'
 import { eventThread, groupThread, leaveThread, listMembers, listThreads, offeringThread, userBlockTarget, readThread, requireCoachThread, sendMessage, setMode, setMuted, setNotify, setShowName, setUnread, hideThread, startForRegistration, startWithClient, startWithProvider, startWithUser } from './messages'
@@ -117,6 +118,20 @@ export const messagingCommands = {
     mutates: false,
     input: threadInput,
     run: ({ actor, db }, { threadId }) => groupDetails(db, actor, threadId),
+  }),
+
+  'messages.updateGroupDetails': command({
+    summary: 'Coach: save the displayed Time, Place, Description and Plan of one group chat you own (all five fields every time; Description, Plan and the place note clear with null). Time and Place are display text only and never change the schedule, courts, map target, bookings, members, posting or notifications. Only the group’s current owner, and not once the group has ended; refusals write nothing. Returns only { changed }: a Save with the values already shown changes nothing. Refresh with messages.groupDetails afterwards.',
+    access: 'user',
+    mutates: true,
+    input: z.object({
+      threadId: z.string(),
+      time: z.string().trim().min(1).max(120),
+      place: z.object({ name: z.string().trim().min(1).max(120), note: z.string().trim().max(240).nullable().transform((v) => v || null) }).strict(),
+      description: z.string().trim().max(2000).nullable().transform((v) => v || null),
+      plan: z.string().trim().max(2000).nullable().transform((v) => v || null),
+    }).strict(),
+    run: ({ actor }, input) => updateGroupDetails(actor, input),
   }),
 
   'messages.readAround': command({

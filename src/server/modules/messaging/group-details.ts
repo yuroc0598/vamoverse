@@ -44,9 +44,22 @@ export const GROUP_DETAILS_MEMBER_LIMIT = 100
 
 export type DetailsMember = Pick<Member, 'label' | 'photoUrl' | 'me' | 'coach' | 'shownAs' | 'profile'>
 
-interface Facts { time: string | null; place: { name: string; note: string | null } | null; description: string | null }
+export interface Facts { time: string | null; place: { name: string; note: string | null } | null; description: string | null }
 
-async function factsFor(db: Db, kind: 'offering' | 'event' | 'group', conversationId: string): Promise<Facts> {
+export interface OwnDetails { plan: string | null; description: string | null; timeText: string | null; placeName: string | null; placeNote: string | null }
+
+export async function ownDetails(db: Db, conversationId: string, lock = false): Promise<OwnDetails | null> {
+  return maybeOne<OwnDetails>(db,
+    `SELECT plan, description, time_text AS "timeText", place_name AS "placeName", place_note AS "placeNote" FROM chat_group_details WHERE conversation_id = $1${lock ? ' FOR UPDATE' : ''}`, [conversationId])
+}
+
+export const shownTime = (own: OwnDetails | null, facts: Facts): string | null => own?.timeText ?? facts.time
+
+export const shownPlace = (own: OwnDetails | null, facts: Facts): Facts['place'] => (own?.placeName ? { name: own.placeName, note: own.placeNote } : facts.place)
+
+export const shownDescription = (own: OwnDetails | null, facts: Facts): string | null => (own?.description === '' ? null : own?.description ?? facts.description)
+
+export async function factsFor(db: Db, kind: 'offering' | 'event' | 'group', conversationId: string): Promise<Facts> {
   if (kind === 'offering') {
     const row = await maybeOne<{ weekdays: number[] | null; every: number | null; startTime: string | null; timezone: string; firstAt: Date | null; placeName: string | null; placeNote: string | null; description: string | null }>(db,
       `SELECT o.repeat_weekdays AS weekdays, o.repeat_every_weeks AS every, to_char(o.start_time, 'HH24:MI') AS "startTime", o.timezone,
@@ -173,7 +186,7 @@ export async function groupDetails(db: Db, actor: Actor, conversationId: string)
   const kind = convo.kind as 'offering' | 'event' | 'group'
   const ended = Boolean((await maybeOne<{ past: boolean }>(db, `SELECT ${PAST_SQL} AS past FROM conversations c WHERE c.id = $1`, [conversationId]))?.past)
   const facts = await factsFor(db, kind, conversationId)
-  const own = await maybeOne<{ plan: string | null; description: string | null }>(db, `SELECT plan, description FROM chat_group_details WHERE conversation_id = $1`, [conversationId])
+  const own = await ownDetails(db, conversationId)
   const viewerHost = await isHost(db, convo, actor.userId)
   const viewerCoach = actor.userId === convo.providerUserId
   const pins = await pinsPage(db, conversationId, { actor, viewerHost, owner: actor.userId === convo.providerUserId }, null, GROUP_RECORDS_PAGE)
@@ -195,10 +208,10 @@ export async function groupDetails(db: Db, actor: Actor, conversationId: string)
   })
   const response: GroupDetails = {
     threadId: conversationId, kind, title: convo.title, ended,
-    time: facts.time, place: facts.place,
-    description: own?.description ?? facts.description, plan: own?.plan ?? null,
+    time: shownTime(own, facts), place: shownPlace(own, facts),
+    description: shownDescription(own, facts), plan: own?.plan ?? null,
     pins, announcements, members, memberCount: totals.others, membersTruncated: totals.total > GROUP_DETAILS_MEMBER_LIMIT,
-    can: { edit: false, announce: viewerCoach && !ended, pin: viewerCoach && !ended },
+    can: { edit: viewerCoach && !ended, announce: viewerCoach && !ended, pin: viewerCoach && !ended },
     unavailable: ['photos'],
   }
   await requireStillReader(db, conversationId, actor.userId)
