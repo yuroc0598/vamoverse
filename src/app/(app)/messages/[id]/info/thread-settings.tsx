@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 import { call } from '@/lib/client/api'
 import { ask } from '@/lib/client/ask'
 import { CHAT_LABELS as L, CHAT_LIST_COPY, GROUP_NOTIFY_COPY as N, THREAD_INFO_COPY as C } from '@/lib/format'
+import { isGroupMode } from '@/lib/group-mode'
 import { stateLabel, type MuteChoice, type NotifyState } from '@/lib/group-notify'
 import { cn } from '@/lib/utils'
 
@@ -58,7 +59,7 @@ export function ThreadSettings({ threadId, name, group, coach, muted, notify, mu
         {group
           ? <li><Link href={`/messages/${threadId}/info/notifications`} data-log="chatInfo.notifications" className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-2 text-sm font-medium hover:bg-gray-50">{N.title}<span className="flex items-center gap-1 text-muted-foreground">{stateLabel(notify, muteChoice)}<ChevronRight className="h-4 w-4" aria-hidden /></span></Link></li>
           : <li><Switch label={L.mute} icon={<BellOff className="h-5 w-5" aria-hidden />} on={muted} disabled={pending} log="chatInfo.mute" onChange={(v) => run(() => call('messages.mute', { threadId, muted: v }), v ? CHAT_LIST_COPY.muted : CHAT_LIST_COPY.unmuted)} /></li>}
-        {group && coach && mode && <li><Link href={`/messages/${threadId}/info/posting`} data-log="chatInfo.posting" className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-2 text-sm font-medium hover:bg-gray-50">{C.mode}<span className="flex items-center gap-1 text-muted-foreground">{mode === 'announcement' ? C.modeOnlyMe : C.modeEveryone}<ChevronRight className="h-4 w-4" aria-hidden /></span></Link></li>}
+        {group && coach && isGroupMode(mode) && <li><Link href={`/messages/${threadId}/info/posting`} data-log="chatInfo.posting" className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-2 text-sm font-medium hover:bg-gray-50">{C.mode}<span className="flex items-center gap-1 text-muted-foreground">{mode === 'announcement' ? C.modeOnlyMe : C.modeEveryone}<ChevronRight className="h-4 w-4" aria-hidden /></span></Link></li>}
         {group && !coach && <li><Switch label={L.showName} on={showName} disabled={pending} log="chatInfo.showName" onChange={(v) => run(() => call('messages.setShowName', { threadId, show: v }), C.saved)} /></li>}
       </ul>
       {actions.length > 0 && <ul className="divide-y overflow-hidden rounded-2xl border bg-white">{actions}</ul>}

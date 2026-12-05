@@ -705,6 +705,48 @@ struct GroupChatTests {
         load.failed(third, message: "blip")
         #expect(load.outcome == .content && load.visibleOutcomes == 2)
     }
+
+    private func postingCtx(_ user: String? = "usr_1", thread: String = "cnv_1", generation: Int = 1) -> GroupContext {
+        GroupContext(userId: user, threadId: thread, signInGeneration: generation)
+    }
+
+    @Test func thePostingScreenIsAllowedOnlyForTheOpeningViewerThreadAndGenerationWithCapabilityAndNoDenial() {
+        let opened = postingCtx()
+        #expect(PostingGate.allowed(opened: opened, current: postingCtx(), capable: true, denied: false))
+        #expect(!PostingGate.allowed(opened: opened, current: postingCtx("usr_2"), capable: true, denied: false))
+        #expect(!PostingGate.allowed(opened: opened, current: postingCtx(thread: "cnv_2"), capable: true, denied: false))
+        #expect(!PostingGate.allowed(opened: opened, current: postingCtx(generation: 2), capable: true, denied: false))
+        #expect(!PostingGate.allowed(opened: opened, current: postingCtx(nil), capable: true, denied: false))
+        #expect(!PostingGate.allowed(opened: opened, current: postingCtx(), capable: false, denied: false))
+        #expect(!PostingGate.allowed(opened: opened, current: postingCtx(), capable: true, denied: true))
+        #expect(!PostingGate.allowed(opened: postingCtx(nil), current: postingCtx(nil), capable: true, denied: false))
+    }
+
+    @Test func aQueuedTapIsRefusedOnceTheViewerTheCapabilityOrTheDenialStateChanges() {
+        let opened = postingCtx()
+        func may(_ value: String, shown: String? = "chat", current: GroupContext? = nil, capable: Bool = true, denied: Bool = false, busy: Bool = false) -> Bool {
+            PostingGate.mayDispatch(value: value, shown: shown, opened: opened, current: current ?? postingCtx(), capable: capable, denied: denied, busy: busy)
+        }
+        #expect(may("announcement"))
+        #expect(!may("announcement", current: postingCtx("usr_2")))
+        #expect(!may("announcement", current: postingCtx(generation: 2)))
+        #expect(!may("announcement", capable: false))
+        #expect(!may("announcement", denied: true))
+        #expect(!may("announcement", busy: true))
+        #expect(!may("chat"))
+        #expect(!may("everyone"))
+        #expect(!may("announcement", shown: "announcement"))
+    }
+
+    @Test func aLaterAuthoritativeReadReplacesTheOpeningValueAndAnOverrideOnlyHoldsForItsOwnViewer() {
+        let current = postingCtx()
+        #expect(PostingGate.shown(authoritative: "chat", override: nil, overrideContext: nil, current: current) == "chat")
+        #expect(PostingGate.shown(authoritative: "chat", override: "announcement", overrideContext: current, current: current) == "announcement")
+        #expect(PostingGate.shown(authoritative: "announcement", override: nil, overrideContext: nil, current: current) == "announcement")
+        #expect(PostingGate.shown(authoritative: "chat", override: "announcement", overrideContext: postingCtx("usr_2"), current: current) == "chat")
+        #expect(PostingGate.shown(authoritative: "chat", override: "announcement", overrideContext: postingCtx(generation: 2), current: current) == "chat")
+        #expect(PostingGate.shown(authoritative: nil, override: nil, overrideContext: nil, current: current) == nil)
+    }
 }
 
 struct ConversationLoad: Sendable, Equatable {

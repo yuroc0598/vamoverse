@@ -189,6 +189,20 @@ public struct GroupContext: Sendable, Equatable {
     }
 }
 
+public enum PostingGate {
+    public static func allowed(opened: GroupContext, current: GroupContext, capable: Bool, denied: Bool) -> Bool {
+        capable && !denied && opened.accepts(current)
+    }
+
+    public static func shown(authoritative: String?, override: String?, overrideContext: GroupContext?, current: GroupContext) -> String? {
+        overrideContext?.accepts(current) == true ? (override ?? authoritative) : authoritative
+    }
+
+    public static func mayDispatch(value: String, shown: String?, opened: GroupContext, current: GroupContext, capable: Bool, denied: Bool, busy: Bool) -> Bool {
+        allowed(opened: opened, current: current, capable: capable, denied: denied) && !busy && (value == "chat" || value == "announcement") && value != shown
+    }
+}
+
 public struct LatestReadGate: Sendable, Equatable {
     private var issued = 0
 

@@ -1146,6 +1146,8 @@ private struct GroupSettingsScreen: View {
     @State private var mode: String?
     @State private var modeFor: GroupContext?
     @State private var deniedFor: GroupContext?
+    @State private var authoritative: String?
+    @State private var capable = false
     @State private var epoch = 0
 
     private struct ShowIntent: Equatable {
@@ -1197,7 +1199,8 @@ private struct GroupSettingsScreen: View {
         } message: { _ in Text(GroupChatCopy.leaveConfirmMessage) }
         .navigationTitle(GroupChatCopy.settings)
         .navigationBarTitleDisplayMode(.inline)
-        .onChange(of: thread.mode) { _, _ in mode = nil; modeFor = nil }
+        .onChange(of: thread.mode, initial: true) { _, new in authoritative = new; mode = nil; modeFor = nil }
+        .onChange(of: GroupChat.canSetMode(thread), initial: true) { _, able in capable = able }
         .onChange(of: context()) { _, _ in clearIntents(); mode = nil; modeFor = nil }
         .onChange(of: loadedMembership) { _, _ in clearIntents() }
         .task(id: taskID) { await run(taskID) }
@@ -1248,8 +1251,9 @@ private struct GroupSettingsScreen: View {
     }
 
     private var postingRow: some View {
-        NavigationLink {
-            PostingScreen(thread: thread, mode: $mode, modeFor: $modeFor, deniedFor: $deniedFor, working: $working, machine: $machine, context: context) { value, intended in
+        let opened = context()
+        return NavigationLink {
+            PostingScreen(opened: opened, authoritative: $authoritative, capable: $capable, mode: $mode, modeFor: $modeFor, deniedFor: $deniedFor, working: $working, machine: $machine, context: context) { value, intended in
                 await setMode(value, intended: intended)
             }
         } label: {
@@ -1392,7 +1396,9 @@ private struct GroupSettingsScreen: View {
 }
 
 private struct PostingScreen: View {
-    let thread: Conversation.Thread
+    let opened: GroupContext
+    @Binding var authoritative: String?
+    @Binding var capable: Bool
     @Binding var mode: String?
     @Binding var modeFor: GroupContext?
     @Binding var deniedFor: GroupContext?
@@ -1403,16 +1409,16 @@ private struct PostingScreen: View {
     @Environment(\.dismiss) private var dismiss
 
     private var denied: Bool { deniedFor?.accepts(context()) == true }
-    private var shown: String? { modeFor?.accepts(context()) == true ? (mode ?? thread.mode) : thread.mode }
+    private var shown: String? { PostingGate.shown(authoritative: authoritative, override: mode, overrideContext: modeFor, current: context()) }
     private var busy: Bool { working || machine.activeID != nil }
-    private var allowed: Bool { GroupChat.canSetMode(thread) && !denied }
+    private var allowed: Bool { PostingGate.allowed(opened: opened, current: context(), capable: capable, denied: denied) }
 
     var body: some View {
         List {
             if allowed {
                 Section {
                     ForEach([("chat", GroupChatCopy.everyone), ("announcement", GroupChatCopy.onlyMe)], id: \.0) { value, title in
-                        Button { let tapped = context(); Task { await choose(value, tapped) } } label: {
+                        Button { tap(value) } label: {
                             HStack {
                                 Text(title).foregroundStyle(.primary)
                                 Spacer()
@@ -1431,6 +1437,18 @@ private struct PostingScreen: View {
         .navigationTitle(GroupChatCopy.whoCanSend)
         .navigationBarTitleDisplayMode(.inline)
         .onChange(of: allowed) { _, stillAllowed in if !stillAllowed { dismiss() } }
+    }
+
+    private func mayDispatch(_ value: String) -> Bool {
+        PostingGate.mayDispatch(value: value, shown: shown, opened: opened, current: context(), capable: capable, denied: denied, busy: busy)
+    }
+
+    private func tap(_ value: String) {
+        guard mayDispatch(value) else { return }
+        Task { @MainActor in
+            guard mayDispatch(value) else { return }
+            await choose(value, opened)
+        }
     }
 }
 
