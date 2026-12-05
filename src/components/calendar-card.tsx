@@ -95,7 +95,7 @@ export function AddMenu({ items, start, small, tone }: { items: { key: keyof typ
   return (
     <details className="relative">
       <summary className={cn('flex cursor-pointer list-none items-center justify-center font-semibold', tone === 'light' ? 'rounded-lg' : 'rounded-xl', small ? 'h-11 w-11 text-lg text-clay-700 hover:bg-clay-50' : tone === 'light' ? 'h-11 w-11 bg-[#fff2e9] text-xl text-[#9a3412]' : 'h-11 w-11 bg-clay-500 text-xl text-white')} aria-label={start ? `Add on ${start.date}` : 'Add'}>+</summary>
-      <div className={cn('absolute z-30 mt-2 w-56 max-w-[calc(100vw-2rem)] rounded-xl border bg-white p-1 shadow-lg', small ? 'right-0' : 'left-0 sm:left-auto sm:right-0')}>
+      <div className={cn('absolute z-30 mt-2 w-56 max-w-[calc(100vw-2rem)] rounded-xl border bg-white p-1 shadow-lg', small || tone === 'light' ? 'right-0' : 'left-0 sm:left-auto sm:right-0')}>
         {items.map((i) => <Link key={i.key} href={addHref(i.key, start)} className="flex min-h-11 items-center rounded-lg px-3 text-sm hover:bg-gray-50">{i.label}</Link>)}
       </div>
     </details>

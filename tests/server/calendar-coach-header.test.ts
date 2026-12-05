@@ -26,7 +26,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('next/server', async (load) => ({ ...(await load<typeof import('next/server')>()), after: () => undefined }))
 
 const { default: CalendarPage } = await import('@/app/(app)/calendar/page')
-const { CalendarHeader } = await import('@/components/calendar-card')
+const { AddMenu, CalendarHeader } = await import('@/components/calendar-card')
 const { CalendarContent } = await import('@/components/calendar-list/calendar-content')
 const { PageHeader } = await import('@/components/page')
 
@@ -126,6 +126,25 @@ describe('the single-row header', () => {
     expect(m).toContain('href="/me/public-page#courts"')
     expect(m.match(/<a [^>]*href="\/me\/[^"]*"/g)).toHaveLength(1)
     for (const word of ['Tools', 'Time between']) expect(m).not.toContain(word)
+  })
+
+  it('the header + and ⋯ panels are anchored to the right edge at every width, so neither can run off a phone screen', () => {
+    const m = html('/calendar?view=day&date=2026-12-05')
+    const panels = [...m.matchAll(/<div class="absolute ([^"]*)">/g)].map((x) => x[1].split(' '))
+    expect(panels).toHaveLength(2)
+    for (const tokens of panels) {
+      expect(tokens).toContain('right-0')
+      expect(tokens.some((t) => t === 'left-0' || t.endsWith(':left-0') || t.endsWith(':right-0') || t === 'sm:left-auto')).toBe(false)
+      expect(tokens).toContain('max-w-[calc(100vw-2rem)]')
+    }
+  })
+
+  it('the other Add variants keep their own anchors', () => {
+    const plain = renderToStaticMarkup(AddMenu({ items: [{ key: 'lesson', label: 'Lesson' }] }) as ReactElement)
+    expect(plain).toContain('left-0 sm:left-auto sm:right-0')
+    const small = renderToStaticMarkup(AddMenu({ items: [{ key: 'lesson', label: 'Lesson' }], start: { date: '2026-12-05', time: '09:00' }, small: true }) as ReactElement)
+    expect(small).toMatch(/<div class="absolute [^"]*\bright-0\b/)
+    expect(small).not.toContain('left-0')
   })
 
   it('has no Today at all when there is nowhere to go back to', () => {
