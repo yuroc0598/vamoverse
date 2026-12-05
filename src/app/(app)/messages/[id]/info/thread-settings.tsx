@@ -11,6 +11,11 @@ import { isGroupMode } from '@/lib/group-mode'
 import { stateLabel, type MuteChoice, type NotifyState } from '@/lib/group-notify'
 import { cn } from '@/lib/utils'
 
+const summaryRow = 'max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-x-3 max-md:text-[15px] max-md:font-semibold'
+const summaryLabel = 'max-md:col-start-1 max-md:row-start-1'
+const summaryValue = 'max-md:col-start-1 max-md:row-start-2 max-md:text-[13px] max-md:font-normal'
+const summaryChevron = 'max-md:col-start-2 max-md:row-span-2 max-md:row-start-1 max-md:self-center'
+
 function Switch({ label, on, onChange, disabled, log, icon }: { label: string; on: boolean; onChange: (v: boolean) => void; disabled?: boolean; log: string; icon?: React.ReactNode }) {
   return (
     <button type="button" role="switch" aria-checked={on} disabled={disabled} onClick={() => onChange(!on)} data-log={log}
@@ -28,6 +33,7 @@ export function ThreadSettings({ threadId, name, group, coach, muted, notify, mu
   canLeave: boolean; leaveReason: string | null; canBlock: boolean; iBlocked: boolean
 }) {
   const router = useRouter()
+  const owner = group && coach
   const [pending, setPending] = useState(false)
   const run = async (job: () => Promise<unknown>, done: string | null, after?: () => void) => {
     setPending(true)
@@ -55,11 +61,13 @@ export function ThreadSettings({ threadId, name, group, coach, muted, notify, mu
     onClick={async () => { if (await ask(C.reportConfirm.replace('{name}', name), L.report)) await run(() => call('messages.report', { threadId }), CHAT_LIST_COPY.reported) }}><Flag className="h-5 w-5" aria-hidden />{L.report}</button></li>)
   return (
     <div className="space-y-5">
-      <ul className="divide-y overflow-hidden rounded-2xl border bg-white">
+      <ul className={cn('divide-y overflow-hidden rounded-2xl border bg-white', owner && 'max-md:rounded-xl max-md:border-[#e5e7eb]')}>
         {group
-          ? <li><Link href={`/messages/${threadId}/info/notifications`} data-log="chatInfo.notifications" className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-2 text-sm font-medium hover:bg-gray-50">{N.title}<span className="flex items-center gap-1 text-muted-foreground">{stateLabel(notify, muteChoice)}<ChevronRight className="h-4 w-4" aria-hidden /></span></Link></li>
+          ? <li><Link href={`/messages/${threadId}/info/notifications`} data-log="chatInfo.notifications" className={cn('flex min-h-12 w-full items-center justify-between gap-3 px-4 py-2 text-sm font-medium hover:bg-gray-50', owner && summaryRow)}>{owner
+            ? <><span className={summaryLabel}>{N.title}</span><span className="flex items-center gap-1 text-muted-foreground max-md:contents"><span className={summaryValue}>{stateLabel(notify, muteChoice)}</span><ChevronRight className={cn('h-4 w-4', summaryChevron)} aria-hidden /></span></>
+            : <>{N.title}<span className="flex items-center gap-1 text-muted-foreground">{stateLabel(notify, muteChoice)}<ChevronRight className="h-4 w-4" aria-hidden /></span></>}</Link></li>
           : <li><Switch label={L.mute} icon={<BellOff className="h-5 w-5" aria-hidden />} on={muted} disabled={pending} log="chatInfo.mute" onChange={(v) => run(() => call('messages.mute', { threadId, muted: v }), v ? CHAT_LIST_COPY.muted : CHAT_LIST_COPY.unmuted)} /></li>}
-        {group && coach && isGroupMode(mode) && <li><Link href={`/messages/${threadId}/info/posting`} prefetch={false} data-log="chatInfo.posting" className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-2 text-sm font-medium hover:bg-gray-50">{C.mode}<span className="flex items-center gap-1 text-muted-foreground">{mode === 'announcement' ? C.modeOnlyMe : C.modeEveryone}<ChevronRight className="h-4 w-4" aria-hidden /></span></Link></li>}
+        {group && coach && isGroupMode(mode) && <li><Link href={`/messages/${threadId}/info/posting`} prefetch={false} data-log="chatInfo.posting" className={cn('flex min-h-12 w-full items-center justify-between gap-3 px-4 py-2 text-sm font-medium hover:bg-gray-50', summaryRow)}><span className={summaryLabel}>{C.mode}</span><span className="flex items-center gap-1 text-muted-foreground max-md:contents"><span className={summaryValue}>{mode === 'announcement' ? C.modeOnlyMe : C.modeEveryone}</span><ChevronRight className={cn('h-4 w-4', summaryChevron)} aria-hidden /></span></Link></li>}
         {group && !coach && <li><Switch label={L.showName} on={showName} disabled={pending} log="chatInfo.showName" onChange={(v) => run(() => call('messages.setShowName', { threadId, show: v }), C.saved)} /></li>}
       </ul>
       {actions.length > 0 && <ul className="divide-y overflow-hidden rounded-2xl border bg-white">{actions}</ul>}
