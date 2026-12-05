@@ -9,6 +9,23 @@ private func startCoachingKey(_ session: SessionStore, visit: Int) -> StartCoach
                                  adultConfirmed: account.adultConfirmed, isProvider: account.isProvider, visit: visit, dataVersion: session.dataVersion)
 }
 
+private struct MyPageEditLabel: View {
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let accent: Color = scheme == .light ? CalendarPalette.accent : Color.accentColor
+        let shape = RoundedRectangle(cornerRadius: AppActionStyle.cornerRadius, style: .continuous)
+        Text("Edit")
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(accent)
+            .padding(.horizontal, 14)
+            .frame(maxWidth: .infinity, minHeight: AppActionStyle.minimumSize)
+            .background(scheme == .light ? Color.white : Color.clear, in: shape)
+            .overlay { shape.strokeBorder(accent, lineWidth: 1) }
+            .contentShape(shape)
+    }
+}
+
 struct MyPageScreen: View {
     let store: MeSnapshotStore
     @Environment(SessionStore.self) private var session
@@ -66,8 +83,8 @@ struct MyPageScreen: View {
                 .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(CalendarPalette.line, lineWidth: 1))
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("mypage.header")
-                NavigationLink(value: AppLink.account) { Text("Edit").frame(maxWidth: .infinity) }
-                    .buttonStyle(AppActionStyle(role: .secondary))
+                NavigationLink(value: AppLink.account) { MyPageEditLabel() }
+                    .buttonStyle(.plain)
                     .accessibilityIdentifier("mypage.edit")
                 if let key = current, fresh?.key == key, fresh?.startCoaching == true {
                     Button { openSetup(key) } label: { Text("Start coaching").frame(maxWidth: .infinity) }

@@ -2348,4 +2348,56 @@ final class Journeys: XCTestCase {
         XCTAssertTrue(row.label.contains("You’re booked"), "row: \(row.label)")
         XCTAssertFalse(row.label.contains("Full"), "row: \(row.label)")
     }
+
+    @MainActor
+    private func openOwnMyPage(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        openMe(app, file: file, line: line)
+        let top = app.buttons["me.name"]
+        if !top.isHittable { app.swipeDown(); app.swipeDown() }
+        top.tap()
+        let edit = app.buttons["mypage.edit"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 15), "the header opens My page", file: file, line: line)
+        XCTAssertTrue(app.navigationBars["My page"].exists, "the My page title", file: file, line: line)
+        return edit
+    }
+
+    @MainActor
+    private func assertEditControl(_ edit: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let screen = app.windows.firstMatch.frame
+        XCTAssertTrue(edit.isEnabled, "Edit is enabled", file: file, line: line)
+        XCTAssertTrue(edit.isHittable, "Edit is hittable on the loaded My page", file: file, line: line)
+        XCTAssertGreaterThanOrEqual(edit.frame.height, 44, "Edit is at least 44 pt tall: \(edit.frame)", file: file, line: line)
+        XCTAssertGreaterThanOrEqual(edit.frame.width, screen.width - 40, "Edit spans the card column: \(edit.frame) in \(screen)", file: file, line: line)
+    }
+
+    @MainActor
+    private func assertProfileOpensThenBackReturns(_ app: XCUIApplication, edit: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(app.navigationBars["Profile"].waitForExistence(timeout: 15), "Edit opens the existing Profile page", file: file, line: line)
+        XCTAssertTrue(app.buttons["profile.name"].waitForExistence(timeout: 15), "the settled Profile shows the name row", file: file, line: line)
+        let back = app.navigationBars.buttons.element(boundBy: 0)
+        XCTAssertTrue(back.waitForExistence(timeout: 10) && back.isHittable, "the dedicated Back button on Profile", file: file, line: line)
+        back.tap()
+        XCTAssertTrue(edit.waitForExistence(timeout: 15), "Back returns to My page", file: file, line: line)
+        XCTAssertTrue(app.navigationBars["My page"].exists, "the same My page title", file: file, line: line)
+        XCTAssertTrue(app.descendants(matching: .any)["mypage.header"].label.contains("Maya Chen"), "the same player's header", file: file, line: line)
+    }
+
+    @MainActor
+    func test81_MyPageEditOpensProfileAndBackReturns() {
+        let app = launch(as: "maya@demo.vamoverse.app")
+        let edit = openOwnMyPage(app)
+        assertEditControl(edit, in: app)
+        edit.tap()
+        assertProfileOpensThenBackReturns(app, edit: edit)
+    }
+
+    @MainActor
+    func test81a_MyPageEditOpensProfileFromACoordinateTapAtItsLiveCenter() {
+        let app = launch(as: "maya@demo.vamoverse.app")
+        let edit = openOwnMyPage(app)
+        assertEditControl(edit, in: app)
+        let center = CGVector(dx: edit.frame.midX, dy: edit.frame.midY)
+        app.coordinate(withNormalizedOffset: .zero).withOffset(center).tap()
+        assertProfileOpensThenBackReturns(app, edit: edit)
+    }
 }
