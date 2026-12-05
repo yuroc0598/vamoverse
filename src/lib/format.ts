@@ -681,7 +681,7 @@ export const CHAT_LABELS = {
   view: 'View',
   announcement: 'Announcement',
   chat: 'Group chat',
-  showName: 'Show my name and photo',
+  showName: 'Show my name and photo in this group',
   read: 'Read',
   unread: 'Unread',
   delete: 'Delete',

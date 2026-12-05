@@ -126,6 +126,8 @@ describe('Settings (group): Notifications, Show name, Who can post, Leave', () =
     expect(html).toContain('>Settings<')
     expect(html).toContain(`href="/messages/${w.threadId}/info/notifications"`)
     expect(html).toContain('data-log="chatInfo.showName"')
+    expect(html).toMatch(/role="switch"[^>]*data-log="chatInfo\.showName"[^>]*>(<span[^>]*>)?Show my name and photo in this group</)
+    expect(html).not.toContain('>Show my name and photo<')
     expect(html).not.toContain('chatInfo.mode')
     expect(html).not.toContain('chatInfo.mute"')
     expect(html).not.toContain('chatInfo.block')
