@@ -135,7 +135,15 @@ export async function syncMemberRows(db: Db, conversationId: string, kind: Threa
   await db.query(
     `UPDATE conversation_members SET left_at = now(), left_by_sync = true WHERE conversation_id = $1 AND left_at IS NULL
        AND user_id NOT IN (SELECT u FROM (${q}) q WHERE u IS NOT NULL AND ${NOT_BLOCKED})`, [conversationId])
-  await db.query(`INSERT INTO conversation_members (conversation_id, user_id) SELECT DISTINCT $1, u FROM (${q}) q WHERE u IS NOT NULL AND ${NOT_BLOCKED} ON CONFLICT DO NOTHING`, [conversationId])
+  const childSql = qualifyingSql(kind, true)
+  const decided = `COALESCE((SELECT d.show_name FROM chat_first_join d JOIN users du ON du.id = d.user_id JOIN conversations dc ON dc.id = $1
+      WHERE d.user_id = fm.u AND d.kind = dc.kind AND d.source_id = COALESCE(dc.offering_id, dc.event_id, dc.group_id)
+        AND du.adult_confirmed_at IS NOT NULL AND du.onboarded_at IS NOT NULL AND du.deleted_at IS NULL AND fm.first_since > '-infinity'::timestamptz
+        ${childSql ? `AND NOT EXISTS (SELECT 1 FROM (${childSql}) cq WHERE cq.u = fm.u)` : ''}), false)`
+  await db.query(
+    `INSERT INTO conversation_members (conversation_id, user_id, show_name)
+     SELECT $1, fm.u, ${decided} FROM (SELECT q.u, min(q.since) AS first_since FROM (${q}) q WHERE q.u IS NOT NULL AND ${NOT_BLOCKED} GROUP BY q.u) fm
+     ON CONFLICT DO NOTHING`, [conversationId])
   await db.query(
     `UPDATE conversation_members m SET left_at = NULL, left_by_sync = false FROM (SELECT u, max(since) AS since FROM (${q}) q WHERE ${NOT_BLOCKED} GROUP BY u) q
      WHERE m.conversation_id = $1 AND m.user_id = q.u AND m.left_at IS NOT NULL AND (m.left_by_sync OR q.since > m.left_at)`, [conversationId])

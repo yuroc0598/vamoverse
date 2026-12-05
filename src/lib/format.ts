@@ -804,6 +804,7 @@ export const SETTINGS_PAGE_COPY = {
   general: 'General',
   terms: 'Terms',
   privacy: 'Privacy',
+  newGroupName: 'Show my name and photo in new groups',
   termsPrivacy: 'Terms & privacy',
   helpHeading: 'Help',
   help: 'Help & support',

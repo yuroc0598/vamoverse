@@ -3,8 +3,11 @@ import { ME_COPY, ME_TABS_COPY, SETTINGS_PAGE_COPY as C } from '@/lib/format'
 import { settingsLayout, settingsOptional, type SettingsItem } from '@/lib/settings-layout'
 import { BandHeading, HubBlock, HubItem, HubRow, SubHeader } from '@/components/hub-rows'
 import { requireOnboarded } from '@/server/auth/guards'
+import { chatBoundaryOf } from '@/server/auth/chat-boundary'
+import { resolveAuth } from '@/server/auth/session'
 import { runAs } from '@/server/commands/run'
 import { FindMeRow } from '../me/find-me-row'
+import { NewGroupNameRow } from './new-group-name-row'
 import { SignOutButton } from '../me/sign-out-button'
 
 const ICONS: Record<string, LucideIcon> = {
@@ -15,14 +18,17 @@ const ICONS: Record<string, LucideIcon> = {
 export default async function SettingsPage() {
   const actor = await requireOnboarded()
   const run = runAs(actor)
-  const optional = await settingsOptional({ me: () => run('me.get', {}), account: () => run('account.get', {}) })
+  const [read, auth] = await Promise.all([settingsOptional({ me: () => run('me.get', {}), account: () => run('account.get', {}) }), resolveAuth()])
+  const boundary = auth?.kind === 'web' && auth.via === 'cookie' ? chatBoundaryOf(auth.authSessionKey) : null
+  const optional = { ...read, showNameInNewGroups: boundary ? read.showNameInNewGroups : null }
   const layout = settingsLayout(optional, {
-    account: C.account, profile: C.profile, password: C.password, general: C.general, termsPrivacy: C.termsPrivacy, helpHeading: C.helpHeading, help: C.help,
+    account: C.account, profile: C.profile, password: C.password, privacy: C.privacy, general: C.general, termsPrivacy: C.termsPrivacy, helpHeading: C.helpHeading, help: C.help,
     notifications: ME_COPY.notifications, calendarSync: ME_COPY.calendarSync, addChild: ME_COPY.addChild, startCoaching: ME_COPY.startCoaching,
     signOut: ME_COPY.signOut, deleteAccount: ME_COPY.deleteAccount,
   })
   const render = (item: SettingsItem) => {
     if (item.kind === 'findMe') return <FindMeRow value={item.value} />
+    if (item.kind === 'newGroupName') return boundary ? <NewGroupNameRow key={`${actor.userId}:${boundary}`} value={item.value} viewer={actor.userId} chatBoundary={boundary} /> : null
     if (item.kind === 'signOut') return <SignOutButton label={item.title} />
     return <HubRow href={item.href} icon={ICONS[item.key]} title={item.title} danger={item.danger} chevron={!item.danger} />
   }
