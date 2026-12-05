@@ -101,7 +101,11 @@ struct LessonsScreen: View {
                 if item.isEvent {
                     Text("\(item.kindLabel) · \(item.summary)").font(.subheadline).foregroundStyle(.secondary)
                 } else if let lines = item.factLines {
-                    ForEach(lines, id: \.self) { line in Text(line).font(.subheadline).foregroundStyle(.secondary) }
+                    ForEach(lines, id: \.self) { line in
+                        Text(LessonDetailLines.bindSeparators(line)).font(.subheadline).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityLabel(line)
+                    }
                 } else {
                     Text(item.summary).font(.subheadline).foregroundStyle(.secondary)
                     if let series = item.seriesText { Text(series).font(.caption).foregroundStyle(.secondary) }

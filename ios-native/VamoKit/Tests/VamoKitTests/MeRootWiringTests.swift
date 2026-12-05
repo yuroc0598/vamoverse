@@ -85,11 +85,29 @@ struct LessonsDefinitionRowTests {
         #expect(all.current[1].shownTitle == "Clinic" && all.current[1].shownCancel == "c")
     }
 
+    @Test func onlyTheSeparatorIsBoundToThePrecedingFactAndEveryOtherSpaceStaysOrdinary() {
+        let line = "Group lesson · weekly · up to 8 players · Sat 6:30–8 PM · $40 per player"
+        let bound = LessonDetailLines.bindSeparators(line)
+        #expect(bound == "Group lesson\u{00A0}· weekly\u{00A0}· up to 8 players\u{00A0}· Sat 6:30–8 PM\u{00A0}· $40 per player")
+        #expect(bound.replacingOccurrences(of: "\u{00A0}", with: " ") == line)
+        #expect(!bound.contains("\u{2060}") && bound.components(separatedBy: "\u{00A0}").count - 1 == 4, "one no-break space per separator, none inside a fact")
+        #expect(LessonDetailLines.bindSeparators("60 min · $90") == "60 min\u{00A0}· $90" && LessonDetailLines.bindSeparators("Free to cancel") == "Free to cancel" && LessonDetailLines.bindSeparators("").isEmpty)
+    }
+
+    @Test(.enabled(if: LessonsDefinitionRowTests.appSources != nil)) func wrappedFactsStayUnclampedFullTextAndKeepTheRowHitArea() throws {
+        let root = try #require(Self.appSources)
+        let lessons = try String(contentsOf: root.appendingPathComponent("LessonsScreen.swift"), encoding: .utf8)
+        for token in ["Text(LessonDetailLines.bindSeparators(line)).font(.subheadline).foregroundStyle(.secondary)", ".fixedSize(horizontal: false, vertical: true)", ".accessibilityLabel(line)", "rowLabel(item).contentShape(Rectangle())"] {
+            #expect(lessons.contains(token), "\(token)")
+        }
+        #expect(!lessons.contains(".lineLimit("), "no clamp: larger accessibility text may grow past two lines")
+    }
+
     @Test(.enabled(if: LessonsDefinitionRowTests.appSources != nil)) func theHeaderIsOneLineBackAndOfferingsListTheirFactsNotTheirDates() throws {
         let root = try #require(Self.appSources)
         let lessons = try String(contentsOf: root.appendingPathComponent("LessonsScreen.swift"), encoding: .utf8)
         for token in [".navigationBarBackButtonHidden(true)", "Button { dismiss() } label: {", "Image(systemName: \"chevron.left\")", "Text(title).font(.headline)", ".accessibilityLabel(\"Back\")",
-                      ".accessibilityIdentifier(\"lessons.back\")", "ForEach(lines, id: \\.self) { line in Text(line)", "} else if let lines = item.factLines {", "Text(item.shownTitle).fontWeight(.bold)", "Text(item.shownCancel)"] {
+                      ".accessibilityIdentifier(\"lessons.back\")", "ForEach(lines, id: \\.self) { line in", "Text(LessonDetailLines.bindSeparators(line))", "} else if let lines = item.factLines {", "Text(item.shownTitle).fontWeight(.bold)", "Text(item.shownCancel)"] {
             #expect(lessons.contains(token), "\(token)")
         }
     }

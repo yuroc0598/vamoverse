@@ -24,6 +24,7 @@ vi.mock('next/navigation', () => ({
 }))
 
 const { default: MePage } = await import('@/app/(app)/me/page')
+const plain = (markup: string) => markup.replace(/<\/span> <span class="inline-block max-w-full">/g, ' ').replace(/<span class="inline-block max-w-full">/g, '').replace(/\u00a0/g, ' ')
 
 beforeEach(resetDb)
 
@@ -111,7 +112,7 @@ describe('Me: r4 light profile band and flat groups', () => {
       const s = await createSession(db, userId, 'web')
       request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
       const element = (await Page()) as ReactElement<Record<string, unknown>>
-      return renderToStaticMarkup(await (element.type as (props: unknown) => Promise<ReactElement>)(element.props))
+      return plain(renderToStaticMarkup(await (element.type as (props: unknown) => Promise<ReactElement>)(element.props)))
     }
     for (const [userId, Page, title] of [[coach.userId, LessonsPage, 'Lessons'], [hitter.userId, HittingPage, 'Paid hitting']] as const) {
       const m = await render(userId, Page as () => Promise<ReactElement>)
@@ -132,7 +133,7 @@ describe('Me: r4 light profile band and flat groups', () => {
     const s = await createSession(db, hitter.userId, 'web')
     request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
     const element = (await HittingPage()) as ReactElement<Record<string, unknown>>
-    const m = renderToStaticMarkup(await (element.type as (props: unknown) => Promise<ReactElement>)(element.props))
+    const m = plain(renderToStaticMarkup(await (element.type as (props: unknown) => Promise<ReactElement>)(element.props)))
     expect(m).toContain('>Paid hitting</span>')
     expect(m).toContain('>60 min · $60<')
     expect(m).not.toContain('1 player')
@@ -147,7 +148,7 @@ describe('Me: r4 light profile band and flat groups', () => {
     const s = await createSession(db, hitter.userId, 'web')
     request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
     const element = (await HittingPage()) as ReactElement<Record<string, unknown>>
-    const m = renderToStaticMarkup(await (element.type as (props: unknown) => Promise<ReactElement>)(element.props))
+    const m = plain(renderToStaticMarkup(await (element.type as (props: unknown) => Promise<ReactElement>)(element.props)))
     expect(m).toContain('>60 min · $60 · Sun/Sat 7–9 AM<')
     expect(m).toContain('>60 min · $60<')
     expect(m.split('>60 min · $60').length - 1).toBe(2)
@@ -162,7 +163,7 @@ describe('Me: r4 light profile band and flat groups', () => {
     const s = await createSession(db, coach.userId, 'web')
     request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
     const element = (await LessonsPage()) as ReactElement<Record<string, unknown>>
-    const m = renderToStaticMarkup(await (element.type as (props: unknown) => Promise<ReactElement>)(element.props))
+    const m = plain(renderToStaticMarkup(await (element.type as (props: unknown) => Promise<ReactElement>)(element.props)))
     expect(m).toContain('>60 min · $90<')
     expect(m).not.toMatch(/Tue|Thu/)
   })
@@ -178,7 +179,8 @@ describe('Me: r4 light profile band and flat groups', () => {
     const s = await createSession(db, coach.userId, 'web')
     request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
     const element = (await LessonsPage()) as ReactElement<Record<string, unknown>>
-    const m = renderToStaticMarkup(await (element.type as (props: unknown) => Promise<ReactElement>)(element.props))
+    const raw = renderToStaticMarkup(await (element.type as (props: unknown) => Promise<ReactElement>)(element.props))
+    const m = plain(raw)
     for (const title of ['3.5 Doubles Clinic', 'Private', 'Junior Development']) expect(m.split(`>${title}<`).length - 1, title).toBe(1)
     expect(m).not.toContain('>Private lesson<')
     expect(m).toContain('>Leo’s private lesson<')
@@ -191,6 +193,12 @@ describe('Me: r4 light profile band and flat groups', () => {
     expect(m).toMatch(/>Free to cancel[^<.]*</)
     expect(m).not.toMatch(/(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}/)
     expect(m).toMatch(/<span class="block text-sm font-bold">Private<\/span>/)
+    expect(m).toMatch(/<span class="block break-words text-xs leading-snug text-muted-foreground">Group lesson · weekly · up to 8 players · Tue 6–7:30 PM · \$40 per player<\/span>/)
+    expect(raw).toContain('<span class="inline-block max-w-full">Tue 6–7:30 PM\u00a0·</span> <span class="inline-block max-w-full">$40 per player</span>')
+    expect(raw).not.toMatch(/<span class="inline-block max-w-full">·/)
+    expect(m).toMatch(/<span class="block break-words text-xs leading-snug text-muted-foreground">Free to cancel until 24 hours before<\/span>/)
+    expect(m).not.toMatch(/truncate[^>]*>Free to cancel/)
+    expect(m).not.toMatch(/truncate[^>]*>(Group lesson|60 min)/)
     expect(m).toContain('aria-label="Back"')
     expect(m).toMatch(/<h1 class="[^"]*text-\[17px\][^"]*">Lessons<\/h1>/)
     expect(m).not.toContain('>Me<')
