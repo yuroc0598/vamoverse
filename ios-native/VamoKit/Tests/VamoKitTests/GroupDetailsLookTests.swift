@@ -43,7 +43,7 @@ struct GroupDetailsLookTests {
         let details = Self.source("GroupDetailsScreen.swift")
         for line in ["if let time = details.time { fact(GroupDetailsCopy.time, time) }",
                      "if let place = details.place { fact(GroupDetailsCopy.place, place.note.map { \"\\(place.name) · \\($0)\" } ?? place.name) }",
-                     "if let plan = details.plan { fact(GroupDetailsCopy.plan, plan) }",
+                     "fact(GroupDetailsCopy.plan, GroupPlanText.shown(details.plan))",
                      "fact(GroupDetailsCopy.description, details.description ?? GroupDetailsCopy.noDescription)"] {
             #expect(details.contains(line), "\(line)")
         }

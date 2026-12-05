@@ -151,7 +151,7 @@ struct AnnouncePinWiringTests {
         #expect(faceHelpers.contains("FaceAvatar(face: author.face, size: size)") && faceHelpers.contains("case .generated(let name): Avatar(name: name, photoUrl: nil, size: size)") && faceHelpers.contains("case .photo(let name, let url): Avatar(name: name, photoUrl: url, size: size)"))
         #expect(Self.count(of: "Avatar(name:", in: faceHelpers) == 2 && Self.count(of: "case .", in: faceHelpers) == 3 && Self.count(of: "photoUrl: nil", in: faceHelpers) == 1 && !faceHelpers.contains("where "))
         let outsideHelpers = details.replacingOccurrences(of: faceHelpers, with: "").replacingOccurrences(of: "FaceAvatar(", with: "").replacingOccurrences(of: "RecordAvatar(", with: "")
-        #expect(!outsideHelpers.contains("Avatar(") && Self.count(of: "RecordAvatar(author:", in: details) == 2 && Self.count(of: "FaceAvatar(", in: details) == 2)
+        #expect(!outsideHelpers.contains("Avatar(") && Self.count(of: "RecordAvatar(author:", in: details) == 3 && Self.count(of: "FaceAvatar(", in: details) == 2)
         #expect(!details.contains("AppLink") && !details.contains("profileTap") && !details.contains("ChatProfileTap.destination") && !details.contains(".profile") && !details.contains("session.api.run(.players") && Self.count(of: "userId", in: details) == 2 && Self.count(of: "guard started.userId != nil else { return }", in: details) == 2)
         #expect(details.contains("Text(record.author.label)") && Self.count(of: "record.author.label", in: details) == 1)
         #expect(details.contains("fact(GroupDetailsCopy.description, details.description ?? GroupDetailsCopy.noDescription)"))
