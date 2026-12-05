@@ -33,7 +33,9 @@ public enum DirectSettingsLayout {
     }
 
     public static func positions(hasMute: Bool, actions: [DirectAction]) -> Positions {
-        let total = (hasMute ? 1 : 0) + actions.count
+        var unique: [DirectAction] = []
+        for action in actions where !unique.contains(action) { unique.append(action) }
+        let total = (hasMute ? 1 : 0) + unique.count
         var index = 0
         func next() -> DirectSettingsPosition {
             defer { index += 1 }
@@ -41,7 +43,7 @@ public enum DirectSettingsLayout {
         }
         let mute = hasMute ? next() : nil
         var placed: [DirectAction: DirectSettingsPosition] = [:]
-        for action in actions where placed[action] == nil { placed[action] = next() }
+        for action in unique { placed[action] = next() }
         return Positions(mute: mute, actions: placed)
     }
 }

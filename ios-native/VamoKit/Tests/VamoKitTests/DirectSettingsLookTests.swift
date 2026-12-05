@@ -32,6 +32,12 @@ struct DirectSettingsLookTests {
         #expect(none.mute == nil && none.actions.isEmpty)
         let doubled = DirectSettingsLayout.positions(hasMute: true, actions: [.report, .report])
         #expect(doubled.actions.count == 1, "a repeated action never adds a row")
+        #expect(doubled.mute == DirectSettingsPosition(isFirst: true, isLast: false))
+        #expect(doubled.actions[.report] == DirectSettingsPosition(isFirst: false, isLast: true), "the unique final row is the last row even when the input repeats an action")
+        let doubledMiddle = DirectSettingsLayout.positions(hasMute: true, actions: [.block, .block, .report, .report])
+        #expect(doubledMiddle.actions[.block] == DirectSettingsPosition(isFirst: false, isLast: false) && doubledMiddle.actions[.report] == DirectSettingsPosition(isFirst: false, isLast: true))
+        let doubledNoMute = DirectSettingsLayout.positions(hasMute: false, actions: [.unblock, .unblock])
+        #expect(doubledNoMute.actions[.unblock] == DirectSettingsPosition(isFirst: true, isLast: true))
     }
 
     private static let root: URL = {
@@ -64,7 +70,7 @@ struct DirectSettingsLookTests {
         #expect(style.contains("configuration.icon\n                .foregroundStyle(CalendarPalette.accent)\n                .frame(width: DirectSettingsSpec.iconColumn)\n                .accessibilityHidden(true)\n            configuration.title"))
         let label = Self.section(of: look, from: "struct DirectSettingsLabel: ViewModifier {", to: "struct ChatBubbleLook: ViewModifier {")
         #expect(label.contains("if scheme == .light { content.labelStyle(DirectSettingsLabelStyle()) } else { content }"))
-        for forbidden in ["Button", "onTapGesture", "session", "navigator", "shadow", "cornerRadius", "RoundedRectangle"] { #expect(!(list + row + style + label).contains(forbidden), forbidden) }
+        for forbidden in ["Button", "onTapGesture", "session", "navigator", "shadow", "cornerRadius", "RoundedRectangle"] { #expect(!(list + row + style + label).contains(forbidden), "\(forbidden)") }
         for name in ["GroupDetailsScreen.swift", "ChatSearchScreen.swift", "MainTabs.swift", "MeScreen.swift", "FamilyScreen.swift"] {
             let text = Self.source(name)
             for token in ["directSettingsRow", "directSettingsList", "directSettingsLabel", "DirectSettingsSpec"] { #expect(!text.contains(token), "\(name) \(token)") }
