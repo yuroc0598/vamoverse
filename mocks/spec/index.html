@@ -4274,9 +4274,12 @@ SCR.me=function(){
 };
 function cleanDelete(){manageAsk('Delete my account?','Deleting my account is permanent.','Delete',()=>{accountOf().deleted=true;manageGo('manageDeleted');});}
 function cleanSignOut(){manageAsk('Sign out?','I can sign back in from this tour.','Sign out',()=>manageGo('manageSignedOut'));}
+const newGroupShow={};
+const cleanNewGroupName=()=>sw('Show my name and photo in new groups',!!newGroupShow[S.pid],()=>{newGroupShow[S.pid]=!newGroupShow[S.pid];}).replace('class="row"','class="clean-setting-link direct-mute-link"');
 SCR.cleanSettings=()=>({title:'Settings',body:`<div class="clean-settings-screen">${sec('Account')}${cleanBlock(
  cleanLink('Profile','person',()=>manageGo('cleanProfile')),cleanLink('Password & security','security',()=>manageGo('cleanSecurity')))}
- ${sec('General')}${cleanBlock(cleanLink('Notifications','settings',()=>manageGo('manageNotifications')),cleanLink('Who can find me','privacy',()=>manageGo('manageVisibility')),cleanLink('Calendar sync','cal',()=>manageGo('manageSync')))}
+ ${sec('Privacy')}${cleanBlock(cleanLink('Who can find me','privacy',()=>manageGo('manageVisibility')),cleanNewGroupName())}
+ ${sec('General')}${cleanBlock(cleanLink('Notifications','settings',()=>manageGo('manageNotifications')),cleanLink('Calendar sync','cal',()=>manageGo('manageSync')))}
  ${sec('Help')}${cleanHelpRows()}
  <button class="clean-signout" ${on(cleanSignOut)}>Sign out</button><button class="clean-signout clean-delete-account" ${on(cleanDelete)}>Delete account</button></div>`});
 const cleanEditField=key=>{S.form.accountEdit=key==='password'?'':accountValue(key);manageGo('manageAccountField',{key});};
