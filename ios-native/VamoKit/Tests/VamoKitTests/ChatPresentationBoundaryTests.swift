@@ -522,21 +522,27 @@ struct ChatPresentationBoundaryTests {
     @Test(.enabled(if: ProcessInfo.processInfo.environment["VK_APP_SOURCES"] != nil))
     func theRealScreensReadHandlingFollowsTheOrderTheHarnessMirrors() throws {
         let screen = try #require(try appSource("InboxScreens.swift"))
-        let start = try #require(screen.range(of: "private func refresh(initiatedBy initiating: GroupContext? = nil) async {"))
+        let start = try #require(screen.range(of: "private func refreshResult(initiatedBy initiating: GroupContext? = nil) async -> Bool {"))
         let tail = String(screen[start.upperBound...])
         let body = String(tail.prefix(upTo: try #require(tail.range(of: "\n    }\n}\n"))?.lowerBound ?? tail.endIndex))
         let order = [
-            "guard GroupReadGate.mayLaunch(initiating: started, current: currentContext(), cancelled: Task.isCancelled) else { return }",
+            "let started = initiating ?? currentContext()",
+            "guard GroupReadGate.mayLaunch(initiating: started, current: currentContext(), cancelled: Task.isCancelled) else { return false }",
             "let muteToken = muteState.begin()",
+            "let notifyToken = notifyState.begin()",
             "sequence: readGate.begin()",
+            "defer { dismissStaleAlias() }",
             "guard GroupReadGate.mayApplyData(start, current: currentContext(), cancelled: Task.isCancelled, gate: readGate) else {",
-            "if ChatRead.clearsStale(start, current: currentContext(), cancelled: Task.isCancelled, gate: readGate) { clearConversation() }",
+            "if ChatRead.clearsStale(start, current: currentContext(), cancelled: Task.isCancelled, gate: readGate) { clearConversation() }\n                return false\n            }",
             "loadedContext = start.context",
             "readSucceeded = true",
+            "muteState.read(fresh.thread.muted, token: muteToken)",
+            "notifyState.read(fresh.thread.notify, token: notifyToken)",
+            "return true",
             "} catch {",
-            "if ChatRead.clearsStale(start, current: currentContext(), cancelled: Task.isCancelled, gate: readGate) { clearConversation(); return }",
+            "if ChatRead.clearsStale(start, current: currentContext(), cancelled: Task.isCancelled, gate: readGate) { clearConversation(); return false }",
             "if ChatRead.clearsOnDenial(error, start, current: currentContext(), cancelled: Task.isCancelled, gate: readGate) {",
-            "guard GroupReadGate.mayReportError(start, current: currentContext(), cancelled: Task.isCancelled, gate: readGate, mute: muteState) else { return }",
+            "guard GroupReadGate.mayReportError(start, current: currentContext(), cancelled: Task.isCancelled, gate: readGate, mute: muteState) else { return false }",
             "readSucceeded = false",
         ]
         var cursor = body.startIndex
@@ -544,6 +550,17 @@ struct ChatPresentationBoundaryTests {
             let found = try #require(body.range(of: needle, range: cursor..<body.endIndex), "missing or out of order: \(needle)")
             cursor = found.upperBound
         }
+        #expect(body.components(separatedBy: "muteState.begin()").count - 1 == 1)
+        #expect(body.components(separatedBy: "notifyState.begin()").count - 1 == 1 && body.components(separatedBy: "notifyState.read(").count - 1 == 1 && body.components(separatedBy: "muteState.read(").count - 1 == 1)
+        let wrappersStart = try #require(screen.range(of: "    private func refreshAccepted(initiatedBy initiating: GroupContext) async -> Bool {"))
+        let wrappersEnd = try #require(screen.range(of: "    private func refreshResult(initiatedBy initiating: GroupContext? = nil) async -> Bool {", range: wrappersStart.upperBound..<screen.endIndex))
+        let wrappers = String(screen[wrappersStart.lowerBound..<wrappersEnd.lowerBound])
+        #expect(wrappers.contains("private func refreshAccepted(initiatedBy initiating: GroupContext) async -> Bool {\n        let accepted = await refreshResult(initiatedBy: initiating)\n        return accepted && initiating.accepts(currentContext())\n    }"), "the recovery wrapper returns that invocation's accepted result and only while its initiating context is still current")
+        #expect(wrappers.contains("private func refresh(initiatedBy initiating: GroupContext? = nil) async {\n        _ = await refreshResult(initiatedBy: initiating)\n    }"), "the Void wrapper discards the result")
+        #expect(wrappers.components(separatedBy: "await refreshResult(").count - 1 == 2 && screen.components(separatedBy: "refreshResult(").count - 1 == 3)
+        #expect(screen.components(separatedBy: "refreshAccepted(").count - 1 == 2 && screen.components(separatedBy: "recover: { await refreshAccepted(initiatedBy: $0) }) { initiating in await refresh(initiatedBy: initiating) }").count - 1 == 1)
+        let directScreen = String(screen[(try #require(screen.range(of: "DirectSettingsScreen(threadId: threadId, thread: conversation.thread, mute: $muteState) {"))).lowerBound...].prefix(160))
+        #expect(directScreen.contains("{ initiating in await refresh(initiatedBy: initiating) }") && !directScreen.contains("refreshAccepted") && !directScreen.contains("recover:"))
         let clear = try #require(screen.range(of: "private func clearConversation() {"))
         let clearBody = String(screen[clear.upperBound...].prefix(400))
         for line in ["conversation = nil", "loadedContext = nil", "readSucceeded = true", "failed = nil", "aliasCard = nil", "returnFocus = nil", "focusedAvatar = nil", "menuOpen = false", "showSettings = false"] {
