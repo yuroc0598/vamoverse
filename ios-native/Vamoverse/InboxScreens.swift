@@ -916,9 +916,6 @@ struct ConversationScreen: View {
                             Spacer(minLength: 8)
                             Image(systemName: open ? "minus" : "chevron.right").imageScale(.small).accessibilityHidden(true)
                         }
-                        .padding(.horizontal, ChatRowSpec.stripPaddingHorizontal)
-                        .padding(.vertical, ChatRowSpec.stripPaddingVertical)
-                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                         .chatUpdateStripLook()
                         .contentShape(Rectangle())
                     }
@@ -932,14 +929,15 @@ struct ConversationScreen: View {
     }
 
     private func stripText(_ run: UpdateRun) -> Text {
-        var count = AttributedString(UpdateRuns.label(count: run.messages.count, day: run.day, now: Date(), calendar: ChatMessageTime.calendar()))
-        var summary = AttributedString(" · " + UpdateRuns.summary(run.messages.compactMap(\.updateTitle)))
+        let when = UpdateRuns.label(count: run.messages.count, day: run.day, now: Date(), calendar: ChatMessageTime.calendar())
+        let titles = " · " + UpdateRuns.summary(run.messages.compactMap(\.updateTitle))
+        guard scheme == .light else { return (Text(when).fontWeight(.semibold) + Text(titles)).font(.footnote) }
+        var count = AttributedString(when)
+        var summary = AttributedString(titles)
         count.font = .footnote.weight(.semibold)
         summary.font = .footnote
-        if scheme == .light {
-            count.foregroundColor = Color(hex: ChatRowSpec.stripStrong)
-            summary.foregroundColor = Color(hex: ChatRowSpec.stripInk)
-        }
+        count.foregroundColor = Color(hex: ChatRowSpec.stripStrong)
+        summary.foregroundColor = Color(hex: ChatRowSpec.stripInk)
         return Text(count + summary)
     }
 

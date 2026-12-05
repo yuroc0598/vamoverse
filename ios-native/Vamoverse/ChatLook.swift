@@ -237,12 +237,15 @@ struct ChatRowWidth<Content: View>: View {
     }
 
     var body: some View {
-        let light = scheme == .light
-        switch kind {
-        case .strip:
-            ChatFractionalWidth(fraction: light ? ChatRowSpec.stripFraction : 1, mode: .exact, edge: .center) { content }
-        case .message(let mine):
-            ChatFractionalWidth(fraction: light ? ChatRowSpec.rowFraction : 1, mode: .cap, edge: mine ? .trailing : .leading) { content }
+        switch (kind, scheme == .light) {
+        case (.strip, true):
+            ChatFractionalWidth(fraction: ChatRowSpec.stripFraction, mode: .exact, edge: .center) { content }
+        case (.strip, false):
+            content
+        case (.message(let mine), true):
+            ChatFractionalWidth(fraction: ChatRowSpec.rowFraction, mode: .cap, edge: mine ? .trailing : .leading) { content }
+        case (.message(let mine), false):
+            content.frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
         }
     }
 }
@@ -253,10 +256,15 @@ struct ChatUpdateStripLook: ViewModifier {
     func body(content: Content) -> some View {
         if scheme == .light {
             content
+                .padding(.horizontal, ChatRowSpec.stripPaddingHorizontal)
+                .padding(.vertical, ChatRowSpec.stripPaddingVertical)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 .foregroundStyle(Color(hex: ChatRowSpec.stripInk))
                 .background(Color(hex: ChatRowSpec.stripFill), in: RoundedRectangle(cornerRadius: ChatRowSpec.stripRadius))
         } else {
             content
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .padding(.horizontal, 12)
         }
     }
 }
@@ -269,7 +277,7 @@ struct ChatAuthorLook: ViewModifier {
         if scheme == .light {
             content.font(.caption2.weight(.semibold)).foregroundStyle(Color(hex: mine ? ChatRowSpec.authorMine : ChatRowSpec.authorIncoming))
         } else {
-            content.font(.caption2.weight(.semibold)).opacity(0.85)
+            content.font(.caption.weight(.semibold)).opacity(0.85)
         }
     }
 }
