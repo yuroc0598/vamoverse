@@ -29,6 +29,13 @@ public struct OptimisticChoice<Value: Equatable & Sendable>: Sendable {
         return value
     }
 
+    public mutating func settle(_ token: Int, with value: Value) {
+        guard token == active, pending != nil else { return }
+        pending = nil
+        active = nil
+        confirmed = value
+    }
+
     public mutating func discard(_ token: Int) {
         guard token == active else { return }
         pending = nil

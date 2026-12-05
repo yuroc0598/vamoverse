@@ -1,4 +1,4 @@
-import { maybeOne, type Db } from '../../db'
+import { maybeOne, tx, type Db } from '../../db'
 import { fail } from '../../errors'
 import { newId } from '../../ids'
 import { formatSessionRange } from '@/lib/time'
@@ -6,6 +6,7 @@ import { eventDateRange, REGISTRATION_STATUS_LABELS } from '@/lib/events-format'
 import { BOOKING_STATUS_LABELS, notPaidAmount, RATING_SYSTEM_LABELS, ratingValueText, STUDENT_COPY, TIER_LABELS, type Tier } from '@/lib/format'
 import { COACH_PHOTO_SQL, playerRatings } from '../users/players'
 import { groupThread } from '../messaging/messages'
+import { recordGroupFirstJoin, tombstoneGroupRemoval } from '../users/first-join'
 import { inviteUrl, listClients, listInvites, type Invite } from './clients'
 import { onClientList, progressFor, type Progress } from '../progress/progress'
 
@@ -112,8 +113,11 @@ async function requireGroup(db: Db, providerId: string, groupId: string): Promis
 export async function createGroup(db: Db, providerId: string, name: string, playerIds: string[]): Promise<{ groupId: string; threadId: string }> {
   const players = await requireStudents(db, providerId, playerIds)
   const groupId = newId('grp')
-  await db.query(`INSERT INTO student_groups (id, provider_id, name) VALUES ($1, $2, $3)`, [groupId, providerId, name])
-  await db.query(`INSERT INTO student_group_members (group_id, player_id) SELECT $1, unnest($2::text[])`, [groupId, players])
+  await tx(async (t) => {
+    await t.query(`INSERT INTO student_groups (id, provider_id, name) VALUES ($1, $2, $3)`, [groupId, providerId, name])
+    await t.query(`INSERT INTO student_group_members (group_id, player_id) SELECT $1, unnest($2::text[])`, [groupId, players])
+    await recordGroupFirstJoin(t, groupId, players)
+  })
   return { groupId, threadId: await groupThread(db, providerId, groupId) }
 }
 
@@ -131,10 +135,16 @@ export async function deleteGroup(db: Db, providerId: string, groupId: string): 
 export async function addToGroup(db: Db, providerId: string, groupId: string, playerIds: string[]): Promise<void> {
   await requireGroup(db, providerId, groupId)
   const players = await requireStudents(db, providerId, playerIds)
-  await db.query(`INSERT INTO student_group_members (group_id, player_id) SELECT $1, unnest($2::text[]) ON CONFLICT (group_id, player_id) DO UPDATE SET added_at = now()`, [groupId, players])
+  await tx(async (t) => {
+    await t.query(`INSERT INTO student_group_members (group_id, player_id) SELECT $1, unnest($2::text[]) ON CONFLICT (group_id, player_id) DO UPDATE SET added_at = now()`, [groupId, players])
+    await recordGroupFirstJoin(t, groupId, players)
+  })
 }
 
 export async function removeFromGroup(db: Db, providerId: string, groupId: string, playerIds: string[]): Promise<void> {
   await requireGroup(db, providerId, groupId)
-  await db.query(`DELETE FROM student_group_members WHERE group_id = $1 AND player_id = ANY($2::text[])`, [groupId, playerIds])
+  await tx(async (t) => {
+    await tombstoneGroupRemoval(t, groupId, playerIds)
+    await t.query(`DELETE FROM student_group_members WHERE group_id = $1 AND player_id = ANY($2::text[])`, [groupId, playerIds])
+  })
 }

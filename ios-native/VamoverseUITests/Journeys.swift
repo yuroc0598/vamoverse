@@ -2146,8 +2146,8 @@ final class Journeys: XCTestCase {
         let sync = app.buttons["me.calendarSync"]
         XCTAssertTrue(notifications.exists || scrolledTo(notifications, in: app).exists, "Notifications in Settings")
         XCTAssertTrue(sync.exists || scrolledTo(sync, in: app).exists, "Calendar sync in Settings")
-        XCTAssertLessThan(notifications.frame.minY, find.frame.minY, "Notifications comes before Who can find me")
-        XCTAssertLessThan(find.frame.minY, sync.frame.minY, "Who can find me comes before Calendar sync")
+        XCTAssertLessThan(find.frame.minY, notifications.frame.minY, "Who can find me (Privacy) comes before Notifications (General)")
+        XCTAssertLessThan(notifications.frame.minY, sync.frame.minY, "Notifications comes before Calendar sync")
         find.tap()
         let none = app.buttons["No one"].exists ? app.buttons["No one"] : app.cells.containing(.staticText, identifier: "No one").firstMatch
         XCTAssertTrue(none.waitForExistence(timeout: 10), "the three choices")

@@ -461,12 +461,14 @@ public struct AccountDetails: Decodable, Sendable, Equatable {
     public let findVisibility: FindVisibility
     public let city: String?
     public let photoUrl: String?
+    public let showNameInNewGroups: Bool?
 }
 
 extension AccountDetails {
     public func replacing(findVisibility: FindVisibility) -> AccountDetails {
         AccountDetails(displayName: displayName, email: email, phone: phone, phoneText: phoneText, notifyEmail: notifyEmail, notifySms: notifySms,
-                       notifyPush: notifyPush, username: username, findVisibility: findVisibility, city: city, photoUrl: photoUrl)
+                       notifyPush: notifyPush, username: username, findVisibility: findVisibility, city: city, photoUrl: photoUrl,
+                       showNameInNewGroups: showNameInNewGroups)
     }
 }
 
