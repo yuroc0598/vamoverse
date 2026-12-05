@@ -5,6 +5,8 @@ public enum CoachCalendarChrome {
     public static let plusGlyph = CalendarPaletteSpec.accent
     public static let plusRadius = 8.0
     public static let target = 44.0
+    public static let teachFill = CalendarPaletteSpec.agendaFills[0]
+    public static let teachInk = CalendarPaletteSpec.agendaInks[0]
 
     public static func showsToday(tab: CalendarViewTab, current: String, monthAnchor: String?, today: String) -> Bool {
         switch tab {

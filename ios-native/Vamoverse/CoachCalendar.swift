@@ -177,7 +177,10 @@ struct CoachCalendarScreen: View {
     @State private var anchor: String?
     @State private var monthAnchor: String?
     @State private var todayStamp = 0
+    @State private var sides = CoachSidesRead.loading
+    @State private var gridChoice = CalendarChipChoice()
     @Environment(Navigator.self) private var navigator
+    @Environment(SessionStore.self) private var session
 
     private var today: String { navigator.coachNav?.today ?? CalendarDates.phoneToday }
 
@@ -225,9 +228,17 @@ struct CoachCalendarScreen: View {
                     stored = CalendarViewTab.day.rawValue
                 })
             case .day, .week:
-                CalendarDayGridScreen(date: tab == .week ? CalendarDates.startOfWeek(current) : (dayDate ?? today), view: tab == .week ? .week : .day, onDate: { anchor = $0 })
-                    .id(gridIdentity)
+                CoachScopeHost(sides: sides, choice: $gridChoice) { projection in
+                    CalendarDayGridScreen(date: tab == .week ? CalendarDates.startOfWeek(current) : (dayDate ?? today), view: tab == .week ? .week : .day,
+                                          onDate: { anchor = $0 }, onSides: { read in if read != .loading { sides = read } })
+                        .id(gridIdentity)
+                        .environment(\.coachScope, projection)
+                }
             }
+        }
+        .onChange(of: checkoutScope(session)) { _, _ in
+            sides = .loading
+            gridChoice.reset()
         }
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
