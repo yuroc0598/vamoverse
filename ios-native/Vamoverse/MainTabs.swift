@@ -50,7 +50,7 @@ struct MainTabs: View {
     @ViewBuilder
     private func root(_ tab: AppTab) -> some View {
         switch tab {
-        case .calendar: if account.isProvider { CoachCalendarScreen() } else { HomeScreen(account: account) }
+        case .calendar: if account.isProvider { CoachCalendarScreen(tabRoot: true) } else { HomeScreen(account: account) }
         case .chat: MessagesScreen()
         case .find: FindScreen()
         case .me: MeScreen(account: account)
