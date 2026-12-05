@@ -8,6 +8,10 @@ import { TODO_TITLE } from '@/lib/format'
 import { CancelDay } from '@/components/cancel-day'
 import { AddMenu, CalendarCard, CalendarHeader, Segments, calendarItemHref } from '@/components/calendar-card'
 import { CalendarGrid } from '@/components/calendar-grid/calendar-grid'
+import { CalendarStatus } from '@/components/calendar-day/calendar-status'
+import { DayScopeProvider, ScopedNode } from '@/components/calendar-day/day-scope'
+import { CALENDAR_STATUS_COPY, mustRethrow } from '@/lib/calendar-status'
+import { inScope, type DayScopeKey } from '@/lib/calendar-day-scope'
 import { CalendarContent } from '@/components/calendar-list/calendar-content'
 import { gridFrom, writesEnabled, type SourceDay } from '@/lib/calendar-grid/read'
 import { PageHeader } from '@/components/page'
@@ -29,7 +33,7 @@ import { runAs } from '@/server/commands/run'
 import { AppError } from '@/server/errors'
 import type { AvailabilityRead } from '@/server/modules/availability/derive'
 import type { calendarList } from '@/server/modules/calendar/list'
-import { weekStartOf } from '@/server/modules/calendar/coach'
+import { weekRangeText, weekStartOf } from '@/server/modules/calendar/coach'
 import { RememberView } from './remember-view'
 
 const PLAYER_VIEWS: readonly CalendarView[] = ['list', 'day', 'week', 'month']
@@ -111,36 +115,74 @@ async function CoachCalendar({ params, saved }: { params: Params; saved: string 
   }
   const week = state.view === 'week'
   const from = week ? weekStartOf(state.date, WEEK_START) : state.date
-  const { days, title } = await run('calendar.days', { from, to: week ? addDays(from, 6) : from })
+  const range = await run('calendar.days', { from, to: week ? addDays(from, 6) : from }).catch((error: unknown) => {
+    if (mustRethrow(error)) throw error
+    return null
+  })
+  if (!range) {
+    const to = week ? addDays(from, 6) : from
+    return (
+      <div className="mx-auto max-w-3xl space-y-6">
+        <RememberView view={state.view} />
+        {header}
+        {setup && <CoachSetupCard setup={setup} />}
+        <TodoStrip title={TODO_TITLE} cards={todo.cards} />
+        {tabs(week ? (nav.today >= from && nav.today <= to ? nav.today : from) : state.date)}
+        <DateNav state={state} today={nav.today} step={week ? 7 : 1} title={week ? weekRangeText(from, to) : state.date} />
+        <CalendarStatus message={CALENDAR_STATUS_COPY.loadFailed} />
+      </div>
+    )
+  }
+  const { days, title, scopes } = range
   const dates = Array.from({ length: week ? 7 : 1 }, (_, i) => addDays(from, i))
   const read = await readAvailability(run, from, dates[dates.length - 1])
   const sources: SourceDay[] = days.map((d) => ({
     date: d.date, title: d.title, isToday: d.isToday,
-    items: d.items.map((i) => ({ id: i.id, kind: i.kind, title: i.title, startsAt: i.startsAt, endsAt: i.endsAt, cancelled: i.cancelled, statusLabel: i.statusLabel, href: calendarItemHref(i) })),
+    items: d.items.map((i) => ({ id: i.id, kind: i.kind, title: i.title, startsAt: i.startsAt, endsAt: i.endsAt, cancelled: i.cancelled, statusLabel: i.statusLabel, side: i.side, state: i.state, href: calendarItemHref(i) })),
   }))
   const ready = read !== null && typeof read.revision === 'number' && gridFrom({ read, days: sources, dates })
   const gridOk = ready !== false && ready.ok && writesEnabled(ready.meta)
   const step = week ? 7 : 1
   const dayInView = week ? (nav.today >= from && nav.today <= addDays(from, 6) ? nav.today : from) : state.date
-  const list = (
+  const listFor = (scope: DayScopeKey, availabilityKnown = true) => (
     <>
-      {days.map((d) => (
-        <section key={d.date} className={cn(week && d.isToday && 'rounded-2xl bg-clay-50 p-3')}>
-          {week && (
-            <div className="mb-2 flex items-center justify-between">
-              <h2 className={cn('text-sm font-semibold', d.isToday ? 'text-clay-700' : 'text-muted-foreground')}>{d.title}</h2>
-              {d.addStart && <AddMenu items={nav.add} start={d.addStart} small />}
-            </div>
-          )}
-          {d.items.length ? <div className="space-y-2">{d.items.map((i) => <CalendarCard key={i.id} item={i} />)}</div>
-            : <p className={cn('text-sm text-muted-foreground', !week && 'rounded-xl border border-dashed bg-white p-4')}>{week ? COACH_CALENDAR_COPY.free : d.emptyText}</p>}
-        </section>
-      ))}
+      {days.map((d) => {
+        const items = d.items.filter((i) => inScope(scope, i.side))
+        return (
+          <section key={d.date} className={cn(week && d.isToday && 'rounded-2xl bg-clay-50 p-3')}>
+            {week && (
+              <div className="mb-2 flex items-center justify-between">
+                <h2 className={cn('text-sm font-semibold', d.isToday ? 'text-clay-700' : 'text-muted-foreground')}>{d.title}</h2>
+                {d.addStart && scope !== 'play' && availabilityKnown && <AddMenu items={nav.add} start={d.addStart} small />}
+              </div>
+            )}
+            {items.length ? <div className="space-y-2">{items.map((i) => <CalendarCard key={i.id} item={i} />)}</div>
+              : <p className={cn('text-sm text-muted-foreground', !week && 'rounded-xl border border-dashed bg-white p-4')}>{!availabilityKnown ? CALENDAR_STATUS_COPY.nothingBooked : week ? COACH_CALENDAR_COPY.free : d.emptyText}</p>}
+          </section>
+        )
+      })}
     </>
   )
+  const scoped = scopes.length > 1
+  const availabilityKnown = read !== null
+  const list = scoped ? <ScopedNode nodes={{ all: listFor('all', availabilityKnown), teach: listFor('teach', availabilityKnown), play: listFor('play', availabilityKnown) }} /> : listFor('all', availabilityKnown)
   const grid = gridOk && read ? (
     <CalendarGrid key={`${state.view}:${from}`} view={week ? 'week' : 'day'} dates={dates} read={read} sources={sources} today={nav.today} fallback={list} dayHrefs={Object.fromEntries(dates.map((date) => [date, calendarHref({ ...state, view: 'day', date })]))} />
   ) : null
+  const cancelDay = !week && state.date >= nav.today && days[0]?.items.some((i) => !i.cancelled && !i.open)
+    ? <div className="flex justify-end"><CancelDay date={state.date} size="sm" /></div> : null
+  const bookings = <PlayerBookings actor={actor} compact />
+  const auth = scoped ? await resolveAuth() : null
+  const marker = auth ? calendarScopeMarker(auth.authSessionKey, actor.userId, scopes) : 'none'
+  const body = (
+    <>
+      <DateNav state={state} today={nav.today} step={step} title={week ? title : days[0]?.title ?? title} />
+      {scoped ? <ScopedNode nodes={{ all: cancelDay, teach: cancelDay, play: null }} /> : cancelDay}
+      {read === null && <CalendarStatus message={CALENDAR_STATUS_COPY.availabilityFailed} />}
+      {grid ?? list}
+      {scoped ? <ScopedNode nodes={{ all: bookings, teach: null, play: null }} /> : bookings}
+    </>
+  )
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <RememberView view={state.view} />
@@ -148,10 +190,7 @@ async function CoachCalendar({ params, saved }: { params: Params; saved: string 
       {setup && <CoachSetupCard setup={setup} />}
       <TodoStrip title={TODO_TITLE} cards={todo.cards} />
       {tabs(dayInView)}
-      <DateNav state={state} today={nav.today} step={step} title={week ? title : days[0]?.title ?? title} />
-      {!week && state.date >= nav.today && days[0]?.items.some((i) => !i.cancelled && !i.open) && <div className="flex justify-end"><CancelDay date={state.date} size="sm" /></div>}
-      {grid ?? list}
-      <PlayerBookings actor={actor} compact />
+      {scoped ? <DayScopeProvider key={marker} scopes={scopes} signature={marker}>{body}</DayScopeProvider> : body}
     </div>
   )
 }

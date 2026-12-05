@@ -1,0 +1,97 @@
+import { describe, expect, it } from 'vitest'
+import { confirmedTeaching, CONFIRMED_TEACHING_TONE, dayToneOf, heldScope, holdScope, inScope, reconcileScope, scopedModel } from '@/lib/calendar-day-scope'
+import type { DayModel, GridItem } from '@/lib/calendar-grid/model'
+
+const chips = [{ key: 'all' as const, label: 'All' }, { key: 'teach' as const, label: 'I teach' }, { key: 'play' as const, label: 'I play' }]
+
+const item = (id: string, patch: Partial<GridItem> = {}): GridItem => ({
+  id, kind: 'lesson', label: id, title: id, startMin: 600, endMin: 660, cancelled: false, href: null, status: null, startsAt: '', endsAt: '', pass: null, clipped: null, side: 'teach', state: 'confirmed', ...patch,
+})
+
+const model = (): DayModel => ({
+  date: '2026-12-05', timeZone: 'America/Los_Angeles', frame: {} as DayModel['frame'], status: 'ok',
+  items: [item('t1'), item('p1', { side: 'play', kind: 'booking' }), item('f1', { side: 'family', kind: 'booking' }), item('o1', { side: 'other', kind: 'booking' }), item('t2', { state: 'pending' })],
+  busy: [item('busy1', { kind: 'busy', side: null, state: null })], outside: 0, outsideBy: { items: 0, busy: 0 }, clipped: 0,
+  availability: { status: 'known', spans: [{ key: 'a', startMin: 700, endMin: 760, clipped: null }] },
+})
+
+describe('reconcileScope', () => {
+  it('keeps a real scope and falls back to All for anything else', () => {
+    expect(reconcileScope(chips, 'teach')).toBe('teach')
+    expect(reconcileScope(chips, 'play')).toBe('play')
+    expect(reconcileScope(chips, 'all')).toBe('all')
+    expect(reconcileScope(chips, 'kid0')).toBe('all')
+    expect(reconcileScope(chips, null)).toBe('all')
+    expect(reconcileScope(chips, undefined)).toBe('all')
+    expect(reconcileScope(chips.slice(0, 2), 'play')).toBe('all')
+  })
+})
+
+describe('inScope', () => {
+  it('All shows every side; I teach only teach; I play only play, so family and other stay under All', () => {
+    for (const side of ['teach', 'play', 'family', 'other', null, undefined]) expect(inScope('all', side)).toBe(true)
+    expect(['teach', 'play', 'family', 'other', null].filter((s) => inScope('teach', s))).toEqual(['teach'])
+    expect(['teach', 'play', 'family', 'other', null].filter((s) => inScope('play', s))).toEqual(['play'])
+  })
+})
+
+describe('scopedModel only changes what is displayed', () => {
+  it('All is the very same model', () => {
+    const m = model()
+    expect(scopedModel(m, 'all')).toBe(m)
+  })
+
+  it('I teach shows taught rows, the provider’s Busy and the real availability, and hides play, family and other rows', () => {
+    const m = scopedModel(model(), 'teach')
+    expect(m.items.map((i) => i.id)).toEqual(['t1', 't2'])
+    expect(m.busy.map((b) => b.id)).toEqual(['busy1'])
+    expect(m.availability.spans).toHaveLength(1)
+    expect(m.date).toBe('2026-12-05')
+    expect(m.status).toBe('ok')
+  })
+
+  it('I play shows only self bookings and drops Busy and availability, so nothing editable is drawn', () => {
+    const m = scopedModel(model(), 'play')
+    expect(m.items.map((i) => i.id)).toEqual(['p1'])
+    expect(m.busy).toEqual([])
+    expect(m.availability.spans).toEqual([])
+    expect(m.availability.status).toBe('known')
+  })
+
+  it('does not mutate the source model and leaves a day that is not ok alone', () => {
+    const m = model()
+    scopedModel(m, 'play')
+    expect(m.items).toHaveLength(5)
+    expect(m.busy).toHaveLength(1)
+    expect(m.availability.spans).toHaveLength(1)
+    const closed = { ...model(), status: 'partial' as const }
+    expect(scopedModel(closed, 'play')).toBe(closed)
+  })
+})
+
+describe('the booked tone', () => {
+  it('is the dark green on light green face only for a confirmed, live teaching row', () => {
+    expect(CONFIRMED_TEACHING_TONE).toBe('border-[#14532d] bg-[#dcefe3] text-[#14532d]')
+    expect(dayToneOf(item('a'))).toBe(CONFIRMED_TEACHING_TONE)
+    expect(confirmedTeaching(item('hosted', { kind: 'event' }))).toBe(true)
+  })
+
+  it('never paints held, invited, offered, unbooked, cancelled, Busy, self-play, family or other rows', () => {
+    for (const patch of [
+      { state: 'pending' }, { state: 'unbooked' }, { state: 'cancelled' }, { cancelled: true }, { kind: 'busy' as const },
+      { side: 'play' }, { side: 'family' }, { side: 'other' }, { side: null }, { state: null }, { side: undefined, state: undefined },
+    ] as Partial<GridItem>[]) expect(dayToneOf(item('x', patch)), JSON.stringify(patch)).toBeNull()
+  })
+})
+
+describe('the chosen scope is held only for the same viewer boundary', () => {
+  it('comes back for the same signature, never for another one, and a stale hold is purged', () => {
+    holdScope('boundary-a', 'play')
+    expect(heldScope('boundary-a')).toBe('play')
+    expect(heldScope('boundary-b')).toBeNull()
+    expect(heldScope('boundary-a')).toBeNull()
+    holdScope('boundary-a', 'teach')
+    holdScope('boundary-a', 'all')
+    expect(heldScope('boundary-a')).toBe('all')
+  })
+})

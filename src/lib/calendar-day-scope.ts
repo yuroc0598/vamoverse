@@ -1,0 +1,38 @@
+import type { DayModel, GridItem } from './calendar-grid/model'
+
+export type DayScopeKey = 'all' | 'teach' | 'play'
+
+export interface DayScopeChip { key: DayScopeKey; label: string }
+
+export const CONFIRMED_TEACHING_TONE = 'border-[#14532d] bg-[#dcefe3] text-[#14532d]'
+
+export function reconcileScope(scopes: readonly DayScopeChip[], picked: string | null | undefined): DayScopeKey {
+  return picked && picked !== 'all' && scopes.some((s) => s.key === picked) ? (picked as DayScopeKey) : 'all'
+}
+
+export const inScope = (scope: DayScopeKey, side: string | null | undefined): boolean => scope === 'all' || (scope === 'teach' ? side === 'teach' : side === 'play')
+
+export function scopedModel(model: DayModel, scope: DayScopeKey): DayModel {
+  if (scope === 'all' || model.status !== 'ok') return model
+  const items = model.items.filter((i) => inScope(scope, i.side))
+  if (scope === 'teach') return { ...model, items }
+  return { ...model, items, busy: [], availability: { ...model.availability, spans: [] } }
+}
+
+export const confirmedTeaching = (item: GridItem): boolean => item.kind !== 'busy' && !item.cancelled && item.side === 'teach' && item.state === 'confirmed'
+
+export const dayToneOf = (item: GridItem): string | null => (confirmedTeaching(item) ? CONFIRMED_TEACHING_TONE : null)
+
+const held: { signature: string; key: DayScopeKey }[] = []
+
+export function holdScope(signature: string, key: DayScopeKey): void {
+  held.length = 0
+  held.push({ signature, key })
+}
+
+export function heldScope(signature: string): DayScopeKey | null {
+  const hit = held[0]
+  if (!hit) return null
+  if (hit.signature !== signature) { held.length = 0; return null }
+  return hit.key
+}

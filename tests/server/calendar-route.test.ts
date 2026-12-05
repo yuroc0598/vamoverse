@@ -49,7 +49,8 @@ function find(node: unknown, type: unknown, out: Node[] = []): Node[] {
 
 function order(tree: unknown, types: [string, unknown][]): string[] {
   const root = tree as Node
-  const kids = (Array.isArray(root.props.children) ? root.props.children : [root.props.children]).flat(Infinity) as unknown[]
+  const flat = (nodes: unknown): unknown[] => (Array.isArray(nodes) ? nodes : [nodes]).flat(Infinity).flatMap((n) => ((n as { type?: unknown } | null)?.type === Symbol.for('react.fragment') ? flat((n as Node).props.children) : [n]))
+  const kids = flat(root.props.children)
   return kids.flatMap((k) => { const hit = types.find(([, t]) => (k as Node | null)?.type === t); return hit ? [hit[0]] : [] })
 }
 

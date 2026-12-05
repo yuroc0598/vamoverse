@@ -15,10 +15,12 @@ import { NO_SELECTION, selectionReducer, slotKey } from '@/lib/calendar-grid/sel
 import { emptySlots, type EmptySlot } from '@/lib/calendar-grid/slots'
 import type { SelectionState } from '@/lib/calendar-grid/selection'
 import { visibleRange } from '@/lib/calendar-grid/model'
+import { dayToneOf, scopedModel } from '@/lib/calendar-day-scope'
 import { CALENDAR_VIEW_LABELS } from '@/lib/calendar-view'
 import { cn } from '@/lib/utils'
 import { DayGrid, type OverlayContext } from './day-grid'
 import { BlockSheet, EditorSheet, RemoveSheet, SlotMenu, ViewSheet } from './availability-sheet'
+import { useDayScope } from '@/components/calendar-day/day-scope'
 
 export interface CalendarGridProps {
   view: 'day' | 'week'
@@ -39,6 +41,7 @@ const MENU_PAD = 8
 const MENU_GAP = 6
 
 export function CalendarGrid({ view, dates, read: initial, sources, today, fallback, writer = httpWriter, dayHrefs, now = Date.now }: CalendarGridProps) {
+  const scope = useDayScope()
   const [read, setRead] = useState<LiveRead>(initial)
   const grid = useMemo(() => gridFrom({ read, days: sources, dates }), [read, sources, dates])
   const [selection, dispatch] = useReducer(selectionReducer, NO_SELECTION)
@@ -296,7 +299,7 @@ export function CalendarGrid({ view, dates, read: initial, sources, today, fallb
     <div ref={container} data-calendar-view={view}>
       {banner && mode === null && <p ref={bannerEl} tabIndex={-1} role="alert" data-grid-banner className="mb-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 outline-none">{banner}</p>}
       {!week && days[0] && (
-        <DayGrid model={days[0].model} renderSpan={renderSpan(days[0])} overlay={overlayFor(days[0])} />
+        <DayGrid model={scopedModel(days[0].model, scope)} range={rangeOfDay(days[0])} toneOf={dayToneOf} renderSpan={scope === 'play' ? undefined : renderSpan(days[0])} overlay={scope === 'play' ? undefined : overlayFor(days[0])} />
       )}
       {week && (
         <div className="overflow-x-auto rounded-[7px] border bg-white focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-court-500" role="region" tabIndex={0} aria-label={`${days[0].title} – ${days[days.length - 1].title}`} data-week>
@@ -315,7 +318,7 @@ export function CalendarGrid({ view, dates, read: initial, sources, today, fallb
                   ? (
                     <>
                       <h2 className={cn('mb-1 h-8 truncate text-sm font-semibold', day.isToday ? 'text-clay-700' : 'text-muted-foreground')}>{day.title}</h2>
-                      <DayGrid model={day.model} bare range={weekRange} renderSpan={renderSpan(day)} overlay={overlayFor(day)} />
+                      <DayGrid model={scopedModel(day.model, scope)} bare range={weekRange} toneOf={dayToneOf} renderSpan={scope === 'play' ? undefined : renderSpan(day)} overlay={scope === 'play' ? undefined : overlayFor(day)} />
                     </>
                   )
                   : (
