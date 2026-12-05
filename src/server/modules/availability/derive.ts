@@ -17,7 +17,7 @@ const MINUTE = 60_000
 export const ROLES = ['private', 'hitting'] as const
 export type Role = typeof ROLES[number]
 
-export const availabilityDaysInput = z.object({ from: isoDate, to: isoDate, role: z.enum(ROLES).optional() })
+export const availabilityDaysInput = z.object({ from: isoDate, to: isoDate, role: z.enum(ROLES).optional(), chatBoundary: z.unknown().optional() })
 
 type Prerequisite = 'length_missing' | 'role_required'
 type Unknown = Prerequisite | 'rules_overlap' | 'time_off_clock_change'

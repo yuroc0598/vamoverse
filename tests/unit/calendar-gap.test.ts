@@ -81,6 +81,24 @@ describe('what one availability.setGap answer means', () => {
   })
 })
 
+describe('a parsed body that is not an object is handled without throwing', () => {
+  const bodies: unknown[] = [null, undefined, [], 'x', 5, true, { error: null }, { error: 'x' }, { error: { details: null, message: 5 } }, { data: null }, { data: 'x' }]
+  it('never throws in either direction, and never claims Saved or a stale snapshot', () => {
+    for (const payload of bodies) for (const status of [200, 201, 400, 409, 500, 0]) {
+      const out = gapOutcome({ status, payload }, sent, 15)
+      expect(['unknown', 'refused', 'denied'], `${status} ${JSON.stringify(payload)}`).toContain(out.kind)
+      expect(readOutcome({ status, payload }, sent).kind, `${status} ${JSON.stringify(payload)}`).toBe('unusable')
+    }
+    expect(gapOutcome({ status: 401, payload: null }, sent, 15)).toEqual({ kind: 'denied' })
+    expect(readOutcome({ status: 403, payload: null }, sent)).toEqual({ kind: 'denied' })
+  })
+
+  it('a refusal needs a string message', () => {
+    expect(gapOutcome({ status: 400, payload: { error: { message: 5 } } }, sent, 15)).toEqual({ kind: 'unknown' })
+    expect(gapOutcome({ status: 409, payload: { error: { details: 'x', message: 'm' } } }, sent, 15)).toEqual({ kind: 'refused', message: 'm' })
+  })
+})
+
 describe('the Time between lessons choices', () => {
   const html = renderToStaticMarkup(createElement(GapChoice, { initial: { gapMinutes: 15, revision: 3 }, today: TODAY, chatBoundary: 'boundary-1' }))
   const radios = [...html.matchAll(/<input[^>]*type="radio"[^>]*>/g)].map((m) => m[0])
@@ -113,7 +131,7 @@ describe('the Time between lessons wiring', () => {
     expect(choice).toContain('<fieldset disabled={locked}')
     expect(choice).toContain('controller.close()')
     for (const banned of ['useRouter', 'router.', 'history.back', 'setInterval', 'setTimeout', 'while (', 'for (', 'retry', 'toast']) expect(choice).not.toContain(banned)
-    expect(controller.match(/this\.send\('availability\.setGap'/g)).toHaveLength(1)
+    expect(controller.match(/this\.dispatch\('availability\.setGap'/g)).toHaveLength(1)
   })
 
   it('reads the pair from one availability.days day for the signed-in provider and returns by a validated Calendar link', () => {

@@ -117,3 +117,42 @@ describe('availability.setGap and the opening Web session', () => {
     expect(JSON.parse(await gapState(c.providerId))[0]).toMatchObject({ gap_minutes: 15 })
   })
 })
+
+describe('the recovery read and the opening Web session', () => {
+  it('reads for the opening Web session and still serves callers that send no boundary', async () => {
+    const c = await coach()
+    const token = (await createSession(db, c.userId, 'web')).token
+    const boundary = chatBoundaryOf(await keyOf(token))
+    const today = todayIn(LA)
+    const bound = await http('availability.days', cookieOf(token), { from: today, to: today, chatBoundary: boundary })
+    expect(bound.status).toBe(200)
+    expect(bound.body.data).toMatchObject({ gapMinutes: 0 })
+    const unbound = await http('availability.days', cookieOf(token), { from: today, to: today })
+    expect(unbound.status).toBe(200)
+    const app = await http('availability.days', bearerOf((await createSession(db, c.userId, 'app')).token), { from: today, to: today })
+    expect(app.status).toBe(200)
+  })
+
+  it('refuses the read with 401 and no snapshot when the session was replaced, including by another coach', async () => {
+    const mine = await coach()
+    const mineToken = (await createSession(db, mine.userId, 'web')).token
+    const opened = chatBoundaryOf(await keyOf(mineToken))
+    const other = await makeProvider('Replacement Coach')
+    await db.query(`UPDATE providers SET private_minutes = 60, timezone = $2, gap_minutes = 30 WHERE id = $1`, [other.providerId, LA])
+    await as(other)('hours.set', { hours: [{ weekday: 2, startTime: '09:00', endTime: '12:00' }], gapMinutes: 30 })
+    const otherToken = (await createSession(db, other.userId, 'web')).token
+    const sameUserOtherSession = (await createSession(db, mine.userId, 'web')).token
+    const today = todayIn(LA)
+    for (const [label, token] of [['another coach', otherToken], ['the same coach in a new session', sameUserOtherSession]] as const) {
+      for (const chatBoundary of [opened, null, '', 'nope']) {
+        const res = await http('availability.days', cookieOf(token), { from: today, to: today, chatBoundary })
+        expect(res.status, `${label} ${String(chatBoundary)}`).toBe(401)
+        expect(res.body.error.details).toMatchObject({ reason: 'session_changed' })
+        expect(res.body.data).toBeUndefined()
+        expect(JSON.stringify(res.body)).not.toContain('gapMinutes')
+        expect(JSON.stringify(res.body)).not.toContain('revision')
+      }
+    }
+  })
+})
+

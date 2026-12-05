@@ -10,14 +10,9 @@ export interface GapSnapshot {
   revision: number
 }
 
-export interface GapPayload {
-  data?: unknown
-  error?: { message?: string; code?: string; details?: Record<string, unknown> }
-}
-
 export interface GapResponse {
   status: number
-  payload: GapPayload
+  payload: unknown
 }
 
 export type GapOutcome =
@@ -70,30 +65,39 @@ export function snapshotOf(value: unknown): GapSnapshot | null {
 
 const denial = (status: number) => status === 401 || status === 403
 
+const record = (value: unknown): Record<string, unknown> | null => (value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null)
+
+export const normalizedPayload = (value: unknown): Record<string, unknown> => record(value) ?? {}
+
+const statusOf = (response: GapResponse): number => (typeof response.status === 'number' ? response.status : 0)
+
 export function gapOutcome(response: GapResponse | null, sent: GapSnapshot, chosen: GapMinutes): GapOutcome {
   if (!response) return { kind: 'unknown' }
-  const { status, payload } = response
+  const status = statusOf(response)
+  const payload = normalizedPayload(response.payload)
   if (status >= 200 && status < 300) {
-    const data = payload.data
-    const snapshot = snapshotOf(data)
-    const changed = (data as { unchanged?: unknown } | null | undefined)?.unchanged === false
+    const snapshot = snapshotOf(payload.data)
+    const changed = record(payload.data)?.unchanged === false
     return snapshot && changed && snapshot.gapMinutes === chosen && snapshot.revision > sent.revision ? { kind: 'saved', snapshot } : { kind: 'unknown' }
   }
   if (denial(status)) return { kind: 'denied' }
-  const details = payload.error?.details
+  const error = record(payload.error)
+  const details = record(error?.details)
+  const message = typeof error?.message === 'string' ? error.message : ''
   if (status === 409 && details?.reason === 'stale_revision') {
     const snapshot = snapshotOf(details)
-    return snapshot && snapshot.revision > sent.revision ? { kind: 'stale', snapshot, message: payload.error?.message || '' } : { kind: 'unknown' }
+    return snapshot && snapshot.revision > sent.revision ? { kind: 'stale', snapshot, message } : { kind: 'unknown' }
   }
-  if (status >= 400 && status < 500 && payload.error?.message) return { kind: 'refused', message: payload.error.message }
+  if (status >= 400 && status < 500 && message) return { kind: 'refused', message }
   return { kind: 'unknown' }
 }
 
 export function readOutcome(response: GapResponse | null, known: GapSnapshot): GapRead {
   if (!response) return { kind: 'unusable' }
-  if (denial(response.status)) return { kind: 'denied' }
-  if (response.status < 200 || response.status >= 300) return { kind: 'unusable' }
-  const snapshot = snapshotOf(response.payload.data)
+  const status = statusOf(response)
+  if (denial(status)) return { kind: 'denied' }
+  if (status < 200 || status >= 300) return { kind: 'unusable' }
+  const snapshot = snapshotOf(normalizedPayload(response.payload).data)
   return snapshot && snapshot.revision >= known.revision ? { kind: 'read', snapshot } : { kind: 'unusable' }
 }
 
@@ -133,7 +137,7 @@ export class GapController {
     const ticket = ++this.ticket
     this.set({ snapshot, phase: 'saving', note: null })
     try {
-      const outcome = gapOutcome(await this.send('availability.setGap', { gapMinutes: value, revision: snapshot.revision, range: { from: this.today, to: this.today }, chatBoundary: this.chatBoundary }), snapshot, value)
+      const outcome = gapOutcome(await this.dispatch('availability.setGap', { gapMinutes: value, revision: snapshot.revision, range: { from: this.today, to: this.today }, chatBoundary: this.chatBoundary }), snapshot, value)
       if (!this.current(ticket)) return
       if (outcome.kind === 'saved') this.set({ snapshot: outcome.snapshot, phase: 'idle', note: { tone: 'saved', text: COACH_CALENDAR_COPY.gapSaved } })
       else if (outcome.kind === 'stale') this.set({ snapshot: outcome.snapshot, phase: 'idle', note: { tone: 'conflict', text: outcome.message } })
@@ -158,11 +162,19 @@ export class GapController {
 
   private async reread(ticket: number, known: GapSnapshot): Promise<void> {
     this.set({ snapshot: known, phase: 'checking', note: null })
-    const read = readOutcome(await this.send('availability.days', { from: this.today, to: this.today }), known)
+    const read = readOutcome(await this.dispatch('availability.days', { from: this.today, to: this.today, chatBoundary: this.chatBoundary }), known)
     if (!this.current(ticket)) return
     if (read.kind === 'read') this.set({ snapshot: read.snapshot, phase: 'idle', note: { tone: 'error', text: COACH_CALENDAR_COPY.gapUnconfirmed } })
     else if (read.kind === 'denied') this.deny(known)
     else this.set({ snapshot: known, phase: 'unconfirmed', note: { tone: 'error', text: COACH_CALENDAR_COPY.gapUnavailable } })
+  }
+
+  private async dispatch(name: 'availability.setGap' | 'availability.days', body: unknown): Promise<GapResponse | null> {
+    try {
+      return await this.send(name, body)
+    } catch {
+      return null
+    }
   }
 
   private deny(snapshot: GapSnapshot): void {

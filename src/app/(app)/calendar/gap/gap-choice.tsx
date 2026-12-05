@@ -5,7 +5,7 @@ import { Check } from 'lucide-react'
 import { apiUrl } from '@/lib/client/api'
 import { activityHeaders, newId } from '@/lib/client/activity'
 import { COACH_CALENDAR_COPY } from '@/lib/calendar-format'
-import { GAP_OPTIONS, GapController, type GapResponse, type GapSnapshot, type GapView } from '@/lib/calendar-gap'
+import { GAP_OPTIONS, GapController, normalizedPayload, type GapResponse, type GapSnapshot, type GapView } from '@/lib/calendar-gap'
 import { cn } from '@/lib/utils'
 
 async function send(name: string, body: unknown): Promise<GapResponse | null> {
@@ -13,7 +13,7 @@ async function send(name: string, body: unknown): Promise<GapResponse | null> {
     const response = await fetch(apiUrl(`/api/commands/${name}`), {
       method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', ...activityHeaders(newId()) }, body: JSON.stringify(body),
     })
-    return { status: response.status, payload: await response.json().catch(() => ({})) }
+    return { status: response.status, payload: normalizedPayload(await response.json().catch(() => null)) }
   } catch {
     return null
   }

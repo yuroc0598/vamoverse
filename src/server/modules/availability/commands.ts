@@ -7,6 +7,7 @@ export const availabilityCommands = {
     summary: 'When you are available, day by day (YYYY-MM-DD, your time zone, up to 42 days): your weekly hours and one-time times minus everything already on your calendar, with the court each time uses and the revision to send back when you change it. Pass role when you offer both private lessons and paid hitting. Read-only.',
     access: 'provider',
     mutates: false,
+    chatBoundary: 'web-session-if-sent',
     input: availabilityDaysInput,
     run: ({ actor }, input) => readAvailabilitySnapshot(actor.providerId, input),
   }),

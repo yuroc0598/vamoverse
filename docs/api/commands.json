@@ -807,7 +807,8 @@
               "private",
               "hitting"
             ]
-          }
+          },
+          "chatBoundary": {}
         },
         "required": [
           "from",

@@ -93,7 +93,7 @@ describe('the Time between lessons controller', () => {
     calls[0].settle(answer as GapResponse | null)
     await flush()
     expect(calls.map((c) => c.name)).toEqual(['availability.setGap', 'availability.days'])
-    expect(calls[1].body).toEqual({ from: TODAY, to: TODAY })
+    expect(calls[1].body).toEqual({ from: TODAY, to: TODAY, chatBoundary: 'b1' })
     expect(controller.state).toMatchObject({ phase: 'checking' })
     calls[1].settle(days(30, 6))
     await run
@@ -168,5 +168,61 @@ describe('the Time between lessons controller', () => {
     void controller.choose(15)
     await flush()
     expect(calls[0].body.chatBoundary).toBeNull()
+  })
+
+  it('a session switch between the write and the reread yields no snapshot and keeps the form locked', async () => {
+    const { controller, calls, views, flush } = rig()
+    const run = controller.choose(15)
+    await flush()
+    calls[0].settle(null)
+    await flush()
+    expect(calls[1]).toMatchObject({ name: 'availability.days', body: { chatBoundary: 'b1' } })
+    calls[1].settle(fail(401, { reason: 'session_changed' }, 'Please sign in again.'))
+    await run
+    expect(controller.state).toMatchObject({ phase: 'denied', snapshot: start })
+    expect(JSON.stringify(views)).not.toContain('"revision":9')
+    await controller.choose(30)
+    await controller.check()
+    expect(calls).toHaveLength(2)
+  })
+
+  it.each([
+    ['null', null],
+    ['an array', []],
+    ['a string', 'ok'],
+    ['a number', 5],
+    ['a null error', { error: null }],
+    ['a string error', { error: 'bad' }],
+    ['a null data', { data: null }],
+  ])('a write answered with %s as the parsed body never throws or leaves the view saving', async (_label, payload) => {
+    for (const status of [200, 409, 400, 500]) {
+      const { controller, calls, flush } = rig()
+      const run = controller.choose(15)
+      await flush()
+      calls[0].settle({ status, payload })
+      await flush()
+      expect(controller.state.phase, `${status}`).toBe('checking')
+      calls[1].settle({ status: 200, payload })
+      await run
+      expect(controller.state, `${status}`).toMatchObject({ phase: 'unconfirmed', snapshot: start })
+      expect(JSON.stringify(controller.state)).not.toContain('Saved')
+    }
+  })
+
+  it('a reread whose parsed body is not an object locks safely, and a sender that throws is treated as a failed call', async () => {
+    const { controller, calls, flush } = rig()
+    const run = controller.choose(15)
+    await flush()
+    calls[0].settle(null)
+    await flush()
+    calls[1].settle({ status: 200, payload: null })
+    await run
+    expect(controller.state).toMatchObject({ phase: 'unconfirmed', snapshot: start })
+
+    const views: GapView[] = []
+    const boom = new GapController(start, TODAY, 'b1', () => Promise.reject(new Error('boom')), (v) => views.push(v))
+    await boom.choose(15)
+    expect(boom.state).toMatchObject({ phase: 'unconfirmed', snapshot: start })
+    expect(JSON.stringify(views)).not.toContain('Saved')
   })
 })
