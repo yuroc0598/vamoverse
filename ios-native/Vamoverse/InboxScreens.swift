@@ -669,6 +669,7 @@ struct ConversationScreen: View {
     @State private var pinsFor: GroupContext?
     @State private var canPin = false
     @State private var pinIndex = 0
+    @State private var openRuns: Set<String> = []
     @State private var loadedContext: GroupContext?
     @State private var readSucceeded = true
     @State private var aliasCard: AliasCard?
@@ -688,7 +689,11 @@ struct ConversationScreen: View {
                         ScrollView {
                             LazyVStack(spacing: 8) {
                                 if conversation.messages.isEmpty { Text("Say hello 👋").foregroundStyle(.secondary).padding(.top, 40) }
-                                ForEach(conversation.messages) { bubble($0, threadKind: conversation.thread.kind) }
+                                if DirectChat.isOneToOne(conversation.thread) {
+                                    ForEach(directRows(conversation)) { directRow($0, threadKind: conversation.thread.kind) }
+                                } else {
+                                    ForEach(conversation.messages) { bubble($0, threadKind: conversation.thread.kind) }
+                                }
                                 Color.clear.frame(height: 1).id("bottom")
                             }
                             .padding()
@@ -861,6 +866,81 @@ struct ConversationScreen: View {
         .frame(maxWidth: .infinity, alignment: message.mine ? .trailing : .leading)
     }
 
+    private func directRows(_ conversation: Conversation) -> [ChatRow] {
+        UpdateRuns.group(conversation.messages, calendar: ChatMessageTime.calendar(), cut: UpdateRuns.Cut(older: conversation.messages.count >= UpdateRuns.windowRows, newer: false))
+    }
+
+    @ViewBuilder
+    private func directRow(_ row: ChatRow, threadKind: String) -> some View {
+        switch row {
+        case .message(let message):
+            if message.kind == "text" { directBubble(message, threadKind: threadKind) } else { directSystemLine(message) }
+        case .run(let run):
+            let open = openRuns.contains(run.key)
+            VStack(spacing: 8) {
+                Button { toggleRun(run.key) } label: {
+                    HStack(spacing: 8) {
+                        (Text(UpdateRuns.label(count: run.messages.count, day: run.day, now: Date(), calendar: ChatMessageTime.calendar())).fontWeight(.semibold)
+                            + Text(" · " + UpdateRuns.summary(run.messages.compactMap(\.updateTitle))))
+                            .font(.footnote).multilineTextAlignment(.leading)
+                        Spacer(minLength: 8)
+                        Image(systemName: open ? "minus" : "chevron.right").imageScale(.small).accessibilityHidden(true)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .padding(.horizontal, 12)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityValue(open ? "Expanded" : "Collapsed")
+                .accessibilityIdentifier("conversation.updates")
+                if open { ForEach(run.messages) { directSystemLine($0) } }
+            }
+        }
+    }
+
+    private func toggleRun(_ key: String) {
+        if openRuns.contains(key) { openRuns.remove(key) } else { openRuns.insert(key) }
+    }
+
+    private func directSystemLine(_ message: ChatMessage) -> some View {
+        VStack(spacing: 2) {
+            Text(message.body).font(.footnote).multilineTextAlignment(.center)
+            Text(ChatMessageTime.text(message.createdAt, now: Date(), calendar: ChatMessageTime.calendar())).font(.caption2)
+        }
+        .foregroundStyle(ChatMutedStyle())
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func directBubble(_ message: ChatMessage, threadKind: String) -> some View {
+        HStack(alignment: .top, spacing: 4) {
+            if !message.mine { avatar(message, threadKind: threadKind) }
+            VStack(alignment: message.mine ? .trailing : .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(ChatRowCopy.author(message)).font(.caption.weight(.semibold)).opacity(0.85)
+                    bubbleContent(message)
+                }
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                .chatBubbleLook(mine: message.mine)
+                Text(ChatMessageTime.text(message.createdAt, now: Date(), calendar: ChatMessageTime.calendar())).font(.caption2).foregroundStyle(ChatMutedStyle())
+            }
+            if message.mine { ownFace(message, threadKind: threadKind) }
+        }
+        .frame(maxWidth: .infinity, alignment: message.mine ? .trailing : .leading)
+    }
+
+    @ViewBuilder
+    private func ownFace(_ message: ChatMessage, threadKind: String) -> some View {
+        switch ChatProfileTap.ownFace(message, threadKind: threadKind) {
+        case .none:
+            EmptyView()
+        case .generated(let name):
+            Avatar(name: name, photoUrl: nil, size: avatarSize).frame(minWidth: 44, minHeight: 44).accessibilityHidden(true)
+        case .photo(let name, let url):
+            Avatar(name: name, photoUrl: url, size: avatarSize).frame(minWidth: 44, minHeight: 44).accessibilityHidden(true)
+        }
+    }
+
     @ViewBuilder
     private func bubbleContent(_ message: ChatMessage) -> some View {
         if message.isAnnouncement {
@@ -954,6 +1034,7 @@ struct ConversationScreen: View {
 
     private func clearConversation() {
         conversation = nil
+        openRuns = []
         loadedContext = nil
         readSucceeded = true
         failed = nil
@@ -1216,6 +1297,18 @@ private struct DirectSettingsScreen: View {
 
     private var available: [DirectAction] { DirectChat.actions(thread) }
 
+    @ViewBuilder
+    private var settingsPortrait: some View {
+        switch ChatPeerHeader.settingsFace(thread) {
+        case .none:
+            EmptyView()
+        case .generated(let name):
+            Avatar(name: name, photoUrl: nil, size: 24).accessibilityHidden(true)
+        case .photo(let name, let url):
+            Avatar(name: name, photoUrl: url, size: 24).accessibilityHidden(true)
+        }
+    }
+
     private var confirmName: String { DirectChat.settingsSubtitle(thread) ?? thread.title }
 
     var body: some View {
@@ -1251,9 +1344,12 @@ private struct DirectSettingsScreen: View {
         .toolbar {
             if let subtitle = DirectChat.settingsSubtitle(thread) {
                 ToolbarItem(placement: .principal) {
-                    VStack(spacing: 1) {
-                        Text(GroupChatCopy.settings).font(.headline).lineLimit(1)
-                        Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
+                    HStack(spacing: 8) {
+                        settingsPortrait
+                        VStack(spacing: 1) {
+                            Text(GroupChatCopy.settings).font(.headline).lineLimit(1)
+                            Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
+                        }
                     }
                     .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
                 }

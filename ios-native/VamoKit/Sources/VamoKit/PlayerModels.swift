@@ -437,19 +437,28 @@ public struct ChatMessage: Decodable, Sendable, Equatable, Identifiable {
     public let senderProfile: ChatProfileTarget?
     public let mentionSpans: [MentionSpan]?
     public let isAnnouncement: Bool
+    public let updateKind: String?
+    public let updateTitle: String?
 
     public var displayText: AttributedString { MentionText.attributed(body: body, spans: mentionSpans) }
     public var displayString: String { MentionText.plain(body: body, spans: mentionSpans) }
 
     public init(id: String, senderName: String, body: String, createdAt: Date, mine: Bool, kind: String? = nil, senderPhotoUrl: String? = nil,
-                senderShownAs: ChatShownAs? = nil, senderProfile: ChatProfileTarget? = nil, mentionSpans: [MentionSpan]? = nil, isAnnouncement: Bool = false) {
+                senderShownAs: ChatShownAs? = nil, senderProfile: ChatProfileTarget? = nil, mentionSpans: [MentionSpan]? = nil, isAnnouncement: Bool = false,
+                updateKind: String? = nil, updateTitle: String? = nil) {
         self.id = id; self.senderName = senderName; self.body = body; self.createdAt = createdAt; self.mine = mine; self.kind = kind
         self.senderPhotoUrl = senderPhotoUrl; self.senderShownAs = senderShownAs; self.senderProfile = senderProfile
         self.mentionSpans = MentionText.isTextKind(kind) ? MentionText.validated(mentionSpans, in: body) : nil
         self.isAnnouncement = isAnnouncement && MentionText.isTextKind(kind)
+        self.updateKind = updateKind; self.updateTitle = updateTitle
     }
 
-    private enum Keys: String, CodingKey { case id, senderName, body, createdAt, mine, kind, senderPhotoUrl, senderShownAs, senderProfile, mentionSpans, isAnnouncement }
+    private enum Keys: String, CodingKey { case id, senderName, body, createdAt, mine, kind, senderPhotoUrl, senderShownAs, senderProfile, mentionSpans, isAnnouncement, update }
+
+    private struct UpdateMeta: Decodable {
+        let kind: String?
+        let title: String?
+    }
 
     private struct Target: Decodable {
         let type: String?
@@ -476,6 +485,9 @@ public struct ChatMessage: Decodable, Sendable, Equatable, Identifiable {
         let spans = (try? c.decodeIfPresent([MentionSpan].self, forKey: .mentionSpans)) ?? nil
         mentionSpans = MentionText.isTextKind(kind) ? MentionText.validated(spans, in: body) : nil
         isAnnouncement = MentionText.isTextKind(kind) && ((try? c.decodeIfPresent(Bool.self, forKey: .isAnnouncement)) ?? nil) == true
+        let meta = (try? c.decodeIfPresent(UpdateMeta.self, forKey: .update)) ?? nil
+        updateKind = kind == "system" ? meta?.kind : nil
+        updateTitle = kind == "system" ? meta?.title : nil
     }
 }
 

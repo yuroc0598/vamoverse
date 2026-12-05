@@ -1,0 +1,149 @@
+import Foundation
+
+public enum ChatMessageTime {
+    public static func calendar(_ zone: TimeZone = .current) -> Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        return calendar
+    }
+
+    public static func civilDay(_ date: Date, calendar: Calendar) -> String {
+        let parts = calendar.dateComponents([.year, .month, .day], from: date)
+        func pad(_ value: Int, _ width: Int) -> String {
+            let digits = String(value)
+            return String(repeating: "0", count: max(0, width - digits.count)) + digits
+        }
+        return "\(pad(parts.year ?? 0, 4))-\(pad(parts.month ?? 0, 2))-\(pad(parts.day ?? 0, 2))"
+    }
+
+    private static func formatter(_ format: String, calendar: Calendar) -> DateFormatter {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.dateFormat = format
+        return formatter
+    }
+
+    public static func text(_ date: Date, now: Date, calendar: Calendar) -> String {
+        let time = formatter("h:mm a", calendar: calendar).string(from: date)
+        guard civilDay(date, calendar: calendar) != civilDay(now, calendar: calendar) else { return time }
+        let sameYear = calendar.component(.year, from: date) == calendar.component(.year, from: now)
+        let day = formatter(sameYear ? "MMM d" : "MMM d, yyyy", calendar: calendar).string(from: date)
+        return "\(day), \(time)"
+    }
+}
+
+public struct UpdateRun: Sendable, Equatable, Identifiable {
+    public let key: String
+    public let day: String
+    public let messages: [ChatMessage]
+    public var id: String { key }
+}
+
+public enum ChatRow: Sendable, Equatable, Identifiable {
+    case message(ChatMessage)
+    case run(UpdateRun)
+
+    public var id: String {
+        switch self {
+        case .message(let message): message.id
+        case .run(let run): "run:\(run.key)"
+        }
+    }
+}
+
+public enum UpdateRuns {
+    public struct Cut: Sendable, Equatable {
+        public let older: Bool
+        public let newer: Bool
+        public init(older: Bool, newer: Bool) { self.older = older; self.newer = newer }
+    }
+
+    public static let windowRows = 200
+
+    public static func isTypedUpdate(_ message: ChatMessage) -> Bool {
+        func filled(_ text: String?) -> Bool { !(text?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true) }
+        return message.kind == "system" && filled(message.updateKind) && filled(message.updateTitle)
+    }
+
+    public static func group(_ list: [ChatMessage], calendar: Calendar, cut: Cut) -> [ChatRow] {
+        var seen = Set<String>()
+        let items = list.filter { seen.insert($0.id).inserted }
+        var out: [ChatRow] = []
+        var index = 0
+        while index < items.count {
+            let first = items[index]
+            guard isTypedUpdate(first) else {
+                out.append(.message(first))
+                index += 1
+                continue
+            }
+            let day = ChatMessageTime.civilDay(first.createdAt, calendar: calendar)
+            var end = index + 1
+            while end < items.count, isTypedUpdate(items[end]), ChatMessageTime.civilDay(items[end].createdAt, calendar: calendar) == day { end += 1 }
+            let run = Array(items[index..<end])
+            let cutOlder = index == 0 && cut.older
+            let cutNewer = end == items.count && cut.newer
+            if run.count < 2 || cutOlder || cutNewer {
+                out.append(contentsOf: run.map(ChatRow.message))
+            } else {
+                out.append(.run(UpdateRun(key: "\(run[0].id):\(day)", day: day, messages: run)))
+            }
+            index = end
+        }
+        return out
+    }
+
+    public static func label(count: Int, day: String, now: Date, calendar: Calendar) -> String {
+        let today = ChatMessageTime.civilDay(now, calendar: calendar)
+        let yesterday = calendar.date(byAdding: .day, value: -1, to: now).map { ChatMessageTime.civilDay($0, calendar: calendar) }
+        let when: String
+        if day == today { when = "today" } else if day == yesterday { when = "yesterday" } else { when = dateLabel(day, today: today) }
+        return "\(count) updates \(when)"
+    }
+
+    private static let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+    private static func dateLabel(_ day: String, today: String) -> String {
+        let parts = day.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3, (1...12).contains(parts[1]) else { return day }
+        let base = "\(months[parts[1] - 1]) \(parts[2])"
+        return day.prefix(4) == today.prefix(4) ? base : "\(base), \(parts[0])"
+    }
+
+    public static func summary(_ titles: [String]) -> String {
+        let shown = titles.prefix(3).joined(separator: ", ")
+        return titles.count > 3 ? "\(shown) +\(titles.count - 3)" : shown
+    }
+}
+
+public enum ChatRowCopy {
+    public static let me = "Me"
+
+    public static func author(_ message: ChatMessage) -> String {
+        message.mine ? me : message.senderName.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
+
+extension ChatProfileTap {
+    public static func ownFace(_ message: ChatMessage, threadKind: String) -> Face {
+        guard ChatList.oneToOneKinds.contains(threadKind), message.mine, message.kind == "text" else { return .none }
+        let name = message.senderName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let shown = name.isEmpty ? ChatRowCopy.me : name
+        guard message.senderShownAs == .real, let url = message.senderPhotoUrl, !url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return .generated(name: shown)
+        }
+        return .photo(name: shown, url: url)
+    }
+}
+
+extension ChatPeerHeader {
+    public static func settingsFace(_ thread: Conversation.Thread) -> Face {
+        guard ChatList.oneToOneKinds.contains(thread.kind), let peer = thread.peer else { return .none }
+        let name = peer.label.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return .none }
+        guard peer.shownAs == .real, let url = peer.photoUrl, !url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .generated(name: name) }
+        return .photo(name: name, url: url)
+    }
+}
