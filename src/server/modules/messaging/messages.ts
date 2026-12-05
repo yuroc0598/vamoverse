@@ -12,6 +12,7 @@ import { groupSubtitles } from './subtitles'
 import { mentionSpansFor, type MentionSpan } from './mention-labels'
 import { checkMentionSpans, mentionableUsers, mentionRef, invalidMention, resolveMentionRefs } from './mentions'
 import { UPDATE_VISIBLE_SQL } from './visibility'
+import { PHOTO_USER_OK } from '../users/photo-policy'
 import { ARRIVAL_ELIGIBLE_SQL, MUTED_SQL, MUTE_CHOICE_SQL, MUTE_INTERVALS, MUTE_UNTIL_SQL, NOTIFY_TIER_SQL, plainSendPushes, type MuteChoice, type MuteFor, type NotifyTier } from './notify-tier'
 
 type ThreadKind = 'direct' | 'offering' | 'event' | 'group' | 'pair'
@@ -438,7 +439,9 @@ export async function threadViewOf(db: Db, actor: Actor, convo: Awaited<ReturnTy
   const coach = actor.userId === convo.providerUserId
   const other = direct ? await maybeOne<{ id: string; name: string; username: string; photoUrl: string | null }>(db, `SELECT id, display_name AS name, username, avatar_url AS "photoUrl" FROM users WHERE id = $1`,
     [convo.kind === 'pair' ? otherOf(convo, actor.userId) : coach ? convo.directUserId : convo.providerUserId]) : null
-  const peerProfile = other && other.id !== actor.userId ? (await profileTargets(db, actor.userId, [{ userId: other.id, shownAs: 'real' }])).get(other.id) ?? null : null
+  const peerShown = other && other.id !== actor.userId
+    && Boolean(await maybeOne(db, `SELECT 1 FROM users u WHERE u.id = $2 AND ${PHOTO_USER_OK('$1')}`, [actor.userId, other.id]))
+  const peerProfile = peerShown ? (await profileTargets(db, actor.userId, [{ userId: other!.id, shownAs: 'real' }])).get(other!.id) ?? null : null
   const blocks = direct ? await blockState(db, convo, actor.userId) : null
   const blocked = Boolean(blocks && (blocks.mine || blocks.theirs))
   return {
@@ -453,7 +456,7 @@ export async function threadViewOf(db: Db, actor: Actor, convo: Awaited<ReturnTy
     bookThemIn: coach && !blocked ? await bookThemIn(db, convo) : null,
     canBlock: Boolean(blocks && (coach || !blocks.theirs)),
     iBlocked: Boolean(blocks?.mine),
-    peer: other && other.id !== actor.userId ? { label: other.name, photoUrl: other.photoUrl, shownAs: 'real', profile: peerProfile } : null,
+    peer: other && other.id !== actor.userId ? { label: other.name, photoUrl: peerShown ? other.photoUrl : null, shownAs: 'real', profile: peerProfile } : null,
   }
 }
 
