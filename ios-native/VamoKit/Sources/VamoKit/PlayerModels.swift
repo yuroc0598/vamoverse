@@ -466,11 +466,28 @@ public struct ChatMessage: Decodable, Sendable, Equatable, Identifiable {
         let kind: String?
         let title: String?
         let action: ActionMeta?
+
+        private enum Keys: String, CodingKey { case kind, title, action }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: Keys.self)
+            kind = (try? c.decodeIfPresent(String.self, forKey: .kind)) ?? nil
+            title = (try? c.decodeIfPresent(String.self, forKey: .title)) ?? nil
+            action = (try? c.decodeIfPresent(ActionMeta.self, forKey: .action)) ?? nil
+        }
     }
 
     private struct ActionMeta: Decodable {
         let label: String?
         let path: String?
+
+        private enum Keys: String, CodingKey { case label, path }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: Keys.self)
+            label = (try? c.decodeIfPresent(String.self, forKey: .label)) ?? nil
+            path = (try? c.decodeIfPresent(String.self, forKey: .path)) ?? nil
+        }
     }
 
     private struct Target: Decodable {

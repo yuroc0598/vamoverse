@@ -901,15 +901,25 @@ struct ConversationScreen: View {
         }
     }
 
+    private func activateUpdate(_ id: String, expecting: AppLink, rendered: GroupContext?) {
+        let tapContext = currentContext()
+        guard let conversation,
+              let link = ChatRowCopy.tapLink(messageId: id, expecting: expecting, in: conversation.messages, threadKind: conversation.thread.kind, rendered: rendered, loaded: loadedContext, current: tapContext, readSucceeded: readSucceeded),
+              tapContext.accepts(currentContext()) else { return }
+        navigator.open(link, isProvider: session.account?.isProvider ?? false)
+    }
+
     private func toggleRun(_ key: String) {
         if openRuns.contains(key) { openRuns.remove(key) } else { openRuns.insert(key) }
     }
 
+    @ViewBuilder
     private func directSystemLine(_ message: ChatMessage) -> some View {
+        let rendered = loadedContext
         VStack(spacing: 2) {
             Text(message.body).font(.footnote).multilineTextAlignment(.center).foregroundStyle(ChatMutedStyle())
             if let action = message.updateAction, let link = ChatRowCopy.actionLink(message) {
-                Button(action.label) { navigator.open(link, isProvider: session.account?.isProvider ?? false) }
+                Button(action.label) { activateUpdate(message.id, expecting: link, rendered: rendered) }
                     .font(.footnote.weight(.semibold))
                     .frame(minHeight: 44)
                     .accessibilityIdentifier("conversation.update.action")

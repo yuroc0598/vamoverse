@@ -30,11 +30,40 @@ struct ChatUpdateActionTests {
                        #"{"label":"View payment","path":"/mo ney"}"#, #"{"label":5,"path":true}"#, #""x""#] {
             let message = try decode(row(update: #"{"kind":"payment_remind","title":"Payment","action":\#(action)}"#))
             #expect(message.updateAction == nil, "\(action)")
+            #expect(message.updateKind == "payment_remind" && message.updateTitle == "Payment" && UpdateRuns.isTypedUpdate(message), "stays typed: \(action)")
         }
         let noTitle = try decode(row(update: #"{"kind":"payment_remind","title":"  ","action":{"label":"View payment","path":"/money"}}"#))
         #expect(noTitle.updateAction == nil)
         let noKind = try decode(row(update: #"{"kind":"","title":"Payment","action":{"label":"View payment","path":"/money"}}"#))
         #expect(noKind.updateAction == nil)
+    }
+
+    @Test func addedWhitespaceInTheLabelOrPathIsRejectedNotTrimmedIntoAnAcceptedForm() throws {
+        for (label, path) in [(" View payment", "/money"), ("View payment ", "/money"), ("View payment\n", "/money"), ("View payment", " /money"), ("View payment", "/money "), ("View payment", "\t/money"), ("View payment", "/money\n")] {
+            let json = #"{"kind":"payment_remind","title":"Payment","action":{"label":"\#(label)","path":"\#(path)"}}"#.replacingOccurrences(of: "\n", with: "\\n").replacingOccurrences(of: "\t", with: "\\t")
+            let message = try decode(row(update: json))
+            #expect(message.updateAction == nil && ChatRowCopy.actionLink(message) == nil, "\(label.debugDescription) \(path.debugDescription)")
+            #expect(UpdateRuns.isTypedUpdate(message))
+        }
+        #expect(UpdateAction.make(kind: "payment_remind", title: "Payment", label: "View payment", path: "/money") == UpdateAction(label: "View payment", path: "/money"))
+        #expect(UpdateAction.make(kind: "payment_remind", title: "Payment", label: " View payment", path: "/money") == nil)
+        #expect(UpdateAction.make(kind: "payment_remind", title: "Payment", label: "View payment", path: "/money ") == nil)
+    }
+
+    @Test func aMalformedActionNeverDiscardsTheTypedUpdateOrChangesGroupingOrCounts() throws {
+        let malformed = [#""action":"nope""#, #""action":5"#, #""action":[1,2]"#, #""action":{"label":5,"path":["/money"]}"#, #""action":{"label":{"x":1},"path":null}"#, #""action":{}"#]
+        func typedRow(id: String, at: String, action: String) throws -> ChatMessage {
+            try decode(#"{"id":"\#(id)","senderName":"","body":"b","createdAt":"\#(at)","mine":false,"kind":"system","update":{"kind":"payment_remind","title":"Payment",\#(action)}}"#)
+        }
+        let calendar = ChatMessageTime.calendar(TimeZone(identifier: "America/Los_Angeles")!)
+        let cut = UpdateRuns.Cut(older: false, newer: false)
+        let clean = try [typedRow(id: "a", at: "2026-12-04T18:00:00Z", action: #""action":null"#), typedRow(id: "b", at: "2026-12-04T19:00:00Z", action: #""action":null"#)]
+        for action in malformed {
+            let first = try typedRow(id: "a", at: "2026-12-04T18:00:00Z", action: action)
+            let second = try typedRow(id: "b", at: "2026-12-04T19:00:00Z", action: action)
+            #expect(first.updateKind == "payment_remind" && first.updateTitle == "Payment" && first.updateAction == nil && UpdateRuns.isTypedUpdate(first), "\(action)")
+            #expect(UpdateRuns.group([first, second], calendar: calendar, cut: cut).map(\.id) == UpdateRuns.group(clean, calendar: calendar, cut: cut).map(\.id), "\(action)")
+        }
     }
 
     private func typed(kind: String, label: String, path: String, systemKind: String = "system") -> ChatMessage {
@@ -58,6 +87,42 @@ struct ChatUpdateActionTests {
         #expect(ChatRowCopy.actionLink(untyped) == nil)
         let legacy = ChatMessage(id: "m", senderName: "", body: "Maya booked.", createdAt: Date(), mine: false, kind: "system")
         #expect(ChatRowCopy.actionLink(legacy) == nil)
+    }
+
+    private let opening = GroupContext(userId: "usr_maya", threadId: "cnv_1", signInGeneration: 1)
+
+    private func payment(_ id: String = "m", path: String = "/money") -> ChatMessage {
+        ChatMessage(id: id, senderName: "", body: "b", createdAt: Date(), mine: false, kind: "system", updateKind: "payment_remind", updateTitle: "Payment", updateAction: UpdateAction(label: "View payment", path: path))
+    }
+
+    private func tap(_ messages: [ChatMessage], id: String = "m", kind: String = "direct", rendered: GroupContext? = nil, loaded: GroupContext? = nil, current: GroupContext? = nil, ok: Bool = true) -> AppLink? {
+        ChatRowCopy.tapLink(messageId: id, expecting: .money(month: nil), in: messages, threadKind: kind, rendered: rendered ?? opening, loaded: loaded ?? opening, current: current ?? opening, readSucceeded: ok)
+    }
+
+    @Test func theTapOpensMoneyOnlyForTheSameConfirmedViewerThreadAndAcceptedReadWhileTheSameRowAndActionRemain() {
+        #expect(tap([payment()]) == .money(month: nil))
+        #expect(tap([payment()], kind: "pair") == .money(month: nil))
+        #expect(tap([payment()], ok: false) == nil)
+        for kind in ["offering", "event", "group", "mystery", ""] { #expect(tap([payment()], kind: kind) == nil, kind) }
+        for other in [GroupContext(userId: "usr_other", threadId: "cnv_1", signInGeneration: 1), GroupContext(userId: "usr_maya", threadId: "cnv_2", signInGeneration: 1),
+                      GroupContext(userId: "usr_maya", threadId: "cnv_1", signInGeneration: 2), GroupContext(userId: nil, threadId: "cnv_1", signInGeneration: 1)] {
+            #expect(tap([payment()], current: other) == nil)
+            #expect(tap([payment()], rendered: other) == nil)
+            #expect(tap([payment()], loaded: other) == nil)
+        }
+        #expect(ChatRowCopy.tapLink(messageId: "m", expecting: .money(month: nil), in: [payment()], threadKind: "direct", rendered: nil, loaded: opening, current: opening, readSucceeded: true) == nil)
+        #expect(ChatRowCopy.tapLink(messageId: "m", expecting: .money(month: nil), in: [payment()], threadKind: "direct", rendered: opening, loaded: nil, current: opening, readSucceeded: true) == nil)
+    }
+
+    @Test func aStaleRowCannotOpenMoneyOnceTheSnapshotLostOrChangedItsAction() {
+        #expect(tap([], id: "m") == nil)
+        #expect(tap([payment("other")], id: "m") == nil)
+        #expect(tap([payment(path: "/money?month=2026-11")]) == nil)
+        let changedKind = ChatMessage(id: "m", senderName: "", body: "b", createdAt: Date(), mine: false, kind: "system", updateKind: "payment_sent", updateTitle: "Payment", updateAction: UpdateAction(label: "View payment", path: "/money"))
+        #expect(tap([changedKind]) == nil)
+        let noAction = ChatMessage(id: "m", senderName: "", body: "b", createdAt: Date(), mine: false, kind: "system", updateKind: "payment_remind", updateTitle: "Payment")
+        #expect(tap([noAction]) == nil)
+        #expect(ChatRowCopy.tapLink(messageId: "m", expecting: .messages, in: [payment()], threadKind: "direct", rendered: opening, loaded: opening, current: opening, readSucceeded: true) == nil)
     }
 
     @Test func theActionNeverChangesGroupingCountsOrKeys() {
@@ -87,14 +152,19 @@ struct ChatUpdateActionTests {
         guard let start, let end, start.lowerBound < end.lowerBound else { return }
         let line = String(inbox[start.lowerBound..<end.lowerBound])
         let body = line.range(of: "Text(message.body)")?.lowerBound
-        let button = line.range(of: "Button(action.label) { navigator.open(link, isProvider: session.account?.isProvider ?? false) }")?.lowerBound
+        let button = line.range(of: "Button(action.label) { activateUpdate(message.id, expecting: link, rendered: rendered) }")?.lowerBound
         let time = line.range(of: "Text(ChatMessageTime.text(")?.lowerBound
         #expect(body != nil && button != nil && time != nil)
         if let body, let button, let time { #expect(body < button && button < time) }
         #expect(line.contains("if let action = message.updateAction, let link = ChatRowCopy.actionLink(message) {"))
         #expect(line.contains(".frame(minHeight: 44)") && line.contains(".accessibilityIdentifier(\"conversation.update.action\")") && line.contains(".accessibilityElement(children: .contain)"))
         #expect(!line.contains("session.api") && !line.contains("Task {") && !line.contains("Link(") && !line.contains("openURL"))
+        #expect(line.contains("let rendered = loadedContext") && inbox.contains("    @ViewBuilder\n    private func directSystemLine(_ message: ChatMessage) -> some View {"))
         #expect(inbox.components(separatedBy: "navigator.open(link, isProvider: session.account?.isProvider ?? false)").count - 1 == 1)
+        let activate = inbox.components(separatedBy: "    private func activateUpdate(_ id: String, expecting: AppLink, rendered: GroupContext?) {")[1].components(separatedBy: "\n    }\n")[0]
+        #expect(activate.contains("ChatRowCopy.tapLink(messageId: id, expecting: expecting, in: conversation.messages, threadKind: conversation.thread.kind, rendered: rendered, loaded: loadedContext, current: tapContext, readSucceeded: readSucceeded)"))
+        #expect(activate.contains("tapContext.accepts(currentContext())") && activate.contains("navigator.open(link, isProvider: session.account?.isProvider ?? false)"))
+        #expect(!activate.contains("session.api") && !activate.contains("Task {"))
         #expect(inbox.components(separatedBy: "GroupContext.live(").count - 1 == 6)
         #expect(inbox.contains("if message.kind == \"text\" { directBubble(message, threadKind: threadKind) } else { directSystemLine(message) }"))
         #expect(inbox.contains("if open { ForEach(run.messages) { directSystemLine($0) } }"))

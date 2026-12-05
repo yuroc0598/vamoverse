@@ -39,11 +39,12 @@ public struct UpdateAction: Sendable, Equatable {
     public let path: String
 
     public static func make(kind: String?, title: String?, label: String?, path: String?) -> UpdateAction? {
-        func filled(_ text: String?) -> String? {
-            let trimmed = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            return trimmed.isEmpty ? nil : trimmed
+        func filled(_ text: String?) -> Bool { !(text?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true) }
+        func exact(_ text: String?) -> String? {
+            guard let text, !text.isEmpty, text == text.trimmingCharacters(in: .whitespacesAndNewlines) else { return nil }
+            return text
         }
-        guard filled(kind) != nil, filled(title) != nil, let label = filled(label), let path = filled(path) else { return nil }
+        guard filled(kind), filled(title), let label = exact(label), let path = exact(path) else { return nil }
         guard path.hasPrefix("/"), !path.hasPrefix("//"), !path.contains(where: \.isWhitespace) else { return nil }
         return UpdateAction(label: label, path: path)
     }
@@ -144,6 +145,12 @@ public enum ChatRowCopy {
         guard UpdateRuns.isTypedUpdate(message), message.updateKind == paymentRemindKind, let action = message.updateAction,
               action.label == viewPaymentLabel, action.path == viewPaymentPath else { return nil }
         return .money(month: nil)
+    }
+
+    public static func tapLink(messageId: String, expecting: AppLink, in messages: [ChatMessage], threadKind: String, rendered: GroupContext?, loaded: GroupContext?, current: GroupContext, readSucceeded: Bool) -> AppLink? {
+        guard readSucceeded, ChatList.oneToOneKinds.contains(threadKind), let rendered, rendered.accepts(current), ChatRead.visible(loaded: loaded, current: current),
+              let message = messages.first(where: { $0.id == messageId }), let link = actionLink(message), link == expecting else { return nil }
+        return link
     }
 
     public static func author(_ message: ChatMessage) -> String {
