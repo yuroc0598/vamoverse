@@ -164,6 +164,27 @@ struct ChatThreadBackground: ViewModifier {
     }
 }
 
+struct AnnouncementBubbleLook: ViewModifier {
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: GroupLookSpec.announcementBubbleCorner)
+        content
+            .foregroundStyle(Color(hex: GroupLookSpec.announcementInk))
+            .background(Color(hex: GroupLookSpec.announcementFill), in: shape)
+            .overlay(alignment: .leading) { Rectangle().fill(Color(hex: GroupLookSpec.announcementBar)).frame(width: GroupLookSpec.announcementBarWidth) }
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(Color(hex: GroupLookSpec.announcementBorder), lineWidth: 1))
+    }
+}
+
+struct ChatBubbleOrAnnouncementLook: ViewModifier {
+    let mine: Bool
+    let announcement: Bool
+
+    func body(content: Content) -> some View {
+        if announcement { content.modifier(AnnouncementBubbleLook()) } else { content.modifier(ChatBubbleLook(mine: mine)) }
+    }
+}
+
 struct ChatBubbleLook: ViewModifier {
     let mine: Bool
     @Environment(\.colorScheme) private var scheme
@@ -231,6 +252,7 @@ extension View {
     func chatRequestButton(primary: Bool) -> some View { modifier(ChatRequestButtonLook(primary: primary)) }
     func chatThreadBackground() -> some View { modifier(ChatThreadBackground()) }
     func chatBubbleLook(mine: Bool) -> some View { modifier(ChatBubbleLook(mine: mine)) }
+    func chatBubbleOrAnnouncementLook(mine: Bool, announcement: Bool) -> some View { modifier(ChatBubbleOrAnnouncementLook(mine: mine, announcement: announcement)) }
     func chatFieldLook() -> some View { modifier(ChatFieldLook()) }
     func chatComposerBarLook() -> some View { modifier(ChatComposerBarLook()) }
     func chatSendTint() -> some View { modifier(ChatSendTint()) }

@@ -8,8 +8,8 @@ describe('iOS pin strip and full pinned record show the projected author', () =>
   it('puts the author face between the pin icon and the message in the strip, and above the text in the full record, Next pin and Back unchanged', () => {
     const bar = details.slice(details.indexOf('struct PinBarView'))
     expect(bar.indexOf('Text(GroupDetailsCopy.pinIcon).accessibilityHidden(true)')).toBeGreaterThan(-1)
-    expect(bar.indexOf('Text(GroupDetailsCopy.pinIcon)')).toBeLessThan(bar.indexOf('RecordAvatar(author: pin.author, size: 28)'))
-    expect(bar.indexOf('RecordAvatar(author: pin.author, size: 28)')).toBeLessThan(bar.indexOf('Text(pin.displayText)'))
+    expect(bar.indexOf('Text(GroupDetailsCopy.pinIcon)')).toBeLessThan(bar.indexOf('RecordAvatar(author: pin.author, size: GroupLookSpec.pinAvatarSize)'))
+    expect(bar.indexOf('RecordAvatar(author: pin.author, size: GroupLookSpec.pinAvatarSize)')).toBeLessThan(bar.indexOf('Text(pin.displayText)'))
     expect(bar).toContain('.accessibilityLabel("\\(pin.label): \\(pin.displayString)")')
     expect(bar).toContain('GroupDetailsCopy.nextPin(index: shown, count: count)')
     const full = details.slice(details.indexOf('struct PinnedMessageScreen'), details.indexOf('struct AnchoredMessagesScreen'))
@@ -40,9 +40,9 @@ describe('the Announcement label sits inside the group bubble on Web and iOS', (
 
   it('renders the same label in the thread bubble and the anchored window, above the text and inside the bubble, with mention styling and the pin menu untouched', () => {
     const bubble = inbox.slice(inbox.indexOf('private func bubble(_ message: ChatMessage, threadKind: String)'), inbox.indexOf('private func avatar(_ message: ChatMessage'))
-    expect(bubble).toContain('bubbleContent(message)\n                    .padding(.horizontal, 12).padding(.vertical, 8)\n                    .chatBubbleLook(mine: message.mine)\n                    .contextMenu { pinMenu(message) }')
+    expect(bubble).toContain('bubbleContent(message)\n                    .padding(.horizontal, 12).padding(.vertical, 8)\n                    .chatBubbleOrAnnouncementLook(mine: message.mine, announcement: message.isAnnouncement)\n                    .contextMenu { pinMenu(message) }')
     const content = inbox.slice(inbox.indexOf('private func bubbleContent(_ message: ChatMessage)'), inbox.indexOf('private func avatar(_ message: ChatMessage'))
-    expect(content).toContain('if message.isAnnouncement {\n            VStack(alignment: .leading, spacing: 2) {\n                AnnouncementLabel()\n                Text(message.displayText)\n            }\n        } else {\n            Text(message.displayText)\n        }')
+    expect(content).toContain('if message.isAnnouncement {\n            VStack(alignment: .leading, spacing: GroupLookSpec.announcementLabelGap) {\n                AnnouncementLabel()\n                Text(message.displayText)\n            }\n        } else {\n            Text(message.displayText)\n        }')
     const anchored = details.slice(details.indexOf('private func bubble(_ message: ChatMessage, anchor: Bool)'), details.indexOf('private func load() async', details.indexOf('struct AnchoredMessagesScreen')))
     expect(anchored).toContain('if message.isAnnouncement {')
     expect(anchored.indexOf('AnnouncementLabel()')).toBeLessThan(anchored.indexOf('Text(message.displayText)'))
@@ -62,7 +62,7 @@ describe('the Announcement label sits inside the group bubble on Web and iOS', (
   it('Web carries the flag from the server item through the poll and initial read and shows the label only in groups', () => {
     expect(page).toContain('...(m.isAnnouncement ? { isAnnouncement: true as const } : {})')
     expect(web).toContain('...(m.isAnnouncement ? { isAnnouncement: true as const } : {})')
-    expect(web).toContain('{group && m.isAnnouncement && <small className="mb-1 block text-xs font-semibold opacity-80" data-announcement><span aria-hidden="true">📌</span> {PIN_COPY.announcementLabel}</small>}<MentionText text={m.body} spans={m.mentionSpans} mine={m.mine} />')
+    expect(web).toContain('{m.isAnnouncement && <small className="mb-[5px] flex items-center gap-[5px] border-b border-[#ebcfa7] pb-1 text-[11px] font-[750] text-[#713f12]" data-announcement><span aria-hidden="true">📌</span> {PIN_COPY.announcementLabel}</small>}<MentionText text={m.body} spans={m.mentionSpans} mine={m.mine && !m.isAnnouncement} />')
   })
 })
 
