@@ -219,7 +219,7 @@ describe('todo.list', () => {
     expect(JSON.stringify([family, coach])).not.toContain('photos/mia.jpg')
   })
 
-  it('never gives a parent’s claim the child’s photo, even when the parent and the child have the same name', async () => {
+  it('gives a connected parent’s claim the parent’s own photo and never the child’s, even when the parent and the child have the same name', async () => {
     const r = await busyParentCoach()
     await db.query(`UPDATE users SET avatar_url = '/api/photos/pho_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' WHERE id = $1`, [r.dave.userId])
     const twin = (await as(r.dave)('family.addJunior', { displayName: 'Dave Kim', birthDate: `${y - 9}-04-04`, guardianConsent: true, level: { tier: 'green_ball' } }))!.id
@@ -231,7 +231,7 @@ describe('todo.list', () => {
     await db.query(`INSERT INTO clients (id, provider_id, player_id, status) SELECT 'cli_twin', $1, $2, 'active' WHERE NOT EXISTS (SELECT 1 FROM clients WHERE provider_id = $1 AND player_id = $2)`, [r.alex.providerId, twin]).catch(() => undefined)
     const claim = (await as(r.alex)('todo.list', {})).cards.find((c) => c.kind === 'claim' && c.text.includes('Twin Clinic'))!
     expect(claim.text).toBe('Dave Kim says they paid $25 by Venmo for Dave’s Twin Clinic. Did I get it?')
-    expect(claim.person).toEqual({ name: 'Dave', photoUrl: null })
+    expect(claim.person).toEqual({ name: 'Dave', photoUrl: '/api/photos/pho_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' })
     expect(JSON.stringify(claim)).not.toContain('pho_bbbb')
     const { readFileSync } = await import('fs')
     const source = readFileSync('src/server/modules/payments/claims-list.ts', 'utf8')

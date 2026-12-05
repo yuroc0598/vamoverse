@@ -9,7 +9,7 @@ import { toPayRead } from '../payments/to-pay'
 import { daysText, lessonsNoun } from '../schedule/series-notice'
 import { getSession } from '../schedule/sessions'
 import { admitTexts } from '../bookings/queries'
-import { COACH_ADULT_PHOTO_SQL, COACH_PAYER_PHOTO_SQL } from '../users/players'
+import { COACH_ADULT_PHOTO_SQL, COACH_CONNECTED_PAYER_PHOTO_SQL, COACH_PAYER_PHOTO_SQL } from '../users/players'
 
 interface Action {
   key: string
@@ -75,16 +75,31 @@ async function coachPhotos(db: Db, bookingIds: string[], registrationIds: string
   return new Map(rows.map((r) => [r.id, r.photo]))
 }
 
-async function payerPhotos(db: Db, providerId: string, bookingIds: string[], registrationIds: string[]): Promise<Map<string, string | null>> {
+export interface PayerArt { payerId: string; photo: string | null }
+
+const payerArt = (provider: string, p: string, payer: string) => `COALESCE(${COACH_PAYER_PHOTO_SQL(provider, p, payer)}, ${COACH_CONNECTED_PAYER_PHOTO_SQL(provider, payer)})`
+
+async function payerPhotos(db: Db, providerId: string, bookingIds: string[], registrationIds: string[]): Promise<Map<string, PayerArt>> {
   if (!bookingIds.length && !registrationIds.length) return new Map()
-  const rows = await db.query<{ id: string; photo: string | null }>(
-    `SELECT b.id, ${COACH_PAYER_PHOTO_SQL('b.provider_id', 'p', 'pu')} AS photo FROM bookings b JOIN users pu ON pu.id = b.booked_by_user_id LEFT JOIN players p ON p.id = b.player_id
+  const rows = await db.query<{ id: string; payerId: string; photo: string | null }>(
+    `SELECT b.id, pu.id AS "payerId", ${payerArt('b.provider_id', 'p', 'pu')} AS photo FROM bookings b JOIN users pu ON pu.id = b.booked_by_user_id LEFT JOIN players p ON p.id = b.player_id
      WHERE b.provider_id = $1 AND b.id = ANY($2::text[])
      UNION ALL
-     SELECT r.id, ${COACH_PAYER_PHOTO_SQL('e.creator_provider_id', 'p', 'pu')} AS photo FROM event_registrations r JOIN events e ON e.id = r.event_id JOIN users pu ON pu.id = r.booked_by_user_id LEFT JOIN players p ON p.id = r.player_id
+     SELECT r.id, pu.id AS "payerId", ${payerArt('e.creator_provider_id', 'p', 'pu')} AS photo FROM event_registrations r JOIN events e ON e.id = r.event_id JOIN users pu ON pu.id = r.booked_by_user_id LEFT JOIN players p ON p.id = r.player_id
      WHERE e.creator_provider_id = $1 AND r.id = ANY($3::text[])`,
     [providerId, bookingIds, registrationIds])
-  return new Map(rows.map((r) => [r.id, r.photo]))
+  return new Map(rows.map((r) => [r.id, { payerId: r.payerId, photo: r.photo }]))
+}
+
+export function payerPhotoOf(art: Map<string, PayerArt>, ids: (string | null | undefined)[]): string | null {
+  const wanted = ids.filter((id): id is string => Boolean(id))
+  if (!wanted.length) return null
+  const found = wanted.map((id) => art.get(id))
+  if (found.some((a) => !a)) return null
+  const records = found as PayerArt[]
+  if (records.some((a) => a.payerId !== records[0].payerId)) return null
+  if (new Set(records.map((a) => a.photo)).size !== 1) return null
+  return records[0].photo
 }
 
 async function playerCards(db: Db, actor: Actor): Promise<TodoCard[]> {
@@ -152,10 +167,10 @@ async function coachCards(db: Db, actor: Actor, providerId: string): Promise<Tod
   const checks = await openClaimChecks(db, providerId)
   const claims = (await readClaims(db, providerId))?.rows ?? []
   const payerPhoto = await payerPhotos(db, providerId,
-    [...checks.flatMap((c) => (c.bookingId ? [c.bookingId] : [])), ...claims.flatMap((c) => c.bookingIds.slice(0, 1))],
-    [...checks.flatMap((c) => (c.registrationId ? [c.registrationId] : [])), ...claims.flatMap((c) => c.registrationIds.slice(0, 1))])
+    [...checks.flatMap((c) => (c.bookingId ? [c.bookingId] : [])), ...claims.flatMap((c) => c.bookingIds)],
+    [...checks.flatMap((c) => (c.registrationId ? [c.registrationId] : [])), ...claims.flatMap((c) => c.registrationIds)])
   for (const c of checks) {
-    cards.push({ id: `check:${c.id}`, kind: 'claim_check', badge: true, path: '/money', text: c.text, person: person(c.payerName, payerPhoto.get(c.bookingId ?? c.registrationId ?? '')),
+    cards.push({ id: `check:${c.id}`, kind: 'claim_check', badge: true, path: '/money', text: c.text, person: person(c.payerName, payerPhotoOf(payerPhoto, [c.bookingId, c.registrationId])),
       actions: [run('yes', T.gotIt, 'money.claimAnswer', { checkId: c.id, got: true })] })
   }
   for (const c of claims) {
@@ -165,7 +180,7 @@ async function coachCards(db: Db, actor: Actor, providerId: string): Promise<Tod
     const remind = group?.actions.find((a) => a.key === 'remind')
     const text = TODO_COPY.claimAsk.replace('{payer}', c.payerLabel).replace('{amount}', formatMoney(c.amountCents)).replace('{method}', PAY_METHOD_LABELS[c.sentMethod as 'venmo'] ?? c.sentMethod)
       .replace('{whose}', c.payerIsPlayer ? '' : `${first(c.playerName)}’s `).replace('{title}', c.title.split(' · ')[0])
-    cards.push({ id: `claim:${c.orderId ?? c.bookingId ?? c.registrationId}`, kind: 'claim', badge: true, path: '/money', text, person: person(c.payerLabel, payerPhoto.get(c.bookingIds[0] ?? c.registrationIds[0] ?? '')),
+    cards.push({ id: `claim:${c.orderId ?? c.bookingId ?? c.registrationId}`, kind: 'claim', badge: true, path: '/money', text, person: person(c.payerLabel, payerPhotoOf(payerPhoto, [...c.bookingIds, ...c.registrationIds])),
       actions: [run('yes', T.gotIt, `${target.cmd}.markPaid`, { ...target.input, method: c.markPaidMethod }), ...(remind ? [run('remind', T.remind, 'money.remind', remind.input, 'secondary')] : [])] })
   }
   const requests = await db.query<{ id: string; playerName: string; photoUrl: string | null; title: string; startsAt: Date; timezone: string; sessionId: string; messageableKind: boolean }>(

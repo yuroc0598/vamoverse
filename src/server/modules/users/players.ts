@@ -100,6 +100,10 @@ export const COACH_PAYER_PHOTO_SQL = (provider: string, p: string, payer: string
   `CASE WHEN ${p}.guardian_user_id IS NULL AND ${p}.user_id = ${payer}.id AND ${ACTIVE_CLIENT_SQL(provider, p)} THEN
      (SELECT u.avatar_url FROM users u WHERE u.id = ${payer}.id AND ${PHOTO_USER_OK(COACH_VIEWER_SQL(provider))}) END`
 
+export const COACH_CONNECTED_PAYER_PHOTO_SQL = (provider: string, payer: string) =>
+  `(SELECT u.avatar_url FROM users u WHERE u.id = ${payer}.id AND u.id <> ${COACH_VIEWER_SQL(provider)} AND ${PHOTO_USER_OK(COACH_VIEWER_SQL(provider))}
+     AND EXISTS (SELECT 1 FROM connections cn WHERE (cn.user_a = ${COACH_VIEWER_SQL(provider)} AND cn.user_b = u.id) OR (cn.user_a = u.id AND cn.user_b = ${COACH_VIEWER_SQL(provider)})))`
+
 export const SETTLING_SQL = (p: string) => `EXISTS (SELECT 1 FROM bookings b JOIN sessions s ON s.id = b.session_id WHERE b.player_id = ${p} AND ${UNSETTLED_SQL} AND b.status <> 'invited' AND s.ends_at <= now())`
 
 export const UPCOMING_COUNT_SQL = (p: string) => `((SELECT count(*) FROM bookings b JOIN sessions s ON s.id = b.session_id WHERE b.player_id = ${p} AND ${UNSETTLED_SQL} AND b.status <> 'invited' AND s.ends_at > now())
