@@ -442,7 +442,7 @@ private struct FindVisibilityRow: View {
             }
         } label: {
             HStack {
-                HubLabel(title: "Who can find me", symbol: "eye").foregroundStyle(.primary)
+                HubLabel(title: "Who can find me", symbol: "eye", neutralTitle: true)
                 Spacer()
                 Image(systemName: "chevron.up.chevron.down").font(.caption).foregroundStyle(.secondary)
             }
