@@ -141,6 +141,24 @@ public enum GroupChat {
 
     public static func canSetMode(_ thread: Conversation.Thread) -> Bool { isGroup(thread) && thread.coach == true && thread.mode != nil }
 
+    public static func canDispatchShowName(_ show: Bool, membership: GroupMembership?) -> Bool {
+        switch showNameChange(membership) {
+        case .confirmThenShow: return show
+        case .hideNow: return !show
+        case .unavailable: return false
+        }
+    }
+
+    public static func canDispatchLeave(_ thread: Conversation.Thread, membership: GroupMembership?) -> Bool {
+        menu(thread, membership: membership, muted: nil).contains(.leave(enabled: true, note: nil))
+    }
+
+    public static func canDispatchMode(_ thread: Conversation.Thread, value: String, shown: String?) -> Bool {
+        canSetMode(thread) && (value == "chat" || value == "announcement") && value != shown
+    }
+
+    public static func isDenial(_ error: APIError) -> Bool { error.status == 403 || error.status == 404 }
+
     public static func hasMuteRow(_ thread: Conversation.Thread, membership: GroupMembership?, muted: Bool?) -> Bool {
         settingsRows(thread, membership: membership, muted: muted).contains { $0.isMute }
     }

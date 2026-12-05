@@ -1044,14 +1044,20 @@ private struct GroupSettingsScreen: View {
     @State private var fetched: GroupMembership?
     @State private var membershipFor: GroupContext?
     @State private var membershipFailed = false
-    @State private var confirmShow = false
-    @State private var confirmLeave = false
-    @State private var showNameWarning = false
+    @State private var showIntent: ShowIntent?
+    @State private var leaveIntent: GroupContext?
     @State private var working = false
     @State private var mode: String?
+    @State private var modeFor: GroupContext?
+
+    private struct ShowIntent: Equatable {
+        let context: GroupContext
+        let warning: Bool
+    }
 
     private var loadedMembership: GroupMembership? { membershipFor?.accepts(context()) == true ? fetched : nil }
-    private var shownMode: String? { mode ?? thread.mode }
+    private var shownMode: String? { modeFor?.accepts(context()) == true ? (mode ?? thread.mode) : thread.mode }
+    private var writesBusy: Bool { working || machine.activeID != nil }
 
     var body: some View {
         let taskID = machine.activeID
@@ -1074,24 +1080,26 @@ private struct GroupSettingsScreen: View {
                 if case .mute(let muted) = row, setting == nil {
                     Toggle("Mute", isOn: Binding(get: { muted }, set: { tap($0) }))
                         .frame(minHeight: 44)
-                        .disabled(machine.activeID != nil)
+                        .disabled(machine.activeID != nil || working)
                         .accessibilityIdentifier("group.settings.mute")
                 }
             }
             if thread.coach == false { memberRows }
             if GroupChat.canSetMode(thread) { modeSection }
         }
-        .confirmationDialog(GroupChatCopy.showNameConfirmTitle, isPresented: $confirmShow, titleVisibility: .visible) {
-            Button(GroupChatCopy.showNameConfirmButton) { Task { await setShowName(true) } }
+        .confirmationDialog(GroupChatCopy.showNameConfirmTitle, isPresented: Binding(get: { showIntent != nil }, set: { if !$0 { showIntent = nil } }), titleVisibility: .visible, presenting: showIntent) { intent in
+            Button(GroupChatCopy.showNameConfirmButton) { Task { await setShowName(true, intended: intent.context) } }
             Button("Cancel", role: .cancel) {}
-        } message: { Text(GroupChatCopy.showNameConfirmText(parentWarning: showNameWarning)) }
-        .confirmationDialog(GroupChatCopy.leaveConfirmTitle, isPresented: $confirmLeave, titleVisibility: .visible) {
-            Button(GroupChatCopy.leaveConfirmButton, role: .destructive) { Task { await leave() } }
+        } message: { intent in Text(GroupChatCopy.showNameConfirmText(parentWarning: intent.warning)) }
+        .confirmationDialog(GroupChatCopy.leaveConfirmTitle, isPresented: Binding(get: { leaveIntent != nil }, set: { if !$0 { leaveIntent = nil } }), titleVisibility: .visible, presenting: leaveIntent) { intended in
+            Button(GroupChatCopy.leaveConfirmButton, role: .destructive) { Task { await leave(intended: intended) } }
             Button("Cancel", role: .cancel) {}
-        } message: { Text(GroupChatCopy.leaveConfirmMessage) }
+        } message: { _ in Text(GroupChatCopy.leaveConfirmMessage) }
         .navigationTitle(GroupChatCopy.settings)
         .navigationBarTitleDisplayMode(.inline)
-        .onChange(of: thread.mode) { _, _ in mode = nil }
+        .onChange(of: thread.mode) { _, _ in mode = nil; modeFor = nil }
+        .onChange(of: context()) { _, _ in clearIntents(); mode = nil; modeFor = nil }
+        .onChange(of: loadedMembership) { _, _ in clearIntents() }
         .task(id: taskID) { await run(taskID) }
         .task(id: context()) { await loadMembership() }
     }
@@ -1101,15 +1109,15 @@ private struct GroupSettingsScreen: View {
             if let shown = loaded.showName {
                 Toggle(GroupChatCopy.showName, isOn: Binding(get: { shown }, set: { tapShowName($0, loaded) }))
                     .frame(minHeight: 44)
-                    .disabled(working)
+                    .disabled(writesBusy)
                     .accessibilityIdentifier("group.settings.showName")
             }
             ForEach(Array(GroupChat.menu(thread, membership: loaded, muted: nil).enumerated()), id: \.offset) { _, item in
                 if case .leave(let enabled, let note) = item {
-                    Button(role: .destructive) { confirmLeave = true } label: {
+                    Button(role: .destructive) { leaveIntent = context() } label: {
                         Text(GroupChatCopy.leave).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     }
-                    .disabled(!enabled || working)
+                    .disabled(!enabled || writesBusy)
                     .accessibilityIdentifier("group.settings.leave")
                     if let note { Text(note).font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("group.settings.leaveNote") }
                 }
@@ -1129,7 +1137,7 @@ private struct GroupSettingsScreen: View {
     private var modeSection: some View {
         Section {
             ForEach([("chat", GroupChatCopy.everyone), ("announcement", GroupChatCopy.onlyMe)], id: \.0) { value, title in
-                Button { Task { await setMode(value) } } label: {
+                Button { let tapped = context(); Task { await setMode(value, intended: tapped) } } label: {
                     HStack {
                         Text(title).foregroundStyle(.primary)
                         Spacer()
@@ -1138,7 +1146,7 @@ private struct GroupSettingsScreen: View {
                     .frame(minHeight: 44)
                     .contentShape(Rectangle())
                 }
-                .disabled(working)
+                .disabled(writesBusy)
                 .accessibilityIdentifier("group.settings.mode.\(value)")
                 .accessibilityAddTraits(shownMode == value ? .isSelected : [])
             }
@@ -1147,12 +1155,19 @@ private struct GroupSettingsScreen: View {
         }
     }
 
+    private func clearIntents() {
+        showIntent = nil
+        leaveIntent = nil
+    }
+
     private func tapShowName(_ wanted: Bool, _ loaded: GroupMembership) {
+        let tapped = context()
+        guard tapped.userId != nil, !writesBusy, GroupChat.canDispatchShowName(wanted, membership: loaded) else { return }
         switch GroupChat.showNameChange(loaded) {
         case .confirmThenShow(let warning):
-            if wanted { showNameWarning = warning; confirmShow = true }
+            if wanted { showIntent = ShowIntent(context: tapped, warning: warning) }
         case .hideNow:
-            if !wanted { Task { await setShowName(false) } }
+            if !wanted { Task { await setShowName(false, intended: tapped) } }
         case .unavailable:
             break
         }
@@ -1170,42 +1185,58 @@ private struct GroupSettingsScreen: View {
         } catch {
             guard !Task.isCancelled, started.accepts(context()) else { return }
             if error.isUnauthorized { session.handle(error); return }
+            if GroupChat.isDenial(error) { clearMembership() }
             if loadedMembership == nil { membershipFailed = true }
         }
     }
 
-    private func setShowName(_ show: Bool) async {
-        let started = context()
-        guard started.userId != nil, !working else { return }
+    private func clearMembership() {
+        fetched = nil
+        membershipFor = nil
+        clearIntents()
+    }
+
+    private func dispatch<T>(_ intended: GroupContext, _ action: @MainActor () async throws(APIError) -> T) async -> T? {
+        do throws(APIError) {
+            let result = try await action()
+            session.dataChanged()
+            guard intended.accepts(context()) else { return nil }
+            return result
+        } catch {
+            guard intended.accepts(context()) else { return nil }
+            session.handle(error)
+            if GroupChat.isDenial(error) { clearMembership() } else { toasts.error(error) }
+            return nil
+        }
+    }
+
+    private func setShowName(_ show: Bool, intended: GroupContext) async {
+        guard intended.userId != nil, intended.accepts(context()), !writesBusy, GroupChat.canDispatchShowName(show, membership: loadedMembership) else { return }
         working = true
         defer { working = false }
-        guard await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesSetShowName, ShowNameInput(threadId: threadId, show: show)) }) != nil else { return }
-        guard started.accepts(context()) else { return }
+        guard await dispatch(intended, { () async throws(APIError) in try await session.api.run(.messagesSetShowName, ShowNameInput(threadId: threadId, show: show)) }) != nil else { return }
         toasts.success(GroupChatCopy.saved)
         await loadMembership()
     }
 
-    private func leave() async {
-        let started = context()
-        guard started.userId != nil, !working else { return }
+    private func leave(intended: GroupContext) async {
+        guard intended.userId != nil, intended.accepts(context()), !writesBusy, GroupChat.canDispatchLeave(thread, membership: loadedMembership) else { return }
         working = true
         defer { working = false }
-        guard await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesLeave, ThreadIdInput(threadId: threadId)) }) != nil else { return }
-        guard started.accepts(context()) else { return }
+        guard await dispatch(intended, { () async throws(APIError) in try await session.api.run(.messagesLeave, ThreadIdInput(threadId: threadId)) }) != nil else { return }
         toasts.success(GroupChatCopy.left)
         navigator.open(.messages, isProvider: session.account?.isProvider ?? false)
     }
 
-    private func setMode(_ value: String) async {
-        let started = context()
-        guard started.userId != nil, !working, value != shownMode else { return }
+    private func setMode(_ value: String, intended: GroupContext) async {
+        guard intended.userId != nil, intended.accepts(context()), !writesBusy, GroupChat.canDispatchMode(thread, value: value, shown: shownMode) else { return }
         working = true
         defer { working = false }
-        guard let result = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesSetMode, ThreadModeInput(threadId: threadId, mode: value)) }) else { return }
-        guard started.accepts(context()) else { return }
+        guard let result = await dispatch(intended, { () async throws(APIError) in try await session.api.run(.messagesSetMode, ThreadModeInput(threadId: threadId, mode: value)) }) else { return }
         mode = result.mode
+        modeFor = intended
         toasts.success(GroupChatCopy.saved)
-        await reconcile(started)
+        await reconcile(intended)
     }
 
     private func tap(_ wanted: Bool) {
