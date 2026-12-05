@@ -8,7 +8,7 @@ const kit = readFileSync('ios-native/VamoKit/Sources/VamoKit/MyPage.swift', 'utf
 
 describe('Native player My page source contract', () => {
   it('opens My page from a non-provider Me header, branching on provider status before any provider slug, while the provider header and fallback and the QR stay as they were', () => {
-    expect(me).toContain('NavigationLink { MyPageScreen(store: store) } label: { nameBlock }')
+    expect(me).toContain('NavigationLink(value: AppLink.myPage) { nameBlock }')
     expect(me).toContain('.accessibilityHint("Open My page")')
     const branch = me.slice(me.indexOf('private var header: some View'))
     expect(branch.indexOf('if !account.isProvider {')).toBeGreaterThan(-1)
@@ -58,6 +58,31 @@ describe('Native player My page source contract', () => {
     expect(screen.match(/BusinessScreen\(/g)).toHaveLength(1)
     expect(screen).toContain('.accessibilityIdentifier("mypage.edit")')
     expect(screen).toContain('.accessibilityIdentifier("mypage.startCoaching")')
+  })
+
+  it('pushes My page as the .myPage value on the Me stack, shares one Me snapshot store, and keeps Edit as the .account value on the same path', () => {
+    const navigator = readFileSync('ios-native/Vamoverse/Navigator.swift', 'utf8')
+    const appLink = readFileSync('ios-native/VamoKit/Sources/VamoKit/AppLink.swift', 'utf8')
+    expect(me).toContain('NavigationLink(value: AppLink.myPage) { nameBlock }')
+    expect(me).not.toContain('MyPageScreen(')
+    expect(me).not.toContain('navigationDestination(for:')
+    expect(me).toContain('@Environment(Navigator.self) private var navigator')
+    expect(me).toContain('private var store: MeSnapshotStore { navigator.meStore }')
+    expect(me).not.toContain('MeSnapshotStore()')
+    expect(me).toContain('NavigationLink { SettingsScreen(store: store) } label: { HubLabel(title: "Settings", symbol: "gearshape") }')
+    expect(navigator.match(/MeSnapshotStore\(\)/g)).toHaveLength(1)
+    expect(navigator).toContain('@ObservationIgnored let meStore = MeSnapshotStore()')
+    expect(navigator).toContain('let account: Account\n    @Environment(Navigator.self) private var navigator')
+    expect(navigator.indexOf('case .account: AccountScreen(account: account)')).toBeLessThan(navigator.indexOf('case .myPage: MyPageScreen(store: navigator.meStore)'))
+    expect(navigator.match(/MyPageScreen\(/g)).toHaveLength(1)
+    expect(appLink).toContain('    case account\n    case myPage\n')
+    expect(appLink).toContain('case .myPage: "/me/my-page"')
+    expect(appLink).not.toMatch(/case "myPage"|\.myPage\s*$/m)
+    expect(screen).toContain('NavigationLink(value: AppLink.account) { MyPageEditLabel() }')
+    expect(screen.match(/NavigationLink/g)).toHaveLength(1)
+    const tabs = readFileSync('ios-native/Vamoverse/MainTabs.swift', 'utf8')
+    expect(tabs.match(/\.navigationDestination\(for: AppLink\.self\)/g)).toHaveLength(2)
+    expect(JSON.parse(readFileSync('ios-native/VamoKit/Sources/VamoKit/Resources/routes.json', 'utf8')).webOnly).toContain('/me/my-page')
   })
 
   it('reveals Start coaching only for the current confirmed viewer, visit, account status and data version, and hides it the moment any of them changes', () => {

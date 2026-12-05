@@ -23,7 +23,7 @@ struct MeRootWiringTests {
         #expect(me.contains("case .myPublicPage: return .myPublicPage") && me.contains("case .provider(let slug, _): return .provider(slug: slug)"), "the server's /me/public resolves to the owner page, not a provider slug")
         #expect(!me.contains("providerSlug"))
         #expect(me.contains("Button { editingName = true } label: { nameBlock }") && me.contains("guard account.isProvider,"))
-        #expect(me.contains("NavigationLink { MyPageScreen(store: store) } label: { nameBlock }") && me.contains(".accessibilityHint(\"Open My page\")"))
+        #expect(me.contains("NavigationLink(value: AppLink.myPage) { nameBlock }") && me.contains(".accessibilityHint(\"Open My page\")"))
         let header = me.range(of: "if !account.isProvider {")
         let slug = me.range(of: "} else if let link = providerPublicLink {")
         let fallback = me.range(of: "Button { editingName = true } label: { nameBlock }")

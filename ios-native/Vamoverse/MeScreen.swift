@@ -5,7 +5,9 @@ import VamoKit
 struct MeScreen: View {
     let account: Account
     @Environment(SessionStore.self) private var session
-    @State private var store = MeSnapshotStore()
+    @Environment(Navigator.self) private var navigator
+
+    private var store: MeSnapshotStore { navigator.meStore }
 
     struct Data: Sendable {
         let page: MePage
@@ -144,7 +146,7 @@ private struct MeList: View {
             MePortrait(name: data.details.displayName, photoUrl: data.details.photoUrl)
             VStack(alignment: .leading, spacing: 4) {
                 if !account.isProvider {
-                    NavigationLink { MyPageScreen(store: store) } label: { nameBlock }
+                    NavigationLink(value: AppLink.myPage) { nameBlock }
                         .buttonStyle(.plain)
                         .accessibilityElement(children: .combine)
                         .accessibilityHint("Open My page")

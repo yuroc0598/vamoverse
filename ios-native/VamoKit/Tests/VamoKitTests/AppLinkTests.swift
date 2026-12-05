@@ -106,4 +106,15 @@ struct AppLinkTests {
             #expect(AppLink.parse(link.path) == (link == .family(welcome: false) ? .family(welcome: false) : link))
         }
     }
+
+    @Test func myPageIsADistinctValueRouteAndStaysWebOnlyForDeepLinks() {
+        #expect(AppLink.myPage != AppLink.account)
+        #expect(Set<AppLink>([.myPage, .account, .myPage]).count == 2)
+        #expect(AppLink.myPage.path == "/me/my-page" && AppLink.account.path == "/settings/account")
+        let path: [AppLink] = [.myPage, .account]
+        #expect(path == [AppLink.myPage, AppLink.account] && path.first == .myPage && path.last == .account)
+        #expect(AppLink.parse("/me/my-page") == .web(path: "/me/my-page"))
+        #expect(AppLink.parse(AppLink.myPage.path) == .web(path: "/me/my-page"))
+        #expect(AppLink.parse("/settings/account") == .account && AppLink.parse(AppLink.account.path) == .account)
+    }
 }
