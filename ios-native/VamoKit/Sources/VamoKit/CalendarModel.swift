@@ -39,6 +39,14 @@ public struct CalendarControls: Sendable, Equatable {
     public let create: ControlAvailability
     public let edit: ControlAvailability
     public let remove: ControlAvailability
+    public let createNeedsCourt: Bool
+
+    public init(create: ControlAvailability, edit: ControlAvailability, remove: ControlAvailability, createNeedsCourt: Bool = false) {
+        self.create = create
+        self.edit = edit
+        self.remove = remove
+        self.createNeedsCourt = createNeedsCourt
+    }
 }
 
 public struct DayModelLayout: Sendable, Equatable {
@@ -263,13 +271,15 @@ public struct CalendarModel: Sendable, Equatable {
         return .enabled
     }
 
+    static let courtsNoneListedReason = "courts_none_listed"
+
     static func controls(read: AvailabilityRead, day: AvailabilityKnownDay, stale: Bool) -> CalendarControls {
-        func shared(_ capability: AvailabilityCapability) -> ControlBlock? {
+        func shared(_ capability: AvailabilityCapability, courtless: Bool = false) -> ControlBlock? {
             if !capability.allowed { return .capabilityClosed(blockedBy: capability.blockedBy) }
             if read.revision == nil { return .noRevision }
             if stale { return .stale }
             if day.past { return .dayPast }
-            if day.writable != true { return .dayNotWritable }
+            if courtless ? day.writable == nil : day.writable != true { return .dayNotWritable }
             if let prerequisite = read.prerequisite { return .prerequisite(prerequisite) }
             return nil
         }
@@ -280,6 +290,13 @@ public struct CalendarModel: Sendable, Equatable {
             }
             return .enabled
         }
-        return CalendarControls(create: availability(read.capabilities.create, needsCourts: true), edit: availability(read.capabilities.edit, needsCourts: false), remove: availability(read.capabilities.remove, needsCourts: false))
+        let createCapability = read.capabilities.create
+        let courtless = read.courts.state == .confirmedEmpty && read.courts.list.isEmpty
+        if courtless, createCapability.allowed || createCapability.blockedBy == [courtsNoneListedReason] {
+            let create: ControlAvailability = shared(AvailabilityCapability(allowed: true, blockedBy: []), courtless: true).map(ControlAvailability.hidden) ?? .enabled
+            return CalendarControls(create: create, edit: availability(read.capabilities.edit, needsCourts: false), remove: availability(read.capabilities.remove, needsCourts: false),
+                                    createNeedsCourt: create == .enabled)
+        }
+        return CalendarControls(create: availability(createCapability, needsCourts: true), edit: availability(read.capabilities.edit, needsCourts: false), remove: availability(read.capabilities.remove, needsCourts: false))
     }
 }

@@ -163,7 +163,7 @@ struct CalendarModelTests {
         let offer = AvailabilityPrerequisite(reason: .lengthMissing, role: .private)
         #expect(try controls { json in json["prerequisite"] = ["step": "offer", "reason": "length_missing", "role": "private"] as P.JSON } == hidden(.prerequisite(offer)))
         let empty = try controls { json in json["courts"] = ["state": "confirmed_empty", "orderedBy": "name", "list": [P.JSON]()] as P.JSON }
-        #expect(empty == CalendarControls(create: .hidden(.courtsNoneListed), edit: .enabled, remove: .enabled))
+        #expect(empty == CalendarControls(create: .enabled, edit: .enabled, remove: .enabled, createNeedsCourt: true))
         let oneClosed = try controls { json in
             var caps = json["capabilities"] as! P.JSON
             caps["remove"] = ["allowed": false, "blockedBy": ["x"]] as P.JSON

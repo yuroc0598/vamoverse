@@ -74,10 +74,12 @@ struct AvailabilityFormView: View {
                         }
                         .pickerStyle(.menu)
                         .disabled(layout.courts.list.isEmpty)
-                        .accessibilityHint(form.errors[.court]?.message ?? "")
+                        .accessibilityHint(form.errors[.court]?.message ?? form.courtPrompt(layout: layout) ?? "")
                         .accessibilityIdentifier("calendar.form.court")
                         if let message = form.errors[.court]?.message {
                             Text(message).font(.caption).foregroundStyle(.red).accessibilityHidden(true).accessibilityIdentifier("calendar.form.court.error")
+                        } else if let prompt = form.courtPrompt(layout: layout) {
+                            Text(prompt).font(.caption).foregroundStyle(.red).accessibilityHidden(true).accessibilityIdentifier("calendar.form.court.prompt")
                         }
                     }
                     VStack(alignment: .leading, spacing: 4) {

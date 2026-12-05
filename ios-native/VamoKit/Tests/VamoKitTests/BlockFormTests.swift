@@ -94,7 +94,8 @@ struct BlockFormTests {
         })
         let model = try loaded(courtsEmpty, confirmed: true)
         let value = try layout(model)
-        #expect(value.controls.create != .enabled && value.blockControl == .enabled)
+        let closedByCourts = ControlAvailability.hidden(.capabilityClosed(blockedBy: ["courts_none_listed"]))
+        #expect(value.controls == CalendarControls(create: .enabled, edit: closedByCourts, remove: closedByCourts, createNeedsCourt: true) && value.blockControl == .enabled)
     }
 
     @Test func theWeekCarriesTheBlockControlPerColumnUnderTheSameRule() throws {
