@@ -26,11 +26,16 @@ struct MyPageTests {
         #expect(!MyPage.hasNoManagedChildren(nil))
     }
 
-    @Test func startCoachingNeedsAConfirmedAdultNonProviderWithNoManagedChildren() throws {
+    @Test func startCoachingNeedsAConfirmedAdultNonProviderWithAFreshReadWhateverTheirRoleOrChildren() throws {
         let none = try page(["addChild"])
-        let parent = try page(["notifications"])
-        #expect(MyPage.startCoachingEligible(isProvider: false, adultConfirmed: true, page: none))
-        #expect(!MyPage.startCoachingEligible(isProvider: false, adultConfirmed: true, page: parent))
+        let parent = try page(["notifications"], family: true)
+        let neither = try page(["notifications"])
+        let both = try page(["addChild"], family: true)
+        for read in [none, parent, neither, both] {
+            #expect(MyPage.startCoachingEligible(isProvider: false, adultConfirmed: true, page: read))
+        }
+        #expect(!MyPage.startCoachingEligible(isProvider: true, adultConfirmed: true, page: parent))
+        #expect(!MyPage.startCoachingEligible(isProvider: false, adultConfirmed: false, page: parent))
         #expect(!MyPage.startCoachingEligible(isProvider: true, adultConfirmed: true, page: none))
         #expect(!MyPage.startCoachingEligible(isProvider: false, adultConfirmed: false, page: none))
         #expect(!MyPage.startCoachingEligible(isProvider: false, adultConfirmed: true, page: nil))
@@ -88,11 +93,25 @@ struct MyPageTests {
         #expect(!StartCoachingGate.accepts(started: nil, current: nil, page: none))
     }
 
-    @Test func aFailedOrChildBearingReadIsNeverAccepted() throws {
+    @Test func aFailedReadIsNeverAcceptedButAnyFreshReadIsAcceptedForItsOwnKeyWhateverTheRole() throws {
         let started = key()
         #expect(!StartCoachingGate.accepts(started: started, current: started, page: nil))
-        #expect(!StartCoachingGate.accepts(started: started, current: started, page: try page(["notifications"])))
-        #expect(!StartCoachingGate.accepts(started: started, current: started, page: try page(nil)))
+        #expect(StartCoachingGate.accepts(started: started, current: started, page: try page(["notifications"], family: true)))
+        #expect(StartCoachingGate.accepts(started: started, current: started, page: try page(["notifications"])))
+        #expect(StartCoachingGate.accepts(started: started, current: started, page: try page(nil)))
+    }
+
+    @Test func aParentIsRefusedForAProviderUnconfirmedStaleOrReplacedViewerExactlyLikeAPlayer() throws {
+        let started = key()
+        let parent = try page(["notifications"], family: true)
+        #expect(StartCoachingGate.accepts(started: started, current: key(), page: parent))
+        #expect(!StartCoachingGate.accepts(started: started, current: key(provider: true), page: parent))
+        #expect(!StartCoachingGate.accepts(started: started, current: key(adult: false), page: parent))
+        #expect(!StartCoachingGate.accepts(started: started, current: key(version: 8), page: parent))
+        #expect(!StartCoachingGate.accepts(started: started, current: key(visit: 2), page: parent))
+        #expect(!StartCoachingGate.accepts(started: started, current: key(confirmed: 2), page: parent))
+        #expect(!StartCoachingGate.accepts(started: started, current: key(generation: 4, confirmed: 4, user: "usr_2"), page: parent))
+        #expect(key(adult: false) == nil && key(provider: true) == nil && key(onboarded: false) == nil && key(next: "level") == nil)
     }
 
     @Test func theRoleIsPlayerOnTheFirstChildRowParentOnTheFamilyGroupAndOmittedOtherwise() throws {
@@ -105,15 +124,16 @@ struct MyPageTests {
         #expect(MyPageRole.player.rawValue == "Player" && MyPageRole.parent.rawValue == "Parent")
     }
 
-    @Test func contradictoryStateShowsNoRoleAndGrantsNoStartCoaching() throws {
+    @Test func contradictoryStateShowsNoRoleLabelButTheRoleLabelNoLongerDecidesStartCoaching() throws {
         let started = key()
         let both = try page(["addChild"], family: true)
         let verdict = try #require(StartCoachingGate.verdict(started: started, current: key(), page: both))
-        #expect(verdict.role == nil && !verdict.startCoaching)
-        #expect(!StartCoachingGate.accepts(started: started, current: key(), page: both))
-        #expect(!MyPage.startCoachingEligible(isProvider: false, adultConfirmed: true, page: both))
+        #expect(verdict.role == nil && verdict.startCoaching)
+        #expect(StartCoachingGate.accepts(started: started, current: key(), page: both))
+        #expect(MyPage.startCoachingEligible(isProvider: false, adultConfirmed: true, page: both))
         let neither = try page(["notifications"])
-        #expect(!(try #require(StartCoachingGate.verdict(started: started, current: key(), page: neither))).startCoaching)
+        let roleless = try #require(StartCoachingGate.verdict(started: started, current: key(), page: neither))
+        #expect(roleless.role == nil && roleless.startCoaching)
     }
 
     @Test func theVerdictCarriesTheRoleAndTheGateOnlyForTheKeyItStartedWith() throws {
@@ -121,7 +141,7 @@ struct MyPageTests {
         let verdict = try #require(StartCoachingGate.verdict(started: started, current: key(), page: try page(["addChild"])))
         #expect(verdict.role == .player && verdict.startCoaching && verdict.key == started)
         let parent = try #require(StartCoachingGate.verdict(started: started, current: key(), page: try page(["notifications"], family: true)))
-        #expect(parent.role == .parent && !parent.startCoaching)
+        #expect(parent.role == .parent && parent.startCoaching && parent.key == started)
         #expect(StartCoachingGate.verdict(started: started, current: key(version: 8), page: try page(["addChild"])) == nil)
         #expect(StartCoachingGate.verdict(started: started, current: key(), page: nil) == nil)
         #expect(StartCoachingGate.verdict(started: nil, current: nil, page: try page(["addChild"])) == nil)
