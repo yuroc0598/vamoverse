@@ -201,13 +201,29 @@ struct AnnounceScreen: View {
 
 struct AnnouncementLabel: View {
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: GroupLookSpec.announcementLabelGap) {
             Text(GroupDetailsCopy.pinIcon).accessibilityHidden(true)
             Text(GroupDetailsCopy.announcementLabel)
         }
-        .font(.caption.weight(.semibold))
-        .foregroundStyle(.secondary)
+        .font(.caption2.weight(.bold))
+        .foregroundStyle(Color(hex: GroupLookSpec.announcementLabel))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.bottom, GroupLookSpec.announcementLabelPaddingBottom)
+        .overlay(alignment: .bottom) { Rectangle().fill(Color(hex: GroupLookSpec.announcementDivider)).frame(height: 1) }
         .accessibilityIdentifier("message.announcementLabel")
+    }
+}
+
+struct AnchoredBubbleFill: ViewModifier {
+    let mine: Bool
+    let announcement: Bool
+
+    func body(content: Content) -> some View {
+        if announcement {
+            content.modifier(AnnouncementBubbleLook())
+        } else {
+            content.background(mine ? Color.accentColor.opacity(0.18) : Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
+        }
     }
 }
 
@@ -309,7 +325,7 @@ struct AnchoredMessagesScreen: View {
             if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(.secondary) }
             Group {
                 if message.isAnnouncement {
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: GroupLookSpec.announcementLabelGap) {
                         AnnouncementLabel()
                         Text(message.displayText)
                     }
@@ -318,7 +334,7 @@ struct AnchoredMessagesScreen: View {
                 }
             }
                 .padding(.horizontal, 12).padding(.vertical, 8)
-                .background(message.mine ? Color.accentColor.opacity(0.18) : Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
+                .modifier(AnchoredBubbleFill(mine: message.mine, announcement: message.isAnnouncement))
                 .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(anchor ? Color.accentColor : Color.clear, lineWidth: 2))
         }
         .frame(maxWidth: .infinity, alignment: message.mine ? .trailing : .leading)
@@ -350,6 +366,7 @@ struct PinBarView: View {
     let current: @MainActor () -> GroupContext
     let stillShown: @MainActor () -> Bool
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var presented = false
     @State private var openedPinId: String?
     @State private var openedContext: GroupContext?
@@ -367,10 +384,10 @@ struct PinBarView: View {
                 } label: {
                     HStack(spacing: 8) {
                         Text(GroupDetailsCopy.pinIcon).accessibilityHidden(true)
-                        RecordAvatar(author: pin.author, size: 28)
-                        Text(pin.displayText).font(.subheadline).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
+                        RecordAvatar(author: pin.author, size: GroupLookSpec.pinAvatarSize)
+                        Text(pin.displayText).font(.subheadline).lineLimit(typeSize.isAccessibilitySize ? 3 : 1).truncationMode(.tail).frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .frame(minHeight: 44)
+                    .frame(minHeight: GroupLookSpec.pinBarMinHeight)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -378,13 +395,17 @@ struct PinBarView: View {
                 .accessibilityIdentifier("pinbar.open")
                 if count > 1 {
                     Button(GroupDetailsCopy.nextPin(index: shown, count: count)) { index = GroupRecords.nextIndex(after: shown, count: count) }
-                        .font(.footnote)
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(scheme == .light ? Color(hex: GroupLookSpec.pinStep) : Color.accentColor)
+                        .fixedSize()
                         .frame(minWidth: 44, minHeight: 44)
                         .accessibilityIdentifier("pinbar.next")
                 }
             }
-            .padding(.horizontal)
-            .background(.bar)
+            .padding(.horizontal, GroupLookSpec.pinBarHorizontalPadding)
+            .background(scheme == .light ? AnyShapeStyle(Color(hex: GroupLookSpec.pinBarFill)) : AnyShapeStyle(Material.bar))
+            .overlay(alignment: .top) { if scheme == .light { Rectangle().fill(Color(hex: GroupLookSpec.pinBarBorder)).frame(height: 1) } }
+            .overlay(alignment: .bottom) { if scheme == .light { Rectangle().fill(Color(hex: GroupLookSpec.pinBarBorder)).frame(height: 1) } }
             .accessibilityIdentifier("pinbar")
             .navigationDestination(isPresented: $presented) {
                 if let id = openedPinId, let context = openedContext {

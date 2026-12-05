@@ -862,7 +862,7 @@ struct ConversationScreen: View {
                 if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(ChatMutedStyle()) }
                 bubbleContent(message)
                     .padding(.horizontal, 12).padding(.vertical, 8)
-                    .chatBubbleLook(mine: message.mine)
+                    .chatBubbleOrAnnouncementLook(mine: message.mine, announcement: message.isAnnouncement)
                     .contextMenu { pinMenu(message) }
             }
         }
@@ -947,7 +947,7 @@ struct ConversationScreen: View {
     @ViewBuilder
     private func bubbleContent(_ message: ChatMessage) -> some View {
         if message.isAnnouncement {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: GroupLookSpec.announcementLabelGap) {
                 AnnouncementLabel()
                 Text(message.displayText)
             }
