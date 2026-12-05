@@ -317,7 +317,7 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
           <Button variant="outline" onClick={replyToCoach} data-log="chat.replyPrivately">{C.replyPrivately.replace('{coach}', replyPrivately.coach)}</Button>
         </div>
       ) : (
-        <form className={cn('mt-3 flex gap-2', group ? 'pb-2 md:pb-3' : 'pb-3')} onSubmit={(e) => {
+        <form className="mt-3 flex gap-2 pb-2 md:pb-3" onSubmit={(e) => {
           e.preventDefault()
           void submit()
         }}>

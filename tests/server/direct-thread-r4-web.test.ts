@@ -250,3 +250,31 @@ describe('1:1 visual polish', () => {
     expect(group.slice(group.indexOf('<ol'))).not.toContain('rounded-lg border bg-muted p-4')
   })
 })
+
+describe('1:1 mobile composer-to-tabs geometry (rendered route)', () => {
+  const frame = (html: string) => /^<div class="([^"]*)"/.exec(html)![1]
+  const form = (html: string) => /<form class="([^"]*)"/.exec(html)![1]
+
+  it('renders the 1:1 frame and composer with the measured-bar frame, the 8px mobile padding and the 12px desktop padding, never the 13rem height', async () => {
+    const w = await world()
+    for (const user of [w.maya, w.coach]) {
+      const html = await thread(user.userId, w.direct)
+      const classes = frame(html).split(' ')
+      for (const token of ['h-[calc(100dvh-var(--shell-pad-top)-var(--tab-bar-height))]', '-mb-[var(--shell-pad-bottom)]', 'md:h-[calc(100dvh-8rem)]', 'md:mb-0', 'max-w-2xl']) expect(classes, token).toContain(token)
+      expect(frame(html)).not.toMatch(/13rem|safe-area-inset-bottom/)
+      expect(form(html).split(' ')).toEqual(['mt-3', 'flex', 'gap-2', 'pb-2', 'md:pb-3'])
+      expect(html).toContain('id="composer"')
+      expect(html).toContain('data-log="thread.back"')
+    }
+  })
+
+  it('keeps the Group frame and composer exactly the same strings, so the two threads share one geometry and nothing else moved', async () => {
+    const w = await world()
+    const direct = await thread(w.maya.userId, w.direct)
+    const group = await thread(w.coach.userId, w.group)
+    expect(frame(group)).toBe(frame(direct))
+    expect(form(group)).toBe(form(direct))
+    expect((direct.match(/<form /g) ?? []).length).toBe(1)
+    expect((direct.match(/border-b border-\[#E3E3E6\]/g) ?? []).length).toBe(1)
+  })
+})
