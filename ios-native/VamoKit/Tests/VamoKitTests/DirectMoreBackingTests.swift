@@ -36,7 +36,7 @@ struct DirectMoreBackingTests {
         #expect(!names.isEmpty)
         for name in names where name.hasSuffix(".swift") && name != "InboxScreens.swift" {
             let text = (try? String(contentsOf: root.appendingPathComponent(name), encoding: .utf8)) ?? ""
-            #expect(!text.contains("sharedBackgroundVisibility") && !text.contains("DirectMoreToolbar"), name)
+            #expect(!text.contains("sharedBackgroundVisibility") && !text.contains("DirectMoreToolbar"), "\(name)")
         }
     }
 
@@ -46,7 +46,7 @@ struct DirectMoreBackingTests {
         #expect(more.contains("Button { open = true } label: { Image(systemName: \"ellipsis\").frame(width: 44, height: 44).contentShape(Rectangle()) }"))
         #expect(more.contains(".accessibilityLabel(\"More\").accessibilityIdentifier(\"direct.menu\")") && more.contains(".popover(isPresented: $open) {") && more.contains(".presentationCompactAdaptation(.popover)"))
         #expect(more.contains("Button { open = false; openSearch() } label: {") && more.contains("Button { open = false; openSettings() } label: {") && more.contains("direct.menu.search") && more.contains("direct.menu.settings"))
-        for filled in [".background", ".overlay", ".buttonStyle(", "Capsule", "RoundedRectangle", "glassEffect", "sharedBackgroundVisibility"] { #expect(!more.contains(filled), filled) }
+        for filled in [".background", ".overlay", ".buttonStyle(", "Capsule", "RoundedRectangle", "glassEffect", "sharedBackgroundVisibility"] { #expect(!more.contains(filled), "\(filled)") }
         let group = Self.section(of: inbox, from: "ToolbarItem(placement: .principal) { GroupTitleView(header: header) }", to: "if let identity = DirectChat.identity(conversation.thread) {")
         #expect(group.contains("Button { menuOpen = true } label: { Image(systemName: \"ellipsis\").frame(width: 44, height: 44).contentShape(Rectangle()) }") && !group.contains("DirectMoreToolbar") && !group.contains("sharedBackgroundVisibility"))
         #expect(inbox.contains("ToolbarItem(placement: .topBarLeading) { peerAvatar(conversation.thread) }") && inbox.contains("ToolbarItem(placement: .principal) { DirectTitleView(identity: identity) }"))
