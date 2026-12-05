@@ -39,29 +39,28 @@ const pick = <T>(list: readonly T[]): T => list[randomInt(list.length)]
 export const GROUP_ALIAS_LOCK_CLASS = 1_196_310_860
 
 export async function assignAliases(conversationId: string): Promise<void> {
-  const waiting = await db.query(`SELECT 1 FROM conversation_members WHERE conversation_id = $1 AND alias IS NULL LIMIT 1`, [conversationId])
-  if (!waiting.length) return
+  const pending = await db.query<{ userId: string }>(
+    `SELECT user_id AS "userId" FROM conversation_members WHERE conversation_id = $1 AND alias IS NULL ORDER BY joined_at, user_id`, [conversationId])
+  for (const { userId } of pending) await assignOne(conversationId, userId)
+}
+
+async function assignOne(conversationId: string, userId: string): Promise<void> {
   await tx(async (t) => {
     await t.query(`SELECT pg_advisory_xact_lock($1::int, hashtext($2))`, [GROUP_ALIAS_LOCK_CLASS, conversationId])
-    const pending = await t.query<{ userId: string }>(
-      `SELECT user_id AS "userId" FROM conversation_members WHERE conversation_id = $1 AND alias IS NULL ORDER BY joined_at, user_id`, [conversationId])
-    if (!pending.length) return
-    const taken = await t.query<{ alias: string; noun: string }>(
-      `SELECT alias, alias_noun AS noun FROM conversation_members WHERE conversation_id = $1 AND alias IS NOT NULL`, [conversationId])
-    const aliases = new Set(taken.map((x) => x.alias))
-    const nouns = new Set(taken.map((x) => x.noun))
-    for (const { userId } of pending) {
-      const freeNouns = ALIAS_NOUNS.filter((n) => !nouns.has(n))
-      let noun = freeNouns.length ? pick(freeNouns) : ''
-      for (let n = 2; !noun; n++) {
-        const numbered = `${pick(ALIAS_NOUNS)} ${n}`
-        if (!nouns.has(numbered)) noun = numbered
-      }
-      let alias = `${pick(ALIAS_ADJECTIVES)} ${noun}`
-      while (aliases.has(alias)) alias = `${pick(ALIAS_ADJECTIVES)} ${noun}`
-      aliases.add(alias)
-      nouns.add(noun)
-      await t.query(`UPDATE conversation_members SET alias = $3, alias_noun = $4 WHERE conversation_id = $1 AND user_id = $2 AND alias IS NULL`, [conversationId, userId, alias, noun])
+    const rows = await t.query<{ userId: string; alias: string | null; noun: string | null }>(
+      `SELECT user_id AS "userId", alias, alias_noun AS noun FROM conversation_members WHERE conversation_id = $1 AND (alias IS NOT NULL OR user_id = $2)`, [conversationId, userId])
+    const mine = rows.find((x) => x.userId === userId)
+    if (!mine || mine.alias !== null) return
+    const aliases = new Set(rows.flatMap((x) => (x.alias === null ? [] : [x.alias])))
+    const nouns = new Set(rows.flatMap((x) => (x.noun === null ? [] : [x.noun])))
+    const freeNouns = ALIAS_NOUNS.filter((n) => !nouns.has(n))
+    let noun = freeNouns.length ? pick(freeNouns) : ''
+    for (let n = 2; !noun; n++) {
+      const numbered = `${pick(ALIAS_NOUNS)} ${n}`
+      if (!nouns.has(numbered)) noun = numbered
     }
+    let alias = `${pick(ALIAS_ADJECTIVES)} ${noun}`
+    while (aliases.has(alias)) alias = `${pick(ALIAS_ADJECTIVES)} ${noun}`
+    await t.query(`UPDATE conversation_members SET alias = $3, alias_noun = $4 WHERE conversation_id = $1 AND user_id = $2 AND alias IS NULL`, [conversationId, userId, alias, noun])
   })
 }
