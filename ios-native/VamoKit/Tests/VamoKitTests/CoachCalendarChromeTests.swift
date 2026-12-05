@@ -15,6 +15,11 @@ struct CoachCalendarChromeTests {
         return (try? String(contentsOf: root.appendingPathComponent(name), encoding: .utf8)) ?? ""
     }
 
+    private static func allSources() -> [(name: String, text: String)] {
+        guard let root = appSources, let names = try? FileManager.default.contentsOfDirectory(atPath: root.path) else { return [] }
+        return names.filter { $0.hasSuffix(".swift") }.sorted().map { ($0, source($0)) }
+    }
+
     private static func section(of text: String, from start: String, to end: String) -> String {
         guard let from = text.range(of: start), let to = text.range(of: end, range: from.upperBound..<text.endIndex) else { return "" }
         return String(text[from.lowerBound..<to.lowerBound])
@@ -38,8 +43,8 @@ struct CoachCalendarChromeTests {
     @Test(.enabled(if: CoachCalendarChromeTests.appSources != nil)) func theCoachHeaderIsOneLeadingHeadingWithTodayAndThePlusAndNoCentredTitleAndNoMoreMenu() {
         let coach = Self.source("CoachCalendar.swift")
         let screen = Self.section(of: coach, from: "struct CoachCalendarScreen: View {", to: "struct CalendarWeekScreen: View {")
-        #expect(screen.contains(".navigationTitle(\"\")") && screen.contains("ToolbarItem(placement: .topBarLeading) {") && screen.contains(".accessibilityAddTraits(.isHeader)"))
-        #expect(screen.contains("ToolbarItemGroup(placement: .topBarTrailing) {\n                if showsToday {") && screen.contains("CoachAddMenu(framed: true)"))
+        #expect(screen.contains(".navigationTitle(\"\")") && screen.contains(".accessibilityAddTraits(.isHeader)"))
+        #expect(screen.contains("if showsToday {") && screen.contains("CoachAddMenu(framed: true)"))
         #expect(screen.contains("private var showsToday: Bool { CoachCalendarChrome.showsToday(tab: tab, current: current, monthAnchor: monthAnchor, today: today) }"))
         #expect(screen.contains("frame(minWidth: CoachCalendarChrome.target, minHeight: CoachCalendarChrome.target)"))
         #expect(!screen.contains("ellipsis") && !screen.contains("\"Courts\"") && !screen.contains("Time between lessons") && !screen.contains("Menu {"))
@@ -69,5 +74,50 @@ struct CoachCalendarChromeTests {
         let grid = Self.source("CalendarDayGrid.swift")
         #expect(grid.components(separatedBy: "@Environment(\\.coachScope)").count - 1 == 3 && !grid.contains("CoachScopeHost") && !grid.contains("AgendaChipBar") && !grid.contains("CalendarChipChoice"))
         #expect(grid.contains("candidates: coachScope.editable ? candidates(layout) : []") && grid.contains("let canChange = coachScope.editable && (") && grid.contains("let canCreate = coachScope.editable && ("))
+    }
+
+    @Test func theNavigationBarIsHiddenOnlyForTheTabRootWithTheAssistantOff() {
+        #expect(CoachCalendarChrome.hidesNavigationBar(tabRoot: true, assistantEnabled: false))
+        #expect(!CoachCalendarChrome.hidesNavigationBar(tabRoot: true, assistantEnabled: true), "the Assistant button lives in the shared bar")
+        #expect(!CoachCalendarChrome.hidesNavigationBar(tabRoot: false, assistantEnabled: false), "a pushed or presented Calendar keeps Back and the swipe")
+        #expect(!CoachCalendarChrome.hidesNavigationBar(tabRoot: false, assistantEnabled: true))
+        #expect(CoachCalendarChrome.headerLine == CalendarPaletteSpec.line)
+    }
+
+    @Test(.enabled(if: CoachCalendarChromeTests.appSources != nil)) func theAppOwnedHeaderRowHasTheFullTitleThenTodayThenTheFramedAddThenOneDividerAndNeverTruncates() {
+        let coach = Self.source("CoachCalendar.swift")
+        let screen = Self.section(of: coach, from: "struct CoachCalendarScreen: View {", to: "struct CalendarWeekScreen: View {")
+        let headerStart = screen.range(of: "    private var coachHeader: some View {")
+        #expect(headerStart != nil)
+        let header = headerStart.map { String(screen[$0.lowerBound...]).components(separatedBy: "\n    }\n")[0] } ?? ""
+        #expect(!header.isEmpty && header.components(separatedBy: "Text(headerTitle)").count - 1 == 1)
+        #expect(screen.contains("private var headerTitle: String { navigator.coachNav?.tabs.first { $0.key == \"calendar\" }?.label ?? \"Calendar\" }"))
+        #expect(header.contains("Text(headerTitle)\n                    .font(.title2.weight(.bold))\n                    .frame(maxWidth: .infinity, alignment: .leading)\n                    .layoutPriority(1)\n                    .accessibilityAddTraits(.isHeader)\n                    .accessibilityIdentifier(\"calendar.heading\")"))
+        let order = ["Text(headerTitle)", "if showsToday {", "Button { goToday() }", ".accessibilityIdentifier(\"calendar.today\")", "CoachAddMenu(framed: true).fixedSize()", "Rectangle()\n                .fill(", ".frame(height: 1)", ".accessibilityHidden(true)"].compactMap { header.range(of: $0)?.lowerBound }
+        #expect(order.count == 8 && order == order.sorted())
+        #expect(header.contains("frame(minWidth: CoachCalendarChrome.target, minHeight: CoachCalendarChrome.target)") && header.contains("}\n                        .fixedSize()\n                        .accessibilityIdentifier(\"calendar.today\")"))
+        #expect(header.contains(".frame(minHeight: CoachCalendarChrome.target)") && header.contains(".padding(.horizontal, 16)"))
+        #expect(!header.contains("lineLimit") && !header.contains("minimumScaleFactor") && !header.contains("truncationMode") && !header.contains("ellipsis") && !header.contains("Menu {"), "the title wraps at larger Dynamic Type; it is never truncated or shrunk")
+        #expect(header.contains(".fill(scheme == .light ? Color(hex: CoachCalendarChrome.headerLine) : Color(.separator))") && !coach.contains("CalendarPalette."))
+        #expect(screen.contains("@Environment(\\.colorScheme) private var scheme") && header.components(separatedBy: "Rectangle()\n                .fill(").count - 1 == 1 && header.components(separatedBy: "Rectangle()").count - 1 == 2, "one divider rectangle; the other is the Today button's hit shape")
+        let body = screen.components(separatedBy: "    var body: some View {\n        VStack(spacing: 0) {\n").last ?? ""
+        #expect(body.hasPrefix("            coachHeader\n            CalendarTodoHost()\n            CalendarViewSwitch(selection: selection)\n"), "the header is the first child, above To do")
+        #expect(screen.components(separatedBy: "coachHeader").count - 1 == 2 && screen.components(separatedBy: "CalendarTodoHost()").count - 1 == 1)
+    }
+
+    @Test(.enabled(if: CoachCalendarChromeTests.appSources != nil)) func onlyTheCoachTitleTodayAndAddToolbarItemsMovedAndTheBarHidesOnlyThroughTheRootPolicy() {
+        let coach = Self.source("CoachCalendar.swift")
+        let screen = Self.section(of: coach, from: "struct CoachCalendarScreen: View {", to: "struct CalendarWeekScreen: View {")
+        #expect(!screen.contains("ToolbarItem") && !screen.contains(".topBarLeading") && !screen.contains(".topBarTrailing") && !screen.contains(".toolbar {"))
+        #expect(screen.components(separatedBy: ".toolbar(").count - 1 == 1 && screen.contains(".toolbar(CoachCalendarChrome.hidesNavigationBar(tabRoot: tabRoot, assistantEnabled: session.assistantEnabled) ? Visibility.hidden : Visibility.automatic, for: .navigationBar)"))
+        #expect(screen.contains(".navigationTitle(\"\")\n        .navigationBarTitleDisplayMode(.inline)\n        .toolbar(CoachCalendarChrome"))
+        #expect(screen.contains("    let tabRoot: Bool\n") && screen.contains("    init(tabRoot: Bool = false) {\n        self.tabRoot = tabRoot\n    }"))
+        let tabs = Self.source("MainTabs.swift")
+        #expect(tabs.components(separatedBy: "CoachCalendarScreen(").count - 1 == 1 && tabs.contains("case .calendar: if account.isProvider { CoachCalendarScreen(tabRoot: true) } else { HomeScreen(account: account) }"))
+        let navigator = Self.source("Navigator.swift")
+        #expect(navigator.components(separatedBy: "CoachCalendarScreen()").count - 1 == 2 && navigator.components(separatedBy: "CoachCalendarScreen(").count - 1 == 2 && !navigator.contains("tabRoot"))
+        #expect(tabs.components(separatedBy: ".toolbar { TopBar(account: account) }").count - 1 == 2 && tabs.contains("if session.assistantEnabled {\n            ToolbarItem(placement: .topBarLeading) { AssistantButton() }\n        }"), "the shared shell and the optional Assistant are unchanged")
+        #expect(!tabs.contains("toolbar(.hidden") && !tabs.contains("Visibility.hidden"))
+        for (name, text) in Self.allSources() where !["MainTabs.swift", "Navigator.swift", "CoachCalendar.swift"].contains(name) { #expect(!text.contains("CoachCalendarScreen("), "\(name)") }
     }
 }

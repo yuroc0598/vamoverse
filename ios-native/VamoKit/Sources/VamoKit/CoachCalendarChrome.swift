@@ -7,6 +7,9 @@ public enum CoachCalendarChrome {
     public static let target = 44.0
     public static let teachFill = CalendarPaletteSpec.agendaFills[0]
     public static let teachInk = CalendarPaletteSpec.agendaInks[0]
+    public static let headerLine = CalendarPaletteSpec.line
+
+    public static func hidesNavigationBar(tabRoot: Bool, assistantEnabled: Bool) -> Bool { tabRoot && !assistantEnabled }
 
     public static func showsToday(tab: CalendarViewTab, current: String, monthAnchor: String?, today: String) -> Bool {
         switch tab {
