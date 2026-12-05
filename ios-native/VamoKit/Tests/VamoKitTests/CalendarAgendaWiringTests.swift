@@ -75,7 +75,7 @@ struct CalendarAgendaWiringTests {
         #expect(screen.contains("anchor = date\n                    dayDate = date\n                    choice.reset()\n                    stored = CalendarViewTab.day.rawValue"))
         #expect(screen.contains("CoachAgendaHost(mode: .list, choice: $choice") && screen.contains("CoachAgendaHost(mode: .month, choice: $choice"))
         #expect(!screen.contains("AgendaChipBar") && !Self.source("CalendarDayGrid.swift").contains("Agenda") && screen.contains("private var tab: CalendarViewTab { CalendarViewTab(stored: stored) }"))
-        #expect(screen.contains("@AppStorage(CoachPrefs.calendarView) private var stored = \"day\"") && screen.contains(".toolbar { ToolbarItem(placement: .topBarTrailing) { CoachAddMenu() } }"))
+        #expect(screen.contains("@AppStorage(CoachPrefs.calendarView) private var stored = \"day\"") && screen.contains("ToolbarItemGroup(placement: .topBarTrailing) {") && screen.contains("CoachAddMenu(framed: true)"))
     }
 
     @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func rowsOpenOnlyTheItemsOwnRouteThroughTheNavigatorAndNeverAGuessedOrWebLink() {

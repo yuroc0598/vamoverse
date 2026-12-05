@@ -126,7 +126,22 @@ struct CalendarItemRow: View {
 struct CoachAddMenu: View {
     var date: String? = nil
     var time: String? = nil
+    var framed = false
     @Environment(Navigator.self) private var navigator
+    @Environment(\.colorScheme) private var scheme
+
+    @ViewBuilder private var plusFace: some View {
+        if framed {
+            let light = scheme == .light
+            Image(systemName: "plus").font(.body.weight(.semibold))
+                .foregroundStyle(light ? Color(hex: CoachCalendarChrome.plusGlyph) : Color.accentColor)
+                .frame(width: CoachCalendarChrome.target, height: CoachCalendarChrome.target)
+                .background(light ? Color(hex: CoachCalendarChrome.plusFill) : Color.accentColor.opacity(0.15), in: RoundedRectangle(cornerRadius: CoachCalendarChrome.plusRadius))
+                .contentShape(Rectangle())
+        } else {
+            Image(systemName: "plus").frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+    }
 
     private func link(_ key: String) -> AppLink? {
         switch key {
@@ -147,7 +162,7 @@ struct CoachAddMenu: View {
                     }
                 }
             } label: {
-                Image(systemName: "plus").frame(width: 44, height: 44).contentShape(Rectangle())
+                plusFace
             }
             .accessibilityLabel(date == nil ? "Add" : "Add on \(date ?? "")")
             .accessibilityIdentifier(date.map { "calendar.add.\($0)" } ?? "calendar.add")
@@ -160,6 +175,8 @@ struct CoachCalendarScreen: View {
     @State private var choice = CalendarChipChoice()
     @State private var dayDate: String?
     @State private var anchor: String?
+    @State private var monthAnchor: String?
+    @State private var todayStamp = 0
     @Environment(Navigator.self) private var navigator
 
     private var today: String { navigator.coachNav?.today ?? CalendarDates.phoneToday }
@@ -168,7 +185,20 @@ struct CoachCalendarScreen: View {
 
     private var current: String { anchor ?? dayDate ?? today }
 
-    private var gridIdentity: String { tab == .week ? "week" : "day:\(dayDate ?? today)" }
+    private var gridIdentity: String { "\(tab == .week ? "week" : "day:\(dayDate ?? today)"):\(todayStamp)" }
+
+    private var showsToday: Bool { CoachCalendarChrome.showsToday(tab: tab, current: current, monthAnchor: monthAnchor, today: today) }
+
+    private func goToday() {
+        switch tab {
+        case .list: break
+        case .day, .week:
+            dayDate = today
+            anchor = today
+            todayStamp += 1
+        case .month: monthAnchor = nil
+        }
+    }
 
     private var selection: Binding<CalendarViewTab> {
         Binding(get: { tab }, set: { chosen in
@@ -186,9 +216,9 @@ struct CoachCalendarScreen: View {
             CalendarViewSwitch(selection: selection)
             switch tab {
             case .list:
-                CoachAgendaHost(mode: .list, choice: $choice, onDate: { _ in })
+                CoachAgendaHost(mode: .list, choice: $choice, monthDate: $monthAnchor, onDate: { _ in })
             case .month:
-                CoachAgendaHost(mode: .month, choice: $choice, onDate: { date in
+                CoachAgendaHost(mode: .month, choice: $choice, monthDate: $monthAnchor, onDate: { date in
                     anchor = date
                     dayDate = date
                     choice.reset()
@@ -199,9 +229,21 @@ struct CoachCalendarScreen: View {
                     .id(gridIdentity)
             }
         }
-        .navigationTitle(navigator.coachNav?.tabs.first { $0.key == "calendar" }?.label ?? "Calendar")
+        .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .topBarTrailing) { CoachAddMenu() } }
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Text(navigator.coachNav?.tabs.first { $0.key == "calendar" }?.label ?? "Calendar")
+                    .font(.title2.weight(.bold)).accessibilityAddTraits(.isHeader).accessibilityIdentifier("calendar.heading")
+            }
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                if showsToday {
+                    Button { goToday() } label: { Text("Today").font(.subheadline.weight(.semibold)).frame(minWidth: CoachCalendarChrome.target, minHeight: CoachCalendarChrome.target).contentShape(Rectangle()) }
+                        .accessibilityIdentifier("calendar.today")
+                }
+                CoachAddMenu(framed: true)
+            }
+        }
     }
 }
 

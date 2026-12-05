@@ -34,7 +34,7 @@ struct CalendarTodoHostTests {
         let screen = Self.section(of: coach, from: "struct CoachCalendarScreen: View {", to: "struct CalendarWeekScreen: View {")
         let hostAboveTheGrid = screen.contains("VStack(spacing: 0) {\n            CalendarTodoHost()\n            CalendarViewSwitch(selection: selection)") && (screen.range(of: "CalendarTodoHost()")?.lowerBound ?? screen.endIndex) < (screen.range(of: "CalendarDayGridScreen(")?.lowerBound ?? screen.startIndex)
         let onceInTheFile = Self.count(of: "CalendarTodoHost(", in: coach) == 1
-        let gridKeepsItsIdentity = screen.contains(".id(gridIdentity)") && screen.contains("private var gridIdentity: String { tab == .week ? \"week\" : \"day:\\(dayDate ?? today)\" }")
+        let gridKeepsItsIdentity = screen.contains(".id(gridIdentity)") && screen.contains("private var gridIdentity: String { \"\\(tab == .week ? \"week\" : \"day:\\(dayDate ?? today)\"):\\(todayStamp)\" }")
         #expect(!screen.isEmpty)
         #expect(hostAboveTheGrid)
         #expect(onceInTheFile)
