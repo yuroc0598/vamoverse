@@ -69,8 +69,10 @@ struct CalendarAgendaWiringTests {
     @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func theProviderSwitchSitsBelowTheIndependentTodoHostAndOnlyListAndMonthShowAChipFilter() {
         let coach = Self.source("CoachCalendar.swift")
         let screen = coach.components(separatedBy: "struct CoachCalendarScreen: View {").last?.components(separatedBy: "struct CalendarWeekScreen: View {").first ?? ""
-        let order = ["CalendarTodoHost()", "CalendarViewSwitch(selection: selection)", "case .list:", "case .month:", "case .day, .week:"].compactMap { screen.range(of: $0)?.lowerBound }
-        #expect(order.count == 5 && order == order.sorted())
+        let body = screen.components(separatedBy: "    var body: some View {\n        VStack(spacing: 0) {\n").last?.components(separatedBy: "\n        .navigationTitle(").first ?? ""
+        #expect(!body.isEmpty && body.components(separatedBy: "CalendarTodoHost()").count - 1 == 1 && body.components(separatedBy: "CalendarViewSwitch(selection: selection)").count - 1 == 1)
+        let order = ["CalendarTodoHost()", "CalendarViewSwitch(selection: selection)", "switch tab {", "case .list:", "case .month:", "case .day, .week:"].compactMap { body.range(of: $0)?.lowerBound }
+        #expect(order.count == 6 && order == order.sorted())
         #expect(screen.contains("if !chosen.honorsChips { choice.reset() }") && screen.contains("let target = CoachCalendarAnchor.target(from: tab, to: chosen, current: current, today: today)\n            dayDate = target\n            anchor = target"))
         #expect(screen.contains("anchor = date\n                    dayDate = date\n                    choice.reset()\n                    stored = CalendarViewTab.day.rawValue"))
         #expect(screen.contains("CoachAgendaHost(mode: .list, choice: $choice") && screen.contains("CoachAgendaHost(mode: .month, choice: $choice"))

@@ -84,7 +84,10 @@ struct CalendarVisualWiringTests {
         #expect(todo.contains(".calendarRowBackground()"))
         #expect(coach.contains("Text(day.title).foregroundStyle(CalendarDayTitleStyle(isToday: day.isToday)).fontWeight(day.isToday ? .bold : .regular).calendarHeaderCase()"))
         #expect(coach.contains(".calendarRowBackground(isToday: day.isToday, legacyTodayWash: true)"))
-        #expect(!coach.contains("Color.accentColor") && !coach.contains(".opacity(0.08)"))
+        let framedPlus = Self.section(of: coach, from: "struct CoachAddMenu: View {", to: "    private func link(_ key: String) -> AppLink? {")
+        #expect(coach.components(separatedBy: "Color.accentColor").count - 1 == 2 && framedPlus.components(separatedBy: "Color.accentColor").count - 1 == 2 && !coach.contains(".opacity(0.08)"))
+        #expect(framedPlus.contains(".foregroundStyle(light ? Color(hex: CoachCalendarChrome.plusGlyph) : Color.accentColor)") && framedPlus.contains(".background(light ? Color(hex: CoachCalendarChrome.plusFill) : Color.accentColor.opacity(0.15), in: RoundedRectangle(cornerRadius: CoachCalendarChrome.plusRadius))"))
+        #expect(framedPlus.contains("if framed {\n            let light = scheme == .light"))
         #expect(coach.components(separatedBy: ".textCase(nil)").count - 1 == 2)
         for identifier in ["calendar.cancelDay.", "week.previous", "week.next", "week.title"] {
             #expect(coach.contains("\"\(identifier)"), "\(identifier)")
