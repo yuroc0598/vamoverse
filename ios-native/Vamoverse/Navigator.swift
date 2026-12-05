@@ -198,6 +198,7 @@ struct LinkDestination: View {
         case .howIGetPaidEditor: GettingPaidScreen()
         case .schedule, .coachCalendar: CoachCalendarScreen()
         case .calendarWeek(let start): CalendarWeekScreen(start: start)
+        case .calendarCourts: if account.isProvider { CalendarCourtsScreen() } else { ContentUnavailableView(CoachCalendarChrome.courtsUnavailable, systemImage: "lock") }
         case .lessons: LessonsScreen(kind: "lessons")
         case .hitting: LessonsScreen(kind: "hitting")
         case .students: StudentsScreen(account: account)

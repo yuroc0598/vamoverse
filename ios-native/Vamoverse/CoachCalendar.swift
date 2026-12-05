@@ -170,6 +170,37 @@ struct CoachAddMenu: View {
     }
 }
 
+struct CoachCalendarMoreMenu: View {
+    @Environment(Navigator.self) private var navigator
+    @Environment(SessionStore.self) private var session
+    @Environment(\.colorScheme) private var scheme
+
+    private var allowed: Bool {
+        CoachCalendarChrome.showsMore(isProvider: session.account?.isProvider, confirmed: session.confirmedGeneration == session.signInGeneration)
+    }
+
+    var body: some View {
+        if allowed {
+            Menu {
+                Button { openCourts() } label: { Text(CoachCalendarChrome.courtsLabel) }
+                    .accessibilityIdentifier("calendar.more.courts")
+            } label: {
+                Image(systemName: "ellipsis").font(.body.weight(.semibold))
+                    .foregroundStyle(scheme == .light ? Color(hex: CoachCalendarChrome.plusGlyph) : Color.accentColor)
+                    .frame(width: CoachCalendarChrome.target, height: CoachCalendarChrome.target)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel(CoachCalendarChrome.moreLabel)
+            .accessibilityIdentifier("calendar.more")
+        }
+    }
+
+    private func openCourts() {
+        guard allowed else { return }
+        navigator.open(.calendarCourts, isProvider: true)
+    }
+}
+
 struct CoachCalendarScreen: View {
     let tabRoot: Bool
     @AppStorage(CoachPrefs.calendarView) private var stored = "day"
@@ -206,6 +237,7 @@ struct CoachCalendarScreen: View {
                         .fixedSize()
                         .accessibilityIdentifier("calendar.today")
                 }
+                CoachCalendarMoreMenu().fixedSize()
                 CoachAddMenu(framed: true).fixedSize()
             }
             .padding(.horizontal, 16)

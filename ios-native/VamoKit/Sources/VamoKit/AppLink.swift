@@ -36,6 +36,7 @@ public enum AppLink: Hashable, Sendable {
     case schedule
     case coachCalendar(view: String? = nil)
     case calendarWeek(start: String)
+    case calendarCourts
     case lessons(schedule: String? = nil)
     case hitting(schedule: String? = nil)
     case manageSession(id: String)
@@ -184,6 +185,7 @@ public enum AppLink: Hashable, Sendable {
         case .schedule: "/schedule"
         case .coachCalendar(let view): "/calendar" + (view.map { "?view=\($0)" } ?? "")
         case .calendarWeek(let start): "/calendar/week/\(start)"
+        case .calendarCourts: "/calendar"
         case .lessons(let schedule): "/lessons" + (schedule.map { "?schedule=\($0)" } ?? "")
         case .hitting(let schedule): "/hitting" + (schedule.map { "?schedule=\($0)" } ?? "")
         case .manageSession(let id): "/sessions/\(id)"
