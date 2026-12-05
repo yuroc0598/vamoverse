@@ -110,7 +110,8 @@ struct GroupDetailsEditTests {
         await blocked.close()
         let before = Calls()
         let none = await GroupDetailsEdit.run(threadId: "cnv_1", save: Self.bound(blocked, before, "save") { GroupDetailsSaved(changed: true) }, read: Self.bound(blocked, before, "read") { try Self.details() })
-        #expect(none == .notSent && (await before.all()).isEmpty)
+        let sentWhileBlocked = await before.all()
+        #expect(none == .notSent && sentWhileBlocked.isEmpty)
     }
 
     @Test func theWireCarriesAllFiveFieldsWithExplicitNullsAndNothingElse() throws {
