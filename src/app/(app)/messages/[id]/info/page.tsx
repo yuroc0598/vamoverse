@@ -4,7 +4,12 @@ import { Avatar } from '@/components/avatar'
 import { AvatarTap } from '@/components/chat/avatar-tap'
 import { BackLink } from '@/components/back-to-me'
 import { AnnouncementRow } from '@/components/chat/announcement-row'
-import { GROUP_DETAILS_COPY as G, THREAD_INFO_COPY as C } from '@/lib/format'
+import { InviteToButton } from '@/components/chat/invite-to'
+import { buttonVariants } from '@/components/ui/button'
+import { CHAT_LABELS, GROUP_DETAILS_COPY as G, THREAD_INFO_COPY as C } from '@/lib/format'
+import { cn } from '@/lib/utils'
+import { inviteTargets } from '@/server/chat-targets'
+import type { ProviderActor } from '@/server/commands/define'
 import { choiceOf, stateOf } from '@/lib/group-notify'
 import { viewerTimeZone } from '@/lib/viewer-time-zone'
 import { resolveTap, tapPhoto } from '@/lib/photo-tap'
@@ -22,6 +27,13 @@ export default async function ThreadInfoPage({ params }: { params: Promise<{ id:
   const zone = await viewerTimeZone()
   const coach = Boolean(actor.providerId) && thread.coach
   const back = encodeURIComponent(`/messages/${thread.id}/info`)
+  const coachTools = !group && thread.bookThemIn && actor.providerId
+  const [book, targets] = coachTools
+    ? await Promise.all([run('messages.bookDraft', { threadId: id }), inviteTargets(actor as ProviderActor)])
+    : [null, []]
+  const bookHref = book && book.players[0]
+    ? `/offerings/new?${new URLSearchParams({ for: book.players[0].playerId, ...(book.date ? { date: book.date } : {}), ...(book.startTime ? { time: book.startTime } : {}) })}`
+    : null
   return (
     <div className="mx-auto max-w-2xl space-y-5">
       <BackLink href={`/messages/${thread.id}`} label={thread.title} />
@@ -32,6 +44,12 @@ export default async function ThreadInfoPage({ params }: { params: Promise<{ id:
           {thread.subtitle && <p className="text-sm text-muted-foreground">{thread.subtitle}</p>}
         </div>
       </div>
+      {(bookHref || coachTools) && (
+        <div className="flex flex-wrap items-center gap-2 px-1">
+          {bookHref && <Link href={bookHref} className={cn(buttonVariants({ size: 'sm' }), 'flex')} data-log="chat.book">{CHAT_LABELS.bookThemIn}</Link>}
+          {coachTools && <InviteToButton playerIds={thread.people.map((p) => p.playerId)} targets={targets} />}
+        </div>
+      )}
       {details && (
         <>
           <dl className="space-y-2 rounded-2xl border bg-white p-4 text-sm">
