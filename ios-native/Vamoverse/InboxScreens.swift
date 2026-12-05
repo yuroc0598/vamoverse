@@ -741,6 +741,9 @@ struct ConversationScreen: View {
                             }
                         }
                     }
+                    if let identity = DirectChat.identity(conversation.thread) {
+                        ToolbarItem(placement: .principal) { DirectTitleView(identity: identity) }
+                    }
                     if ChatPeerHeader.shows(conversation.thread, loaded: loadedContext, current: currentContext()) {
                         ToolbarItem(placement: .topBarLeading) { peerAvatar(conversation.thread) }
                     }
@@ -1332,6 +1335,23 @@ private struct DirectSettingsScreen: View {
             session.handle(error)
             toasts.error(error)
         }
+    }
+}
+
+private struct DirectTitleView: View {
+    let identity: DirectChat.Identity
+
+    var body: some View {
+        VStack(spacing: 1) {
+            Text(identity.name).font(.headline).lineLimit(1).truncationMode(.tail)
+            if let handle = identity.handle {
+                Text(handle).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail).accessibilityIdentifier("conversation.handle")
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityIdentifier("conversation.identity")
     }
 }
 

@@ -12,6 +12,21 @@ public enum DirectChat {
         return [.mute(muted: muted)]
     }
 
+    public struct Identity: Sendable, Equatable {
+        public let name: String
+        public let handle: String?
+    }
+
+    public static func identity(_ thread: Conversation.Thread) -> Identity? {
+        guard isOneToOne(thread) else { return nil }
+        let name = thread.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return nil }
+        let subtitle = thread.subtitle?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let user = thread.username?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let second = !subtitle.isEmpty ? subtitle : (user.isEmpty ? nil : "@\(user)")
+        return Identity(name: name, handle: second)
+    }
+
     public static func role(_ thread: Conversation.Thread) -> DirectRole? {
         switch thread.kind {
         case "pair": .person
