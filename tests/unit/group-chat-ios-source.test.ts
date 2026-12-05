@@ -40,13 +40,13 @@ describe('the Announcement label sits inside the group bubble on Web and iOS', (
 
   it('renders the same label in the thread bubble and the anchored window, above the text and inside the bubble, with mention styling and the pin menu untouched', () => {
     const bubble = inbox.slice(inbox.indexOf('private func bubble(_ message: ChatMessage, threadKind: String)'), inbox.indexOf('private func avatar(_ message: ChatMessage'))
-    expect(bubble.indexOf('if message.isAnnouncement { AnnouncementLabel() }')).toBeGreaterThan(-1)
-    expect(bubble.indexOf('if message.isAnnouncement')).toBeLessThan(bubble.indexOf('Text(message.displayText)'))
-    expect(bubble.indexOf('Text(message.displayText)')).toBeLessThan(bubble.indexOf('.chatBubbleLook(mine: message.mine)'))
-    expect(bubble).toContain('.contextMenu { pinMenu(message) }')
+    expect(bubble).toContain('bubbleContent(message)\n                    .padding(.horizontal, 12).padding(.vertical, 8)\n                    .chatBubbleLook(mine: message.mine)\n                    .contextMenu { pinMenu(message) }')
+    const content = inbox.slice(inbox.indexOf('private func bubbleContent(_ message: ChatMessage)'), inbox.indexOf('private func avatar(_ message: ChatMessage'))
+    expect(content).toContain('if message.isAnnouncement {\n            VStack(alignment: .leading, spacing: 2) {\n                AnnouncementLabel()\n                Text(message.displayText)\n            }\n        } else {\n            Text(message.displayText)\n        }')
     const anchored = details.slice(details.indexOf('private func bubble(_ message: ChatMessage, anchor: Bool)'), details.indexOf('private func load() async', details.indexOf('struct AnchoredMessagesScreen')))
-    expect(anchored.indexOf('if message.isAnnouncement { AnnouncementLabel() }')).toBeGreaterThan(-1)
+    expect(anchored).toContain('if message.isAnnouncement {')
     expect(anchored.indexOf('AnnouncementLabel()')).toBeLessThan(anchored.indexOf('Text(message.displayText)'))
+    expect(anchored).toContain('} else {\n                    Text(message.displayText)\n                }')
     expect(details).toContain('Text(GroupDetailsCopy.announcementLabel)')
     expect(details).toContain('.accessibilityIdentifier("message.announcementLabel")')
   })
@@ -75,6 +75,20 @@ describe('iOS Details lists the projected members', () => {
     expect(members).toContain('if let footer = GroupMembers.footer(details) { Text(footer).accessibilityIdentifier("details.members.footer") }')
     expect(members).not.toMatch(/Button|NavigationLink|onTapGesture|session\.api|\.run\(|Photos/)
     expect(records).toContain('public static func members(_ count: Int) -> String { "Members · \\(count)" }')
-    expect(records).toContain('public static func total(_ details: GroupDetails) -> Int { details.memberCount + details.members.filter(\\.coach).count }')
+    expect(records).toContain('if details.membersTruncated && hosts == details.members.count { return nil }')
+    expect(records).toContain('return details.memberCount + hosts')
+  })
+})
+
+describe('the pinned record is gated by the same viewer and thread context as the strip', () => {
+  const inbox = readFileSync('ios-native/Vamoverse/InboxScreens.swift', 'utf8')
+
+  it('hands the strip and the pushed record the current-context check, and shows nothing and dismisses when it fails', () => {
+    expect(inbox).toContain('PinBarView(pins: pins, index: $pinIndex, accepts: { pinsFor?.accepts(currentContext()) == true })')
+    expect(details).toContain('let accepts: @MainActor () -> Bool')
+    expect(details).toContain('NavigationLink { PinnedMessageScreen(record: pin, accepts: accepts) } label: {')
+    const full = details.slice(details.indexOf('struct PinnedMessageScreen'), details.indexOf('struct AnchoredMessagesScreen'))
+    expect(full).toContain('if accepts() { content } else { Color.clear.onAppear { dismiss() } }')
+    expect(full).toContain('Button(GroupDetailsCopy.backToChat) { dismiss() }')
   })
 })

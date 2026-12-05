@@ -47,6 +47,9 @@ struct GroupRecordsTests {
         let cut = try details(members: [member("Alex Rivera", coach: true), member("Maya Chen"), member("Sam Okafor")], count: 40, truncated: true)
         #expect(GroupMembers.total(cut) == 41 && GroupMembers.heading(cut) == "Members · 41")
         #expect(GroupMembers.footer(cut) == "Showing 3 of 41 members.")
+        let onlyHosts = try details(members: [member("Alex Rivera", coach: true), member("Sam Rivera", coach: true)], count: 40, truncated: true)
+        #expect(GroupMembers.total(onlyHosts) == nil && GroupMembers.heading(onlyHosts) == "Members")
+        #expect(GroupMembers.footer(onlyHosts) == "Showing the first 2 members.")
     }
 
     @Test func aRecordAuthorShowsAPhotoOnlyWhenItIsTheRealAuthorizedOneAndOtherwiseTheGeneratedFace() throws {

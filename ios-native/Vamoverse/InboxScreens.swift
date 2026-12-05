@@ -682,7 +682,7 @@ struct ConversationScreen: View {
             if let conversation, visible {
                 VStack(spacing: 0) {
                     if GroupChat.isGroup(conversation.thread), let pins, pinsFor?.accepts(currentContext()) == true {
-                        PinBarView(pins: pins, index: $pinIndex)
+                        PinBarView(pins: pins, index: $pinIndex, accepts: { pinsFor?.accepts(currentContext()) == true })
                     }
                     ScrollViewReader { proxy in
                         ScrollView {
@@ -847,16 +847,25 @@ struct ConversationScreen: View {
             if ChatProfileTap.showsAvatar(message, threadKind: threadKind) { avatar(message, threadKind: threadKind) }
             VStack(alignment: message.mine ? .trailing : .leading, spacing: 2) {
                 if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(ChatMutedStyle()) }
-                VStack(alignment: .leading, spacing: 2) {
-                    if message.isAnnouncement { AnnouncementLabel() }
-                    Text(message.displayText)
-                }
-                .padding(.horizontal, 12).padding(.vertical, 8)
-                .chatBubbleLook(mine: message.mine)
-                .contextMenu { pinMenu(message) }
+                bubbleContent(message)
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .chatBubbleLook(mine: message.mine)
+                    .contextMenu { pinMenu(message) }
             }
         }
         .frame(maxWidth: .infinity, alignment: message.mine ? .trailing : .leading)
+    }
+
+    @ViewBuilder
+    private func bubbleContent(_ message: ChatMessage) -> some View {
+        if message.isAnnouncement {
+            VStack(alignment: .leading, spacing: 2) {
+                AnnouncementLabel()
+                Text(message.displayText)
+            }
+        } else {
+            Text(message.displayText)
+        }
     }
 
     @ViewBuilder

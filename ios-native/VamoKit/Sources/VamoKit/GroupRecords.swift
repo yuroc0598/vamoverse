@@ -223,10 +223,13 @@ public enum GroupDetailsCopy {
     public static let announcementLabel = "Announcement"
     public static let you = "You"
     public static let coach = "Coach"
+    public static let membersPlain = "Members"
 
     public static func members(_ count: Int) -> String { "Members · \(count)" }
 
     public static func membersShowing(shown: Int, total: Int) -> String { "Showing \(shown) of \(total) members." }
+
+    public static func membersShowingFirst(_ shown: Int) -> String { "Showing the first \(shown) members." }
 
     public static func nextPin(index: Int, count: Int) -> String { "\(index + 1) of \(count) ›" }
 
@@ -239,9 +242,13 @@ public struct PinBarState: Sendable, Equatable {
 }
 
 public enum GroupMembers {
-    public static func total(_ details: GroupDetails) -> Int { details.memberCount + details.members.filter(\.coach).count }
+    public static func total(_ details: GroupDetails) -> Int? {
+        let hosts = details.members.filter(\.coach).count
+        if details.membersTruncated && hosts == details.members.count { return nil }
+        return details.memberCount + hosts
+    }
 
-    public static func heading(_ details: GroupDetails) -> String { GroupDetailsCopy.members(total(details)) }
+    public static func heading(_ details: GroupDetails) -> String { total(details).map(GroupDetailsCopy.members) ?? GroupDetailsCopy.membersPlain }
 
     public static func rowTitle(_ member: GroupDetailsMember) -> String {
         let name = member.label.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -251,7 +258,9 @@ public enum GroupMembers {
     }
 
     public static func footer(_ details: GroupDetails) -> String? {
-        details.membersTruncated ? GroupDetailsCopy.membersShowing(shown: details.members.count, total: total(details)) : nil
+        guard details.membersTruncated else { return nil }
+        guard let total = total(details) else { return GroupDetailsCopy.membersShowingFirst(details.members.count) }
+        return GroupDetailsCopy.membersShowing(shown: details.members.count, total: total)
     }
 }
 

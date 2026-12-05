@@ -236,9 +236,18 @@ struct FaceAvatar: View {
 
 struct PinnedMessageScreen: View {
     let record: PinRecord
+    let accepts: @MainActor () -> Bool
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
+        Group {
+            if accepts() { content } else { Color.clear.onAppear { dismiss() } }
+        }
+        .navigationTitle(GroupDetailsCopy.pinnedMessage)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var content: some View {
         List {
             Section {
                 VStack(alignment: .leading, spacing: 6) {
@@ -258,8 +267,6 @@ struct PinnedMessageScreen: View {
                     .accessibilityIdentifier("pinned.back")
             }
         }
-        .navigationTitle(GroupDetailsCopy.pinnedMessage)
-        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -300,9 +307,15 @@ struct AnchoredMessagesScreen: View {
     private func bubble(_ message: ChatMessage, anchor: Bool) -> some View {
         VStack(alignment: message.mine ? .trailing : .leading, spacing: 2) {
             if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(.secondary) }
-            VStack(alignment: .leading, spacing: 2) {
-                if message.isAnnouncement { AnnouncementLabel() }
-                Text(message.displayText)
+            Group {
+                if message.isAnnouncement {
+                    VStack(alignment: .leading, spacing: 2) {
+                        AnnouncementLabel()
+                        Text(message.displayText)
+                    }
+                } else {
+                    Text(message.displayText)
+                }
             }
                 .padding(.horizontal, 12).padding(.vertical, 8)
                 .background(message.mine ? Color.accentColor.opacity(0.18) : Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
@@ -333,6 +346,7 @@ struct AnchoredMessagesScreen: View {
 struct PinBarView: View {
     let pins: GroupRecordPage<PinRecord>
     @Binding var index: Int
+    let accepts: @MainActor () -> Bool
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -341,7 +355,7 @@ struct PinBarView: View {
         if count > 0 {
             let pin = pins.items[shown]
             HStack(spacing: 8) {
-                NavigationLink { PinnedMessageScreen(record: pin) } label: {
+                NavigationLink { PinnedMessageScreen(record: pin, accepts: accepts) } label: {
                     HStack(spacing: 8) {
                         Text(GroupDetailsCopy.pinIcon).accessibilityHidden(true)
                         RecordAvatar(author: pin.author, size: 28)
