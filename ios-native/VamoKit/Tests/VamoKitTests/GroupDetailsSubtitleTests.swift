@@ -81,9 +81,9 @@ struct GroupDetailsSubtitleTests {
         }
     }
 
-    @Test(.enabled(if: GroupDetailsSubtitleTests.appSources != nil)) func thePlanRowTheDescriptionAndTheMemberAndAnnouncementRowsAreUntouched() {
+    @Test(.enabled(if: GroupDetailsSubtitleTests.appSources != nil)) func theSubtitlePreservesTheGroupFactsDescriptionMembersAndAnnouncementContext() {
         let screen = Self.source("GroupDetailsScreen.swift")
-        for token in ["if let plan = details.plan { fact(GroupDetailsCopy.plan, plan) }", "fact(GroupDetailsCopy.description, details.description ?? GroupDetailsCopy.noDescription)",
+        for token in ["fact(GroupDetailsCopy.plan, GroupPlanText.shown(details.plan))", "fact(GroupDetailsCopy.description, details.description ?? GroupDetailsCopy.noDescription)",
                       "Text(GroupDetailsCopy.noAnnouncements).foregroundStyle(.secondary).accessibilityIdentifier(\"details.noAnnouncements\")",
                       "Text(GroupDetailsCopy.announcementLine(when: VamoFormat.dateTime(record.sentAt, timeZone: defaultTimeZone), pinned: record.pinned))",
                       "FaceAvatar(face: member.face, size: 40)", ".accessibilityIdentifier(\"details.member\")"] {
