@@ -27,7 +27,8 @@ struct CoachCalendarMoreTests {
         #expect(!CoachCalendarChrome.showsMore(isProvider: false, confirmed: false))
     }
 
-    @Test func theLabelsAreMoreAndCourtsOnlyAndThereIsNoTimeBetweenLessonsCopy() {
+    @Test func theLabelsAreMoreCourtsAndTimeBetweenLessonsAndOnlyTheGapLabelsMentionIt() {
+        #expect(CoachCalendarChrome.gapLabel == "Time between lessons" && CoachCalendarChrome.gapTitle == "Time between lessons")
         #expect(CoachCalendarChrome.moreLabel == "More" && CoachCalendarChrome.courtsLabel == "Courts" && CoachCalendarChrome.courtsTitle == "Courts")
         for text in [CoachCalendarChrome.moreLabel, CoachCalendarChrome.courtsLabel, CoachCalendarChrome.courtsTitle, CoachCalendarChrome.courtsUnavailable] {
             #expect(!text.localizedCaseInsensitiveContains("between") && !text.localizedCaseInsensitiveContains("gap") && !text.localizedCaseInsensitiveContains("hours"))
@@ -61,13 +62,15 @@ struct CoachCalendarMoreTests {
         let coach = Self.source("CoachCalendar.swift")
         let more = Self.section(of: coach, from: "struct CoachCalendarMoreMenu: View {", to: "struct CoachCalendarScreen: View {")
         #expect(more.contains("CoachCalendarChrome.showsMore(isProvider: session.account?.isProvider, confirmed: session.confirmedGeneration == session.signInGeneration)"))
-        #expect(more.contains("Button { openCourts() } label: { Text(CoachCalendarChrome.courtsLabel) }") && more.components(separatedBy: "Button {").count - 1 == 1)
+        #expect(more.contains("Button { openCourts() } label: { Text(CoachCalendarChrome.courtsLabel) }") && more.contains("Button { openGap() } label: { Text(CoachCalendarChrome.gapLabel) }") && more.components(separatedBy: "Button {").count - 1 == 2)
+        #expect(more.range(of: "openCourts() } label")!.lowerBound < more.range(of: "openGap() } label")!.lowerBound, "Courts stays the first row")
         #expect(more.contains(".frame(width: CoachCalendarChrome.target, height: CoachCalendarChrome.target)") && more.contains(".accessibilityLabel(CoachCalendarChrome.moreLabel)"))
         #expect(more.contains(".accessibilityIdentifier(\"calendar.more\")") && more.contains(".accessibilityIdentifier(\"calendar.more.courts\")"))
         #expect(more.contains("scheme == .light ? Color(hex: CoachCalendarChrome.plusGlyph) : Color.accentColor"))
         #expect(more.contains("private func openCourts() {\n        guard allowed else { return }\n        navigator.open(.calendarCourts, isProvider: true)\n    }"))
-        #expect(more.components(separatedBy: "navigator.open(").count - 1 == 1)
-        for forbidden in [".background", "session.api", "Task {", "hours", "Hours", "gap", "Gap", "Time between", "providerUpdate", "Edit"] { #expect(!more.contains(forbidden), "\(forbidden)") }
+        #expect(more.contains("private func openGap() {\n        guard allowed else { return }\n        navigator.open(.calendarGap, isProvider: true)\n    }"))
+        #expect(more.components(separatedBy: "navigator.open(").count - 1 == 2)
+        for forbidden in [".background", "session.api", "Task {", "hours", "Hours", "Time between", "providerUpdate", "Edit"] { #expect(!more.contains(forbidden), "\(forbidden)") }
         #expect(!coach.contains("CalendarPalette."))
     }
 

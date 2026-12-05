@@ -15,6 +15,9 @@ public enum CoachCalendarChrome {
     public static let courtsLabel = "Courts"
     public static let courtsTitle = "Courts"
     public static let courtsUnavailable = "Courts aren’t available here."
+    public static let gapLabel = "Time between lessons"
+    public static let gapTitle = "Time between lessons"
+    public static let gapUnavailable = "Time between lessons isn’t available here."
 
     public static func showsMore(isProvider: Bool?, confirmed: Bool) -> Bool { confirmed && isProvider == true }
 

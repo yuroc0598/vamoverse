@@ -184,6 +184,8 @@ struct CoachCalendarMoreMenu: View {
             Menu {
                 Button { openCourts() } label: { Text(CoachCalendarChrome.courtsLabel) }
                     .accessibilityIdentifier("calendar.more.courts")
+                Button { openGap() } label: { Text(CoachCalendarChrome.gapLabel) }
+                    .accessibilityIdentifier("calendar.more.gap")
             } label: {
                 Image(systemName: "ellipsis").font(.body.weight(.semibold))
                     .foregroundStyle(scheme == .light ? Color(hex: CoachCalendarChrome.plusGlyph) : Color.accentColor)
@@ -198,6 +200,11 @@ struct CoachCalendarMoreMenu: View {
     private func openCourts() {
         guard allowed else { return }
         navigator.open(.calendarCourts, isProvider: true)
+    }
+
+    private func openGap() {
+        guard allowed else { return }
+        navigator.open(.calendarGap, isProvider: true)
     }
 }
 

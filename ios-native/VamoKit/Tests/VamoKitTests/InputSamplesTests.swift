@@ -32,6 +32,8 @@ struct InputSamplesTests {
         Sample(.accountSetPassword, SetPasswordInput(password: "correct horse", currentPassword: "old horse battery")),
         Sample(.coachSetup, NoInput()),
         Sample(.coachDismissSetup, NoInput()),
+        Sample(.availabilitySetGap, AvailabilitySetGapInput(gapMinutes: 15, revision: 7)),
+        Sample(.availabilitySetGap, AvailabilitySetGapInput(gapMinutes: 30, revision: 7, range: AvailabilityRange(from: "2026-12-04", to: "2026-12-04"))),
         Sample(.messagesBlock, ThreadActionInput(threadId: "cnv_1")),
         Sample(.messagesUnblock, ThreadActionInput(threadId: "cnv_1")),
         Sample(.messagesReport, ThreadActionInput(threadId: "cnv_1")),
