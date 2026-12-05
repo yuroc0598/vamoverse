@@ -140,7 +140,13 @@ private struct MeList: View {
         HStack(spacing: 14) {
             MePortrait(name: data.details.displayName, photoUrl: data.details.photoUrl)
             VStack(alignment: .leading, spacing: 4) {
-                if let slug = providerSlug {
+                if !account.isProvider {
+                    NavigationLink { MyPageScreen(store: store) } label: { nameBlock }
+                        .buttonStyle(.plain)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityHint("Open My page")
+                        .accessibilityIdentifier("me.name")
+                } else if let slug = providerSlug {
                     NavigationLink(value: AppLink.provider(slug: slug)) { nameBlock }
                         .buttonStyle(.plain)
                         .accessibilityElement(children: .combine)

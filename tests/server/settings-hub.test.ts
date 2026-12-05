@@ -32,7 +32,8 @@ beforeEach(resetDb)
 async function html(userId: string, page: typeof SettingsPage | typeof ProfilePage = SettingsPage): Promise<string> {
   const s = await createSession(db, userId, 'web')
   request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
-  return renderToStaticMarkup((await page()) as ReactElement)
+  if (page === ProfilePage) return renderToStaticMarkup((await ProfilePage({ searchParams: Promise.resolve({}) })) as ReactElement)
+  return renderToStaticMarkup((await (page as typeof SettingsPage)()) as ReactElement)
 }
 
 describe('the first-child entry lives in Settings → Profile, only for adults with no children', () => {
