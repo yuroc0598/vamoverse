@@ -326,6 +326,7 @@ export const THREAD_COPY = {
   noMessages: 'No messages yet.',
   replyPrivately: 'Reply to {coach}',
   info: 'Info',
+  me: 'Me',
 } as const
 
 export const INVITE_TO_SHEET_COPY = {

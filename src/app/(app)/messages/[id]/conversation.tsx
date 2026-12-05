@@ -14,24 +14,27 @@ import { call, CommandError } from '@/lib/client/api'
 import { GROUP_DETAILS_COPY as PIN_COPY, MESSAGE_COPY, THREAD_COPY as C } from '@/lib/format'
 import { pinnable, type PinPage } from '@/lib/group-pins'
 import { activeMention, editBindings, insertMention, matchMembers, mentionPayload, MENTION_MAX, type Binding, type DraftEdit, type Mentionable } from '@/lib/mentions'
+import { messageTime } from '@/lib/message-time'
+import { groupUpdates, runLabel, runSummary, type Entry } from '@/lib/update-runs'
 import { resolveTap, tapPhoto } from '@/lib/photo-tap'
 import { runWhileLive } from '@/lib/surface-life'
 import { isSessionChanged, startThreadPolling, type ThreadPollHandle } from '@/lib/thread-poll'
 import { cn } from '@/lib/utils'
 
-export interface Item { id: string; kind: 'text' | 'system'; senderName: string; senderPhotoUrl: string | null; body: string; createdAt: string; mine: boolean; fromCoach: boolean; senderShownAs: unknown; senderProfile: unknown; updateAction?: { label: string; path: string } | null; mentionSpans?: unknown; isAnnouncement?: true }
+export interface Item { id: string; kind: 'text' | 'system'; senderName: string; senderPhotoUrl: string | null; body: string; createdAt: string; mine: boolean; fromCoach: boolean; senderShownAs: unknown; senderProfile: unknown; updateAction?: { label: string; path: string } | null; update?: { kind: string; title: string } | null; mentionSpans?: unknown; isAnnouncement?: true }
 
 const POLL_MS = 5000
-const toItem = (m: Omit<Item, 'createdAt' | 'updateAction'> & { createdAt: Date | string; update?: { action: { label: string; path: string } | null } | null }): Item => ({
+const toItem = (m: Omit<Item, 'createdAt' | 'updateAction'> & { createdAt: Date | string; update?: { kind: string; title: string; action: { label: string; path: string } | null } | null }): Item => ({
   id: m.id, kind: m.kind, senderName: m.senderName, senderPhotoUrl: m.senderPhotoUrl, body: m.body, createdAt: new Date(m.createdAt).toISOString(), mine: m.mine, fromCoach: m.fromCoach,
-  senderShownAs: m.senderShownAs, senderProfile: m.senderProfile, updateAction: m.update?.action ?? null, mentionSpans: m.mentionSpans, ...(m.isAnnouncement ? { isAnnouncement: true as const } : {}),
+  senderShownAs: m.senderShownAs, senderProfile: m.senderProfile, updateAction: m.update?.action ?? null, update: m.update ? { kind: m.update.kind, title: m.update.title } : null, mentionSpans: m.mentionSpans, ...(m.isAnnouncement ? { isAnnouncement: true as const } : {}),
 })
 
-export function Conversation({ threadId, chatBoundary, initial, initialDraft = '', group, cantSend, replyPrivately, jump = null }: {
-  jump?: { anchorId: string } | null; threadId: string; chatBoundary: string | null; initial: Item[]; initialDraft?: string; group: boolean; cantSend: string | null; replyPrivately: { providerId: string; coach: string } | null
+export function Conversation({ threadId, chatBoundary, initial, initialDraft = '', group, cantSend, replyPrivately, jump = null, zone = 'UTC' }: {
+  zone?: string; jump?: { anchorId: string } | null; threadId: string; chatBoundary: string | null; initial: Item[]; initialDraft?: string; group: boolean; cantSend: string | null; replyPrivately: { providerId: string; coach: string } | null
 }) {
   const router = useRouter()
   const [messages, setMessages] = useState(initial)
+  const [openRuns, setOpenRuns] = useState<ReadonlySet<string>>(new Set())
   const [draft, setDraft] = useState(initialDraft)
   const [bindings, setBindings] = useState<Binding[]>([])
   const [caret, setCaret] = useState<number | null>(null)
@@ -248,25 +251,53 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
     })
   }
 
+  const entries = group ? messages.map((item): Entry<Item> => ({ type: 'row', item })) : groupUpdates(messages, zone, { older: jump !== null || messages.length >= 200, newer: jump !== null })
+  const rowOf = (m: Item) => (
+  m.kind === 'system' ? (
+            <li key={m.id} className="text-center text-xs text-muted-foreground">
+              {m.body}
+              {m.updateAction && <> <Link href={m.updateAction.path} className="inline-flex min-h-11 items-center font-semibold text-clay-700 underline">{m.updateAction.label}</Link></>}
+              {!group && <time dateTime={m.createdAt} className="block text-[11px] text-muted-foreground" data-log="chat.time">{messageTime(m.createdAt, zone)}</time>}
+            </li>
+          ) : !group ? (
+            <li key={m.id} data-msg={m.id} className={cn('flex items-start gap-2 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-clay-500', jump && m.id === jump.anchorId && 'outline outline-2 outline-clay-500', m.mine && 'flex-row-reverse')}>
+              <AvatarTap action={resolveTap({ shownAs: m.senderShownAs, profile: m.senderProfile, mine: m.mine, row: m.kind, name: m.senderName, from: `/messages/${threadId}` })} name={m.senderName} photoUrl={tapPhoto(m.senderShownAs, m.senderPhotoUrl)} size={28} />
+              <span className={cn('flex min-w-0 max-w-[80%] flex-col', m.mine ? 'items-end' : 'items-start')}>
+                <span className={cn('whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm', m.mine ? 'bg-clay-500 text-white' : 'bg-gray-100')}>
+                  <small className={cn('mb-0.5 block text-xs font-semibold', m.mine ? 'text-white/85' : 'text-muted-foreground')} data-log="chat.author">{m.mine ? C.me : m.senderName}</small>
+                  <MentionText text={m.body} spans={m.mentionSpans} mine={m.mine} />
+                </span>
+                <time dateTime={m.createdAt} className="mt-0.5 text-xs text-muted-foreground" data-log="chat.time">{messageTime(m.createdAt, zone)}</time>
+              </span>
+            </li>
+          ) : (
+            <li key={m.id} data-msg={m.id} className={cn('flex items-end gap-2 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-clay-500', jump && m.id === jump.anchorId && 'outline outline-2 outline-clay-500', m.mine ? 'justify-end' : 'justify-start')} {...(pinnable(pins.canPin, m.kind, group) ? pinHandlers(m.id) : jump && m.id === jump.anchorId ? { tabIndex: -1 } : {})}>
+              {group && !m.mine && <AvatarTap action={resolveTap({ shownAs: m.senderShownAs, profile: m.senderProfile, mine: m.mine, row: m.kind, name: m.senderName, from: `/messages/${threadId}` })} name={m.senderName} photoUrl={tapPhoto(m.senderShownAs, m.senderPhotoUrl)} size={28} />}
+              <span className={cn('flex max-w-[80%] flex-col', m.mine ? 'items-end' : 'items-start')}>
+                {group && !m.mine && <span className="text-xs text-muted-foreground">{m.senderName}</span>}
+                <span className={cn('whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm', m.mine ? 'bg-clay-500 text-white' : 'border bg-white')}>{group && m.isAnnouncement && <small className="mb-1 block text-xs font-semibold opacity-80" data-announcement><span aria-hidden="true">📌</span> {PIN_COPY.announcementLabel}</small>}<MentionText text={m.body} spans={m.mentionSpans} mine={m.mine} /></span>
+              </span>
+            </li>
+          )
+  )
+
   if (denied) return null
   return (
     <>
-      <ol className="flex-1 space-y-3 overflow-y-auto rounded-lg border bg-muted p-4" aria-live="polite">
+      <ol className={cn('flex-1 space-y-3 overflow-y-auto', group ? 'rounded-lg border bg-muted p-4' : 'px-1 py-3')} aria-live="polite">
         {messages.length === 0 && <li className="text-center text-sm text-muted-foreground">{C.noMessages}</li>}
-        {messages.map((m) => m.kind === 'system' ? (
-          <li key={m.id} className="text-center text-xs text-muted-foreground">
-            {m.body}
-            {m.updateAction && <> <Link href={m.updateAction.path} className="inline-flex min-h-11 items-center font-semibold text-clay-700 underline">{m.updateAction.label}</Link></>}
+        {entries.map((entry) => entry.type === 'run' ? (
+          <li key={entry.key} className="flex justify-center">
+            <div className="w-[92%]">
+              <button type="button" aria-expanded={openRuns.has(entry.key)} data-log="chat.updates" onClick={() => setOpenRuns((set) => { const next = new Set(set); if (next.has(entry.key)) next.delete(entry.key); else next.add(entry.key); return next })}
+                className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl bg-gray-100 px-3 py-2 text-left text-xs text-slate-600">
+                <span className="min-w-0"><b className="text-gray-800">{runLabel(entry.items.length, entry.day, zone)}</b> · {runSummary(entry.items.map((m) => m.update!.title))}</span>
+                <span aria-hidden>{openRuns.has(entry.key) ? '−' : '›'}</span>
+              </button>
+              {openRuns.has(entry.key) && <ul className="mt-2 space-y-3">{entry.items.map((m) => rowOf(m))}</ul>}
+            </div>
           </li>
-        ) : (
-          <li key={m.id} data-msg={m.id} className={cn('flex items-end gap-2 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-clay-500', jump && m.id === jump.anchorId && 'outline outline-2 outline-clay-500', m.mine ? 'justify-end' : 'justify-start')} {...(pinnable(pins.canPin, m.kind, group) ? pinHandlers(m.id) : jump && m.id === jump.anchorId ? { tabIndex: -1 } : {})}>
-            {group && !m.mine && <AvatarTap action={resolveTap({ shownAs: m.senderShownAs, profile: m.senderProfile, mine: m.mine, row: m.kind, name: m.senderName, from: `/messages/${threadId}` })} name={m.senderName} photoUrl={tapPhoto(m.senderShownAs, m.senderPhotoUrl)} size={28} />}
-            <span className={cn('flex max-w-[80%] flex-col', m.mine ? 'items-end' : 'items-start')}>
-              {group && !m.mine && <span className="text-xs text-muted-foreground">{m.senderName}</span>}
-              <span className={cn('whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm', m.mine ? 'bg-clay-500 text-white' : 'border bg-white')}>{group && m.isAnnouncement && <small className="mb-1 block text-xs font-semibold opacity-80" data-announcement><span aria-hidden="true">📌</span> {PIN_COPY.announcementLabel}</small>}<MentionText text={m.body} spans={m.mentionSpans} mine={m.mine} /></span>
-            </span>
-          </li>
-        ))}
+        ) : rowOf(entry.item))}
         <div ref={bottom} />
       </ol>
       <Sheet title={PIN_COPY.messageActions} open={menuFor !== null} onClose={closeMenu}>

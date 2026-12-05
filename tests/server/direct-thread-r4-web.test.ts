@@ -1,0 +1,182 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { renderToStaticMarkup } from 'react-dom/server'
+import type { ReactElement } from 'react'
+import { createSession } from '@/server/auth/sessions'
+import { webCookieName } from '@/server/auth/web-session'
+import { db } from '@/server/db'
+import { resetDb } from '../helpers/db'
+import { makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
+import { as } from '../helpers/run'
+
+const request = vi.hoisted(() => ({ headers: new Headers() }))
+vi.mock('next/headers', () => ({
+  headers: async () => request.headers,
+  cookies: async () => {
+    const pairs = (request.headers.get('cookie') ?? '').split(';').map((c) => c.trim().split('=')).filter(([k]) => k)
+    const jar = new Map(pairs.map(([k, ...v]) => [k, v.join('=')]))
+    return { get: (name: string) => (jar.has(name) ? { name, value: jar.get(name)! } : undefined), getAll: () => [...jar].map(([name, value]) => ({ name, value })) }
+  },
+}))
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  notFound: () => { throw Object.assign(new Error('NEXT_NOT_FOUND'), { digest: 'NEXT_HTTP_ERROR_FALLBACK;404' }) },
+  redirect: (to: string) => { throw Object.assign(new Error('NEXT_REDIRECT'), { digest: `NEXT_REDIRECT;replace;${to};307;`, target: to }) },
+}))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+
+const { default: ThreadPage } = await import('@/app/(app)/messages/[id]/page')
+const { default: InfoPage } = await import('@/app/(app)/messages/[id]/info/page')
+const { default: SettingsPage } = await import('@/app/(app)/messages/[id]/settings/page')
+
+beforeEach(resetDb)
+
+const ALEX = '/api/photos/pho_' + 'a'.repeat(32)
+const MAYA = '/api/photos/pho_' + 'b'.repeat(32)
+
+async function world() {
+  const coach = await makeProvider('Alex Rivera')
+  await verifySafety(coach)
+  const maya = await makeUser('Maya Chen')
+  await db.query(`UPDATE users SET avatar_url = $2 WHERE id = $1`, [coach.userId, ALEX])
+  await db.query(`UPDATE users SET avatar_url = $2 WHERE id = $1`, [maya.userId, MAYA])
+  const series = await makeSeries(coach, { title: 'Clinic', audience: 'all', capacity: 10 })
+  await as(maya)('bookings.create', { sessionId: series.sessionIds[0] })
+  const direct = (await as(maya)('messages.start', { providerId: coach.providerId })).threadId
+  await as(maya)('messages.send', { threadId: direct, body: 'See you Saturday' })
+  await as(coach)('messages.send', { threadId: direct, body: 'Great, bring water' })
+  const group = (await as(coach)('messages.start', { offeringId: series.offering.id })).threadId
+  await as(coach)('messages.send', { threadId: group, body: 'Welcome to the clinic' })
+  const slug = (await db.query<{ slug: string }>(`SELECT slug FROM providers WHERE user_id = $1`, [coach.userId]))[0].slug
+  const handle = (await db.query<{ username: string }>(`SELECT username FROM users WHERE id = $1`, [maya.userId]))[0].username
+  return { coach, maya, direct, group, slug, handle }
+}
+
+async function render(userId: string, page: (p: never) => Promise<unknown>, id: string): Promise<string> {
+  const s = await createSession(db, userId, 'web')
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+  return renderToStaticMarkup((await page({ params: Promise.resolve({ id }), searchParams: Promise.resolve({}) } as never)) as ReactElement)
+}
+const thread = (userId: string, id: string) => render(userId, ThreadPage as never, id)
+const info = (userId: string, id: string) => render(userId, InfoPage as never, id)
+const settings = (userId: string, id: string) => render(userId, SettingsPage as never, id)
+const headerOf = (html: string) => html.slice(0, html.indexOf('data-log="thread.more"'))
+const rows = (html: string) => html.split('<li ').filter((r) => r.includes('data-msg='))
+
+describe('1:1 header', () => {
+  it('is Back, portrait, name over @handle and More only, with no Book or Invite', async () => {
+    const w = await world()
+    const html = await thread(w.coach.userId, w.direct)
+    const header = headerOf(html)
+    expect(header).toContain('data-log="thread.back"')
+    expect(header).toContain('Maya Chen')
+    expect(header).toContain(`@${w.handle}`)
+    expect(header.indexOf('Maya Chen')).toBeLessThan(header.indexOf(`@${w.handle}`))
+    expect(html).not.toContain('data-log="chat.book"')
+    expect(html).not.toContain('Invite to')
+    expect(html).toContain('data-log="thread.more"')
+  })
+
+  it('omits the handle and the portrait link for a blocked peer', async () => {
+    const w = await world()
+    await as(w.coach)('messages.block', { threadId: w.direct })
+    const header = headerOf(await thread(w.maya.userId, w.direct))
+    expect(header).toContain('Alex Rivera')
+    expect(header).not.toMatch(/@[a-z0-9-]{3,}/)
+    expect(header).not.toMatch(/href="\/p\//)
+    expect(header).not.toContain(ALEX)
+  })
+})
+
+describe('1:1 messages', () => {
+  it('shows each real message with its face, Me or the name, and the real time under the bubble, on an unboxed surface', async () => {
+    const w = await world()
+    const html = await thread(w.maya.userId, w.direct)
+    const list = rows(html)
+    expect(list).toHaveLength(2)
+    const [mine, theirs] = list
+    expect(mine).toContain('See you Saturday')
+    expect(mine).toMatch(/data-log="chat\.author"[^>]*>Me</)
+    expect(mine).toContain(MAYA)
+    expect(mine).not.toMatch(/<a [^>]*href=/)
+    expect(theirs).toContain('Great, bring water')
+    expect(theirs).toMatch(/data-log="chat\.author"[^>]*>Alex Rivera</)
+    expect(theirs).toContain(ALEX)
+    expect(theirs).toMatch(new RegExp(`<a [^>]*href="/p/${w.slug}"`))
+    for (const row of list) expect(row).toMatch(/<time dateTime="[^"]+"[^>]*>\d{1,2}:\d{2} [AP]M<\/time>/)
+    const listHtml = html.slice(html.indexOf('<ol '), html.indexOf('>', html.indexOf('<ol ')))
+    expect(listHtml).not.toContain('border')
+    expect(listHtml).not.toContain('bg-muted')
+    expect(listHtml).not.toContain('rounded-lg')
+  })
+
+  it('links the coach’s view of an adult client to the existing person page and never the own face', async () => {
+    const w = await world()
+    const list = rows(await thread(w.coach.userId, w.direct))
+    expect(list[0]).toContain(MAYA)
+    expect(list[0]).toMatch(new RegExp(`<a [^>]*href="/people/${w.maya.playerId}\\?from=`))
+    expect(list[1]).not.toMatch(/<a [^>]*href=/)
+  })
+
+  it('drops the peer art and link on messages once either side blocked, keeping name and time', async () => {
+    const w = await world()
+    await as(w.coach)('messages.block', { threadId: w.direct })
+    const [mine, theirs] = rows(await thread(w.maya.userId, w.direct))
+    expect(mine).toContain(MAYA)
+    expect(theirs).toContain('Alex Rivera')
+    expect(theirs).not.toContain(ALEX)
+    expect(theirs).not.toMatch(/<a [^>]*href=/)
+    expect(theirs).toMatch(/<time /)
+  })
+
+  it('leaves the group thread surface and rows as they were', async () => {
+    const w = await world()
+    const html = await thread(w.maya.userId, w.group)
+    expect(html).toContain('rounded-lg border bg-muted p-4')
+    expect(html).not.toContain('data-log="chat.author"')
+    expect(html).not.toMatch(/<time /)
+  })
+})
+
+describe('Book and Invite on Info', () => {
+  it('moves to the coach’s Info page under the same gates and is absent for the client, for a blocked client and for groups', async () => {
+    const w = await world()
+    const asCoach = await info(w.coach.userId, w.direct)
+    expect(asCoach).toMatch(/data-log="chat\.book"[^>]*>Book</)
+    expect(asCoach).toMatch(new RegExp(`href="/offerings/new\\?for=${w.maya.playerId}`))
+    expect(asCoach).toContain('Invite to')
+    const asMaya = await info(w.maya.userId, w.direct)
+    expect(asMaya).not.toContain('data-log="chat.book"')
+    expect(asMaya).not.toContain('Invite to')
+    await as(w.coach)('messages.block', { threadId: w.direct })
+    const blocked = await info(w.coach.userId, w.direct)
+    expect(blocked).not.toContain('data-log="chat.book"')
+    expect(blocked).not.toContain('Invite to')
+    const group = await info(w.coach.userId, w.group)
+    expect(group).not.toContain('data-log="chat.book"')
+  })
+})
+
+describe('Settings header', () => {
+  it('is one row for a 1:1 and the group Settings header is unchanged', async () => {
+    const w = await world()
+    const direct = await settings(w.maya.userId, w.direct)
+    expect(direct).toContain('data-log="settings.back"')
+    expect(direct).toContain(`href="/messages/${w.direct}"`)
+    expect(direct).toMatch(/>Settings<\/h1>/)
+    expect(direct).toContain('Alex Rivera')
+    expect(direct).toContain(ALEX)
+    expect(direct).not.toContain('text-3xl')
+    expect(direct).toContain('data-log="chatInfo.mute"')
+    const group = await settings(w.maya.userId, w.group)
+    expect(group).toContain('text-3xl')
+    expect(group).not.toContain('data-log="settings.back"')
+  })
+
+  it('omits the photo for a blocked peer', async () => {
+    const w = await world()
+    await as(w.coach)('messages.block', { threadId: w.direct })
+    const html = await settings(w.maya.userId, w.direct)
+    expect(html).toContain('Alex Rivera')
+    expect(html).not.toContain(ALEX)
+  })
+})

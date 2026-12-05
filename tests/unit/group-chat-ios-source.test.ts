@@ -52,9 +52,11 @@ describe('the Announcement label sits inside the group bubble on Web and iOS', (
   })
 
   it('decodes the flag only for text messages and defaults it off', () => {
-    expect(model).toContain('public let isAnnouncement: Bool')
-    expect(model).toContain('mentionSpans: [MentionSpan]? = nil, isAnnouncement: Bool = false) {')
-    expect(model).toContain('isAnnouncement = MentionText.isTextKind(kind) && ((try? c.decodeIfPresent(Bool.self, forKey: .isAnnouncement)) ?? nil) == true')
+    const message = model.slice(model.indexOf('public struct ChatMessage:'), model.indexOf('public struct Ignored:'))
+    expect(message).toContain('public let isAnnouncement: Bool')
+    expect(message).toMatch(/\bisAnnouncement: Bool = false(?=[,)])/)
+    expect(message).toContain('self.isAnnouncement = isAnnouncement && MentionText.isTextKind(kind)')
+    expect(message).toContain('isAnnouncement = MentionText.isTextKind(kind) && ((try? c.decodeIfPresent(Bool.self, forKey: .isAnnouncement)) ?? nil) == true')
   })
 
   it('Web carries the flag from the server item through the poll and initial read and shows the label only in groups', () => {
