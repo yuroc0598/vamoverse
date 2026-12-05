@@ -847,10 +847,13 @@ struct ConversationScreen: View {
             if ChatProfileTap.showsAvatar(message, threadKind: threadKind) { avatar(message, threadKind: threadKind) }
             VStack(alignment: message.mine ? .trailing : .leading, spacing: 2) {
                 if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(ChatMutedStyle()) }
-                Text(message.displayText)
-                    .padding(.horizontal, 12).padding(.vertical, 8)
-                    .chatBubbleLook(mine: message.mine)
-                    .contextMenu { pinMenu(message) }
+                VStack(alignment: .leading, spacing: 2) {
+                    if message.isAnnouncement { AnnouncementLabel() }
+                    Text(message.displayText)
+                }
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                .chatBubbleLook(mine: message.mine)
+                .contextMenu { pinMenu(message) }
             }
         }
         .frame(maxWidth: .infinity, alignment: message.mine ? .trailing : .leading)

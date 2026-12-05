@@ -11,6 +11,21 @@ struct GroupRecordsTests {
         ["label": label, "photoUrl": NSNull(), "coach": coach, "shownAs": "real"]
     }
 
+    @Test func aGroupTextMessageIsAnAnnouncementOnlyWhenTheServerSaysSoAndNeverForOtherKindsOrWhenAbsent() throws {
+        func message(kind: String, _ flag: Any?) throws -> ChatMessage {
+            var object: [String: Any] = ["id": "msg_1", "senderName": "Alex Rivera", "body": "Rain plan.", "createdAt": "2026-12-03T10:00:00.000Z", "mine": false, "kind": kind]
+            if let flag { object["isAnnouncement"] = flag }
+            return try Self.decode(ChatMessage.self, object)
+        }
+        #expect(try message(kind: "text", true).isAnnouncement)
+        #expect(try !message(kind: "text", nil).isAnnouncement)
+        #expect(try !message(kind: "text", false).isAnnouncement)
+        #expect(try !message(kind: "text", "yes").isAnnouncement)
+        #expect(try !message(kind: "system", true).isAnnouncement)
+        #expect(!ChatMessage(id: "m", senderName: "A", body: "b", createdAt: Date(timeIntervalSince1970: 1), mine: false, kind: "text").isAnnouncement)
+        #expect(ChatMessage(id: "m", senderName: "A", body: "b", createdAt: Date(timeIntervalSince1970: 1), mine: false, kind: "text", isAnnouncement: true).isAnnouncement)
+    }
+
     @Test func aRecordAuthorShowsAPhotoOnlyWhenItIsTheRealAuthorizedOneAndOtherwiseTheGeneratedFace() throws {
         func author(_ shownAs: String, _ photo: Any, label: String = " Alex Rivera ") throws -> GroupRecordAuthor {
             try Self.decode(GroupRecordAuthor.self, ["label": label, "photoUrl": photo, "coach": false, "shownAs": shownAs])

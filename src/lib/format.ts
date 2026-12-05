@@ -300,6 +300,7 @@ export const GROUP_DETAILS_COPY = {
   announce: 'Announce',
   noAnnouncements: 'No announcements yet.',
   pinned: 'Pinned',
+  announcementLabel: 'Announcement',
   announceMessage: 'Message',
   announcePlaceholder: 'Announcement',
   announceHelper: 'Posts and pins the announcement in Chat.',

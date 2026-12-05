@@ -31,7 +31,7 @@ struct GroupRecordsPublicSurfaceTests {
         let copy = [GroupDetailsCopy.details, GroupDetailsCopy.time, GroupDetailsCopy.place, GroupDetailsCopy.plan, GroupDetailsCopy.description, GroupDetailsCopy.noDescription,
                     GroupDetailsCopy.announcements, GroupDetailsCopy.noAnnouncements, GroupDetailsCopy.announce, GroupDetailsCopy.announcementPlaceholder, GroupDetailsCopy.messageLabel,
                     GroupDetailsCopy.writeFirst, GroupDetailsCopy.pinnedMessage, GroupDetailsCopy.backToChat, GroupDetailsCopy.pin, GroupDetailsCopy.unpin, GroupDetailsCopy.pinned,
-                    GroupDetailsCopy.unpinned, GroupDetailsCopy.pinIcon, GroupDetailsCopy.nextPin(index: 0, count: 2), GroupDetailsCopy.announcementLine(when: "now", pinned: true)]
+                    GroupDetailsCopy.unpinned, GroupDetailsCopy.pinIcon, GroupDetailsCopy.announcementLabel, GroupDetailsCopy.nextPin(index: 0, count: 2), GroupDetailsCopy.announcementLine(when: "now", pinned: true)]
         #expect(copy.allSatisfy { !$0.isEmpty })
         #expect(Command<ThreadIdInput, GroupDetails>.messagesGroupDetails.name == "messages.groupDetails")
         #expect(Command<AnnounceInput, PinChange>.messagesAnnounce.name == "messages.announce" && Command<PinInput, PinChange>.messagesPin.name == "messages.pin")

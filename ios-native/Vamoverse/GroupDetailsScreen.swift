@@ -184,6 +184,18 @@ struct AnnounceScreen: View {
     }
 }
 
+struct AnnouncementLabel: View {
+    var body: some View {
+        HStack(spacing: 4) {
+            Text(GroupDetailsCopy.pinIcon).accessibilityHidden(true)
+            Text(GroupDetailsCopy.announcementLabel)
+        }
+        .font(.caption.weight(.semibold))
+        .foregroundStyle(.secondary)
+        .accessibilityIdentifier("message.announcementLabel")
+    }
+}
+
 struct RecordAvatar: View {
     let author: GroupRecordAuthor
     let size: CGFloat
@@ -266,7 +278,10 @@ struct AnchoredMessagesScreen: View {
     private func bubble(_ message: ChatMessage, anchor: Bool) -> some View {
         VStack(alignment: message.mine ? .trailing : .leading, spacing: 2) {
             if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(.secondary) }
-            Text(message.displayText)
+            VStack(alignment: .leading, spacing: 2) {
+                if message.isAnnouncement { AnnouncementLabel() }
+                Text(message.displayText)
+            }
                 .padding(.horizontal, 12).padding(.vertical, 8)
                 .background(message.mine ? Color.accentColor.opacity(0.18) : Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
                 .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(anchor ? Color.accentColor : Color.clear, lineWidth: 2))

@@ -30,3 +30,35 @@ describe('iOS pin strip and full pinned record show the projected author', () =>
     expect(records).toContain('return .photo(name: name, url: url)')
   })
 })
+
+describe('the Announcement label sits inside the group bubble on Web and iOS', () => {
+  const inbox = readFileSync('ios-native/Vamoverse/InboxScreens.swift', 'utf8')
+  const web = readFileSync('src/app/(app)/messages/[id]/conversation.tsx', 'utf8')
+  const page = readFileSync('src/app/(app)/messages/[id]/page.tsx', 'utf8')
+  const model = readFileSync('ios-native/VamoKit/Sources/VamoKit/PlayerModels.swift', 'utf8')
+
+  it('renders the same label in the thread bubble and the anchored window, above the text and inside the bubble, with mention styling and the pin menu untouched', () => {
+    const bubble = inbox.slice(inbox.indexOf('private func bubble(_ message: ChatMessage, threadKind: String)'), inbox.indexOf('private func avatar(_ message: ChatMessage'))
+    expect(bubble.indexOf('if message.isAnnouncement { AnnouncementLabel() }')).toBeGreaterThan(-1)
+    expect(bubble.indexOf('if message.isAnnouncement')).toBeLessThan(bubble.indexOf('Text(message.displayText)'))
+    expect(bubble.indexOf('Text(message.displayText)')).toBeLessThan(bubble.indexOf('.chatBubbleLook(mine: message.mine)'))
+    expect(bubble).toContain('.contextMenu { pinMenu(message) }')
+    const anchored = details.slice(details.indexOf('private func bubble(_ message: ChatMessage, anchor: Bool)'), details.indexOf('private func load() async', details.indexOf('struct AnchoredMessagesScreen')))
+    expect(anchored.indexOf('if message.isAnnouncement { AnnouncementLabel() }')).toBeGreaterThan(-1)
+    expect(anchored.indexOf('AnnouncementLabel()')).toBeLessThan(anchored.indexOf('Text(message.displayText)'))
+    expect(details).toContain('Text(GroupDetailsCopy.announcementLabel)')
+    expect(details).toContain('.accessibilityIdentifier("message.announcementLabel")')
+  })
+
+  it('decodes the flag only for text messages and defaults it off', () => {
+    expect(model).toContain('public let isAnnouncement: Bool')
+    expect(model).toContain('mentionSpans: [MentionSpan]? = nil, isAnnouncement: Bool = false) {')
+    expect(model).toContain('isAnnouncement = MentionText.isTextKind(kind) && ((try? c.decodeIfPresent(Bool.self, forKey: .isAnnouncement)) ?? nil) == true')
+  })
+
+  it('Web carries the flag from the server item through the poll and initial read and shows the label only in groups', () => {
+    expect(page).toContain('...(m.isAnnouncement ? { isAnnouncement: true as const } : {})')
+    expect(web).toContain('...(m.isAnnouncement ? { isAnnouncement: true as const } : {})')
+    expect(web).toContain('{group && m.isAnnouncement && <small className="mb-1 block text-xs font-semibold opacity-80" data-announcement><span aria-hidden="true">📌</span> {PIN_COPY.announcementLabel}</small>}<MentionText text={m.body} spans={m.mentionSpans} mine={m.mine} />')
+  })
+})

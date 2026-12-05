@@ -214,6 +214,7 @@ public enum GroupDetailsCopy {
     public static let unpinned = "Unpinned."
     public static let pinnedMark = "📌 Pinned"
     public static let pinIcon = "📌"
+    public static let announcementLabel = "Announcement"
 
     public static func nextPin(index: Int, count: Int) -> String { "\(index + 1) of \(count) ›" }
 
