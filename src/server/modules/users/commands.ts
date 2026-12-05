@@ -9,6 +9,7 @@ import { addJunior, addJuniorInput, insertJunior, removeJunior } from './guardia
 import { ERROR_REASONS, JUNIOR_TIERS, ME_TABS_COPY, TIERS, TIER_LABELS } from '@/lib/format'
 import { requireManagedPlayer, getPlayer, levelInput, listFamily, playerUpdateInput, renamePlayer, resolveLevel, updatePlayer, type LevelInput } from './players'
 import { mintSignOutProof, redeemSignOutProof } from '../../auth/sign-out-proofs'
+import { chatBoundaryMatches } from '../../auth/chat-boundary'
 import { deviceToken, registrationOf } from '../devices/devices'
 import { sendCode, setPassword, signInWithPassword, signOutSession, refreshSession, startSignIn, verifyCode } from './auth'
 import { formatPhone } from '@/lib/phone'
@@ -52,7 +53,8 @@ export const userCommands = {
     access: 'user',
     verifiedPhone: 'exempt',
     mutates: false,
-    input: z.object({}),
+    chatBoundary: 'web-session-if-sent',
+    input: z.object({ chatBoundary: z.unknown().optional() }),
     run: ({ actor, db }) => getAccount(db, actor.userId),
   }),
 
@@ -60,7 +62,9 @@ export const userCommands = {
     summary: 'Update your name, your @username (unique, any letter case), your optional email (never a way to sign in), notification preferences, your optional city, whether new group chats you join start by showing your name and photo (off by default; groups you are already in and groups you join through your kids are never changed), or who can find you in Find → Players: everyone, connections (only people you’re connected to) or none (nobody; your connections, chats and bookings keep working). Everyone starts at everyone.',
     access: 'user',
     mutates: true,
+    chatBoundary: 'web-session-if-sent',
     input: z.object({
+      chatBoundary: z.unknown().optional(),
       displayName: personName.optional(),
       username: usernameInput.optional(),
       notifyEmail: z.boolean().optional(),
@@ -72,7 +76,10 @@ export const userCommands = {
       showNameInNewGroups: z.boolean().optional(),
       city: z.string().trim().max(80).transform((v) => v || null).nullable().optional(),
     }),
-    run: async ({ actor, db }, input) => {
+    run: async ({ actor, db, authKind, authSessionKey }, input) => {
+      if (input.showNameInNewGroups !== undefined && authKind === 'web' && !(authSessionKey && chatBoundaryMatches(authSessionKey, input.chatBoundary))) {
+        throw fail.unauthorized(ERROR_REASONS.session_expired, { reason: 'session_changed' })
+      }
       await tx(async (t) => {
         if (input.email !== undefined) await setEmail(t, actor.userId, input.email)
         if (input.notifyEmail && !(await maybeOne<{ email: string | null }>(t, `SELECT email FROM users WHERE id = $1`, [actor.userId]))?.email) {
