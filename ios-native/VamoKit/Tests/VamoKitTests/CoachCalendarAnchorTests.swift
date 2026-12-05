@@ -82,7 +82,10 @@ struct CoachCalendarAnchorTests {
         for token in ["Color(hex: CalendarAvailableLook.ink)", "Color(hex: CalendarAvailableLook.line)", "Color(hex: CalendarAvailableLook.fill)", "StrokeStyle(lineWidth: CalendarAvailableLook.lineWidth, dash: CalendarAvailableLook.dash.map { CGFloat($0) })"] {
             #expect(card.contains(token), "\(token)")
         }
-        #expect(card.contains("isAvailable ? availableFill : tint.opacity(0.2)") && !card.contains(".green"))
+        #expect(card.contains("isAvailable ? availableFill : (isTeaching ? teachFill : tint.opacity(0.2))"))
+        #expect(card.contains("private var isTeaching: Bool { !entry.cancelled && CoachScopeProjection.isConfirmedTeaching(kind: entry.kind, item: item) }"))
+        #expect(card.contains("private var teachFill: Color { scheme == .light ? Color(hex: CoachCalendarChrome.teachFill) : Color.green.opacity(0.22) }") && card.components(separatedBy: ".green").count - 1 == 1)
+        #expect(card.contains(".foregroundStyle(isAvailable ? availableInk : (isTeaching ? teachInk : Color.primary))") && card.contains("RoundedRectangle(cornerRadius: 2).fill(isTeaching ? teachInk : tint)"))
         #expect(!card.contains("tint.opacity(entry.kind == .available ? 0.08 : 0.2)") && !card.contains("strokeBorder(tint,"))
         #expect(card.contains("case .busy: .gray") && card.contains("case .occupied:") && card.contains("case .booked:"))
         #expect(!grid.contains("Agenda"))

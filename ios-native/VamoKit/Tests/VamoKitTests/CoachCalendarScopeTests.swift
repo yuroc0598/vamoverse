@@ -92,6 +92,38 @@ struct CoachCalendarScopeTests {
         #expect(CoachScopeBuilder.resetsChoice(from: .scopes([Self.all, CalendarScopeOption(key: "teach", label: "I teach")]), to: .scopes([Self.all, CalendarScopeOption(key: "teach", label: "Paid hitting")])))
     }
 
+    @Test func aRefreshKeepsTheSelectionOnlyWhileTheSameViewerAndScopeSetAreOfferedAndLoadingOrAFailedReadNeverUnlocksIt() {
+        let offered: [CalendarScopeOption] = [Self.all, Self.teachOption, Self.playOption]
+        let roles = CalendarAgendaScope(roles: offered, viewer: "viewer-1")
+        var choice = CalendarChipChoice()
+        choice.pick("me", in: roles)
+        let kept = CoachScopeBuilder.resolve(read: .scopes(offered), viewer: "viewer-1", choice: choice)
+        #expect(kept.projection.selected == "me" && !kept.projection.editable && kept.scope?.chips.map(\.key) == ["all", "teach", "me"])
+        let loading = CoachScopeBuilder.resolve(read: .loading, viewer: "viewer-1", choice: choice)
+        #expect(loading.scope == nil && loading.projection.selected == "all" && !loading.projection.editable, "missing scopes are never treated as a fresh set")
+        let retainedTeach = CoachScopeProjection(selected: "teach", locked: false).gated(by: .loading)
+        #expect(retainedTeach.selected == "teach" && !retainedTeach.editable, "a retained selection stays read-only while loading")
+        let failedLast: CalendarLayerState<CalendarDays> = .failed(Self.error, lastKnown: Self.days(#"[{"key":"all","label":"All"},{"key":"teach","label":"I teach"},{"key":"play","label":"I play"}]"#))
+        #expect(failedLast.sidesRead == .scopes(offered) && CoachScopeBuilder.resolve(read: failedLast.sidesRead, viewer: "viewer-1", choice: choice).projection.selected == "me")
+        let failedNone: CalendarLayerState<CalendarDays> = .failed(Self.error, lastKnown: nil)
+        #expect(failedNone.sidesRead == .loading && !CoachScopeBuilder.resolve(read: failedNone.sidesRead, viewer: "viewer-1", choice: choice).projection.editable)
+        let fresh = CoachScopeBuilder.resolve(read: .scopes([Self.all, Self.teachOption]), viewer: "viewer-1", choice: choice)
+        #expect(fresh.projection.selected == "all" && fresh.projection.editable, "a successful fresh response with a changed set resets to All")
+        let otherViewer = CoachScopeBuilder.resolve(read: .scopes(offered), viewer: "viewer-2", choice: choice)
+        #expect(otherViewer.projection.selected == "all" && otherViewer.projection.editable, "a viewer change never reuses a choice")
+        let none = CoachScopeBuilder.resolve(read: .none, viewer: "viewer-1", choice: choice)
+        #expect(none.scope == nil && none.projection == .all && none.projection.editable, "a legacy server shows everything and keeps editing")
+    }
+
+    @Test(.enabled(if: CoachCalendarScopeTests.appSources != nil)) func aViewerChangeResetsTheChoiceAndTheSidesReadThroughTheScreenAndAFreshScopeSetResetsItOnTheSidesCallback() {
+        let coach = Self.source("CoachCalendar.swift")
+        let screen = Self.section(of: coach, from: "struct CoachCalendarScreen: View {", to: "struct CalendarWeekScreen: View {")
+        #expect(screen.contains(".onChange(of: checkoutScope(session)) { _, _ in\n            sides = .loading\n            gridChoice.reset()\n        }"))
+        #expect(screen.contains(".onChange(of: sides) { old, new in\n            if CoachScopeBuilder.resetsChoice(from: old, to: new) { gridChoice.reset() }\n        }"))
+        #expect(screen.contains("onSides: { read in if read != .loading { sides = read } })") && screen.components(separatedBy: "gridChoice.reset()").count - 1 == 2)
+        #expect(screen.components(separatedBy: "sides = .loading").count - 1 == 1 && screen.contains("@State private var sides = CoachSidesRead.loading"))
+    }
+
     @Test func theSidesReadFollowsTheLayerStateAndOnlyASuccessfulReadWithoutScopesIsLegacy() {
         let none: CalendarLayerState<CalendarDays> = .known(Self.days(nil))
         let carried: CalendarLayerState<CalendarDays> = .known(Self.days(#"[{"key":"all","label":"All"},{"key":"teach","label":"I teach"}]"#))
@@ -218,14 +250,17 @@ struct CoachCalendarScopeTests {
         let host = Self.source("CoachScopeHost.swift")
         #expect(host.contains("CoachScopeBuilder.resolve(read: sides, viewer: checkoutScope(session) ?? \"\", choice: choice)") && host.contains("if let scope = resolved.scope {\n                AgendaChipBar(scope: scope, choice: $choice)") && host.contains("content(resolved.projection)"))
         for source in [host, coach, Self.source("CalendarDayGrid.swift")] {
-            #expect(!source.contains("calendarList") && !source.contains(".calendarList") && !source.contains("CalendarListResult") && !source.contains("CalendarAgendaScope(base"))
+            let withoutStyle = source.replacingOccurrences(of: ".calendarListStyle()", with: "")
+            #expect(!withoutStyle.contains("calendarList") && !withoutStyle.contains("CalendarListResult") && !withoutStyle.contains("CalendarListInput") && !withoutStyle.contains("CalendarAgendaScope(base") && !withoutStyle.contains("CalendarAgendaScope(data"))
+            #expect(!source.contains(".run(.calendarList"))
         }
         #expect(!host.contains("session.api") && !host.contains("api.run") && !host.contains("TimeZone"))
         let grid = Self.source("CalendarDayGrid.swift")
         #expect(grid.contains("@Environment(\\.coachScope) private var rawCoachScope"))
         #expect(grid.contains("private var coachScope: CoachScopeProjection { rawCoachScope.gated(by: sidesRead) }") && grid.contains("private var sidesRead: CoachSidesRead { model.calendar.sidesRead }"))
         #expect(!grid.contains("carriesSides") && !grid.contains("displayValue?.sidesRead") && grid.contains(".onChange(of: sidesRead, initial: true) { _, read in onSides(read) }"))
-        #expect(grid.contains("Group { if view == .week { weekContent } else { dayContent } }\n            .environment(\\.coachScope, coachScope)"))
+        #expect(grid.contains("if status.showsContent {\n            Group { if view == .week { weekContent } else { dayContent } }\n                .environment(\\.coachScope, coachScope)\n        } else {\n            Spacer(minLength: 0)\n        }"))
+        #expect(grid.components(separatedBy: ".environment(\\.coachScope, coachScope)").count - 1 == 1)
         #expect(grid.contains("candidates: coachScope.editable ? candidates(layout) : [], tappableAvailable: coachScope.editable && changeEnabled(layout),"))
         #expect(grid.contains("let canChange = coachScope.editable && (column.day.controls.edit == .enabled || column.day.controls.remove == .enabled)"))
         #expect(grid.contains("let canCreate = coachScope.editable && (column.day.controls.create == .enabled || column.day.blockControl == .enabled)"))

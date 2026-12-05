@@ -65,8 +65,9 @@ struct CoachCalendarChromeTests {
         let screen = Self.section(of: coach, from: "struct CoachCalendarScreen: View {", to: "struct CalendarWeekScreen: View {")
         #expect(screen.contains("CalendarTodoHost()\n            CalendarViewSwitch(selection: selection)\n            switch tab {") && screen.contains(".id(gridIdentity)"))
         #expect(coach.components(separatedBy: "CalendarDayGridScreen(").count - 1 == 1)
-        #expect(!screen.contains("AgendaChipBar") && !screen.contains("coachScope"))
+        #expect(!screen.contains("AgendaChipBar") && screen.components(separatedBy: "CoachScopeHost(").count - 1 == 1 && screen.components(separatedBy: ".environment(\\.coachScope, projection)").count - 1 == 1)
         let grid = Self.source("CalendarDayGrid.swift")
-        #expect(!grid.contains("coachScope") && !grid.contains("CoachScope"))
+        #expect(grid.components(separatedBy: "@Environment(\\.coachScope)").count - 1 == 3 && !grid.contains("CoachScopeHost") && !grid.contains("AgendaChipBar") && !grid.contains("CalendarChipChoice"))
+        #expect(grid.contains("candidates: coachScope.editable ? candidates(layout) : []") && grid.contains("let canChange = coachScope.editable && (") && grid.contains("let canCreate = coachScope.editable && ("))
     }
 }

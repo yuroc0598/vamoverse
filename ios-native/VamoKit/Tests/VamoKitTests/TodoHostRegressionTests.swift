@@ -55,7 +55,8 @@ struct TodoHostRegressionTests {
         let grid = Self.source("CalendarDayGrid.swift")
         let fallbacks = Self.section(of: grid, from: "    private var fallbackList: some View {", to: "    private func selectionMenuActions()")
         #expect(!fallbacks.isEmpty && !fallbacks.contains("TodoSection") && !fallbacks.contains("CalendarTodoHost") && !grid.contains("TodoSection"))
-        #expect(fallbacks.contains("ForEach(model.calendar.displayValue?.days.first { $0.date == date }?.items ?? []) { item in CalendarItemRow(item: item) }") && fallbacks.contains("Section(day.title) {"))
+        #expect(fallbacks.contains("ForEach((model.calendar.displayValue?.days.first { $0.date == date }?.items ?? []).filter { coachScope.keepsItem($0) }) { item in CalendarItemRow(item: item) }") && fallbacks.contains("Section(day.title) {"))
+        #expect(fallbacks.contains("ForEach(day.items.filter { coachScope.keepsItem($0) }) { item in CalendarItemRow(item: item) }") && fallbacks.components(separatedBy: "CalendarItemRow(item: item)").count - 1 == 2 && fallbacks.components(separatedBy: "coachScope.keepsItem($0)").count - 1 == 2)
         #expect(!Self.source("CalendarAvailabilitySheet.swift").contains("TodoSection"))
     }
 
