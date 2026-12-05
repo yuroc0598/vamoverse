@@ -13,7 +13,8 @@ import { DayScopeProvider, ScopedNode } from '@/components/calendar-day/day-scop
 import { CALENDAR_STATUS_COPY, mustRethrow } from '@/lib/calendar-status'
 import { inScope, type DayScopeKey } from '@/lib/calendar-day-scope'
 import { CalendarContent } from '@/components/calendar-list/calendar-content'
-import { gridFrom, writesEnabled, type SourceDay } from '@/lib/calendar-grid/read'
+import { gridFrom, type SourceDay } from '@/lib/calendar-grid/read'
+import { gridPermissions } from '@/lib/calendar-grid/permissions'
 import { PageHeader } from '@/components/page'
 import { PlayerBookings } from '@/components/player-bookings'
 import { AGENDA_SPAN } from '@/lib/calendar-agenda'
@@ -142,7 +143,7 @@ async function CoachCalendar({ params, saved }: { params: Params; saved: string 
     items: d.items.map((i) => ({ id: i.id, kind: i.kind, title: i.title, startsAt: i.startsAt, endsAt: i.endsAt, cancelled: i.cancelled, statusLabel: i.statusLabel, side: i.side, state: i.state, href: calendarItemHref(i) })),
   }))
   const ready = read !== null && typeof read.revision === 'number' && gridFrom({ read, days: sources, dates })
-  const gridOk = ready !== false && ready.ok && writesEnabled(ready.meta)
+  const gridOk = ready !== false && ready.ok && gridPermissions(ready.meta).mountable
   const step = week ? 7 : 1
   const dayInView = week ? (nav.today >= from && nav.today <= addDays(from, 6) ? nav.today : from) : state.date
   const listFor = (scope: DayScopeKey, availabilityKnown = true) => (

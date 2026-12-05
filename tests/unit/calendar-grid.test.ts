@@ -714,7 +714,7 @@ describe('source pins: foundation only, off the real route, no writes, no invent
     expect(gridImports('src/lib/calendar-days.ts')).toEqual(['@/lib/calendar-grid/frame', '@/lib/calendar-grid/model'])
     const page = readFileSync('src/app/(app)/calendar/page.tsx', 'utf8')
     expect(page).toContain("typeof read.revision === 'number'")
-    expect(page).toContain('writesEnabled(ready.meta)')
+    expect(page).toContain('gridPermissions(ready.meta).mountable')
     expect(page).toContain('{grid ?? list}')
   })
 
