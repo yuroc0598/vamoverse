@@ -37,14 +37,14 @@ struct GroupUpdateRowTests {
     @Test func typedGroupUpdatesAreNeutralAndTextAnnouncementAliasAndOwnRowsStayBubbles() {
         for kind in ["lesson_moved", "court_changed", "lesson_cancelled", "camp_day_cancelled", "camp_day_plan"] {
             let row = groupUpdate(kind)
-            #expect(GroupRowStyle.of(kind: row.kind) == .neutralLine, kind)
-            #expect(row.senderName.isEmpty && row.senderPhotoUrl == nil && row.senderShownAs == nil && row.senderProfile == nil && !row.mine && !row.isAnnouncement && row.updateAction == nil, kind)
+            #expect(GroupRowStyle.of(kind: row.kind) == .neutralLine, "\(kind)")
+            #expect(row.senderName.isEmpty && row.senderPhotoUrl == nil && row.senderShownAs == nil && row.senderProfile == nil && !row.mine && !row.isAnnouncement && row.updateAction == nil, "\(kind)")
         }
         let member = ChatMessage(id: "m1", senderName: "Maya Chen", body: "See you there", createdAt: date("2026-12-06T22:05:00Z"), mine: false, kind: "text", senderShownAs: .real)
         let alias = ChatMessage(id: "m2", senderName: "Member", body: "Same", createdAt: date("2026-12-06T22:06:00Z"), mine: false, kind: "text", senderShownAs: .alias)
         let own = ChatMessage(id: "m3", senderName: "Alex Rivera", body: "Bring water", createdAt: date("2026-12-06T22:07:00Z"), mine: true, kind: "text", senderShownAs: .real)
         let announcement = ChatMessage(id: "m4", senderName: "Alex Rivera", body: "Court change", createdAt: date("2026-12-06T22:08:00Z"), mine: true, kind: "text", isAnnouncement: true)
-        for row in [member, alias, own, announcement] { #expect(GroupRowStyle.of(kind: row.kind) == .bubble, row.id) }
+        for row in [member, alias, own, announcement] { #expect(GroupRowStyle.of(kind: row.kind) == .bubble, "\(row.id)") }
     }
 
     @Test func theNeutralLineShowsTheRowsOwnStoredTimeInTheViewersZone() {
