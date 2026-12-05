@@ -57,6 +57,18 @@ final class MeSnapshotStore {
         return shown
     }
 
+    func loadAuthoritative(_ session: SessionStore) async throws(APIError) -> MeScreen.Data {
+        let viewer = meScope(session)
+        let ticket = held.begin(for: viewer)
+        let fresh: MeScreen.Data
+        do throws(APIError) { fresh = try await MeScreen.load(session) } catch {
+            guard !Task.isCancelled, held.owns(ticket, startedFor: viewer, current: meScope(session)) else { throw .superseded }
+            throw error
+        }
+        guard let owned = held.completeAuthoritative(ticket, with: fresh, startedFor: viewer, current: meScope(session), alive: !Task.isCancelled) else { throw .superseded }
+        return owned
+    }
+
     func refresh(_ session: SessionStore) async {
         _ = try? await load(session)
     }
@@ -270,6 +282,17 @@ private struct SettingsContent: View {
             }
             if !settings.account.isEmpty {
                 Section("Account") { ForEach(settings.account) { entry in SettingsLink(entry: entry) } }
+            }
+            Section("Privacy") {
+                ForEach(Array(settings.privacy.enumerated()), id: \.offset) { _, item in
+                    switch item {
+                    case .link(let entry): SettingsLink(entry: entry)
+                    case .visibility: FindVisibilityRow(current: data.details.findVisibility) { value, savedFor in store.confirmFindVisibility(value, viewer: savedFor) }
+                    }
+                }
+                if let showName = data.details.showNameInNewGroups {
+                    ShowNameInNewGroupsRow(current: showName, store: store)
+                }
             }
             Section("General") {
                 ForEach(Array(settings.general.enumerated()), id: \.offset) { _, item in
@@ -489,6 +512,67 @@ private struct FindVisibilityRow: View {
             } else if let done = choice.finish(token, success: true) {
                 confirmed(done, viewer)
                 if SaveEffects.mayToast(startedFor: viewer, current: current, visible: visible) { toasts.success(done.savedText) }
+            }
+        }
+    }
+}
+
+private struct ShowNameInNewGroupsRow: View {
+    let current: Bool
+    let store: MeSnapshotStore
+    @Environment(SessionStore.self) private var session
+    @Environment(Toasts.self) private var toasts
+    @State private var choice: OptimisticChoice<Bool>
+    @State private var visible = true
+
+    init(current: Bool, store: MeSnapshotStore) {
+        self.current = current
+        self.store = store
+        _choice = State(initialValue: OptimisticChoice(confirmed: current))
+    }
+
+    var body: some View {
+        Toggle("Show my name and photo in new groups", isOn: Binding(get: { choice.shown }, set: { pick($0) }))
+            .frame(minHeight: 44)
+            .disabled(choice.isSaving)
+            .accessibilityIdentifier("me.showNameInNewGroups")
+            .onChange(of: current) { _, value in choice.sync(value) }
+            .onAppear { visible = true }
+            .onDisappear { visible = false }
+    }
+
+    private func pick(_ value: Bool) {
+        let viewer = meScope(session)
+        guard let token = choice.begin(value) else { return }
+        Task {
+            guard SaveEffects.maySend(startedFor: viewer, current: meScope(session)) else {
+                choice.discard(token)
+                return
+            }
+            var failure: APIError?
+            do throws(APIError) { _ = try await session.api.run(.accountPatch, AccountPatchInput(showNameInNewGroups: value)) } catch { failure = error }
+            guard SaveEffects.mayComplete(startedFor: viewer, current: meScope(session)) else {
+                choice.discard(token)
+                return
+            }
+            if failure == nil {
+                var confirmedValue: Bool?
+                do throws(APIError) { confirmedValue = try await store.loadAuthoritative(session).details.showNameInNewGroups } catch { failure = error }
+                guard SaveEffects.mayComplete(startedFor: viewer, current: meScope(session)) else {
+                    choice.discard(token)
+                    return
+                }
+                if failure == nil {
+                    if let confirmedValue { choice.settle(token, with: confirmedValue) } else { choice.discard(token) }
+                    return
+                }
+            }
+            choice.discard(token)
+            if let latest = store.visible(for: viewer)?.details.showNameInNewGroups { choice.sync(latest) }
+            if let failure, !failure.isSuperseded {
+                let now = meScope(session)
+                if SaveEffects.mayHandle(startedFor: viewer, current: now, visible: visible) { session.handle(failure) }
+                if SaveEffects.mayToast(startedFor: viewer, current: now, visible: visible) { toasts.error(failure) }
             }
         }
     }

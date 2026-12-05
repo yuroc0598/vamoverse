@@ -73,4 +73,46 @@ struct OptimisticChoiceTests {
         let m15 = choice.finish(second, success: true)
         #expect(m15 == .connections)
     }
+
+    @Test func settlingAdoptsTheAuthoritativeValueNotTheRequestedOneAndEndsTheSave() throws {
+        var choice = OptimisticChoice(confirmed: false)
+        let began = choice.begin(true)
+        let token = try #require(began)
+        #expect(choice.shown == true && choice.isSaving)
+        choice.settle(token, with: false)
+        #expect(choice.shown == false && choice.confirmed == false && !choice.isSaving)
+        let again = choice.begin(true)
+        let second = try #require(again)
+        choice.settle(second, with: true)
+        #expect(choice.shown == true && choice.confirmed == true && !choice.isSaving)
+    }
+
+    @Test func settlingKeepsSingleFlightUntilItHappensAndIgnoresAStaleOrRepeatedToken() throws {
+        var choice = OptimisticChoice(confirmed: false)
+        let began = choice.begin(true)
+        let token = try #require(began)
+        let blocked = choice.begin(false)
+        #expect(blocked == nil && choice.isSaving)
+        choice.settle(token + 1, with: false)
+        #expect(choice.shown == true && choice.isSaving && choice.confirmed == false, "a token that is not the active save does nothing")
+        choice.settle(token, with: true)
+        choice.settle(token, with: false)
+        #expect(choice.confirmed == true && choice.shown == true && !choice.isSaving, "a repeated settle cannot overwrite the confirmed value")
+        choice.settle(0, with: false)
+        #expect(choice.confirmed == true, "settling with no save in flight does nothing")
+    }
+
+    @Test func aDiscardedSaveRevertsAndALaterSyncAdoptsTheLatestAuthoritativeValue() throws {
+        var choice = OptimisticChoice(confirmed: false)
+        let began = choice.begin(true)
+        let token = try #require(began)
+        choice.sync(true)
+        #expect(choice.confirmed == false, "a snapshot that arrives mid-save is not adopted")
+        choice.discard(token)
+        #expect(choice.shown == false && !choice.isSaving)
+        choice.sync(true)
+        #expect(choice.shown == true && choice.confirmed == true)
+        choice.settle(token, with: false)
+        #expect(choice.confirmed == true, "a discarded token cannot settle later")
+    }
 }

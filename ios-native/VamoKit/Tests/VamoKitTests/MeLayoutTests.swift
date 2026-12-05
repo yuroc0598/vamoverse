@@ -60,9 +60,9 @@ struct MeLayoutTests {
         let settings = try make([group("you", "You", [row("profile", "Dave", path: "/settings/account#profile")]), serverSettings()]).settings
         #expect(settings.account.map(\.title) == ["Profile", "Password & security"])
         #expect(settings.account.map(\.path) == ["/settings/account#profile", "/settings/account#account"])
+        #expect(settings.privacy == [.visibility])
         #expect(settings.general == [
             .link(SettingsEntry(id: "me.notifications", title: "Notifications", path: "/settings/account#notifications")),
-            .visibility,
             .link(SettingsEntry(id: "me.calendarSync", title: "Calendar sync", path: "/settings/calendar")),
         ])
         #expect(settings.signOut?.action == "signOut")
@@ -104,16 +104,17 @@ struct MeLayoutTests {
     @Test func missingSettingsRowsAreOmittedNotInvented() throws {
         let settings = try make([group("settings", "Settings", [row("calendarSync", "Calendar sync", path: "/settings/calendar")])]).settings
         #expect(settings.account.isEmpty)
-        #expect(settings.general == [.visibility, .link(SettingsEntry(id: "me.calendarSync", title: "Calendar sync", path: "/settings/calendar"))])
+        #expect(settings.privacy == [.visibility])
+        #expect(settings.general == [.link(SettingsEntry(id: "me.calendarSync", title: "Calendar sync", path: "/settings/calendar"))])
         #expect(settings.signOut == nil && settings.delete == nil && settings.top.isEmpty)
         let empty = try make([]).settings
-        #expect(empty.account.isEmpty && empty.general == [.visibility] && empty.signOut == nil && empty.delete == nil && empty.top.isEmpty)
+        #expect(empty.account.isEmpty && empty.privacy == [.visibility] && empty.general.isEmpty && empty.signOut == nil && empty.delete == nil && empty.top.isEmpty)
     }
 
     @Test func rowsWithoutAPathAreNotTurnedIntoLinks() throws {
         let settings = try make([group("settings", "Settings", [row("notifications", "Notifications"), row("account", "Account")])]).settings
         #expect(settings.account.isEmpty)
-        #expect(settings.general == [.visibility])
+        #expect(settings.privacy == [.visibility] && settings.general.isEmpty)
     }
 
     @Test func providerShareBecomesTheQrAndLeavesTheList() throws {
@@ -210,7 +211,7 @@ struct MeLayoutTests {
         let settings = MeLayout(visible).settings
         #expect(settings.signOut?.action == "signOut")
         #expect(settings.delete?.path == "/settings/account#delete")
-        #expect(settings.general.contains(.visibility))
+        #expect(settings.privacy.contains(.visibility) && !settings.general.contains(.visibility))
     }
 
     @Test func helpAndLegalContentMatchTheTour() {
@@ -218,5 +219,15 @@ struct MeLayoutTests {
         let urls = MeLayout.legalURLs(base: URL(string: "http://127.0.0.1:3000")!)
         #expect(urls.map(\.title) == ["Terms", "Privacy"])
         #expect(urls.map { $0.url.absoluteString } == ["http://127.0.0.1:3000/terms", "http://127.0.0.1:3000/privacy"])
+    }
+
+    @Test func privacyHoldsTheFindRowAloneAndItLeavesGeneralForEveryLayoutShape() throws {
+        let rich = try make([group("you", "You", [row("profile", "Dave", path: "/settings/account#profile")]), serverSettings()]).settings
+        let bare = try make([]).settings
+        let onlySync = try make([group("settings", "Settings", [row("calendarSync", "Calendar sync", path: "/settings/calendar")])]).settings
+        for settings in [rich, bare, onlySync] {
+            #expect(settings.privacy == [.visibility])
+            #expect(!settings.general.contains(.visibility))
+        }
     }
 }

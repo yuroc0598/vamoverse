@@ -414,8 +414,9 @@ public struct AccountPatchInput: Encodable, Sendable {
     public let displayName: String?
     public let username: String?
     public let findVisibility: FindVisibility?
-    public init(displayName: String? = nil, username: String? = nil, findVisibility: FindVisibility? = nil) {
-        self.displayName = displayName; self.username = username; self.findVisibility = findVisibility
+    public let showNameInNewGroups: Bool?
+    public init(displayName: String? = nil, username: String? = nil, findVisibility: FindVisibility? = nil, showNameInNewGroups: Bool? = nil) {
+        self.displayName = displayName; self.username = username; self.findVisibility = findVisibility; self.showNameInNewGroups = showNameInNewGroups
     }
 }
 
