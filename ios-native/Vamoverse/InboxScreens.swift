@@ -656,6 +656,7 @@ struct ConversationScreen: View {
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @Environment(Navigator.self) private var navigator
+    @Environment(\.colorScheme) private var scheme
     @State private var conversation: Conversation?
     @State private var failed: APIError?
     @State private var muteState = MuteState()
@@ -907,25 +908,39 @@ struct ConversationScreen: View {
             if message.kind == "text" { directBubble(message, threadKind: threadKind) } else { directSystemLine(message) }
         case .run(let run):
             let open = openRuns.contains(run.key)
-            VStack(spacing: 8) {
-                Button { toggleRun(run.key) } label: {
-                    HStack(spacing: 8) {
-                        (Text(UpdateRuns.label(count: run.messages.count, day: run.day, now: Date(), calendar: ChatMessageTime.calendar())).fontWeight(.semibold)
-                            + Text(" · " + UpdateRuns.summary(run.messages.compactMap(\.updateTitle))))
-                            .font(.footnote).multilineTextAlignment(.leading)
-                        Spacer(minLength: 8)
-                        Image(systemName: open ? "minus" : "chevron.right").imageScale(.small).accessibilityHidden(true)
+            ChatRowWidth(kind: .strip) {
+                VStack(spacing: 8) {
+                    Button { toggleRun(run.key) } label: {
+                        HStack(spacing: 8) {
+                            stripText(run).multilineTextAlignment(.leading)
+                            Spacer(minLength: 8)
+                            Image(systemName: open ? "minus" : "chevron.right").imageScale(.small).accessibilityHidden(true)
+                        }
+                        .padding(.horizontal, ChatRowSpec.stripPaddingHorizontal)
+                        .padding(.vertical, ChatRowSpec.stripPaddingVertical)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .chatUpdateStripLook()
+                        .contentShape(Rectangle())
                     }
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    .padding(.horizontal, 12)
-                    .contentShape(Rectangle())
+                    .buttonStyle(.plain)
+                    .accessibilityValue(open ? "Expanded" : "Collapsed")
+                    .accessibilityIdentifier("conversation.updates")
+                    if open { ForEach(run.messages) { directSystemLine($0) } }
                 }
-                .buttonStyle(.plain)
-                .accessibilityValue(open ? "Expanded" : "Collapsed")
-                .accessibilityIdentifier("conversation.updates")
-                if open { ForEach(run.messages) { directSystemLine($0) } }
             }
         }
+    }
+
+    private func stripText(_ run: UpdateRun) -> Text {
+        var count = AttributedString(UpdateRuns.label(count: run.messages.count, day: run.day, now: Date(), calendar: ChatMessageTime.calendar()))
+        var summary = AttributedString(" · " + UpdateRuns.summary(run.messages.compactMap(\.updateTitle)))
+        count.font = .footnote.weight(.semibold)
+        summary.font = .footnote
+        if scheme == .light {
+            count.foregroundColor = Color(hex: ChatRowSpec.stripStrong)
+            summary.foregroundColor = Color(hex: ChatRowSpec.stripInk)
+        }
+        return Text(count + summary)
     }
 
     private func activateUpdate(_ id: String, expecting: AppLink, rendered: GroupContext?) {
@@ -958,20 +973,21 @@ struct ConversationScreen: View {
     }
 
     private func directBubble(_ message: ChatMessage, threadKind: String) -> some View {
-        HStack(alignment: .top, spacing: 4) {
-            if !message.mine { avatar(message, threadKind: threadKind) }
-            VStack(alignment: message.mine ? .trailing : .leading, spacing: 2) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(ChatRowCopy.author(message)).font(.caption.weight(.semibold)).opacity(0.85)
-                    bubbleContent(message)
+        ChatRowWidth(kind: .message(mine: message.mine)) {
+            HStack(alignment: .top, spacing: 4) {
+                if !message.mine { avatar(message, threadKind: threadKind) }
+                VStack(alignment: message.mine ? .trailing : .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(ChatRowCopy.author(message)).chatAuthorLook(mine: message.mine)
+                        bubbleContent(message)
+                    }
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .chatBubbleLook(mine: message.mine)
+                    Text(ChatMessageTime.text(message.createdAt, now: Date(), calendar: ChatMessageTime.calendar())).font(.caption2).foregroundStyle(ChatMutedStyle())
                 }
-                .padding(.horizontal, 12).padding(.vertical, 8)
-                .chatBubbleLook(mine: message.mine)
-                Text(ChatMessageTime.text(message.createdAt, now: Date(), calendar: ChatMessageTime.calendar())).font(.caption2).foregroundStyle(ChatMutedStyle())
+                if message.mine { ownFace(message, threadKind: threadKind) }
             }
-            if message.mine { ownFace(message, threadKind: threadKind) }
         }
-        .frame(maxWidth: .infinity, alignment: message.mine ? .trailing : .leading)
     }
 
     @ViewBuilder

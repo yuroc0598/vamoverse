@@ -175,7 +175,7 @@ struct ChatRowsTests {
                       "UpdateRuns.Cut(older: conversation.messages.count >= UpdateRuns.windowRows, newer: false)",
                       ".accessibilityIdentifier(\"conversation.updates\")", ".accessibilityValue(open ? \"Expanded\" : \"Collapsed\")", ".frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)",
                       "private func toggleRun(_ key: String) {\n        if openRuns.contains(key) { openRuns.remove(key) } else { openRuns.insert(key) }\n    }",
-                      "Text(ChatRowCopy.author(message)).font(.caption.weight(.semibold))", "ChatMessageTime.text(message.createdAt, now: Date(), calendar: ChatMessageTime.calendar())",
+                      "Text(ChatRowCopy.author(message)).chatAuthorLook(mine: message.mine)", "ChatMessageTime.text(message.createdAt, now: Date(), calendar: ChatMessageTime.calendar())",
                       "if message.mine { ownFace(message, threadKind: threadKind) }", ".accessibilityHidden(true)"] {
             #expect(inbox.contains(token), "\(token)")
         }
@@ -191,7 +191,7 @@ struct ChatRowsTests {
         #expect(modifier.contains("if announcement { content.modifier(AnnouncementBubbleLook()) } else { content.modifier(ChatBubbleLook(mine: mine)) }"), "an ordinary message keeps ChatBubbleLook and only an announcement takes the announcement look")
         #expect(lookSource.contains("func chatBubbleOrAnnouncementLook(mine: Bool, announcement: Bool) -> some View { modifier(ChatBubbleOrAnnouncementLook(mine: mine, announcement: announcement)) }") && lookSource.contains("func chatBubbleLook(mine: Bool) -> some View { modifier(ChatBubbleLook(mine: mine)) }"))
         let directText = Self.section(of: inbox, from: "    private func directBubble(_ message: ChatMessage, threadKind: String) -> some View {", to: "\n    }\n")
-        #expect(!directText.isEmpty && directText.components(separatedBy: "private func ").count - 1 == 1 && directText.contains(".frame(maxWidth: .infinity, alignment: message.mine ? .trailing : .leading)"), "the slice is exactly the direct bubble function")
+        #expect(!directText.isEmpty && directText.components(separatedBy: "private func ").count - 1 == 1 && directText.contains("ChatRowWidth(kind: .message(mine: message.mine)) {") && !directText.contains(".frame(maxWidth: .infinity, alignment: message.mine ? .trailing : .leading)"), "the slice is exactly the direct bubble function")
         #expect(directText.contains(".chatBubbleLook(mine: message.mine)") && !directText.contains("chatBubbleOrAnnouncementLook") && !directText.contains("pinMenu") && !directText.contains("isAnnouncement"), "direct bubbles still use the plain look with no announcement or pin affordance")
         #expect(inbox.components(separatedBy: "GroupContext.live(").count - 1 == 6)
     }

@@ -196,6 +196,84 @@ struct ChatBubbleOrAnnouncementLook: ViewModifier {
     }
 }
 
+struct ChatFractionalWidth: Layout {
+    enum Mode { case exact, cap }
+
+    let fraction: Double
+    let mode: Mode
+    let edge: ChatRowGeometry.Edge
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let child = subviews.first else { return .zero }
+        let container = proposal.width.map(Double.init)
+        let allowed = container.map { ChatRowGeometry.childWidth(container: $0, fraction: fraction) }
+        let size = child.sizeThatFits(ProposedViewSize(width: allowed.map { CGFloat($0) }, height: proposal.height))
+        return CGSize(width: container.map { CGFloat($0) } ?? size.width, height: size.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard let child = subviews.first else { return }
+        let allowed = ChatRowGeometry.childWidth(container: Double(bounds.width), fraction: fraction)
+        let natural = child.sizeThatFits(ProposedViewSize(width: CGFloat(allowed), height: bounds.height))
+        let width = ChatRowGeometry.placedWidth(natural: Double(natural.width), allowed: allowed, exact: mode == .exact)
+        let x = ChatRowGeometry.originX(container: Double(bounds.width), width: width, edge: edge)
+        child.place(at: CGPoint(x: bounds.minX + CGFloat(x), y: bounds.minY), anchor: .topLeading, proposal: ProposedViewSize(width: CGFloat(width), height: bounds.height))
+    }
+}
+
+struct ChatRowWidth<Content: View>: View {
+    enum Kind {
+        case strip
+        case message(mine: Bool)
+    }
+
+    let kind: Kind
+    let content: Content
+    @Environment(\.colorScheme) private var scheme
+
+    init(kind: Kind, @ViewBuilder content: () -> Content) {
+        self.kind = kind
+        self.content = content()
+    }
+
+    var body: some View {
+        let light = scheme == .light
+        switch kind {
+        case .strip:
+            ChatFractionalWidth(fraction: light ? ChatRowSpec.stripFraction : 1, mode: .exact, edge: .center) { content }
+        case .message(let mine):
+            ChatFractionalWidth(fraction: light ? ChatRowSpec.rowFraction : 1, mode: .cap, edge: mine ? .trailing : .leading) { content }
+        }
+    }
+}
+
+struct ChatUpdateStripLook: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        if scheme == .light {
+            content
+                .foregroundStyle(Color(hex: ChatRowSpec.stripInk))
+                .background(Color(hex: ChatRowSpec.stripFill), in: RoundedRectangle(cornerRadius: ChatRowSpec.stripRadius))
+        } else {
+            content
+        }
+    }
+}
+
+struct ChatAuthorLook: ViewModifier {
+    let mine: Bool
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        if scheme == .light {
+            content.font(.caption2.weight(.semibold)).foregroundStyle(Color(hex: mine ? ChatRowSpec.authorMine : ChatRowSpec.authorIncoming))
+        } else {
+            content.font(.caption2.weight(.semibold)).opacity(0.85)
+        }
+    }
+}
+
 struct ChatBubbleLook: ViewModifier {
     let mine: Bool
     @Environment(\.colorScheme) private var scheme
@@ -263,6 +341,8 @@ extension View {
     func chatRequestButton(primary: Bool) -> some View { modifier(ChatRequestButtonLook(primary: primary)) }
     func chatThreadBackground() -> some View { modifier(ChatThreadBackground()) }
     func chatBubbleLook(mine: Bool) -> some View { modifier(ChatBubbleLook(mine: mine)) }
+    func chatUpdateStripLook() -> some View { modifier(ChatUpdateStripLook()) }
+    func chatAuthorLook(mine: Bool) -> some View { modifier(ChatAuthorLook(mine: mine)) }
     func chatBubbleOrAnnouncementLook(mine: Bool, announcement: Bool) -> some View { modifier(ChatBubbleOrAnnouncementLook(mine: mine, announcement: announcement)) }
     func chatFieldLook() -> some View { modifier(ChatFieldLook()) }
     func chatComposerBarLook() -> some View { modifier(ChatComposerBarLook()) }
