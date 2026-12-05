@@ -16,6 +16,8 @@ const photo = (c: string) => `/api/photos/pho_${c.repeat(32)}`
 const PHOTO = { sarah: photo('a'), dave: photo('b'), mia: photo('c'), sam: photo('d'), stranger: photo('e'), twin: photo('f'), kid2: photo('1') }
 const setPhoto = (userId: string, url: string) => db.query(`UPDATE users SET avatar_url = $2 WHERE id = $1`, [userId, url])
 const cards = async (who: Actor) => (await as(who)('todo.list', {})).cards
+const disconnect = (a: Actor, b: Actor) => db.query(`DELETE FROM connections WHERE (user_a = $1 AND user_b = $2) OR (user_a = $2 AND user_b = $1)`, [a.userId, b.userId])
+const connected = async (a: Actor, b: Actor) => (await db.query(`SELECT 1 FROM connections WHERE (user_a = $1 AND user_b = $2) OR (user_a = $2 AND user_b = $1)`, [a.userId, b.userId])).length > 0
 const claimCard = async (who: Actor, title: string) => (await cards(who)).find((c) => c.kind === 'claim' && c.text.includes(title))!
 
 async function world() {
@@ -88,16 +90,16 @@ describe('Calendar To do portraits: only an authorized, confirmed adult and only
     expect((await claimCard(w.alex, 'Saturday Match Play')).person).toEqual({ name: 'Sarah', photoUrl: null })
   })
 
-  it('a guardian who paid stays initials-only and never gets a child’s portrait, even when the child has the same name', async () => {
+  it('a connected guardian who paid shows their own adult portrait and never a child’s, even when the child has the same name', async () => {
     const w = await world()
     const twin = (await as(w.dave)('family.addJunior', { displayName: 'Dave Kim', birthDate: `${y - 9}-04-04`, guardianConsent: true, level: { tier: 'green_ball' } }))!.id
     await db.query(`UPDATE players SET avatar_url = $2 WHERE id = $1`, [twin, PHOTO.twin])
     const juniors = await w.open('Junior Clinic', { priceCents: 2500 })
     await claim(w.dave, juniors.sessionIds[0], [twin])
     const c = await claimCard(w.alex, 'Junior Clinic')
-    expect(c.person).toEqual({ name: 'Dave', photoUrl: null })
+    expect(c.person).toEqual({ name: 'Dave', photoUrl: PHOTO.dave })
     const json = JSON.stringify(await cards(w.alex))
-    for (const portrait of [PHOTO.dave, PHOTO.mia, PHOTO.twin, PHOTO.kid2]) expect(json).not.toContain(portrait)
+    for (const portrait of [PHOTO.mia, PHOTO.twin, PHOTO.kid2]) expect(json).not.toContain(portrait)
   })
 
   it('the possessive follows who actually paid, not equal names: a same-name guardian and child keep it, a self-paying adult never has it', async () => {
@@ -145,7 +147,10 @@ describe('Calendar To do portraits: only an authorized, confirmed adult and only
 
   it('shows no portrait when the payer is not an active client, or the account is deleted or unconfirmed', async () => {
     for (const [label, breakIt] of [
-      ['not an active client', (w: Awaited<ReturnType<typeof world>>) => db.query(`UPDATE clients SET status = 'archived' WHERE provider_id = $1 AND player_id = $2`, [w.alex.providerId, w.sarah.playerId])],
+      ['no current connection and not an active client', async (w: Awaited<ReturnType<typeof world>>) => {
+        await db.query(`UPDATE clients SET status = 'archived' WHERE provider_id = $1 AND player_id = $2`, [w.alex.providerId, w.sarah.playerId])
+        await disconnect(w.alex, w.sarah)
+      }],
       ['deleted account', (w: Awaited<ReturnType<typeof world>>) => db.query(`UPDATE users SET deleted_at = now() WHERE id = $1`, [w.sarah.userId])],
       ['adult not confirmed', (w: Awaited<ReturnType<typeof world>>) => db.query(`UPDATE users SET adult_confirmed_at = NULL WHERE id = $1`, [w.sarah.userId])],
       ['not onboarded', (w: Awaited<ReturnType<typeof world>>) => db.query(`UPDATE users SET onboarded_at = NULL WHERE id = $1`, [w.sarah.userId])],
@@ -215,6 +220,128 @@ describe('Calendar To do portraits: only an authorized, confirmed adult and only
     expect(JSON.stringify(await cards(beth))).not.toContain(PHOTO.sarah)
     const json = JSON.stringify(await cards(w.alex))
     for (const secret of [w.sarah.userId, w.dave.userId, w.sarah.playerId, w.mia, w.noah, 'gender', 'pronoun', 'birth']) expect(json).not.toContain(secret as string)
+  })
+})
+
+describe('Calendar To do shows the connected adult payer’s own portrait, on bookings and registrations', () => {
+  const camp = async (w: Awaited<ReturnType<typeof world>>, title = 'Winter Junior Camp') => {
+    const made = await as(w.alex)('events.create', {
+      title, audience: 'juniors', methods: ['venmo'], capacity: 10, ageMin: 8, ageMax: 14,
+      schedule: { startDate: daysFromToday(10), endDate: daysFromToday(12), startTime: '09:00', endTime: '12:00' },
+      refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 }, options: [{ label: 'All three days', priceCents: 24000 }],
+    } as never)
+    await as(w.alex)('events.publish', { eventId: made.event.id })
+    const optionId = (await as(w.alex)('events.get', { eventId: made.event.id })).options[0].id
+    return { eventId: made.event.id, optionId }
+  }
+  const register = async (who: Actor, c: { eventId: string; optionId: string }, kids: string[], requestId: string) => {
+    const signed = await as(who)('events.register', { eventId: c.eventId, photoConsent: true, method: 'venmo', requestId, entries: kids.map((playerId) => ({ playerId, optionId: c.optionId })) } as never)
+    const ids = signed.registrations.map((r) => r.id)
+    if (signed.order) await as(who)('orders.markSent', { orderId: signed.order.id, method: 'venmo' })
+    else await as(who)('events.markSent', { registrationId: ids[0], method: 'venmo' })
+    return ids
+  }
+  const campCard = async (who: Actor, title: string) => (await cards(who)).find((c) => c.kind === 'claim' && c.text.includes(title))!
+
+  it('shows the guardian payer’s own portrait for a booking and for a camp registration, never the child’s', async () => {
+    const w = await world()
+    expect(await connected(w.alex, w.dave)).toBe(false)
+    const juniors = await w.open('Junior Clinic', { priceCents: 2500 })
+    await claim(w.dave, juniors.sessionIds[0], [w.mia])
+    expect(await connected(w.alex, w.dave)).toBe(true)
+    expect((await claimCard(w.alex, 'Junior Clinic')).person).toEqual({ name: 'Dave', photoUrl: PHOTO.dave })
+    const c = await camp(w)
+    await register(w.dave, c, [w.noah], 'req-camp-one')
+    expect((await campCard(w.alex, 'Winter Junior Camp')).person).toEqual({ name: 'Dave', photoUrl: PHOTO.dave })
+    const json = JSON.stringify(await cards(w.alex))
+    for (const portrait of [PHOTO.mia, PHOTO.kid2]) expect(json).not.toContain(portrait)
+  })
+
+  it('shows the guardian’s own portrait for a same-name child with a different photo, on a booking and a registration', async () => {
+    const w = await world()
+    const twin = (await as(w.dave)('family.addJunior', { displayName: 'Dave Kim', birthDate: `${y - 9}-04-04`, guardianConsent: true, level: { tier: 'green_ball' } }))!.id
+    await db.query(`UPDATE players SET avatar_url = $2 WHERE id = $1`, [twin, PHOTO.twin])
+    const juniors = await w.open('Junior Clinic', { priceCents: 2500 })
+    await claim(w.dave, juniors.sessionIds[0], [twin])
+    expect((await claimCard(w.alex, 'Junior Clinic')).person).toEqual({ name: 'Dave', photoUrl: PHOTO.dave })
+    const c = await camp(w)
+    await register(w.dave, c, [twin], 'req-camp-twin')
+    expect((await campCard(w.alex, 'Winter Junior Camp')).person).toEqual({ name: 'Dave', photoUrl: PHOTO.dave })
+    expect(JSON.stringify(await cards(w.alex))).not.toContain(PHOTO.twin)
+  })
+
+  it('shows one payer portrait for a two-kid order, and initials when the grouped records name different payers', async () => {
+    const w = await world()
+    const c = await camp(w)
+    const ids = await register(w.dave, c, [w.mia, w.noah], 'req-camp-order')
+    expect(ids).toHaveLength(2)
+    const order = (await cards(w.alex)).find((x) => x.kind === 'claim' && x.text.includes('Winter Junior Camp'))!
+    expect(order.person).toEqual({ name: 'Dave', photoUrl: PHOTO.dave })
+    await db.query(`UPDATE event_registrations SET booked_by_user_id = $2 WHERE id = $1`, [ids[1], w.sarah.userId])
+    const mixed = (await cards(w.alex)).find((x) => x.kind === 'claim' && x.text.includes('Winter Junior Camp'))!
+    expect(mixed.person?.photoUrl).toBeNull()
+    const json = JSON.stringify(await cards(w.alex))
+    expect(json).not.toContain(PHOTO.sarah)
+  })
+
+  it('shows initials when the adult payer has no current connection with this coach', async () => {
+    const w = await world()
+    const juniors = await w.open('Junior Clinic', { priceCents: 2500 })
+    await claim(w.dave, juniors.sessionIds[0], [w.mia])
+    await disconnect(w.alex, w.dave)
+    expect((await claimCard(w.alex, 'Junior Clinic')).person).toEqual({ name: 'Dave', photoUrl: null })
+    const c = await camp(w)
+    await register(w.dave, c, [w.noah], 'req-camp-disc')
+    await disconnect(w.alex, w.dave)
+    expect((await campCard(w.alex, 'Winter Junior Camp')).person).toEqual({ name: 'Dave', photoUrl: null })
+  })
+
+  it('shows initials for every unauthorized payer state: blocked either way as a user or a provider, unconfirmed, not onboarded, deleted, and no avatar', async () => {
+    const states: [string, (w: Awaited<ReturnType<typeof world>>) => Promise<unknown>][] = [
+      ['coach blocked the payer', (w) => blockUser(db, w.alex.userId, w.dave.userId)],
+      ['payer blocked the coach', (w) => blockUser(db, w.dave.userId, w.alex.userId)],
+      ['coach blocked the payer as a provider', (w) => db.query(`INSERT INTO provider_blocks (provider_id, user_id) VALUES ($1, $2)`, [w.alex.providerId, w.dave.userId])],
+      ['adult not confirmed', (w) => db.query(`UPDATE users SET adult_confirmed_at = NULL WHERE id = $1`, [w.dave.userId])],
+      ['not onboarded', (w) => db.query(`UPDATE users SET onboarded_at = NULL WHERE id = $1`, [w.dave.userId])],
+      ['deleted account', (w) => db.query(`UPDATE users SET deleted_at = now() WHERE id = $1`, [w.dave.userId])],
+      ['no avatar', (w) => db.query(`UPDATE users SET avatar_url = NULL WHERE id = $1`, [w.dave.userId])],
+    ]
+    for (const [label, apply] of states) {
+      await resetDb()
+      const w = await world()
+      const juniors = await w.open('Junior Clinic', { priceCents: 2500 })
+      await claim(w.dave, juniors.sessionIds[0], [w.mia])
+      expect((await claimCard(w.alex, 'Junior Clinic')).person?.photoUrl, `${label} before`).toBe(PHOTO.dave)
+      await apply(w)
+      const after = (await cards(w.alex)).find((c) => c.kind === 'claim')
+      if (after) expect(after.person?.photoUrl, label).toBeNull()
+    }
+  })
+
+  it('never shows a portrait for another coach’s booking, and the payer’s connection to one coach does not carry to another', async () => {
+    const w = await world()
+    const beth = await makeProvider('Beth Coach')
+    await connectPayouts(beth)
+    await verifySafety(beth)
+    await as(beth)('payHow.update', { venmoHandle: 'beth-tennis' })
+    const bethSession = await makeSeries(beth, { title: 'Beth Clinic', audience: 'all', capacity: 4, methods: ['venmo'], priceCents: 2000, startDate: daysFromToday(5), startTime: '17:00', repeatWeekdays: null })
+    const [booked] = (await as(w.dave)('bookings.create', { sessionId: bethSession.sessionIds[0], playerIds: [w.mia], method: 'venmo', requestId: 'req-beth' })).bookings
+    await as(w.dave)('bookings.markSent', { bookingId: booked.id, method: 'venmo' })
+    await disconnect(beth, w.dave)
+    expect(await connected(w.alex, w.dave)).toBe(false)
+    await db.query(`INSERT INTO connections (user_a, user_b, source) VALUES ($1, $2, 'booking')`, [w.alex.userId < w.dave.userId ? w.alex.userId : w.dave.userId, w.alex.userId < w.dave.userId ? w.dave.userId : w.alex.userId])
+    expect((await cards(beth)).find((c) => c.kind === 'claim')?.person?.photoUrl ?? null).toBeNull()
+    expect(JSON.stringify(await cards(w.alex))).not.toContain(PHOTO.dave)
+    expect(JSON.stringify(await cards(beth))).not.toContain(PHOTO.dave)
+  })
+
+  it('keeps the active adult self-payer portrait whether or not a connection row exists', async () => {
+    const w = await world()
+    const match = await w.open('Saturday Match Play')
+    await claim(w.sarah, match.sessionIds[0], undefined)
+    expect((await claimCard(w.alex, 'Saturday Match Play')).person).toEqual({ name: 'Sarah', photoUrl: PHOTO.sarah })
+    await disconnect(w.alex, w.sarah)
+    expect((await claimCard(w.alex, 'Saturday Match Play')).person).toEqual({ name: 'Sarah', photoUrl: PHOTO.sarah })
   })
 })
 
