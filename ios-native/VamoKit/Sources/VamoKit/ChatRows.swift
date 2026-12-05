@@ -34,6 +34,21 @@ public enum ChatMessageTime {
     }
 }
 
+public struct UpdateAction: Sendable, Equatable {
+    public let label: String
+    public let path: String
+
+    public static func make(kind: String?, title: String?, label: String?, path: String?) -> UpdateAction? {
+        func filled(_ text: String?) -> String? {
+            let trimmed = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return trimmed.isEmpty ? nil : trimmed
+        }
+        guard filled(kind) != nil, filled(title) != nil, let label = filled(label), let path = filled(path) else { return nil }
+        guard path.hasPrefix("/"), !path.hasPrefix("//"), !path.contains(where: \.isWhitespace) else { return nil }
+        return UpdateAction(label: label, path: path)
+    }
+}
+
 public struct UpdateRun: Sendable, Equatable, Identifiable {
     public let key: String
     public let day: String
@@ -120,6 +135,16 @@ public enum UpdateRuns {
 
 public enum ChatRowCopy {
     public static let me = "Me"
+
+    public static let paymentRemindKind = "payment_remind"
+    public static let viewPaymentLabel = "View payment"
+    public static let viewPaymentPath = "/money"
+
+    public static func actionLink(_ message: ChatMessage) -> AppLink? {
+        guard UpdateRuns.isTypedUpdate(message), message.updateKind == paymentRemindKind, let action = message.updateAction,
+              action.label == viewPaymentLabel, action.path == viewPaymentPath else { return nil }
+        return .money(month: nil)
+    }
 
     public static func author(_ message: ChatMessage) -> String {
         message.mine ? me : message.senderName.trimmingCharacters(in: .whitespacesAndNewlines)

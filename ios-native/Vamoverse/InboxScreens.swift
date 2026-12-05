@@ -907,12 +907,17 @@ struct ConversationScreen: View {
 
     private func directSystemLine(_ message: ChatMessage) -> some View {
         VStack(spacing: 2) {
-            Text(message.body).font(.footnote).multilineTextAlignment(.center)
-            Text(ChatMessageTime.text(message.createdAt, now: Date(), calendar: ChatMessageTime.calendar())).font(.caption2)
+            Text(message.body).font(.footnote).multilineTextAlignment(.center).foregroundStyle(ChatMutedStyle())
+            if let action = message.updateAction, let link = ChatRowCopy.actionLink(message) {
+                Button(action.label) { navigator.open(link, isProvider: session.account?.isProvider ?? false) }
+                    .font(.footnote.weight(.semibold))
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("conversation.update.action")
+            }
+            Text(ChatMessageTime.text(message.createdAt, now: Date(), calendar: ChatMessageTime.calendar())).font(.caption2).foregroundStyle(ChatMutedStyle())
         }
-        .foregroundStyle(ChatMutedStyle())
         .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
     }
 
     private func directBubble(_ message: ChatMessage, threadKind: String) -> some View {
