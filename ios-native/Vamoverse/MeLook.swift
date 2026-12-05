@@ -63,11 +63,16 @@ extension View {
 struct HubLabel: View {
     let title: String
     let symbol: String
+    var neutralTitle = false
 
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: symbol).foregroundStyle(Color.accentColor).frame(width: 24)
-            Text(title)
+            if neutralTitle {
+                Text(title).foregroundStyle(Color.primary)
+            } else {
+                Text(title)
+            }
         }
         .frame(minHeight: 44, alignment: .leading)
     }
