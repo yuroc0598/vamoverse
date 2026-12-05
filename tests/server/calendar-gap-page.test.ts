@@ -3,6 +3,7 @@ import type { ReactElement } from 'react'
 import { createSession } from '@/server/auth/sessions'
 import { webCookieName } from '@/server/auth/web-session'
 import { db } from '@/server/db'
+import { chatBoundaryOf } from '@/server/auth/chat-boundary'
 import { daysFromToday, todayIn } from '@/lib/time'
 import { resetDb } from '../helpers/db'
 import { makeProvider, makeUser } from '../helpers/factories'
@@ -64,6 +65,9 @@ describe('the Time between lessons page', () => {
     const tree = await render(c.userId, { view: 'week', date: daysFromToday(2) })
     const [choice] = findDeep(tree, GapChoice)
     expect(choice.props).toMatchObject({ initial: { gapMinutes: read.gapMinutes, revision: read.revision }, today })
+    const key = (await db.query<{ id: string }>(`SELECT id FROM auth_sessions WHERE user_id = $1 ORDER BY created_at DESC LIMIT 1`, [c.userId]))[0].id
+    expect(choice.props.chatBoundary).toBe(chatBoundaryOf(key))
+    expect(choice.key).toBe(chatBoundaryOf(key))
     await as(c)('availability.setGap', { gapMinutes: 15, revision: read.revision })
     const after = await as(c)('availability.days', { from: today, to: today })
     expect(after.gapMinutes).toBe(15)

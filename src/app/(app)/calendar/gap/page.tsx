@@ -19,12 +19,12 @@ export default async function CalendarGapPage({ searchParams }: { searchParams: 
     return null
   })
   const snapshot = read ? snapshotOf(read) : null
-  const boundary = auth?.kind === 'web' ? chatBoundaryOf(auth.authSessionKey) : 'none'
+  const boundary = auth?.kind === 'web' ? chatBoundaryOf(auth.authSessionKey) : null
   return (
     <div className="mx-auto max-w-md space-y-5">
       <BackLink href={calendarReturnHref({ view: params.view, date: params.date }, nav.today)} label={COACH_CALENDAR_COPY.gapBack} />
       <h1 className="px-1 text-2xl font-bold">{COACH_CALENDAR_COPY.gap}</h1>
-      {snapshot ? <GapChoice key={boundary} initial={snapshot} today={nav.today} /> : <p role="alert" className="px-1 text-sm text-red-700">{COACH_CALENDAR_COPY.gapUnavailable}</p>}
+      {snapshot ? <GapChoice key={boundary ?? ''} initial={snapshot} today={nav.today} chatBoundary={boundary} /> : <p role="alert" className="px-1 text-sm text-red-700">{COACH_CALENDAR_COPY.gapUnavailable}</p>}
     </div>
   )
 }

@@ -741,6 +741,7 @@
       "gapUnconfirmed": "I couldn’t confirm that change. My current setting is shown.",
       "gapUnavailable": "I couldn’t load this setting. Try again in a moment.",
       "gapCheck": "Check again",
+      "gapSessionChanged": "Your session changed. Go back to Calendar and open this again.",
       "gapBack": "Calendar",
       "cancelledBy": "{name} cancelled",
       "cancelledLateBy": "{name} cancelled late",

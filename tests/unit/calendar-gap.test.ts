@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { calendarGapHref, calendarReturnHref, gapOutcome, readSnapshot, snapshotOf, type GapResponse, type GapSnapshot } from '@/lib/calendar-gap'
+import { calendarGapHref, calendarReturnHref, gapOutcome, readOutcome, snapshotOf, type GapResponse, type GapSnapshot } from '@/lib/calendar-gap'
 import { GapChoice } from '@/app/(app)/calendar/gap/gap-choice'
 
 const TODAY = '2026-12-04'
@@ -31,46 +31,58 @@ describe('the Time between lessons return and entry links', () => {
 describe('the gap snapshot is one coherent pair', () => {
   it('needs a 0, 15 or 30 gap and a whole non-negative revision together', () => {
     expect(snapshotOf({ gapMinutes: 15, revision: 7, days: [] })).toEqual({ gapMinutes: 15, revision: 7 })
-    for (const bad of [null, undefined, 'x', {}, { gapMinutes: 10, revision: 1 }, { gapMinutes: 15 }, { revision: 1 }, { gapMinutes: 15, revision: -1 }, { gapMinutes: 15, revision: 1.5 }, { gapMinutes: '15', revision: 1 }]) expect(snapshotOf(bad)).toBeNull()
+    for (const bad of [null, undefined, 'x', {}, { gapMinutes: 10, revision: 1 }, { gapMinutes: 15 }, { revision: 1 }, { gapMinutes: 15, revision: -1 }, { gapMinutes: 15, revision: 1.5 }, { gapMinutes: 15, revision: 2 ** 53 }, { gapMinutes: 15, revision: Number.MAX_SAFE_INTEGER + 2 }, { gapMinutes: 15, revision: Number.NaN }, { gapMinutes: '15', revision: 1 }]) expect(snapshotOf(bad)).toBeNull()
   })
 })
 
 describe('what one availability.setGap answer means', () => {
-  it('a changed value saves only when the answer carries that value and a revision that did not go backwards', () => {
+  it('a changed value saves only when the answer says changed, carries that value and advances the revision', () => {
     expect(gapOutcome(ok({ unchanged: false, gapMinutes: 15, revision: 5 }), sent, 15)).toEqual({ kind: 'saved', snapshot: { gapMinutes: 15, revision: 5 } })
-    expect(gapOutcome(ok({ gapMinutes: 30, revision: 5 }), sent, 15)).toEqual({ kind: 'unknown' })
-    expect(gapOutcome(ok({ gapMinutes: 15, revision: 3 }), sent, 15)).toEqual({ kind: 'unknown' })
-    expect(gapOutcome(ok({ gapMinutes: 15 }), sent, 15)).toEqual({ kind: 'unknown' })
+    for (const data of [
+      { unchanged: true, gapMinutes: 15, revision: 5 },
+      { unchanged: false, gapMinutes: 15, revision: 4 },
+      { unchanged: false, gapMinutes: 15, revision: 3 },
+      { unchanged: false, gapMinutes: 30, revision: 5 },
+      { gapMinutes: 15, revision: 5 },
+      { unchanged: 'false', gapMinutes: 15, revision: 5 },
+      { unchanged: false, gapMinutes: 15 },
+      { unchanged: false, gapMinutes: 15, revision: 2 ** 53 },
+      { unchanged: false, gapMinutes: 7, revision: 5 },
+      null,
+      'ok',
+    ]) expect(gapOutcome(ok(data), sent, 15), JSON.stringify(data)).toEqual({ kind: 'unknown' })
   })
 
-  it('a typed stale revision is authoritative state from one snapshot, never Saved', () => {
+  it('a typed stale revision is authoritative state from one snapshot that is strictly newer, never Saved', () => {
     expect(gapOutcome(err(409, { reason: 'stale_revision', field: 'none', gapMinutes: 15, revision: 5 }), sent, 15)).toEqual({ kind: 'stale', snapshot: { gapMinutes: 15, revision: 5 }, message: 'Your calendar changed. Try again.' })
     expect(gapOutcome(err(409, { reason: 'stale_revision', gapMinutes: 15 }), sent, 30)).toEqual({ kind: 'unknown' })
+    expect(gapOutcome(err(409, { reason: 'stale_revision', gapMinutes: 15, revision: 4 }), sent, 30)).toEqual({ kind: 'unknown' })
     expect(gapOutcome(err(409, { reason: 'stale_revision', gapMinutes: 15, revision: 2 }), sent, 30)).toEqual({ kind: 'unknown' })
+    expect(gapOutcome(err(409, { reason: 'stale_revision', gapMinutes: 15, revision: 2 ** 53 }), sent, 30)).toEqual({ kind: 'unknown' })
     expect(gapOutcome(err(409, { reason: 'other', gapMinutes: 15, revision: 5 }), sent, 30)).toMatchObject({ kind: 'refused' })
   })
 
-  it('a typed refusal changes nothing, and any ambiguous answer is unknown so the authority is reread', () => {
+  it('a lost session or permission is a denial, a typed refusal changes nothing, and any ambiguous answer is unknown so the authority is reread', () => {
+    expect(gapOutcome(err(401, { reason: 'session_changed' }, 'Please sign in again.'), sent, 15)).toEqual({ kind: 'denied' })
+    expect(gapOutcome(err(403, undefined, 'No.'), sent, 15)).toEqual({ kind: 'denied' })
     expect(gapOutcome(err(400, { reason: 'range_invalid' }, 'Choose 1 to 42 days.'), sent, 15)).toEqual({ kind: 'refused', message: 'Choose 1 to 42 days.' })
-    expect(gapOutcome(err(403, undefined, 'No.'), sent, 15)).toEqual({ kind: 'refused', message: 'No.' })
     expect(gapOutcome(null, sent, 15)).toEqual({ kind: 'unknown' })
     expect(gapOutcome(err(500, undefined, 'Something went wrong.'), sent, 15)).toEqual({ kind: 'unknown' })
     expect(gapOutcome({ status: 400, payload: {} }, sent, 15)).toEqual({ kind: 'unknown' })
     expect(gapOutcome({ status: 200, payload: {} }, sent, 15)).toEqual({ kind: 'unknown' })
   })
 
-  it('a reread is accepted only as a usable snapshot that does not regress the known revision', () => {
-    expect(readSnapshot(ok({ gapMinutes: 30, revision: 4 }), sent)).toEqual({ gapMinutes: 30, revision: 4 })
-    expect(readSnapshot(ok({ gapMinutes: 30, revision: 9 }), sent)).toEqual({ gapMinutes: 30, revision: 9 })
-    expect(readSnapshot(ok({ gapMinutes: 30, revision: 3 }), sent)).toBeNull()
-    expect(readSnapshot(ok({ gapMinutes: 7, revision: 9 }), sent)).toBeNull()
-    expect(readSnapshot(err(500), sent)).toBeNull()
-    expect(readSnapshot(null, sent)).toBeNull()
+  it('a reread is accepted only as a usable snapshot that does not regress the known revision, and a denial locks', () => {
+    expect(readOutcome(ok({ gapMinutes: 30, revision: 4 }), sent)).toEqual({ kind: 'read', snapshot: { gapMinutes: 30, revision: 4 } })
+    expect(readOutcome(ok({ gapMinutes: 30, revision: 9 }), sent)).toEqual({ kind: 'read', snapshot: { gapMinutes: 30, revision: 9 } })
+    for (const bad of [ok({ gapMinutes: 30, revision: 3 }), ok({ gapMinutes: 7, revision: 9 }), ok({ gapMinutes: 30, revision: 2 ** 53 }), err(500), err(404), null]) expect(readOutcome(bad, sent)).toEqual({ kind: 'unusable' })
+    expect(readOutcome(err(401), sent)).toEqual({ kind: 'denied' })
+    expect(readOutcome(err(403), sent)).toEqual({ kind: 'denied' })
   })
 })
 
 describe('the Time between lessons choices', () => {
-  const html = renderToStaticMarkup(createElement(GapChoice, { initial: { gapMinutes: 15, revision: 3 }, today: TODAY }))
+  const html = renderToStaticMarkup(createElement(GapChoice, { initial: { gapMinutes: 15, revision: 3 }, today: TODAY, chatBoundary: 'boundary-1' }))
   const radios = [...html.matchAll(/<input[^>]*type="radio"[^>]*>/g)].map((m) => m[0])
 
   it('lists 0, 15 and 30 min in order as radios with exactly the authoritative value selected', () => {
@@ -93,16 +105,15 @@ describe('the Time between lessons wiring', () => {
   const choice = readFileSync('src/app/(app)/calendar/gap/gap-choice.tsx', 'utf8')
   const page = readFileSync('src/app/(app)/calendar/gap/page.tsx', 'utf8')
   const calendar = readFileSync('src/app/(app)/calendar/page.tsx', 'utf8')
+  const controller = readFileSync('src/lib/calendar-gap.ts', 'utf8')
 
-  it('dispatches one setGap per different choice, never for the same value, with no retry, auto-pop or optimistic state', () => {
-    expect(choice.match(/send\('availability\.setGap'/g)).toHaveLength(1)
-    expect(choice).toContain("if (phase !== 'idle' || value === snapshot.gapMinutes) return")
-    expect(choice).toContain('revision: sent.revision')
-    expect(choice.match(/setSnapshot\(/g)).toHaveLength(3)
-    expect(choice.indexOf("send('availability.setGap'")).toBeLessThan(choice.indexOf('setSnapshot(outcome.snapshot)'))
-    for (const banned of ['useRouter', 'router.', 'history.back', 'setInterval', 'setTimeout', 'while (', 'for (', 'retry']) expect(choice).not.toContain(banned)
+  it('wires the controller, with controlled radios and no retry, auto-pop or optimistic state in the component', () => {
+    expect(choice).toContain('new GapController(initial, today, chatBoundary, send, setView)')
     expect(choice).toContain('checked={snapshot.gapMinutes === minutes}')
     expect(choice).toContain('<fieldset disabled={locked}')
+    expect(choice).toContain('controller.close()')
+    for (const banned of ['useRouter', 'router.', 'history.back', 'setInterval', 'setTimeout', 'while (', 'for (', 'retry', 'toast']) expect(choice).not.toContain(banned)
+    expect(controller.match(/this\.send\('availability\.setGap'/g)).toHaveLength(1)
   })
 
   it('reads the pair from one availability.days day for the signed-in provider and returns by a validated Calendar link', () => {

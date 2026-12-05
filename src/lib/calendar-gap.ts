@@ -1,3 +1,4 @@
+import { COACH_CALENDAR_COPY } from '@/lib/calendar-format'
 import { calendarHref, calendarState, type CalendarView } from '@/lib/calendar-view'
 
 export const GAP_OPTIONS = [0, 15, 30] as const
@@ -23,7 +24,25 @@ export type GapOutcome =
   | { kind: 'saved'; snapshot: GapSnapshot }
   | { kind: 'stale'; snapshot: GapSnapshot; message: string }
   | { kind: 'refused'; message: string }
+  | { kind: 'denied' }
   | { kind: 'unknown' }
+
+export type GapRead = { kind: 'read'; snapshot: GapSnapshot } | { kind: 'denied' } | { kind: 'unusable' }
+
+export type GapPhase = 'idle' | 'saving' | 'checking' | 'unconfirmed' | 'denied'
+
+export interface GapNote {
+  tone: 'saved' | 'conflict' | 'error'
+  text: string
+}
+
+export interface GapView {
+  snapshot: GapSnapshot
+  phase: GapPhase
+  note: GapNote | null
+}
+
+export type GapSend = (name: 'availability.setGap' | 'availability.days', body: unknown) => Promise<GapResponse | null>
 
 const VIEWS: readonly CalendarView[] = ['list', 'day', 'week', 'month']
 
@@ -45,28 +64,117 @@ export function calendarReturnHref(params: { view?: unknown; date?: unknown }, t
 export function snapshotOf(value: unknown): GapSnapshot | null {
   if (!value || typeof value !== 'object') return null
   const { gapMinutes, revision } = value as Record<string, unknown>
-  if (!isGapMinutes(gapMinutes) || typeof revision !== 'number' || !Number.isInteger(revision) || revision < 0) return null
+  if (!isGapMinutes(gapMinutes) || typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision < 0) return null
   return { gapMinutes, revision }
 }
+
+const denial = (status: number) => status === 401 || status === 403
 
 export function gapOutcome(response: GapResponse | null, sent: GapSnapshot, chosen: GapMinutes): GapOutcome {
   if (!response) return { kind: 'unknown' }
   const { status, payload } = response
   if (status >= 200 && status < 300) {
-    const snapshot = snapshotOf(payload.data)
-    return snapshot && snapshot.gapMinutes === chosen && snapshot.revision >= sent.revision ? { kind: 'saved', snapshot } : { kind: 'unknown' }
+    const data = payload.data
+    const snapshot = snapshotOf(data)
+    const changed = (data as { unchanged?: unknown } | null | undefined)?.unchanged === false
+    return snapshot && changed && snapshot.gapMinutes === chosen && snapshot.revision > sent.revision ? { kind: 'saved', snapshot } : { kind: 'unknown' }
   }
+  if (denial(status)) return { kind: 'denied' }
   const details = payload.error?.details
   if (status === 409 && details?.reason === 'stale_revision') {
     const snapshot = snapshotOf(details)
-    return snapshot && snapshot.revision >= sent.revision ? { kind: 'stale', snapshot, message: payload.error?.message || '' } : { kind: 'unknown' }
+    return snapshot && snapshot.revision > sent.revision ? { kind: 'stale', snapshot, message: payload.error?.message || '' } : { kind: 'unknown' }
   }
   if (status >= 400 && status < 500 && payload.error?.message) return { kind: 'refused', message: payload.error.message }
   return { kind: 'unknown' }
 }
 
-export function readSnapshot(response: GapResponse | null, known: GapSnapshot): GapSnapshot | null {
-  if (!response || response.status < 200 || response.status >= 300) return null
+export function readOutcome(response: GapResponse | null, known: GapSnapshot): GapRead {
+  if (!response) return { kind: 'unusable' }
+  if (denial(response.status)) return { kind: 'denied' }
+  if (response.status < 200 || response.status >= 300) return { kind: 'unusable' }
   const snapshot = snapshotOf(response.payload.data)
-  return snapshot && snapshot.revision >= known.revision ? snapshot : null
+  return snapshot && snapshot.revision >= known.revision ? { kind: 'read', snapshot } : { kind: 'unusable' }
+}
+
+export class GapController {
+  private view: GapView
+  private ticket = 0
+  private busy = false
+  private closed = false
+
+  constructor(
+    initial: GapSnapshot,
+    private readonly today: string,
+    private readonly chatBoundary: string | null,
+    private readonly send: GapSend,
+    private readonly emit: (view: GapView) => void,
+  ) {
+    this.view = { snapshot: initial, phase: 'idle', note: null }
+  }
+
+  get state(): GapView {
+    return this.view
+  }
+
+  open(): void {
+    this.closed = false
+  }
+
+  close(): void {
+    this.closed = true
+    this.ticket += 1
+  }
+
+  async choose(value: GapMinutes): Promise<void> {
+    const { snapshot, phase } = this.view
+    if (this.closed || this.busy || phase !== 'idle' || value === snapshot.gapMinutes) return
+    this.busy = true
+    const ticket = ++this.ticket
+    this.set({ snapshot, phase: 'saving', note: null })
+    try {
+      const outcome = gapOutcome(await this.send('availability.setGap', { gapMinutes: value, revision: snapshot.revision, range: { from: this.today, to: this.today }, chatBoundary: this.chatBoundary }), snapshot, value)
+      if (!this.current(ticket)) return
+      if (outcome.kind === 'saved') this.set({ snapshot: outcome.snapshot, phase: 'idle', note: { tone: 'saved', text: COACH_CALENDAR_COPY.gapSaved } })
+      else if (outcome.kind === 'stale') this.set({ snapshot: outcome.snapshot, phase: 'idle', note: { tone: 'conflict', text: outcome.message } })
+      else if (outcome.kind === 'refused') this.set({ snapshot, phase: 'idle', note: { tone: 'error', text: outcome.message } })
+      else if (outcome.kind === 'denied') this.deny(snapshot)
+      else await this.reread(ticket, snapshot)
+    } finally {
+      this.busy = false
+    }
+  }
+
+  async check(): Promise<void> {
+    if (this.closed || this.busy || this.view.phase !== 'unconfirmed') return
+    this.busy = true
+    const ticket = ++this.ticket
+    try {
+      await this.reread(ticket, this.view.snapshot)
+    } finally {
+      this.busy = false
+    }
+  }
+
+  private async reread(ticket: number, known: GapSnapshot): Promise<void> {
+    this.set({ snapshot: known, phase: 'checking', note: null })
+    const read = readOutcome(await this.send('availability.days', { from: this.today, to: this.today }), known)
+    if (!this.current(ticket)) return
+    if (read.kind === 'read') this.set({ snapshot: read.snapshot, phase: 'idle', note: { tone: 'error', text: COACH_CALENDAR_COPY.gapUnconfirmed } })
+    else if (read.kind === 'denied') this.deny(known)
+    else this.set({ snapshot: known, phase: 'unconfirmed', note: { tone: 'error', text: COACH_CALENDAR_COPY.gapUnavailable } })
+  }
+
+  private deny(snapshot: GapSnapshot): void {
+    this.set({ snapshot, phase: 'denied', note: { tone: 'error', text: COACH_CALENDAR_COPY.gapSessionChanged } })
+  }
+
+  private current(ticket: number): boolean {
+    return !this.closed && ticket === this.ticket
+  }
+
+  private set(view: GapView): void {
+    this.view = view
+    if (!this.closed) this.emit(view)
+  }
 }

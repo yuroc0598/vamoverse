@@ -1079,7 +1079,8 @@
               "from",
               "to"
             ]
-          }
+          },
+          "chatBoundary": {}
         },
         "required": [
           "gapMinutes",
