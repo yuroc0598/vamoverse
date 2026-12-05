@@ -29,6 +29,7 @@ const { default: ThreadPage } = await import('@/app/(app)/messages/[id]/page')
 const { default: InfoPage } = await import('@/app/(app)/messages/[id]/info/page')
 const { default: SettingsPage } = await import('@/app/(app)/messages/[id]/settings/page')
 const { default: NotificationsPage } = await import('@/app/(app)/messages/[id]/info/notifications/page')
+const { default: PostingPage } = await import('@/app/(app)/messages/[id]/info/posting/page')
 const { default: AnnouncePage } = await import('@/app/(app)/messages/[id]/info/announce/page')
 
 beforeEach(resetDb)
@@ -61,6 +62,7 @@ const info = pageOf(InfoPage)
 const settings = pageOf(SettingsPage)
 const notifications = pageOf(NotificationsPage)
 const announce = pageOf(AnnouncePage)
+const posting = pageOf(PostingPage)
 
 const menuHrefs = (html: string) => [...html.matchAll(/<a [^>]*data-log="(thread\.(?:search|details|settings))"[^>]*>/g)].map((m) => [m[1], m[0].match(/href="([^"]+)"/)![1]])
 
@@ -141,14 +143,36 @@ describe('Settings (group): Notifications, Show name, Who can post, Leave', () =
   it('the coach sees Who can post and no Show name', async () => {
     const w = await world()
     const html = await settings(w.coach.userId, w.threadId)
-    expect(html).toContain('data-log="chatInfo.mode.announcement"')
-    expect(html).toContain('data-log="chatInfo.mode.chat"')
+    expect(html).not.toContain('chatInfo.mode')
     expect(html).not.toContain('chatInfo.showName')
-    expect(html).toContain('>Who can send messages<')
     expect(html).not.toContain('Who can post')
-    expect(html.indexOf('data-log="chatInfo.mode.chat"')).toBeLessThan(html.indexOf('data-log="chatInfo.mode.announcement"'))
-    expect(html).toMatch(/data-log="chatInfo\.mode\.chat"[^>]*>Everyone</)
-    expect(html).toMatch(/data-log="chatInfo\.mode\.announcement"[^>]*>Only me</)
+    const row = /<a [^>]*data-log="chatInfo\.posting"[^>]*>Who can send messages<span[^>]*>Everyone<svg/.exec(html)?.[0] ?? ''
+    expect(row).toContain(`href="/messages/${w.threadId}/info/posting"`)
+    expect(html.indexOf('data-log="chatInfo.notifications"')).toBeLessThan(html.indexOf('data-log="chatInfo.posting"'))
+  })
+
+  it('shows the current mode on the Who can send messages row, then offers Everyone before Only me on its own screen with Back to Settings', async () => {
+    const w = await world()
+    const page = await posting(w.coach.userId, w.threadId)
+    expect(page).toContain('>Who can send messages<')
+    expect(page).toContain(`href="/messages/${w.threadId}/settings"`)
+    expect(page).toContain('role="radiogroup"')
+    expect(page.indexOf('data-log="chatInfo.mode.chat"')).toBeLessThan(page.indexOf('data-log="chatInfo.mode.announcement"'))
+    expect(page).toMatch(/role="radio" aria-checked="true"[^>]*data-log="chatInfo\.mode\.chat"[^>]*>Everyone<span[^>]*>✓</)
+    expect(page).toMatch(/role="radio" aria-checked="false"[^>]*data-log="chatInfo\.mode\.announcement"[^>]*>Only me</)
+    await as(w.coach)('messages.setMode', { threadId: w.threadId, mode: 'announcement' })
+    const after = await posting(w.coach.userId, w.threadId)
+    expect(after).toMatch(/aria-checked="true"[^>]*data-log="chatInfo\.mode\.announcement"[^>]*>Only me<span/)
+    expect(after).toMatch(/aria-checked="false"[^>]*data-log="chatInfo\.mode\.chat"[^>]*>Everyone</)
+    expect(await settings(w.coach.userId, w.threadId)).toMatch(/<a [^>]*data-log="chatInfo\.posting"[^>]*>Who can send messages<span[^>]*>Only me<svg/)
+  })
+
+  it('refuses the posting screen to a member, a stranger, a signed-out visitor and a 1:1', async () => {
+    const w = await world()
+    await expect(posting(w.maya.userId, w.threadId)).rejects.toThrow(/NOT_FOUND/)
+    await expect(posting(w.rae.userId, w.threadId)).rejects.toThrow()
+    await expect(posting(null, w.threadId)).rejects.toThrow()
+    await expect(posting(w.coach.userId, w.direct)).rejects.toThrow(/NOT_FOUND/)
   })
 
   it('denies signed-out visitors and non-members, for groups and for a 1:1', async () => {

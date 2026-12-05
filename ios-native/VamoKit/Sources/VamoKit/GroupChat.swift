@@ -72,6 +72,8 @@ public enum GroupChatCopy {
     public static let whoCanSend = "Who can send messages"
     public static let everyone = "Everyone"
     public static let onlyMe = "Only me"
+
+    public static func postingValue(_ mode: String) -> String { mode == "announcement" ? onlyMe : everyone }
     public static let membershipFailed = "Couldn’t load these settings."
     public static let tryAgain = "Try again"
     public static let saved = "Saved."

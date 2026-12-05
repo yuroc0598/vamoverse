@@ -1185,7 +1185,7 @@ private struct GroupSettingsScreen: View {
             }
             if thread.coach == true, denied { recoveryRows }
             if thread.coach == false { memberRows }
-            if GroupChat.canSetMode(thread), !denied { modeSection }
+            if GroupChat.canSetMode(thread), !denied { postingRow }
         }
         .confirmationDialog(GroupChatCopy.showNameConfirmTitle, isPresented: Binding(get: { showIntent != nil }, set: { if !$0 { showIntent = nil } }), titleVisibility: .visible, presenting: showIntent) { intent in
             Button(GroupChatCopy.showNameConfirmButton) { Task { await setShowName(true, intended: intent.context, warning: intent.warning) } }
@@ -1247,25 +1247,20 @@ private struct GroupSettingsScreen: View {
         }
     }
 
-    private var modeSection: some View {
-        Section {
-            ForEach([("chat", GroupChatCopy.everyone), ("announcement", GroupChatCopy.onlyMe)], id: \.0) { value, title in
-                Button { let tapped = context(); Task { await setMode(value, intended: tapped) } } label: {
-                    HStack {
-                        Text(title).foregroundStyle(.primary)
-                        Spacer()
-                        if shownMode == value { Image(systemName: "checkmark") }
-                    }
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
-                }
-                .disabled(writesBusy)
-                .accessibilityIdentifier("group.settings.mode.\(value)")
-                .accessibilityAddTraits(shownMode == value ? .isSelected : [])
+    private var postingRow: some View {
+        NavigationLink {
+            PostingScreen(thread: thread, mode: $mode, modeFor: $modeFor, deniedFor: $deniedFor, working: $working, machine: $machine, context: context) { value, intended in
+                await setMode(value, intended: intended)
             }
-        } header: {
-            Text(GroupChatCopy.whoCanSend)
+        } label: {
+            HStack {
+                Text(GroupChatCopy.whoCanSend)
+                Spacer()
+                if let shown = shownMode { Text(GroupChatCopy.postingValue(shown)).foregroundStyle(.secondary) }
+            }
+            .frame(minHeight: 44)
         }
+        .accessibilityIdentifier("group.settings.posting")
     }
 
     private func clearIntents() {
@@ -1393,6 +1388,49 @@ private struct GroupSettingsScreen: View {
             session.handle(error)
             toasts.error(error)
         }
+    }
+}
+
+private struct PostingScreen: View {
+    let thread: Conversation.Thread
+    @Binding var mode: String?
+    @Binding var modeFor: GroupContext?
+    @Binding var deniedFor: GroupContext?
+    @Binding var working: Bool
+    @Binding var machine: MuteMachine
+    let context: @MainActor () -> GroupContext
+    let choose: @MainActor (String, GroupContext) async -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    private var denied: Bool { deniedFor?.accepts(context()) == true }
+    private var shown: String? { modeFor?.accepts(context()) == true ? (mode ?? thread.mode) : thread.mode }
+    private var busy: Bool { working || machine.activeID != nil }
+    private var allowed: Bool { GroupChat.canSetMode(thread) && !denied }
+
+    var body: some View {
+        List {
+            if allowed {
+                Section {
+                    ForEach([("chat", GroupChatCopy.everyone), ("announcement", GroupChatCopy.onlyMe)], id: \.0) { value, title in
+                        Button { let tapped = context(); Task { await choose(value, tapped) } } label: {
+                            HStack {
+                                Text(title).foregroundStyle(.primary)
+                                Spacer()
+                                if shown == value { Image(systemName: "checkmark") }
+                            }
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                        }
+                        .disabled(busy)
+                        .accessibilityIdentifier("group.settings.mode.\(value)")
+                        .accessibilityAddTraits(shown == value ? .isSelected : [])
+                    }
+                }
+            }
+        }
+        .navigationTitle(GroupChatCopy.whoCanSend)
+        .navigationBarTitleDisplayMode(.inline)
+        .onChange(of: allowed) { _, stillAllowed in if !stillAllowed { dismiss() } }
     }
 }
 

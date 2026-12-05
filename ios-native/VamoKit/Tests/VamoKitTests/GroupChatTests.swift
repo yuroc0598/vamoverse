@@ -51,6 +51,7 @@ struct GroupChatTests {
         let sent = try JSONSerialization.jsonObject(with: JSONEncoder().encode(ThreadModeInput(threadId: "cnv_1", mode: "announcement"))) as? [String: String]
         #expect(sent == ["threadId": "cnv_1", "mode": "announcement"])
         #expect(GroupChatCopy.whoCanSend == "Who can send messages" && GroupChatCopy.everyone == "Everyone" && GroupChatCopy.onlyMe == "Only me")
+        #expect(GroupChatCopy.postingValue("chat") == "Everyone" && GroupChatCopy.postingValue("announcement") == "Only me")
     }
 
     @Test func eachSettingsWriteIsDispatchedOnlyWhileTheLatestMembershipAndRoleStillAllowIt() throws {

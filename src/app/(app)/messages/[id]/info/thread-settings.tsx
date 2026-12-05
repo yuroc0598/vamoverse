@@ -58,20 +58,9 @@ export function ThreadSettings({ threadId, name, group, coach, muted, notify, mu
         {group
           ? <li><Link href={`/messages/${threadId}/info/notifications`} data-log="chatInfo.notifications" className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-2 text-sm font-medium hover:bg-gray-50">{N.title}<span className="flex items-center gap-1 text-muted-foreground">{stateLabel(notify, muteChoice)}<ChevronRight className="h-4 w-4" aria-hidden /></span></Link></li>
           : <li><Switch label={L.mute} icon={<BellOff className="h-5 w-5" aria-hidden />} on={muted} disabled={pending} log="chatInfo.mute" onChange={(v) => run(() => call('messages.mute', { threadId, muted: v }), v ? CHAT_LIST_COPY.muted : CHAT_LIST_COPY.unmuted)} /></li>}
+        {group && coach && mode && <li><Link href={`/messages/${threadId}/info/posting`} data-log="chatInfo.posting" className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-2 text-sm font-medium hover:bg-gray-50">{C.mode}<span className="flex items-center gap-1 text-muted-foreground">{mode === 'announcement' ? C.modeOnlyMe : C.modeEveryone}<ChevronRight className="h-4 w-4" aria-hidden /></span></Link></li>}
         {group && !coach && <li><Switch label={L.showName} on={showName} disabled={pending} log="chatInfo.showName" onChange={(v) => run(() => call('messages.setShowName', { threadId, show: v }), C.saved)} /></li>}
       </ul>
-      {group && coach && mode && (
-        <section aria-label={C.mode}>
-          <h2 className="mb-2 px-1 text-sm font-semibold text-muted-foreground">{C.mode}</h2>
-          <div className="grid grid-cols-2 gap-2">
-            {(['chat', 'announcement'] as const).map((m) => (
-              <button key={m} type="button" aria-pressed={mode === m} disabled={pending} data-log={`chatInfo.mode.${m}`}
-                onClick={() => mode !== m && run(() => call('messages.setMode', { threadId, mode: m }), C.saved)}
-                className={cn('min-h-11 rounded-xl border px-3 text-sm font-medium', mode === m ? 'border-clay-500 bg-clay-50 ring-1 ring-clay-500' : 'bg-white')}>{m === 'announcement' ? C.modeOnlyMe : C.modeEveryone}</button>
-            ))}
-          </div>
-        </section>
-      )}
       {actions.length > 0 && <ul className="divide-y overflow-hidden rounded-2xl border bg-white">{actions}</ul>}
     </div>
   )
