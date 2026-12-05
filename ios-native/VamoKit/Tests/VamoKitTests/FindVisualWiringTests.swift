@@ -113,7 +113,7 @@ struct FindVisualWiringTests {
             #expect(find.contains(token), "\(token)")
         }
         #expect(find.components(separatedBy: "TextField(").count - 1 == 2 && find.components(separatedBy: "Menu {").count - 1 == 1)
-        #expect(find.contains("if signedIn, let levelLabel = filters.levelLabel(viewer)") && find.contains("if viewer.isGuardian {") && find.contains("if filters.what.showsPeople {"))
+        #expect(find.contains("if signedIn, let levelLabel = filters.levelLabel(viewer)") && find.contains("if viewer.isGuardian {") )
     }
 
     @Test(.enabled(if: FindVisualWiringTests.appSources != nil)) func resultsAreStaleAndViewerScopedLoadingAndErrorsAreRealAndTypingShowsResultsFirst() {
@@ -132,9 +132,9 @@ struct FindVisualWiringTests {
 
     @Test(.enabled(if: FindVisualWiringTests.appSources != nil)) func photosTypeLinesAndRoutesComeOnlyFromRealFieldsAndSafeTargets() {
         let find = Self.source("FindScreen.swift")
-        for token in ["Avatar(name: name, photoUrl: photoUrl, size: FindLook.photo, corner: FindLook.photoCorner).accessibilityHidden(true)", "photoUrl: card.providerPhotoUrl", "photoUrl: person.photoUrl", "photoUrl: player.photoUrl",
-                      "FindCardText.lines(card)", "FindCardText.personTypeLine(person)", "FindCardText.personDetailLine(person)", "PlayersText.subtitle(player)",
-                      "FindRoute.session(card)", "FindRoute.person(person)", "PlayersText.route(player)",
+        for token in ["Avatar(name: name, photoUrl: photoUrl, size: FindLook.photo, corner: FindLook.photoCorner).accessibilityHidden(true)", "photoUrl: card.providerPhotoUrl", "photoUrl: player.photoUrl",
+                      "FindCardText.lines(card)", "PlayersText.subtitle(player)",
+                      "FindRoute.session(card)", "PlayersText.route(player)",
                       "Button { navigator.open(route, isProvider: session.account?.isProvider ?? false) } label: { content().findRowLook().contentShape(Rectangle()) }", "@Environment(Navigator.self) private var navigator"] {
             #expect(find.contains(token), "\(token)")
         }

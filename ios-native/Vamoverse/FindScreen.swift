@@ -179,15 +179,9 @@ struct FindScreen: View {
             case .failed(let message):
                 FindStateRow.failed(message) { Task { await fetch(runKey) } }
             case .loaded(let result):
-                if result.isEmpty {
+                if result.hasNoSessions {
                     FindStateRow.empty("Nothing matches. Try fewer filters.", identifier: "find.empty")
                 } else {
-                    if filters.what.showsPeople {
-                        ForEach(result.people) { person in
-                            FindNavigationRow(route: FindRoute.person(person)) { FindPersonRow(person: person) }
-                                .accessibilityIdentifier("find.person.\(person.providerId)")
-                        }
-                    }
                     ForEach(result.sessions) { card in
                         FindNavigationRow(route: FindRoute.session(card)) { FindSessionRow(card: card) }
                             .accessibilityIdentifier("find.session.\(card.id)")
@@ -518,20 +512,6 @@ private struct FindSessionRow: View {
         if !shown.facts.isEmpty { out.append((shown.facts, false)) }
         if let extra = shown.extra, !extra.isEmpty { out.append((extra, false)) }
         if let needsOk = shown.needsOk, !needsOk.isEmpty { out.append((needsOk, false)) }
-        return out
-    }
-}
-
-private struct FindPersonRow: View {
-    let person: FindPersonCard
-
-    var body: some View {
-        FindRowBody(name: person.name, photoUrl: person.photoUrl, title: person.name, tag: nil, lines: lines)
-    }
-
-    private var lines: [(String, Bool)] {
-        var out: [(String, Bool)] = [(FindCardText.personTypeLine(person), true)]
-        if let detail = FindCardText.personDetailLine(person) { out.append((detail, false)) }
         return out
     }
 }
