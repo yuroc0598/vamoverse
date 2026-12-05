@@ -17,7 +17,7 @@ export function PinBar({ timeZone }: { timeZone: string }) {
   const at = clampPinIndex(index, items.length)
   const pin = items[at]
   return (
-    <div className="mb-3 flex items-center gap-1 border-y border-[#eee] bg-[#fff8f1] px-3" data-pinbar>
+    <div className="mb-3 flex items-center gap-1 border-b border-[#eee] bg-[#fff8f1] px-3" data-pinbar>
       <button type="button" onClick={() => setOpen(true)} data-log="chat.pin.open"
         className="flex min-h-11 min-w-0 flex-1 items-center gap-[5px] text-left text-sm">
         <Avatar name={pin.author.label} photoUrl={pin.author.photoUrl} size={22} />

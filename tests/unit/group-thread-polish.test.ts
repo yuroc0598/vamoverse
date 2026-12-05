@@ -68,6 +68,8 @@ describe('Web Group rows show the own portrait, Me, and the real time, with anno
 
 describe('the Web pin strip is author face, text and the exact counter, with no standalone pin glyph', () => {
   it('has no pin icon, keeps open, Next pin with the counter and the author face', () => {
+    expect(bar).toContain('border-b border-[#eee] bg-[#fff8f1]')
+    expect(bar).not.toMatch(/border-(y|t)\b/)
     expect(bar).not.toContain('lucide-react')
     expect(bar).not.toMatch(/<Pin\b/)
     expect(bar).toContain('<Avatar name={pin.author.label} photoUrl={pin.author.photoUrl} size={22} />')

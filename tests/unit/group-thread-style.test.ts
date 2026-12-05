@@ -21,8 +21,10 @@ describe('the frozen light After tokens exist in the spec for the strip and the 
 })
 
 describe('Web group thread strip and announcement bubble use those tokens', () => {
-  it('shows a full-width cream bar with block borders, one truncated line, a 22px author and a burnt-orange non-wrapping marker', () => {
-    expect(bar).toContain('className="mb-3 flex items-center gap-1 border-y border-[#eee] bg-[#fff8f1] px-3" data-pinbar')
+  it('shows a full-width cream bar with only its bottom edge under the header divider, one truncated line, a 22px author and a burnt-orange non-wrapping marker', () => {
+    expect(bar).toContain('className="mb-3 flex items-center gap-1 border-b border-[#eee] bg-[#fff8f1] px-3" data-pinbar')
+    expect(bar).not.toContain('border-y')
+    expect(bar).not.toContain('border-t')
     expect(bar).toContain('flex min-h-11 min-w-0 flex-1 items-center gap-[5px] text-left text-sm')
     expect(bar).toContain('size={22}')
     expect(bar).toContain('<span className="min-w-0 flex-1 truncate">')
