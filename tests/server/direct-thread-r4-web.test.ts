@@ -128,12 +128,18 @@ describe('1:1 messages', () => {
     expect(theirs).toMatch(/<time /)
   })
 
-  it('leaves the group thread surface and rows as they were', async () => {
+  it('gives the group thread the same quiet full-width surface as 1:1, shows each message’s real time, and still keeps the 1:1 author label to direct rows only', async () => {
     const w = await world()
     const html = await thread(w.maya.userId, w.group)
-    expect(html).toContain('rounded-lg border bg-muted p-4')
+    expect(html).not.toContain('rounded-lg border bg-muted p-4')
+    expect(html).toContain('<ol class="flex-1 space-y-3 overflow-y-auto px-1 py-3"')
+    const groupRows = rows(html)
+    expect(groupRows.length).toBeGreaterThan(0)
+    for (const row of groupRows) expect(row).toMatch(/<time /)
     expect(html).not.toContain('data-log="chat.author"')
-    expect(html).not.toMatch(/<time /)
+    const direct = await thread(w.maya.userId, w.direct)
+    expect(direct).toContain('<ol class="flex-1 space-y-3 overflow-y-auto px-1 py-3"')
+    expect(rows(direct).some((r) => r.includes('data-log="chat.author"'))).toBe(true)
   })
 })
 
@@ -205,18 +211,26 @@ describe('1:1 visual polish', () => {
     expect(header).toContain('lucide-chevron-left')
   })
 
-  it('keeps the group header exactly as it was: filled trigger, no divider', async () => {
+  it('gives the group header the same plain More trigger and thin divider as 1:1, with the Back link, the title block and the menu items unchanged', async () => {
     const w = await world()
     const html = await thread(w.maya.userId, w.group)
     const more = tag(html, 'data-log="thread.more"')
-    expect(more).toContain('rounded-xl')
-    expect(more).toContain('bg-clay-50')
-    expect(more).toContain('hover:bg-clay-100')
-    expect(headerOf(html)).not.toContain('border-b')
-    expect(headerOf(html)).toContain('<div class="mb-3 flex items-center gap-2">')
+    expect(more).toContain('rounded-lg')
+    expect(more).toContain('text-clay-500')
+    expect(more).toContain('hover:bg-gray-50')
+    expect(more).not.toContain('bg-clay-50 text-clay-500')
+    expect(more).not.toContain('rounded-xl')
+    expect(more).not.toContain('hover:bg-clay-100')
+    const header = headerOf(html)
+    expect(header).toContain('<div class="mb-3 flex items-center gap-2 border-b border-[#E3E3E6] pb-2">')
+    expect(header).toContain('data-log="thread.back"')
+    expect(header).toContain('lucide-chevron-left')
+    for (const log of ['thread.search', 'thread.details', 'thread.settings']) expect(html).toContain(`data-log="${log}"`)
+    const direct = headerOf(await thread(w.maya.userId, w.direct))
+    expect(direct).toContain('border-b border-[#E3E3E6] pb-2')
   })
 
-  it('draws incoming 1:1 bubbles white with a thin neutral border and leaves outgoing and group rows alone', async () => {
+  it('draws incoming 1:1 bubbles white with a thin neutral border and leaves the group bubbles to their own styling', async () => {
     const w = await world()
     const [mine, theirs] = rows(await thread(w.maya.userId, w.direct))
     const bubble = (row: string) => row.slice(row.indexOf('whitespace-pre-wrap') - 40, row.indexOf('>', row.indexOf('whitespace-pre-wrap')))
@@ -226,7 +240,13 @@ describe('1:1 visual polish', () => {
     expect(bubble(mine)).toContain('bg-clay-500 text-white')
     expect(bubble(mine)).not.toContain('border')
     const group = await thread(w.maya.userId, w.group)
-    expect(group).not.toContain('border-[#E3E3E6]')
-    expect(group).toContain('rounded-lg border bg-muted p-4')
+    const groupBubbles = rows(group).map(bubble)
+    expect(groupBubbles.length).toBeGreaterThan(0)
+    for (const b of groupBubbles) {
+      expect(b).not.toContain('border-[#E3E3E6]')
+      expect(b).toContain('rounded-2xl px-3 py-2')
+    }
+    expect(headerOf(group)).toContain('border-b border-[#E3E3E6]')
+    expect(group.slice(group.indexOf('<ol'))).not.toContain('rounded-lg border bg-muted p-4')
   })
 })
