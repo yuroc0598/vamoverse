@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { calendarGapHref, calendarReturnHref, gapOutcome, readOutcome, snapshotOf, type GapResponse, type GapSnapshot } from '@/lib/calendar-gap'
 import { GapChoice } from '@/app/(app)/calendar/gap/gap-choice'
+import { GapHeader } from '@/app/(app)/calendar/gap/gap-header'
 
 const TODAY = '2026-12-04'
 const sent: GapSnapshot = { gapMinutes: 0, revision: 4 }
@@ -151,3 +152,30 @@ describe('the Time between lessons wiring', () => {
     expect(calendar).toContain("const COURTS_ITEM = { href: '/me/public-page#courts', label: COACH_CALENDAR_COPY.courts }")
   })
 })
+
+describe('the Time between lessons header and rows keep one real control each at every width', () => {
+  const header = renderToStaticMarkup(createElement(GapHeader, { href: '/calendar?view=week&date=2026-12-02' }))
+  const rows = renderToStaticMarkup(createElement(GapChoice, { initial: { gapMinutes: 30, revision: 2 }, today: TODAY, chatBoundary: 'b' }))
+
+  it('has one Back link with the validated href and the visible-from-md Calendar label, and one title', () => {
+    expect(header.match(/<a /g)).toHaveLength(1)
+    expect(header.match(/<h1/g)).toHaveLength(1)
+    expect(header).toContain('href="/calendar?view=week&amp;date=2026-12-02"')
+    expect(header).toContain('<span class="sr-only md:not-sr-only">Calendar</span>')
+    expect(header).not.toContain('aria-label')
+    expect(header).toContain('>Time between lessons</h1>')
+    expect(header.indexOf('<a ')).toBeLessThan(header.indexOf('<h1'))
+  })
+
+  it('makes the mobile chevron at least 44 by 44 and puts the decorative markers in CSS only', () => {
+    expect(header).toContain('flex h-11 w-11 shrink-0 items-center justify-center')
+    expect(header).not.toContain('w-9')
+    expect(rows.match(/<input /g)).toHaveLength(3)
+    expect(rows.match(/<label /g)).toHaveLength(3)
+    expect(rows.match(/type="radio"/g)).toHaveLength(3)
+    expect(rows.match(/<fieldset/g)).toHaveLength(1)
+    expect([...rows.matchAll(/<span aria-hidden="true"[^>]*class="([^"]*md:hidden[^"]*)"/g)]).toHaveLength(3)
+    expect([...rows.matchAll(/<svg(?=[^>]*aria-hidden="true")(?=[^>]*max-md:hidden)[^>]*>/g)]).toHaveLength(3)
+  })
+})
+
