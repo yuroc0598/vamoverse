@@ -7,6 +7,7 @@ import { gender, isoDate, personName } from '../../schemas'
 import type { Actor } from './accounts'
 import { declineInvite } from '../bookings/engine'
 import { ERROR_REASONS, KID_COPY } from '@/lib/format'
+import { tombstonePlayerGroups } from './first-join'
 import { ageOn, getPlayer, levelInput, requireManagedPlayer, resolveLevel, SETTLING_SQL, UPCOMING_COUNT_SQL, type Player } from './players'
 
 export const addJuniorInput = z.object({
@@ -74,6 +75,7 @@ export async function removeJunior(db: Db, actor: Actor, playerId: string): Prom
     for (const { id } of invites) await declineInvite(t, id, true)
     await t.query(`UPDATE players SET removed_at = now(), avatar_url = NULL, updated_at = now() WHERE id = $1`, [playerId])
     await t.query(`DELETE FROM photos WHERE player_id = $1`, [playerId])
+    await tombstonePlayerGroups(t, playerId)
     await t.query(`DELETE FROM student_group_members WHERE player_id = $1`, [playerId])
   })
 }
