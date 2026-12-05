@@ -21,7 +21,7 @@ struct DirectChatTests {
     }
 
     @Test func withoutAnAuthoritativeMuteStateThereIsNoMuteRowButMoreStillOffersSettingsForTheReportRow() {
-        let t = thread(kind: "direct")
+        let t = thread(kind: "direct", coach: false)
         #expect(DirectChat.settingsRows(t, muted: nil).isEmpty && !DirectChat.hasMuteRow(t, muted: nil))
         #expect(DirectChat.actions(t) == [.report] && DirectChat.menu(t, muted: nil) == [.settings])
     }

@@ -12,8 +12,16 @@ public enum DirectChat {
         return [.mute(muted: muted)]
     }
 
+    public static func role(_ thread: Conversation.Thread) -> DirectRole? {
+        switch thread.kind {
+        case "pair": .person
+        case "direct": thread.coach.map { $0 ? .coachToFamily : .person }
+        default: nil
+        }
+    }
+
     public static func actions(_ thread: Conversation.Thread) -> [DirectAction] {
-        guard isOneToOne(thread) else { return [] }
+        guard isOneToOne(thread), role(thread) != nil else { return [] }
         var out: [DirectAction] = []
         if thread.canBlock == true, let blocked = thread.iBlocked { out.append(blocked ? .unblock : .block) }
         out.append(.report)

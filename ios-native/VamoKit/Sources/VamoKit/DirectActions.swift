@@ -8,6 +8,11 @@ public enum DirectAction: String, Sendable, Equatable, Hashable {
     public var needsConfirmation: Bool { self != .unblock }
 }
 
+public enum DirectRole: Sendable, Equatable {
+    case coachToFamily
+    case person
+}
+
 public enum DirectActionCopy {
     public static let cancel = "Cancel"
 
@@ -19,11 +24,24 @@ public enum DirectActionCopy {
         }
     }
 
-    public static func confirm(_ action: DirectAction, name: String) -> String? {
+    public static func title(_ action: DirectAction, name: String) -> String? {
         switch action {
-        case .block: "Block \(name)? They can’t message you, book with you or join your client list."
-        case .report: "Report \(name)? We’ll look at it, and they won’t be able to reach you."
+        case .block: "Block \(name)?"
+        case .report: "Report \(name)?"
         case .unblock: nil
+        }
+    }
+
+    private static let coachConsequence = "They won’t be able to message you or make new bookings with you. This may cancel pending bookings or registrations, with refunds where applicable."
+    private static let personConsequence = "You won’t be able to find or message each other."
+
+    public static func message(_ action: DirectAction, name: String, role: DirectRole) -> String? {
+        switch (action, role) {
+        case (.block, .coachToFamily): coachConsequence
+        case (.block, .person): personConsequence
+        case (.report, .coachToFamily): "This sends a report and blocks \(name). \(coachConsequence)"
+        case (.report, .person): "This sends a report and blocks \(name). \(personConsequence)"
+        case (.unblock, _): nil
         }
     }
 
@@ -96,8 +114,8 @@ public struct DirectActionMachine: Sendable, Equatable {
         }
     }
 
-    public mutating func tap(_ action: DirectAction, available: [DirectAction], context: GroupContext) -> Effect {
-        guard phase == .idle, context.userId != nil, available.contains(action) else { return .none }
+    public mutating func tap(_ action: DirectAction, available: [DirectAction], context: GroupContext, muteBusy: Bool = false) -> Effect {
+        guard phase == .idle, !muteBusy, context.userId != nil, available.contains(action) else { return .none }
         initiating = context
         if action.needsConfirmation {
             phase = .confirming(action)
@@ -135,9 +153,11 @@ public struct DirectActionMachine: Sendable, Equatable {
         return true
     }
 
-    public mutating func failed(id: Int) {
-        guard case .inFlight(let running, _) = phase, running == id else { return }
-        reset()
+    @discardableResult
+    public mutating func failed(id: Int) -> Bool {
+        guard case .inFlight(let running, _) = phase, running == id else { return false }
+        phase = .reconciling(id: id)
+        return true
     }
 
     public mutating func cancelled(id: Int) {

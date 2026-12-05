@@ -1199,8 +1199,11 @@ private struct DirectSettingsScreen: View {
 
     private var available: [DirectAction] { DirectChat.actions(thread) }
 
+    private var confirmName: String { DirectChat.settingsSubtitle(thread) ?? thread.title }
+
     var body: some View {
         let taskID = machine.activeID
+        let actionTaskID = actions.activeID
         return List {
             ForEach(DirectChat.settingsRows(thread, muted: mute.value), id: \.self) { row in
                 if case .mute(let muted) = row {
@@ -1219,9 +1222,11 @@ private struct DirectSettingsScreen: View {
                 .accessibilityIdentifier("direct.settings.\(action.rawValue)")
             }
         }
-        .alert(asking.flatMap { DirectActionCopy.confirm($0, name: DirectChat.settingsSubtitle(thread) ?? thread.title) } ?? "", isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } })) {
+        .alert(asking.flatMap { DirectActionCopy.title($0, name: confirmName) } ?? "", isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } })) {
             Button(asking.map(DirectActionCopy.label) ?? "", role: .destructive) { answer(true) }
             Button(DirectActionCopy.cancel, role: .cancel) { answer(false) }
+        } message: {
+            if let asking, let role = DirectChat.role(thread), let text = DirectActionCopy.message(asking, name: confirmName, role: role) { Text(text) }
         }
         .onDisappear { actions.reset(); asking = nil }
         .navigationTitle(GroupChatCopy.settings)
@@ -1238,7 +1243,8 @@ private struct DirectSettingsScreen: View {
             }
         }
         .task(id: taskID) { await run(taskID) }
-        .task(id: actions.activeID) { await runAction(actions.activeID) }
+        .task(id: actionTaskID) { await runAction(actionTaskID) }
+        .task(id: DirectChat.role(thread) == nil) { if DirectChat.role(thread) == nil { await reconcile(liveContext()) } }
     }
 
     private func liveContext() -> GroupContext {
@@ -1246,9 +1252,9 @@ private struct DirectSettingsScreen: View {
     }
 
     private func startAction(_ action: DirectAction) {
-        guard machine.activeID == nil else { return }
+        guard machine.activeID == nil, !actions.busy || (actions.confirming != nil && asking == nil) else { return }
         if actions.confirming != nil && asking == nil { actions.reset() }
-        switch actions.tap(action, available: available, context: liveContext()) {
+        switch actions.tap(action, available: available, context: liveContext(), muteBusy: machine.activeID != nil) {
         case .confirm(let wanted): asking = wanted
         case .run, .none: break
         }
@@ -1277,14 +1283,16 @@ private struct DirectSettingsScreen: View {
             actions.refreshed(id: id)
         } catch {
             guard started.accepts(liveContext(), cancelled: Task.isCancelled) else { actions.cancelled(id: id); return }
-            actions.failed(id: id)
+            _ = actions.failed(id: id)
             session.handle(error)
             toasts.error(error)
             await reconcile(started)
+            actions.refreshed(id: id)
         }
     }
 
     private func tap(_ wanted: Bool) {
+        guard !actions.busy else { return }
         _ = machine.tap(wanted, context: GroupContext.live(userId: session.account?.userId, threadId: threadId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration))
     }
 

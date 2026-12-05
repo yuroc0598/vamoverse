@@ -3,7 +3,7 @@ import Testing
 @testable import VamoKit
 
 struct DirectActionsTests {
-    private func thread(kind: String = "direct", coach: Bool? = nil, canBlock: Bool? = nil, iBlocked: Bool? = nil, title: String = "Alex Rivera") -> Conversation.Thread {
+    private func thread(kind: String = "direct", coach: Bool? = false, canBlock: Bool? = nil, iBlocked: Bool? = nil, title: String = "Alex Rivera") -> Conversation.Thread {
         Conversation.Thread(id: "cnv_1", title: title, kind: kind, muted: false, coach: coach, canBlock: canBlock, iBlocked: iBlocked)
     }
 
@@ -29,9 +29,9 @@ struct DirectActionsTests {
     }
 
     @Test func aPeerWhoBlockedTheViewerLeavesOnlyReportForANonCoachAndNothingIsInferredFromCantSend() {
-        let theirBlock = Conversation.Thread(id: "cnv_1", title: "Alex Rivera", kind: "direct", cantSend: "Alex Rivera isn’t taking messages from you.", canBlock: false, iBlocked: false)
+        let theirBlock = Conversation.Thread(id: "cnv_1", title: "Alex Rivera", kind: "direct", coach: false, cantSend: "Alex Rivera isn’t taking messages from you.", canBlock: false, iBlocked: false)
         #expect(DirectChat.actions(theirBlock) == [.report])
-        let viewerBlockNoFlag = Conversation.Thread(id: "cnv_1", title: "Alex Rivera", kind: "direct", cantSend: "You blocked Alex Rivera.")
+        let viewerBlockNoFlag = Conversation.Thread(id: "cnv_1", title: "Alex Rivera", kind: "direct", coach: false, cantSend: "You blocked Alex Rivera.")
         #expect(DirectChat.actions(viewerBlockNoFlag) == [.report])
     }
 
@@ -42,14 +42,54 @@ struct DirectActionsTests {
         }
     }
 
-    @Test func copyIsTheWebCopyAndOnlyBlockAndReportAskFirst() {
+    @Test func theRoleIsTheCoachToFamilyBranchOnlyForADirectThreadTheViewerCoachesAndAnythingUnknownIsNil() {
+        #expect(DirectChat.role(thread(kind: "direct", coach: true)) == .coachToFamily)
+        #expect(DirectChat.role(thread(kind: "direct", coach: false)) == .person)
+        #expect(DirectChat.role(thread(kind: "pair", coach: true)) == .person)
+        #expect(DirectChat.role(thread(kind: "pair", coach: false)) == .person)
+        #expect(DirectChat.role(thread(kind: "pair", coach: nil)) == .person)
+        #expect(DirectChat.role(thread(kind: "direct", coach: nil)) == nil)
+        for kind in ["offering", "event", "group", "mystery", ""] { #expect(DirectChat.role(thread(kind: kind, coach: true)) == nil) }
+    }
+
+    @Test func anUnknownDirectRoleOffersNoActionAndNeverDefaultsToABranchWhilePairNeedsNoRole() {
+        #expect(DirectChat.actions(thread(kind: "direct", coach: nil, canBlock: true, iBlocked: false)).isEmpty)
+        #expect(DirectChat.menu(thread(kind: "direct", coach: nil, canBlock: true, iBlocked: false), muted: nil).isEmpty)
+        #expect(DirectChat.menu(thread(kind: "direct", coach: nil), muted: false) == [.settings])
+        #expect(DirectChat.actions(thread(kind: "pair", coach: nil, canBlock: true, iBlocked: false)) == [.block, .report])
+    }
+
+    @Test func copyTitlesAreTheNameQuestionAndOnlyBlockAndReportAskFirst() {
         #expect(DirectActionCopy.label(.block) == "Block" && DirectActionCopy.label(.unblock) == "Unblock" && DirectActionCopy.label(.report) == "Report")
-        #expect(DirectActionCopy.confirm(.block, name: "Alex Rivera") == "Block Alex Rivera? They can’t message you, book with you or join your client list.")
-        #expect(DirectActionCopy.confirm(.report, name: "Alex Rivera") == "Report Alex Rivera? We’ll look at it, and they won’t be able to reach you.")
-        #expect(DirectActionCopy.confirm(.unblock, name: "Alex Rivera") == nil)
+        #expect(DirectActionCopy.title(.block, name: "Alex Rivera") == "Block Alex Rivera?")
+        #expect(DirectActionCopy.title(.report, name: "Alex Rivera") == "Report Alex Rivera?")
+        #expect(DirectActionCopy.title(.unblock, name: "Alex Rivera") == nil)
         #expect(DirectAction.block.needsConfirmation && DirectAction.report.needsConfirmation && !DirectAction.unblock.needsConfirmation)
         #expect(DirectActionCopy.done(.block) == "Blocked." && DirectActionCopy.done(.unblock) == "Unblocked." && DirectActionCopy.done(.report) == "Reported. They can’t reach you now.")
         #expect(DirectActionCopy.cancel == "Cancel")
+    }
+
+    @Test func personToPersonMessagesAreTheMutualFindAndMessageWordingAndReportSaysItBlocks() {
+        #expect(DirectActionCopy.message(.block, name: "Maya Chen", role: .person) == "You won’t be able to find or message each other.")
+        #expect(DirectActionCopy.message(.report, name: "Maya Chen", role: .person) == "This sends a report and blocks Maya Chen. You won’t be able to find or message each other.")
+        #expect(DirectActionCopy.message(.unblock, name: "Maya Chen", role: .person) == nil)
+    }
+
+    @Test func coachToFamilyMessagesNameTheBookingAndRefundConsequenceAndReportSaysItBlocks() {
+        let consequence = "They won’t be able to message you or make new bookings with you. This may cancel pending bookings or registrations, with refunds where applicable."
+        #expect(DirectActionCopy.message(.block, name: "Dana Cruz", role: .coachToFamily) == consequence)
+        #expect(DirectActionCopy.message(.report, name: "Dana Cruz", role: .coachToFamily) == "This sends a report and blocks Dana Cruz. \(consequence)")
+        #expect(DirectActionCopy.message(.unblock, name: "Dana Cruz", role: .coachToFamily) == nil)
+    }
+
+    @Test func noMessageUsesTheOldClientListWordingAndEveryReportMessageSaysBlocks() {
+        for role in [DirectRole.person, .coachToFamily] {
+            for action in [DirectAction.block, .report] {
+                let text = DirectActionCopy.message(action, name: "Sam", role: role) ?? ""
+                #expect(!text.contains("client list") && !text.contains("We’ll look at it") && !text.contains("reach you"))
+            }
+            #expect((DirectActionCopy.message(.report, name: "Sam", role: role) ?? "").contains("blocks Sam"))
+        }
     }
 
     @Test func theThreadWireDecodesTheServersCapabilityAndStateAndIgnoresAnythingElse() throws {
@@ -107,6 +147,14 @@ struct DirectActionsTests {
         #expect(machine.tap(.report, available: avail, context: context) == .confirm(.report))
     }
 
+    @Test func aMuteInFlightRefusesEveryActionTapAtTheMachineEntry() {
+        var machine = DirectActionMachine()
+        for action in [DirectAction.block, .report, .unblock] {
+            #expect(machine.tap(action, available: [.block, .unblock, .report], context: context, muteBusy: true) == .none && machine.phase == .idle)
+        }
+        #expect(machine.tap(.report, available: [.report], context: context, muteBusy: false) == .confirm(.report))
+    }
+
     @Test func unblockHasNoConfirmationAndRunsDirectly() {
         var machine = DirectActionMachine()
         #expect(machine.tap(.unblock, available: [.unblock, .report], context: context) == .run(id: 1))
@@ -158,10 +206,13 @@ struct DirectActionsTests {
         _ = failed.tap(.report, available: avail, context: context)
         _ = failed.confirm(true, available: avail, current: context)
         _ = failed.begin(id: 1, available: avail, current: context, cancelled: false)
-        failed.failed(id: 1)
-        #expect(failed.phase == .idle && failed.activeID == nil && failed.initiating == nil)
-        failed.failed(id: 1)
-        #expect(!failed.succeeded(id: 1) && failed.phase == .idle)
+        #expect(failed.failed(id: 1))
+        #expect(failed.phase == .reconciling(id: 1) && failed.busy && failed.activeID == 1)
+        #expect(failed.tap(.report, available: avail, context: context) == .none)
+        #expect(!failed.failed(id: 1) && !failed.succeeded(id: 1) && failed.phase == .reconciling(id: 1))
+        failed.refreshed(id: 1)
+        #expect(failed.phase == .idle && failed.activeID == nil && failed.initiating == nil && !failed.busy)
+        #expect(failed.tap(.report, available: avail, context: context) == .confirm(.report))
         var stale = DirectActionMachine()
         _ = stale.tap(.report, available: avail, context: context)
         _ = stale.confirm(true, available: avail, current: context)
@@ -204,12 +255,16 @@ struct DirectActionsTests {
         for token in ["Toggle(\"Mute\", isOn: Binding(get: { muted }, set: { tap($0) }))", ".accessibilityIdentifier(\"direct.settings.mute\")", "@State private var actions = DirectActionMachine()", "private var available: [DirectAction] { DirectChat.actions(thread) }",
                       "ForEach(available, id: \\.self) { action in", "Button(role: action == .unblock ? nil : .destructive) { startAction(action) } label: {", ".frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)",
                       ".accessibilityIdentifier(\"direct.settings.\\(action.rawValue)\")", ".disabled(machine.activeID != nil || actions.busy)", "Button(DirectActionCopy.cancel, role: .cancel) { answer(false) }", ".onDisappear { actions.reset(); asking = nil }",
-                      ".task(id: actions.activeID) { await runAction(actions.activeID) }", "actions.begin(id: id, available: available, current: liveContext(), cancelled: Task.isCancelled)",
+                      "let actionTaskID = actions.activeID", ".task(id: actionTaskID) { await runAction(actionTaskID) }", ".task(id: DirectChat.role(thread) == nil) { if DirectChat.role(thread) == nil { await reconcile(liveContext()) } }", "guard machine.activeID == nil, !actions.busy || (actions.confirming != nil && asking == nil) else { return }", "muteBusy: machine.activeID != nil", "private func tap(_ wanted: Bool) {\n        guard !actions.busy else { return }", ".alert(asking.flatMap { DirectActionCopy.title($0, name: confirmName) } ?? \"\"", "} message: {\n            if let asking, let role = DirectChat.role(thread), let text = DirectActionCopy.message(asking, name: confirmName, role: role) { Text(text) }", "private var confirmName: String { DirectChat.settingsSubtitle(thread) ?? thread.title }", "actions.begin(id: id, available: available, current: liveContext(), cancelled: Task.isCancelled)",
                       "guard started.accepts(liveContext(), cancelled: Task.isCancelled) else { actions.cancelled(id: id); return }", "_ = actions.confirm(accepted, available: available, current: liveContext())",
                       "try await session.api.run(.messagesBlock, ThreadActionInput(threadId: threadId))", "try await session.api.run(.messagesUnblock, ThreadActionInput(threadId: threadId))", "try await session.api.run(.messagesReport, ThreadActionInput(threadId: threadId))"] {
             #expect(direct.contains(token), "\(token)")
         }
         #expect(direct.components(separatedBy: "toasts.success(DirectActionCopy.done(dispatch.action))").count - 1 == 1)
+        let failure = Self.section(of: direct, from: "} catch {", to: "private func tap(_ wanted: Bool) {")
+        #expect(failure.contains("_ = actions.failed(id: id)") && failure.contains("await reconcile(started)\n            actions.refreshed(id: id)"))
+        #expect(!failure.contains("actions.reset()") && !failure.contains("actions.cancelled(id: id)\n            session.handle"))
+        #expect(!direct.contains("DirectActionCopy.confirm(") && !direct.contains("client list"))
         #expect(!direct.contains("optimistic") && !direct.contains("retry") && !direct.contains("Task.sleep"))
         for command in [".messagesBlock", ".messagesUnblock", ".messagesReport"] {
             #expect(inbox.components(separatedBy: command).count - 1 == 1, "\(command) is used once, in Direct Settings")
