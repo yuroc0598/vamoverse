@@ -87,7 +87,7 @@ describe('My page: a self-only screen for a non-provider', () => {
     expect(html).not.toContain('lucide-camera')
   })
 
-  it('offers Start coaching, pointing at the existing setup form, only to a confirmed adult with no managed children', async () => {
+  it('offers Start coaching, pointing at the existing setup form, to a confirmed adult player', async () => {
     const maya = await makeUser('Maya Chen')
     const html = await myPage(maya.userId)
     expect(html).toContain('href="/settings/business?welcome=1&amp;from=my-page"')
@@ -96,7 +96,7 @@ describe('My page: a self-only screen for a non-provider', () => {
     expect(matchAppRoute('/settings/business?welcome=1')?.route.screen).toBe('settingsBusiness')
   })
 
-  it('shows a parent the page but no Start coaching, with the same name, handle and Edit', async () => {
+  it('offers a confirmed adult parent the same Start coaching, after Edit, to the same setup form, with the Parent label and nothing about the children', async () => {
     const dave = await makeUser('Dave Kim')
     await junior(dave)
     const html = await myPage(dave.userId)
@@ -104,20 +104,28 @@ describe('My page: a self-only screen for a non-provider', () => {
     expect(html).toContain('>Parent<')
     expect(html).not.toContain('>Player<')
     expect(html).toContain('href="/settings/profile?from=my-page"')
-    expect(html.match(/data-log="myPage\.(edit|startCoaching)"/g)).toEqual(['data-log="myPage.edit"'])
-    expect(html).not.toContain('Start coaching')
-    expect(html).not.toContain('/settings/business')
+    expect(html.match(/data-log="myPage\.(edit|startCoaching)"/g)).toEqual(['data-log="myPage.edit"', 'data-log="myPage.startCoaching"'])
+    expect(html).toContain('href="/settings/business?welcome=1&amp;from=my-page"')
+    expect(html).toContain('>Start coaching<')
+    expect((html.match(/max-md:h-12/g) ?? []).length).toBe(2)
     expect(html).not.toContain('Noah')
     expect(html).not.toContain('Add your rating')
     expect(html).not.toContain('NTRP')
     expect(html).not.toContain('UTR')
   })
 
-  it('shows an adult who has not confirmed adulthood no Start coaching', async () => {
+  it('shows an adult who has not confirmed adulthood no Start coaching, whether player or parent', async () => {
     const maya = await makeUser('Maya Chen')
     expect(await myPage(maya.userId)).toContain('Start coaching')
     await db.query(`UPDATE users SET adult_confirmed_at = NULL WHERE id = $1`, [maya.userId])
     expect(await myPage(maya.userId)).not.toContain('Start coaching')
+    const dave = await makeUser('Dave Kim')
+    await junior(dave)
+    expect(await myPage(dave.userId)).toContain('Start coaching')
+    await db.query(`UPDATE users SET adult_confirmed_at = NULL WHERE id = $1`, [dave.userId])
+    const unconfirmed = await myPage(dave.userId)
+    expect(unconfirmed).not.toContain('Start coaching')
+    expect(unconfirmed).toContain('data-log="myPage.edit"')
   })
 
   it('sends a provider to their public page, and a signed-out visitor to sign in, with no snapshot rendered either way', async () => {
@@ -220,7 +228,7 @@ describe('the Me header and Settings → Profile Back', () => {
     expect(ineligible).toContain('max-md:!h-[60px]')
   })
 
-  it('keeps the old presentation when the role is unknown (stale or conflicting projection): no compact classes anywhere', async () => {
+  it('keeps the old presentation when the role is unknown (stale or conflicting projection), and still offers Start coaching because it depends on the actor, not the role label', async () => {
     vi.resetModules()
     vi.doMock('@/lib/settings-layout', async (orig) => ({ ...(await orig<typeof import('@/lib/settings-layout')>()), canAddFirstChild: async () => true }))
     try {
@@ -233,8 +241,9 @@ describe('the Me header and Settings → Profile Back', () => {
       expect(html).toMatch(/<div class="space-y-3 px-4">/)
       expect(html).not.toContain('>Player<')
       expect(html).not.toContain('>Parent<')
-      expect(html).not.toContain('Start coaching')
       expect(html).toContain('data-log="myPage.edit"')
+      expect(html).toContain('data-log="myPage.startCoaching"')
+      expect(html).toContain('href="/settings/business?welcome=1&amp;from=my-page"')
     } finally {
       vi.doUnmock('@/lib/settings-layout')
       vi.resetModules()

@@ -7,7 +7,7 @@ import { requireOnboarded } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
 import { appUrl } from '@/server/config'
 import { MY_PAGE_COPY } from '@/lib/format'
-import { MY_PAGE_PATH, setupFromMyPage, startCoachingEligibleNow } from '@/lib/my-page'
+import { MY_PAGE_PATH, setupFromMyPage, startCoachingEligible } from '@/lib/my-page'
 import { safeNext } from '@/lib/navigation'
 import { BusinessForm, ProviderSetupForm } from './business-forms'
 import { SafetyForm } from './safety-form'
@@ -21,7 +21,7 @@ export default async function BusinessSettingsPage({ searchParams }: { searchPar
     <div className="space-y-4">{header}<div className="space-y-6">{content}</div></div>
   )
   if (!actor.providerId) {
-    const fromMyPage = setupFromMyPage(params) && await startCoachingEligibleNow(actor, () => runAs(actor)('me.get', {}))
+    const fromMyPage = setupFromMyPage(params) && startCoachingEligible(actor)
     return framed(fromMyPage ? <BackLink href={MY_PAGE_PATH} label={MY_PAGE_COPY.title} /> : <BackToMe />, (
       <Section title="Coach or offer paid hitting" description="Run lessons and paid hitting sessions; get paid automatically.">
         <ProviderSetupForm />

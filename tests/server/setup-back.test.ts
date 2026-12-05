@@ -127,26 +127,49 @@ describe('markers that must never produce the My page Back', () => {
 })
 
 describe('current eligibility is re-checked on the existing non-provider entry', () => {
-  it('keeps the Me Back for a parent with a managed child', async () => {
+  it('gives a confirmed adult parent with a managed child the same single My page Back as a player', async () => {
     const dave = await makeUser('Dave Kim')
     await junior(dave)
     const html = await composed(dave.userId, MARKED)
-    expectOnlyMeBack(html)
+    expectOnlyMyPageBack(html)
     expect(html).toContain('Coach or offer paid hitting')
+    expect(html).toContain('Get started')
+    expectOnlyMeBack(await composed(dave.userId, { welcome: '1' }))
   })
 
-  it('keeps the Me Back for an adult who has not confirmed adulthood', async () => {
+  it('gives a confirmed adult whose role label is unknown (a failed or contradictory me.get) the same My page Back, because it depends on the actor only', async () => {
+    const maya = await makeUser('Maya Chen')
+    request.failMe = true
+    try {
+      expectOnlyMyPageBack(await composed(maya.userId, MARKED))
+    } finally {
+      request.failMe = false
+    }
+    await junior(maya)
+    expectOnlyMyPageBack(await composed(maya.userId, MARKED))
+  })
+
+  it('keeps the Me Back for an adult who has not confirmed adulthood, player or parent', async () => {
     const maya = await makeUser('Maya Chen')
     expectOnlyMyPageBack(await composed(maya.userId, MARKED))
     await db.query(`UPDATE users SET adult_confirmed_at = NULL WHERE id = $1`, [maya.userId])
     expectOnlyMeBack(await composed(maya.userId, MARKED))
+    const dave = await makeUser('Dave Kim')
+    await junior(dave)
+    expectOnlyMyPageBack(await composed(dave.userId, MARKED))
+    await db.query(`UPDATE users SET adult_confirmed_at = NULL WHERE id = $1`, [dave.userId])
+    expectOnlyMeBack(await composed(dave.userId, MARKED))
   })
 
-  it('follows a change in role between requests', async () => {
+  it('follows a change in adult confirmation between requests, not a change in role', async () => {
     const maya = await makeUser('Maya Chen')
     expectOnlyMyPageBack(await composed(maya.userId, MARKED))
     await junior(maya)
+    expectOnlyMyPageBack(await composed(maya.userId, MARKED))
+    await db.query(`UPDATE users SET adult_confirmed_at = NULL WHERE id = $1`, [maya.userId])
     expectOnlyMeBack(await composed(maya.userId, MARKED))
+    await db.query(`UPDATE users SET adult_confirmed_at = now() WHERE id = $1`, [maya.userId])
+    expectOnlyMyPageBack(await composed(maya.userId, MARKED))
   })
 
   it('keeps the Me Back and the provider form for a provider who carries the marker', async () => {
@@ -156,19 +179,6 @@ describe('current eligibility is re-checked on the existing non-provider entry',
     expect(html).toContain('Your public page')
     expect(html).toContain('Business settings')
     expect(html).not.toContain('Get started')
-  })
-
-  it('fails closed to the Me Back when the current role read fails, and recovers when it succeeds', async () => {
-    const maya = await makeUser('Maya Chen')
-    request.failMe = true
-    try {
-      const html = await composed(maya.userId, MARKED)
-      expectOnlyMeBack(html)
-      expect(html).toContain('Coach or offer paid hitting')
-    } finally {
-      request.failMe = false
-    }
-    expectOnlyMyPageBack(await composed(maya.userId, MARKED))
   })
 })
 
