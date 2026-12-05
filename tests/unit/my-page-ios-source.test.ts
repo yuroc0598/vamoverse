@@ -76,10 +76,12 @@ describe('Native player My page source contract', () => {
     expect(open).toContain('guard key == currentKey, verdict?.key == key, verdict?.startCoaching == true else {\n            verdict = nil\n            return\n        }\n        openingSetup = key')
   })
 
-  it('defines the zero-child signal as the first-child row of a successful read and the rating prompt as the server’s copy', () => {
+  it('keeps the child signal for the role label, not setup eligibility, and uses the server’s rating prompt copy', () => {
     expect(kit).toContain('page.groups.first { $0.key == "settings" }?.rows.contains { $0.key == "addChild" } == true')
-    expect(kit).toContain('!isProvider && adultConfirmed && role(page) == .player')
-    expect(kit).toContain('startCoaching: role == .player')
+    expect(kit).toContain('!isProvider && adultConfirmed && page != nil')
+    expect(kit).toContain('return MyPageVerdict(key: started, role: MyPage.role(page), startCoaching: true)')
+    expect(kit).not.toContain('role(page) == .player')
+    expect(kit).not.toContain('startCoaching: role == .player')
     expect(kit).toContain('guard let started, started == current, let page else { return nil }')
     expect(kit).toContain('guard let userId, confirmedGeneration == generation, onboarded, (next ?? "done") == "done", !choosingPassword,')
     expect(kit).toContain(`public static let addRatingPrompt = "${ME_COPY.addRating}"`)
