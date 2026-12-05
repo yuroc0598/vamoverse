@@ -682,7 +682,7 @@ struct ConversationScreen: View {
             if let conversation, visible {
                 VStack(spacing: 0) {
                     if GroupChat.isGroup(conversation.thread), let pins, pinsFor?.accepts(currentContext()) == true {
-                        PinBarView(pins: pins, index: $pinIndex, accepts: { pinsFor?.accepts(currentContext()) == true })
+                        PinBarView(pins: pins, index: $pinIndex, pinsContext: pinsFor, current: { currentContext() }, stillShown: { pinsFor?.accepts(currentContext()) == true })
                     }
                     ScrollViewReader { proxy in
                         ScrollView {
@@ -819,6 +819,11 @@ struct ConversationScreen: View {
         } catch {
             guard !Task.isCancelled, started.accepts(currentContext()) else { return }
             session.handle(error)
+            if error.status == 403 || error.status == 404 {
+                pins = nil
+                pinsFor = nil
+                canPin = false
+            }
         }
     }
 

@@ -80,15 +80,24 @@ describe('iOS Details lists the projected members', () => {
   })
 })
 
-describe('the pinned record is gated by the same viewer and thread context as the strip', () => {
+describe('the pinned record freezes its opening context and also needs the live pin state', () => {
   const inbox = readFileSync('ios-native/Vamoverse/InboxScreens.swift', 'utf8')
 
-  it('hands the strip and the pushed record the current-context check, and shows nothing and dismisses when it fails', () => {
-    expect(inbox).toContain('PinBarView(pins: pins, index: $pinIndex, accepts: { pinsFor?.accepts(currentContext()) == true })')
-    expect(details).toContain('let accepts: @MainActor () -> Bool')
-    expect(details).toContain('NavigationLink { PinnedMessageScreen(record: pin, accepts: accepts) } label: {')
+  it('captures the record and its context when opened, requires that context and the strip state to accept the current one, and dismisses otherwise', () => {
+    expect(inbox).toContain('PinBarView(pins: pins, index: $pinIndex, pinsContext: pinsFor, current: { currentContext() }, stillShown: { pinsFor?.accepts(currentContext()) == true })')
+    const bar = details.slice(details.indexOf('struct PinBarView'))
+    expect(bar).toContain('openedRecord = pin\n                    openedContext = pinsContext\n                    presented = true')
+    expect(bar).toContain('.navigationDestination(isPresented: $presented) {')
+    expect(bar).toContain('PinnedMessageScreen(record: record, accepts: { context.accepts(current()) && stillShown() })')
+    expect(bar).not.toContain('NavigationLink')
     const full = details.slice(details.indexOf('struct PinnedMessageScreen'), details.indexOf('struct AnchoredMessagesScreen'))
     expect(full).toContain('if accepts() { content } else { Color.clear.onAppear { dismiss() } }')
     expect(full).toContain('Button(GroupDetailsCopy.backToChat) { dismiss() }')
+  })
+
+  it('drops the pins and the gate when a same-viewer groupDetails read is denied or the thread is not found, but keeps them on a transient failure', () => {
+    const load = inbox.slice(inbox.indexOf('private func loadPins() async {'), inbox.indexOf('private func pin(_ messageId: String) async {'))
+    expect(load).toContain('if error.status == 403 || error.status == 404 {\n                pins = nil\n                pinsFor = nil\n                canPin = false\n            }')
+    expect(load.indexOf('session.handle(error)')).toBeLessThan(load.indexOf('error.status == 403'))
   })
 })

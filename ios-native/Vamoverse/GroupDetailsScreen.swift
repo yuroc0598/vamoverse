@@ -346,8 +346,13 @@ struct AnchoredMessagesScreen: View {
 struct PinBarView: View {
     let pins: GroupRecordPage<PinRecord>
     @Binding var index: Int
-    let accepts: @MainActor () -> Bool
+    let pinsContext: GroupContext?
+    let current: @MainActor () -> GroupContext
+    let stillShown: @MainActor () -> Bool
     @Environment(\.colorScheme) private var scheme
+    @State private var presented = false
+    @State private var openedRecord: PinRecord?
+    @State private var openedContext: GroupContext?
 
     var body: some View {
         let count = pins.items.count
@@ -355,7 +360,11 @@ struct PinBarView: View {
         if count > 0 {
             let pin = pins.items[shown]
             HStack(spacing: 8) {
-                NavigationLink { PinnedMessageScreen(record: pin, accepts: accepts) } label: {
+                Button {
+                    openedRecord = pin
+                    openedContext = pinsContext
+                    presented = true
+                } label: {
                     HStack(spacing: 8) {
                         Text(GroupDetailsCopy.pinIcon).accessibilityHidden(true)
                         RecordAvatar(author: pin.author, size: 28)
@@ -377,6 +386,11 @@ struct PinBarView: View {
             .padding(.horizontal)
             .background(.bar)
             .accessibilityIdentifier("pinbar")
+            .navigationDestination(isPresented: $presented) {
+                if let record = openedRecord, let context = openedContext {
+                    PinnedMessageScreen(record: record, accepts: { context.accepts(current()) && stillShown() })
+                }
+            }
         }
     }
 }
