@@ -8,7 +8,7 @@ struct CalendarGapScreen: View {
     var body: some View {
         Group {
             if session.account?.isProvider == true, let scope = checkoutScope(session), let date = navigator.coachNav?.today {
-                CalendarGapContent(scope: scope, date: date).id(scope)
+                CalendarGapContent(scope: scope, date: date).id("\(scope)#\(date)")
             } else {
                 ContentUnavailableView(CoachCalendarChrome.gapUnavailable, systemImage: "lock")
             }
@@ -25,7 +25,9 @@ private struct CalendarGapContent: View {
     @Environment(Toasts.self) private var toasts
     @State private var machine = AvailabilityGapMachine()
 
-    private func live() -> String? { checkoutScope(session) }
+    private var window: String { "\(scope)#\(date)" }
+
+    private func live() -> String? { session.account?.isProvider == true ? checkoutScope(session).map { "\($0)#\(date)" } : nil }
 
     var body: some View {
         let reread = machine.rereadToken
@@ -53,13 +55,13 @@ private struct CalendarGapContent: View {
         .refreshable { if machine.requestReread(current: live()) { await read() } }
         .task { await start() }
         .task(id: reread) { if reread > 0 { await read() } }
-        .onChange(of: live()) { _, now in if now != scope { machine.open(scope: nil) } }
+        .onChange(of: live()) { _, now in if now != window { machine.open(scope: nil) } }
         .onDisappear { machine.open(scope: nil) }
     }
 
     private func start() async {
-        guard machine.scope != scope, live() == scope else { return }
-        machine.open(scope: scope)
+        guard machine.scope != window, live() == window else { return }
+        machine.open(scope: window)
         await read()
     }
 
@@ -81,6 +83,10 @@ private struct CalendarGapContent: View {
     }
 
     private func write(_ dispatch: AvailabilityGapMachine.Dispatch) async {
+        guard machine.mayDispatch(dispatch, current: live()) else {
+            machine.abandon(dispatch)
+            return
+        }
         let result: Result<AvailabilityGapResult, APIError>
         do throws(APIError) {
             result = .success(try await session.api.run(.availabilitySetGap, AvailabilitySetGapInput(gapMinutes: dispatch.gapMinutes, revision: dispatch.revision, range: AvailabilityRange(from: date, to: date))))

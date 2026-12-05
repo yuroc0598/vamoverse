@@ -219,6 +219,121 @@ struct AvailabilityGapTests {
         #expect(machine.phase == .writing(id: dispatch.id, wanted: 0, revision: 9))
     }
 
+    @Test func aQueuedDispatchIsRefusedAfterDismissalProviderLossAScopeChangeOrWhenItIsNoLongerTheActiveTicket() throws {
+        var machine = try ready(gap: 15, revision: 7)
+        let dispatch = try #require(machine.begin(30, current: scope))
+        #expect(machine.mayDispatch(dispatch, current: scope))
+        #expect(!machine.mayDispatch(dispatch, current: nil), "provider or confirmation lost in the same generation")
+        #expect(!machine.mayDispatch(dispatch, current: "usr_other:1") && !machine.mayDispatch(dispatch, current: "usr_alex:2"))
+        let wrongRevision = AvailabilityGapMachine.Dispatch(id: dispatch.id, gapMinutes: 30, revision: 6, scope: scope)
+        let wrongChoice = AvailabilityGapMachine.Dispatch(id: dispatch.id, gapMinutes: 0, revision: 7, scope: scope)
+        let wrongId = AvailabilityGapMachine.Dispatch(id: dispatch.id + 1, gapMinutes: 30, revision: 7, scope: scope)
+        let wrongScope = AvailabilityGapMachine.Dispatch(id: dispatch.id, gapMinutes: 30, revision: 7, scope: "usr_other:1")
+        for forged in [wrongRevision, wrongChoice, wrongId, wrongScope] { #expect(!machine.mayDispatch(forged, current: scope)) }
+        machine.open(scope: nil)
+        #expect(!machine.mayDispatch(dispatch, current: scope) && machine.phase == .closed)
+        machine.abandon(dispatch)
+        #expect(machine.phase == .closed && machine.confirmed == nil)
+        #expect(machine.finish(id: dispatch.id, outcome: .success(try result(gap: 30, revision: 8)), current: scope) == .ignored)
+        #expect(machine.selection == nil)
+    }
+
+    @Test func abandoningAnUnsentDispatchClosesTheMachineWithoutSelectionOrAnyResult() throws {
+        var machine = try ready(gap: 15, revision: 7)
+        let dispatch = try #require(machine.begin(30, current: scope))
+        machine.abandon(dispatch)
+        #expect(machine.phase == .closed && machine.selection == nil && machine.confirmed == nil && machine.message == nil && !machine.busy)
+        #expect(machine.begin(0, current: scope) == nil && machine.beginRead(current: scope) == nil)
+        var other = try ready(gap: 15, revision: 7)
+        let active = try #require(other.begin(30, current: scope))
+        let stranger = AvailabilityGapMachine.Dispatch(id: active.id + 5, gapMinutes: 30, revision: 7, scope: scope)
+        other.abandon(stranger)
+        #expect(other.busy && other.mayDispatch(active, current: scope), "abandoning a different ticket changes nothing")
+    }
+
+    @Test func aReadStartedBeforeAWriteCannotReplaceTheCommittedSelectionAfterTheWriteCompletes() throws {
+        var machine = try ready(gap: 15, revision: 7)
+        let early = try #require(machine.beginRead(current: scope))
+        let dispatch = try #require(machine.begin(30, current: scope))
+        #expect(machine.applyRead(try read(gap: 15, revision: 7), token: early, current: scope) == .ignored)
+        #expect(machine.finish(id: dispatch.id, outcome: .success(try result(gap: 30, revision: 8)), current: scope) == .saved)
+        #expect(machine.applyRead(try read(gap: 15, revision: 7), token: early, current: scope) == .ignored)
+        #expect(machine.readFailed(token: early, current: scope) == .ignored)
+        #expect(machine.selection == 30 && machine.confirmed == GapSnapshot(gapMinutes: 30, revision: 8) && machine.phase == .ready)
+    }
+
+    @Test func aReadFromBeforeACloseAndReopenOfTheSameScopeIsNeverAcceptedAndTokensAreNeverReused() throws {
+        var machine = AvailabilityGapMachine()
+        machine.open(scope: scope)
+        let first = try #require(machine.beginRead(current: scope))
+        machine.open(scope: scope)
+        let second = try #require(machine.beginRead(current: scope))
+        #expect(second > first)
+        #expect(machine.applyRead(try read(gap: 0, revision: 3), token: first, current: scope) == .ignored && machine.selection == nil && machine.phase == .loading)
+        machine.open(scope: nil)
+        machine.open(scope: scope)
+        #expect(machine.applyRead(try read(gap: 0, revision: 3), token: second, current: scope) == .ignored)
+        let third = try #require(machine.beginRead(current: scope))
+        #expect(third > second)
+        #expect(machine.applyRead(try read(gap: 15, revision: 9), token: third, current: scope) == .applied && machine.selection == 15)
+        #expect(machine.applyRead(try read(gap: 0, revision: 3), token: third, current: scope) == .ignored, "a token is consumed once")
+        #expect(machine.selection == 15)
+    }
+
+    @Test func aResponseThatRegressesTheDispatchRevisionIsNeverAppliedAndRoutesThroughTheAuthoritativeReread() throws {
+        let regressing: [(AvailabilityGapMachine.Outcome, String)] = [
+            (.success(try result(gap: 30, revision: 7, unchanged: false)), "changed success must move the revision forward"),
+            (.success(try result(gap: 30, revision: 6, unchanged: false)), "changed success regressed"),
+            (.success(try result(gap: 15, revision: 6, unchanged: true)), "unchanged success regressed"),
+            (.stale(try #require(GapSnapshot(gapMinutes: 0, revision: 7)), "m"), "stale must be strictly newer"),
+            (.stale(try #require(GapSnapshot(gapMinutes: 0, revision: 6)), "m"), "stale regressed"),
+        ]
+        for (outcome, label) in regressing {
+            var machine = try ready(gap: 15, revision: 7)
+            let dispatch = try #require(machine.begin(30, current: scope))
+            #expect(machine.finish(id: dispatch.id, outcome: outcome, current: scope) == .needsReread, "\(label)")
+            #expect(machine.phase == .needsReread && machine.selection == nil && machine.confirmed == nil && machine.message == nil && machine.rereadToken == 1, "\(label)")
+            #expect(GapSnapshot.choices.allSatisfy { !machine.canChoose($0, current: scope) }, "\(label)")
+        }
+        var forward = try ready(gap: 15, revision: 7)
+        let a = try #require(forward.begin(30, current: scope))
+        #expect(forward.finish(id: a.id, outcome: .success(try result(gap: 30, revision: 8)), current: scope) == .saved)
+        var unchangedSame = try ready(gap: 15, revision: 7)
+        let b = try #require(unchangedSame.begin(30, current: scope))
+        #expect(unchangedSame.finish(id: b.id, outcome: .success(try result(gap: 15, revision: 7, unchanged: true)), current: scope) == .applied)
+        var newer = try ready(gap: 15, revision: 7)
+        let c = try #require(newer.begin(30, current: scope))
+        #expect(newer.finish(id: c.id, outcome: .stale(try #require(GapSnapshot(gapMinutes: 0, revision: 8)), "m"), current: scope) == .appliedStale)
+    }
+
+    @Test func aReadThatRegressesTheKnownRevisionIsRejectedEvenDuringReconciliationAndStaysLocked() throws {
+        var machine = try ready(gap: 15, revision: 7)
+        let dispatch = try #require(machine.begin(30, current: scope))
+        #expect(machine.finish(id: dispatch.id, outcome: .failed, current: scope) == .needsReread)
+        let lower = try #require(machine.beginRead(current: scope))
+        #expect(machine.applyRead(try read(gap: 0, revision: 6), token: lower, current: scope) == .needsReread)
+        #expect(machine.phase == .needsReread && machine.selection == nil && GapSnapshot.choices.allSatisfy { !machine.canChoose($0, current: scope) })
+        let same = try #require(machine.beginRead(current: scope))
+        #expect(machine.applyRead(try read(gap: 15, revision: 7), token: same, current: scope) == .applied && machine.selection == 15)
+        var steady = try ready(gap: 15, revision: 9)
+        let refresh = try #require(steady.beginRead(current: scope))
+        #expect(steady.applyRead(try read(gap: 0, revision: 8), token: refresh, current: scope) == .needsReread && steady.phase == .needsReread && steady.selection == nil)
+        let forward = try #require(steady.beginRead(current: scope))
+        #expect(steady.applyRead(try read(gap: 30, revision: 12), token: forward, current: scope) == .applied && steady.selection == 30)
+        steady.open(scope: scope)
+        let fresh = try #require(steady.beginRead(current: scope))
+        #expect(steady.applyRead(try read(gap: 0, revision: 1), token: fresh, current: scope) == .applied, "a new opening starts with no floor")
+    }
+
+    @Test func theWindowIsPartOfTheOpeningScopeSoAnotherDayNeverSharesStateWithThisOne() throws {
+        let today = "usr_alex:1#2026-12-04"
+        let tomorrow = "usr_alex:1#2026-12-05"
+        var machine = try ready(gap: 15, revision: 7, scope: today)
+        let dispatch = try #require(machine.begin(30, current: today))
+        #expect(dispatch.scope == today && !machine.mayDispatch(dispatch, current: tomorrow))
+        #expect(machine.finish(id: dispatch.id, outcome: .success(try result(gap: 30, revision: 8)), current: tomorrow) == .dropped && machine.phase == .closed)
+    }
+
     @Test func rereadIsOnlyAllowedWhenReadyOrLocked() throws {
         var machine = AvailabilityGapMachine()
         machine.open(scope: scope)
@@ -246,7 +361,7 @@ struct AvailabilityGapTests {
 
     @Test(.enabled(if: !AvailabilityGapTests.source("CalendarGapScreen.swift").isEmpty)) func theScreenReadsOnlyAvailabilityDaysForTheProviderLocalDayWritesOnlySetGapAndKeepsEveryGuard() {
         let screen = Self.source("CalendarGapScreen.swift")
-        #expect(screen.contains("if session.account?.isProvider == true, let scope = checkoutScope(session), let date = navigator.coachNav?.today {\n                CalendarGapContent(scope: scope, date: date).id(scope)"))
+        #expect(screen.contains("if session.account?.isProvider == true, let scope = checkoutScope(session), let date = navigator.coachNav?.today {\n                CalendarGapContent(scope: scope, date: date).id(\"\\(scope)#\\(date)\")"))
         #expect(!screen.contains("phoneToday") && !screen.contains("Date()") && !screen.contains("TimeZone"))
         #expect(screen.components(separatedBy: "session.api.run(").count - 1 == 2)
         #expect(screen.contains("try await session.api.run(.availabilityDays, AvailabilityInput(from: date, to: date, role: nil))"))
@@ -256,8 +371,14 @@ struct AvailabilityGapTests {
         #expect(screen.contains("if effect == .saved { toasts.success(\"Saved\") }") && screen.components(separatedBy: "toasts.success(").count - 1 == 1)
         #expect(screen.contains("ForEach(GapSnapshot.choices, id: \\.self) { choice in") && screen.contains("Text(\"\\(choice) min\")") && screen.contains(".frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)"))
         #expect(screen.contains(".accessibilityAddTraits(machine.selection == choice ? .isSelected : [])") && screen.contains(".disabled(machine.phase != .ready || machine.busy)"))
-        #expect(screen.contains(".onChange(of: live()) { _, now in if now != scope { machine.open(scope: nil) } }") && screen.contains(".onDisappear { machine.open(scope: nil) }"))
-        #expect(screen.contains("guard machine.scope != scope, live() == scope else { return }"))
+        #expect(screen.contains(".onChange(of: live()) { _, now in if now != window { machine.open(scope: nil) } }") && screen.contains(".onDisappear { machine.open(scope: nil) }"))
+        #expect(screen.contains("guard machine.scope != window, live() == window else { return }"))
+        #expect(screen.contains("private var window: String { \"\\(scope)#\\(date)\" }\n\n    private func live() -> String? { session.account?.isProvider == true ? checkoutScope(session).map { \"\\($0)#\\(date)\" } : nil }"))
+        let write = screen.components(separatedBy: "    private func write(_ dispatch: AvailabilityGapMachine.Dispatch) async {")[1].components(separatedBy: "\n    }\n")[0]
+        let gate = write.range(of: "guard machine.mayDispatch(dispatch, current: live()) else {\n            machine.abandon(dispatch)\n            return\n        }")
+        let call = write.range(of: "try await session.api.run(.availabilitySetGap")
+        #expect(gate != nil && call != nil && gate!.lowerBound < call!.lowerBound, "the gate runs immediately before the API call")
+        #expect(write.contains("machine.finish(id: dispatch.id, outcome: AvailabilityGapMachine.classify(result), current: live())"))
         #expect(!screen.contains("Task.sleep") && !screen.contains("retry"))
         #expect(!screen.contains("selection = ") && !screen.contains("optimistic"))
     }

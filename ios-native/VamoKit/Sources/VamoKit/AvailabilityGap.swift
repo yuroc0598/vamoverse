@@ -93,7 +93,9 @@ public struct AvailabilityGapMachine: Sendable, Equatable {
     public private(set) var scope: String?
     public private(set) var rereadToken = 0
     private var counter = 0
-    private var reads = LatestReadGate()
+    private var readCounter = 0
+    private var activeRead: Int?
+    private var floorRevision: Int64?
 
     public init() {}
 
@@ -119,14 +121,18 @@ public struct AvailabilityGapMachine: Sendable, Equatable {
         self.scope = scope
         confirmed = nil
         message = nil
-        reads = LatestReadGate()
+        activeRead = nil
+        floorRevision = nil
         phase = scope == nil ? .closed : .loading
     }
 
     public mutating func beginRead(current: String?) -> Int? {
         guard accepts(current) else { return nil }
         switch phase {
-        case .loading, .needsReread, .ready: return reads.begin()
+        case .loading, .needsReread, .ready:
+            readCounter += 1
+            activeRead = readCounter
+            return readCounter
         case .writing, .closed: return nil
         }
     }
@@ -142,14 +148,16 @@ public struct AvailabilityGapMachine: Sendable, Equatable {
     @discardableResult
     public mutating func applyRead(_ read: AvailabilityRead, token: Int, current: String?) -> Effect {
         guard accepts(current) else { return .dropped }
-        guard reads.isNewest(token) else { return .ignored }
+        guard activeRead == token else { return .ignored }
         switch phase {
         case .loading, .needsReread, .ready: break
         case .writing, .closed: return .ignored
         }
+        activeRead = nil
         message = nil
-        if let snapshot = GapSnapshot(read) {
+        if let snapshot = GapSnapshot(read), snapshot.revision >= (floorRevision ?? 0) {
             confirmed = snapshot
+            floorRevision = snapshot.revision
             phase = .ready
             return .applied
         }
@@ -161,10 +169,11 @@ public struct AvailabilityGapMachine: Sendable, Equatable {
     @discardableResult
     public mutating func readFailed(token: Int, current: String?) -> Effect {
         guard accepts(current) else { return .dropped }
-        guard reads.isNewest(token) else { return .ignored }
+        guard activeRead == token else { return .ignored }
         switch phase {
         case .loading, .needsReread, .ready:
             if case .ready = phase { return .ignored }
+            activeRead = nil
             confirmed = nil
             phase = .needsReread
             return .needsReread
@@ -180,31 +189,49 @@ public struct AvailabilityGapMachine: Sendable, Equatable {
     public mutating func begin(_ choice: Int, current: String?) -> Dispatch? {
         guard canChoose(choice, current: current), let confirmed, let scope else { return nil }
         counter += 1
+        activeRead = nil
+        floorRevision = max(floorRevision ?? 0, confirmed.revision)
         phase = .writing(id: counter, wanted: choice, revision: confirmed.revision)
         message = nil
         return Dispatch(id: counter, gapMinutes: choice, revision: confirmed.revision, scope: scope)
     }
 
+    public func mayDispatch(_ dispatch: Dispatch, current: String?) -> Bool {
+        guard case .writing(let id, let wanted, let revision) = phase, id == dispatch.id, wanted == dispatch.gapMinutes, revision == dispatch.revision else { return false }
+        return accepts(current) && dispatch.scope == current
+    }
+
+    public mutating func abandon(_ dispatch: Dispatch) {
+        guard case .writing(let id, _, _) = phase, id == dispatch.id else { return }
+        confirmed = nil
+        message = nil
+        activeRead = nil
+        phase = .closed
+    }
+
     @discardableResult
     public mutating func finish(id: Int, outcome: Outcome, current: String?) -> Effect {
-        guard case .writing(let running, let wanted, _) = phase, running == id else { return .ignored }
+        guard case .writing(let running, let wanted, let sent) = phase, running == id else { return .ignored }
         guard accepts(current) else {
             confirmed = nil
             message = nil
+            activeRead = nil
             phase = .closed
             return .dropped
         }
         switch outcome {
         case .success(let result):
-            if let snapshot = GapSnapshot(result.read) {
-                confirmed = snapshot
-                message = nil
-                phase = .ready
-                return !result.unchanged && snapshot.gapMinutes == wanted ? .saved : .applied
-            }
-            return ambiguous()
-        case .stale(let snapshot, let text):
+            guard let snapshot = GapSnapshot(result.read) else { return ambiguous() }
+            guard result.unchanged ? snapshot.revision >= sent : snapshot.revision > sent else { return ambiguous() }
             confirmed = snapshot
+            floorRevision = snapshot.revision
+            message = nil
+            phase = .ready
+            return !result.unchanged && snapshot.gapMinutes == wanted ? .saved : .applied
+        case .stale(let snapshot, let text):
+            guard snapshot.revision > sent else { return ambiguous() }
+            confirmed = snapshot
+            floorRevision = snapshot.revision
             message = text
             phase = .ready
             return .appliedStale
@@ -216,6 +243,7 @@ public struct AvailabilityGapMachine: Sendable, Equatable {
     private mutating func ambiguous() -> Effect {
         confirmed = nil
         message = nil
+        activeRead = nil
         phase = .needsReread
         rereadToken += 1
         return .needsReread
