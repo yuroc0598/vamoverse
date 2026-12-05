@@ -151,6 +151,11 @@ struct MeLayoutTests {
             serverSettings(),
         ])
         #expect(coach.rootBlocks.map(\.key) == coach.blocks.map(\.key))
+
+    @Test func theServersPublicPageRowIsTheOwnersPageRouteNotAProviderSlug() {
+        #expect(AppLink.parse("/me/public") == .myPublicPage)
+        #expect(AppLink.myPublicPage.path == "/me/public")
+        if case .provider = AppLink.parse("/me/public") { Issue.record("/me/public must not resolve to a provider slug") }
     }
 
     @Test func signOutAndDeleteAreLiftedOutOfAnyGroupAndUsedOnce() throws {
