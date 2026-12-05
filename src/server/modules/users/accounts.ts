@@ -5,7 +5,7 @@ import { UNSETTLED_NOTE, UNSETTLED_SQL } from '../bookings/status'
 import { forgetPlayersInBookings } from './players'
 import { CLEAR_CLAIM } from '../payments/direct'
 import { formatPhone } from '@/lib/phone'
-import { ME_TABS_COPY } from '@/lib/format'
+import { ERROR_REASONS, ME_TABS_COPY } from '@/lib/format'
 import { revokeUserSessions } from '../../auth/sessions'
 
 export interface Identity {
@@ -136,6 +136,14 @@ export async function setEmail(db: Db, userId: string, email: string | null): Pr
   }
 }
 
+export async function setShowNameInNewGroups(db: Db, actor: Actor, show: boolean): Promise<void> {
+  const row = await maybeOne<{ adult: boolean }>(db,
+    `SELECT (adult_confirmed_at IS NOT NULL AND onboarded_at IS NOT NULL AND deleted_at IS NULL) AS adult FROM users WHERE id = $1 FOR UPDATE`, [actor.userId])
+  if (!row) throw fail.notFound('Account')
+  if (show && !row.adult) throw fail.forbidden(ERROR_REASONS.setup_required, { reason: 'setup_required' })
+  await db.query(`UPDATE users SET show_name_in_new_groups = $2, updated_at = now() WHERE id = $1 AND show_name_in_new_groups IS DISTINCT FROM $2`, [actor.userId, show])
+}
+
 type FindVisibility = 'everyone' | 'connections' | 'none'
 
 export interface AccountDetails {
@@ -152,6 +160,7 @@ export interface AccountDetails {
   notifyPush: boolean
   username: string
   findVisibility: FindVisibility
+  showNameInNewGroups: boolean
   city: string | null
   photoUrl: string | null
 }
@@ -160,7 +169,7 @@ export async function getAccount(db: Db, userId: string): Promise<AccountDetails
   const row = await maybeOne<AccountDetails>(db,
     `SELECT CASE WHEN onboarded_at IS NULL AND display_name = '${NO_NAME}' THEN '' ELSE display_name END AS "displayName", email, phone, (phone IS NOT NULL AND phone_verified_at IS NOT NULL) AS "phoneVerified",
        phone_verified_at AS "phoneVerifiedAt", notify_email AS "notifyEmail", notify_sms AS "notifySms",
-       notify_push AS "notifyPush", timezone, username, find_visibility AS "findVisibility", city, avatar_url AS "photoUrl"
+       notify_push AS "notifyPush", timezone, username, find_visibility AS "findVisibility", show_name_in_new_groups AS "showNameInNewGroups", city, avatar_url AS "photoUrl"
      FROM users WHERE id = $1`, [userId])
   if (!row) throw fail.notFound('Account')
   const hasEmail = Boolean(row.email)
