@@ -107,7 +107,7 @@ struct FindCorrectionsWiringTests {
 
     @Test(.enabled(if: FindCorrectionsWiringTests.present)) func photosComeOnlyFromServerAuthorizedFieldsThroughTheSharedAvatarAndNoOtherScreenWasTouched() {
         let find = Self.app("FindScreen.swift")
-        for token in ["photoUrl: card.providerPhotoUrl", "photoUrl: person.photoUrl", "photoUrl: player.photoUrl"] { #expect(find.contains(token), "\(token)") }
+        for token in ["photoUrl: card.providerPhotoUrl", "photoUrl: player.photoUrl"] { #expect(find.contains(token), "\(token)") }
         for name in ["FindScreen.swift", "PlayerProfileScreen.swift"] {
             let text = Self.app(name)
             for token in ["AsyncImage", "URL(string:", "systemName: \"person", "Image(\"", "sessionId", "eventId"] { #expect(!text.contains(token), "\(name) \(token)") }

@@ -278,6 +278,8 @@ public struct FindSearchResult: Decodable, Sendable, Equatable {
     public let sessions: [FindSessionCard]
 
     public var isEmpty: Bool { people.isEmpty && sessions.isEmpty }
+
+    public var hasNoSessions: Bool { sessions.isEmpty }
 }
 
 extension Command where Input == FindSearchInput, Output == FindSearchResult {
