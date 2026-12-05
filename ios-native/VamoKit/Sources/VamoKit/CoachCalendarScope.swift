@@ -65,7 +65,8 @@ public struct CoachScopeProjection: Sendable, Equatable {
     }
 
     public static func isConfirmedTeaching(kind: GridEntryKind, item: CalendarItem?) -> Bool {
-        kind == .booked && item?.side == "teach" && item?.state == "confirmed"
+        guard kind == .booked || kind == .occupied, let item, !item.cancelled else { return false }
+        return item.side == "teach" && item.state == "confirmed"
     }
 }
 

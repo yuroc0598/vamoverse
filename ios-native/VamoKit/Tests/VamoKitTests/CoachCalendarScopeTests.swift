@@ -234,7 +234,11 @@ struct CoachCalendarScopeTests {
         }
         #expect(!CoachScopeProjection.isConfirmedTeaching(kind: .booked, item: Self.item("s", side: "teach")))
         for side in ["play", "family", "other", ""] { #expect(!CoachScopeProjection.isConfirmedTeaching(kind: .booked, item: Self.item("s", side: side, state: "confirmed")), "\(side)") }
-        for kind in [GridEntryKind.occupied, .available, .busy] { #expect(!CoachScopeProjection.isConfirmedTeaching(kind: kind, item: Self.teach), "\(kind)") }
+        for kind in [GridEntryKind.available, .busy] { #expect(!CoachScopeProjection.isConfirmedTeaching(kind: kind, item: Self.teach), "\(kind)") }
+        #expect(CoachScopeProjection.isConfirmedTeaching(kind: .occupied, item: Self.teach), "the availability read's occupied span carries the matched session on the real grid")
+        #expect(!CoachScopeProjection.isConfirmedTeaching(kind: .occupied, item: nil), "an unmatched occupied span is a neutral Busy")
+        for state in ["pending", "unbooked", "cancelled", "unknown", ""] { #expect(!CoachScopeProjection.isConfirmedTeaching(kind: .occupied, item: Self.item("s", side: "teach", state: state)), "\(state)") }
+        for side in ["play", "family", "other", ""] { #expect(!CoachScopeProjection.isConfirmedTeaching(kind: .occupied, item: Self.item("s", side: side, state: "confirmed")), "\(side)") }
         #expect(!CoachScopeProjection.isConfirmedTeaching(kind: .booked, item: nil))
         #expect(CoachCalendarChrome.teachFill == 0xDCEFE3 && CoachCalendarChrome.teachInk == 0x14532D)
     }
