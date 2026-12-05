@@ -64,7 +64,7 @@ struct DirectSettingsLookTests {
         #expect(row.contains(".frame(minHeight: minHeight)") && row.contains("@ScaledMetric(relativeTo: .body) private var minHeight = DirectSettingsSpec.rowMinHeight"))
         #expect(row.contains(".listRowInsets(EdgeInsets(top: 0, leading: DirectSettingsSpec.rowInset, bottom: 0, trailing: DirectSettingsSpec.rowInset))") && row.contains(".listRowBackground(CalendarPalette.surface)"))
         #expect(row.contains(".listRowSeparator(position?.isFirst == true ? .hidden : .automatic, edges: .top)") && row.contains(".listRowSeparator(position?.isLast == true ? .hidden : .automatic, edges: .bottom)"))
-        #expect(row.contains(".alignmentGuide(.listRowSeparatorLeading) { _ in DirectSettingsSpec.separatorLeading }"))
+        #expect(row.contains(".alignmentGuide(.listRowSeparatorLeading) { _ in CGFloat(DirectSettingsSpec.separatorLeading) }"))
         #expect(row.contains("Image(systemName: icon)\n                        .foregroundStyle(CalendarPalette.accent)\n                        .frame(width: DirectSettingsSpec.iconColumn)\n                        .accessibilityHidden(true)"))
         let style = Self.section(of: look, from: "struct DirectSettingsLabelStyle: LabelStyle {", to: "struct DirectSettingsLabel: ViewModifier {")
         #expect(style.contains("configuration.icon\n                .foregroundStyle(CalendarPalette.accent)\n                .frame(width: DirectSettingsSpec.iconColumn)\n                .accessibilityHidden(true)\n            configuration.title"))

@@ -320,7 +320,7 @@ struct DirectSettingsRowLook: ViewModifier {
             .listRowBackground(CalendarPalette.surface)
             .listRowSeparator(position?.isFirst == true ? .hidden : .automatic, edges: .top)
             .listRowSeparator(position?.isLast == true ? .hidden : .automatic, edges: .bottom)
-            .alignmentGuide(.listRowSeparatorLeading) { _ in DirectSettingsSpec.separatorLeading }
+            .alignmentGuide(.listRowSeparatorLeading) { _ in CGFloat(DirectSettingsSpec.separatorLeading) }
         } else {
             content
         }
