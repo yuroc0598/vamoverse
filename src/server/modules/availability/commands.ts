@@ -1,6 +1,6 @@
 import { command } from '../../commands/define'
 import { availabilityDaysInput, readAvailabilitySnapshot } from './derive'
-import { addAvailability, availabilityAddInput, availabilityBlockInput, blockAvailability, availabilityEditInput, availabilityRemoveInput, editAvailability, removeAvailability } from './write'
+import { addAvailability, availabilityAddInput, availabilityBlockInput, availabilityEditInput, availabilityGapInput, availabilityRemoveInput, blockAvailability, editAvailability, removeAvailability, setAvailabilityGap } from './write'
 
 export const availabilityCommands = {
   'availability.days': command({
@@ -33,6 +33,14 @@ export const availabilityCommands = {
     mutates: true,
     input: availabilityEditInput,
     run: ({ actor, db }, input) => editAvailability(db, actor.providerId, input),
+  }),
+
+  'availability.setGap': command({
+    summary: 'Change only the time you keep between lessons (0, 15 or 30 minutes). Send the revision from availability.days; if your calendar changed since, nothing is saved and you get a conflict (stale_revision) carrying the current read. Choosing the value you already have changes nothing and keeps the revision. Weekly hours, availability, time off and everything else stay as they are. Returns the same read as availability.days (including gapMinutes and the new revision) for the days in range, or today when range is left out; role and range only shape that read.',
+    access: 'provider',
+    mutates: true,
+    input: availabilityGapInput,
+    run: ({ actor, db }, input) => setAvailabilityGap(db, actor.providerId, input),
   }),
 
   'availability.remove': command({

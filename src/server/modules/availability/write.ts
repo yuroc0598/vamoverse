@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { addDays, formatDateTime, formatTime, weekdayOf, zonedParts, zonedToUtc } from '@/lib/time'
+import { addDays, formatDateTime, formatTime, todayIn, weekdayOf, zonedParts, zonedToUtc } from '@/lib/time'
 import { HOURS_COPY } from '@/lib/format'
 import { maybeOne, tx, type Db } from '../../db'
 import { fail, type Reason } from '../../errors'
@@ -7,6 +7,7 @@ import { newId } from '../../ids'
 import { isoDate, optionalText } from '../../schemas'
 import { blocksBetween } from '../providers/hours'
 import { listCourts } from '../providers/courts'
+import { providerTimeZone } from '../providers/profile'
 import { personalSpans, readAvailability, readAvailabilitySnapshot, resolveRole, ROLES, type AvailabilityDay, type Occurrence, type Role } from './derive'
 import { boundary, planReplace, type CourtChoice, type CourtIntent, type Endpoint, type PlanRefusal, type PlanRule, type RawPlan } from './plan'
 import { dayBounds, wallToInstant } from './wall'
@@ -26,6 +27,13 @@ const common = { revision: z.number().int().min(0), role: z.enum(ROLES).optional
 
 export const availabilityAddInput = z.object({ date: isoDate, startsAt: instant, endsAt: instant, recurrence: z.enum(['once', 'weekly']), court, ...common })
 export const availabilityEditInput = z.object({ occurrenceRef: z.string().min(3).max(200), scope: z.enum(['once', 'every_week']), visible: span, next: span, court, ...common })
+export const availabilityGapInput = z.object({
+  gapMinutes: z.union([z.literal(0), z.literal(15), z.literal(30)]),
+  revision: z.number().int().min(0),
+  role: z.enum(ROLES).optional(),
+  range,
+}).strict()
+
 export const availabilityRemoveInput = z.object({ occurrenceRef: z.string().min(3).max(200), scope: z.enum(['once', 'every_week']), visible: span, ...common })
 
 type Field = 'start' | 'end' | 'court' | 'recurrence' | 'until' | 'none'
@@ -272,6 +280,41 @@ export async function addAvailability(db: Db, providerId: string, input: z.outpu
     await ctx.t.query(`UPDATE providers SET availability_revision = availability_revision + 1 WHERE id = $1`, [providerId])
     return { unchanged: false }
   })
+}
+
+function gapWindow(input: { range?: { from: string; to: string } }, zone: string, now: Date): { from: string; to: string } {
+  if (!input.range) {
+    const today = todayIn(zone, now)
+    return { from: today, to: today }
+  }
+  const r = input.range
+  const span = Math.round((Date.parse(`${r.to}T00:00:00Z`) - Date.parse(`${r.from}T00:00:00Z`)) / 86_400_000) + 1
+  if (span < 1 || span > MAX_DAYS) throw fail.badRequest(`Choose 1 to ${MAX_DAYS} days to show.`, { reason: 'range_invalid', field: 'none' })
+  return r
+}
+
+export async function setAvailabilityGap(db: Db, providerId: string, input: z.output<typeof availabilityGapInput>, clock: () => Date = () => new Date(), runTx: RunTx = tx) {
+  const window = gapWindow(input, await providerTimeZone(db, providerId), clock())
+  let unchanged = false
+  try {
+    unchanged = await runTx(async (t) => {
+      const ctx: Ctx = { t, providerId, role: input.role, now: new Date(Number.NaN), clock }
+      await lock(ctx, input.revision)
+      const current = (await maybeOne<{ gap: number }>(t, `SELECT gap_minutes AS gap FROM providers WHERE id = $1`, [providerId]))!.gap
+      if (current === input.gapMinutes) return true
+      await t.query(`UPDATE providers SET gap_minutes = $2, availability_revision = availability_revision + 1 WHERE id = $1`, [providerId, input.gapMinutes])
+      return false
+    })
+  } catch (e) {
+    if (e instanceof Refused) {
+      const read = await readAvailabilitySnapshot(providerId, { from: window.from, to: window.to, role: input.role }, clock(), runTx)
+      const details: Reason = { reason: e.refusal.reason, field: e.refusal.field, ...e.refusal.extra, ...read }
+      throw e.refusal.code === 'conflict' ? fail.conflict(e.refusal.message, details) : fail.badRequest(e.refusal.message, details)
+    }
+    throw e
+  }
+  const read = await readAvailabilitySnapshot(providerId, { from: window.from, to: window.to, role: input.role }, clock(), runTx)
+  return { unchanged, ...read }
 }
 
 async function change(db: Db, providerId: string, kind: 'edit' | 'remove', input: z.output<typeof availabilityEditInput> | z.output<typeof availabilityRemoveInput>, clock: () => Date, runTx: RunTx) {
