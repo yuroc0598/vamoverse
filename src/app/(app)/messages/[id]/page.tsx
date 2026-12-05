@@ -15,6 +15,7 @@ import { ThreadSurface } from '@/components/chat/thread-surface'
 import { viewerTimeZone } from '@/lib/viewer-time-zone'
 import type { PinPage } from '@/lib/group-pins'
 import { projectedSpans } from '@/lib/mentions'
+import { DIRECT_FRAME, GROUP_FRAME } from '@/lib/thread-frame'
 import { chatBoundaryOf } from '@/server/auth/chat-boundary'
 import { resolveAuth } from '@/server/auth/session'
 import { Conversation } from './conversation'
@@ -72,7 +73,7 @@ export default async function ThreadPage({ params, searchParams }: { params: Pro
     </>
   )
   return (
-    <div className="mx-auto flex h-[calc(100dvh-13rem-env(safe-area-inset-bottom))] max-w-2xl flex-col md:h-[calc(100dvh-8rem)]">
+    <div className={group ? GROUP_FRAME : DIRECT_FRAME}>
       <PinsProvider key={`${thread.id}:${chatBoundary ?? ''}`} initial={pinPage} canPin={Boolean(details?.can.pin)}>
       <ThreadSurface key={`${thread.id}:${chatBoundary ?? ''}`} chatBoundary={chatBoundary} header={header}>
         <Conversation threadId={thread.id} chatBoundary={chatBoundary} group={group} zone={zone} jump={jumped ? { anchorId: jumped.anchorId } : null} initialDraft={draft?.slice(0, 2000) ?? ''}

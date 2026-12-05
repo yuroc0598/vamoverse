@@ -243,7 +243,8 @@ describe('frozen r4 geometry and the bottom bar', () => {
   })
 
   it('on a phone the page keeps room above the bottom bar so the last row is never covered', () => {
-    expect(shell).toContain('pb-[calc(7rem+env(safe-area-inset-bottom))]')
+    expect(shell).toContain('pb-[var(--shell-pad-bottom)]')
+    expect(readFileSync('src/app/globals.css', 'utf8')).toContain('--shell-pad-bottom: calc(7rem + env(safe-area-inset-bottom));')
     expect(shell).toMatch(/<nav className="fixed inset-x-0 bottom-0 z-20[^"]*md:hidden"/)
     const layout = readFileSync('src/app/(public)/layout.tsx', 'utf8')
     expect(layout).toContain('<AppFrame actor={actor}>')

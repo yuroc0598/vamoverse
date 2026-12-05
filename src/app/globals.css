@@ -74,6 +74,12 @@ html {
   scroll-padding-top: calc(5rem + env(safe-area-inset-top));
 }
 
+:root {
+  --shell-pad-top: calc(1rem + env(safe-area-inset-top));
+  --shell-pad-bottom: calc(7rem + env(safe-area-inset-bottom));
+  --tab-bar-height: calc(3.1875rem + max(0.375rem, env(safe-area-inset-bottom)));
+}
+
 @media (max-width: 767px) {
   html {
     scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom));
