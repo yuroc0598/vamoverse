@@ -32,6 +32,7 @@ export const availabilityGapInput = z.object({
   revision: z.number().int().min(0),
   role: z.enum(ROLES).optional(),
   range,
+  chatBoundary: z.unknown().optional(),
 }).strict()
 
 export const availabilityRemoveInput = z.object({ occurrenceRef: z.string().min(3).max(200), scope: z.enum(['once', 'every_week']), visible: span, ...common })

@@ -6,6 +6,14 @@ export const CALENDAR_KIND_LABELS: Record<CalendarKind, string> = {
 
 export const COACH_CALENDAR_COPY = {
   courts: 'Courts',
+  gap: 'Time between lessons',
+  gapOption: '{n} min',
+  gapSaved: 'Saved.',
+  gapUnconfirmed: 'I couldn’t confirm that change. My current setting is shown.',
+  gapUnavailable: 'I couldn’t load this setting. Try again in a moment.',
+  gapCheck: 'Check again',
+  gapSessionChanged: 'Your session changed. Go back to Calendar and open this again.',
+  gapBack: 'Calendar',
   cancelledBy: '{name} cancelled',
   cancelledLateBy: '{name} cancelled late',
   cancelledLate: 'Cancelled late',

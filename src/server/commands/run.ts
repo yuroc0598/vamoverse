@@ -63,8 +63,9 @@ function authorize(def: CommandDef, actor: Actor | null): void {
 }
 
 function guardChatBoundary(def: CommandDef, input: unknown, context: RunContext): void {
-  if (def.chatBoundary !== 'web-session' || context.authKind !== 'web') return
+  if (!def.chatBoundary || context.authKind !== 'web') return
   const given = input && typeof input === 'object' ? (input as { chatBoundary?: unknown }).chatBoundary : undefined
+  if (def.chatBoundary === 'web-session-if-sent' && given === undefined) return
   if (!context.authSessionKey || !chatBoundaryMatches(context.authSessionKey, given)) {
     throw fail.unauthorized(ERROR_REASONS.session_expired, { reason: 'session_changed' })
   }
