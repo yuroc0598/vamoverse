@@ -127,7 +127,7 @@ export function qualifyingSql(kind: ThreadKind, childSourcesOnly = false): strin
   return null
 }
 
-async function syncMembers(db: Db, conversationId: string, kind: ThreadKind): Promise<void> {
+export async function syncMembers(db: Db, conversationId: string, kind: ThreadKind): Promise<void> {
   const sql = qualifyingSql(kind)
   if (!sql) return
   const q = `SELECT pr.user_id AS u, '-infinity'::timestamptz AS since FROM conversations c JOIN providers pr ON pr.id = c.provider_id WHERE c.id = $1

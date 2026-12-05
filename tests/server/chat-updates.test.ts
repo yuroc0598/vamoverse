@@ -39,7 +39,7 @@ const directMoved = (w: World, transition: string): PostUpdateInput => ({
   params: { item: 'Leo’s private lesson', coach: 'Alex', from: '5 PM', to: '6 PM', day: 'Thu, Dec 3' }, subject: { type: 'booking', id: 'bkg_1' },
 })
 const groupMoved = (w: World, transition: string): PostUpdateInput => ({
-  kind: 'lesson_moved', eventKey: `lesson_moved:ses_1:${transition}`, actor: 'coach', target: { conversationId: w.group },
+  kind: 'lesson_moved', eventKey: `lesson_moved:ses_1:${transition}`, actor: 'coach', target: { conversationId: w.group }, recipients: 'all',
   params: { coach: 'Alex', title: 'Clinic', day: 'Wed', from: '3:30 PM', to: '4:30 PM' }, subject: { type: 'session', id: 'ses_1' },
 })
 
@@ -148,7 +148,8 @@ describe('the typed writer', () => {
     const insert = (cols: string, vals: unknown[]) => db.query(`INSERT INTO messages (id, conversation_id, body, ${cols}) VALUES ($1, $2, 'x', ${vals.map((_, i) => `$${i + 3}`).join(', ')})`, [base.id(), base.conversation, ...vals])
     const ok = ['update', 'lesson_moved', 'others', 'k:1', 'Lesson moved', 'session', 'ses_1']
     await expect(insert('kind, update_kind, audience, event_key, title, subject_type, subject_id', ok)).resolves.toBeDefined()
-    await expect(insert('kind, update_kind, audience, recipient_user_id, event_key, title, subject_type, subject_id', ['update', 'lesson_moved', 'others', w.maya.userId, 'k:2', 'Lesson moved', 'session', 'ses_1'])).rejects.toThrow()
+    await expect(insert('kind, update_kind, audience, recipient_user_id, event_key, title, subject_type, subject_id', ['update', 'lesson_moved', 'others', w.maya.userId, 'k:2', 'Lesson moved', 'session', 'ses_1'])).resolves.toBeDefined()
+    await expect(insert('kind, update_kind, audience, recipient_user_id, event_key, title, subject_type, subject_id', ['update', 'lesson_moved', 'coach', w.coach.userId, 'k:2b', 'Lesson moved', 'session', 'ses_1'])).rejects.toThrow()
     await expect(insert('kind, update_kind, audience, event_key, title, subject_type, subject_id', ['update', 'booking_moved', 'others', 'k:3', 'Lesson moved', 'booking', 'bkg_1'])).rejects.toThrow()
     await expect(insert('kind, update_kind, audience, event_key, title, subject_type', ['update', 'lesson_moved', 'others', 'k:4', 'Lesson moved', 'session'])).rejects.toThrow()
     await expect(insert('kind, sender_user_id, update_kind', ['text', w.maya.userId, 'lesson_moved'])).rejects.toThrow()
@@ -302,7 +303,7 @@ describe('welcome line and pair threads are untouched', () => {
     expect(await as(dana)('messages.start', { userId: maya.userId })).toMatchObject({ threadId })
     expect(await welcome()).toHaveLength(1)
     const coach = await makeProvider('Alex Rivera')
-    await expect(postUpdate(db, { kind: 'lesson_moved', eventKey: 'lesson_moved:ses_1:t1', actor: 'coach', target: { conversationId: threadId },
+    await expect(postUpdate(db, { kind: 'lesson_moved', eventKey: 'lesson_moved:ses_1:t1', actor: 'coach', target: { conversationId: threadId }, recipients: 'all',
       params: { coach: 'Alex', title: 'Clinic', day: 'Wed', from: '3 PM', to: '4 PM' }, subject: { type: 'session', id: 'ses_1' } })).rejects.toThrow(/pair/)
     expect(await db.query(`SELECT 1 FROM messages WHERE conversation_id = $1 AND kind = 'update'`, [threadId])).toEqual([])
     expect(coach.providerId).toBeTruthy()

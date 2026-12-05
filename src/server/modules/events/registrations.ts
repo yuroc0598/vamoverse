@@ -2,6 +2,7 @@ import { EVENT_KIND_LABELS, optionSeatsText } from '@/lib/events-format'
 import { forEachIsolated } from '../../isolate'
 import { ADMIT_COPY, moveFullText, movedPayText } from '@/lib/format'
 import { admitNoticeTitle } from '../bookings/engine'
+import { postGroupCampDayCancelled } from '../messaging/group-events'
 import { outsideMethods, checkOutsideMethod } from '../payments/paid-fix'
 import { CANCEL_SIGNUP_COPY, CLAIMS_COPY, formatMoney, HOLD_COPY, ORDER_COPY, PAY_METHOD_LABELS, refundResultText } from '@/lib/format'
 import { createOrder, feeShares, findOrder, playersText, reshareOrder } from '../payments/orders'
@@ -588,6 +589,7 @@ export async function cancelEventDay(t: Db, event: EventRow, dayId: string, reas
     await notifyBooker(t, reg, 'event.day_cancelled', `${event.title}: ${dayLabel} is cancelled`, `${reg.playerName} · ${when}.${money}`, `event.day_cancelled:${dayId}:${reg.id}`)
   }
   await notifyHosts(t, event, 'event.day_cancelled', `${event.title}: ${dayLabel} is cancelled`, reason ?? 'Cancelled by the organizer.', { link: `/events/${event.id}`, dedupe: `event.day_cancelled:${dayId}`, coHostsOnly: true })
+  await postGroupCampDayCancelled(t, event, { id: dayId, startsAt: day.startsAt }, regs.map((r) => r.bookedByUserId))
   return { notified: regs.length, refundedCents, owedReducedCents, directRefunds, refundsLine: refundsLine(refundedCents, directRefunds), effects }
 }
 

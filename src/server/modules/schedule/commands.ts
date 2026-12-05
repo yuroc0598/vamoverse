@@ -15,6 +15,7 @@ import { namesOf } from './series-notice'
 const fill = (text: string, values: Record<string, string | number>) => Object.entries(values).reduce((s, [k, v]) => s.replaceAll(`{${k}}`, String(v)), text)
 import { fail } from '../../errors'
 import { lockSession, notifySessionMoved, promoteWaitlist, refreshOfferDeadlines } from '../bookings/engine'
+import { postGroupLessonMoved } from '../messaging/group-events'
 import { getPlayer } from '../users/players'
 import { requirePublicProvider } from '../providers/profile'
 import { eventCards, myEventStates } from '../events/lists'
@@ -48,6 +49,7 @@ async function applySessionUpdate(t: Db, providerId: string, input: z.output<typ
   if (result.moved) await checkOverlaps(t, providerId, [result.session.id], input)
   if (result.moved) await refreshOfferDeadlines(t, result.session)
   const notified = result.moved ? await notifySessionMoved(t, result.session, before.startsAt) : 0
+  if (result.moved) await postGroupLessonMoved(t, result.session, before.startsAt)
   if (input.capacity !== undefined) await promoteWaitlist(t, await lockSession(t, input.sessionId))
   return { ...result, notified }
 }
