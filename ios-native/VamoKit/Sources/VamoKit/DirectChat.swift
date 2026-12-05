@@ -60,8 +60,9 @@ public enum DirectChat {
     public static func muteFeedback(muted: Bool) -> String? { nil }
 
     public static func restriction(_ thread: Conversation.Thread) -> String? {
-        guard isOneToOne(thread), let text = thread.cantSend else { return nil }
-        return text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : text
+        guard let text = thread.cantSend, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        if isOneToOne(thread) { return text }
+        return GroupChat.postingNotice(thread)
     }
 
     public enum Footer: Sendable, Equatable {

@@ -72,6 +72,7 @@ public enum GroupChatCopy {
     public static let whoCanSend = "Who can send messages"
     public static let everyone = "Everyone"
     public static let onlyMe = "Only me"
+    public static let coachPostsHere = "Only the coach can post here."
 
     public static func postingValue(_ mode: String) -> String { mode == "announcement" ? onlyMe : everyone }
     public static let membershipFailed = "Couldn’t load these settings."
@@ -113,6 +114,14 @@ public enum ShowNameChange: Sendable, Equatable {
 
 public enum GroupChat {
     public static func isGroup(_ thread: Conversation.Thread) -> Bool { ChatList.isGroup(thread.kind) }
+
+    public static let privateReplySentence = "Your reply goes to them privately."
+
+    public static func postingNotice(_ thread: Conversation.Thread) -> String? {
+        guard isGroup(thread), let text = thread.cantSend, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        if thread.mode == "announcement", text.contains(privateReplySentence) { return GroupChatCopy.coachPostsHere }
+        return text
+    }
 
     public static func header(_ thread: Conversation.Thread) -> GroupHeader? {
         guard isGroup(thread) else { return nil }
