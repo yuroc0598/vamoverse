@@ -3,7 +3,7 @@ import { ChevronRight } from 'lucide-react'
 import { Avatar } from '@/components/avatar'
 import { AvatarTap } from '@/components/chat/avatar-tap'
 import { BackLink } from '@/components/back-to-me'
-import { OWNER_ANNOUNCE, OWNER_BACK, OWNER_BACK_ICON, OWNER_BACK_LABEL, OWNER_HEAD, OWNER_SUBTITLE, OWNER_TILE, OWNER_TITLE, PLAIN_ANNOUNCE } from '@/lib/details-look'
+import { OWNER_ANNOUNCE, OWNER_BACK, OWNER_ROW, OWNER_BACK_ICON, OWNER_BACK_LABEL, OWNER_HEAD, OWNER_SUBTITLE, OWNER_TILE, OWNER_TITLE, PLAIN_ANNOUNCE } from '@/lib/details-look'
 import { ChevronLeft } from 'lucide-react'
 import { AnnouncementRow } from '@/components/chat/announcement-row'
 import { InviteToButton } from '@/components/chat/invite-to'
@@ -40,7 +40,7 @@ export default async function ThreadInfoPage({ params }: { params: Promise<{ id:
   return (
     <div className="mx-auto max-w-2xl space-y-5">
       {ownerLook ? (
-        <div className="flex items-center gap-1 md:contents">
+        <div className={OWNER_ROW}>
           <Link href={`/messages/${thread.id}`} className={OWNER_BACK}>
             <ChevronLeft className={OWNER_BACK_ICON} aria-hidden /> <span className={OWNER_BACK_LABEL}>{thread.title}</span>
           </Link>
