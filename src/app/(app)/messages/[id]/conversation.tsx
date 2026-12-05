@@ -271,12 +271,14 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
               </span>
             </li>
           ) : (
-            <li key={m.id} data-msg={m.id} className={cn('flex items-end gap-2 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-clay-500', jump && m.id === jump.anchorId && 'outline outline-2 outline-clay-500', m.mine ? 'justify-end' : 'justify-start')} {...(pinnable(pins.canPin, m.kind, group) ? pinHandlers(m.id) : jump && m.id === jump.anchorId ? { tabIndex: -1 } : {})}>
+            <li key={m.id} data-msg={m.id} className={cn('flex gap-2 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-clay-500', jump && m.id === jump.anchorId && 'outline outline-2 outline-clay-500', m.mine ? 'items-start justify-end' : 'items-end justify-start')} {...(pinnable(pins.canPin, m.kind, group) ? pinHandlers(m.id) : jump && m.id === jump.anchorId ? { tabIndex: -1 } : {})}>
               {group && !m.mine && <AvatarTap action={resolveTap({ shownAs: m.senderShownAs, profile: m.senderProfile, mine: m.mine, row: m.kind, name: m.senderName, from: `/messages/${threadId}` })} name={m.senderName} photoUrl={tapPhoto(m.senderShownAs, m.senderPhotoUrl)} size={28} />}
               <span className={cn('flex max-w-[80%] flex-col', m.mine ? 'items-end' : 'items-start')}>
                 {group && !m.mine && <span className="text-xs text-muted-foreground">{m.senderName}</span>}
-                <span className={cn('whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm', m.isAnnouncement ? 'border border-l-4 border-[#e2b579] border-l-[#a65013] bg-[#fff3df] text-[#422006]' : m.mine ? 'bg-clay-500 text-white' : 'border bg-white')}>{m.isAnnouncement && <small className="mb-[5px] flex items-center gap-[5px] border-b border-[#ebcfa7] pb-1 text-[11px] font-[750] text-[#713f12]" data-announcement><span aria-hidden="true">📌</span> {PIN_COPY.announcementLabel}</small>}<MentionText text={m.body} spans={m.mentionSpans} mine={m.mine && !m.isAnnouncement} /></span>
+                <span className={cn('whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm', m.isAnnouncement ? 'border border-l-4 border-[#e2b579] border-l-[#a65013] bg-[#fff3df] text-[#422006]' : m.mine ? 'bg-clay-500 text-white' : 'border bg-white')}>{m.mine && <small className={cn('mb-0.5 block text-xs font-semibold', m.isAnnouncement ? 'text-[#713f12]' : 'text-white/85')} data-log="chat.author">{C.me}</small>}{m.isAnnouncement && <small className="mb-[5px] flex items-center gap-[5px] border-b border-[#ebcfa7] pb-1 text-[11px] font-[750] text-[#713f12]" data-announcement><span aria-hidden="true">📌</span> {PIN_COPY.announcementLabel}</small>}<MentionText text={m.body} spans={m.mentionSpans} mine={m.mine && !m.isAnnouncement} /></span>
+                <time dateTime={m.createdAt} className="mt-0.5 text-xs text-muted-foreground" data-log="chat.time">{messageTime(m.createdAt, zone)}</time>
               </span>
+              {m.mine && <span aria-hidden="true" data-own-portrait><Avatar name={m.senderName} photoUrl={tapPhoto(m.senderShownAs, m.senderPhotoUrl)} size={28} /></span>}
             </li>
           )
   )
@@ -284,7 +286,7 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
   if (denied) return null
   return (
     <>
-      <ol className={cn('flex-1 space-y-3 overflow-y-auto', group ? 'rounded-lg border bg-muted p-4' : 'px-1 py-3')} aria-live="polite">
+      <ol className="flex-1 space-y-3 overflow-y-auto px-1 py-3" aria-live="polite">
         {messages.length === 0 && <li className="text-center text-sm text-muted-foreground">{C.noMessages}</li>}
         {entries.map((entry) => entry.type === 'run' ? (
           <li key={entry.key} className="flex justify-center">

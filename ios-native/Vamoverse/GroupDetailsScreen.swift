@@ -383,7 +383,6 @@ struct PinBarView: View {
                     presented = true
                 } label: {
                     HStack(spacing: 8) {
-                        Text(GroupDetailsCopy.pinIcon).accessibilityHidden(true)
                         RecordAvatar(author: pin.author, size: GroupLookSpec.pinAvatarSize)
                         Text(pin.displayText).font(.subheadline).lineLimit(typeSize.isAccessibilitySize ? 3 : 1).truncationMode(.tail).frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -399,6 +398,8 @@ struct PinBarView: View {
                         .foregroundStyle(scheme == .light ? Color(hex: GroupLookSpec.pinStep) : Color.accentColor)
                         .fixedSize()
                         .frame(minWidth: 44, minHeight: 44)
+                        .accessibilityLabel(GroupDetailsCopy.nextPinLabel)
+                        .accessibilityValue(GroupDetailsCopy.pinPosition(index: shown, count: count))
                         .accessibilityIdentifier("pinbar.next")
                 }
             }

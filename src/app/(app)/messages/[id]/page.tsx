@@ -42,7 +42,7 @@ export default async function ThreadPage({ params, searchParams }: { params: Pro
   const header = (
     <>
       {group ? (
-        <div className="mb-3 flex items-center gap-2">
+        <div className="mb-3 flex items-center gap-2 border-b border-[#E3E3E6] pb-2">
           <Link href="/messages" aria-label={ME_TABS_COPY.chat} data-log="thread.back" className="flex h-11 w-9 shrink-0 items-center justify-center text-clay-600 hover:text-clay-700">
             <ChevronLeft className="h-6 w-6" aria-hidden />
           </Link>
@@ -51,7 +51,7 @@ export default async function ThreadPage({ params, searchParams }: { params: Pro
             {thread.subtitle && <p className="truncate text-xs text-muted-foreground">{thread.subtitle}</p>}
           </div>
           {coachTools && <InviteToButton playerIds={thread.people.map((p) => p.playerId)} targets={targets} />}
-          <ThreadMenu searchHref={`/messages/${thread.id}/search`} detailsHref={`/messages/${thread.id}/info`} settingsHref={`/messages/${thread.id}/settings`} />
+          <ThreadMenu searchHref={`/messages/${thread.id}/search`} detailsHref={`/messages/${thread.id}/info`} settingsHref={`/messages/${thread.id}/settings`} plain />
         </div>
       ) : (
         <div className="mb-3 flex items-center gap-2 border-b border-[#E3E3E6] pb-2">

@@ -233,6 +233,10 @@ public enum GroupDetailsCopy {
 
     public static func nextPin(index: Int, count: Int) -> String { "\(index + 1) of \(count) ›" }
 
+    public static let nextPinLabel = "Next pin"
+
+    public static func pinPosition(index: Int, count: Int) -> String { "\(index + 1) of \(count)" }
+
     public static func announcementLine(when: String, pinned: Bool) -> String { pinned ? "\(when) · \(pinnedMark)" : when }
 }
 
