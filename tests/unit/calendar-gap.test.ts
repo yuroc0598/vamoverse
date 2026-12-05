@@ -108,6 +108,8 @@ describe('the Time between lessons choices', () => {
     expect(radios.map((r) => r.match(/value="(\d+)"/)![1])).toEqual(['0', '15', '30'])
     expect(radios.map((r) => /checked=""/.test(r))).toEqual([false, true, false])
     expect([...html.matchAll(/<span[^>]*>(\d+ min)<\/span>/g)].map((m) => m[1])).toEqual(['0 min', '15 min', '30 min'])
+    expect(html.match(/<label[^>]*class="[^"]*"/g)!.map((l) => /bg-\[#fff1e8\]/.test(l))).toEqual([false, true, false])
+    expect([...html.matchAll(/<span aria-hidden="true"[^>]*class="([^"]*)"/g)].map((m) => m[1].includes('rounded-[5px]'))).toEqual([true, true, true])
     expect(html).toContain('role="radiogroup"')
     expect(html).toContain('aria-label="Time between lessons"')
   })
@@ -127,7 +129,8 @@ describe('the Time between lessons wiring', () => {
 
   it('wires the controller, with controlled radios and no retry, auto-pop or optimistic state in the component', () => {
     expect(choice).toContain('new GapController(initial, today, chatBoundary, send, setView)')
-    expect(choice).toContain('checked={snapshot.gapMinutes === minutes}')
+    expect(choice).toContain('const selected = snapshot.gapMinutes === minutes')
+    expect(choice).toContain('checked={selected}')
     expect(choice).toContain('<fieldset disabled={locked}')
     expect(choice).toContain('controller.close()')
     for (const banned of ['useRouter', 'router.', 'history.back', 'setInterval', 'setTimeout', 'while (', 'for (', 'retry', 'toast']) expect(choice).not.toContain(banned)

@@ -32,16 +32,19 @@ export function GapChoice({ initial, today, chatBoundary }: { initial: GapSnapsh
   const locked = phase !== 'idle'
   return (
     <div className="space-y-3">
-      <fieldset disabled={locked} aria-busy={phase === 'saving' || phase === 'checking'} className="overflow-hidden rounded-2xl border bg-white">
+      <fieldset disabled={locked} aria-busy={phase === 'saving' || phase === 'checking'}>
         <legend className="sr-only">{COACH_CALENDAR_COPY.gap}</legend>
-        <div role="radiogroup" aria-label={COACH_CALENDAR_COPY.gap} className="divide-y">
-          {GAP_OPTIONS.map((minutes) => (
-            <label key={minutes} className={cn('flex min-h-11 cursor-pointer items-center justify-between gap-3 px-4 py-2 text-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-inset has-[:focus-visible]:ring-clay-600', locked && 'cursor-default opacity-70')}>
-              <span className={cn(snapshot.gapMinutes === minutes && 'font-semibold')}>{COACH_CALENDAR_COPY.gapOption.replace('{n}', String(minutes))}</span>
-              <input type="radio" name="gap" value={minutes} checked={snapshot.gapMinutes === minutes} onChange={() => void controller.choose(minutes)} className="peer sr-only" />
-              <Check className="h-5 w-5 text-clay-700 opacity-0 peer-checked:opacity-100" aria-hidden />
-            </label>
-          ))}
+        <div role="radiogroup" aria-label={COACH_CALENDAR_COPY.gap} className="grid gap-0.5">
+          {GAP_OPTIONS.map((minutes) => {
+            const selected = snapshot.gapMinutes === minutes
+            return (
+              <label key={minutes} className={cn('flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl border px-3.5 py-3 text-[15px] has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-[#9a3412]', selected ? 'border-[#c2410c] bg-[#fff1e8]' : 'border-[#e5e7eb] bg-white', locked && 'cursor-default opacity-70')}>
+                <input type="radio" name="gap" value={minutes} checked={selected} onChange={() => void controller.choose(minutes)} className="sr-only" />
+                <span aria-hidden className={cn('flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] border-[1.5px]', selected ? 'border-[#c2410c] bg-[#c2410c] text-white' : 'border-[#9ca3af]')}>{selected && <Check className="h-3.5 w-3.5" strokeWidth={3} />}</span>
+                <span>{COACH_CALENDAR_COPY.gapOption.replace('{n}', String(minutes))}</span>
+              </label>
+            )
+          })}
         </div>
       </fieldset>
       {note && (
