@@ -12,8 +12,16 @@ public enum DirectChat {
         return [.mute(muted: muted)]
     }
 
+    public static func actions(_ thread: Conversation.Thread) -> [DirectAction] {
+        guard isOneToOne(thread) else { return [] }
+        var out: [DirectAction] = []
+        if thread.canBlock == true, let blocked = thread.iBlocked { out.append(blocked ? .unblock : .block) }
+        out.append(.report)
+        return out
+    }
+
     public static func menu(_ thread: Conversation.Thread, muted: Bool?) -> [DirectMenuItem] {
-        settingsRows(thread, muted: muted).isEmpty ? [] : [.settings]
+        settingsRows(thread, muted: muted).isEmpty && actions(thread).isEmpty ? [] : [.settings]
     }
 
     public static func hasMuteRow(_ thread: Conversation.Thread, muted: Bool?) -> Bool {

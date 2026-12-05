@@ -744,7 +744,7 @@ struct ConversationScreen: View {
                     if ChatPeerHeader.shows(conversation.thread, loaded: loadedContext, current: currentContext()) {
                         ToolbarItem(placement: .topBarLeading) { peerAvatar(conversation.thread) }
                     }
-                    if DirectChat.isOneToOne(conversation.thread), DirectChat.hasMuteRow(conversation.thread, muted: muteState.value) {
+                    if DirectChat.isOneToOne(conversation.thread), !DirectChat.menu(conversation.thread, muted: muteState.value).isEmpty {
                         ToolbarItem(placement: .topBarTrailing) { DirectMenuButton(openSearch: { showSearch = true }) { showSettings = true } }
                     }
                 }
@@ -1194,6 +1194,10 @@ private struct DirectSettingsScreen: View {
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @State private var machine = MuteMachine()
+    @State private var actions = DirectActionMachine()
+    @State private var asking: DirectAction?
+
+    private var available: [DirectAction] { DirectChat.actions(thread) }
 
     var body: some View {
         let taskID = machine.activeID
@@ -1202,11 +1206,24 @@ private struct DirectSettingsScreen: View {
                 if case .mute(let muted) = row {
                     Toggle("Mute", isOn: Binding(get: { muted }, set: { tap($0) }))
                         .frame(minHeight: 44)
-                        .disabled(machine.activeID != nil)
+                        .disabled(machine.activeID != nil || actions.busy)
                         .accessibilityIdentifier("direct.settings.mute")
                 }
             }
+            ForEach(available, id: \.self) { action in
+                Button(role: action == .unblock ? nil : .destructive) { startAction(action) } label: {
+                    Label(DirectActionCopy.label(action), systemImage: action == .report ? "flag" : "hand.raised")
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                }
+                .disabled(machine.activeID != nil || actions.busy)
+                .accessibilityIdentifier("direct.settings.\(action.rawValue)")
+            }
         }
+        .alert(asking.flatMap { DirectActionCopy.confirm($0, name: DirectChat.settingsSubtitle(thread) ?? thread.title) } ?? "", isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } })) {
+            Button(asking.map(DirectActionCopy.label) ?? "", role: .destructive) { answer(true) }
+            Button(DirectActionCopy.cancel, role: .cancel) { answer(false) }
+        }
+        .onDisappear { actions.reset(); asking = nil }
         .navigationTitle(GroupChatCopy.settings)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -1221,6 +1238,50 @@ private struct DirectSettingsScreen: View {
             }
         }
         .task(id: taskID) { await run(taskID) }
+        .task(id: actions.activeID) { await runAction(actions.activeID) }
+    }
+
+    private func liveContext() -> GroupContext {
+        GroupContext.live(userId: session.account?.userId, threadId: threadId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration)
+    }
+
+    private func startAction(_ action: DirectAction) {
+        guard machine.activeID == nil else { return }
+        if actions.confirming != nil && asking == nil { actions.reset() }
+        switch actions.tap(action, available: available, context: liveContext()) {
+        case .confirm(let wanted): asking = wanted
+        case .run, .none: break
+        }
+    }
+
+    private func answer(_ accepted: Bool) {
+        asking = nil
+        _ = actions.confirm(accepted, available: available, current: liveContext())
+    }
+
+    private func runAction(_ id: Int?) async {
+        guard let id else { return }
+        guard let dispatch = actions.begin(id: id, available: available, current: liveContext(), cancelled: Task.isCancelled) else { return }
+        let started = dispatch.context
+        do throws(APIError) {
+            switch dispatch.action {
+            case .block: _ = try await session.api.run(.messagesBlock, ThreadActionInput(threadId: threadId))
+            case .unblock: _ = try await session.api.run(.messagesUnblock, ThreadActionInput(threadId: threadId))
+            case .report: _ = try await session.api.run(.messagesReport, ThreadActionInput(threadId: threadId))
+            }
+            guard started.accepts(liveContext(), cancelled: Task.isCancelled) else { actions.cancelled(id: id); return }
+            _ = actions.succeeded(id: id)
+            toasts.success(DirectActionCopy.done(dispatch.action))
+            session.dataChanged()
+            await reconcile(started)
+            actions.refreshed(id: id)
+        } catch {
+            guard started.accepts(liveContext(), cancelled: Task.isCancelled) else { actions.cancelled(id: id); return }
+            actions.failed(id: id)
+            session.handle(error)
+            toasts.error(error)
+            await reconcile(started)
+        }
     }
 
     private func tap(_ wanted: Bool) {

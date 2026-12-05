@@ -20,9 +20,10 @@ struct DirectChatTests {
         }
     }
 
-    @Test func withoutAnAuthoritativeMuteStateThereIsNoMenuAndNoSettings() {
+    @Test func withoutAnAuthoritativeMuteStateThereIsNoMuteRowButMoreStillOffersSettingsForTheReportRow() {
         let t = thread(kind: "direct")
-        #expect(DirectChat.menu(t, muted: nil).isEmpty && DirectChat.settingsRows(t, muted: nil).isEmpty && !DirectChat.hasMuteRow(t, muted: nil))
+        #expect(DirectChat.settingsRows(t, muted: nil).isEmpty && !DirectChat.hasMuteRow(t, muted: nil))
+        #expect(DirectChat.actions(t) == [.report] && DirectChat.menu(t, muted: nil) == [.settings])
     }
 
     @Test func groupAndUnknownKindsNeverGetTheOneToOneMenuAndOneToOneNeverGetsTheGroupMenu() {
@@ -37,7 +38,7 @@ struct DirectChatTests {
         }
     }
 
-    @Test func theOneToOneMenuHasNoSearchDetailsLeaveBlockOrReportAndNoIdentityRow() {
+    @Test func theOneToOneMenuHasNoDetailsLeaveOrIdentityRowAndItsOnlySettingsRowsAreMuteThenTheSafetyActions() {
         let t = thread(kind: "direct", muted: false, coach: true)
         #expect(DirectChat.menu(t, muted: false) == [DirectMenuItem.settings])
         let rows = DirectChat.settingsRows(t, muted: false)
