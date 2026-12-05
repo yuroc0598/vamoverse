@@ -5,6 +5,7 @@ import { buttonVariants } from '@/components/ui/button'
 import { ME_COPY, ME_LISTS_COPY, ME_WHEN_WHERE_COPY } from '@/lib/format'
 import type { ProviderActor } from '@/server/commands/define'
 import { runAs } from '@/server/commands/run'
+import { wrapLine } from '@/lib/detail-lines'
 import { PriceSheetRow } from './price-sheet-row'
 import type { CommandOutput } from '@/server/commands/registry'
 
@@ -13,7 +14,7 @@ type Item = CommandOutput<'offerings.all'>['current'][number]
 const SHEET_KINDS = new Set(['private', 'semi_private', 'hitting'])
 
 function Row({ item, cancelWindowHours }: { item: Item; cancelWindowHours: number }) {
-  const lines = item.type === 'offering' ? [...item.factLines, item.cancelLine, item.statusLabel] : [item.summary, item.cancelLine, item.statusLabel]
+  const lines = item.type === 'offering' ? [...item.factLines.map(wrapLine), wrapLine(item.cancelLine), item.statusLabel] : [item.summary, wrapLine(item.cancelLine), item.statusLabel]
   const title = item.type === 'offering' ? item.displayTitle : item.title
   if (item.type === 'offering' && SHEET_KINDS.has(item.kind)) return <PriceSheetRow offeringId={item.id} title={title} lines={lines} cancelWindowHours={cancelWindowHours} />
   return <ListRow href={item.type === 'event' ? `/events/${item.id}` : `/offerings/${item.id}`} title={title} lines={lines} bold />
@@ -27,7 +28,7 @@ export async function OfferingsListPage({ actor, kind }: { actor: ProviderActor;
     <div className="mx-auto max-w-2xl space-y-5">
       <CompactHeader href="/me" back={ME_LISTS_COPY.back} title={hitting ? ME_COPY.hitting : ME_COPY.lessons} />
       <ListSection title={ME_WHEN_WHERE_COPY.title}>
-        <ListRow href="/calendar" title={ME_WHEN_WHERE_COPY.calendar} lines={[ME_WHEN_WHERE_COPY.calendarHint]} />
+        <ListRow href="/calendar" title={ME_WHEN_WHERE_COPY.calendar} lines={[wrapLine(ME_WHEN_WHERE_COPY.calendarHint)]} />
       </ListSection>
       {current.length
         ? <ListSection title={ME_LISTS_COPY.current}>{current.map((i) => <Row key={`${i.type}:${i.id}`} item={i} cancelWindowHours={settings.cancelWindowHours} />)}</ListSection>
