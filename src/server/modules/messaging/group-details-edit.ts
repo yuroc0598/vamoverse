@@ -55,7 +55,7 @@ export async function updateGroupDetails(actor: Actor, input: GroupDetailsEdit):
       changed = true
     }
     if (input.description !== trimmed(shownDescription(own, facts))) {
-      description = input.description === trimmed(facts.description) ? null : input.description ?? (trimmed(facts.description) === null ? null : '')
+      description = input.description === null ? (facts.description === null ? null : '') : input.description === trimmed(facts.description) ? null : input.description
       changed = true
     }
     if (input.plan !== trimmed(own?.plan)) {

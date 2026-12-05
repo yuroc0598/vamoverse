@@ -249,6 +249,33 @@ describe('messages.updateGroupDetails: stored overrides and derived facts', () =
     expect(await db.query(`SELECT time_text, place_name, place_note, description, plan FROM chat_group_details`)).toEqual([{ time_text: 'Custom time', place_name: null, place_note: null, description: null, plan: '  Serve first  ' }])
   })
 
+  it('an explicit Clear persists across a later published Description change, including over whitespace-only published text, while an already blank field stays a no-op', async () => {
+    const w = await world()
+    const published = (text: string) => db.query(`UPDATE offerings SET description = $2 WHERE id = $1`, [w.series.offering.id, text])
+    const stored = async () => (await db.query<{ description: string | null }>(`SELECT description FROM chat_group_details`))[0]?.description
+    const shown = await current(w)
+    await save(w.coach, w.threadId, { time: shown.time, place: shown.place, description: null, plan: null })
+    expect(await stored()).toBe('')
+    await published('Changed published text')
+    expect((await current(w)).description).toBeNull()
+    await resetDb()
+    const v = await world()
+    await db.query(`UPDATE offerings SET description = '   ' WHERE id = $1`, [v.series.offering.id])
+    const blank = await details(v.maya, v.threadId)
+    expect(blank.description).toBe('   ')
+    const none = async () => (await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM chat_group_details`))[0].n
+    expect(await save(v.coach, v.threadId, { time: blank.time, place: blank.place, description: null, plan: null })).toEqual({ changed: false })
+    expect(await none()).toBe(0)
+    await db.query(`INSERT INTO chat_group_details (conversation_id, description) VALUES ($1, 'Group notes')`, [v.threadId])
+    expect(await save(v.coach, v.threadId, { time: blank.time, place: blank.place, description: null, plan: null })).toEqual({ changed: true })
+    expect((await db.query<{ description: string | null }>(`SELECT description FROM chat_group_details`))[0].description).toBe('')
+    await db.query(`UPDATE offerings SET description = 'Published later' WHERE id = $1`, [v.series.offering.id])
+    expect((await details(v.maya, v.threadId)).description).toBeNull()
+    expect(await save(v.coach, v.threadId, { time: blank.time, place: blank.place, description: 'Published later', plan: null })).toEqual({ changed: true })
+    expect((await db.query<{ description: string | null }>(`SELECT description FROM chat_group_details`))[0].description).toBeNull()
+    expect((await details(v.maya, v.threadId)).description).toBe('Published later')
+  })
+
   it('never syncs members: a Save succeeds and refuses without creating, ending or re-joining any member row', async () => {
     const w = await world()
     await db.query(`DELETE FROM conversation_members WHERE conversation_id = $1`, [w.threadId])
