@@ -92,6 +92,30 @@ struct CoachCalendarScopeTests {
         #expect(CalendarLayerState<CalendarDays>.failed(Self.error, lastKnown: Self.days("[]")).sidesRead == .scopes([]))
     }
 
+    private static let realDays = #"""
+    {"timezone":"America/New_York","today":"2026-12-04","title":"Dec 4 – Dec 10","scopes":[{"key":"all","label":"All"},{"key":"teach","label":"I teach"},{"key":"play","label":"I play"}],
+     "days":[{"date":"2026-12-06","title":"Sun, Dec 6","isToday":false,"canAdd":true,"addStart":null,"emptyText":"Free","blocks":[],"items":[
+       {"id":"session:s1","kind":"group_lesson","kindLabel":"Group lesson","title":"Adult Clinic","startsAt":"2026-12-06T22:00:00.000Z","endsAt":"2026-12-06T23:00:00.000Z","timeText":"5 – 6 PM","place":null,"who":null,"dayText":null,"notPaid":null,"alerts":[],"open":false,"cancelled":false,"statusLabel":null,"link":{"sessionId":"s1","eventId":null,"dayId":null,"bookingId":null,"registrationId":null},"side":"teach","state":"confirmed"},
+       {"id":"booking:b1","kind":"booking","kindLabel":"Booking","title":"Paid hitting · Sam Okafor","startsAt":"2026-12-07T14:00:00.000Z","endsAt":"2026-12-07T15:00:00.000Z","timeText":"9 – 10 AM","place":null,"who":"Alex","dayText":null,"notPaid":null,"alerts":[],"open":false,"cancelled":false,"statusLabel":null,"link":{"sessionId":null,"eventId":null,"dayId":null,"bookingId":"b1","registrationId":null},"side":"play","state":"confirmed"},
+       {"id":"booking:b2","kind":"booking","kindLabel":"Booking","title":"Mia lesson · Dave","startsAt":"2026-12-08T14:00:00.000Z","endsAt":"2026-12-08T15:00:00.000Z","timeText":"9 – 10 AM","place":null,"who":"Mia","dayText":null,"notPaid":null,"alerts":[],"open":false,"cancelled":false,"statusLabel":null,"link":{"sessionId":null,"eventId":null,"dayId":null,"bookingId":"b2","registrationId":null},"side":"family","state":"confirmed"}]}]}
+    """#
+
+    @Test func theRealServerResponseDecodesToTheExpectedChipsProjectionAndGreen() throws {
+        let days = try VamoJSON.decoder().decode(CalendarDays.self, from: Data(Self.realDays.utf8))
+        #expect(days.sidesRead == .scopes([Self.all, Self.teachOption, Self.playOption]))
+        let items = days.days.flatMap(\.items)
+        #expect(items.map(\.side) == ["teach", "play", "family"] && items.map(\.state) == ["confirmed", "confirmed", "confirmed"])
+        let resolved = CoachScopeBuilder.resolve(read: days.sidesRead, viewer: "viewer-1", choice: CalendarChipChoice())
+        #expect(resolved.scope?.chips.map(\.key) == ["all", "teach", "me"] && resolved.scope?.chips.map(\.label) == ["All", "I teach", "I play"])
+        #expect(resolved.projection.editable && !resolved.projection.isFiltering)
+        let teach = CoachScopeProjection(selected: "teach"), me = CoachScopeProjection(selected: "me")
+        #expect(items.filter(teach.keepsItem).map(\.id) == ["session:s1"] && items.filter(me.keepsItem).map(\.id) == ["booking:b1"])
+        #expect(items.map { CoachScopeProjection.isConfirmedTeaching(kind: .booked, item: $0) } == [true, false, false])
+        let single = try VamoJSON.decoder().decode(CalendarDays.self, from: Data(Self.realDays.replacingOccurrences(of: #"[{"key":"all","label":"All"},{"key":"teach","label":"I teach"},{"key":"play","label":"I play"}]"#, with: "[]").utf8))
+        let one = CoachScopeBuilder.resolve(read: single.sidesRead, viewer: "viewer-1", choice: CalendarChipChoice())
+        #expect(single.sidesRead == .scopes([]) && one.scope == nil && one.projection.editable && !one.projection.isFiltering)
+    }
+
     @Test func loadingUnknownAndAFailedReadWithoutAGoodReadNeverExposeEditsUnderAnySelection() {
         for selected in ["all", "teach", "me"] {
             let projection = CoachScopeProjection(selected: selected)
