@@ -420,15 +420,16 @@ async function hostedEvents(db: Db, userId: string): Promise<{ item: EventItem; 
 
 export async function allOfferings(db: Db, providerId: string, userId: string, tab: 'lessons' | 'hitting'): Promise<{ current: LessonItem[]; past: LessonItem[] }> {
   const timeZone = await providerTimeZone(db, providerId)
-  const rows = await db.query<OfferingRow & { past: boolean }>(
-    `SELECT ${OFFERING_CARD_SQL('$3')}, (o.status = 'archived' OR NOT EXISTS (SELECT 1 FROM sessions s WHERE s.offering_id = o.id AND s.status = 'scheduled' AND s.ends_at > now())) AS past
+  const rows = await db.query<OfferingRow & { past: boolean; visibility: 'public' | 'clients' | 'invite' }>(
+    `SELECT ${OFFERING_CARD_SQL('$3')}, o.visibility, (o.status = 'archived' OR NOT EXISTS (SELECT 1 FROM sessions s WHERE s.offering_id = o.id AND s.status = 'scheduled' AND s.ends_at > now())) AS past
      FROM offerings o WHERE o.provider_id = $1 AND o.kind = ANY($2)`, [providerId, TAB_KINDS[tab], todayIn(timeZone)])
   const cards = await offeringCards(db, rows, timeZone, providerId)
   const all = [
-    ...rows.map((r, i) => ({ past: r.past, at: `${r.startDate} ${r.startTime}`, item: { ...cards[i], type: 'offering' as const } })),
-    ...(tab === 'lessons' ? (await hostedEvents(db, userId)).map((e) => ({ ...e, item: { ...e.item, type: 'event' as const } })) : []),
+    ...rows.map((r, i) => ({ past: r.past, at: `${r.startDate} ${r.startTime}`, lead: r.kind === 'private' && r.title.trim() === KIND_LABELS.private && r.visibility !== 'invite' && r.audience !== 'juniors', item: { ...cards[i], type: 'offering' as const } })),
+    ...(tab === 'lessons' ? (await hostedEvents(db, userId)).map((e) => ({ ...e, lead: false, item: { ...e.item, type: 'event' as const } })) : []),
   ].sort((a, b) => a.at.localeCompare(b.at) || a.item.id.localeCompare(b.item.id))
-  return { current: all.filter((x) => !x.past).map((x) => x.item), past: all.filter((x) => x.past).reverse().map((x) => x.item) }
+  const open = all.filter((x) => !x.past)
+  return { current: [...open.filter((x) => x.lead), ...open.filter((x) => !x.lead)].map((x) => x.item), past: all.filter((x) => x.past).reverse().map((x) => x.item) }
 }
 
 export async function offeringsTab(db: Db, providerId: string, userId: string, tab: 'lessons' | 'hitting', schedule: 'weekly' | 'once') {

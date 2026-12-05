@@ -5,7 +5,7 @@ import { createSession } from '@/server/auth/sessions'
 import { webCookieName } from '@/server/auth/web-session'
 import { db } from '@/server/db'
 import { resetDb } from '../helpers/db'
-import { makeProvider, makeSeries, makeUser } from '../helpers/factories'
+import { inDays, makeProvider, makeSeries, makeUser } from '../helpers/factories'
 import { as } from '../helpers/run'
 
 const request = vi.hoisted(() => ({ headers: new Headers() }))
@@ -202,6 +202,44 @@ describe('Me: r4 light profile band and flat groups', () => {
     expect(m).toContain('aria-label="Back"')
     expect(m).toMatch(/<h1 class="[^"]*text-\[17px\][^"]*">Lessons<\/h1>/)
     expect(m).not.toContain('>Me<')
+  })
+
+  it('Lessons lists the canonical default Private first, then every other row in its original order, with nothing lost', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    await db.query(`UPDATE providers SET safety_status = 'verified' WHERE id = $1`, [coach.providerId])
+    const base = { capacity: 1, priceCents: 9000, methods: ['cash'], durationMinutes: 60 }
+    const clinic = await makeSeries(coach, { kind: 'group', title: '3.5 Doubles Clinic', capacity: 8, priceCents: 4000, methods: ['cash'], durationMinutes: 90, repeatWeekdays: [2], startDate: inDays(1) })
+    const named = await makeSeries(coach, { ...base, kind: 'private', title: 'Leo’s private lesson', startDate: inDays(2) })
+    const juniorsDefault = await makeSeries(coach, { ...base, kind: 'private', title: 'Private lesson', audience: 'juniors', startDate: inDays(3) })
+    const assignedDefault = await makeSeries(coach, { ...base, kind: 'private', title: 'Private lesson', startDate: inDays(4) })
+    await db.query(`UPDATE offerings SET visibility = 'invite' WHERE id = $1`, [assignedDefault.offering.id])
+    const canonical = await makeSeries(coach, { ...base, kind: 'private', title: 'Private lesson', startDate: inDays(5) })
+    const canonicalToo = await makeSeries(coach, { ...base, kind: 'private', title: 'Private lesson', startDate: inDays(7) })
+    const junior = await makeSeries(coach, { kind: 'group', title: 'Junior Development', capacity: 6, priceCents: 3500, methods: ['cash'], durationMinutes: 75, audience: 'juniors', repeatWeekdays: [3], startDate: inDays(6) })
+    const { current, past } = await as(coach)('offerings.all', { kind: 'lessons' })
+    const ids = current.map((i) => i.id)
+    expect(ids.slice(0, 2)).toEqual([canonical.offering.id, canonicalToo.offering.id])
+    expect(ids.slice(2)).toEqual([clinic, named, juniorsDefault, assignedDefault, junior].map((x) => x.offering.id))
+    expect(current.length + past.length).toBe(7)
+    expect(current.every((i) => !('canonicalPrivate' in i))).toBe(true)
+    expect(Object.keys(current[0]).sort()).toEqual(Object.keys(current[1]).sort())
+    const tab = await as(coach)('offerings.tab', { kind: 'lessons', schedule: 'weekly' })
+    expect(tab.offerings.every((i) => !('canonicalPrivate' in i))).toBe(true)
+    const byId = (id: string) => current.find((i) => i.id === id)!
+    expect(byId(canonical.offering.id)).toMatchObject({ displayTitle: 'Private' })
+    expect(byId(juniorsDefault.offering.id)).toMatchObject({ displayTitle: 'Private' })
+    expect(byId(assignedDefault.offering.id)).toMatchObject({ displayTitle: 'Private' })
+    const typed = await makeSeries(coach, { ...base, kind: 'private', title: 'Private', startDate: inDays(1) })
+    const again = (await as(coach)('offerings.all', { kind: 'lessons' })).current.map((i) => i.id)
+    expect(again.indexOf(typed.offering.id), 'a custom title literally Private is not the generated default').toBeGreaterThan(1)
+    expect(again.slice(0, 2)).toEqual([canonical.offering.id, canonicalToo.offering.id])
+    expect(again.filter((id) => id !== typed.offering.id)).toEqual(ids)
+    expect(again.indexOf(typed.offering.id)).toBeLessThan(again.indexOf(clinic.offering.id) + 1)
+    const hitter = await makeProvider('Sam Okafor', { coaching: false, hitting: true })
+    const h1 = await makeSeries(hitter, { kind: 'hitting', title: 'Paid hitting', capacity: 1, priceCents: 6000, methods: ['cash'], durationMinutes: 60, startDate: inDays(1) })
+    const h2 = await makeSeries(hitter, { kind: 'hitting', title: 'Paid hitting', capacity: 1, priceCents: 6000, methods: ['cash'], durationMinutes: 60, startDate: inDays(3) })
+    const hitting = (await as(hitter)('offerings.all', { kind: 'hitting' })).current.map((i) => i.id)
+    expect(hitting).toEqual([h1.offering.id, h2.offering.id])
   })
 
   it('a parent sees one Family row and no child name on Me; the Family hub lists only their children, with no child identifier in any link', async () => {

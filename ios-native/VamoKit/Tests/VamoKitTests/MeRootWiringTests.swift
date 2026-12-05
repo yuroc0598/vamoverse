@@ -94,6 +94,13 @@ struct LessonsDefinitionRowTests {
         #expect(LessonDetailLines.bindSeparators("60 min · $90") == "60 min\u{00A0}· $90" && LessonDetailLines.bindSeparators("Free to cancel") == "Free to cancel" && LessonDetailLines.bindSeparators("").isEmpty)
     }
 
+    @Test(.enabled(if: LessonsDefinitionRowTests.appSources != nil)) func theCurrentListKeepsTheServersOrderSoTheCanonicalPrivateStaysFirst() throws {
+        let root = try #require(Self.appSources)
+        let lessons = try String(contentsOf: root.appendingPathComponent("LessonsScreen.swift"), encoding: .utf8)
+        #expect(lessons.contains("ForEach(data.current) { row($0) }"))
+        #expect(!lessons.contains("data.current.sorted") && !lessons.contains("data.current.filter") && !lessons.contains("data.current.reversed"))
+    }
+
     @Test(.enabled(if: LessonsDefinitionRowTests.appSources != nil)) func wrappedFactsStayUnclampedFullTextAndKeepTheRowHitArea() throws {
         let root = try #require(Self.appSources)
         let lessons = try String(contentsOf: root.appendingPathComponent("LessonsScreen.swift"), encoding: .utf8)
