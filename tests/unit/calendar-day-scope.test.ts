@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { confirmedTeaching, CONFIRMED_TEACHING_TONE, dayToneOf, heldScope, holdScope, inScope, reconcileScope, scopedModel } from '@/lib/calendar-day-scope'
+import { confirmedTeaching, CONFIRMED_TEACHING_TONE, dayToneOf, dismissForScope, heldScope, holdScope, inScope, reconcileScope, scopedModel, surfaceOpen, writesAllowed, type Surface } from '@/lib/calendar-day-scope'
 import type { DayModel, GridItem } from '@/lib/calendar-grid/model'
 
 const chips = [{ key: 'all' as const, label: 'All' }, { key: 'teach' as const, label: 'I teach' }, { key: 'play' as const, label: 'I play' }]
@@ -93,5 +93,46 @@ describe('the chosen scope is held only for the same viewer boundary', () => {
     holdScope('boundary-a', 'teach')
     holdScope('boundary-a', 'all')
     expect(heldScope('boundary-a')).toBe('all')
+  })
+})
+
+describe('choosing I play can never leave an edit surface or a write behind', () => {
+  const closed: Surface = { mode: null, draft: null, blockDraft: null, target: null, slot: null }
+  const open = (patch: Partial<Surface>): Surface => ({ ...closed, ...patch })
+
+  it('writes are allowed in All and I teach and never in I play', () => {
+    expect(writesAllowed('all')).toBe(true)
+    expect(writesAllowed('teach')).toBe(true)
+    expect(writesAllowed('play')).toBe(false)
+  })
+
+  it('any open piece of an edit, remove, block, view or slot menu counts as open', () => {
+    expect(surfaceOpen(closed)).toBe(false)
+    for (const patch of [{ mode: 'edit' }, { mode: 'view' }, { mode: 'remove' }, { mode: 'block' }, { mode: 'make' }, { draft: {} }, { blockDraft: {} }, { target: {} }, { slot: { date: '2026-12-05' } }] as Partial<Surface>[]) {
+      expect(surfaceOpen(open(patch)), JSON.stringify(patch)).toBe(true)
+    }
+  })
+
+  it('selecting I play dismisses an open surface at once, but never while a write is in flight, and then dismisses it as soon as that write has settled', () => {
+    const editing = open({ mode: 'edit', draft: {}, target: {}, slot: {} })
+    expect(dismissForScope({ scope: 'all', busy: false, surface: editing })).toBe(false)
+    expect(dismissForScope({ scope: 'teach', busy: false, surface: editing })).toBe(false)
+    expect(dismissForScope({ scope: 'play', busy: false, surface: editing })).toBe(true)
+    expect(dismissForScope({ scope: 'play', busy: true, surface: editing })).toBe(false)
+    expect(dismissForScope({ scope: 'play', busy: false, surface: open({ mode: null, slot: { date: 'x' } }) })).toBe(true)
+    expect(dismissForScope({ scope: 'play', busy: false, surface: closed })).toBe(false)
+  })
+
+  it('walks the whole transition: All with an edit open, I play mid-write, the write settles, back to All with nothing open', () => {
+    let surface: Surface = open({ mode: 'edit', draft: {}, target: {}, slot: {} })
+    let busy = true
+    const apply = (scope: 'all' | 'teach' | 'play') => { if (dismissForScope({ scope, busy, surface })) surface = closed }
+    apply('play')
+    expect(surfaceOpen(surface)).toBe(true)
+    busy = false
+    apply('play')
+    expect(surfaceOpen(surface)).toBe(false)
+    apply('all')
+    expect(surfaceOpen(surface)).toBe(false)
   })
 })

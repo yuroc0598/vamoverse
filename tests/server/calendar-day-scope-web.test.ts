@@ -48,6 +48,7 @@ const { default: CalendarPage } = await import('@/app/(app)/calendar/page')
 const { CalendarGrid } = await import('@/components/calendar-grid/calendar-grid')
 const { DayScopeProvider, ScopedNode } = await import('@/components/calendar-day/day-scope')
 const { CalendarStatus } = await import('@/components/calendar-day/calendar-status')
+const { CancelDay } = await import('@/components/cancel-day')
 const { CalendarHeader, Segments } = await import('@/components/calendar-card')
 const { TodoStrip } = await import('@/components/todo-strip')
 const { PlayerBookings } = await import('@/components/player-bookings')
@@ -287,6 +288,46 @@ describe('inline status and Retry', () => {
     expect(list).toContain('Confirmed clinic')
     expect(list).toContain('Nothing booked.')
     for (const word of ['>Free<', 'Available', 'aria-label="Add on']) expect(list).not.toContain(word)
+  })
+
+  it('a failed availability read has no date-scoped write control: no Cancel day in the fallback, while the ordinary header Add and Courts stay', async () => {
+    const { alex } = await world()
+    const normal = await page(alex.userId, { view: 'day', date: D })
+    expect(new Set(ofType(normal, CancelDay)).size).toBe(1)
+    fail.availability = true
+    const tree = await page(alex.userId, { view: 'day', date: D })
+    expect(ofType(tree, CancelDay)).toHaveLength(0)
+    expect(ofType(tree, CalendarStatus).map((s) => s.props.message)).toEqual(['Couldn’t load availability.'])
+    const header = ofType(tree, CalendarHeader)[0].props as unknown as { addItems: unknown[]; moreItems: { label: string }[] }
+    expect(header.addItems.length).toBeGreaterThan(0)
+    expect(header.moreItems.map((m) => m.label)).toEqual(['Courts'])
+  })
+
+  it('the scoped fallback never says Free: an empty I play or I teach day says Nothing booked, and only All keeps the provider’s own wording', async () => {
+    const { alex } = await world()
+    const tree = await page(alex.userId, { view: 'week', date: D })
+    const fallback = grid(tree).props.fallback as ReactElement
+    const props = provider(tree).props as unknown as { scopes: never; signature: string }
+    const withScope = (scope: string) => { holdScope(props.signature, scope as never); return wrap(props, fallback) }
+    expect(withScope('all')).toContain('>Free<')
+    for (const scope of ['teach', 'play']) {
+      expect(withScope(scope), scope).not.toContain('>Free<')
+      expect(withScope(scope), scope).toContain('Nothing booked.')
+    }
+  })
+
+  it('every grid write handler is guarded before it reads or dispatches anything, the sheet is not drawn in I play, and a scope change dismisses through the same pure rule', () => {
+    const src = readFileSync('src/components/calendar-grid/calendar-grid.tsx', 'utf8')
+    for (const name of ['pickSlot', 'pickSpan', 'makeAvailable', 'makeBlock', 'startEdit', 'submit', 'remove', 'submitBlock']) {
+      const at = src.indexOf(`const ${name} = `)
+      expect(at, name).toBeGreaterThan(0)
+      const body = src.slice(src.indexOf('{\n', at) + 2, src.indexOf('{\n', at) + 80)
+      expect(body.trimStart().startsWith('if (!writesAllowed(scope)'), name).toBe(true)
+    }
+    expect(src).toContain('{writesAllowed(scope) && sheet}')
+    expect(src).toContain('const dismissNow = dismissForScope({ scope, busy, surface })')
+    expect(src).toMatch(/useEffect\(\(\) => \{\n\s+if \(dismissNow\) close\(\)\n\s+\}, \[dismissNow, close\]\)/)
+    expect(src).not.toMatch(/dismissNow[^\n]*writer\./)
   })
 
   it('Retry re-reads once: a refresh in a transition, disabled while it runs, and it never writes', () => {

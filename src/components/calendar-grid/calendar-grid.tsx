@@ -15,7 +15,7 @@ import { NO_SELECTION, selectionReducer, slotKey } from '@/lib/calendar-grid/sel
 import { emptySlots, type EmptySlot } from '@/lib/calendar-grid/slots'
 import type { SelectionState } from '@/lib/calendar-grid/selection'
 import { visibleRange } from '@/lib/calendar-grid/model'
-import { dayToneOf, scopedModel } from '@/lib/calendar-day-scope'
+import { dayToneOf, dismissForScope, scopedModel, writesAllowed } from '@/lib/calendar-day-scope'
 import { CALENDAR_VIEW_LABELS } from '@/lib/calendar-view'
 import { cn } from '@/lib/utils'
 import { DayGrid, type OverlayContext } from './day-grid'
@@ -114,6 +114,12 @@ export function CalendarGrid({ view, dates, read: initial, sources, today, fallb
     restoreFocus()
   }, [restoreFocus])
 
+  const surface = { mode, draft, blockDraft, target, slot: selection.slot }
+  const dismissNow = dismissForScope({ scope, busy, surface })
+  useEffect(() => {
+    if (dismissNow) close()
+  }, [dismissNow, close])
+
   if (!grid.ok) return <>{fallback}</>
   const { meta, days } = grid
   const minimum = meta.minimumMinutes
@@ -125,6 +131,7 @@ export function CalendarGrid({ view, dates, read: initial, sources, today, fallb
   const seed = (next: Draft): Draft => seedFromHeld(next, held)
 
   const pickSlot = (slot: EmptySlot, el: HTMLElement) => {
+    if (!writesAllowed(scope)) return
     trigger.current = el
     setBanner(null)
     dispatch({ type: 'pick-empty', slot: { date: slot.date, startMin: slot.startMin, endMin: slot.endMin } })
@@ -132,6 +139,7 @@ export function CalendarGrid({ view, dates, read: initial, sources, today, fallb
   }
 
   const pickSpan = (day: GridDay, span: { key: string; startMin: number; endMin: number }, el: HTMLElement) => {
+    if (!writesAllowed(scope)) return
     const fragment = day.fragments[span.key]
     if (!fragment) return
     trigger.current = el
@@ -148,6 +156,7 @@ export function CalendarGrid({ view, dates, read: initial, sources, today, fallb
   }
 
   const makeAvailable = () => {
+    if (!writesAllowed(scope)) return
     if (!selection.slot || !selectedDay) return
     dispatch({ type: 'menu-choose' })
     setDraft(seed(draftForSlot(selectedDay.model.frame, selection.slot.startMin, minimum)))
@@ -156,6 +165,7 @@ export function CalendarGrid({ view, dates, read: initial, sources, today, fallb
   }
 
   const makeBlock = () => {
+    if (!writesAllowed(scope)) return
     if (!selection.slot || !selectedDay || !meta.blockAllowed || !selectedDay.blockable) return
     dispatch({ type: 'menu-choose' })
     setBlockDraft(draftForBlock(selectedDay.model.frame, selection.slot.startMin))
@@ -164,6 +174,7 @@ export function CalendarGrid({ view, dates, read: initial, sources, today, fallb
   }
 
   const startEdit = () => {
+    if (!writesAllowed(scope)) return
     if (!target) return
     setDraft(seed(draftForFragment(target.day.model.frame, { startMin: target.startMin, endMin: target.endMin, startsAt: target.fragment.startsAt, endsAt: target.fragment.endsAt, occurrenceKey: target.fragment.occurrenceKey, recurrence: target.fragment.recurrence, court: target.fragment.court })))
     setHeld(null)
@@ -195,6 +206,7 @@ export function CalendarGrid({ view, dates, read: initial, sources, today, fallb
   }
 
   const submit = async () => {
+    if (!writesAllowed(scope)) return
     if (!draft || !selectedDay || busy) return
     const plan = planWrite({ draft, frame: selectedDay.model.frame, nowMs: now(), minimumMinutes: minimum, courtResolved: shownCourt !== null, revision, role: meta.role })
     if (plan.kind === 'blocked') { setIssue(plan.issue); return }
@@ -207,9 +219,9 @@ export function CalendarGrid({ view, dates, read: initial, sources, today, fallb
     void reconcile()
   }
 
-  const remove = async (scope: 'once' | 'every_week') => {
-    if (!target || busy) return
-    const input = planRemove({ target: { occurrenceKey: target.fragment.occurrenceKey, startsAt: target.fragment.startsAt, endsAt: target.fragment.endsAt }, scope, revision, role: meta.role })
+  const remove = async (repeat: 'once' | 'every_week') => {
+    if (!writesAllowed(scope) || !target || busy) return
+    const input = planRemove({ target: { occurrenceKey: target.fragment.occurrenceKey, startsAt: target.fragment.startsAt, endsAt: target.fragment.endsAt }, scope: repeat, revision, role: meta.role })
     if (!input) return
     setBusy(true)
     const outcome = await writer.remove(input)
@@ -219,6 +231,7 @@ export function CalendarGrid({ view, dates, read: initial, sources, today, fallb
   }
 
   const submitBlock = async () => {
+    if (!writesAllowed(scope)) return
     if (!blockDraft || !selectedDay || busy) return
     const plan = planBlock({ draft: blockDraft, frame: selectedDay.model.frame, nowMs: now(), revision, role: meta.role })
     if (plan.kind === 'blocked') { setIssue(plan.issue); return }
@@ -334,7 +347,7 @@ export function CalendarGrid({ view, dates, read: initial, sources, today, fallb
           </div>
         </div>
       )}
-      {sheet}
+      {writesAllowed(scope) && sheet}
     </div>
   )
 }

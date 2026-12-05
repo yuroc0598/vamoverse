@@ -36,3 +36,11 @@ export function heldScope(signature: string): DayScopeKey | null {
   if (hit.signature !== signature) { held.length = 0; return null }
   return hit.key
 }
+
+export const writesAllowed = (scope: DayScopeKey): boolean => scope !== 'play'
+
+export interface Surface { mode: string | null; draft: unknown; blockDraft: unknown; target: unknown; slot: unknown }
+
+export const surfaceOpen = (s: Surface): boolean => s.mode !== null || s.draft !== null || s.blockDraft !== null || s.target !== null || s.slot !== null
+
+export const dismissForScope = (input: { scope: DayScopeKey; busy: boolean; surface: Surface }): boolean => !writesAllowed(input.scope) && !input.busy && surfaceOpen(input.surface)

@@ -157,7 +157,7 @@ async function CoachCalendar({ params, saved }: { params: Params; saved: string 
               </div>
             )}
             {items.length ? <div className="space-y-2">{items.map((i) => <CalendarCard key={i.id} item={i} />)}</div>
-              : <p className={cn('text-sm text-muted-foreground', !week && 'rounded-xl border border-dashed bg-white p-4')}>{!availabilityKnown ? CALENDAR_STATUS_COPY.nothingBooked : week ? COACH_CALENDAR_COPY.free : d.emptyText}</p>}
+              : <p className={cn('text-sm text-muted-foreground', !week && 'rounded-xl border border-dashed bg-white p-4')}>{!availabilityKnown || scope !== 'all' ? CALENDAR_STATUS_COPY.nothingBooked : week ? COACH_CALENDAR_COPY.free : d.emptyText}</p>}
           </section>
         )
       })}
@@ -169,7 +169,7 @@ async function CoachCalendar({ params, saved }: { params: Params; saved: string 
   const grid = gridOk && read ? (
     <CalendarGrid key={`${state.view}:${from}`} view={week ? 'week' : 'day'} dates={dates} read={read} sources={sources} today={nav.today} fallback={list} dayHrefs={Object.fromEntries(dates.map((date) => [date, calendarHref({ ...state, view: 'day', date })]))} />
   ) : null
-  const cancelDay = !week && state.date >= nav.today && days[0]?.items.some((i) => !i.cancelled && !i.open)
+  const cancelDay = read !== null && !week && state.date >= nav.today && days[0]?.items.some((i) => !i.cancelled && !i.open)
     ? <div className="flex justify-end"><CancelDay date={state.date} size="sm" /></div> : null
   const bookings = <PlayerBookings actor={actor} compact />
   const auth = scoped ? await resolveAuth() : null
