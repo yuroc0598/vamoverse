@@ -218,7 +218,8 @@ export const messagingCommands = {
     summary: 'Coach: make a group chat an announcement (only you post; replies go to you privately) or a group chat (everyone talks).',
     access: 'provider',
     mutates: true,
-    input: z.object({ threadId: z.string(), mode: z.enum(['chat', 'announcement']) }),
+    chatBoundary: 'web-session',
+    input: z.object({ threadId: z.string(), mode: z.enum(['chat', 'announcement']), chatBoundary: boundary }),
     run: async ({ actor, db }, { threadId, mode }) => {
       await setMode(db, actor, threadId, mode)
       return { mode }

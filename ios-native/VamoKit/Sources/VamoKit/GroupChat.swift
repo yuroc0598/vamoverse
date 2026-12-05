@@ -190,6 +190,12 @@ public struct GroupContext: Sendable, Equatable {
 }
 
 public enum PostingGate {
+    public static func accepted(readSucceeded: Bool, loaded: GroupContext?, current: GroupContext) -> Bool {
+        readSucceeded && ChatRead.visible(loaded: loaded, current: current)
+    }
+
+    public static func capable(canSetMode: Bool, accepted: Bool) -> Bool { canSetMode && accepted }
+
     public static func allowed(opened: GroupContext, current: GroupContext, capable: Bool, denied: Bool) -> Bool {
         capable && !denied && opened.accepts(current)
     }

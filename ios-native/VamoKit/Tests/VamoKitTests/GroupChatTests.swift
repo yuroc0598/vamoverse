@@ -738,6 +738,23 @@ struct GroupChatTests {
         #expect(!may("announcement", shown: "announcement"))
     }
 
+    @Test func aTransientReadFailureOrALostContextRemovesTheCapabilityEvenThoughTheThreadIsRetained() {
+        let loaded = postingCtx()
+        #expect(PostingGate.accepted(readSucceeded: true, loaded: loaded, current: postingCtx()))
+        #expect(!PostingGate.accepted(readSucceeded: false, loaded: loaded, current: postingCtx()))
+        #expect(!PostingGate.accepted(readSucceeded: true, loaded: nil, current: postingCtx()))
+        #expect(!PostingGate.accepted(readSucceeded: true, loaded: loaded, current: postingCtx("usr_2")))
+        #expect(!PostingGate.accepted(readSucceeded: true, loaded: loaded, current: postingCtx(generation: 2)))
+        #expect(!PostingGate.accepted(readSucceeded: true, loaded: loaded, current: postingCtx(thread: "cnv_2")))
+        #expect(PostingGate.capable(canSetMode: true, accepted: true))
+        #expect(!PostingGate.capable(canSetMode: true, accepted: false))
+        #expect(!PostingGate.capable(canSetMode: false, accepted: true))
+        let opened = postingCtx()
+        let accepted = PostingGate.capable(canSetMode: true, accepted: PostingGate.accepted(readSucceeded: false, loaded: opened, current: opened))
+        #expect(!PostingGate.allowed(opened: opened, current: opened, capable: accepted, denied: false))
+        #expect(!PostingGate.mayDispatch(value: "announcement", shown: "chat", opened: opened, current: opened, capable: accepted, denied: false, busy: false))
+    }
+
     @Test func aLaterAuthoritativeReadReplacesTheOpeningValueAndAnOverrideOnlyHoldsForItsOwnViewer() {
         let current = postingCtx()
         #expect(PostingGate.shown(authoritative: "chat", override: nil, overrideContext: nil, current: current) == "chat")
