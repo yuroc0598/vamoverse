@@ -125,6 +125,34 @@ struct MeLayoutTests {
         #expect(layout.blocks.flatMap { $0.rows.map(\.key) } == ["publicPage", "lessons", "students"])
     }
 
+    @Test func theRootOrdersMoneyThenTheRoleRowsThenFamilyWhateverOrderTheServerSends() throws {
+        let parent = try make([
+            group("you", "You", [row("profile", "Dave", path: "/settings/account#profile")]),
+            group("family", "Family", heading: "Family", [row("kid:ply_1", "Mia", path: "/settings/family#ply_1"), row("addChild", "Add child", path: "/settings/family#add")]),
+            group("money", "Money", [row("money", "Money", path: "/money")]),
+            group("coaching", "Coaching", [row("start", "Start coaching", path: "/settings/business?welcome=1")]),
+            serverSettings(),
+        ])
+        #expect(parent.blocks.map(\.key) == ["family", "money"], "the layout keeps the server's order")
+        #expect(parent.rootBlocks.map(\.key) == ["money", "family"])
+        let both = try make([
+            group("you", "You", [row("profile", "Alex"), row("publicPage", "Public page", path: "/me/public")]),
+            group("family", "Family", heading: "Family", [row("kid:ply_1", "Mia", path: "/settings/family#ply_1")]),
+            group("money", "Money", [row("money", "Money", path: "/money")]),
+            group("coaching", "Coaching", [row("lessons", "Lessons", path: "/lessons"), row("students", "Students · 3", path: "/students")]),
+            serverSettings(),
+        ])
+        #expect(both.rootBlocks.map(\.key) == ["money", "you", "coaching", "family"], "a combined account keeps every block, with Family after the role rows")
+        #expect(both.rootBlocks.flatMap { $0.rows.map(\.key) } == ["money", "publicPage", "lessons", "students", "kid:ply_1"])
+        let coach = try make([
+            group("you", "You", [row("profile", "Alex")]),
+            group("money", "Money", [row("money", "Money", path: "/money")]),
+            group("coaching", "Coaching", [row("lessons", "Lessons", path: "/lessons"), row("students", "Students · 3", path: "/students")]),
+            serverSettings(),
+        ])
+        #expect(coach.rootBlocks.map(\.key) == coach.blocks.map(\.key))
+    }
+
     @Test func signOutAndDeleteAreLiftedOutOfAnyGroupAndUsedOnce() throws {
         let layout = try make([
             group("you", "You", [row("profile", "Dave"), row("signOut", "Sign out", action: "signOut")]),

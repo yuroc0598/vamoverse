@@ -105,7 +105,7 @@ private struct MeList: View {
     var body: some View {
         List {
             Section { header }
-            ForEach(layout.blocks) { block in
+            ForEach(layout.rootBlocks) { block in
                 let rows = block.rows.filter { !Self.leftOffRoot.contains($0.key) }
                 if block.key == "family" || !rows.isEmpty {
                     Section {

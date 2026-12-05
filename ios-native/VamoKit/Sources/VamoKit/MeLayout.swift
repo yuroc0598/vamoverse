@@ -88,6 +88,17 @@ public struct MeLayout: Sendable, Equatable {
         settings = SettingsLayout(page, placed: seen)
     }
 
+    public var rootBlocks: [Block] {
+        func rank(_ block: Block) -> Int {
+            switch block.key {
+            case "money": 0
+            case "family": 2
+            default: 1
+            }
+        }
+        return blocks.enumerated().sorted { rank($0.element) != rank($1.element) ? rank($0.element) < rank($1.element) : $0.offset < $1.offset }.map(\.element)
+    }
+
     public static let helpCenter: [(title: String, text: String)] = [
         ("Bookings", "Find lessons on Calendar. Open a lesson for changes and cancellations."),
         ("Payments", "Find money paid and received in Me → Money."),
