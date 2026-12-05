@@ -138,7 +138,7 @@ describe('typed update runs in a 1:1', () => {
     const group = (await as(w.coach)('messages.start', { offeringId: w.series.offering.id })).threadId
     await db.query(`DELETE FROM messages WHERE conversation_id = $1`, [group])
     for (const [i, at] of ['2025-06-10T19:00:00Z', '2025-06-10T19:30:00Z'].entries()) {
-      await postUpdate(db, { kind: 'lesson_moved', eventKey: `lesson_moved:ses_${i}:t1`, actor: 'coach', target: { conversationId: group },
+      await postUpdate(db, { kind: 'lesson_moved', eventKey: `lesson_moved:ses_${i}:t1`, actor: 'coach', target: { conversationId: group }, recipients: 'all',
         params: { coach: 'Alex', title: 'Clinic', day: 'Wed', from: '3:30 PM', to: '4:30 PM' }, subject: { type: 'session', id: `ses_${i}` } })
       await db.query(`UPDATE messages SET created_at = $2 WHERE conversation_id = $3 AND event_key = $1`, [`lesson_moved:ses_${i}:t1`, at, group])
     }

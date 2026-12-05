@@ -1,4 +1,5 @@
 import { openClaimCheck } from '../payments/claim-checks'
+import { postGroupLessonCancelled } from '../messaging/group-events'
 import { postSystemMessage } from '../messaging/system'
 import { processingFeeCents, processingFeeSql } from '@/lib/fees'
 import { collectionOf, type CardTiming, type PayMethod } from '@/lib/pay-methods'
@@ -680,7 +681,7 @@ export async function cancelFamilySeries(t: Db, ids: string[], primaryId: string
   return { booking: first.booking, effects, summary: allCancelledText(sessions, tz) }
 }
 
-export async function cancelSession(t: Db, providerId: string, sessionId: string, reason: string | null, opts: { quiet?: boolean; bySeries?: boolean } = {}): Promise<{ notified: number; effects: Effects }> {
+export async function cancelSession(t: Db, providerId: string, sessionId: string, reason: string | null, opts: { quiet?: boolean; bySeries?: boolean; announce?: boolean } = {}): Promise<{ notified: number; effects: Effects }> {
   const session = await lockSession(t, sessionId)
   if (session.providerId !== providerId) throw fail.notFound('Session')
   if (session.status !== 'scheduled') throw fail.conflict('This session is not scheduled.')
@@ -702,6 +703,7 @@ export async function cancelSession(t: Db, providerId: string, sessionId: string
     }
   }
   await t.query(`UPDATE sessions SET status = 'cancelled', cancel_reason = $2, series_cancel = $3, updated_at = now() WHERE id = $1`, [sessionId, reason, Boolean(opts.bySeries)])
+  if (opts.announce) await postGroupLessonCancelled(t, session, open.map((b) => b.bookedByUserId))
   return { notified: open.length, effects }
 }
 

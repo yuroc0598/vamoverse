@@ -36,7 +36,11 @@ describe('messaging', () => {
     const { threadId } = await as(coach)('messages.start', { offeringId: offering.id })
     await as(coach)('sessions.cancel', { sessionId, reason: 'Rain' })
     await as(coach)('messages.send', { threadId, body: 'Sorry about today. Same time next week?' })
-    expect((await as(maya)('messages.read', { threadId })).messages.map((m) => m.body)).toEqual(['Sorry about today. Same time next week?'])
+    const bodies = (await as(maya)('messages.read', { threadId })).messages.map((m) => m.body)
+    expect(bodies).toHaveLength(2)
+    expect(bodies[0]).toMatch(/^Coach cancelled ((Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)|(Mon|Tue|Wed|Thu|Fri|Sat|Sun), [A-Z][a-z]{2} \d{1,2})’s Clinic\.$/)
+    expect(bodies[1]).toBe('Sorry about today. Same time next week?')
+    expect((await as(left)('messages.read', { threadId }).catch(() => ({ messages: [] }))).messages.filter((m) => m.update)).toEqual([])
     expect(await notificationsFor(sam.userId)).toContain('message.new')
   })
 

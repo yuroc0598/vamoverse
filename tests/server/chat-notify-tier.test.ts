@@ -134,7 +134,7 @@ describe('the additive preference and the server-timed mute', () => {
     await as(nia)('messages.notify', { threadId: group, tier: 'mentions' })
     await as(coach)('messages.send', { threadId: group, body: 'Plain from the coach' })
     expect(await unreadCount(db, maya.userId)).toBe(0)
-    await postUpdate(db, { kind: 'lesson_moved', eventKey: 'lesson_moved:ses_1:t1', actor: 'coach', target: { conversationId: group },
+    await postUpdate(db, { kind: 'lesson_moved', eventKey: 'lesson_moved:ses_1:t1', actor: 'coach', target: { conversationId: group }, recipients: 'all',
       params: { coach: 'Alex', title: 'Clinic', day: 'Wed', from: '3:30 PM', to: '4:30 PM' }, subject: { type: 'session', id: 'ses_1' } })
     expect(await unreadCount(db, maya.userId)).toBe(1)
     expect(await unreadCount(db, nia.userId)).toBe(0)

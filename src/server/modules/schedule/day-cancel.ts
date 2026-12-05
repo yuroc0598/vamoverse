@@ -74,7 +74,7 @@ export async function cancelDay(t: Db, providerId: string, userId: string, date:
     ...days.map((d) => ({ at: d.startsAt, item: item('camp_day', d.title, d.startsAt, people.filter((p) => p.dayIds?.includes(d.id))) })),
   ].sort((a, z) => new Date(a.at).getTime() - new Date(z.at).getTime()).map((x) => x.item)
   const effects = noEffects()
-  for (const id of sessionIds) addEffects(effects, (await cancelSession(t, providerId, id, reason ?? DAY_CANCEL_COPY.defaultReason)).effects)
+  for (const id of sessionIds) addEffects(effects, (await cancelSession(t, providerId, id, reason ?? DAY_CANCEL_COPY.defaultReason, { announce: true })).effects)
   for (const d of days) addEffects(effects, (await cancelEventDay(t, await requireEventRow(t, d.eventId, { forUpdate: true }), d.id, reason)).effects)
   const bookingIds = people.flatMap((p) => (p.bookingId ? [p.bookingId] : []))
   const registrationIds = people.flatMap((p) => (p.registrationId ? [p.registrationId] : []))
