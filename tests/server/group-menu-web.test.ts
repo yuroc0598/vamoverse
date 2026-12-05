@@ -79,11 +79,11 @@ describe('group chat More menu: separate Details and Settings entries', () => {
     }
   })
 
-  it('a 1:1 thread has a More menu with Search then Settings only, and its title still opens the existing Info page', async () => {
+  it('a 1:1 thread has a More menu with Search then its own Settings page only, and its title still opens the existing Info page', async () => {
     const w = await world()
     const html = await thread(w.maya.userId, w.direct)
     expect(html).toContain('data-log="thread.more"')
-    expect(menuHrefs(html)).toEqual([['thread.search', `/messages/${w.direct}/search`], ['thread.settings', `/messages/${w.direct}/info`]])
+    expect(menuHrefs(html)).toEqual([['thread.search', `/messages/${w.direct}/search`], ['thread.settings', `/messages/${w.direct}/settings`]])
     expect(html).not.toContain('data-log="thread.details"')
     expect(html.slice(html.indexOf('data-log="thread.more"'))).not.toMatch(/>(Leave|Archive|Report|Block)</)
     expect(html).toMatch(new RegExp(`<a [^>]*data-log="chat.info"[^>]*href="/messages/${w.direct}/info"`))
@@ -144,9 +144,10 @@ describe('Settings (group): Notifications, Show name, Who can post, Leave', () =
     expect(html).not.toContain('chatInfo.showName')
   })
 
-  it('is group-only and denies signed-out visitors and non-members', async () => {
+  it('denies signed-out visitors and non-members, for groups and for a 1:1', async () => {
     const w = await world()
-    await expect(settings(w.maya.userId, w.direct)).rejects.toThrow(/NOT_FOUND/)
+    await expect(settings(null, w.direct)).rejects.toThrow()
+    await expect(settings(w.rae.userId, w.direct)).rejects.toThrow()
     await expect(settings(null, w.threadId)).rejects.toThrow()
     await expect(settings(w.rae.userId, w.threadId)).rejects.toThrow()
     await expect(notifications(null, w.threadId)).rejects.toThrow()
