@@ -1,0 +1,122 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { renderToStaticMarkup } from 'react-dom/server'
+import type { ReactElement } from 'react'
+import { matchAppRoute } from '@/lib/app-routes'
+import { createSession } from '@/server/auth/sessions'
+import { webCookieName } from '@/server/auth/web-session'
+import { db } from '@/server/db'
+import { resetDb } from '../helpers/db'
+import { makeProvider, makeUser } from '../helpers/factories'
+import { as } from '../helpers/run'
+
+const request = vi.hoisted(() => ({ headers: new Headers() }))
+vi.mock('next/headers', () => ({
+  headers: async () => request.headers,
+  cookies: async () => {
+    const pairs = (request.headers.get('cookie') ?? '').split(';').map((c) => c.trim().split('=')).filter(([k]) => k)
+    const jar = new Map(pairs.map(([k, ...v]) => [k, v.join('=')]))
+    return { get: (name: string) => (jar.has(name) ? { name, value: jar.get(name)! } : undefined), getAll: () => [...jar].map(([name, value]) => ({ name, value })) }
+  },
+}))
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  notFound: () => { throw new Error('NEXT_NOT_FOUND') },
+  redirect: (to: string) => { throw Object.assign(new Error('NEXT_REDIRECT'), { target: to }) },
+}))
+vi.mock('next/image', () => ({ default: () => null }))
+
+const { default: MyPage } = await import('@/app/(app)/me/my-page/page')
+const { default: ProfilePage } = await import('@/app/(app)/settings/profile/page')
+const { default: MePage } = await import('@/app/(app)/me/page')
+
+beforeEach(resetDb)
+
+async function signIn(userId: string) {
+  const s = await createSession(db, userId, 'web')
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+}
+const myPage = async (userId: string) => { await signIn(userId); return renderToStaticMarkup((await MyPage()) as ReactElement) }
+const profile = async (userId: string, from?: string) => { await signIn(userId); return renderToStaticMarkup((await ProfilePage({ searchParams: Promise.resolve(from ? { from } : {}) })) as ReactElement) }
+const redirectOf = async (run: () => Promise<unknown>) => run().then(() => null, (e: { target?: string }) => e.target ?? 'error')
+const junior = (dave: Awaited<ReturnType<typeof makeUser>>) => as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: `${new Date().getUTCFullYear() - 10}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } } as never)
+
+describe('My page: a self-only screen for a non-provider', () => {
+  it('shows only the viewer’s own avatar, name, handle and real rating, with Back to Me and Edit into the existing Profile', async () => {
+    const maya = await makeUser('Maya Chen')
+    await db.query(`UPDATE players SET ntrp = 3.5 WHERE id = $1`, [maya.playerId])
+    const html = await myPage(maya.userId)
+    expect(html).toContain('Maya Chen')
+    expect(html).toMatch(/@[a-z0-9._-]+/)
+    expect(html).toContain('NTRP 3.5')
+    expect(html).toContain('>My page<')
+    expect(html).toMatch(/<a aria-label="Me"[^>]*href="\/me"/)
+    expect(html).toContain('href="/settings/profile?from=my-page"')
+    expect(html).toContain('data-log="myPage.edit"')
+    expect(html).not.toMatch(/\/players\/|\/crew\/|ply_|usr_|\/q\//)
+    expect(html).not.toContain('Add your rating')
+  })
+
+  it('offers Start coaching, pointing at the existing setup form, only to a confirmed adult with no managed children', async () => {
+    const maya = await makeUser('Maya Chen')
+    const html = await myPage(maya.userId)
+    expect(html).toContain('href="/settings/business?welcome=1"')
+    expect(html).toContain('>Start coaching<')
+    expect(html).toContain('data-log="myPage.startCoaching"')
+    expect(matchAppRoute('/settings/business?welcome=1')?.route.screen).toBe('settingsBusiness')
+  })
+
+  it('shows a parent the page but no Start coaching, with the same name, handle and Edit', async () => {
+    const dave = await makeUser('Dave Kim')
+    await junior(dave)
+    const html = await myPage(dave.userId)
+    expect(html).toContain('Dave Kim')
+    expect(html).toContain('href="/settings/profile?from=my-page"')
+    expect(html).not.toContain('Start coaching')
+    expect(html).not.toContain('/settings/business')
+    expect(html).not.toContain('Noah')
+    expect(html).not.toContain('Add your rating')
+    expect(html).not.toContain('NTRP')
+    expect(html).not.toContain('UTR')
+  })
+
+  it('shows an adult who has not confirmed adulthood no Start coaching', async () => {
+    const maya = await makeUser('Maya Chen')
+    expect(await myPage(maya.userId)).toContain('Start coaching')
+    await db.query(`UPDATE users SET adult_confirmed_at = NULL WHERE id = $1`, [maya.userId])
+    expect(await myPage(maya.userId)).not.toContain('Start coaching')
+  })
+
+  it('sends a provider to their public page, and a signed-out visitor to sign in, with no snapshot rendered either way', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    await signIn(coach.userId)
+    expect(await redirectOf(() => MyPage())).toBe('/me/public')
+    request.headers = new Headers({ host: 'localhost:3000' })
+    const target = await redirectOf(() => MyPage())
+    expect(target).toMatch(/^\/(login|sign-?in)/)
+  })
+})
+
+describe('the Me header and Settings → Profile Back', () => {
+  it('opens My page from a non-provider header and keeps the provider header on the public page', async () => {
+    const maya = await makeUser('Maya Chen')
+    await signIn(maya.userId)
+    const player = renderToStaticMarkup((await MePage()) as ReactElement)
+    expect(player).toContain('href="/me/my-page"')
+    expect(player).toContain('aria-label="Open My page"')
+    const coach = await makeProvider('Alex Rivera')
+    await signIn(coach.userId)
+    const provider = renderToStaticMarkup((await MePage()) as ReactElement)
+    expect(provider).toContain('aria-label="Open my public page"')
+    expect(provider).not.toContain('href="/me/my-page"')
+  })
+
+  it('Profile goes Back to My page only from the fixed my-page origin, and otherwise to Settings', async () => {
+    const maya = await makeUser('Maya Chen')
+    const back = (html: string) => /<a[^>]*href="([^"]+)"[^>]*data-log="me.subBack"/.exec(html)?.[1] ?? /<a[^>]*data-log="me.subBack"[^>]*href="([^"]+)"/.exec(html)?.[1]
+    expect(back(await profile(maya.userId, 'my-page'))).toBe('/me/my-page')
+    expect(await profile(maya.userId, 'my-page')).toContain('aria-label="My page"')
+    expect(back(await profile(maya.userId))).toBe('/settings')
+    expect(back(await profile(maya.userId, '/me/public'))).toBe('/settings')
+    expect(back(await profile(maya.userId, 'https://evil.example'))).toBe('/settings')
+  })
+})

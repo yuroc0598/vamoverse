@@ -85,7 +85,6 @@ private struct MeList: View {
     let store: MeSnapshotStore
     let reload: @MainActor () async -> Void
     @Environment(SessionStore.self) private var session
-    @State private var editingName = false
     @State private var showingShare = false
     @State private var showingAdultQR = false
 
@@ -125,9 +124,6 @@ private struct MeList: View {
         }
         .meListStyle()
         .refreshable { await reload() }
-        .sheet(isPresented: $editingName) {
-            NameSheet(details: data.details) { await reload() }
-        }
         .navigationDestination(isPresented: $showingShare) {
             if let share = layout.share { MeShareScreen(share: share) }
         }
@@ -147,10 +143,10 @@ private struct MeList: View {
                         .accessibilityHint("Open my public page")
                         .accessibilityIdentifier("me.name")
                 } else {
-                    Button { editingName = true } label: { nameBlock }
+                    NavigationLink { MyPageScreen(store: store) } label: { nameBlock }
                         .buttonStyle(.plain)
                         .accessibilityElement(children: .combine)
-                        .accessibilityHint("Edit name and username")
+                        .accessibilityHint("Open My page")
                         .accessibilityIdentifier("me.name")
                 }
             }

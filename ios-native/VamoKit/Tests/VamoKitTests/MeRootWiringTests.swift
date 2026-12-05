@@ -20,7 +20,8 @@ struct MeRootWiringTests {
         #expect(me.contains("private static let leftOffRoot: Set<String> = [\"publicPage\", \"packages\", \"prices\", \"cancelRules\"]"))
         #expect(me.contains("let rows = block.rows.filter { !Self.leftOffRoot.contains($0.key) }"))
         #expect(me.contains("NavigationLink(value: AppLink.provider(slug: slug)) { nameBlock }") && me.contains(".accessibilityHint(\"Open my public page\")"))
-        #expect(me.contains("Button { editingName = true } label: { nameBlock }") && me.contains("guard account.isProvider,"))
+        #expect(me.contains("NavigationLink { MyPageScreen(store: store) } label: { nameBlock }") && me.contains(".accessibilityHint(\"Open My page\")") && me.contains("guard account.isProvider,"))
+        #expect(!me.contains("editingName"))
     }
 
     @Test(.enabled(if: MeRootWiringTests.appSources != nil)) func lessonsAndPaidHittingOpenWithWhenAndWhereCalendarAndKeepPackagesPricesAndCancelRules() {
