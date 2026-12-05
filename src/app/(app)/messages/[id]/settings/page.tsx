@@ -3,6 +3,7 @@ import { ChevronLeft } from 'lucide-react'
 import { Avatar } from '@/components/avatar'
 import { BackLink } from '@/components/back-to-me'
 import { THREAD_COPY } from '@/lib/format'
+import { cn } from '@/lib/utils'
 import { choiceOf, stateOf } from '@/lib/group-notify'
 import { orNotFound, requireOnboarded } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
@@ -15,9 +16,21 @@ export default async function ThreadSettingsPage({ params }: { params: Promise<{
   const [{ thread }, info] = await Promise.all([orNotFound(run('messages.read', { threadId: id })), run('messages.members', { threadId: id })])
   const group = thread.kind !== 'direct' && thread.kind !== 'pair'
   const coach = Boolean(actor.providerId) && thread.coach
+  const owner = group && coach
   return (
-    <div className="mx-auto max-w-2xl space-y-5">
-      {group ? (
+    <div className={cn('mx-auto max-w-2xl space-y-5', owner && 'max-md:space-y-3')}>
+      {owner ? (
+        <div className="max-md:-mx-4 max-md:flex max-md:min-h-11 max-md:items-center max-md:gap-1.5 max-md:border-b max-md:border-[#e3e3e6] max-md:px-4 md:contents md:space-y-5">
+          <Link href={`/messages/${thread.id}`} className="flex h-11 w-11 shrink-0 items-center justify-center text-clay-600 hover:text-clay-700 md:-my-2 md:-ml-1 md:h-auto md:min-h-11 md:w-fit md:justify-start md:gap-0.5 md:pr-3 md:text-sm md:font-medium md:hover:underline">
+            <ChevronLeft className="h-6 w-6 md:h-4 md:w-4" aria-hidden />
+            <span className="sr-only md:not-sr-only">{thread.title}</span>
+          </Link>
+          <div className="min-w-0 md:px-1">
+            <h1 className="font-bold max-md:text-[17px] max-md:leading-tight md:text-3xl">{THREAD_COPY.settings}</h1>
+            <p className="text-muted-foreground max-md:break-words max-md:text-[13px] md:truncate md:text-sm">{thread.title}</p>
+          </div>
+        </div>
+      ) : group ? (
         <>
           <BackLink href={`/messages/${thread.id}`} label={thread.title} />
           <div className="px-1">
