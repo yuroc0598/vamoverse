@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import postcss from 'postcss'
+import tailwindcss from 'tailwindcss'
+import tailwindConfig from '../../tailwind.config'
 import { confirmedTeaching, CONFIRMED_TEACHING_TONE, dayToneOf, dismissForScope, heldScope, holdScope, inScope, reconcileScope, scopedModel, surfaceOpen, writesAllowed, type Surface } from '@/lib/calendar-day-scope'
 import type { DayModel, GridItem } from '@/lib/calendar-grid/model'
 
@@ -70,6 +73,13 @@ describe('scopedModel only changes what is displayed', () => {
 })
 
 describe('the booked tone', () => {
+  it('emits the confirmed teaching color utilities with the real Tailwind content config', async () => {
+    const { css } = await postcss([tailwindcss(tailwindConfig)]).process('@tailwind utilities;', { from: undefined })
+    expect(css).toContain(String.raw`.bg-\[\#dcefe3\]`)
+    expect(css).toContain(String.raw`.border-\[\#14532d\]`)
+    expect(css).toContain(String.raw`.text-\[\#14532d\]`)
+  })
+
   it('is the dark green on light green face only for a confirmed, live teaching row', () => {
     expect(CONFIRMED_TEACHING_TONE).toBe('border-[#14532d] bg-[#dcefe3] text-[#14532d]')
     expect(dayToneOf(item('a'))).toBe(CONFIRMED_TEACHING_TONE)
