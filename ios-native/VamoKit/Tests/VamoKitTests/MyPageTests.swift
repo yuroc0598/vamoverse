@@ -92,4 +92,3 @@ struct MyPageTests {
         #expect(!StartCoachingGate.accepts(started: started, current: started, page: try page(nil)))
     }
 }
-

@@ -14,11 +14,13 @@ struct MyPageScreen: View {
     @Environment(SessionStore.self) private var session
     @State private var confirmed: StartCoachingKey?
     @State private var visits = 0
+    @State private var openingSetup = false
 
     private var currentKey: StartCoachingKey? { startCoachingKey(session, visit: visits) }
 
     var body: some View {
-        Group {
+        let key = currentKey
+        return Group {
             if let data = store.visible(for: meScope(session)) {
                 content(data)
             } else {
@@ -31,9 +33,9 @@ struct MyPageScreen: View {
             confirmed = nil
             visits += 1
         }
-        .task(id: currentKey) {
-            let key = currentKey
-            await confirm(key)
+        .task(id: key) { await confirm(key) }
+        .navigationDestination(isPresented: $openingSetup) {
+            if currentKey != nil, let account = session.account { BusinessScreen(account: account, welcome: true) }
         }
     }
 
@@ -58,8 +60,15 @@ struct MyPageScreen: View {
             }
             if let key = currentKey, confirmed == key {
                 Section {
-                    NavigationLink(value: AppLink.business(welcome: true)) { HubLabel(title: "Start coaching", symbol: "paperplane") }
-                        .accessibilityIdentifier("mypage.startCoaching")
+                    Button { openSetup(key) } label: {
+                        HStack {
+                            HubLabel(title: "Start coaching", symbol: "paperplane", neutralTitle: true)
+                            Spacer(minLength: 0)
+                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .accessibilityIdentifier("mypage.startCoaching")
                 }
             }
         }
@@ -67,12 +76,21 @@ struct MyPageScreen: View {
     }
 
     @MainActor
+    private func openSetup(_ key: StartCoachingKey) {
+        guard key == currentKey, confirmed == key else {
+            confirmed = nil
+            return
+        }
+        openingSetup = true
+    }
+
+    @MainActor
     private func confirm(_ key: StartCoachingKey?) async {
+        guard !Task.isCancelled, key == currentKey else { return }
         confirmed = nil
         guard let key else { return }
-        let page = try? await session.api.run(.meGet)
-        guard !Task.isCancelled, StartCoachingGate.accepts(started: key, current: currentKey, page: page) else { return }
+        let data = try? await store.load(session)
+        guard !Task.isCancelled, StartCoachingGate.accepts(started: key, current: currentKey, page: data?.page) else { return }
         confirmed = key
-        await store.refresh(session)
     }
 }

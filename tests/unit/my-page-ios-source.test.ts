@@ -32,8 +32,11 @@ describe('Native player My page source contract', () => {
 
   it('edits through the existing Profile screen, and starts coaching only through the existing setup form', () => {
     expect(screen).toContain('NavigationLink(value: AppLink.account) { HubLabel(title: "Edit", symbol: "square.and.pencil") }')
-    expect(screen).toContain('NavigationLink(value: AppLink.business(welcome: true)) { HubLabel(title: "Start coaching", symbol: "paperplane") }')
-    expect(screen).not.toMatch(/providerSetup|\.run\(\.provider|\.accountPatch|BusinessScreen\(/)
+    expect(screen).toContain('Button { openSetup(key) } label: {')
+    expect(screen).toContain('HubLabel(title: "Start coaching", symbol: "paperplane", neutralTitle: true)')
+    expect(screen).toContain('if currentKey != nil, let account = session.account { BusinessScreen(account: account, welcome: true) }')
+    expect(screen).not.toMatch(/providerSetup|\.run\(\.provider|\.accountPatch/)
+    expect(screen.match(/BusinessScreen\(/g)).toHaveLength(1)
     expect(screen).toContain('.accessibilityIdentifier("mypage.edit")')
     expect(screen).toContain('.accessibilityIdentifier("mypage.startCoaching")')
   })
@@ -43,17 +46,24 @@ describe('Native player My page source contract', () => {
     expect(screen).toContain('adultConfirmed: account.adultConfirmed, isProvider: account.isProvider, visit: visit, dataVersion: session.dataVersion)')
     expect(screen).toContain('if let key = currentKey, confirmed == key {')
     expect(screen).toContain('.onAppear {\n            confirmed = nil\n            visits += 1\n        }')
-    expect(screen).toContain('.task(id: currentKey) {\n            let key = currentKey\n            await confirm(key)\n        }')
+    expect(screen).toContain('let key = currentKey\n        return Group {')
+    expect(screen).toContain('.task(id: key) { await confirm(key) }')
     expect(screen).toContain('if let data = store.visible(for: meScope(session)) {')
   })
 
   it('accepts a fresh successful self read only for the key captured before dispatch and still current after the await, and requires a new success after any change', () => {
     const confirm = screen.slice(screen.indexOf('private func confirm('))
-    expect(confirm).toContain('confirmed = nil\n        guard let key else { return }')
-    expect(confirm).toContain('let page = try? await session.api.run(.meGet)')
-    expect(confirm).toContain('guard !Task.isCancelled, StartCoachingGate.accepts(started: key, current: currentKey, page: page) else { return }')
+    expect(confirm).toContain('guard !Task.isCancelled, key == currentKey else { return }\n        confirmed = nil\n        guard let key else { return }')
+    expect(confirm).toContain('let data = try? await store.load(session)')
+    expect(confirm).toContain('guard !Task.isCancelled, StartCoachingGate.accepts(started: key, current: currentKey, page: data?.page) else { return }')
     expect(confirm).toContain('confirmed = key')
-    expect(confirm).not.toMatch(/store\.visible|data\.|held|session\.account/)
+    expect(screen.match(/\.meGet|store\.load\(|store\.refresh\(/g)).toEqual(['store.load('])
+    expect(confirm).not.toMatch(/store\.visible|held|session\.account/)
+  })
+
+  it('rechecks the key and the confirmation in the tap handler before opening the setup form, and clears the grant when they no longer hold', () => {
+    const open = screen.slice(screen.indexOf('private func openSetup('), screen.indexOf('private func confirm('))
+    expect(open).toContain('guard key == currentKey, confirmed == key else {\n            confirmed = nil\n            return\n        }\n        openingSetup = true')
   })
 
   it('defines the zero-child signal as the first-child row of a successful read and the rating prompt as the server’s copy', () => {

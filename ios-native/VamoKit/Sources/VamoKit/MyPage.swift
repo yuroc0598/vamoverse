@@ -38,4 +38,3 @@ public enum StartCoachingGate {
         return MyPage.hasNoManagedChildren(page)
     }
 }
-
