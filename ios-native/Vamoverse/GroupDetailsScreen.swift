@@ -35,7 +35,7 @@ struct GroupDetailsScreen: View {
             Section {
                 if let time = details.time { fact(GroupDetailsCopy.time, time) }
                 if let place = details.place { fact(GroupDetailsCopy.place, place.note.map { "\(place.name) · \($0)" } ?? place.name) }
-                if let plan = details.plan { fact(GroupDetailsCopy.plan, plan) }
+                fact(GroupDetailsCopy.plan, GroupPlanText.shown(details.plan))
                 fact(GroupDetailsCopy.description, details.description ?? GroupDetailsCopy.noDescription)
             }
             Section {
@@ -99,13 +99,17 @@ struct GroupDetailsScreen: View {
     }
 
     @ViewBuilder private func row(_ record: AnnouncementRecord) -> some View {
-        let line = VStack(alignment: .leading, spacing: 2) {
-            Text(record.text).fixedSize(horizontal: false, vertical: true)
-            Text(GroupDetailsCopy.announcementLine(when: VamoFormat.dateTime(record.sentAt, timeZone: defaultTimeZone), pinned: record.pinned))
-                .font(.caption).foregroundStyle(.secondary)
+        let line = HStack(alignment: .top, spacing: AnnouncementRowLook.avatarGap) {
+            RecordAvatar(author: record.author, size: AnnouncementRowLook.avatarSize)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(record.text).fixedSize(horizontal: false, vertical: true)
+                Text(GroupDetailsCopy.announcementLine(when: VamoFormat.dateTime(record.sentAt, timeZone: defaultTimeZone), pinned: record.pinned))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .frame(minHeight: 44)
+        .frame(minHeight: AnnouncementRowLook.minHeight)
         if let target = GroupRecords.jumpTarget(record.jump) {
             NavigationLink { AnchoredMessagesScreen(threadId: threadId, messageId: target, context: context) } label: { line }
                 .accessibilityIdentifier("details.announcement.\(record.id)")
