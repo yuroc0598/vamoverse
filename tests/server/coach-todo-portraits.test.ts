@@ -88,16 +88,48 @@ describe('Calendar To do portraits: only an authorized, confirmed adult and only
     expect((await claimCard(w.alex, 'Saturday Match Play')).person).toEqual({ name: 'Sarah', photoUrl: null })
   })
 
-  it('a guardian who paid shows the guardian’s own portrait and never a child’s, even when the child has the same name', async () => {
+  it('a guardian who paid stays initials-only and never gets a child’s portrait, even when the child has the same name', async () => {
     const w = await world()
     const twin = (await as(w.dave)('family.addJunior', { displayName: 'Dave Kim', birthDate: `${y - 9}-04-04`, guardianConsent: true, level: { tier: 'green_ball' } }))!.id
     await db.query(`UPDATE players SET avatar_url = $2 WHERE id = $1`, [twin, PHOTO.twin])
     const juniors = await w.open('Junior Clinic', { priceCents: 2500 })
     await claim(w.dave, juniors.sessionIds[0], [twin])
     const c = await claimCard(w.alex, 'Junior Clinic')
-    expect(c.person).toEqual({ name: 'Dave', photoUrl: PHOTO.dave })
+    expect(c.person).toEqual({ name: 'Dave', photoUrl: null })
     const json = JSON.stringify(await cards(w.alex))
-    for (const child of [PHOTO.mia, PHOTO.twin, PHOTO.kid2]) expect(json).not.toContain(child)
+    for (const portrait of [PHOTO.dave, PHOTO.mia, PHOTO.twin, PHOTO.kid2]) expect(json).not.toContain(portrait)
+  })
+
+  it('the possessive follows who actually paid, not equal names: a same-name guardian and child keep it, a self-paying adult never has it', async () => {
+    const w = await world()
+    const twin = (await as(w.dave)('family.addJunior', { displayName: 'Dave Kim', birthDate: `${y - 9}-04-04`, guardianConsent: true, level: { tier: 'green_ball' } }))!.id
+    const juniors = await w.open('Junior Clinic', { priceCents: 2500 })
+    await claim(w.dave, juniors.sessionIds[0], [twin])
+    expect((await claimCard(w.alex, 'Junior Clinic')).text).toBe('Dave Kim says they paid $25 by Venmo for Dave’s Junior Clinic. Did I get it?')
+    const own = await w.open('Adult Clinic', { startTime: '19:00' })
+    await claim(w.dave, own.sessionIds[0], undefined)
+    expect((await claimCard(w.alex, 'Adult Clinic')).text).toBe('Dave Kim says they paid $30 by Venmo for Adult Clinic. Did I get it?')
+  })
+
+  it('a booking whose payer is a different adult than the player names the actual payer, drops the portrait and keeps the possessive', async () => {
+    const w = await world()
+    const match = await w.open('Saturday Match Play')
+    const [id] = await claim(w.sarah, match.sessionIds[0], undefined)
+    await db.query(`UPDATE bookings SET booked_by_user_id = $2 WHERE id = $1`, [id, w.olive.userId])
+    await setPhoto(w.olive.userId, photo('9'))
+    const c = await claimCard(w.alex, 'Saturday Match Play')
+    expect(c.text).toBe('Olive Quinn says they paid $30 by Venmo for Sarah’s Saturday Match Play. Did I get it?')
+    expect(c.person).toEqual({ name: 'Olive', photoUrl: null })
+    expect(JSON.stringify(c)).not.toContain(photo('9'))
+  })
+
+  it('Money’s claim rows keep exactly their shape: the Calendar-only fields never ride on money.summary', async () => {
+    const w = await world()
+    const match = await w.open('Saturday Match Play')
+    await claim(w.sarah, match.sessionIds[0], undefined)
+    const row = (await as(w.alex)('money.summary', {})).claims!.rows[0] as unknown as Record<string, unknown>
+    for (const internal of ['sentMethod', 'payerLabel', 'payerIsPlayer']) expect(row).not.toHaveProperty(internal)
+    expect(Object.keys(row).sort()).toEqual(['amountCents', 'bookingId', 'bookingIds', 'eventId', 'markPaidConfirm', 'markPaidMethod', 'markPaidMethods', 'orderId', 'payerName', 'photoUrl', 'playerId', 'playerName', 'registrationId', 'registrationIds', 'sessionId', 'student', 'text', 'title', 'whenText', 'whoText'].sort())
   })
 
   it('never borrows a portrait by name: a different adult called the same with a portrait is not used', async () => {
@@ -127,16 +159,6 @@ describe('Calendar To do portraits: only an authorized, confirmed adult and only
       const after = (await cards(w.alex)).find((c) => c.kind === 'claim')
       if (after) expect(after.person?.photoUrl, label).toBeNull()
     }
-  })
-
-  it('a guardian’s portrait goes when the child on the claim was removed', async () => {
-    const w = await world()
-    const juniors = await w.open('Junior Clinic', { priceCents: 2500 })
-    await claim(w.dave, juniors.sessionIds[0], [w.mia])
-    expect((await claimCard(w.alex, 'Junior Clinic')).person?.photoUrl).toBe(PHOTO.dave)
-    await db.query(`UPDATE players SET removed_at = now() WHERE id = $1`, [w.mia])
-    const after = (await cards(w.alex)).find((c) => c.kind === 'claim' && c.text.includes('Junior Clinic'))
-    if (after) expect(after.person?.photoUrl).toBeNull()
   })
 
   it('shows no portrait either way once the coach and the payer have blocked each other', async () => {

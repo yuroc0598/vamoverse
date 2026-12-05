@@ -3,7 +3,7 @@ import { formatDateTime, formatTime, zonedParts } from '@/lib/time'
 import type { Db } from '../../db'
 import type { Actor } from '../users/accounts'
 import { openClaimChecks } from '../payments/claim-checks'
-import { openClaims } from '../payments/claims-list'
+import { readClaims } from '../payments/claims-list'
 import { pendingGroups } from '../payments/order-status'
 import { toPayRead } from '../payments/to-pay'
 import { daysText, lessonsNoun } from '../schedule/series-notice'
@@ -150,7 +150,7 @@ async function playerCards(db: Db, actor: Actor): Promise<TodoCard[]> {
 async function coachCards(db: Db, actor: Actor, providerId: string): Promise<TodoCard[]> {
   const cards: TodoCard[] = []
   const checks = await openClaimChecks(db, providerId)
-  const claims = (await openClaims(db, providerId))?.rows ?? []
+  const claims = (await readClaims(db, providerId))?.rows ?? []
   const payerPhoto = await payerPhotos(db, providerId,
     [...checks.flatMap((c) => (c.bookingId ? [c.bookingId] : [])), ...claims.flatMap((c) => c.bookingIds.slice(0, 1))],
     [...checks.flatMap((c) => (c.registrationId ? [c.registrationId] : [])), ...claims.flatMap((c) => c.registrationIds.slice(0, 1))])
@@ -163,9 +163,9 @@ async function coachCards(db: Db, actor: Actor, providerId: string): Promise<Tod
     const { groups } = await pendingGroups(db, actor, { bookingIds: c.bookingIds, registrationIds: c.registrationIds }, { early: true })
     const group = groups.find((g) => g.status.side === 'receive' && (c.orderId ? g.status.scope === 'order' && g.status.ref === c.orderId : g.status.ref === (c.bookingId ?? c.registrationId)))
     const remind = group?.actions.find((a) => a.key === 'remind')
-    const text = TODO_COPY.claimAsk.replace('{payer}', c.payerName).replace('{amount}', formatMoney(c.amountCents)).replace('{method}', PAY_METHOD_LABELS[c.sentMethod as 'venmo'] ?? c.sentMethod)
-      .replace('{whose}', c.payerName === c.playerName ? '' : `${first(c.playerName)}’s `).replace('{title}', c.title.split(' · ')[0])
-    cards.push({ id: `claim:${c.orderId ?? c.bookingId ?? c.registrationId}`, kind: 'claim', badge: true, path: '/money', text, person: person(c.payerName, payerPhoto.get(c.bookingIds[0] ?? c.registrationIds[0] ?? '')),
+    const text = TODO_COPY.claimAsk.replace('{payer}', c.payerLabel).replace('{amount}', formatMoney(c.amountCents)).replace('{method}', PAY_METHOD_LABELS[c.sentMethod as 'venmo'] ?? c.sentMethod)
+      .replace('{whose}', c.payerIsPlayer ? '' : `${first(c.playerName)}’s `).replace('{title}', c.title.split(' · ')[0])
+    cards.push({ id: `claim:${c.orderId ?? c.bookingId ?? c.registrationId}`, kind: 'claim', badge: true, path: '/money', text, person: person(c.payerLabel, payerPhoto.get(c.bookingIds[0] ?? c.registrationIds[0] ?? '')),
       actions: [run('yes', T.gotIt, `${target.cmd}.markPaid`, { ...target.input, method: c.markPaidMethod }), ...(remind ? [run('remind', T.remind, 'money.remind', remind.input, 'secondary')] : [])] })
   }
   const requests = await db.query<{ id: string; playerName: string; photoUrl: string | null; title: string; startsAt: Date; timezone: string; sessionId: string; messageableKind: boolean }>(

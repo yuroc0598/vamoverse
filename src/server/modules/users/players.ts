@@ -97,7 +97,7 @@ export const COACH_ADULT_PHOTO_SQL = (provider: string, p: string) =>
      (SELECT u.avatar_url FROM users u WHERE u.id = ${p}.user_id AND ${PHOTO_USER_OK(COACH_VIEWER_SQL(provider))}) END`
 
 export const COACH_PAYER_PHOTO_SQL = (provider: string, p: string, payer: string) =>
-  `CASE WHEN ${ACTIVE_CLIENT_SQL(provider, p)} AND ((${p}.guardian_user_id IS NULL AND ${p}.user_id = ${payer}.id) OR ${p}.guardian_user_id = ${payer}.id) THEN
+  `CASE WHEN ${p}.guardian_user_id IS NULL AND ${p}.user_id = ${payer}.id AND ${ACTIVE_CLIENT_SQL(provider, p)} THEN
      (SELECT u.avatar_url FROM users u WHERE u.id = ${payer}.id AND ${PHOTO_USER_OK(COACH_VIEWER_SQL(provider))}) END`
 
 export const SETTLING_SQL = (p: string) => `EXISTS (SELECT 1 FROM bookings b JOIN sessions s ON s.id = b.session_id WHERE b.player_id = ${p} AND ${UNSETTLED_SQL} AND b.status <> 'invited' AND s.ends_at <= now())`
