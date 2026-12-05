@@ -16,7 +16,6 @@ struct MyPageScreen: View {
     @State private var verdict: MyPageVerdict?
     @State private var visits = 0
     @State private var openingSetup: StartCoachingKey?
-    @State private var editingProfile = false
 
     private var currentKey: StartCoachingKey? { startCoachingKey(session, visit: visits) }
 
@@ -36,9 +35,6 @@ struct MyPageScreen: View {
             visits += 1
         }
         .task(id: key) { await confirm(key) }
-        .navigationDestination(isPresented: $editingProfile) {
-            if let account = session.account { AccountScreen(account: account) }
-        }
         .navigationDestination(item: $openingSetup) { intended in
             if intended == currentKey, verdict?.key == intended, verdict?.startCoaching == true, let account = session.account {
                 BusinessScreen(account: account, welcome: true)
@@ -70,7 +66,7 @@ struct MyPageScreen: View {
                 .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(CalendarPalette.line, lineWidth: 1))
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("mypage.header")
-                Button { editingProfile = true } label: { Text("Edit").frame(maxWidth: .infinity) }
+                NavigationLink(value: AppLink.account) { Text("Edit").frame(maxWidth: .infinity) }
                     .buttonStyle(AppActionStyle(role: .secondary))
                     .accessibilityIdentifier("mypage.edit")
                 if let key = current, fresh?.key == key, fresh?.startCoaching == true {

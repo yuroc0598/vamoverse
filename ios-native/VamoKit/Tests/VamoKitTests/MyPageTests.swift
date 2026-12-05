@@ -105,6 +105,17 @@ struct MyPageTests {
         #expect(MyPageRole.player.rawValue == "Player" && MyPageRole.parent.rawValue == "Parent")
     }
 
+    @Test func contradictoryStateShowsNoRoleAndGrantsNoStartCoaching() throws {
+        let started = key()
+        let both = try page(["addChild"], family: true)
+        let verdict = try #require(StartCoachingGate.verdict(started: started, current: key(), page: both))
+        #expect(verdict.role == nil && !verdict.startCoaching)
+        #expect(!StartCoachingGate.accepts(started: started, current: key(), page: both))
+        #expect(!MyPage.startCoachingEligible(isProvider: false, adultConfirmed: true, page: both))
+        let neither = try page(["notifications"])
+        #expect(!(try #require(StartCoachingGate.verdict(started: started, current: key(), page: neither))).startCoaching)
+    }
+
     @Test func theVerdictCarriesTheRoleAndTheGateOnlyForTheKeyItStartedWith() throws {
         let started = key()
         let verdict = try #require(StartCoachingGate.verdict(started: started, current: key(), page: try page(["addChild"])))

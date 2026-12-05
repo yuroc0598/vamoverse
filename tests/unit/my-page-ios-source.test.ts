@@ -32,10 +32,12 @@ describe('Native player My page source contract', () => {
   })
 
   it('edits through the existing Profile screen, and starts coaching only through the existing setup form', () => {
-    expect(screen).toContain('Button { editingProfile = true } label: { Text("Edit").frame(maxWidth: .infinity) }')
-    expect(screen).toContain('.navigationDestination(isPresented: $editingProfile) {\n            if let account = session.account { AccountScreen(account: account) }\n        }')
+    expect(screen).toContain('NavigationLink(value: AppLink.account) { Text("Edit").frame(maxWidth: .infinity) }')
+    expect(screen).not.toContain('editingProfile')
+    expect(screen).not.toContain('AccountScreen(')
     expect(screen).toContain('Button { openSetup(key) } label: { Text("Start coaching").frame(maxWidth: .infinity) }')
-    expect(screen).not.toMatch(/HubLabel|NavigationLink|chevron|Image\(systemName/)
+    expect(screen).not.toMatch(/HubLabel|chevron|Image\(systemName|\.meListStyle/)
+    expect(screen.match(/NavigationLink/g)).toHaveLength(1)
     expect(screen).toContain('.navigationDestination(item: $openingSetup) { intended in')
     expect(screen).toContain('if intended == currentKey, verdict?.key == intended, verdict?.startCoaching == true, let account = session.account {\n                BusinessScreen(account: account, welcome: true)\n            } else {\n                Color.clear.onAppear { if openingSetup == intended { openingSetup = nil } }')
     expect(screen).not.toContain('.navigationDestination(isPresented: $openingSetup)')
@@ -73,7 +75,8 @@ describe('Native player My page source contract', () => {
 
   it('defines the zero-child signal as the first-child row of a successful read and the rating prompt as the server’s copy', () => {
     expect(kit).toContain('page.groups.first { $0.key == "settings" }?.rows.contains { $0.key == "addChild" } == true')
-    expect(kit).toContain('!isProvider && adultConfirmed && hasNoManagedChildren(page)')
+    expect(kit).toContain('!isProvider && adultConfirmed && role(page) == .player')
+    expect(kit).toContain('startCoaching: role == .player')
     expect(kit).toContain('guard let started, started == current, let page else { return nil }')
     expect(kit).toContain('guard let userId, confirmedGeneration == generation, onboarded, (next ?? "done") == "done", !choosingPassword,')
     expect(kit).toContain(`public static let addRatingPrompt = "${ME_COPY.addRating}"`)

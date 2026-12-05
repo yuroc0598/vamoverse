@@ -35,7 +35,7 @@ export default async function MyPage() {
           </div>
         </div>
         <Link href={`/settings/profile?from=${MY_PAGE_ORIGIN}`} className={outlined} data-log="myPage.edit">{C.edit}</Link>
-        {startCoachingEligible(actor, noChildren) && <Link href={START_COACHING_PATH} className={outlined} data-log="myPage.startCoaching">{C.startCoaching}</Link>}
+        {startCoachingEligible(actor, role === 'player') && <Link href={START_COACHING_PATH} className={outlined} data-log="myPage.startCoaching">{C.startCoaching}</Link>}
       </div>
     </div>
   )

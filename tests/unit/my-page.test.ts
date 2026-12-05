@@ -22,6 +22,14 @@ describe('Start coaching eligibility on My page', () => {
     expect(await canAddFirstChild(boom)).toBe(false)
   })
 
+  it('refuses Start coaching when the fresh state is contradictory or unknown, because only a confirmed Player role grants it', () => {
+    const grant = (noChildren: boolean, family: boolean) => startCoachingEligible(adult, myRole(noChildren, family) === 'player')
+    expect(grant(true, false)).toBe(true)
+    expect(grant(true, true)).toBe(false)
+    expect(grant(false, true)).toBe(false)
+    expect(grant(false, false)).toBe(false)
+  })
+
   it('opens only the existing setup form and invents no destination', () => {
     expect(START_COACHING_PATH).toBe('/settings/business?welcome=1')
   })
