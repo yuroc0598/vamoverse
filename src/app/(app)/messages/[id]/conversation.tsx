@@ -19,12 +19,12 @@ import { runWhileLive } from '@/lib/surface-life'
 import { isSessionChanged, startThreadPolling, type ThreadPollHandle } from '@/lib/thread-poll'
 import { cn } from '@/lib/utils'
 
-export interface Item { id: string; kind: 'text' | 'system'; senderName: string; senderPhotoUrl: string | null; body: string; createdAt: string; mine: boolean; fromCoach: boolean; senderShownAs: unknown; senderProfile: unknown; updateAction?: { label: string; path: string } | null; mentionSpans?: unknown }
+export interface Item { id: string; kind: 'text' | 'system'; senderName: string; senderPhotoUrl: string | null; body: string; createdAt: string; mine: boolean; fromCoach: boolean; senderShownAs: unknown; senderProfile: unknown; updateAction?: { label: string; path: string } | null; mentionSpans?: unknown; isAnnouncement?: true }
 
 const POLL_MS = 5000
 const toItem = (m: Omit<Item, 'createdAt' | 'updateAction'> & { createdAt: Date | string; update?: { action: { label: string; path: string } | null } | null }): Item => ({
   id: m.id, kind: m.kind, senderName: m.senderName, senderPhotoUrl: m.senderPhotoUrl, body: m.body, createdAt: new Date(m.createdAt).toISOString(), mine: m.mine, fromCoach: m.fromCoach,
-  senderShownAs: m.senderShownAs, senderProfile: m.senderProfile, updateAction: m.update?.action ?? null, mentionSpans: m.mentionSpans,
+  senderShownAs: m.senderShownAs, senderProfile: m.senderProfile, updateAction: m.update?.action ?? null, mentionSpans: m.mentionSpans, ...(m.isAnnouncement ? { isAnnouncement: true as const } : {}),
 })
 
 export function Conversation({ threadId, chatBoundary, initial, initialDraft = '', group, cantSend, replyPrivately, jump = null }: {
@@ -263,7 +263,7 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
             {group && !m.mine && <AvatarTap action={resolveTap({ shownAs: m.senderShownAs, profile: m.senderProfile, mine: m.mine, row: m.kind, name: m.senderName, from: `/messages/${threadId}` })} name={m.senderName} photoUrl={tapPhoto(m.senderShownAs, m.senderPhotoUrl)} size={28} />}
             <span className={cn('flex max-w-[80%] flex-col', m.mine ? 'items-end' : 'items-start')}>
               {group && !m.mine && <span className="text-xs text-muted-foreground">{m.senderName}</span>}
-              <span className={cn('whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm', m.mine ? 'bg-clay-500 text-white' : 'border bg-white')}><MentionText text={m.body} spans={m.mentionSpans} mine={m.mine} /></span>
+              <span className={cn('whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm', m.mine ? 'bg-clay-500 text-white' : 'border bg-white')}>{group && m.isAnnouncement && <small className="mb-1 block text-xs font-semibold opacity-80" data-announcement><span aria-hidden="true">📌</span> {PIN_COPY.announcementLabel}</small>}<MentionText text={m.body} spans={m.mentionSpans} mine={m.mine} /></span>
             </span>
           </li>
         ))}

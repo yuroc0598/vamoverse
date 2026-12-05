@@ -56,6 +56,21 @@ struct GroupDetailsScreen: View {
                     }
                 }
             }
+            Section {
+                ForEach(Array(details.members.enumerated()), id: \.offset) { _, member in
+                    HStack(spacing: 12) {
+                        FaceAvatar(face: member.face, size: 40)
+                        Text(GroupMembers.rowTitle(member))
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("details.member")
+                }
+            } header: {
+                Text(GroupMembers.heading(details)).accessibilityIdentifier("details.members.heading")
+            } footer: {
+                if let footer = GroupMembers.footer(details) { Text(footer).accessibilityIdentifier("details.members.footer") }
+            }
         }
         .refreshable { await load() }
     }
@@ -184,15 +199,62 @@ struct AnnounceScreen: View {
     }
 }
 
+struct AnnouncementLabel: View {
+    var body: some View {
+        HStack(spacing: 4) {
+            Text(GroupDetailsCopy.pinIcon).accessibilityHidden(true)
+            Text(GroupDetailsCopy.announcementLabel)
+        }
+        .font(.caption.weight(.semibold))
+        .foregroundStyle(.secondary)
+        .accessibilityIdentifier("message.announcementLabel")
+    }
+}
+
+struct RecordAvatar: View {
+    let author: GroupRecordAuthor
+    let size: CGFloat
+
+    var body: some View { FaceAvatar(face: author.face, size: size) }
+}
+
+struct FaceAvatar: View {
+    let face: ChatProfileTap.Face
+    let size: CGFloat
+
+    var body: some View {
+        Group {
+            switch face {
+            case .none: Color.clear.frame(width: size, height: size)
+            case .generated(let name): Avatar(name: name, photoUrl: nil, size: size)
+            case .photo(let name, let url): Avatar(name: name, photoUrl: url, size: size)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
 struct PinnedMessageScreen: View {
-    let record: PinRecord
+    let record: PinRecord?
+    let accepts: @MainActor () -> Bool
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
+        Group {
+            if let record, accepts() { content(record) } else { Color.clear.onAppear { dismiss() } }
+        }
+        .navigationTitle(GroupDetailsCopy.pinnedMessage)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func content(_ record: PinRecord) -> some View {
         List {
             Section {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(record.author.label).font(.subheadline.weight(.semibold))
+                    HStack(spacing: 8) {
+                        RecordAvatar(author: record.author, size: 32)
+                        Text(record.author.label).font(.subheadline.weight(.semibold))
+                    }
                     Text(record.displayText).fixedSize(horizontal: false, vertical: true)
                     Text(VamoFormat.dateTime(record.sentAt, timeZone: defaultTimeZone)).font(.caption).foregroundStyle(.secondary)
                 }
@@ -205,8 +267,6 @@ struct PinnedMessageScreen: View {
                     .accessibilityIdentifier("pinned.back")
             }
         }
-        .navigationTitle(GroupDetailsCopy.pinnedMessage)
-        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -247,7 +307,16 @@ struct AnchoredMessagesScreen: View {
     private func bubble(_ message: ChatMessage, anchor: Bool) -> some View {
         VStack(alignment: message.mine ? .trailing : .leading, spacing: 2) {
             if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(.secondary) }
-            Text(message.displayText)
+            Group {
+                if message.isAnnouncement {
+                    VStack(alignment: .leading, spacing: 2) {
+                        AnnouncementLabel()
+                        Text(message.displayText)
+                    }
+                } else {
+                    Text(message.displayText)
+                }
+            }
                 .padding(.horizontal, 12).padding(.vertical, 8)
                 .background(message.mine ? Color.accentColor.opacity(0.18) : Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
                 .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(anchor ? Color.accentColor : Color.clear, lineWidth: 2))
@@ -277,7 +346,13 @@ struct AnchoredMessagesScreen: View {
 struct PinBarView: View {
     let pins: GroupRecordPage<PinRecord>
     @Binding var index: Int
+    let pinsContext: GroupContext?
+    let current: @MainActor () -> GroupContext
+    let stillShown: @MainActor () -> Bool
     @Environment(\.colorScheme) private var scheme
+    @State private var presented = false
+    @State private var openedPinId: String?
+    @State private var openedContext: GroupContext?
 
     var body: some View {
         let count = pins.items.count
@@ -285,9 +360,14 @@ struct PinBarView: View {
         if count > 0 {
             let pin = pins.items[shown]
             HStack(spacing: 8) {
-                NavigationLink { PinnedMessageScreen(record: pin) } label: {
+                Button {
+                    openedPinId = pin.id
+                    openedContext = pinsContext
+                    presented = true
+                } label: {
                     HStack(spacing: 8) {
                         Text(GroupDetailsCopy.pinIcon).accessibilityHidden(true)
+                        RecordAvatar(author: pin.author, size: 28)
                         Text(pin.displayText).font(.subheadline).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .frame(minHeight: 44)
@@ -306,6 +386,11 @@ struct PinBarView: View {
             .padding(.horizontal)
             .background(.bar)
             .accessibilityIdentifier("pinbar")
+            .navigationDestination(isPresented: $presented) {
+                if let id = openedPinId, let context = openedContext {
+                    PinnedMessageScreen(record: GroupRecords.pin(withId: id, in: pins), accepts: { context.accepts(current()) && stillShown() })
+                }
+            }
         }
     }
 }

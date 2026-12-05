@@ -45,7 +45,7 @@ export interface ThreadPhotoTile { photoUrl: string | null }
 
 export const THREAD_TILE_CAP = 4
 
-export interface Message { id: string; mentionsMe: boolean; mentionSpans?: MentionSpan[]; kind: 'text' | 'system'; body: string; createdAt: Date; mine: boolean; fromCoach: boolean; senderName: string; senderUsername: string | null; senderPhotoUrl: string | null; system: { kind: 'booked' | 'joined' } | null; update: { kind: ChatUpdateKind; title: string; action: { label: string; path: string } | null } | null; senderShownAs: ShownAs | null; senderProfile: ProfileTarget | null }
+export interface Message { id: string; mentionsMe: boolean; mentionSpans?: MentionSpan[]; isAnnouncement?: true; kind: 'text' | 'system'; body: string; createdAt: Date; mine: boolean; fromCoach: boolean; senderName: string; senderUsername: string | null; senderPhotoUrl: string | null; system: { kind: 'booked' | 'joined' } | null; update: { kind: ChatUpdateKind; title: string; action: { label: string; path: string } | null } | null; senderShownAs: ShownAs | null; senderProfile: ProfileTarget | null }
 
 interface Person { playerId: string; name: string }
 
@@ -415,10 +415,13 @@ export async function presentMessages(db: Db, actor: Actor, convo: Convo, rows: 
   const shownAsFor = (r: (typeof rows)[number]): ShownAs => (direct ? 'real' : shownAsOf(viewerHost, { ...r, name: r.name ?? '' }))
   const targets = await profileTargets(db, actor.userId, rows.filter((r) => r.kind === 'text' && r.senderUserId).map((r) => ({ userId: r.senderUserId!, shownAs: shownAsFor(r) })))
   const spans = direct ? new Map<string, MentionSpan[]>() : await mentionSpansFor(db, convo.id, actor.userId, viewerHost, rows.filter((r) => r.kind === 'text').map((r) => ({ key: r.id, messageId: r.id, body: r.body })))
+  const textIds = rows.filter((r) => r.kind === 'text').map((r) => r.id)
+  const announced = direct || !textIds.length ? new Set<string>()
+    : new Set((await db.query<{ id: string }>(`SELECT message_id AS id FROM chat_group_announcements WHERE conversation_id = $1 AND message_id = ANY($2::text[])`, [convo.id, textIds])).map((a) => a.id))
   return rows.map((r) => {
     const shown = { ...r, name: r.name ?? '' }
     return {
-      id: r.id, mentionsMe: r.mentionsMe, ...(spans.has(r.id) ? { mentionSpans: spans.get(r.id) } : {}), kind: r.kind === 'text' ? 'text' : 'system', body: r.body, createdAt: r.createdAt, mine: r.mine, fromCoach: r.host,
+      id: r.id, mentionsMe: r.mentionsMe, ...(spans.has(r.id) ? { mentionSpans: spans.get(r.id) } : {}), ...(announced.has(r.id) ? { isAnnouncement: true as const } : {}), kind: r.kind === 'text' ? 'text' : 'system', body: r.body, createdAt: r.createdAt, mine: r.mine, fromCoach: r.host,
       senderName: r.kind !== 'text' ? '' : direct ? shown.name : memberLabel(viewerHost, shown),
       senderUsername: r.kind !== 'text' ? null : direct ? r.username : memberUsername(viewerHost, shown),
       senderPhotoUrl: r.kind !== 'text' ? null : direct ? r.photoUrl : memberPhoto(viewerHost, shown),

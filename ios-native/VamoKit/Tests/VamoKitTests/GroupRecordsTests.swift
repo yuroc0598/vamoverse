@@ -11,6 +11,78 @@ struct GroupRecordsTests {
         ["label": label, "photoUrl": NSNull(), "coach": coach, "shownAs": "real"]
     }
 
+    @Test func aGroupTextMessageIsAnAnnouncementOnlyWhenTheServerSaysSoAndNeverForOtherKindsOrWhenAbsent() throws {
+        func message(kind: String, _ flag: Any?) throws -> ChatMessage {
+            var object: [String: Any] = ["id": "msg_1", "senderName": "Alex Rivera", "body": "Rain plan.", "createdAt": "2026-12-03T10:00:00.000Z", "mine": false, "kind": kind]
+            if let flag { object["isAnnouncement"] = flag }
+            return try Self.decode(ChatMessage.self, object)
+        }
+        #expect(try message(kind: "text", true).isAnnouncement)
+        #expect(try !message(kind: "text", nil).isAnnouncement)
+        #expect(try !message(kind: "text", false).isAnnouncement)
+        #expect(try !message(kind: "text", "yes").isAnnouncement)
+        #expect(try !message(kind: "system", true).isAnnouncement)
+        #expect(!ChatMessage(id: "m", senderName: "A", body: "b", createdAt: Date(timeIntervalSince1970: 1), mine: false, kind: "text").isAnnouncement)
+        #expect(ChatMessage(id: "m", senderName: "A", body: "b", createdAt: Date(timeIntervalSince1970: 1), mine: false, kind: "text", isAnnouncement: true).isAnnouncement)
+    }
+
+    @Test func detailsMembersShowTheProjectedRosterWithTruthfulLabelsFacesCountAndTruncation() throws {
+        func member(_ label: String, me: Bool = false, coach: Bool = false, shownAs: String = "real", photo: Any = NSNull()) -> [String: Any] {
+            ["label": label, "photoUrl": photo, "me": me, "coach": coach, "shownAs": shownAs]
+        }
+        func details(members: [[String: Any]], count: Int, truncated: Bool) throws -> GroupDetails {
+            var object = Self.details()
+            object["members"] = members
+            object["memberCount"] = count
+            object["membersTruncated"] = truncated
+            return try Self.decode(GroupDetails.self, object)
+        }
+        let whole = try details(members: [member("Alex Rivera", coach: true, photo: "https://cdn.example/a.jpg"), member("Maya Chen", me: true), member("Quick Fox", shownAs: "alias")], count: 2, truncated: false)
+        #expect(GroupMembers.total(whole) == 3 && GroupMembers.heading(whole) == "Members · 3" && GroupMembers.footer(whole) == nil)
+        #expect(whole.members.map(GroupMembers.rowTitle) == ["Alex Rivera · Coach", "Maya Chen · You", "Quick Fox"])
+        #expect(whole.members[0].face == .photo(name: "Alex Rivera", url: "https://cdn.example/a.jpg"))
+        #expect(whole.members[1].face == .generated(name: "Maya Chen") && whole.members[2].face == .generated(name: "Quick Fox"))
+        let coachViewing = try details(members: [member("Alex Rivera", me: true, coach: true)], count: 0, truncated: false)
+        #expect(GroupMembers.rowTitle(coachViewing.members[0]) == "Alex Rivera · You" && GroupMembers.total(coachViewing) == 1)
+        let cut = try details(members: [member("Alex Rivera", coach: true), member("Maya Chen"), member("Sam Okafor")], count: 40, truncated: true)
+        #expect(GroupMembers.total(cut) == 41 && GroupMembers.heading(cut) == "Members · 41")
+        #expect(GroupMembers.footer(cut) == "Showing 3 of 41 members.")
+        let onlyHosts = try details(members: [member("Alex Rivera", coach: true), member("Sam Rivera", coach: true)], count: 40, truncated: true)
+        #expect(GroupMembers.total(onlyHosts) == nil && GroupMembers.heading(onlyHosts) == "Members")
+        #expect(GroupMembers.footer(onlyHosts) == "Showing the first 2 members.")
+    }
+
+    @Test func theOpenedPinIsLookedUpByIdInTheLatestPageSoARemovalOrAReProjectionIsSeen() throws {
+        func page(_ items: [[String: Any]]) throws -> GroupRecordPage<PinRecord> {
+            try Self.decode(GroupRecordPage<PinRecord>.self, ["items": items, "next": NSNull()])
+        }
+        func record(_ id: String, label: String = "Alex Rivera", shownAs: String = "real", photo: Any = NSNull()) -> [String: Any] {
+            var object = Self.pin(id)
+            object["author"] = ["label": label, "photoUrl": photo, "coach": true, "shownAs": shownAs]
+            return object
+        }
+        let before = try page([record("gpn_2"), record("gpn_1")])
+        #expect(GroupRecords.pin(withId: "gpn_1", in: before)?.author.label == "Alex Rivera")
+        let removed = try page([record("gpn_2")])
+        #expect(GroupRecords.pin(withId: "gpn_1", in: removed) == nil)
+        #expect(GroupRecords.pin(withId: "gpn_2", in: removed) != nil)
+        let reprojected = try page([record("gpn_2"), record("gpn_1", label: "Quick Fox", shownAs: "alias")])
+        #expect(GroupRecords.pin(withId: "gpn_1", in: reprojected)?.author.label == "Quick Fox")
+        #expect(GroupRecords.pin(withId: "gpn_1", in: reprojected)?.author.face == .generated(name: "Quick Fox"))
+        #expect(GroupRecords.pin(withId: "gpn_1", in: before) != GroupRecords.pin(withId: "gpn_1", in: reprojected))
+    }
+
+    @Test func aRecordAuthorShowsAPhotoOnlyWhenItIsTheRealAuthorizedOneAndOtherwiseTheGeneratedFace() throws {
+        func author(_ shownAs: String, _ photo: Any, label: String = " Alex Rivera ") throws -> GroupRecordAuthor {
+            try Self.decode(GroupRecordAuthor.self, ["label": label, "photoUrl": photo, "coach": false, "shownAs": shownAs])
+        }
+        #expect(try author("real", "https://cdn.example/a.jpg").face == .photo(name: "Alex Rivera", url: "https://cdn.example/a.jpg"))
+        #expect(try author("real", NSNull()).face == .generated(name: "Alex Rivera"))
+        #expect(try author("real", "   ").face == .generated(name: "Alex Rivera"))
+        #expect(try author("alias", "https://cdn.example/a.jpg", label: "Quick Fox").face == .generated(name: "Quick Fox"))
+        #expect(try author("alias", NSNull(), label: "Deleted account").face == .generated(name: "Deleted account"))
+    }
+
     private static func pin(_ id: String, kind: String = "announcement", jump: String? = "msg_1") -> [String: Any] {
         ["id": id, "kind": kind, "label": kind == "announcement" ? "Announcement" : "Pinned message", "text": "Court 3 moves to 5:30.",
          "sentAt": "2026-12-03T10:00:00.000Z", "author": author(), "jump": jump.map { ["messageId": $0] } as Any? ?? NSNull()]
