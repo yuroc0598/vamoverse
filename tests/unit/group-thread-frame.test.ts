@@ -1,4 +1,7 @@
 import { readFileSync } from 'fs'
+import autoprefixer from 'autoprefixer'
+import postcss, { type AtRule, type Container, type Rule } from 'postcss'
+import tailwind from 'tailwindcss'
 import { describe, expect, it } from 'vitest'
 import { DIRECT_FRAME, GROUP_FRAME } from '@/lib/thread-frame'
 import { observeTabBarHeight, TAB_BAR_HEIGHT_VAR } from '@/lib/tab-bar-height'
@@ -160,8 +163,8 @@ describe('the thread page and its footer region', () => {
     expect(page).not.toMatch(/13rem|100dvh/)
   })
 
-  it('the Group composer sits 8px above its edge as in the frozen mock, Direct keeps 12px, and the restricted and private-reply footers keep theirs', () => {
-    expect(conversation).toContain("<form className={cn('mt-3 flex gap-2', group ? 'pb-2' : 'pb-3')}")
+  it('the Group composer sits 8px above its edge on a phone and 12px again from md up, Direct keeps 12px, and the restricted and private-reply footers keep theirs', () => {
+    expect(conversation).toContain("<form className={cn('mt-3 flex gap-2', group ? 'pb-2 md:pb-3' : 'pb-3')}")
     expect(conversation).toContain('<p className="mt-3 pb-3 text-center text-sm text-muted-foreground">{cantSend}</p>')
     expect(conversation).toContain('<div className="mt-3 space-y-2 pb-3 text-center">')
   })
@@ -170,7 +173,7 @@ describe('the thread page and its footer region', () => {
     const containers = [
       '<p className="mt-3 pb-3 text-center text-sm text-muted-foreground">{cantSend}</p>',
       '<div className="mt-3 space-y-2 pb-3 text-center">',
-      "<form className={cn('mt-3 flex gap-2', group ? 'pb-2' : 'pb-3')}",
+      "<form className={cn('mt-3 flex gap-2', group ? 'pb-2 md:pb-3' : 'pb-3')}",
     ]
     for (const tag of containers) {
       expect(conversation).toContain(tag)
@@ -238,5 +241,80 @@ describe('the tab bar height is measured from the real bar, never guessed', () =
     const shell = readFileSync('src/components/layout/AppShell.tsx', 'utf8')
     expect(shell).toContain("useLayoutEffect(() => observeTabBarHeight(tabBar.current, document.documentElement, typeof ResizeObserver === 'undefined' ? undefined : ResizeObserver), [])")
     expect(shell).toMatch(/<nav className="fixed inset-x-0 bottom-0 z-20[^"]*" ref=\{tabBar\}/)
+  })
+})
+
+describe('the production CSS actually emitted by Tailwind carries both frames', () => {
+  const escape = (token: string) => token.replace(/[^a-zA-Z0-9_-]/g, (c) => `\\${c}`)
+  let root: Container
+  const rules = (selector: string): { rule: Rule; media: string | null }[] => {
+    const out: { rule: Rule; media: string | null }[] = []
+    root.walkRules((rule) => {
+      if (!rule.selectors.includes(selector)) return
+      const parent = rule.parent
+      out.push({ rule, media: parent && parent.type === 'atrule' ? `${(parent as AtRule).name} ${(parent as AtRule).params}` : null })
+    })
+    return out
+  }
+  const declaration = (selector: string, prop: string, media: string | null): string | undefined => {
+    for (const hit of rules(selector)) {
+      if (hit.media !== media) continue
+      let value: string | undefined
+      hit.rule.walkDecls(prop, (d) => { value = d.value })
+      if (value !== undefined) return value
+    }
+    return undefined
+  }
+
+  const compiled = (async () => {
+    const source = readFileSync('src/app/globals.css', 'utf8')
+    const result = await postcss([tailwind({ config: './tailwind.config.ts' }), autoprefixer]).process(source, { from: 'src/app/globals.css' })
+    root = result.root
+    return result.css
+  })()
+
+  it('scans the frame file, so every utility of both frames is emitted', async () => {
+    const out = await compiled
+    for (const frame of [GROUP_FRAME, DIRECT_FRAME]) for (const token of frame.split(' ')) {
+      expect(out, token).toContain(`.${escape(token)}`)
+    }
+    expect(readFileSync('tailwind.config.ts', 'utf8')).toContain('"./src/lib/thread-frame.ts"')
+  })
+
+  it('emits the Group mobile height and negative bottom margin as plain declarations, outside any media query', async () => {
+    await compiled
+    expect(declaration(`.${escape('h-[calc(100dvh-var(--shell-pad-top)-var(--tab-bar-height))]')}`, 'height', null)).toBe('calc(100dvh - var(--shell-pad-top) - var(--tab-bar-height))')
+    expect(declaration(`.${escape('-mb-[var(--shell-pad-bottom)]')}`, 'margin-bottom', null)).toBe('calc(var(--shell-pad-bottom) * -1)')
+    expect(declaration(`.${escape('pb-2')}`, 'padding-bottom', null)).toBe('0.5rem')
+  })
+
+  it('emits the md-and-up overrides inside the 768px query: height back to 100dvh minus 8rem, no margin, 12px composer padding', async () => {
+    await compiled
+    const md = 'media (min-width: 768px)'
+    expect(declaration(`.${escape('md:h-[calc(100dvh-8rem)]')}`, 'height', md)).toBe('calc(100dvh - 8rem)')
+    expect(declaration(`.${escape('md:mb-0')}`, 'margin-bottom', md)).toBe('0px')
+    expect(declaration(`.${escape('md:pb-3')}`, 'padding-bottom', md)).toBe('0.75rem')
+  })
+
+  it('emits the Direct frame exactly as before: the 13rem height with the safe-area bottom term', async () => {
+    await compiled
+    expect(declaration(`.${escape('h-[calc(100dvh-13rem-env(safe-area-inset-bottom))]')}`, 'height', null)).toBe('calc(100dvh - 13rem - env(safe-area-inset-bottom))')
+  })
+
+  it('emits the shell variables on :root with their exact values', async () => {
+    await compiled
+    const root1 = rules(':root').map((h) => h.rule)
+    const value = (name: string) => { let v: string | undefined; for (const r of root1) r.walkDecls(name, (d) => { v = d.value }); return v }
+    expect(value('--shell-pad-top')).toBe('calc(1rem + env(safe-area-inset-top))')
+    expect(value('--shell-pad-bottom')).toBe('calc(7rem + env(safe-area-inset-bottom))')
+    expect(value('--tab-bar-height')).toBe('calc(3.1875rem + max(0.375rem, env(safe-area-inset-bottom)))')
+  })
+
+  it('without the config entry the Group utilities would not exist: compiling with the frame file removed drops them', async () => {
+    const config = (await import('../../tailwind.config')).default
+    const content = (config.content as string[]).filter((c) => !c.includes('thread-frame'))
+    const out = (await postcss([tailwind({ ...config, content })]).process(readFileSync('src/app/globals.css', 'utf8'), { from: 'src/app/globals.css' })).css
+    expect(out).not.toContain(escape('h-[calc(100dvh-var(--shell-pad-top)-var(--tab-bar-height))]'))
+    expect(out).not.toContain(escape('-mb-[var(--shell-pad-bottom)]'))
   })
 })
