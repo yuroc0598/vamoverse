@@ -158,6 +158,11 @@ struct ChatRowsTests {
         return (try? String(contentsOf: root.appendingPathComponent("InboxScreens.swift"), encoding: .utf8)) ?? ""
     }
 
+    private static func chatLook() -> String {
+        guard let root = appSources else { return "" }
+        return (try? String(contentsOf: root.appendingPathComponent("ChatLook.swift"), encoding: .utf8)) ?? ""
+    }
+
     private static func section(of text: String, from start: String, to end: String) -> String {
         guard let from = text.range(of: start), let to = text.range(of: end, range: from.upperBound..<text.endIndex) else { return "" }
         return String(text[from.lowerBound..<to.lowerBound])
@@ -177,7 +182,17 @@ struct ChatRowsTests {
         let direct = Self.section(of: inbox, from: "    private func directRows(_ conversation: Conversation) -> [ChatRow] {", to: "    @ViewBuilder\n    private func bubbleContent(_ message: ChatMessage) -> some View {")
         #expect(!direct.contains("Task {") && !direct.contains("session.api") && !direct.contains("pinMenu") && !direct.contains("contextMenu"))
         let group = Self.section(of: inbox, from: "    private func bubble(_ message: ChatMessage, threadKind: String) -> some View {", to: "    private func directRows(_ conversation: Conversation) -> [ChatRow] {")
-        #expect(group.contains(".chatBubbleLook(mine: message.mine)") && group.contains(".contextMenu { pinMenu(message) }") && group.contains("if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(ChatMutedStyle()) }"))
+        #expect(group.contains(".chatBubbleOrAnnouncementLook(mine: message.mine, announcement: message.isAnnouncement)") && group.contains(".contextMenu { pinMenu(message) }") && group.contains("if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(ChatMutedStyle()) }"))
+        let lookAt = group.range(of: ".chatBubbleOrAnnouncementLook(mine: message.mine, announcement: message.isAnnouncement)"), menuAt = group.range(of: ".contextMenu { pinMenu(message) }")
+        #expect(lookAt != nil && menuAt != nil && (lookAt?.lowerBound ?? group.endIndex) < (menuAt?.lowerBound ?? group.startIndex), "the bubble-or-announcement look comes before the pin context menu")
+        #expect(!group.contains(".chatBubbleLook(") && group.components(separatedBy: ".chatBubbleOrAnnouncementLook(").count - 1 == 1, "the group bubble uses only the bubble-or-announcement look, once")
+        let lookSource = Self.chatLook()
+        let modifier = Self.section(of: lookSource, from: "struct ChatBubbleOrAnnouncementLook: ViewModifier {", to: "struct ChatBubbleLook: ViewModifier {")
+        #expect(modifier.contains("if announcement { content.modifier(AnnouncementBubbleLook()) } else { content.modifier(ChatBubbleLook(mine: mine)) }"), "an ordinary message keeps ChatBubbleLook and only an announcement takes the announcement look")
+        #expect(lookSource.contains("func chatBubbleOrAnnouncementLook(mine: Bool, announcement: Bool) -> some View { modifier(ChatBubbleOrAnnouncementLook(mine: mine, announcement: announcement)) }") && lookSource.contains("func chatBubbleLook(mine: Bool) -> some View { modifier(ChatBubbleLook(mine: mine)) }"))
+        let directText = Self.section(of: inbox, from: "    private func directBubble(_ message: ChatMessage, threadKind: String) -> some View {", to: "\n    }\n")
+        #expect(!directText.isEmpty && directText.components(separatedBy: "private func ").count - 1 == 1 && directText.contains(".frame(maxWidth: .infinity, alignment: message.mine ? .trailing : .leading)"), "the slice is exactly the direct bubble function")
+        #expect(directText.contains(".chatBubbleLook(mine: message.mine)") && !directText.contains("chatBubbleOrAnnouncementLook") && !directText.contains("pinMenu") && !directText.contains("isAnnouncement"), "direct bubbles still use the plain look with no announcement or pin affordance")
         #expect(inbox.components(separatedBy: "GroupContext.live(").count - 1 == 6)
     }
 
