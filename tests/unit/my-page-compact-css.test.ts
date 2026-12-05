@@ -61,7 +61,8 @@ describe('the compact My page mobile classes shared by the parent and the player
     expect((source.match(/compact && 'max-md:h-12'/g) ?? []).length).toBe(2)
     expect(source).toContain("className={cn(outlined, compact && 'max-md:h-12')} data-log=\"myPage.startCoaching\"")
     expect(source).toContain("className={cn(outlined, compact && 'max-md:h-12')} data-log=\"myPage.edit\"")
-    expect(source).toContain('startCoachingEligible(actor, role === \'player\')')
+    expect(source).toContain('startCoachingEligible(actor) && <Link href={START_COACHING_FROM_MY_PAGE}')
+    expect(source).not.toContain("role === 'player')")
     expect(source).not.toMatch(/\bparent\b\s*&&|\bparent\s*\?/)
   })
 

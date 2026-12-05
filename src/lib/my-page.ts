@@ -1,5 +1,3 @@
-import { canAddFirstChild } from './settings-layout'
-
 export const MY_PAGE_PATH = '/me/my-page'
 export const MY_PAGE_ORIGIN = 'my-page'
 export const START_COACHING_PATH = '/settings/business?welcome=1'
@@ -18,18 +16,8 @@ export function setupFromMyPage(params: { welcome?: string | string[]; next?: st
   return setupBackMarker(setupBackValues(params.from)) && params.welcome === '1' && params.next === undefined
 }
 
-export function startCoachingEligible(viewer: { adultConfirmed: boolean; providerId: string | null }, noManagedChildren: boolean): boolean {
-  return viewer.adultConfirmed && !viewer.providerId && noManagedChildren
-}
-
-export async function startCoachingEligibleNow(
-  viewer: { adultConfirmed: boolean; providerId: string | null },
-  readMe: () => Promise<{ groups: { key: string; rows: { key: string }[] }[] } | null>,
-): Promise<boolean> {
-  const me = await readMe().catch(() => null)
-  if (!me) return false
-  const noChildren = await canAddFirstChild(async () => me)
-  return startCoachingEligible(viewer, myRole(noChildren, me.groups.some((g) => g.key === 'family')) === 'player')
+export function startCoachingEligible(viewer: { adultConfirmed: boolean; providerId: string | null }): boolean {
+  return viewer.adultConfirmed && !viewer.providerId
 }
 
 export function myRole(noManagedChildren: boolean, hasFamily: boolean): 'player' | 'parent' | null {
