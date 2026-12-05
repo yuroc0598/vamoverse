@@ -164,6 +164,17 @@ struct ChatThreadBackground: ViewModifier {
     }
 }
 
+struct ChatHeaderDivider: View {
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        Rectangle()
+            .fill(scheme == .light ? CalendarPalette.line : Color(.separator))
+            .frame(height: 1)
+            .accessibilityHidden(true)
+    }
+}
+
 struct ChatBubbleLook: ViewModifier {
     let mine: Bool
     @Environment(\.colorScheme) private var scheme
