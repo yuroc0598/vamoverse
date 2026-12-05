@@ -128,8 +128,8 @@ export const messagingCommands = {
     input: z.object({
       threadId: z.string(),
       time: z.string().trim().min(1).max(120),
-      place: z.object({ name: z.string().trim().min(1).max(120), note: z.string().trim().max(240).nullable().transform((v) => v || null) }).strict(),
-      description: z.string().trim().max(2000).nullable().transform((v) => v || null),
+      place: z.object({ name: z.string().trim().min(1).max(120), note: z.string().trim().max(500).nullable().transform((v) => v || null) }).strict(),
+      description: z.string().trim().max(4000).nullable().transform((v) => v || null),
       plan: z.string().trim().max(2000).nullable().transform((v) => v || null),
     }).strict(),
     run: ({ actor }, input) => updateGroupDetails(actor, input),

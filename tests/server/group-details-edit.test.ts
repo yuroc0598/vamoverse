@@ -111,7 +111,7 @@ describe('messages.updateGroupDetails: refusals write nothing', () => {
     const before = await snapshot()
     const bad: Record<string, unknown>[] = [
       { time: '' }, { time: '   ' }, { time: 'x'.repeat(121) }, { place: { name: '', note: null } }, { place: { name: 'x'.repeat(121), note: null } },
-      { place: { name: 'Court', note: 'x'.repeat(241) } }, { place: { name: 'Court', note: null, extra: 1 } }, { description: 'x'.repeat(2001) }, { plan: 'x'.repeat(2001) },
+      { place: { name: 'Court', note: 'x'.repeat(501) } }, { place: { name: 'Court', note: null, extra: 1 } }, { description: 'x'.repeat(4001) }, { plan: 'x'.repeat(2001) },
       { time: 5 }, { plan: undefined }, { extra: true },
     ]
     for (const over of bad) await expect(save(w.coach, w.threadId, over)).rejects.toMatchObject({ code: 'bad_request' })
@@ -139,6 +139,36 @@ describe('messages.updateGroupDetails: refusals write nothing', () => {
     expect(await detailRows()).toBe(0)
     expect((await details(nina, threadId)).can.edit).toBe(false)
     expect(await save(w.coach, threadId)).toEqual({ changed: true })
+  })
+
+  it('accepts the largest venue note and published Description Details can return: an untouched Save echoes them exactly and a Time/Place-only edit never truncates them', async () => {
+    const w = await world()
+    const note = `${'n'.repeat(499)}z`
+    const description = `${'d'.repeat(3999)}z`
+    const start = addDays(todayIn('America/Los_Angeles'), 14)
+    const created = await as(w.coach)('events.create', {
+      title: 'Camp', audience: 'adults', methods: [], capacity: 10, description, locationName: 'Own location', locationNote: note,
+      schedule: { startDate: start, endDate: addDays(start, 2), startTime: '09:00', endTime: '12:00' },
+      refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 }, options: [{ label: 'Whole week', priceCents: 0 }], waiverBody: null,
+    } as never)
+    await as(w.coach)('events.publish', { eventId: created.event.id })
+    const optionId = (await as(w.coach)('events.get', { eventId: created.event.id })).options[0].id
+    await as(w.maya)('events.register', { eventId: created.event.id, optionId, playerId: w.maya.playerId, photoConsent: true, waiver: null } as never)
+    const threadId = (await as(w.coach)('messages.start', { eventId: created.event.id })).threadId
+    const shown = await details(w.maya, threadId)
+    expect(shown.description).toBe(description)
+    expect(shown.place!.note).toBe(note)
+    const before = await snapshot()
+    expect(await save(w.coach, threadId, { time: shown.time, place: shown.place, description: shown.description, plan: shown.plan })).toEqual({ changed: false })
+    expect(await detailRows()).toBe(0)
+    expect(await snapshot()).toEqual(before)
+    expect(await save(w.coach, threadId, { time: 'Mornings', place: { name: 'Bay Courts', note: shown.place!.note }, description: shown.description, plan: shown.plan })).toEqual({ changed: true })
+    expect(await db.query(`SELECT time_text, place_name, length(place_note)::int AS note_length, description FROM chat_group_details`)).toEqual([{ time_text: 'Mornings', place_name: 'Bay Courts', note_length: 500, description: null }])
+    expect(await details(w.maya, threadId)).toMatchObject({ time: 'Mornings', place: { name: 'Bay Courts', note }, description })
+    expect(await snapshot()).toEqual(before)
+    expect((await db.query<{ description: string; locationNote: string }>(`SELECT description, location_note AS "locationNote" FROM events WHERE id = $1`, [created.event.id]))[0]).toEqual({ description, locationNote: note })
+    expect(await save(w.coach, threadId, { time: 'Mornings', place: { name: 'Bay Courts', note: shown.place!.note }, description: `${description.slice(0, 3999)}y`, plan: shown.plan })).toEqual({ changed: true })
+    expect((await details(w.maya, threadId)).description).toBe(`${description.slice(0, 3999)}y`)
   })
 
   it('a member sees can.edit false and a stranger cannot read', async () => {
