@@ -388,14 +388,15 @@ public struct Conversation: Decodable, Sendable, Equatable {
         public let canBlock: Bool?
         public let iBlocked: Bool?
         public let mode: String?
+        public let username: String?
         public var displayTitle: String { kind == "offering" ? "👥 \(title)" : title }
 
-        public init(id: String, title: String, kind: String, subtitle: String? = nil, muted: Bool? = nil, coach: Bool? = nil, cantSend: String? = nil, peer: ChatPeer? = nil, notify: NotifySetting? = nil, canBlock: Bool? = nil, iBlocked: Bool? = nil, mode: String? = nil) {
+        public init(id: String, title: String, kind: String, subtitle: String? = nil, muted: Bool? = nil, coach: Bool? = nil, cantSend: String? = nil, peer: ChatPeer? = nil, notify: NotifySetting? = nil, canBlock: Bool? = nil, iBlocked: Bool? = nil, mode: String? = nil, username: String? = nil) {
             self.mode = mode
-            self.id = id; self.title = title; self.kind = kind; self.subtitle = subtitle; self.muted = muted; self.coach = coach; self.cantSend = cantSend; self.peer = peer; self.notify = notify; self.canBlock = canBlock; self.iBlocked = iBlocked
+            self.id = id; self.title = title; self.kind = kind; self.subtitle = subtitle; self.muted = muted; self.coach = coach; self.cantSend = cantSend; self.peer = peer; self.notify = notify; self.canBlock = canBlock; self.iBlocked = iBlocked; self.username = username
         }
 
-        private enum Keys: String, CodingKey { case id, title, kind, subtitle, muted, coach, cantSend, peer, canBlock, iBlocked, mode }
+        private enum Keys: String, CodingKey { case id, title, kind, subtitle, muted, coach, cantSend, peer, canBlock, iBlocked, mode, username }
 
         public init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: Keys.self)
@@ -409,6 +410,7 @@ public struct Conversation: Decodable, Sendable, Equatable {
             peer = (try? c.decodeIfPresent(ChatPeer.self, forKey: .peer)) ?? nil
             canBlock = (try? c.decodeIfPresent(Bool.self, forKey: .canBlock)) ?? nil
             iBlocked = (try? c.decodeIfPresent(Bool.self, forKey: .iBlocked)) ?? nil
+            username = (try? c.decodeIfPresent(String.self, forKey: .username)) ?? nil
             notify = try? NotifySetting(from: decoder)
             let rawMode = (try? c.decodeIfPresent(String.self, forKey: .mode)) ?? nil
             mode = rawMode == "chat" || rawMode == "announcement" ? rawMode : nil
@@ -441,19 +443,28 @@ public struct ChatMessage: Decodable, Sendable, Equatable, Identifiable {
     public let senderProfile: ChatProfileTarget?
     public let mentionSpans: [MentionSpan]?
     public let isAnnouncement: Bool
+    public let updateKind: String?
+    public let updateTitle: String?
 
     public var displayText: AttributedString { MentionText.attributed(body: body, spans: mentionSpans) }
     public var displayString: String { MentionText.plain(body: body, spans: mentionSpans) }
 
     public init(id: String, senderName: String, body: String, createdAt: Date, mine: Bool, kind: String? = nil, senderPhotoUrl: String? = nil,
-                senderShownAs: ChatShownAs? = nil, senderProfile: ChatProfileTarget? = nil, mentionSpans: [MentionSpan]? = nil, isAnnouncement: Bool = false) {
+                senderShownAs: ChatShownAs? = nil, senderProfile: ChatProfileTarget? = nil, mentionSpans: [MentionSpan]? = nil, isAnnouncement: Bool = false,
+                updateKind: String? = nil, updateTitle: String? = nil) {
         self.id = id; self.senderName = senderName; self.body = body; self.createdAt = createdAt; self.mine = mine; self.kind = kind
         self.senderPhotoUrl = senderPhotoUrl; self.senderShownAs = senderShownAs; self.senderProfile = senderProfile
         self.mentionSpans = MentionText.isTextKind(kind) ? MentionText.validated(mentionSpans, in: body) : nil
         self.isAnnouncement = isAnnouncement && MentionText.isTextKind(kind)
+        self.updateKind = updateKind; self.updateTitle = updateTitle
     }
 
-    private enum Keys: String, CodingKey { case id, senderName, body, createdAt, mine, kind, senderPhotoUrl, senderShownAs, senderProfile, mentionSpans, isAnnouncement }
+    private enum Keys: String, CodingKey { case id, senderName, body, createdAt, mine, kind, senderPhotoUrl, senderShownAs, senderProfile, mentionSpans, isAnnouncement, update }
+
+    private struct UpdateMeta: Decodable {
+        let kind: String?
+        let title: String?
+    }
 
     private struct Target: Decodable {
         let type: String?
@@ -480,6 +491,9 @@ public struct ChatMessage: Decodable, Sendable, Equatable, Identifiable {
         let spans = (try? c.decodeIfPresent([MentionSpan].self, forKey: .mentionSpans)) ?? nil
         mentionSpans = MentionText.isTextKind(kind) ? MentionText.validated(spans, in: body) : nil
         isAnnouncement = MentionText.isTextKind(kind) && ((try? c.decodeIfPresent(Bool.self, forKey: .isAnnouncement)) ?? nil) == true
+        let meta = (try? c.decodeIfPresent(UpdateMeta.self, forKey: .update)) ?? nil
+        updateKind = kind == "system" ? meta?.kind : nil
+        updateTitle = kind == "system" ? meta?.title : nil
     }
 }
 
