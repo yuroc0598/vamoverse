@@ -43,8 +43,14 @@ public enum StudentFact {
             guard case .at(let when) = client.nextSession else { return nil }
             return "Next: \(VamoFormat.weekdayTime(when, timeZone: timeZone))"
         }
-        return client.lastSessionAt.map { "Last lesson: \(VamoFormat.monthDay($0, timeZone: timeZone))" }
+        return client.lastSessionAt.map { last($0, timeZone: timeZone) }
     }
+
+    public static func last(_ date: Date, timeZone: String) -> String {
+        "Last lesson: \(VamoFormat.monthDay(date, timeZone: timeZone))"
+    }
+
+    public static let noUpcoming = "No upcoming lessons."
 }
 
 public enum StudentSearch {
