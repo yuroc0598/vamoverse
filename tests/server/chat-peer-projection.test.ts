@@ -111,7 +111,8 @@ describe('thread.peer in a 1:1', () => {
     await db.query(`UPDATE users SET adult_confirmed_at = NULL WHERE id = $1`, [w.maya.userId])
     const after = (await as(w.coach)('messages.read', { threadId: w.mayaThread })).thread
     expect(after.peer).toEqual({ label: 'Maya Chen', photoUrl: null, shownAs: 'real', profile: null })
-    expect({ ...after, peer: null }).toEqual({ ...before, peer: null })
+    expect(after.username).toBeNull()
+    expect({ ...after, peer: null, username: null }).toEqual({ ...before, peer: null, username: null })
   })
 
   it('adds no write: reading twice returns the same peer and creates no notification', async () => {

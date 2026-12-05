@@ -413,7 +413,12 @@ export async function presentMessages(db: Db, actor: Actor, convo: Convo, rows: 
   const direct = oneToOne(convo.kind)
   const viewerHost = await isHost(db, convo, actor.userId)
   const shownAsFor = (r: (typeof rows)[number]): ShownAs => (direct ? 'real' : shownAsOf(viewerHost, { ...r, name: r.name ?? '' }))
-  const targets = await profileTargets(db, actor.userId, rows.filter((r) => r.kind === 'text' && r.senderUserId).map((r) => ({ userId: r.senderUserId!, shownAs: shownAsFor(r) })))
+  const peerIds = direct ? [...new Set(rows.flatMap((r) => (r.kind === 'text' && !r.mine && r.senderUserId ? [r.senderUserId] : [])))] : []
+  const authorizedPeers = new Set(peerIds.length
+    ? (await db.query<{ id: string }>(`SELECT u.id FROM users u WHERE u.id = ANY($2::text[]) AND ${PHOTO_USER_OK('$1')}`, [actor.userId, peerIds])).map((r) => r.id)
+    : [])
+  const faceOk = (r: (typeof rows)[number]) => !direct || r.mine || (r.senderUserId !== null && authorizedPeers.has(r.senderUserId))
+  const targets = await profileTargets(db, actor.userId, rows.filter((r) => r.kind === 'text' && r.senderUserId && faceOk(r)).map((r) => ({ userId: r.senderUserId!, shownAs: shownAsFor(r) })))
   const spans = direct ? new Map<string, MentionSpan[]>() : await mentionSpansFor(db, convo.id, actor.userId, viewerHost, rows.filter((r) => r.kind === 'text').map((r) => ({ key: r.id, messageId: r.id, body: r.body })))
   const textIds = rows.filter((r) => r.kind === 'text').map((r) => r.id)
   const announced = direct || !textIds.length ? new Set<string>()
@@ -423,12 +428,12 @@ export async function presentMessages(db: Db, actor: Actor, convo: Convo, rows: 
     return {
       id: r.id, mentionsMe: r.mentionsMe, ...(spans.has(r.id) ? { mentionSpans: spans.get(r.id) } : {}), ...(announced.has(r.id) ? { isAnnouncement: true as const } : {}), kind: r.kind === 'text' ? 'text' : 'system', body: r.body, createdAt: r.createdAt, mine: r.mine, fromCoach: r.host,
       senderName: r.kind !== 'text' ? '' : direct ? shown.name : memberLabel(viewerHost, shown),
-      senderUsername: r.kind !== 'text' ? null : direct ? r.username : memberUsername(viewerHost, shown),
-      senderPhotoUrl: r.kind !== 'text' ? null : direct ? r.photoUrl : memberPhoto(viewerHost, shown),
+      senderUsername: r.kind !== 'text' ? null : direct ? (faceOk(r) ? r.username : null) : memberUsername(viewerHost, shown),
+      senderPhotoUrl: r.kind !== 'text' ? null : direct ? (faceOk(r) ? r.photoUrl : null) : memberPhoto(viewerHost, shown),
       system: r.systemKind ? { kind: r.systemKind } : null,
       update: r.kind === 'update' && r.updateKind && r.updateTitle ? { kind: r.updateKind, title: r.updateTitle, action: CHAT_UPDATE_ACTIONS[r.updateKind] ?? null } : null,
       senderShownAs: r.kind === 'text' ? shownAsFor(r) : null,
-      senderProfile: r.kind === 'text' && r.senderUserId && shownAsFor(r) === 'real' ? targets.get(r.senderUserId) ?? null : null,
+      senderProfile: r.kind === 'text' && r.senderUserId && shownAsFor(r) === 'real' && faceOk(r) ? targets.get(r.senderUserId) ?? null : null,
     }
   })
 }
@@ -451,7 +456,7 @@ export async function threadViewOf(db: Db, actor: Actor, convo: Awaited<ReturnTy
 
     id: convo.id, kind: convo.kind, mode: convo.mode, muted: convo.muted, notifyTier: convo.notifyTier, muteUntil: convo.muteUntil, muteChoice: convo.muteChoice, blocked, coach, past: extra.past,
     title: convo.kind === 'pair' ? other?.name ?? '' : !direct ? convo.title : coach ? extra.directName ?? convo.title : convo.coachName ?? '',
-    username: other?.username ?? null,
+    username: peerShown ? other!.username : null,
     subtitle: (await groupSubtitles(db, [convo.id])).get(convo.id) ?? null,
     cantSend: await sendBlocker(db, actor, convo),
     replyPrivately: !direct && convo.mode === 'announcement' && !viewerHost ? { providerId: convo.providerId!, connected: await isConnected(db, actor.userId, convo.providerUserId!) } : null,
