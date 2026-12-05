@@ -26,7 +26,7 @@ export default async function MyPage() {
       <SubHeader href="/me" back={ME_TABS_COPY.me} title={C.title} />
       <div className="space-y-3 px-4">
         <div className="flex items-center gap-3.5 rounded-xl border bg-white p-3.5" data-log="myPage.card">
-          <Avatar name={name} photoUrl={account.photoUrl} size={72} shape="square" className="border border-[#ededee]" />
+          <Avatar name={name} photoUrl={account.photoUrl} size={72} shape="round" className="border border-[#ededee]" />
           <div className="min-w-0 flex-1">
             <p className="text-[clamp(1.28rem,3.1vw,1.7rem)] font-[740] leading-[1.15] tracking-[-0.035em] [overflow-wrap:anywhere]">{name}</p>
             {account.username && <p className="text-sm text-muted-foreground">@{account.username}</p>}

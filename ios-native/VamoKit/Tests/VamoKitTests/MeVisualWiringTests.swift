@@ -47,7 +47,10 @@ struct MeVisualWiringTests {
             #expect(look.contains(token), "\(token)")
         }
         #expect(look.contains("size: scheme == .light ? MeLook.portraitSize : 64,"))
-        #expect(look.contains("corner: scheme == .light ? MeLook.portraitCorner : nil)") && look.contains("AvatarClipShape(corner: MeLook.portraitCorner).stroke(CalendarPalette.line, lineWidth: 1)"))
+        #expect(look.contains("var circular = false"))
+        #expect(look.contains("corner: scheme == .light && !circular ? MeLook.portraitCorner : nil)"))
+        #expect(look.contains("if circular {\n                        Circle().stroke(CalendarPalette.line, lineWidth: 1)\n                    } else {\n                        AvatarClipShape(corner: MeLook.portraitCorner).stroke(CalendarPalette.line, lineWidth: 1)"))
+        #expect(Self.source("MyPageScreen.swift").contains("MePortrait(name: data.details.displayName, photoUrl: data.details.photoUrl, circular: true)"))
         #expect(look.contains("Avatar(name: name, photoUrl: photoUrl,") && !look.contains("PhotoButton") && !look.contains("camera"), "the Me portrait is a plain portrait: no camera badge, no edit action")
         let list = Self.section(of: look, from: "struct MeListStyle: ViewModifier {", to: "struct MeNameFont")
         for token in ["let light = scheme == .light", ".scrollContentBackground(light ? .hidden : .automatic)", ".background(light ? CalendarPalette.quiet : Color.clear)", ".listSectionSpacing(light ? .compact : .default)", ".listRowSeparatorTint(light ? CalendarPalette.line : nil)"] {

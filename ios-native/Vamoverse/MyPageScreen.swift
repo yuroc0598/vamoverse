@@ -51,7 +51,7 @@ struct MyPageScreen: View {
         return ScrollView {
             VStack(spacing: 12) {
                 HStack(spacing: 14) {
-                    MePortrait(name: data.details.displayName, photoUrl: data.details.photoUrl)
+                    MePortrait(name: data.details.displayName, photoUrl: data.details.photoUrl, circular: true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(data.details.displayName).meNameFont().foregroundStyle(CalendarInkStyle())
                         Text("@\(data.details.username)").font(.subheadline).foregroundStyle(CalendarMutedStyle())

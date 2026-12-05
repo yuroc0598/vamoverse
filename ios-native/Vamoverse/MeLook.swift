@@ -11,12 +11,21 @@ enum MeLook {
 struct MePortrait: View {
     let name: String
     let photoUrl: String?
+    var circular = false
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         Avatar(name: name, photoUrl: photoUrl, size: scheme == .light ? MeLook.portraitSize : 64,
-               corner: scheme == .light ? MeLook.portraitCorner : nil)
-            .overlay { if scheme == .light { AvatarClipShape(corner: MeLook.portraitCorner).stroke(CalendarPalette.line, lineWidth: 1) } }
+               corner: scheme == .light && !circular ? MeLook.portraitCorner : nil)
+            .overlay {
+                if scheme == .light {
+                    if circular {
+                        Circle().stroke(CalendarPalette.line, lineWidth: 1)
+                    } else {
+                        AvatarClipShape(corner: MeLook.portraitCorner).stroke(CalendarPalette.line, lineWidth: 1)
+                    }
+                }
+            }
             .accessibilityHidden(true)
     }
 }
