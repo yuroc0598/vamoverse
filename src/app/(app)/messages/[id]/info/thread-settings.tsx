@@ -64,10 +64,10 @@ export function ThreadSettings({ threadId, name, group, coach, muted, notify, mu
         <section aria-label={C.mode}>
           <h2 className="mb-2 px-1 text-sm font-semibold text-muted-foreground">{C.mode}</h2>
           <div className="grid grid-cols-2 gap-2">
-            {(['announcement', 'chat'] as const).map((m) => (
+            {(['chat', 'announcement'] as const).map((m) => (
               <button key={m} type="button" aria-pressed={mode === m} disabled={pending} data-log={`chatInfo.mode.${m}`}
                 onClick={() => mode !== m && run(() => call('messages.setMode', { threadId, mode: m }), C.saved)}
-                className={cn('min-h-11 rounded-xl border px-3 text-sm font-medium', mode === m ? 'border-clay-500 bg-clay-50 ring-1 ring-clay-500' : 'bg-white')}>{m === 'announcement' ? L.announcement : L.chat}</button>
+                className={cn('min-h-11 rounded-xl border px-3 text-sm font-medium', mode === m ? 'border-clay-500 bg-clay-50 ring-1 ring-clay-500' : 'bg-white')}>{m === 'announcement' ? C.modeOnlyMe : C.modeEveryone}</button>
             ))}
           </div>
         </section>

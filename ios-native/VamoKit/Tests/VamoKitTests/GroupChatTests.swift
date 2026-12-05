@@ -37,6 +37,22 @@ struct GroupChatTests {
         #expect(past.thread.kind == "offering" && past.thread.subtitle == "Thu 9 AM · 0 kids")
     }
 
+    @Test func onlyTheCoachOfAGroupWithAKnownModeGetsTheWhoCanSendChoiceAndTheModeDecodesOnlyWhenValid() throws {
+        func thread(kind: String = "offering", coach: Bool?, mode: String?) -> Conversation.Thread { Conversation.Thread(id: "c", title: "Clinic", kind: kind, coach: coach, mode: mode) }
+        #expect(GroupChat.canSetMode(thread(coach: true, mode: "chat")) && GroupChat.canSetMode(thread(coach: true, mode: "announcement")))
+        #expect(!GroupChat.canSetMode(thread(coach: false, mode: "chat")) && !GroupChat.canSetMode(thread(coach: nil, mode: "chat")))
+        #expect(!GroupChat.canSetMode(thread(coach: true, mode: nil)) && !GroupChat.canSetMode(thread(kind: "direct", coach: true, mode: "chat")))
+        func decoded(_ mode: String) throws -> Conversation.Thread {
+            try VamoJSON.decoder().decode(Conversation.self, from: Data(#"{"thread":{"id":"c","title":"T","kind":"offering","coach":true\#(mode)},"messages":[]}"#.utf8)).thread
+        }
+        #expect(try decoded(#","mode":"announcement""#).mode == "announcement" && decoded(#","mode":"chat""#).mode == "chat")
+        #expect(try decoded(#","mode":"open""#).mode == nil && decoded(#","mode":5"#).mode == nil && decoded("").mode == nil)
+        #expect(Command<ThreadModeInput, ThreadModeResult>.messagesSetMode.name == "messages.setMode")
+        let sent = try JSONSerialization.jsonObject(with: JSONEncoder().encode(ThreadModeInput(threadId: "cnv_1", mode: "announcement"))) as? [String: String]
+        #expect(sent == ["threadId": "cnv_1", "mode": "announcement"])
+        #expect(GroupChatCopy.whoCanSend == "Who can send messages" && GroupChatCopy.everyone == "Everyone" && GroupChatCopy.onlyMe == "Only me")
+    }
+
     @Test func oneToOneThreadsGetNoGroupHeaderMenuOrSettings() throws {
         var oneToOne = 0
         for role in ["coach", "hitter", "player", "parent"] {
