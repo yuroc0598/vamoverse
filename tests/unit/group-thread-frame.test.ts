@@ -99,21 +99,53 @@ describe('the shared shell geometry keeps today’s numbers', () => {
   })
 })
 
-describe('the Direct frame is exactly what it was', () => {
-  it('is the same string and still ends 135px above the bar on a plain 844px phone, as measured', () => {
-    expect(DIRECT_FRAME).toBe('mx-auto flex h-[calc(100dvh-13rem-env(safe-area-inset-bottom))] max-w-2xl flex-col md:h-[calc(100dvh-8rem)]')
-    const env = { vh: 844, safeT: 0, safeB: 0 }
-    const b = boxes(DIRECT_FRAME, env, NOMINAL(env))
-    expect(b.bottom).toBe(652)
-    expect(b.navTop).toBe(787)
-    expect(b.band).toBe(135)
+describe('the Direct frame now ends on the measured tab bar like Group, with the old 13rem calculation gone', () => {
+  const OLD_DIRECT = 'mx-auto flex h-[calc(100dvh-13rem-env(safe-area-inset-bottom))] max-w-2xl flex-col md:h-[calc(100dvh-8rem)]'
+
+  it('is the Group frame string, without the fixed 13rem height', () => {
+    expect(DIRECT_FRAME).toBe(GROUP_FRAME)
+    expect(DIRECT_FRAME).not.toMatch(/13rem|safe-area-inset-bottom/)
+    expect(DIRECT_FRAME).toContain('h-[calc(100dvh-var(--shell-pad-top)-var(--tab-bar-height))]')
+    expect(DIRECT_FRAME).toContain('-mb-[var(--shell-pad-bottom)]')
   })
 
-  it('the old formula is reproduced by the evaluator, so the new numbers below are measured with the same ruler', () => {
+  it('the old formula is still reproduced by the evaluator, so the numbers below are measured with the same ruler', () => {
     for (const env of SCENES) {
-      const b = boxes(DIRECT_FRAME, env, NOMINAL(env))
+      const b = boxes(OLD_DIRECT, env, NOMINAL(env))
       expect(b.height).toBe(env.vh - 208 - env.safeB)
     }
+    const env = { vh: 844, safeT: 0, safeB: 0 }
+    const old = boxes(OLD_DIRECT, env, NOMINAL(env))
+    expect([old.bottom, old.navTop, old.band]).toEqual([652, 787, 135])
+  })
+
+  it('leaves no band above the bar at any phone height or safe-area inset, with the nominal bar and with wrapped, tall or large-text bars', () => {
+    for (const env of SCENES) {
+      for (const navHeight of [NOMINAL(env), NOMINAL(env) + 14, NOMINAL(env) + 28, NOMINAL(env) + 60]) {
+        const b = boxes(DIRECT_FRAME, env, navHeight)
+        expect(b.band, JSON.stringify({ env, navHeight })).toBeCloseTo(0, 6)
+        expect(b.height).toBeGreaterThan(0)
+        expect(b.document).toBeLessThanOrEqual(env.vh)
+      }
+    }
+  })
+
+  it('moves the composer down by exactly the old 135px band, so the only gap left under the input is the form’s own 0.5rem padding', () => {
+    const env = { vh: 844, safeT: 0, safeB: 0 }
+    const bar = NOMINAL(env)
+    const before = boxes(OLD_DIRECT, env, bar)
+    const after = boxes(DIRECT_FRAME, env, bar)
+    expect(after.bottom - before.bottom).toBe(before.band)
+    expect(after.band).toBe(0)
+    expect(calc('0.5rem', env)).toBe(8)
+  })
+
+  it('is mobile-only: from md up the Direct frame is the old Direct height with no margin, and the other frame tokens are unchanged', () => {
+    const md = (frame: string) => frame.split(' ').filter((t) => t.startsWith('md:')).sort()
+    expect(md(DIRECT_FRAME)).toEqual(['md:h-[calc(100dvh-8rem)]', 'md:mb-0'])
+    expect(md(OLD_DIRECT)).toEqual(['md:h-[calc(100dvh-8rem)]'])
+    const rest = (frame: string) => frame.split(' ').filter((t) => /^(mx-auto|flex|max-w-2xl|flex-col)$/.test(t))
+    expect(rest(DIRECT_FRAME)).toEqual(rest(OLD_DIRECT))
   })
 })
 
@@ -137,20 +169,19 @@ describe('the Group frame ends exactly on the tab bar', () => {
     }
   })
 
-  it('shows the 135px the CTO measured as exactly what the fix removes', () => {
+  it('shows the 135px the CTO measured as exactly what the fix removes, measured against the old Direct string', () => {
+    const OLD_DIRECT = 'mx-auto flex h-[calc(100dvh-13rem-env(safe-area-inset-bottom))] max-w-2xl flex-col md:h-[calc(100dvh-8rem)]'
     const env = { vh: 844, safeT: 0, safeB: 0 }
-    const before = boxes(DIRECT_FRAME, env, 57)
+    const before = boxes(OLD_DIRECT, env, 57)
     const after = boxes(GROUP_FRAME, env, 57)
     expect(after.bottom - before.bottom).toBe(135)
     expect(after.band).toBe(0)
   })
 
-  it('is mobile-only: from md up the Group frame is the Direct frame’s height with no margin', () => {
+  it('is mobile-only: from md up the Group frame is the old Direct height with no margin', () => {
     const md = (frame: string) => frame.split(' ').filter((t) => t.startsWith('md:')).sort()
     expect(md(GROUP_FRAME)).toEqual(['md:h-[calc(100dvh-8rem)]', 'md:mb-0'])
-    expect(md(DIRECT_FRAME)).toEqual(['md:h-[calc(100dvh-8rem)]'])
-    const rest = (frame: string) => frame.split(' ').filter((t) => /^(mx-auto|flex|max-w-2xl|flex-col)$/.test(t))
-    expect(rest(GROUP_FRAME)).toEqual(rest(DIRECT_FRAME))
+    expect(md(DIRECT_FRAME)).toEqual(md(GROUP_FRAME))
   })
 })
 
@@ -163,8 +194,9 @@ describe('the thread page and its footer region', () => {
     expect(page).not.toMatch(/13rem|100dvh/)
   })
 
-  it('the Group composer sits 8px above its edge on a phone and 12px again from md up, Direct keeps 12px, and the restricted and private-reply footers keep theirs', () => {
-    expect(conversation).toContain("<form className={cn('mt-3 flex gap-2', group ? 'pb-2 md:pb-3' : 'pb-3')}")
+  it('the Group and Direct composers sit 8px above their edge on a phone and 12px again from md up, and the restricted and private-reply footers keep theirs', () => {
+    expect(conversation).toContain('<form className="mt-3 flex gap-2 pb-2 md:pb-3"')
+    expect(conversation).not.toMatch(/group \? 'pb-2 md:pb-3' : 'pb-3'/)
     expect(conversation).toContain('<p className="mt-3 pb-3 text-center text-sm text-muted-foreground">{cantSend}</p>')
     expect(conversation).toContain('<div className="mt-3 space-y-2 pb-3 text-center">')
   })
@@ -173,7 +205,7 @@ describe('the thread page and its footer region', () => {
     const containers = [
       '<p className="mt-3 pb-3 text-center text-sm text-muted-foreground">{cantSend}</p>',
       '<div className="mt-3 space-y-2 pb-3 text-center">',
-      "<form className={cn('mt-3 flex gap-2', group ? 'pb-2 md:pb-3' : 'pb-3')}",
+      '<form className="mt-3 flex gap-2 pb-2 md:pb-3"',
     ]
     for (const tag of containers) {
       expect(conversation).toContain(tag)
@@ -296,9 +328,14 @@ describe('the production CSS actually emitted by Tailwind carries both frames', 
     expect(declaration(`.${escape('md:pb-3')}`, 'padding-bottom', md)).toBe('0.75rem')
   })
 
-  it('emits the Direct frame exactly as before: the 13rem height with the safe-area bottom term', async () => {
-    await compiled
-    expect(declaration(`.${escape('h-[calc(100dvh-13rem-env(safe-area-inset-bottom))]')}`, 'height', null)).toBe('calc(100dvh - 13rem - env(safe-area-inset-bottom))')
+  it('emits the Direct frame as the Group frame: the measured-bar height and the negative bottom margin, and no longer the 13rem height', async () => {
+    const out = await compiled
+    for (const token of DIRECT_FRAME.split(' ')) expect(out, token).toContain(`.${escape(token)}`)
+    expect(declaration(`.${escape('h-[calc(100dvh-var(--shell-pad-top)-var(--tab-bar-height))]')}`, 'height', null)).toBe('calc(100dvh - var(--shell-pad-top) - var(--tab-bar-height))')
+    expect(declaration(`.${escape('-mb-[var(--shell-pad-bottom)]')}`, 'margin-bottom', null)).toBe('calc(var(--shell-pad-bottom) * -1)')
+    expect(out).not.toContain(escape('h-[calc(100dvh-13rem-env(safe-area-inset-bottom))]'))
+    expect(declaration(`.${escape('md:h-[calc(100dvh-8rem)]')}`, 'height', 'media (min-width: 768px)')).toBe('calc(100dvh - 8rem)')
+    expect(declaration(`.${escape('md:mb-0')}`, 'margin-bottom', 'media (min-width: 768px)')).toBe('0px')
   })
 
   it('emits the shell variables on :root with their exact values', async () => {
