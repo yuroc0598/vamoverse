@@ -141,9 +141,9 @@ public enum GroupChat {
 
     public static func canSetMode(_ thread: Conversation.Thread) -> Bool { isGroup(thread) && thread.coach == true && thread.mode != nil }
 
-    public static func canDispatchShowName(_ show: Bool, membership: GroupMembership?) -> Bool {
+    public static func canDispatchShowName(_ show: Bool, confirmedWarning: Bool? = nil, membership: GroupMembership?) -> Bool {
         switch showNameChange(membership) {
-        case .confirmThenShow: return show
+        case .confirmThenShow(let warning): return show && (confirmedWarning == nil || confirmedWarning == warning)
         case .hideNow: return !show
         case .unavailable: return false
         }
