@@ -9,6 +9,7 @@ import {
 } from '@/lib/find-r4'
 import { clearFind, holdFind, peekFind, restoreSnapshot, type FindSnapshot } from '@/lib/find-memory'
 import { createFindSession, initialFindState, type FindApi, type FindSession, type Load, type SessionsData } from '@/lib/find-session'
+import { PageTitle } from '../page-title'
 import { Chip, FilterRow, FindTabs, PANEL_ID, PickChip, PlayerRows, SessionRows, tabLabelledBy } from './find-parts'
 
 const browserApi: FindApi = {
@@ -175,7 +176,7 @@ function FindWorkspace({ signedIn, boundary }: { signedIn: boolean; boundary: st
 
   return (
     <div className="space-y-4">
-      <h1 className="text-[clamp(1.5rem,3.4vw,2.15rem)] font-[760] leading-[1.12] tracking-[-0.045em]">{C.title}</h1>
+      <PageTitle>{C.title}</PageTitle>
       {signedIn && <FindTabs side={side} onSide={(next) => session?.setSide(next)} />}
       <div role={signedIn ? 'tabpanel' : undefined} id={signedIn ? PANEL_ID : undefined} aria-labelledby={signedIn ? tabLabelledBy(side) : undefined} className="space-y-4">
         {side === 'sessions' ? (

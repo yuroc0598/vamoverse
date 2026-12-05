@@ -3,6 +3,7 @@ import { CircleUser, Info, Tent, Trophy, User, Users, Zap } from 'lucide-react'
 import type { CalendarKind } from '@/lib/calendar-format'
 import type { CalendarItem } from '@/server/modules/calendar/coach'
 import { cn } from '@/lib/utils'
+import { PageTitle } from './page-title'
 import { bookingPath } from '@/server/modules/bookings/links'
 
 const KIND_STYLE: Record<CalendarKind, { icon: typeof User; tag: string; bar: string }> = {
@@ -68,7 +69,7 @@ const addHref = (key: keyof typeof ADD_HREFS, start?: { date: string; time: stri
 export function CalendarHeader({ today, addItems, moreItems, moreLook }: { today: string | null; addItems: { key: keyof typeof ADD_HREFS; label: string }[]; moreItems: { href: string; label: string }[]; moreLook?: 'coach' }) {
   return (
     <div className="mb-6 flex items-center justify-between gap-2">
-      <h1 className="min-w-0 text-[clamp(1.5rem,3.4vw,2.15rem)] font-[760] leading-[1.12] tracking-[-0.045em]">Calendar</h1>
+      <PageTitle className="min-w-0">Calendar</PageTitle>
       <div className="flex shrink-0 items-center">
         {today && <Link href={today} className="flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-[#9a3412] hover:bg-[#fff2e9]">Today</Link>}
         <MoreMenu items={moreItems} look={moreLook} />
