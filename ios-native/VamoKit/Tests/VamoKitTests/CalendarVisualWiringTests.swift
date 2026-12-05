@@ -85,7 +85,7 @@ struct CalendarVisualWiringTests {
     @Test(.enabled(if: CalendarVisualWiringTests.appSources != nil)) func headersAreNormalCaseTodayUsesTheTintAndNoStringIdentifierOrActionChanged() {
         let coach = Self.source("CoachCalendar.swift")
         let todo = Self.source("TodoSection.swift")
-        #expect(todo.contains("Text(list.cards.isEmpty ? \"To do\" : \"To do · \\(list.cards.count)\").calendarHeaderCase()"))
+        #expect(todo.contains("Text(TodoLayout.heading(cardCount: list.cards.count, coach: coachLayout)).calendarHeaderCase()"))
         #expect(todo.contains(".calendarRowBackground()"))
         #expect(coach.contains("Text(day.title).foregroundStyle(CalendarDayTitleStyle(isToday: day.isToday)).fontWeight(day.isToday ? .bold : .regular).calendarHeaderCase()"))
         #expect(coach.contains(".calendarRowBackground(isToday: day.isToday, legacyTodayWash: true)"))

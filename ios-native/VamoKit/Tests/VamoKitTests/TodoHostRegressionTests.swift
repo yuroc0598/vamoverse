@@ -69,7 +69,7 @@ struct TodoHostRegressionTests {
         #expect(host.contains(".onChange(of: session.dataVersion) { _, _ in Task { await load() } }"))
         #expect(host.contains(".onChange(of: scenePhase) { _, phase in if phase == .active { Task { await load() } } }"))
         #expect(host.contains(".onChange(of: scope) { _, current in\n                    gate.scopeChanged(current: current)\n                    Task { await load() }\n                }"))
-        #expect(host.contains("TodoSection(list: todo, reload: load)") && Self.count(of: "reload: load", in: host) == 1)
+        #expect(host.contains("TodoSection(list: todo, reload: load, coachLayout: true)") && Self.count(of: "reload: load", in: host) == 1)
         #expect(Self.count(of: "gate.value", in: host) == 1 && Self.count(of: "gate.value(for: scope)", in: host) == 1, "the host may read the list only through the owner-scoped read")
         #expect(host.contains("guard let todo = gate.value(for: scope) else { return nil }") && host.contains("if let todo = visible {"))
         #expect(Self.count(of: "todo =", in: host) == Self.count(of: "let todo =", in: host), "the list must never be assigned outside the gate")
