@@ -124,8 +124,24 @@ struct StudentOrderTests {
         #expect(StudentSearch.filter(all, query: "  ").count == 2)
         #expect(StudentSearch.filter(all, query: "LEO").map(\.playerName) == ["Leo Kim"])
         #expect(StudentSearch.filter(all, query: "dave").map(\.playerName) == ["Leo Kim"])
-        #expect(StudentSearch.filter(all, query: "ayac").map(\.playerName) == ["Maya Chen"])
+        #expect(StudentSearch.filter(all, query: "ayac").isEmpty)
+        #expect(StudentSearch.filter(all, query: "mayac").map(\.playerName) == ["Maya Chen"])
+        #expect(StudentSearch.filter(all, query: "aya").map(\.playerName) == ["Maya Chen"])
+        #expect(StudentSearch.filter(all, query: "ayachen").isEmpty)
         #expect(StudentSearch.filter(all, query: "davek").map(\.playerName) == ["Leo Kim"])
+    }
+
+    @Test func nameAndContactNameEachMatchBySubstringOnTheirOwnAndTheUsernameNeverDoes() throws {
+        let zed = try person("Zed Park", contact: "Quinn Ito", username: "zp")
+        let all = [zed]
+        #expect(StudentSearch.filter(all, query: "d pa").map(\.playerName) == ["Zed Park"])
+        #expect(StudentSearch.filter(all, query: "inn").map(\.playerName) == ["Zed Park"])
+        #expect(StudentSearch.filter(all, query: "n it").map(\.playerName) == ["Zed Park"])
+        #expect(StudentSearch.filter(all, query: "zp").map(\.playerName) == ["Zed Park"])
+        #expect(StudentSearch.filter(all, query: "p").map(\.playerName) == ["Zed Park"])
+        #expect(StudentSearch.filter(all, query: "xyz").isEmpty && StudentSearch.filter(all, query: "@park").isEmpty && StudentSearch.filter(all, query: "@inn").isEmpty)
+        let bare = try person("Ann Lee", contact: "Bo Ray", username: "annl")
+        #expect(StudentSearch.filter([bare], query: "ann").count == 1 && StudentSearch.filter([bare], query: "ray").count == 1 && StudentSearch.filter([bare], query: "nnl").isEmpty)
     }
 
     @Test func anAtQueryMatchesTheUsernameByPrefixOnly() throws {
