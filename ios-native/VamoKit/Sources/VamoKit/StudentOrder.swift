@@ -46,3 +46,18 @@ public enum StudentFact {
         return client.lastSessionAt.map { "Last lesson: \(VamoFormat.monthDay($0, timeZone: timeZone))" }
     }
 }
+
+public enum StudentSearch {
+    public static func matches(_ client: Client, query: String) -> Bool {
+        let text = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let bare = text.hasPrefix("@") ? String(text.dropFirst()) : text
+        if bare.isEmpty { return true }
+        let username = (client.contactUsername ?? "").lowercased()
+        if text.hasPrefix("@") { return username.hasPrefix(bare) }
+        return client.playerName.lowercased().contains(bare) || client.contactName.lowercased().contains(bare) || username.hasPrefix(bare)
+    }
+
+    public static func filter(_ clients: [Client], query: String) -> [Client] {
+        clients.filter { matches($0, query: query) }
+    }
+}

@@ -7,7 +7,6 @@ struct StudentsScreen: View {
     let account: Account
     @Environment(SessionStore.self) private var session
     @State private var search = ""
-    @State private var query = ""
 
     struct Data: Sendable {
         let clients: [Client]
@@ -19,24 +18,22 @@ struct StudentsScreen: View {
     var body: some View {
         Loaded(load: { () async throws(APIError) in
             let api = session.api
-            let search = query.isEmpty ? nil : query
-            async let clients = attempt { () async throws(APIError) in try await api.run(.clientsList, ClientsListInput(search: search, includeArchived: true, booked: true)) }
+            async let clients = attempt { () async throws(APIError) in try await api.run(.clientsList, ClientsListInput(includeArchived: true, booked: true)) }
             async let settings = attempt { () async throws(APIError) in try await api.run(.providerSettings) }
             return Data(clients: try await clients.get(), timeZone: try await settings.get().timezone)
         }) { data, reload in
+            let shown = StudentSearch.filter(data.clients, query: search)
             List {
-                if data.clients.isEmpty {
-                    Text(query.isEmpty ? (isHitterOnly ? "No players yet." : "No students yet.") : "No matches.").foregroundStyle(.secondary).accessibilityIdentifier("students.empty")
+                if shown.isEmpty {
+                    Text(data.clients.isEmpty ? (isHitterOnly ? "No players yet." : "No students yet.") : "No matches.").foregroundStyle(.secondary).accessibilityIdentifier("students.empty")
                 }
-                ForEach(StudentOrder.sorted(data.clients)) { ClientRow(client: $0, timeZone: data.timeZone, reload: reload) }
+                ForEach(StudentOrder.sorted(shown)) { ClientRow(client: $0, timeZone: data.timeZone, reload: reload) }
             }
             .listStyle(.plain)
             .refreshable { await reload() }
         }
-        .id(query)
         .searchable(text: $search, prompt: "Search")
-        .onSubmit(of: .search) { query = search }
-        .onChange(of: search) { _, text in if text.isEmpty { query = "" } }
+        .onChange(of: session.signInGeneration) { _, _ in search = "" }
         .task { isHitterOnly = (try? await session.api.run(.providerSettings)).map { !$0.offersCoaching } ?? false }
         .navigationTitle(isHitterOnly ? "Players" : "Students")
         .navigationBarTitleDisplayMode(.inline)

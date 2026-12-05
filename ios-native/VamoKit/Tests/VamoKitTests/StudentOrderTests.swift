@@ -110,4 +110,30 @@ struct StudentOrderTests {
         let archived = try client("Arch", status: "archived", upcoming: 3, next: .at("2026-12-04T09:00:00.000Z"), last: "2026-11-01T18:00:00.000Z")
         #expect(StudentFact.text(archived, timeZone: zone) == "Last lesson: Nov 1")
     }
+
+    private func person(_ name: String, contact: String? = nil, username: String? = nil) throws -> Client {
+        let json = #"{"playerId":"\#(name)","playerName":"\#(name)","photoUrl":null,"junior":false,"age":null,"upcomingText":null,"contactName":"\#(contact ?? name)","contactUsername":\#(username.map { "\"\($0)\"" } ?? "null"),"ratingText":null,"whoText":null,"status":"active","notes":null,"upcoming":0,"lastSessionAt":null,"nextSessionAt":null,"owedCents":0}"#
+        return try VamoJSON.decoder().decode(Client.self, from: Data(json.utf8))
+    }
+
+    @Test func searchMatchesNameContactAndUsernamePrefixLikeTheWebList() throws {
+        let leo = try person("Leo Kim", contact: "Dave Kim", username: "davekim")
+        let maya = try person("Maya Chen", username: "mayachen")
+        let all = [leo, maya]
+        #expect(StudentSearch.filter(all, query: "").map(\.playerName) == ["Leo Kim", "Maya Chen"])
+        #expect(StudentSearch.filter(all, query: "  ").count == 2)
+        #expect(StudentSearch.filter(all, query: "LEO").map(\.playerName) == ["Leo Kim"])
+        #expect(StudentSearch.filter(all, query: "dave").map(\.playerName) == ["Leo Kim"])
+        #expect(StudentSearch.filter(all, query: "ayac").map(\.playerName) == ["Maya Chen"])
+        #expect(StudentSearch.filter(all, query: "davek").map(\.playerName) == ["Leo Kim"])
+    }
+
+    @Test func anAtQueryMatchesTheUsernameByPrefixOnly() throws {
+        let leo = try person("Leo Kim", contact: "Dave Kim", username: "davekim")
+        let dave = try person("Dave Ito", username: "ito")
+        #expect(StudentSearch.filter([leo, dave], query: "@dave").map(\.playerName) == ["Leo Kim"])
+        #expect(StudentSearch.filter([leo, dave], query: "@kim").isEmpty)
+        #expect(StudentSearch.filter([leo, dave], query: "@").count == 2)
+        #expect(StudentSearch.filter([try person("No Handle")], query: "@a").isEmpty)
+    }
 }
