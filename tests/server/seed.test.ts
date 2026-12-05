@@ -45,29 +45,19 @@ describe('the seed gives the test accounts ready-made scenarios', () => {
     expect(await seed()).toBe(false)
   })
 
-  it('Dave: Noah’s private lesson is well inside the 24-hour cancel window, clear of Alex’s other lessons, and paid, so a late cancel is testable', async () => {
-    const lesson = await db.query<{ startsAt: Date; status: string; paymentStatus: string }>(
-      `SELECT s.starts_at AS "startsAt", b.status, b.payment_status AS "paymentStatus" FROM bookings b JOIN sessions s ON s.id = b.session_id WHERE b.player_name = 'Noah Kim' AND b.status = 'confirmed'`)
-    expect(lesson).toHaveLength(1)
-    const hours = (new Date(lesson[0].startsAt).getTime() - Date.now()) / 3_600_000
-    expect(hours).toBeGreaterThan(15.9)
-    expect(hours).toBeLessThan(22.6)
-    expect(lesson[0].paymentStatus).toBe('paid')
-    expect(await db.query(
-      `SELECT o.id FROM bookings b JOIN sessions n ON n.id = b.session_id JOIN sessions o ON o.provider_id = n.provider_id AND o.id <> n.id AND o.status = 'scheduled' AND o.starts_at < n.ends_at AND o.ends_at > n.starts_at
-       WHERE b.player_name = 'Noah Kim' AND b.status = 'confirmed'`)).toEqual([])
-  })
-
-  it('Dave: Leo’s group lesson was moved and waits for an answer; Mia owes a Venmo lesson due in 2 days', async () => {
+  it('Dave: Leo’s group lesson was moved and waits for an answer; Mia owes a Venmo lesson on the canonical Private lesson, due 24 hours before its 6 PM slot', async () => {
     const todo = await as(dave)('todo.list', {})
     expect(todo.cards.filter((c) => c.kind === 'move_ok')).toEqual([expect.objectContaining({ text: expect.stringMatching(/^Alex moved Leo’s Junior Development \(10–14\) to 4:30 PM\. Can I make it\?$/) })])
     expect(await db.query(`SELECT 1 FROM bookings WHERE player_name = 'Leo Kim' AND moved_from IS NOT NULL AND moved_at IS NOT NULL`)).toHaveLength(1)
     const mia = (await as(dave)('payments.toPay', {}))!.items.find((i) => i.playerName === 'Mia Kim' && i.bookingId !== null)!
-    const due = await db.query<{ dueDay: string; inTwo: string }>(
-      `SELECT to_char((s.starts_at - interval '24 hours') AT TIME ZONE 'America/Los_Angeles', 'YYYY-MM-DD') AS "dueDay", to_char((now() + interval '2 days') AT TIME ZONE 'America/Los_Angeles', 'YYYY-MM-DD') AS "inTwo"
-       FROM bookings b JOIN sessions s ON s.id = b.session_id WHERE b.id = $1`, [mia.bookingId])
-    expect(due[0].dueDay).toBe(due[0].inTwo)
-    expect(mia.dueText).toMatch(/^Pay by /)
+    const due = await db.query<{ dueDay: string; local: string; title: string; days: number }>(
+      `SELECT to_char((s.starts_at - interval '24 hours') AT TIME ZONE 'America/Los_Angeles', 'YYYY-MM-DD') AS "dueDay", to_char(s.starts_at AT TIME ZONE o.timezone, 'HH24:MI') AS local, o.title,
+         extract(epoch FROM (s.starts_at - now())) / 86400 AS days
+       FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id WHERE b.id = $1`, [mia.bookingId])
+    expect(due[0]).toMatchObject({ local: '18:00', title: 'Private lesson' })
+    expect(due[0].days).toBeGreaterThan(2)
+    expect(due[0].days).toBeLessThan(10)
+    expect(mia.dueText).toBe(`Pay by ${formatDateTime(new Date(`${due[0].dueDay}T12:00:00Z`), 'UTC', { hour: undefined, minute: undefined })}`)
   })
 
   it('a small group lesson with two families, and a sibling pair in another', async () => {
@@ -137,12 +127,6 @@ describe('the seed gives the test accounts ready-made scenarios', () => {
     expect(page.cancelTerms).toMatchObject({ rule: 'Withdrawing is free.', summary: 'Withdrawing is free.' })
   })
 
-  it('a late cancel says how much comes back before you confirm', async () => {
-    const [noah] = await db.query<{ id: string }>(`SELECT id FROM bookings WHERE player_name = 'Noah Kim' AND status = 'confirmed'`)
-    const terms = (await as(dave)('bookings.get', { bookingId: noah.id })).cancelTerms!
-    expect(terms.rule).toMatch(/^It’s less than 24 hours away\. Alex (charges \$\d+ for that|doesn’t charge for that)\. You get \$\d+ back of \$\d+(\.\d\d)?; the \$\d+(\.\d\d)? card fee is kept\.$|^It’s less than 24 hours away\. Alex charges \$90 for that\. Nothing comes back of the \$\d+(\.\d\d)? you paid\.$/)
-  })
-
   it('after I’ve sent it, the lesson stops asking to pay and says Alex is checking', async () => {
     const [mia] = await db.query<{ id: string }>(`SELECT b.id FROM bookings b JOIN offerings o ON o.id = b.offering_id WHERE b.player_name = 'Mia Kim' AND o.title = 'Private lesson'`)
     await as(dave)('bookings.markSent', { bookingId: mia.id, method: 'venmo' })
@@ -167,18 +151,18 @@ describe('the seed gives the test accounts ready-made scenarios', () => {
     expect(JSON.stringify(page)).not.toContain('Sarah')
   })
 
-  it('a card that didn’t go through on a lesson that also takes Venmo shows the plain amount and both ways, on both sides', async () => {
+  it('a card that didn’t go through on a lesson that also takes Venmo and Zelle shows the plain amount and both ways, on both sides', async () => {
     const maya = await byPhone('+14155550103')
     const line = (await as(maya)('payments.toPay', {}))!.items.find((i) => i.title === 'Private lesson' && i.cardFailed)!
     expect(line.amountCents).toBe(9000)
-    expect(line.howText).toMatch(/^\$90 by Venmo, or \$93(\.\d\d)? by card$/)
+    expect(line.howText).toMatch(/^\$90 by Venmo or Zelle, or \$93(\.\d\d)? by card$/)
     expect(line.dueText).toMatch(/^Was due [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}$/)
     const card = (await as(maya)('todo.list', {})).cards.find((c) => c.kind === 'pay' && c.path.includes(line.bookingId!))!
     expect(card.text).toMatch(/^I need to pay \$90 for private lesson\.$/)
     expect(card.text).not.toContain('Maya')
     const page = await as(maya)('bookings.get', { bookingId: line.bookingId! })
     expect(page.headline.title).toBe('Card didn’t go through · $90 to pay')
-    expect(page.headline.body).toMatch(/^Pay \$90 by Venmo, or \$93(\.\d\d)? by card\. Was due /)
+    expect(page.headline.body).toMatch(/^Pay \$90 by Venmo or Zelle, or \$93(\.\d\d)? by card\. Was due /)
     const [{ id: sessionId, startsAt }] = await db.query<{ id: string; startsAt: Date }>(`SELECT b.session_id AS id, s.starts_at AS "startsAt" FROM bookings b JOIN sessions s ON s.id = b.session_id WHERE b.id = $1`, [line.bookingId])
     const lessonDay = formatDateTime(startsAt, 'America/Los_Angeles', { hour: undefined, minute: undefined })
     expect(line.dueText).toBe(`Was due ${lessonDay}`)
@@ -259,7 +243,7 @@ describe('the seed gives the test accounts ready-made scenarios', () => {
   })
 
   it('a kid too young for an adults-only lesson is greyed for age first, even without a level; a shared booking page names both kids', async () => {
-    const [slot] = await db.query<{ id: string }>(`SELECT s.id FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE o.title = 'Private lesson' AND o.audience = 'adults' AND s.starts_at > now() ORDER BY s.starts_at LIMIT 1`)
+    const [slot] = await db.query<{ id: string }>(`SELECT s.id FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE o.title = 'Small group lesson' AND o.audience = 'adults' AND s.starts_at > now() ORDER BY s.starts_at LIMIT 1`)
     const noah = (await as(dave)('sessions.view', { sessionId: slot.id })).family.find((p) => p.displayName === 'Noah Kim')!
     expect(noah.eligibility).toMatchObject({ eligible: false, reason: 'not_eligible', message: 'This session is for adults.' })
     const [kai] = await db.query<{ id: string }>(`SELECT id FROM bookings WHERE player_name = 'Kai Ito' AND order_id IS NOT NULL`)

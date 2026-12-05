@@ -113,7 +113,7 @@ export async function seed(): Promise<boolean> {
     startDate: inDays(1), startTime: '18:30', durationMinutes: 90, repeatWeekdays: [weekdayOf(inDays(1))],
   })
   const privateLesson = await coach('offerings.create', { holidays: 'keep',
-    kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['card', 'venmo'], cardTiming: 'after_session', acceptsCredits: true, courtId: court.id,
+    kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['card', 'venmo', 'zelle'], cardTiming: 'after_session', acceptsCredits: true, audience: 'all', courtId: court.id,
     startDate: inDays(2), startTime: '16:00', durationMinutes: 60, slotsPerDay: 3, repeatWeekdays: [weekdayOf(inDays(2)), weekdayOf(inDays(4))],
   })
   const juniors = await coach('offerings.create', { holidays: 'keep',
@@ -172,21 +172,11 @@ export async function seed(): Promise<boolean> {
     startDate: inDays(4), startTime: '10:30', durationMinutes: 60, allowOverlap: true,
   })
   await runAs(ken)('bookings.create', { sessionId: siblings.sessionId!, playerIds: [kai.id, ren.id], method: 'venmo' })
-  const soon = await freeSlot(alex.providerId, 20, 60, 16, 22)
-  const noahLesson = await coach('offerings.create', { holidays: 'keep',
-    kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['card', 'venmo'], cardTiming: 'at_booking', audience: 'all', courtId: court.id,
-    startDate: soon.date, startTime: soon.time, durationMinutes: 60, allowOverlap: true,
-  })
-  const noahBooked = await runAs(dave)('bookings.create', { sessionId: noahLesson.sessionId!, playerIds: [noah.id], method: 'card' })
-  const noahCheckout = checkoutId(noahBooked.checkoutUrl)
-  if (noahCheckout) await simulate(db, 'checkout', noahCheckout)
   await db.query(`UPDATE players SET tier = NULL WHERE id = $1`, [noah.id])
-  const miaLesson = await coach('offerings.create', { holidays: 'keep',
-    kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['venmo', 'zelle'], audience: 'all', courtId: court.id,
-    startDate: inDays(3), startTime: '18:00', durationMinutes: 60, allowOverlap: true,
-  })
+  const [miaSession] = await db.query<{ id: string }>(
+    `SELECT id FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND starts_at > now() + interval '2 days' AND (starts_at AT TIME ZONE $2)::time = '18:00' ORDER BY starts_at LIMIT 1`, [privateLesson.offering.id, DEFAULT_TIME_ZONE])
   const miaId = (await runAs(dave)('family.list', {})).find((p) => p.displayName === 'Mia Kim')!.id
-  await runAs(dave)('bookings.create', { sessionId: miaLesson.sessionId!, playerIds: [miaId], method: 'venmo' })
+  await runAs(dave)('bookings.create', { sessionId: miaSession.id, playerIds: [miaId], method: 'venmo' })
   const [{ code }] = await db.query<{ code: string }>(`SELECT invite_code AS code FROM providers WHERE id = $1`, [alex.providerId])
   for (const [who, playerId] of [[dave, leo.id], [maya, maya.playerId!]] as const) await runAs(who)('clients.join', { code, playerId }).catch(() => null)
   const leoDay = inDays(6)
@@ -195,7 +185,7 @@ export async function seed(): Promise<boolean> {
     startDate: leoDay, startTime: '17:00', durationMinutes: 60, repeatWeekdays: [weekdayOf(leoDay)], endDate: addDays(leoDay, 28), playerId: leo.id, allowOverlap: true,
   })
   await coach('offerings.create', { holidays: 'keep',
-    kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['card', 'venmo', 'cash'], cardTiming: 'at_booking', courtId: court.id,
+    kind: 'private', title: 'Assigned private lesson', capacity: 1, priceCents: 9000, methods: ['card', 'venmo', 'cash'], cardTiming: 'at_booking', courtId: court.id,
     startDate: inDays(10), startTime: '13:00', durationMinutes: 60, playerId: maya.playerId, allowOverlap: true,
   })
   const [juniorSession, pastJuniorSession] = await db.query<{ id: string; startsAt: Date; endsAt: Date; timezone: string }>(
@@ -366,19 +356,24 @@ export async function seed(): Promise<boolean> {
   const [prepaidPack] = await coach('packages.list', {})
   const prepaidBuy = await runAs(maya)('packages.buy', { packageId: prepaidPack.id })
   await simulate(db, 'checkout', checkoutId(prepaidBuy.checkoutUrl)!)
-  const prepaidMinutes = prepaidPack.durationMinutes!
-  const prepaidSlot = await openAt(alex.providerId, 7, '18:00', prepaidMinutes)
-  await coach('offerings.create', { holidays: 'keep',
-    kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['card', 'venmo'], cardTiming: 'at_booking', acceptsCredits: true, audience: 'adults', courtId: court.id,
-    startDate: prepaidSlot.date, startTime: prepaidSlot.time, durationMinutes: prepaidMinutes, allowOverlap: true,
-  })
-
-  for (const [days, title] of [[8, 'Private lesson'], [10, 'Private lesson']] as const) {
+  let juniorLesson: { id: string; time: string } | null = null
+  for (const days of [8, 10] as const) {
+    if (juniorLesson) {
+      let date = ''
+      for (let day = days; day < days + 14 && !date; day++) {
+        const slot = await openAt(alex.providerId, day, juniorLesson.time, 60)
+        if (slot.time === juniorLesson.time) date = slot.date
+      }
+      if (!date) throw new Error('No free junior opening at the definition’s own time')
+      await coach('offerings.addDate', { offeringId: juniorLesson.id, date, allowOverlap: true })
+      continue
+    }
     const slot = await openAt(alex.providerId, days, '17:00', 60)
-    await coach('offerings.create', { holidays: 'keep',
-      kind: 'private', title, capacity: 1, priceCents: 9000, methods: ['card', 'venmo'], cardTiming: 'at_booking', audience: 'juniors', courtId: court.id,
+    const created = await coach('offerings.create', { holidays: 'keep',
+      kind: 'private', title: 'Junior private lesson', capacity: 1, priceCents: 9000, methods: ['card', 'venmo'], cardTiming: 'at_booking', audience: 'juniors', courtId: court.id,
       startDate: slot.date, startTime: slot.time, durationMinutes: 60, allowOverlap: true,
     })
+    juniorLesson = { id: created.offering.id, time: slot.time }
   }
 
   const winterJuniorStart = inDays(14 + ((8 - weekdayOf(inDays(14))) % 7))
@@ -407,6 +402,35 @@ export async function seed(): Promise<boolean> {
     for (const player of [maya, sarah]) await runAs(player)('messages.setShowName', { threadId: groupThread.threadId, show: true })
   }
 
+  return true
+}
+
+export const PAYMENT_FIXTURE_TITLE = 'Private lesson · Card at booking'
+
+async function actorByPhone(phone: string): Promise<Actor> {
+  const [row] = await db.query<{ id: string }>(`SELECT id FROM users WHERE phone = $1`, [phone])
+  if (!row) throw new Error('Run the seed first.')
+  return (await loadActor(db, row.id))!
+}
+
+export async function seedPaidLessonFixture(): Promise<boolean> {
+  if (paymentsMode() !== 'dev') throw new Error('Seed data is for local development only.')
+  const alex = (await actorByPhone('+14155550101')) as ProviderActor
+  const dave = await actorByPhone('+14155550105')
+  if ((await db.query(`SELECT 1 FROM offerings WHERE provider_id = $1 AND title = $2`, [alex.providerId, PAYMENT_FIXTURE_TITLE])).length) return false
+  const noah = (await runAs(dave)('family.list', {})).find((p) => p.displayName === 'Noah Kim')
+  if (!noah) throw new Error('Run the seed first.')
+  const [court] = await db.query<{ id: string }>(`SELECT id FROM courts WHERE provider_id = $1 ORDER BY created_at LIMIT 1`, [alex.providerId])
+  const soon = await freeSlot(alex.providerId, 20, 60, 16, 22)
+  const lesson = await runAs(alex)('offerings.create', { holidays: 'keep',
+    kind: 'private', title: PAYMENT_FIXTURE_TITLE, capacity: 1, priceCents: 9000, methods: ['card', 'venmo'], cardTiming: 'at_booking', audience: 'all', courtId: court.id,
+    startDate: soon.date, startTime: soon.time, durationMinutes: 60, allowOverlap: true,
+  })
+  await runAs(dave)('players.update', { playerId: noah.id, tier: 'green_ball' })
+  const booked = await runAs(dave)('bookings.create', { sessionId: lesson.sessionId!, playerIds: [noah.id], method: 'card' })
+  const checkout = checkoutId(booked.checkoutUrl)
+  if (checkout) await simulate(db, 'checkout', checkout)
+  await db.query(`UPDATE players SET tier = NULL WHERE id = $1`, [noah.id])
   return true
 }
 
