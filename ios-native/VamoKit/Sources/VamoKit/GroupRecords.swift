@@ -5,6 +5,16 @@ public struct GroupRecordAuthor: Decodable, Sendable, Equatable {
     public let photoUrl: String?
     public let coach: Bool
     public let shownAs: String
+
+    public var face: ChatProfileTap.Face { GroupFace.make(label: label, photoUrl: photoUrl, shownAs: shownAs) }
+}
+
+public enum GroupFace {
+    public static func make(label: String, photoUrl: String?, shownAs: String) -> ChatProfileTap.Face {
+        let name = label.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard shownAs == "real", let url = photoUrl, !url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .generated(name: name) }
+        return .photo(name: name, url: url)
+    }
 }
 
 public struct GroupJump: Decodable, Sendable, Equatable {
@@ -80,6 +90,8 @@ public struct GroupDetailsMember: Decodable, Sendable, Equatable {
     public let me: Bool
     public let coach: Bool
     public let shownAs: String
+
+    public var face: ChatProfileTap.Face { GroupFace.make(label: label, photoUrl: photoUrl, shownAs: shownAs) }
 }
 
 public struct GroupDetailsCan: Decodable, Sendable, Equatable {
@@ -208,6 +220,16 @@ public enum GroupDetailsCopy {
     public static let unpinned = "Unpinned."
     public static let pinnedMark = "📌 Pinned"
     public static let pinIcon = "📌"
+    public static let announcementLabel = "Announcement"
+    public static let you = "You"
+    public static let coach = "Coach"
+    public static let membersPlain = "Members"
+
+    public static func members(_ count: Int) -> String { "Members · \(count)" }
+
+    public static func membersShowing(shown: Int, total: Int) -> String { "Showing \(shown) of \(total) members." }
+
+    public static func membersShowingFirst(_ shown: Int) -> String { "Showing the first \(shown) members." }
 
     public static func nextPin(index: Int, count: Int) -> String { "\(index + 1) of \(count) ›" }
 
@@ -219,8 +241,33 @@ public struct PinBarState: Sendable, Equatable {
     public let more: Bool
 }
 
+public enum GroupMembers {
+    public static func total(_ details: GroupDetails) -> Int? {
+        let hosts = details.members.filter(\.coach).count
+        if details.membersTruncated && hosts == details.members.count { return nil }
+        return details.memberCount + hosts
+    }
+
+    public static func heading(_ details: GroupDetails) -> String { total(details).map(GroupDetailsCopy.members) ?? GroupDetailsCopy.membersPlain }
+
+    public static func rowTitle(_ member: GroupDetailsMember) -> String {
+        let name = member.label.trimmingCharacters(in: .whitespacesAndNewlines)
+        if member.me { return "\(name) · \(GroupDetailsCopy.you)" }
+        if member.coach { return "\(name) · \(GroupDetailsCopy.coach)" }
+        return name
+    }
+
+    public static func footer(_ details: GroupDetails) -> String? {
+        guard details.membersTruncated else { return nil }
+        guard let total = total(details) else { return GroupDetailsCopy.membersShowingFirst(details.members.count) }
+        return GroupDetailsCopy.membersShowing(shown: details.members.count, total: total)
+    }
+}
+
 public enum GroupRecords {
     public static func canAnnounce(_ details: GroupDetails) -> Bool { details.can.announce }
+
+    public static func pin(withId id: String, in page: GroupRecordPage<PinRecord>) -> PinRecord? { page.items.first { $0.id == id } }
 
     public static func canPin(_ details: GroupDetails) -> Bool { details.can.pin }
 

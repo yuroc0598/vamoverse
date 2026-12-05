@@ -682,7 +682,7 @@ struct ConversationScreen: View {
             if let conversation, visible {
                 VStack(spacing: 0) {
                     if GroupChat.isGroup(conversation.thread), let pins, pinsFor?.accepts(currentContext()) == true {
-                        PinBarView(pins: pins, index: $pinIndex)
+                        PinBarView(pins: pins, index: $pinIndex, pinsContext: pinsFor, current: { currentContext() }, stillShown: { pinsFor?.accepts(currentContext()) == true })
                     }
                     ScrollViewReader { proxy in
                         ScrollView {
@@ -819,6 +819,11 @@ struct ConversationScreen: View {
         } catch {
             guard !Task.isCancelled, started.accepts(currentContext()) else { return }
             session.handle(error)
+            if error.status == 403 || error.status == 404 {
+                pins = nil
+                pinsFor = nil
+                canPin = false
+            }
         }
     }
 
@@ -847,13 +852,25 @@ struct ConversationScreen: View {
             if ChatProfileTap.showsAvatar(message, threadKind: threadKind) { avatar(message, threadKind: threadKind) }
             VStack(alignment: message.mine ? .trailing : .leading, spacing: 2) {
                 if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(ChatMutedStyle()) }
-                Text(message.displayText)
+                bubbleContent(message)
                     .padding(.horizontal, 12).padding(.vertical, 8)
                     .chatBubbleLook(mine: message.mine)
                     .contextMenu { pinMenu(message) }
             }
         }
         .frame(maxWidth: .infinity, alignment: message.mine ? .trailing : .leading)
+    }
+
+    @ViewBuilder
+    private func bubbleContent(_ message: ChatMessage) -> some View {
+        if message.isAnnouncement {
+            VStack(alignment: .leading, spacing: 2) {
+                AnnouncementLabel()
+                Text(message.displayText)
+            }
+        } else {
+            Text(message.displayText)
+        }
     }
 
     @ViewBuilder
