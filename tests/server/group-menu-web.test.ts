@@ -142,6 +142,11 @@ describe('Settings (group): Notifications, Show name, Who can post, Leave', () =
     expect(html).toContain('data-log="chatInfo.mode.announcement"')
     expect(html).toContain('data-log="chatInfo.mode.chat"')
     expect(html).not.toContain('chatInfo.showName')
+    expect(html).toContain('>Who can send messages<')
+    expect(html).not.toContain('Who can post')
+    expect(html.indexOf('data-log="chatInfo.mode.chat"')).toBeLessThan(html.indexOf('data-log="chatInfo.mode.announcement"'))
+    expect(html).toMatch(/data-log="chatInfo\.mode\.chat"[^>]*>Everyone</)
+    expect(html).toMatch(/data-log="chatInfo\.mode\.announcement"[^>]*>Only me</)
   })
 
   it('denies signed-out visitors and non-members, for groups and for a 1:1', async () => {

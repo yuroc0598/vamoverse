@@ -42,11 +42,18 @@ public struct ShowNameInput: Encodable, Sendable, Equatable {
 }
 
 public struct ShowNameResult: Decodable, Sendable, Equatable { public let show: Bool }
+public struct ThreadModeInput: Encodable, Sendable, Equatable {
+    public let threadId: String
+    public let mode: String
+    public init(threadId: String, mode: String) { self.threadId = threadId; self.mode = mode }
+}
+public struct ThreadModeResult: Decodable, Sendable, Equatable { public let mode: String }
 public struct LeaveResult: Decodable, Sendable, Equatable { public let left: Bool }
 
 extension Command where Input == ThreadIdInput, Output == GroupMembership { public static var messagesMembers: Self { .init("messages.members") } }
 extension Command where Input == ShowNameInput, Output == ShowNameResult { public static var messagesSetShowName: Self { .init("messages.setShowName") } }
 extension Command where Input == ThreadIdInput, Output == LeaveResult { public static var messagesLeave: Self { .init("messages.leave") } }
+extension Command where Input == ThreadModeInput, Output == ThreadModeResult { public static var messagesSetMode: Self { .init("messages.setMode") } }
 
 public enum GroupChatCopy {
     public static let settings = "Settings"
@@ -62,6 +69,12 @@ public enum GroupChatCopy {
     public static let showNameConfirmMessage = "Members see my name and photo, not a child’s."
     public static let showNameConfirmButton = "Show"
     public static let showNameParentWarning = "Other parents may work out which kids are mine."
+    public static let whoCanSend = "Who can send messages"
+    public static let everyone = "Everyone"
+    public static let onlyMe = "Only me"
+    public static let membershipFailed = "Couldn’t load these settings."
+    public static let tryAgain = "Try again"
+    public static let saved = "Saved."
 
     public static func showNameConfirmText(parentWarning: Bool) -> String {
         parentWarning ? "\(showNameConfirmMessage) \(showNameParentWarning)" : showNameConfirmMessage
@@ -125,6 +138,26 @@ public enum GroupChat {
         if thread.coach == false, let shown = membership?.showName { rows.append(.showName(on: shown)) }
         return rows
     }
+
+    public static func canSetMode(_ thread: Conversation.Thread) -> Bool { isGroup(thread) && thread.coach == true && thread.mode != nil }
+
+    public static func canDispatchShowName(_ show: Bool, confirmedWarning: Bool? = nil, membership: GroupMembership?) -> Bool {
+        switch showNameChange(membership) {
+        case .confirmThenShow(let warning): return show && (confirmedWarning == nil || confirmedWarning == warning)
+        case .hideNow: return !show
+        case .unavailable: return false
+        }
+    }
+
+    public static func canDispatchLeave(_ thread: Conversation.Thread, membership: GroupMembership?) -> Bool {
+        menu(thread, membership: membership, muted: nil).contains(.leave(enabled: true, note: nil))
+    }
+
+    public static func canDispatchMode(_ thread: Conversation.Thread, value: String, shown: String?) -> Bool {
+        canSetMode(thread) && (value == "chat" || value == "announcement") && value != shown
+    }
+
+    public static func isDenial(_ error: APIError) -> Bool { error.status == 403 || error.status == 404 }
 
     public static func hasMuteRow(_ thread: Conversation.Thread, membership: GroupMembership?, muted: Bool?) -> Bool {
         settingsRows(thread, membership: membership, muted: muted).contains { $0.isMute }
