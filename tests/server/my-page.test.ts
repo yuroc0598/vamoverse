@@ -68,6 +68,9 @@ describe('My page: a self-only screen for a non-provider', () => {
     expect(card).toBeGreaterThan(-1)
     expect(card).toBeLessThan(edit)
     expect(edit).toBeLessThan(start)
+    const portrait = html.slice(card, edit)
+    expect(portrait).toMatch(/<span[^>]*class="[^"]*rounded-full[^"]*"[^>]*style="width:72px;height:72px"/)
+    expect(portrait).not.toContain('border-radius:')
     const links = [...html.matchAll(/<a [^>]*data-log="myPage\.(edit|startCoaching)"[^>]*>[^<]*<\/a>/g)].map((m) => m[0])
     expect(links).toHaveLength(2)
     for (const link of links) {
