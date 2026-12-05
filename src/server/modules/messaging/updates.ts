@@ -1,7 +1,7 @@
 import { CHAT_UPDATE_COPY, CHAT_UPDATE_GROUP_FORBIDDEN, type ChatUpdateActor, type ChatUpdateKind } from '@/lib/format'
 import { maybeOne, type Db } from '../../db'
 import { newId } from '../../ids'
-import { syncMembers } from './messages'
+import { syncMemberRows } from './messages'
 
 export type UpdateAudience = 'coach' | 'others'
 export type UpdateSubject = { type: 'booking' | 'session' | 'registration' | 'event_day' | 'order' | 'invite'; id: string }
@@ -122,7 +122,7 @@ export async function postUpdate(t: Db, input: PostUpdateInput): Promise<PostUpd
     if (!body) continue
     if (audience === 'others' && Array.isArray(input.recipients)) {
       let any = false
-      await syncMembers(t, thread.id, thread.kind)
+      await syncMemberRows(t, thread.id, thread.kind)
       for (const userId of [...new Set(input.recipients)]) if (await reachable(t, thread.id, userId) && await insert('others', body, userId)) any = true
       if (any) posted.push('others')
       continue

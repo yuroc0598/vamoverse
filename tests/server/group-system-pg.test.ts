@@ -3,6 +3,7 @@ import { writeFileSync } from 'fs'
 import { Client } from 'pg'
 import { db, tx, type Db } from '@/server/db'
 import { block, blockUser } from '@/server/modules/clients/blocks'
+import { assignAliases, GROUP_ALIAS_LOCK_CLASS } from '@/server/modules/messaging/aliases'
 import { postGroupLessonMoved } from '@/server/modules/messaging/group-events'
 import { unreadCount } from '@/server/modules/messaging/messages'
 import { UPDATE_VISIBLE_SQL } from '@/server/modules/messaging/visibility'
@@ -256,35 +257,121 @@ suite('the Group schedule line sync on a real PostgreSQL server', () => {
     note({ id: 'block_after_eligibility_check', storedRowForBlockedRecipient: samRow.length, visibleToBlocked: 0, badgeDeltaBlocked: badge.sam, badgeDeltaEligible: badge.maya, baselineUnreadBlocked: baseline.sam, readForBlocked: 'not_found' })
   })
 
-  it.fails('KNOWN DEFECT: loses the Group line for every recipient when a concurrent alias assignment collides inside the coach transaction, because the alias retry runs in the aborted transaction', async () => {
-    const w = await world(4)
-    const [maya, sam] = w.bookers
-    await db.query(`UPDATE conversation_members SET alias = NULL, alias_noun = NULL WHERE conversation_id = $1 AND user_id = ANY($2)`, [w.thread, [maya.userId, sam.userId]])
-    const session = (await db.query<{ id: string; offeringId: string; title: string; providerName: string; timezone: string; startsAt: Date }>(
-      `SELECT s.id, s.offering_id AS "offeringId", o.title, u.display_name AS "providerName", pr.timezone, s.starts_at AS "startsAt"
-       FROM sessions s JOIN offerings o ON o.id = s.offering_id JOIN providers pr ON pr.id = s.provider_id JOIN users u ON u.id = pr.user_id WHERE s.id = $1`, [w.sessionId]))[0]
-    const from = new Date(session.startsAt.getTime() - 3_600_000)
-    let collided = false
-    const wrapped = (base: Db): Db => ({
-      async query<T>(text: string, params?: unknown[]): Promise<T[]> {
-        if (!collided && /^UPDATE conversation_members SET alias = \$3, alias_noun = \$4/.test(text.trim())) {
-          collided = true
-          const [thread, userId, , noun] = params as string[]
-          const target = [maya.userId, sam.userId].find((id) => id !== userId)!
-          await withClient(async (other) => {
-            await other.query(`SET lock_timeout = '3s'`)
-            await other.query(`UPDATE conversation_members SET alias = $3, alias_noun = $4 WHERE conversation_id = $1 AND user_id = $2 AND alias IS NULL`, [thread, target, `Other ${noun}`, noun])
-          })
-        }
-        return base.query<T>(text, params)
-      },
+  const aliasSetup = async (mode: 'count' | 'unavailable') => {
+    await db.query(`DROP TRIGGER IF EXISTS vv_alias_probe ON conversation_members`)
+    await db.query(`DROP FUNCTION IF EXISTS vv_alias_probe()`)
+    await db.query(`DROP SEQUENCE IF EXISTS vv_alias_attempts`)
+    await db.query(`CREATE SEQUENCE vv_alias_attempts`)
+    await db.query(`CREATE FUNCTION vv_alias_probe() RETURNS trigger LANGUAGE plpgsql AS $fn$
+      BEGIN
+        IF OLD.alias IS NULL AND NEW.alias IS NOT NULL THEN
+          PERFORM nextval('vv_alias_attempts');
+          ${mode === 'unavailable' ? `RAISE EXCEPTION 'alias writes unavailable';` : ''}
+        END IF;
+        RETURN NEW;
+      END
+      $fn$`)
+    await db.query(`CREATE TRIGGER vv_alias_probe BEFORE UPDATE OF alias, alias_noun ON conversation_members FOR EACH ROW EXECUTE FUNCTION vv_alias_probe()`)
+  }
+  const aliasTeardown = async () => {
+    await db.query(`DROP TRIGGER IF EXISTS vv_alias_probe ON conversation_members`)
+    await db.query(`DROP FUNCTION IF EXISTS vv_alias_probe()`)
+    await db.query(`DROP SEQUENCE IF EXISTS vv_alias_attempts`)
+  }
+  const attempts = async () => {
+    const row = (await db.query<{ last: number; called: boolean }>(`SELECT last_value::int AS last, is_called AS called FROM vv_alias_attempts`))[0]
+    return row.called ? row.last : 0
+  }
+
+  it('stores the real move and cancel lines exactly once per eligible recipient while every alias write is unavailable', async () => {
+    const results: Record<string, unknown>[] = []
+    for (const action of ['move', 'cancel'] as const) {
+      await resetDb()
+      const w = await world(4, { cold: true })
+      const bookerIds = w.bookers.map((b) => b.userId)
+      await aliasSetup('unavailable')
+      try {
+        const startBefore = (await db.query<{ at: Date; status: string }>(`SELECT starts_at AS at, status FROM sessions WHERE id = $1`, [w.sessionId]))[0]
+        if (action === 'move') await moveTo(w, '19:30')
+        else await as(w.coach)('sessions.cancel', { sessionId: w.sessionId, reason: 'Rain' })
+        const startAfter = (await db.query<{ at: Date; status: string }>(`SELECT starts_at AS at, status FROM sessions WHERE id = $1`, [w.sessionId]))[0]
+        const rows = await updateRows(w.thread)
+        const members = await db.query<{ userId: string; alias: string | null }>(`SELECT user_id AS "userId", alias FROM conversation_members WHERE conversation_id = $1`, [w.thread])
+        const emitterAttempts = await attempts()
+        expect(action === 'move' ? startAfter.at.getTime() !== startBefore.at.getTime() : startAfter.status !== startBefore.status).toBe(true)
+        expect(rows).toHaveLength(bookerIds.length + 1)
+        expect(rows.filter((r) => r.audience === 'coach')).toHaveLength(1)
+        expect(rows.filter((r) => r.audience === 'others').map((r) => r.recipient).sort()).toEqual([...bookerIds].sort())
+        expect(new Set(rows.map((r) => r.key)).size).toBe(1)
+        for (const booker of w.bookers) expect((await visibleLines(booker, w.thread)).map((l) => l.kind)).toEqual([action === 'move' ? 'lesson_moved' : 'lesson_cancelled'])
+        expect(emitterAttempts).toBe(0)
+        expect(bookerIds.every((id) => members.some((m) => m.userId === id))).toBe(true)
+        expect(members.filter((m) => bookerIds.includes(m.userId)).every((m) => m.alias === null)).toBe(true)
+        await expect(as(w.bookers[0])('messages.read', { threadId: w.thread })).rejects.toThrow(/alias writes unavailable/)
+        expect(await attempts()).toBeGreaterThanOrEqual(1)
+        results.push({ action, lines: rows.length, emitterAliasAttempts: emitterAttempts, membersWithoutAlias: members.filter((m) => m.alias === null).length })
+      } finally {
+        await aliasTeardown()
+      }
+    }
+    note({ id: 'lines_while_alias_writes_unavailable', results })
+  }, 60_000)
+
+  it('allocates distinct stable aliases from many pool connections at once with exactly one update per pending row and no unique violation', async () => {
+    const w = await world(6)
+    const bookerIds = w.bookers.map((b) => b.userId)
+    await db.query(`UPDATE conversation_members SET alias = NULL, alias_noun = NULL WHERE conversation_id = $1`, [w.thread])
+    const pendingRows = (await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM conversation_members WHERE conversation_id = $1 AND alias IS NULL`, [w.thread]))[0].n
+    await aliasSetup('count')
+    try {
+      const seen = new Map<string, number>()
+      const settled = await sampled(Promise.allSettled([
+        ...Array.from({ length: 8 }, () => assignAliases(w.thread)),
+        ...w.bookers.map((booker) => as(booker)('messages.read', { threadId: w.thread })),
+        ...w.bookers.map((booker) => as(booker)('messages.threads', {})),
+      ]), seen)
+      const members = await db.query<{ userId: string; alias: string | null; noun: string | null }>(`SELECT user_id AS "userId", alias, alias_noun AS noun FROM conversation_members WHERE conversation_id = $1 ORDER BY user_id`, [w.thread])
+      const updates = await attempts()
+      await Promise.all(Array.from({ length: 4 }, () => assignAliases(w.thread)))
+      const again = await db.query<{ userId: string; alias: string | null; noun: string | null }>(`SELECT user_id AS "userId", alias, alias_noun AS noun FROM conversation_members WHERE conversation_id = $1 ORDER BY user_id`, [w.thread])
+      note({ id: 'concurrent_alias_allocation', pendingRows, callers: settled.length, outcomes: settled.filter((r) => r.status === 'rejected').length, aliasUpdates: updates, lockWaitsSampled: tally(seen) })
+      expect(settled.map((r) => r.status)).toEqual(Array(settled.length).fill('fulfilled'))
+      expect(members.length).toBe(pendingRows)
+      expect(updates).toBe(pendingRows)
+      expect(members.every((m) => m.alias && m.noun)).toBe(true)
+      expect(new Set(members.map((m) => m.noun)).size).toBe(members.length)
+      expect(new Set(members.map((m) => m.alias)).size).toBe(members.length)
+      expect(again).toEqual(members)
+      expect(await attempts()).toBe(pendingRows)
+      expect(bookerIds.every((id) => members.some((m) => m.userId === id))).toBe(true)
+    } finally {
+      await aliasTeardown()
+    }
+  }, 60_000)
+
+  it('makes alias allocation wait on its per-conversation lock while the real move proceeds and stores its lines without touching that lock', async () => {
+    const w = await world(3)
+    const bookerIds = w.bookers.map((b) => b.userId)
+    await db.query(`UPDATE conversation_members SET alias = NULL, alias_noun = NULL WHERE conversation_id = $1`, [w.thread])
+    const outcome = await withClient(async (holder) => {
+      await holder.query('BEGIN')
+      await holder.query(`SELECT pg_advisory_xact_lock($1::int, hashtext($2))`, [GROUP_ALIAS_LOCK_CLASS, w.thread])
+      const allocation = assignAliases(w.thread)
+      const waiting = await until(async () => (await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM pg_locks WHERE locktype = 'advisory' AND NOT granted AND classid = $1`, [GROUP_ALIAS_LOCK_CLASS]))[0].n > 0)
+      const untouched = (await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM conversation_members WHERE conversation_id = $1 AND alias IS NULL`, [w.thread]))[0].n
+      await moveTo(w, '19:30')
+      const rows = await updateRows(w.thread)
+      await holder.query('COMMIT')
+      await allocation
+      return { waiting, untouched, rows }
     })
-    const result = await tx((t) => postGroupLessonMoved(wrapped(t), session as never, from))
-    const rows = await updateRows(w.thread)
-    note({ id: 'alias_collision_inside_coach_tx', collided, status: result.status, storedRows: rows.length })
-    expect(collided).toBe(true)
-    expect(result.status).toBe('posted')
-    expect(rows.filter((r) => r.audience === 'others').map((r) => r.recipient).sort()).toEqual(w.bookers.map((b) => b.userId).sort())
+    const after = await db.query<{ alias: string | null }>(`SELECT alias FROM conversation_members WHERE conversation_id = $1`, [w.thread])
+    note({ id: 'alias_lock_waits_emitter_does_not', allocationWaited: outcome.waiting, pendingWhileHeld: outcome.untouched, linesWhileHeld: outcome.rows.length })
+    expect(outcome.waiting).toBe(true)
+    expect(outcome.untouched).toBeGreaterThan(0)
+    expect(outcome.rows).toHaveLength(bookerIds.length + 1)
+    expect(outcome.rows.filter((r) => r.audience === 'others').map((r) => r.recipient).sort()).toEqual([...bookerIds].sort())
+    expect(after.every((m) => m.alias)).toBe(true)
   }, 30_000)
 
   it('keeps the same guarantees when a provider block or a user block races the move, including a waitlisted cancel on the same session', async () => {
