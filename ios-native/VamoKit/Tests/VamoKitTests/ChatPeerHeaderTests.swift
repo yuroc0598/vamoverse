@@ -271,6 +271,7 @@ struct ChatPeerHeaderTests {
         let avatarBody = String(screen[avatarStart.upperBound...].prefix(700))
         #expect(avatarBody.contains("Avatar(name: name, photoUrl: nil, size: avatarSize)") && avatarBody.contains("Avatar(name: name, photoUrl: url, size: avatarSize)"))
         #expect(screen.contains("private func face(_ picture: Avatar, message: ChatMessage, threadKind: String, current: GroupContext) -> some View {"))
-        #expect(screen.components(separatedBy: "GroupContext.live(").count - 1 == 5 && !screen.contains("GroupContext(userId: session.account"))
+        #expect(screen.components(separatedBy: "GroupContext.live(").count - 1 == 6 && !screen.contains("GroupContext(userId: session.account"))
+        #expect(screen.components(separatedBy: "func liveContext()").count - 1 == 1 && screen.contains("private func liveContext() -> GroupContext {\n        GroupContext.live(userId: session.account?.userId, threadId: threadId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration)\n    }"), "the sixth site is the one DirectSettingsScreen.liveContext() helper")
     }
 }

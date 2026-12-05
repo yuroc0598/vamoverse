@@ -385,13 +385,15 @@ public struct Conversation: Decodable, Sendable, Equatable {
         public let cantSend: String?
         public let peer: ChatPeer?
         public let notify: NotifySetting?
+        public let canBlock: Bool?
+        public let iBlocked: Bool?
         public var displayTitle: String { kind == "offering" ? "👥 \(title)" : title }
 
-        public init(id: String, title: String, kind: String, subtitle: String? = nil, muted: Bool? = nil, coach: Bool? = nil, cantSend: String? = nil, peer: ChatPeer? = nil, notify: NotifySetting? = nil) {
-            self.id = id; self.title = title; self.kind = kind; self.subtitle = subtitle; self.muted = muted; self.coach = coach; self.cantSend = cantSend; self.peer = peer; self.notify = notify
+        public init(id: String, title: String, kind: String, subtitle: String? = nil, muted: Bool? = nil, coach: Bool? = nil, cantSend: String? = nil, peer: ChatPeer? = nil, notify: NotifySetting? = nil, canBlock: Bool? = nil, iBlocked: Bool? = nil) {
+            self.id = id; self.title = title; self.kind = kind; self.subtitle = subtitle; self.muted = muted; self.coach = coach; self.cantSend = cantSend; self.peer = peer; self.notify = notify; self.canBlock = canBlock; self.iBlocked = iBlocked
         }
 
-        private enum Keys: String, CodingKey { case id, title, kind, subtitle, muted, coach, cantSend, peer }
+        private enum Keys: String, CodingKey { case id, title, kind, subtitle, muted, coach, cantSend, peer, canBlock, iBlocked }
 
         public init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: Keys.self)
@@ -403,6 +405,8 @@ public struct Conversation: Decodable, Sendable, Equatable {
             coach = (try? c.decodeIfPresent(Bool.self, forKey: .coach)) ?? nil
             cantSend = (try? c.decodeIfPresent(String.self, forKey: .cantSend)) ?? nil
             peer = (try? c.decodeIfPresent(ChatPeer.self, forKey: .peer)) ?? nil
+            canBlock = (try? c.decodeIfPresent(Bool.self, forKey: .canBlock)) ?? nil
+            iBlocked = (try? c.decodeIfPresent(Bool.self, forKey: .iBlocked)) ?? nil
             notify = try? NotifySetting(from: decoder)
         }
     }
