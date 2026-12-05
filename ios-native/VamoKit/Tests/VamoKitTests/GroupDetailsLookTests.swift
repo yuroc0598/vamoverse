@@ -1,0 +1,100 @@
+import Foundation
+import Testing
+@testable import VamoKit
+
+struct GroupDetailsLookTests {
+    static let appSources: URL? = {
+        var directory = URL(fileURLWithPath: #filePath)
+        for _ in 0..<4 { directory.deleteLastPathComponent() }
+        let candidate = directory.appendingPathComponent("Vamoverse", isDirectory: true)
+        return FileManager.default.fileExists(atPath: candidate.appendingPathComponent("GroupDetailsScreen.swift").path) ? candidate : nil
+    }()
+
+    private static func source(_ name: String) -> String {
+        guard let root = appSources else { return "" }
+        return (try? String(contentsOf: root.appendingPathComponent(name), encoding: .utf8)) ?? ""
+    }
+
+    private static func filesContaining(_ token: String) -> [String] {
+        guard let root = appSources, let names = try? FileManager.default.contentsOfDirectory(atPath: root.path) else { return [] }
+        return names.filter { $0.hasSuffix(".swift") && source($0).contains(token) }.sorted()
+    }
+
+    private static func section(of text: String, from start: String, to end: String) -> String {
+        guard let from = text.range(of: start), let to = text.range(of: end, range: from.upperBound..<text.endIndex) else { return "" }
+        return String(text[from.lowerBound..<to.lowerBound])
+    }
+
+    @Test func factsGoSideBySideOnlyInLightAndBelowAccessibilitySizesOtherwiseTheyKeepTheStackedRows() {
+        #expect(GroupDetailsLook.FactLayout.of(light: true, accessibilitySize: false) == .sideBySide)
+        #expect(GroupDetailsLook.FactLayout.of(light: true, accessibilitySize: true) == .stacked)
+        #expect(GroupDetailsLook.FactLayout.of(light: false, accessibilitySize: false) == .stacked)
+        #expect(GroupDetailsLook.FactLayout.of(light: false, accessibilitySize: true) == .stacked)
+    }
+
+    @Test func theAnnounceButtonTokensAreTheFrozenDarkFillWithReadableInkAndAtLeastAFortyFourPointTarget() {
+        #expect(GroupDetailsLook.announceFill == 0x111827 && GroupDetailsLook.announceInk == 0xFFFFFF)
+        #expect(GroupDetailsLook.announceMinHeight >= 44 && GroupDetailsLook.announceMinWidth >= 44)
+        #expect(GroupDetailsLook.announceHorizontalPadding == 16 && GroupDetailsLook.announceCorner == 10 && GroupDetailsLook.factGap == 16)
+        #expect(GroupLookSpec.contrast(GroupDetailsLook.announceInk, GroupDetailsLook.announceFill) >= 7)
+    }
+
+    @Test(.enabled(if: GroupDetailsLookTests.appSources != nil)) func theFactRowsKeepTheirExistingGatingAndGainOnlyTheLightSideBySideLayout() {
+        let details = Self.source("GroupDetailsScreen.swift")
+        for line in ["if let time = details.time { fact(GroupDetailsCopy.time, time) }",
+                     "if let place = details.place { fact(GroupDetailsCopy.place, place.note.map { \"\\(place.name) · \\($0)\" } ?? place.name) }",
+                     "if let plan = details.plan { fact(GroupDetailsCopy.plan, plan) }",
+                     "fact(GroupDetailsCopy.description, details.description ?? GroupDetailsCopy.noDescription)"] {
+            #expect(details.contains(line), "\(line)")
+        }
+        let fact = Self.section(of: details, from: "    @ViewBuilder private func fact(", to: "    @ViewBuilder private func row(")
+        #expect(fact.contains("switch GroupDetailsLook.FactLayout.of(light: scheme == .light, accessibilitySize: typeSize.isAccessibilitySize) {"))
+        #expect(fact.contains("case .sideBySide:") && fact.contains("case .stacked:"))
+        #expect(fact.contains("HStack(alignment: .firstTextBaseline, spacing: GroupDetailsLook.factGap) {"))
+        #expect(fact.contains("Text(label).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: true, vertical: false).layoutPriority(1)"))
+        #expect(fact.contains("Text(value).multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .trailing)"))
+        #expect(fact.contains("VStack(alignment: .leading, spacing: 2) {") && fact.contains("Text(label).font(.caption).foregroundStyle(.secondary)") && fact.contains("Text(value).fixedSize(horizontal: false, vertical: true)"))
+        #expect(fact.components(separatedBy: ".accessibilityElement(children: .combine)").count - 1 == 2)
+        for token in ["Button", "NavigationLink", "onTapGesture", "Link(", "openURL", "Map", "lineLimit", "truncationMode"] { #expect(!fact.contains(token), "\(token)") }
+    }
+
+    @Test(.enabled(if: GroupDetailsLookTests.appSources != nil)) func theAnnounceLinkKeepsItsGateDestinationTargetAndIdentifierAndOnlyItsLabelGainsTheLightDarkFill() {
+        let details = Self.source("GroupDetailsScreen.swift")
+        #expect(details.contains("if GroupRecords.canAnnounce(details) {") && details.components(separatedBy: "AnnounceScreen(").count - 1 == 1)
+        let link = Self.section(of: details, from: "                    if GroupRecords.canAnnounce(details) {", to: "            Section {\n                ForEach(Array(details.members.enumerated())")
+        #expect(link.contains("AnnounceScreen(threadId: threadId, context: context) { change in await posted(change) }"))
+        #expect(link.contains("Text(GroupDetailsCopy.announce).modifier(GroupAnnounceLabelLook())"))
+        #expect(link.contains(".textCase(nil)") && link.contains(".frame(minHeight: 44)") && link.contains(".accessibilityIdentifier(\"details.announce\")"))
+        let look = Self.section(of: details, from: "private struct GroupAnnounceLabelLook: ViewModifier {", to: "struct FaceAvatar: View {")
+        #expect(look.contains("if scheme == .light {") && look.contains("} else {\n            content\n        }"))
+        for token in [".font(.subheadline.weight(.semibold))", ".foregroundStyle(Color(hex: GroupDetailsLook.announceInk))", ".padding(.horizontal, GroupDetailsLook.announceHorizontalPadding)",
+                      ".frame(minWidth: GroupDetailsLook.announceMinWidth, minHeight: GroupDetailsLook.announceMinHeight)",
+                      ".background(Color(hex: GroupDetailsLook.announceFill), in: RoundedRectangle(cornerRadius: GroupDetailsLook.announceCorner))",
+                      ".contentShape(RoundedRectangle(cornerRadius: GroupDetailsLook.announceCorner))"] {
+            #expect(look.contains(token), "\(token)")
+        }
+        for token in ["Button", "onTapGesture", "session", "navigator", "NavigationLink", "disabled", "task"] { #expect(!look.contains(token), "\(token)") }
+    }
+
+    @Test(.enabled(if: GroupDetailsLookTests.appSources != nil)) func backAnnouncementsMembersAndTheLoadingErrorRefreshPathsAreUntouchedAndNothingIsAddedToMatchTheMock() {
+        let details = Self.source("GroupDetailsScreen.swift")
+        for token in [".navigationTitle(details?.title ?? GroupDetailsCopy.details)", ".navigationBarTitleDisplayMode(.inline)", ".refreshable { await load() }",
+                      "ContentUnavailableView(\"Something went wrong\"", "ProgressView()", "if let target = GroupRecords.jumpTarget(record.jump) {",
+                      "ForEach(Array(details.members.enumerated()), id: \\.offset) { _, member in", "FaceAvatar(face: member.face, size: 40)", "Text(GroupMembers.rowTitle(member))",
+                      "Text(GroupMembers.heading(details)).accessibilityIdentifier(\"details.members.heading\")", "if let footer = GroupMembers.footer(details) {",
+                      "Text(GroupDetailsCopy.noAnnouncements).foregroundStyle(.secondary).accessibilityIdentifier(\"details.noAnnouncements\")"] {
+            #expect(details.contains(token), "\(token)")
+        }
+        for token in ["navigationBarBackButtonHidden", "toolbar", "\"Edit\"", "can.edit", "Photos", "ToolbarItem"] { #expect(!details.contains(token), "\(token)") }
+        let content = Self.section(of: details, from: "    private func content(", to: "    @ViewBuilder private func fact(")
+        #expect(content.components(separatedBy: "Section {").count - 1 == 3 && content.components(separatedBy: "List {").count - 1 == 1)
+    }
+
+    @Test(.enabled(if: GroupDetailsLookTests.appSources != nil)) func onlyGroupDetailsUsesTheLookAndSettingsDirectAndTheSharedShellAreUntouched() {
+        #expect(Self.filesContaining("GroupDetailsLook") == ["GroupDetailsScreen.swift"])
+        #expect(Self.filesContaining("GroupAnnounceLabelLook") == ["GroupDetailsScreen.swift"])
+        let inbox = Self.source("InboxScreens.swift")
+        #expect(!inbox.isEmpty && !inbox.contains("GroupDetailsLook") && !inbox.contains("FactLayout"))
+        #expect(inbox.contains("private struct GroupSettingsScreen: View {") && inbox.contains("private struct PostingScreen: View {"))
+    }
+}

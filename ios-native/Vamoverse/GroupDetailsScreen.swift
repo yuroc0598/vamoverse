@@ -12,6 +12,8 @@ struct GroupDetailsScreen: View {
     @State private var loadedFor: GroupContext?
     @State private var failed: APIError?
     @State private var loadingMore = false
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Group {
@@ -49,7 +51,11 @@ struct GroupDetailsScreen: View {
                     Text(GroupDetailsCopy.announcements)
                     Spacer()
                     if GroupRecords.canAnnounce(details) {
-                        NavigationLink(GroupDetailsCopy.announce) { AnnounceScreen(threadId: threadId, context: context) { change in await posted(change) } }
+                        NavigationLink {
+                            AnnounceScreen(threadId: threadId, context: context) { change in await posted(change) }
+                        } label: {
+                            Text(GroupDetailsCopy.announce).modifier(GroupAnnounceLabelLook())
+                        }
                             .textCase(nil)
                             .frame(minHeight: 44)
                             .accessibilityIdentifier("details.announce")
@@ -75,12 +81,21 @@ struct GroupDetailsScreen: View {
         .refreshable { await load() }
     }
 
-    private func fact(_ label: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label).font(.caption).foregroundStyle(.secondary)
-            Text(value).fixedSize(horizontal: false, vertical: true)
+    @ViewBuilder private func fact(_ label: String, _ value: String) -> some View {
+        switch GroupDetailsLook.FactLayout.of(light: scheme == .light, accessibilitySize: typeSize.isAccessibilitySize) {
+        case .sideBySide:
+            HStack(alignment: .firstTextBaseline, spacing: GroupDetailsLook.factGap) {
+                Text(label).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: true, vertical: false).layoutPriority(1)
+                Text(value).multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .trailing)
+            }
+            .accessibilityElement(children: .combine)
+        case .stacked:
+            VStack(alignment: .leading, spacing: 2) {
+                Text(label).font(.caption).foregroundStyle(.secondary)
+                Text(value).fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityElement(children: .combine)
         }
-        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder private func row(_ record: AnnouncementRecord) -> some View {
@@ -232,6 +247,24 @@ struct RecordAvatar: View {
     let size: CGFloat
 
     var body: some View { FaceAvatar(face: author.face, size: size) }
+}
+
+private struct GroupAnnounceLabelLook: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        if scheme == .light {
+            content
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color(hex: GroupDetailsLook.announceInk))
+                .padding(.horizontal, GroupDetailsLook.announceHorizontalPadding)
+                .frame(minWidth: GroupDetailsLook.announceMinWidth, minHeight: GroupDetailsLook.announceMinHeight)
+                .background(Color(hex: GroupDetailsLook.announceFill), in: RoundedRectangle(cornerRadius: GroupDetailsLook.announceCorner))
+                .contentShape(RoundedRectangle(cornerRadius: GroupDetailsLook.announceCorner))
+        } else {
+            content
+        }
+    }
 }
 
 struct FaceAvatar: View {
