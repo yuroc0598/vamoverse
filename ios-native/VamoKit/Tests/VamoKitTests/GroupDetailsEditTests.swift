@@ -43,11 +43,12 @@ struct GroupDetailsEditTests {
         #expect(Self.draft(time: String(repeating: "a", count: 121)).problem(.time) == .tooLong(120))
         #expect(Self.draft(place: String(repeating: "a", count: 120)).problem(.place) == nil)
         #expect(Self.draft(place: String(repeating: "a", count: 121)).problem(.place) == .tooLong(120))
-        #expect(Self.draft(description: String(repeating: "a", count: 2000)).problem(.description) == nil)
-        #expect(Self.draft(description: String(repeating: "a", count: 2001)).problem(.description) == .tooLong(2000))
+        #expect(Self.draft(description: String(repeating: "a", count: 4000)).problem(.description) == nil)
+        #expect(Self.draft(description: String(repeating: "a", count: 4001)).problem(.description) == .tooLong(4000))
+        #expect(Self.draft(plan: String(repeating: "a", count: 2000)).problem(.plan) == nil)
         #expect(Self.draft(plan: String(repeating: "a", count: 2001)).problem(.plan) == .tooLong(2000))
         #expect(Self.draft(description: "", plan: "").problem(.description) == nil && Self.draft(description: "  ", plan: "\n").problem(.plan) == nil)
-        #expect(Self.draft(note: String(repeating: "n", count: 241)).isValid == false && Self.draft(note: String(repeating: "n", count: 240)).isValid)
+        #expect(Self.draft(note: String(repeating: "n", count: 501)).isValid == false && Self.draft(note: String(repeating: "n", count: 500)).isValid)
         #expect(Self.draft().isValid)
     }
 
@@ -58,6 +59,58 @@ struct GroupDetailsEditTests {
         #expect(cleared == GroupDetailsEditInput(threadId: "cnv_1", time: "Sat 9 AM", placeName: "Courts", placeNote: nil, description: nil, plan: nil))
         #expect(Self.draft(time: " ").input(threadId: "cnv_1") == nil && Self.draft(place: "").input(threadId: "cnv_1") == nil)
         #expect(Self.draft(plan: String(repeating: "a", count: 2001)).input(threadId: "cnv_1") == nil)
+        #expect(Self.draft(description: String(repeating: "a", count: 4001)).input(threadId: "cnv_1") == nil)
+        #expect(Self.draft(note: String(repeating: "n", count: 501)).input(threadId: "cnv_1") == nil)
+    }
+
+    @Test func theLimitsAreTheServersExactOnesAndTheirTypedMessageNamesTheLimit() {
+        #expect(GroupDetailsEditDraft.timeLimit == 120 && GroupDetailsEditDraft.placeLimit == 120 && GroupDetailsEditDraft.noteLimit == 500)
+        #expect(GroupDetailsEditDraft.descriptionLimit == 4000 && GroupDetailsEditDraft.planLimit == 2000)
+        #expect(GroupDetailsEditCopy.tooLong(4000) == "Use 4000 characters or fewer.")
+    }
+
+    @Test func aMaxLengthInheritedNoteAndPublishedDescriptionPrefillAndStayEncodableWhenOnlyTheTimeChanges() throws {
+        let note = String(repeating: "n", count: 500)
+        let description = String(repeating: "d", count: 4000)
+        let loaded = try Self.details(place: ["name": "Courts at Fremont", "note": note], description: description, plan: NSNull())
+        var draft = GroupDetailsEditDraft(details: loaded)
+        #expect(draft.placeNote == note && draft.description == description && draft.isValid)
+        draft.time = "Sat 9:00-10:30 AM"
+        #expect(draft.isValid && draft.problem(.description) == nil && draft.problem(.place) == nil)
+        let input = try #require(draft.input(threadId: "cnv_1"))
+        #expect(input == GroupDetailsEditInput(threadId: "cnv_1", time: "Sat 9:00-10:30 AM", placeName: "Courts at Fremont", placeNote: note, description: description, plan: nil))
+        let body = try JSONEncoder().encode(input)
+        let object = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
+        let place = try #require(object["place"] as? [String: Any])
+        #expect((place["note"] as? String)?.count == 500 && (object["description"] as? String)?.count == 4000 && object["plan"] is NSNull)
+        #expect(place["note"] as? String == note && object["description"] as? String == description)
+    }
+
+    @Test func theNoteIsNeverTruncatedOrEditedAndOnlyAnOverlongOneBlocksTheForm() throws {
+        let tooLong = String(repeating: "n", count: 501)
+        let draft = GroupDetailsEditDraft(details: try Self.details(place: ["name": "Courts", "note": tooLong]))
+        #expect(draft.placeNote == tooLong && draft.normalizedNote == tooLong && !draft.isValid && draft.input(threadId: "cnv_1") == nil)
+        let padded = GroupDetailsEditDraft(time: "t", place: "p", description: "", plan: "", placeNote: "  " + String(repeating: "n", count: 500) + "  ")
+        #expect(padded.isValid && padded.normalizedNote?.count == 500)
+    }
+
+    @Test func aMaxLengthSaveStillNeverReSavesAndNeverReadsAfterASwitch() async throws {
+        let note = String(repeating: "n", count: 500)
+        var draft = GroupDetailsEditDraft(details: try Self.details(place: ["name": "Courts", "note": note], description: String(repeating: "d", count: 4000)))
+        draft.time = "Sat 9 AM"
+        let input = try #require(draft.input(threadId: "cnv_1"))
+        let calls = Calls()
+        let gate = Gate()
+        let outcome = await GroupDetailsEdit.run(threadId: "cnv_1",
+                                                 save: Self.bound(gate, calls, "save") { await gate.close(); _ = input; return GroupDetailsSaved(changed: true) },
+                                                 read: Self.bound(gate, calls, "read") { try Self.details() })
+        #expect(outcome == .savedButRefreshFailed(changed: true))
+        #expect(await calls.all() == ["save"])
+        let blocked = Gate()
+        await blocked.close()
+        let before = Calls()
+        let none = await GroupDetailsEdit.run(threadId: "cnv_1", save: Self.bound(blocked, before, "save") { GroupDetailsSaved(changed: true) }, read: Self.bound(blocked, before, "read") { try Self.details() })
+        #expect(none == .notSent && (await before.all()).isEmpty)
     }
 
     @Test func theWireCarriesAllFiveFieldsWithExplicitNullsAndNothingElse() throws {

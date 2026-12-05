@@ -62,8 +62,9 @@ extension Command where Input == GroupDetailsEditInput, Output == GroupDetailsSa
 public struct GroupDetailsEditDraft: Equatable, Sendable {
     public static let timeLimit = 120
     public static let placeLimit = 120
-    public static let noteLimit = 240
-    public static let textLimit = 2000
+    public static let noteLimit = 500
+    public static let descriptionLimit = 4000
+    public static let planLimit = 2000
 
     public enum Field: Sendable, Equatable { case time, place, description, plan }
     public enum Problem: Sendable, Equatable { case blank, tooLong(Int) }
@@ -97,8 +98,8 @@ public struct GroupDetailsEditDraft: Equatable, Sendable {
         switch field {
         case .time: return Self.requiredProblem(time, limit: Self.timeLimit)
         case .place: return Self.requiredProblem(place, limit: Self.placeLimit)
-        case .description: return Self.trimmed(description).count > Self.textLimit ? .tooLong(Self.textLimit) : nil
-        case .plan: return Self.trimmed(plan).count > Self.textLimit ? .tooLong(Self.textLimit) : nil
+        case .description: return Self.trimmed(description).count > Self.descriptionLimit ? .tooLong(Self.descriptionLimit) : nil
+        case .plan: return Self.trimmed(plan).count > Self.planLimit ? .tooLong(Self.planLimit) : nil
         }
     }
 
