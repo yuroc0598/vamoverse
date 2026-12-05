@@ -257,6 +257,7 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
             <li key={m.id} className="text-center text-xs text-muted-foreground">
               {m.body}
               {m.updateAction && <> <Link href={m.updateAction.path} className="inline-flex min-h-11 items-center font-semibold text-clay-700 underline">{m.updateAction.label}</Link></>}
+              {!group && <time dateTime={m.createdAt} className="block text-[11px] text-muted-foreground" data-log="chat.time">{messageTime(m.createdAt, zone)}</time>}
             </li>
           ) : !group ? (
             <li key={m.id} data-msg={m.id} className={cn('flex items-start gap-2 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-clay-500', jump && m.id === jump.anchorId && 'outline outline-2 outline-clay-500', m.mine && 'flex-row-reverse')}>

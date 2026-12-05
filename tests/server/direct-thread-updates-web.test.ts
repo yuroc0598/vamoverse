@@ -113,6 +113,26 @@ describe('typed update runs in a 1:1', () => {
     expect(toggle).toContain('setOpenRuns')
     expect(toggle).not.toMatch(/call\(|fetch\(|router\./)
   })
+  it('shows the real time under inline legacy and typed system rows, keeps the payment action, and expanded rows reuse the same row', async () => {
+    const w = await world()
+    await as(w.maya)('account.update', { timezone: 'America/Los_Angeles' })
+    await db.query(`INSERT INTO messages (id, conversation_id, body, kind, system_kind, created_at) VALUES ($1, $2, 'Maya booked a lesson.', 'system', 'booked', '2025-06-10T18:00:00Z')`, [newId('msg'), w.direct])
+    await postUpdate(db, { kind: 'payment_remind', eventKey: 'payment_remind:ord_1:r1', actor: 'coach', target: { direct: { providerId: w.coach.providerId, familyUserId: w.maya.userId } },
+      params: { family: 'Maya', item: 'Clinic', coach: 'Alex', amount: '$40' }, subject: { type: 'order', id: 'ord_1' } })
+    await db.query(`UPDATE messages SET created_at = '2025-06-11T19:00:00Z' WHERE conversation_id = $1 AND event_key = 'payment_remind:ord_1:r1'`, [w.direct])
+    const html = await render(w.maya.userId, w.direct)
+    const legacy = html.slice(html.indexOf('Maya booked a lesson.'), html.indexOf('</li>', html.indexOf('Maya booked a lesson.')))
+    expect(legacy).toMatch(/<time dateTime="2025-06-10T18:00:00.000Z"[^>]*data-log="chat\.time">Jun 10, 2025, 11:00 AM<\/time>/)
+    const typed = html.slice(html.lastIndexOf('<li ', html.indexOf('View payment')), html.indexOf('</li>', html.indexOf('View payment')))
+    expect(typed).toContain('href="/money"')
+    expect(typed).toContain('View payment')
+    expect(typed).toMatch(/<time dateTime="2025-06-11T19:00:00.000Z"[^>]*data-log="chat\.time">Jun 11, 2025, 12:00 PM<\/time>/)
+    expect(typed.indexOf('View payment')).toBeLessThan(typed.indexOf('<time'))
+    const source = readFileSync('src/app/(app)/messages/[id]/conversation.tsx', 'utf8')
+    expect(source).toContain('entry.items.map((m) => rowOf(m))')
+    expect(source.match(/data-log="chat\.time"/g)).toHaveLength(2)
+  })
+
   it('leaves a group thread exactly as it was: no strip even for adjacent same-day updates', async () => {
     const w = await world()
     const group = (await as(w.coach)('messages.start', { offeringId: w.series.offering.id })).threadId
@@ -124,6 +144,7 @@ describe('typed update runs in a 1:1', () => {
     }
     const html = await render(w.maya.userId, group)
     expect(html).not.toContain('data-log="chat.updates"')
+    expect(html).not.toMatch(/<time /)
     expect(html.match(/Alex moved the Clinic|moved/g)?.length ?? 0).toBeGreaterThanOrEqual(2)
   })
 })
