@@ -6,6 +6,11 @@ export function startCoachingEligible(viewer: { adultConfirmed: boolean; provide
   return viewer.adultConfirmed && !viewer.providerId && noManagedChildren
 }
 
+export function myRole(noManagedChildren: boolean, hasFamily: boolean): 'player' | 'parent' | null {
+  if (noManagedChildren === hasFamily) return null
+  return noManagedChildren ? 'player' : 'parent'
+}
+
 export function ownRating(detail: string | null | undefined, addPrompt: string): string | null {
   const text = detail?.trim()
   return text && text !== addPrompt ? text : null

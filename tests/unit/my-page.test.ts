@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ME_COPY } from '@/lib/format'
 import { canAddFirstChild } from '@/lib/settings-layout'
-import { ownRating, START_COACHING_PATH, startCoachingEligible } from '@/lib/my-page'
+import { myRole, ownRating, START_COACHING_PATH, startCoachingEligible } from '@/lib/my-page'
 
 const adult = { adultConfirmed: true, providerId: null }
 const groups = (rows: string[]) => async () => ({ groups: [{ key: 'settings', rows: rows.map((key) => ({ key })) }] })
@@ -24,6 +24,15 @@ describe('Start coaching eligibility on My page', () => {
 
   it('opens only the existing setup form and invents no destination', () => {
     expect(START_COACHING_PATH).toBe('/settings/business?welcome=1')
+  })
+})
+
+describe('My page role', () => {
+  it('is Player on the first-child row, Parent on the Family group, and omitted when neither or both are present', () => {
+    expect(myRole(true, false)).toBe('player')
+    expect(myRole(false, true)).toBe('parent')
+    expect(myRole(false, false)).toBeNull()
+    expect(myRole(true, true)).toBeNull()
   })
 })
 
