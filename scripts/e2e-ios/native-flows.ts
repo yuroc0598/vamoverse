@@ -1508,4 +1508,14 @@ export const nativeJourneys: NativeStep[] = [
     },
     check: async (_db, shared) => `session ${shared.bookedSession} shows You’re booked instead of Full`,
   },
+  {
+    name: 'A player opens My page from Me, taps the real Edit control, sees the existing Profile, and Back returns to the same My page',
+    test: 'Journeys/test81_MyPageEditOpensProfileAndBackReturns',
+    check: async () => 'mypage.edit is hittable, at least 44 pt tall and card-wide; Edit opens Profile; the navigation Back restores the same My page; no field, Start coaching or setup touched',
+  },
+  {
+    name: 'A player opens My page from Me, taps the screen coordinate at the live Edit centre, sees the existing Profile, and Back returns to the same My page',
+    test: 'Journeys/test81a_MyPageEditOpensProfileFromACoordinateTapAtItsLiveCenter',
+    check: async () => 'a coordinate tap computed from the live mypage.edit frame opens Profile; the navigation Back restores the same My page; no field, Start coaching or setup touched',
+  },
 ]
