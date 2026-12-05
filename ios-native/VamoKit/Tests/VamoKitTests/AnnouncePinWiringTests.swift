@@ -121,7 +121,7 @@ struct AnnouncePinWiringTests {
         let inbox = Self.source("InboxScreens.swift")
         let menu = Self.section(of: inbox, from: ".popover(isPresented: $menuOpen) {", to: ".presentationCompactAdaptation(.popover)")
         #expect(menu.contains("Text(GroupDetailsCopy.details)") && menu.contains(".accessibilityIdentifier(\"group.menu.details\")"))
-        #expect(menu.contains("Button { menuOpen = false; showSettings = true } label: {") && menu.contains("Text(GroupChatCopy.settings)") && menu.contains(".accessibilityIdentifier(\"group.menu.settings\")"))
+        #expect(menu.contains("Button { menuOpen = false; showSettings = true } label: {") && menu.contains("Label(GroupChatCopy.settings, systemImage: \"gearshape\")") && menu.contains(".accessibilityIdentifier(\"group.menu.settings\")"))
         #expect(inbox.contains("GroupDetailsScreen(threadId: threadId, subtitle: GroupChat.header(conversation.thread)?.subtitle, context: { currentContext() }) { page in\n                    pins = page\n                    pinsFor = currentContext()"))
         #expect(!Self.source("GroupDetailsScreen.swift").contains("GroupContext.live(") && !Self.source("GroupDetailsScreen.swift").contains("GroupContext("))
         let ownScreen = Self.source("GroupDetailsScreen.swift")
