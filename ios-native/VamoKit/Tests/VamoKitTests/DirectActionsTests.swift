@@ -120,9 +120,11 @@ struct DirectActionsTests {
     @Test func cancelAtTheConfirmationIssuesNoCommand() {
         var machine = DirectActionMachine()
         let avail: [DirectAction] = [.block, .report]
-        #expect(machine.tap(.block, available: avail, context: context) == .confirm(.block))
+        let outcome1 = (machine.tap(.block, available: avail, context: context) == .confirm(.block))
+        #expect(outcome1)
         #expect(machine.confirming == .block && machine.busy && machine.activeID == nil)
-        #expect(machine.confirm(false, available: avail, current: context) == .none)
+        let outcome2 = (machine.confirm(false, available: avail, current: context) == .none)
+        #expect(outcome2)
         #expect(machine.phase == .idle && machine.initiating == nil && !machine.busy)
     }
 
@@ -130,45 +132,85 @@ struct DirectActionsTests {
         var machine = DirectActionMachine()
         let avail: [DirectAction] = [.block, .report]
         _ = machine.tap(.block, available: avail, context: context)
-        #expect(machine.tap(.report, available: avail, context: context) == .none)
-        #expect(machine.tap(.block, available: avail, context: context) == .none)
-        #expect(machine.confirm(true, available: avail, current: context) == .run(id: 1))
+        let outcome3 = (machine.tap(.report, available: avail, context: context) == .none)
+        #expect(outcome3)
+        let outcome4 = (machine.tap(.block, available: avail, context: context) == .none)
+        #expect(outcome4)
+        let outcome5 = (machine.confirm(true, available: avail, current: context) == .run(id: 1))
+        #expect(outcome5)
         #expect(machine.activeID == 1)
-        #expect(machine.confirm(true, available: avail, current: context) == .none)
-        #expect(machine.tap(.report, available: avail, context: context) == .none)
+        let outcome6 = (machine.confirm(true, available: avail, current: context) == .none)
+        #expect(outcome6)
+        let outcome7 = (machine.tap(.report, available: avail, context: context) == .none)
+        #expect(outcome7)
         let dispatch = machine.begin(id: 1, available: avail, current: context, cancelled: false)
         #expect(dispatch == DirectActionMachine.Dispatch(id: 1, action: .block, context: context))
-        #expect(machine.begin(id: 1, available: avail, current: context, cancelled: false) == nil)
-        #expect(machine.tap(.report, available: avail, context: context) == .none)
-        #expect(machine.succeeded(id: 1) && machine.phase == .reconciling(id: 1))
-        #expect(!machine.succeeded(id: 1))
+        let outcome8 = (machine.begin(id: 1, available: avail, current: context, cancelled: false) == nil)
+        #expect(outcome8)
+        let outcome9 = (machine.tap(.report, available: avail, context: context) == .none)
+        #expect(outcome9)
+        let outcome10 = (machine.succeeded(id: 1) && machine.phase == .reconciling(id: 1))
+        #expect(outcome10)
+        let outcome11 = (!machine.succeeded(id: 1))
+        #expect(outcome11)
         machine.refreshed(id: 1)
         #expect(machine.phase == .idle)
-        #expect(machine.tap(.report, available: avail, context: context) == .confirm(.report))
+        let outcome12 = (machine.tap(.report, available: avail, context: context) == .confirm(.report))
+        #expect(outcome12)
+    }
+
+    @Test func aResultOrAPostRefreshForAnotherRequestNeverMovesTheMachine() {
+        var machine = DirectActionMachine()
+        let avail: [DirectAction] = [.block, .report]
+        _ = machine.tap(.block, available: avail, context: context)
+        _ = machine.confirm(true, available: avail, current: context)
+        _ = machine.begin(id: 1, available: avail, current: context, cancelled: false)
+        #expect(machine.phase == .inFlight(id: 1, action: .block))
+        let wrongSuccess = machine.succeeded(id: 2)
+        #expect(!wrongSuccess)
+        #expect(machine.phase == .inFlight(id: 1, action: .block))
+        let wrongFailure = machine.failed(id: 2)
+        #expect(!wrongFailure)
+        #expect(machine.phase == .inFlight(id: 1, action: .block))
+        let rightSuccess = machine.succeeded(id: 1)
+        #expect(rightSuccess && machine.phase == .reconciling(id: 1))
+        machine.refreshed(id: 2)
+        #expect(machine.phase == .reconciling(id: 1))
+        machine.cancelled(id: 2)
+        #expect(machine.phase == .reconciling(id: 1))
+        machine.refreshed(id: 1)
+        #expect(machine.phase == .idle && machine.initiating == nil)
     }
 
     @Test func aMuteInFlightRefusesEveryActionTapAtTheMachineEntry() {
         var machine = DirectActionMachine()
         for action in [DirectAction.block, .report, .unblock] {
-            #expect(machine.tap(action, available: [.block, .unblock, .report], context: context, muteBusy: true) == .none && machine.phase == .idle)
+            let outcome13 = (machine.tap(action, available: [.block, .unblock, .report], context: context, muteBusy: true) == .none && machine.phase == .idle)
+            #expect(outcome13)
         }
-        #expect(machine.tap(.report, available: [.report], context: context, muteBusy: false) == .confirm(.report))
+        let outcome14 = (machine.tap(.report, available: [.report], context: context, muteBusy: false) == .confirm(.report))
+        #expect(outcome14)
     }
 
     @Test func unblockHasNoConfirmationAndRunsDirectly() {
         var machine = DirectActionMachine()
-        #expect(machine.tap(.unblock, available: [.unblock, .report], context: context) == .run(id: 1))
+        let outcome15 = (machine.tap(.unblock, available: [.unblock, .report], context: context) == .run(id: 1))
+        #expect(outcome15)
         #expect(machine.confirming == nil && machine.activeID == 1)
     }
 
     @Test func anActionTheCurrentStateDoesNotOfferIsRefusedAtTapConfirmAndBegin() {
         var machine = DirectActionMachine()
-        #expect(machine.tap(.block, available: [.unblock, .report], context: context) == .none && machine.phase == .idle)
-        #expect(machine.tap(.unblock, available: [.report], context: context) == .none)
+        let outcome16 = (machine.tap(.block, available: [.unblock, .report], context: context) == .none && machine.phase == .idle)
+        #expect(outcome16)
+        let outcome17 = (machine.tap(.unblock, available: [.report], context: context) == .none)
+        #expect(outcome17)
         _ = machine.tap(.block, available: [.block, .report], context: context)
-        #expect(machine.confirm(true, available: [.unblock, .report], current: context) == .none && machine.phase == .idle)
+        let outcome18 = (machine.confirm(true, available: [.unblock, .report], current: context) == .none && machine.phase == .idle)
+        #expect(outcome18)
         _ = machine.tap(.unblock, available: [.unblock, .report], context: context)
-        #expect(machine.begin(id: 1, available: [.block, .report], current: context, cancelled: false) == nil && machine.phase == .idle)
+        let outcome19 = (machine.begin(id: 1, available: [.block, .report], current: context, cancelled: false) == nil && machine.phase == .idle)
+        #expect(outcome19)
     }
 
     @Test func aChangedViewerThreadOrSignInGenerationDropsTheActionWithoutACall() {
@@ -197,7 +239,8 @@ struct DirectActionsTests {
         var machine = DirectActionMachine()
         let unconfirmed = GroupContext.live(userId: "usr_maya", threadId: "cnv_1", signInGeneration: 2, confirmedGeneration: 1)
         #expect(unconfirmed.userId == nil)
-        #expect(machine.tap(.report, available: [.report], context: unconfirmed) == .none && machine.phase == .idle)
+        let outcome20 = (machine.tap(.report, available: [.report], context: unconfirmed) == .none && machine.phase == .idle)
+        #expect(outcome20)
     }
 
     @Test func aFailureOrACancelledResultLeavesNoPendingStateAndNeverReplays() {
@@ -206,13 +249,17 @@ struct DirectActionsTests {
         _ = failed.tap(.report, available: avail, context: context)
         _ = failed.confirm(true, available: avail, current: context)
         _ = failed.begin(id: 1, available: avail, current: context, cancelled: false)
-        #expect(failed.failed(id: 1))
+        let outcome21 = (failed.failed(id: 1))
+        #expect(outcome21)
         #expect(failed.phase == .reconciling(id: 1) && failed.busy && failed.activeID == 1)
-        #expect(failed.tap(.report, available: avail, context: context) == .none)
-        #expect(!failed.failed(id: 1) && !failed.succeeded(id: 1) && failed.phase == .reconciling(id: 1))
+        let outcome22 = (failed.tap(.report, available: avail, context: context) == .none)
+        #expect(outcome22)
+        let outcome23 = (!failed.failed(id: 1) && !failed.succeeded(id: 1) && failed.phase == .reconciling(id: 1))
+        #expect(outcome23)
         failed.refreshed(id: 1)
         #expect(failed.phase == .idle && failed.activeID == nil && failed.initiating == nil && !failed.busy)
-        #expect(failed.tap(.report, available: avail, context: context) == .confirm(.report))
+        let outcome24 = (failed.tap(.report, available: avail, context: context) == .confirm(.report))
+        #expect(outcome24)
         var stale = DirectActionMachine()
         _ = stale.tap(.report, available: avail, context: context)
         _ = stale.confirm(true, available: avail, current: context)
@@ -262,8 +309,10 @@ struct DirectActionsTests {
         }
         #expect(direct.components(separatedBy: "toasts.success(DirectActionCopy.done(dispatch.action))").count - 1 == 1)
         let failure = Self.section(of: direct, from: "} catch {", to: "private func tap(_ wanted: Bool) {")
-        #expect(failure.contains("_ = actions.failed(id: id)") && failure.contains("await reconcile(started)\n            actions.refreshed(id: id)"))
-        #expect(!failure.contains("actions.reset()") && !failure.contains("actions.cancelled(id: id)\n            session.handle"))
+        let outcome25 = (failure.contains("_ = actions.failed(id: id)") && failure.contains("await reconcile(started)\n            actions.refreshed(id: id)"))
+        #expect(outcome25)
+        let outcome26 = (!failure.contains("actions.reset()") && !failure.contains("actions.cancelled(id: id)\n            session.handle"))
+        #expect(outcome26)
         #expect(!direct.contains("DirectActionCopy.confirm(") && !direct.contains("client list"))
         #expect(!direct.contains("optimistic") && !direct.contains("retry") && !direct.contains("Task.sleep"))
         for command in [".messagesBlock", ".messagesUnblock", ".messagesReport"] {
