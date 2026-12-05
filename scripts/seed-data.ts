@@ -2,6 +2,7 @@ import { addDays, daysFromToday, DEFAULT_TIME_ZONE, weekdayOf, zonedToUtc } from
 import { runAs } from '../src/server/commands/run'
 import type { ProviderActor } from '../src/server/commands/define'
 import { paymentsMode } from '../src/server/config'
+import { assertSelfPlayEnv } from './fixture-guard'
 import { db, tx } from '../src/server/db'
 import { newId } from '../src/server/ids'
 import { ensureActor, loadActor, type Actor } from '../src/server/modules/users/accounts'
@@ -431,6 +432,54 @@ export async function seedPaidLessonFixture(): Promise<boolean> {
   const checkout = checkoutId(booked.checkoutUrl)
   if (checkout) await simulate(db, 'checkout', checkout)
   await db.query(`UPDATE players SET tier = NULL WHERE id = $1`, [noah.id])
+  return true
+}
+
+export const SELF_PLAY_FIXTURE_TITLE = 'Hit with Alex'
+
+async function openForAll(providerIds: string[], days: number, time: string, minutes: number): Promise<{ date: string; time: string }> {
+  const date = inDays(days)
+  const [h, m] = time.split(':').map(Number)
+  for (let step = 0; step < 12; step++) {
+    const total = h * 60 + m + step * 30
+    const at = `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
+    const starts = zonedToUtc(date, at, DEFAULT_TIME_ZONE)
+    const [taken] = await db.query(`SELECT 1 FROM sessions WHERE provider_id = ANY($1) AND status = 'scheduled' AND starts_at < $3 AND ends_at > $2 LIMIT 1`, [providerIds, starts, new Date(starts.getTime() + minutes * 60_000)])
+    if (!taken) return { date, time: at }
+  }
+  throw new Error(`No ${minutes}-minute opening for both coaches on day ${days}`)
+}
+
+export async function seedSelfPlayFixture(): Promise<boolean> {
+  assertSelfPlayEnv(process.env)
+  const alex = (await actorByPhone('+14155550101')) as ProviderActor
+  const sam = (await actorByPhone('+14155550102')) as ProviderActor
+  const offers = await db.query<{ id: string }>(`SELECT id FROM offerings WHERE provider_id = $1 AND title = $2`, [sam.providerId, SELF_PLAY_FIXTURE_TITLE])
+  const selfBookings = await db.query<{ id: string; offeringId: string; status: string; method: string | null }>(
+    `SELECT b.id, b.offering_id AS "offeringId", b.status, b.pay_method AS method FROM bookings b JOIN players p ON p.id = b.player_id JOIN providers pr ON pr.id = b.provider_id
+     WHERE p.user_id = $1 AND b.booked_by_user_id = $1 AND pr.user_id <> $1`, [alex.userId])
+  if (offers.length > 1) throw new Error('Self-play fixture stopped, nothing written: more than one Hit with Alex offering exists.')
+  if (offers.length === 1) {
+    const [sessions] = await db.query<{ n: number; scheduled: number }>(`SELECT count(*)::int AS n, count(*) FILTER (WHERE status = 'scheduled')::int AS scheduled FROM sessions WHERE offering_id = $1`, [offers[0].id])
+    const [bookings] = await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM bookings WHERE offering_id = $1`, [offers[0].id])
+    const whole = sessions.n === 1 && sessions.scheduled === 1 && bookings.n === 1 && selfBookings.length === 1 && selfBookings[0].offeringId === offers[0].id && selfBookings[0].status === 'confirmed' && selfBookings[0].method === 'cash'
+    if (!whole) throw new Error('Self-play fixture stopped, nothing written: Hit with Alex exists without exactly one confirmed cash self-booking by Alex on its one scheduled session.')
+    return false
+  }
+  if (selfBookings.length) throw new Error('Self-play fixture stopped, nothing written: Alex already has a self-play booking that is not this fixture.')
+  const [level] = await db.query<{ ntrp: number | null }>(`SELECT ntrp FROM players WHERE id = $1`, [alex.playerId])
+  if (level?.ntrp == null || level.ntrp < 4.5 || level.ntrp > 6) throw new Error('Self-play fixture stopped, nothing written: Alex has no level that fits the hit.')
+  const [court] = await db.query<{ id: string }>(`SELECT id FROM courts WHERE provider_id = $1 ORDER BY created_at LIMIT 1`, [sam.providerId])
+  const slot = await openForAll([alex.providerId, sam.providerId], 2, '15:00', 60)
+  const hit = await runAs(sam)('offerings.create', { holidays: 'keep',
+    kind: 'hitting', title: SELF_PLAY_FIXTURE_TITLE, capacity: 1, priceCents: 6000, methods: ['cash'], audience: 'adults', levelSystem: 'ntrp', levelMin: 4.5, levelMax: 6,
+    ...(court ? { courtId: court.id } : {}), startDate: slot.date, startTime: slot.time, durationMinutes: 60,
+  })
+  try {
+    await runAs(alex)('bookings.create', { sessionId: hit.sessionId!, method: 'cash' })
+  } catch (error) {
+    throw new Error('Self-play fixture stopped with a partial state: Hit with Alex exists without Alex’s booking. Reseed a fresh disposable database.', { cause: error })
+  }
   return true
 }
 
