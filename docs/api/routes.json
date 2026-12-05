@@ -387,6 +387,7 @@
     "/help/contact",
     "/settings/legal",
     "/settings/profile",
+    "/me/my-page",
     "/messages/:id/settings",
     "/messages/:id/search",
     "/messages/:id/info/announce",

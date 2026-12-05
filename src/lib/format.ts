@@ -412,6 +412,7 @@ export const ME_EDIT_COPY = {
   nameNeeded: 'Type your name.',
   editLabel: 'Edit name and username',
   publicLabel: 'Open my public page',
+  myPageLabel: 'Open My page',
   findMeDone: {
     everyone: 'Anyone on Vamoverse can find you.',
     connections: 'Only people you’re connected with can find you.',
@@ -467,6 +468,12 @@ export const REMOVE_KID_COPY = {
   remove: 'Remove',
   removed: '{name} removed.',
   ok: 'OK',
+} as const
+
+export const MY_PAGE_COPY = {
+  title: 'My page',
+  edit: 'Edit',
+  startCoaching: 'Start coaching',
 } as const
 
 export const PUBLIC_EDIT_COPY = {

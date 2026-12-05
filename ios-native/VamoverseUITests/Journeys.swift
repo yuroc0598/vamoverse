@@ -2161,6 +2161,13 @@ final class Journeys: XCTestCase {
         let top = app.buttons["me.name"]
         if !top.isHittable { app.swipeDown(); app.swipeDown() }
         top.tap()
+        let edit = app.buttons["mypage.edit"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 15), "the header opens My page")
+        XCTAssertTrue(app.buttons["mypage.startCoaching"].waitForExistence(timeout: 15), "an adult with no children is offered Start coaching")
+        edit.tap()
+        let nameRow = app.buttons["profile.name"]
+        XCTAssertTrue(nameRow.waitForExistence(timeout: 15), "Edit opens Profile")
+        nameRow.tap()
         let handle = app.textFields["name.username"]
         XCTAssertTrue(handle.waitForExistence(timeout: 10), "the username field")
         XCTAssertTrue(app.textFields["Name"].exists || app.textFields["name.name"].exists, "the name field")
@@ -2173,6 +2180,9 @@ final class Journeys: XCTestCase {
         XCTAssertTrue(taken.waitForNonExistence(timeout: 5), "the error clears while typing")
         app.buttons["name.save"].tap()
         XCTAssertTrue(handle.waitForNonExistence(timeout: 15), "the sheet closes after saving")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(edit.waitForExistence(timeout: 15), "Back returns to My page")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
         waitFor(app.buttons["me.name"], named: "the new username", "label CONTAINS %@", "@maya_\(run)")
     }
 
