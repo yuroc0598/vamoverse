@@ -32,6 +32,16 @@ struct GroupDetailsScreen: View {
             if let subtitle = GroupDetailsLook.subtitle(subtitle) {
                 ToolbarItem(placement: .principal) { GroupDetailsTitleView(title: details?.title ?? GroupDetailsCopy.details, subtitle: subtitle) }
             }
+            if let details, let opened = loadedFor, GroupDetailsEdit.offered(details, loaded: opened, current: context()) {
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink {
+                        GroupDetailsEditScreen(threadId: threadId, details: details, opened: opened, context: context) { fresh in adopt(fresh) }
+                    } label: {
+                        Text(GroupDetailsEditCopy.edit)
+                    }
+                    .accessibilityIdentifier("details.edit")
+                }
+            }
         }
         .task(id: context()) { await load() }
     }
@@ -140,6 +150,14 @@ struct GroupDetailsScreen: View {
             session.handle(error)
             if details == nil { failed = error }
         }
+    }
+
+    private func adopt(_ fresh: GroupDetails) {
+        details = fresh
+        announcements = fresh.announcements
+        loadedFor = context()
+        failed = nil
+        changed(fresh.pins)
     }
 
     private func more() async {

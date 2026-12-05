@@ -52,6 +52,16 @@ public final class APIClient: Sendable {
         try await run(command, NoInput())
     }
 
+    public func runBound<Input, Output>(_ command: Command<Input, Output>, _ input: Input, stillCurrent: @Sendable () async -> Bool) async throws(APIError) -> Output {
+        let body: Data
+        do { body = try VamoJSON.encoder().encode(input) } catch { throw .decoding(command.name, error, status: 0) }
+        guard !Task.isCancelled, await stillCurrent(), !Task.isCancelled else { throw .superseded }
+        let bearer = await token()
+        guard !Task.isCancelled, await stillCurrent(), !Task.isCancelled else { throw .superseded }
+        guard let bearer else { throw APIError(code: "unauthorized", message: "Please sign in.", status: 401) }
+        return try await post(path: "api/commands/\(command.name)", body: body, label: command.name, bearer: bearer)
+    }
+
     public func runPrivateQR<Input, Output>(_ command: Command<Input, Output>, _ input: Input, stillCurrent: @Sendable () async -> Bool) async throws(APIError) -> Output {
         let body: Data
         do { body = try VamoJSON.encoder().encode(input) } catch {
