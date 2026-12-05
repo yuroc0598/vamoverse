@@ -1,5 +1,6 @@
 export const CALENDAR_DRAFT_COPY = {
   makeAvailable: 'Make available',
+  pickCourt: 'Pick a court from Calendar settings.',
   blockThisTime: 'Block this time',
   editTime: 'Edit time',
   available: 'Available',

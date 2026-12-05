@@ -104,6 +104,7 @@ export interface EditorProps {
   shownCourt: string | null
   issue: FieldIssue | null
   banner: string | null
+  courtPrompt?: string | null
   saveDisabled: boolean
   busy: boolean
   onDraft: (draft: Draft) => void
@@ -111,7 +112,7 @@ export interface EditorProps {
   onClose: () => void
 }
 
-export function EditorSheet({ draft, frame, dateText, courts, shownCourt, issue, banner, saveDisabled, busy, onDraft, onSubmit, onClose }: EditorProps) {
+export function EditorSheet({ draft, frame, dateText, courts, shownCourt, issue, banner, courtPrompt = null, saveDisabled, busy, onDraft, onSubmit, onClose }: EditorProps) {
   const titleId = useId()
   const base = useId()
   const at = (field: 'start' | 'end' | 'court' | 'recurrence'): FieldIssue | null => (issue && issue.field === field ? issue : null)
@@ -128,13 +129,14 @@ export function EditorSheet({ draft, frame, dateText, courts, shownCourt, issue,
         <div className="mt-3">
           <label htmlFor={`${base}-court`} className="mb-1 block text-sm font-medium">{COPY.court}</label>
           <select
-            id={`${base}-court`} disabled={courts.length === 0} value={shownCourt ?? ''} aria-invalid={at('court') ? true : undefined} aria-describedby={at('court') ? `${base}-court-error` : undefined}
+            id={`${base}-court`} disabled={courts.length === 0} value={shownCourt ?? ''} aria-invalid={at('court') ? true : undefined} aria-describedby={at('court') ? `${base}-court-error` : courtPrompt ? `${base}-court-prompt` : undefined}
             className="min-h-11 w-full rounded-xl border px-3" onChange={(event) => onDraft({ ...draft, courtId: event.target.value || null, courtTouched: true })}
           >
             {shownCourt === null && <option value="" />}
             {courts.map((court) => <option key={court.id} value={court.id}>{court.name}</option>)}
           </select>
           {at('court') && <p id={`${base}-court-error`} role="alert" className="mt-1 text-sm text-red-700">{at('court')!.text}</p>}
+          {!at('court') && courtPrompt && <p id={`${base}-court-prompt`} role="status" className="mt-1 text-sm text-amber-900">{courtPrompt}</p>}
         </div>
         <fieldset className="mt-3">
           <div role="radiogroup" className="grid grid-cols-2 gap-1 rounded-xl bg-gray-100 p-1" aria-describedby={at('recurrence') ? `${base}-recurrence-error` : undefined}>
