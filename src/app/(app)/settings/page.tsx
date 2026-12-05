@@ -5,6 +5,7 @@ import { BandHeading, HubBlock, HubItem, HubRow, SubHeader } from '@/components/
 import { requireOnboarded } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
 import { FindMeRow } from '../me/find-me-row'
+import { NewGroupNameRow } from './new-group-name-row'
 import { SignOutButton } from '../me/sign-out-button'
 
 const ICONS: Record<string, LucideIcon> = {
@@ -17,12 +18,13 @@ export default async function SettingsPage() {
   const run = runAs(actor)
   const optional = await settingsOptional({ me: () => run('me.get', {}), account: () => run('account.get', {}) })
   const layout = settingsLayout(optional, {
-    account: C.account, profile: C.profile, password: C.password, general: C.general, termsPrivacy: C.termsPrivacy, helpHeading: C.helpHeading, help: C.help,
+    account: C.account, profile: C.profile, password: C.password, privacy: C.privacy, general: C.general, termsPrivacy: C.termsPrivacy, helpHeading: C.helpHeading, help: C.help,
     notifications: ME_COPY.notifications, calendarSync: ME_COPY.calendarSync, addChild: ME_COPY.addChild, startCoaching: ME_COPY.startCoaching,
     signOut: ME_COPY.signOut, deleteAccount: ME_COPY.deleteAccount,
   })
   const render = (item: SettingsItem) => {
     if (item.kind === 'findMe') return <FindMeRow value={item.value} />
+    if (item.kind === 'newGroupName') return <NewGroupNameRow key={actor.userId} value={item.value} viewer={actor.userId} />
     if (item.kind === 'signOut') return <SignOutButton label={item.title} />
     return <HubRow href={item.href} icon={ICONS[item.key]} title={item.title} danger={item.danger} chevron={!item.danger} />
   }
