@@ -735,6 +735,13 @@
     },
     "coachCalendarCopy": {
       "courts": "Courts",
+      "gap": "Time between lessons",
+      "gapOption": "{n} min",
+      "gapSaved": "Saved.",
+      "gapUnconfirmed": "I couldn’t confirm that change. My current setting is shown.",
+      "gapUnavailable": "I couldn’t load this setting. Try again in a moment.",
+      "gapCheck": "Check again",
+      "gapBack": "Calendar",
       "cancelledBy": "{name} cancelled",
       "cancelledLateBy": "{name} cancelled late",
       "cancelledLate": "Cancelled late",

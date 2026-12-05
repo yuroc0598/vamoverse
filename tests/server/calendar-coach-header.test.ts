@@ -173,11 +173,11 @@ describe('the coach route', () => {
     expect(headerProps(await page(c.userId, { view: 'list' })).today).toBeNull()
   })
 
-  it('Today keeps the chosen scope and offers nothing the coach could not already do: Add items from coach.nav, only Courts under ⋯', async () => {
+  it('Today keeps the chosen scope and offers nothing the coach could not already do: Add items from coach.nav, Courts then Time between lessons under ⋯', async () => {
     const c = await coach()
     const props = headerProps(await page(c.userId, { view: 'day', date: addDays(TODAY, 2), who: 'teach' }))
     expect(props.today).toBe(`/calendar?view=day&date=${TODAY}&who=teach`)
-    expect(props.moreItems).toEqual([{ href: '/me/public-page#courts', label: 'Courts' }])
+    expect(props.moreItems).toEqual([{ href: '/me/public-page#courts', label: 'Courts' }, { href: expect.stringMatching(/^\/calendar\/gap\?view=(day|week)&date=\d{4}-\d{2}-\d{2}$/), label: 'Time between lessons' }])
     expect(props.addItems.length).toBeGreaterThan(0)
   })
 

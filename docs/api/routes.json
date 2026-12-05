@@ -388,6 +388,7 @@
     "/settings/legal",
     "/settings/profile",
     "/me/my-page",
+    "/calendar/gap",
     "/messages/:id/settings",
     "/messages/:id/search",
     "/messages/:id/info/announce",
