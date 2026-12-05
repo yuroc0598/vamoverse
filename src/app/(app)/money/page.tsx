@@ -20,11 +20,11 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
       {report ? <Link href="/money" className="text-sm font-medium text-primary">{MONEY_PAGE_COPY.title}</Link> : null}
       {isProvider && <LegacyHowForward />}
       {report ? <PageHeader title={MONEY_PAGE_COPY.title} /> : (
-        <div className="flex min-h-11 items-center gap-1.5">
+        <div className="flex min-h-11 items-center gap-1.5 max-md:-mx-4 max-md:border-b max-md:border-[#e3e3e6] max-md:px-4">
           <Link href="/me" aria-label={ME_TABS_COPY.me} data-log="money.back" className="flex h-11 w-9 shrink-0 items-center justify-center text-clay-600 hover:text-clay-700">
             <ChevronLeft className="h-6 w-6" aria-hidden />
           </Link>
-          <h1 className="min-w-0 truncate text-[17px] font-bold">{MONEY_PAGE_COPY.title}</h1>
+          <h1 className="min-w-0 truncate text-[17px] font-bold max-md:pb-0.5 max-md:text-[1.5rem] max-md:font-[760] max-md:leading-[1.12] max-md:tracking-[-0.045em]">{MONEY_PAGE_COPY.title}</h1>
         </div>
       )}
       {isProvider && <HowIGetPaidRow actor={actor as ProviderActor} />}
