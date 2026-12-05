@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { ChevronLeft } from 'lucide-react'
 import { ChatList } from '@/components/chat/chat-list'
 import { NewMenu } from '@/components/chat/new-menu'
+import { PageTitle } from '@/components/page-title'
 import { CHAT_LIST_COPY, ME_TABS_COPY } from '@/lib/format'
 import { viewerTimeZone } from '@/lib/viewer-time-zone'
 import { requireOnboarded } from '@/server/auth/guards'
@@ -23,7 +24,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
         </div>
       ) : (
         <div className="flex items-center justify-between gap-3">
-          <h1 className="px-1 text-[clamp(1.5rem,3.4vw,2.15rem)] font-[760] leading-[1.12] tracking-[-0.045em]">{ME_TABS_COPY.chat}</h1>
+          <PageTitle className="px-1">{ME_TABS_COPY.chat}</PageTitle>
           <NewMenu />
         </div>
       )}

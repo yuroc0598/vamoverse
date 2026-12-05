@@ -146,7 +146,7 @@ describe('Chat list: r4 light rows', () => {
     const page = readFileSync('src/app/(app)/messages/page.tsx', 'utf8')
     expect(page).toMatch(/view === 'requests' \? \(\s*<div className="flex items-center gap-2">\s*<Link href="\/messages" aria-label=\{CHAT_LIST_COPY\.back\} data-log="chat\.requestsBack"/)
     expect(page).toContain('{CHAT_LIST_COPY.requests}</h1>')
-    expect(page).toMatch(/\) : \(\s*<div className="flex items-center justify-between gap-3">\s*<h1[^>]*>\{ME_TABS_COPY\.chat\}<\/h1>\s*<NewMenu \/>/)
+    expect(page).toMatch(/\) : \(\s*<div className="flex items-center justify-between gap-3">\s*<PageTitle className="px-1">\{ME_TABS_COPY\.chat\}<\/PageTitle>\s*<NewMenu \/>/)
   })
 
   it('section labels are grey bands: People, Requests, Sent and the past list', () => {
