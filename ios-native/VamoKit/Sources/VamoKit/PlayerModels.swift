@@ -445,18 +445,19 @@ public struct ChatMessage: Decodable, Sendable, Equatable, Identifiable {
     public let isAnnouncement: Bool
     public let updateKind: String?
     public let updateTitle: String?
+    public let updateAction: UpdateAction?
 
     public var displayText: AttributedString { MentionText.attributed(body: body, spans: mentionSpans) }
     public var displayString: String { MentionText.plain(body: body, spans: mentionSpans) }
 
     public init(id: String, senderName: String, body: String, createdAt: Date, mine: Bool, kind: String? = nil, senderPhotoUrl: String? = nil,
                 senderShownAs: ChatShownAs? = nil, senderProfile: ChatProfileTarget? = nil, mentionSpans: [MentionSpan]? = nil, isAnnouncement: Bool = false,
-                updateKind: String? = nil, updateTitle: String? = nil) {
+                updateKind: String? = nil, updateTitle: String? = nil, updateAction: UpdateAction? = nil) {
         self.id = id; self.senderName = senderName; self.body = body; self.createdAt = createdAt; self.mine = mine; self.kind = kind
         self.senderPhotoUrl = senderPhotoUrl; self.senderShownAs = senderShownAs; self.senderProfile = senderProfile
         self.mentionSpans = MentionText.isTextKind(kind) ? MentionText.validated(mentionSpans, in: body) : nil
         self.isAnnouncement = isAnnouncement && MentionText.isTextKind(kind)
-        self.updateKind = updateKind; self.updateTitle = updateTitle
+        self.updateKind = updateKind; self.updateTitle = updateTitle; self.updateAction = updateAction
     }
 
     private enum Keys: String, CodingKey { case id, senderName, body, createdAt, mine, kind, senderPhotoUrl, senderShownAs, senderProfile, mentionSpans, isAnnouncement, update }
@@ -464,6 +465,29 @@ public struct ChatMessage: Decodable, Sendable, Equatable, Identifiable {
     private struct UpdateMeta: Decodable {
         let kind: String?
         let title: String?
+        let action: ActionMeta?
+
+        private enum Keys: String, CodingKey { case kind, title, action }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: Keys.self)
+            kind = (try? c.decodeIfPresent(String.self, forKey: .kind)) ?? nil
+            title = (try? c.decodeIfPresent(String.self, forKey: .title)) ?? nil
+            action = (try? c.decodeIfPresent(ActionMeta.self, forKey: .action)) ?? nil
+        }
+    }
+
+    private struct ActionMeta: Decodable {
+        let label: String?
+        let path: String?
+
+        private enum Keys: String, CodingKey { case label, path }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: Keys.self)
+            label = (try? c.decodeIfPresent(String.self, forKey: .label)) ?? nil
+            path = (try? c.decodeIfPresent(String.self, forKey: .path)) ?? nil
+        }
     }
 
     private struct Target: Decodable {
@@ -494,6 +518,7 @@ public struct ChatMessage: Decodable, Sendable, Equatable, Identifiable {
         let meta = (try? c.decodeIfPresent(UpdateMeta.self, forKey: .update)) ?? nil
         updateKind = kind == "system" ? meta?.kind : nil
         updateTitle = kind == "system" ? meta?.title : nil
+        updateAction = kind == "system" ? UpdateAction.make(kind: meta?.kind, title: meta?.title, label: meta?.action?.label, path: meta?.action?.path) : nil
     }
 }
 

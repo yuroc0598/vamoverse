@@ -34,6 +34,22 @@ public enum ChatMessageTime {
     }
 }
 
+public struct UpdateAction: Sendable, Equatable {
+    public let label: String
+    public let path: String
+
+    public static func make(kind: String?, title: String?, label: String?, path: String?) -> UpdateAction? {
+        func filled(_ text: String?) -> Bool { !(text?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true) }
+        func exact(_ text: String?) -> String? {
+            guard let text, !text.isEmpty, text == text.trimmingCharacters(in: .whitespacesAndNewlines) else { return nil }
+            return text
+        }
+        guard filled(kind), filled(title), let label = exact(label), let path = exact(path) else { return nil }
+        guard path.hasPrefix("/"), !path.hasPrefix("//"), !path.contains(where: \.isWhitespace) else { return nil }
+        return UpdateAction(label: label, path: path)
+    }
+}
+
 public struct UpdateRun: Sendable, Equatable, Identifiable {
     public let key: String
     public let day: String
@@ -120,6 +136,22 @@ public enum UpdateRuns {
 
 public enum ChatRowCopy {
     public static let me = "Me"
+
+    public static let paymentRemindKind = "payment_remind"
+    public static let viewPaymentLabel = "View payment"
+    public static let viewPaymentPath = "/money"
+
+    public static func actionLink(_ message: ChatMessage) -> AppLink? {
+        guard UpdateRuns.isTypedUpdate(message), message.updateKind == paymentRemindKind, let action = message.updateAction,
+              action.label == viewPaymentLabel, action.path == viewPaymentPath else { return nil }
+        return .money(month: nil)
+    }
+
+    public static func tapLink(messageId: String, expecting: AppLink, in messages: [ChatMessage], threadKind: String, rendered: GroupContext?, loaded: GroupContext?, current: GroupContext, readSucceeded: Bool) -> AppLink? {
+        guard readSucceeded, ChatList.oneToOneKinds.contains(threadKind), let rendered, rendered.accepts(current), ChatRead.visible(loaded: loaded, current: current),
+              let message = messages.first(where: { $0.id == messageId }), let link = actionLink(message), link == expecting else { return nil }
+        return link
+    }
 
     public static func author(_ message: ChatMessage) -> String {
         message.mine ? me : message.senderName.trimmingCharacters(in: .whitespacesAndNewlines)
