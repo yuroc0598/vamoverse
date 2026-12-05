@@ -694,7 +694,7 @@ struct ConversationScreen: View {
                                 if DirectChat.isOneToOne(conversation.thread) {
                                     ForEach(directRows(conversation)) { directRow($0, threadKind: conversation.thread.kind) }
                                 } else {
-                                    ForEach(conversation.messages) { bubble($0, threadKind: conversation.thread.kind) }
+                                    ForEach(conversation.messages) { groupRow($0, threadKind: conversation.thread.kind) }
                                 }
                                 Color.clear.frame(height: 1).id("bottom")
                             }
@@ -871,6 +871,23 @@ struct ConversationScreen: View {
             if message.mine { groupOwnFace(message, threadKind: threadKind) }
         }
         .frame(maxWidth: .infinity, alignment: message.mine ? .trailing : .leading)
+    }
+
+    @ViewBuilder
+    private func groupRow(_ message: ChatMessage, threadKind: String) -> some View {
+        switch GroupRowStyle.of(kind: message.kind) {
+        case .neutralLine: groupNeutralLine(message)
+        case .bubble: bubble(message, threadKind: threadKind)
+        }
+    }
+
+    private func groupNeutralLine(_ message: ChatMessage) -> some View {
+        VStack(spacing: 2) {
+            Text(message.displayText).font(.footnote).multilineTextAlignment(.center).foregroundStyle(ChatMutedStyle())
+            Text(ChatMessageTime.text(message.createdAt, now: Date(), calendar: ChatMessageTime.calendar())).font(.caption2).foregroundStyle(ChatMutedStyle())
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder
