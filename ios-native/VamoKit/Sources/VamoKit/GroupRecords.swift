@@ -6,7 +6,11 @@ public struct GroupRecordAuthor: Decodable, Sendable, Equatable {
     public let coach: Bool
     public let shownAs: String
 
-    public var face: ChatProfileTap.Face {
+    public var face: ChatProfileTap.Face { GroupFace.make(label: label, photoUrl: photoUrl, shownAs: shownAs) }
+}
+
+public enum GroupFace {
+    public static func make(label: String, photoUrl: String?, shownAs: String) -> ChatProfileTap.Face {
         let name = label.trimmingCharacters(in: .whitespacesAndNewlines)
         guard shownAs == "real", let url = photoUrl, !url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .generated(name: name) }
         return .photo(name: name, url: url)
@@ -86,6 +90,8 @@ public struct GroupDetailsMember: Decodable, Sendable, Equatable {
     public let me: Bool
     public let coach: Bool
     public let shownAs: String
+
+    public var face: ChatProfileTap.Face { GroupFace.make(label: label, photoUrl: photoUrl, shownAs: shownAs) }
 }
 
 public struct GroupDetailsCan: Decodable, Sendable, Equatable {
@@ -215,6 +221,12 @@ public enum GroupDetailsCopy {
     public static let pinnedMark = "📌 Pinned"
     public static let pinIcon = "📌"
     public static let announcementLabel = "Announcement"
+    public static let you = "You"
+    public static let coach = "Coach"
+
+    public static func members(_ count: Int) -> String { "Members · \(count)" }
+
+    public static func membersShowing(shown: Int, total: Int) -> String { "Showing \(shown) of \(total) members." }
 
     public static func nextPin(index: Int, count: Int) -> String { "\(index + 1) of \(count) ›" }
 
@@ -224,6 +236,23 @@ public enum GroupDetailsCopy {
 public struct PinBarState: Sendable, Equatable {
     public let pin: PinRecord
     public let more: Bool
+}
+
+public enum GroupMembers {
+    public static func total(_ details: GroupDetails) -> Int { details.memberCount + details.members.filter(\.coach).count }
+
+    public static func heading(_ details: GroupDetails) -> String { GroupDetailsCopy.members(total(details)) }
+
+    public static func rowTitle(_ member: GroupDetailsMember) -> String {
+        let name = member.label.trimmingCharacters(in: .whitespacesAndNewlines)
+        if member.me { return "\(name) · \(GroupDetailsCopy.you)" }
+        if member.coach { return "\(name) · \(GroupDetailsCopy.coach)" }
+        return name
+    }
+
+    public static func footer(_ details: GroupDetails) -> String? {
+        details.membersTruncated ? GroupDetailsCopy.membersShowing(shown: details.members.count, total: total(details)) : nil
+    }
 }
 
 public enum GroupRecords {

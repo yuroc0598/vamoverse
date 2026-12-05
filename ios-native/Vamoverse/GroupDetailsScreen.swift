@@ -56,6 +56,21 @@ struct GroupDetailsScreen: View {
                     }
                 }
             }
+            Section {
+                ForEach(Array(details.members.enumerated()), id: \.offset) { _, member in
+                    HStack(spacing: 12) {
+                        FaceAvatar(face: member.face, size: 40)
+                        Text(GroupMembers.rowTitle(member))
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("details.member")
+                }
+            } header: {
+                Text(GroupMembers.heading(details)).accessibilityIdentifier("details.members.heading")
+            } footer: {
+                if let footer = GroupMembers.footer(details) { Text(footer).accessibilityIdentifier("details.members.footer") }
+            }
         }
         .refreshable { await load() }
     }
@@ -200,9 +215,16 @@ struct RecordAvatar: View {
     let author: GroupRecordAuthor
     let size: CGFloat
 
+    var body: some View { FaceAvatar(face: author.face, size: size) }
+}
+
+struct FaceAvatar: View {
+    let face: ChatProfileTap.Face
+    let size: CGFloat
+
     var body: some View {
         Group {
-            switch author.face {
+            switch face {
             case .none: Color.clear.frame(width: size, height: size)
             case .generated(let name): Avatar(name: name, photoUrl: nil, size: size)
             case .photo(let name, let url): Avatar(name: name, photoUrl: url, size: size)

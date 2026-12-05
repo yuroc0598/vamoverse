@@ -26,6 +26,29 @@ struct GroupRecordsTests {
         #expect(ChatMessage(id: "m", senderName: "A", body: "b", createdAt: Date(timeIntervalSince1970: 1), mine: false, kind: "text", isAnnouncement: true).isAnnouncement)
     }
 
+    @Test func detailsMembersShowTheProjectedRosterWithTruthfulLabelsFacesCountAndTruncation() throws {
+        func member(_ label: String, me: Bool = false, coach: Bool = false, shownAs: String = "real", photo: Any = NSNull()) -> [String: Any] {
+            ["label": label, "photoUrl": photo, "me": me, "coach": coach, "shownAs": shownAs]
+        }
+        func details(members: [[String: Any]], count: Int, truncated: Bool) throws -> GroupDetails {
+            var object = Self.details()
+            object["members"] = members
+            object["memberCount"] = count
+            object["membersTruncated"] = truncated
+            return try Self.decode(GroupDetails.self, object)
+        }
+        let whole = try details(members: [member("Alex Rivera", coach: true, photo: "https://cdn.example/a.jpg"), member("Maya Chen", me: true), member("Quick Fox", shownAs: "alias")], count: 2, truncated: false)
+        #expect(GroupMembers.total(whole) == 3 && GroupMembers.heading(whole) == "Members · 3" && GroupMembers.footer(whole) == nil)
+        #expect(whole.members.map(GroupMembers.rowTitle) == ["Alex Rivera · Coach", "Maya Chen · You", "Quick Fox"])
+        #expect(whole.members[0].face == .photo(name: "Alex Rivera", url: "https://cdn.example/a.jpg"))
+        #expect(whole.members[1].face == .generated(name: "Maya Chen") && whole.members[2].face == .generated(name: "Quick Fox"))
+        let coachViewing = try details(members: [member("Alex Rivera", me: true, coach: true)], count: 0, truncated: false)
+        #expect(GroupMembers.rowTitle(coachViewing.members[0]) == "Alex Rivera · You" && GroupMembers.total(coachViewing) == 1)
+        let cut = try details(members: [member("Alex Rivera", coach: true), member("Maya Chen"), member("Sam Okafor")], count: 40, truncated: true)
+        #expect(GroupMembers.total(cut) == 41 && GroupMembers.heading(cut) == "Members · 41")
+        #expect(GroupMembers.footer(cut) == "Showing 3 of 41 members.")
+    }
+
     @Test func aRecordAuthorShowsAPhotoOnlyWhenItIsTheRealAuthorizedOneAndOtherwiseTheGeneratedFace() throws {
         func author(_ shownAs: String, _ photo: Any, label: String = " Alex Rivera ") throws -> GroupRecordAuthor {
             try Self.decode(GroupRecordAuthor.self, ["label": label, "photoUrl": photo, "coach": false, "shownAs": shownAs])

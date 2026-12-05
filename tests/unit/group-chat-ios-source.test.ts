@@ -21,7 +21,8 @@ describe('iOS pin strip and full pinned record show the projected author', () =>
 
   it('draws only the projected author with no tap, no lookup and no photo for an alias or a deleted author', () => {
     const view = details.slice(details.indexOf('struct RecordAvatar'), details.indexOf('struct PinnedMessageScreen'))
-    expect(view).toContain('switch author.face {')
+    expect(view).toContain('var body: some View { FaceAvatar(face: author.face, size: size) }')
+    expect(view).toContain('switch face {')
     expect(view).toContain('case .generated(let name): Avatar(name: name, photoUrl: nil, size: size)')
     expect(view).toContain('case .photo(let name, let url): Avatar(name: name, photoUrl: url, size: size)')
     expect(view).toContain('.accessibilityHidden(true)')
@@ -60,5 +61,20 @@ describe('the Announcement label sits inside the group bubble on Web and iOS', (
     expect(page).toContain('...(m.isAnnouncement ? { isAnnouncement: true as const } : {})')
     expect(web).toContain('...(m.isAnnouncement ? { isAnnouncement: true as const } : {})')
     expect(web).toContain('{group && m.isAnnouncement && <small className="mb-1 block text-xs font-semibold opacity-80" data-announcement><span aria-hidden="true">📌</span> {PIN_COPY.announcementLabel}</small>}<MentionText text={m.body} spans={m.mentionSpans} mine={m.mine} />')
+  })
+})
+
+describe('iOS Details lists the projected members', () => {
+  it('renders Members from the existing groupDetails projection with its own count, truncation footer and no tap, lookup or Photos', () => {
+    const body = details.slice(details.indexOf('private func content('), details.indexOf('private func fact('))
+    const members = body.slice(body.indexOf('ForEach(Array(details.members.enumerated())'))
+    expect(body.indexOf('details.announce')).toBeLessThan(body.indexOf('ForEach(Array(details.members.enumerated())'))
+    expect(members).toContain('FaceAvatar(face: member.face, size: 40)')
+    expect(members).toContain('Text(GroupMembers.rowTitle(member))')
+    expect(members).toContain('Text(GroupMembers.heading(details)).accessibilityIdentifier("details.members.heading")')
+    expect(members).toContain('if let footer = GroupMembers.footer(details) { Text(footer).accessibilityIdentifier("details.members.footer") }')
+    expect(members).not.toMatch(/Button|NavigationLink|onTapGesture|session\.api|\.run\(|Photos/)
+    expect(records).toContain('public static func members(_ count: Int) -> String { "Members · \\(count)" }')
+    expect(records).toContain('public static func total(_ details: GroupDetails) -> Int { details.memberCount + details.members.filter(\\.coach).count }')
   })
 })
