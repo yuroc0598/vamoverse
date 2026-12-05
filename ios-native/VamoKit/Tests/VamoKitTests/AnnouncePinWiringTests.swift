@@ -42,7 +42,7 @@ struct AnnouncePinWiringTests {
         #expect(users["messagesAnnounce"] == ["GroupDetailsScreen.swift"])
         #expect(users["messagesPin"] == ["InboxScreens.swift"] && users["messagesUnpin"] == ["InboxScreens.swift"])
         #expect(users["messagesReadAround"] == ["GroupDetailsScreen.swift"])
-        #expect(Set(users["messagesGroupDetails"] ?? []) == ["GroupDetailsScreen.swift", "InboxScreens.swift"])
+        #expect(Set(users["messagesGroupDetails"] ?? []) == ["GroupDetailsScreen.swift", "GroupDetailsEditScreen.swift", "InboxScreens.swift"])
         let details = Self.source("GroupDetailsScreen.swift")
         let inbox = Self.source("InboxScreens.swift")
         #expect(Self.count(of: ".messagesAnnounce", in: details) == 1)

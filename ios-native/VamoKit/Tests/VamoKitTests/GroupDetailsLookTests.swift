@@ -85,8 +85,8 @@ struct GroupDetailsLookTests {
                       "Text(GroupDetailsCopy.noAnnouncements).foregroundStyle(.secondary).accessibilityIdentifier(\"details.noAnnouncements\")"] {
             #expect(details.contains(token), "\(token)")
         }
-        for token in ["navigationBarBackButtonHidden", "\"Edit\"", "can.edit", "Photos", "topBarLeading", "topBarTrailing", "bottomBar"] { #expect(!details.contains(token), "\(token)") }
-        #expect(details.components(separatedBy: ".toolbar {").count - 1 == 1 && details.components(separatedBy: "ToolbarItem(").count - 1 == 1 && details.contains("ToolbarItem(placement: .principal)"), "the only toolbar content is the subtitle title in the principal slot")
+        for token in ["navigationBarBackButtonHidden", "\"Edit\"", "can.edit", "Photos", "topBarLeading", "bottomBar"] { #expect(!details.contains(token), "\(token)") }
+        #expect(details.components(separatedBy: ".toolbar {").count - 1 == 1 && details.components(separatedBy: "ToolbarItem(").count - 1 == 2 && details.contains("ToolbarItem(placement: .principal)") && details.components(separatedBy: "ToolbarItem(placement: .topBarTrailing)").count - 1 == 1, "the toolbar holds the subtitle title in the principal slot and the single capability-gated Edit entry")
         let content = Self.section(of: details, from: "    private func content(", to: "    @ViewBuilder private func fact(")
         #expect(content.components(separatedBy: "Section {").count - 1 == 3 && content.components(separatedBy: "List {").count - 1 == 1)
     }
