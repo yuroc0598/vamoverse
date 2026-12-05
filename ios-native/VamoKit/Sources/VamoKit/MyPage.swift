@@ -17,3 +17,25 @@ public enum MyPage {
         !isProvider && adultConfirmed && hasNoManagedChildren(page)
     }
 }
+
+public struct StartCoachingKey: Hashable, Sendable {
+    public let userId: String
+    public let generation: Int
+    public let visit: Int
+    public let dataVersion: Int
+}
+
+public enum StartCoachingGate {
+    public static func key(userId: String?, generation: Int, confirmedGeneration: Int, onboarded: Bool, next: String?, choosingPassword: Bool,
+                           adultConfirmed: Bool, isProvider: Bool, visit: Int, dataVersion: Int) -> StartCoachingKey? {
+        guard let userId, confirmedGeneration == generation, onboarded, (next ?? "done") == "done", !choosingPassword,
+              adultConfirmed, !isProvider else { return nil }
+        return StartCoachingKey(userId: userId, generation: generation, visit: visit, dataVersion: dataVersion)
+    }
+
+    public static func accepts(started: StartCoachingKey?, current: StartCoachingKey?, page: MePage?) -> Bool {
+        guard let started, started == current else { return false }
+        return MyPage.hasNoManagedChildren(page)
+    }
+}
+

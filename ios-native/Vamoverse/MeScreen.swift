@@ -85,6 +85,7 @@ private struct MeList: View {
     let store: MeSnapshotStore
     let reload: @MainActor () async -> Void
     @Environment(SessionStore.self) private var session
+    @State private var editingName = false
     @State private var showingShare = false
     @State private var showingAdultQR = false
 
@@ -124,6 +125,9 @@ private struct MeList: View {
         }
         .meListStyle()
         .refreshable { await reload() }
+        .sheet(isPresented: $editingName) {
+            NameSheet(details: data.details) { await reload() }
+        }
         .navigationDestination(isPresented: $showingShare) {
             if let share = layout.share { MeShareScreen(share: share) }
         }
@@ -136,17 +140,23 @@ private struct MeList: View {
         HStack(spacing: 14) {
             MePortrait(name: data.details.displayName, photoUrl: data.details.photoUrl)
             VStack(alignment: .leading, spacing: 4) {
-                if let slug = providerSlug {
+                if !account.isProvider {
+                    NavigationLink { MyPageScreen(store: store) } label: { nameBlock }
+                        .buttonStyle(.plain)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityHint("Open My page")
+                        .accessibilityIdentifier("me.name")
+                } else if let slug = providerSlug {
                     NavigationLink(value: AppLink.provider(slug: slug)) { nameBlock }
                         .buttonStyle(.plain)
                         .accessibilityElement(children: .combine)
                         .accessibilityHint("Open my public page")
                         .accessibilityIdentifier("me.name")
                 } else {
-                    NavigationLink { MyPageScreen(store: store) } label: { nameBlock }
+                    Button { editingName = true } label: { nameBlock }
                         .buttonStyle(.plain)
                         .accessibilityElement(children: .combine)
-                        .accessibilityHint("Open My page")
+                        .accessibilityHint("Edit name and username")
                         .accessibilityIdentifier("me.name")
                 }
             }

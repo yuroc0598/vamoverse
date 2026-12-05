@@ -1,16 +1,21 @@
 import SwiftUI
 import VamoKit
 
+@MainActor
+private func startCoachingKey(_ session: SessionStore, visit: Int) -> StartCoachingKey? {
+    guard let account = session.account else { return nil }
+    return StartCoachingGate.key(userId: account.userId, generation: session.signInGeneration, confirmedGeneration: session.confirmedGeneration,
+                                 onboarded: account.onboarded, next: account.next, choosingPassword: session.choosingPassword,
+                                 adultConfirmed: account.adultConfirmed, isProvider: account.isProvider, visit: visit, dataVersion: session.dataVersion)
+}
+
 struct MyPageScreen: View {
     let store: MeSnapshotStore
     @Environment(SessionStore.self) private var session
-    @State private var eligibleFor: String?
+    @State private var confirmed: StartCoachingKey?
     @State private var visits = 0
 
-    private struct Check: Hashable {
-        let scope: String?
-        let visit: Int
-    }
+    private var currentKey: StartCoachingKey? { startCoachingKey(session, visit: visits) }
 
     var body: some View {
         Group {
@@ -23,14 +28,16 @@ struct MyPageScreen: View {
         .navigationTitle("My page")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
-            eligibleFor = nil
+            confirmed = nil
             visits += 1
         }
-        .task(id: Check(scope: meScope(session), visit: visits)) { await confirm() }
+        .task(id: currentKey) {
+            let key = currentKey
+            await confirm(key)
+        }
     }
 
     private func content(_ data: MeScreen.Data) -> some View {
-        let scope = meScope(session)
         let rating = MyPage.ownRating(MeLayout(data.page).profile?.detail)
         return List {
             Section {
@@ -49,7 +56,7 @@ struct MyPageScreen: View {
                 NavigationLink(value: AppLink.account) { HubLabel(title: "Edit", symbol: "square.and.pencil") }
                     .accessibilityIdentifier("mypage.edit")
             }
-            if scope != nil, eligibleFor == scope {
+            if let key = currentKey, confirmed == key {
                 Section {
                     NavigationLink(value: AppLink.business(welcome: true)) { HubLabel(title: "Start coaching", symbol: "paperplane") }
                         .accessibilityIdentifier("mypage.startCoaching")
@@ -60,15 +67,12 @@ struct MyPageScreen: View {
     }
 
     @MainActor
-    private func confirm() async {
-        let scope = meScope(session)
-        guard scope != nil, let account = session.account else {
-            eligibleFor = nil
-            return
-        }
+    private func confirm(_ key: StartCoachingKey?) async {
+        confirmed = nil
+        guard let key else { return }
         let page = try? await session.api.run(.meGet)
-        guard !Task.isCancelled, scope == meScope(session) else { return }
-        eligibleFor = MyPage.startCoachingEligible(isProvider: account.isProvider, adultConfirmed: account.adultConfirmed, page: page) ? scope : nil
+        guard !Task.isCancelled, StartCoachingGate.accepts(started: key, current: currentKey, page: page) else { return }
+        confirmed = key
         await store.refresh(session)
     }
 }

@@ -20,8 +20,12 @@ struct MeRootWiringTests {
         #expect(me.contains("private static let leftOffRoot: Set<String> = [\"publicPage\", \"packages\", \"prices\", \"cancelRules\"]"))
         #expect(me.contains("let rows = block.rows.filter { !Self.leftOffRoot.contains($0.key) }"))
         #expect(me.contains("NavigationLink(value: AppLink.provider(slug: slug)) { nameBlock }") && me.contains(".accessibilityHint(\"Open my public page\")"))
-        #expect(me.contains("NavigationLink { MyPageScreen(store: store) } label: { nameBlock }") && me.contains(".accessibilityHint(\"Open My page\")") && me.contains("guard account.isProvider,"))
-        #expect(!me.contains("editingName"))
+        #expect(me.contains("Button { editingName = true } label: { nameBlock }") && me.contains("guard account.isProvider,"))
+        #expect(me.contains("NavigationLink { MyPageScreen(store: store) } label: { nameBlock }") && me.contains(".accessibilityHint(\"Open My page\")"))
+        let header = me.range(of: "if !account.isProvider {")
+        let slug = me.range(of: "} else if let slug = providerSlug {")
+        let fallback = me.range(of: "Button { editingName = true } label: { nameBlock }")
+        #expect(header != nil && slug != nil && fallback != nil && header!.lowerBound < slug!.lowerBound && slug!.lowerBound < fallback!.lowerBound)
     }
 
     @Test(.enabled(if: MeRootWiringTests.appSources != nil)) func lessonsAndPaidHittingOpenWithWhenAndWhereCalendarAndKeepPackagesPricesAndCancelRules() {
