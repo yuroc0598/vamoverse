@@ -2217,10 +2217,10 @@ final class Journeys: XCTestCase {
         XCTAssertTrue(app.buttons["student.Maya Chen"].waitForExistence(timeout: 15), "students in one list")
         XCTAssertFalse(app.staticTexts["Current"].exists || app.staticTexts["Past"].exists, "no Current or Past sections")
         XCTAssertFalse(app.buttons["crew.import.save"].exists || app.staticTexts["Not joined yet"].exists, "invites live on the Invite page")
-        let search = app.searchFields.firstMatch
-        XCTAssertTrue(search.waitForExistence(timeout: 5) || { app.swipeDown(); return search.waitForExistence(timeout: 5) }(), "search")
+        let search = app.textFields["students.search"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5), "Search is visible on entry")
         search.tap()
-        search.typeText("@mayachen\n")
+        search.typeText("@mayachen")
         XCTAssertTrue(app.buttons["student.Maya Chen"].waitForExistence(timeout: 15), "found by @username")
         XCTAssertFalse(app.buttons["student.Leo Kim"].exists, "only the match")
         app.buttons["student.Maya Chen"].tap()

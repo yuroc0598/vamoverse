@@ -260,6 +260,7 @@ public struct ClientDetail: Decodable, Sendable, Equatable {
     public let campsTitle: String?
     public let paid: Paid?
     public let whoText: String?
+    public let lastSessionAt: Date?
     public let notPaid: NotPaid?
     public let threadTarget: ThreadTarget?
 }

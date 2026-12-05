@@ -152,4 +152,46 @@ struct StudentOrderTests {
         #expect(StudentSearch.filter([leo, dave], query: "@").count == 2)
         #expect(StudentSearch.filter([try person("No Handle")], query: "@a").isEmpty)
     }
+
+    @Test func theDetailLastLessonUsesTheSameDateAsTheRosterFact() throws {
+        let zone = "America/Los_Angeles"
+        let last = try client("Zed", next: .null, last: "2026-11-12T18:30:00.000Z")
+        let date = try #require(last.lastSessionAt)
+        #expect(StudentFact.last(date, timeZone: zone) == StudentFact.text(last, timeZone: zone))
+        #expect(StudentFact.last(date, timeZone: zone) == "Last lesson: Nov 12")
+        #expect(StudentFact.last(try #require(Date(timeIntervalSince1970: 1_796_083_200) as Date?), timeZone: "Pacific/Kiritimati") == "Last lesson: Dec 1")
+    }
+
+    @Test func anEmptyUpcomingListSaysNoUpcomingLessonsNotThatNothingWasBooked() {
+        #expect(StudentFact.noUpcoming == "No upcoming lessons.")
+    }
+
+    private func detail(mutating change: (inout [String: Any]) -> Void) throws -> ClientDetail {
+        let fixture = try #require(FixtureTests.fixtures.first { $0.file == "clients.get.coach.json" })
+        var envelope = try #require(try JSONSerialization.jsonObject(with: fixture.data) as? [String: Any])
+        var body = try #require(envelope["data"] as? [String: Any])
+        change(&body)
+        envelope["data"] = body
+        return try FixtureTests.decode(JSONSerialization.data(withJSONObject: envelope), as: ClientDetail.self)
+    }
+
+    @Test func aDetailWithUpcomingLessonsAndALastLessonDecodesBoth() throws {
+        let both = try detail { $0["lastSessionAt"] = "2026-11-12T18:30:00.000Z" }
+        #expect(both.comingUp != nil)
+        #expect(both.lastSessionAt == Date(timeIntervalSince1970: 1_794_508_200))
+    }
+
+    @Test func aDetailWithOnlyALastLessonHasNoUpcomingAndKeepsTheDate() throws {
+        let lastOnly = try detail { $0["comingUp"] = NSNull(); $0["lessons"] = [Any](); $0["lastSessionAt"] = "2026-11-12T18:30:00.000Z" }
+        #expect(lastOnly.comingUp == nil && lastOnly.lessons.isEmpty)
+        #expect(lastOnly.lastSessionAt != nil)
+    }
+
+    @Test func aDetailWithNoHistoryHasNoDateAndSoNothingToShow() throws {
+        let none = try detail { $0["comingUp"] = NSNull(); $0["lessons"] = [Any](); $0["lastSessionAt"] = NSNull() }
+        #expect(none.comingUp == nil && none.lessons.isEmpty && none.lastSessionAt == nil)
+        let absent = try detail { $0["lastSessionAt"] = nil }
+        #expect(absent.lastSessionAt == nil)
+    }
 }
+

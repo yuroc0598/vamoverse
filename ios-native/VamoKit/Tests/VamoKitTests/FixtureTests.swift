@@ -333,6 +333,7 @@ struct FixtureTests {
         #expect(signups.filter { $0.actions.admit != true }.allSatisfy { $0.admitLabel == nil })
         let student = try detail("clients.get.coach.json", ClientDetail.self)
         #expect(!student.playerName.isEmpty && student.threadTarget?.playerId == student.playerId && student.notPaid?.text.hasSuffix(" not paid") != false)
+        #expect(student.lastSessionAt == Date(timeIntervalSince1970: 1_796_083_200))
         let roster = try detail("sessions.roster.coach.json", [RosterEntry].self)
         #expect(roster.contains { $0.markPaidConfirm?.hasSuffix("How did they pay?") == true && $0.paymentText?.hasSuffix(" not paid") == true })
         #expect(Labels.shared.offeringRepeat("biweekly") == "Every 2 weeks" && Labels.shared.offeringCopy("onlyForStudent", ["name": "Sarah Patel"]) == "Only Sarah Patel can see this lesson")
