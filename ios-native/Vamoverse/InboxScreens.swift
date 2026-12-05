@@ -775,7 +775,7 @@ struct ConversationScreen: View {
         }
         .navigationDestination(isPresented: $showDetails) {
             if let conversation, GroupChat.isGroup(conversation.thread), ChatRead.visible(loaded: loadedContext, current: currentContext()) {
-                GroupDetailsScreen(threadId: threadId, context: { currentContext() }) { page in
+                GroupDetailsScreen(threadId: threadId, subtitle: GroupChat.header(conversation.thread)?.subtitle, context: { currentContext() }) { page in
                     pins = page
                     pinsFor = currentContext()
                 }

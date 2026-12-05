@@ -8,6 +8,11 @@ public enum GroupDetailsLook {
         public static func of(light: Bool, accessibilitySize: Bool) -> FactLayout { light && !accessibilitySize ? .sideBySide : .stacked }
     }
 
+    public static func subtitle(_ passed: String?) -> String? {
+        guard let text = passed?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+        return text
+    }
+
     public static let factGap = 16.0
     public static let announceFill = 0x111827
     public static let announceInk = 0xFFFFFF

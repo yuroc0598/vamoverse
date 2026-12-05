@@ -3,6 +3,7 @@ import VamoKit
 
 struct GroupDetailsScreen: View {
     let threadId: String
+    let subtitle: String?
     let context: @MainActor () -> GroupContext
     let changed: @MainActor (GroupRecordPage<PinRecord>) -> Void
     @Environment(SessionStore.self) private var session
@@ -27,6 +28,11 @@ struct GroupDetailsScreen: View {
         }
         .navigationTitle(details?.title ?? GroupDetailsCopy.details)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if let subtitle = GroupDetailsLook.subtitle(subtitle) {
+                ToolbarItem(placement: .principal) { GroupDetailsTitleView(title: details?.title ?? GroupDetailsCopy.details, subtitle: subtitle) }
+            }
+        }
         .task(id: context()) { await load() }
     }
 
@@ -446,5 +452,20 @@ struct PinBarView: View {
                 }
             }
         }
+    }
+}
+
+private struct GroupDetailsTitleView: View {
+    let title: String
+    let subtitle: String
+
+    var body: some View {
+        VStack(spacing: 1) {
+            Text(title).font(.headline).lineLimit(1).truncationMode(.tail)
+            Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head).accessibilityIdentifier("details.subtitle")
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 }
