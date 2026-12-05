@@ -206,3 +206,43 @@ struct ChatRowsTests {
         }
     }
 }
+
+struct GroupOwnFaceTests {
+    private let current = GroupContext(userId: "usr_a", threadId: "cnv_1", signInGeneration: 1)
+
+    private func own(kind: String? = "text", shownAs: ChatShownAs? = .real, photo: String? = "https://cdn.example/me.jpg", name: String = "Alex Rivera", mine: Bool = true) -> ChatMessage {
+        ChatMessage(id: "m", senderName: name, body: "Hi", createdAt: Date(timeIntervalSince1970: 1), mine: mine, kind: kind, senderPhotoUrl: photo, senderShownAs: shownAs)
+    }
+
+    @Test func aGroupShowsTheRealAuthorizedPhotoOnOwnTextAndTheGeneratedFaceOtherwise() {
+        #expect(ChatProfileTap.groupOwnFace(own(), threadKind: "offering", loaded: current, current: current) == .photo(name: "Alex Rivera", url: "https://cdn.example/me.jpg"))
+        #expect(ChatProfileTap.groupOwnFace(own(photo: nil), threadKind: "event", loaded: current, current: current) == .generated(name: "Alex Rivera"))
+        #expect(ChatProfileTap.groupOwnFace(own(photo: "  "), threadKind: "group", loaded: current, current: current) == .generated(name: "Alex Rivera"))
+        #expect(ChatProfileTap.groupOwnFace(own(shownAs: .alias), threadKind: "group", loaded: current, current: current) == .generated(name: "Alex Rivera"))
+        #expect(ChatProfileTap.groupOwnFace(own(shownAs: nil), threadKind: "group", loaded: current, current: current) == .generated(name: "Alex Rivera"))
+        #expect(ChatProfileTap.groupOwnFace(own(name: " "), threadKind: "group", loaded: current, current: current) == .photo(name: "Me", url: "https://cdn.example/me.jpg"))
+    }
+
+    @Test func itNeverDrawsForPeersSystemRowsDirectChatsOrAStaleOrMissingContext() {
+        #expect(ChatProfileTap.groupOwnFace(own(mine: false), threadKind: "group", loaded: current, current: current) == .none)
+        #expect(ChatProfileTap.groupOwnFace(own(kind: "system"), threadKind: "group", loaded: current, current: current) == .none)
+        #expect(ChatProfileTap.groupOwnFace(own(kind: "update"), threadKind: "group", loaded: current, current: current) == .none)
+        #expect(ChatProfileTap.groupOwnFace(own(), threadKind: "direct", loaded: current, current: current) == .none)
+        #expect(ChatProfileTap.groupOwnFace(own(), threadKind: "pair", loaded: current, current: current) == .none)
+        #expect(ChatProfileTap.groupOwnFace(own(), threadKind: "group", loaded: nil, current: current) == .none)
+        #expect(ChatProfileTap.groupOwnFace(own(), threadKind: "group", loaded: current, current: GroupContext(userId: "usr_b", threadId: "cnv_1", signInGeneration: 1)) == .none)
+        #expect(ChatProfileTap.groupOwnFace(own(), threadKind: "group", loaded: current, current: GroupContext(userId: "usr_a", threadId: "cnv_2", signInGeneration: 1)) == .none)
+        #expect(ChatProfileTap.groupOwnFace(own(), threadKind: "group", loaded: GroupContext(userId: nil, threadId: "cnv_1", signInGeneration: 1), current: current) == .none)
+    }
+
+    @Test func theOneToOneOwnFaceStaysOneToOneOnly() {
+        #expect(ChatProfileTap.ownFace(own(), threadKind: "group") == .none)
+        #expect(ChatProfileTap.ownFace(own(), threadKind: "direct") != .none)
+    }
+
+    @Test func theNextPinHasAnAccessibleLabelAndTheCounterAsItsValue() {
+        #expect(GroupDetailsCopy.nextPinLabel == "Next pin")
+        #expect(GroupDetailsCopy.pinPosition(index: 0, count: 2) == "1 of 2" && GroupDetailsCopy.pinPosition(index: 1, count: 2) == "2 of 2")
+        #expect(GroupDetailsCopy.nextPin(index: 0, count: 2) == "1 of 2 ›")
+    }
+}

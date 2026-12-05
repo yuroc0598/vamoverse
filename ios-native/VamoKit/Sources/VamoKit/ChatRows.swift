@@ -170,6 +170,18 @@ extension ChatProfileTap {
     }
 }
 
+extension ChatProfileTap {
+    public static func groupOwnFace(_ message: ChatMessage, threadKind: String, loaded: GroupContext?, current: GroupContext) -> Face {
+        guard ChatList.isGroup(threadKind), message.mine, message.kind == "text", let loaded, loaded.accepts(current) else { return .none }
+        let name = message.senderName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let shown = name.isEmpty ? ChatRowCopy.me : name
+        guard message.senderShownAs == .real, let url = message.senderPhotoUrl, !url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return .generated(name: shown)
+        }
+        return .photo(name: shown, url: url)
+    }
+}
+
 extension ChatPeerHeader {
     public static func settingsFace(_ thread: Conversation.Thread) -> Face {
         guard ChatList.oneToOneKinds.contains(thread.kind), let peer = thread.peer else { return .none }

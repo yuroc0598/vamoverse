@@ -1,6 +1,5 @@
 "use client"
 import { useState } from 'react'
-import { Pin } from 'lucide-react'
 import { Avatar } from '@/components/avatar'
 import { MentionText } from '@/components/chat/mention-text'
 import { Sheet } from '@/components/sheet'
@@ -21,7 +20,6 @@ export function PinBar({ timeZone }: { timeZone: string }) {
     <div className="mb-3 flex items-center gap-1 border-y border-[#eee] bg-[#fff8f1] px-3" data-pinbar>
       <button type="button" onClick={() => setOpen(true)} data-log="chat.pin.open"
         className="flex min-h-11 min-w-0 flex-1 items-center gap-[5px] text-left text-sm">
-        <Pin className="h-4 w-4 shrink-0 text-clay-500" aria-hidden />
         <Avatar name={pin.author.label} photoUrl={pin.author.photoUrl} size={22} />
         <span className="min-w-0 flex-1 truncate"><MentionText text={pin.text} spans={pin.mentionSpans} /></span>
       </button>
