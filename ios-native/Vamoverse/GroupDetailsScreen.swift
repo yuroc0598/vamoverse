@@ -235,19 +235,19 @@ struct FaceAvatar: View {
 }
 
 struct PinnedMessageScreen: View {
-    let record: PinRecord
+    let record: PinRecord?
     let accepts: @MainActor () -> Bool
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         Group {
-            if accepts() { content } else { Color.clear.onAppear { dismiss() } }
+            if let record, accepts() { content(record) } else { Color.clear.onAppear { dismiss() } }
         }
         .navigationTitle(GroupDetailsCopy.pinnedMessage)
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    private var content: some View {
+    private func content(_ record: PinRecord) -> some View {
         List {
             Section {
                 VStack(alignment: .leading, spacing: 6) {
@@ -351,7 +351,7 @@ struct PinBarView: View {
     let stillShown: @MainActor () -> Bool
     @Environment(\.colorScheme) private var scheme
     @State private var presented = false
-    @State private var openedRecord: PinRecord?
+    @State private var openedPinId: String?
     @State private var openedContext: GroupContext?
 
     var body: some View {
@@ -361,7 +361,7 @@ struct PinBarView: View {
             let pin = pins.items[shown]
             HStack(spacing: 8) {
                 Button {
-                    openedRecord = pin
+                    openedPinId = pin.id
                     openedContext = pinsContext
                     presented = true
                 } label: {
@@ -387,8 +387,8 @@ struct PinBarView: View {
             .background(.bar)
             .accessibilityIdentifier("pinbar")
             .navigationDestination(isPresented: $presented) {
-                if let record = openedRecord, let context = openedContext {
-                    PinnedMessageScreen(record: record, accepts: { context.accepts(current()) && stillShown() })
+                if let id = openedPinId, let context = openedContext {
+                    PinnedMessageScreen(record: GroupRecords.pin(withId: id, in: pins), accepts: { context.accepts(current()) && stillShown() })
                 }
             }
         }

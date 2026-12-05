@@ -86,13 +86,19 @@ describe('the pinned record freezes its opening context and also needs the live 
   it('captures the record and its context when opened, requires that context and the strip state to accept the current one, and dismisses otherwise', () => {
     expect(inbox).toContain('PinBarView(pins: pins, index: $pinIndex, pinsContext: pinsFor, current: { currentContext() }, stillShown: { pinsFor?.accepts(currentContext()) == true })')
     const bar = details.slice(details.indexOf('struct PinBarView'))
-    expect(bar).toContain('openedRecord = pin\n                    openedContext = pinsContext\n                    presented = true')
+    expect(bar).toContain('openedPinId = pin.id\n                    openedContext = pinsContext\n                    presented = true')
     expect(bar).toContain('.navigationDestination(isPresented: $presented) {')
-    expect(bar).toContain('PinnedMessageScreen(record: record, accepts: { context.accepts(current()) && stillShown() })')
+    expect(bar).toContain('PinnedMessageScreen(record: GroupRecords.pin(withId: id, in: pins), accepts: { context.accepts(current()) && stillShown() })')
     expect(bar).not.toContain('NavigationLink')
     const full = details.slice(details.indexOf('struct PinnedMessageScreen'), details.indexOf('struct AnchoredMessagesScreen'))
-    expect(full).toContain('if accepts() { content } else { Color.clear.onAppear { dismiss() } }')
+    expect(full).toContain('let record: PinRecord?')
+    expect(full).toContain('if let record, accepts() { content(record) } else { Color.clear.onAppear { dismiss() } }')
     expect(full).toContain('Button(GroupDetailsCopy.backToChat) { dismiss() }')
+  })
+
+  it('looks the opened pin up by id in the latest accepted page, so a removed pin dismisses and a re-projected author renders as now authorized', () => {
+    expect(records).toContain('public static func pin(withId id: String, in page: GroupRecordPage<PinRecord>) -> PinRecord? { page.items.first { $0.id == id } }')
+    expect(details).not.toContain('openedRecord')
   })
 
   it('drops the pins and the gate when a same-viewer groupDetails read is denied or the thread is not found, but keeps them on a transient failure', () => {

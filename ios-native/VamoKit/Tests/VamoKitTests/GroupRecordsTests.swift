@@ -52,6 +52,26 @@ struct GroupRecordsTests {
         #expect(GroupMembers.footer(onlyHosts) == "Showing the first 2 members.")
     }
 
+    @Test func theOpenedPinIsLookedUpByIdInTheLatestPageSoARemovalOrAReProjectionIsSeen() throws {
+        func page(_ items: [[String: Any]]) throws -> GroupRecordPage<PinRecord> {
+            try Self.decode(GroupRecordPage<PinRecord>.self, ["items": items, "next": NSNull()])
+        }
+        func record(_ id: String, label: String = "Alex Rivera", shownAs: String = "real", photo: Any = NSNull()) -> [String: Any] {
+            var object = Self.pin(id)
+            object["author"] = ["label": label, "photoUrl": photo, "coach": true, "shownAs": shownAs]
+            return object
+        }
+        let before = try page([record("gpn_2"), record("gpn_1")])
+        #expect(GroupRecords.pin(withId: "gpn_1", in: before)?.author.label == "Alex Rivera")
+        let removed = try page([record("gpn_2")])
+        #expect(GroupRecords.pin(withId: "gpn_1", in: removed) == nil)
+        #expect(GroupRecords.pin(withId: "gpn_2", in: removed) != nil)
+        let reprojected = try page([record("gpn_2"), record("gpn_1", label: "Quick Fox", shownAs: "alias")])
+        #expect(GroupRecords.pin(withId: "gpn_1", in: reprojected)?.author.label == "Quick Fox")
+        #expect(GroupRecords.pin(withId: "gpn_1", in: reprojected)?.author.face == .generated(name: "Quick Fox"))
+        #expect(GroupRecords.pin(withId: "gpn_1", in: before) != GroupRecords.pin(withId: "gpn_1", in: reprojected))
+    }
+
     @Test func aRecordAuthorShowsAPhotoOnlyWhenItIsTheRealAuthorizedOneAndOtherwiseTheGeneratedFace() throws {
         func author(_ shownAs: String, _ photo: Any, label: String = " Alex Rivera ") throws -> GroupRecordAuthor {
             try Self.decode(GroupRecordAuthor.self, ["label": label, "photoUrl": photo, "coach": false, "shownAs": shownAs])

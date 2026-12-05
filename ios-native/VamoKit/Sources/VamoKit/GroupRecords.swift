@@ -267,6 +267,8 @@ public enum GroupMembers {
 public enum GroupRecords {
     public static func canAnnounce(_ details: GroupDetails) -> Bool { details.can.announce }
 
+    public static func pin(withId id: String, in page: GroupRecordPage<PinRecord>) -> PinRecord? { page.items.first { $0.id == id } }
+
     public static func canPin(_ details: GroupDetails) -> Bool { details.can.pin }
 
     public static func jumpTarget(_ jump: GroupJump?) -> String? {
