@@ -671,6 +671,8 @@ struct ConversationScreen: View {
     @State private var pinIndex = 0
     @State private var loadedContext: GroupContext?
     @State private var readSucceeded = true
+    @State private var acceptedReads = 0
+    @State private var acceptedContext: GroupContext?
     @State private var aliasCard: AliasCard?
     @State private var returnFocus: String?
     @AccessibilityFocusState private var focusedAvatar: String?
@@ -781,7 +783,7 @@ struct ConversationScreen: View {
                 if DirectChat.isOneToOne(conversation.thread) {
                     DirectSettingsScreen(threadId: threadId, thread: conversation.thread, mute: $muteState) { initiating in await refresh(initiatedBy: initiating) }
                 } else {
-                    GroupSettingsScreen(threadId: threadId, thread: conversation.thread, membership: nil, mute: $muteState, notify: $notifyState, context: { currentContext() }) { initiating in await refresh(initiatedBy: initiating) }
+                    GroupSettingsScreen(threadId: threadId, thread: conversation.thread, membership: nil, mute: $muteState, notify: $notifyState, context: { currentContext() }, recover: { await refreshAccepted(initiatedBy: $0) }) { initiating in await refresh(initiatedBy: initiating) }
                 }
             }
         }
@@ -994,6 +996,12 @@ struct ConversationScreen: View {
         GroupContext.live(userId: session.account?.userId, threadId: threadId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration)
     }
 
+    private func refreshAccepted(initiatedBy initiating: GroupContext) async -> Bool {
+        let before = acceptedReads
+        await refresh(initiatedBy: initiating)
+        return acceptedReads > before && acceptedContext?.accepts(initiating) == true && initiating.accepts(currentContext())
+    }
+
     private func refresh(initiatedBy initiating: GroupContext? = nil) async {
         let started = initiating ?? currentContext()
         guard GroupReadGate.mayLaunch(initiating: started, current: currentContext(), cancelled: Task.isCancelled) else { return }
@@ -1010,6 +1018,8 @@ struct ConversationScreen: View {
             if fresh != conversation { conversation = fresh }
             loadedContext = start.context
             readSucceeded = true
+            acceptedReads += 1
+            acceptedContext = start.context
             muteState.read(fresh.thread.muted, token: muteToken)
             notifyState.read(fresh.thread.notify, token: notifyToken)
             if failed != nil { failed = nil }
@@ -1036,6 +1046,7 @@ private struct GroupSettingsScreen: View {
     @Binding var mute: MuteState
     @Binding var notify: NotifyState
     let context: @MainActor () -> GroupContext
+    let recover: @MainActor (GroupContext) async -> Bool
     let reconcile: @MainActor (GroupContext) async -> Void
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
@@ -1087,6 +1098,7 @@ private struct GroupSettingsScreen: View {
                         .accessibilityIdentifier("group.settings.mute")
                 }
             }
+            if thread.coach == true, denied { recoveryRows }
             if thread.coach == false { memberRows }
             if GroupChat.canSetMode(thread), !denied { modeSection }
         }
@@ -1137,6 +1149,19 @@ private struct GroupSettingsScreen: View {
         }
     }
 
+    @ViewBuilder private var recoveryRows: some View {
+        if membershipFailed {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(GroupChatCopy.membershipFailed).foregroundStyle(.secondary)
+                Button(GroupChatCopy.tryAgain) { membershipFailed = false; Task { await loadMembership() } }
+            }
+            .frame(minHeight: 44)
+            .accessibilityIdentifier("group.settings.recoveryFailed")
+        } else {
+            ProgressView().frame(maxWidth: .infinity, minHeight: 44).accessibilityIdentifier("group.settings.recovering")
+        }
+    }
+
     private var modeSection: some View {
         Section {
             ForEach([("chat", GroupChatCopy.everyone), ("announcement", GroupChatCopy.onlyMe)], id: \.0) { value, title in
@@ -1183,13 +1208,14 @@ private struct GroupSettingsScreen: View {
         do throws(APIError) {
             let fresh = try await session.api.run(.messagesMembers, ThreadIdInput(threadId: threadId))
             guard !Task.isCancelled, started.accepts(context()), startedEpoch == epoch else { return }
-            let recovering = deniedFor != nil
+            let recovering = deniedFor?.accepts(started) == true
             fetched = fresh
             membershipFor = started
             membershipFailed = false
             if recovering {
-                await reconcile(started)
+                let accepted = await recover(started)
                 guard !Task.isCancelled, started.accepts(context()), startedEpoch == epoch else { return }
+                guard accepted else { membershipFailed = true; return }
             }
             deniedFor = nil
         } catch {
@@ -1258,6 +1284,7 @@ private struct GroupSettingsScreen: View {
     }
 
     private func tap(_ wanted: Bool) {
+        guard !working else { return }
         _ = machine.tap(wanted, context: GroupContext.live(userId: session.account?.userId, threadId: threadId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration))
     }
 
