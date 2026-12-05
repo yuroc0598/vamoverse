@@ -184,6 +184,22 @@ struct AnnounceScreen: View {
     }
 }
 
+struct RecordAvatar: View {
+    let author: GroupRecordAuthor
+    let size: CGFloat
+
+    var body: some View {
+        Group {
+            switch author.face {
+            case .none: Color.clear.frame(width: size, height: size)
+            case .generated(let name): Avatar(name: name, photoUrl: nil, size: size)
+            case .photo(let name, let url): Avatar(name: name, photoUrl: url, size: size)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
 struct PinnedMessageScreen: View {
     let record: PinRecord
     @Environment(\.dismiss) private var dismiss
@@ -192,7 +208,10 @@ struct PinnedMessageScreen: View {
         List {
             Section {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(record.author.label).font(.subheadline.weight(.semibold))
+                    HStack(spacing: 8) {
+                        RecordAvatar(author: record.author, size: 32)
+                        Text(record.author.label).font(.subheadline.weight(.semibold))
+                    }
                     Text(record.displayText).fixedSize(horizontal: false, vertical: true)
                     Text(VamoFormat.dateTime(record.sentAt, timeZone: defaultTimeZone)).font(.caption).foregroundStyle(.secondary)
                 }
@@ -288,6 +307,7 @@ struct PinBarView: View {
                 NavigationLink { PinnedMessageScreen(record: pin) } label: {
                     HStack(spacing: 8) {
                         Text(GroupDetailsCopy.pinIcon).accessibilityHidden(true)
+                        RecordAvatar(author: pin.author, size: 28)
                         Text(pin.displayText).font(.subheadline).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .frame(minHeight: 44)

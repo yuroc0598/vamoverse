@@ -5,6 +5,12 @@ public struct GroupRecordAuthor: Decodable, Sendable, Equatable {
     public let photoUrl: String?
     public let coach: Bool
     public let shownAs: String
+
+    public var face: ChatProfileTap.Face {
+        let name = label.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard shownAs == "real", let url = photoUrl, !url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .generated(name: name) }
+        return .photo(name: name, url: url)
+    }
 }
 
 public struct GroupJump: Decodable, Sendable, Equatable {
