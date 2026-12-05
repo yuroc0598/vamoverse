@@ -682,7 +682,7 @@ struct ConversationScreen: View {
         return Group {
             if let conversation, visible {
                 VStack(spacing: 0) {
-                    if DirectChat.isOneToOne(conversation.thread) { ChatHeaderDivider() }
+                    if DirectChat.isOneToOne(conversation.thread) || GroupChat.isGroup(conversation.thread) { ChatHeaderDivider() }
                     if GroupChat.isGroup(conversation.thread), let pins, pinsFor?.accepts(currentContext()) == true {
                         PinBarView(pins: pins, index: $pinIndex, pinsContext: pinsFor, current: { currentContext() }, stillShown: { pinsFor?.accepts(currentContext()) == true })
                     }
@@ -865,9 +865,7 @@ struct ConversationScreen: View {
                     .padding(.horizontal, 12).padding(.vertical, 8)
                     .chatBubbleOrAnnouncementLook(mine: message.mine, announcement: message.isAnnouncement)
                     .contextMenu { pinMenu(message) }
-                if message.kind == "text" {
-                    Text(ChatMessageTime.text(message.createdAt, now: Date(), calendar: ChatMessageTime.calendar())).font(.caption2).foregroundStyle(ChatMutedStyle())
-                }
+                Text(ChatMessageTime.text(message.createdAt, now: Date(), calendar: ChatMessageTime.calendar())).font(.caption2).foregroundStyle(ChatMutedStyle())
             }
             if message.mine { groupOwnFace(message, threadKind: threadKind) }
         }

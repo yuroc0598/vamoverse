@@ -405,7 +405,6 @@ struct PinBarView: View {
             }
             .padding(.horizontal, GroupLookSpec.pinBarHorizontalPadding)
             .background(scheme == .light ? AnyShapeStyle(Color(hex: GroupLookSpec.pinBarFill)) : AnyShapeStyle(Material.bar))
-            .overlay(alignment: .top) { if scheme == .light { Rectangle().fill(Color(hex: GroupLookSpec.pinBarBorder)).frame(height: 1) } }
             .overlay(alignment: .bottom) { if scheme == .light { Rectangle().fill(Color(hex: GroupLookSpec.pinBarBorder)).frame(height: 1) } }
             .accessibilityIdentifier("pinbar")
             .navigationDestination(isPresented: $presented) {

@@ -49,7 +49,7 @@ describe('iOS group thread strip and announcement bubble use the same tokens, in
     }
     const strip = details.slice(details.indexOf('struct PinBarView'))
     expect(strip).toContain('.background(scheme == .light ? AnyShapeStyle(Color(hex: GroupLookSpec.pinBarFill)) : AnyShapeStyle(Material.bar))')
-    expect(strip).toContain('.overlay(alignment: .top) { if scheme == .light { Rectangle().fill(Color(hex: GroupLookSpec.pinBarBorder)).frame(height: 1) } }')
+    expect(strip).not.toContain('.overlay(alignment: .top)')
     expect(strip).toContain('.overlay(alignment: .bottom) { if scheme == .light { Rectangle().fill(Color(hex: GroupLookSpec.pinBarBorder)).frame(height: 1) } }')
     expect(strip).toContain('.padding(.horizontal, GroupLookSpec.pinBarHorizontalPadding)')
     expect(strip).toContain('RecordAvatar(author: pin.author, size: GroupLookSpec.pinAvatarSize)')

@@ -54,9 +54,13 @@ describe('Web Group rows show the own portrait, Me, and the real time, with anno
     expect(groupRow).toContain('{...(pinnable(pins.canPin, m.kind, group) ? pinHandlers(m.id)')
   })
 
-  it('shows no fabricated time or face on system rows, and leaves the 1:1 row exactly as it was', () => {
+  it('shows the real stored time on system rows too, with no face, name, Me or new action, and leaves the 1:1 row exactly as it was', () => {
     const system = conversation.slice(conversation.indexOf("m.kind === 'system' ? ("), conversation.indexOf(') : !group ? ('))
-    expect(system).toContain('{!group && <time dateTime={m.createdAt}')
+    expect(system).toContain('<time dateTime={m.createdAt} className="block text-[11px] text-muted-foreground" data-log="chat.time">{messageTime(m.createdAt, zone)}</time>')
+    expect(system).not.toContain('!group &&')
+    expect(system).not.toMatch(/Avatar|C\.me|senderName|isAnnouncement/)
+    expect(system).toContain('{m.updateAction && <>')
+    expect(conversation).toContain("const entries = group ? messages.map((item): Entry<Item> => ({ type: 'row', item })) : groupUpdates(")
     expect(directRow).toContain('<AvatarTap action={resolveTap({ shownAs: m.senderShownAs, profile: m.senderProfile, mine: m.mine, row: m.kind, name: m.senderName, from: `/messages/${threadId}` })} name={m.senderName} photoUrl={tapPhoto(m.senderShownAs, m.senderPhotoUrl)} size={28} />')
     expect(directRow).toContain("m.mine && 'flex-row-reverse'")
   })
@@ -79,7 +83,8 @@ describe('iOS Group thread wires only the Group gaps', () => {
   it('shows Me, the real time and a trailing inert own portrait for own group text, announcements included, through a Group-only guarded face', () => {
     const bubble = inbox.slice(inbox.indexOf('private func bubble(_ message: ChatMessage, threadKind: String)'), inbox.indexOf('private func directRows'))
     expect(bubble).toContain('if message.mine { groupOwnFace(message, threadKind: threadKind) }')
-    expect(bubble).toContain('if message.kind == "text" {\n                    Text(ChatMessageTime.text(message.createdAt, now: Date(), calendar: ChatMessageTime.calendar())).font(.caption2).foregroundStyle(ChatMutedStyle())')
+    expect(bubble).toContain('.contextMenu { pinMenu(message) }\n                Text(ChatMessageTime.text(message.createdAt, now: Date(), calendar: ChatMessageTime.calendar())).font(.caption2).foregroundStyle(ChatMutedStyle())\n            }\n            if message.mine { groupOwnFace(message, threadKind: threadKind) }')
+    expect(bubble).not.toContain('if message.kind == "text" {\n                    Text(ChatMessageTime')
     expect(bubble).toContain('if message.mine && message.kind == "text" {\n            VStack(alignment: .leading, spacing: 2) {\n                Text(ChatRowCopy.me).font(.caption.weight(.semibold)).opacity(0.85)\n                bubbleContent(message)')
     expect(bubble).toContain('} else {\n            bubbleContent(message)\n        }')
     expect(bubble).toContain('ChatProfileTap.groupOwnFace(message, threadKind: threadKind, loaded: loadedContext, current: currentContext())')
@@ -100,5 +105,17 @@ describe('iOS Group thread wires only the Group gaps', () => {
     expect(details).toContain('Text(GroupDetailsCopy.announcementLabel)')
     expect(records).toContain('public static let nextPinLabel = "Next pin"')
     expect(records).toContain('public static func pinPosition(index: Int, count: Int) -> String { "\\(index + 1) of \\(count)" }')
+  })
+})
+
+describe('native Group thread gets the one header divider and does not double the strip border', () => {
+  it('applies the existing divider for 1:1 and Group above the strip or the messages, once, and the strip keeps only its bottom hairline', () => {
+    expect(inbox.match(/ChatHeaderDivider\(\)/g)).toHaveLength(1)
+    expect(inbox).toContain('VStack(spacing: 0) {\n                    if DirectChat.isOneToOne(conversation.thread) || GroupChat.isGroup(conversation.thread) { ChatHeaderDivider() }\n                    if GroupChat.isGroup(conversation.thread), let pins, pinsFor?.accepts(currentContext()) == true {\n                        PinBarView(')
+    const strip = details.slice(details.indexOf('struct PinBarView'))
+    expect(strip).not.toContain('.overlay(alignment: .top)')
+    expect(strip).toContain('.overlay(alignment: .bottom) { if scheme == .light { Rectangle().fill(Color(hex: GroupLookSpec.pinBarBorder)).frame(height: 1) } }')
+    expect(read('ios-native/Vamoverse/ChatLook.swift')).toContain('.fill(scheme == .light ? CalendarPalette.line : Color(.separator))')
+    for (const other of ['GroupDetailsScreen.swift', 'ChatSearchScreen.swift', 'ChatThumb.swift', 'MainTabs.swift']) expect(read(`ios-native/Vamoverse/${other}`)).not.toContain('ChatHeaderDivider')
   })
 })

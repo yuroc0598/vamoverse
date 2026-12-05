@@ -30,10 +30,10 @@ struct DirectPolishTests {
         #expect(look.components(separatedBy: "struct ChatHeaderDivider").count - 1 == 1)
     }
 
-    @Test(.enabled(if: !DirectPolishTests.source("InboxScreens.swift").isEmpty)) func theDividerSitsFirstUnderTheNavBarForOneToOneOnlyAndTheGroupBranchIsUntouched() {
+    @Test(.enabled(if: !DirectPolishTests.source("InboxScreens.swift").isEmpty)) func theDividerSitsFirstUnderTheNavBarForOneToOneAndGroupsAndTheRestOfTheGroupBranchIsUntouched() {
         let inbox = Self.source("InboxScreens.swift")
         #expect(inbox.components(separatedBy: "ChatHeaderDivider()").count - 1 == 1)
-        let top = "                VStack(spacing: 0) {\n                    if DirectChat.isOneToOne(conversation.thread) { ChatHeaderDivider() }\n                    if GroupChat.isGroup(conversation.thread), let pins, pinsFor?.accepts(currentContext()) == true {\n                        PinBarView("
+        let top = "                VStack(spacing: 0) {\n                    if DirectChat.isOneToOne(conversation.thread) || GroupChat.isGroup(conversation.thread) { ChatHeaderDivider() }\n                    if GroupChat.isGroup(conversation.thread), let pins, pinsFor?.accepts(currentContext()) == true {\n                        PinBarView("
         #expect(inbox.contains(top))
         for other in ["GroupDetailsScreen.swift", "ChatSearchScreen.swift", "ChatThumb.swift", "MainTabs.swift"] { #expect(!Self.source(other).contains("ChatHeaderDivider"), "\(other)") }
         #expect(inbox.components(separatedBy: "GroupContext.live(").count - 1 == 6)
