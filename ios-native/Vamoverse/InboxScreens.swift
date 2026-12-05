@@ -671,8 +671,6 @@ struct ConversationScreen: View {
     @State private var pinIndex = 0
     @State private var loadedContext: GroupContext?
     @State private var readSucceeded = true
-    @State private var acceptedReads = 0
-    @State private var acceptedContext: GroupContext?
     @State private var aliasCard: AliasCard?
     @State private var returnFocus: String?
     @AccessibilityFocusState private var focusedAvatar: String?
@@ -997,14 +995,17 @@ struct ConversationScreen: View {
     }
 
     private func refreshAccepted(initiatedBy initiating: GroupContext) async -> Bool {
-        let before = acceptedReads
-        await refresh(initiatedBy: initiating)
-        return acceptedReads > before && acceptedContext?.accepts(initiating) == true && initiating.accepts(currentContext())
+        let accepted = await refreshResult(initiatedBy: initiating)
+        return accepted && initiating.accepts(currentContext())
     }
 
     private func refresh(initiatedBy initiating: GroupContext? = nil) async {
+        _ = await refreshResult(initiatedBy: initiating)
+    }
+
+    private func refreshResult(initiatedBy initiating: GroupContext? = nil) async -> Bool {
         let started = initiating ?? currentContext()
-        guard GroupReadGate.mayLaunch(initiating: started, current: currentContext(), cancelled: Task.isCancelled) else { return }
+        guard GroupReadGate.mayLaunch(initiating: started, current: currentContext(), cancelled: Task.isCancelled) else { return false }
         let muteToken = muteState.begin()
         let notifyToken = notifyState.begin()
         let start = GroupReadStart(context: started, sequence: readGate.begin(), muteToken: muteToken)
@@ -1013,28 +1014,28 @@ struct ConversationScreen: View {
             let fresh = try await session.api.run(.messagesRead, ThreadIdInput(threadId: threadId))
             guard GroupReadGate.mayApplyData(start, current: currentContext(), cancelled: Task.isCancelled, gate: readGate) else {
                 if ChatRead.clearsStale(start, current: currentContext(), cancelled: Task.isCancelled, gate: readGate) { clearConversation() }
-                return
+                return false
             }
             if fresh != conversation { conversation = fresh }
             loadedContext = start.context
             readSucceeded = true
-            acceptedReads += 1
-            acceptedContext = start.context
             muteState.read(fresh.thread.muted, token: muteToken)
             notifyState.read(fresh.thread.notify, token: notifyToken)
             if failed != nil { failed = nil }
+            return true
         } catch {
-            if ChatRead.clearsStale(start, current: currentContext(), cancelled: Task.isCancelled, gate: readGate) { clearConversation(); return }
+            if ChatRead.clearsStale(start, current: currentContext(), cancelled: Task.isCancelled, gate: readGate) { clearConversation(); return false }
             if ChatRead.clearsOnDenial(error, start, current: currentContext(), cancelled: Task.isCancelled, gate: readGate) {
                 session.handle(error)
                 clearConversation()
                 failed = error
-                return
+                return false
             }
-            guard GroupReadGate.mayReportError(start, current: currentContext(), cancelled: Task.isCancelled, gate: readGate, mute: muteState) else { return }
+            guard GroupReadGate.mayReportError(start, current: currentContext(), cancelled: Task.isCancelled, gate: readGate, mute: muteState) else { return false }
             session.handle(error)
             readSucceeded = false
             if conversation == nil { failed = error }
+            return false
         }
     }
 }
