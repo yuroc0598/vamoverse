@@ -790,7 +790,7 @@ struct ConversationScreen: View {
                 if DirectChat.isOneToOne(conversation.thread) {
                     DirectSettingsScreen(threadId: threadId, thread: conversation.thread, mute: $muteState) { initiating in await refresh(initiatedBy: initiating) }
                 } else {
-                    GroupSettingsScreen(threadId: threadId, thread: conversation.thread, membership: nil, mute: $muteState, notify: $notifyState, context: { currentContext() }, recover: { await refreshAccepted(initiatedBy: $0) }) { initiating in await refresh(initiatedBy: initiating) }
+                    GroupSettingsScreen(threadId: threadId, thread: conversation.thread, membership: nil, mute: $muteState, notify: $notifyState, accepted: settingsAccepted(), live: { settingsAccepted() }, context: { currentContext() }, recover: { await refreshAccepted(initiatedBy: $0) }) { initiating in await refresh(initiatedBy: initiating) }
                 }
             }
         }
@@ -1090,6 +1090,10 @@ struct ConversationScreen: View {
         focusedAvatar = id
     }
 
+    private func settingsAccepted() -> Bool {
+        PostingGate.accepted(readSucceeded: readSucceeded, loaded: loadedContext, current: currentContext())
+    }
+
     private func currentContext() -> GroupContext {
         GroupContext.live(userId: session.account?.userId, threadId: threadId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration)
     }
@@ -1146,6 +1150,8 @@ private struct GroupSettingsScreen: View {
     let membership: GroupMembership?
     @Binding var mute: MuteState
     @Binding var notify: NotifyState
+    let accepted: Bool
+    let live: @MainActor () -> Bool
     let context: @MainActor () -> GroupContext
     let recover: @MainActor (GroupContext) async -> Bool
     let reconcile: @MainActor (GroupContext) async -> Void
@@ -1162,6 +1168,8 @@ private struct GroupSettingsScreen: View {
     @State private var mode: String?
     @State private var modeFor: GroupContext?
     @State private var deniedFor: GroupContext?
+    @State private var authoritative: String?
+    @State private var capable = false
     @State private var epoch = 0
 
     private struct ShowIntent: Equatable {
@@ -1201,7 +1209,7 @@ private struct GroupSettingsScreen: View {
             }
             if thread.coach == true, denied { recoveryRows }
             if thread.coach == false { memberRows }
-            if GroupChat.canSetMode(thread), !denied { modeSection }
+            if PostingGate.capable(canSetMode: GroupChat.canSetMode(thread), accepted: accepted), !denied { postingRow }
         }
         .confirmationDialog(GroupChatCopy.showNameConfirmTitle, isPresented: Binding(get: { showIntent != nil }, set: { if !$0 { showIntent = nil } }), titleVisibility: .visible, presenting: showIntent) { intent in
             Button(GroupChatCopy.showNameConfirmButton) { Task { await setShowName(true, intended: intent.context, warning: intent.warning) } }
@@ -1213,7 +1221,8 @@ private struct GroupSettingsScreen: View {
         } message: { _ in Text(GroupChatCopy.leaveConfirmMessage) }
         .navigationTitle(GroupChatCopy.settings)
         .navigationBarTitleDisplayMode(.inline)
-        .onChange(of: thread.mode) { _, _ in mode = nil; modeFor = nil }
+        .onChange(of: thread.mode, initial: true) { _, new in authoritative = new; mode = nil; modeFor = nil }
+        .onChange(of: PostingGate.capable(canSetMode: GroupChat.canSetMode(thread), accepted: accepted), initial: true) { _, able in capable = able }
         .onChange(of: context()) { _, _ in clearIntents(); mode = nil; modeFor = nil }
         .onChange(of: loadedMembership) { _, _ in clearIntents() }
         .task(id: taskID) { await run(taskID) }
@@ -1263,25 +1272,21 @@ private struct GroupSettingsScreen: View {
         }
     }
 
-    private var modeSection: some View {
-        Section {
-            ForEach([("chat", GroupChatCopy.everyone), ("announcement", GroupChatCopy.onlyMe)], id: \.0) { value, title in
-                Button { let tapped = context(); Task { await setMode(value, intended: tapped) } } label: {
-                    HStack {
-                        Text(title).foregroundStyle(.primary)
-                        Spacer()
-                        if shownMode == value { Image(systemName: "checkmark") }
-                    }
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
-                }
-                .disabled(writesBusy)
-                .accessibilityIdentifier("group.settings.mode.\(value)")
-                .accessibilityAddTraits(shownMode == value ? .isSelected : [])
+    private var postingRow: some View {
+        let opened = context()
+        return NavigationLink {
+            PostingScreen(opened: opened, authoritative: $authoritative, capable: $capable, mode: $mode, modeFor: $modeFor, deniedFor: $deniedFor, working: $working, machine: $machine, live: live, context: context) { value, intended in
+                await setMode(value, intended: intended)
             }
-        } header: {
-            Text(GroupChatCopy.whoCanSend)
+        } label: {
+            HStack {
+                Text(GroupChatCopy.whoCanSend)
+                Spacer()
+                if let shown = shownMode { Text(GroupChatCopy.postingValue(shown)).foregroundStyle(.secondary) }
+            }
+            .frame(minHeight: 44)
         }
+        .accessibilityIdentifier("group.settings.posting")
     }
 
     private func clearIntents() {
@@ -1373,7 +1378,7 @@ private struct GroupSettingsScreen: View {
     }
 
     private func setMode(_ value: String, intended: GroupContext) async {
-        guard intended.userId != nil, intended.accepts(context()), !denied, !writesBusy, GroupChat.canDispatchMode(thread, value: value, shown: shownMode) else { return }
+        guard intended.userId != nil, intended.accepts(context()), live(), !denied, !writesBusy, GroupChat.canDispatchMode(thread, value: value, shown: shownMode) else { return }
         working = true
         defer { working = false }
         guard let result = await dispatch(intended, { () async throws(APIError) in try await session.api.run(.messagesSetMode, ThreadModeInput(threadId: threadId, mode: value)) }) else { return }
@@ -1408,6 +1413,64 @@ private struct GroupSettingsScreen: View {
             _ = machine.failed(id: id)
             session.handle(error)
             toasts.error(error)
+        }
+    }
+}
+
+private struct PostingScreen: View {
+    let opened: GroupContext
+    @Binding var authoritative: String?
+    @Binding var capable: Bool
+    @Binding var mode: String?
+    @Binding var modeFor: GroupContext?
+    @Binding var deniedFor: GroupContext?
+    @Binding var working: Bool
+    @Binding var machine: MuteMachine
+    let live: @MainActor () -> Bool
+    let context: @MainActor () -> GroupContext
+    let choose: @MainActor (String, GroupContext) async -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    private var denied: Bool { deniedFor?.accepts(context()) == true }
+    private var shown: String? { PostingGate.shown(authoritative: authoritative, override: mode, overrideContext: modeFor, current: context()) }
+    private var busy: Bool { working || machine.activeID != nil }
+    private var allowed: Bool { PostingGate.allowed(opened: opened, current: context(), capable: capable && live(), denied: denied) }
+
+    var body: some View {
+        List {
+            if allowed {
+                Section {
+                    ForEach([("chat", GroupChatCopy.everyone), ("announcement", GroupChatCopy.onlyMe)], id: \.0) { value, title in
+                        Button { tap(value) } label: {
+                            HStack {
+                                Text(title).foregroundStyle(.primary)
+                                Spacer()
+                                if shown == value { Image(systemName: "checkmark") }
+                            }
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                        }
+                        .disabled(busy)
+                        .accessibilityIdentifier("group.settings.mode.\(value)")
+                        .accessibilityAddTraits(shown == value ? .isSelected : [])
+                    }
+                }
+            }
+        }
+        .navigationTitle(GroupChatCopy.whoCanSend)
+        .navigationBarTitleDisplayMode(.inline)
+        .onChange(of: allowed) { _, stillAllowed in if !stillAllowed { dismiss() } }
+    }
+
+    private func mayDispatch(_ value: String) -> Bool {
+        PostingGate.mayDispatch(value: value, shown: shown, opened: opened, current: context(), capable: capable && live(), denied: denied, busy: busy)
+    }
+
+    private func tap(_ value: String) {
+        guard mayDispatch(value) else { return }
+        Task { @MainActor in
+            guard mayDispatch(value) else { return }
+            await choose(value, opened)
         }
     }
 }

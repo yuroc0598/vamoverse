@@ -6837,7 +6837,8 @@
               "chat",
               "announcement"
             ]
-          }
+          },
+          "chatBoundary": {}
         },
         "required": [
           "threadId",

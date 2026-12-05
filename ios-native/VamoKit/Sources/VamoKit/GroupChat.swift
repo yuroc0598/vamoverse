@@ -72,6 +72,8 @@ public enum GroupChatCopy {
     public static let whoCanSend = "Who can send messages"
     public static let everyone = "Everyone"
     public static let onlyMe = "Only me"
+
+    public static func postingValue(_ mode: String) -> String { mode == "announcement" ? onlyMe : everyone }
     public static let membershipFailed = "Couldn’t load these settings."
     public static let tryAgain = "Try again"
     public static let saved = "Saved."
@@ -184,6 +186,26 @@ public struct GroupContext: Sendable, Equatable {
 
     public func accepts(_ current: GroupContext, cancelled: Bool = false) -> Bool {
         !cancelled && userId != nil && userId == current.userId && threadId == current.threadId && signInGeneration == current.signInGeneration
+    }
+}
+
+public enum PostingGate {
+    public static func accepted(readSucceeded: Bool, loaded: GroupContext?, current: GroupContext) -> Bool {
+        readSucceeded && ChatRead.visible(loaded: loaded, current: current)
+    }
+
+    public static func capable(canSetMode: Bool, accepted: Bool) -> Bool { canSetMode && accepted }
+
+    public static func allowed(opened: GroupContext, current: GroupContext, capable: Bool, denied: Bool) -> Bool {
+        capable && !denied && opened.accepts(current)
+    }
+
+    public static func shown(authoritative: String?, override: String?, overrideContext: GroupContext?, current: GroupContext) -> String? {
+        overrideContext?.accepts(current) == true ? (override ?? authoritative) : authoritative
+    }
+
+    public static func mayDispatch(value: String, shown: String?, opened: GroupContext, current: GroupContext, capable: Bool, denied: Bool, busy: Bool) -> Bool {
+        allowed(opened: opened, current: current, capable: capable, denied: denied) && !busy && (value == "chat" || value == "announcement") && value != shown
     }
 }
 
