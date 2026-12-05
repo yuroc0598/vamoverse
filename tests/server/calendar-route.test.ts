@@ -26,6 +26,7 @@ vi.mock('next/server', async (load) => ({ ...(await load<typeof import('next/ser
 
 const { default: CalendarPage } = await import('@/app/(app)/calendar/page')
 const { CalendarGrid } = await import('@/components/calendar-grid/calendar-grid')
+const { DayScopeProvider } = await import('@/components/calendar-day/day-scope')
 const { CalendarContent } = await import('@/components/calendar-list/calendar-content')
 const { CalendarHeader, Segments } = await import('@/components/calendar-card')
 const { PlayerBookings } = await import('@/components/player-bookings')
@@ -49,7 +50,11 @@ function find(node: unknown, type: unknown, out: Node[] = []): Node[] {
 
 function order(tree: unknown, types: [string, unknown][]): string[] {
   const root = tree as Node
-  const kids = (Array.isArray(root.props.children) ? root.props.children : [root.props.children]).flat(Infinity) as unknown[]
+  const flat = (nodes: unknown): unknown[] => (Array.isArray(nodes) ? nodes : [nodes]).flat(Infinity).flatMap((n) => {
+    const type = (n as { type?: unknown } | null)?.type
+    return type === Symbol.for('react.fragment') || type === DayScopeProvider ? flat((n as Node).props.children) : [n]
+  })
+  const kids = flat(root.props.children)
   return kids.flatMap((k) => { const hit = types.find(([, t]) => (k as Node | null)?.type === t); return hit ? [hit[0]] : [] })
 }
 
