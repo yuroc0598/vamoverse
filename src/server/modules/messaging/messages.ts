@@ -1,4 +1,4 @@
-import { maybeOne, tx, type Db } from '../../db'
+import { inTransaction, maybeOne, tx, type Db } from '../../db'
 import { fail } from '../../errors'
 import { newId } from '../../ids'
 import { enqueue } from '../notifications/outbox'
@@ -127,7 +127,7 @@ export function qualifyingSql(kind: ThreadKind, childSourcesOnly = false): strin
   return null
 }
 
-export async function syncMembers(db: Db, conversationId: string, kind: ThreadKind): Promise<void> {
+export async function syncMemberRows(db: Db, conversationId: string, kind: ThreadKind): Promise<void> {
   const sql = qualifyingSql(kind)
   if (!sql) return
   const q = `SELECT pr.user_id AS u, '-infinity'::timestamptz AS since FROM conversations c JOIN providers pr ON pr.id = c.provider_id WHERE c.id = $1
@@ -136,10 +136,16 @@ export async function syncMembers(db: Db, conversationId: string, kind: ThreadKi
     `UPDATE conversation_members SET left_at = now(), left_by_sync = true WHERE conversation_id = $1 AND left_at IS NULL
        AND user_id NOT IN (SELECT u FROM (${q}) q WHERE u IS NOT NULL AND ${NOT_BLOCKED})`, [conversationId])
   await db.query(`INSERT INTO conversation_members (conversation_id, user_id) SELECT DISTINCT $1, u FROM (${q}) q WHERE u IS NOT NULL AND ${NOT_BLOCKED} ON CONFLICT DO NOTHING`, [conversationId])
-  await assignAliases(db, conversationId)
   await db.query(
     `UPDATE conversation_members m SET left_at = NULL, left_by_sync = false FROM (SELECT u, max(since) AS since FROM (${q}) q WHERE ${NOT_BLOCKED} GROUP BY u) q
      WHERE m.conversation_id = $1 AND m.user_id = q.u AND m.left_at IS NOT NULL AND (m.left_by_sync OR q.since > m.left_at)`, [conversationId])
+}
+
+export async function syncMembers(db: Db, conversationId: string, kind: ThreadKind): Promise<void> {
+  if (!qualifyingSql(kind)) return
+  if (inTransaction(db)) throw new Error('syncMembers assigns aliases on its own connection and takes only the pool; inside a transaction use syncMemberRows')
+  await syncMemberRows(db, conversationId, kind)
+  await assignAliases(conversationId)
 }
 
 const CONVO_SQL = `SELECT c.id, c.kind, c.provider_id AS "providerId", pr.user_id AS "providerUserId", pu.display_name AS "coachName", c.title,
@@ -160,10 +166,16 @@ async function nameOf(db: Db, userId: string): Promise<string> {
   return (await maybeOne<{ name: string }>(db, `SELECT display_name AS name FROM users WHERE id = $1`, [userId]))?.name ?? ''
 }
 
-export async function requireMember(db: Db, actor: Actor, conversationId: string): Promise<Convo & { muted: boolean; notifyTier: NotifyTier | 'mute'; muteUntil: Date | null; muteChoice: MuteChoice }> {
+type MemberView = Convo & { muted: boolean; notifyTier: NotifyTier | 'mute'; muteUntil: Date | null; muteChoice: MuteChoice }
+
+export const requireMember = (db: Db, actor: Actor, conversationId: string): Promise<MemberView> => memberAfterSync(syncMembers, db, actor, conversationId)
+
+export const requireMemberRows = (db: Db, actor: Actor, conversationId: string): Promise<MemberView> => memberAfterSync(syncMemberRows, db, actor, conversationId)
+
+async function memberAfterSync(sync: typeof syncMembers, db: Db, actor: Actor, conversationId: string): Promise<MemberView> {
   const convo = await loadConvo(db, conversationId)
   if (!convo) throw fail.notFound('Conversation')
-  await syncMembers(db, convo.id, convo.kind)
+  await sync(db, convo.id, convo.kind)
   const member = await maybeOne<{ muted: boolean; notifyTier: NotifyTier | 'mute'; muteUntil: Date | null; muteChoice: MuteChoice }>(db,
     `SELECT ${MUTED_SQL('cm')} AS muted, ${NOTIFY_TIER_SQL('cm')} AS "notifyTier", ${MUTE_UNTIL_SQL('cm')} AS "muteUntil", ${MUTE_CHOICE_SQL('cm')} AS "muteChoice"
      FROM conversation_members cm WHERE cm.conversation_id = $1 AND cm.user_id = $2 AND cm.left_at IS NULL`, [conversationId, actor.userId])
@@ -752,10 +764,19 @@ export async function leaveThread(db: Db, actor: Actor, conversationId: string):
   await db.query(`UPDATE conversation_members SET left_at = now(), left_by_sync = false WHERE conversation_id = $1 AND user_id = $2`, [conversationId, actor.userId])
 }
 
-export async function requireCoachThread(db: Db, actor: Actor, conversationId: string): Promise<Convo & { providerId: string; providerUserId: string; coachName: string }> {
-  const convo = await requireMember(db, actor, conversationId)
+type CoachView = Convo & { providerId: string; providerUserId: string; coachName: string }
+
+function asCoach(convo: Convo, actor: Actor): CoachView {
   if (!convo.providerId || !convo.providerUserId || actor.userId !== convo.providerUserId) throw fail.forbidden()
   return { ...convo, providerId: convo.providerId, providerUserId: convo.providerUserId, coachName: convo.coachName ?? '' }
+}
+
+export async function requireCoachThread(db: Db, actor: Actor, conversationId: string): Promise<CoachView> {
+  return asCoach(await requireMember(db, actor, conversationId), actor)
+}
+
+export async function requireCoachThreadRows(db: Db, actor: Actor, conversationId: string): Promise<CoachView> {
+  return asCoach(await requireMemberRows(db, actor, conversationId), actor)
 }
 
 export async function userBlockTarget(db: Db, actor: Actor, conversationId: string): Promise<string | null> {

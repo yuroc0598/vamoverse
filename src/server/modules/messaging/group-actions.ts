@@ -5,7 +5,7 @@ import { newId } from '../../ids'
 import { enqueue } from '../notifications/outbox'
 import type { Actor } from '../users/accounts'
 import { GROUP_RECORDS_PAGE, pinsPage, type Page, type PinRecord } from './group-details'
-import { HOST_SQL, memberLabel, oneToOne, PAST_SQL, requireCoachThread } from './messages'
+import { HOST_SQL, memberLabel, oneToOne, PAST_SQL, requireCoachThreadRows } from './messages'
 import { MUTED_SQL } from './notify-tier'
 
 export interface PinChange { unchanged: boolean; pinId: string | null; announcementId: string | null; messageId: string | null; pins: Page<PinRecord> }
@@ -13,7 +13,7 @@ export interface PinChange { unchanged: boolean; pinId: string | null; announcem
 const preview = (body: string) => (body.length > 160 ? `${body.slice(0, 157)}…` : body)
 
 async function groupCoach(t: Db, actor: Actor, conversationId: string) {
-  const convo = await requireCoachThread(t, actor, conversationId)
+  const convo = await requireCoachThreadRows(t, actor, conversationId)
   if (oneToOne(convo.kind)) throw fail.badRequest(MESSAGE_COPY.onlyGroups)
   const ended = Boolean((await maybeOne<{ past: boolean }>(t, `SELECT ${PAST_SQL} AS past FROM conversations c WHERE c.id = $1`, [conversationId]))?.past)
   if (ended) throw fail.forbidden('This group has ended.', { reason: 'group_ended' })
