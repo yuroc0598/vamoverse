@@ -38,7 +38,7 @@ struct CoachCalendarMoreTests {
         #expect(AppLink.calendarCourts.path == "/calendar")
         #expect(AppLink.calendarCourts.activityScreen.name == AppLink.coachCalendar(view: nil).activityScreen.name)
         for path in ["/calendar", "/calendar?view=week", "/calendar/courts", "/me/courts", "/me/public-page", "/settings/calendar", "/courts", "vamoverse://calendar"] {
-            #expect(AppLink.parse(path) != .calendarCourts, path)
+            #expect(AppLink.parse(path) != .calendarCourts, "\(path)")
         }
         #expect(AppLink.calendarCourts != AppLink.coachCalendar(view: nil) && AppLink.calendarCourts != AppLink.publicEdit)
     }
@@ -52,7 +52,7 @@ struct CoachCalendarMoreTests {
         #expect(header.contains("CoachCalendarMoreMenu().fixedSize()\n                CoachAddMenu(framed: true).fixedSize()"))
         #expect(header.components(separatedBy: "CoachCalendarMoreMenu()").count - 1 == 1)
         for other in ["CalendarScreen.swift", "HomeScreen.swift", "MainTabs.swift", "CalendarDayGrid.swift", "CalendarAgendaViews.swift", "CalendarTodoHost.swift", "SettingsScreens.swift", "Navigator.swift"] {
-            #expect(!Self.source(other).contains("CoachCalendarMoreMenu"), other)
+            #expect(!Self.source(other).contains("CoachCalendarMoreMenu"), "\(other)")
         }
         #expect(coach.components(separatedBy: "struct CoachCalendarMoreMenu: View {").count - 1 == 1)
     }
@@ -67,7 +67,7 @@ struct CoachCalendarMoreTests {
         #expect(more.contains("scheme == .light ? Color(hex: CoachCalendarChrome.plusGlyph) : Color.accentColor"))
         #expect(more.contains("private func openCourts() {\n        guard allowed else { return }\n        navigator.open(.calendarCourts, isProvider: true)\n    }"))
         #expect(more.components(separatedBy: "navigator.open(").count - 1 == 1)
-        for forbidden in [".background", "session.api", "Task {", "hours", "Hours", "gap", "Gap", "Time between", "providerUpdate", "Edit"] { #expect(!more.contains(forbidden), forbidden) }
+        for forbidden in [".background", "session.api", "Task {", "hours", "Hours", "gap", "Gap", "Time between", "providerUpdate", "Edit"] { #expect(!more.contains(forbidden), "\(forbidden)") }
         #expect(!coach.contains("CalendarPalette."))
     }
 
@@ -87,7 +87,7 @@ struct CoachCalendarMoreTests {
         #expect(screen.contains("try await session.api.run(.courtsList)") && screen.components(separatedBy: "session.api.run(").count - 1 == 1)
         #expect(screen.contains("CourtsSection(courts: courts, reload: reload)") && screen.contains(".id(scope)") && screen.contains("reloadsOnDataChange: false"))
         #expect(screen.contains(".navigationTitle(CoachCalendarChrome.courtsTitle)") && screen.contains("ContentUnavailableView(CoachCalendarChrome.courtsUnavailable, systemImage: \"lock\")"))
-        for forbidden in ["hours", "Hours", "gap", "Gap", "providerUpdate", "BioSection", "CertificationsSection", "courtsSave", "courtsDelete", "Task {"] { #expect(!screen.contains(forbidden), forbidden) }
+        for forbidden in ["hours", "Hours", "gap", "Gap", "providerUpdate", "BioSection", "CertificationsSection", "courtsSave", "courtsDelete", "Task {"] { #expect(!screen.contains(forbidden), "\(forbidden)") }
         #expect(settings.components(separatedBy: "CourtsSection(courts:").count - 1 == 2)
         let publicEdit = Self.section(of: settings, from: "struct PublicPageEditScreen: View {", to: "struct CalendarCourtsScreen: View {")
         #expect(publicEdit.contains("BioSection(settings: data.0, reload: reload)\n                CourtsSection(courts: data.1, reload: reload)\n                if data.0.offersCoaching { CertificationsSection(certifications: data.2, reload: reload) }"))
