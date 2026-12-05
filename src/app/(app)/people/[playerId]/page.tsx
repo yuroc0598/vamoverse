@@ -19,7 +19,8 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
   const [{ playerId }, { from }] = await Promise.all([params, searchParams])
   const run = runAs(actor)
   const [p, targets, settings] = await Promise.all([orNotFound(run('people.get', { playerId })), inviteTargets(actor), run('provider.settings', {})])
-  const back = backTo(from, { href: '/students', label: settings.offersCoaching ? ME_LISTS_COPY.students : ME_LISTS_COPY.players })
+  const rosterLabel = settings.offersCoaching ? ME_LISTS_COPY.students : ME_LISTS_COPY.players
+  const back = backTo(from, { href: '/students', label: rosterLabel }, { '/students': rosterLabel })
   const here = `/people/${playerId}${from ? `?from=${encodeURIComponent(from)}` : ''}`
   const detail = [p.junior && p.age !== null ? String(p.age) : null, p.rating, p.junior ? C.parent.replace('{name}', p.contactName) : `@${p.contactUsername}`].filter(Boolean).join(' · ')
   const siblings = p.family.filter((f) => f.playerId !== p.playerId)
