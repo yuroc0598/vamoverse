@@ -46,7 +46,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ nam
     const browser = isBrowser(req)
     ran = true
     const result = await runCommand(name, body, { actor, token: bearer || cookie || null, client: browser ? 'web' : 'app', authKind: auth?.kind ?? null, authVia: auth?.via ?? null, authSessionKey: auth?.authSessionKey ?? null, ...meta, ...trace })
-    if (getCommand(name)?.mutates && (!qr || (result as { state?: unknown } | null)?.state === 'sent')) after(() => deliverPending(db).catch(() => undefined))
+    const def = getCommand(name)
+    if (def?.mutates && def.pumpsDelivery !== false && (!qr || (result as { state?: unknown } | null)?.state === 'sent')) after(() => deliverPending(db).catch(() => undefined))
     const session = sessionOf(name, result)
     if (session && browser) {
       const response = NextResponse.json({ data: { ...(result as object), session: null } })

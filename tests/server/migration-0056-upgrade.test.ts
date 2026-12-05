@@ -14,7 +14,7 @@ async function apply(pg: PGlite, names: string[]) {
 const shape = async (pg: PGlite) => (await pg.query<{ table_name: string; column_name: string; data_type: string; is_nullable: string }>(
   `SELECT table_name, column_name, data_type, is_nullable FROM information_schema.columns WHERE table_name = ANY($1) ORDER BY table_name, ordinal_position`, [GROUP_TABLES])).rows
 
-const PENDING = ['0056_group_details.sql', '0059_chat_notify_tiers.sql', '0063_chat_message_mentions.sql']
+const PENDING = ['0056_group_details.sql', '0059_chat_notify_tiers.sql', '0063_chat_message_mentions.sql', '0071_group_details_display.sql']
 
 const memberShape = async (pg: PGlite) => (await pg.query<{ column_name: string; data_type: string; is_nullable: string; column_default: string | null }>(
   `SELECT column_name, data_type, is_nullable, column_default FROM information_schema.columns WHERE table_name = 'conversation_members' AND column_name IN ('notify_tier', 'mute_until') ORDER BY column_name`)).rows
@@ -69,10 +69,10 @@ describe('migration 0056_group_details', () => {
     const upgraded = await PGlite.create()
     try {
       await apply(fresh, files)
-      await apply(upgraded, files.filter((f) => f !== '0056_group_details.sql'))
+      await apply(upgraded, files.filter((f) => f !== '0056_group_details.sql' && f !== '0071_group_details_display.sql'))
       expect(await shape(upgraded)).toEqual([])
       expect((await upgraded.query(`SELECT 1 FROM information_schema.columns WHERE table_name = 'providers' AND column_name = 'availability_revision'`)).rows).toHaveLength(1)
-      await apply(upgraded, ['0056_group_details.sql'])
+      await apply(upgraded, ['0056_group_details.sql', '0071_group_details_display.sql'])
       expect(await shape(upgraded)).toEqual(await shape(fresh))
       const rowCounts = async (pg: PGlite) => (await pg.query<{ n: number }>(`SELECT (SELECT count(*) FROM chat_group_pins) + (SELECT count(*) FROM chat_group_announcements) + (SELECT count(*) FROM chat_group_details) AS n`)).rows[0].n
       expect(Number(await rowCounts(upgraded))).toBe(0)
