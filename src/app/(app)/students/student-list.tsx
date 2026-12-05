@@ -5,6 +5,10 @@ import { ChevronLeft, ChevronRight, Search } from 'lucide-react'
 import { Avatar } from '@/components/avatar'
 import { ME_LISTS_COPY, ME_TABS_COPY } from '@/lib/format'
 
+const STUDENT_ROW = 'flex min-h-[60px] w-full items-center gap-3 px-1 py-2 text-left hover:bg-[#f9f9fa] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-court-500'
+
+const HITTER_ROW = 'flex min-h-[60px] w-full items-center gap-3 pl-[14px] pr-1 py-2 text-left hover:bg-[#f9f9fa] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-court-500'
+
 interface Person { playerId: string; name: string; contactName: string; searchUsername: string; fact: string | null; photoUrl: string | null }
 
 export function StudentList({ title, hitter, people }: { title: string; hitter: boolean; people: Person[] }) {
@@ -36,8 +40,8 @@ export function StudentList({ title, hitter, people }: { title: string; hitter: 
         <ul aria-label={title} className="bg-white [&>li]:relative [&>li:not(:last-child)]:after:pointer-events-none [&>li:not(:last-child)]:after:absolute [&>li:not(:last-child)]:after:bottom-0 [&>li:not(:last-child)]:after:left-[62px] [&>li:not(:last-child)]:after:right-0 [&>li:not(:last-child)]:after:h-px [&>li:not(:last-child)]:after:bg-[#ededee]">
           {hits.map((p) => (
             <li key={p.playerId}>
-              <Link href={`/people/${p.playerId}?from=%2Fstudents`} className="flex min-h-[60px] w-full items-center gap-3 px-1 py-2 text-left hover:bg-[#f9f9fa] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-court-500">
-                <Avatar name={p.name} photoUrl={p.photoUrl} size={36} />
+              <Link href={`/people/${p.playerId}?from=%2Fstudents`} className={hitter ? HITTER_ROW : STUDENT_ROW}>
+                <Avatar name={p.name} photoUrl={p.photoUrl} size={36} shape={hitter ? 'square' : 'round'} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[15px] font-semibold">{p.name}</span>
                   {p.fact && <span className="block truncate text-[13px] text-[#565960]">{p.fact}</span>}
