@@ -75,7 +75,8 @@ private struct CalendarGapContent: View {
             let result = try await session.api.run(.availabilityDays, AvailabilityInput(from: date, to: date, role: nil))
             machine.applyRead(result, token: token, current: live())
         } catch {
-            guard machine.readFailed(token: token, current: live()) != .dropped else { return }
+            let effect = machine.readFailed(token: token, current: live())
+            guard effect == .needsReread || effect == .keptCurrent else { return }
             session.handle(error)
             toasts.error(error)
         }

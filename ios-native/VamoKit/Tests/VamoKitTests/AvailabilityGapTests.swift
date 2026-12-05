@@ -177,7 +177,7 @@ struct AvailabilityGapTests {
         #expect(loading.readFailed(token: t, current: scope) == .needsReread && loading.phase == .needsReread)
         var steady = try ready(gap: 15, revision: 7)
         let s = try #require(steady.beginRead(current: scope))
-        #expect(steady.readFailed(token: s, current: scope) == .ignored && steady.phase == .ready && steady.selection == 15)
+        #expect(steady.readFailed(token: s, current: scope) == .keptCurrent && steady.phase == .ready && steady.selection == 15)
     }
 
     @Test func aCompletionFromAnotherViewerGenerationOrNavigationContextIsDroppedWithoutApplyingAnything() throws {
@@ -337,7 +337,7 @@ struct AvailabilityGapTests {
     @Test func aFailedReadWhileReadyKeepsTheSteadyStateButConsumesItsToken() throws {
         var machine = try ready(gap: 15, revision: 7)
         let failed = try #require(machine.beginRead(current: scope))
-        #expect(machine.readFailed(token: failed, current: scope) == .ignored && machine.phase == .ready && machine.selection == 15)
+        #expect(machine.readFailed(token: failed, current: scope) == .keptCurrent && machine.phase == .ready && machine.selection == 15)
         #expect(machine.applyRead(try read(gap: 0, revision: 9), token: failed, current: scope) == .ignored, "a failed read's token is consumed")
         #expect(machine.readFailed(token: failed, current: scope) == .ignored && machine.selection == 15 && machine.confirmed?.revision == 7)
         let next = try #require(machine.beginRead(current: scope))
@@ -356,6 +356,34 @@ struct AvailabilityGapTests {
         let token = try #require(steady.beginRead(current: opening))
         #expect(steady.applyRead(try read(gap: 0, revision: 9), token: token, current: rolled) == .dropped && steady.selection == 15)
         #expect(!steady.canChoose(30, current: rolled) && steady.begin(30, current: rolled) == nil)
+    }
+
+    @Test func onlyACurrentReadFailureHasUserVisibleEffectsAndSupersededOrInvalidatedTokensAreSilent() throws {
+        var current = try ready(gap: 15, revision: 7)
+        let live = try #require(current.beginRead(current: scope))
+        #expect(current.readFailed(token: live, current: scope) == .keptCurrent)
+        var superseded = try ready(gap: 15, revision: 7)
+        let old = try #require(superseded.beginRead(current: scope))
+        let newer = try #require(superseded.beginRead(current: scope))
+        #expect(superseded.readFailed(token: old, current: scope) == .ignored && superseded.phase == .ready && superseded.selection == 15)
+        #expect(superseded.readFailed(token: newer, current: scope) == .keptCurrent)
+        var beforeWrite = try ready(gap: 15, revision: 7)
+        let early = try #require(beforeWrite.beginRead(current: scope))
+        _ = try #require(beforeWrite.begin(30, current: scope))
+        #expect(beforeWrite.readFailed(token: early, current: scope) == .ignored)
+        var reopened = AvailabilityGapMachine()
+        reopened.open(scope: scope)
+        let first = try #require(reopened.beginRead(current: scope))
+        reopened.open(scope: scope)
+        #expect(reopened.readFailed(token: first, current: scope) == .ignored && reopened.phase == .loading)
+        var otherViewer = try ready(gap: 15, revision: 7)
+        let token = try #require(otherViewer.beginRead(current: scope))
+        #expect(otherViewer.readFailed(token: token, current: "usr_other:1") == .dropped)
+        var loading = AvailabilityGapMachine()
+        loading.open(scope: scope)
+        let t = try #require(loading.beginRead(current: scope))
+        #expect(loading.readFailed(token: t, current: scope) == .needsReread)
+        #expect(loading.readFailed(token: t, current: scope) == .ignored, "a consumed token never produces a second effect")
     }
 
     @Test func rereadIsOnlyAllowedWhenReadyOrLocked() throws {
@@ -397,6 +425,7 @@ struct AvailabilityGapTests {
         #expect(screen.contains(".accessibilityAddTraits(machine.selection == choice ? .isSelected : [])") && screen.contains(".disabled(machine.phase != .ready || machine.busy)"))
         #expect(screen.contains(".onChange(of: live()) { _, now in if now != window { machine.open(scope: nil) } }") && screen.contains(".onDisappear { machine.open(scope: nil) }"))
         #expect(screen.contains("guard machine.scope != window, live() == window else { return }"))
+        #expect(screen.contains("let effect = machine.readFailed(token: token, current: live())\n            guard effect == .needsReread || effect == .keptCurrent else { return }\n            session.handle(error)\n            toasts.error(error)"))
         let live = screen.components(separatedBy: "    private func live() -> String? {")[1].components(separatedBy: "\n    }\n")[0]
         #expect(live.contains("guard session.account?.isProvider == true, let current = navigator.coachNav?.today else { return nil }") && live.contains("return checkoutScope(session).map { \"\\($0)#\\(current)\" }"))
         #expect(!live.contains("\\(date)") && !live.contains("date") && screen.contains("@Environment(Navigator.self) private var navigator\n    @Environment(Toasts.self) private var toasts"))

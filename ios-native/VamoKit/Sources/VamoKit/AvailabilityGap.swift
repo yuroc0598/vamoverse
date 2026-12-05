@@ -83,6 +83,7 @@ public struct AvailabilityGapMachine: Sendable, Equatable {
         case applied
         case appliedStale
         case needsReread
+        case keptCurrent
         case dropped
         case ignored
     }
@@ -173,7 +174,7 @@ public struct AvailabilityGapMachine: Sendable, Equatable {
         switch phase {
         case .loading, .needsReread, .ready:
             activeRead = nil
-            if case .ready = phase { return .ignored }
+            if case .ready = phase { return .keptCurrent }
             confirmed = nil
             phase = .needsReread
             return .needsReread
