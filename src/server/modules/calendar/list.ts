@@ -6,6 +6,7 @@ import type { Actor } from '../users/accounts'
 import { shownMethodSql } from '../payments/direct'
 import { groupStatusOf, pendingGroups } from '../payments/order-status'
 import { loadEntries, timeRangeText } from './coach'
+import { isHittingOnly, playsAsSelf } from './scopes'
 import { regDaysSql } from '../events/coverage'
 
 export type ItemKind = keyof typeof CALENDAR_NOUNS
@@ -59,13 +60,8 @@ const offeringKind = (k: string): ItemKind => (k === 'group' ? 'group' : k === '
 
 async function whoseLookup(db: Db, actor: Actor): Promise<{ teach: Whose | null; me: Whose; kids: Map<string, Whose>; chips: Chip[] }> {
   const kids = await db.query<{ id: string; name: string; photo: string | null }>(`SELECT id, display_name AS name, avatar_url AS photo FROM players WHERE guardian_user_id = $1 AND removed_at IS NULL ORDER BY display_name, id`, [actor.userId])
-  const plays = await maybeOne(db,
-    `SELECT 1 FROM bookings b LEFT JOIN players p ON p.id = b.player_id JOIN providers pr ON pr.id = b.provider_id
-     WHERE (p.user_id = $1 OR (b.player_id IS NULL AND b.booked_by_user_id = $1)) AND pr.user_id <> $1
-     UNION ALL SELECT 1 FROM event_registrations r JOIN players p ON p.id = r.player_id WHERE p.user_id = $1 LIMIT 1`, [actor.userId])
-  const hittingOnly = actor.providerId
-    ? await maybeOne(db, `SELECT 1 FROM providers WHERE id = $1 AND offers_hitting AND NOT offers_coaching`, [actor.providerId])
-    : null
+  const plays = await playsAsSelf(db, actor.userId)
+  const hittingOnly = actor.providerId ? await isHittingOnly(db, actor.providerId) : false
   const teach = actor.providerId ? { key: 'teach', label: hittingOnly ? C.paidHitting : C.teach, color: 0 } : null
   const me = { key: 'me', label: C.me, color: 1 }
   const kidMap = new Map(kids.map((k, i) => [k.id, { key: k.id, label: firstName(k.name), color: 2 + i }]))
