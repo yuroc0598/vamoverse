@@ -181,9 +181,12 @@ struct CalendarCourtlessSourceTests {
     @Test(.enabled(if: !CalendarCourtlessSourceTests.source("Vamoverse/CalendarAvailabilitySheet.swift").isEmpty)) func theMakeSheetShowsThePromptUnderTheCourtPickerAndKeepsTheOtherIdentifiers() {
         let sheet = Self.source("Vamoverse/CalendarAvailabilitySheet.swift")
         #expect(sheet.contains(".accessibilityHint(form.errors[.court]?.message ?? form.courtPrompt(layout: layout) ?? \"\")"))
-        #expect(sheet.contains("} else if let prompt = form.courtPrompt(layout: layout) {\n                            Text(prompt).font(.caption).foregroundStyle(.red).accessibilityHidden(true).accessibilityIdentifier(\"calendar.form.court.prompt\")"))
+        #expect(sheet.contains("} else if let prompt = form.courtPrompt(layout: layout) {\n                            Text(prompt).font(.caption).foregroundStyle(.red).accessibilityIdentifier(\"calendar.form.court.prompt\")"))
+        let promptLine = sheet.components(separatedBy: "\n").filter { $0.contains("calendar.form.court.prompt") }
+        #expect(promptLine.count == 1 && promptLine.allSatisfy { !$0.contains("accessibilityHidden") }, "the prompt stays in the accessibility tree as ordinary static text")
+        #expect(sheet.contains("Button(\"Save\", action: save)\n                    .disabled(form.saveBlock(layout: layout) != nil)\n                    .accessibilityHint(form.courtPrompt(layout: layout) ?? \"\")\n                    .accessibilityIdentifier(\"calendar.form.save\")"))
         #expect(sheet.contains(".disabled(layout.courts.list.isEmpty)") && sheet.contains(".accessibilityIdentifier(\"calendar.form.court\")") && sheet.contains("\"calendar.form.court.error\""))
-        #expect(sheet.contains(".disabled(form.saveBlock(layout: layout) != nil)") && sheet.components(separatedBy: "courtPrompt(").count - 1 == 2)
+        #expect(sheet.contains(".disabled(form.saveBlock(layout: layout) != nil)") && sheet.components(separatedBy: "courtPrompt(").count - 1 == 3)
     }
 
     @Test(.enabled(if: !CalendarCourtlessSourceTests.source("VamoKit/Sources/VamoKit/CalendarModel.swift").isEmpty)) func theCourtlessRuleIsKeyedOnTheExactServerBlockerAndConfirmedEmptyCourtsAndLeavesEditRemoveAndBlockAlone() {

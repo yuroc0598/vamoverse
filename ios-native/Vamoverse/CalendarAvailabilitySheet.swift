@@ -79,7 +79,7 @@ struct AvailabilityFormView: View {
                         if let message = form.errors[.court]?.message {
                             Text(message).font(.caption).foregroundStyle(.red).accessibilityHidden(true).accessibilityIdentifier("calendar.form.court.error")
                         } else if let prompt = form.courtPrompt(layout: layout) {
-                            Text(prompt).font(.caption).foregroundStyle(.red).accessibilityHidden(true).accessibilityIdentifier("calendar.form.court.prompt")
+                            Text(prompt).font(.caption).foregroundStyle(.red).accessibilityIdentifier("calendar.form.court.prompt")
                         }
                     }
                     VStack(alignment: .leading, spacing: 4) {
@@ -109,6 +109,7 @@ struct AvailabilityFormView: View {
             Section {
                 Button("Save", action: save)
                     .disabled(form.saveBlock(layout: layout) != nil)
+                    .accessibilityHint(form.courtPrompt(layout: layout) ?? "")
                     .accessibilityIdentifier("calendar.form.save")
             }
         }
