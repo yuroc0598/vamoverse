@@ -25,6 +25,7 @@ public enum AppLink: Hashable, Sendable {
     case notifications
     case settings
     case account
+    case myPage
     case family(welcome: Bool, kid: String? = nil)
     case business(welcome: Bool)
     case payments
@@ -176,6 +177,7 @@ public enum AppLink: Hashable, Sendable {
         case .notifications: "/notifications"
         case .settings: "/settings"
         case .account: "/settings/account"
+        case .myPage: "/me/my-page"
         case .family(_, let kid): "/settings/family" + (kid.map { "#\($0)" } ?? "")
         case .business: "/settings/business"
         case .payments: "/settings/payments"

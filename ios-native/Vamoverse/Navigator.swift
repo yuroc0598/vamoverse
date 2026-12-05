@@ -41,6 +41,7 @@ struct Resume: Equatable {
 @MainActor @Observable
 final class Navigator {
     var selected: AppTab = .calendar
+    @ObservationIgnored let meStore = MeSnapshotStore()
     var paths: [AppTab: [AppLink]] = [:]
     var pending: AppLink?
     var requestsFromQR = false
@@ -175,6 +176,7 @@ final class Navigator {
 struct LinkDestination: View {
     let link: AppLink
     let account: Account
+    @Environment(Navigator.self) private var navigator
 
     var body: some View {
         switch link {
@@ -189,6 +191,7 @@ struct LinkDestination: View {
         case .conversation(let id): ConversationScreen(threadId: id)
         case .settings: MeScreen(account: account)
         case .account: AccountScreen(account: account)
+        case .myPage: MyPageScreen(store: navigator.meStore)
         case .family(let welcome, let kid): FamilyScreen(welcome: welcome, kid: kid)
         case .business(let welcome): BusinessScreen(account: account, welcome: welcome)
         case .payments: MoneyScreen(isProvider: account.isProvider, host: .payments)
