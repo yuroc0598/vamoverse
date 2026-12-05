@@ -334,6 +334,30 @@ struct AvailabilityGapTests {
         #expect(machine.finish(id: dispatch.id, outcome: .success(try result(gap: 30, revision: 8)), current: tomorrow) == .dropped && machine.phase == .closed)
     }
 
+    @Test func aFailedReadWhileReadyKeepsTheSteadyStateButConsumesItsToken() throws {
+        var machine = try ready(gap: 15, revision: 7)
+        let failed = try #require(machine.beginRead(current: scope))
+        #expect(machine.readFailed(token: failed, current: scope) == .ignored && machine.phase == .ready && machine.selection == 15)
+        #expect(machine.applyRead(try read(gap: 0, revision: 9), token: failed, current: scope) == .ignored, "a failed read's token is consumed")
+        #expect(machine.readFailed(token: failed, current: scope) == .ignored && machine.selection == 15 && machine.confirmed?.revision == 7)
+        let next = try #require(machine.beginRead(current: scope))
+        #expect(next > failed && machine.applyRead(try read(gap: 30, revision: 8), token: next, current: scope) == .applied && machine.selection == 30)
+    }
+
+    @Test func theLiveKeyUsesTheCurrentProviderLocalDayAndTheOpeningWindowMustMatchIt() throws {
+        let opening = "usr_alex:1#2026-12-04"
+        var machine = try ready(gap: 15, revision: 7, scope: opening)
+        let dispatch = try #require(machine.begin(30, current: opening))
+        #expect(machine.mayDispatch(dispatch, current: opening))
+        let rolled = "usr_alex:1#2026-12-05"
+        #expect(!machine.mayDispatch(dispatch, current: rolled) && !machine.mayDispatch(dispatch, current: nil))
+        #expect(machine.finish(id: dispatch.id, outcome: .success(try result(gap: 30, revision: 8)), current: rolled) == .dropped && machine.phase == .closed && machine.selection == nil)
+        var steady = try ready(gap: 15, revision: 7, scope: opening)
+        let token = try #require(steady.beginRead(current: opening))
+        #expect(steady.applyRead(try read(gap: 0, revision: 9), token: token, current: rolled) == .dropped && steady.selection == 15)
+        #expect(!steady.canChoose(30, current: rolled) && steady.begin(30, current: rolled) == nil)
+    }
+
     @Test func rereadIsOnlyAllowedWhenReadyOrLocked() throws {
         var machine = AvailabilityGapMachine()
         machine.open(scope: scope)
@@ -373,7 +397,11 @@ struct AvailabilityGapTests {
         #expect(screen.contains(".accessibilityAddTraits(machine.selection == choice ? .isSelected : [])") && screen.contains(".disabled(machine.phase != .ready || machine.busy)"))
         #expect(screen.contains(".onChange(of: live()) { _, now in if now != window { machine.open(scope: nil) } }") && screen.contains(".onDisappear { machine.open(scope: nil) }"))
         #expect(screen.contains("guard machine.scope != window, live() == window else { return }"))
-        #expect(screen.contains("private var window: String { \"\\(scope)#\\(date)\" }\n\n    private func live() -> String? { session.account?.isProvider == true ? checkoutScope(session).map { \"\\($0)#\\(date)\" } : nil }"))
+        let live = screen.components(separatedBy: "    private func live() -> String? {")[1].components(separatedBy: "\n    }\n")[0]
+        #expect(live.contains("guard session.account?.isProvider == true, let current = navigator.coachNav?.today else { return nil }") && live.contains("return checkoutScope(session).map { \"\\($0)#\\(current)\" }"))
+        #expect(!live.contains("\\(date)") && !live.contains("date") && screen.contains("@Environment(Navigator.self) private var navigator\n    @Environment(Toasts.self) private var toasts"))
+        #expect(screen.contains("private var window: String { \"\\(scope)#\\(date)\" }"), "the pinned opening window still uses the captured date")
+        #expect(screen.contains("private var window: String { \"\\(scope)#\\(date)\" }\n\n    private func live() -> String? {\n        guard session.account?.isProvider == true, let current = navigator.coachNav?.today else { return nil }\n        return checkoutScope(session).map { \"\\($0)#\\(current)\" }\n    }"))
         let write = screen.components(separatedBy: "    private func write(_ dispatch: AvailabilityGapMachine.Dispatch) async {")[1].components(separatedBy: "\n    }\n")[0]
         let gate = write.range(of: "guard machine.mayDispatch(dispatch, current: live()) else {\n            machine.abandon(dispatch)\n            return\n        }")
         let call = write.range(of: "try await session.api.run(.availabilitySetGap")

@@ -172,8 +172,8 @@ public struct AvailabilityGapMachine: Sendable, Equatable {
         guard activeRead == token else { return .ignored }
         switch phase {
         case .loading, .needsReread, .ready:
-            if case .ready = phase { return .ignored }
             activeRead = nil
+            if case .ready = phase { return .ignored }
             confirmed = nil
             phase = .needsReread
             return .needsReread

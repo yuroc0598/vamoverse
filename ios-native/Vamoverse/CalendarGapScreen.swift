@@ -22,12 +22,16 @@ private struct CalendarGapContent: View {
     let scope: String
     let date: String
     @Environment(SessionStore.self) private var session
+    @Environment(Navigator.self) private var navigator
     @Environment(Toasts.self) private var toasts
     @State private var machine = AvailabilityGapMachine()
 
     private var window: String { "\(scope)#\(date)" }
 
-    private func live() -> String? { session.account?.isProvider == true ? checkoutScope(session).map { "\($0)#\(date)" } : nil }
+    private func live() -> String? {
+        guard session.account?.isProvider == true, let current = navigator.coachNav?.today else { return nil }
+        return checkoutScope(session).map { "\($0)#\(current)" }
+    }
 
     var body: some View {
         let reread = machine.rereadToken
