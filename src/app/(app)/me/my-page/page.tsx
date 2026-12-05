@@ -4,7 +4,7 @@ import { Avatar } from '@/components/avatar'
 import { SubHeader } from '@/components/hub-rows'
 import { buttonVariants } from '@/components/ui/button'
 import { ME_COPY, ME_TABS_COPY, MY_PAGE_COPY as C } from '@/lib/format'
-import { MY_PAGE_ORIGIN, myRole, ownRating, START_COACHING_PATH, startCoachingEligible } from '@/lib/my-page'
+import { MY_PAGE_ORIGIN, myRole, ownRating, START_COACHING_FROM_MY_PAGE, startCoachingEligible } from '@/lib/my-page'
 import { canAddFirstChild } from '@/lib/settings-layout'
 import { cn } from '@/lib/utils'
 import { requireOnboarded } from '@/server/auth/guards'
@@ -40,7 +40,7 @@ export default async function MyPage() {
           </div>
         </div>
         <Link href={`/settings/profile?from=${MY_PAGE_ORIGIN}`} className={cn(outlined, parent && 'max-md:h-12')} data-log="myPage.edit">{C.edit}</Link>
-        {startCoachingEligible(actor, role === 'player') && <Link href={START_COACHING_PATH} className={outlined} data-log="myPage.startCoaching">{C.startCoaching}</Link>}
+        {startCoachingEligible(actor, role === 'player') && <Link href={START_COACHING_FROM_MY_PAGE} className={outlined} data-log="myPage.startCoaching">{C.startCoaching}</Link>}
       </div>
     </div>
   )

@@ -90,7 +90,7 @@ describe('My page: a self-only screen for a non-provider', () => {
   it('offers Start coaching, pointing at the existing setup form, only to a confirmed adult with no managed children', async () => {
     const maya = await makeUser('Maya Chen')
     const html = await myPage(maya.userId)
-    expect(html).toContain('href="/settings/business?welcome=1"')
+    expect(html).toContain('href="/settings/business?welcome=1&amp;from=my-page"')
     expect(html).toContain('>Start coaching<')
     expect(html).toContain('data-log="myPage.startCoaching"')
     expect(matchAppRoute('/settings/business?welcome=1')?.route.screen).toBe('settingsBusiness')
