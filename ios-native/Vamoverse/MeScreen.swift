@@ -95,17 +95,20 @@ private struct MeList: View {
 
     private static let leftOffRoot: Set<String> = ["publicPage", "packages", "prices", "cancelRules"]
 
-    private var providerSlug: String? {
+    private var providerPublicLink: AppLink? {
         guard account.isProvider,
-              let path = layout.blocks.flatMap(\.rows).first(where: { $0.key == "publicPage" })?.path,
-              case .provider(let slug, _) = AppLink.parse(path) else { return nil }
-        return slug
+              let path = layout.blocks.flatMap(\.rows).first(where: { $0.key == "publicPage" })?.path else { return nil }
+        switch AppLink.parse(path) {
+        case .myPublicPage: return .myPublicPage
+        case .provider(let slug, _): return .provider(slug: slug)
+        default: return nil
+        }
     }
 
     var body: some View {
         List {
             Section { header }
-            ForEach(layout.blocks) { block in
+            ForEach(layout.rootBlocks) { block in
                 let rows = block.rows.filter { !Self.leftOffRoot.contains($0.key) }
                 if block.key == "family" || !rows.isEmpty {
                     Section {
@@ -146,8 +149,8 @@ private struct MeList: View {
                         .accessibilityElement(children: .combine)
                         .accessibilityHint("Open My page")
                         .accessibilityIdentifier("me.name")
-                } else if let slug = providerSlug {
-                    NavigationLink(value: AppLink.provider(slug: slug)) { nameBlock }
+                } else if let link = providerPublicLink {
+                    NavigationLink(value: link) { nameBlock }
                         .buttonStyle(.plain)
                         .accessibilityElement(children: .combine)
                         .accessibilityHint("Open my public page")

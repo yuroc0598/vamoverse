@@ -18,12 +18,14 @@ struct MeRootWiringTests {
     @Test(.enabled(if: MeRootWiringTests.appSources != nil)) func theMeRootLeavesPublicPagePackagesPricesAndCancelRulesOffAndTheProviderHeaderOpensThePublicPage() {
         let me = Self.source("MeScreen.swift")
         #expect(me.contains("private static let leftOffRoot: Set<String> = [\"publicPage\", \"packages\", \"prices\", \"cancelRules\"]"))
-        #expect(me.contains("let rows = block.rows.filter { !Self.leftOffRoot.contains($0.key) }"))
-        #expect(me.contains("NavigationLink(value: AppLink.provider(slug: slug)) { nameBlock }") && me.contains(".accessibilityHint(\"Open my public page\")"))
+        #expect(me.contains("let rows = block.rows.filter { !Self.leftOffRoot.contains($0.key) }") && me.contains("ForEach(layout.rootBlocks) { block in"))
+        #expect(me.contains("NavigationLink(value: link) { nameBlock }") && me.contains(".accessibilityHint(\"Open my public page\")"))
+        #expect(me.contains("case .myPublicPage: return .myPublicPage") && me.contains("case .provider(let slug, _): return .provider(slug: slug)"), "the server's /me/public resolves to the owner page, not a provider slug")
+        #expect(!me.contains("providerSlug"))
         #expect(me.contains("Button { editingName = true } label: { nameBlock }") && me.contains("guard account.isProvider,"))
         #expect(me.contains("NavigationLink { MyPageScreen(store: store) } label: { nameBlock }") && me.contains(".accessibilityHint(\"Open My page\")"))
         let header = me.range(of: "if !account.isProvider {")
-        let slug = me.range(of: "} else if let slug = providerSlug {")
+        let slug = me.range(of: "} else if let link = providerPublicLink {")
         let fallback = me.range(of: "Button { editingName = true } label: { nameBlock }")
         #expect(header != nil && slug != nil && fallback != nil && header!.lowerBound < slug!.lowerBound && slug!.lowerBound < fallback!.lowerBound)
     }
