@@ -8,6 +8,10 @@ export interface Db {
   query<T = Record<string, unknown>>(text: string, params?: unknown[]): Promise<T[]>
 }
 
+const transactions = new WeakSet<object>()
+
+export const inTransaction = (handle: Db): boolean => transactions.has(handle)
+
 let pool: Pool | null = null
 
 function sslOption() {
@@ -57,6 +61,7 @@ export async function tx<T>(fn: (db: Db) => Promise<T>): Promise<T> {
       return result.rows
     },
   }
+  transactions.add(handle)
   try {
     await client.query('BEGIN')
     const result = await fn(handle)

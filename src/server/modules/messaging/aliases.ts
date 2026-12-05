@@ -1,6 +1,5 @@
 import { randomInt } from 'crypto'
-import type { Db } from '../../db'
-import { isUniqueViolation } from '../../errors'
+import { db, tx } from '../../db'
 
 export const ALIAS_ADJECTIVES = [
   'Agile', 'Bold', 'Bouncy', 'Brave', 'Breezy', 'Bright', 'Buoyant', 'Calm', 'Cheerful', 'Chipper', 'Clever', 'Cosmic', 'Crisp', 'Daring',
@@ -37,15 +36,23 @@ export const ALIAS_NOUNS = [
 
 const pick = <T>(list: readonly T[]): T => list[randomInt(list.length)]
 
-export async function assignAliases(db: Db, conversationId: string, attempt = 0): Promise<void> {
+export const GROUP_ALIAS_LOCK_CLASS = 1_196_310_860
+
+export async function assignAliases(conversationId: string): Promise<void> {
   const pending = await db.query<{ userId: string }>(
     `SELECT user_id AS "userId" FROM conversation_members WHERE conversation_id = $1 AND alias IS NULL ORDER BY joined_at, user_id`, [conversationId])
-  if (!pending.length) return
-  const taken = await db.query<{ alias: string; noun: string }>(
-    `SELECT alias, alias_noun AS noun FROM conversation_members WHERE conversation_id = $1 AND alias IS NOT NULL`, [conversationId])
-  const aliases = new Set(taken.map((t) => t.alias))
-  const nouns = new Set(taken.map((t) => t.noun))
-  for (const { userId } of pending) {
+  for (const { userId } of pending) await assignOne(conversationId, userId)
+}
+
+async function assignOne(conversationId: string, userId: string): Promise<void> {
+  await tx(async (t) => {
+    await t.query(`SELECT pg_advisory_xact_lock($1::int, hashtext($2))`, [GROUP_ALIAS_LOCK_CLASS, conversationId])
+    const rows = await t.query<{ userId: string; alias: string | null; noun: string | null }>(
+      `SELECT user_id AS "userId", alias, alias_noun AS noun FROM conversation_members WHERE conversation_id = $1 AND (alias IS NOT NULL OR user_id = $2)`, [conversationId, userId])
+    const mine = rows.find((x) => x.userId === userId)
+    if (!mine || mine.alias !== null) return
+    const aliases = new Set(rows.flatMap((x) => (x.alias === null ? [] : [x.alias])))
+    const nouns = new Set(rows.flatMap((x) => (x.noun === null ? [] : [x.noun])))
     const freeNouns = ALIAS_NOUNS.filter((n) => !nouns.has(n))
     let noun = freeNouns.length ? pick(freeNouns) : ''
     for (let n = 2; !noun; n++) {
@@ -54,13 +61,6 @@ export async function assignAliases(db: Db, conversationId: string, attempt = 0)
     }
     let alias = `${pick(ALIAS_ADJECTIVES)} ${noun}`
     while (aliases.has(alias)) alias = `${pick(ALIAS_ADJECTIVES)} ${noun}`
-    aliases.add(alias)
-    nouns.add(noun)
-    try {
-      await db.query(`UPDATE conversation_members SET alias = $3, alias_noun = $4 WHERE conversation_id = $1 AND user_id = $2 AND alias IS NULL`, [conversationId, userId, alias, noun])
-    } catch (error) {
-      if (!isUniqueViolation(error) || attempt >= 5) throw error
-      return assignAliases(db, conversationId, attempt + 1)
-    }
-  }
+    await t.query(`UPDATE conversation_members SET alias = $3, alias_noun = $4 WHERE conversation_id = $1 AND user_id = $2 AND alias IS NULL`, [conversationId, userId, alias, noun])
+  })
 }
