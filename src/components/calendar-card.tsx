@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { CircleUser, Tent, Trophy, User, Users, Zap } from 'lucide-react'
+import { CircleUser, Info, Tent, Trophy, User, Users, Zap } from 'lucide-react'
 import type { CalendarKind } from '@/lib/calendar-format'
 import type { CalendarItem } from '@/server/modules/calendar/coach'
 import { cn } from '@/lib/utils'
@@ -65,26 +65,40 @@ const addHref = (key: keyof typeof ADD_HREFS, start?: { date: string; time: stri
   return `${ADD_HREFS[key]}${ADD_HREFS[key].includes('?') ? '&' : '?'}${query}`
 }
 
-export function CalendarHeader({ today, addItems, moreItems }: { today: string | null; addItems: { key: keyof typeof ADD_HREFS; label: string }[]; moreItems: { href: string; label: string }[] }) {
+export function CalendarHeader({ today, addItems, moreItems, moreLook }: { today: string | null; addItems: { key: keyof typeof ADD_HREFS; label: string }[]; moreItems: { href: string; label: string }[]; moreLook?: 'coach' }) {
   return (
     <div className="mb-6 flex items-center justify-between gap-2">
       <h1 className="min-w-0 text-[clamp(1.5rem,3.4vw,2.15rem)] font-[760] leading-[1.12] tracking-[-0.045em]">Calendar</h1>
       <div className="flex shrink-0 items-center">
         {today && <Link href={today} className="flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-[#9a3412] hover:bg-[#fff2e9]">Today</Link>}
-        <MoreMenu items={moreItems} />
+        <MoreMenu items={moreItems} look={moreLook} />
         <AddMenu items={addItems} tone="light" />
       </div>
     </div>
   )
 }
 
-export function MoreMenu({ items }: { items: { href: string; label: string }[] }) {
+const MORE_PANEL = 'absolute right-0 z-30 mt-2 w-56 max-w-[calc(100vw-2rem)] rounded-xl border bg-white p-1 shadow-lg'
+
+const MORE_ITEM = 'flex min-h-11 items-center rounded-lg px-3 text-sm hover:bg-gray-50'
+
+const COACH_MORE_PANEL = "absolute right-0 z-30 mt-2 max-w-[calc(100vw-2rem)] rounded-xl p-1 md:w-56 md:border md:bg-white md:shadow-lg max-md:w-[205px] max-md:bg-[#343437] max-md:text-white max-md:shadow-[0_10px_30px_#0003] max-md:before:pointer-events-none max-md:before:absolute max-md:before:-top-1.5 max-md:before:right-4 max-md:before:h-3 max-md:before:w-3 max-md:before:rotate-45 max-md:before:rounded-sm max-md:before:bg-[#343437] max-md:before:content-['']"
+
+const COACH_MORE_ITEM = "relative flex min-h-11 items-center md:rounded-lg md:px-3 md:text-sm md:hover:bg-gray-50 max-md:gap-2.5 max-md:rounded-[7px] max-md:px-[11px] max-md:text-[15px] max-md:hover:bg-white/10 max-md:focus-visible:outline max-md:focus-visible:outline-2 max-md:focus-visible:-outline-offset-2 max-md:focus-visible:outline-white max-md:[&:not(:first-child)]:after:pointer-events-none max-md:[&:not(:first-child)]:after:absolute max-md:[&:not(:first-child)]:after:left-[41px] max-md:[&:not(:first-child)]:after:right-0 max-md:[&:not(:first-child)]:after:top-0 max-md:[&:not(:first-child)]:after:h-px max-md:[&:not(:first-child)]:after:bg-white/20 max-md:[&:not(:first-child)]:after:content-['']"
+
+export function MoreMenu({ items, look }: { items: { href: string; label: string }[]; look?: 'coach' }) {
   if (!items.length) return null
+  const coach = look === 'coach'
   return (
     <details className="relative">
       <summary aria-label="More" className="flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded-lg text-xl font-semibold text-[#9a3412] hover:bg-[#fff2e9]">⋯</summary>
-      <div className="absolute right-0 z-30 mt-2 w-56 max-w-[calc(100vw-2rem)] rounded-xl border bg-white p-1 shadow-lg">
-        {items.map((i) => <Link key={i.href} href={i.href} className="flex min-h-11 items-center rounded-lg px-3 text-sm hover:bg-gray-50">{i.label}</Link>)}
+      <div className={coach ? COACH_MORE_PANEL : MORE_PANEL}>
+        {items.map((i) => (
+          <Link key={i.href} href={i.href} className={coach ? COACH_MORE_ITEM : MORE_ITEM}>
+            {coach && <Info className="h-[18px] w-[18px] shrink-0 md:hidden" aria-hidden />}
+            {i.label}
+          </Link>
+        ))}
       </div>
     </details>
   )

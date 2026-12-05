@@ -26,7 +26,7 @@ vi.mock('next/navigation', () => ({
 
 const { default: CalendarGapPage } = await import('@/app/(app)/calendar/gap/page')
 const { GapChoice } = await import('@/app/(app)/calendar/gap/gap-choice')
-const { BackLink } = await import('@/components/back-to-me')
+const { GapHeader } = await import('@/app/(app)/calendar/gap/gap-header')
 
 beforeEach(resetDb)
 
@@ -78,8 +78,8 @@ describe('the Time between lessons page', () => {
   it('goes back to the originating Calendar view and date, and never to an arbitrary address', async () => {
     const c = await coach()
     const date = daysFromToday(2)
-    const back = async (params: Record<string, string | string[]>) => findDeep(await render(c.userId, params), BackLink)[0].props as { href: string; label: string }
-    expect(await back({ view: 'week', date })).toEqual({ href: `/calendar?view=week&date=${date}`, label: 'Calendar' })
+    const back = async (params: Record<string, string | string[]>) => findDeep(await render(c.userId, params), GapHeader)[0].props as { href: string }
+    expect(await back({ view: 'week', date })).toEqual({ href: `/calendar?view=week&date=${date}` })
     expect((await back({ view: 'month' })).href).toBe('/calendar?view=month')
     for (const params of [{} as Record<string, string | string[]>, { view: 'bogus', date: 'junk' }, { view: 'https://evil.example', date: '//evil.example' }, { view: ['week'], date: [date] }]) expect((await back(params)).href).toBe('/calendar')
   })
