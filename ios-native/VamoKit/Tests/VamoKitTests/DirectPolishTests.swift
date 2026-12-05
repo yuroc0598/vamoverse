@@ -35,7 +35,7 @@ struct DirectPolishTests {
         #expect(inbox.components(separatedBy: "ChatHeaderDivider()").count - 1 == 1)
         let top = "                VStack(spacing: 0) {\n                    if DirectChat.isOneToOne(conversation.thread) { ChatHeaderDivider() }\n                    if GroupChat.isGroup(conversation.thread), let pins, pinsFor?.accepts(currentContext()) == true {\n                        PinBarView("
         #expect(inbox.contains(top))
-        for other in ["GroupDetailsScreen.swift", "ChatSearchScreen.swift", "ChatThumb.swift", "MainTabs.swift"] { #expect(!Self.source(other).contains("ChatHeaderDivider"), other) }
+        for other in ["GroupDetailsScreen.swift", "ChatSearchScreen.swift", "ChatThumb.swift", "MainTabs.swift"] { #expect(!Self.source(other).contains("ChatHeaderDivider"), "\(other)") }
         #expect(inbox.components(separatedBy: "GroupContext.live(").count - 1 == 6)
         let group = Self.section(of: inbox, from: "ToolbarItem(placement: .principal) { GroupTitleView(header: header) }", to: "if let identity = DirectChat.identity(conversation.thread) {")
         #expect(!group.contains("ChatHeaderDivider") && !group.contains("DirectTitleView"))
@@ -46,7 +46,7 @@ struct DirectPolishTests {
         let more = Self.section(of: inbox, from: "private struct DirectMenuButton: View {", to: "private struct DirectSettingsScreen: View {")
         #expect(more.contains("Button { open = true } label: { Image(systemName: \"ellipsis\").frame(width: 44, height: 44).contentShape(Rectangle()) }"))
         #expect(more.contains(".accessibilityLabel(\"More\").accessibilityIdentifier(\"direct.menu\")"))
-        for filled in [".background", ".overlay", ".buttonStyle(.bordered", ".buttonStyle(.borderedProminent", "Capsule", "RoundedRectangle", ".fill("] { #expect(!more.contains(filled), filled) }
+        for filled in [".background", ".overlay", ".buttonStyle(.bordered", ".buttonStyle(.borderedProminent", "Capsule", "RoundedRectangle", ".fill("] { #expect(!more.contains(filled), "\(filled)") }
         let look = Self.source("AppTint.swift")
         #expect(look.contains("content.tint(scheme == .light ? Color(hex: CalendarPaletteSpec.accent) : Color.accentColor)"))
     }
