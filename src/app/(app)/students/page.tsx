@@ -1,4 +1,5 @@
 import { ME_LISTS_COPY } from '@/lib/format'
+import { orderRoster, rosterFact, type RosterEntry } from '@/lib/roster-order'
 import { requireProviderPage } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
 import { StudentList } from './student-list'
@@ -7,12 +8,17 @@ export default async function StudentsPage() {
   const actor = await requireProviderPage()
   const run = runAs(actor)
   const [clients, settings] = await Promise.all([run('clients.list', { booked: true, includeArchived: true }), run('provider.settings', {})])
-  const people = clients.map((c) => ({
-    playerId: c.playerId, name: c.playerName, contactName: c.contactName, username: c.junior ? null : c.contactUsername,
-    detail: (c.junior
-      ? [c.age !== null ? String(c.age) : null, c.ratingText, ME_LISTS_COPY.parent.replace('{name}', c.contactName)]
-      : [`@${c.contactUsername}`, c.ratingText]).filter(Boolean).join(' · '),
-    searchUsername: c.contactUsername, current: c.upcoming > 0, photoUrl: c.photoUrl,
+  const entries: (RosterEntry & { contactName: string; searchUsername: string; photoUrl: string | null })[] = clients.map((c) => ({
+    playerId: c.playerId, name: c.playerName, status: c.status,
+    nextAt: c.nextSessionAt ? new Date(c.nextSessionAt).toISOString() : null,
+    lastAt: c.lastSessionAt ? new Date(c.lastSessionAt).toISOString() : null,
+    contactName: c.contactName, searchUsername: c.contactUsername, photoUrl: c.photoUrl,
   }))
-  return <StudentList title={settings.offersCoaching ? ME_LISTS_COPY.students : ME_LISTS_COPY.players} people={people} />
+  const copy = { next: ME_LISTS_COPY.nextLesson, last: ME_LISTS_COPY.lastLesson }
+  const people = orderRoster(entries).map((e) => ({
+    playerId: e.playerId, name: e.name, contactName: e.contactName, searchUsername: e.searchUsername,
+    fact: rosterFact(e, settings.timezone, copy), photoUrl: e.photoUrl,
+  }))
+  const hitter = !settings.offersCoaching
+  return <StudentList title={hitter ? ME_LISTS_COPY.players : ME_LISTS_COPY.students} hitter={hitter} people={people} />
 }

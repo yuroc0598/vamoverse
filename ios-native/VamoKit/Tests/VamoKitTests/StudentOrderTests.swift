@@ -94,4 +94,20 @@ struct StudentOrderTests {
     @Test func emptyInputStaysEmpty() {
         #expect(StudentOrder.sorted([]).isEmpty)
     }
+
+    @Test func theFactLineReadsNextForAnUpcomingLessonAndLastLessonOtherwise() throws {
+        let zone = "America/Los_Angeles"
+        let upcoming = try client("Ann", upcoming: 1, next: .at("2026-12-08T00:00:00.000Z"), last: "2026-11-01T18:00:00.000Z")
+        #expect(StudentFact.text(upcoming, timeZone: zone) == "Next: Mon 4:00 PM")
+        let past = try client("Zed", next: .null, last: "2026-11-12T18:30:00.000Z")
+        #expect(StudentFact.text(past, timeZone: zone) == "Last lesson: Nov 12")
+    }
+
+    @Test func theFactLineNeverInventsADate() throws {
+        let zone = "America/Los_Angeles"
+        #expect(StudentFact.text(try client("Ann", next: .null), timeZone: zone) == nil)
+        #expect(StudentFact.text(try client("Zed", upcoming: 2, next: .absent), timeZone: zone) == nil)
+        let archived = try client("Arch", status: "archived", upcoming: 3, next: .at("2026-12-04T09:00:00.000Z"), last: "2026-11-01T18:00:00.000Z")
+        #expect(StudentFact.text(archived, timeZone: zone) == "Last lesson: Nov 1")
+    }
 }

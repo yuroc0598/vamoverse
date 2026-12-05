@@ -36,3 +36,13 @@ public enum StudentOrder {
         return order == .orderedSame ? a.playerId < b.playerId : order == .orderedAscending
     }
 }
+
+public enum StudentFact {
+    public static func text(_ client: Client, timeZone: String) -> String? {
+        if StudentOrder.hasNextLesson(client) {
+            guard case .at(let when) = client.nextSession else { return nil }
+            return "Next: \(VamoFormat.weekdayTime(when, timeZone: timeZone))"
+        }
+        return client.lastSessionAt.map { "Last lesson: \(VamoFormat.monthDay($0, timeZone: timeZone))" }
+    }
+}
