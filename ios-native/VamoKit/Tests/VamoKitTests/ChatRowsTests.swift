@@ -170,7 +170,7 @@ struct ChatRowsTests {
 
     @Test(.enabled(if: ChatRowsTests.appSources != nil)) func theOneToOneRowsAreWiredAndTheGroupBubblePathIsUntouched() {
         let inbox = Self.inbox()
-        for token in ["if DirectChat.isOneToOne(conversation.thread) {\n                                    ForEach(directRows(conversation)) { directRow($0, threadKind: conversation.thread.kind) }\n                                } else {\n                                    ForEach(conversation.messages) { bubble($0, threadKind: conversation.thread.kind) }",
+        for token in ["if DirectChat.isOneToOne(conversation.thread) {\n                                    ForEach(directRows(conversation)) { directRow($0, threadKind: conversation.thread.kind) }\n                                } else {\n                                    ForEach(conversation.messages) { groupRow($0, threadKind: conversation.thread.kind) }",
                       "@State private var openRuns: Set<String> = []", "openRuns = []\n        loadedContext = nil",
                       "UpdateRuns.Cut(older: conversation.messages.count >= UpdateRuns.windowRows, newer: false)",
                       ".accessibilityIdentifier(\"conversation.updates\")", ".accessibilityValue(open ? \"Expanded\" : \"Collapsed\")", ".frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)",
