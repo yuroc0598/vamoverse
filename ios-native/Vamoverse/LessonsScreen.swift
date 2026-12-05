@@ -20,8 +20,8 @@ struct LessonsScreen: View {
                     Button { navigator.open(.coachCalendar(), isProvider: true) } label: {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("Calendar").foregroundStyle(.primary)
-                                Text("Set when I’m available").font(.caption).foregroundStyle(.secondary)
+                                Text("Calendar").foregroundStyle(Color.primary)
+                                Text("Set when I’m available").font(.caption).foregroundStyle(Color.secondary)
                             }
                             Spacer()
                             Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
@@ -29,6 +29,7 @@ struct LessonsScreen: View {
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
                     .accessibilityIdentifier("lessons.calendar")
                 }
                 Section("Current") {
@@ -82,7 +83,19 @@ struct LessonsScreen: View {
     @ViewBuilder
     private func row(_ item: LessonItem) -> some View {
         if !item.isEvent && Self.quickKinds.contains(item.kind) {
-            Button { editing = item } label: { rowLabel(item).contentShape(Rectangle()) }
+            Button {
+                editing = item
+            } label: {
+                if item.kind == "private" {
+                    HStack(spacing: 8) {
+                        rowLabel(item)
+                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary).accessibilityHidden(true)
+                    }
+                    .contentShape(Rectangle())
+                } else {
+                    rowLabel(item).contentShape(Rectangle())
+                }
+            }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("offerings.row")
         } else {

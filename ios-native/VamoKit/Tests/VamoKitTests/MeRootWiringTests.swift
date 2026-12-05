@@ -94,6 +94,24 @@ struct LessonsDefinitionRowTests {
         #expect(LessonDetailLines.bindSeparators("60 min · $90") == "60 min\u{00A0}· $90" && LessonDetailLines.bindSeparators("Free to cancel") == "Free to cancel" && LessonDetailLines.bindSeparators("").isEmpty)
     }
 
+    @Test(.enabled(if: LessonsDefinitionRowTests.appSources != nil)) func theCalendarRowIsPlainBlackAndGreyAndThePrivateSheetRowCarriesTheSameChevron() throws {
+        let root = try #require(Self.appSources)
+        let lessons = try String(contentsOf: root.appendingPathComponent("LessonsScreen.swift"), encoding: .utf8)
+        let calendar = try #require(lessons.range(of: "Section(\"When and where\") {"))
+        let current = try #require(lessons.range(of: "Section(\"Current\") {"))
+        let calendarSection = String(lessons[calendar.lowerBound..<current.lowerBound])
+        #expect(calendarSection.contains("Text(\"Calendar\").foregroundStyle(Color.primary)") && calendarSection.contains("Text(\"Set when I’m available\").font(.caption).foregroundStyle(Color.secondary)"))
+        #expect(calendarSection.contains(".buttonStyle(.plain)\n                    .accessibilityIdentifier(\"lessons.calendar\")"), "plain style keeps the Calendar button label independent of the accent tint")
+        #expect(calendarSection.contains("navigator.open(.coachCalendar(), isProvider: true)"))
+        let quick = try #require(lessons.range(of: "if !item.isEvent && Self.quickKinds.contains(item.kind) {"))
+        let link = try #require(lessons.range(of: "} else {\n            NavigationLink(value: item.isEvent", range: quick.upperBound..<lessons.endIndex))
+        let quickRow = String(lessons[quick.lowerBound..<link.lowerBound])
+        for token in ["editing = item", "if item.kind == \"private\" {", "Image(systemName: \"chevron.right\").font(.caption).foregroundStyle(.secondary).accessibilityHidden(true)", ".contentShape(Rectangle())", ".buttonStyle(.plain)", ".accessibilityIdentifier(\"offerings.row\")", "rowLabel(item)"] {
+            #expect(quickRow.contains(token), "\(token)")
+        }
+        #expect(quickRow.contains("} else {\n                    rowLabel(item).contentShape(Rectangle())\n                }"))
+    }
+
     @Test(.enabled(if: LessonsDefinitionRowTests.appSources != nil)) func theCurrentListKeepsTheServersOrderSoTheCanonicalPrivateStaysFirst() throws {
         let root = try #require(Self.appSources)
         let lessons = try String(contentsOf: root.appendingPathComponent("LessonsScreen.swift"), encoding: .utf8)
