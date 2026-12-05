@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronLeft } from 'lucide-react'
 import { AvatarTap } from '@/components/chat/avatar-tap'
 import { InviteToButton } from '@/components/chat/invite-to'
 import { ThreadMenu } from '@/components/chat/thread-menu'
@@ -54,18 +54,18 @@ export default async function ThreadPage({ params, searchParams }: { params: Pro
           <ThreadMenu searchHref={`/messages/${thread.id}/search`} detailsHref={`/messages/${thread.id}/info`} settingsHref={`/messages/${thread.id}/settings`} />
         </div>
       ) : (
-        <div className="mb-3 flex items-center gap-2">
+        <div className="mb-3 flex items-center gap-2 border-b border-[#E3E3E6] pb-2">
           <Link href="/messages" aria-label={ME_TABS_COPY.chat} data-log="thread.back" className="flex h-11 w-9 shrink-0 items-center justify-center text-clay-600 hover:text-clay-700">
             <ChevronLeft className="h-6 w-6" aria-hidden />
           </Link>
           <AvatarTap action={directTap} name={thread.peer?.label ?? thread.title} photoUrl={tapPhoto('real', thread.peer?.photoUrl)} size={40} />
           <Link href={`/messages/${thread.id}/info`} className="flex min-h-11 min-w-0 flex-1 items-center" data-log="chat.info">
             <span className="min-w-0">
-              <span className="flex items-center gap-1 truncate text-lg font-semibold">{thread.title}<ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden /></span>
+              <span className="block truncate text-lg font-semibold">{thread.title}</span>
               {(thread.subtitle || thread.username) && <span className="block truncate text-xs text-muted-foreground">{thread.subtitle ?? `@${thread.username}`}</span>}
             </span>
           </Link>
-          <ThreadMenu searchHref={`/messages/${thread.id}/search`} settingsHref={`/messages/${thread.id}/settings`} />
+          <ThreadMenu searchHref={`/messages/${thread.id}/search`} settingsHref={`/messages/${thread.id}/settings`} plain />
         </div>
       )}
       {group && <PinBar timeZone={zone} />}
