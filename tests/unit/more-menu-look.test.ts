@@ -35,7 +35,7 @@ describe('the coach Calendar More menu look', () => {
     for (const token of ['max-md:w-[205px]', 'max-md:bg-[#343437]', 'max-md:text-white', "max-md:before:content-['']", 'max-md:before:rotate-45', 'max-md:before:right-4', 'max-md:before:bg-[#343437]', 'max-md:before:h-3', 'max-md:before:w-3', 'mt-2']) expect(classes, token).toContain(token)
     for (const item of links(html)) {
       const tokens = item.cls.split(' ')
-      for (const token of ['min-h-11', 'max-md:text-[15px]', 'max-md:px-[11px]', 'max-md:rounded-[7px]', 'max-md:gap-2.5', 'max-md:hover:bg-white/10', 'max-md:focus-visible:outline-white']) expect(tokens, token).toContain(token)
+      for (const token of ['min-h-11', 'max-md:text-[22px]', 'max-md:leading-[30px]', 'max-md:py-2', 'max-md:px-[11px]', 'max-md:rounded-[7px]', 'max-md:gap-2.5', 'max-md:hover:bg-white/10', 'max-md:focus-visible:outline-white']) expect(tokens, token).toContain(token)
     }
   })
 
