@@ -263,7 +263,7 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
             <li key={m.id} data-msg={m.id} className={cn('flex items-start gap-2 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-clay-500', jump && m.id === jump.anchorId && 'outline outline-2 outline-clay-500', m.mine && 'flex-row-reverse')}>
               <AvatarTap action={resolveTap({ shownAs: m.senderShownAs, profile: m.senderProfile, mine: m.mine, row: m.kind, name: m.senderName, from: `/messages/${threadId}` })} name={m.senderName} photoUrl={tapPhoto(m.senderShownAs, m.senderPhotoUrl)} size={28} />
               <span className={cn('flex min-w-0 max-w-[80%] flex-col', m.mine ? 'items-end' : 'items-start')}>
-                <span className={cn('whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm', m.mine ? 'bg-clay-500 text-white' : 'bg-gray-100')}>
+                <span className={cn('whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm', m.mine ? 'bg-clay-500 text-white' : 'border border-[#E3E3E6] bg-white')}>
                   <small className={cn('mb-0.5 block text-xs font-semibold', m.mine ? 'text-white/85' : 'text-muted-foreground')} data-log="chat.author">{m.mine ? C.me : m.senderName}</small>
                   <MentionText text={m.body} spans={m.mentionSpans} mine={m.mine} />
                 </span>
