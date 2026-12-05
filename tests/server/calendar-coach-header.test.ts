@@ -1,0 +1,190 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ReactElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { createSession } from '@/server/auth/sessions'
+import { webCookieName } from '@/server/auth/web-session'
+import { db } from '@/server/db'
+import { addDays, todayIn } from '@/lib/time'
+import { todayOffScreen } from '@/lib/calendar-today'
+import { resetDb } from '../helpers/db'
+import { makeProvider, makeUser } from '../helpers/factories'
+
+const request = vi.hoisted(() => ({ headers: new Headers() }))
+vi.mock('next/headers', () => ({
+  headers: async () => request.headers,
+  cookies: async () => {
+    const pairs = (request.headers.get('cookie') ?? '').split(';').map((c) => c.trim().split('=')).filter(([k]) => k)
+    const jar = new Map(pairs.map(([k, ...v]) => [k, v.join('=')]))
+    return { get: (name: string) => (jar.has(name) ? { name, value: jar.get(name)! } : undefined), getAll: () => [...jar].map(([name, value]) => ({ name, value })) }
+  },
+}))
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  notFound: () => { throw Object.assign(new Error('NEXT_NOT_FOUND'), { digest: 'NEXT_HTTP_ERROR_FALLBACK;404' }) },
+  redirect: (to: string) => { throw Object.assign(new Error('NEXT_REDIRECT'), { digest: `NEXT_REDIRECT;replace;${to};307;`, target: to }) },
+}))
+vi.mock('next/server', async (load) => ({ ...(await load<typeof import('next/server')>()), after: () => undefined }))
+
+const { default: CalendarPage } = await import('@/app/(app)/calendar/page')
+const { CalendarHeader } = await import('@/components/calendar-card')
+const { CalendarContent } = await import('@/components/calendar-list/calendar-content')
+const { PageHeader } = await import('@/components/page')
+
+beforeEach(resetDb)
+
+type Node = ReactElement<Record<string, unknown>>
+function findDeep(node: unknown, match: (el: Node) => boolean, out: Node[] = []): Node[] {
+  if (Array.isArray(node)) node.forEach((n) => findDeep(n, match, out))
+  else if (node && typeof node === 'object' && 'props' in (node as object)) {
+    const el = node as Node
+    if (match(el)) out.push(el)
+    Object.values((el.props ?? {}) as Record<string, unknown>).forEach((v) => { if (v && typeof v === 'object') findDeep(v, match, out) })
+  }
+  return out
+}
+
+async function page(userId: string, params: Record<string, string>) {
+  const s = await createSession(db, userId, 'web')
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+  const shell = (await CalendarPage({ searchParams: Promise.resolve(params) })) as ReactElement<Record<string, unknown>>
+  return (typeof shell.type === 'function' ? await (shell.type as (p: unknown) => Promise<unknown>)(shell.props) : shell) as ReactElement
+}
+
+async function coach() {
+  const c = await makeProvider('Coach')
+  await db.query(`UPDATE providers SET private_minutes = 60, timezone = 'America/Los_Angeles' WHERE id = $1`, [c.providerId])
+  return c
+}
+
+const TODAY = todayIn('America/Los_Angeles')
+const headerProps = (tree: unknown) => findDeep(tree, (el) => el.type === CalendarHeader)[0].props as unknown as { today: string | null; addItems: unknown[]; moreItems: { href: string; label: string }[] }
+
+describe('when Today is offered', () => {
+  const week = (date: string) => Array.from({ length: 7 }, (_, i) => addDays(date, i - new Date(`${date}T12:00:00Z`).getUTCDay()))
+
+  it('never on the List, only off today on Day, only when the shown week leaves today out, only when the month is not the current one', () => {
+    expect(todayOffScreen('list', TODAY, TODAY)).toBe(false)
+    expect(todayOffScreen('list', addDays(TODAY, 40), TODAY)).toBe(false)
+    expect(todayOffScreen('day', TODAY, TODAY)).toBe(false)
+    expect(todayOffScreen('day', addDays(TODAY, 1), TODAY)).toBe(true)
+    expect(todayOffScreen('day', addDays(TODAY, -1), TODAY)).toBe(true)
+    const days = week(TODAY)
+    for (const d of days) expect(todayOffScreen('week', d, TODAY)).toBe(false)
+    expect(todayOffScreen('week', addDays(days[0], -1), TODAY)).toBe(true)
+    expect(todayOffScreen('week', addDays(days[6], 1), TODAY)).toBe(true)
+  })
+
+  it('month: any date in the current month keeps it hidden, the first and last day of the neighbours show it', () => {
+    const first = `${TODAY.slice(0, 7)}-01`
+    const last = addDays(`${addDays(first, 31).slice(0, 7)}-01`, -1)
+    for (const d of [first, TODAY, last]) expect(todayOffScreen('month', d, TODAY)).toBe(false)
+    expect(todayOffScreen('month', addDays(first, -1), TODAY)).toBe(true)
+    expect(todayOffScreen('month', addDays(last, 1), TODAY)).toBe(true)
+  })
+})
+
+describe('Today at the edges, with fixed dates', () => {
+  it('month: today on the first or last day of the shown month is on screen; the day before or after is not', () => {
+    expect(todayOffScreen('month', '2026-12-15', '2026-12-01')).toBe(false)
+    expect(todayOffScreen('month', '2026-12-15', '2026-12-31')).toBe(false)
+    expect(todayOffScreen('month', '2026-12-15', '2026-11-30')).toBe(true)
+    expect(todayOffScreen('month', '2026-12-15', '2027-01-01')).toBe(true)
+  })
+
+  it('week: Sunday to Saturday, so today on either end is on screen and the day outside is not', () => {
+    expect(todayOffScreen('week', '2026-12-09', '2026-12-06')).toBe(false)
+    expect(todayOffScreen('week', '2026-12-09', '2026-12-12')).toBe(false)
+    expect(todayOffScreen('week', '2026-12-09', '2026-12-05')).toBe(true)
+    expect(todayOffScreen('week', '2026-12-09', '2026-12-13')).toBe(true)
+    expect(todayOffScreen('day', '2026-12-09', '2026-12-09')).toBe(false)
+    expect(todayOffScreen('day', '2026-12-09', '2026-12-10')).toBe(true)
+  })
+})
+
+describe('the single-row header', () => {
+  const html = (today: string | null) => renderToStaticMarkup(CalendarHeader({ today, addItems: [{ key: 'lesson', label: 'Lesson' }], moreItems: [{ href: '/me/public-page#courts', label: 'Courts' }] }) as ReactElement)
+
+  it('is one row at every width: the title on the left, Today then ⋯ then + on the right', () => {
+    const m = html('/calendar?view=day&date=2026-12-05')
+    expect(m).toContain('mb-6 flex items-center justify-between')
+    expect(m).not.toContain('flex-col')
+    expect(m).not.toContain('flex-wrap')
+    expect(m.indexOf('>Calendar<')).toBeLessThan(m.indexOf('>Today<'))
+    expect(m.indexOf('>Today<')).toBeLessThan(m.indexOf('⋯'))
+    expect(m.indexOf('⋯')).toBeLessThan(m.indexOf('>+<'))
+    expect(m).toContain('href="/calendar?view=day&amp;date=2026-12-05"')
+  })
+
+  it('+ is the 44×44, 8px light-accent square with the dark accent glyph and no border; Today is a direct 44px text action; ⋯ opens only Courts', () => {
+    const m = html('/calendar?view=week&date=2026-12-05')
+    const add = /<summary class="([^"]*)" aria-label="Add">\+<\/summary>/.exec(m)
+    expect(add).not.toBeNull()
+    const tokens = add![1].split(' ')
+    for (const token of ['h-11', 'w-11', 'rounded-lg', 'bg-[#fff2e9]', 'text-[#9a3412]']) expect(tokens, token).toContain(token)
+    expect(tokens.some((t) => t.startsWith('border') || t === 'rounded-xl' || t === 'bg-clay-500')).toBe(false)
+    expect(m).toMatch(/<a class="[^"]*min-h-11[^"]*text-\[#9a3412\][^"]*" href="[^"]+">Today<\/a>/)
+    expect(m).toContain('href="/me/public-page#courts"')
+    expect(m.match(/<a [^>]*href="\/me\/[^"]*"/g)).toHaveLength(1)
+    for (const word of ['Tools', 'Time between']) expect(m).not.toContain(word)
+  })
+
+  it('has no Today at all when there is nowhere to go back to', () => {
+    expect(html(null)).not.toContain('Today')
+  })
+})
+
+describe('the coach route', () => {
+  it('Day: no Today on today, Today to the same view at today’s provider-local date from any other day', async () => {
+    const c = await coach()
+    expect(headerProps(await page(c.userId, { view: 'day', date: TODAY })).today).toBeNull()
+    const other = addDays(TODAY, 3)
+    expect(headerProps(await page(c.userId, { view: 'day', date: other })).today).toBe(`/calendar?view=day&date=${TODAY}`)
+  })
+
+  it('Week: no Today while the shown week contains today; otherwise Today returns to the current week in the same view', async () => {
+    const c = await coach()
+    expect(headerProps(await page(c.userId, { view: 'week', date: TODAY })).today).toBeNull()
+    expect(headerProps(await page(c.userId, { view: 'week', date: addDays(TODAY, 8) })).today).toBe(`/calendar?view=week&date=${TODAY}`)
+  })
+
+  it('Month: no Today in the current month; elsewhere it goes to the current month; List never has it', async () => {
+    const c = await coach()
+    expect(headerProps(await page(c.userId, { view: 'month', date: TODAY })).today).toBeNull()
+    expect(headerProps(await page(c.userId, { view: 'month', date: addDays(TODAY, 35) })).today).toBe(`/calendar?view=month&date=${TODAY}`)
+    expect(headerProps(await page(c.userId, { view: 'list' })).today).toBeNull()
+  })
+
+  it('Today keeps the chosen scope and offers nothing the coach could not already do: Add items from coach.nav, only Courts under ⋯', async () => {
+    const c = await coach()
+    const props = headerProps(await page(c.userId, { view: 'day', date: addDays(TODAY, 2), who: 'teach' }))
+    expect(props.today).toBe(`/calendar?view=day&date=${TODAY}&who=teach`)
+    expect(props.moreItems).toEqual([{ href: '/me/public-page#courts', label: 'Courts' }])
+    expect(props.addItems.length).toBeGreaterThan(0)
+  })
+
+  it('the date row keeps ‹ date › and no longer carries Today, so Today appears once', async () => {
+    const c = await coach()
+    const tree = await page(c.userId, { view: 'day', date: addDays(TODAY, 2) })
+    const [nav] = findDeep(tree, (el) => typeof el.type === 'function' && (el.type as { name?: string }).name === 'DateNav')
+    const m = renderToStaticMarkup((nav.type as (p: unknown) => ReactElement)(nav.props))
+    expect(m).toContain('aria-label="Earlier"')
+    expect(m).toContain('aria-label="Later"')
+    expect(m).not.toContain('Today')
+    expect(m.match(/<h2/g)).toHaveLength(1)
+  })
+
+  it('the coach Month no longer repeats Today in its own bar, while a player’s Month keeps the control it has', async () => {
+    const c = await coach()
+    const coachTree = await page(c.userId, { view: 'month', date: addDays(TODAY, 35) })
+    const [content] = findDeep(coachTree, (el) => el.type === CalendarContent)
+    expect(content.props).toMatchObject({ mode: 'month', hideToday: true })
+    expect(renderToStaticMarkup(content)).not.toContain('>Today<')
+    const player = await makeUser('Pat Player')
+    const playerTree = await page(player.userId, { view: 'month', date: addDays(TODAY, 35) })
+    const [pc] = findDeep(playerTree, (el) => el.type === CalendarContent)
+    expect(pc.props.hideToday).toBeUndefined()
+    expect(renderToStaticMarkup(pc)).toContain('>Today<')
+    expect(findDeep(playerTree, (el) => el.type === PageHeader)).toHaveLength(1)
+    expect(findDeep(playerTree, (el) => el.type === CalendarHeader)).toHaveLength(0)
+  })
+})

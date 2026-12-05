@@ -27,7 +27,7 @@ vi.mock('next/server', async (load) => ({ ...(await load<typeof import('next/ser
 const { default: CalendarPage } = await import('@/app/(app)/calendar/page')
 const { CalendarGrid } = await import('@/components/calendar-grid/calendar-grid')
 const { CalendarContent } = await import('@/components/calendar-list/calendar-content')
-const { AddMenu, MoreMenu, Segments } = await import('@/components/calendar-card')
+const { CalendarHeader, Segments } = await import('@/components/calendar-card')
 const { PlayerBookings } = await import('@/components/player-bookings')
 const { TodoStrip } = await import('@/components/todo-strip')
 const { PageHeader } = await import('@/components/page')
@@ -112,22 +112,21 @@ describe('the real Calendar route', () => {
   })
 
   it('puts the view tabs under To do, full width, for a player and for a coach in each view, with the bookings list last', async () => {
-    const types: [string, unknown][] = [['header', PageHeader], ['todo', TodoStrip], ['tabs', Segments], ['content', CalendarContent], ['grid', CalendarGrid], ['bookings', PlayerBookings]]
+    const types: [string, unknown][] = [['header', PageHeader], ['coachHeader', CalendarHeader], ['todo', TodoStrip], ['tabs', Segments], ['content', CalendarContent], ['grid', CalendarGrid], ['bookings', PlayerBookings]]
     const player = await makeUser('Pat Player')
     expect(order(await page(player.userId, {}), types)).toEqual(['header', 'todo', 'tabs', 'content', 'bookings'])
     const c = await makeProvider('Coach')
     await db.query(`UPDATE providers SET private_minutes = 60, timezone = 'America/Los_Angeles' WHERE id = $1`, [c.providerId])
-    for (const view of ['list', 'month']) expect(order(await page(c.userId, { view }), types)).toEqual(['header', 'todo', 'tabs', 'content'])
+    for (const view of ['list', 'month']) expect(order(await page(c.userId, { view }), types)).toEqual(['coachHeader', 'todo', 'tabs', 'content'])
     const day = order(await page(c.userId, { view: 'day', date: D }), types)
-    expect(day.slice(0, 3)).toEqual(['header', 'todo', 'tabs'])
+    expect(day.slice(0, 3)).toEqual(['coachHeader', 'todo', 'tabs'])
     expect(day.at(-1)).toBe('bookings')
     for (const tree of [await page(player.userId, {}), await page(c.userId, { view: 'week', date: D })]) expect(findDeep(tree, Segments)[0].props).toMatchObject({ light: true, full: true })
-    const headerOf = (tree: unknown) => (((tree as Node).props.children as unknown[]).flat(Infinity) as Node[]).find((k) => k?.type === PageHeader)!
-    const actions = (headerOf(await page(c.userId, { view: 'list' })).props as unknown as { actions: Node }).actions
-    const kids = (actions.props.children as Node[]).map((k) => k.type)
-    expect(kids).toEqual([AddMenu, MoreMenu])
-    expect((actions.props.children as Node[])[1].props).toMatchObject({ items: [{ href: '/me/public-page#courts', label: 'Courts' }] })
-    expect((headerOf(await page(player.userId, {})).props as unknown as { actions?: unknown }).actions).toBeUndefined()
+    const headerOf = (tree: unknown, type: unknown) => (((tree as Node).props.children as unknown[]).flat(Infinity) as Node[]).find((k) => k?.type === type)!
+    const coachHeader = headerOf(await page(c.userId, { view: 'list' }), CalendarHeader).props as unknown as { today: string | null; moreItems: unknown[]; addItems: unknown[] }
+    expect(coachHeader.moreItems).toEqual([{ href: '/me/public-page#courts', label: 'Courts' }])
+    expect(coachHeader.today).toBeNull()
+    expect((headerOf(await page(player.userId, {}), PageHeader).props as unknown as { actions?: unknown }).actions).toBeUndefined()
     const header = ((await page(c.userId, { view: 'list' })) as Node).props.children as unknown[]
     expect(JSON.stringify(header).includes('Segments')).toBe(false)
   })
