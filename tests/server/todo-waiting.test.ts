@@ -8,7 +8,7 @@ import { as } from '../helpers/run'
 beforeEach(resetDb)
 
 describe('someone waiting for a spot is one tap on the coach’s To do', () => {
-  it('Admit runs bookings.admit with its confirm text; then the card is gone and the lesson reads 2 of 2', async () => {
+  it('Let in runs bookings.admit with its confirm text; then the card is gone and the lesson reads 2 of 2', async () => {
     const coach = await makeProvider('Alex Rivera')
     const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Clinic', capacity: 1, priceCents: 3500, methods: ['cash'] })
     await as(await makeUser('Maya Chen'))('bookings.create', { sessionId, method: 'cash' })
@@ -16,10 +16,9 @@ describe('someone waiting for a spot is one tap on the coach’s To do', () => {
     const card = (await as(coach)('todo.list', {})).cards.find((c) => c.kind === 'waiting')!
     expect(card).toMatchObject({ badge: true, path: `/sessions/${sessionId}`, text: expect.stringMatching(/^Ava Patel is waiting for a spot in Clinic on .+\.$/) })
     expect(card.actions.map((a) => [a.label, a.command, a.input, a.path])).toEqual([
-      ['Admit', 'bookings.admit', { bookingId: waiting.booking.id }, null],
-      ['Open', null, null, `/sessions/${sessionId}`],
+      ['Let in', 'bookings.admit', { bookingId: waiting.booking.id }, null],
     ])
-    expect(card.actions[0].confirm).toMatchObject({ text: expect.stringContaining('Admit Ava'), confirmLabel: 'Admit' })
+    expect(card.actions[0].confirm).toMatchObject({ text: expect.stringContaining('Admit Ava'), confirmLabel: 'Let in' })
     await as(coach)(card.actions[0].command as 'bookings.admit', card.actions[0].input as never)
     expect((await as(coach)('todo.list', {})).cards.filter((c) => c.kind === 'waiting')).toEqual([])
     expect((await as(coach)('sessions.get', { sessionId })).seatsText).toBe('2 of 2 booked')

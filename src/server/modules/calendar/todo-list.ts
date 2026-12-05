@@ -173,7 +173,7 @@ async function coachCards(db: Db, actor: Actor, providerId: string): Promise<Tod
     const { admitConfirm } = admitTexts(w, session)
     cards.push({ id: `waiting:${w.id}`, kind: 'waiting', badge: true, path: `/sessions/${w.sessionId}`, person: person(w.playerName, w.photoUrl),
       text: T.waiting.replace('{name}', w.playerName).replace('{title}', session.title).replace('{when}', when(session.startsAt, session.timezone)),
-      actions: [run('admit', T.admit, 'bookings.admit', { bookingId: w.id }, 'primary', admitConfirm ? { text: admitConfirm, confirmLabel: T.admit } : null), open('open', T.open, `/sessions/${w.sessionId}`, 'secondary')] })
+      actions: [run('admit', T.letIn, 'bookings.admit', { bookingId: w.id }, 'primary', admitConfirm ? { text: admitConfirm, confirmLabel: T.letIn } : null)] })
   }
   const ended = await db.query<{ id: string; title: string; startsAt: Date; timezone: string }>(
     `SELECT s.id, o.title, s.starts_at AS "startsAt", o.timezone FROM sessions s JOIN offerings o ON o.id = s.offering_id
