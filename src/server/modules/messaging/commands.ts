@@ -124,6 +124,7 @@ export const messagingCommands = {
     summary: 'Coach: save the displayed Time, Place, Description and Plan of one group chat you own (all five fields every time; Description, Plan and the place note clear with null). Time and Place are display text only and never change the schedule, courts, map target, bookings, members, posting or notifications. Only the group’s current owner, and not once the group has ended; refusals write nothing. Returns only { changed }: a Save with the values already shown changes nothing. Refresh with messages.groupDetails afterwards.',
     access: 'user',
     mutates: true,
+    pumpsDelivery: false,
     input: z.object({
       threadId: z.string(),
       time: z.string().trim().min(1).max(120),

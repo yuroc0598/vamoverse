@@ -26,6 +26,7 @@ export interface CommandDef<A extends Access = Access, S extends z.ZodType = z.Z
   verifiedPhone?: 'exempt' | 'required'
   levelGate?: 'exempt'
   chatBoundary?: 'web-session' | 'web-session-if-sent'
+  pumpsDelivery?: false
   input: S
   run(ctx: ContextFor<A>, input: z.output<S>): Promise<R>
 }
