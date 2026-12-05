@@ -439,6 +439,7 @@ struct CalendarDayGridScreen: View {
     @Environment(Toasts.self) private var toasts
     @Environment(\.coachScope) private var rawCoachScope
     @State private var model = CalendarModel()
+    @State private var retrying = false
     @State private var role: AvailabilityRole?
     @State private var selection = GridSelection()
     @State private var form: CalendarForm?
@@ -469,6 +470,7 @@ struct CalendarDayGridScreen: View {
     var body: some View {
         VStack(spacing: 0) {
             header
+            statusBar
             content
         }
         .task(id: scope) { await load() }
@@ -533,10 +535,44 @@ struct CalendarDayGridScreen: View {
         layout.revision.map { CalendarForm.Targeting(revision: $0, role: layout.role, scope: scope) }
     }
 
+    private var status: CalendarGridStatus { CalendarGridStatus.of(availability: model.availability, calendar: model.calendar) }
+
+    @ViewBuilder
+    private var statusBar: some View {
+        if let line = status.line {
+            HStack(spacing: 8) {
+                Text(line).font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("calendar.gridStatus")
+                if status.showsRetry {
+                    Button(CalendarGridCopy.retry) { retry() }
+                        .font(.footnote.weight(.semibold))
+                        .frame(minWidth: 44, minHeight: 44)
+                        .disabled(retrying)
+                        .accessibilityIdentifier("calendar.gridRetry")
+                }
+            }
+            .padding(.horizontal, 16)
+            .accessibilityElement(children: .contain)
+        }
+    }
+
     @ViewBuilder
     private var content: some View {
-        Group { if view == .week { weekContent } else { dayContent } }
-            .environment(\.coachScope, coachScope)
+        if status.showsContent {
+            Group { if view == .week { weekContent } else { dayContent } }
+                .environment(\.coachScope, coachScope)
+        } else {
+            Spacer(minLength: 0)
+        }
+    }
+
+    private func retry() {
+        guard !retrying else { return }
+        retrying = true
+        Task {
+            await load()
+            retrying = false
+        }
     }
 
     @ViewBuilder

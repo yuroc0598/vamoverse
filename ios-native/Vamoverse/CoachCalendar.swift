@@ -240,6 +240,9 @@ struct CoachCalendarScreen: View {
             sides = .loading
             gridChoice.reset()
         }
+        .onChange(of: sides) { old, new in
+            if CoachScopeBuilder.resetsChoice(from: old, to: new) { gridChoice.reset() }
+        }
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

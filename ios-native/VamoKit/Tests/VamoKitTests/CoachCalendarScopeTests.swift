@@ -77,9 +77,19 @@ struct CoachCalendarScopeTests {
         var own = CalendarChipChoice()
         own.pick("me", in: roles)
         #expect(own.selected(in: roles) == "me")
-        #expect(own.selected(in: CalendarAgendaScope(roles: [Self.all, Self.playOption], viewer: "viewer-1")) == "me")
+        #expect(own.selected(in: CalendarAgendaScope(roles: [Self.all, Self.playOption], viewer: "viewer-1")) == "all", "a changed offered scope set is not the same choice")
         #expect(own.selected(in: CalendarAgendaScope(roles: [Self.all, Self.teachOption], viewer: "viewer-1")) == "all")
         #expect(own.selected(in: CalendarAgendaScope(roles: [Self.all, Self.teachOption, Self.playOption], viewer: "viewer-2")) == "all")
+    }
+
+    @Test func theChoiceResetsOnlyWhenAFreshSuccessfulReadChangesTheOfferedScopeSet() {
+        let both = CoachSidesRead.scopes([Self.all, Self.teachOption, Self.playOption])
+        let teachOnly = CoachSidesRead.scopes([Self.all, Self.teachOption])
+        #expect(!CoachScopeBuilder.resetsChoice(from: both, to: both) && !CoachScopeBuilder.resetsChoice(from: .none, to: .none))
+        #expect(CoachScopeBuilder.resetsChoice(from: both, to: teachOnly) && CoachScopeBuilder.resetsChoice(from: teachOnly, to: both))
+        #expect(CoachScopeBuilder.resetsChoice(from: .none, to: both) && CoachScopeBuilder.resetsChoice(from: both, to: .none) && CoachScopeBuilder.resetsChoice(from: both, to: .scopes([])))
+        #expect(!CoachScopeBuilder.resetsChoice(from: .loading, to: both) && !CoachScopeBuilder.resetsChoice(from: both, to: .loading) && !CoachScopeBuilder.resetsChoice(from: .loading, to: .loading), "loading is not a fresh scope change")
+        #expect(CoachScopeBuilder.resetsChoice(from: .scopes([Self.all, CalendarScopeOption(key: "teach", label: "I teach")]), to: .scopes([Self.all, CalendarScopeOption(key: "teach", label: "Paid hitting")])))
     }
 
     @Test func theSidesReadFollowsTheLayerStateAndOnlyASuccessfulReadWithoutScopesIsLegacy() {
@@ -121,7 +131,7 @@ struct CoachCalendarScopeTests {
             let projection = CoachScopeProjection(selected: selected)
             for read in [CoachSidesRead.loading] {
                 let gated = projection.gated(by: read)
-                #expect(!gated.editable && gated.selected == selected, selected)
+                #expect(!gated.editable && gated.selected == selected, "\(selected)")
             }
         }
         #expect(CoachScopeProjection(selected: "me").gated(by: .loading).isFiltering)
@@ -188,10 +198,10 @@ struct CoachCalendarScopeTests {
     @Test func onlyAnExplicitlyConfirmedTeachingBookedEntryIsGreen() {
         #expect(CoachScopeProjection.isConfirmedTeaching(kind: .booked, item: Self.teach))
         for state in ["pending", "unbooked", "cancelled", "unknown", ""] {
-            #expect(!CoachScopeProjection.isConfirmedTeaching(kind: .booked, item: Self.item("s", side: "teach", state: state)), state)
+            #expect(!CoachScopeProjection.isConfirmedTeaching(kind: .booked, item: Self.item("s", side: "teach", state: state)), "\(state)")
         }
         #expect(!CoachScopeProjection.isConfirmedTeaching(kind: .booked, item: Self.item("s", side: "teach")))
-        for side in ["play", "family", "other", ""] { #expect(!CoachScopeProjection.isConfirmedTeaching(kind: .booked, item: Self.item("s", side: side, state: "confirmed")), side) }
+        for side in ["play", "family", "other", ""] { #expect(!CoachScopeProjection.isConfirmedTeaching(kind: .booked, item: Self.item("s", side: side, state: "confirmed")), "\(side)") }
         for kind in [GridEntryKind.occupied, .available, .busy] { #expect(!CoachScopeProjection.isConfirmedTeaching(kind: kind, item: Self.teach), "\(kind)") }
         #expect(!CoachScopeProjection.isConfirmedTeaching(kind: .booked, item: nil))
         #expect(CoachCalendarChrome.teachFill == 0xDCEFE3 && CoachCalendarChrome.teachInk == 0x14532D)
