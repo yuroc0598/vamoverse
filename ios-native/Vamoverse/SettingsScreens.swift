@@ -294,6 +294,30 @@ struct PublicPageEditScreen: View {
     }
 }
 
+struct CalendarCourtsScreen: View {
+    @Environment(SessionStore.self) private var session
+
+    var body: some View {
+        if session.account?.isProvider == true, let scope = checkoutScope(session) {
+            Loaded(load: { () async throws(APIError) in
+                try await session.api.run(.courtsList)
+            }, reloadsOnDataChange: false) { courts, reload in
+                Form {
+                    CourtsSection(courts: courts, reload: reload)
+                }
+                .refreshable { await reload() }
+            }
+            .id(scope)
+            .navigationTitle(CoachCalendarChrome.courtsTitle)
+            .navigationBarTitleDisplayMode(.inline)
+        } else {
+            ContentUnavailableView(CoachCalendarChrome.courtsUnavailable, systemImage: "lock")
+                .navigationTitle(CoachCalendarChrome.courtsTitle)
+                .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+}
+
 private struct BioSection: View {
     let settings: ProviderSettings
     let reload: @MainActor () async -> Void
