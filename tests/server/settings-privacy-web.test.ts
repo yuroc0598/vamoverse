@@ -6,6 +6,8 @@ import { webCookieName } from '@/server/auth/web-session'
 import { db } from '@/server/db'
 import { resetDb } from '../helpers/db'
 import { makeProvider, makeUser } from '../helpers/factories'
+import { chatBoundaryOf } from '@/server/auth/chat-boundary'
+import { resolveAuth } from '@/server/auth/session'
 
 const request = vi.hoisted(() => ({ headers: new Headers(), flag: undefined as unknown, failAccount: false, failMe: false }))
 vi.mock('@/server/commands/run', async (original) => {
@@ -48,6 +50,21 @@ async function settings(userId: string): Promise<string> {
   return renderToStaticMarkup((await SettingsPage()) as ReactElement)
 }
 const section = (html: string, label: string) => new RegExp(`<section aria-label="${label}">(.*?)</section>`, 's').exec(html)?.[1] ?? ''
+type El = { type: unknown; key: string | null; props: Record<string, unknown> }
+function elements(node: unknown, out: El[] = [], seen = new Set<object>()): El[] {
+  if (Array.isArray(node)) { node.forEach((n) => elements(n, out, seen)); return out }
+  if (node && typeof node === 'object' && 'type' in node) {
+    const el = node as El
+    if (seen.has(el)) return out
+    seen.add(el)
+    out.push(el)
+    if (typeof el.type === 'function' && (el.type as { name: string }).name !== 'NewGroupNameRow') {
+      try { elements((el.type as (p: unknown) => unknown)(el.props), out, seen) } catch { /* async or hook components render elsewhere */ }
+    }
+    elements(el.props?.children, out, seen)
+  }
+  return out
+}
 const labelsInOrder = (html: string) => [...html.matchAll(/<section aria-label="([^"]+)">/g)].map((m) => m[1])
 const switchHtml = (html: string) => /<button[^>]*data-log="me\.newGroupName"[^>]*>.*?<\/button>/s.exec(html)?.[0] ?? ''
 
@@ -126,6 +143,24 @@ describe('Settings → Privacy', () => {
     expect(section(html, 'Privacy')).toContain('Who can find me')
     expect(switchHtml(html)).toContain('aria-checked="true"')
     expect(section(html, 'General')).not.toContain('Start coaching')
+  })
+
+  it('hands the switch the rendered cookie-session boundary and omits it for a bearer request, which has none', async () => {
+    const maya = await makeUser('Maya Chen')
+    request.flag = true
+    const s = await createSession(db, maya.userId, 'web')
+    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+    const auth = await resolveAuth()
+    expect(auth).toMatchObject({ kind: 'web', via: 'cookie' })
+    const tree = elements((await SettingsPage()) as ReactElement)
+    const rows = tree.filter((n) => typeof n.type === 'function' && (n.type as { name: string }).name === 'NewGroupNameRow')
+    expect(rows).toHaveLength(1)
+    expect(rows[0].props).toMatchObject({ value: true, viewer: maya.userId, chatBoundary: chatBoundaryOf((auth as { authSessionKey: string }).authSessionKey) })
+    expect(rows[0].key).toBe(`${maya.userId}:${chatBoundaryOf((auth as { authSessionKey: string }).authSessionKey)}`)
+    request.headers = new Headers({ host: 'localhost:3000', authorization: `Bearer ${s.token}` })
+    const bearer = renderToStaticMarkup((await SettingsPage()) as ReactElement)
+    expect(bearer).not.toContain('me.newGroupName')
+    expect(section(bearer, 'Privacy')).toContain('Who can find me')
   })
 
   it('shows the same Privacy layout to a provider, with the Find me row unchanged', async () => {

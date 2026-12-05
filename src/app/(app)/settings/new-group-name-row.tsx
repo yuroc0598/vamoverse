@@ -5,40 +5,52 @@ import { toast } from 'sonner'
 import { HUB_ROW } from '@/components/hub-rows'
 import { call } from '@/lib/client/api'
 import { SETTINGS_PAGE_COPY as C } from '@/lib/format'
-import { isDenial, SingleFlight } from '@/lib/group-mode'
-import { mayApply } from '@/lib/new-group-name'
+import { SingleFlight } from '@/lib/group-mode'
+import { mayApply, saveNewGroupName } from '@/lib/new-group-name'
 import { cn } from '@/lib/utils'
 import type { CommandInput } from '@/server/commands/registry'
 
-export function NewGroupNameRow({ value, viewer }: { value: boolean; viewer: string }) {
+const GENERIC = 'Something went wrong.'
+
+export function NewGroupNameRow({ value, viewer, chatBoundary }: { value: boolean; viewer: string; chatBoundary: string }) {
   const router = useRouter()
   const [confirmed, setConfirmed] = useState(value)
   const [pending, setPending] = useState(false)
   const flight = useRef(new SingleFlight())
-  const scope = useRef({ viewer, mounted: true })
+  const scope = useRef({ viewer, boundary: chatBoundary, mounted: true })
 
   useEffect(() => {
     const live = scope.current
     live.viewer = viewer
+    live.boundary = chatBoundary
     live.mounted = true
     return () => { live.mounted = false }
-  }, [viewer])
+  }, [viewer, chatBoundary])
   useEffect(() => { setConfirmed(value) }, [value])
 
   async function toggle() {
     if (!flight.current.begin()) return
-    const started = { viewer: scope.current.viewer }
-    const next = !confirmed
+    const started = { viewer, boundary: chatBoundary }
     setPending(true)
     try {
-      await call('account.update', { showNameInNewGroups: next } as CommandInput<'account.update'>)
+      const outcome = await saveNewGroupName(!confirmed, chatBoundary, {
+        write: (input) => call('account.update', input as CommandInput<'account.update'>),
+        read: (input) => call('account.get', input as never),
+      })
       if (!mayApply(started, scope.current)) return
-      setConfirmed(next)
-      router.refresh()
-    } catch (error) {
-      if (!mayApply(started, scope.current)) return
-      toast.error(error instanceof Error ? error.message : 'Something went wrong.')
-      if (isDenial(error)) router.refresh()
+      if (outcome.kind === 'confirmed') {
+        setConfirmed(outcome.value)
+        if (outcome.error) toast.error(outcome.error)
+        router.refresh()
+      } else if (outcome.kind === 'unconfirmed') {
+        toast.error(GENERIC)
+        router.refresh()
+      } else if (outcome.kind === 'denied') {
+        toast.error(outcome.message)
+        router.refresh()
+      } else {
+        toast.error(outcome.message)
+      }
     } finally {
       flight.current.end()
       if (mayApply(started, scope.current)) setPending(false)
