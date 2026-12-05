@@ -728,7 +728,7 @@ struct ConversationScreen: View {
                                     .popover(isPresented: $menuOpen) {
                                         VStack(spacing: 0) {
                                             Button { menuOpen = false; showSearch = true } label: {
-                                                Text(ChatSearchCopy.menu).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                                Label(ChatSearchCopy.menu, systemImage: "magnifyingglass").frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                                             }
                                             .accessibilityIdentifier("group.menu.search")
                                             Button { menuOpen = false; showDetails = true } label: {
@@ -736,7 +736,7 @@ struct ConversationScreen: View {
                                             }
                                             .accessibilityIdentifier("group.menu.details")
                                             Button { menuOpen = false; showSettings = true } label: {
-                                                Text(GroupChatCopy.settings).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                                Label(GroupChatCopy.settings, systemImage: "gearshape").frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                                             }
                                             .accessibilityIdentifier("group.menu.settings")
                                         }
@@ -1656,11 +1656,11 @@ private struct DirectMenuButton: View {
             .popover(isPresented: $open) {
                 VStack(spacing: 0) {
                     Button { open = false; openSearch() } label: {
-                        Text(ChatSearchCopy.menu).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        Label(ChatSearchCopy.menu, systemImage: "magnifyingglass").frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     }
                     .accessibilityIdentifier("direct.menu.search")
                     Button { open = false; openSettings() } label: {
-                        Text(GroupChatCopy.settings).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        Label(GroupChatCopy.settings, systemImage: "gearshape").frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     }
                     .accessibilityIdentifier("direct.menu.settings")
                 }

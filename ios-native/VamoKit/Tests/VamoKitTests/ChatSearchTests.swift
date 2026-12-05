@@ -141,7 +141,7 @@ struct ChatSearchTests {
         let search = group.range(of: "group.menu.search"), details = group.range(of: "group.menu.details"), settings = group.range(of: "group.menu.settings")
         #expect(search != nil && details != nil && settings != nil)
         if let search, let details, let settings { #expect(search.lowerBound < details.lowerBound && details.lowerBound < settings.lowerBound) }
-        #expect(group.contains("Button { menuOpen = false; showSearch = true } label: {") && group.contains("Text(ChatSearchCopy.menu)"))
+        #expect(group.contains("Button { menuOpen = false; showSearch = true } label: {") && group.contains("Label(ChatSearchCopy.menu, systemImage: \"magnifyingglass\")"))
         let direct = Self.section(of: inbox, from: "private struct DirectMenuButton: View {", to: "private struct DirectSettingsScreen")
         let first = direct.range(of: "direct.menu.search"), second = direct.range(of: "direct.menu.settings")
         #expect(first != nil && second != nil)
