@@ -9,6 +9,7 @@ const config: Config = {
     "./src/app/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/lib/calendar-day-scope.ts",
     "./src/lib/thread-frame.ts",
+    "./src/lib/details-look.ts",
   ],
   theme: {
     extend: {
