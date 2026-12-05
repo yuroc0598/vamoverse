@@ -215,7 +215,7 @@ describe('todo.list', () => {
     const coach = await as(r.alex)('todo.list', {})
     const claim = coach.cards.find((c) => c.kind === 'claim')!
     expect(claim.person).toEqual({ name: 'Dave', photoUrl: null })
-    expect(claim.text).toMatch(/^Dave Kim says they sent \$25 by Venmo for Mia’s Junior Clinic\. Did I get it\?$/)
+    expect(claim.text).toMatch(/^Dave Kim says they paid \$25 by Venmo for Mia’s Junior Clinic\. Did I get it\?$/)
     expect(JSON.stringify([family, coach])).not.toContain('photos/mia.jpg')
   })
 
@@ -230,7 +230,7 @@ describe('todo.list', () => {
     await as(r.dave)('bookings.markSent', { bookingId: booked.id, method: 'venmo' })
     await db.query(`INSERT INTO clients (id, provider_id, player_id, status) SELECT 'cli_twin', $1, $2, 'active' WHERE NOT EXISTS (SELECT 1 FROM clients WHERE provider_id = $1 AND player_id = $2)`, [r.alex.providerId, twin]).catch(() => undefined)
     const claim = (await as(r.alex)('todo.list', {})).cards.find((c) => c.kind === 'claim' && c.text.includes('Twin Clinic'))!
-    expect(claim.text).toBe('Dave Kim says they sent $25 by Venmo for Twin Clinic. Did I get it?')
+    expect(claim.text).toBe('Dave Kim says they paid $25 by Venmo for Dave’s Twin Clinic. Did I get it?')
     expect(claim.person).toEqual({ name: 'Dave', photoUrl: null })
     expect(JSON.stringify(claim)).not.toContain('pho_bbbb')
     const { readFileSync } = await import('fs')

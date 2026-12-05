@@ -5,6 +5,7 @@ import { JUNIOR_TIERS, TIERS, type RatingSource, type RatingSystem, type Tier } 
 import { gender, isoDate, personName, ratings } from '../../schemas'
 import { OPEN_SQL, UNSETTLED_SQL } from '../bookings/status'
 import type { Actor } from './accounts'
+import { PHOTO_USER_OK } from './photo-policy'
 
 export interface Player {
   id: string
@@ -85,6 +86,19 @@ const PLAYER_PHOTO_SQL = (p: string) => `CASE WHEN ${p}.guardian_user_id IS NOT 
 
 export const COACH_PHOTO_SQL = (provider: string, p: string) =>
   `CASE WHEN ${p}.removed_at IS NULL AND EXISTS (SELECT 1 FROM clients pc WHERE pc.provider_id = ${provider} AND pc.player_id = ${p}.id AND pc.status = 'active') THEN ${PLAYER_PHOTO_SQL(p)} END`
+
+const ACTIVE_CLIENT_SQL = (provider: string, p: string) =>
+  `${p}.removed_at IS NULL AND EXISTS (SELECT 1 FROM clients pc WHERE pc.provider_id = ${provider} AND pc.player_id = ${p}.id AND pc.status = 'active')`
+
+const COACH_VIEWER_SQL = (provider: string) => `(SELECT cp.user_id FROM providers cp WHERE cp.id = ${provider})`
+
+export const COACH_ADULT_PHOTO_SQL = (provider: string, p: string) =>
+  `CASE WHEN ${p}.guardian_user_id IS NULL AND ${ACTIVE_CLIENT_SQL(provider, p)} THEN
+     (SELECT u.avatar_url FROM users u WHERE u.id = ${p}.user_id AND ${PHOTO_USER_OK(COACH_VIEWER_SQL(provider))}) END`
+
+export const COACH_PAYER_PHOTO_SQL = (provider: string, p: string, payer: string) =>
+  `CASE WHEN ${p}.guardian_user_id IS NULL AND ${p}.user_id = ${payer}.id AND ${ACTIVE_CLIENT_SQL(provider, p)} THEN
+     (SELECT u.avatar_url FROM users u WHERE u.id = ${payer}.id AND ${PHOTO_USER_OK(COACH_VIEWER_SQL(provider))}) END`
 
 export const SETTLING_SQL = (p: string) => `EXISTS (SELECT 1 FROM bookings b JOIN sessions s ON s.id = b.session_id WHERE b.player_id = ${p} AND ${UNSETTLED_SQL} AND b.status <> 'invited' AND s.ends_at <= now())`
 

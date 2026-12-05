@@ -733,7 +733,7 @@ export const TODO_COPY = {
   check: 'Check',
   admit: 'Admit',
   claimFor: '{said} for {whose}{title}',
-  claimAsk: '{said} for {whose}{title}. Did I get it?',
+  claimAsk: '{payer} says they paid {amount} by {method} for {whose}{title}. Did I get it?',
   waiting: '{name} is waiting for {title}',
   notPaid: '{name} hasn’t paid for {date} · {amount}',
   sendBack: 'Send {name} {amount} back {method}',
