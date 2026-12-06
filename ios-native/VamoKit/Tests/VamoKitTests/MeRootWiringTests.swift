@@ -122,7 +122,7 @@ struct LessonsDefinitionRowTests {
     @Test(.enabled(if: LessonsDefinitionRowTests.appSources != nil)) func theCurrentListKeepsTheServersOrderSoTheCanonicalPrivateStaysFirst() throws {
         let root = try #require(Self.appSources)
         let lessons = try String(contentsOf: root.appendingPathComponent("LessonsScreen.swift"), encoding: .utf8)
-        #expect(lessons.contains("ForEach(data.current) { row($0) }"))
+        #expect(lessons.contains("let currentRows = hitting ? data.current : LessonFilters.current(data.current, type: typeFilter)") && lessons.contains("ForEach(currentRows) { row($0) }"), "the only transform is the order-preserving type filter, and All and Paid hitting keep the server's rows as they came")
         #expect(!lessons.contains("data.current.sorted") && !lessons.contains("data.current.filter") && !lessons.contains("data.current.reversed"))
     }
 
