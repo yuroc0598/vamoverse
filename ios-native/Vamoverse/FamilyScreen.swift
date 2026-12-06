@@ -382,7 +382,9 @@ struct PlayerProfileForm: View {
     }
 
     private func committing(_ field: PlayerProfileField) -> (@MainActor () -> Void)? {
-        autosave ? { request(field) } : nil
+        guard autosave else { return nil }
+        let commit: @MainActor () -> Void = { request(field) }
+        return commit
     }
 
     private func currentValues() -> PlayerProfileValues {

@@ -66,7 +66,7 @@ struct PlayerProfileFormAutosaveWiringTests {
         #expect(Self.count(of: "saves: .", in: form) == 5 && Self.count(of: "onEnd:", in: form) == 2)
         #expect(form.contains(".onChange(of: birthDate) { _, _ in request(.birthDate) }") && form.contains(".onChange(of: gender) { _, _ in request(.gender) }") && form.contains(".onChange(of: tier) { _, _ in request(.tier) }"))
         #expect(Self.count(of: "request(.", in: form) == 3 && Self.count(of: "committing(", in: form) == 3)
-        #expect(form.contains("    private func committing(_ field: PlayerProfileField) -> (@MainActor () -> Void)? {\n        autosave ? { request(field) } : nil\n    }"))
+        #expect(form.contains("    private func committing(_ field: PlayerProfileField) -> (@MainActor () -> Void)? {\n        guard autosave else { return nil }\n        let commit: @MainActor () -> Void = { request(field) }\n        return commit\n    }"))
         #expect(!form.contains("onSubmit") && !form.contains("Timer") && !form.contains("asyncAfter") && !form.contains("Task.sleep") && !form.contains("debounce"))
     }
 
