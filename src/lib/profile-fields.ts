@@ -9,7 +9,6 @@ export const PROFILE_FIELD_COPY = {
   failed: 'Couldn’t save. Your last saved value is back.',
   unconfirmed: 'Couldn’t confirm the change.',
   checkAgain: 'Check again',
-  notApplied: 'That change didn’t go through.',
   session: 'Your session changed. Reload this page to keep editing.',
 } as const
 

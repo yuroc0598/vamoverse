@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { Failure } from '@/lib/autosave'
 import { createPhotoWrite, type PhotoIo } from '@/lib/photo-write'
 
-const copy = { saved: 'Photo saved', removed: 'Photo removed', failed: 'Couldn’t save', notApplied: 'That change didn’t go through.' }
+const copy = { saved: 'Photo saved', removed: 'Photo removed', failed: 'Couldn’t save' }
 const unconfirmed: Failure = { kind: 'unconfirmed', message: 'Couldn’t confirm the change.' }
 const session: Failure = { kind: 'session', message: 'Your session changed.' }
 const failed: Failure = { kind: 'failed', message: 'Couldn’t save' }
@@ -53,42 +53,49 @@ describe('own photo set and remove', () => {
 })
 
 describe('an uncertain photo outcome claims neither photo and never resends', () => {
-  it('locks the controls, says it could not be confirmed, reads the account once and resends nothing', async () => {
-    const lost = io({ set: vi.fn(async () => { throw new TypeError('Failed to fetch') }), read: vi.fn(async () => { throw new Error('offline') }) })
+  it('locks the controls and says it could not be confirmed, without reading or resending by itself', async () => {
+    const lost = io({ set: vi.fn(async () => { throw new TypeError('Failed to fetch') }) })
     const w = createPhotoWrite(lost, '/api/photos/pho_old', copy, () => unconfirmed)
     expect(await w.set('data:a')).toBe(false)
-    await vi.waitFor(() => expect(lost.read).toHaveBeenCalledTimes(1))
-    expect(w.view()).toMatchObject({ status: 'unconfirmed', message: 'Couldn’t confirm the change.', locked: true })
+    await Promise.resolve()
+    expect(lost.read).not.toHaveBeenCalled()
+    expect(w.view()).toMatchObject({ status: 'unconfirmed', message: 'Couldn’t confirm the change.', locked: true, photoUrl: '/api/photos/pho_old' })
     expect(await w.set('data:b')).toBe(false)
     expect(await w.remove()).toBe(false)
     expect(lost.set).toHaveBeenCalledTimes(1)
   })
 
-  it('after a set, a changed photo means it applied and an unchanged one means it did not, with the read photo shown', async () => {
+  it('Check again after a set: a changed photo is positive confirmation; an unchanged one proves nothing, since a delayed upload may still land, so it stays unconfirmed and locked', async () => {
     const applied = io({ set: vi.fn(async () => { throw new TypeError('x') }), read: vi.fn(async () => '/api/photos/pho_new') })
     const a = createPhotoWrite(applied, '/api/photos/pho_old', copy, () => unconfirmed)
     await a.set('data:a')
-    await vi.waitFor(() => expect(a.view().status).toBe('saved'))
-    expect(a.view()).toMatchObject({ photoUrl: '/api/photos/pho_new', message: 'Photo saved', locked: false })
-    const missed = io({ set: vi.fn(async () => { throw new TypeError('x') }), read: vi.fn(async () => '/api/photos/pho_old') })
-    const b = createPhotoWrite(missed, '/api/photos/pho_old', copy, () => unconfirmed)
+    expect(await a.check()).toBe(true)
+    expect(a.view()).toMatchObject({ status: 'saved', photoUrl: '/api/photos/pho_new', message: 'Photo saved', locked: false })
+    const same = io({ set: vi.fn(async () => { throw new TypeError('x') }), read: vi.fn(async () => '/api/photos/pho_old') })
+    const b = createPhotoWrite(same, '/api/photos/pho_old', copy, () => unconfirmed)
     await b.set('data:a')
-    await vi.waitFor(() => expect(b.view().status).toBe('error'))
-    expect(b.view()).toMatchObject({ photoUrl: '/api/photos/pho_old', message: 'That change didn’t go through.', locked: false })
-    expect(missed.set).toHaveBeenCalledTimes(1)
+    expect(await b.check()).toBe(false)
+    expect(b.view()).toMatchObject({ status: 'unconfirmed', message: 'Couldn’t confirm the change.', photoUrl: '/api/photos/pho_old', locked: true })
+    expect(await b.set('data:b')).toBe(false)
+    expect(same.set).toHaveBeenCalledTimes(1)
+    same.read.mockResolvedValueOnce('/api/photos/pho_late')
+    expect(await b.check()).toBe(true)
+    expect(b.view()).toMatchObject({ status: 'saved', photoUrl: '/api/photos/pho_late' })
   })
 
-  it('after a remove, no photo means it applied and a photo still there means it did not', async () => {
+  it('Check again after a remove: no photo is positive confirmation; a photo still there proves nothing and stays unconfirmed', async () => {
     const applied = io({ remove: vi.fn(async () => { throw new TypeError('x') }), read: vi.fn(async () => null) })
     const a = createPhotoWrite(applied, '/api/photos/pho_old', copy, () => unconfirmed)
     await a.remove()
-    await vi.waitFor(() => expect(a.view().status).toBe('saved'))
-    expect(a.view()).toMatchObject({ photoUrl: null, message: 'Photo removed' })
-    const missed = io({ remove: vi.fn(async () => { throw new TypeError('x') }), read: vi.fn(async () => '/api/photos/pho_old') })
-    const b = createPhotoWrite(missed, '/api/photos/pho_old', copy, () => unconfirmed)
+    expect(await a.check()).toBe(true)
+    expect(a.view()).toMatchObject({ status: 'saved', photoUrl: null, message: 'Photo removed', locked: false })
+    const still = io({ remove: vi.fn(async () => { throw new TypeError('x') }), read: vi.fn(async () => '/api/photos/pho_old') })
+    const b = createPhotoWrite(still, '/api/photos/pho_old', copy, () => unconfirmed)
     await b.remove()
-    await vi.waitFor(() => expect(b.view().status).toBe('error'))
-    expect(b.view()).toMatchObject({ photoUrl: '/api/photos/pho_old', message: 'That change didn’t go through.' })
+    expect(await b.check()).toBe(false)
+    expect(b.view()).toMatchObject({ status: 'unconfirmed', photoUrl: '/api/photos/pho_old', locked: true })
+    expect(await b.remove()).toBe(false)
+    expect(still.remove).toHaveBeenCalledTimes(1)
   })
 
   it('a failed read can be checked again, and a rebase cannot adopt a photo meanwhile', async () => {
@@ -96,7 +103,7 @@ describe('an uncertain photo outcome claims neither photo and never resends', ()
     const lost = io({ set: vi.fn(async () => { throw new TypeError('x') }), read: vi.fn(async () => { reads += 1; if (reads === 1) throw new Error('offline'); return '/api/photos/pho_new' }) })
     const w = createPhotoWrite(lost, '/api/photos/pho_old', copy, () => unconfirmed)
     await w.set('data:a')
-    await vi.waitFor(() => expect(reads).toBe(1))
+    expect(await w.check()).toBe(false)
     w.rebase('/api/photos/pho_other')
     expect(w.view().photoUrl).toBe('/api/photos/pho_old')
     expect(await w.check()).toBe(true)

@@ -6,7 +6,7 @@ export interface PhotoIo {
   read: () => Promise<string | null>
 }
 
-export interface PhotoCopy { saved: string; removed: string; failed: string; notApplied: string }
+export interface PhotoCopy { saved: string; removed: string; failed: string }
 
 export interface PhotoView {
   status: 'idle' | 'pending' | 'saved' | 'error' | 'unconfirmed'
@@ -53,7 +53,6 @@ export function createPhotoWrite(io: PhotoIo, initial: string | null, copy: Phot
       else if (failure.kind === 'session') blocked = 'session'
       if (failure.kind !== 'unconfirmed') attempt = null
       set({ status: failure.kind === 'unconfirmed' ? 'unconfirmed' : 'error', message: failure.message })
-      if (failure.kind === 'unconfirmed') void check()
       return false
     }
   }
@@ -73,9 +72,13 @@ export function createPhotoWrite(io: PhotoIo, initial: string | null, copy: Phot
     busy = false
     const tried = attempt
     const applied = tried.kind === 'remove' ? url === null : url !== tried.before
+    if (!applied) {
+      set({ locked: true })
+      return false
+    }
     blocked = null
     attempt = null
-    set({ photoUrl: url, status: applied ? 'saved' : 'error', message: applied ? (tried.kind === 'set' ? copy.saved : copy.removed) : copy.notApplied, locked: false })
+    set({ photoUrl: url, status: 'saved', message: tried.kind === 'set' ? copy.saved : copy.removed, locked: false })
     return true
   }
 

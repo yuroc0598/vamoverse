@@ -99,7 +99,7 @@ export function AccountPhoto({ name, photoUrl, boundary }: { name: string; photo
     set: async (image) => { await call('photos.set', { image, chatBoundary: boundary }); router.refresh() },
     remove: async () => { await call('photos.remove', { chatBoundary: boundary }); router.refresh() },
     read: async () => (await call('account.get', { chatBoundary: boundary })).photoUrl ?? null,
-  }, photoUrl, { saved: C.saved, removed: C.removed, failed: PROFILE_FIELD_COPY.failed, notApplied: PROFILE_FIELD_COPY.notApplied }, classifyWrite))
+  }, photoUrl, { saved: C.saved, removed: C.removed, failed: PROFILE_FIELD_COPY.failed }, classifyWrite))
   const view = useSyncExternalStore(flow.subscribe, flow.view, flow.view)
   useEffect(() => { flow.rebase(photoUrl) }, [flow, photoUrl])
   const shown = view.photoUrl

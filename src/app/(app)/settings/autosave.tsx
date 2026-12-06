@@ -4,7 +4,7 @@ import { createAutosave, type Autosave, type AutosaveOptions, type AutosaveView 
 import { PROFILE_FIELD_COPY } from '@/lib/profile-fields'
 
 export function useAutosave<T>(options: AutosaveOptions<T>): { view: AutosaveView<T>; edit: Autosave<T>['edit']; commit: Autosave<T>['commit']; check: Autosave<T>['check'] } {
-  const [controller] = useState(() => createAutosave({ notApplied: PROFILE_FIELD_COPY.notApplied, ...options }))
+  const [controller] = useState(() => createAutosave(options))
   const view = useSyncExternalStore(controller.subscribe, controller.view, controller.view)
   useEffect(() => { controller.rebase(options.initial) }, [controller, options.initial])
   return { view, edit: controller.edit, commit: controller.commit, check: controller.check }

@@ -13,7 +13,6 @@ export interface AutosaveOptions<T> {
   classify?: (error: unknown) => Failure
   restoreOnReject?: boolean
   reconcile?: () => Promise<T>
-  notApplied?: string
 }
 
 export interface Autosave<T> {
@@ -85,10 +84,7 @@ export function createAutosave<T>(options: AutosaveOptions<T>): Autosave<T> {
     } finally {
       saving = false
     }
-    if (!ok) {
-      if (blocked === 'unconfirmed' && options.reconcile) void check()
-      return false
-    }
+    if (!ok) return false
     const later = queued as { value: T; commit: boolean } | null
     queued = null
     if (!later) {
@@ -113,17 +109,12 @@ export function createAutosave<T>(options: AutosaveOptions<T>): Autosave<T> {
     checking = false
     if (blocked !== 'unconfirmed') return false
     const sent = unconfirmed as T
+    if (!equal(server, sent)) return false
     const untouched = equal(current.value, sent)
     blocked = null
     unconfirmed = null
     committed = server
-    if (equal(server, sent)) {
-      set(untouched ? { value: server, status: 'saved', message: null } : { value: current.value, status: 'idle', message: null })
-    } else if (untouched) {
-      set({ value: sent, status: 'error', message: options.notApplied ?? 'That change didn’t go through.' })
-    } else {
-      set({ value: current.value, status: 'idle', message: null })
-    }
+    set(untouched ? { value: server, status: 'saved', message: null } : { value: current.value, status: 'idle', message: null })
     return true
   }
 
