@@ -51,7 +51,7 @@ struct SettingsPrivacyLayoutTests {
 
     @Test(.enabled(if: SettingsPrivacyLayoutTests.appSources != nil)) func theLegacyStartCoachingStaysRemovedWhileTheTopFilterSignOutDeleteAndHelpSectionsAreUntouched() throws {
         let me = Self.source("MeScreen.swift")
-        let content = Self.section(of: me, from: "private struct SettingsContent: View {", to: "private struct SettingsLink: View {")
+        let content = Self.section(of: me, from: "private struct SettingsContent: View {", to: "struct PrivacyScreen: View {")
         for token in ["private var topRows: [MePage.Row] { settings.top.filter { $0.key != \"addChild\" && $0.key != \"start\" } }",
                       "NavigationLink { HelpScreen() } label: { HubLabel(title: \"Help & support\", symbol: \"questionmark.circle\") }", ".accessibilityIdentifier(\"me.help\")",
                       "NavigationLink { LegalScreen() } label: { HubLabel(title: \"Terms & privacy\", symbol: \"lock\") }", ".accessibilityIdentifier(\"me.legal\")",

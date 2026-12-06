@@ -78,7 +78,11 @@ struct MeVisualWiringTests {
         }
         #expect(!myPage.contains(".meListStyle()") && !myPage.contains("meQRLook"))
         let me = Self.source("MeScreen.swift")
-        #expect(me.components(separatedBy: ".meListStyle()").count - 1 == 2)
+        #expect(me.components(separatedBy: ".meListStyle()").count - 1 == 3, "one each on the Me list, the Settings list and the Privacy page")
+        for (start, end) in [("private struct MeList: View {", "struct MeShareScreen: View {"), ("private struct SettingsContent: View {", "struct PrivacyScreen: View {"), ("private struct PrivacyContent: View {", "private struct SettingsLink: View {")] {
+            let page = Self.section(of: me, from: start, to: end)
+            #expect(!page.isEmpty && page.components(separatedBy: ".meListStyle()").count - 1 == 1, "\(start)")
+        }
         #expect(me.components(separatedBy: ".meQRLook()").count - 1 == 1 && me.components(separatedBy: ".meNameFont()").count - 1 == 1 && me.components(separatedBy: "MePortrait(").count - 1 == 1)
         #expect(me.contains("    var size: CGFloat = 64\n    var corner: CGFloat? = nil\n    var outline: Color? = nil\n    let saved: @MainActor () async -> Void"))
         #expect(me.contains("Avatar(name: name, photoUrl: photoUrl, size: size, corner: corner)") && me.contains(".contentShape(AvatarClipShape(corner: corner))"))
