@@ -8,14 +8,15 @@ import { DetailLines } from '@/components/me-list'
 import { Sheet } from '@/components/sheet'
 import { Button } from '@/components/ui/button'
 import { MoneyField, SelectField } from '@/components/ui/field'
+import { withFrom } from '@/lib/back'
 import { call, callConfirmingOverlap } from '@/lib/client/api'
 import { CANCEL_WINDOW_OPTIONS } from '@/lib/cancel-options'
 import type { DetailLine } from '@/lib/detail-lines'
 import { PRICE_SHEET_COPY as C } from '@/lib/format'
 
-interface Props { offeringId: string; title: string; lines: DetailLine[]; cancelWindowHours: number }
+interface Props { offeringId: string; title: string; lines: DetailLine[]; cancelWindowHours: number; origin?: string }
 
-export function PriceSheetRow({ offeringId, title, lines, cancelWindowHours }: Props) {
+export function PriceSheetRow({ offeringId, title, lines, cancelWindowHours, origin }: Props) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [loaded, setLoaded] = useState<{ priceCents: number; durationMinutes: number } | null>(null)
@@ -75,7 +76,7 @@ export function PriceSheetRow({ offeringId, title, lines, cancelWindowHours }: P
             </div>
             <SelectField label={C.freeCancel} value={String(hours)} options={CANCEL_WINDOW_OPTIONS} onChange={(e) => setHours(Number(e.target.value))} />
             <Button className="w-full" disabled={pending} data-log="lessons.savePrice">{pending ? C.saving : C.save}</Button>
-            <Link href={`/offerings/${offeringId}`} className="block text-center text-sm font-medium text-clay-600 hover:underline">{C.allDetails}</Link>
+            <Link href={origin ? withFrom(`/offerings/${offeringId}`, origin) : `/offerings/${offeringId}`} className="block text-center text-sm font-medium text-clay-600 hover:underline">{C.allDetails}</Link>
           </form>
         ) : <p className="text-sm text-muted-foreground">…</p>}
       </Sheet>

@@ -7,10 +7,12 @@ import { runAs } from '@/server/commands/run'
 import { AddDateBackButton, ArchiveOfferingButton, RemoveEmptyDatesButton } from './archive-button'
 import { ME_COPY, OFFERING_NOUNS } from '@/lib/format'
 import { BackLink } from '@/components/back-to-me'
+import { lessonsBack } from '@/lib/lesson-filters'
 
-export default async function OfferingPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function OfferingPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ from?: string }> }) {
   const actor = await requireProviderPage()
-  const { id } = await params
+  const [{ id }, { from }] = await Promise.all([params, searchParams])
+  const back = lessonsBack(from)
   const run = runAs(actor)
   const offering = await orNotFound(run('offerings.get', { offeringId: id }))
   const [settings, courts] = await Promise.all([run('provider.settings', {}), run('courts.list', {})])
@@ -19,7 +21,7 @@ export default async function OfferingPage({ params }: { params: Promise<{ id: s
   const oneTime = !offering.repeatWeekdays && offering.slotsPerDay === 1
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      {offering.kind === 'hitting' ? <BackLink href="/hitting" label={ME_COPY.hitting} /> : <BackLink href="/lessons" label={ME_COPY.lessons} />}
+      {offering.kind === 'hitting' ? <BackLink href="/hitting" label={ME_COPY.hitting} /> : <BackLink href={back.href} label={back.label} />}
       <PageHeader title={offering.title}
         description={oneTime ? undefined : offering.status === 'archived' ? 'This series is stopped.' : `Changes apply to future ${noun}s.`}
         actions={offering.status === 'active' && !oneTime ? <ArchiveOfferingButton offeringId={offering.id} /> : undefined} />
