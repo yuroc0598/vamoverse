@@ -288,7 +288,7 @@ struct CoachCalendarScreen: View {
     var body: some View {
         VStack(spacing: 0) {
             coachHeader
-            CalendarTodoHost()
+            CalendarTodoHost(showing: tab.showsTodo)
             CalendarViewSwitch(selection: selection)
             switch tab {
             case .list:

@@ -61,7 +61,7 @@ struct CalendarAgendaWiringTests {
         let home = Self.source("HomeScreen.swift")
         for token in ["CoachAgendaHost", "AgendaMonthView", "dayDate", "calendarDays", "calendarWeeks", "CalendarDayGridScreen", "CalendarAvailabilitySheet", "availability", "Availability"] { #expect(!home.contains(token), "\(token)") }
         #expect(home.contains("@State private var tab = CalendarViewTab.list") && home.contains("Section { CalendarViewSwitch(selection: $tab) }") && home.contains("onDay: { anchor = $0; tab = .day }"))
-        #expect(home.contains("if let todo = data.todo { TodoSection(list: todo, reload: reload) }") && home.contains("PlayerRangeHost(tab: tab, anchor: anchor ?? CalendarAgenda.today(zone: data.zone) ?? \"\", choice: $choice,"))
+        #expect(home.contains("if tab.showsTodo, let todo = data.todo { TodoSection(list: todo, reload: reload) }") && home.contains("PlayerRangeHost(tab: tab, anchor: anchor ?? CalendarAgenda.today(zone: data.zone) ?? \"\", choice: $choice,"))
         let order = ["TodoSection(list: todo", "CalendarViewSwitch(selection: $tab)", "PlayerRangeHost(tab: tab", "AgendaChipBar(scope: scope", "AgendaSections(scope: scope"].compactMap { home.range(of: $0)?.lowerBound }
         #expect(order.count == 5 && order == order.sorted())
     }
@@ -70,8 +70,8 @@ struct CalendarAgendaWiringTests {
         let coach = Self.source("CoachCalendar.swift")
         let screen = coach.components(separatedBy: "struct CoachCalendarScreen: View {").last?.components(separatedBy: "struct CalendarWeekScreen: View {").first ?? ""
         let body = screen.components(separatedBy: "    var body: some View {\n        VStack(spacing: 0) {\n").last?.components(separatedBy: "\n        .navigationTitle(").first ?? ""
-        #expect(!body.isEmpty && body.components(separatedBy: "CalendarTodoHost()").count - 1 == 1 && body.components(separatedBy: "CalendarViewSwitch(selection: selection)").count - 1 == 1)
-        let order = ["CalendarTodoHost()", "CalendarViewSwitch(selection: selection)", "switch tab {", "case .list:", "case .month:", "case .day, .week:"].compactMap { body.range(of: $0)?.lowerBound }
+        #expect(!body.isEmpty && body.components(separatedBy: "CalendarTodoHost(showing: tab.showsTodo)").count - 1 == 1 && body.components(separatedBy: "CalendarViewSwitch(selection: selection)").count - 1 == 1)
+        let order = ["CalendarTodoHost(showing: tab.showsTodo)", "CalendarViewSwitch(selection: selection)", "switch tab {", "case .list:", "case .month:", "case .day, .week:"].compactMap { body.range(of: $0)?.lowerBound }
         #expect(order.count == 6 && order == order.sorted())
         #expect(screen.contains("if !chosen.honorsChips { choice.reset() }") && screen.contains("let target = CoachCalendarAnchor.target(from: tab, to: chosen, current: current, today: today)\n            dayDate = target\n            anchor = target"))
         #expect(screen.contains("anchor = date\n                    dayDate = date\n                    choice.reset()\n                    stored = CalendarViewTab.day.rawValue"))
