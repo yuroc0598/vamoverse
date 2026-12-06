@@ -116,13 +116,17 @@ describe('the real Calendar route', () => {
     expect((grid.props as unknown as { read: { role: string } }).read.role).toBe('hitting')
   })
 
-  it('puts the view tabs under To do, full width, for a player and for a coach in each view, with the bookings list last', async () => {
+  it('shows To do only on Day, for a player and for a coach, with the tabs full width and the bookings list last', async () => {
     const types: [string, unknown][] = [['header', PageHeader], ['coachHeader', CalendarHeader], ['todo', TodoStrip], ['tabs', Segments], ['content', CalendarContent], ['grid', CalendarGrid], ['bookings', PlayerBookings]]
     const player = await makeUser('Pat Player')
-    expect(order(await page(player.userId, {}), types)).toEqual(['header', 'todo', 'tabs', 'content', 'bookings'])
+    expect(order(await page(player.userId, {}), types)).toEqual(['header', 'tabs', 'content', 'bookings'])
+    for (const view of ['list', 'week', 'month']) expect(order(await page(player.userId, { view, date: D }), types)).not.toContain('todo')
+    expect(order(await page(player.userId, { view: 'day', date: D }), types)).toEqual(['header', 'todo', 'tabs', 'content', 'bookings'])
     const c = await makeProvider('Coach')
     await db.query(`UPDATE providers SET private_minutes = 60, timezone = 'America/Los_Angeles' WHERE id = $1`, [c.providerId])
-    for (const view of ['list', 'month']) expect(order(await page(c.userId, { view }), types)).toEqual(['coachHeader', 'todo', 'tabs', 'content'])
+    for (const view of ['list', 'month']) expect(order(await page(c.userId, { view }), types)).toEqual(['coachHeader', 'tabs', 'content'])
+    expect(order(await page(c.userId, { view: 'week', date: D }), types)).not.toContain('todo')
+    expect(order(await page(c.userId, { view: 'week', date: D }), types).slice(0, 2)).toEqual(['coachHeader', 'tabs'])
     const day = order(await page(c.userId, { view: 'day', date: D }), types)
     expect(day.slice(0, 3)).toEqual(['coachHeader', 'todo', 'tabs'])
     expect(day.at(-1)).toBe('bookings')

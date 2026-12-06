@@ -263,7 +263,7 @@ describe('no chips when there is only one scope', () => {
 })
 
 describe('inline status and Retry', () => {
-  it('a failed calendar read shows one status with Retry, never a grid, a list or a false empty, and keeps the header, To do, tabs and date row', async () => {
+  it('a failed calendar read shows one status with Retry, never a grid, a list or a false empty, and keeps the header, tabs and date row, and shows To do on Day but not on Week', async () => {
     const { alex } = await world()
     fail.days = 'boom'
     const tree = await page(alex.userId, { view: 'week', date: D })
@@ -272,8 +272,11 @@ describe('inline status and Retry', () => {
     expect(ofType(tree, CalendarGrid)).toHaveLength(0)
     expect(ofType(tree, DayScopeProvider)).toHaveLength(0)
     expect(ofType(tree, CalendarHeader)).toHaveLength(1)
-    expect(ofType(tree, TodoStrip)).toHaveLength(1)
+    expect(ofType(tree, TodoStrip)).toHaveLength(0)
     expect(ofType(tree, Segments)).toHaveLength(1)
+    const dayTree = await page(alex.userId, { view: 'day', date: D })
+    expect(ofType(dayTree, CalendarStatus)).toHaveLength(1)
+    expect(ofType(dayTree, TodoStrip)).toHaveLength(1)
     const text = JSON.stringify(tree)
     for (const word of ['Free', 'Nothing booked', 'Nothing on', 'Available']) expect(text).not.toContain(word)
     expect(findDeep(tree, (el) => typeof el.type === 'function' && (el.type as { name?: string }).name === 'DateNav')).toHaveLength(1)

@@ -68,7 +68,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
     <div className="mx-auto max-w-3xl space-y-6">
       <RememberView view={state.view} />
       <PageHeader light title="Calendar" />
-      <TodoStrip title={TODO_TITLE} cards={todo.cards} />
+      {state.view === 'day' && <TodoStrip title={TODO_TITLE} cards={todo.cards} />}
       <Segments light full options={PLAYER_VIEWS.map((v) => ({ href: calendarHref({ view: v, date: v === 'list' ? undefined : state.date }), label: CALENDAR_VIEW_LABELS[v], active: v === state.view }))} />
       <CalendarContent key={scope.signature} scope={scope} mode={state.view} zone={zone} date={state.date} />
       <PlayerBookings actor={actor} extrasOnly />
@@ -95,7 +95,6 @@ async function CoachCalendar({ params, saved }: { params: Params; saved: string 
         <RememberView view={state.view} />
         {header}
         {setup && <CoachSetupCard setup={setup} />}
-        <TodoStrip title={TODO_TITLE} cards={todo.cards} />
         {tabs(state.date)}
         <CalendarContent key={scope.signature} scope={scope} mode="list" zone={zone} date={today} />
       </div>
@@ -109,7 +108,6 @@ async function CoachCalendar({ params, saved }: { params: Params; saved: string 
         <RememberView view={state.view} />
         {header}
         {setup && <CoachSetupCard setup={setup} />}
-        <TodoStrip title={TODO_TITLE} cards={todo.cards} />
         {tabs(state.date)}
         <CalendarContent key={scope.signature} scope={scope} mode="month" zone={zone} date={state.date} hideToday />
       </div>
@@ -128,7 +126,7 @@ async function CoachCalendar({ params, saved }: { params: Params; saved: string 
         <RememberView view={state.view} />
         {header}
         {setup && <CoachSetupCard setup={setup} />}
-        <TodoStrip title={TODO_TITLE} cards={todo.cards} />
+        {!week && <TodoStrip title={TODO_TITLE} cards={todo.cards} />}
         {tabs(week ? (nav.today >= from && nav.today <= to ? nav.today : from) : state.date)}
         <DateNav state={state} today={nav.today} step={week ? 7 : 1} title={week ? weekRangeText(from, to) : state.date} />
         <CalendarStatus message={CALENDAR_STATUS_COPY.loadFailed} />
@@ -190,7 +188,7 @@ async function CoachCalendar({ params, saved }: { params: Params; saved: string 
       <RememberView view={state.view} />
       {header}
       {setup && <CoachSetupCard setup={setup} />}
-      <TodoStrip title={TODO_TITLE} cards={todo.cards} />
+      {!week && <TodoStrip title={TODO_TITLE} cards={todo.cards} />}
       {tabs(dayInView)}
       {marker ? <DayScopeProvider key={marker} scopes={scopes} signature={marker}>{body}</DayScopeProvider> : body}
     </div>
