@@ -136,3 +136,33 @@ public struct TextAutosave: Equatable, Sendable {
         return guessed == canonical ? .confirmed : .rejected
     }
 }
+
+public struct TextReadEffect: Equatable, Sendable {
+    public enum Note: Equatable, Sendable {
+        case keep
+        case clear
+        case saved
+        case notSaved
+    }
+
+    public let replaceDraft: String?
+    public let note: Note
+}
+
+extension TextAutosave {
+    /// Applies one authoritative read of this field. A read that is not allowed (older than a settled write, or than an applied read) changes nothing.
+    public mutating func apply(read canonical: String, draft: String, allowed: Bool) -> TextReadEffect {
+        guard allowed, !isWriting else { return TextReadEffect(replaceDraft: nil, note: .keep) }
+        let before = saved
+        let atSaved = draft == before
+        let atGuess = unconfirmed != nil && draft == unconfirmed
+        switch adopt(canonical) {
+        case .confirmed:
+            return atGuess ? TextReadEffect(replaceDraft: canonical, note: .saved) : TextReadEffect(replaceDraft: nil, note: .clear)
+        case .rejected:
+            return atGuess ? TextReadEffect(replaceDraft: canonical, note: .notSaved) : TextReadEffect(replaceDraft: nil, note: .clear)
+        case .none:
+            return TextReadEffect(replaceDraft: atSaved && canonical != before ? canonical : nil, note: .keep)
+        }
+    }
+}

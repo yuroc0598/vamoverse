@@ -54,8 +54,8 @@ public struct OptimisticChoice<Value: Equatable & Sendable>: Sendable {
     }
 
     @discardableResult
-    public mutating func sync(_ value: Value) -> SaveResolution {
-        guard pending == nil else { return .none }
+    public mutating func sync(_ value: Value, allowed: Bool = true) -> SaveResolution {
+        guard allowed, pending == nil else { return .none }
         let guessed = unconfirmed
         confirmed = value
         unconfirmed = nil

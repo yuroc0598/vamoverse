@@ -55,11 +55,12 @@ struct ProfileScreen: View {
 
     var body: some View {
         Loaded(load: { () async throws(APIError) in
+            let serial = reads.next()
             let family = try await session.api.run(.familyList)
             let details = try await session.api.run(.accountGet)
-            return Data(details: details, me: family.first { $0.id == account.playerId }, hasChildren: family.contains { $0.isJunior }, serial: reads.next())
+            return Data(details: details, me: family.first { $0.id == account.playerId }, hasChildren: family.contains { $0.isJunior }, serial: serial)
         }, reloadsOnDataChange: false) { data, reload in
-            ProfileForm(account: account, data: data, reload: reload)
+            ProfileForm(account: account, data: data, reads: reads, reload: reload)
         }
         .navigationTitle("Profile")
     }
@@ -91,8 +92,10 @@ private struct ProfileForm: View {
 
     let account: Account
     let data: ProfileScreen.Data
+    let reads: ReadSerial
     let reload: @MainActor () async -> Void
     @Environment(SessionStore.self) private var session
+    @State private var gate = ReadGate<Field>()
     @State private var drafts: [Field: String] = [:]
     @State private var autosaves: [Field: TextAutosave] = [:]
     @State private var lines: [Field: SaveLine] = [:]
@@ -174,13 +177,14 @@ private struct ProfileForm: View {
             visible = true
             guard !filled else { return }
             filled = true
+            gate = ReadGate(applied: data.serial)
             for field in Field.allCases {
                 let value = canonical(field, details)
                 drafts[field] = value
                 autosaves[field] = TextAutosave(saved: normalized(field, value))
             }
         }
-        .onChange(of: data.serial) { _, _ in resync(data.details) }
+        .onChange(of: data.serial) { _, serial in resync(data.details, serial) }
         .onDisappear {
             visible = false
             for field in Field.allCases { commit(field) }
@@ -266,6 +270,7 @@ private struct ProfileForm: View {
         }
         var failure: APIError?
         do throws(APIError) { _ = try await session.api.run(.accountPatch, patch) } catch { failure = error }
+        gate.settle(field, issued: reads.value)
         guard owns(viewer) else { return }
         if let failure {
             if failure.isSuperseded {
@@ -322,33 +327,18 @@ private struct ProfileForm: View {
         await session.refreshAccount()
     }
 
-    private func resync(_ fresh: AccountDetails) {
+    private func resync(_ fresh: AccountDetails, _ serial: Int) {
+        guard gate.admit(serial) else { return }
         for field in Field.allCases {
-            guard var state = autosaves[field], !state.isWriting else { continue }
-            let now = normalized(field, canonical(field, fresh))
-            let before = state.saved
-            let draftValue = normalized(field, drafts[field] ?? "")
-            let atSaved = draftValue == before
-            let atGuess = state.unconfirmed != nil && draftValue == state.unconfirmed
-            let resolution = state.adopt(now)
+            guard var state = autosaves[field] else { continue }
+            let effect = state.apply(read: normalized(field, canonical(field, fresh)), draft: normalized(field, drafts[field] ?? ""), allowed: gate.mayApply(serial, to: field))
             autosaves[field] = state
-            switch resolution {
-            case .confirmed:
-                if atGuess {
-                    drafts[field] = now
-                    lines[field] = .saved
-                } else {
-                    lines[field] = nil
-                }
-            case .rejected:
-                if atGuess {
-                    drafts[field] = now
-                    lines[field] = .failed(AccountFields.notSaved)
-                } else {
-                    lines[field] = nil
-                }
-            case .none:
-                if atSaved && now != before { drafts[field] = now }
+            if let replacement = effect.replaceDraft { drafts[field] = replacement }
+            switch effect.note {
+            case .keep: break
+            case .clear: lines[field] = nil
+            case .saved: lines[field] = .saved
+            case .notSaved: lines[field] = .failed(AccountFields.notSaved)
             }
         }
     }
@@ -365,10 +355,11 @@ struct NotificationsSettingsScreen: View {
 
     var body: some View {
         Loaded(load: { () async throws(APIError) in
+            let serial = reads.next()
             let details = try await session.api.run(.accountGet)
-            return Read(details: details, serial: reads.next())
+            return Read(details: details, serial: serial)
         }, reloadsOnDataChange: false) { read, reload in
-            NotificationSwitches(read: read, reload: reload)
+            NotificationSwitches(read: read, reads: reads, reload: reload)
         }
         .navigationTitle("Notifications")
         .navigationBarTitleDisplayMode(.inline)
@@ -381,17 +372,21 @@ private struct NotificationSwitches: View {
     }
 
     let read: NotificationsSettingsScreen.Read
+    let reads: ReadSerial
     let reload: @MainActor () async -> Void
     @Environment(SessionStore.self) private var session
     @Environment(PushCenter.self) private var pushCenter
+    @State private var gate: ReadGate<Channel>
     @State private var choices: [Channel: OptimisticChoice<Bool>]
     @State private var lines: [Channel: SaveLine] = [:]
     @State private var visible = true
 
     private var details: AccountDetails { read.details }
 
-    init(read: NotificationsSettingsScreen.Read, reload: @escaping @MainActor () async -> Void) {
+    init(read: NotificationsSettingsScreen.Read, reads: ReadSerial, reload: @escaping @MainActor () async -> Void) {
         self.read = read
+        self.reads = reads
+        _gate = State(initialValue: ReadGate(applied: read.serial))
         let details = read.details
         self.reload = reload
         _choices = State(initialValue: [.email: OptimisticChoice(confirmed: details.notifyEmail), .sms: OptimisticChoice(confirmed: details.notifySms), .push: OptimisticChoice(confirmed: details.notifyPush)])
@@ -446,12 +441,13 @@ private struct NotificationSwitches: View {
         }
         .onAppear { visible = true }
         .onDisappear { visible = false }
-        .onChange(of: read.serial) { _, _ in resync(read.details) }
+        .onChange(of: read.serial) { _, serial in resync(read.details, serial) }
     }
 
-    private func resync(_ fresh: AccountDetails) {
+    private func resync(_ fresh: AccountDetails, _ serial: Int) {
+        guard gate.admit(serial) else { return }
         for channel in Channel.allCases {
-            guard let resolution = choices[channel]?.sync(current(channel, fresh)) else { continue }
+            guard let resolution = choices[channel]?.sync(current(channel, fresh), allowed: gate.mayApply(serial, to: channel)) else { continue }
             switch resolution {
             case .confirmed: lines[channel] = .saved
             case .rejected: lines[channel] = .failed(AccountFields.notSaved)
@@ -503,6 +499,7 @@ private struct NotificationSwitches: View {
         }
         var failure: APIError?
         do throws(APIError) { _ = try await session.api.run(.accountPatch, patch) } catch { failure = error }
+        gate.settle(channel, issued: reads.value)
         guard owns(viewer) else {
             choices[channel]?.discard(token)
             return

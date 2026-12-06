@@ -39,7 +39,7 @@ struct SettingsPrivacyLayoutTests {
         let general = Self.section(of: content, from: "Section(\"General\") {", to: "Section(\"Help\") {")
         let find = "case .visibility: FindVisibilityRow(current: data.details.findVisibility) { value, savedFor in store.confirmFindVisibility(value, viewer: savedFor) }"
         #expect(privacy.contains("ForEach(Array(settings.privacy.enumerated()), id: \\.offset)") && privacy.contains(find))
-        #expect(me.components(separatedBy: "FindVisibilityRow(").count - 1 == 2 && !content.contains("FindVisibilityRow("), "one use, on the Privacy page")
+        #expect(me.components(separatedBy: "FindVisibilityRow(").count - 1 == 1 && !content.contains("FindVisibilityRow("), "one use, on the Privacy page (the unreachable general case no longer draws it)")
         #expect(!general.contains("startRow") && general.contains("ForEach(Array(settings.general.enumerated()), id: \\.offset)") && general.contains("case .link(let entry): SettingsLink(entry: entry)"))
         let row = Self.section(of: me, from: "private struct FindVisibilityRow: View {", to: "struct PhotoButton: View {")
         for token in ["Menu {", "ForEach(FindVisibility.allCases, id: \\.self)", "HubLabel(title: \"Who can find me\", symbol: \"eye\", neutralTitle: true)", ".accessibilityLabel(\"Who can find me\")", ".accessibilityValue(shown.label)",
