@@ -322,14 +322,19 @@ public struct SignInFlow: Equatable, Sendable {
             message = nil
             return signedIn
         case .failure(let error):
-            if error.endedWithoutAnAnswer { unansweredToken = ticket.token?.completionToken } else if error.status == 400 { unansweredToken = nil }
+            if error.endedWithoutAnAnswer { unansweredToken = ticket.token?.completionToken }
+            let maybe = unansweredToken != nil && unansweredToken == ticket.token?.completionToken
             switch error.reason {
             case "code_expired":
-                step = .phone
-                message = SignInCopy.expired
+                if maybe {
+                    go(.login)
+                    notice = SignInCopy.signUpMayExist
+                } else {
+                    step = .phone
+                    message = SignInCopy.expired
+                }
                 raise(.phone)
             case "sign_up_unavailable":
-                let maybe = unansweredToken != nil && unansweredToken == ticket.token?.completionToken
                 go(.login)
                 notice = maybe ? SignInCopy.signUpMayExist : SignInCopy.startAgain
                 raise(.phone)
