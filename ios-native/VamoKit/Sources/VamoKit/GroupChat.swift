@@ -150,7 +150,7 @@ public enum GroupChat {
         return rows
     }
 
-    public static func canSetMode(_ thread: Conversation.Thread) -> Bool { isGroup(thread) && thread.coach == true && thread.mode != nil }
+    public static func canSetMode(_ thread: Conversation.Thread) -> Bool { isGroup(thread) && (thread.coach == true || (isAdultGroup(thread) && thread.admin == true)) && thread.mode != nil }
 
     public static func canDispatchShowName(_ show: Bool, confirmedWarning: Bool? = nil, membership: GroupMembership?) -> Bool {
         switch showNameChange(membership) {

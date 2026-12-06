@@ -399,14 +399,16 @@ public struct Conversation: Decodable, Sendable, Equatable {
         public let iBlocked: Bool?
         public let mode: String?
         public let username: String?
+        public let admin: Bool?
         public var displayTitle: String { kind == "offering" ? "👥 \(title)" : title }
 
-        public init(id: String, title: String, kind: String, subtitle: String? = nil, muted: Bool? = nil, coach: Bool? = nil, cantSend: String? = nil, peer: ChatPeer? = nil, notify: NotifySetting? = nil, canBlock: Bool? = nil, iBlocked: Bool? = nil, mode: String? = nil, username: String? = nil) {
+        public init(id: String, title: String, kind: String, subtitle: String? = nil, muted: Bool? = nil, coach: Bool? = nil, cantSend: String? = nil, peer: ChatPeer? = nil, notify: NotifySetting? = nil, canBlock: Bool? = nil, iBlocked: Bool? = nil, mode: String? = nil, username: String? = nil, admin: Bool? = nil) {
             self.mode = mode
+            self.admin = admin
             self.id = id; self.title = title; self.kind = kind; self.subtitle = subtitle; self.muted = muted; self.coach = coach; self.cantSend = cantSend; self.peer = peer; self.notify = notify; self.canBlock = canBlock; self.iBlocked = iBlocked; self.username = username
         }
 
-        private enum Keys: String, CodingKey { case id, title, kind, subtitle, muted, coach, cantSend, peer, canBlock, iBlocked, mode, username }
+        private enum Keys: String, CodingKey { case id, title, kind, subtitle, muted, coach, cantSend, peer, canBlock, iBlocked, mode, username, admin }
 
         public init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: Keys.self)
@@ -421,6 +423,7 @@ public struct Conversation: Decodable, Sendable, Equatable {
             canBlock = (try? c.decodeIfPresent(Bool.self, forKey: .canBlock)) ?? nil
             iBlocked = (try? c.decodeIfPresent(Bool.self, forKey: .iBlocked)) ?? nil
             username = (try? c.decodeIfPresent(String.self, forKey: .username)) ?? nil
+            admin = (try? c.decodeIfPresent(Bool.self, forKey: .admin)) ?? nil
             notify = try? NotifySetting(from: decoder)
             let rawMode = (try? c.decodeIfPresent(String.self, forKey: .mode)) ?? nil
             mode = rawMode == "chat" || rawMode == "announcement" ? rawMode : nil
