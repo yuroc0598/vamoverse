@@ -3,9 +3,12 @@ import { ChevronLeft } from 'lucide-react'
 import { Avatar } from '@/components/avatar'
 import { BackLink } from '@/components/back-to-me'
 import { THREAD_COPY } from '@/lib/format'
+import { adultControls, adultMember, isAdultGroup, viewerIsAdmin } from '@/lib/adult-group-details'
 import { cn } from '@/lib/utils'
 import { choiceOf, stateOf } from '@/lib/group-notify'
 import { orNotFound, requireOnboarded } from '@/server/auth/guards'
+import { chatBoundaryOf } from '@/server/auth/chat-boundary'
+import { resolveAuth } from '@/server/auth/session'
 import { runAs } from '@/server/commands/run'
 import { ThreadSettings } from '../info/thread-settings'
 
@@ -15,8 +18,19 @@ export default async function ThreadSettingsPage({ params }: { params: Promise<{
   const { id } = await params
   const [{ thread }, info] = await Promise.all([orNotFound(run('messages.read', { threadId: id })), run('messages.members', { threadId: id })])
   const group = thread.kind !== 'direct' && thread.kind !== 'pair'
-  const coach = Boolean(actor.providerId) && thread.coach
+  const adultThread = isAdultGroup(thread.kind)
+  const coach = !adultThread && Boolean(actor.providerId) && thread.coach
   const owner = group && coach
+  const auth = adultThread ? await resolveAuth() : null
+  const boundary = auth?.kind === 'web' && auth.via === 'cookie' ? chatBoundaryOf(auth.authSessionKey) : null
+  const admin = adultThread && viewerIsAdmin(thread)
+  const adult = adultThread
+    ? {
+        scope: { threadId: thread.id, viewer: actor.userId, boundary },
+        controls: adultControls({ admin, canLeave: info.canLeave }),
+        members: admin ? info.members.flatMap((m) => { const f = adultMember(m); return f.ref && !m.me ? [{ ref: f.ref, label: m.label }] : [] }) : [],
+      }
+    : null
   return (
     <div className={cn('mx-auto max-w-2xl space-y-5', owner && 'max-md:space-y-3')}>
       {owner ? (
@@ -51,7 +65,7 @@ export default async function ThreadSettingsPage({ params }: { params: Promise<{
         </div>
       )}
       <ThreadSettings threadId={thread.id} name={thread.title} group={group} coach={coach} muted={info.muted} notify={stateOf(info.notifyTier)} muteChoice={choiceOf(info.muteChoice)} showName={info.showName} mode={thread.mode}
-        canLeave={info.canLeave} leaveReason={info.leaveReason} canBlock={thread.canBlock} iBlocked={thread.iBlocked} />
+        canLeave={info.canLeave} leaveReason={info.leaveReason} canBlock={thread.canBlock} iBlocked={thread.iBlocked} adult={adult} />
     </div>
   )
 }

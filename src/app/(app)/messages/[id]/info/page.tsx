@@ -18,6 +18,11 @@ import { resolveTap, tapPhoto } from '@/lib/photo-tap'
 import { orNotFound, requireOnboarded } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
 import { ThreadSettings } from './thread-settings'
+import { AdultRename } from './adult-group-controls'
+import { chatBoundaryOf } from '@/server/auth/chat-boundary'
+import { resolveAuth } from '@/server/auth/session'
+import { adultMember, isAdultGroup, viewerIsAdmin } from '@/lib/adult-group-details'
+import { ADULT_GROUP_COPY as AG } from '@/lib/format'
 
 export default async function ThreadInfoPage({ params }: { params: Promise<{ id: string }> }) {
   const actor = await requireOnboarded()
@@ -25,9 +30,13 @@ export default async function ThreadInfoPage({ params }: { params: Promise<{ id:
   const { id } = await params
   const [{ thread }, info] = await Promise.all([orNotFound(run('messages.read', { threadId: id })), run('messages.members', { threadId: id })])
   const group = thread.kind !== 'direct' && thread.kind !== 'pair'
-  const details = group ? await run('messages.groupDetails', { threadId: id }).catch(() => null) : null
+  const adultThread = isAdultGroup(thread.kind)
+  const details = group && !adultThread ? await run('messages.groupDetails', { threadId: id }).catch(() => null) : null
+  const auth = adultThread ? await resolveAuth() : null
+  const adminScope = adultThread ? { threadId: thread.id, viewer: actor.userId, boundary: auth?.kind === 'web' && auth.via === 'cookie' ? chatBoundaryOf(auth.authSessionKey) : null } : null
+  const viewerAdmin = adultThread && viewerIsAdmin(thread)
   const zone = await viewerTimeZone()
-  const coach = Boolean(actor.providerId) && thread.coach
+  const coach = !adultThread && Boolean(actor.providerId) && thread.coach
   const back = encodeURIComponent(`/messages/${thread.id}/info`)
   const coachTools = !group && thread.bookThemIn && actor.providerId
   const ownerLook = group && coach
@@ -62,6 +71,7 @@ export default async function ThreadInfoPage({ params }: { params: Promise<{ id:
               {thread.subtitle && <p className="text-sm text-muted-foreground">{thread.subtitle}</p>}
             </div>
           </div>
+          {viewerAdmin && adminScope && <div className="px-1"><AdultRename key={`${adminScope.threadId}:${adminScope.viewer}:${adminScope.boundary ?? ''}`} scope={adminScope} title={thread.title} /></div>}
         </>
       )}
       {(bookHref || coachTools) && (
@@ -104,20 +114,20 @@ export default async function ThreadInfoPage({ params }: { params: Promise<{ id:
               <>
                 <Avatar name={m.label} photoUrl={m.photoUrl} size={40} />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">{m.label}{m.me ? ` · ${C.you}` : m.coach ? ` · ${C.coach}` : ''}</span>
+                  <span className="block truncate text-sm font-medium">{m.label}{m.me ? ` · ${C.you}` : m.coach ? ` · ${C.coach}` : ''}{adultThread && adultMember(m).admin ? ` · ${AG.admin}` : ''}</span>
                   {m.username && <span className="block truncate text-xs text-muted-foreground">@{m.username}</span>}
                 </span>
               </>
             )
             const text = (
               <span className="min-w-0 flex-1">
-                <span className="block break-words text-sm font-medium">{m.label}{m.me ? ` · ${C.you}` : m.coach ? ` · ${C.coach}` : ''}</span>
+                <span className="block break-words text-sm font-medium">{m.label}{m.me ? ` · ${C.you}` : m.coach ? ` · ${C.coach}` : ''}{adultThread && adultMember(m).admin ? ` · ${AG.admin}` : ''}</span>
                 {m.username && <span className="block break-words text-xs text-muted-foreground">@{m.username}</span>}
               </span>
             )
             const tap = resolveTap({ shownAs: m.shownAs, profile: m.profile, mine: m.me, name: m.label, from: `/messages/${thread.id}/info` })
             return (
-              <li key={`${m.label}:${m.username ?? ''}`} className="px-4 py-2">
+              <li key={adultThread ? adultMember(m).ref ?? `${m.label}:${m.username ?? ''}` : `${m.label}:${m.username ?? ''}`} className="px-4 py-2">
                 {group ? (
                   <div className="flex min-h-11 items-center gap-2">
                     <AvatarTap action={tap} name={m.label} photoUrl={tapPhoto(m.shownAs, m.photoUrl)} size={40} />
