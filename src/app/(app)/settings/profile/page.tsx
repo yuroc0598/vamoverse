@@ -5,6 +5,7 @@ import { SubHeader } from '@/components/hub-rows'
 import { requireOnboarded } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
 import { canAddFirstChild, FIRST_CHILD_HREF } from '@/lib/settings-layout'
+import { settingsBoundary } from '../boundary'
 import { PLAYER_PROFILE_PATH, ProfileRows } from './profile-rows'
 
 export default async function ProfilePage({ searchParams }: { searchParams: Promise<{ from?: string }> }) {
@@ -12,6 +13,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   const { from } = await searchParams
   const fromMyPage = from === MY_PAGE_ORIGIN
   const run = runAs(actor)
+  const boundary = await settingsBoundary()
   const [family, account, firstChild] = await Promise.all([run('family.list', {}), run('account.get', {}), canAddFirstChild(() => run('me.get', {}))])
   const me = family.find((p) => p.id === actor.playerId)
   const parts = me ? [me.utrSingles != null ? `UTR ${me.utrSingles}` : null, me.ntrp != null ? `NTRP ${ratingValueText('ntrp', me.ntrp)}` : null, me.wtn != null ? `WTN ${me.wtn}` : null].filter(Boolean) : []
@@ -19,7 +21,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   return (
     <div className="space-y-3">
       <SubHeader href={fromMyPage ? MY_PAGE_PATH : '/settings'} back={fromMyPage ? MY_PAGE_COPY.title : SETTINGS_PAGE_COPY.title} title={SETTINGS_PAGE_COPY.profile} />
-      <ProfileRows name={account.displayName || actor.displayName} username={account.username} city={account.city} photoUrl={account.photoUrl} phone={formatPhone(actor.phone)} email={account.email} rating={rating} ratingHref={fromMyPage ? `${PLAYER_PROFILE_PATH}?from=${MY_PAGE_ORIGIN}` : PLAYER_PROFILE_PATH} addChildHref={firstChild && actor.adultConfirmed ? FIRST_CHILD_HREF : null} />
+      <ProfileRows boundary={boundary} name={account.displayName || actor.displayName} username={account.username} city={account.city} photoUrl={account.photoUrl} phone={formatPhone(actor.phone)} email={account.email} rating={rating} ratingHref={fromMyPage ? `${PLAYER_PROFILE_PATH}?from=${MY_PAGE_ORIGIN}` : PLAYER_PROFILE_PATH} addChildHref={firstChild && actor.adultConfirmed ? FIRST_CHILD_HREF : null} />
     </div>
   )
 }

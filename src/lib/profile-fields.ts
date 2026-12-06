@@ -7,6 +7,10 @@ export const PROFILE_FIELD_COPY = {
   emailInvalid: 'Enter a valid email.',
   usernameNeeded: 'Choose a username.',
   failed: 'Couldn’t save. Your last saved value is back.',
+  unconfirmed: 'Couldn’t confirm the change.',
+  checkAgain: 'Check again',
+  notApplied: 'That change didn’t go through.',
+  session: 'Your session changed. Reload this page to keep editing.',
 } as const
 
 const NAME_MAX = 80

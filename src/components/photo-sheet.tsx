@@ -1,5 +1,5 @@
 "use client"
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { useRouter } from 'next/navigation'
 import { Camera } from 'lucide-react'
 import { toast } from 'sonner'
@@ -7,8 +7,11 @@ import { Avatar } from '@/components/avatar'
 import { Sheet } from '@/components/sheet'
 import { call } from '@/lib/client/api'
 import { ask } from '@/lib/client/ask'
+import { classifyWrite } from '@/lib/client/autosave-failure'
 import { PHOTO_SHEET_COPY as C, PROFILE_COPY } from '@/lib/format'
 import { photoFileProblem } from '@/lib/photo-file'
+import { createPhotoWrite } from '@/lib/photo-write'
+import { PROFILE_FIELD_COPY } from '@/lib/profile-fields'
 
 const rowClass = 'flex min-h-11 w-full cursor-pointer items-center px-4 py-3 text-left text-sm font-medium hover:bg-gray-50'
 
@@ -89,54 +92,60 @@ export function PhotoButton({ name, photoUrl, playerId, size = 64, shape = 'roun
   )
 }
 
-export function AccountPhoto({ name, photoUrl }: { name: string; photoUrl: string | null }) {
+export function AccountPhoto({ name, photoUrl, boundary }: { name: string; photoUrl: string | null; boundary: string | null }) {
   const router = useRouter()
-  const [pending, setPending] = useState(false)
-  const [note, setNote] = useState<{ kind: 'saved' | 'error'; text: string } | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [flow] = useState(() => createPhotoWrite({
+    set: async (image) => { await call('photos.set', { image, chatBoundary: boundary }); router.refresh() },
+    remove: async () => { await call('photos.remove', { chatBoundary: boundary }); router.refresh() },
+    read: async () => (await call('account.get', { chatBoundary: boundary })).photoUrl ?? null,
+  }, photoUrl, { saved: C.saved, removed: C.removed, failed: PROFILE_FIELD_COPY.failed, notApplied: PROFILE_FIELD_COPY.notApplied }, classifyWrite))
+  const view = useSyncExternalStore(flow.subscribe, flow.view, flow.view)
+  useEffect(() => { flow.rebase(photoUrl) }, [flow, photoUrl])
+  const shown = view.photoUrl
+  const locked = view.locked || view.status === 'pending'
 
   async function upload(file: File | undefined) {
     if (!file) return
-    setNote(null)
+    setError(null)
     const problem = photoFileProblem(file)
-    if (problem) return setNote({ kind: 'error', text: problem })
-    setPending(true)
-    try {
-      await call('photos.set', { image: await readAsDataUrl(file) })
-      setNote({ kind: 'saved', text: C.saved })
-      router.refresh()
-    } catch (error) {
-      setNote({ kind: 'error', text: error instanceof Error ? error.message : 'Something went wrong.' })
-    } finally {
-      setPending(false)
-    }
+    if (problem) return setError(problem)
+    await flow.set(await readAsDataUrl(file))
   }
 
   async function remove() {
     if (!(await ask(C.removeMine, C.remove))) return
-    setNote(null)
-    setPending(true)
-    try {
-      await call('photos.remove', {})
-      setNote({ kind: 'saved', text: C.removed })
-      router.refresh()
-    } catch (error) {
-      setNote({ kind: 'error', text: error instanceof Error ? error.message : 'Something went wrong.' })
-    } finally {
-      setPending(false)
-    }
+    setError(null)
+    await flow.remove()
+  }
+
+  if (!boundary) {
+    return (
+      <div className="flex flex-col items-center gap-1 py-2" data-log="me.photo">
+        <Avatar name={name} photoUrl={photoUrl} size={96} shape="square" />
+      </div>
+    )
   }
 
   return (
     <div className="flex flex-col items-center gap-1 py-2">
       <label className="relative cursor-pointer rounded-2xl focus-within:ring-2 focus-within:ring-clay-500" style={{ width: 96, height: 96 }} data-log="me.photo">
-        <Avatar name={name} photoUrl={photoUrl} size={96} shape="square" />
+        <Avatar name={name} photoUrl={shown} size={96} shape="square" />
         <span className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-gray-900 text-white" aria-hidden><Camera className="h-3.5 w-3.5" /></span>
-        <input type="file" accept="image/*" className="sr-only" disabled={pending} aria-label={PROFILE_COPY.photo}
+        <input type="file" accept="image/*" className="sr-only" disabled={locked} aria-label={PROFILE_COPY.photo}
           onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = '' }} />
       </label>
-      {photoUrl && <button type="button" className="min-h-11 px-2 text-sm font-medium text-red-700" disabled={pending} onClick={remove} data-log="photo.remove">{C.remove}</button>}
-      {pending && <p className="text-xs text-muted-foreground" role="status">{C.saving}</p>}
-      {note && <p className={note.kind === 'error' ? 'text-sm text-red-700' : 'text-xs text-muted-foreground'} role={note.kind === 'error' ? 'alert' : 'status'}>{note.text}</p>}
+      {shown && <button type="button" className="min-h-11 px-2 text-sm font-medium text-red-700" disabled={locked} onClick={remove} data-log="photo.remove">{C.remove}</button>}
+      {view.status === 'pending' && <p className="text-xs text-muted-foreground" role="status">{C.saving}</p>}
+      {view.status === 'unconfirmed' && (
+        <div className="flex items-center gap-2">
+          <p className="text-sm text-red-700" role="alert">{view.message}</p>
+          <button type="button" className="min-h-11 px-2 text-sm font-medium text-court-500 underline" onClick={() => void flow.check()} data-log="photo.check">{PROFILE_FIELD_COPY.checkAgain}</button>
+        </div>
+      )}
+      {view.status === 'error' && <p className="text-sm text-red-700" role="alert">{view.message}</p>}
+      {view.status === 'saved' && view.message && <p className="text-xs text-muted-foreground" role="status">{view.message}</p>}
+      {error && <p className="text-sm text-red-700" role="alert">{error}</p>}
     </div>
   )
 }

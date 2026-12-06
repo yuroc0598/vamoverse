@@ -20,21 +20,21 @@ function Line({ title, value }: { title: string; value: string }) {
   )
 }
 
-export function ProfileRows({ name, username, city, photoUrl, phone, email, rating, ratingHref, addChildHref }: { name: string; username: string | null; city: string | null; photoUrl: string | null; phone: string | null; email: string | null; rating: string | null; ratingHref: string; addChildHref: string | null }) {
+export function ProfileRows({ boundary, name, username, city, photoUrl, phone, email, rating, ratingHref, addChildHref }: { boundary: string | null; name: string; username: string | null; city: string | null; photoUrl: string | null; phone: string | null; email: string | null; rating: string | null; ratingHref: string; addChildHref: string | null }) {
   return (
     <>
-      <AccountPhoto name={name} photoUrl={photoUrl} />
+      <AccountPhoto key={boundary ?? ''} boundary={boundary} name={name} photoUrl={photoUrl} />
       <HubBlock label={C.title}>
-        <HubItem><AutosaveText label={C.name} initial={name} logKey="profile.name" autoComplete="name" normalize={nameNormalize} validate={nameProblem} toInput={accountInput.name} /></HubItem>
-        <HubItem><AutosaveText label={C.username} initial={username ?? ''} logKey="profile.username" prefix="@" normalize={usernameNormalize} validate={usernameProblem} toInput={accountInput.username} /></HubItem>
-        <HubItem><AutosaveText label={C.city} initial={city ?? ''} logKey="profile.city" autoComplete="address-level2" normalize={cityNormalize} validate={cityProblem} toInput={accountInput.city} /></HubItem>
+        <HubItem><AutosaveText key={boundary ?? ''} boundary={boundary} read={(a) => String(a.displayName ?? '')} label={C.name} initial={name} logKey="profile.name" autoComplete="name" normalize={nameNormalize} validate={nameProblem} toInput={accountInput.name} /></HubItem>
+        <HubItem><AutosaveText key={boundary ?? ''} boundary={boundary} read={(a) => String(a.username ?? '')} label={C.username} initial={username ?? ''} logKey="profile.username" prefix="@" normalize={usernameNormalize} validate={usernameProblem} toInput={accountInput.username} /></HubItem>
+        <HubItem><AutosaveText key={boundary ?? ''} boundary={boundary} read={(a) => String(a.city ?? '')} label={C.city} initial={city ?? ''} logKey="profile.city" autoComplete="address-level2" normalize={cityNormalize} validate={cityProblem} toInput={accountInput.city} /></HubItem>
         <HubItem>
           <Link href={ratingHref} className={ROW} data-log="profile.rating">
             <Line title={C.rating} value={rating ?? C.addRating} />{chevron}
           </Link>
         </HubItem>
         {phone && <HubItem><div className="px-4 py-2.5" data-log="profile.mobile"><Line title={C.phone} value={phone} /></div></HubItem>}
-        <HubItem><AutosaveText label={C.email} initial={email ?? ''} logKey="profile.email" type="email" autoComplete="email" normalize={emailNormalize} validate={emailProblem} toInput={accountInput.email} hint={C.emailHint} /></HubItem>
+        <HubItem><AutosaveText key={boundary ?? ''} boundary={boundary} read={(a) => String(a.email ?? '')} label={C.email} initial={email ?? ''} logKey="profile.email" type="email" autoComplete="email" normalize={emailNormalize} validate={emailProblem} toInput={accountInput.email} hint={C.emailHint} /></HubItem>
         <HubItem>
           <Link href={PASSWORD_PATH} className={ROW} data-log="profile.password">
             <span className="min-w-0 flex-1 text-[15px] font-semibold">{ACCOUNT_COPY.passwordTitle}</span>{chevron}

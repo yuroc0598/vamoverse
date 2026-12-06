@@ -18,7 +18,7 @@ describe('a committed change writes once and says so', () => {
     expect(a.view()).toEqual({ value: 'Maya C', status: 'idle', message: null })
     expect(await a.commit()).toBe(true)
     expect(persist).toHaveBeenCalledTimes(1)
-    expect(persist).toHaveBeenCalledWith('Maya C')
+    expect(persist).toHaveBeenCalledWith('Maya C', 'Maya')
     expect(a.view()).toEqual({ value: 'Maya C', status: 'saved', message: null })
   })
 
@@ -48,7 +48,7 @@ describe('a committed change writes once and says so', () => {
     const a = createAutosave({ initial: 'Maya', persist, normalize: (v: string) => v.trim() })
     a.edit('  Maya Chen  ')
     await a.commit()
-    expect(persist).toHaveBeenCalledWith('Maya Chen')
+    expect(persist).toHaveBeenCalledWith('Maya Chen', 'Maya')
     expect(a.view().value).toBe('Maya Chen')
   })
 
@@ -82,7 +82,7 @@ describe('invalid text stays editable and is never written', () => {
     a.edit('M')
     expect(a.view()).toEqual({ value: 'M', status: 'idle', message: null })
     expect(await a.commit()).toBe(true)
-    expect(persist).toHaveBeenCalledWith('M')
+    expect(persist).toHaveBeenCalledWith('M', 'Maya')
   })
 
   it('validates the normalised value', async () => {
@@ -142,19 +142,48 @@ describe('a failed write', () => {
 })
 
 describe('one write at a time', () => {
-  it('ignores a second commit and any edit while a write is in flight', async () => {
+  it('queues a second commit and any later edit while a write is in flight, never dropping the newest text', async () => {
     const g = gate()
-    const persist = vi.fn(() => g.done)
+    const persist = vi.fn((_value: string, _confirmed: string) => g.done)
     const a = createAutosave({ initial: 'a', persist })
     a.edit('b')
     const first = a.commit()
-    expect(await a.commit()).toBe(false)
     a.edit('c')
-    expect(a.view()).toEqual({ value: 'b', status: 'pending', message: null })
+    expect(a.view()).toEqual({ value: 'c', status: 'pending', message: null })
+    expect(await a.commit()).toBe(false)
+    g.release()
+    expect(await first).toBe(true)
+    expect(persist).toHaveBeenCalledTimes(2)
+    expect(persist.mock.calls[0]).toEqual(['b', 'a'])
+    expect(persist.mock.calls[1]).toEqual(['c', 'b'])
+    expect(a.view()).toEqual({ value: 'c', status: 'saved', message: null })
+  })
+
+  it('an edit made while saving, with no commit, stays as the draft after Saved and writes nothing until committed', async () => {
+    const g = gate()
+    const persist = vi.fn((_value: string, _confirmed: string) => g.done)
+    const a = createAutosave({ initial: 'a', persist })
+    a.edit('b')
+    const first = a.commit()
+    a.edit('c')
     g.release()
     await first
     expect(persist).toHaveBeenCalledTimes(1)
-    expect(a.view()).toEqual({ value: 'b', status: 'saved', message: null })
+    expect(a.view()).toEqual({ value: 'c', status: 'idle', message: null })
+    persist.mockResolvedValueOnce(undefined)
+    await a.commit()
+    expect(persist).toHaveBeenLastCalledWith('c', 'b')
+  })
+
+  it('a failed write keeps the draft typed while it was saving, instead of restoring over it', async () => {
+    const g = gate()
+    const a = createAutosave({ initial: 'a', persist: () => g.done, classify: () => failed('Couldn’t save.') })
+    a.edit('b')
+    const first = a.commit()
+    a.edit('c')
+    g.fail(new Error('offline'))
+    await first
+    expect(a.view()).toEqual({ value: 'c', status: 'error', message: 'Couldn’t save.' })
   })
 
   it('a double Enter writes once', async () => {
@@ -179,15 +208,14 @@ describe('rebase follows the server after a refresh', () => {
     expect(persist).not.toHaveBeenCalled()
   })
 
-  it('adopts the new confirmed value and compares the next edit against it', async () => {
+  it('keeps a newer draft when the server value arrives, and compares it against the new confirmed value', async () => {
     const persist = vi.fn(async () => undefined)
     const a = createAutosave({ initial: 'a', persist })
     a.edit('typing')
     a.rebase('server')
-    expect(a.view().value).toBe('server')
-    a.edit('typing')
+    expect(a.view()).toEqual({ value: 'typing', status: 'idle', message: null })
     await a.commit()
-    expect(persist).toHaveBeenCalledWith('typing')
+    expect(persist).toHaveBeenCalledWith('typing', 'server')
   })
 
   it('ignores a rebase while a write is in flight and keeps Saved after it', async () => {
@@ -221,5 +249,154 @@ describe('rebase follows the server after a refresh', () => {
     off()
     a.edit('c')
     expect(seen).toEqual(['idle', 'pending', 'saved'])
+  })
+})
+
+const unconfirmed = (message = 'Couldn’t confirm the change.'): Failure => ({ kind: 'unconfirmed', message })
+const session = (message = 'Your session changed.'): Failure => ({ kind: 'session', message })
+
+describe('an uncertain write is never resent and stays visible until an authoritative read', () => {
+  it('keeps the typed value, says it is unconfirmed, writes once and blocks further commits', async () => {
+    const persist = vi.fn(async (_value: string, _confirmed: string): Promise<void> => { throw new Error('lost') })
+    const a = createAutosave({ initial: 'a', persist, classify: () => unconfirmed() })
+    a.edit('b')
+    expect(await a.commit()).toBe(false)
+    expect(a.view()).toEqual({ value: 'b', status: 'unconfirmed', message: 'Couldn’t confirm the change.' })
+    expect(await a.commit()).toBe(false)
+    a.edit('c')
+    expect(await a.commit()).toBe(false)
+    expect(persist).toHaveBeenCalledTimes(1)
+    expect(a.view()).toEqual({ value: 'c', status: 'unconfirmed', message: 'Couldn’t confirm the change.' })
+  })
+
+  it('without a reconciling read it stays unconfirmed and check does nothing', async () => {
+    const a = createAutosave({ initial: 'a', persist: async () => { throw new Error('lost') }, classify: () => unconfirmed() })
+    a.edit('b')
+    await a.commit()
+    expect(await a.check()).toBe(false)
+    expect(a.view().status).toBe('unconfirmed')
+  })
+
+  it('reads the server straight away without resending, and shows Saved when the server has the typed value', async () => {
+    const persist = vi.fn(async (_value: string, _confirmed: string): Promise<void> => { throw new Error('lost') })
+    const reconcile = vi.fn(async () => 'b')
+    const a = createAutosave({ initial: 'a', persist, classify: () => unconfirmed(), reconcile })
+    a.edit('b')
+    await a.commit()
+    await vi.waitFor(() => expect(a.view().status).toBe('saved'))
+    expect(reconcile).toHaveBeenCalledTimes(1)
+    expect(persist).toHaveBeenCalledTimes(1)
+    expect(a.view()).toEqual({ value: 'b', status: 'saved', message: null })
+    persist.mockResolvedValueOnce(undefined)
+    a.edit('c')
+    await a.commit()
+    expect(persist).toHaveBeenLastCalledWith('c', 'b')
+  })
+
+  it('when the server still has the old value it keeps the typed text, says it did not go through, unblocks, and resends only on the next explicit commit', async () => {
+    const persist = vi.fn(async (_value: string, _confirmed: string): Promise<void> => { throw new Error('lost') })
+    const a = createAutosave({ initial: 'a', persist, classify: () => unconfirmed(), reconcile: async () => 'a', notApplied: 'That change didn’t go through.' })
+    a.edit('b')
+    await a.commit()
+    await vi.waitFor(() => expect(a.view().status).toBe('error'))
+    expect(a.view()).toEqual({ value: 'b', status: 'error', message: 'That change didn’t go through.' })
+    expect(persist).toHaveBeenCalledTimes(1)
+    persist.mockResolvedValueOnce(undefined)
+    expect(await a.commit()).toBe(true)
+    expect(persist).toHaveBeenCalledTimes(2)
+    expect(persist).toHaveBeenLastCalledWith('b', 'a')
+  })
+
+  it('a failed read stays unconfirmed and can be checked again', async () => {
+    let attempts = 0
+    const a = createAutosave({
+      initial: 'a', persist: async () => { throw new Error('lost') }, classify: () => unconfirmed(),
+      reconcile: async () => { attempts += 1; if (attempts === 1) throw new Error('offline'); return 'b' },
+    })
+    a.edit('b')
+    await a.commit()
+    await vi.waitFor(() => expect(attempts).toBe(1))
+    expect(a.view().status).toBe('unconfirmed')
+    expect(await a.check()).toBe(true)
+    expect(a.view()).toEqual({ value: 'b', status: 'saved', message: null })
+  })
+
+  it('a newer draft typed while unconfirmed is never overwritten by the read, whatever the server says', async () => {
+    const g = gate()
+    let server = 'a'
+    const a = createAutosave({
+      initial: 'a', persist: async () => { throw new Error('lost') }, classify: () => unconfirmed(),
+      reconcile: async () => { await g.done; return server },
+    })
+    a.edit('b')
+    await a.commit()
+    a.edit('newer')
+    server = 'b'
+    g.release()
+    await vi.waitFor(() => expect(a.view().status).toBe('idle'))
+    expect(a.view()).toEqual({ value: 'newer', status: 'idle', message: null })
+    const other = createAutosave({
+      initial: 'a', persist: async () => { throw new Error('lost') }, classify: () => unconfirmed(),
+      reconcile: async () => 'a',
+    })
+    other.edit('b')
+    await other.commit()
+    other.edit('newer')
+    await vi.waitFor(() => expect(other.view().status).toBe('idle'))
+    expect(other.view().value).toBe('newer')
+  })
+
+  it('a rebase from a refresh cannot adopt a server value while the outcome is unconfirmed', async () => {
+    const a = createAutosave({ initial: 'a', persist: async () => { throw new Error('lost') }, classify: () => unconfirmed() })
+    a.edit('b')
+    await a.commit()
+    a.rebase('somebody-else')
+    expect(a.view()).toEqual({ value: 'b', status: 'unconfirmed', message: 'Couldn’t confirm the change.' })
+  })
+
+  it('a rebase cannot replace a draft the person reverted to the confirmed value while the outcome is unconfirmed', async () => {
+    const a = createAutosave({ initial: 'a', persist: async () => { throw new Error('lost') }, classify: () => unconfirmed() })
+    a.edit('b')
+    await a.commit()
+    a.edit('a')
+    a.rebase('somebody-else')
+    expect(a.view()).toEqual({ value: 'a', status: 'unconfirmed', message: 'Couldn’t confirm the change.' })
+  })
+
+  it('check reads nothing unless the write is unconfirmed: not when idle, saved, rejected or after a session problem', async () => {
+    const reconcile = vi.fn(async () => 'server')
+    const a = createAutosave({ initial: 'a', persist: async () => undefined, reconcile })
+    expect(await a.check()).toBe(false)
+    a.edit('b')
+    await a.commit()
+    expect(await a.check()).toBe(false)
+    expect(a.view()).toEqual({ value: 'b', status: 'saved', message: null })
+    const gone = createAutosave({ initial: 'a', persist: async () => { throw new Error('401') }, classify: () => session(), reconcile })
+    gone.edit('b')
+    await gone.commit()
+    expect(await gone.check()).toBe(false)
+    expect(reconcile).not.toHaveBeenCalled()
+    expect(gone.view().value).toBe('b')
+  })
+
+  it('a toggle that is unconfirmed shows the attempted value as unconfirmed, not as confirmed', async () => {
+    const a = createAutosave<boolean>({ initial: false, persist: async () => { throw new Error('lost') }, classify: () => unconfirmed(), restoreOnReject: true })
+    a.edit(true)
+    await a.commit()
+    expect(a.view()).toEqual({ value: true, status: 'unconfirmed', message: 'Couldn’t confirm the change.' })
+  })
+})
+
+describe('a session problem keeps the typed value and blocks writes', () => {
+  it('does not restore, does not retry, and refuses further commits until the page is reloaded', async () => {
+    const persist = vi.fn(async (_value: string, _confirmed: string) => { throw new Error('401') })
+    const a = createAutosave({ initial: 'a', persist, classify: () => session() })
+    a.edit('b')
+    expect(await a.commit()).toBe(false)
+    expect(a.view()).toEqual({ value: 'b', status: 'error', message: 'Your session changed.' })
+    a.edit('c')
+    expect(await a.commit()).toBe(false)
+    expect(persist).toHaveBeenCalledTimes(1)
+    expect(a.view().value).toBe('c')
   })
 })

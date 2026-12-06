@@ -10,6 +10,7 @@ import { makeProvider, makeUser } from '../helpers/factories'
 import { as } from '../helpers/run'
 import { accountInput } from '@/lib/profile-fields'
 import { playerDraftPayload } from '@/lib/player-draft'
+import { chatBoundaryOf } from '@/server/auth/chat-boundary'
 import { emptyLevel, levelPayload } from '@/components/level-fields'
 import { classifyWrite } from '@/lib/client/autosave-failure'
 import { CommandError } from '@/lib/client/api'
@@ -410,8 +411,9 @@ describe('the autosave wiring', () => {
     expect(field).toContain('onBlur={() => void field.commit()}')
     expect(field).toContain("if (e.key === 'Enter') { e.preventDefault(); void field.commit() }")
     expect(field).toContain('readOnly={pending}')
-    expect(field).toContain("await call('account.update', toInput(next) as never)")
+    expect(field).toContain("await call('account.update', { ...toInput(next), chatBoundary: boundary } as never)")
     expect(field.indexOf("await call('account.update'")).toBeLessThan(field.indexOf('router.refresh()'))
+    expect(field).toContain("call('account.get', { chatBoundary: boundary })")
     expect(field).toContain('classify: classifyWrite')
     expect(field).not.toMatch(/type="submit"|<form|<button/)
   })
@@ -420,7 +422,8 @@ describe('the autosave wiring', () => {
     const form = read('src/app/(app)/settings/notifications/notifications-form.tsx')
     expect(form).toContain('field.edit(e.currentTarget.checked); void field.commit()')
     expect(form).toContain('restoreOnReject: true')
-    expect(form).toContain("await call('account.update', { [channel]: next })")
+    expect(form).toContain("await call('account.update', { [channel]: next, chatBoundary: boundary })")
+    expect(form).toContain("call('account.get', { chatBoundary: boundary })")
     expect(form).not.toMatch(/<form|<Button|type="submit"/)
   })
 
@@ -429,7 +432,7 @@ describe('the autosave wiring', () => {
     expect(form).toContain("if ((e.target as HTMLElement).tagName === 'SELECT') void form.commit()")
     expect(form).toContain('if (!e.currentTarget.contains(e.relatedTarget as Node | null)) void form.commit()')
     expect(form).toContain("if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT')")
-    expect(form).toContain("await call('players.update', { playerId: player.id, ...playerDraftPayload(draft, levelPayload) } as never)")
+    expect(form).toContain("await call('players.update', { playerId: player.id, ...playerDraftPatch(confirmed, draft, levelPayload) } as never)")
     expect(form).not.toMatch(/<form|<Button|type="submit"/)
   })
 
@@ -457,12 +460,93 @@ describe('the autosave wiring', () => {
     expect(account).not.toContain('<Sheet')
     expect(account).not.toContain('capture')
     expect(account).toContain('accept="image/*"')
-    expect(account).toContain("await call('photos.set', { image: await readAsDataUrl(file) })")
-    expect(account).toContain("await call('photos.remove', {})")
+    expect(account).toContain("await call('photos.set', { image, chatBoundary: boundary })")
+    expect(account).toContain("await call('photos.remove', { chatBoundary: boundary })")
+    expect(account).toContain("call('account.get', { chatBoundary: boundary })")
     expect(account.indexOf('await ask(C.removeMine, C.remove)')).toBeGreaterThan(-1)
-    expect(account.indexOf('await ask(C.removeMine, C.remove)')).toBeLessThan(account.indexOf("await call('photos.remove'"))
+    expect(account.indexOf('await ask(C.removeMine, C.remove)')).toBeLessThan(account.indexOf('await flow.remove()'))
     const kid = sheet.slice(sheet.indexOf('export function PhotoButton'), sheet.indexOf('export function AccountPhoto'))
     expect(kid).toContain('<Sheet')
     expect(kid).toContain("await call('photos.set', { image: await readAsDataUrl(file), playerId })")
+  })
+})
+
+async function tree(userId: string, kind: 'web' | 'app' | 'web-bearer', component: unknown): Promise<{ element: ReactElement; key: string }> {
+  const s = await createSession(db, userId, kind === 'app' ? 'app' : 'web')
+  const key = (await db.query<{ id: string }>(`SELECT id FROM auth_sessions WHERE access_hash = encode(sha256(convert_to($1, 'UTF8')), 'hex')`, [s.token]))[0].id
+  request.headers = kind === 'web'
+    ? new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+    : new Headers({ host: 'localhost:3000', authorization: `Bearer ${s.token}` })
+  return { element: (await (component as (p: unknown) => Promise<unknown>)({ searchParams: Promise.resolve({}) })) as ReactElement, key }
+}
+const flat = (node: unknown, out: ReactElement[] = []): ReactElement[] => {
+  if (Array.isArray(node)) { for (const child of node) flat(child, out); return out }
+  if (node && typeof node === 'object' && 'props' in node) {
+    out.push(node as ReactElement)
+    flat((node as ReactElement<{ children?: unknown }>).props.children, out)
+  }
+  return out
+}
+const named = (elements: ReactElement[], name: string) => elements.find((el) => typeof el.type === 'function' && el.type.name === name) as ReactElement<{ boundary: string | null }> | undefined
+
+describe('Profile and Notifications controls are bound to the session that rendered them, and fail closed without one', () => {
+  it('a cookie render hands the session boundary to the Profile rows and the Notifications form', async () => {
+    const maya = await makeUser('Maya Chen')
+    const profile = await tree(maya.userId, 'web', ProfilePage)
+    expect(named(flat(profile.element), 'ProfileRows')?.props.boundary).toBe(chatBoundaryOf(profile.key))
+    const notifications = await tree(maya.userId, 'web', NotificationsPage)
+    expect(named(flat(notifications.element), 'NotificationsForm')?.props.boundary).toBe(chatBoundaryOf(notifications.key))
+  })
+
+  it('a bearer or any non-cookie render hands none, so nothing can be written without a binding', async () => {
+    const maya = await makeUser('Maya Chen')
+    expect(named(flat((await tree(maya.userId, 'app', ProfilePage)).element), 'ProfileRows')?.props.boundary).toBeNull()
+    expect(named(flat((await tree(maya.userId, 'app', NotificationsPage)).element), 'NotificationsForm')?.props.boundary).toBeNull()
+  })
+
+  it('a web session presented as a bearer token is not a cookie render, so it gets no boundary either', async () => {
+    const maya = await makeUser('Maya Chen')
+    expect(named(flat((await tree(maya.userId, 'web-bearer', ProfilePage)).element), 'ProfileRows')?.props.boundary).toBeNull()
+    expect(named(flat((await tree(maya.userId, 'web-bearer', NotificationsPage)).element), 'NotificationsForm')?.props.boundary).toBeNull()
+  })
+
+  it('without a boundary Profile shows read-only values: no inputs, no photo picker, no Remove', async () => {
+    const maya = await makeUser('Maya Chen')
+    await as(maya)('account.update', { email: 'maya@example.com', city: 'Fremont' })
+    const { element } = await tree(maya.userId, 'app', ProfilePage)
+    const html = renderToStaticMarkup(element)
+    expect(html).toContain('Maya Chen')
+    expect(html).toContain('Fremont')
+    expect(html).toContain('maya@example.com')
+    expect(inputs(html)).toEqual([])
+    expect(html).not.toContain('type="file"')
+    expect(html).not.toContain('photo.remove')
+  })
+
+  it('without a boundary every notification toggle is disabled', async () => {
+    const maya = await makeUser('Maya Chen')
+    const { element } = await tree(maya.userId, 'app', NotificationsPage)
+    const boxes = inputs(renderToStaticMarkup(element)).filter((i) => i.includes('type="checkbox"'))
+    expect(boxes.length).toBeGreaterThan(0)
+    expect(boxes.every((box) => box.includes('disabled'))).toBe(true)
+  })
+
+  it('every control is keyed by its boundary, so a render for a new session remounts it and a late result cannot land in the new scope', () => {
+    const rows = read('src/app/(app)/settings/profile/profile-rows.tsx')
+    expect((rows.match(/key=\{boundary \?\? ''\}/g) ?? []).length).toBe(5)
+    const form = read('src/app/(app)/settings/notifications/notifications-form.tsx')
+    expect((form.match(/key=\{`(email|sms|push):\$\{props\.boundary \?\? ''\}`\}/g) ?? []).length).toBe(3)
+  })
+
+  it('the Privacy page and the child photo button are untouched', () => {
+    expect(read('src/app/(app)/settings/privacy/page.tsx')).toContain("const boundary = auth?.kind === 'web' && auth.via === 'cookie' ? chatBoundaryOf(auth.authSessionKey) : null")
+    expect(read('src/components/photo-sheet.tsx')).toContain("await call('photos.set', { image: await readAsDataUrl(file), playerId })")
+  })
+
+  it('the player profile writes only changed fields for its own player and reads its own player back', () => {
+    const form = read('src/app/(app)/settings/profile/player/player-profile-autosave.tsx')
+    expect(form).toContain("await call('players.update', { playerId: player.id, ...playerDraftPatch(confirmed, draft, levelPayload) } as never)")
+    expect(form).toContain("(await call('family.list', {})).find((p) => p.id === player.id)")
+    expect(form).toContain("if (!mine) throw new Error('player not found')")
   })
 })

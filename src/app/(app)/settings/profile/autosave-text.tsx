@@ -17,9 +17,11 @@ export interface AutosaveTextProps {
   prefix?: string
   autoComplete?: string
   hint?: string
+  boundary: string | null
+  read: (account: Record<string, unknown>) => string
 }
 
-export function AutosaveText({ label, initial, logKey, normalize, validate, toInput, type = 'text', prefix, autoComplete, hint }: AutosaveTextProps) {
+export function AutosaveText({ label, initial, logKey, normalize, validate, toInput, type = 'text', prefix, autoComplete, hint, boundary, read }: AutosaveTextProps) {
   const router = useRouter()
   const id = useId()
   const statusId = `${id}-status`
@@ -29,11 +31,20 @@ export function AutosaveText({ label, initial, logKey, normalize, validate, toIn
     validate,
     classify: classifyWrite,
     persist: async (next) => {
-      await call('account.update', toInput(next) as never)
+      await call('account.update', { ...toInput(next), chatBoundary: boundary } as never)
       router.refresh()
     },
+    reconcile: async () => normalize(read((await call('account.get', { chatBoundary: boundary })) as unknown as Record<string, unknown>)),
   })
   const pending = field.view.status === 'pending'
+  if (!boundary) {
+    return (
+      <div className="px-4 py-2.5" data-log={logKey}>
+        <span className="block text-[13px] text-[#66676c]">{label}</span>
+        <span className="block min-h-9 truncate text-[15px] font-semibold leading-9">{prefix}{initial}</span>
+      </div>
+    )
+  }
   return (
     <div className="px-4 py-2.5">
       <label htmlFor={id} className="block text-[13px] text-[#66676c]">{label}</label>
@@ -48,7 +59,7 @@ export function AutosaveText({ label, initial, logKey, normalize, validate, toIn
           className={cn('h-9 w-full min-w-0 bg-transparent text-[15px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-clay-500', pending && 'opacity-60')} />
       </div>
       {hint && field.view.status !== 'error' && <p className="text-xs text-muted-foreground">{hint}</p>}
-      <AutosaveStatus view={field.view} id={statusId} />
+      <AutosaveStatus view={field.view} id={statusId} onCheck={() => void field.check()} />
     </div>
   )
 }

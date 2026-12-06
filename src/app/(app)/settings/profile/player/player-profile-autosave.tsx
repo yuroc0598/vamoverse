@@ -5,7 +5,7 @@ import { LevelFields, emptyLevel, levelPayload, type LevelForm } from '@/compone
 import { SelectField } from '@/components/ui/field'
 import { call } from '@/lib/client/api'
 import { classifyWrite } from '@/lib/client/autosave-failure'
-import { playerDraftKey, playerDraftPayload, type PlayerDraft } from '@/lib/player-draft'
+import { playerDraftKey, playerDraftPatch, type PlayerDraft } from '@/lib/player-draft'
 import type { Player } from '@/server/modules/users/players'
 import { AutosaveStatus, useAutosave } from '../../autosave'
 
@@ -19,9 +19,14 @@ export function PlayerProfileAutosave({ player }: { player: Player }) {
     initial,
     equal: (left, right) => playerDraftKey(left) === playerDraftKey(right),
     classify: classifyWrite,
-    persist: async (draft) => {
-      await call('players.update', { playerId: player.id, ...playerDraftPayload(draft, levelPayload) } as never)
+    persist: async (draft, confirmed) => {
+      await call('players.update', { playerId: player.id, ...playerDraftPatch(confirmed, draft, levelPayload) } as never)
       router.refresh()
+    },
+    reconcile: async () => {
+      const mine = (await call('family.list', {})).find((p) => p.id === player.id)
+      if (!mine) throw new Error('player not found')
+      return { gender: mine.gender ?? '', level: emptyLevel(mine) }
     },
   })
   const draft = form.view.value
@@ -35,7 +40,7 @@ export function PlayerProfileAutosave({ player }: { player: Player }) {
       </div>
       <LevelFields value={draft.level} onChange={(level: LevelForm) => form.edit({ ...draft, level })} junior={false} />
       <p className="text-xs text-muted-foreground">Ratings are self-reported. Players need a rating, or a level if they have none. Coaches can always approve players outside a lesson’s level range.</p>
-      <AutosaveStatus view={form.view} />
+      <AutosaveStatus view={form.view} onCheck={() => void form.check()} />
     </div>
   )
 }
