@@ -112,7 +112,7 @@ export const messagingCommands = {
     access: 'user',
     mutates: true,
     pumpsDelivery: false,
-    input: z.object({ threadId: z.string(), userIds: z.array(z.string().min(1).max(128)).min(1).max(99) }),
+    input: z.object({ threadId: z.string().max(64), userIds: z.array(z.string().min(1).max(128)).min(1).max(99) }),
     run: ({ actor }, input) => addGroupMembers(actor, input),
   }),
 
@@ -121,7 +121,7 @@ export const messagingCommands = {
     access: 'user',
     mutates: true,
     pumpsDelivery: false,
-    input: z.object({ threadId: z.string(), memberRef: z.string().regex(MEMBER_REF_FORMAT) }),
+    input: z.object({ threadId: z.string().max(64), memberRef: z.string().regex(MEMBER_REF_FORMAT) }),
     run: ({ actor }, input) => removeGroupMember(actor, input),
   }),
 
@@ -130,7 +130,7 @@ export const messagingCommands = {
     access: 'user',
     mutates: true,
     pumpsDelivery: false,
-    input: z.object({ threadId: z.string(), name: z.string().trim().min(1).max(60) }),
+    input: z.object({ threadId: z.string().max(64), name: z.string().trim().min(1).max(60) }),
     run: ({ actor }, input) => renameGroup(actor, input),
   }),
 

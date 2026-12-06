@@ -120,6 +120,22 @@ describe('picking people and creating a group', () => {
   })
 })
 
+describe('oversized thread ids are rejected before anything is persisted', () => {
+  it('rejects a threadId longer than 64 characters on add, remove and rename with a validation error and writes nothing, not even the rate-limit charge', async () => {
+    const w = await world()
+    const made = await create(w.admin, w.people.map((p) => p.userId))
+    const before = { ...(await counts()), limits: (await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM rate_limits WHERE key LIKE 'add-group-members:%'`))[0].n, title: (await convo(made.threadId)).title }
+    const long = 'c'.repeat(65)
+    await expect(as(w.admin)('messages.addGroupMembers', { threadId: long, userIds: [w.people[0].userId] })).rejects.toMatchObject({ code: 'bad_request' })
+    await expect(as(w.admin)('messages.removeGroupMember', { threadId: long, memberRef: 'A'.repeat(22) })).rejects.toMatchObject({ code: 'bad_request' })
+    await expect(as(w.admin)('messages.renameGroup', { threadId: long, name: 'Nope' })).rejects.toMatchObject({ code: 'bad_request' })
+    const after = { ...(await counts()), limits: (await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM rate_limits WHERE key LIKE 'add-group-members:%'`))[0].n, title: (await convo(made.threadId)).title }
+    expect(after).toEqual(before)
+    expect(before.limits).toBe(0)
+    await expect(as(w.admin)('messages.renameGroup', { threadId: 'c'.repeat(64), name: 'Fine' })).rejects.toMatchObject({ code: 'not_found' })
+  })
+})
+
 describe('privacy: the admin is authority but not a privacy exception, and no account id is returned for any member', () => {
   it('shows every member, the admin included, under their own show-name choice, with a per-viewer opaque ref and no user id anywhere', async () => {
     const w = await world()
