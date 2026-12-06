@@ -133,7 +133,7 @@ describe('the real Calendar route', () => {
     for (const tree of [await page(player.userId, {}), await page(c.userId, { view: 'week', date: D })]) expect(findDeep(tree, Segments)[0].props).toMatchObject({ light: true, full: true })
     const headerOf = (tree: unknown, type: unknown) => (((tree as Node).props.children as unknown[]).flat(Infinity) as Node[]).find((k) => k?.type === type)!
     const coachHeader = headerOf(await page(c.userId, { view: 'list' }), CalendarHeader).props as unknown as { today: string | null; moreItems: unknown[]; addItems: unknown[] }
-    expect(coachHeader.moreItems).toEqual([{ href: '/me/public-page#courts', label: 'Courts' }, { href: expect.stringMatching(/^\/calendar\/gap\?view=list&date=\d{4}-\d{2}-\d{2}$/), label: 'Time between lessons' }])
+    expect(coachHeader.moreItems).toEqual([{ href: expect.stringMatching(/^\/calendar\/courts\?view=list&date=\d{4}-\d{2}-\d{2}$/), label: 'Courts' }, { href: expect.stringMatching(/^\/calendar\/gap\?view=list&date=\d{4}-\d{2}-\d{2}$/), label: 'Time between lessons' }])
     expect((coachHeader as unknown as { moreLook?: string }).moreLook).toBe('coach')
     expect(coachHeader.today).toBeNull()
     expect((headerOf(await page(player.userId, {}), PageHeader).props as unknown as { actions?: unknown }).actions).toBeUndefined()

@@ -102,7 +102,7 @@ describe('Today at the edges, with fixed dates', () => {
 })
 
 describe('the single-row header', () => {
-  const html = (today: string | null) => renderToStaticMarkup(CalendarHeader({ today, addItems: [{ key: 'lesson', label: 'Lesson' }], moreItems: [{ href: '/me/public-page#courts', label: 'Courts' }] }) as ReactElement)
+  const html = (today: string | null) => renderToStaticMarkup(CalendarHeader({ today, addItems: [{ key: 'lesson', label: 'Lesson' }], moreItems: [{ href: '/calendar/courts?view=day&date=2026-12-05', label: 'Courts' }] }) as ReactElement)
 
   it('is one row at every width: the title on the left, Today then ⋯ then + on the right', () => {
     const m = html('/calendar?view=day&date=2026-12-05')
@@ -123,8 +123,9 @@ describe('the single-row header', () => {
     for (const token of ['h-11', 'w-11', 'rounded-lg', 'bg-[#fff2e9]', 'text-[#9a3412]']) expect(tokens, token).toContain(token)
     expect(tokens.some((t) => t.startsWith('border') || t === 'rounded-xl' || t === 'bg-clay-500')).toBe(false)
     expect(m).toMatch(/<a class="[^"]*min-h-11[^"]*text-\[#9a3412\][^"]*" href="[^"]+">Today<\/a>/)
-    expect(m).toContain('href="/me/public-page#courts"')
-    expect(m.match(/<a [^>]*href="\/me\/[^"]*"/g)).toHaveLength(1)
+    expect(m).toContain('href="/calendar/courts?view=day&amp;date=2026-12-05"')
+    expect(m.match(/<a [^>]*href="\/calendar\/courts[^"]*"/g)).toHaveLength(1)
+    expect(m).not.toContain('/me/public-page')
     for (const word of ['Tools', 'Time between']) expect(m).not.toContain(word)
   })
 
@@ -177,7 +178,7 @@ describe('the coach route', () => {
     const c = await coach()
     const props = headerProps(await page(c.userId, { view: 'day', date: addDays(TODAY, 2), who: 'teach' }))
     expect(props.today).toBe(`/calendar?view=day&date=${TODAY}&who=teach`)
-    expect(props.moreItems).toEqual([{ href: '/me/public-page#courts', label: 'Courts' }, { href: expect.stringMatching(/^\/calendar\/gap\?view=(day|week)&date=\d{4}-\d{2}-\d{2}$/), label: 'Time between lessons' }])
+    expect(props.moreItems).toEqual([{ href: expect.stringMatching(/^\/calendar\/courts\?view=(day|week)&date=\d{4}-\d{2}-\d{2}&who=teach$/), label: 'Courts' }, { href: expect.stringMatching(/^\/calendar\/gap\?view=(day|week)&date=\d{4}-\d{2}-\d{2}$/), label: 'Time between lessons' }])
     expect(props.addItems.length).toBeGreaterThan(0)
   })
 
