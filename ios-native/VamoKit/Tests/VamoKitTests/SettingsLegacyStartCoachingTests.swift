@@ -18,7 +18,7 @@ struct SettingsLegacyStartCoachingTests {
 
     private static func settingsContent() -> String {
         let me = source("MeScreen.swift")
-        guard let start = me.range(of: "private struct SettingsContent"), let end = me.range(of: "private struct SettingsLink") else { return "" }
+        guard let start = me.range(of: "private struct SettingsContent"), let end = me.range(of: "struct PrivacyScreen: View {") else { return "" }
         return String(me[start.lowerBound..<end.lowerBound])
     }
 
@@ -33,8 +33,14 @@ struct SettingsLegacyStartCoachingTests {
 
     @Test(.enabled(if: SettingsLegacyStartCoachingTests.appSources != nil)) func theOtherSettingsRowsAndTheMyPageCallToActionAreUntouched() {
         let body = Self.settingsContent()
-        #expect(body.contains("Section(\"Account\") { ForEach(settings.account) { entry in SettingsLink(entry: entry) } }"))
-        #expect(body.contains("case .visibility: FindVisibilityRow(current: data.details.findVisibility)"))
+        #expect(body.contains("Section(\"Account\") {\n                ForEach(settings.account) { entry in SettingsLink(entry: entry) }\n                NavigationLink(value: AppLink.accountPrivacy) { HubLabel(title: \"Privacy\", symbol: \"lock.shield\") }"))
+        let me = Self.source("MeScreen.swift")
+        let privacyPage: String = {
+            guard let start = me.range(of: "private struct PrivacyContent: View {"), let end = me.range(of: "private struct SettingsLink: View {") else { return "" }
+            return String(me[start.lowerBound..<end.lowerBound])
+        }()
+        #expect(!body.contains("FindVisibilityRow("), "the Settings list no longer draws the Who can find me row")
+        #expect(privacyPage.contains("case .visibility: FindVisibilityRow(current: data.details.findVisibility)"), "it lives on the dedicated Privacy page")
         #expect(body.contains("HubLabel(title: \"Help & support\", symbol: \"questionmark.circle\")") && body.contains("HubLabel(title: \"Terms & privacy\", symbol: \"lock\")"))
         #expect(body.contains("MeRow(row: signOut, centered: true)") && body.contains("MeRow(row: delete, centered: true)"))
         let screen = Self.source("MyPageScreen.swift")

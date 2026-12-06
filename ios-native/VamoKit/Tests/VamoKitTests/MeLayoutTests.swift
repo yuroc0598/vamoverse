@@ -58,11 +58,10 @@ struct MeLayoutTests {
 
     @Test func settingsFollowTheTourSectionsAndOrder() throws {
         let settings = try make([group("you", "You", [row("profile", "Dave", path: "/settings/account#profile")]), serverSettings()]).settings
-        #expect(settings.account.map(\.title) == ["Profile", "Password & security"])
-        #expect(settings.account.map(\.path) == ["/settings/account#profile", "/settings/account#account"])
+        #expect(settings.account.map(\.title) == ["Profile", "Notifications"])
+        #expect(settings.account.map(\.path) == ["/settings/account#profile", "/settings/account#notifications"])
         #expect(settings.privacy == [.visibility])
         #expect(settings.general == [
-            .link(SettingsEntry(id: "me.notifications", title: "Notifications", path: "/settings/account#notifications")),
             .link(SettingsEntry(id: "me.calendarSync", title: "Calendar sync", path: "/settings/calendar")),
         ])
         #expect(settings.signOut?.action == "signOut")
@@ -80,9 +79,9 @@ struct MeLayoutTests {
         let accountTitles = player.account.map(\.title)
         let accountIds = player.account.map(\.id)
         let accountPaths = player.account.map(\.path)
-        #expect(accountTitles == ["Password & security"])
-        #expect(accountIds == ["me.account"])
-        #expect(accountPaths == ["/settings/account#account"])
+        #expect(accountTitles == ["Notifications"])
+        #expect(accountIds == ["me.notifications"])
+        #expect(accountPaths == ["/settings/account#notifications"])
     }
 
     @Test func parentsKeepAddChildInFamilyAndNotInSettings() throws {
@@ -180,7 +179,7 @@ struct MeLayoutTests {
             serverSettings(),
         ])
         #expect(layout.blocks.flatMap { $0.rows.map(\.key) } == ["lessons"])
-        #expect(layout.settings.general.contains(.link(SettingsEntry(id: "me.notifications", title: "Notifications", path: "/n"))))
+        #expect(layout.settings.account.contains(SettingsEntry(id: "me.notifications", title: "Notifications", path: "/n")) && !layout.settings.general.contains(.link(SettingsEntry(id: "me.notifications", title: "Notifications", path: "/n"))))
     }
 
     @Test func duplicateRowsRenderOnceAcrossBlocksAndSettings() throws {
