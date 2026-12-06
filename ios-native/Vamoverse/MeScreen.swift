@@ -385,13 +385,20 @@ private struct MeRow: View {
     var hub = false
     @Environment(SessionStore.self) private var session
     @Environment(Navigator.self) private var navigator
+    @State private var confirmingSignOut = false
 
     var body: some View {
         if row.action == "signOut" {
-            Button(role: .destructive) { session.signOut() } label: {
+            Button(role: .destructive) { confirmingSignOut = true } label: {
                 Text(row.title).frame(maxWidth: .infinity, minHeight: 44, alignment: centered ? .center : .leading)
             }
             .accessibilityIdentifier("settings.signOut")
+            .confirmationDialog("Sign out?", isPresented: $confirmingSignOut, titleVisibility: .visible) {
+                Button("Sign out", role: .destructive) { session.signOut() }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("I can sign back in.")
+            }
         } else if row.action == "share", let share = row.share, let url = URL(string: share.url) {
             ShareLink(item: url, message: Text(share.text)) { label }
                 .accessibilityIdentifier("me.\(row.key)")
