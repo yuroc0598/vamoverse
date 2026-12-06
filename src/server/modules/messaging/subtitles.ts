@@ -35,7 +35,7 @@ export async function groupThreadPresentation(db: Db, threadIds: string[]): Prom
          WHEN 'event' THEN (SELECT count(DISTINCT r.player_id) FROM event_registrations r WHERE r.event_id = c.event_id AND r.status = 'confirmed')
          ELSE (SELECT count(*) FROM student_group_members gm WHERE gm.group_id = c.group_id) END::int AS people
      FROM conversations c LEFT JOIN offerings o ON o.id = c.offering_id LEFT JOIN events e ON e.id = c.event_id
-     WHERE c.id = ANY($1::text[]) AND c.kind <> 'direct'`, [threadIds])
+     WHERE c.id = ANY($1::text[]) AND c.kind NOT IN ('direct', 'adult_group')`, [threadIds])
   for (const r of rows) {
     const who = count(r.juniors ? MESSAGE_COPY.kids : MESSAGE_COPY.players, r.people)
     if (r.kind === 'event' && r.startDate && r.endDate) {

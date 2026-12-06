@@ -6512,6 +6512,36 @@
       }
     },
     {
+      "name": "messages.addGroupMembers",
+      "access": "user",
+      "mutates": true,
+      "summary": "Admin: add adults from your connections to a group of people you know. Replies only with how many people are in the group; anyone who cannot be added fails the whole request.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "userIds": {
+            "minItems": 1,
+            "maxItems": 99,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        },
+        "required": [
+          "threadId",
+          "userIds"
+        ]
+      }
+    },
+    {
       "name": "messages.announce",
       "access": "user",
       "mutates": true,
@@ -6747,6 +6777,54 @@
       }
     },
     {
+      "name": "messages.newGroup",
+      "access": "user",
+      "mutates": true,
+      "summary": "Create a group of people you know: a name and the adults you pick from your connections. You become its admin. Sending the same requestId again returns the same group; reusing it for something else is refused.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "userIds": {
+            "minItems": 1,
+            "maxItems": 99,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        },
+        "required": [
+          "requestId",
+          "name",
+          "userIds"
+        ]
+      }
+    },
+    {
+      "name": "messages.newGroupPeople",
+      "access": "user",
+      "mutates": false,
+      "summary": "The adults you are connected with who can be added to a new group of people you know: their name, username and photo where allowed. Never children or guardians’ children.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
       "name": "messages.notify",
       "access": "user",
       "mutates": true,
@@ -6889,6 +6967,55 @@
       }
     },
     {
+      "name": "messages.removeGroupMember",
+      "access": "user",
+      "mutates": true,
+      "summary": "Admin: remove one person from a group of people you know, using the memberRef from messages.members. A removed person can be added again.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "memberRef": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{22}$"
+          }
+        },
+        "required": [
+          "threadId",
+          "memberRef"
+        ]
+      }
+    },
+    {
+      "name": "messages.renameGroup",
+      "access": "user",
+      "mutates": true,
+      "summary": "Admin: rename a group of people you know (1 to 60 characters).",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          }
+        },
+        "required": [
+          "threadId",
+          "name"
+        ]
+      }
+    },
+    {
       "name": "messages.report",
       "access": "user",
       "mutates": true,
@@ -7006,9 +7133,9 @@
     },
     {
       "name": "messages.setMode",
-      "access": "provider",
+      "access": "user",
       "mutates": true,
-      "summary": "Coach: make a group chat an announcement (only you post; replies go to you privately) or a group chat (everyone talks).",
+      "summary": "Coach: make a group chat an announcement (only you post; replies go to you privately) or a group chat (everyone talks). The admin of a group of people you know can switch it between everyone talking and only the admin posting.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",

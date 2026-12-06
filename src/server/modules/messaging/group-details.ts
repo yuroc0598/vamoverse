@@ -183,6 +183,7 @@ export async function groupRecords(db: Db, actor: Actor, conversationId: string,
 export async function groupDetails(db: Db, actor: Actor, conversationId: string): Promise<GroupDetails> {
   const convo = await requireMember(db, actor, conversationId)
   if (oneToOne(convo.kind)) throw fail.badRequest(MESSAGE_COPY.onlyGroups)
+  if (convo.kind === 'adult_group') throw fail.notFound('Group')
   const kind = convo.kind as 'offering' | 'event' | 'group'
   const ended = Boolean((await maybeOne<{ past: boolean }>(db, `SELECT ${PAST_SQL} AS past FROM conversations c WHERE c.id = $1`, [conversationId]))?.past)
   const facts = await factsFor(db, kind, conversationId)
