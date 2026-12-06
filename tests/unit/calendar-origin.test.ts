@@ -23,7 +23,13 @@ describe('the Calendar origin is rebuilt from the view, the civil date and the U
     for (const bad of ['/calendar/courts?view=day', '/calendar/gap', '/calendarx', '//evil.example/calendar', 'https://evil.example/calendar', '/money', '/calendar/../money', 'calendar', '', undefined, null]) {
       expect(validCalendarOrigin(bad as string | undefined)).toBeNull()
     }
-    expect(validCalendarOrigin(`/calendar?${'a=1&'.repeat(200)}`)).toBeNull()
+    expect(validCalendarOrigin(`/calendar?${'a=1&'.repeat(200)}`)).toBe('/calendar')
+    expect(validCalendarOrigin(`/calendar?view=day&date=2026-12-07&who=${'x'.repeat(500)}`)).toBe('/calendar')
+    expect(validCalendarOrigin('/calendar?view=day&date=2026-02-31')).toBe('/calendar?view=day')
+    expect(validCalendarOrigin('/calendar?view=day&date=2026-02-29')).toBe('/calendar?view=day')
+    expect(validCalendarOrigin('/calendar?view=day&date=2028-02-29')).toBe('/calendar?view=day&date=2028-02-29')
+    expect(validCalendarOrigin('/calendar?view=day&date=2026-04-31')).toBe('/calendar?view=day')
+    expect(validCalendarOrigin('/calendar?view=day&date=2026-00-10')).toBe('/calendar?view=day')
   })
 
   it('goes Back to the Calendar view, date and filter, keeps Money as the default and other legitimate origins as they were', () => {
@@ -33,6 +39,11 @@ describe('the Calendar origin is rebuilt from the view, the civil date and the U
     expect(backWithCalendarOrigin('/money', MONEY)).toEqual({ href: '/money', label: 'Money' })
     expect(backWithCalendarOrigin('/messages/thr_1', MONEY)).toEqual({ href: '/messages/thr_1', label: 'Chat' })
     expect(backWithCalendarOrigin('https://evil.example', MONEY)).toEqual(MONEY)
+    const over = `/calendar?view=day&date=2026-12-07&x=${'y'.repeat(600)}&next=https%3A%2F%2Fevil.example`
+    expect(backWithCalendarOrigin(over, MONEY)).toEqual({ href: '/calendar', label: 'Calendar' })
+    expect(backWithCalendarOrigin(`/calendar?${'a=1&'.repeat(200)}evil`, MONEY)).toEqual({ href: '/calendar', label: 'Calendar' })
+    expect(backWithCalendarOrigin('/calendar?view=day&date=2026-02-30&who=kid1', MONEY)).toEqual({ href: '/calendar?view=day&who=kid1', label: 'Calendar' })
+    expect(backWithCalendarOrigin('/calendar/courts?view=day&date=2026-12-07', MONEY).label).toBe('Calendar')
     expect(backWithCalendarOrigin('//evil.example', MONEY)).toEqual(MONEY)
   })
 
