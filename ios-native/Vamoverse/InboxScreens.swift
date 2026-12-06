@@ -13,6 +13,7 @@ struct MessagesScreen: View {
     @State private var requests: RequestsModel?
     @State private var handoff = RequestsHandoff()
     @State private var showNewMessage = false
+    @State private var showNewGroup = false
     @Environment(\.colorScheme) private var scheme
 
     struct Data: Sendable {
@@ -82,12 +83,22 @@ struct MessagesScreen: View {
             if !showRequests { handoff.cancel() }
         }
         .navigationDestination(isPresented: $showNewMessage) { NewMessageScreen { threadId in open(threadId, closing: $showNewMessage) } }
+        .navigationDestination(isPresented: $showNewGroup) {
+            NewGroupScreen(scope: NewGroupScope.live(userId: session.account?.userId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration),
+                           opened: { threadId in open(threadId, closing: $showNewGroup) },
+                           cancelled: { showNewGroup = false })
+        }
     }
 
     private var plusMenu: some View {
         Menu {
             ForEach(ChatPlusItem.items(), id: \.label) { item in
-                Button { showNewMessage = true } label: { Label(item.label, systemImage: "bubble.left") }
+                Button {
+                    switch item {
+                    case .newMessage: showNewMessage = true
+                    case .newGroup: showNewGroup = true
+                    }
+                } label: { Label(item.label, systemImage: item.systemImage) }
             }
         } label: {
             Image(systemName: "plus").frame(minWidth: 44, minHeight: 44)
@@ -817,7 +828,7 @@ struct ConversationScreen: View {
     }
 
     private func loadPins() async {
-        guard let conversation, GroupChat.isGroup(conversation.thread) else { return }
+        guard let conversation, GroupChat.hasRecords(conversation.thread) else { return }
         let started = currentContext()
         guard started.userId != nil else { return }
         do {
