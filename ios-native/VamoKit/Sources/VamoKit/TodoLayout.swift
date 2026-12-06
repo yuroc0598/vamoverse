@@ -6,6 +6,6 @@ public enum TodoLayout {
 
     public static func heading(cardCount: Int, coach: Bool) -> String {
         guard cardCount > 0 else { return "To do" }
-        return coach ? "To do (\(cardCount))" : "To do · \(cardCount)"
+        return "To do (\(cardCount))"
     }
 }
