@@ -81,4 +81,14 @@ struct AccountFieldsTests {
         #expect(AccountFields.normalizedCity(" Fremont ") == "Fremont")
         #expect(AccountFields.normalizedEmail(" a@b.co ") == "a@b.co")
     }
+
+    @Test func anEmailIsComparedAndSentTheWayTheServerStoresItTrimmedAndLowercased() {
+        #expect(AccountFields.normalizedEmail("  Dave@Example.COM \n") == "dave@example.com")
+        #expect(AccountFields.email("Dave@Example.com", saved: "dave@example.com") == .unchanged)
+        #expect(AccountFields.email(" DAVE@EXAMPLE.COM ", saved: "Dave@Example.com") == .unchanged, "a legacy mixed-case saved value is not a change")
+        #expect(AccountFields.email("Dave@Example.com", saved: nil) == .save(.set("dave@example.com")))
+        #expect(AccountFields.email("NEW@B.co", saved: "a@b.co") == .save(.set("new@b.co")))
+        #expect(AccountFields.email("", saved: "Dave@Example.com") == .save(.clear))
+        #expect(AccountFields.email("Not An Email", saved: nil) == .invalid(AccountFields.emailRule))
+    }
 }

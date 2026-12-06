@@ -5,7 +5,20 @@ enum SaveLine: Equatable {
     case idle
     case saving
     case saved
+    case unconfirmed(String)
     case failed(String)
+}
+
+@MainActor
+final class ReadSerial {
+    private(set) var value = 0
+
+    nonisolated init() {}
+
+    func next() -> Int {
+        value += 1
+        return value
+    }
 }
 
 struct SaveLineText: View {
@@ -20,6 +33,8 @@ struct SaveLineText: View {
             Text("Saving…").font(.caption).foregroundStyle(.secondary).accessibilityIdentifier(identifier + ".saving")
         case .saved:
             Text("Saved").font(.caption).foregroundStyle(.secondary).accessibilityIdentifier(identifier + ".saved")
+        case .unconfirmed(let message):
+            Text(message).font(.caption).foregroundStyle(.orange).accessibilityIdentifier(identifier + ".unconfirmed")
         case .failed(let message):
             Text(message).font(.caption).foregroundStyle(.red).accessibilityIdentifier(identifier + ".error")
         }
@@ -29,17 +44,20 @@ struct SaveLineText: View {
 struct ProfileScreen: View {
     let account: Account
     @Environment(SessionStore.self) private var session
+    @State private var reads = ReadSerial()
 
     struct Data: Sendable {
         let details: AccountDetails
         let me: Player?
         let hasChildren: Bool
+        let serial: Int
     }
 
     var body: some View {
         Loaded(load: { () async throws(APIError) in
             let family = try await session.api.run(.familyList)
-            return Data(details: try await session.api.run(.accountGet), me: family.first { $0.id == account.playerId }, hasChildren: family.contains { $0.isJunior })
+            let details = try await session.api.run(.accountGet)
+            return Data(details: details, me: family.first { $0.id == account.playerId }, hasChildren: family.contains { $0.isJunior }, serial: reads.next())
         }, reloadsOnDataChange: false) { data, reload in
             ProfileForm(account: account, data: data, reload: reload)
         }
@@ -159,10 +177,10 @@ private struct ProfileForm: View {
             for field in Field.allCases {
                 let value = canonical(field, details)
                 drafts[field] = value
-                autosaves[field] = TextAutosave(saved: value)
+                autosaves[field] = TextAutosave(saved: normalized(field, value))
             }
         }
-        .onChange(of: details) { _, fresh in resync(fresh) }
+        .onChange(of: data.serial) { _, _ in resync(data.details) }
         .onDisappear {
             visible = false
             for field in Field.allCases { commit(field) }
@@ -288,10 +306,10 @@ private struct ProfileForm: View {
         guard owns(viewer) else { return }
         guard let fresh else {
             autosaves[field]?.leaveUnconfirmed(send.token)
-            lines[field] = .failed(AccountFields.notConfirmed)
+            lines[field] = .unconfirmed(AccountFields.notConfirmed)
             return
         }
-        let now = canonical(field, fresh)
+        let now = normalized(field, canonical(field, fresh))
         if now == send.value {
             accept(field, send)
         } else {
@@ -307,15 +325,30 @@ private struct ProfileForm: View {
     private func resync(_ fresh: AccountDetails) {
         for field in Field.allCases {
             guard var state = autosaves[field], !state.isWriting else { continue }
-            let now = canonical(field, fresh)
+            let now = normalized(field, canonical(field, fresh))
+            let before = state.saved
             let draftValue = normalized(field, drafts[field] ?? "")
-            let clean = draftValue == state.saved
-            let unresolved = draftValue == state.unconfirmed
-            state.adopt(now)
+            let atSaved = draftValue == before
+            let atGuess = state.unconfirmed != nil && draftValue == state.unconfirmed
+            let resolution = state.adopt(now)
             autosaves[field] = state
-            if clean || unresolved {
-                drafts[field] = now
-                if unresolved { lines[field] = nil }
+            switch resolution {
+            case .confirmed:
+                if atGuess {
+                    drafts[field] = now
+                    lines[field] = .saved
+                } else {
+                    lines[field] = nil
+                }
+            case .rejected:
+                if atGuess {
+                    drafts[field] = now
+                    lines[field] = .failed(AccountFields.notSaved)
+                } else {
+                    lines[field] = nil
+                }
+            case .none:
+                if atSaved && now != before { drafts[field] = now }
             }
         }
     }
@@ -323,12 +356,19 @@ private struct ProfileForm: View {
 
 struct NotificationsSettingsScreen: View {
     @Environment(SessionStore.self) private var session
+    @State private var reads = ReadSerial()
+
+    struct Read: Sendable {
+        let details: AccountDetails
+        let serial: Int
+    }
 
     var body: some View {
         Loaded(load: { () async throws(APIError) in
-            try await session.api.run(.accountGet)
-        }, reloadsOnDataChange: false) { details, reload in
-            NotificationSwitches(details: details, reload: reload)
+            let details = try await session.api.run(.accountGet)
+            return Read(details: details, serial: reads.next())
+        }, reloadsOnDataChange: false) { read, reload in
+            NotificationSwitches(read: read, reload: reload)
         }
         .navigationTitle("Notifications")
         .navigationBarTitleDisplayMode(.inline)
@@ -340,7 +380,7 @@ private struct NotificationSwitches: View {
         case email, sms, push
     }
 
-    let details: AccountDetails
+    let read: NotificationsSettingsScreen.Read
     let reload: @MainActor () async -> Void
     @Environment(SessionStore.self) private var session
     @Environment(PushCenter.self) private var pushCenter
@@ -348,8 +388,11 @@ private struct NotificationSwitches: View {
     @State private var lines: [Channel: SaveLine] = [:]
     @State private var visible = true
 
-    init(details: AccountDetails, reload: @escaping @MainActor () async -> Void) {
-        self.details = details
+    private var details: AccountDetails { read.details }
+
+    init(read: NotificationsSettingsScreen.Read, reload: @escaping @MainActor () async -> Void) {
+        self.read = read
+        let details = read.details
         self.reload = reload
         _choices = State(initialValue: [.email: OptimisticChoice(confirmed: details.notifyEmail), .sms: OptimisticChoice(confirmed: details.notifySms), .push: OptimisticChoice(confirmed: details.notifyPush)])
     }
@@ -403,9 +446,18 @@ private struct NotificationSwitches: View {
         }
         .onAppear { visible = true }
         .onDisappear { visible = false }
-        .onChange(of: details.notifyEmail) { _, value in choices[.email]?.sync(value) }
-        .onChange(of: details.notifySms) { _, value in choices[.sms]?.sync(value) }
-        .onChange(of: details.notifyPush) { _, value in choices[.push]?.sync(value) }
+        .onChange(of: read.serial) { _, _ in resync(read.details) }
+    }
+
+    private func resync(_ fresh: AccountDetails) {
+        for channel in Channel.allCases {
+            guard let resolution = choices[channel]?.sync(current(channel, fresh)) else { continue }
+            switch resolution {
+            case .confirmed: lines[channel] = .saved
+            case .rejected: lines[channel] = .failed(AccountFields.notSaved)
+            case .none: break
+            }
+        }
     }
 
     private func binding(_ channel: Channel) -> Binding<Bool> {
@@ -485,8 +537,8 @@ private struct NotificationSwitches: View {
                 session.dataChanged()
                 await session.refreshAccount()
             } else {
-                choices[channel]?.discard(token)
-                lines[channel] = .failed(AccountFields.notConfirmed)
+                choices[channel]?.markUnconfirmed(token)
+                lines[channel] = .unconfirmed(AccountFields.notConfirmed)
             }
             return
         }

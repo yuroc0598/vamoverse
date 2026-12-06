@@ -18,7 +18,7 @@ public enum AccountFields {
 
     public static func normalizedName(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
     public static func normalizedCity(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
-    public static func normalizedEmail(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+    public static func normalizedEmail(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
     public static func normalizedUsername(_ text: String) -> String {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         return (trimmed.hasPrefix("@") ? String(trimmed.dropFirst()) : trimmed).lowercased()
@@ -51,8 +51,8 @@ public enum AccountFields {
     }
 
     public static func email(_ draft: String, saved: String?) -> AccountFieldCheck<AccountUpdateInput.EmailChange> {
-        let clean = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        if clean == (saved ?? "") { return .unchanged }
+        let clean = normalizedEmail(draft)
+        if clean == normalizedEmail(saved ?? "") { return .unchanged }
         if clean.isEmpty { return .save(.clear) }
         guard clean.count <= 200, isEmail(clean) else { return .invalid(emailRule) }
         return .save(.set(clean))
@@ -126,9 +126,13 @@ public struct TextAutosave: Equatable, Sendable {
         return true
     }
 
-    public mutating func adopt(_ canonical: String) {
-        guard active == nil else { return }
+    @discardableResult
+    public mutating func adopt(_ canonical: String) -> SaveResolution {
+        guard active == nil else { return .none }
+        let guessed = unconfirmed
         saved = canonical
         unconfirmed = nil
+        guard let guessed else { return .none }
+        return guessed == canonical ? .confirmed : .rejected
     }
 }
