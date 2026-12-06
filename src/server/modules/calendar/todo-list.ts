@@ -10,6 +10,7 @@ import { daysText, lessonsNoun } from '../schedule/series-notice'
 import { getSession } from '../schedule/sessions'
 import { admitTexts } from '../bookings/queries'
 import { COACH_ADULT_PHOTO_SQL, COACH_CONNECTED_PAYER_PHOTO_SQL, COACH_PAYER_PHOTO_SQL } from '../users/players'
+import { regDaysSql } from '../events/coverage'
 
 interface Action {
   key: string
@@ -52,10 +53,35 @@ function seriesInviteText(series: { startsAt: Date; timezone: string; kind: Offe
 
 function payWhat(item: { title: string; whose: string }, soloKid: string | undefined, generic: boolean): string {
   const title = generic ? `${item.title.charAt(0).toLowerCase()}${item.title.slice(1)}` : item.title
-  if (!soloKid) return item.whose ? `${title} (${item.whose})` : title
+  if (!soloKid) return item.whose ? `${title} (${item.whose})` : generic && title === 'private lesson' ? `a ${title}` : title
   const kid = first(soloKid)
   const owns = new RegExp(`^${kid.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[’']s\\s`, 'i')
   return owns.test(title) ? title : `${T.kids.replace('{kid}', kid)} ${title}`
+}
+
+const civilDay = (date: string) => new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(`${date}T00:00:00Z`))
+
+const fill = (template: string, values: Record<string, string>) => template.replace(/\{(coach|fee|amount|what|date)\}/g, (token, key: string) => (Object.hasOwn(values, key) ? values[key] : token))
+
+async function payDays(db: Db, bookingIds: string[], members: Map<string, string[]>): Promise<Map<string, string>> {
+  const days = new Map<string, string>()
+  if (bookingIds.length) {
+    const rows = await db.query<{ id: string; startsAt: Date; timezone: string }>(
+      `SELECT b.id, s.starts_at AS "startsAt", o.timezone FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id WHERE b.id = ANY($1::text[])`, [bookingIds])
+    for (const r of rows) days.set(r.id, formatDateTime(r.startsAt, r.timezone, { hour: undefined, minute: undefined }))
+  }
+  const registrationIds = [...new Set([...members.values()].flat())]
+  if (registrationIds.length) {
+    const rows = await db.query<{ id: string; day: string | null }>(
+      `SELECT r.id, (SELECT min(d.date)::text FROM event_days d WHERE d.id = ANY(${regDaysSql('r', 'o')}) AND d.status = 'scheduled') AS day
+       FROM event_registrations r JOIN event_options o ON o.id = r.option_id WHERE r.id = ANY($1::text[])`, [registrationIds])
+    const own = new Map(rows.map((r) => [r.id, r.day]))
+    for (const [key, ids] of members) {
+      const first = ids.flatMap((id) => (own.get(id) ? [own.get(id)!] : [])).sort()[0]
+      if (first) days.set(key, civilDay(first))
+    }
+  }
+  return days
 }
 
 async function genericTitles(db: Db, bookingIds: string[]): Promise<Set<string>> {
@@ -147,13 +173,19 @@ async function playerCards(db: Db, actor: Actor): Promise<TodoCard[]> {
       text: T.offered.replace('{title}', r.title).replace('{when}', r.startsAt ? when(r.startsAt, r.timezone) : '').replace('{time}', r.offerUntil ? formatTime(r.offerUntil, r.timezone) : ''),
       actions: [open('confirm', T.confirm, `/r/${r.id}`)] })
   }
-  const { toPay, solo } = await toPayRead(db, actor.userId)
+  const { toPay, solo, regMembers } = await toPayRead(db, actor.userId)
   const owed = (toPay?.items ?? []).filter((item) => !item.waiting && !item.atCourt)
   const generic = await genericTitles(db, owed.flatMap((i) => (i.bookingId ? [i.bookingId] : [])))
   const photos = await coachPhotos(db, owed.flatMap((i) => (i.bookingId ? [i.bookingId] : [])), owed.flatMap((i) => (i.registrationId ? [i.registrationId] : [])))
+  const days = await payDays(db, owed.flatMap((i) => (i.bookingId ? [i.bookingId] : [])), new Map(owed.flatMap((i) => (i.registrationId ? [[i.registrationId, regMembers.get(i.registrationId) ?? [i.registrationId]] as [string, string[]]] : []))))
   for (const item of owed) {
     const cash = item.method === 'cash'
-    const head = (item.feeKind ? T.payFee.replace('{fee}', item.feeKind === 'no_show' ? T.noShowFee : T.lateFee) : T.pay).replace('{amount}', item.amountText).replace('{what}', payWhat(item, solo.get(item.bookingId ?? item.registrationId ?? ''), generic.has(item.bookingId ?? '')))
+    const key = item.bookingId ?? item.registrationId ?? ''
+    const coach = item.coachName.trim()
+    const day = days.get(key)
+    const base = item.feeKind ? (coach ? T.payFeeTo : T.payFee) : coach ? T.payTo : T.pay
+    const what = payWhat(item, solo.get(key), generic.has(item.bookingId ?? ''))
+    const head = fill(base, { coach, fee: item.feeKind === 'no_show' ? T.noShowFee : T.lateFee, amount: item.amountText, what: day ? fill(T.payOn, { what, date: day }) : what })
     cards.push({ id: `pay:${item.bookingId ?? item.registrationId}`, kind: 'pay', badge: true, path: item.link,
       text: head, person: person(item.coachName, photos.get(item.bookingId ?? item.registrationId ?? '')),
       detail: [item.cardFailed ? T.cardFailed : null, item.note].filter(Boolean).join(' · ') || null,

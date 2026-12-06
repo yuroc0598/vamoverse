@@ -39,7 +39,7 @@ describe('every remaining day_ids read in the source is a named option-only exce
     expect(offenders).toEqual([])
     const users = outside.filter((file) => readFileSync(file, 'utf8').includes('regDaysSql('))
     expect(users.sort()).toEqual([
-      'src/server/modules/availability/derive.ts', 'src/server/modules/bookings/everyone-came.ts', 'src/server/modules/calendar/coach.ts', 'src/server/modules/calendar/feed.ts', 'src/server/modules/calendar/list.ts',
+      'src/server/modules/availability/derive.ts', 'src/server/modules/bookings/everyone-came.ts', 'src/server/modules/calendar/coach.ts', 'src/server/modules/calendar/feed.ts', 'src/server/modules/calendar/list.ts', 'src/server/modules/calendar/todo-list.ts',
       'src/server/modules/clients/clients.ts', 'src/server/modules/payments/claims-list.ts', 'src/server/modules/payments/ledger.ts', 'src/server/modules/payments/order-status.ts',
       'src/server/modules/payments/to-pay.ts', 'src/server/modules/progress/progress.ts', 'src/server/modules/schedule/day-cancel.ts',
     ])

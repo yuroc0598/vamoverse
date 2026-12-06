@@ -70,8 +70,9 @@ export async function familyToPay(db: Db, userId: string): Promise<ToPay | null>
   return (await toPayRead(db, userId)).toPay
 }
 
-export async function toPayRead(db: Db, userId: string): Promise<{ toPay: ToPay | null; solo: Map<string, string> }> {
+export async function toPayRead(db: Db, userId: string): Promise<{ toPay: ToPay | null; solo: Map<string, string>; regMembers: Map<string, string[]> }> {
   const solo = new Map<string, string>()
+  const regMembers = new Map<string, string[]>()
   const lessons = await db.query<{ id: string; orderId: string | null; dueAt: Date; playerName: string; title: string; startsAt: Date; timezone: string; amountCents: number; priceCents: number; feeShareCents: number | null; bookingPurpose: boolean; claimCents: number | null; sentMethod: string | null; notArrived: boolean; acceptedMethods: string[]; method: string | null; status: string; state: string; coach: string; failedAt: Date | null; self: boolean; playerId: string | null; managed: boolean }>(
     `SELECT b.id, b.order_id AS "orderId", ${payDeadlineSql('make_interval(hours => pr.cancel_window_hours)')} AS "dueAt", b.charge_failed_at AS "failedAt", b.player_name AS "playerName", o.title, s.starts_at AS "startsAt", o.timezone, ${unclaimedSql('b', OWED_AMOUNT_SQL, PLAYER_OWES_SQL)} AS "amountCents", b.price_cents AS "priceCents", b.fee_share_cents AS "feeShareCents", b.status IN ('confirmed','attended') AS "bookingPurpose", CASE WHEN b.sent_at IS NOT NULL THEN b.sent_cents END AS "claimCents", b.sent_method AS "sentMethod", (b.sent_at IS NULL AND b.not_received_at IS NOT NULL) AS "notArrived", o.pay_methods AS "acceptedMethods",
        b.pay_method AS method, b.payment_status AS status, b.status AS state, u.display_name AS coach, (p.user_id = $1 OR b.player_id IS NULL) AS self, b.player_id AS "playerId", (p.guardian_user_id = $1) AS managed
@@ -134,9 +135,11 @@ export async function toPayRead(db: Db, userId: string): Promise<{ toPay: ToPay 
     if (!together) {
       const entry = { item: { ...r, lines: 1, failedCents: r.card ? r.amountCents : 0, kids: r.self ? [] : [r.playerName], playerIds: [r.playerId], allManaged: r.managed, kidName: first(r.playerName) }, names: [r.playerName] }
       if (key) byOrder.set(key, entry)
+      if (r.registrationId) regMembers.set(r.registrationId, [r.registrationId])
       grouped.push(entry.item)
       continue
     }
+    if (r.registrationId && together.item.registrationId) regMembers.get(together.item.registrationId)?.push(r.registrationId)
     together.names.push(r.playerName)
     if (!r.self) together.item.kids.push(r.playerName)
     together.item.playerIds.push(r.playerId)
@@ -173,9 +176,9 @@ export async function toPayRead(db: Db, userId: string): Promise<{ toPay: ToPay 
     const atCourt = Boolean(due && due.method === 'cash' && !due.failed && !claim && new Date(dueAfterFailure(new Date(due.startsAt), due.failedAt)).getTime() > Date.now())
     return { ...item, dueText: line, howText: line?.startsWith('Bring ') ? null : item.howText, whose: kids.length ? playersText(kids) : '', atCourt }
   })
-  if (!items.length) return { toPay: null, solo }
+  if (!items.length) return { toPay: null, solo, regMembers }
   const payable = items.filter((i) => i.amountCents > 0)
   const totalCents = payable.reduce((sum, i) => sum + i.amountCents, 0)
   const title = payable.length ? TO_PAY_COPY.title.replace('{items}', `${payable.length} ${payable.length === 1 ? 'item' : 'items'}`).replace('{amount}', formatMoney(totalCents)) : TO_PAY_COPY.nothingNow
-  return { toPay: { title, totalCents, count: payable.length, items }, solo }
+  return { toPay: { title, totalCents, count: payable.length, items }, solo, regMembers }
 }
