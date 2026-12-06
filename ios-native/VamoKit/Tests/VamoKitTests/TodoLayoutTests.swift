@@ -20,12 +20,23 @@ struct TodoLayoutTests {
         return String(text[from.lowerBound..<to.lowerBound])
     }
 
-    @Test func theCoachHeadingShowsTheActualCountInParenthesesAndTheOtherHostsKeepTheirs() {
-        for count in [1, 2, 4, 5, 12] {
+    @Test func theHeadingShowsTheActualCountInParenthesesForEveryRoleAndAHeldOnlyListKeepsThePlainHeading() {
+        for count in [1, 2, 4, 5, 12, 99, 100] {
             #expect(TodoLayout.heading(cardCount: count, coach: true) == "To do (\(count))")
-            #expect(TodoLayout.heading(cardCount: count, coach: false) == "To do · \(count)")
+            #expect(TodoLayout.heading(cardCount: count, coach: false) == "To do (\(count))")
         }
         #expect(TodoLayout.heading(cardCount: 0, coach: true) == "To do" && TodoLayout.heading(cardCount: 0, coach: false) == "To do", "a held-only list keeps the plain heading")
+        #expect(TodoLayout.heading(cardCount: -1, coach: false) == "To do" && TodoLayout.heading(cardCount: -1, coach: true) == "To do", "no negative count is ever rendered")
+    }
+
+    @Test(.enabled(if: TodoLayoutTests.appSources != nil)) func noRoleKeepsTheDottedCountAndTheHeadingStillComesFromTheSameActionableCount() throws {
+        var kit = URL(fileURLWithPath: #filePath)
+        for _ in 0..<3 { kit.deleteLastPathComponent() }
+        let layout = try String(contentsOf: kit.appendingPathComponent("Sources/VamoKit/TodoLayout.swift"), encoding: .utf8)
+        #expect(layout.contains("return \"To do (\\(cardCount))\"") && !layout.contains("To do ·") && !layout.contains("coach ?"))
+        let todo = Self.source("TodoSection.swift")
+        #expect(todo.contains("Text(TodoLayout.heading(cardCount: list.cards.count, coach: coachLayout)).calendarHeaderCase()"), "same count source and header treatment")
+        #expect(!todo.contains("To do ·") && !Self.source("HomeScreen.swift").contains("To do ·") && !Self.source("CalendarTodoHost.swift").contains("To do ·"))
     }
 
     @Test func theCoachPortraitIsTwentyPointsWithATwelvePointGap() {
