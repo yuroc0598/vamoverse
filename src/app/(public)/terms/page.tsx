@@ -1,7 +1,12 @@
+import { LegalReturn } from '@/components/legal-return'
+
 export const metadata = { title: 'Terms · Vamoverse' }
 
-export default function TermsPage() {
+export default async function TermsPage({ searchParams }: { searchParams: Promise<{ from?: string | string[] }> }) {
+  const { from } = await searchParams
   return (
+    <div className="space-y-3">
+    <LegalReturn from={from} />
     <article className="prose prose-sm max-w-none space-y-4 text-sm">
       <h1 className="text-2xl font-bold">Terms of Service</h1>
       <p className="rounded-lg bg-amber-50 p-3">Draft for legal review before launch.</p>
@@ -20,5 +25,6 @@ export default function TermsPage() {
       <h2 className="font-semibold">Contact</h2>
       <p>hello@vamoverse.app</p>
     </article>
+    </div>
   )
 }
