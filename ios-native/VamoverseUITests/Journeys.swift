@@ -2402,29 +2402,35 @@ final class Journeys: XCTestCase {
     }
 
     @MainActor
+    private func signOutAlert(_ app: XCUIApplication) -> XCUIElement { app.alerts["Sign out?"] }
+
+    @MainActor
     private func openSettingsSignOutDialog(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         openMe(app, file: file, line: line)
         openSettings(app, file: file, line: line)
         let signOut = scrolledTo(app.buttons["settings.signOut"], in: app)
         XCTAssertTrue(signOut.waitForExistence(timeout: 15) && signOut.isHittable, "the Sign out row in Settings", file: file, line: line)
         signOut.tap()
-        XCTAssertTrue(app.staticTexts["Sign out?"].waitForExistence(timeout: 10), "the confirmation title", file: file, line: line)
-        XCTAssertTrue(app.staticTexts["I can sign back in."].exists, "the confirmation message", file: file, line: line)
-        XCTAssertTrue(app.buttons["Cancel"].exists, "Cancel in the confirmation", file: file, line: line)
-        XCTAssertTrue(confirmSignOutButton(app).exists, "the destructive Sign out button in the confirmation", file: file, line: line)
+        let alert = signOutAlert(app)
+        XCTAssertTrue(alert.waitForExistence(timeout: 10), "the confirmation alert", file: file, line: line)
+        XCTAssertTrue(alert.staticTexts["Sign out?"].exists, "the confirmation title", file: file, line: line)
+        XCTAssertTrue(alert.staticTexts["I can sign back in."].exists, "the confirmation message", file: file, line: line)
+        XCTAssertTrue(alert.buttons["Cancel"].exists && alert.buttons["Cancel"].isHittable, "a visible Cancel in the alert", file: file, line: line)
+        XCTAssertTrue(confirmSignOutButton(app).exists && confirmSignOutButton(app).isHittable, "the visible destructive Sign out button in the alert", file: file, line: line)
+        XCTAssertEqual(alert.buttons.count, 2, "the alert offers exactly Cancel and Sign out", file: file, line: line)
     }
 
     @MainActor
     private func confirmSignOutButton(_ app: XCUIApplication) -> XCUIElement {
-        app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != %@", "Sign out", "settings.signOut")).firstMatch
+        signOutAlert(app).buttons["Sign out"]
     }
 
     @MainActor
     func test82_SettingsSignOutAsksFirstAndCancelStaysSignedIn() {
         let app = launch(as: "maya@demo.vamoverse.app")
         openSettingsSignOutDialog(app)
-        app.buttons["Cancel"].tap()
-        XCTAssertTrue(app.staticTexts["Sign out?"].waitForNonExistence(timeout: 10), "Cancel closes the confirmation")
+        signOutAlert(app).buttons["Cancel"].tap()
+        XCTAssertTrue(signOutAlert(app).waitForNonExistence(timeout: 10), "Cancel closes the confirmation")
         XCTAssertTrue(app.navigationBars["Settings"].exists, "still on Settings")
         XCTAssertTrue(app.tabBars.buttons["Me"].exists, "still signed in")
         XCTAssertTrue(app.buttons["settings.signOut"].exists, "the Sign out row is still there")

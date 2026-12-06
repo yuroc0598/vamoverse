@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import VamoKit
 
-/// Source wiring only: it shows what the Settings Sign out row is wired to do, not how SwiftUI presents the dialog; the native UI tests test82 and test82a cover that on a Mac.
+/// Source wiring only: it shows what the Settings Sign out row is wired to do, not how SwiftUI presents the alert; the native UI tests test82 and test82a cover that on a Mac.
 struct SettingsSignOutConfirmationTests {
     private static let appSources: URL? = {
         var directory = URL(fileURLWithPath: #filePath)
@@ -35,17 +35,34 @@ struct SettingsSignOutConfirmationTests {
         #expect(Self.source("MeScreen.swift").contains("@State private var confirmingSignOut = false"))
     }
 
-    @Test(.enabled(if: SettingsSignOutConfirmationTests.appSources != nil)) func theDialogHasTheExactCopyAndSignsOutOnlyFromTheDestructiveButtonOnce() {
+    @Test(.enabled(if: SettingsSignOutConfirmationTests.appSources != nil)) func theAlertHasTheExactCopyExposesCancelAndSignsOutOnlyFromTheDestructiveButtonOnce() {
         let branch = Self.signOutBranch()
-        #expect(branch.contains(".confirmationDialog(\"Sign out?\", isPresented: $confirmingSignOut, titleVisibility: .visible) {"))
-        #expect(branch.contains("Button(\"Sign out\", role: .destructive) { session.signOut() }"))
+        #expect(branch.contains(".alert(\"Sign out?\", isPresented: $confirmingSignOut) {"))
         #expect(branch.contains("Button(\"Cancel\", role: .cancel) {}"))
-        #expect(branch.contains("Text(\"I can sign back in.\")"))
+        #expect(branch.contains("Button(\"Sign out\", role: .destructive) { session.signOut() }"))
+        #expect(branch.contains("} message: {\n                Text(\"I can sign back in.\")\n            }"))
         #expect(Self.count(of: "session.signOut()", in: branch) == 1)
-        let confirm = branch.range(of: "Button(\"Sign out\", role: .destructive)")
-        let cancel = branch.range(of: "Button(\"Cancel\", role: .cancel)")
-        #expect(confirm != nil && cancel != nil && confirm!.lowerBound < cancel!.lowerBound)
+        #expect(Self.count(of: ".alert(", in: branch) == 1 && Self.count(of: "Button(", in: branch) == 3)
+        #expect(Self.count(of: "Button(\"Cancel\"", in: branch) == 1 && Self.count(of: "Button(\"Sign out\"", in: branch) == 1)
         #expect(Self.count(of: "confirmingSignOut", in: Self.source("MeScreen.swift")) == 3)
+        #expect(Self.count(of: "Text(\"", in: branch) == 1)
+    }
+
+    @Test(.enabled(if: SettingsSignOutConfirmationTests.appSources != nil)) func theAnchoredDialogAndAnyCustomSheetOrDismissHandlerAreGoneFromTheSignOutBranch() {
+        let branch = Self.signOutBranch()
+        #expect(!branch.isEmpty)
+        for token in ["confirmationDialog", "titleVisibility", "actionSheet", "ActionSheet", ".sheet(", ".popover(", "fullScreenCover", "interactiveDismissDisabled", "onDismiss", "onChange", ".task", "navigator.", "dismiss()", "NavigationLink", "openURL"] {
+            #expect(!branch.contains(token), "\(token)")
+        }
+        #expect(!branch.contains("Button(\"Cancel\", role: .cancel) { session"))
+        #expect(!branch.contains("role: .cancel) { confirmingSignOut"))
+        #expect(!Self.source("MeScreen.swift").contains(".confirmationDialog(\"Sign out?\""))
+    }
+
+    @Test(.enabled(if: SettingsSignOutConfirmationTests.appSources != nil)) func theOnlyConfirmationDialogsLeftInMeScreenBelongToTheOtherRowsAndTheSignOutRowIsNoneOfThem() {
+        let me = Self.source("MeScreen.swift")
+        #expect(Self.count(of: ".confirmationDialog(", in: me) == 1)
+        #expect(me.contains(".confirmationDialog(mine ? \"Your photo\" : \"\\(first)’s photo\", isPresented: $choosing, titleVisibility: .visible) {"))
     }
 
     @Test(.enabled(if: SettingsSignOutConfirmationTests.appSources != nil)) func theSessionSignOutPathAndTheOtherEntriesAreUntouched() {

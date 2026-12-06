@@ -393,9 +393,9 @@ private struct MeRow: View {
                 Text(row.title).frame(maxWidth: .infinity, minHeight: 44, alignment: centered ? .center : .leading)
             }
             .accessibilityIdentifier("settings.signOut")
-            .confirmationDialog("Sign out?", isPresented: $confirmingSignOut, titleVisibility: .visible) {
-                Button("Sign out", role: .destructive) { session.signOut() }
+            .alert("Sign out?", isPresented: $confirmingSignOut) {
                 Button("Cancel", role: .cancel) {}
+                Button("Sign out", role: .destructive) { session.signOut() }
             } message: {
                 Text("I can sign back in.")
             }
