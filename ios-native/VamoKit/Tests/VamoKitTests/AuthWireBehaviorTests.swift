@@ -141,6 +141,18 @@ actor WireTokens {
         }
     }
 
+    @Test func theVerifyRequestCarriesTheSentPhoneTheCodeAndTheIntentInTheirOwnFields() async throws {
+        for (intent, wire, fixture) in [(SignInFlow.Intent.code, "signIn", "signin_verify_session"), (.reset, "resetPassword", "reset_verify_session"), (.signUp, "signUp", "signup_verify_token")] {
+            always(.recorded(fixture))
+            _ = try await CodeFlowGateway.verify(client(), phone: "+14155550142", code: "123456", intent: intent)
+            #expect(WireStub.requests.count == 1 && WireStub.requests[0].url?.path == "/api/commands/auth.verifyIntentCode", "\(wire)")
+            #expect(body() == ["phone": "+14155550142", "code": "123456", "intent": wire], "\(wire)")
+        }
+        always(.recorded("send_ok"))
+        _ = try await CodeFlowGateway.send(client(), phone: "+14155550142", intent: .reset)
+        #expect(body() == ["phone": "+14155550142", "intent": "resetPassword"])
+    }
+
     @Test func aRecordedSignUpCompletionAndItsRefusalsMapThroughTheFlow() async throws {
         always(.recorded("complete_ok"))
         let done = try await CodeFlowGateway.complete(client(), token: SignUpToken(completionToken: "tok.sig", expiresAt: Self.now), name: "Alex", password: "correct horse")
