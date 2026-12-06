@@ -117,15 +117,15 @@ describe('Me: r4 light profile band and flat groups', () => {
       const element = (await Page({ searchParams: Promise.resolve({}) })) as ReactElement<Record<string, unknown>>
       return plain(renderToStaticMarkup(await (element.type as (props: unknown) => Promise<ReactElement>)(element.props)))
     }
-    for (const [userId, Page, title] of [[coach.userId, LessonsPage, 'Lessons'], [hitter.userId, HittingPage, 'Paid hitting']] as const) {
+    for (const [userId, Page, title, origin] of [[coach.userId, LessonsPage, 'Lessons', '%2Flessons'], [hitter.userId, HittingPage, 'Paid hitting', '%2Fhitting']] as const) {
       const m = await render(userId, Page as (props: unknown) => Promise<ReactElement>)
       expect(m).toContain(`>${title}</h1>`)
       expect(m.indexOf('>When and where<')).toBeGreaterThan(-1)
       expect(m.indexOf('>When and where<')).toBeLessThan(m.indexOf('>Current<'))
       expect(m).toContain('href="/calendar"')
       expect(m).toContain('>Set when I’m available<')
-      for (const href of ['/settings/payouts', '/me/prices', '/me/cancel-rules']) expect(m).toContain(`href="${href}"`)
-      expect(m.indexOf('href="/me/prices"')).toBeGreaterThan(m.indexOf('>Current<'))
+      for (const href of ['/settings/payouts', '/me/prices', '/me/cancel-rules']) expect(m).toContain(`href="${href}?from=${origin}"`)
+      expect(m.indexOf(`href="/me/prices?from=${origin}"`)).toBeGreaterThan(m.indexOf('>Current<'))
     }
   })
 

@@ -9,6 +9,7 @@ import { wrapLine } from '@/lib/detail-lines'
 import { CurrentLessons, PastLessons } from '@/components/lesson-filter-lists'
 import { withFrom } from '@/lib/back'
 import { lessonsHref, parseTypeFilter, parseYearFilter, pastYears } from '@/lib/lesson-filters'
+import { hubToolHref, type HubOrigin } from '@/lib/hub-return'
 import { PriceSheetRow } from './price-sheet-row'
 import type { CommandOutput } from '@/server/commands/registry'
 
@@ -31,6 +32,7 @@ export async function OfferingsListPage({ actor, kind, params }: { actor: Provid
   const type = parseTypeFilter(params?.type)
   const year = parseYearFilter(params?.year, pastYears(past))
   const origin = hitting ? undefined : lessonsHref({ type, year })
+  const hub: HubOrigin = hitting ? '/hitting' : '/lessons'
   return (
     <div className="mx-auto max-w-2xl space-y-5">
       <CompactHeader href="/me" back={ME_LISTS_COPY.back} title={hitting ? ME_COPY.hitting : ME_COPY.lessons} />
@@ -43,9 +45,9 @@ export async function OfferingsListPage({ actor, kind, params }: { actor: Provid
           : <CurrentLessons title={ME_LISTS_COPY.current} rows={current.map((i) => ({ key: `${i.type}:${i.id}`, lessonType: i.lessonType, node: <Row item={i} cancelWindowHours={settings.cancelWindowHours} origin={origin} /> }))} type={type} year={year} />
         : <><h2 className="px-1 text-sm font-semibold text-muted-foreground">{ME_LISTS_COPY.current}</h2><p className="px-1 text-sm text-muted-foreground">{ME_LISTS_COPY.nothingYet}</p></>}
       <ListSection title={ME_WHEN_WHERE_COPY.tools} hideTitle>
-        <ListRow href="/settings/payouts" title={ME_COPY.packages} lines={[]} />
-        <ListRow href="/me/prices" title={ME_COPY.prices} lines={[]} />
-        <ListRow href="/me/cancel-rules" title={ME_COPY.cancelRules} lines={[]} />
+        <ListRow href={hubToolHref('/settings/payouts', hub)} title={ME_COPY.packages} lines={[]} />
+        <ListRow href={hubToolHref('/me/prices', hub)} title={ME_COPY.prices} lines={[]} />
+        <ListRow href={hubToolHref('/me/cancel-rules', hub)} title={ME_COPY.cancelRules} lines={[]} />
       </ListSection>
       {past.length > 0 && (hitting
         ? <ListSection title={ME_LISTS_COPY.past}>{past.map((i) => <Row key={`${i.type}:${i.id}`} item={i} cancelWindowHours={settings.cancelWindowHours} />)}</ListSection>

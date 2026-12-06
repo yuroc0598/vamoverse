@@ -186,7 +186,7 @@ describe('the selected facets survive the dedicated Back from a linked offering 
     await db.query(`UPDATE providers SET offers_hitting = true, hitting_minutes = 45 WHERE id = $1`, [coach.providerId])
     const hit = await makeSeries(coach, { kind: 'hitting', title: 'Paid hitting', capacity: 1, priceCents: 5000, methods: ['venmo'], repeatWeekdays: null, startDate: daysFromToday(3) })
     const h = await render(HittingPage, coach.userId, { type: 'group', year: '2025' })
-    expect(h).not.toContain('from=')
+    expect(h).not.toContain('from=%2Flessons')
     expect(h).not.toContain('aria-pressed')
     expect(await detailBack(OfferingPage, coach.userId, hit.offering.id, { from: ORIGIN })).toEqual({ href: '/hitting', label: 'Paid hitting' })
   })
