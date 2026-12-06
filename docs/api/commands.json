@@ -399,7 +399,7 @@
       "name": "auth.completeReset",
       "access": "user",
       "mutates": true,
-      "summary": "Finish a password reset: send the new password from the reset session. It sets the password and signs out every session, including this one; sign in again with the new password.",
+      "summary": "Finish a password reset: send the new password from the reset session. It sets the password, ends the reset session and every other session, and returns a fresh ordinary session and the next step, so you end signed in.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
