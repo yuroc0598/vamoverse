@@ -148,7 +148,7 @@ struct MessagesScreen: View {
         }
     }
 
-    private func threadRow(_ thread: MessageThread) -> some View {
+    private func threadRow(_ thread: MessageThread, showsEventDates: Bool = true) -> some View {
         NavigationLink(value: AppLink.conversation(id: thread.id)) {
             HStack(alignment: .center, spacing: scheme == .light ? ChatLook.rowSpacing : 12) {
                 ZStack(alignment: .topTrailing) {
@@ -165,7 +165,7 @@ struct MessagesScreen: View {
                 }
                 Spacer(minLength: 0)
                 VStack(alignment: .trailing, spacing: 4) {
-                    if let at = thread.lastMessageAt { ChatRowTime(at: at) }
+                    if showsEventDates, let dates = thread.eventDateText { ChatRowEventDates(text: dates, spoken: thread.eventDateSpoken) } else if let at = thread.lastMessageAt { ChatRowTime(at: at) }
                     if thread.muted { Image(systemName: "bell.slash.fill").font(.caption).foregroundStyle(ChatMutedStyle()).accessibilityLabel("Muted") }
                 }
             }
@@ -202,7 +202,7 @@ struct MessagesScreen: View {
                 Text(ChatList.emptyText(searching: true)).foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 24)
                     .listRowSeparator(.hidden).accessibilityIdentifier("chat.searchEmpty")
             }
-            if !result.threads.isEmpty { Section { ForEach(result.threads) { threadRow($0) } } }
+            if !result.threads.isEmpty { Section { ForEach(result.threads) { threadRow($0, showsEventDates: false) } } }
             if !result.people.isEmpty {
                 Section("People") {
                     ForEach(result.people) { person in

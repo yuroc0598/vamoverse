@@ -329,6 +329,13 @@ public struct ThreadPhotoTile: Decodable, Sendable, Equatable {
     public init(photoUrl: String?) { self.photoUrl = photoUrl }
 }
 
+public struct ThreadEventDates: Decodable, Sendable, Equatable {
+    public let startDate: String
+    public let endDate: String
+
+    public init(startDate: String, endDate: String) { self.startDate = startDate; self.endDate = endDate }
+}
+
 public struct MessageThread: Decodable, Sendable, Equatable, Identifiable {
     public let id: String
     public let kind: String
@@ -346,18 +353,20 @@ public struct MessageThread: Decodable, Sendable, Equatable, Identifiable {
     public let photoTiles: [ThreadPhotoTile]
     public let unread: Int
     public let swipeLeft: String?
+    public let eventDates: ThreadEventDates?
 
     public init(id: String, kind: String, title: String, username: String? = nil, photoUrl: String? = nil, subtitle: String? = nil,
                 providerId: String? = nil, mode: String? = nil, muted: Bool = false, past: Bool = false, lastMessageAt: Date? = nil,
-                lastMessage: String? = nil, unread: Int = 0, swipeLeft: String? = nil, lastMessageMine: Bool = false, photoTiles: [ThreadPhotoTile] = []) {
+                lastMessage: String? = nil, unread: Int = 0, swipeLeft: String? = nil, lastMessageMine: Bool = false, photoTiles: [ThreadPhotoTile] = [],
+                eventDates: ThreadEventDates? = nil) {
         self.id = id; self.kind = kind; self.title = title; self.username = username; self.photoUrl = photoUrl; self.subtitle = subtitle
         self.providerId = providerId; self.mode = mode; self.muted = muted; self.past = past; self.lastMessageAt = lastMessageAt
         self.lastMessage = lastMessage; self.unread = unread; self.swipeLeft = swipeLeft
-        self.lastMessageMine = lastMessageMine; self.photoTiles = photoTiles
+        self.lastMessageMine = lastMessageMine; self.photoTiles = photoTiles; self.eventDates = eventDates
     }
 
     private enum Keys: String, CodingKey {
-        case id, kind, title, username, photoUrl, subtitle, providerId, mode, muted, past, lastMessageAt, lastMessage, lastMessageMine, photoTiles, unread, swipeLeft
+        case id, kind, title, username, photoUrl, subtitle, providerId, mode, muted, past, lastMessageAt, lastMessage, lastMessageMine, photoTiles, unread, swipeLeft, eventDates
     }
 
     public init(from decoder: Decoder) throws {
@@ -370,7 +379,8 @@ public struct MessageThread: Decodable, Sendable, Equatable, Identifiable {
                   lastMessage: try c.decodeIfPresent(String.self, forKey: .lastMessage), unread: try c.decodeIfPresent(Int.self, forKey: .unread) ?? 0,
                   swipeLeft: try? c.decodeIfPresent(String.self, forKey: .swipeLeft),
                   lastMessageMine: try c.decodeIfPresent(Bool.self, forKey: .lastMessageMine) ?? false,
-                  photoTiles: try c.decodeIfPresent([ThreadPhotoTile].self, forKey: .photoTiles) ?? [])
+                  photoTiles: try c.decodeIfPresent([ThreadPhotoTile].self, forKey: .photoTiles) ?? [],
+                  eventDates: try? c.decodeIfPresent(ThreadEventDates.self, forKey: .eventDates))
     }
 }
 
