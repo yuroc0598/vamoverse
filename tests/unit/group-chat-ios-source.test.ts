@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 const details = readFileSync('ios-native/Vamoverse/GroupDetailsScreen.swift', 'utf8')
 const records = readFileSync('ios-native/VamoKit/Sources/VamoKit/GroupRecords.swift', 'utf8')
+const settingsLook = readFileSync('ios-native/Vamoverse/GroupSettingsLookViews.swift', 'utf8')
 
 describe('iOS pin strip and full pinned record show the projected author', () => {
   it('puts the author face between the pin icon and the message in the strip, and above the text in the full record, Next pin and Back unchanged', () => {
@@ -202,7 +203,7 @@ describe('iOS group Settings wires only the existing member and coach controls t
     expect(screen).toContain('private var denied: Bool { deniedFor?.accepts(context()) == true }')
     expect(screen).toContain('ForEach([("chat", GroupChatCopy.everyone), ("announcement", GroupChatCopy.onlyMe)], id: \\.0) { value, title in')
     expect(screen).toContain('Button { tap(value) } label: {')
-    expect(screen).toContain('Text(GroupChatCopy.whoCanSend)')
+    expect(screen).toContain('GroupSettingsRowLabel(title: GroupChatCopy.whoCanSend, summary: shownMode.map { GroupChatCopy.postingValue($0) })')
     expect(screen).toContain('.accessibilityIdentifier("group.settings.notifications")')
     expect(screen).toContain('.accessibilityIdentifier("group.settings.mute")')
     const menu = inbox.slice(inbox.indexOf('.accessibilityLabel("Chat menu")'), inbox.indexOf('Color.clear.frame(width: 44, height: 44).accessibilityHidden(true)'))
@@ -216,7 +217,10 @@ describe('iOS group Settings wires only the existing member and coach controls t
     const settings = inbox.slice(inbox.indexOf('private struct GroupSettingsScreen'), inbox.indexOf('private struct PostingScreen'))
     const posting = inbox.slice(inbox.indexOf('private struct PostingScreen'), inbox.indexOf('private struct NotificationsScreen'))
     expect(settings).toContain('if PostingGate.capable(canSetMode: GroupChat.canSetMode(thread), accepted: accepted), !denied { postingRow }')
-    expect(settings).toContain('if let shown = shownMode { Text(GroupChatCopy.postingValue(shown)).foregroundStyle(.secondary) }')
+    expect(settings).toContain('GroupSettingsRowLabel(title: GroupChatCopy.whoCanSend, summary: shownMode.map { GroupChatCopy.postingValue($0) })')
+    const rowLabel = settingsLook.slice(settingsLook.indexOf('struct GroupSettingsRowLabel'))
+    expect(rowLabel).toContain('if let summary { Text(summary).font(.footnote).foregroundStyle(.secondary) }')
+    expect(rowLabel).toContain('if let summary { Text(summary).foregroundStyle(.secondary) }')
     expect(settings).toContain('.accessibilityIdentifier("group.settings.posting")')
     expect(settings).toContain('let opened = context()\n        return NavigationLink {')
     expect(settings).toContain('PostingScreen(opened: opened, authoritative: $authoritative, capable: $capable, mode: $mode, modeFor: $modeFor, deniedFor: $deniedFor, working: $working, machine: $machine, live: live, context: context) { value, intended in\n                await setMode(value, intended: intended)\n            }')
