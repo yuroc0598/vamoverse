@@ -4,8 +4,8 @@ import { useRouter } from 'next/navigation'
 import { ChevronLeft, ChevronRight, UserPlus } from 'lucide-react'
 import { Avatar } from '@/components/avatar'
 import { HUB_ICON, HUB_ROW, HubBlock, HubItem, SubHeader } from '@/components/hub-rows'
-import { familyBackTarget, resolveFamilyAnchor, settleFamilyView, type FamilyView } from '@/lib/family-hub'
-import { ME_COPY, ME_TABS_COPY } from '@/lib/format'
+import { familyBackLabel, familyBackTarget, resolveFamilyAnchor, settleFamilyView, type FamilyView } from '@/lib/family-hub'
+import { ME_COPY, ME_TABS_COPY, SETTINGS_PAGE_COPY } from '@/lib/format'
 
 export interface FamilyKid { id: string; name: string; photoUrl: string | null; level: string | null; detail: React.ReactNode }
 
@@ -16,6 +16,7 @@ export function FamilyHub({ kids, add, welcome, returnTo }: { kids: FamilyKid[];
   const [chosen, setChosen] = useState<FamilyView>({ kind: 'index' })
   const pushed = useRef(false)
   const directAdd = useRef(false)
+  const [origin, setOrigin] = useState({ pushed: false, directAdd: false })
   const ids = kids.map((k) => k.id)
   const managed = useRef(ids)
   useEffect(() => { managed.current = ids })
@@ -27,10 +28,11 @@ export function FamilyHub({ kids, add, welcome, returnTo }: { kids: FamilyKid[];
       const landed = resolveFamilyAnchor(window.location.hash, managed.current)
       window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search)
       directAdd.current = landed.kind === 'add'
+      setOrigin({ pushed: pushed.current, directAdd: directAdd.current })
       if (landed.kind !== 'index') setChosen(landed)
     }
     land()
-    const onPop = () => { pushed.current = false; directAdd.current = false; setChosen({ kind: 'index' }) }
+    const onPop = () => { pushed.current = false; directAdd.current = false; setOrigin({ pushed: false, directAdd: false }); setChosen({ kind: 'index' }) }
     window.addEventListener('popstate', onPop)
     window.addEventListener('hashchange', land)
     return () => {
@@ -43,12 +45,14 @@ export function FamilyHub({ kids, add, welcome, returnTo }: { kids: FamilyKid[];
     window.history.pushState({ vamoFamily: true }, '')
     pushed.current = true
     directAdd.current = false
+    setOrigin({ pushed: true, directAdd: false })
     setChosen(next)
     window.scrollTo(0, 0)
   }, [])
   const close = useCallback(() => {
     const target = familyBackTarget({ view, pushed: pushed.current, directAdd: directAdd.current, returnTo })
     directAdd.current = false
+    setOrigin((was) => ({ ...was, directAdd: false }))
     if (target.kind === 'route') router.push(target.href)
     else if (target.kind === 'history') window.history.back()
     else setChosen({ kind: 'index' })
@@ -57,10 +61,11 @@ export function FamilyHub({ kids, add, welcome, returnTo }: { kids: FamilyKid[];
   const kid = view.kind === 'child' ? kids.find((k) => k.id === view.id) : null
   if (view.kind !== 'index') {
     const title = kid ? kid.name : ME_COPY.addChild
+    const backLabel = familyBackLabel({ view, pushed: origin.pushed, directAdd: origin.directAdd, returnTo }, { profile: SETTINGS_PAGE_COPY.profile, family: ME_COPY.family })
     return (
       <div className="space-y-3">
         <div className="flex items-center gap-2">
-          <button type="button" aria-label={ME_COPY.family} data-log="family.back" onClick={close} className={BACK}><ChevronLeft className="h-6 w-6" aria-hidden /></button>
+          <button type="button" aria-label={backLabel} data-log="family.back" onClick={close} className={BACK}><ChevronLeft className="h-6 w-6" aria-hidden /></button>
           <h1 className="px-1 text-[clamp(1.5rem,3.4vw,2.15rem)] font-[760] leading-[1.12] tracking-[-0.045em]">{title}</h1>
         </div>
         {kid ? kid.detail : add}

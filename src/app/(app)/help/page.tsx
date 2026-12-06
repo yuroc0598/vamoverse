@@ -1,14 +1,14 @@
 import Link from 'next/link'
 import { ChevronRight } from 'lucide-react'
 import { BackLink } from '@/components/back-to-me'
-import { HELP_COPY as C, ME_TABS_COPY } from '@/lib/format'
+import { HELP_COPY as C, SETTINGS_PAGE_COPY } from '@/lib/format'
 import { requireOnboarded } from '@/server/auth/guards'
 
 export default async function HelpPage() {
   await requireOnboarded()
   return (
     <div className="mx-auto max-w-2xl space-y-5">
-      <BackLink href="/settings" label={ME_TABS_COPY.me} />
+      <BackLink href="/settings" label={SETTINGS_PAGE_COPY.title} />
       <h1 className="px-1 text-3xl font-bold">{C.title}</h1>
       {C.topics.map((topic) => (
         <section key={topic.title} aria-label={topic.title}>
