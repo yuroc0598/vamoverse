@@ -6,6 +6,7 @@ import { ME_COPY, ME_LISTS_COPY, ME_WHEN_WHERE_COPY } from '@/lib/format'
 import type { ProviderActor } from '@/server/commands/define'
 import { runAs } from '@/server/commands/run'
 import { wrapLine } from '@/lib/detail-lines'
+import { hubToolHref, type HubOrigin } from '@/lib/hub-return'
 import { PriceSheetRow } from './price-sheet-row'
 import type { CommandOutput } from '@/server/commands/registry'
 
@@ -24,6 +25,7 @@ export async function OfferingsListPage({ actor, kind }: { actor: ProviderActor;
   const run = runAs(actor)
   const [{ current, past }, settings] = await Promise.all([run('offerings.all', { kind }), run('provider.settings', {})])
   const hitting = kind === 'hitting'
+  const hub: HubOrigin = hitting ? '/hitting' : '/lessons'
   return (
     <div className="mx-auto max-w-2xl space-y-5">
       <CompactHeader href="/me" back={ME_LISTS_COPY.back} title={hitting ? ME_COPY.hitting : ME_COPY.lessons} />
@@ -34,9 +36,9 @@ export async function OfferingsListPage({ actor, kind }: { actor: ProviderActor;
         ? <ListSection title={ME_LISTS_COPY.current}>{current.map((i) => <Row key={`${i.type}:${i.id}`} item={i} cancelWindowHours={settings.cancelWindowHours} />)}</ListSection>
         : <><h2 className="px-1 text-sm font-semibold text-muted-foreground">{ME_LISTS_COPY.current}</h2><p className="px-1 text-sm text-muted-foreground">{ME_LISTS_COPY.nothingYet}</p></>}
       <ListSection title={ME_WHEN_WHERE_COPY.tools} hideTitle>
-        <ListRow href="/settings/payouts" title={ME_COPY.packages} lines={[]} />
-        <ListRow href="/me/prices" title={ME_COPY.prices} lines={[]} />
-        <ListRow href="/me/cancel-rules" title={ME_COPY.cancelRules} lines={[]} />
+        <ListRow href={hubToolHref('/settings/payouts', hub)} title={ME_COPY.packages} lines={[]} />
+        <ListRow href={hubToolHref('/me/prices', hub)} title={ME_COPY.prices} lines={[]} />
+        <ListRow href={hubToolHref('/me/cancel-rules', hub)} title={ME_COPY.cancelRules} lines={[]} />
       </ListSection>
       {past.length > 0 && <ListSection title={ME_LISTS_COPY.past}>{past.map((i) => <Row key={`${i.type}:${i.id}`} item={i} cancelWindowHours={settings.cancelWindowHours} />)}</ListSection>}
       <Link href={hitting ? '/offerings/new?kind=hitting' : '/offerings/new'} className={buttonVariants({ variant: 'outline', className: 'w-full' })}>

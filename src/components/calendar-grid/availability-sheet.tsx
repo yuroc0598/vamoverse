@@ -153,6 +153,7 @@ export function EditorSheet({ draft, frame, dateText, courts, shownCourt, issue,
           {at('recurrence') && <p id={`${base}-recurrence-error`} role="alert" className="mt-1 text-sm text-red-700">{at('recurrence')!.text}</p>}
         </fieldset>
         <button type="submit" disabled={saveDisabled} aria-disabled={busy || undefined} className="mt-4 flex min-h-11 w-full items-center justify-center rounded-xl bg-court-500 px-4 text-sm font-semibold text-white disabled:opacity-50 aria-disabled:opacity-50">{COPY.save}</button>
+        {draft.mode !== 'edit' && <button type="button" onClick={onClose} className="mt-2 flex min-h-11 w-full items-center justify-center rounded-xl border px-4 text-sm font-semibold hover:bg-gray-50">{COPY.cancel}</button>}
       </form>
     </Sheet>
   )
