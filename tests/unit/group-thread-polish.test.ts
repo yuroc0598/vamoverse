@@ -33,13 +33,13 @@ describe('Web Group thread header and surface match the accepted 1:1 treatment, 
   })
 })
 
-describe('Web Group rows show the own portrait, Me, and the real time, with announcement styling and fences intact', () => {
-  it('puts a trailing inert own portrait from the projected real photo only, and Me inside the bubble above the announcement label, for own text including announcements', () => {
+describe('Web Group rows show the own portrait and the real time, no own label, with announcement styling and fences intact', () => {
+  it('puts a trailing inert own portrait from the projected real photo only, and no author label inside the bubble, for own text including announcements', () => {
     expect(groupRow).toContain("m.mine ? 'items-start justify-end' : 'items-end justify-start'")
     expect(groupRow).toContain('{m.mine && <span aria-hidden="true" data-own-portrait><Avatar name={m.senderName} photoUrl={tapPhoto(m.senderShownAs, m.senderPhotoUrl)} size={28} /></span>}')
     expect(groupRow.indexOf('</span>\n              {m.mine && <span aria-hidden="true" data-own-portrait>')).toBeGreaterThan(-1)
-    expect(groupRow).toContain("{m.mine && <small className={cn('mb-0.5 block text-xs font-semibold', m.isAnnouncement ? 'text-[#713f12]' : 'text-white/85')} data-log=\"chat.author\">{C.me}</small>}")
-    expect(groupRow.indexOf('{C.me}')).toBeLessThan(groupRow.indexOf('data-announcement'))
+    expect(groupRow).not.toContain('{C.me}')
+    expect(groupRow).not.toContain('data-log="chat.author"')
     expect(groupRow.indexOf('data-announcement')).toBeLessThan(groupRow.indexOf('<MentionText'))
     const own = groupRow.slice(groupRow.indexOf('data-own-portrait'), groupRow.indexOf('</li>', groupRow.indexOf('data-own-portrait')))
     expect(own).not.toMatch(/AvatarTap|Link|onClick|resolveTap/)

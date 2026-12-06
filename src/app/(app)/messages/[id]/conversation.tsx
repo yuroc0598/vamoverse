@@ -264,7 +264,7 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
               <AvatarTap action={resolveTap({ shownAs: m.senderShownAs, profile: m.senderProfile, mine: m.mine, row: m.kind, name: m.senderName, from: `/messages/${threadId}` })} name={m.senderName} photoUrl={tapPhoto(m.senderShownAs, m.senderPhotoUrl)} size={28} />
               <span className={cn('flex min-w-0 max-w-[80%] flex-col', m.mine ? 'items-end' : 'items-start')}>
                 <span className={cn('whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm', m.mine ? 'bg-clay-500 text-white' : 'border border-[#E3E3E6] bg-white')}>
-                  <small className={cn('mb-0.5 block text-xs font-semibold', m.mine ? 'text-white/85' : 'text-muted-foreground')} data-log="chat.author">{m.mine ? C.me : m.senderName}</small>
+                  {!m.mine && <small className="mb-0.5 block text-xs font-semibold text-muted-foreground" data-log="chat.author">{m.senderName}</small>}
                   <MentionText text={m.body} spans={m.mentionSpans} mine={m.mine} />
                 </span>
                 <time dateTime={m.createdAt} className="mt-0.5 text-xs text-muted-foreground" data-log="chat.time">{messageTime(m.createdAt, zone)}</time>
@@ -275,7 +275,7 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
               {group && !m.mine && <AvatarTap action={resolveTap({ shownAs: m.senderShownAs, profile: m.senderProfile, mine: m.mine, row: m.kind, name: m.senderName, from: `/messages/${threadId}` })} name={m.senderName} photoUrl={tapPhoto(m.senderShownAs, m.senderPhotoUrl)} size={28} />}
               <span className={cn('flex max-w-[80%] flex-col', m.mine ? 'items-end' : 'items-start')}>
                 {group && !m.mine && <span className="text-xs text-muted-foreground">{m.senderName}</span>}
-                <span className={cn('whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm', m.isAnnouncement ? 'border border-l-4 border-[#e2b579] border-l-[#a65013] bg-[#fff3df] text-[#422006]' : m.mine ? 'bg-clay-500 text-white' : 'border bg-white')}>{m.mine && <small className={cn('mb-0.5 block text-xs font-semibold', m.isAnnouncement ? 'text-[#713f12]' : 'text-white/85')} data-log="chat.author">{C.me}</small>}{m.isAnnouncement && <small className="mb-[5px] flex items-center gap-[5px] border-b border-[#ebcfa7] pb-1 text-[11px] font-[750] text-[#713f12]" data-announcement><span aria-hidden="true">📌</span> {PIN_COPY.announcementLabel}</small>}<MentionText text={m.body} spans={m.mentionSpans} mine={m.mine && !m.isAnnouncement} /></span>
+                <span className={cn('whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm', m.isAnnouncement ? 'border border-l-4 border-[#e2b579] border-l-[#a65013] bg-[#fff3df] text-[#422006]' : m.mine ? 'bg-clay-500 text-white' : 'border bg-white')}>{m.isAnnouncement && <small className="mb-[5px] flex items-center gap-[5px] border-b border-[#ebcfa7] pb-1 text-[11px] font-[750] text-[#713f12]" data-announcement><span aria-hidden="true">📌</span> {PIN_COPY.announcementLabel}</small>}<MentionText text={m.body} spans={m.mentionSpans} mine={m.mine && !m.isAnnouncement} /></span>
                 <time dateTime={m.createdAt} className="mt-0.5 text-xs text-muted-foreground" data-log="chat.time">{messageTime(m.createdAt, zone)}</time>
               </span>
               {m.mine && <span aria-hidden="true" data-own-portrait><Avatar name={m.senderName} photoUrl={tapPhoto(m.senderShownAs, m.senderPhotoUrl)} size={28} /></span>}
