@@ -38,8 +38,8 @@ describe('the default dev seed has one canonical Private lesson for Alex', () =>
     expect(stockDefs.filter((d) => d.title === 'Private lesson').map(signature)).toEqual([
       'Private lesson|all|card,venmo,zelle|after_session|credits=true|recurring=true|sessions>1=true|booked=attended:card:9000,confirmed:venmo:9000',
     ])
-    expect(stockDefs.filter((d) => d.title === 'Assigned private lesson').map(signature)).toEqual([
-      'Assigned private lesson|adults|card,venmo,cash|at_booking|credits=false|recurring=false|sessions>1=false|booked=invited:-:9000',
+    expect(stockDefs.filter((d) => d.title === 'Maya’s private lesson').map(signature)).toEqual([
+      'Maya’s private lesson|adults|card,venmo,cash|at_booking|credits=false|recurring=false|sessions>1=false|booked=invited:-:9000',
     ])
     expect(stockDefs.filter((d) => d.title === 'Junior private lesson').map(signature)).toEqual([
       'Junior private lesson|juniors|card,venmo|at_booking|credits=false|recurring=false|sessions>1=true|booked=',
@@ -47,6 +47,22 @@ describe('the default dev seed has one canonical Private lesson for Alex', () =>
     expect(stockDefs.filter((d) => /^(Leo|Olivia)’s private lesson$/.test(d.title)).map((d) => d.title).sort()).toEqual(['Leo’s private lesson', 'Leo’s private lesson', 'Olivia’s private lesson'])
     expect(stockDefs).toHaveLength(6)
     expect(stockDefs.some((d) => d.title === PAYMENT_FIXTURE_TITLE)).toBe(false)
+  })
+
+  it('Maya’s private lesson is named with the exact curly apostrophe and is the same seeded assignment: one invite-only adult private offering, one invited booking for Maya’s own player, nothing else under the old name', async () => {
+    const rows = await db.query<{ id: string; title: string; visibility: string; audience: string; priceCents: number; start: string; minutes: number }>(
+      `SELECT o.id, o.title, o.visibility, o.audience, o.price_cents AS "priceCents", o.start_time::text AS start, o.duration_minutes AS minutes
+       FROM offerings o WHERE o.kind = 'private' AND o.visibility = 'invite' AND o.audience = 'adults'`)
+    expect(rows).toHaveLength(1)
+    expect(rows[0].title).toBe('Maya’s private lesson')
+    expect(rows[0].title).toContain('\u2019')
+    expect(rows[0].title).not.toContain("'")
+    expect(rows[0]).toMatchObject({ visibility: 'invite', audience: 'adults', priceCents: 9000, start: '13:00:00', minutes: 60 })
+    const booked = await db.query<{ player: string; playerUserId: string | null; userId: string; status: string; method: string | null }>(
+      `SELECT b.player_name AS player, p.user_id AS "playerUserId", b.booked_by_user_id AS "userId", b.status, b.pay_method AS method FROM bookings b JOIN players p ON p.id = b.player_id WHERE b.offering_id = $1`, [rows[0].id])
+    expect(booked).toEqual([{ player: 'Maya Chen', playerUserId: maya.userId, userId: maya.userId, status: 'invited', method: null }])
+    expect(await db.query(`SELECT 1 FROM offerings WHERE title = 'Assigned private lesson'`)).toHaveLength(0)
+    expect(readFileSync('scripts/seed-data.ts', 'utf8')).not.toContain('Assigned private lesson')
   })
 
   it('the canonical definition keeps its actual rules: card after the session, credits, Venmo, Zelle, every audience', () => {
@@ -76,7 +92,7 @@ describe('the default dev seed has one canonical Private lesson for Alex', () =>
     const rows = [...all.current, ...all.past].filter((o) => o.type === 'offering') as unknown as { id: string; title: string; displayTitle: string; kind: string; factLines: string[] }[]
     const comparable = rows.filter((r) => r.displayTitle === 'Private' && r.factLines.includes('60 min · $90'))
     expect(comparable.map((r) => r.id)).toEqual([stockDefs.find((d) => d.title === 'Private lesson')!.id])
-    expect(rows.filter((r) => r.kind === 'private').map((r) => r.displayTitle).sort()).toEqual(['Assigned private lesson', 'Junior private lesson', 'Leo’s private lesson', 'Leo’s private lesson', 'Olivia’s private lesson', 'Private'])
+    expect(rows.filter((r) => r.kind === 'private').map((r) => r.displayTitle).sort()).toEqual(['Junior private lesson', 'Leo’s private lesson', 'Leo’s private lesson', 'Maya’s private lesson', 'Olivia’s private lesson', 'Private'])
     const list = readFileSync('src/app/(app)/lessons/offerings-list.tsx', 'utf8')
     expect(list).toContain('item.displayTitle')
     expect(list).toContain('factLines')

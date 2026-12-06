@@ -188,7 +188,7 @@ export async function seed(): Promise<boolean> {
     startDate: leoDay, startTime: '17:00', durationMinutes: 60, repeatWeekdays: [weekdayOf(leoDay)], endDate: addDays(leoDay, 28), playerId: leo.id, allowOverlap: true,
   })
   await coach('offerings.create', { holidays: 'keep',
-    kind: 'private', title: 'Assigned private lesson', capacity: 1, priceCents: 9000, methods: ['card', 'venmo', 'cash'], cardTiming: 'at_booking', courtId: court.id,
+    kind: 'private', title: 'Maya’s private lesson', capacity: 1, priceCents: 9000, methods: ['card', 'venmo', 'cash'], cardTiming: 'at_booking', courtId: court.id,
     startDate: inDays(10), startTime: '13:00', durationMinutes: 60, playerId: maya.playerId, allowOverlap: true,
   })
   const [juniorSession, pastJuniorSession] = await db.query<{ id: string; startsAt: Date; endsAt: Date; timezone: string }>(
