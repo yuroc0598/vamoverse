@@ -4,14 +4,16 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ChevronRight } from 'lucide-react'
 import { toast } from 'sonner'
+import { DetailLines } from '@/components/me-list'
 import { Sheet } from '@/components/sheet'
 import { Button } from '@/components/ui/button'
 import { MoneyField, SelectField } from '@/components/ui/field'
 import { call, callConfirmingOverlap } from '@/lib/client/api'
 import { CANCEL_WINDOW_OPTIONS } from '@/lib/cancel-options'
+import type { DetailLine } from '@/lib/detail-lines'
 import { PRICE_SHEET_COPY as C } from '@/lib/format'
 
-interface Props { offeringId: string; title: string; lines: (string | null)[]; cancelWindowHours: number }
+interface Props { offeringId: string; title: string; lines: DetailLine[]; cancelWindowHours: number }
 
 export function PriceSheetRow({ offeringId, title, lines, cancelWindowHours }: Props) {
   const router = useRouter()
@@ -58,8 +60,8 @@ export function PriceSheetRow({ offeringId, title, lines, cancelWindowHours }: P
     <li>
       <button type="button" onClick={start} data-log="lessons.openPrice" className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-gray-50">
         <span className="min-w-0">
-          <span className="block text-sm font-medium">{title}</span>
-          {lines.filter(Boolean).map((l, i) => <span key={i} className="block truncate text-xs text-muted-foreground">{l}</span>)}
+          <span className="block text-sm font-bold">{title}</span>
+          <DetailLines lines={lines} />
         </span>
         <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
       </button>

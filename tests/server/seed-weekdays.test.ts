@@ -6,9 +6,12 @@ import { resetDb } from '../helpers/db'
 afterEach(() => vi.useRealTimers())
 
 const JD = 'Junior Development (10–14)'
-const AWKWARD = [
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000
+const AWKWARD_BASE = [
   '2026-12-02T20:00:00Z', '2026-12-03T07:30:00Z', '2026-12-04T23:30:00Z', '2026-12-05T08:10:00Z', '2026-12-06T15:00:00Z', '2026-12-07T06:59:00Z', '2026-12-08T18:20:00Z',
 ]
+const WEEKS_AHEAD = Math.max(0, Math.ceil((Date.now() - Date.parse(AWKWARD_BASE[0])) / WEEK_MS))
+const AWKWARD = AWKWARD_BASE.map((t) => new Date(Date.parse(t) + WEEKS_AHEAD * WEEK_MS).toISOString().replace('.000Z', 'Z'))
 
 async function misplaced() {
   return db.query<{ title: string; startsAt: Date; weekday: number }>(

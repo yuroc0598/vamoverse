@@ -460,6 +460,8 @@ struct RowAction: Identifiable {
         var inline = false
     }
 
+    enum Emphasis { case standard, primary, secondary }
+
     struct Choice: Identifiable {
         let label: String
         var preferred = false
@@ -470,6 +472,7 @@ struct RowAction: Identifiable {
     let id: String
     let label: String
     var role: ButtonRole? = nil
+    var emphasis = Emphasis.standard
     var disabled = false
     var confirm: Confirm? = nil
     var choices: [Choice]? = nil
@@ -599,10 +602,15 @@ struct RowActionBar: View {
     @ViewBuilder
     private var buttons: some View {
         ForEach(Array(shown.prefix(2))) { action in
-            Button(action.label, role: action.role) { start(action) }
-                .lineLimit(1).fixedSize()
-                .disabled(action.disabled || busy)
-                .accessibilityIdentifier(action.id)
+            if action.role != nil {
+                barButton(action)
+            } else {
+                switch action.emphasis {
+                case .primary: barButton(action).buttonStyle(AppActionStyle(role: .primary))
+                case .secondary: barButton(action).buttonStyle(AppActionStyle(role: .secondary))
+                case .standard: barButton(action)
+                }
+            }
         }
         if shown.count > 2 {
             Menu {
@@ -618,6 +626,13 @@ struct RowActionBar: View {
         }
     }
 
+    private func barButton(_ action: RowAction) -> some View {
+        Button(action.label, role: action.role) { start(action) }
+            .lineLimit(1).fixedSize()
+            .disabled(action.disabled || busy)
+            .accessibilityIdentifier(action.id)
+    }
+
     private func start(_ action: RowAction) {
         if action.choices != nil { choosing = action } else if action.confirm?.inline == true { inline = action } else if action.confirm != nil { pending = action } else { run(action) }
     }
@@ -628,6 +643,38 @@ struct RowActionBar: View {
             await action.run()
             busy = false
         }
+    }
+}
+
+struct AppActionStyle: ButtonStyle {
+    enum Role { case primary, secondary }
+
+    static let cornerRadius: CGFloat = 8
+    static let minimumSize: CGFloat = 44
+    static let navy = Color(hex: 0x111827)
+
+    let role: Role
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        let light = scheme == .light
+        let accent: Color = light ? CalendarPalette.accent : Color.accentColor
+        let fill: Color = light ? Self.navy : Color.primary
+        let onFill: Color = light ? Color.white : Color(.systemBackground)
+        let face: Color = light ? Color.white : Color.clear
+        let shape = RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
+        configuration.label
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(role == .primary ? onFill : accent)
+            .padding(.horizontal, 14)
+            .frame(minWidth: Self.minimumSize, minHeight: Self.minimumSize)
+            .background(role == .primary ? fill : face, in: shape)
+            .overlay {
+                if role == .secondary { shape.strokeBorder(accent, lineWidth: 1) }
+            }
+            .opacity(configuration.isPressed ? 0.7 : (enabled ? 1 : 0.5))
+            .contentShape(shape)
     }
 }
 

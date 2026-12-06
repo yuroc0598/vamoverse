@@ -4,18 +4,49 @@ import VamoKit
 struct AccountScreen: View {
     let account: Account
     @Environment(SessionStore.self) private var session
+    @State private var editingName = false
 
     struct Data: Sendable {
         let details: AccountDetails
         let me: Player?
+        let hasChildren: Bool
     }
 
     var body: some View {
         Loaded(load: { () async throws(APIError) in
-            Data(details: try await session.api.run(.accountGet), me: try await session.api.run(.familyList).first { $0.id == account.playerId })
+            let family = try await session.api.run(.familyList)
+            return Data(details: try await session.api.run(.accountGet), me: family.first { $0.id == account.playerId }, hasChildren: family.contains { $0.isJunior })
         }, reloadsOnDataChange: false) { data, reload in
             Form {
+                Section {
+                    Button { editingName = true } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(data.details.displayName).foregroundStyle(.primary)
+                                Text("@\(data.details.username)").font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                        }
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                    }
+                    .accessibilityIdentifier("profile.name")
+                    HStack {
+                        Text("Photo")
+                        Spacer()
+                        PhotoButton(playerId: nil, name: data.details.displayName, photoUrl: data.details.photoUrl, size: 44, saved: reload)
+                    }
+                } header: {
+                    Text("Name and username")
+                }
                 AccountSection(account: account, details: data.details, reload: reload)
+                if account.adultConfirmed && !data.hasChildren {
+                    Section {
+                        NavigationLink(value: AppLink.parse("/settings/family#add")) { HubLabel(title: "Add a child", symbol: "person.badge.plus") }
+                            .accessibilityIdentifier("profile.addChild")
+                    }
+                }
                 SignInDetailsSection(details: data.details, reload: reload)
                 if let me = data.me {
                     Section {
@@ -29,6 +60,9 @@ struct AccountScreen: View {
                 DeleteAccountSection()
             }
             .refreshable { await reload() }
+            .sheet(isPresented: $editingName) {
+                NameSheet(details: data.details) { await reload() }
+            }
         }
         .navigationTitle("Profile")
     }
@@ -260,6 +294,30 @@ struct PublicPageEditScreen: View {
     }
 }
 
+struct CalendarCourtsScreen: View {
+    @Environment(SessionStore.self) private var session
+
+    var body: some View {
+        if session.account?.isProvider == true, let scope = checkoutScope(session) {
+            Loaded(load: { () async throws(APIError) in
+                try await session.api.run(.courtsList)
+            }, reloadsOnDataChange: false) { courts, reload in
+                Form {
+                    CourtsSection(courts: courts, reload: reload)
+                }
+                .refreshable { await reload() }
+            }
+            .id(scope)
+            .navigationTitle(CoachCalendarChrome.courtsTitle)
+            .navigationBarTitleDisplayMode(.inline)
+        } else {
+            ContentUnavailableView(CoachCalendarChrome.courtsUnavailable, systemImage: "lock")
+                .navigationTitle(CoachCalendarChrome.courtsTitle)
+                .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+}
+
 private struct BioSection: View {
     let settings: ProviderSettings
     let reload: @MainActor () async -> Void
@@ -439,11 +497,11 @@ private struct BusinessForm: View {
             if part != .cancelRules {
             Section {
                 if binding.wrappedValue.offersCoaching {
-                    rate(Labels.shared.offeringKind("private"), "private")
-                    rate(Labels.shared.offeringKind("semi_private"), "semi_private")
-                    rate(Labels.shared.offeringKind("group"), "group")
+                    rate(Labels.shared.offeringRate("private"), "private")
+                    rate(Labels.shared.offeringRate("semi_private"), "semi_private")
+                    rate(Labels.shared.offeringRate("group"), "group")
                 }
-                if binding.wrappedValue.offersHitting { rate(Labels.shared.offeringKind("hitting"), "hitting") }
+                if binding.wrappedValue.offersHitting { rate(Labels.shared.offeringRate("hitting"), "hitting") }
                 if part == .prices { saveButton }
             } header: {
                 Text("Rates (per player, per lesson)")

@@ -6,7 +6,7 @@ import { CheckboxField, ChoiceGroup, MoneyField, SelectField, TextAreaField, Tex
 import { CommandError, call, callConfirmingOverlap } from '@/lib/client/api'
 import type { CommandInput } from '@/server/commands/registry'
 import { toast } from 'sonner'
-import { JUNIOR_TIERS, KIND_LABELS, OFFERING_COPY, OFFERING_SLOTS_LABEL, TIERS, TIER_LABELS, WEEKDAY_LABELS, type OfferingKind, type Tier, LESSON_FOR_COPY, COACH_LESSON_COPY } from '@/lib/format'
+import { JUNIOR_TIERS, KIND_LABELS, SELECTABLE_KINDS, presentedKind, OFFERING_COPY, OFFERING_SLOTS_LABEL, TIERS, TIER_LABELS, WEEKDAY_LABELS, type OfferingKind, type Tier, LESSON_FOR_COPY, COACH_LESSON_COPY } from '@/lib/format'
 import type { OfferingCardTiming as CardTiming, PayMethod } from '@/lib/pay-methods'
 import type { PayHow } from '@/server/modules/payments/payhow'
 import { PayMethodsField } from '@/components/pay-methods-field'
@@ -29,8 +29,9 @@ export function OfferingForm({ settings, courts, offering, today, start, initial
   settings: ProviderSettings & { payHow: PayHow; weeklyCardText?: string }; courts: Court[]; offering?: Offering; today: string; start?: { date: string; time: string }; initialKind?: OfferingKind; students?: { id: string; name: string }[]; initialPlayerId?: string
 }) {
   const router = useRouter()
-  const kinds = (Object.keys(KIND_LABELS) as OfferingKind[]).filter((k) => (k === 'hitting' ? settings.offersHitting : settings.offersCoaching))
-  const initialKind = offering?.kind ?? (wanted && kinds.includes(wanted) ? wanted : kinds[0])
+  const kinds: OfferingKind[] = [...SELECTABLE_KINDS].filter((k) => (k === 'hitting' ? settings.offersHitting : settings.offersCoaching))
+  const asked = wanted ? presentedKind(wanted) : null
+  const initialKind = offering?.kind ?? (asked && kinds.includes(asked) ? asked : kinds[0])
   const [form, setForm] = useState({
     kind: initialKind,
     title: offering?.title ?? '',

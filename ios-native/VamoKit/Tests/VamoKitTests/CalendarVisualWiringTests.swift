@@ -48,7 +48,22 @@ struct CalendarVisualWiringTests {
             #expect(!text.contains("preferredColorScheme") && !text.contains("overrideUserInterfaceStyle") && !text.contains("UIUserInterfaceStyle"), "\(name)")
         }
         let uses = Self.allSources().filter { $0.name != "CalendarPalette.swift" && $0.text.contains("CalendarPalette.") }.map(\.name)
-        #expect(uses.allSatisfy { ["ChatLook.swift", "FindLook.swift", "MeLook.swift"].contains($0) })
+        #expect(uses.filter { $0 != "MyPageScreen.swift" }.allSatisfy { ["ChatLook.swift", "FindLook.swift", "MeLook.swift", "MoneyLedgerScreen.swift", "CalendarAgendaLook.swift", "CalendarAgendaViews.swift", "CalendarReadOnlyViews.swift", "Components.swift"].contains($0) })
+        let myPage = Self.source("MyPageScreen.swift")
+        let editLabel = Self.section(of: myPage, from: "private struct MyPageEditLabel: View {", to: "struct MyPageScreen: View {")
+        let outsideEditLabel = myPage.replacingOccurrences(of: editLabel, with: "")
+        #expect(uses.contains("MyPageScreen.swift") && !editLabel.isEmpty && outsideEditLabel.count < myPage.count, "My page and its Edit label are present")
+        #expect(outsideEditLabel.components(separatedBy: "CalendarPalette.").count - 1 == 2, "outside the Edit label My page uses the palette exactly twice (line and quiet)")
+        #expect(editLabel.components(separatedBy: "CalendarPalette.").count - 1 == 1 && editLabel.components(separatedBy: "CalendarPalette.accent").count - 1 == 1, "the Edit label uses exactly one palette reference and it is accent")
+        #expect(editLabel.contains("let accent: Color = scheme == .light ? CalendarPalette.accent : Color.accentColor"), "the Edit accent is the palette accent in light and the system accent otherwise")
+        #expect(myPage.components(separatedBy: "CalendarPalette.accent").count - 1 == 1, "no other My page palette accent use")
+        #expect(myPage.contains(".overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(CalendarPalette.line, lineWidth: 1))"), "the card border is CalendarPalette.line")
+        #expect(myPage.contains(".background(scheme == .light ? CalendarPalette.quiet : Color.clear)"), "the page background is CalendarPalette.quiet in light and clear otherwise")
+        #expect(myPage.components(separatedBy: "CalendarPalette.line").count - 1 == 1 && myPage.components(separatedBy: "CalendarPalette.quiet").count - 1 == 1 && !myPage.contains("CalendarPaletteSpec") && !myPage.contains("Color(hex:"))
+        let components = Self.source("Components.swift")
+        let actions = Self.section(of: components, from: "struct AppActionStyle: ButtonStyle {", to: "struct KeypadField")
+        #expect(components.components(separatedBy: "CalendarPalette.").count == 2)
+        #expect(actions.contains("let accent: Color = light ? CalendarPalette.accent : Color.accentColor"))
     }
 
     private static func section(of text: String, from start: String, to end: String) -> String {
@@ -70,29 +85,35 @@ struct CalendarVisualWiringTests {
         }
         let root = Self.section(of: coach, from: "struct CoachCalendarScreen: View {", to: "struct CalendarWeekScreen: View {")
         #expect(!root.contains(".tint(") && !root.contains("CalendarPalette") && !root.contains("calendarListStyle") && !root.contains("calendarRowBackground") && !root.contains("calendarHeaderCase"))
-        #expect(coach.contains("CalendarDayGridScreen(date: view == \"week\"") && !coach.contains("CalendarGridFlag"))
+        #expect(coach.contains("CalendarDayGridScreen(date: tab == .week ? CalendarDates.startOfWeek(current) : (dayDate ?? today), view: tab == .week ? .week : .day,\n                                          onDate: { anchor = $0 }, onSides: { read in if read != .loading { sides = read } })") && !coach.contains("CalendarGridFlag"))
     }
 
     @Test(.enabled(if: CalendarVisualWiringTests.appSources != nil)) func headersAreNormalCaseTodayUsesTheTintAndNoStringIdentifierOrActionChanged() {
         let coach = Self.source("CoachCalendar.swift")
         let todo = Self.source("TodoSection.swift")
-        #expect(todo.contains("Text(list.cards.isEmpty ? \"To do\" : \"To do · \\(list.cards.count)\").calendarHeaderCase()"))
+        #expect(todo.contains("Text(TodoLayout.heading(cardCount: list.cards.count, coach: coachLayout)).calendarHeaderCase()"))
         #expect(todo.contains(".calendarRowBackground()"))
         #expect(coach.contains("Text(day.title).foregroundStyle(CalendarDayTitleStyle(isToday: day.isToday)).fontWeight(day.isToday ? .bold : .regular).calendarHeaderCase()"))
         #expect(coach.contains(".calendarRowBackground(isToday: day.isToday, legacyTodayWash: true)"))
-        #expect(!coach.contains("Color.accentColor") && !coach.contains(".opacity(0.08)"))
+        let framedPlus = Self.section(of: coach, from: "struct CoachAddMenu: View {", to: "    private func link(_ key: String) -> AppLink? {")
+        let moreMenu = Self.section(of: coach, from: "struct CoachCalendarMoreMenu: View {", to: "struct CoachCalendarScreen: View {")
+        #expect(coach.components(separatedBy: "Color.accentColor").count - 1 == 3 && framedPlus.components(separatedBy: "Color.accentColor").count - 1 == 2 && moreMenu.components(separatedBy: "Color.accentColor").count - 1 == 1 && !coach.contains(".opacity(0.08)"))
+        #expect(moreMenu.contains(".foregroundStyle(scheme == .light ? Color(hex: CoachCalendarChrome.plusGlyph) : Color.accentColor)") && moreMenu.components(separatedBy: "Color.accentColor").count - 1 == 1 && !moreMenu.contains("opacity(") && !moreMenu.contains(".background"), "More has only the glyph's dark fallback and no fill")
+        #expect(coach.components(separatedBy: "opacity(").count - 1 == 3 && framedPlus.components(separatedBy: "opacity(").count - 1 == 1 && framedPlus.contains("Color.accentColor.opacity(0.15)"), "the More menu adds no opacity; the file keeps its three existing uses, one of them the Add dark fill")
+        #expect(framedPlus.contains(".foregroundStyle(light ? Color(hex: CoachCalendarChrome.plusGlyph) : Color.accentColor)") && framedPlus.contains(".background(light ? Color(hex: CoachCalendarChrome.plusFill) : Color.accentColor.opacity(0.15), in: RoundedRectangle(cornerRadius: CoachCalendarChrome.plusRadius))"))
+        #expect(framedPlus.contains("if framed {\n            let light = scheme == .light"))
         #expect(coach.components(separatedBy: ".textCase(nil)").count - 1 == 2)
-        for identifier in ["calendar.cancelDay.", "week.previous", "week.next", "week.title", "calendar.view"] {
+        for identifier in ["calendar.cancelDay.", "week.previous", "week.next", "week.title"] {
             #expect(coach.contains("\"\(identifier)"), "\(identifier)")
         }
         for identifier in ["todo.\\(card.kind)", "todo.confirm", "todo.confirm.yes", "todo.confirm.back", "todo.\\(card.kind).\\(action.key)"] {
             #expect(todo.contains("\"\(identifier)\""), "\(identifier)")
         }
-        for label in ["Labels.shared.coachCalendar(\"todayAndTomorrow\")", "Labels.shared.coachCalendar(\"byWeek\")", "Labels.shared.coachCalendar(\"free\")", ".navigationBarTitleDisplayMode(.inline)"] {
+        for label in ["CalendarViewSwitch(selection: selection)", "Labels.shared.coachCalendar(\"free\")", ".navigationBarTitleDisplayMode(.inline)"] {
             #expect(coach.contains(label), "\(label)")
         }
         #expect(todo.contains("toasts.success(message)"))
-        #expect(todo.contains("Button(confirm.confirmLabel) { Task { await run(action) } }") && todo.contains(".controlSize(.large)"))
+        #expect(todo.contains("Button(confirm.confirmLabel) { Task { await run(action) } }") && todo.contains(".buttonStyle(AppActionStyle(role: .primary))") && !todo.contains(".controlSize("))
     }
 
     @Test(.enabled(if: CalendarVisualWiringTests.appSources != nil)) func theTodoRowsKeepTheirSemanticColorsAndTapTargetsAndOnlyTheNeutralTextUsesTheTokens() {

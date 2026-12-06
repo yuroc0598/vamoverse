@@ -274,6 +274,11 @@
       ]
     },
     {
+      "pattern": "/players/:userId",
+      "screen": "player",
+      "target": "native"
+    },
+    {
       "pattern": "/notifications",
       "screen": "notifications",
       "target": "native"
@@ -380,9 +385,14 @@
     "/money/how-i-get-paid",
     "/help",
     "/help/contact",
+    "/settings/legal",
+    "/settings/profile",
+    "/me/my-page",
+    "/calendar/gap",
     "/messages/:id/settings",
     "/messages/:id/search",
     "/messages/:id/info/announce",
-    "/messages/:id/info/notifications"
+    "/messages/:id/info/notifications",
+    "/messages/:id/info/posting"
   ]
 }

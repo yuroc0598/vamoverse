@@ -52,7 +52,7 @@ const SHARE_BUTTON = 'aria-label="Share my page"'
 const ADULT_BUTTON = 'aria-label="Share my QR"'
 
 describe('Me: provider Share my page QR entry', () => {
-  it('a coach sees the 44px trailing QR button, never the adult QR, and keeps Public page and the generic Share button', async () => {
+  it('a coach sees the 44px trailing QR button, never the adult QR, and keeps Public page', async () => {
     const coach = await makeProvider('Alex Rivera')
     const m = await html(coach.userId)
     expect(m).toContain(SHARE_BUTTON)
@@ -60,7 +60,7 @@ describe('Me: provider Share my page QR entry', () => {
     expect(m).toContain('size-11')
     expect(m).not.toContain(ADULT_BUTTON)
     expect(m).toContain('href="/me/public"')
-    expect(m).toMatch(/<button[^>]*>(?:(?!<\/button>).)*<\/svg> Share<\/button>/)
+    expect(m).not.toMatch(/<\/svg> Share<\/button>/)
     expect(m).not.toContain('role="dialog"')
   })
 

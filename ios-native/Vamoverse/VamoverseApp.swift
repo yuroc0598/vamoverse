@@ -24,7 +24,7 @@ struct VamoverseApp: App {
                     navigator.checkoutScopeProvider = { [session] in checkoutReadScope(session) }
                     if let link = AppConfig.openLinkOnLaunch { navigator.pending = AppLink.parse(link) }
                 }
-                .tint(.accentColor)
+                .modifier(AppTint())
         }
     }
 }

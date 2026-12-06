@@ -466,6 +466,9 @@ final class Journeys: XCTestCase {
     @MainActor
     func test09_ParentCannotRemoveJunior() {
         let app = launch(as: "dave@demo.vamoverse.app", open: "/settings/family")
+        let kid = app.buttons["family.kid"].firstMatch
+        XCTAssertTrue(kid.waitForExistence(timeout: 20), "the children on the Family index")
+        kid.tap()
         let remove = app.buttons["family.remove"].firstMatch
         XCTAssertTrue(remove.waitForExistence(timeout: 20), "Leo on the Family screen")
         remove.tap()
@@ -1153,15 +1156,15 @@ final class Journeys: XCTestCase {
         XCTAssertTrue(app.navigationBars["Coaching & paid hitting"].waitForExistence(timeout: 20), "the business screen")
         let rate = scrolledTo(app.textFields["Private lesson"], in: app)
         XCTAssertEqual(rate.value as? String, env("VAMO_RATE"), "the current private rate")
-        let semi = app.textFields["Semi-private lesson"]
+        let smallGroup = app.textFields["Group lesson, up to 4 players"]
         let lift = rate.frame.minY - 240
         if lift > 0 {
             let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
             start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -lift)), withVelocity: .slow, thenHoldForDuration: 0.4)
         }
         for (i, price) in ["6800", "12345", "4275", "8899", "10050", "7720", "9590"].enumerated() {
-            let field = i % 2 == 0 ? rate : semi
-            XCTAssertTrue(field.isHittable, "the \(i % 2 == 0 ? "private" : "semi-private") rate on screen")
+            let field = i % 2 == 0 ? rate : smallGroup
+            XCTAssertTrue(field.isHittable, "the \(i % 2 == 0 ? "private" : "small-group") rate on screen")
             field.tap()
             field.typeText(price)
             usleep(800_000)
@@ -1169,7 +1172,7 @@ final class Journeys: XCTestCase {
         }
         usleep(1_500_000)
         XCTAssertEqual(rate.value as? String, "9590", "the private rate keeps every digit")
-        XCTAssertEqual(semi.value as? String, "7720", "the semi-private rate keeps every digit")
+        XCTAssertEqual(smallGroup.value as? String, "7720", "the small-group rate keeps every digit")
         scrolledTo(app.buttons["Save settings"], in: app).tap()
         let error = app.staticTexts["fieldError.ratePrivateCents"]
         XCTAssertTrue(error.waitForExistence(timeout: 10), "the message under the private rate")
@@ -1375,9 +1378,9 @@ final class Journeys: XCTestCase {
     func test45_CoachSeesPaymentClaimOnMoney() {
         let amount = env("VAMO_CLAIM_AMOUNT")
         let app = launch(as: "alex@demo.vamoverse.app", open: "/money")
-        let segment = app.segmentedControls["money.segment"]
+        let segment = app.otherElements["money.segment"]
         XCTAssertTrue(segment.waitForExistence(timeout: 30), "the Completed | Pending selector")
-        let pendingSegment = segment.buttons["Pending"]
+        let pendingSegment = segment.buttons["money.segment.pending"]
         if !pendingSegment.isSelected { pendingSegment.tap() }
         let claim = NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@ AND label CONTAINS %@ AND label CONTAINS %@",
                                 " says they paid \(amount)", env("VAMO_CLAIM_PLAYER"), env("VAMO_CLAIM_METHOD"), "Pending plus \(amount)")
@@ -2107,6 +2110,15 @@ final class Journeys: XCTestCase {
     }
 
     @MainActor
+    private func openProfile(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        openSettings(app, file: file, line: line)
+        let row = scrolledTo(app.buttons["settings.profile"], in: app)
+        XCTAssertTrue(row.waitForExistence(timeout: 15), "the Profile row in Settings", file: file, line: line)
+        row.tap()
+        XCTAssertTrue(app.navigationBars["Profile"].waitForExistence(timeout: 15), "the Profile page", file: file, line: line)
+    }
+
+    @MainActor
     private func pickNewestPhoto(_ app: XCUIApplication) {
         let picker = app.navigationBars["Photos"]
         XCTAssertTrue(picker.waitForExistence(timeout: 15), "the Photos picker")
@@ -2134,8 +2146,8 @@ final class Journeys: XCTestCase {
         let sync = app.buttons["me.calendarSync"]
         XCTAssertTrue(notifications.exists || scrolledTo(notifications, in: app).exists, "Notifications in Settings")
         XCTAssertTrue(sync.exists || scrolledTo(sync, in: app).exists, "Calendar sync in Settings")
-        XCTAssertLessThan(notifications.frame.minY, find.frame.minY, "Notifications comes before Who can find me")
-        XCTAssertLessThan(find.frame.minY, sync.frame.minY, "Who can find me comes before Calendar sync")
+        XCTAssertLessThan(find.frame.minY, notifications.frame.minY, "Who can find me (Privacy) comes before Notifications (General)")
+        XCTAssertLessThan(notifications.frame.minY, sync.frame.minY, "Notifications comes before Calendar sync")
         find.tap()
         let none = app.buttons["No one"].exists ? app.buttons["No one"] : app.cells.containing(.staticText, identifier: "No one").firstMatch
         XCTAssertTrue(none.waitForExistence(timeout: 10), "the three choices")
@@ -2149,6 +2161,13 @@ final class Journeys: XCTestCase {
         let top = app.buttons["me.name"]
         if !top.isHittable { app.swipeDown(); app.swipeDown() }
         top.tap()
+        let edit = app.buttons["mypage.edit"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 15), "the header opens My page")
+        XCTAssertTrue(app.buttons["mypage.startCoaching"].waitForExistence(timeout: 15), "an adult with no children is offered Start coaching")
+        edit.tap()
+        let nameRow = app.buttons["profile.name"]
+        XCTAssertTrue(nameRow.waitForExistence(timeout: 15), "Edit opens Profile")
+        nameRow.tap()
         let handle = app.textFields["name.username"]
         XCTAssertTrue(handle.waitForExistence(timeout: 10), "the username field")
         XCTAssertTrue(app.textFields["Name"].exists || app.textFields["name.name"].exists, "the name field")
@@ -2161,6 +2180,9 @@ final class Journeys: XCTestCase {
         XCTAssertTrue(taken.waitForNonExistence(timeout: 5), "the error clears while typing")
         app.buttons["name.save"].tap()
         XCTAssertTrue(handle.waitForNonExistence(timeout: 15), "the sheet closes after saving")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(edit.waitForExistence(timeout: 15), "Back returns to My page")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
         waitFor(app.buttons["me.name"], named: "the new username", "label CONTAINS %@", "@maya_\(run)")
     }
 
@@ -2171,9 +2193,9 @@ final class Journeys: XCTestCase {
         XCTAssertFalse(app.buttons["me.notifications"].exists, "Notifications moved into Settings")
         XCTAssertFalse(app.buttons["settings.signOut"].exists, "Sign out moved into Settings")
         openSettings(app)
-        let start = app.buttons["me.start"]
-        XCTAssertTrue(start.waitForExistence(timeout: 15), "Start coaching in Settings for a player")
-        XCTAssertTrue(app.buttons["me.addChild"].exists || scrolledTo(app.buttons["me.addChild"], in: app).exists, "the existing first-child path")
+        XCTAssertTrue(app.buttons["me.help"].waitForExistence(timeout: 15) || scrolledTo(app.buttons["me.help"], in: app).exists, "Settings is open")
+        XCTAssertFalse(app.buttons["me.start"].exists, "the legacy Start coaching row is gone from Settings; My page carries the CTA")
+        XCTAssertFalse(app.buttons["me.addChild"].exists, "Add child is not a Settings row")
         for title in ["Account", "General", "Help"] {
             XCTAssertTrue(app.staticTexts[title].exists || scrolledTo(app.staticTexts[title], in: app).exists, "\(title) section")
         }
@@ -2195,9 +2217,8 @@ final class Journeys: XCTestCase {
         let app = launch(as: "alex@demo.vamoverse.app")
         openMe(app)
         XCTAssertTrue(app.buttons["me.name"].label.contains("@alexrivera"), "the coach's @username")
-        for key in ["lessons", "packages", "prices", "cancelRules"] {
-            XCTAssertTrue(scrolledTo(app.buttons["me.\(key)"], in: app).exists, "\(key) in Me")
-        }
+        XCTAssertTrue(scrolledTo(app.buttons["me.lessons"], in: app).exists, "lessons in Me")
+        for gone in ["me.publicPage", "me.packages", "me.prices", "me.cancelRules"] { XCTAssertFalse(app.buttons[gone].exists, "\(gone) is not on the Me root") }
         for gone in ["me.bio", "me.places", "me.certifications", "me.offer"] { XCTAssertFalse(app.buttons[gone].exists, "\(gone) moved out of Me") }
         let students = scrolledTo(app.buttons["me.students"], in: app)
         XCTAssertTrue(students.label.hasPrefix("Students · "), "Students · N: \(students.label)")
@@ -2206,10 +2227,10 @@ final class Journeys: XCTestCase {
         XCTAssertTrue(app.buttons["student.Maya Chen"].waitForExistence(timeout: 15), "students in one list")
         XCTAssertFalse(app.staticTexts["Current"].exists || app.staticTexts["Past"].exists, "no Current or Past sections")
         XCTAssertFalse(app.buttons["crew.import.save"].exists || app.staticTexts["Not joined yet"].exists, "invites live on the Invite page")
-        let search = app.searchFields.firstMatch
-        XCTAssertTrue(search.waitForExistence(timeout: 5) || { app.swipeDown(); return search.waitForExistence(timeout: 5) }(), "search")
+        let search = app.textFields["students.search"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5), "Search is visible on entry")
         search.tap()
-        search.typeText("@mayachen\n")
+        search.typeText("@mayachen")
         XCTAssertTrue(app.buttons["student.Maya Chen"].waitForExistence(timeout: 15), "found by @username")
         XCTAssertFalse(app.buttons["student.Leo Kim"].exists, "only the match")
         app.buttons["student.Maya Chen"].tap()
@@ -2217,8 +2238,8 @@ final class Journeys: XCTestCase {
 
         app.tabBars.buttons["Me"].tap()
         app.tabBars.buttons["Me"].tap()
-        let page = scrolledTo(app.buttons["me.publicPage"], in: app)
-        XCTAssertTrue(page.exists, "Public page in Me")
+        let page = scrolledTo(app.buttons["me.name"], in: app)
+        XCTAssertTrue(page.exists, "the header opens the public page")
         page.tap()
         let edit = app.buttons["public.edit"]
         XCTAssertTrue(edit.waitForExistence(timeout: 20), "Edit on the public page")
@@ -2252,8 +2273,10 @@ final class Journeys: XCTestCase {
     func test77_PlayerSetsAPhoto() {
         let app = launch(as: "maya@demo.vamoverse.app")
         openMe(app)
+        XCTAssertFalse(app.buttons["photo.mine"].exists, "no photo control on the Me portrait")
+        openProfile(app)
         let photo = app.buttons["photo.mine"]
-        XCTAssertTrue(photo.waitForExistence(timeout: 10), "your photo in Me")
+        XCTAssertTrue(photo.waitForExistence(timeout: 10), "your photo in Profile")
         photo.tap()
         let add = app.buttons["Add photo"]
         XCTAssertTrue(add.waitForExistence(timeout: 5), "Add photo")
@@ -2267,8 +2290,9 @@ final class Journeys: XCTestCase {
     func test78_PlayerRemovesTheirPhoto() {
         let app = launch(as: "maya@demo.vamoverse.app")
         openMe(app)
+        openProfile(app)
         let photo = app.buttons["photo.mine"]
-        XCTAssertTrue(photo.waitForExistence(timeout: 10), "your photo in Me")
+        XCTAssertTrue(photo.waitForExistence(timeout: 10), "your photo in Profile")
         photo.tap()
         let remove = app.buttons["Remove photo"]
         XCTAssertTrue(remove.waitForExistence(timeout: 5), "Remove photo")
@@ -2301,7 +2325,6 @@ final class Journeys: XCTestCase {
         app.buttons["price.save"].tap()
         waitFor(app.buttons["toast"], named: "the saved message", "label == %@", "Saved. New bookings use this.")
         XCTAssertTrue(amount.waitForNonExistence(timeout: 10), "the sheet closes")
-        app.navigationBars.buttons.element(boundBy: 0).tap()
 
         scrolledTo(app.buttons["me.prices"], in: app).tap()
         XCTAssertTrue(app.navigationBars["Prices"].waitForExistence(timeout: 15), "a short Prices page")
@@ -2324,5 +2347,100 @@ final class Journeys: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 20), "Maya's booked session on Alex's page")
         XCTAssertTrue(row.label.contains("You’re booked"), "row: \(row.label)")
         XCTAssertFalse(row.label.contains("Full"), "row: \(row.label)")
+    }
+
+    @MainActor
+    private func openOwnMyPage(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        openMe(app, file: file, line: line)
+        let top = app.buttons["me.name"]
+        if !top.isHittable { app.swipeDown(); app.swipeDown() }
+        top.tap()
+        let edit = app.buttons["mypage.edit"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 15), "the header opens My page", file: file, line: line)
+        XCTAssertTrue(app.navigationBars["My page"].exists, "the My page title", file: file, line: line)
+        return edit
+    }
+
+    @MainActor
+    private func assertEditControl(_ edit: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let screen = app.windows.firstMatch.frame
+        XCTAssertTrue(edit.isEnabled, "Edit is enabled", file: file, line: line)
+        XCTAssertTrue(edit.isHittable, "Edit is hittable on the loaded My page", file: file, line: line)
+        XCTAssertGreaterThanOrEqual(edit.frame.height, 44, "Edit is at least 44 pt tall: \(edit.frame)", file: file, line: line)
+        XCTAssertGreaterThanOrEqual(edit.frame.width, screen.width - 40, "Edit spans the card column: \(edit.frame) in \(screen)", file: file, line: line)
+    }
+
+    @MainActor
+    private func assertProfileOpensThenBackReturns(_ app: XCUIApplication, edit: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(app.navigationBars["Profile"].waitForExistence(timeout: 15), "Edit opens the existing Profile page", file: file, line: line)
+        XCTAssertTrue(app.buttons["profile.name"].waitForExistence(timeout: 15), "the settled Profile shows the name row", file: file, line: line)
+        let back = app.navigationBars.buttons.element(boundBy: 0)
+        XCTAssertTrue(back.waitForExistence(timeout: 10) && back.isHittable, "the dedicated Back button on Profile", file: file, line: line)
+        back.tap()
+        XCTAssertTrue(edit.waitForExistence(timeout: 15), "Back returns to My page", file: file, line: line)
+        XCTAssertTrue(app.navigationBars["My page"].exists, "the same My page title", file: file, line: line)
+        XCTAssertTrue(app.descendants(matching: .any)["mypage.header"].label.contains("Maya Chen"), "the same player's header", file: file, line: line)
+    }
+
+    @MainActor
+    func test81_MyPageEditOpensProfileAndBackReturns() {
+        let app = launch(as: "maya@demo.vamoverse.app")
+        let edit = openOwnMyPage(app)
+        assertEditControl(edit, in: app)
+        edit.tap()
+        assertProfileOpensThenBackReturns(app, edit: edit)
+    }
+
+    @MainActor
+    func test81a_MyPageEditOpensProfileFromACoordinateTapAtItsLiveCenter() {
+        let app = launch(as: "maya@demo.vamoverse.app")
+        let edit = openOwnMyPage(app)
+        assertEditControl(edit, in: app)
+        let center = CGVector(dx: edit.frame.midX, dy: edit.frame.midY)
+        app.coordinate(withNormalizedOffset: .zero).withOffset(center).tap()
+        assertProfileOpensThenBackReturns(app, edit: edit)
+    }
+
+    @MainActor
+    private func signOutAlert(_ app: XCUIApplication) -> XCUIElement { app.alerts["Sign out?"] }
+
+    @MainActor
+    private func openSettingsSignOutDialog(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        openMe(app, file: file, line: line)
+        openSettings(app, file: file, line: line)
+        let signOut = scrolledTo(app.buttons["settings.signOut"], in: app)
+        XCTAssertTrue(signOut.waitForExistence(timeout: 15) && signOut.isHittable, "the Sign out row in Settings", file: file, line: line)
+        signOut.tap()
+        let alert = signOutAlert(app)
+        XCTAssertTrue(alert.waitForExistence(timeout: 10), "the confirmation alert", file: file, line: line)
+        XCTAssertTrue(alert.staticTexts["Sign out?"].exists, "the confirmation title", file: file, line: line)
+        XCTAssertTrue(alert.staticTexts["I can sign back in."].exists, "the confirmation message", file: file, line: line)
+        XCTAssertTrue(alert.buttons["Cancel"].exists && alert.buttons["Cancel"].isHittable, "a visible Cancel in the alert", file: file, line: line)
+        XCTAssertTrue(confirmSignOutButton(app).exists && confirmSignOutButton(app).isHittable, "the visible destructive Sign out button in the alert", file: file, line: line)
+        XCTAssertEqual(alert.buttons.count, 2, "the alert offers exactly Cancel and Sign out", file: file, line: line)
+    }
+
+    @MainActor
+    private func confirmSignOutButton(_ app: XCUIApplication) -> XCUIElement {
+        signOutAlert(app).buttons["Sign out"]
+    }
+
+    @MainActor
+    func test82_SettingsSignOutAsksFirstAndCancelStaysSignedIn() {
+        let app = launch(as: "maya@demo.vamoverse.app")
+        openSettingsSignOutDialog(app)
+        signOutAlert(app).buttons["Cancel"].tap()
+        XCTAssertTrue(signOutAlert(app).waitForNonExistence(timeout: 10), "Cancel closes the confirmation")
+        XCTAssertTrue(app.navigationBars["Settings"].exists, "still on Settings")
+        XCTAssertTrue(app.tabBars.buttons["Me"].exists, "still signed in")
+        XCTAssertTrue(app.buttons["settings.signOut"].exists, "the Sign out row is still there")
+    }
+
+    @MainActor
+    func test82a_SettingsSignOutConfirmSignsOutOnce() {
+        let app = launch(as: "maya@demo.vamoverse.app")
+        openSettingsSignOutDialog(app)
+        confirmSignOutButton(app).tap()
+        XCTAssertTrue(app.tabBars.buttons["Me"].waitForNonExistence(timeout: 20), "confirming signs out and leaves the signed-in tabs")
     }
 }

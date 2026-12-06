@@ -23,7 +23,7 @@
           },
           {
             "key": "cant",
-            "label": "Can’t go",
+            "label": "Can’t make it",
             "style": "secondary",
             "command": null,
             "input": null,

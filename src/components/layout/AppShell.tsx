@@ -1,10 +1,11 @@
 "use client"
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { CalendarDays, CircleUser, LogOut, MessageCircle, Search, Users } from 'lucide-react'
 import { Logo } from '@/components/brand'
 import { apiUrl } from '@/lib/client/api'
+import { observeTabBarHeight } from '@/lib/tab-bar-height'
 import { cn } from '@/lib/utils'
 
 type TabKey = 'calendar' | 'chat' | 'find' | 'me'
@@ -30,6 +31,8 @@ export function AppShell({ user, children }: { user: ShellUser; children: React.
   const within = (href: string) => pathname === href || pathname.startsWith(`${href}/`)
   const isActive = (key: TabKey, path: string) => within(path) || UNDER[key].some(within)
   const backTo = useRef<string | null>(null)
+  const tabBar = useRef<HTMLElement>(null)
+  useLayoutEffect(() => observeTabBarHeight(tabBar.current, document.documentElement, typeof ResizeObserver === 'undefined' ? undefined : ResizeObserver), [])
   useEffect(() => {
     const onPop = () => { backTo.current = window.location.pathname }
     window.addEventListener('popstate', onPop)
@@ -79,10 +82,10 @@ export function AppShell({ user, children }: { user: ShellUser; children: React.
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <main className="flex-1 overflow-x-hidden p-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-[calc(1rem+env(safe-area-inset-top))] md:p-6 md:pb-6">{children}</main>
+        <main className="flex-1 overflow-x-hidden p-4 pb-[var(--shell-pad-bottom)] pt-[var(--shell-pad-top)] md:p-6 md:pb-6">{children}</main>
       </div>
 
-      <nav className="fixed inset-x-0 bottom-0 z-20 grid border-t bg-white px-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] pt-1.5 md:hidden" style={{ gridTemplateColumns: `repeat(${user.tabs.length}, minmax(0, 1fr))` }} aria-label="Main">
+      <nav className="fixed inset-x-0 bottom-0 z-20 grid border-t bg-white px-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] pt-1.5 md:hidden" ref={tabBar} style={{ gridTemplateColumns: `repeat(${user.tabs.length}, minmax(0, 1fr))` }} aria-label="Main">
         {user.tabs.map((t) => {
           const Icon = ICONS[t.key]
           return (

@@ -60,9 +60,9 @@ struct MeLayoutTests {
         let settings = try make([group("you", "You", [row("profile", "Dave", path: "/settings/account#profile")]), serverSettings()]).settings
         #expect(settings.account.map(\.title) == ["Profile", "Password & security"])
         #expect(settings.account.map(\.path) == ["/settings/account#profile", "/settings/account#account"])
+        #expect(settings.privacy == [.visibility])
         #expect(settings.general == [
             .link(SettingsEntry(id: "me.notifications", title: "Notifications", path: "/settings/account#notifications")),
-            .visibility,
             .link(SettingsEntry(id: "me.calendarSync", title: "Calendar sync", path: "/settings/calendar")),
         ])
         #expect(settings.signOut?.action == "signOut")
@@ -104,16 +104,17 @@ struct MeLayoutTests {
     @Test func missingSettingsRowsAreOmittedNotInvented() throws {
         let settings = try make([group("settings", "Settings", [row("calendarSync", "Calendar sync", path: "/settings/calendar")])]).settings
         #expect(settings.account.isEmpty)
-        #expect(settings.general == [.visibility, .link(SettingsEntry(id: "me.calendarSync", title: "Calendar sync", path: "/settings/calendar"))])
+        #expect(settings.privacy == [.visibility])
+        #expect(settings.general == [.link(SettingsEntry(id: "me.calendarSync", title: "Calendar sync", path: "/settings/calendar"))])
         #expect(settings.signOut == nil && settings.delete == nil && settings.top.isEmpty)
         let empty = try make([]).settings
-        #expect(empty.account.isEmpty && empty.general == [.visibility] && empty.signOut == nil && empty.delete == nil && empty.top.isEmpty)
+        #expect(empty.account.isEmpty && empty.privacy == [.visibility] && empty.general.isEmpty && empty.signOut == nil && empty.delete == nil && empty.top.isEmpty)
     }
 
     @Test func rowsWithoutAPathAreNotTurnedIntoLinks() throws {
         let settings = try make([group("settings", "Settings", [row("notifications", "Notifications"), row("account", "Account")])]).settings
         #expect(settings.account.isEmpty)
-        #expect(settings.general == [.visibility])
+        #expect(settings.privacy == [.visibility] && settings.general.isEmpty)
     }
 
     @Test func providerShareBecomesTheQrAndLeavesTheList() throws {
@@ -123,6 +124,40 @@ struct MeLayoutTests {
         ])
         #expect(layout.share?.url == "https://example.test/p/alex")
         #expect(layout.blocks.flatMap { $0.rows.map(\.key) } == ["publicPage", "lessons", "students"])
+    }
+
+    @Test func theRootOrdersMoneyThenTheRoleRowsThenFamilyWhateverOrderTheServerSends() throws {
+        let parent = try make([
+            group("you", "You", [row("profile", "Dave", path: "/settings/account#profile")]),
+            group("family", "Family", heading: "Family", [row("kid:ply_1", "Mia", path: "/settings/family#ply_1"), row("addChild", "Add child", path: "/settings/family#add")]),
+            group("money", "Money", [row("money", "Money", path: "/money")]),
+            group("coaching", "Coaching", [row("start", "Start coaching", path: "/settings/business?welcome=1")]),
+            serverSettings(),
+        ])
+        #expect(parent.blocks.map(\.key) == ["family", "money"], "the layout keeps the server's order")
+        #expect(parent.rootBlocks.map(\.key) == ["money", "family"])
+        let both = try make([
+            group("you", "You", [row("profile", "Alex"), row("publicPage", "Public page", path: "/me/public")]),
+            group("family", "Family", heading: "Family", [row("kid:ply_1", "Mia", path: "/settings/family#ply_1")]),
+            group("money", "Money", [row("money", "Money", path: "/money")]),
+            group("coaching", "Coaching", [row("lessons", "Lessons", path: "/lessons"), row("students", "Students · 3", path: "/students")]),
+            serverSettings(),
+        ])
+        #expect(both.rootBlocks.map(\.key) == ["money", "you", "coaching", "family"], "a combined account keeps every block, with Family after the role rows")
+        #expect(both.rootBlocks.flatMap { $0.rows.map(\.key) } == ["money", "publicPage", "lessons", "students", "kid:ply_1"])
+        let coach = try make([
+            group("you", "You", [row("profile", "Alex")]),
+            group("money", "Money", [row("money", "Money", path: "/money")]),
+            group("coaching", "Coaching", [row("lessons", "Lessons", path: "/lessons"), row("students", "Students · 3", path: "/students")]),
+            serverSettings(),
+        ])
+        #expect(coach.rootBlocks.map(\.key) == coach.blocks.map(\.key))
+    }
+
+    @Test func theServersPublicPageRowIsTheOwnersPageRouteNotAProviderSlug() {
+        #expect(AppLink.parse("/me/public") == .myPublicPage)
+        #expect(AppLink.myPublicPage.path == "/me/public")
+        if case .provider = AppLink.parse("/me/public") { Issue.record("/me/public must not resolve to a provider slug") }
     }
 
     @Test func signOutAndDeleteAreLiftedOutOfAnyGroupAndUsedOnce() throws {
@@ -176,7 +211,7 @@ struct MeLayoutTests {
         let settings = MeLayout(visible).settings
         #expect(settings.signOut?.action == "signOut")
         #expect(settings.delete?.path == "/settings/account#delete")
-        #expect(settings.general.contains(.visibility))
+        #expect(settings.privacy.contains(.visibility) && !settings.general.contains(.visibility))
     }
 
     @Test func helpAndLegalContentMatchTheTour() {
@@ -184,5 +219,15 @@ struct MeLayoutTests {
         let urls = MeLayout.legalURLs(base: URL(string: "http://127.0.0.1:3000")!)
         #expect(urls.map(\.title) == ["Terms", "Privacy"])
         #expect(urls.map { $0.url.absoluteString } == ["http://127.0.0.1:3000/terms", "http://127.0.0.1:3000/privacy"])
+    }
+
+    @Test func privacyHoldsTheFindRowAloneAndItLeavesGeneralForEveryLayoutShape() throws {
+        let rich = try make([group("you", "You", [row("profile", "Dave", path: "/settings/account#profile")]), serverSettings()]).settings
+        let bare = try make([]).settings
+        let onlySync = try make([group("settings", "Settings", [row("calendarSync", "Calendar sync", path: "/settings/calendar")])]).settings
+        for settings in [rich, bare, onlySync] {
+            #expect(settings.privacy == [.visibility])
+            #expect(!settings.general.contains(.visibility))
+        }
     }
 }

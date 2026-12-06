@@ -15,7 +15,15 @@ public enum CalendarPaletteSpec {
     public static let composerIdleBorder = 0x8F8F96
     public static let findFieldBorder = 0xD5D5D9
     public static let findIdleBorder = 0x8F8F96
+    public static let findChipBorder = 0xD5D5D9
+    public static let findKidsTagFill = 0xEFE1FB
+    public static let findKidsTagInk = 0x581C87
     public static let qrBorder = 0xEADBD4
+    public static let agendaFills = [0xDCEFE3, 0xDBE8FB, 0xEFE1FB, 0xFDECC8]
+    public static let agendaInks = [0x14532D, 0x1E3A8A, 0x581C87, 0x7C2D12]
+    public static let agendaClash = 0xB91C1C
+    public static let agendaNotPaidFill = 0xFEE2E2
+    public static let agendaChipBorder = 0xD5D5D9
 
     private static func linear(_ channel: Double) -> Double {
         let value = channel / 255

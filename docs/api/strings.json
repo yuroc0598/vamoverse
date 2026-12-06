@@ -3,7 +3,18 @@
   "labels": {
     "offeringKind": {
       "private": "Private lesson",
-      "semi_private": "Semi-private lesson",
+      "semi_private": "Group lesson",
+      "group": "Group lesson",
+      "hitting": "Paid hitting"
+    },
+    "offeringKindSelectable": {
+      "private": "Private lesson",
+      "group": "Group lesson",
+      "hitting": "Paid hitting"
+    },
+    "offeringRate": {
+      "private": "Private lesson",
+      "semi_private": "Group lesson, up to 4 players",
       "group": "Group lesson",
       "hitting": "Paid hitting"
     },
@@ -376,7 +387,7 @@
       "shareLabel": "Share my link",
       "flowTitle": "Get ready for bookings",
       "offerTitle": "What you offer",
-      "offerText": "Your private lesson length and price. Semi-private is optional.",
+      "offerText": "Your private lesson length and price. A price for groups of up to four players is optional.",
       "offerHittingText": "Your hitting session length and price.",
       "hoursTitle": "Bookable hours",
       "hoursText": "The weekly times players can book, and where you play.",
@@ -723,6 +734,15 @@
       "booking": "Your booking"
     },
     "coachCalendarCopy": {
+      "courts": "Courts",
+      "gap": "Time between lessons",
+      "gapOption": "{n} min",
+      "gapSaved": "Saved.",
+      "gapUnconfirmed": "I couldn’t confirm that change. My current setting is shown.",
+      "gapUnavailable": "I couldn’t load this setting. Try again in a moment.",
+      "gapCheck": "Check again",
+      "gapSessionChanged": "Your session changed. Go back to Calendar and open this again.",
+      "gapBack": "Calendar",
       "cancelledBy": "{name} cancelled",
       "cancelledLateBy": "{name} cancelled late",
       "cancelledLate": "Cancelled late",
@@ -827,7 +847,7 @@
       "view": "View",
       "announcement": "Announcement",
       "chat": "Group chat",
-      "showName": "Show my name and photo",
+      "showName": "Show my name and photo in this group",
       "read": "Read",
       "unread": "Unread",
       "delete": "Delete"
@@ -854,15 +874,28 @@
       "both": "Coach · Paid hitting",
       "book": "Book",
       "paidHitting": "Paid hitting",
+      "groupSmall": "Group, up to 4 players",
       "what": {
         "private": "Private",
-        "semi_private": "Semi-private",
+        "semi_private": "Group",
         "group": "Group",
         "hitting": "Paid hitting",
         "camp": "Camp",
         "tournament": "Tournament"
       },
-      "free": "Free"
+      "free": "Free",
+      "types": {
+        "tournament": "Tournament",
+        "camp": "Camp · {days}",
+        "campPlain": "Camp",
+        "hitting": "Paid hitting · 1 player",
+        "private": "Private lesson · 1 player",
+        "group": "Group lesson{weekly} · {size}",
+        "weekly": " · weekly",
+        "two": "2 players",
+        "upTo": "up to {n} players",
+        "days": "{n} day|{n} days"
+      }
     },
     "playersCopy": {
       "roles": {

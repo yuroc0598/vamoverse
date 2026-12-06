@@ -1,0 +1,23 @@
+import Foundation
+
+public enum GroupDetailsLook {
+    public enum FactLayout: Sendable, Equatable {
+        case sideBySide
+        case stacked
+
+        public static func of(light: Bool, accessibilitySize: Bool) -> FactLayout { light && !accessibilitySize ? .sideBySide : .stacked }
+    }
+
+    public static func subtitle(_ passed: String?) -> String? {
+        guard let text = passed?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+        return text
+    }
+
+    public static let factGap = 16.0
+    public static let announceFill = 0x111827
+    public static let announceInk = 0xFFFFFF
+    public static let announceMinHeight = 44.0
+    public static let announceMinWidth = 44.0
+    public static let announceHorizontalPadding = 16.0
+    public static let announceCorner = 10.0
+}

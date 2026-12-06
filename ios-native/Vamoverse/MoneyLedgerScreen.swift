@@ -38,7 +38,7 @@ struct MoneyLedgerScreen: View {
                     }
                 } else {
                     ForEach(snapshot.completed) { month in
-                        Section(month.monthText) {
+                        Section {
                             ForEach(month.rows) { row in
                                 MoneyLedgerRowView(row: row, isPending: false, reload: refresh)
                             }
@@ -51,22 +51,10 @@ struct MoneyLedgerScreen: View {
                     }
                 }
             }
-            Section {
-                if session.account?.isProvider == true {
-                    NavigationLink(Labels.shared.moneyLine("last30Days"), value: AppLink.money(month: ""))
-                }
-                NavigationLink("Receipts", value: AppLink.payments)
-            }
         }
+        .listStyle(.plain)
         .safeAreaInset(edge: .top, spacing: 0) {
-            Picker("Money", selection: Binding(get: { selection }, set: { segmentChosen = true; selection = $0 })) {
-                ForEach([MoneyLedgerSegment.completed, .pending], id: \.self) { Text($0.title).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .padding(.horizontal)
-            .padding(.vertical, 8)
-            .background(.bar)
-            .accessibilityIdentifier("money.segment")
+            MoneySegmentBar(selection: Binding(get: { selection }, set: { segmentChosen = true; selection = $0 }))
         }
         .task { await refresh() }
         .refreshable { await refresh() }
@@ -150,5 +138,46 @@ struct MoneyLedgerScreen: View {
             guard generation == session.signInGeneration, ledger.finish(request, before: before, page: nil) else { return }
             if !error.isSuperseded { session.handle(error) }
         }
+    }
+}
+
+struct MoneySegmentBar: View {
+    @Binding var selection: MoneyLedgerSegment
+    @Environment(\.colorScheme) private var scheme
+
+    private var light: Bool { scheme == .light }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach([MoneyLedgerSegment.completed, .pending], id: \.self) { segment in
+                tab(segment, selected: selection == segment)
+            }
+        }
+        .background(.bar)
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(light ? CalendarPalette.line : Color(.separator)).frame(height: 1).accessibilityHidden(true)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Money")
+        .accessibilityIdentifier("money.segment")
+    }
+
+    private func tab(_ segment: MoneyLedgerSegment, selected: Bool) -> some View {
+        let accent = light ? CalendarPalette.accent : Color.accentColor
+        return Button {
+            selection = segment
+        } label: {
+            Text(segment.title)
+                .font(.footnote.weight(selected ? .bold : .semibold))
+                .foregroundStyle(selected ? accent : (light ? CalendarPalette.muted : Color.secondary))
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .overlay(alignment: .bottom) {
+                    Rectangle().fill(selected ? accent : Color.clear).frame(height: 2).accessibilityHidden(true)
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier("money.segment.\(segment.rawValue)")
     }
 }

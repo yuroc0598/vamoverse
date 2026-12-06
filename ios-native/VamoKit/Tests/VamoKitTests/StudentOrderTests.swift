@@ -94,4 +94,103 @@ struct StudentOrderTests {
     @Test func emptyInputStaysEmpty() {
         #expect(StudentOrder.sorted([]).isEmpty)
     }
+
+    @Test func theFactLineReadsNextForAnUpcomingLessonAndLastLessonOtherwise() throws {
+        let zone = "America/Los_Angeles"
+        let upcoming = try client("Ann", upcoming: 1, next: .at("2026-12-08T00:00:00.000Z"), last: "2026-11-01T18:00:00.000Z")
+        #expect(StudentFact.text(upcoming, timeZone: zone) == "Next: Mon 4:00 PM")
+        let past = try client("Zed", next: .null, last: "2026-11-12T18:30:00.000Z")
+        #expect(StudentFact.text(past, timeZone: zone) == "Last lesson: Nov 12")
+    }
+
+    @Test func theFactLineNeverInventsADate() throws {
+        let zone = "America/Los_Angeles"
+        #expect(StudentFact.text(try client("Ann", next: .null), timeZone: zone) == nil)
+        #expect(StudentFact.text(try client("Zed", upcoming: 2, next: .absent), timeZone: zone) == nil)
+        let archived = try client("Arch", status: "archived", upcoming: 3, next: .at("2026-12-04T09:00:00.000Z"), last: "2026-11-01T18:00:00.000Z")
+        #expect(StudentFact.text(archived, timeZone: zone) == "Last lesson: Nov 1")
+    }
+
+    private func person(_ name: String, contact: String? = nil, username: String? = nil) throws -> Client {
+        let json = #"{"playerId":"\#(name)","playerName":"\#(name)","photoUrl":null,"junior":false,"age":null,"upcomingText":null,"contactName":"\#(contact ?? name)","contactUsername":\#(username.map { "\"\($0)\"" } ?? "null"),"ratingText":null,"whoText":null,"status":"active","notes":null,"upcoming":0,"lastSessionAt":null,"nextSessionAt":null,"owedCents":0}"#
+        return try VamoJSON.decoder().decode(Client.self, from: Data(json.utf8))
+    }
+
+    @Test func searchMatchesNameContactAndUsernamePrefixLikeTheWebList() throws {
+        let leo = try person("Leo Kim", contact: "Dave Kim", username: "davekim")
+        let maya = try person("Maya Chen", username: "mayachen")
+        let all = [leo, maya]
+        #expect(StudentSearch.filter(all, query: "").map(\.playerName) == ["Leo Kim", "Maya Chen"])
+        #expect(StudentSearch.filter(all, query: "  ").count == 2)
+        #expect(StudentSearch.filter(all, query: "LEO").map(\.playerName) == ["Leo Kim"])
+        #expect(StudentSearch.filter(all, query: "dave").map(\.playerName) == ["Leo Kim"])
+        #expect(StudentSearch.filter(all, query: "ayac").isEmpty)
+        #expect(StudentSearch.filter(all, query: "mayac").map(\.playerName) == ["Maya Chen"])
+        #expect(StudentSearch.filter(all, query: "aya").map(\.playerName) == ["Maya Chen"])
+        #expect(StudentSearch.filter(all, query: "ayachen").isEmpty)
+        #expect(StudentSearch.filter(all, query: "davek").map(\.playerName) == ["Leo Kim"])
+    }
+
+    @Test func nameAndContactNameEachMatchBySubstringOnTheirOwnAndTheUsernameNeverDoes() throws {
+        let zed = try person("Zed Park", contact: "Quinn Ito", username: "zp")
+        let all = [zed]
+        #expect(StudentSearch.filter(all, query: "d pa").map(\.playerName) == ["Zed Park"])
+        #expect(StudentSearch.filter(all, query: "inn").map(\.playerName) == ["Zed Park"])
+        #expect(StudentSearch.filter(all, query: "n it").map(\.playerName) == ["Zed Park"])
+        #expect(StudentSearch.filter(all, query: "zp").map(\.playerName) == ["Zed Park"])
+        #expect(StudentSearch.filter(all, query: "p").map(\.playerName) == ["Zed Park"])
+        #expect(StudentSearch.filter(all, query: "xyz").isEmpty && StudentSearch.filter(all, query: "@park").isEmpty && StudentSearch.filter(all, query: "@inn").isEmpty)
+        let bare = try person("Ann Lee", contact: "Bo Ray", username: "annl")
+        #expect(StudentSearch.filter([bare], query: "ann").count == 1 && StudentSearch.filter([bare], query: "ray").count == 1 && StudentSearch.filter([bare], query: "nnl").isEmpty)
+    }
+
+    @Test func anAtQueryMatchesTheUsernameByPrefixOnly() throws {
+        let leo = try person("Leo Kim", contact: "Dave Kim", username: "davekim")
+        let dave = try person("Dave Ito", username: "ito")
+        #expect(StudentSearch.filter([leo, dave], query: "@dave").map(\.playerName) == ["Leo Kim"])
+        #expect(StudentSearch.filter([leo, dave], query: "@kim").isEmpty)
+        #expect(StudentSearch.filter([leo, dave], query: "@").count == 2)
+        #expect(StudentSearch.filter([try person("No Handle")], query: "@a").isEmpty)
+    }
+
+    @Test func theDetailLastLessonUsesTheSameDateAsTheRosterFact() throws {
+        let zone = "America/Los_Angeles"
+        let last = try client("Zed", next: .null, last: "2026-11-12T18:30:00.000Z")
+        let date = try #require(last.lastSessionAt)
+        #expect(StudentFact.last(date, timeZone: zone) == StudentFact.text(last, timeZone: zone))
+        #expect(StudentFact.last(date, timeZone: zone) == "Last lesson: Nov 12")
+        #expect(StudentFact.last(try #require(Date(timeIntervalSince1970: 1_796_083_200) as Date?), timeZone: "Pacific/Kiritimati") == "Last lesson: Dec 1")
+    }
+
+    @Test func anEmptyUpcomingListSaysNoUpcomingLessonsNotThatNothingWasBooked() {
+        #expect(StudentFact.noUpcoming == "No upcoming lessons.")
+    }
+
+    private func detail(mutating change: (inout [String: Any]) -> Void) throws -> ClientDetail {
+        let fixture = try #require(FixtureTests.fixtures.first { $0.file == "clients.get.coach.json" })
+        var envelope = try #require(try JSONSerialization.jsonObject(with: fixture.data) as? [String: Any])
+        var body = try #require(envelope["data"] as? [String: Any])
+        change(&body)
+        envelope["data"] = body
+        return try FixtureTests.decode(JSONSerialization.data(withJSONObject: envelope), as: ClientDetail.self)
+    }
+
+    @Test func aDetailWithUpcomingLessonsAndALastLessonDecodesBoth() throws {
+        let both = try detail { $0["lastSessionAt"] = "2026-11-12T18:30:00.000Z" }
+        #expect(both.comingUp != nil)
+        #expect(both.lastSessionAt == Date(timeIntervalSince1970: 1_794_508_200))
+    }
+
+    @Test func aDetailWithOnlyALastLessonHasNoUpcomingAndKeepsTheDate() throws {
+        let lastOnly = try detail { $0["comingUp"] = NSNull(); $0["lessons"] = [Any](); $0["lastSessionAt"] = "2026-11-12T18:30:00.000Z" }
+        #expect(lastOnly.comingUp == nil && lastOnly.lessons.isEmpty)
+        #expect(lastOnly.lastSessionAt != nil)
+    }
+
+    @Test func aDetailWithNoHistoryHasNoDateAndSoNothingToShow() throws {
+        let none = try detail { $0["comingUp"] = NSNull(); $0["lessons"] = [Any](); $0["lastSessionAt"] = NSNull() }
+        #expect(none.comingUp == nil && none.lessons.isEmpty && none.lastSessionAt == nil)
+        let absent = try detail { $0["lastSessionAt"] = nil }
+        #expect(absent.lastSessionAt == nil)
+    }
 }

@@ -7,6 +7,7 @@ import { useCommand } from '@/lib/client/api'
 import { LevelFields, emptyLevel, levelPayload } from './level-fields'
 import type { Player } from '@/server/modules/users/players'
 import { withPlayers } from '@/lib/navigation'
+import { R4_PRIMARY } from '@/components/r4-buttons'
 
 export function PlayerProfileForm({ player, showName = false, next = null }: { player: Player; showName?: boolean; next?: string | null }) {
   const router = useRouter()
@@ -42,7 +43,7 @@ export function PlayerProfileForm({ player, showName = false, next = null }: { p
       </div>
       <LevelFields value={level} onChange={setLevel} junior={isJunior} />
       <p className="text-xs text-muted-foreground">Ratings are self-reported. Players need a rating, or a level if they have none. Coaches can always approve players outside a lesson’s level range.</p>
-      <Button disabled={save.pending}>{save.pending ? 'Saving…' : 'Save'}</Button>
+      <Button className={R4_PRIMARY} disabled={save.pending}>{save.pending ? 'Saving…' : 'Save'}</Button>
     </form>
   )
 }

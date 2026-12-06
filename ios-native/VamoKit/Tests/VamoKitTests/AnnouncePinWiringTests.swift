@@ -42,7 +42,7 @@ struct AnnouncePinWiringTests {
         #expect(users["messagesAnnounce"] == ["GroupDetailsScreen.swift"])
         #expect(users["messagesPin"] == ["InboxScreens.swift"] && users["messagesUnpin"] == ["InboxScreens.swift"])
         #expect(users["messagesReadAround"] == ["GroupDetailsScreen.swift"])
-        #expect(Set(users["messagesGroupDetails"] ?? []) == ["GroupDetailsScreen.swift", "InboxScreens.swift"])
+        #expect(Set(users["messagesGroupDetails"] ?? []) == ["GroupDetailsScreen.swift", "GroupDetailsEditScreen.swift", "InboxScreens.swift"])
         let details = Self.source("GroupDetailsScreen.swift")
         let inbox = Self.source("InboxScreens.swift")
         #expect(Self.count(of: ".messagesAnnounce", in: details) == 1)
@@ -90,25 +90,39 @@ struct AnnouncePinWiringTests {
 
     @Test(.enabled(if: AnnouncePinWiringTests.appSources != nil)) func theThreadShowsThePinBarOnlyForAGroupInTheLiveContextAndOffersPinAndUnpinOnlyToAServerCoachOnPinnableMessages() {
         let inbox = Self.source("InboxScreens.swift")
-        #expect(inbox.contains("if GroupChat.isGroup(conversation.thread), let pins, pinsFor?.accepts(currentContext()) == true {\n                        PinBarView(pins: pins, index: $pinIndex)"))
+        #expect(inbox.contains("if GroupChat.isGroup(conversation.thread), let pins, pinsFor?.accepts(currentContext()) == true {\n                        PinBarView(pins: pins, index: $pinIndex, pinsContext: pinsFor, current: { currentContext() }, stillShown: { pinsFor?.accepts(currentContext()) == true })"))
+        #expect(Self.count(of: "PinBarView(", in: inbox) == 1 && !inbox.contains("PinBarView(pins: pins, index: $pinIndex)"))
+        let loadPins = Self.section(of: inbox, from: "private func loadPins() async {", to: "    private func pin(_ messageId: String) async {")
+        #expect(loadPins.contains("guard let conversation, GroupChat.isGroup(conversation.thread) else { return }") && loadPins.contains("let started = currentContext()\n        guard started.userId != nil else { return }"))
+        #expect(loadPins.contains("guard !Task.isCancelled, started.accepts(currentContext()) else { return }\n            pins = details.pins\n            pinsFor = started\n            canPin = GroupRecords.canPin(details)"))
+        #expect(loadPins.contains("guard !Task.isCancelled, started.accepts(currentContext()) else { return }\n            session.handle(error)\n            if error.status == 403 || error.status == 404 {\n                pins = nil\n                pinsFor = nil\n                canPin = false\n            }"))
+        #expect(Self.count(of: "error.status == 403 || error.status == 404", in: loadPins) == 1 && !loadPins.contains("pinIndex"))
         #expect(inbox.contains("if canPin, let pins, pinsFor?.accepts(currentContext()) == true, GroupRecords.pinnable(kind: message.kind, body: message.body) {"))
         #expect(inbox.contains("if let pinId = GroupRecords.pinId(for: message.id, in: pins) {") && inbox.contains("Button(GroupDetailsCopy.unpin) { Task { await unpin(pinId) } }") && inbox.contains("Button(GroupDetailsCopy.pin) { Task { await pin(message.id) } }"))
-        #expect(inbox.contains("canPin = GroupRecords.canPin(details)") && inbox.contains(".chatBubbleLook(mine: message.mine)\n                    .contextMenu { pinMenu(message) }"))
+        #expect(inbox.contains("canPin = GroupRecords.canPin(details)") && inbox.contains(".chatBubbleOrAnnouncementLook(mine: message.mine, announcement: message.isAnnouncement)\n                    .contextMenu { pinMenu(message) }"))
+        #expect(inbox.components(separatedBy: ".contextMenu { pinMenu(message) }").count - 1 == 1 && !inbox.contains(".chatBubbleLook(mine: message.mine)\n                    .contextMenu { pinMenu(message) }"), "the one pin context menu follows the bubble-or-announcement look, never the plain look")
         #expect(inbox.contains(".task(id: loadedContext) { await loadPins() }") && inbox.contains(".onChange(of: session.dataVersion) { _, _ in Task { await loadPins() } }"))
         #expect(inbox.contains("toasts.success(GroupDetailsCopy.pinned)") && inbox.contains("toasts.success(GroupDetailsCopy.unpinned)"))
         let clear = Self.section(of: inbox, from: "private func clearConversation() {", to: "    private func dismissStaleAlias()")
         for line in ["showDetails = false", "pins = nil", "pinsFor = nil", "canPin = false", "pinIndex = 0", "conversation = nil", "showSettings = false"] { #expect(clear.contains(line), "\(line)") }
         let bar = Self.source("GroupDetailsScreen.swift")
         let pinbar = Self.section(of: bar, from: "struct PinBarView: View {", to: "\n}\n")
-        #expect(pinbar.contains("PinnedMessageScreen(record: pin)") && pinbar.contains("GroupDetailsCopy.nextPin(index: shown, count: count)") && !pinbar.contains("jump"))
+        #expect(pinbar.contains("let pinsContext: GroupContext?") && pinbar.contains("let current: @MainActor () -> GroupContext") && pinbar.contains("let stillShown: @MainActor () -> Bool"))
+        #expect(pinbar.contains("@State private var openedPinId: String?") && pinbar.contains("@State private var openedContext: GroupContext?"))
+        #expect(pinbar.contains("Button {\n                    openedPinId = pin.id\n                    openedContext = pinsContext\n                    presented = true\n                }"), "the opening context and the pin id are captured when the bar is tapped")
+        #expect(pinbar.contains(".navigationDestination(isPresented: $presented) {\n                if let id = openedPinId, let context = openedContext {\n                    PinnedMessageScreen(record: GroupRecords.pin(withId: id, in: pins), accepts: { context.accepts(current()) && stillShown() })"), "the destination re-looks the pin up by id in the latest page and only under the captured context")
+        #expect(!pinbar.contains("PinnedMessageScreen(record: pin)") && !pinbar.contains(".sheet(") && !pinbar.contains(".fullScreenCover") && Self.count(of: "PinnedMessageScreen(", in: pinbar) == 1)
+        #expect(pinbar.contains("GroupDetailsCopy.nextPin(index: shown, count: count)") && !pinbar.contains("jump"))
+        let pinned = Self.section(of: bar, from: "struct PinnedMessageScreen: View {", to: "    private func content(_ record: PinRecord)")
+        #expect(pinned.contains("let record: PinRecord?") && pinned.contains("let accepts: @MainActor () -> Bool") && pinned.contains("if let record, accepts() { content(record) } else { Color.clear.onAppear { dismiss() } }"), "an absent pin or a context the thread no longer accepts dismisses the destination")
     }
 
     @Test(.enabled(if: AnnouncePinWiringTests.appSources != nil)) func theGroupMenuKeepsSettingsAndAddsDetailsAndNoNotificationTierSurfaceOrMentionCodeIsPresent() {
         let inbox = Self.source("InboxScreens.swift")
         let menu = Self.section(of: inbox, from: ".popover(isPresented: $menuOpen) {", to: ".presentationCompactAdaptation(.popover)")
         #expect(menu.contains("Text(GroupDetailsCopy.details)") && menu.contains(".accessibilityIdentifier(\"group.menu.details\")"))
-        #expect(menu.contains("Button { menuOpen = false; showSettings = true } label: {") && menu.contains("Text(GroupChatCopy.settings)") && menu.contains(".accessibilityIdentifier(\"group.menu.settings\")"))
-        #expect(inbox.contains("GroupDetailsScreen(threadId: threadId, context: { currentContext() }) { page in\n                    pins = page\n                    pinsFor = currentContext()"))
+        #expect(menu.contains("Button { menuOpen = false; showSettings = true } label: {") && menu.contains("Label(GroupChatCopy.settings, systemImage: \"gearshape\")") && menu.contains(".accessibilityIdentifier(\"group.menu.settings\")"))
+        #expect(inbox.contains("GroupDetailsScreen(threadId: threadId, subtitle: GroupChat.header(conversation.thread)?.subtitle, context: { currentContext() }) { page in\n                    pins = page\n                    pinsFor = currentContext()"))
         #expect(!Self.source("GroupDetailsScreen.swift").contains("GroupContext.live(") && !Self.source("GroupDetailsScreen.swift").contains("GroupContext("))
         let ownScreen = Self.source("GroupDetailsScreen.swift")
         #expect(!ownScreen.contains("messagesNotify") && !ownScreen.contains("NotifyState") && !ownScreen.contains("NotifyOptions"))
@@ -117,7 +131,7 @@ struct AnnouncePinWiringTests {
         #expect(announceFiles == ["GroupDetailsScreen.swift", "InboxScreens.swift"])
     }
 
-    @Test(.enabled(if: AnnouncePinWiringTests.appSources != nil)) func theDetailsScreenInventsNoCopyBeyondTheFrozenR4StringsAndShowsNoMembersPhotosOrAuthorIdentityBeyondTheServerLabel() {
+    @Test(.enabled(if: AnnouncePinWiringTests.appSources != nil)) func theDetailsScreenInventsNoCopyBeyondTheFrozenR4StringsAndShowsMembersAndArtworkOnlyThroughTheBoundedServerProjectionAndTheAuthorizedFaceHelpers() {
         let details = Self.source("GroupDetailsScreen.swift")
         var literals: [String] = []
         var rest = Substring(details)
@@ -129,7 +143,16 @@ struct AnnouncePinWiringTests {
         }
         #expect(literals.isEmpty, "\(literals)")
         #expect(Self.count(of: "ContentUnavailableView(\"Something went wrong\"", in: details) == 2)
-        #expect(!details.contains("author.photoUrl") && !details.contains(".members") && !details.contains("details.members") && !details.contains("Avatar("))
+        #expect(!details.contains("author.photoUrl") && !details.contains("member.photoUrl") && !details.contains("member.id") && !details.contains("memberRef") && !details.contains("playerId"))
+        #expect(Self.count(of: "details.members.enumerated()", in: details) == 1 && Self.count(of: ".members", in: details) == 3 && Self.count(of: "details.members", in: details) == 3)
+        #expect(details.contains("ForEach(Array(details.members.enumerated()), id: \\.offset) { _, member in") && details.contains("FaceAvatar(face: member.face, size: 40)") && details.contains("Text(GroupMembers.rowTitle(member))"))
+        #expect(details.contains("Text(GroupMembers.heading(details)).accessibilityIdentifier(\"details.members.heading\")") && details.contains("if let footer = GroupMembers.footer(details) { Text(footer).accessibilityIdentifier(\"details.members.footer\") }"))
+        let faceHelpers = Self.section(of: details, from: "struct RecordAvatar: View {", to: "struct PinnedMessageScreen: View {")
+        #expect(faceHelpers.contains("FaceAvatar(face: author.face, size: size)") && faceHelpers.contains("case .generated(let name): Avatar(name: name, photoUrl: nil, size: size)") && faceHelpers.contains("case .photo(let name, let url): Avatar(name: name, photoUrl: url, size: size)"))
+        #expect(Self.count(of: "Avatar(name:", in: faceHelpers) == 2 && Self.count(of: "case .", in: faceHelpers) == 3 && Self.count(of: "photoUrl: nil", in: faceHelpers) == 1 && !faceHelpers.contains("where "))
+        let outsideHelpers = details.replacingOccurrences(of: faceHelpers, with: "").replacingOccurrences(of: "FaceAvatar(", with: "").replacingOccurrences(of: "RecordAvatar(", with: "")
+        #expect(!outsideHelpers.contains("Avatar(") && Self.count(of: "RecordAvatar(author:", in: details) == 3 && Self.count(of: "FaceAvatar(", in: details) == 2)
+        #expect(!details.contains("AppLink") && !details.contains("profileTap") && !details.contains("ChatProfileTap.destination") && !details.contains(".profile") && !details.contains("session.api.run(.players") && Self.count(of: "userId", in: details) == 2 && Self.count(of: "guard started.userId != nil else { return }", in: details) == 2)
         #expect(details.contains("Text(record.author.label)") && Self.count(of: "record.author.label", in: details) == 1)
         #expect(details.contains("fact(GroupDetailsCopy.description, details.description ?? GroupDetailsCopy.noDescription)"))
         #expect(!details.contains("details.can.edit") && !details.contains("\"Edit\"") && !details.contains("can.edit"))

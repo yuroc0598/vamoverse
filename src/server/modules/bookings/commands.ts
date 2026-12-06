@@ -509,7 +509,7 @@ export const bookingCommands = {
     input: z.object({ sessionId: z.string(), reason: optionalText(300) }),
     run: ({ actor, db }, { sessionId, reason }) =>
       withEffects(db, async (t) => {
-        const { notified, effects } = await cancelSession(t, actor.providerId, sessionId, reason)
+        const { notified, effects } = await cancelSession(t, actor.providerId, sessionId, reason, { announce: true })
         return { result: { cancelled: 1, notified, message: cancelDoneText(1, notified) }, effects }
       }),
   }),
@@ -527,7 +527,7 @@ export const bookingCommands = {
       let notified = 0
       for (const id of ids) {
         notified += await withEffects(db, async (t) => {
-          const outcome = await cancelSession(t, actor.providerId, id, reason ?? 'Rained out')
+          const outcome = await cancelSession(t, actor.providerId, id, reason ?? 'Rained out', { announce: true })
           return { result: outcome.notified, effects: outcome.effects }
         })
       }

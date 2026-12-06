@@ -39,7 +39,7 @@ const directMoved = (w: World, transition: string): PostUpdateInput => ({
   params: { item: 'Leo’s private lesson', coach: 'Alex', from: '5 PM', to: '6 PM', day: 'Thu, Dec 3' }, subject: { type: 'booking', id: 'bkg_1' },
 })
 const groupMoved = (w: World, transition: string): PostUpdateInput => ({
-  kind: 'lesson_moved', eventKey: `lesson_moved:ses_1:${transition}`, actor: 'coach', target: { conversationId: w.group },
+  kind: 'lesson_moved', eventKey: `lesson_moved:ses_1:${transition}`, actor: 'coach', target: { conversationId: w.group }, recipients: 'all',
   params: { coach: 'Alex', title: 'Clinic', day: 'Wed', from: '3:30 PM', to: '4:30 PM' }, subject: { type: 'session', id: 'ses_1' },
 })
 
@@ -148,7 +148,8 @@ describe('the typed writer', () => {
     const insert = (cols: string, vals: unknown[]) => db.query(`INSERT INTO messages (id, conversation_id, body, ${cols}) VALUES ($1, $2, 'x', ${vals.map((_, i) => `$${i + 3}`).join(', ')})`, [base.id(), base.conversation, ...vals])
     const ok = ['update', 'lesson_moved', 'others', 'k:1', 'Lesson moved', 'session', 'ses_1']
     await expect(insert('kind, update_kind, audience, event_key, title, subject_type, subject_id', ok)).resolves.toBeDefined()
-    await expect(insert('kind, update_kind, audience, recipient_user_id, event_key, title, subject_type, subject_id', ['update', 'lesson_moved', 'others', w.maya.userId, 'k:2', 'Lesson moved', 'session', 'ses_1'])).rejects.toThrow()
+    await expect(insert('kind, update_kind, audience, recipient_user_id, event_key, title, subject_type, subject_id', ['update', 'lesson_moved', 'others', w.maya.userId, 'k:2', 'Lesson moved', 'session', 'ses_1'])).resolves.toBeDefined()
+    await expect(insert('kind, update_kind, audience, recipient_user_id, event_key, title, subject_type, subject_id', ['update', 'lesson_moved', 'coach', w.coach.userId, 'k:2b', 'Lesson moved', 'session', 'ses_1'])).rejects.toThrow()
     await expect(insert('kind, update_kind, audience, event_key, title, subject_type, subject_id', ['update', 'booking_moved', 'others', 'k:3', 'Lesson moved', 'booking', 'bkg_1'])).rejects.toThrow()
     await expect(insert('kind, update_kind, audience, event_key, title, subject_type', ['update', 'lesson_moved', 'others', 'k:4', 'Lesson moved', 'session'])).rejects.toThrow()
     await expect(insert('kind, sender_user_id, update_kind', ['text', w.maya.userId, 'lesson_moved'])).rejects.toThrow()
@@ -252,27 +253,28 @@ describe('viewer-safe reads', () => {
     expect((await as(w.coach)('messages.threads', {}))[0].id).toBe(w.direct)
   })
 
-  it('keeps the stored conversation timestamp as the baseline and only extends it with the latest update the viewer can see', async () => {
+  it('takes the preview and its time from the same latest row the viewer can see, ignoring the stored conversation timestamp and updates they cannot see', async () => {
     const w = await world()
     await db.query(`UPDATE conversations SET last_message_at = now() - interval '5 days' WHERE id = $1`, [w.direct])
     await db.query(`UPDATE conversations SET last_message_at = now() - interval '1 day' WHERE id = $1`, [w.group])
-    const stored = (await db.query<{ at: Date }>(`SELECT last_message_at AS at FROM conversations WHERE id = $1`, [w.direct]))[0].at
+    const text = async (id: string) => (await db.query<{ at: Date }>(`SELECT created_at AS at FROM messages WHERE conversation_id = $1 AND kind = 'text' ORDER BY created_at DESC, id DESC LIMIT 1`, [id]))[0].at
     const mayaList = async () => (await as(w.maya)('messages.threads', {}))
     let list = await mayaList()
     expect(list.map((t) => t.id)).toEqual([w.group, w.direct])
-    expect(list.find((t) => t.id === w.direct)).toMatchObject({ lastMessage: 'Welcome Maya', lastMessageAt: stored })
+    expect(list.find((t) => t.id === w.direct)).toMatchObject({ lastMessage: 'Welcome Maya', lastMessageAt: await text(w.direct), lastMessageMine: false })
+    expect(list.find((t) => t.id === w.group)).toMatchObject({ lastMessage: 'Welcome all', lastMessageAt: await text(w.group), lastMessageMine: false })
     await db.query(`INSERT INTO messages (id, conversation_id, body, kind, update_kind, audience, recipient_user_id, event_key, title, subject_type, subject_id)
       VALUES ($1, $2, 'coach only', 'update', 'booking_moved', 'coach', $3, 'booking_moved:bkg_1:hidden', 'Lesson moved', 'booking', 'bkg_1')`, [newId('msg'), w.direct, w.coach.userId])
     list = await mayaList()
     expect(list.map((t) => t.id)).toEqual([w.group, w.direct])
-    expect(list.find((t) => t.id === w.direct)).toMatchObject({ lastMessage: 'Welcome Maya', lastMessageAt: stored })
+    expect(list.find((t) => t.id === w.direct)).toMatchObject({ lastMessage: 'Welcome Maya', lastMessageAt: await text(w.direct) })
     await postUpdate(db, directMoved(w, 'visible'))
+    const seen = (await db.query<{ at: Date }>(`SELECT created_at AS at FROM messages WHERE conversation_id = $1 AND kind = 'update' AND recipient_user_id = $2`, [w.direct, w.maya.userId]))[0].at
     list = await mayaList()
     expect(list.map((t) => t.id)).toEqual([w.direct, w.group])
-    expect(list[0]).toMatchObject({ lastMessage: 'Lesson moved' })
-    expect(list[0].lastMessageAt!.getTime()).toBeGreaterThan(stored.getTime())
+    expect(list[0]).toMatchObject({ lastMessage: 'Lesson moved', lastMessageAt: seen, lastMessageMine: false })
     await as(w.maya)('messages.send', { threadId: w.direct, body: 'Works for me' })
-    expect((await mayaList())[0]).toMatchObject({ id: w.direct, lastMessage: 'Works for me' })
+    expect((await mayaList())[0]).toMatchObject({ id: w.direct, lastMessage: 'Works for me', lastMessageMine: true, lastMessageAt: await text(w.direct) })
   })
 
   it('counts a visible update as unread for its viewer only, and muted chats stay out of the badge', async () => {
@@ -301,7 +303,7 @@ describe('welcome line and pair threads are untouched', () => {
     expect(await as(dana)('messages.start', { userId: maya.userId })).toMatchObject({ threadId })
     expect(await welcome()).toHaveLength(1)
     const coach = await makeProvider('Alex Rivera')
-    await expect(postUpdate(db, { kind: 'lesson_moved', eventKey: 'lesson_moved:ses_1:t1', actor: 'coach', target: { conversationId: threadId },
+    await expect(postUpdate(db, { kind: 'lesson_moved', eventKey: 'lesson_moved:ses_1:t1', actor: 'coach', target: { conversationId: threadId }, recipients: 'all',
       params: { coach: 'Alex', title: 'Clinic', day: 'Wed', from: '3 PM', to: '4 PM' }, subject: { type: 'session', id: 'ses_1' } })).rejects.toThrow(/pair/)
     expect(await db.query(`SELECT 1 FROM messages WHERE conversation_id = $1 AND kind = 'update'`, [threadId])).toEqual([])
     expect(coach.providerId).toBeTruthy()

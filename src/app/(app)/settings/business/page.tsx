@@ -1,29 +1,37 @@
 import Link from 'next/link'
+import type { ReactNode } from 'react'
+import { BackLink, BackToMe } from '@/components/back-to-me'
 import { CoachSetupCard } from '@/components/coach-setup-card'
 import { Section } from '@/components/page'
 import { requireOnboarded } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
 import { appUrl } from '@/server/config'
+import { MY_PAGE_COPY } from '@/lib/format'
+import { MY_PAGE_PATH, setupFromMyPage, startCoachingEligible } from '@/lib/my-page'
 import { safeNext } from '@/lib/navigation'
 import { BusinessForm, ProviderSetupForm } from './business-forms'
 import { SafetyForm } from './safety-form'
 
-export default async function BusinessSettingsPage({ searchParams }: { searchParams: Promise<{ welcome?: string; next?: string }> }) {
+export default async function BusinessSettingsPage({ searchParams }: { searchParams: Promise<{ welcome?: string; next?: string; from?: string | string[] }> }) {
   const actor = await requireOnboarded()
   const params = await searchParams
   const welcome = params.welcome
   const back = params.next ? safeNext(params.next) : null
+  const framed = (header: ReactNode, content: ReactNode) => (
+    <div className="space-y-4">{header}<div className="space-y-6">{content}</div></div>
+  )
   if (!actor.providerId) {
-    return (
+    const fromMyPage = setupFromMyPage(params) && startCoachingEligible(actor)
+    return framed(fromMyPage ? <BackLink href={MY_PAGE_PATH} label={MY_PAGE_COPY.title} /> : <BackToMe />, (
       <Section title="Coach or offer paid hitting" description="Run lessons and paid hitting sessions; get paid automatically.">
         <ProviderSetupForm />
       </Section>
-    )
+    ))
   }
   const run = runAs(actor)
   const [settings, setup] = await Promise.all([run('provider.settings', {}), run('coach.setup', {})])
   const publicUrl = `${appUrl()}/p/${settings.slug}`
-  return (
+  return framed(<BackToMe />, (
     <>
       {welcome && (
         <p className="rounded-xl bg-green-50 p-4 text-sm text-green-900">
@@ -43,5 +51,5 @@ export default async function BusinessSettingsPage({ searchParams }: { searchPar
         <SafetyForm status={settings.safetyStatus} />
       </Section>
     </>
-  )
+  ))
 }

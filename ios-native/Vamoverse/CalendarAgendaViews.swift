@@ -1,0 +1,362 @@
+import SwiftUI
+import VamoKit
+
+struct AgendaChipBar: View {
+    let scope: CalendarAgendaScope
+    @Binding var choice: CalendarChipChoice
+
+    var body: some View {
+        if scope.chips.count > 1 {
+            let selected = choice.selected(in: scope)
+            AgendaFlow {
+                ForEach(scope.chips, id: \.key) { chip in
+                    Button { choice.pick(chip.key, in: scope) } label: { chipLabel(chip).agendaChipLook(selected: selected == chip.key) }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(selected == chip.key ? .isSelected : [])
+                        .accessibilityIdentifier("calendar.chip.\(chip.key)")
+                }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Show")
+            .accessibilityIdentifier("calendar.chips")
+        }
+    }
+}
+
+extension AgendaChipBar {
+    @ViewBuilder fileprivate func chipLabel(_ chip: CalendarChip) -> some View {
+        if chip.key.hasPrefix("kid") {
+            HStack(spacing: 6) {
+                Avatar(name: chip.label, photoUrl: chip.photoUrl, size: 20)
+                Text(chip.label)
+            }
+        } else {
+            Text(chip.label)
+        }
+    }
+}
+
+struct AgendaPayTag: View {
+    let pay: CalendarTag
+
+    var body: some View {
+        Text(pay.label).agendaPayTagLook(notPaid: pay.key == "not_paid")
+    }
+}
+
+struct AgendaRow: View {
+    let item: CalendarListItem
+    let zone: String
+    let notes: [String]
+    @Environment(\.colorScheme) private var scheme
+    @Environment(Navigator.self) private var navigator
+    @Environment(SessionStore.self) private var session
+
+    private var light: Bool { scheme == .light }
+
+    private var sub: String {
+        [item.place, item.who].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    var body: some View {
+        if let route = item.route {
+            Button { navigator.open(route, isProvider: session.account?.isProvider ?? false) } label: { content }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("calendar.agenda.row.\(item.id)")
+        } else {
+            content.accessibilityIdentifier("calendar.agenda.row.\(item.id)")
+        }
+    }
+
+    private var content: some View {
+        HStack(alignment: .top, spacing: 10) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(CalendarAgenda.clock(item.startsAt, zone: zone)).font(.footnote.weight(.bold))
+                Text(CalendarAgenda.clock(item.endsAt, zone: zone)).font(.caption)
+            }
+            .monospacedDigit()
+            .frame(width: AgendaLook.timeColumn, alignment: .leading)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .top, spacing: 6) {
+                    Text(item.title).font(.subheadline.weight(.semibold)).strikethrough(item.isCancelled).frame(maxWidth: .infinity, alignment: .leading)
+                    if let pay = item.pay { AgendaPayTag(pay: pay) }
+                }
+                if !sub.isEmpty { Text(sub).font(.caption).foregroundStyle(AgendaLook.sub(light)) }
+                if let zoneNote = item.zoneNote { Text(zoneNote).font(.caption).foregroundStyle(AgendaLook.sub(light)) }
+                if let status = item.status, !item.isCancelled { Text(status.label).font(.caption.weight(.medium)) }
+                if let clash = item.clash { Text(clash).font(.caption.weight(.semibold)).foregroundStyle(AgendaLook.clash(light)) }
+                ForEach(notes, id: \.self) { note in Text(note).font(.caption.weight(.medium)) }
+            }
+        }
+        .agendaRowSurface(slot: CalendarAgenda.slot(item.whose.color), dashed: CalendarAgenda.isDashed(item), cancelled: item.isCancelled)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct AgendaEmpty: View {
+    let empty: CalendarListEmpty
+    @Environment(Navigator.self) private var navigator
+    @Environment(SessionStore.self) private var session
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(empty.text).font(.headline)
+            let link = AppLink.parse(empty.action.path)
+            if case .web = link {
+                EmptyView()
+            } else {
+                Button { navigator.open(link, isProvider: session.account?.isProvider ?? false) } label: { Text(empty.action.label).frame(minHeight: AgendaLook.target) }
+                    .buttonStyle(.borderedProminent)
+            }
+        }
+        .padding(.vertical, 6)
+        .accessibilityIdentifier("calendar.agenda.empty")
+    }
+}
+
+struct AgendaSections: View {
+    let scope: CalendarAgendaScope
+    let selected: String
+    let zone: String
+    let notes: [String: [String]]
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        if let empty = scope.empty {
+            AgendaEmpty(empty: empty).listRowSeparator(.hidden)
+        } else {
+            let days = CalendarAgenda.agenda(scope.visibleItems(selected), today: scope.today)
+            ForEach(days) { day in
+                Section {
+                    if day.emptyToday {
+                        Text(CalendarAgenda.nothingToday).font(.subheadline).foregroundStyle(AgendaLook.sub(scheme == .light)).listRowSeparator(.hidden)
+                    } else {
+                        ForEach(day.items) { item in
+                            AgendaRow(item: item, zone: zone, notes: notes[item.id] ?? [])
+                                .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+                                .listRowSeparator(.hidden)
+                                .listRowBackground(Color.clear)
+                        }
+                    }
+                } header: {
+                    Text(day.title).font(.subheadline.weight(.semibold)).textCase(nil).accessibilityAddTraits(.isHeader)
+                }
+            }
+        }
+    }
+}
+
+struct AgendaMonthView: View {
+    let model: CalendarMonthModel
+    let today: String
+    let anchor: String
+    let onMove: (String) -> Void
+    let onDate: (String) -> Void
+    var showsToday = true
+    @Environment(\.colorScheme) private var scheme
+
+    private var light: Bool { scheme == .light }
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 2), count: 7)
+    private let weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+
+    var body: some View {
+        VStack(spacing: 8) {
+            header
+            LazyVGrid(columns: columns, spacing: 2) {
+                ForEach(weekdays, id: \.self) { day in
+                    Text(day).font(.caption.weight(.semibold)).foregroundStyle(AgendaLook.sub(light)).frame(maxWidth: .infinity, minHeight: 24).accessibilityHidden(true)
+                }
+                ForEach(Array(model.weeks.joined().enumerated()), id: \.offset) { _, cell in
+                    if let cell { dayCell(cell) } else { Color.clear.frame(minHeight: AgendaLook.target).accessibilityHidden(true) }
+                }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(model.title)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+    }
+
+    private var header: some View {
+        let previous = CalendarAgenda.previousMonth(anchor)
+        let next = CalendarAgenda.nextMonth(anchor)
+        return HStack(spacing: 4) {
+            if CalendarAgenda.inRange(previous, today: today) {
+                Button { onMove(previous) } label: { Image(systemName: "chevron.left").frame(width: AgendaLook.target, height: AgendaLook.target).contentShape(Rectangle()) }
+                    .accessibilityLabel("Earlier")
+                    .accessibilityIdentifier("calendar.month.previous")
+            } else {
+                Image(systemName: "chevron.left").frame(width: AgendaLook.target, height: AgendaLook.target).opacity(0.3).accessibilityHidden(true)
+            }
+            Spacer(minLength: 0)
+            Text(model.title).font(.headline).accessibilityAddTraits(.isHeader).accessibilityIdentifier("calendar.month.title")
+            Spacer(minLength: 0)
+            if showsToday {
+                Button { onMove(today) } label: { Text("Today").font(.subheadline.weight(.semibold)).frame(minHeight: AgendaLook.target).padding(.horizontal, 8).contentShape(Rectangle()) }
+                    .accessibilityIdentifier("calendar.month.today")
+            }
+            if CalendarAgenda.inRange(next, today: today) {
+                Button { onMove(next) } label: { Image(systemName: "chevron.right").frame(width: AgendaLook.target, height: AgendaLook.target).contentShape(Rectangle()) }
+                    .accessibilityLabel("Later")
+                    .accessibilityIdentifier("calendar.month.next")
+            } else {
+                Image(systemName: "chevron.right").frame(width: AgendaLook.target, height: AgendaLook.target).opacity(0.3).accessibilityHidden(true)
+            }
+        }
+        .tint(light ? CalendarPalette.accent : nil)
+    }
+
+    private func dayCell(_ cell: CalendarMonthCell) -> some View {
+        Button { onDate(cell.date) } label: {
+            VStack(spacing: 2) {
+                Text("\(cell.day)").font(.subheadline.weight(cell.isToday ? .bold : .regular))
+                HStack(spacing: 2) {
+                    ForEach(Array(cell.marks.enumerated()), id: \.offset) { _, slot in
+                        Circle().fill(AgendaLook.dotColor(slot, light: light)).frame(width: AgendaLook.dot, height: AgendaLook.dot)
+                    }
+                }
+                .frame(height: AgendaLook.dot)
+                .accessibilityHidden(true)
+            }
+            .foregroundStyle(cell.isToday ? (light ? CalendarPalette.accent : Color.accentColor) : (light ? CalendarPalette.ink : Color.primary))
+            .frame(maxWidth: .infinity, minHeight: AgendaLook.target)
+            .background(cell.isToday ? (light ? CalendarPalette.tint : Color.accentColor.opacity(0.15)) : Color.clear, in: RoundedRectangle(cornerRadius: 8))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label(cell))
+        .accessibilityIdentifier("calendar.month.cell.\(cell.date)")
+    }
+
+    private func label(_ cell: CalendarMonthCell) -> String {
+        var parts = [CalendarAgenda.label(cell.date)]
+        if cell.isToday { parts.append("today") }
+        if cell.itemCount > 0 { parts.append(cell.itemCount == 1 ? "1 item" : "\(cell.itemCount) items") }
+        return parts.joined(separator: ", ")
+    }
+}
+
+struct CalendarViewSwitch: View {
+    @Binding var selection: CalendarViewTab
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(CalendarViewTab.allCases, id: \.self) { tab in
+                Button { selection = tab } label: { Text(tab.label).agendaTabLook(selected: selection == tab) }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selection == tab ? .isSelected : [])
+                    .accessibilityIdentifier("calendar.view.\(tab.rawValue)")
+            }
+        }
+        .background(.bar)
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(scheme == .light ? CalendarPalette.line : Color(.separator)).frame(height: 1).accessibilityHidden(true)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("View")
+        .accessibilityIdentifier("calendar.view")
+    }
+}
+
+struct CoachAgendaHost: View {
+    enum Mode: Equatable { case list, month }
+
+    let mode: Mode
+    @Binding var choice: CalendarChipChoice
+    @Binding var monthDate: String?
+    let onDate: (String) -> Void
+
+    @Environment(SessionStore.self) private var session
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var read = ScopedRead<Snapshot>()
+    @State private var loadError: APIError?
+
+    struct Snapshot: Sendable {
+        let mode: Mode
+        let month: String
+        let zone: String
+        let result: CalendarListResult
+    }
+
+    private struct LoadKey: Equatable {
+        let viewer: String?
+        let mode: Mode
+        let month: String?
+        let version: Int
+    }
+
+    private var loadKey: LoadKey {
+        LoadKey(viewer: checkoutScope(session), mode: mode, month: mode == .month ? monthDate : nil, version: session.dataVersion)
+    }
+
+    private func matches(_ snapshot: Snapshot) -> Bool {
+        snapshot.mode == mode && (mode == .list || monthDate == nil || snapshot.month == monthDate)
+    }
+
+    var body: some View {
+        let viewer = checkoutScope(session)
+        Group {
+            if let snapshot = read.visible(for: viewer), matches(snapshot) {
+                content(snapshot, viewer: viewer ?? "")
+            } else if let loadError {
+                VStack(spacing: 8) {
+                    Text(loadError.message).font(.subheadline).multilineTextAlignment(.center)
+                    Button("Try again") { Task { await load(loadKey) } }.buttonStyle(.bordered)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding()
+                .accessibilityIdentifier("calendar.agenda.error")
+            } else {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity).accessibilityLabel("Loading").accessibilityIdentifier("calendar.agenda.loading")
+            }
+        }
+        .task(id: loadKey) { await load(loadKey) }
+        .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await load(loadKey) } } }
+    }
+
+    @ViewBuilder private func content(_ snapshot: Snapshot, viewer: String) -> some View {
+        let scope = CalendarAgendaScope(snapshot.result, viewer: viewer)
+        let selected = choice.selected(in: scope)
+        switch mode {
+        case .list:
+            List {
+                AgendaChipBar(scope: scope, choice: $choice).listRowSeparator(.hidden).listRowBackground(Color.clear)
+                AgendaSections(scope: scope, selected: selected, zone: snapshot.zone, notes: [:])
+            }
+            .listStyle(.plain)
+            .refreshable { await load(loadKey) }
+        case .month:
+            ScrollView {
+                VStack(spacing: 0) {
+                    AgendaChipBar(scope: scope, choice: $choice).padding(.horizontal, 16).padding(.top, 8)
+                    AgendaMonthView(model: CalendarAgenda.month(snapshot.month, today: scope.today, items: scope.visibleItems(selected), zone: snapshot.zone),
+                                    today: scope.today, anchor: snapshot.month, onMove: { monthDate = $0 }, onDate: onDate, showsToday: false)
+                }
+            }
+            .refreshable { await load(loadKey) }
+        }
+    }
+
+    private func load(_ key: LoadKey) async {
+        let ticket = read.begin(for: key.viewer)
+        loadError = nil
+        do throws(APIError) {
+            let day = CalendarDates.phoneToday
+            let proof = try await session.api.run(.calendarDays, DateRangeInput(from: day, to: day))
+            let anchor = key.month ?? proof.today
+            let input: CalendarListInput?
+            switch key.mode {
+            case .list: input = CalendarAgenda.agendaInput(today: proof.today, zone: proof.timezone)
+            case .month: input = CalendarAgenda.monthInput(date: anchor, zone: proof.timezone)
+            }
+            guard let input else { throw APIError(code: "client", message: "Can’t read this calendar’s dates.", status: 0) }
+            let result = try await session.api.run(.calendarList, input)
+            read.finish(ticket, with: Snapshot(mode: key.mode, month: CalendarAgenda.monthStart(anchor), zone: proof.timezone, result: result), startedFor: key.viewer, current: checkoutScope(session))
+        } catch {
+            if Task.isCancelled { return }
+            session.handle(error)
+            if read.owns(ticket, startedFor: key.viewer, current: checkoutScope(session)) { loadError = error }
+        }
+    }
+}

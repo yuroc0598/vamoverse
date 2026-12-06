@@ -41,7 +41,7 @@ export const calendarCommands = {
   }),
 
   'todo.list': command({
-    summary: 'To do: one list across everything you do. Each card says what’s waiting, carries its buttons (a command to run, or a page to open), and goes away once it’s dealt with. badge counts only things waiting on you; “Pay” and “send back” cards never count.',
+    summary: 'To do: one list across everything you do. Each card says what’s waiting, carries its buttons (a command to run, or a page to open), and goes away once it’s dealt with. badge is the number of cards, each a thing waiting on you; money to send back lives in Money, not here. A card led by a person carries person with that person’s first name and a photo only where the viewer may see it, otherwise null.',
     access: 'user',
     mutates: false,
     input: z.object({}),
@@ -83,7 +83,7 @@ export const calendarCommands = {
   }),
 
   'calendar.days': command({
-    summary: 'Your calendar for a date range (YYYY-MM-DD, your time zone, up to 42 days): every day with its title and everything on it in time order (lessons, group lessons, hitting, camp and tournament days) with who is coming, who hasn’t paid, and alerts. Each day also lists blocks: times you blocked off (once or weekly), labelled Busy; the note is only in timeOff.list.',
+    summary: 'Your calendar for a date range (YYYY-MM-DD, your time zone, up to 42 days): every day with its title and everything on it in time order (lessons, group lessons, hitting, camp and tournament days) with who is coming, who hasn’t paid, and alerts. Each day also lists blocks: times you blocked off (once or weekly), labelled Busy; the note is only in timeOff.list. Each item also says whose side it is on (side: teach, play, family or other) and its booking state (state: confirmed, pending, unbooked or cancelled), and the result lists scopes for a display filter (All, I teach, I play) when there is more than one.',
     access: 'provider',
     mutates: false,
     input: z.object({ from: isoDate, to: isoDate }),
@@ -107,7 +107,7 @@ export const calendarCommands = {
   }),
 
   'offerings.all': command({
-    summary: 'Me → Lessons or Paid hitting: every lesson type you’ve made of that kind, Private and invite-only included, and for lessons also the camps and tournaments you host. current is what hasn’t ended (drafts included), oldest start first; past is what ended, stopped or was cancelled, newest first. type says which: offering (same card as the tab) or event (id, kind camp or match to open the camp page, summary with dates and price, priceText, cancelText, statusLabel).',
+    summary: 'Me → Lessons or Paid hitting: every lesson type you’ve made of that kind, Private and invite-only included, and for lessons also the camps and tournaments you host. current is what hasn’t ended (drafts included), oldest start first, except that for lessons the everyday Private lesson (the generated Private title, open to adults, not assigned to anyone) comes first; past is what ended, stopped or was cancelled, newest first. type says which: offering (same card as the tab) or event (id, kind camp or match to open the camp page, summary with dates and price, priceText, cancelText, statusLabel).',
     access: 'provider',
     mutates: false,
     input: z.object({ kind: z.enum(['lessons', 'hitting']) }),

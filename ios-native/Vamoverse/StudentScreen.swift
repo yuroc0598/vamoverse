@@ -7,8 +7,19 @@ struct StudentScreen: View {
     @Environment(Toasts.self) private var toasts
     @Environment(Navigator.self) private var navigator
 
+    struct Data: Sendable {
+        let student: ClientDetail
+        let timeZone: String
+    }
+
     var body: some View {
-        Loaded(load: { () async throws(APIError) in try await session.api.run(.clientsGet, PlayerIdInput(playerId: playerId)) }) { student, reload in
+        Loaded(load: { () async throws(APIError) in
+            let api = session.api
+            async let student = attempt { () async throws(APIError) in try await api.run(.clientsGet, PlayerIdInput(playerId: playerId)) }
+            async let settings = attempt { () async throws(APIError) in try await api.run(.providerSettings) }
+            return Data(student: try await student.get(), timeZone: try await settings.get().timezone)
+        }) { data, reload in
+            let student = data.student
             List {
                 Section {
                     HStack(alignment: .top, spacing: 12) {
@@ -25,8 +36,8 @@ struct StudentScreen: View {
                         Button { Task { await message(target.playerId) } } label: { Label("Message", systemImage: "message") }
                             .accessibilityIdentifier("student.message")
                     }
-                    if let notes = student.notes, !notes.isEmpty { Text("Notes: \(notes)").font(.subheadline).foregroundStyle(.secondary) }
                 }
+                Section { StudentNotesEditor(playerId: student.playerId, notes: student.notes, reload: reload) }
                 if let rows = student.notPaid?.rows, !rows.isEmpty {
                     Section(student.notPaid?.text ?? "") {
                         ForEach(rows) { row in
@@ -63,7 +74,7 @@ struct StudentScreen: View {
                 }
                 if student.comingUp == nil {
                 Section("Lessons") {
-                    if student.lessons.isEmpty { Text("No lessons booked.").foregroundStyle(.secondary) }
+                    if student.lessons.isEmpty { Text(StudentFact.noUpcoming).foregroundStyle(.secondary).accessibilityIdentifier("student.noUpcoming") }
                     ForEach(student.lessons) { lesson in
                         if let sessionId = lesson.sessionId {
                             NavigationLink(value: AppLink.manageSession(id: sessionId)) { LessonLine(lesson: lesson) }
@@ -72,6 +83,11 @@ struct StudentScreen: View {
                         }
                     }
                 }
+                }
+                if let last = student.lastSessionAt {
+                    Section {
+                        Text(StudentFact.last(last, timeZone: data.timeZone)).accessibilityIdentifier("student.lastLesson")
+                    }
                 }
                 if let paid = student.paid, !paid.rows.isEmpty {
                     Section(paid.title) {
@@ -139,6 +155,37 @@ private struct LessonLine: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(lesson.title).fontWeight(.medium)
             Text([lesson.whenText, lesson.statusLabel].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary)
+        }
+    }
+}
+
+private struct StudentNotesEditor: View {
+    let playerId: String
+    let notes: String?
+    let reload: @MainActor () async -> Void
+    @Environment(SessionStore.self) private var session
+    @Environment(Toasts.self) private var toasts
+    @State private var editing = false
+    @State private var draft = ""
+
+    var body: some View {
+        if editing {
+            HStack {
+                KeypadField(label: "Private notes", placeholder: "Only you can see this", text: $draft, alignment: .natural, keyboard: .default)
+                Button("Save") { Task { await save() } }.buttonStyle(.borderless)
+            }
+        } else {
+            Button(notes.map { "Notes: \($0)" } ?? "+ Private notes") { draft = notes ?? ""; editing = true }
+                .font(.subheadline).foregroundStyle(.secondary).buttonStyle(.borderless)
+                .accessibilityIdentifier("student.notes")
+        }
+    }
+
+    private func save() async {
+        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.clientsUpdate, ClientNotesInput(playerId: playerId, notes: draft.isEmpty ? nil : draft)) }) != nil {
+            toasts.success("Notes saved")
+            editing = false
+            await reload()
         }
     }
 }

@@ -1,17 +1,44 @@
 "use client"
+import { useRef } from 'react'
 import { useRouter } from 'next/navigation'
-import { LogOut } from 'lucide-react'
+import { HUB_ROW } from '@/components/hub-rows'
 import { apiUrl } from '@/lib/client/api'
+import { choose } from '@/lib/client/choose'
+
+export const SIGN_OUT_CONFIRM = { title: 'Sign out?', body: 'I can sign back in.', confirm: 'Sign out', cancel: 'Cancel' } as const
+
+export type SignOutDeps = {
+  pick: typeof choose
+  post: () => Promise<unknown>
+  leave: () => void
+}
+
+export async function confirmAndSignOut(guard: { current: boolean }, deps: SignOutDeps): Promise<boolean> {
+  if (guard.current) return false
+  guard.current = true
+  let signedOut = false
+  try {
+    const picked = await deps.pick(SIGN_OUT_CONFIRM.body, { yes: SIGN_OUT_CONFIRM.confirm, no: SIGN_OUT_CONFIRM.cancel }, ['yes', 'no'], SIGN_OUT_CONFIRM.title)
+    if (picked !== 'yes') return false
+    await deps.post()
+    signedOut = true
+    deps.leave()
+    return true
+  } finally {
+    if (!signedOut) guard.current = false
+  }
+}
 
 export function SignOutButton({ label }: { label: string }) {
   const router = useRouter()
+  const guard = useRef(false)
   return (
-    <button type="button" className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium hover:bg-gray-50" onClick={async () => {
-      await fetch(apiUrl('/api/auth/signout'), { method: 'POST' })
-      router.replace('/login')
-      router.refresh()
-    }}>
-      <LogOut className="h-4 w-4 text-muted-foreground" aria-hidden /> {label}
+    <button type="button" className={`${HUB_ROW} justify-center text-[#a3172a]`} onClick={() => void confirmAndSignOut(guard, {
+      pick: choose,
+      post: () => fetch(apiUrl('/api/auth/signout'), { method: 'POST' }),
+      leave: () => { router.replace('/login'); router.refresh() },
+    })}>
+      {label}
     </button>
   )
 }

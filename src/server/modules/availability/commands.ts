@@ -1,12 +1,13 @@
 import { command } from '../../commands/define'
 import { availabilityDaysInput, readAvailabilitySnapshot } from './derive'
-import { addAvailability, availabilityAddInput, availabilityBlockInput, blockAvailability, availabilityEditInput, availabilityRemoveInput, editAvailability, removeAvailability } from './write'
+import { addAvailability, availabilityAddInput, availabilityBlockInput, availabilityEditInput, availabilityGapInput, availabilityRemoveInput, blockAvailability, editAvailability, removeAvailability, setAvailabilityGap } from './write'
 
 export const availabilityCommands = {
   'availability.days': command({
     summary: 'When you are available, day by day (YYYY-MM-DD, your time zone, up to 42 days): your weekly hours and one-time times minus everything already on your calendar, with the court each time uses and the revision to send back when you change it. Pass role when you offer both private lessons and paid hitting. Read-only.',
     access: 'provider',
     mutates: false,
+    chatBoundary: 'web-session-if-sent',
     input: availabilityDaysInput,
     run: ({ actor }, input) => readAvailabilitySnapshot(actor.providerId, input),
   }),
@@ -33,6 +34,15 @@ export const availabilityCommands = {
     mutates: true,
     input: availabilityEditInput,
     run: ({ actor, db }, input) => editAvailability(db, actor.providerId, input),
+  }),
+
+  'availability.setGap': command({
+    summary: 'Change only the time you keep between lessons (0, 15 or 30 minutes). Send the revision from availability.days; if your calendar changed since, nothing is saved and you get a conflict (stale_revision) carrying the current read. Choosing the value you already have changes nothing and keeps the revision. Weekly hours, availability, time off and everything else stay as they are. Returns the same read as availability.days (including gapMinutes and the new revision) for the days in range, or today when range is left out; role and range only shape that read.',
+    access: 'provider',
+    mutates: true,
+    chatBoundary: 'web-session',
+    input: availabilityGapInput,
+    run: ({ actor, db }, input) => setAvailabilityGap(db, actor.providerId, input),
   }),
 
   'availability.remove': command({

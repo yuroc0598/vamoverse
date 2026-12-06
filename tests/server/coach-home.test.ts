@@ -36,6 +36,12 @@ describe('the coach’s To do list', () => {
     expect(texts.find((t) => t[0] === 'not_paid')?.[1]).toMatch(/^Leo Kim hasn’t paid for [A-Z][a-z]{2}, [A-Z][a-z]{2} [0-9]{1,2} · \$35$/)
     expect(texts).toContainEqual(['send_back', 'Send Maya $30 back by Venmo', null])
     expect(todo.rows.find((r) => r.kind === 'waiting')!.href).toBe(`/sessions/${match}`)
+    const calendar = await as(coach)('todo.list', {})
+    expect(calendar.cards.some((c) => c.kind === 'send_back' || c.id.startsWith('sendback:'))).toBe(false)
+    expect(calendar.badge).toBe(calendar.cards.length)
+    expect(calendar.cards.find((c) => c.kind === 'claim')).toMatchObject({ text: 'Sarah Patel says they paid $30 by Venmo for Saturday Match Play. Did I get it?', person: { name: 'Sarah', photoUrl: null } })
+    expect(calendar.cards.find((c) => c.kind === 'waiting')).toMatchObject({ person: { name: 'Sam', photoUrl: null } })
+    expect(calendar.cards.find((c) => c.kind === 'attendance')).toMatchObject({ text: 'Who came to Junior Development?', person: null })
   })
 })
 

@@ -19,6 +19,8 @@ export interface GridItem {
   endsAt: string
   pass: 1 | 2 | null
   clipped: Clipped
+  side?: string | null
+  state?: string | null
 }
 
 export const BUSY_LABEL = 'Busy'
@@ -31,6 +33,8 @@ export interface ItemLike {
   endsAt: Date | string
   cancelled: boolean
   statusLabel?: string | null
+  side?: string | null
+  state?: string | null
 }
 
 export interface BlockLike {
@@ -63,7 +67,7 @@ const busyKey = (block: BlockLike, startsAtIso: string): string => (block.occurr
 
 function toItem(frame: DayFrame, item: ItemLike, placed: Extract<Placed, { kind: 'inside' }>, hrefOf: (item: ItemLike) => string | null): GridItem {
   return {
-    id: item.id, kind: KIND[item.kind], label: item.title, title: item.title, cancelled: item.cancelled, href: hrefOf(item), status: item.statusLabel ?? null,
+    id: item.id, kind: KIND[item.kind], label: item.title, title: item.title, cancelled: item.cancelled, href: hrefOf(item), status: item.statusLabel ?? null, side: item.side ?? null, state: item.state ?? null,
     startsAt: iso(item.startsAt), endsAt: iso(item.endsAt), pass: passOf(frame, placed.startMin), startMin: placed.startMin, endMin: placed.endMin, clipped: placed.clipped,
   }
 }

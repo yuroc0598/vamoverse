@@ -260,6 +260,7 @@ public struct ClientDetail: Decodable, Sendable, Equatable {
     public let campsTitle: String?
     public let paid: Paid?
     public let whoText: String?
+    public let lastSessionAt: Date?
     public let notPaid: NotPaid?
     public let threadTarget: ThreadTarget?
 }
@@ -413,8 +414,9 @@ public struct AccountPatchInput: Encodable, Sendable {
     public let displayName: String?
     public let username: String?
     public let findVisibility: FindVisibility?
-    public init(displayName: String? = nil, username: String? = nil, findVisibility: FindVisibility? = nil) {
-        self.displayName = displayName; self.username = username; self.findVisibility = findVisibility
+    public let showNameInNewGroups: Bool?
+    public init(displayName: String? = nil, username: String? = nil, findVisibility: FindVisibility? = nil, showNameInNewGroups: Bool? = nil) {
+        self.displayName = displayName; self.username = username; self.findVisibility = findVisibility; self.showNameInNewGroups = showNameInNewGroups
     }
 }
 
@@ -466,6 +468,11 @@ public struct LessonItem: Decodable, Sendable, Equatable, Identifiable {
     public let cancelText: String
     public let seriesText: String?
     public let statusLabel: String?
+    public let factLines: [String]?
+    public let displayTitle: String?
+    public let cancelLine: String?
+    public var shownTitle: String { displayTitle ?? title }
+    public var shownCancel: String { cancelLine ?? cancelText }
     public var isEvent: Bool { type == "event" }
 }
 

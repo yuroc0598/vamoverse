@@ -1,6 +1,5 @@
 "use client"
 import { useState } from 'react'
-import { Pin } from 'lucide-react'
 import { Avatar } from '@/components/avatar'
 import { MentionText } from '@/components/chat/mention-text'
 import { Sheet } from '@/components/sheet'
@@ -18,16 +17,15 @@ export function PinBar({ timeZone }: { timeZone: string }) {
   const at = clampPinIndex(index, items.length)
   const pin = items[at]
   return (
-    <div className="mb-3 flex items-center gap-2 rounded-lg border bg-white pr-2">
+    <div className="mb-3 flex items-center gap-1 border-b border-[#eee] bg-[#fff8f1] px-3" data-pinbar>
       <button type="button" onClick={() => setOpen(true)} data-log="chat.pin.open"
-        className="flex min-h-11 min-w-0 flex-1 items-center gap-2 px-3 text-left text-sm">
-        <Pin className="h-4 w-4 shrink-0 text-clay-500" aria-hidden />
-        <Avatar name={pin.author.label} photoUrl={pin.author.photoUrl} size={28} />
+        className="flex min-h-11 min-w-0 flex-1 items-center gap-[5px] text-left text-sm">
+        <Avatar name={pin.author.label} photoUrl={pin.author.photoUrl} size={22} />
         <span className="min-w-0 flex-1 truncate"><MentionText text={pin.text} spans={pin.mentionSpans} /></span>
       </button>
       {items.length > 1 && (
         <button type="button" aria-label={C.nextPin} onClick={() => setIndex(nextPinIndex(at, items.length))} data-log="chat.pin.next"
-          className="flex min-h-11 shrink-0 items-center px-2 text-sm font-medium text-muted-foreground tabular-nums">{pinCounter(C.pinOf, at, items.length)}</button>
+          className="flex min-h-11 shrink-0 items-center whitespace-nowrap text-sm font-medium tabular-nums text-[#9a3412]">{pinCounter(C.pinOf, at, items.length)}</button>
       )}
       <Sheet title={C.pinnedMessage} open={open} onClose={() => setOpen(false)}>
         <div className="space-y-3">

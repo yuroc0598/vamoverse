@@ -141,13 +141,13 @@ struct ChatSearchTests {
         let search = group.range(of: "group.menu.search"), details = group.range(of: "group.menu.details"), settings = group.range(of: "group.menu.settings")
         #expect(search != nil && details != nil && settings != nil)
         if let search, let details, let settings { #expect(search.lowerBound < details.lowerBound && details.lowerBound < settings.lowerBound) }
-        #expect(group.contains("Button { menuOpen = false; showSearch = true } label: {") && group.contains("Text(ChatSearchCopy.menu)"))
+        #expect(group.contains("Button { menuOpen = false; showSearch = true } label: {") && group.contains("Label(ChatSearchCopy.menu, systemImage: \"magnifyingglass\")"))
         let direct = Self.section(of: inbox, from: "private struct DirectMenuButton: View {", to: "private struct DirectSettingsScreen")
         let first = direct.range(of: "direct.menu.search"), second = direct.range(of: "direct.menu.settings")
         #expect(first != nil && second != nil)
         if let first, let second { #expect(first.lowerBound < second.lowerBound) }
         #expect(!direct.contains("Details") && !direct.contains("Leave") && !direct.contains("Archive"))
-        #expect(inbox.contains("DirectMenuButton(openSearch: { showSearch = true }) { showSettings = true }"))
+        #expect(inbox.contains("DirectMoreToolbar(openSearch: { showSearch = true }, openSettings: { showSettings = true }, restingBackingHidden: scheme == .light)") && inbox.contains("ToolbarItem(placement: .topBarTrailing) { DirectMenuButton(openSearch: openSearch, openSettings: openSettings) }"))
         #expect(inbox.contains("ChatSearchScreen(threadId: threadId, context: { currentContext() }, backToChat: { showSearch = false })"))
         #expect(inbox.contains("        showSearch = false\n        pins = nil"))
         #expect(inbox.contains("DirectSettingsScreen(threadId: threadId, thread: conversation.thread, mute: $muteState)"))

@@ -4,6 +4,7 @@ import VamoKit
 struct TodoSection: View {
     let list: TodoList
     let reload: @MainActor () async -> Void
+    var coachLayout = false
     @Environment(SessionStore.self) private var session
     @Environment(Navigator.self) private var navigator
 
@@ -28,14 +29,14 @@ struct TodoSection: View {
                         if let line = session.letIn.confirmation(for: id) {
                             LetInConfirmedRow(line: line)
                         } else if let card = list.cards.first(where: { $0.id == id }) {
-                            TodoCardRow(card: card, position: index, reload: reload)
+                            TodoCardRow(card: card, position: index, reload: reload, coachLayout: coachLayout)
                         }
                     case .held(let id):
                         if let line = session.letIn.confirmation(for: id) { LetInConfirmedRow(line: line) }
                     }
                 }
             } header: {
-                Text(list.cards.isEmpty ? "To do" : "To do · \(list.cards.count)").calendarHeaderCase()
+                Text(TodoLayout.heading(cardCount: list.cards.count, coach: coachLayout)).calendarHeaderCase()
             }
             .calendarRowBackground()
             .onChange(of: navigationSignature) { _, _ in session.clearLetIn() }
@@ -60,6 +61,7 @@ private struct TodoCardRow: View {
     let card: TodoList.Card
     let position: Int
     let reload: @MainActor () async -> Void
+    var coachLayout = false
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @Environment(Navigator.self) private var navigator
@@ -67,11 +69,30 @@ private struct TodoCardRow: View {
     @State private var busy = false
 
     var body: some View {
+        if coachLayout {
+            HStack(alignment: .top, spacing: TodoLayout.coachAvatarGap) {
+                if let person = card.person { Avatar(name: person.name, photoUrl: person.photoUrl, size: TodoLayout.coachAvatarSize) }
+                column(showsAvatar: false)
+            }
+            .disabled(busy)
+            .padding(.vertical, 4)
+        } else {
+            column(showsAvatar: true)
+                .disabled(busy)
+                .padding(.vertical, 4)
+        }
+    }
+
+    private func column(showsAvatar: Bool) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Button { open(card.path) } label: {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(card.text).font(.subheadline).foregroundStyle(CalendarInkStyle()).fixedSize(horizontal: false, vertical: true)
-                    if let detail = card.detail { Text(detail).font(.caption).foregroundStyle(CalendarMutedStyle()) }
+                HStack(alignment: .top, spacing: 10) {
+                    if showsAvatar { if let person = card.person { Avatar(name: person.name, photoUrl: person.photoUrl, size: 32) } }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(card.text).font(.subheadline).foregroundStyle(CalendarInkStyle()).fixedSize(horizontal: false, vertical: true)
+                        if let detail = card.detail { Text(detail).font(.caption).foregroundStyle(CalendarMutedStyle()) }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
@@ -82,28 +103,22 @@ private struct TodoCardRow: View {
                 Text(confirm.text).font(.subheadline).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("todo.confirm")
                 HStack {
                     Button(confirm.confirmLabel) { Task { await run(action) } }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(AppActionStyle(role: .primary))
                         .accessibilityIdentifier("todo.confirm.yes")
                     Button("Back") { confirming = nil }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(AppActionStyle(role: .secondary))
                         .accessibilityIdentifier("todo.confirm.back")
                 }
-                .controlSize(.large)
             } else if !card.actions.isEmpty {
                 HStack {
                     ForEach(card.actions, id: \.key) { action in
-                        if action.style == "primary" {
-                            Button(action.label) { tap(action) }.buttonStyle(.borderedProminent).accessibilityIdentifier("todo.\(card.kind).\(action.key)")
-                        } else {
-                            Button(action.label) { tap(action) }.buttonStyle(.bordered).accessibilityIdentifier("todo.\(card.kind).\(action.key)")
-                        }
+                        Button(action.label) { tap(action) }
+                            .buttonStyle(AppActionStyle(role: action.style == "primary" ? .primary : .secondary))
+                            .accessibilityIdentifier("todo.\(card.kind).\(action.key)")
                     }
                 }
-                .controlSize(.large)
             }
         }
-        .disabled(busy)
-        .padding(.vertical, 4)
     }
 
     private func open(_ path: String) {

@@ -83,13 +83,36 @@ describe('thread.peer in a 1:1', () => {
     await expect(as(w.dana)('messages.read', { threadId: w.mayaThread })).rejects.toMatchObject({ code: 'not_found' })
   })
 
-  it('keeps the same peer when the coach has blocked the client, because the block already shows in the thread state', async () => {
+  it('keeps the label but drops the portrait and the profile target for a peer who is blocked in either direction, and restores them on unblock', async () => {
     const w = await world()
-    const before = await peerOf(w.maya, w.mayaThread)
+    await db.query(`UPDATE users SET avatar_url = 'https://img.example/alex.png' WHERE id = $1`, [w.coach.userId])
+    await db.query(`UPDATE users SET avatar_url = 'https://img.example/maya.png' WHERE id = $1`, [w.maya.userId])
+    const open = { maya: await peerOf(w.maya, w.mayaThread), coach: await peerOf(w.coach, w.mayaThread) }
+    expect(open.maya).toMatchObject({ label: 'Alex Rivera', photoUrl: 'https://img.example/alex.png', profile: { type: 'provider', slug: w.slug } })
+    expect(open.coach).toMatchObject({ label: 'Maya Chen', photoUrl: 'https://img.example/maya.png', profile: { type: 'person', playerId: w.maya.playerId } })
     await as(w.coach)('messages.block', { threadId: w.mayaThread })
     const read = await as(w.maya)('messages.read', { threadId: w.mayaThread })
     expect(read.thread.blocked).toBe(true)
-    expect(read.thread.peer).toEqual(before)
+    expect(read.thread.peer).toEqual({ label: 'Alex Rivera', photoUrl: null, shownAs: 'real', profile: null })
+    expect(await peerOf(w.coach, w.mayaThread)).toEqual({ label: 'Maya Chen', photoUrl: null, shownAs: 'real', profile: null })
+    expect(await peerOf(w.dana, w.danaThread)).toMatchObject({ label: 'Alex Rivera', profile: { type: 'provider', slug: w.slug } })
+    await as(w.coach)('messages.unblock', { threadId: w.mayaThread })
+    expect(await peerOf(w.maya, w.mayaThread)).toEqual(open.maya)
+    expect(await peerOf(w.coach, w.mayaThread)).toEqual(open.coach)
+    await db.query(`INSERT INTO user_blocks (blocker_user_id, blocked_user_id) VALUES ($1, $2)`, [w.maya.userId, w.coach.userId])
+    expect(await peerOf(w.maya, w.mayaThread)).toEqual({ label: 'Alex Rivera', photoUrl: null, shownAs: 'real', profile: null })
+    expect(await peerOf(w.coach, w.mayaThread)).toEqual({ label: 'Maya Chen', photoUrl: null, shownAs: 'real', profile: null })
+  })
+
+  it('also drops them for a peer whose account is not a confirmed onboarded adult, and never changes the thread, label or title', async () => {
+    const w = await world()
+    await db.query(`UPDATE users SET avatar_url = 'https://img.example/maya.png' WHERE id = $1`, [w.maya.userId])
+    const before = (await as(w.coach)('messages.read', { threadId: w.mayaThread })).thread
+    await db.query(`UPDATE users SET adult_confirmed_at = NULL WHERE id = $1`, [w.maya.userId])
+    const after = (await as(w.coach)('messages.read', { threadId: w.mayaThread })).thread
+    expect(after.peer).toEqual({ label: 'Maya Chen', photoUrl: null, shownAs: 'real', profile: null })
+    expect(after.username).toBeNull()
+    expect({ ...after, peer: null, username: null }).toEqual({ ...before, peer: null, username: null })
   })
 
   it('adds no write: reading twice returns the same peer and creates no notification', async () => {

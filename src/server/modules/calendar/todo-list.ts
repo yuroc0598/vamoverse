@@ -1,16 +1,16 @@
-import { formatMoney, type OfferingKind, PAY_METHOD_LABELS, TODO_COPY, TODO_LIST_COPY as T } from '@/lib/format'
-import { moveAskText } from '../bookings/engine'
-import { formatDateTime, formatTime } from '@/lib/time'
+import { formatMoney, KIND_LABELS, type OfferingKind, PAY_METHOD_LABELS, TODO_COPY, TODO_LIST_COPY as T } from '@/lib/format'
+import { formatDateTime, formatTime, zonedParts } from '@/lib/time'
 import type { Db } from '../../db'
 import type { Actor } from '../users/accounts'
 import { openClaimChecks } from '../payments/claim-checks'
-import { openClaims } from '../payments/claims-list'
+import { readClaims } from '../payments/claims-list'
 import { pendingGroups } from '../payments/order-status'
-import { listToRefund } from '../payments/refunds-due'
-import { familyToPay } from '../payments/to-pay'
+import { toPayRead } from '../payments/to-pay'
 import { daysText, lessonsNoun } from '../schedule/series-notice'
 import { getSession } from '../schedule/sessions'
 import { admitTexts } from '../bookings/queries'
+import { COACH_ADULT_PHOTO_SQL, COACH_CONNECTED_PAYER_PHOTO_SQL, COACH_PAYER_PHOTO_SQL } from '../users/players'
+import { regDaysSql } from '../events/coverage'
 
 interface Action {
   key: string
@@ -22,14 +22,24 @@ interface Action {
   confirm: { text: string; confirmLabel: string } | null
 }
 
-export interface TodoCard { id: string; kind: string; text: string; detail?: string | null; badge: boolean; actions: Action[]; path: string }
+export interface TodoCard { id: string; kind: string; text: string; detail?: string | null; badge: boolean; actions: Action[]; path: string; person: TodoPerson | null }
 
 const run = (key: string, label: string, command: string, input: Record<string, unknown>, style: Action['style'] = 'primary', confirm: Action['confirm'] = null): Action =>
   ({ key, label, style, command, input, path: null, confirm })
 const open = (key: string, label: string, path: string, style: Action['style'] = 'primary'): Action => ({ key, label, style, command: null, input: null, path, confirm: null })
 const first = (name: string) => name.trim().split(/\s+/)[0] || name
 const when = (at: Date, tz: string) => formatDateTime(at, tz)
-const SENT_BY: Record<string, string> = { venmo: 'by Venmo', zelle: 'by Zelle', cash: 'in cash' }
+
+const shortTime = (at: Date, tz: string) => formatTime(at, tz).replace(/\u202f/g, ' ').replace(':00 ', ' ')
+
+function movedWhen(from: Date | null, to: Date, tz: string): string {
+  const day = (at: Date) => zonedParts(new Date(at), tz).date
+  if (from && day(from) === day(to)) return shortTime(to, tz)
+  return `${shortTime(to, tz)} ${new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(to))}`
+}
+
+interface TodoPerson { name: string; photoUrl: string | null }
+const person = (name: string | null | undefined, photoUrl: string | null | undefined): TodoPerson | null => (name ? { name: first(name), photoUrl: photoUrl ?? null } : null)
 
 const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
@@ -41,11 +51,88 @@ function seriesInviteText(series: { startsAt: Date; timezone: string; kind: Offe
     .replace('{days}', daysText(weekdays, true)).replace('{date}', formatDateTime(series[0].startsAt, timezone, { weekday: undefined, hour: undefined, minute: undefined }))
 }
 
+function payWhat(item: { title: string; whose: string }, soloKid: string | undefined, generic: boolean): string {
+  const title = generic ? `${item.title.charAt(0).toLowerCase()}${item.title.slice(1)}` : item.title
+  if (!soloKid) return item.whose ? `${title} (${item.whose})` : generic && title === 'private lesson' ? `a ${title}` : title
+  const kid = first(soloKid)
+  const owns = new RegExp(`^${kid.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[’']s\\s`, 'i')
+  return owns.test(title) ? title : `${T.kids.replace('{kid}', kid)} ${title}`
+}
+
+const civilDay = (date: string) => new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(`${date}T00:00:00Z`))
+
+const fill = (template: string, values: Record<string, string>) => template.replace(/\{(coach|fee|amount|what|date)\}/g, (token, key: string) => (Object.hasOwn(values, key) ? values[key] : token))
+
+async function payDays(db: Db, bookingIds: string[], members: Map<string, string[]>): Promise<Map<string, string>> {
+  const days = new Map<string, string>()
+  if (bookingIds.length) {
+    const rows = await db.query<{ id: string; startsAt: Date; timezone: string }>(
+      `SELECT b.id, s.starts_at AS "startsAt", o.timezone FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id WHERE b.id = ANY($1::text[])`, [bookingIds])
+    for (const r of rows) days.set(r.id, formatDateTime(r.startsAt, r.timezone, { hour: undefined, minute: undefined }))
+  }
+  const registrationIds = [...new Set([...members.values()].flat())]
+  if (registrationIds.length) {
+    const rows = await db.query<{ id: string; day: string | null }>(
+      `SELECT r.id, (SELECT min(d.date)::text FROM event_days d WHERE d.id = ANY(${regDaysSql('r', 'o')}) AND d.status = 'scheduled') AS day
+       FROM event_registrations r JOIN event_options o ON o.id = r.option_id WHERE r.id = ANY($1::text[])`, [registrationIds])
+    const own = new Map(rows.map((r) => [r.id, r.day]))
+    for (const [key, ids] of members) {
+      const first = ids.flatMap((id) => (own.get(id) ? [own.get(id)!] : [])).sort()[0]
+      if (first) days.set(key, civilDay(first))
+    }
+  }
+  return days
+}
+
+async function genericTitles(db: Db, bookingIds: string[]): Promise<Set<string>> {
+  if (!bookingIds.length) return new Set()
+  const rows = await db.query<{ id: string; kind: OfferingKind; title: string }>(
+    `SELECT b.id, o.kind, o.title FROM bookings b JOIN offerings o ON o.id = b.offering_id WHERE b.id = ANY($1::text[])`, [bookingIds])
+  return new Set(rows.filter((r) => r.title === KIND_LABELS[r.kind]).map((r) => r.id))
+}
+
+async function coachPhotos(db: Db, bookingIds: string[], registrationIds: string[]): Promise<Map<string, string | null>> {
+  if (!bookingIds.length && !registrationIds.length) return new Map()
+  const rows = await db.query<{ id: string; photo: string | null }>(
+    `SELECT b.id, u.avatar_url AS photo FROM bookings b JOIN providers pr ON pr.id = b.provider_id JOIN users u ON u.id = pr.user_id WHERE b.id = ANY($1::text[])
+     UNION ALL
+     SELECT r.id, u.avatar_url AS photo FROM event_registrations r JOIN events e ON e.id = r.event_id JOIN providers pr ON pr.id = e.creator_provider_id JOIN users u ON u.id = pr.user_id WHERE r.id = ANY($2::text[])`,
+    [bookingIds, registrationIds])
+  return new Map(rows.map((r) => [r.id, r.photo]))
+}
+
+export interface PayerArt { payerId: string; photo: string | null }
+
+const payerArt = (provider: string, p: string, payer: string) => `COALESCE(${COACH_PAYER_PHOTO_SQL(provider, p, payer)}, ${COACH_CONNECTED_PAYER_PHOTO_SQL(provider, payer)})`
+
+async function payerPhotos(db: Db, providerId: string, bookingIds: string[], registrationIds: string[]): Promise<Map<string, PayerArt>> {
+  if (!bookingIds.length && !registrationIds.length) return new Map()
+  const rows = await db.query<{ id: string; payerId: string; photo: string | null }>(
+    `SELECT b.id, pu.id AS "payerId", ${payerArt('b.provider_id', 'p', 'pu')} AS photo FROM bookings b JOIN users pu ON pu.id = b.booked_by_user_id LEFT JOIN players p ON p.id = b.player_id
+     WHERE b.provider_id = $1 AND b.id = ANY($2::text[])
+     UNION ALL
+     SELECT r.id, pu.id AS "payerId", ${payerArt('e.creator_provider_id', 'p', 'pu')} AS photo FROM event_registrations r JOIN events e ON e.id = r.event_id JOIN users pu ON pu.id = r.booked_by_user_id LEFT JOIN players p ON p.id = r.player_id
+     WHERE e.creator_provider_id = $1 AND r.id = ANY($3::text[])`,
+    [providerId, bookingIds, registrationIds])
+  return new Map(rows.map((r) => [r.id, { payerId: r.payerId, photo: r.photo }]))
+}
+
+export function payerPhotoOf(art: Map<string, PayerArt>, ids: (string | null | undefined)[]): string | null {
+  const wanted = ids.filter((id): id is string => Boolean(id))
+  if (!wanted.length) return null
+  const found = wanted.map((id) => art.get(id))
+  if (found.some((a) => !a)) return null
+  const records = found as PayerArt[]
+  if (records.some((a) => a.payerId !== records[0].payerId)) return null
+  if (new Set(records.map((a) => a.photo)).size !== 1) return null
+  return records[0].photo
+}
+
 async function playerCards(db: Db, actor: Actor): Promise<TodoCard[]> {
   const cards: TodoCard[] = []
-  const mine = await db.query<{ id: string; status: string; playerName: string; self: boolean; title: string; coach: string; startsAt: Date; timezone: string; moved: boolean; offerUntil: Date | null; movedFrom: Date | null
+  const mine = await db.query<{ id: string; status: string; playerName: string; self: boolean; title: string; coach: string; coachPhoto: string | null; startsAt: Date; timezone: string; moved: boolean; offerUntil: Date | null; movedFrom: Date | null
     offeringId: string; playerId: string | null; kind: OfferingKind; everyWeeks: number | null }>(
-    `SELECT b.id, b.status, b.player_name AS "playerName", b.offering_id AS "offeringId", b.player_id AS "playerId", o.kind, o.repeat_every_weeks AS "everyWeeks", (p.user_id = $1 OR (b.player_id IS NULL AND b.booked_by_user_id = $1)) AS self, o.title, u.display_name AS coach, b.moved_from AS "movedFrom",
+    `SELECT b.id, b.status, b.player_name AS "playerName", b.offering_id AS "offeringId", b.player_id AS "playerId", o.kind, o.repeat_every_weeks AS "everyWeeks", (p.user_id = $1 OR (b.player_id IS NULL AND b.booked_by_user_id = $1)) AS self, o.title, u.display_name AS coach, u.avatar_url AS "coachPhoto", b.moved_from AS "movedFrom",
        s.starts_at AS "startsAt", o.timezone, (b.moved_at IS NOT NULL AND b.move_answered_at IS NULL) AS moved, b.offer_expires_at AS "offerUntil"
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id JOIN providers pr ON pr.id = b.provider_id JOIN users u ON u.id = pr.user_id
      LEFT JOIN players p ON p.id = b.player_id
@@ -56,25 +143,24 @@ async function playerCards(db: Db, actor: Actor): Promise<TodoCard[]> {
   const invitesBySeries = new Map<string, (typeof mine)[number][]>()
   for (const b of mine) if (b.status === 'invited' && b.playerId) invitesBySeries.set(seriesKey(b), [...(invitesBySeries.get(seriesKey(b)) ?? []), b])
   for (const b of mine) {
-    const whose = b.self ? T.your : T.kids.replace('{kid}', first(b.playerName))
     const path = `/b/${b.id}`
     const series = b.status === 'invited' && b.playerId ? invitesBySeries.get(seriesKey(b))! : []
     if (series.length > 1) {
       if (series[0].id !== b.id) continue
-      cards.push({ id: `invite_series:${b.offeringId}:${b.playerId}`, kind: 'invite_series', badge: true, path,
+      cards.push({ id: `invite_series:${b.offeringId}:${b.playerId}`, kind: 'invite_series', badge: true, path, person: person(b.coach, b.coachPhoto),
         text: seriesInviteText(series, first(b.coach), b.self ? T.you : first(b.playerName)),
         actions: [open('accept', T.accept, path), run('decline', T.decline, 'bookings.declineInvite', { bookingId: b.id, allInSeries: true }, 'secondary', { text: T.declineSeries.replace('{n}', String(series.length)), confirmLabel: T.decline })] })
     } else if (b.status === 'invited') {
-      cards.push({ id: `invite:${b.id}`, kind: 'invite', badge: true, path,
+      cards.push({ id: `invite:${b.id}`, kind: 'invite', badge: true, path, person: person(b.coach, b.coachPhoto),
         text: T.invited.replace('{coach}', b.coach).replace('{who}', b.self ? T.you : first(b.playerName)).replace('{title}', b.title).replace('{when}', when(b.startsAt, b.timezone)),
         actions: [open('accept', T.accept, path), run('decline', T.decline, 'bookings.declineInvite', { bookingId: b.id }, 'secondary', { text: T.declineInvite, confirmLabel: T.decline })] })
     } else if (b.status === 'offered') {
-      cards.push({ id: `offer:${b.id}`, kind: 'offer', badge: true, path,
+      cards.push({ id: `offer:${b.id}`, kind: 'offer', badge: true, path, person: person(b.coach, b.coachPhoto),
         text: T.offered.replace('{title}', b.title).replace('{when}', when(b.startsAt, b.timezone)).replace('{time}', b.offerUntil ? formatTime(b.offerUntil, b.timezone) : ''),
         actions: [open('confirm', T.confirm, path)] })
     } else if (b.moved) {
-      cards.push({ id: `move:${b.id}`, kind: 'move_ok', badge: true, path,
-        text: moveAskText(b.coach, whose, b.title, b.movedFrom, b.startsAt, b.timezone),
+      cards.push({ id: `move:${b.id}`, kind: 'move_ok', badge: true, path, person: person(b.coach, b.coachPhoto),
+        text: T.moved.replace('{coach}', first(b.coach)).replace('{whose}', b.self ? T.my : b.playerName ? T.kids.replace('{kid}', first(b.playerName)) : T.theirs).replace('{title}', b.title).replace('{when}', movedWhen(b.movedFrom, b.startsAt, b.timezone)),
         actions: [run('ok', T.ok, 'bookings.moveAnswer', { bookingId: b.id, answer: 'ok' }), open('cant', T.cantGo, path, 'secondary')] })
     }
   }
@@ -83,76 +169,84 @@ async function playerCards(db: Db, actor: Actor): Promise<TodoCard[]> {
      FROM event_registrations r JOIN events e ON e.id = r.event_id LEFT JOIN players p ON p.id = r.player_id
      WHERE (r.booked_by_user_id = $1 OR p.guardian_user_id = $1) AND r.status = 'offered'`, [actor.userId])
   for (const r of offeredSignups) {
-    cards.push({ id: `offer:${r.id}`, kind: 'offer', badge: true, path: `/r/${r.id}`,
+    cards.push({ id: `offer:${r.id}`, kind: 'offer', badge: true, path: `/r/${r.id}`, person: null,
       text: T.offered.replace('{title}', r.title).replace('{when}', r.startsAt ? when(r.startsAt, r.timezone) : '').replace('{time}', r.offerUntil ? formatTime(r.offerUntil, r.timezone) : ''),
       actions: [open('confirm', T.confirm, `/r/${r.id}`)] })
   }
-  for (const item of (await familyToPay(db, actor.userId))?.items ?? []) {
-    if (item.waiting || item.atCourt) continue
+  const { toPay, solo, regMembers } = await toPayRead(db, actor.userId)
+  const owed = (toPay?.items ?? []).filter((item) => !item.waiting && !item.atCourt)
+  const generic = await genericTitles(db, owed.flatMap((i) => (i.bookingId ? [i.bookingId] : [])))
+  const photos = await coachPhotos(db, owed.flatMap((i) => (i.bookingId ? [i.bookingId] : [])), owed.flatMap((i) => (i.registrationId ? [i.registrationId] : [])))
+  const days = await payDays(db, owed.flatMap((i) => (i.bookingId ? [i.bookingId] : [])), new Map(owed.flatMap((i) => (i.registrationId ? [[i.registrationId, regMembers.get(i.registrationId) ?? [i.registrationId]] as [string, string[]]] : []))))
+  for (const item of owed) {
     const cash = item.method === 'cash'
-    const due = item.dueText ? item.dueText.replace(/^Pay by /, 'by ') : null
-    const head = (item.feeKind ? T.payFee.replace('{fee}', item.feeKind === 'no_show' ? T.noShowFee : T.lateFee) : T.pay).replace('{amount}', item.amountText).replace('{title}', item.title).replace(' ({name})', item.whose ? ` (${item.whose})` : '')
+    const key = item.bookingId ?? item.registrationId ?? ''
+    const coach = item.coachName.trim()
+    const day = days.get(key)
+    const base = item.feeKind ? (coach ? T.payFeeTo : T.payFee) : coach ? T.payTo : T.pay
+    const what = payWhat(item, solo.get(key), generic.has(item.bookingId ?? ''))
+    const head = fill(base, { coach, fee: item.feeKind === 'no_show' ? T.noShowFee : T.lateFee, amount: item.amountText, what: day ? fill(T.payOn, { what, date: day }) : what })
     cards.push({ id: `pay:${item.bookingId ?? item.registrationId}`, kind: 'pay', badge: true, path: item.link,
-      text: `${head}${due ? ` · ${due}` : ''}`,
-      detail: [item.cardFailed ? T.cardFailed : item.method ? PAY_METHOD_LABELS[item.method as keyof typeof PAY_METHOD_LABELS] : null, item.note].filter(Boolean).join(' · ') || null,
-      actions: [cash ? open('open', T.open, item.link) : open('pay', T.pay_, item.link)] })
+      text: head, person: person(item.coachName, photos.get(item.bookingId ?? item.registrationId ?? '')),
+      detail: [item.cardFailed ? T.cardFailed : null, item.note].filter(Boolean).join(' · ') || null,
+      actions: [cash ? open('open', T.open, item.link) : open('pay', T.payAmount.replace('{amount}', item.amountText), item.link)] })
   }
   return cards
 }
 
 async function coachCards(db: Db, actor: Actor, providerId: string): Promise<TodoCard[]> {
   const cards: TodoCard[] = []
-  for (const c of await openClaimChecks(db, providerId)) {
-    cards.push({ id: `check:${c.id}`, kind: 'claim_check', badge: true, path: '/money', text: c.text,
+  const checks = await openClaimChecks(db, providerId)
+  const claims = (await readClaims(db, providerId))?.rows ?? []
+  const payerPhoto = await payerPhotos(db, providerId,
+    [...checks.flatMap((c) => (c.bookingId ? [c.bookingId] : [])), ...claims.flatMap((c) => c.bookingIds)],
+    [...checks.flatMap((c) => (c.registrationId ? [c.registrationId] : [])), ...claims.flatMap((c) => c.registrationIds)])
+  for (const c of checks) {
+    cards.push({ id: `check:${c.id}`, kind: 'claim_check', badge: true, path: '/money', text: c.text, person: person(c.payerName, payerPhotoOf(payerPhoto, [c.bookingId, c.registrationId])),
       actions: [run('yes', T.gotIt, 'money.claimAnswer', { checkId: c.id, got: true })] })
   }
-  for (const c of (await openClaims(db, providerId))?.rows ?? []) {
+  for (const c of claims) {
     const target = c.orderId ? { cmd: 'orders', input: { orderId: c.orderId } } : c.bookingId ? { cmd: 'bookings', input: { bookingId: c.bookingId } } : { cmd: 'events', input: { registrationId: c.registrationId } }
     const { groups } = await pendingGroups(db, actor, { bookingIds: c.bookingIds, registrationIds: c.registrationIds }, { early: true })
     const group = groups.find((g) => g.status.side === 'receive' && (c.orderId ? g.status.scope === 'order' && g.status.ref === c.orderId : g.status.ref === (c.bookingId ?? c.registrationId)))
     const remind = group?.actions.find((a) => a.key === 'remind')
-    const text = TODO_COPY.claimFor.replace('{said}', `${c.payerName} ${c.text.charAt(0).toLowerCase()}${c.text.slice(1)}`)
-      .replace('{whose}', c.payerName === c.playerName ? '' : `${first(c.playerName)}’s `).replace('{title}', c.title.split(' · ')[0])
-    cards.push({ id: `claim:${c.orderId ?? c.bookingId ?? c.registrationId}`, kind: 'claim', badge: true, path: '/money', text,
+    const text = TODO_COPY.claimAsk.replace('{payer}', c.payerLabel).replace('{amount}', formatMoney(c.amountCents)).replace('{method}', PAY_METHOD_LABELS[c.sentMethod as 'venmo'] ?? c.sentMethod)
+      .replace('{whose}', c.payerIsPlayer ? '' : `${first(c.playerName)}’s `).replace('{title}', c.title.split(' · ')[0])
+    cards.push({ id: `claim:${c.orderId ?? c.bookingId ?? c.registrationId}`, kind: 'claim', badge: true, path: '/money', text, person: person(c.payerLabel, payerPhotoOf(payerPhoto, [...c.bookingIds, ...c.registrationIds])),
       actions: [run('yes', T.gotIt, `${target.cmd}.markPaid`, { ...target.input, method: c.markPaidMethod }), ...(remind ? [run('remind', T.remind, 'money.remind', remind.input, 'secondary')] : [])] })
   }
-  const requests = await db.query<{ id: string; playerName: string; title: string; startsAt: Date; timezone: string; sessionId: string; messageableKind: boolean }>(
-    `SELECT b.id, b.player_name AS "playerName", o.title, s.starts_at AS "startsAt", o.timezone, s.id AS "sessionId",
+  const requests = await db.query<{ id: string; playerName: string; photoUrl: string | null; title: string; startsAt: Date; timezone: string; sessionId: string; messageableKind: boolean }>(
+    `SELECT b.id, b.player_name AS "playerName", ${COACH_ADULT_PHOTO_SQL('pr.id', 'pl')} AS "photoUrl", o.title, s.starts_at AS "startsAt", o.timezone, s.id AS "sessionId",
        (pr.offers_hitting AND o.kind = 'hitting' AND o.status = 'active' AND b.price_cents > 0 AND s.price_cents > 0) AS "messageableKind"
-     FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id JOIN providers pr ON pr.id = b.provider_id
+     FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id JOIN providers pr ON pr.id = b.provider_id LEFT JOIN players pl ON pl.id = b.player_id
      WHERE b.provider_id = $1 AND b.status = 'requested' AND s.status = 'scheduled' AND s.starts_at > now() ORDER BY s.starts_at, b.created_at`, [providerId])
   for (const r of requests) {
-    cards.push({ id: `request:${r.id}`, kind: 'join_request', badge: true, path: `/sessions/${r.sessionId}`,
+    cards.push({ id: `request:${r.id}`, kind: 'join_request', badge: true, path: `/sessions/${r.sessionId}`, person: person(r.playerName, r.photoUrl),
       text: T.request.replace('{name}', r.playerName).replace('{title}', r.title).replace('{when}', when(r.startsAt, r.timezone)),
       actions: [run('approve', T.letIn, 'bookings.approve', { bookingId: r.id }),
         run('decline', T.decline, 'bookings.decline', { bookingId: r.id }, 'secondary', { text: T.declineRequest.replace('{name}', first(r.playerName)), confirmLabel: T.decline }),
         ...(r.messageableKind ? [run('message', T.message, 'messages.start', { bookingId: r.id }, 'secondary')] : [])] })
   }
-  const waiting = await db.query<{ id: string; playerName: string; contactName: string; payMethod: string | null; sessionId: string }>(
-    `SELECT b.id, b.player_name AS "playerName", u.display_name AS "contactName", b.pay_method AS "payMethod", s.id AS "sessionId"
-     FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN users u ON u.id = b.booked_by_user_id
+  const waiting = await db.query<{ id: string; playerName: string; photoUrl: string | null; contactName: string; payMethod: string | null; sessionId: string }>(
+    `SELECT b.id, b.player_name AS "playerName", ${COACH_ADULT_PHOTO_SQL('b.provider_id', 'pl')} AS "photoUrl", u.display_name AS "contactName", b.pay_method AS "payMethod", s.id AS "sessionId"
+     FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN users u ON u.id = b.booked_by_user_id LEFT JOIN players pl ON pl.id = b.player_id
      WHERE b.provider_id = $1 AND b.status = 'waitlisted' AND s.status = 'scheduled' AND s.starts_at > now() ORDER BY s.starts_at, b.waitlisted_at, b.created_at`, [providerId])
   for (const w of waiting) {
     const session = await getSession(db, w.sessionId)
     if (!session) continue
     const { admitConfirm } = admitTexts(w, session)
-    cards.push({ id: `waiting:${w.id}`, kind: 'waiting', badge: true, path: `/sessions/${w.sessionId}`,
+    cards.push({ id: `waiting:${w.id}`, kind: 'waiting', badge: true, path: `/sessions/${w.sessionId}`, person: person(w.playerName, w.photoUrl),
       text: T.waiting.replace('{name}', w.playerName).replace('{title}', session.title).replace('{when}', when(session.startsAt, session.timezone)),
-      actions: [run('admit', T.admit, 'bookings.admit', { bookingId: w.id }, 'primary', admitConfirm ? { text: admitConfirm, confirmLabel: T.admit } : null), open('open', T.open, `/sessions/${w.sessionId}`, 'secondary')] })
+      actions: [run('admit', T.letIn, 'bookings.admit', { bookingId: w.id }, 'primary', admitConfirm ? { text: admitConfirm, confirmLabel: T.letIn } : null)] })
   }
   const ended = await db.query<{ id: string; title: string; startsAt: Date; timezone: string }>(
     `SELECT s.id, o.title, s.starts_at AS "startsAt", o.timezone FROM sessions s JOIN offerings o ON o.id = s.offering_id
      WHERE s.provider_id = $1 AND s.status = 'scheduled' AND s.ends_at < now() AND s.ends_at > now() - interval '7 days'
        AND EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = s.id AND b.status = 'confirmed') ORDER BY s.starts_at`, [providerId])
   for (const s of ended) {
-    cards.push({ id: `attendance:${s.id}`, kind: 'attendance', badge: true, path: `/sessions/${s.id}`,
-      text: T.attendance.replace('{title}', s.title).replace('{when}', formatDateTime(s.startsAt, s.timezone, { hour: undefined, minute: undefined })),
-      actions: [run('all', T.allCame, 'attendance.everyoneCame', { sessionId: s.id }), open('mark', T.attendanceButton, `/sessions/${s.id}`, 'secondary')] })
-  }
-  for (const r of await listToRefund(db, providerId)) {
-    cards.push({ id: `sendback:${r.bookingId ?? r.registrationId}`, kind: 'send_back', badge: true, path: '/money',
-      text: TODO_COPY.sendBack.replace('{name}', first(r.payerName)).replace('{amount}', formatMoney(r.amountCents)).replace('{method}', SENT_BY[r.method]),
-      actions: [open('open', T.open, '/money')] })
+    cards.push({ id: `attendance:${s.id}`, kind: 'attendance', badge: true, path: `/sessions/${s.id}`, person: null,
+      text: T.attendance.replace('{title}', s.title),
+      actions: [run('all', T.everyoneCame, 'attendance.everyoneCame', { sessionId: s.id }), open('mark', T.attendanceButton, `/sessions/${s.id}`, 'secondary')] })
   }
   return cards
 }

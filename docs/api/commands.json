@@ -28,7 +28,9 @@
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
-        "properties": {}
+        "properties": {
+          "chatBoundary": {}
+        }
       }
     },
     {
@@ -199,11 +201,12 @@
       "name": "account.update",
       "access": "user",
       "mutates": true,
-      "summary": "Update your name, your @username (unique, any letter case), your optional email (never a way to sign in), notification preferences, your optional city, or who can find you in Find → Players: everyone, connections (only people you’re connected to) or none (nobody; your connections, chats and bookings keep working). Everyone starts at everyone.",
+      "summary": "Update your name, your @username (unique, any letter case), your optional email (never a way to sign in), notification preferences, your optional city, whether new group chats you join start by showing your name and photo (off by default; groups you are already in and groups you join through your kids are never changed), or who can find you in Find → Players: everyone, connections (only people you’re connected to) or none (nobody; your connections, chats and bookings keep working). Everyone starts at everyone.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "chatBoundary": {},
           "displayName": {
             "type": "string",
             "minLength": 1,
@@ -252,6 +255,9 @@
               "connections",
               "none"
             ]
+          },
+          "showNameInNewGroups": {
+            "type": "boolean"
           },
           "city": {
             "anyOf": [
@@ -807,7 +813,8 @@
               "private",
               "hitting"
             ]
-          }
+          },
+          "chatBoundary": {}
         },
         "required": [
           "from",
@@ -1022,6 +1029,71 @@
           "visible",
           "revision"
         ]
+      }
+    },
+    {
+      "name": "availability.setGap",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Change only the time you keep between lessons (0, 15 or 30 minutes). Send the revision from availability.days; if your calendar changed since, nothing is saved and you get a conflict (stale_revision) carrying the current read. Choosing the value you already have changes nothing and keeps the revision. Weekly hours, availability, time off and everything else stay as they are. Returns the same read as availability.days (including gapMinutes and the new revision) for the days in range, or today when range is left out; role and range only shape that read.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "gapMinutes": {
+            "anyOf": [
+              {
+                "type": "number",
+                "const": 0
+              },
+              {
+                "type": "number",
+                "const": 15
+              },
+              {
+                "type": "number",
+                "const": 30
+              }
+            ]
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "private",
+              "hitting"
+            ]
+          },
+          "range": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              "to": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              }
+            },
+            "required": [
+              "from",
+              "to"
+            ]
+          },
+          "chatBoundary": {}
+        },
+        "required": [
+          "gapMinutes",
+          "revision"
+        ],
+        "additionalProperties": false
       }
     },
     {
@@ -1833,7 +1905,7 @@
       "name": "calendar.days",
       "access": "provider",
       "mutates": false,
-      "summary": "Your calendar for a date range (YYYY-MM-DD, your time zone, up to 42 days): every day with its title and everything on it in time order (lessons, group lessons, hitting, camp and tournament days) with who is coming, who hasn’t paid, and alerts. Each day also lists blocks: times you blocked off (once or weekly), labelled Busy; the note is only in timeOff.list.",
+      "summary": "Your calendar for a date range (YYYY-MM-DD, your time zone, up to 42 days): every day with its title and everything on it in time order (lessons, group lessons, hitting, camp and tournament days) with who is coming, who hasn’t paid, and alerts. Each day also lists blocks: times you blocked off (once or weekly), labelled Busy; the note is only in timeOff.list. Each item also says whose side it is on (side: teach, play, family or other) and its booking state (state: confirmed, pending, unbooked or cancelled), and the result lists scopes for a display filter (All, I teach, I play) when there is more than one.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5769,7 +5841,7 @@
       "name": "find.search",
       "access": "public",
       "mutates": false,
-      "summary": "Find: your coaches, people (coaches and paid hitting partners) and sessions or camps, filtered by what (private, semi-private, group, paid hitting, camp, tournament), who it’s for (you or a kid), level (on by default: only what fits that player’s rating; off: everything, marked when the coach will need to OK it), day, time of day, a maximum price and a search box (name, club or area). Soonest open time first.",
+      "summary": "Find: your coaches, people (coaches and paid hitting partners) and sessions or camps, filtered by what (private, group, paid hitting, camp, tournament; a legacy two-to-four player lesson counts as group), who it’s for (you or a kid), level (on by default: only what fits that player’s rating; off: everything, marked when the coach will need to OK it), day, time of day, a maximum price and a search box (name, club or area). Soonest open time first. Every card carries its type (lessonKind, typeText), exact start and end with the slot’s own timezone, capacity and spots left, availability (open, or waitlist only when that target takes a waitlist), weekly and recurrence, camp dayCount, the price as a number, the coach’s photo (or none) and its target. An empty what includes real published private and paid-hitting sessions. audience (adults or kids) filters independently of forPlayerId, which is one of your managed players, null for no selected player, or absent for your own fit. Hard eligibility is never bypassed; closed, cancelled, blocked and deleted-account items are left out.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5790,7 +5862,17 @@
             }
           },
           "forPlayerId": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "audience": {
+            "type": "string",
+            "enum": [
+              "adults",
+              "kids"
+            ]
           },
           "matchLevel": {
             "default": true,
@@ -6827,7 +6909,8 @@
               "chat",
               "announcement"
             ]
-          }
+          },
+          "chatBoundary": {}
         },
         "required": [
           "threadId",
@@ -6960,6 +7043,82 @@
           "threadId",
           "pinId"
         ]
+      }
+    },
+    {
+      "name": "messages.updateGroupDetails",
+      "access": "user",
+      "mutates": true,
+      "summary": "Coach: save the displayed Time, Place, Description and Plan of one group chat you own (all five fields every time; Description, Plan and the place note clear with null). Time and Place are display text only and never change the schedule, courts, map target, bookings, members, posting or notifications. Only the group’s current owner, and not once the group has ended; refusals write nothing. Returns only { changed }: a Save with the values already shown changes nothing. Refresh with messages.groupDetails afterwards.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string"
+          },
+          "time": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "place": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "note": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "note"
+            ],
+            "additionalProperties": false
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 4000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "threadId",
+          "time",
+          "place",
+          "description",
+          "plan"
+        ],
+        "additionalProperties": false
       }
     },
     {
@@ -7207,7 +7366,7 @@
       "name": "offerings.all",
       "access": "provider",
       "mutates": false,
-      "summary": "Me → Lessons or Paid hitting: every lesson type you’ve made of that kind, Private and invite-only included, and for lessons also the camps and tournaments you host. current is what hasn’t ended (drafts included), oldest start first; past is what ended, stopped or was cancelled, newest first. type says which: offering (same card as the tab) or event (id, kind camp or match to open the camp page, summary with dates and price, priceText, cancelText, statusLabel).",
+      "summary": "Me → Lessons or Paid hitting: every lesson type you’ve made of that kind, Private and invite-only included, and for lessons also the camps and tournaments you host. current is what hasn’t ended (drafts included), oldest start first, except that for lessons the everyday Private lesson (the generated Private title, open to adults, not assigned to anyone) comes first; past is what ended, stopped or was cancelled, newest first. type says which: offering (same card as the tab) or event (id, kind camp or match to open the camp page, summary with dates and price, priceText, cancelText, statusLabel).",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -7251,7 +7410,7 @@
       "name": "offerings.create",
       "access": "provider",
       "mutates": true,
-      "summary": "Create a group lesson, private lesson, semi-private lesson, or paid hitting — one-time or weekly (choose weekdays), or open slots players book themselves. For a private, semi-private or hitting lesson, say who it’s for. forPlayerId must be someone you’re connected with (a kid counts through their parent): they get an invite to accept and pay for every session, and only they can see it. For anyone else, give forPhone and forName: the reply is the same whatever is behind the number. If it belongs to someone you’re connected with, the invite goes to them straight away; otherwise the lesson waits for that number, they get one message with your join link (a text, or an app notice if they already have an account), and joining with that number connects you and puts the invite in their To do. They show under Not joined yet until they accept or join, and join your client list only when they accept. Leave both out for an open time anyone can book. Returns sessionId for a one-time lesson.",
+      "summary": "Create a group lesson, private lesson, or paid hitting — one-time or weekly (choose weekdays), or open slots players book themselves. For a private or hitting lesson, say who it’s for. forPlayerId must be someone you’re connected with (a kid counts through their parent): they get an invite to accept and pay for every session, and only they can see it. For anyone else, give forPhone and forName: the reply is the same whatever is behind the number. If it belongs to someone you’re connected with, the invite goes to them straight away; otherwise the lesson waits for that number, they get one message with your join link (a text, or an app notice if they already have an account), and joining with that number connects you and puts the invite in their To do. They show under Not joined yet until they accept or join, and join your client list only when they accept. Leave both out for an open time anyone can book. Returns sessionId for a one-time lesson.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -9270,10 +9429,30 @@
       }
     },
     {
+      "name": "players.profile",
+      "access": "user",
+      "mutates": false,
+      "summary": "The adult profile a Find → Players row opens (the target kind adult; providers keep their own /p page): name, @username, photo, role, city, rating text, your connection state (connected, sent, received or none) and your connection state. Display fields only: no player id, kids, family, contact details or notes. Rechecked on every open: the person must still be an adult you can see (not deleted, not blocked either way, their Who can find me setting, and the same adults a non-coach can find), otherwise it is not found. Reads only; 120 a minute.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "userId"
+        ]
+      }
+    },
+    {
       "name": "players.search",
       "access": "user",
       "mutates": false,
-      "summary": "Find’s Players switch: search adults by name or @username (a query starting with @ matches usernames that start with it), or by a full phone number (exact match on a verified number only). An empty query is the default list. Results are near you first: your city, then other cities by distance between city centers, then the rest by name; with no city of yours, by name. Lists coaches, paid hitting partners and players (role says which); never kids. A coach also gets each parent’s kids (name and age only). Follows each person’s Who can find me: everyone (the default), connections (only people they’re connected to) or none; blocks either way leave people out. The lesson For list is messages.contacts (your connections, whatever their setting). phone is your query as a phone number when it reads as one (for inviting by phone when nobody matches). At most 20 results; 30 searches a minute.",
+      "summary": "Find’s Players switch: search adults by name or @username (a query starting with @ matches usernames that start with it), or by a full phone number (exact match on a verified number only). An empty query is the default list. Results are near you first: your city, then other cities by distance between city centers, then the rest by name; with no city of yours, by name. Lists coaches, paid hitting partners and players (role says which); never kids. A coach also gets each parent’s kids (name and age only). Follows each person’s Who can find me: everyone (the default), connections (only people they’re connected to) or none; blocks either way leave people out. The lesson For list is messages.contacts (your connections, whatever their setting). phone is your query as a phone number when it reads as one (for inviting by phone when nobody matches). At most 20 results; 30 searches a minute. Optional filters, applied before the limit: role (coach, hitter, player; a dual-role adult matches both), level (low: NTRP 3.5 or lower, high: NTRP 4.0 or higher; only the NTRP on the profile counts, never inferred), area (the exact city), nearMiles (a radius from your own city, only when your city has real distance data; then the reply carries nearApplied and nearCity, and without it no Near heading is true), limit (up to 50) and adultOnly (no kids field content).",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -9281,6 +9460,38 @@
           "query": {
             "type": "string",
             "maxLength": 80
+          },
+          "adultOnly": {
+            "type": "boolean"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "coach",
+              "hitter",
+              "player"
+            ]
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "low",
+              "high"
+            ]
+          },
+          "area": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "nearMiles": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
           }
         },
         "required": [
@@ -10356,7 +10567,7 @@
       "name": "todo.list",
       "access": "user",
       "mutates": false,
-      "summary": "To do: one list across everything you do. Each card says what’s waiting, carries its buttons (a command to run, or a page to open), and goes away once it’s dealt with. badge counts only things waiting on you; “Pay” and “send back” cards never count.",
+      "summary": "To do: one list across everything you do. Each card says what’s waiting, carries its buttons (a command to run, or a page to open), and goes away once it’s dealt with. badge is the number of cards, each a thing waiting on you; money to send back lives in Money, not here. A card led by a person carries person with that person’s first name and a photo only where the viewer may see it, otherwise null.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",

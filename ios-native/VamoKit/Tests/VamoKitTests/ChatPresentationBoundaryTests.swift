@@ -474,22 +474,45 @@ struct ChatPresentationBoundaryTests {
         let contextStart = try #require(screen.range(of: "private func currentContext() -> GroupContext {"))
         let contextBody = String(screen[contextStart.upperBound...].prefix(260))
         #expect(contextBody.contains("GroupContext.live(userId: session.account?.userId, threadId: threadId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration)"))
-        #expect(screen.components(separatedBy: "GroupContext.live(userId: session.account?.userId, threadId: threadId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration)").count - 1 == 5)
+        func slice(_ start: String, to end: String?) throws -> String {
+            let lower = try #require(screen.range(of: start)).lowerBound
+            guard let end else { return String(screen[lower...]) }
+            let upper = try #require(screen.range(of: end, range: lower..<screen.endIndex)).lowerBound
+            return String(screen[lower..<upper])
+        }
+        func live(_ text: String) -> Int { text.components(separatedBy: "GroupContext.live(").count - 1 }
+        let beforeConversation = String(screen[..<(try #require(screen.range(of: "struct ConversationScreen: View {")).lowerBound)])
+        let conversation = try slice("struct ConversationScreen: View {", to: "private struct GroupSettingsScreen: View {")
+        let groupSettings = try slice("private struct GroupSettingsScreen: View {", to: "private struct NotificationsScreen: View {")
+        let notificationsAndMenu = try slice("private struct NotificationsScreen: View {", to: "private struct DirectSettingsScreen: View {")
+        let directSettings = try slice("private struct DirectSettingsScreen: View {", to: "private struct GroupTitleView: View {")
+        let afterDirect = try slice("private struct GroupTitleView: View {", to: nil)
+        #expect(live(beforeConversation) == 0 && live(notificationsAndMenu) == 0 && live(afterDirect) == 0, "no other screen builds a group context")
+        #expect(live(conversation) == 1 && conversation.contains("private func currentContext() -> GroupContext {\n        GroupContext.live(userId: session.account?.userId, threadId: threadId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration)\n    }"), "the thread screen keeps its single original site")
+        #expect(live(groupSettings) == 2 && groupSettings.contains("_ = machine.tap(wanted, context: GroupContext.live(userId: session.account?.userId, threadId: threadId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration))") && groupSettings.contains("func current() -> GroupContext { GroupContext.live(userId: session.account?.userId, threadId: threadId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration) }"), "Group settings keeps its two original sites")
+        #expect(live(directSettings) == 3 && live(conversation) + live(groupSettings) + live(directSettings) == 6)
+        #expect(directSettings.contains("_ = machine.tap(wanted, context: GroupContext.live(userId: session.account?.userId, threadId: threadId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration))") && directSettings.contains("func current() -> GroupContext { GroupContext.live(userId: session.account?.userId, threadId: threadId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration) }"), "Direct settings keeps its two original mute sites")
+        #expect(directSettings.contains("private func liveContext() -> GroupContext {\n        GroupContext.live(userId: session.account?.userId, threadId: threadId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration)\n    }") && screen.components(separatedBy: "func liveContext()").count - 1 == 1, "the one new helper is DirectSettingsScreen.liveContext() with the viewer, thread, sign-in generation and confirmed generation")
+        #expect(directSettings.components(separatedBy: "liveContext()").count - 1 == 7 && screen.components(separatedBy: "liveContext()").count - 1 == 8, "the Direct settings helper is defined and used only inside its screen; the one other call is the message composer's own injected closure")
+        #expect(afterDirect.contains("let liveContext: @MainActor () -> GroupContext") && afterDirect.components(separatedBy: "liveContext()").count - 1 == 1 && afterDirect.contains("private var context: GroupContext { liveContext() }") && !afterDirect.contains("func liveContext()"))
+        #expect(directSettings.contains("await reconcile(liveContext())") && directSettings.contains("context: liveContext(), muteBusy: machine.activeID != nil)") && directSettings.contains("_ = actions.confirm(accepted, available: available, current: liveContext())") && directSettings.contains("actions.begin(id: id, available: available, current: liveContext(), cancelled: Task.isCancelled)") && directSettings.components(separatedBy: "started.accepts(liveContext(), cancelled: Task.isCancelled)").count - 1 == 2)
         #expect(!screen.contains("GroupContext(userId: session.account?.userId"))
         let root = try #require(ProcessInfo.processInfo.environment["VK_APP_SOURCES"])
         let files = try FileManager.default.contentsOfDirectory(atPath: root).filter { $0.hasSuffix(".swift") }
         #expect(files.count > 20)
         var constructions = 0, live = 0
+        var liveByFile: [String: Int] = [:]
         for file in files {
             let text = try String(contentsOfFile: root + "/" + file, encoding: .utf8)
             constructions += text.components(separatedBy: "GroupContext(").count - 1
             live += text.components(separatedBy: "GroupContext.live(").count - 1
+            if text.contains("GroupContext.live(") { liveByFile[file] = text.components(separatedBy: "GroupContext.live(").count - 1 }
             for call in text.components(separatedBy: "GroupContext.live(").dropFirst() {
                 let arguments = String(call.prefix(while: { $0 != ")" }).prefix(300))
                 #expect(arguments.contains("confirmedGeneration: session.confirmedGeneration"), "\(file)")
             }
         }
-        #expect(constructions == 0 && live == 5)
+        #expect(constructions == 0 && live == 6 && liveByFile == ["InboxScreens.swift": 6])
         #expect(screen.contains("let visible = ChatRead.visible(loaded: loadedContext, current: currentContext())"))
         #expect(screen.contains("if let conversation, visible {"))
         #expect(screen.contains(".onChange(of: visible) { _, nowVisible in if !nowVisible { clearConversation() } }"))
@@ -499,21 +522,27 @@ struct ChatPresentationBoundaryTests {
     @Test(.enabled(if: ProcessInfo.processInfo.environment["VK_APP_SOURCES"] != nil))
     func theRealScreensReadHandlingFollowsTheOrderTheHarnessMirrors() throws {
         let screen = try #require(try appSource("InboxScreens.swift"))
-        let start = try #require(screen.range(of: "private func refresh(initiatedBy initiating: GroupContext? = nil) async {"))
+        let start = try #require(screen.range(of: "private func refreshResult(initiatedBy initiating: GroupContext? = nil) async -> Bool {"))
         let tail = String(screen[start.upperBound...])
         let body = String(tail.prefix(upTo: try #require(tail.range(of: "\n    }\n}\n"))?.lowerBound ?? tail.endIndex))
         let order = [
-            "guard GroupReadGate.mayLaunch(initiating: started, current: currentContext(), cancelled: Task.isCancelled) else { return }",
+            "let started = initiating ?? currentContext()",
+            "guard GroupReadGate.mayLaunch(initiating: started, current: currentContext(), cancelled: Task.isCancelled) else { return false }",
             "let muteToken = muteState.begin()",
+            "let notifyToken = notifyState.begin()",
             "sequence: readGate.begin()",
+            "defer { dismissStaleAlias() }",
             "guard GroupReadGate.mayApplyData(start, current: currentContext(), cancelled: Task.isCancelled, gate: readGate) else {",
-            "if ChatRead.clearsStale(start, current: currentContext(), cancelled: Task.isCancelled, gate: readGate) { clearConversation() }",
+            "if ChatRead.clearsStale(start, current: currentContext(), cancelled: Task.isCancelled, gate: readGate) { clearConversation() }\n                return false\n            }",
             "loadedContext = start.context",
             "readSucceeded = true",
+            "muteState.read(fresh.thread.muted, token: muteToken)",
+            "notifyState.read(fresh.thread.notify, token: notifyToken)",
+            "return true",
             "} catch {",
-            "if ChatRead.clearsStale(start, current: currentContext(), cancelled: Task.isCancelled, gate: readGate) { clearConversation(); return }",
+            "if ChatRead.clearsStale(start, current: currentContext(), cancelled: Task.isCancelled, gate: readGate) { clearConversation(); return false }",
             "if ChatRead.clearsOnDenial(error, start, current: currentContext(), cancelled: Task.isCancelled, gate: readGate) {",
-            "guard GroupReadGate.mayReportError(start, current: currentContext(), cancelled: Task.isCancelled, gate: readGate, mute: muteState) else { return }",
+            "guard GroupReadGate.mayReportError(start, current: currentContext(), cancelled: Task.isCancelled, gate: readGate, mute: muteState) else { return false }",
             "readSucceeded = false",
         ]
         var cursor = body.startIndex
@@ -521,6 +550,17 @@ struct ChatPresentationBoundaryTests {
             let found = try #require(body.range(of: needle, range: cursor..<body.endIndex), "missing or out of order: \(needle)")
             cursor = found.upperBound
         }
+        #expect(body.components(separatedBy: "muteState.begin()").count - 1 == 1)
+        #expect(body.components(separatedBy: "notifyState.begin()").count - 1 == 1 && body.components(separatedBy: "notifyState.read(").count - 1 == 1 && body.components(separatedBy: "muteState.read(").count - 1 == 1)
+        let wrappersStart = try #require(screen.range(of: "    private func refreshAccepted(initiatedBy initiating: GroupContext) async -> Bool {"))
+        let wrappersEnd = try #require(screen.range(of: "    private func refreshResult(initiatedBy initiating: GroupContext? = nil) async -> Bool {", range: wrappersStart.upperBound..<screen.endIndex))
+        let wrappers = String(screen[wrappersStart.lowerBound..<wrappersEnd.lowerBound])
+        #expect(wrappers.contains("private func refreshAccepted(initiatedBy initiating: GroupContext) async -> Bool {\n        let accepted = await refreshResult(initiatedBy: initiating)\n        return accepted && initiating.accepts(currentContext())\n    }"), "the recovery wrapper returns that invocation's accepted result and only while its initiating context is still current")
+        #expect(wrappers.contains("private func refresh(initiatedBy initiating: GroupContext? = nil) async {\n        _ = await refreshResult(initiatedBy: initiating)\n    }"), "the Void wrapper discards the result")
+        #expect(wrappers.components(separatedBy: "await refreshResult(").count - 1 == 2 && screen.components(separatedBy: "refreshResult(").count - 1 == 3)
+        #expect(screen.components(separatedBy: "refreshAccepted(").count - 1 == 2 && screen.components(separatedBy: "recover: { await refreshAccepted(initiatedBy: $0) }) { initiating in await refresh(initiatedBy: initiating) }").count - 1 == 1)
+        let directScreen = String(screen[(try #require(screen.range(of: "DirectSettingsScreen(threadId: threadId, thread: conversation.thread, mute: $muteState) {"))).lowerBound...].prefix(160))
+        #expect(directScreen.contains("{ initiating in await refresh(initiatedBy: initiating) }") && !directScreen.contains("refreshAccepted") && !directScreen.contains("recover:"))
         let clear = try #require(screen.range(of: "private func clearConversation() {"))
         let clearBody = String(screen[clear.upperBound...].prefix(400))
         for line in ["conversation = nil", "loadedContext = nil", "readSucceeded = true", "failed = nil", "aliasCard = nil", "returnFocus = nil", "focusedAvatar = nil", "menuOpen = false", "showSettings = false"] {

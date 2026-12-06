@@ -11,8 +11,16 @@ export function formatMoney(cents: number): string {
 }
 
 export const KIND_LABELS: Record<OfferingKind, string> = {
-  private: 'Private lesson', semi_private: 'Semi-private lesson', group: 'Group lesson', hitting: 'Paid hitting',
+  private: 'Private lesson', semi_private: 'Group lesson', group: 'Group lesson', hitting: 'Paid hitting',
 }
+
+export const SELECTABLE_KINDS = ['private', 'group', 'hitting'] as const
+
+export const RATE_LABELS: Record<OfferingKind, string> = {
+  private: 'Private lesson', semi_private: 'Group lesson, up to 4 players', group: 'Group lesson', hitting: 'Paid hitting',
+}
+
+export const presentedKind = (kind: OfferingKind): 'private' | 'group' | 'hitting' => (kind === 'semi_private' ? 'group' : kind)
 
 export const kindNoun = (kind: OfferingKind): string => (kind === 'hitting' ? 'paid hitting session' : KIND_LABELS[kind].toLowerCase())
 
@@ -255,6 +263,8 @@ export const CHAT_LIST_COPY = {
   people: 'People',
   sent: 'Sent',
   noMessages: 'No messages yet',
+  mePrefix: 'Me: ',
+  mutedLabel: 'Muted',
   empty: 'No chats yet. Chats start when you book or message a coach.',
   nothingHere: 'Nothing here.',
   more: 'More',
@@ -290,6 +300,7 @@ export const GROUP_DETAILS_COPY = {
   announce: 'Announce',
   noAnnouncements: 'No announcements yet.',
   pinned: 'Pinned',
+  announcementLabel: 'Announcement',
   announceMessage: 'Message',
   announcePlaceholder: 'Announcement',
   announceHelper: 'Posts and pins the announcement in Chat.',
@@ -315,6 +326,7 @@ export const THREAD_COPY = {
   noMessages: 'No messages yet.',
   replyPrivately: 'Reply to {coach}',
   info: 'Info',
+  me: 'Me',
 } as const
 
 export const INVITE_TO_SHEET_COPY = {
@@ -332,7 +344,9 @@ export const THREAD_INFO_COPY = {
   you: 'You',
   coach: 'Coach',
   family: 'Family',
-  mode: 'Who can post',
+  mode: 'Who can send messages',
+  modeEveryone: 'Everyone',
+  modeOnlyMe: 'Only me',
   blockConfirm: 'Block {name}? They can’t message you, book with you or join your client list.',
   reportConfirm: 'Report {name}? We’ll look at it, and they won’t be able to reach you.',
   leaveConfirm: 'Leave this group?',
@@ -400,6 +414,8 @@ export const ME_EDIT_COPY = {
   saved: 'Saved.',
   nameNeeded: 'Type your name.',
   editLabel: 'Edit name and username',
+  publicLabel: 'Open my public page',
+  myPageLabel: 'Open My page',
   findMeDone: {
     everyone: 'Anyone on Vamoverse can find you.',
     connections: 'Only people you’re connected with can find you.',
@@ -407,15 +423,28 @@ export const ME_EDIT_COPY = {
   },
 } as const
 
+export const ME_WHEN_WHERE_COPY = {
+  title: 'When and where',
+  calendar: 'Calendar',
+  calendarHint: 'Set when I’m available',
+  tools: 'Packages, prices and cancel rules',
+} as const
+
 export const ME_LISTS_COPY = {
+  back: 'Back',
   current: 'Current',
   past: 'Past',
   addLesson: 'Add a lesson',
   addHitting: 'Add paid hitting',
   nothingYet: 'Nothing yet.',
-  search: 'Name or @username',
-  noMatch: 'No one by that name.',
-  nobodyYet: 'No one has booked yet.',
+  search: 'Search',
+  searchStudents: 'Search students',
+  searchPlayers: 'Search players',
+  noMatch: 'No matches.',
+  noStudentsYet: 'No students yet.',
+  noPlayersYet: 'No players yet.',
+  nextLesson: 'Next: {when}',
+  lastLesson: 'Last lesson: {date}',
   parent: 'parent {name}',
   students: 'Students',
   players: 'Players',
@@ -444,6 +473,14 @@ export const REMOVE_KID_COPY = {
   ok: 'OK',
 } as const
 
+export const MY_PAGE_COPY = {
+  title: 'My page',
+  edit: 'Edit',
+  startCoaching: 'Start coaching',
+  rolePlayer: 'Player',
+  roleParent: 'Parent',
+} as const
+
 export const PUBLIC_EDIT_COPY = {
   title: 'Edit page',
   edit: 'Edit',
@@ -468,7 +505,7 @@ export const PRICE_SHEET_COPY = {
   saved: 'Saved. New bookings use this.',
   allDetails: 'All details',
   private: 'Private lesson',
-  semiPrivate: 'Semi-private lesson',
+  semiPrivate: RATE_LABELS.semi_private,
   group: 'Group lesson',
   hitting: 'Paid hitting',
 } as const
@@ -515,8 +552,13 @@ export const FIND_CARD_COPY = {
   both: 'Coach · Paid hitting',
   book: 'Book',
   paidHitting: 'Paid hitting',
-  what: { private: 'Private', semi_private: 'Semi-private', group: 'Group', hitting: 'Paid hitting', camp: 'Camp', tournament: 'Tournament' },
+  groupSmall: 'Group, up to 4 players',
+  what: { private: 'Private', semi_private: 'Group', group: 'Group', hitting: 'Paid hitting', camp: 'Camp', tournament: 'Tournament' },
   free: 'Free',
+  types: {
+    tournament: 'Tournament', camp: 'Camp · {days}', campPlain: 'Camp', hitting: 'Paid hitting · 1 player', private: 'Private lesson · 1 player',
+    group: 'Group lesson{weekly} · {size}', weekly: ' · weekly', two: '2 players', upTo: 'up to {n} players', days: '{n} day|{n} days',
+  },
 } as const
 
 export const INVITE_TO_COPY = {
@@ -639,7 +681,7 @@ export const CHAT_LABELS = {
   view: 'View',
   announcement: 'Announcement',
   chat: 'Group chat',
-  showName: 'Show my name and photo',
+  showName: 'Show my name and photo in this group',
   read: 'Read',
   unread: 'Unread',
   delete: 'Delete',
@@ -704,6 +746,7 @@ export const TODO_COPY = {
   check: 'Check',
   admit: 'Admit',
   claimFor: '{said} for {whose}{title}',
+  claimAsk: '{payer} says they paid {amount} by {method} for {whose}{title}. Did I get it?',
   waiting: '{name} is waiting for {title}',
   notPaid: '{name} hasn’t paid for {date} · {amount}',
   sendBack: 'Send {name} {amount} back {method}',
@@ -741,6 +784,18 @@ export const ME_COPY = {
   deleteAccount: 'Delete account',
 } as const
 
+export const PROFILE_COPY = {
+  title: 'Profile',
+  name: 'Name',
+  username: '@username',
+  phone: 'Phone',
+  email: 'Email',
+  photo: 'Photo',
+  addRating: 'Add rating',
+  addChild: 'Add a child',
+  none: 'Not set',
+} as const
+
 export const SETTINGS_PAGE_COPY = {
   title: 'Settings',
   account: 'Account',
@@ -749,6 +804,9 @@ export const SETTINGS_PAGE_COPY = {
   general: 'General',
   terms: 'Terms',
   privacy: 'Privacy',
+  newGroupName: 'Show my name and photo in new groups',
+  termsPrivacy: 'Terms & privacy',
+  helpHeading: 'Help',
   help: 'Help & support',
 } as const
 
@@ -788,20 +846,28 @@ export const TODO_LIST_COPY = {
   everyWeeks: '{lessons} every {n} weeks',
   declineSeries: 'Decline all {n} lessons?',
   offered: 'A spot opened in {title} on {when}. Confirm by {time}.',
-  pay: 'Pay {amount} for {title} ({name})',
-  payFee: 'Pay {amount} {fee} for {title} ({name})',
+  pay: 'I need to pay {amount} for {what}.',
+  payTo: 'I need to pay {coach} {amount} for {what}.',
+  payFee: 'I need to pay {amount} {fee} for {what}.',
+  payFeeTo: 'I need to pay {coach} {amount} {fee} for {what}.',
+  payOn: '{what} on {date}',
+  payAmount: 'Pay {amount}',
+  moved: '{coach} moved {whose} {title} to {when}. Can I make it?',
+  my: 'my',
+  theirs: 'the',
   noShowFee: 'no-show fee',
   lateFee: 'late cancel fee',
   cardFailed: 'Card didn’t go through',
   request: '{name} asked to join {title} on {when}.',
   waiting: '{name} is waiting for a spot in {title} on {when}.',
   admit: 'Admit',
-  attendance: 'Who came to {title}, {when}?',
+  attendance: 'Who came to {title}?',
+  everyoneCame: 'Everyone came',
   your: 'your',
   kids: '{kid}’s',
   you: 'you',
   ok: 'OK',
-  cantGo: 'Can’t go',
+  cantGo: 'Can’t make it',
   accept: 'Accept',
   decline: 'Decline',
   confirm: 'Confirm',
@@ -831,6 +897,19 @@ export const SERIES_MOVE_COPY = {
   methodGoneTitle: '{title}: new ways to pay',
   methodGoneBody: '{coach} no longer takes {methods}, so pay {how}.',
   methodGoneNone: '{coach} no longer takes {methods}. Ask {coach} how to pay.',
+} as const
+
+export const OFFERING_FACT_COPY = {
+  private: 'Private',
+  groupLesson: 'Group lesson',
+  juniors: 'Juniors',
+  weekly: 'weekly',
+  everyOtherWeek: 'every other week',
+  everyNWeeks: 'every {n} weeks',
+  twoPlayers: '2 players',
+  upTo: 'up to {n} players',
+  minutes: '{n} min',
+  perPlayer: '{price} per player',
 } as const
 
 export const CANCEL_RULE_COPY = {
@@ -1752,7 +1831,7 @@ export const COACH_SETUP_COPY = {
   shareLabel: 'Share my link',
   flowTitle: 'Get ready for bookings',
   offerTitle: 'What you offer',
-  offerText: 'Your private lesson length and price. Semi-private is optional.',
+  offerText: 'Your private lesson length and price. A price for groups of up to four players is optional.',
   offerHittingText: 'Your hitting session length and price.',
   hoursTitle: 'Bookable hours',
   hoursText: 'The weekly times players can book, and where you play.',

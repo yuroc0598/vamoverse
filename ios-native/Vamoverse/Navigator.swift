@@ -41,6 +41,7 @@ struct Resume: Equatable {
 @MainActor @Observable
 final class Navigator {
     var selected: AppTab = .calendar
+    @ObservationIgnored let meStore = MeSnapshotStore()
     var paths: [AppTab: [AppLink]] = [:]
     var pending: AppLink?
     var requestsFromQR = false
@@ -175,12 +176,14 @@ final class Navigator {
 struct LinkDestination: View {
     let link: AppLink
     let account: Account
+    @Environment(Navigator.self) private var navigator
 
     var body: some View {
         switch link {
         case .home, .notifications: if account.isProvider { CoachCalendarScreen() } else { HomeScreen(account: account) }
         case .find: FindScreen()
         case .provider(let slug, let invite): ProviderScreen(slug: slug, invite: invite, account: account)
+        case .player(let userId): PlayerProfileScreen(userId: userId, account: account)
         case .qrConnect(let code): AdultQRConnectScreen(code: code, signedIn: true)
         case .session(let id): SessionScreen(sessionId: id)
         case .booking(let id, let token): BookingScreen(bookingId: id, token: token)
@@ -188,6 +191,7 @@ struct LinkDestination: View {
         case .conversation(let id): ConversationScreen(threadId: id)
         case .settings: MeScreen(account: account)
         case .account: AccountScreen(account: account)
+        case .myPage: MyPageScreen(store: navigator.meStore)
         case .family(let welcome, let kid): FamilyScreen(welcome: welcome, kid: kid)
         case .business(let welcome): BusinessScreen(account: account, welcome: welcome)
         case .payments: MoneyScreen(isProvider: account.isProvider, host: .payments)
@@ -197,6 +201,8 @@ struct LinkDestination: View {
         case .howIGetPaidEditor: GettingPaidScreen()
         case .schedule, .coachCalendar: CoachCalendarScreen()
         case .calendarWeek(let start): CalendarWeekScreen(start: start)
+        case .calendarGap: if account.isProvider { CalendarGapScreen() } else { ContentUnavailableView(CoachCalendarChrome.gapUnavailable, systemImage: "lock") }
+        case .calendarCourts: if account.isProvider { CalendarCourtsScreen() } else { ContentUnavailableView(CoachCalendarChrome.courtsUnavailable, systemImage: "lock") }
         case .lessons: LessonsScreen(kind: "lessons")
         case .hitting: LessonsScreen(kind: "hitting")
         case .students: StudentsScreen(account: account)

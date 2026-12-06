@@ -1,9 +1,10 @@
 "use client"
 import { useCallback, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Check, ChevronRight } from 'lucide-react'
+import { Check, ChevronRight, Eye } from 'lucide-react'
 import { toast } from 'sonner'
 import { Sheet } from '@/components/sheet'
+import { HUB_ICON, HUB_ROW } from '@/components/hub-rows'
 import { call } from '@/lib/client/api'
 import { ME_EDIT_COPY, PLAYERS_COPY } from '@/lib/format'
 
@@ -35,12 +36,11 @@ export function FindMeRow({ value }: { value: Level }) {
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-gray-50">
-        <span className="min-w-0">
-          <span className="block text-sm font-medium">{PLAYERS_COPY.findVisibility}</span>
-          <span className="block truncate text-xs text-muted-foreground">{PLAYERS_COPY.visibility[current]}</span>
-        </span>
-        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+      <button type="button" onClick={() => setOpen(true)} className={HUB_ROW}>
+        <Eye className={HUB_ICON} aria-hidden />
+        <span className="min-w-0 flex-1">{PLAYERS_COPY.findVisibility}</span>
+        <span className="sr-only">{PLAYERS_COPY.visibility[current]}</span>
+        <ChevronRight className="h-4 w-4 shrink-0 text-[#a8a9ae]" aria-hidden />
       </button>
       <Sheet title={PLAYERS_COPY.findVisibility} open={open} onClose={close}>
         <ul className="divide-y overflow-hidden rounded-2xl border" role="radiogroup" aria-label={PLAYERS_COPY.findVisibility}>

@@ -363,7 +363,8 @@ describe('two kids in one order, both cards declined, on a lesson that also take
     const dollars = (cents: number) => '$' + (cents / 100).toFixed(2)
     expect(item).toMatchObject({ amountCents: 18000, method: 'venmo', howText: '$180 by Venmo, or ' + dollars(cardTotal) + ' by card' })
     const card = (await as(dave)('todo.list', {})).cards.find((c) => c.kind === 'pay' && c.text.includes('Junior Clinic'))!
-    expect(card.text).toMatch(/^Pay \$180 for Junior Clinic \(Mia and Leo\)/)
+    expect(card.text).toMatch(/^I need to pay Alex \$180 for Junior Clinic \(Mia and Leo\) on (?:Sun|Mon|Tue|Wed|Thu|Fri|Sat), [A-Z][a-z]{2} \d{1,2}\.$/)
+    expect(card.actions.map((a) => a.label)).toEqual(['Pay $180'])
     expect(feeShares([9000, 9000]).reduce((n, s) => n + s, 0)).toBe(processingFeeCents(18000))
   })
 })

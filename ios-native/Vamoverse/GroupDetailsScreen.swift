@@ -3,6 +3,7 @@ import VamoKit
 
 struct GroupDetailsScreen: View {
     let threadId: String
+    let subtitle: String?
     let context: @MainActor () -> GroupContext
     let changed: @MainActor (GroupRecordPage<PinRecord>) -> Void
     @Environment(SessionStore.self) private var session
@@ -12,6 +13,8 @@ struct GroupDetailsScreen: View {
     @State private var loadedFor: GroupContext?
     @State private var failed: APIError?
     @State private var loadingMore = false
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Group {
@@ -25,6 +28,21 @@ struct GroupDetailsScreen: View {
         }
         .navigationTitle(details?.title ?? GroupDetailsCopy.details)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if let subtitle = GroupDetailsLook.subtitle(subtitle) {
+                ToolbarItem(placement: .principal) { GroupDetailsTitleView(title: details?.title ?? GroupDetailsCopy.details, subtitle: subtitle) }
+            }
+            if let details, let opened = loadedFor, GroupDetailsEdit.offered(details, loaded: opened, current: context()) {
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink {
+                        GroupDetailsEditScreen(threadId: threadId, details: details, opened: opened, context: context) { fresh in adopt(fresh) }
+                    } label: {
+                        Text(GroupDetailsEditCopy.edit)
+                    }
+                    .accessibilityIdentifier("details.edit")
+                }
+            }
+        }
         .task(id: context()) { await load() }
     }
 
@@ -33,7 +51,7 @@ struct GroupDetailsScreen: View {
             Section {
                 if let time = details.time { fact(GroupDetailsCopy.time, time) }
                 if let place = details.place { fact(GroupDetailsCopy.place, place.note.map { "\(place.name) · \($0)" } ?? place.name) }
-                if let plan = details.plan { fact(GroupDetailsCopy.plan, plan) }
+                fact(GroupDetailsCopy.plan, GroupPlanText.shown(details.plan))
                 fact(GroupDetailsCopy.description, details.description ?? GroupDetailsCopy.noDescription)
             }
             Section {
@@ -49,33 +67,65 @@ struct GroupDetailsScreen: View {
                     Text(GroupDetailsCopy.announcements)
                     Spacer()
                     if GroupRecords.canAnnounce(details) {
-                        NavigationLink(GroupDetailsCopy.announce) { AnnounceScreen(threadId: threadId, context: context) { change in await posted(change) } }
+                        NavigationLink {
+                            AnnounceScreen(threadId: threadId, context: context) { change in await posted(change) }
+                        } label: {
+                            Text(GroupDetailsCopy.announce).modifier(GroupAnnounceLabelLook())
+                        }
                             .textCase(nil)
                             .frame(minHeight: 44)
                             .accessibilityIdentifier("details.announce")
                     }
                 }
             }
+            Section {
+                ForEach(Array(details.members.enumerated()), id: \.offset) { _, member in
+                    HStack(spacing: 12) {
+                        FaceAvatar(face: member.face, size: 40)
+                        Text(GroupMembers.rowTitle(member))
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("details.member")
+                }
+            } header: {
+                Text(GroupMembers.heading(details)).accessibilityIdentifier("details.members.heading")
+            } footer: {
+                if let footer = GroupMembers.footer(details) { Text(footer).accessibilityIdentifier("details.members.footer") }
+            }
         }
         .refreshable { await load() }
     }
 
-    private func fact(_ label: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label).font(.caption).foregroundStyle(.secondary)
-            Text(value).fixedSize(horizontal: false, vertical: true)
+    @ViewBuilder private func fact(_ label: String, _ value: String) -> some View {
+        switch GroupDetailsLook.FactLayout.of(light: scheme == .light, accessibilitySize: typeSize.isAccessibilitySize) {
+        case .sideBySide:
+            HStack(alignment: .firstTextBaseline, spacing: GroupDetailsLook.factGap) {
+                Text(label).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: true, vertical: false).layoutPriority(1)
+                Text(value).multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .trailing)
+            }
+            .accessibilityElement(children: .combine)
+        case .stacked:
+            VStack(alignment: .leading, spacing: 2) {
+                Text(label).font(.caption).foregroundStyle(.secondary)
+                Text(value).fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityElement(children: .combine)
         }
-        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder private func row(_ record: AnnouncementRecord) -> some View {
-        let line = VStack(alignment: .leading, spacing: 2) {
-            Text(record.text).fixedSize(horizontal: false, vertical: true)
-            Text(GroupDetailsCopy.announcementLine(when: VamoFormat.dateTime(record.sentAt, timeZone: defaultTimeZone), pinned: record.pinned))
-                .font(.caption).foregroundStyle(.secondary)
+        let line = HStack(alignment: .top, spacing: AnnouncementRowLook.avatarGap) {
+            RecordAvatar(author: record.author, size: AnnouncementRowLook.avatarSize)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(record.text).fixedSize(horizontal: false, vertical: true)
+                Text(GroupDetailsCopy.announcementLine(when: VamoFormat.dateTime(record.sentAt, timeZone: defaultTimeZone), pinned: record.pinned))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .frame(minHeight: 44)
+        .frame(minHeight: AnnouncementRowLook.minHeight)
         if let target = GroupRecords.jumpTarget(record.jump) {
             NavigationLink { AnchoredMessagesScreen(threadId: threadId, messageId: target, context: context) } label: { line }
                 .accessibilityIdentifier("details.announcement.\(record.id)")
@@ -100,6 +150,14 @@ struct GroupDetailsScreen: View {
             session.handle(error)
             if details == nil { failed = error }
         }
+    }
+
+    private func adopt(_ fresh: GroupDetails) {
+        details = fresh
+        announcements = fresh.announcements
+        loadedFor = context()
+        failed = nil
+        changed(fresh.pins)
     }
 
     private func more() async {
@@ -184,15 +242,96 @@ struct AnnounceScreen: View {
     }
 }
 
+struct AnnouncementLabel: View {
+    var body: some View {
+        HStack(spacing: GroupLookSpec.announcementLabelGap) {
+            Text(GroupDetailsCopy.pinIcon).accessibilityHidden(true)
+            Text(GroupDetailsCopy.announcementLabel)
+        }
+        .font(.caption2.weight(.bold))
+        .foregroundStyle(Color(hex: GroupLookSpec.announcementLabel))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.bottom, GroupLookSpec.announcementLabelPaddingBottom)
+        .overlay(alignment: .bottom) { Rectangle().fill(Color(hex: GroupLookSpec.announcementDivider)).frame(height: 1) }
+        .accessibilityIdentifier("message.announcementLabel")
+    }
+}
+
+struct AnchoredBubbleFill: ViewModifier {
+    let mine: Bool
+    let announcement: Bool
+
+    func body(content: Content) -> some View {
+        if announcement {
+            content.modifier(AnnouncementBubbleLook())
+        } else {
+            content.background(mine ? Color.accentColor.opacity(0.18) : Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
+        }
+    }
+}
+
+struct RecordAvatar: View {
+    let author: GroupRecordAuthor
+    let size: CGFloat
+
+    var body: some View { FaceAvatar(face: author.face, size: size) }
+}
+
+private struct GroupAnnounceLabelLook: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        if scheme == .light {
+            content
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color(hex: GroupDetailsLook.announceInk))
+                .padding(.horizontal, GroupDetailsLook.announceHorizontalPadding)
+                .frame(minWidth: GroupDetailsLook.announceMinWidth, minHeight: GroupDetailsLook.announceMinHeight)
+                .background(Color(hex: GroupDetailsLook.announceFill), in: RoundedRectangle(cornerRadius: GroupDetailsLook.announceCorner))
+                .contentShape(RoundedRectangle(cornerRadius: GroupDetailsLook.announceCorner))
+        } else {
+            content
+        }
+    }
+}
+
+struct FaceAvatar: View {
+    let face: ChatProfileTap.Face
+    let size: CGFloat
+
+    var body: some View {
+        Group {
+            switch face {
+            case .none: Color.clear.frame(width: size, height: size)
+            case .generated(let name): Avatar(name: name, photoUrl: nil, size: size)
+            case .photo(let name, let url): Avatar(name: name, photoUrl: url, size: size)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
 struct PinnedMessageScreen: View {
-    let record: PinRecord
+    let record: PinRecord?
+    let accepts: @MainActor () -> Bool
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
+        Group {
+            if let record, accepts() { content(record) } else { Color.clear.onAppear { dismiss() } }
+        }
+        .navigationTitle(GroupDetailsCopy.pinnedMessage)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func content(_ record: PinRecord) -> some View {
         List {
             Section {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(record.author.label).font(.subheadline.weight(.semibold))
+                    HStack(spacing: 8) {
+                        RecordAvatar(author: record.author, size: 32)
+                        Text(record.author.label).font(.subheadline.weight(.semibold))
+                    }
                     Text(record.displayText).fixedSize(horizontal: false, vertical: true)
                     Text(VamoFormat.dateTime(record.sentAt, timeZone: defaultTimeZone)).font(.caption).foregroundStyle(.secondary)
                 }
@@ -205,8 +344,6 @@ struct PinnedMessageScreen: View {
                     .accessibilityIdentifier("pinned.back")
             }
         }
-        .navigationTitle(GroupDetailsCopy.pinnedMessage)
-        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -247,9 +384,18 @@ struct AnchoredMessagesScreen: View {
     private func bubble(_ message: ChatMessage, anchor: Bool) -> some View {
         VStack(alignment: message.mine ? .trailing : .leading, spacing: 2) {
             if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(.secondary) }
-            Text(message.displayText)
+            Group {
+                if message.isAnnouncement {
+                    VStack(alignment: .leading, spacing: GroupLookSpec.announcementLabelGap) {
+                        AnnouncementLabel()
+                        Text(message.displayText)
+                    }
+                } else {
+                    Text(message.displayText)
+                }
+            }
                 .padding(.horizontal, 12).padding(.vertical, 8)
-                .background(message.mine ? Color.accentColor.opacity(0.18) : Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
+                .modifier(AnchoredBubbleFill(mine: message.mine, announcement: message.isAnnouncement))
                 .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(anchor ? Color.accentColor : Color.clear, lineWidth: 2))
         }
         .frame(maxWidth: .infinity, alignment: message.mine ? .trailing : .leading)
@@ -277,7 +423,14 @@ struct AnchoredMessagesScreen: View {
 struct PinBarView: View {
     let pins: GroupRecordPage<PinRecord>
     @Binding var index: Int
+    let pinsContext: GroupContext?
+    let current: @MainActor () -> GroupContext
+    let stillShown: @MainActor () -> Bool
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var presented = false
+    @State private var openedPinId: String?
+    @State private var openedContext: GroupContext?
 
     var body: some View {
         let count = pins.items.count
@@ -285,12 +438,16 @@ struct PinBarView: View {
         if count > 0 {
             let pin = pins.items[shown]
             HStack(spacing: 8) {
-                NavigationLink { PinnedMessageScreen(record: pin) } label: {
+                Button {
+                    openedPinId = pin.id
+                    openedContext = pinsContext
+                    presented = true
+                } label: {
                     HStack(spacing: 8) {
-                        Text(GroupDetailsCopy.pinIcon).accessibilityHidden(true)
-                        Text(pin.displayText).font(.subheadline).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
+                        RecordAvatar(author: pin.author, size: GroupLookSpec.pinAvatarSize)
+                        Text(pin.displayText).font(.subheadline).lineLimit(typeSize.isAccessibilitySize ? 3 : 1).truncationMode(.tail).frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .frame(minHeight: 44)
+                    .frame(minHeight: GroupLookSpec.pinBarMinHeight)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -298,14 +455,39 @@ struct PinBarView: View {
                 .accessibilityIdentifier("pinbar.open")
                 if count > 1 {
                     Button(GroupDetailsCopy.nextPin(index: shown, count: count)) { index = GroupRecords.nextIndex(after: shown, count: count) }
-                        .font(.footnote)
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(scheme == .light ? Color(hex: GroupLookSpec.pinStep) : Color.accentColor)
+                        .fixedSize()
                         .frame(minWidth: 44, minHeight: 44)
+                        .accessibilityLabel(GroupDetailsCopy.nextPinLabel)
+                        .accessibilityValue(GroupDetailsCopy.pinPosition(index: shown, count: count))
                         .accessibilityIdentifier("pinbar.next")
                 }
             }
-            .padding(.horizontal)
-            .background(.bar)
+            .padding(.horizontal, GroupLookSpec.pinBarHorizontalPadding)
+            .background(scheme == .light ? AnyShapeStyle(Color(hex: GroupLookSpec.pinBarFill)) : AnyShapeStyle(Material.bar))
+            .overlay(alignment: .bottom) { if scheme == .light { Rectangle().fill(Color(hex: GroupLookSpec.pinBarBorder)).frame(height: 1) } }
             .accessibilityIdentifier("pinbar")
+            .navigationDestination(isPresented: $presented) {
+                if let id = openedPinId, let context = openedContext {
+                    PinnedMessageScreen(record: GroupRecords.pin(withId: id, in: pins), accepts: { context.accepts(current()) && stillShown() })
+                }
+            }
         }
+    }
+}
+
+private struct GroupDetailsTitleView: View {
+    let title: String
+    let subtitle: String
+
+    var body: some View {
+        VStack(spacing: 1) {
+            Text(title).font(.headline).lineLimit(1).truncationMode(.tail)
+            Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head).accessibilityIdentifier("details.subtitle")
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 }

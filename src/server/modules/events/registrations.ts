@@ -2,6 +2,7 @@ import { EVENT_KIND_LABELS, optionSeatsText } from '@/lib/events-format'
 import { forEachIsolated } from '../../isolate'
 import { ADMIT_COPY, moveFullText, movedPayText } from '@/lib/format'
 import { admitNoticeTitle } from '../bookings/engine'
+import { postGroupCampDayCancelled } from '../messaging/group-events'
 import { outsideMethods, checkOutsideMethod } from '../payments/paid-fix'
 import { CANCEL_SIGNUP_COPY, CLAIMS_COPY, formatMoney, HOLD_COPY, ORDER_COPY, PAY_METHOD_LABELS, refundResultText } from '@/lib/format'
 import { createOrder, feeShares, findOrder, playersText, reshareOrder } from '../payments/orders'
@@ -26,6 +27,7 @@ import { addRefundDue, paidYouText } from '../payments/refunds-due'
 import { cancelOpenPayments, claimKey, recordReceipt, SNAPSHOT_COLUMNS, undoCheck, type MarkPaidUndo, changeReceiptMethod, fixCheck, reverseAllReceipts } from '../payments/receipts'
 import { payLine, claimCoachText, claimLeft, claimPreviewText, claimColumns, clearClaimIfSettled, CLEAR_CLAIM, PAID_WITH_CLAIMED_METHOD, paidByCardTooText, sentClaimOf, type ClaimColumns, type SentClaim, askBackText } from '../payments/direct'
 import { regDaysSql } from './coverage'
+import { recordRegistrationFirstJoin } from '../users/first-join'
 
 const HOLD_MS = 30 * 60_000
 const OFFER_MS = 12 * 3_600_000
@@ -141,6 +143,7 @@ export async function register(t: Db, actor: Actor, input: RegisterInput, ip: st
       waiver?.id ?? null, waiver ? input.waiver!.signatureName : null, waiver ? actor.userId : null, waiver ? new Date() : null, waiver ? ip : null,
       doubles && looking, doubles ? newPartnerCode() : null, partnerOf && waitlist ? partnerOf : null, opts.order?.id ?? null, opts.order?.feeShareCents ?? null, opts.order?.position ?? null])
   if (status === 'confirmed') await addEventStudent(t, event, player.id)
+  if (status === 'confirmed') await recordRegistrationFirstJoin(t, id, null)
   const paired = Boolean(partnerOf) && !waitlist
   if (partnerOf && !waitlist) await pairRegistrations(t, partnerOf, id, 'link')
   let paymentId: string | null = null
@@ -190,6 +193,7 @@ async function giveEventSpot(t: Db, event: EventRow, reg: RegistrationRow, optio
   await t.query(`UPDATE event_registrations SET status = 'confirmed', price_cents = $2, updated_at = now() WHERE id = $1`, [reg.id, price])
   await pairWaitingPartner(t, reg.id)
   await addEventStudent(t, event, reg.playerId)
+  await recordRegistrationFirstJoin(t, reg.id, reg.status)
   await notifyBooker(t, reg, 'event.waitlist_confirmed', admitted ? `${admitNoticeTitle(coach, kid, self, event.title)} · ${option.label}.` : `${(self ? ADMIT_COPY.openedYou : ADMIT_COPY.openedKid).replace(/\{kid\}/g, kid).replace('{title}', event.title)} · ${option.label}.`, payLine(price, event.creatorName, reg.payMethod).trim() || `${reg.playerName} · ${option.label}.`, `event.waitlist_confirmed:${reg.id}`)
   await notifyHosts(t, event, 'event.signup', `${reg.playerName} signed up for ${event.title}`, `${option.label} (from the waitlist).${reg.photoConsent ? '' : ' No photos.'}`, { dedupe: `event.signup:${reg.id}` })
   return { expires: null }
@@ -473,6 +477,7 @@ export async function onRegistrationPaid(t: Db, payment: { id: string; registrat
   await t.query(`UPDATE event_registrations SET status = 'confirmed', payment_status = $2, balance_due_cents = $3, hold_expires_at = NULL, offer_expires_at = NULL, updated_at = now() WHERE id = $1`,
     [reg.id, paymentStatus, balance > 0 ? balance : null])
   await addEventStudent(t, event, reg.playerId)
+  await recordRegistrationFirstJoin(t, reg.id, reg.status)
   await reconcileRegistrationClaim(t, reg.id, { byCard: true })
   if (holding) {
     if (!quiet) await announceConfirmed(t, event, reg, label)
@@ -588,6 +593,7 @@ export async function cancelEventDay(t: Db, event: EventRow, dayId: string, reas
     await notifyBooker(t, reg, 'event.day_cancelled', `${event.title}: ${dayLabel} is cancelled`, `${reg.playerName} · ${when}.${money}`, `event.day_cancelled:${dayId}:${reg.id}`)
   }
   await notifyHosts(t, event, 'event.day_cancelled', `${event.title}: ${dayLabel} is cancelled`, reason ?? 'Cancelled by the organizer.', { link: `/events/${event.id}`, dedupe: `event.day_cancelled:${dayId}`, coHostsOnly: true })
+  await postGroupCampDayCancelled(t, event, { id: dayId, startsAt: day.startsAt }, regs.map((r) => r.bookedByUserId))
   return { notified: regs.length, refundedCents, owedReducedCents, directRefunds, refundsLine: refundsLine(refundedCents, directRefunds), effects }
 }
 

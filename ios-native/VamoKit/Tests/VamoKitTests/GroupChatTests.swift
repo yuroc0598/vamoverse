@@ -37,6 +37,59 @@ struct GroupChatTests {
         #expect(past.thread.kind == "offering" && past.thread.subtitle == "Thu 9 AM · 0 kids")
     }
 
+    @Test func onlyTheCoachOfAGroupWithAKnownModeGetsTheWhoCanSendChoiceAndTheModeDecodesOnlyWhenValid() throws {
+        func thread(kind: String = "offering", coach: Bool?, mode: String?) -> Conversation.Thread { Conversation.Thread(id: "c", title: "Clinic", kind: kind, coach: coach, mode: mode) }
+        #expect(GroupChat.canSetMode(thread(coach: true, mode: "chat")) && GroupChat.canSetMode(thread(coach: true, mode: "announcement")))
+        #expect(!GroupChat.canSetMode(thread(coach: false, mode: "chat")) && !GroupChat.canSetMode(thread(coach: nil, mode: "chat")))
+        #expect(!GroupChat.canSetMode(thread(coach: true, mode: nil)) && !GroupChat.canSetMode(thread(kind: "direct", coach: true, mode: "chat")))
+        func decoded(_ mode: String) throws -> Conversation.Thread {
+            try VamoJSON.decoder().decode(Conversation.self, from: Data(#"{"thread":{"id":"c","title":"T","kind":"offering","coach":true\#(mode)},"messages":[]}"#.utf8)).thread
+        }
+        #expect(try decoded(#","mode":"announcement""#).mode == "announcement" && decoded(#","mode":"chat""#).mode == "chat")
+        #expect(try decoded(#","mode":"open""#).mode == nil && decoded(#","mode":5"#).mode == nil && decoded("").mode == nil)
+        #expect(Command<ThreadModeInput, ThreadModeResult>.messagesSetMode.name == "messages.setMode")
+        let sent = try JSONSerialization.jsonObject(with: JSONEncoder().encode(ThreadModeInput(threadId: "cnv_1", mode: "announcement"))) as? [String: String]
+        #expect(sent == ["threadId": "cnv_1", "mode": "announcement"])
+        #expect(GroupChatCopy.whoCanSend == "Who can send messages" && GroupChatCopy.everyone == "Everyone" && GroupChatCopy.onlyMe == "Only me")
+        #expect(GroupChatCopy.postingValue("chat") == "Everyone" && GroupChatCopy.postingValue("announcement") == "Only me")
+    }
+
+    @Test func eachSettingsWriteIsDispatchedOnlyWhileTheLatestMembershipAndRoleStillAllowIt() throws {
+        func membership(showName: Bool? = false, warning: Bool? = false, canLeave: Bool? = true, reason: String? = nil) -> GroupMembership {
+            GroupMembership(muted: nil, showName: showName, canLeave: canLeave, leaveReason: reason, showNameParentWarning: warning)
+        }
+        let member = Conversation.Thread(id: "c", title: "Clinic", kind: "offering", coach: false, mode: "chat")
+        let coach = Conversation.Thread(id: "c", title: "Clinic", kind: "offering", coach: true, mode: "chat")
+        #expect(GroupChat.canDispatchShowName(true, membership: membership()) && !GroupChat.canDispatchShowName(false, membership: membership()))
+        #expect(GroupChat.canDispatchShowName(false, membership: membership(showName: true)) && !GroupChat.canDispatchShowName(true, membership: membership(showName: true)))
+        #expect(!GroupChat.canDispatchShowName(true, membership: nil) && !GroupChat.canDispatchShowName(true, membership: membership(showName: nil)) && !GroupChat.canDispatchShowName(true, membership: membership(warning: nil)))
+        #expect(GroupChat.canDispatchShowName(true, confirmedWarning: false, membership: membership(warning: false)))
+        #expect(!GroupChat.canDispatchShowName(true, confirmedWarning: false, membership: membership(warning: true)))
+        #expect(!GroupChat.canDispatchShowName(true, confirmedWarning: true, membership: membership(warning: false)))
+        #expect(GroupChat.canDispatchShowName(true, confirmedWarning: true, membership: membership(warning: true)))
+        #expect(!GroupChat.canDispatchShowName(true, confirmedWarning: false, membership: membership(showName: true)) && !GroupChat.canDispatchShowName(true, confirmedWarning: false, membership: nil))
+        #expect(GroupChat.canDispatchLeave(member, membership: membership()))
+        #expect(!GroupChat.canDispatchLeave(member, membership: nil) && !GroupChat.canDispatchLeave(coach, membership: membership()))
+        #expect(!GroupChat.canDispatchLeave(member, membership: membership(canLeave: false, reason: GroupChatCopy.serverBookedReason)))
+        #expect(!GroupChat.canDispatchLeave(member, membership: membership(canLeave: false, reason: "Something else")) && !GroupChat.canDispatchLeave(member, membership: membership(canLeave: nil)))
+        #expect(GroupChat.canDispatchMode(coach, value: "announcement", shown: "chat") && GroupChat.canDispatchMode(coach, value: "chat", shown: nil))
+        #expect(!GroupChat.canDispatchMode(coach, value: "chat", shown: "chat") && !GroupChat.canDispatchMode(coach, value: "open", shown: "chat"))
+        #expect(!GroupChat.canDispatchMode(member, value: "announcement", shown: "chat"))
+        #expect(!GroupChat.canDispatchMode(Conversation.Thread(id: "c", title: "Clinic", kind: "offering", coach: true, mode: nil), value: "chat", shown: nil))
+        #expect(GroupChat.isDenial(APIError(code: "forbidden", message: "no", status: 403)) && GroupChat.isDenial(APIError(code: "not_found", message: "no", status: 404)))
+        #expect(!GroupChat.isDenial(APIError(code: "network", message: "no", status: 0)) && !GroupChat.isDenial(APIError(code: "server", message: "no", status: 500)))
+    }
+
+    @Test func aConfirmationOpenedForOneViewerOrThreadIsRefusedForAnyOtherOrAfterSignInChanges() {
+        let opened = GroupContext(userId: "usr_a", threadId: "cnv_1", signInGeneration: 1)
+        #expect(opened.accepts(GroupContext(userId: "usr_a", threadId: "cnv_1", signInGeneration: 1)))
+        #expect(!opened.accepts(GroupContext(userId: "usr_b", threadId: "cnv_1", signInGeneration: 1)))
+        #expect(!opened.accepts(GroupContext(userId: "usr_a", threadId: "cnv_2", signInGeneration: 1)))
+        #expect(!opened.accepts(GroupContext(userId: "usr_a", threadId: "cnv_1", signInGeneration: 2)))
+        #expect(!opened.accepts(GroupContext(userId: nil, threadId: "cnv_1", signInGeneration: 1)))
+        #expect(!GroupContext(userId: nil, threadId: "cnv_1", signInGeneration: 1).accepts(opened))
+    }
+
     @Test func oneToOneThreadsGetNoGroupHeaderMenuOrSettings() throws {
         var oneToOne = 0
         for role in ["coach", "hitter", "player", "parent"] {
@@ -651,6 +704,65 @@ struct GroupChatTests {
         let third = load.issue()
         load.failed(third, message: "blip")
         #expect(load.outcome == .content && load.visibleOutcomes == 2)
+    }
+
+    private func postingCtx(_ user: String? = "usr_1", thread: String = "cnv_1", generation: Int = 1) -> GroupContext {
+        GroupContext(userId: user, threadId: thread, signInGeneration: generation)
+    }
+
+    @Test func thePostingScreenIsAllowedOnlyForTheOpeningViewerThreadAndGenerationWithCapabilityAndNoDenial() {
+        let opened = postingCtx()
+        #expect(PostingGate.allowed(opened: opened, current: postingCtx(), capable: true, denied: false))
+        #expect(!PostingGate.allowed(opened: opened, current: postingCtx("usr_2"), capable: true, denied: false))
+        #expect(!PostingGate.allowed(opened: opened, current: postingCtx(thread: "cnv_2"), capable: true, denied: false))
+        #expect(!PostingGate.allowed(opened: opened, current: postingCtx(generation: 2), capable: true, denied: false))
+        #expect(!PostingGate.allowed(opened: opened, current: postingCtx(nil), capable: true, denied: false))
+        #expect(!PostingGate.allowed(opened: opened, current: postingCtx(), capable: false, denied: false))
+        #expect(!PostingGate.allowed(opened: opened, current: postingCtx(), capable: true, denied: true))
+        #expect(!PostingGate.allowed(opened: postingCtx(nil), current: postingCtx(nil), capable: true, denied: false))
+    }
+
+    @Test func aQueuedTapIsRefusedOnceTheViewerTheCapabilityOrTheDenialStateChanges() {
+        let opened = postingCtx()
+        func may(_ value: String, shown: String? = "chat", current: GroupContext? = nil, capable: Bool = true, denied: Bool = false, busy: Bool = false) -> Bool {
+            PostingGate.mayDispatch(value: value, shown: shown, opened: opened, current: current ?? postingCtx(), capable: capable, denied: denied, busy: busy)
+        }
+        #expect(may("announcement"))
+        #expect(!may("announcement", current: postingCtx("usr_2")))
+        #expect(!may("announcement", current: postingCtx(generation: 2)))
+        #expect(!may("announcement", capable: false))
+        #expect(!may("announcement", denied: true))
+        #expect(!may("announcement", busy: true))
+        #expect(!may("chat"))
+        #expect(!may("everyone"))
+        #expect(!may("announcement", shown: "announcement"))
+    }
+
+    @Test func aTransientReadFailureOrALostContextRemovesTheCapabilityEvenThoughTheThreadIsRetained() {
+        let loaded = postingCtx()
+        #expect(PostingGate.accepted(readSucceeded: true, loaded: loaded, current: postingCtx()))
+        #expect(!PostingGate.accepted(readSucceeded: false, loaded: loaded, current: postingCtx()))
+        #expect(!PostingGate.accepted(readSucceeded: true, loaded: nil, current: postingCtx()))
+        #expect(!PostingGate.accepted(readSucceeded: true, loaded: loaded, current: postingCtx("usr_2")))
+        #expect(!PostingGate.accepted(readSucceeded: true, loaded: loaded, current: postingCtx(generation: 2)))
+        #expect(!PostingGate.accepted(readSucceeded: true, loaded: loaded, current: postingCtx(thread: "cnv_2")))
+        #expect(PostingGate.capable(canSetMode: true, accepted: true))
+        #expect(!PostingGate.capable(canSetMode: true, accepted: false))
+        #expect(!PostingGate.capable(canSetMode: false, accepted: true))
+        let opened = postingCtx()
+        let accepted = PostingGate.capable(canSetMode: true, accepted: PostingGate.accepted(readSucceeded: false, loaded: opened, current: opened))
+        #expect(!PostingGate.allowed(opened: opened, current: opened, capable: accepted, denied: false))
+        #expect(!PostingGate.mayDispatch(value: "announcement", shown: "chat", opened: opened, current: opened, capable: accepted, denied: false, busy: false))
+    }
+
+    @Test func aLaterAuthoritativeReadReplacesTheOpeningValueAndAnOverrideOnlyHoldsForItsOwnViewer() {
+        let current = postingCtx()
+        #expect(PostingGate.shown(authoritative: "chat", override: nil, overrideContext: nil, current: current) == "chat")
+        #expect(PostingGate.shown(authoritative: "chat", override: "announcement", overrideContext: current, current: current) == "announcement")
+        #expect(PostingGate.shown(authoritative: "announcement", override: nil, overrideContext: nil, current: current) == "announcement")
+        #expect(PostingGate.shown(authoritative: "chat", override: "announcement", overrideContext: postingCtx("usr_2"), current: current) == "chat")
+        #expect(PostingGate.shown(authoritative: "chat", override: "announcement", overrideContext: postingCtx(generation: 2), current: current) == "chat")
+        #expect(PostingGate.shown(authoritative: nil, override: nil, overrideContext: nil, current: current) == nil)
     }
 }
 

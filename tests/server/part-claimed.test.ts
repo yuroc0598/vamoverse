@@ -212,8 +212,8 @@ describe('a card that didn’t go through, then a part I’ve sent it', () => {
     await db.query(`UPDATE bookings SET pay_method = 'card', card_timing = 'after_session', payment_status = 'failed' WHERE id = $1`, [bookingId])
     expect(await line(maya, bookingId)).toMatchObject({ amountCents: 4000, howText: 'Pay Alex by Venmo', method: 'venmo', dueText: 'Waiting for Alex to confirm your $20' })
     const card = (await as(maya)('todo.list', {})).cards.find((c) => c.kind === 'pay' && c.path.includes(bookingId))!
-    expect(card.detail).toBe('Venmo')
-    expect(card.actions.map((a) => a.label)).toEqual(['Pay'])
+    expect(card.detail).toBeNull()
+    expect(card.actions.map((a) => a.label)).toEqual(['Pay $40'])
     const page = await as(maya)('bookings.get', { bookingId })
     expect(page).toMatchObject({ payByCard: null, canPayBalance: false, headline: { title: 'Waiting for Alex to confirm' } })
   })
@@ -234,9 +234,9 @@ describe('To do pay cards say what the money is for', () => {
     await as(coach)('bookings.attendance', { bookingId: booking.id, outcome: 'no_show' })
     expect(await db.query(`SELECT 1 FROM notifications WHERE user_id = $1 AND kind = 'booking.no_show'`, [maya.userId])).toHaveLength(1)
     const card = (await as(maya)('todo.list', {})).cards.find((c) => c.kind === 'pay')!
-    expect(card.text).toMatch(/^Pay \$30 no-show fee for Clinic · /)
+    expect(card.text).toMatch(/^I need to pay Alex \$30 no-show fee for Clinic on (?:Sun|Mon|Tue|Wed|Thu|Fri|Sat), [A-Z][a-z]{2} \d{1,2}\.$/)
     expect(card.text).not.toContain('Maya')
-    expect(card.detail).toBe('Venmo')
+    expect(card.detail).toBeNull()
   })
 })
 
@@ -259,7 +259,7 @@ describe('reviewer round on waiting bills, hold expiry and the no-show notice', 
     expect(items[1].dueText).toBe('Waiting for Alex to confirm your $60')
     expect(items[0].dueText).not.toContain('Waiting')
     const cards = (await as(dave)('todo.list', {})).cards.filter((c) => c.kind === 'pay')
-    expect(cards.map((c) => c.text)).toEqual([expect.stringMatching(/^Pay \$60 for Junior Clinic \(Mia\)/)])
+    expect(cards.map((c) => c.text)).toEqual([expect.stringMatching(/^I need to pay Alex \$60 for Mia’s Junior Clinic on (?:Sun|Mon|Tue|Wed|Thu|Fri|Sat), [A-Z][a-z]{2} \d{1,2}\.$/)])
   })
 
   it('a hold that fails to expire does not break the pages that release holds', async () => {
@@ -301,7 +301,7 @@ describe('Not yet puts the bill back everywhere', () => {
     await legacyNotReceived({ bookingId })
     expect(await line(maya, bookingId)).toMatchObject({ amountCents: 6000, waiting: false, howText: 'Pay Alex by Venmo' })
     const card = (await as(maya)('todo.list', {})).cards.find((c) => c.kind === 'pay' && c.path.includes(bookingId))!
-    expect(card.text).toMatch(/^Pay \$60 for Clinic · /)
+    expect(card.text).toMatch(/^I need to pay Alex \$60 for Clinic on (?:Sun|Mon|Tue|Wed|Thu|Fri|Sat), [A-Z][a-z]{2} \d{1,2}\.$/)
     expect(card.text).not.toContain('Maya')
     expect((await as(maya)('payments.toPay', {}))!.totalCents).toBe(6000)
   })
@@ -332,7 +332,7 @@ describe('the same words on every row', () => {
     expect((await as(coach)('money.summary', {})).comingUp!.rows.find((o) => o.bookingId === bookingId)).toMatchObject({ markPaidLabel: 'Mark paid' })
     expect(await line(maya, bookingId)).toMatchObject({ note: 'Alex says it hasn’t arrived' })
     const card = (await as(maya)('todo.list', {})).cards.find((c) => c.kind === 'pay' && c.path.includes(bookingId))!
-    expect(card.detail).toBe('Venmo · Alex says it hasn’t arrived')
+    expect(card.detail).toBe('Alex says it hasn’t arrived')
   })
 
   it('the I’ve sent it button names the way when it is known', async () => {

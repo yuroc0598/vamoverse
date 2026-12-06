@@ -3,8 +3,15 @@ import { ChevronRight } from 'lucide-react'
 import { Avatar } from '@/components/avatar'
 import { AvatarTap } from '@/components/chat/avatar-tap'
 import { BackLink } from '@/components/back-to-me'
+import { OWNER_ANNOUNCE, OWNER_BACK, OWNER_ROW, OWNER_BACK_ICON, OWNER_BACK_LABEL, OWNER_HEAD, OWNER_SUBTITLE, OWNER_TILE, OWNER_TITLE, PLAIN_ANNOUNCE } from '@/lib/details-look'
+import { ChevronLeft } from 'lucide-react'
 import { AnnouncementRow } from '@/components/chat/announcement-row'
-import { GROUP_DETAILS_COPY as G, THREAD_INFO_COPY as C } from '@/lib/format'
+import { InviteToButton } from '@/components/chat/invite-to'
+import { buttonVariants } from '@/components/ui/button'
+import { CHAT_LABELS, GROUP_DETAILS_COPY as G, THREAD_INFO_COPY as C } from '@/lib/format'
+import { cn } from '@/lib/utils'
+import { inviteTargets } from '@/server/chat-targets'
+import type { ProviderActor } from '@/server/commands/define'
 import { choiceOf, stateOf } from '@/lib/group-notify'
 import { viewerTimeZone } from '@/lib/viewer-time-zone'
 import { resolveTap, tapPhoto } from '@/lib/photo-tap'
@@ -22,16 +29,47 @@ export default async function ThreadInfoPage({ params }: { params: Promise<{ id:
   const zone = await viewerTimeZone()
   const coach = Boolean(actor.providerId) && thread.coach
   const back = encodeURIComponent(`/messages/${thread.id}/info`)
+  const coachTools = !group && thread.bookThemIn && actor.providerId
+  const ownerLook = group && coach
+  const [book, targets] = coachTools
+    ? await Promise.all([run('messages.bookDraft', { threadId: id }), inviteTargets(actor as ProviderActor)])
+    : [null, []]
+  const bookHref = book && book.players[0]
+    ? `/offerings/new?${new URLSearchParams({ for: book.players[0].playerId, ...(book.date ? { date: book.date } : {}), ...(book.startTime ? { time: book.startTime } : {}) })}`
+    : null
   return (
     <div className="mx-auto max-w-2xl space-y-5">
-      <BackLink href={`/messages/${thread.id}`} label={thread.title} />
-      <div className="flex items-center gap-3 px-1">
-        <Avatar name={thread.title} size={56} />
-        <div className="min-w-0">
-          <h1 className="truncate text-2xl font-bold">{thread.title}</h1>
-          {thread.subtitle && <p className="text-sm text-muted-foreground">{thread.subtitle}</p>}
+      {ownerLook ? (
+        <div className={OWNER_ROW}>
+          <Link href={`/messages/${thread.id}`} className={OWNER_BACK}>
+            <ChevronLeft className={OWNER_BACK_ICON} aria-hidden /> <span className={OWNER_BACK_LABEL}>{thread.title}</span>
+          </Link>
+          <div className={OWNER_HEAD}>
+            <span className={OWNER_TILE}><Avatar name={thread.title} size={56} /></span>
+            <div className="min-w-0">
+              <h1 className={OWNER_TITLE}>{thread.title}</h1>
+              {thread.subtitle && <p className={OWNER_SUBTITLE}>{thread.subtitle}</p>}
+            </div>
+          </div>
         </div>
-      </div>
+      ) : (
+        <>
+          <BackLink href={`/messages/${thread.id}`} label={thread.title} />
+          <div className="flex items-center gap-3 px-1">
+            <Avatar name={thread.title} size={56} />
+            <div className="min-w-0">
+              <h1 className="truncate text-2xl font-bold">{thread.title}</h1>
+              {thread.subtitle && <p className="text-sm text-muted-foreground">{thread.subtitle}</p>}
+            </div>
+          </div>
+        </>
+      )}
+      {(bookHref || coachTools) && (
+        <div className="flex flex-wrap items-center gap-2 px-1">
+          {bookHref && <Link href={bookHref} className={cn(buttonVariants({ size: 'sm' }), 'flex')} data-log="chat.book">{CHAT_LABELS.bookThemIn}</Link>}
+          {coachTools && <InviteToButton playerIds={thread.people.map((p) => p.playerId)} targets={targets} />}
+        </div>
+      )}
       {details && (
         <>
           <dl className="space-y-2 rounded-2xl border bg-white p-4 text-sm">
@@ -45,7 +83,7 @@ export default async function ThreadInfoPage({ params }: { params: Promise<{ id:
               <h2 className="text-sm font-semibold text-muted-foreground">{G.announcements}</h2>
               {details.can.announce && (
                 <Link href={`/messages/${thread.id}/info/announce`} data-log="chatInfo.announce"
-                  className="flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-clay-600 hover:bg-clay-50">{G.announce}</Link>
+                  className={ownerLook ? OWNER_ANNOUNCE : PLAIN_ANNOUNCE}>{G.announce}</Link>
               )}
             </div>
             {details.announcements.items.length ? (

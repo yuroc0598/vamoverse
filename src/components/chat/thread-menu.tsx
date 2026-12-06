@@ -4,8 +4,9 @@ import Link from 'next/link'
 import { Info, MoreHorizontal, Search, Settings } from 'lucide-react'
 import { CHAT_SEARCH_COPY as S } from '@/lib/chat-search'
 import { THREAD_COPY as C } from '@/lib/format'
+import { cn } from '@/lib/utils'
 
-export function ThreadMenu({ searchHref, detailsHref, settingsHref }: { searchHref: string; detailsHref?: string; settingsHref: string }) {
+export function ThreadMenu({ searchHref, detailsHref, settingsHref, plain = false }: { searchHref: string; detailsHref?: string; settingsHref: string; plain?: boolean }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
@@ -35,7 +36,7 @@ export function ThreadMenu({ searchHref, detailsHref, settingsHref }: { searchHr
   return (
     <div ref={box} className="relative" onBlur={(e) => { if (open && !box.current?.contains(e.relatedTarget as Node | null)) setOpen(false) }}>
       <button ref={button} type="button" aria-label={C.more} aria-expanded={open} aria-controls={panel} data-log="thread.more" onClick={() => setOpen((v) => !v)}
-        className="flex h-11 w-11 items-center justify-center rounded-xl bg-clay-50 text-clay-500 hover:bg-clay-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-clay-500">
+        className={cn('flex h-11 w-11 items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-clay-500', plain ? cn('rounded-lg text-clay-500 hover:bg-gray-50 active:bg-clay-50', open && 'bg-clay-50') : 'rounded-xl bg-clay-50 text-clay-500 hover:bg-clay-100')}>
         <MoreHorizontal className="h-6 w-6" aria-hidden />
       </button>
       <div id={panel} hidden={!open} className="absolute right-0 top-12 z-30 min-w-48 overflow-hidden rounded-xl bg-gray-900 py-1 text-white shadow-lg">

@@ -15,6 +15,7 @@ import { namesOf } from './series-notice'
 const fill = (text: string, values: Record<string, string | number>) => Object.entries(values).reduce((s, [k, v]) => s.replaceAll(`{${k}}`, String(v)), text)
 import { fail } from '../../errors'
 import { lockSession, notifySessionMoved, promoteWaitlist, refreshOfferDeadlines } from '../bookings/engine'
+import { postGroupLessonMoved } from '../messaging/group-events'
 import { getPlayer } from '../users/players'
 import { requirePublicProvider } from '../providers/profile'
 import { eventCards, myEventStates } from '../events/lists'
@@ -48,6 +49,7 @@ async function applySessionUpdate(t: Db, providerId: string, input: z.output<typ
   if (result.moved) await checkOverlaps(t, providerId, [result.session.id], input)
   if (result.moved) await refreshOfferDeadlines(t, result.session)
   const notified = result.moved ? await notifySessionMoved(t, result.session, before.startsAt) : 0
+  if (result.moved) await postGroupLessonMoved(t, result.session, before.startsAt)
   if (input.capacity !== undefined) await promoteWaitlist(t, await lockSession(t, input.sessionId))
   return { ...result, notified }
 }
@@ -103,7 +105,7 @@ export const scheduleCommands = {
   }),
 
   'offerings.create': command({
-    summary: 'Create a group lesson, private lesson, semi-private lesson, or paid hitting — one-time or weekly (choose weekdays), or open slots players book themselves. For a private, semi-private or hitting lesson, say who it’s for. forPlayerId must be someone you’re connected with (a kid counts through their parent): they get an invite to accept and pay for every session, and only they can see it. For anyone else, give forPhone and forName: the reply is the same whatever is behind the number. If it belongs to someone you’re connected with, the invite goes to them straight away; otherwise the lesson waits for that number, they get one message with your join link (a text, or an app notice if they already have an account), and joining with that number connects you and puts the invite in their To do. They show under Not joined yet until they accept or join, and join your client list only when they accept. Leave both out for an open time anyone can book. Returns sessionId for a one-time lesson.',
+    summary: 'Create a group lesson, private lesson, or paid hitting — one-time or weekly (choose weekdays), or open slots players book themselves. For a private or hitting lesson, say who it’s for. forPlayerId must be someone you’re connected with (a kid counts through their parent): they get an invite to accept and pay for every session, and only they can see it. For anyone else, give forPhone and forName: the reply is the same whatever is behind the number. If it belongs to someone you’re connected with, the invite goes to them straight away; otherwise the lesson waits for that number, they get one message with your join link (a text, or an app notice if they already have an account), and joining with that number connects you and puts the invite in their To do. They show under Not joined yet until they accept or join, and join your client list only when they accept. Leave both out for an open time anyone can book. Returns sessionId for a one-time lesson.',
     access: 'provider',
     mutates: true,
     input: offeringInput.and(z.object({ forPlayerId: z.string().nullish(), playerId: z.string().nullish(), forPhone: z.string().trim().max(32).nullish(), forName: personName.nullish(), allowOverlap: z.boolean().default(false), removeEmpty: z.boolean().default(false), skipEventDays: z.boolean().default(false), holidays: z.enum(['skip', 'keep']).nullish() })),
@@ -123,7 +125,7 @@ export const scheduleCommands = {
       const blocked = account ? (await isBlocked(db, actor.providerId, account.userId!)) || (await eitherBlocked(db, actor.userId, account.userId!)) : false
       const connected = account && !blocked ? await isConnected(db, actor.userId, account.userId!) : false
       const forSomeone = Boolean(player || phone)
-      if (forSomeone && (raw.slotsPerDay > 1 || raw.kind === 'group')) throw fail.badRequest('Pick a student only for a private, semi-private or paid hitting lesson.', { reason: 'student_kind' })
+      if (forSomeone && (raw.slotsPerDay > 1 || raw.kind === 'group')) throw fail.badRequest('Pick a student only for a private lesson or paid hitting.', { reason: 'student_kind' })
       const input = forSomeone ? { ...raw, visibility: 'invite' as const, audience: player?.guardianUserId ? 'juniors' as const : 'adults' as const, levelSystem: null, levelMin: null, levelMax: null, levelTiers: null } : raw
       const { extra, ...created } = await createOffering(db, actor.providerId, input, async (t, offering) => {
         const generated = (await t.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 ORDER BY starts_at`, [offering.id])).map((r) => r.id)

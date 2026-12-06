@@ -15,10 +15,13 @@ import { NO_SELECTION, selectionReducer, slotKey } from '@/lib/calendar-grid/sel
 import { emptySlots, type EmptySlot } from '@/lib/calendar-grid/slots'
 import type { SelectionState } from '@/lib/calendar-grid/selection'
 import { visibleRange } from '@/lib/calendar-grid/model'
+import { dayToneOf, dismissForScope, scopedModel, writesAllowed } from '@/lib/calendar-day-scope'
+import { gridPermissions } from '@/lib/calendar-grid/permissions'
 import { CALENDAR_VIEW_LABELS } from '@/lib/calendar-view'
 import { cn } from '@/lib/utils'
 import { DayGrid, type OverlayContext } from './day-grid'
 import { BlockSheet, EditorSheet, RemoveSheet, SlotMenu, ViewSheet } from './availability-sheet'
+import { useDayScope } from '@/components/calendar-day/day-scope'
 
 export interface CalendarGridProps {
   view: 'day' | 'week'
@@ -39,6 +42,7 @@ const MENU_PAD = 8
 const MENU_GAP = 6
 
 export function CalendarGrid({ view, dates, read: initial, sources, today, fallback, writer = httpWriter, dayHrefs, now = Date.now }: CalendarGridProps) {
+  const scope = useDayScope()
   const [read, setRead] = useState<LiveRead>(initial)
   const grid = useMemo(() => gridFrom({ read, days: sources, dates }), [read, sources, dates])
   const [selection, dispatch] = useReducer(selectionReducer, NO_SELECTION)
@@ -111,8 +115,15 @@ export function CalendarGrid({ view, dates, read: initial, sources, today, fallb
     restoreFocus()
   }, [restoreFocus])
 
+  const surface = { mode, draft, blockDraft, target, slot: selection.slot }
+  const dismissNow = dismissForScope({ scope, busy, surface })
+  useEffect(() => {
+    if (dismissNow) close()
+  }, [dismissNow, close])
+
   if (!grid.ok) return <>{fallback}</>
   const { meta, days } = grid
+  const can = gridPermissions(meta)
   const minimum = meta.minimumMinutes
 
   const byDate = new Map(days.map((d) => [d.date, d]))
@@ -122,6 +133,7 @@ export function CalendarGrid({ view, dates, read: initial, sources, today, fallb
   const seed = (next: Draft): Draft => seedFromHeld(next, held)
 
   const pickSlot = (slot: EmptySlot, el: HTMLElement) => {
+    if (!writesAllowed(scope)) return
     trigger.current = el
     setBanner(null)
     dispatch({ type: 'pick-empty', slot: { date: slot.date, startMin: slot.startMin, endMin: slot.endMin } })
@@ -129,6 +141,7 @@ export function CalendarGrid({ view, dates, read: initial, sources, today, fallb
   }
 
   const pickSpan = (day: GridDay, span: { key: string; startMin: number; endMin: number }, el: HTMLElement) => {
+    if (!writesAllowed(scope) || !can.editSpans) return
     const fragment = day.fragments[span.key]
     if (!fragment) return
     trigger.current = el
@@ -145,6 +158,7 @@ export function CalendarGrid({ view, dates, read: initial, sources, today, fallb
   }
 
   const makeAvailable = () => {
+    if (!writesAllowed(scope) || !can.make) return
     if (!selection.slot || !selectedDay) return
     dispatch({ type: 'menu-choose' })
     setDraft(seed(draftForSlot(selectedDay.model.frame, selection.slot.startMin, minimum)))
@@ -153,6 +167,7 @@ export function CalendarGrid({ view, dates, read: initial, sources, today, fallb
   }
 
   const makeBlock = () => {
+    if (!writesAllowed(scope)) return
     if (!selection.slot || !selectedDay || !meta.blockAllowed || !selectedDay.blockable) return
     dispatch({ type: 'menu-choose' })
     setBlockDraft(draftForBlock(selectedDay.model.frame, selection.slot.startMin))
@@ -161,6 +176,7 @@ export function CalendarGrid({ view, dates, read: initial, sources, today, fallb
   }
 
   const startEdit = () => {
+    if (!writesAllowed(scope) || !can.editSpans) return
     if (!target) return
     setDraft(seed(draftForFragment(target.day.model.frame, { startMin: target.startMin, endMin: target.endMin, startsAt: target.fragment.startsAt, endsAt: target.fragment.endsAt, occurrenceKey: target.fragment.occurrenceKey, recurrence: target.fragment.recurrence, court: target.fragment.court })))
     setHeld(null)
@@ -192,6 +208,7 @@ export function CalendarGrid({ view, dates, read: initial, sources, today, fallb
   }
 
   const submit = async () => {
+    if (!writesAllowed(scope) || !can.save) return
     if (!draft || !selectedDay || busy) return
     const plan = planWrite({ draft, frame: selectedDay.model.frame, nowMs: now(), minimumMinutes: minimum, courtResolved: shownCourt !== null, revision, role: meta.role })
     if (plan.kind === 'blocked') { setIssue(plan.issue); return }
@@ -204,9 +221,9 @@ export function CalendarGrid({ view, dates, read: initial, sources, today, fallb
     void reconcile()
   }
 
-  const remove = async (scope: 'once' | 'every_week') => {
-    if (!target || busy) return
-    const input = planRemove({ target: { occurrenceKey: target.fragment.occurrenceKey, startsAt: target.fragment.startsAt, endsAt: target.fragment.endsAt }, scope, revision, role: meta.role })
+  const remove = async (repeat: 'once' | 'every_week') => {
+    if (!writesAllowed(scope) || !can.editSpans || !target || busy) return
+    const input = planRemove({ target: { occurrenceKey: target.fragment.occurrenceKey, startsAt: target.fragment.startsAt, endsAt: target.fragment.endsAt }, scope: repeat, revision, role: meta.role })
     if (!input) return
     setBusy(true)
     const outcome = await writer.remove(input)
@@ -216,6 +233,7 @@ export function CalendarGrid({ view, dates, read: initial, sources, today, fallb
   }
 
   const submitBlock = async () => {
+    if (!writesAllowed(scope)) return
     if (!blockDraft || !selectedDay || busy) return
     const plan = planBlock({ draft: blockDraft, frame: selectedDay.model.frame, nowMs: now(), revision, role: meta.role })
     if (plan.kind === 'blocked') { setIssue(plan.issue); return }
@@ -244,7 +262,7 @@ export function CalendarGrid({ view, dates, read: initial, sources, today, fallb
   const renderSpan = (day: GridDay) => {
     return function SpanRender(span: { key: string; startMin: number; endMin: number }, label: string) {
       return (
-        <SpanButton day={day} span={span} label={label} fragment={day.fragments[span.key]} selected={selection.slot ? slotKey(selection.slot) === slotKey({ date: day.date, startMin: span.startMin, endMin: span.endMin }) : false} onPick={pickSpan} />
+        <SpanButton interactive={can.editSpans} day={day} span={span} label={label} fragment={day.fragments[span.key]} selected={selection.slot ? slotKey(selection.slot) === slotKey({ date: day.date, startMin: span.startMin, endMin: span.endMin }) : false} onPick={pickSpan} />
       )
     }
   }
@@ -284,7 +302,7 @@ export function CalendarGrid({ view, dates, read: initial, sources, today, fallb
       return (
         <EditorSheet
           draft={draft} frame={frame} dateText={dateLabel(frame)} courts={meta.courts.list} shownCourt={shownCourt} issue={issue} banner={banner}
-          saveDisabled={shownCourt === null || !start.ok || !end.ok || revision === undefined} busy={busy}
+          courtPrompt={can.prompt ? COPY.pickCourt : null} saveDisabled={!can.save || shownCourt === null || !start.ok || !end.ok || revision === undefined} busy={busy}
           onDraft={(next) => { setDraft(next); if (issue && issue.field !== 'none') setIssue(null) }} onSubmit={() => void submit()} onClose={close}
         />
       )
@@ -296,7 +314,7 @@ export function CalendarGrid({ view, dates, read: initial, sources, today, fallb
     <div ref={container} data-calendar-view={view}>
       {banner && mode === null && <p ref={bannerEl} tabIndex={-1} role="alert" data-grid-banner className="mb-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 outline-none">{banner}</p>}
       {!week && days[0] && (
-        <DayGrid model={days[0].model} renderSpan={renderSpan(days[0])} overlay={overlayFor(days[0])} />
+        <DayGrid model={scopedModel(days[0].model, scope)} range={rangeOfDay(days[0])} toneOf={dayToneOf} renderSpan={scope === 'play' ? undefined : renderSpan(days[0])} overlay={scope === 'play' ? undefined : overlayFor(days[0])} />
       )}
       {week && (
         <div className="overflow-x-auto rounded-[7px] border bg-white focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-court-500" role="region" tabIndex={0} aria-label={`${days[0].title} – ${days[days.length - 1].title}`} data-week>
@@ -315,7 +333,7 @@ export function CalendarGrid({ view, dates, read: initial, sources, today, fallb
                   ? (
                     <>
                       <h2 className={cn('mb-1 h-8 truncate text-sm font-semibold', day.isToday ? 'text-clay-700' : 'text-muted-foreground')}>{day.title}</h2>
-                      <DayGrid model={day.model} bare range={weekRange} renderSpan={renderSpan(day)} overlay={overlayFor(day)} />
+                      <DayGrid model={scopedModel(day.model, scope)} bare range={weekRange} toneOf={dayToneOf} renderSpan={scope === 'play' ? undefined : renderSpan(day)} overlay={scope === 'play' ? undefined : overlayFor(day)} />
                     </>
                   )
                   : (
@@ -331,7 +349,7 @@ export function CalendarGrid({ view, dates, read: initial, sources, today, fallb
           </div>
         </div>
       )}
-      {sheet}
+      {writesAllowed(scope) && sheet}
     </div>
   )
 }
@@ -387,14 +405,14 @@ function SlotLayer({ day, ctx, today, nowMs, selection, stopKey, onPick, onTab, 
   )
 }
 
-function SpanButton({ day, span, label, fragment, selected, onPick }: {
-  day: GridDay; span: { key: string; startMin: number; endMin: number }; label: string; fragment: FragmentInfo | undefined; selected: boolean
+function SpanButton({ interactive, day, span, label, fragment, selected, onPick }: {
+  interactive: boolean; day: GridDay; span: { key: string; startMin: number; endMin: number }; label: string; fragment: FragmentInfo | undefined; selected: boolean
   onPick: (day: GridDay, span: { key: string; startMin: number; endMin: number }, el: HTMLElement) => void
 }) {
   return (
     <>
       <b>{COPY.available}</b>
-      {fragment && (
+      {fragment && interactive && (
         <button
           type="button" data-span-date={day.date} data-span-starts-at={fragment.startsAt} data-selected={selected || undefined} aria-label={label} aria-haspopup="dialog"
           className={cn('absolute inset-0 rounded-lg text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-court-500', selected && 'bg-[#e8edf3] shadow-[inset_0_0_0_1px_#737982]')}

@@ -1,0 +1,177 @@
+import Foundation
+
+public enum DirectAction: String, Sendable, Equatable, Hashable {
+    case block
+    case unblock
+    case report
+
+    public var needsConfirmation: Bool { self != .unblock }
+}
+
+public enum DirectRole: Sendable, Equatable {
+    case coachToFamily
+    case person
+}
+
+public enum DirectActionCopy {
+    public static let cancel = "Cancel"
+
+    public static func label(_ action: DirectAction) -> String {
+        switch action {
+        case .block: "Block"
+        case .unblock: "Unblock"
+        case .report: "Report"
+        }
+    }
+
+    public static func title(_ action: DirectAction, name: String) -> String? {
+        switch action {
+        case .block: "Block \(name)?"
+        case .report: "Report \(name)?"
+        case .unblock: nil
+        }
+    }
+
+    private static let coachConsequence = "They won’t be able to message you or make new bookings with you. This may cancel pending bookings or registrations, with refunds where applicable."
+    private static let personConsequence = "You won’t be able to find or message each other."
+
+    public static func message(_ action: DirectAction, name: String, role: DirectRole) -> String? {
+        switch (action, role) {
+        case (.block, .coachToFamily): coachConsequence
+        case (.block, .person): personConsequence
+        case (.report, .coachToFamily): "This sends a report and blocks \(name). \(coachConsequence)"
+        case (.report, .person): "This sends a report and blocks \(name). \(personConsequence)"
+        case (.unblock, _): nil
+        }
+    }
+
+    public static func done(_ action: DirectAction) -> String {
+        switch action {
+        case .block: "Blocked."
+        case .unblock: "Unblocked."
+        case .report: "Reported. They can’t reach you now."
+        }
+    }
+}
+
+public struct ThreadActionInput: Encodable, Sendable, Equatable {
+    public let threadId: String
+    public init(threadId: String) { self.threadId = threadId }
+}
+
+public struct ThreadBlockResult: Decodable, Sendable, Equatable { public let blocked: Bool }
+public struct ThreadReportResult: Decodable, Sendable, Equatable {
+    public let reported: Bool
+    public let blocked: Bool?
+}
+
+extension Command where Input == ThreadActionInput, Output == ThreadBlockResult {
+    public static var messagesBlock: Self { .init("messages.block") }
+    public static var messagesUnblock: Self { .init("messages.unblock") }
+}
+extension Command where Input == ThreadActionInput, Output == ThreadReportResult {
+    public static var messagesReport: Self { .init("messages.report") }
+}
+
+public struct DirectActionMachine: Sendable, Equatable {
+    public enum Phase: Sendable, Equatable {
+        case idle
+        case confirming(DirectAction)
+        case pending(id: Int, action: DirectAction)
+        case inFlight(id: Int, action: DirectAction)
+        case reconciling(id: Int)
+    }
+
+    public enum Effect: Sendable, Equatable {
+        case none
+        case confirm(DirectAction)
+        case run(id: Int)
+    }
+
+    public struct Dispatch: Sendable, Equatable {
+        public let id: Int
+        public let action: DirectAction
+        public let context: GroupContext
+    }
+
+    public private(set) var phase: Phase = .idle
+    public private(set) var initiating: GroupContext?
+    private var counter = 0
+
+    public init() {}
+
+    public var busy: Bool { phase != .idle }
+
+    public var confirming: DirectAction? {
+        if case .confirming(let action) = phase { return action }
+        return nil
+    }
+
+    public var activeID: Int? {
+        switch phase {
+        case .idle, .confirming: nil
+        case .pending(let id, _), .inFlight(let id, _), .reconciling(let id): id
+        }
+    }
+
+    public mutating func tap(_ action: DirectAction, available: [DirectAction], context: GroupContext, muteBusy: Bool = false) -> Effect {
+        guard phase == .idle, !muteBusy, context.userId != nil, available.contains(action) else { return .none }
+        initiating = context
+        if action.needsConfirmation {
+            phase = .confirming(action)
+            return .confirm(action)
+        }
+        counter += 1
+        phase = .pending(id: counter, action: action)
+        return .run(id: counter)
+    }
+
+    public mutating func confirm(_ accepted: Bool, available: [DirectAction], current: GroupContext) -> Effect {
+        guard case .confirming(let action) = phase, let initiating else { return .none }
+        guard accepted, initiating.accepts(current), available.contains(action) else {
+            reset()
+            return .none
+        }
+        counter += 1
+        phase = .pending(id: counter, action: action)
+        return .run(id: counter)
+    }
+
+    public mutating func begin(id: Int, available: [DirectAction], current: GroupContext, cancelled: Bool) -> Dispatch? {
+        guard case .pending(let pending, let action) = phase, pending == id, let initiating else { return nil }
+        guard initiating.accepts(current, cancelled: cancelled), available.contains(action) else {
+            reset()
+            return nil
+        }
+        phase = .inFlight(id: id, action: action)
+        return Dispatch(id: id, action: action, context: initiating)
+    }
+
+    public mutating func succeeded(id: Int) -> Bool {
+        guard case .inFlight(let running, _) = phase, running == id else { return false }
+        phase = .reconciling(id: id)
+        return true
+    }
+
+    @discardableResult
+    public mutating func failed(id: Int) -> Bool {
+        guard case .inFlight(let running, _) = phase, running == id else { return false }
+        phase = .reconciling(id: id)
+        return true
+    }
+
+    public mutating func cancelled(id: Int) {
+        guard activeID == id else { return }
+        reset()
+    }
+
+    public mutating func refreshed(id: Int) {
+        guard case .reconciling(let running) = phase, running == id else { return }
+        reset()
+    }
+
+    public mutating func reset() {
+        phase = .idle
+        initiating = nil
+    }
+}

@@ -10,14 +10,14 @@ import type { Actor } from '@/server/modules/users/accounts'
 import { bookingPath } from '@/server/modules/bookings/links'
 import { registrationPath } from '@/server/modules/events/links'
 
-export async function PlayerBookings({ actor, compact = false }: { actor: Actor; compact?: boolean }) {
+export async function PlayerBookings({ actor, compact = false, extrasOnly = false }: { actor: Actor; compact?: boolean; extrasOnly?: boolean }) {
   const run = runAs(actor)
   const [bookings, credits, coaches, signUps, timeZone] = await Promise.all([run('bookings.mine', {}), run('credits.mine', {}), run('coaches.mine', {}), run('events.mine', {}), viewerTimeZone()])
   const activeCredits = credits.filter((c) => c.status === 'active' && c.creditsUsed < c.creditsTotal)
   if (compact && !bookings.length && !signUps.length) return null
   return (
     <>
-      <Section title="Your bookings">
+      {!extrasOnly && <Section title="Your bookings">
         {bookings.length === 0 && signUps.length === 0 ? (
           <EmptyState title="Nothing booked yet" description="Find a coach, a group lesson, or a paid hitting partner." action={{ href: '/find', label: 'Find lessons' }} />
         ) : (
@@ -42,7 +42,7 @@ export async function PlayerBookings({ actor, compact = false }: { actor: Actor;
             ].sort((a, b) => a.at - b.at).map((x) => x.node)}
           </div>
         )}
-      </Section>
+      </Section>}
       {!compact && activeCredits.length > 0 && (
         <Section title="Packages">
           <ul className="space-y-1 text-sm">

@@ -1,8 +1,9 @@
 import Link from 'next/link'
-import { CircleUser, Tent, Trophy, User, Users, Zap } from 'lucide-react'
+import { CircleUser, Info, Tent, Trophy, User, Users, Zap } from 'lucide-react'
 import type { CalendarKind } from '@/lib/calendar-format'
 import type { CalendarItem } from '@/server/modules/calendar/coach'
 import { cn } from '@/lib/utils'
+import { PageTitle } from './page-title'
 import { bookingPath } from '@/server/modules/bookings/links'
 
 const KIND_STYLE: Record<CalendarKind, { icon: typeof User; tag: string; bar: string }> = {
@@ -44,13 +45,13 @@ export function CalendarCard({ item }: { item: CalendarItem }) {
   )
 }
 
-export function Segments({ options, light = false }: { options: { href: string; label: string; active: boolean }[]; light?: boolean }) {
+export function Segments({ options, light = false, full = false }: { options: { href: string; label: string; active: boolean }[]; light?: boolean; full?: boolean }) {
   return (
-    <div className={light ? 'inline-flex border-b text-[0.85rem]' : 'inline-flex rounded-xl border bg-white p-1 text-sm'} role="tablist">
+    <div className={light ? cn(full ? 'flex w-full' : 'inline-flex', 'border-b text-[0.85rem]') : 'inline-flex rounded-xl border bg-white p-1 text-sm'} role="tablist">
       {options.map((o) => (
         <Link key={o.href} href={o.href} role="tab" aria-selected={o.active}
           className={light
-            ? cn('flex min-h-11 items-center border-b-2 px-3 font-semibold', o.active ? 'border-clay-500 font-bold text-clay-500' : 'border-transparent text-muted-foreground hover:text-foreground')
+            ? cn('flex min-h-11 items-center border-b-2 px-3 font-semibold', full && 'flex-1 justify-center', o.active ? 'border-clay-500 font-bold text-clay-500' : 'border-transparent text-muted-foreground hover:text-foreground')
             : cn('rounded-lg px-3 py-1.5 font-medium', o.active ? 'bg-clay-500 text-white' : 'text-muted-foreground hover:text-foreground')}>{o.label}</Link>
       ))}
     </div>
@@ -65,12 +66,51 @@ const addHref = (key: keyof typeof ADD_HREFS, start?: { date: string; time: stri
   return `${ADD_HREFS[key]}${ADD_HREFS[key].includes('?') ? '&' : '?'}${query}`
 }
 
-export function AddMenu({ items, start, small }: { items: { key: keyof typeof ADD_HREFS; label: string }[]; start?: { date: string; time: string }; small?: boolean }) {
+export function CalendarHeader({ today, addItems, moreItems, moreLook }: { today: string | null; addItems: { key: keyof typeof ADD_HREFS; label: string }[]; moreItems: { href: string; label: string }[]; moreLook?: 'coach' }) {
+  return (
+    <div className="mb-6 flex items-center justify-between gap-2">
+      <PageTitle className="min-w-0">Calendar</PageTitle>
+      <div className="flex shrink-0 items-center">
+        {today && <Link href={today} className="flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-[#9a3412] hover:bg-[#fff2e9]">Today</Link>}
+        <MoreMenu items={moreItems} look={moreLook} />
+        <AddMenu items={addItems} tone="light" />
+      </div>
+    </div>
+  )
+}
+
+const MORE_PANEL = 'absolute right-0 z-30 mt-2 w-56 max-w-[calc(100vw-2rem)] rounded-xl border bg-white p-1 shadow-lg'
+
+const MORE_ITEM = 'flex min-h-11 items-center rounded-lg px-3 text-sm hover:bg-gray-50'
+
+const COACH_MORE_PANEL = "absolute right-0 z-30 mt-2 max-w-[calc(100vw-2rem)] rounded-xl p-1 md:w-56 md:border md:bg-white md:shadow-lg max-md:w-[205px] max-md:bg-[#343437] max-md:text-white max-md:shadow-[0_10px_30px_#0003] max-md:before:pointer-events-none max-md:before:absolute max-md:before:-top-1.5 max-md:before:right-4 max-md:before:h-3 max-md:before:w-3 max-md:before:rotate-45 max-md:before:rounded-sm max-md:before:bg-[#343437] max-md:before:content-['']"
+
+const COACH_MORE_ITEM = "relative flex min-h-11 items-center md:rounded-lg md:px-3 md:text-sm md:hover:bg-gray-50 max-md:gap-2.5 max-md:rounded-[7px] max-md:px-[11px] max-md:py-2 max-md:text-[22px] max-md:leading-[30px] max-md:hover:bg-white/10 max-md:focus-visible:outline max-md:focus-visible:outline-2 max-md:focus-visible:-outline-offset-2 max-md:focus-visible:outline-white max-md:[&:not(:first-child)]:after:pointer-events-none max-md:[&:not(:first-child)]:after:absolute max-md:[&:not(:first-child)]:after:left-[41px] max-md:[&:not(:first-child)]:after:right-0 max-md:[&:not(:first-child)]:after:top-0 max-md:[&:not(:first-child)]:after:h-px max-md:[&:not(:first-child)]:after:bg-white/20 max-md:[&:not(:first-child)]:after:content-['']"
+
+export function MoreMenu({ items, look }: { items: { href: string; label: string }[]; look?: 'coach' }) {
+  if (!items.length) return null
+  const coach = look === 'coach'
+  return (
+    <details className="relative">
+      <summary aria-label="More" className="flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded-lg text-xl font-semibold text-[#9a3412] hover:bg-[#fff2e9]">⋯</summary>
+      <div className={coach ? COACH_MORE_PANEL : MORE_PANEL}>
+        {items.map((i) => (
+          <Link key={i.href} href={i.href} className={coach ? COACH_MORE_ITEM : MORE_ITEM}>
+            {coach && <Info className="h-[18px] w-[18px] shrink-0 md:hidden" aria-hidden />}
+            {i.label}
+          </Link>
+        ))}
+      </div>
+    </details>
+  )
+}
+
+export function AddMenu({ items, start, small, tone }: { items: { key: keyof typeof ADD_HREFS; label: string }[]; start?: { date: string; time: string }; small?: boolean; tone?: 'light' }) {
   if (!items.length) return null
   return (
     <details className="relative">
-      <summary className={cn('flex cursor-pointer list-none items-center justify-center rounded-xl font-semibold', small ? 'h-11 w-11 text-lg text-clay-700 hover:bg-clay-50' : 'h-11 w-11 bg-clay-500 text-xl text-white')} aria-label={start ? `Add on ${start.date}` : 'Add'}>+</summary>
-      <div className={cn('absolute z-30 mt-2 w-56 max-w-[calc(100vw-2rem)] rounded-xl border bg-white p-1 shadow-lg', small ? 'right-0' : 'left-0 sm:left-auto sm:right-0')}>
+      <summary className={cn('flex cursor-pointer list-none items-center justify-center font-semibold', tone === 'light' ? 'rounded-lg' : 'rounded-xl', small ? 'h-11 w-11 text-lg text-clay-700 hover:bg-clay-50' : tone === 'light' ? 'h-11 w-11 bg-[#fff2e9] text-xl text-[#9a3412]' : 'h-11 w-11 bg-clay-500 text-xl text-white')} aria-label={start ? `Add on ${start.date}` : 'Add'}>+</summary>
+      <div className={cn('absolute z-30 mt-2 w-56 max-w-[calc(100vw-2rem)] rounded-xl border bg-white p-1 shadow-lg', small || tone === 'light' ? 'right-0' : 'left-0 sm:left-auto sm:right-0')}>
         {items.map((i) => <Link key={i.key} href={addHref(i.key, start)} className="flex min-h-11 items-center rounded-lg px-3 text-sm hover:bg-gray-50">{i.label}</Link>)}
       </div>
     </details>

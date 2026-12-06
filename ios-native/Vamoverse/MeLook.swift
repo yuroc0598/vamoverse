@@ -11,12 +11,22 @@ enum MeLook {
 struct MePortrait: View {
     let name: String
     let photoUrl: String?
-    let saved: @MainActor () async -> Void
+    var circular = false
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        PhotoButton(playerId: nil, name: name, photoUrl: photoUrl, size: scheme == .light ? MeLook.portraitSize : 64,
-                    corner: scheme == .light ? MeLook.portraitCorner : nil, outline: scheme == .light ? CalendarPalette.line : nil, saved: saved)
+        Avatar(name: name, photoUrl: photoUrl, size: scheme == .light ? MeLook.portraitSize : 64,
+               corner: scheme == .light && !circular ? MeLook.portraitCorner : nil)
+            .overlay {
+                if scheme == .light {
+                    if circular {
+                        Circle().stroke(CalendarPalette.line, lineWidth: 1)
+                    } else {
+                        AvatarClipShape(corner: MeLook.portraitCorner).stroke(CalendarPalette.line, lineWidth: 1)
+                    }
+                }
+            }
+            .accessibilityHidden(true)
     }
 }
 
@@ -57,4 +67,49 @@ extension View {
     func meListStyle() -> some View { modifier(MeListStyle()) }
     func meNameFont() -> some View { modifier(MeNameFont()) }
     func meQRLook() -> some View { modifier(MeQRLook()) }
+}
+
+struct HubLabel: View {
+    let title: String
+    let symbol: String
+    var neutralTitle = false
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol).foregroundStyle(Color.accentColor).frame(width: 24)
+            if neutralTitle {
+                Text(title).foregroundStyle(Color.primary)
+            } else {
+                Text(title)
+            }
+        }
+        .frame(minHeight: 44, alignment: .leading)
+    }
+}
+
+enum HubSymbol {
+    static func symbol(forRow key: String) -> String? {
+        switch key {
+        case "money": "creditcard"
+        case "lessons": "tennis.racket"
+        case "hitting": "figure.tennis"
+        case "students": "person.2"
+        case "publicPage": "globe"
+        case "packages": "shippingbox"
+        case "prices": "tag"
+        case "cancelRules": "nosign"
+        case "start": "paperplane"
+        default: nil
+        }
+    }
+
+    static func symbol(forSettings id: String) -> String {
+        switch id {
+        case "settings.profile": "person.crop.circle"
+        case "me.account": "lock.shield"
+        case "me.notifications": "gearshape"
+        case "me.calendarSync": "calendar"
+        default: "circle"
+        }
+    }
 }

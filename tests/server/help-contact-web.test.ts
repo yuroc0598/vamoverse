@@ -43,11 +43,10 @@ describe('Help & support and Contact us on Web', () => {
     expect(m).toContain('href="/help"')
     expect(m).toContain('>Help &amp; support<')
     expect(m.match(/href="\/help"/g)).toHaveLength(1)
-    expect(m.indexOf('href="/help"')).toBeLessThan(m.indexOf('href="/terms"'))
-    expect(m.indexOf('href="/terms"')).toBeLessThan(m.indexOf('href="/privacy"'))
-    for (const href of ['/settings/account#account', '/settings/account#password', '/settings/calendar', '/settings/account#delete']) expect(m).toContain(`href="${href}"`)
-    expect(m).toContain('>Terms<')
-    expect(m).toContain('>Privacy<')
+    expect(m.indexOf('href="/help"')).toBeLessThan(m.indexOf('href="/settings/legal"'))
+    for (const href of ['/settings/profile', '/settings/account#password', '/settings/calendar', '/settings/account#delete']) expect(m).toContain(`href="${href}"`)
+    expect(m).toContain('>Terms &amp; privacy<')
+    expect(m).toContain('>Help<')
   })
 
   it('Help & support shows the two existing topics and one Contact us row, nothing else to act on', async () => {

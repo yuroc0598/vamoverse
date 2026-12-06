@@ -1,9 +1,12 @@
 import { addDays, daysFromToday, DEFAULT_TIME_ZONE, weekdayOf, zonedToUtc } from '../src/lib/time'
 import { runAs } from '../src/server/commands/run'
 import type { ProviderActor } from '../src/server/commands/define'
-import { paymentsMode } from '../src/server/config'
+import { devPaymentsEnabled, emailMode, paymentsMode, pushMode, smsMode } from '../src/server/config'
+import { assertSelfPlayEnv } from './fixture-guard'
 import { db, tx } from '../src/server/db'
 import { newId } from '../src/server/ids'
+import { PLAYERS_COPY } from '../src/lib/format'
+import { canSee } from '../src/server/modules/discovery/players'
 import { ensureActor, loadActor, type Actor } from '../src/server/modules/users/accounts'
 import { claimUsername } from '../src/server/modules/users/usernames'
 import { mentionRef } from '../src/server/modules/messaging/mentions'
@@ -113,7 +116,7 @@ export async function seed(): Promise<boolean> {
     startDate: inDays(1), startTime: '18:30', durationMinutes: 90, repeatWeekdays: [weekdayOf(inDays(1))],
   })
   const privateLesson = await coach('offerings.create', { holidays: 'keep',
-    kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['card', 'venmo'], cardTiming: 'after_session', acceptsCredits: true, courtId: court.id,
+    kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['card', 'venmo', 'zelle'], cardTiming: 'after_session', acceptsCredits: true, audience: 'all', courtId: court.id,
     startDate: inDays(2), startTime: '16:00', durationMinutes: 60, slotsPerDay: 3, repeatWeekdays: [weekdayOf(inDays(2)), weekdayOf(inDays(4))],
   })
   const juniors = await coach('offerings.create', { holidays: 'keep',
@@ -156,7 +159,7 @@ export async function seed(): Promise<boolean> {
   const [cardioSession] = await db.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 ORDER BY starts_at LIMIT 1`, [cardio.offering.id])
   for (const [player, method] of [[maya, 'venmo'], [sarah, 'cash']] as const) await runAs(player)('bookings.create', { sessionId: cardioSession.id, method })
   const semi = await coach('offerings.create', { holidays: 'keep',
-    kind: 'semi_private', title: 'Semi-private lesson', capacity: 2, priceCents: 6000, methods: ['venmo', 'zelle', 'cash'], courtId: court.id,
+    kind: 'semi_private', title: 'Small group lesson', capacity: 2, priceCents: 6000, methods: ['venmo', 'zelle', 'cash'], courtId: court.id,
     startDate: inDays(4), startTime: '09:00', durationMinutes: 60, allowOverlap: true,
   })
   for (const [player, method] of [[maya, 'cash'], [sarah, 'zelle']] as const) await runAs(player)('bookings.create', { sessionId: semi.sessionId!, method })
@@ -168,25 +171,15 @@ export async function seed(): Promise<boolean> {
   const kai = (await runAs(ken)('family.list', {})).find((p) => p.displayName === 'Kai Ito')!
   const ren = await runAs(ken)('family.addJunior', { displayName: 'Ren Ito', birthDate: born(12, 30), gender: 'male', guardianConsent: true, level: { tier: 'green_ball' } })
   const siblings = await coach('offerings.create', { holidays: 'keep',
-    kind: 'semi_private', title: 'Junior semi-private', capacity: 2, audience: 'juniors', priceCents: 6000, methods: ['venmo', 'zelle', 'cash'], courtId: court.id,
+    kind: 'semi_private', title: 'Junior small group', capacity: 2, audience: 'juniors', priceCents: 6000, methods: ['venmo', 'zelle', 'cash'], courtId: court.id,
     startDate: inDays(4), startTime: '10:30', durationMinutes: 60, allowOverlap: true,
   })
   await runAs(ken)('bookings.create', { sessionId: siblings.sessionId!, playerIds: [kai.id, ren.id], method: 'venmo' })
-  const soon = await freeSlot(alex.providerId, 20, 60, 16, 22)
-  const noahLesson = await coach('offerings.create', { holidays: 'keep',
-    kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['card', 'venmo'], cardTiming: 'at_booking', audience: 'all', courtId: court.id,
-    startDate: soon.date, startTime: soon.time, durationMinutes: 60, allowOverlap: true,
-  })
-  const noahBooked = await runAs(dave)('bookings.create', { sessionId: noahLesson.sessionId!, playerIds: [noah.id], method: 'card' })
-  const noahCheckout = checkoutId(noahBooked.checkoutUrl)
-  if (noahCheckout) await simulate(db, 'checkout', noahCheckout)
   await db.query(`UPDATE players SET tier = NULL WHERE id = $1`, [noah.id])
-  const miaLesson = await coach('offerings.create', { holidays: 'keep',
-    kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['venmo', 'zelle'], audience: 'all', courtId: court.id,
-    startDate: inDays(3), startTime: '18:00', durationMinutes: 60, allowOverlap: true,
-  })
+  const [miaSession] = await db.query<{ id: string }>(
+    `SELECT id FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND starts_at > now() + interval '2 days' AND (starts_at AT TIME ZONE $2)::time = '18:00' ORDER BY starts_at LIMIT 1`, [privateLesson.offering.id, DEFAULT_TIME_ZONE])
   const miaId = (await runAs(dave)('family.list', {})).find((p) => p.displayName === 'Mia Kim')!.id
-  await runAs(dave)('bookings.create', { sessionId: miaLesson.sessionId!, playerIds: [miaId], method: 'venmo' })
+  await runAs(dave)('bookings.create', { sessionId: miaSession.id, playerIds: [miaId], method: 'venmo' })
   const [{ code }] = await db.query<{ code: string }>(`SELECT invite_code AS code FROM providers WHERE id = $1`, [alex.providerId])
   for (const [who, playerId] of [[dave, leo.id], [maya, maya.playerId!]] as const) await runAs(who)('clients.join', { code, playerId }).catch(() => null)
   const leoDay = inDays(6)
@@ -195,7 +188,7 @@ export async function seed(): Promise<boolean> {
     startDate: leoDay, startTime: '17:00', durationMinutes: 60, repeatWeekdays: [weekdayOf(leoDay)], endDate: addDays(leoDay, 28), playerId: leo.id, allowOverlap: true,
   })
   await coach('offerings.create', { holidays: 'keep',
-    kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['card', 'venmo', 'cash'], cardTiming: 'at_booking', courtId: court.id,
+    kind: 'private', title: 'Maya’s private lesson', capacity: 1, priceCents: 9000, methods: ['card', 'venmo', 'cash'], cardTiming: 'at_booking', courtId: court.id,
     startDate: inDays(10), startTime: '13:00', durationMinutes: 60, playerId: maya.playerId, allowOverlap: true,
   })
   const [juniorSession, pastJuniorSession] = await db.query<{ id: string; startsAt: Date; endsAt: Date; timezone: string }>(
@@ -366,19 +359,24 @@ export async function seed(): Promise<boolean> {
   const [prepaidPack] = await coach('packages.list', {})
   const prepaidBuy = await runAs(maya)('packages.buy', { packageId: prepaidPack.id })
   await simulate(db, 'checkout', checkoutId(prepaidBuy.checkoutUrl)!)
-  const prepaidMinutes = prepaidPack.durationMinutes!
-  const prepaidSlot = await openAt(alex.providerId, 7, '18:00', prepaidMinutes)
-  await coach('offerings.create', { holidays: 'keep',
-    kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['card', 'venmo'], cardTiming: 'at_booking', acceptsCredits: true, audience: 'adults', courtId: court.id,
-    startDate: prepaidSlot.date, startTime: prepaidSlot.time, durationMinutes: prepaidMinutes, allowOverlap: true,
-  })
-
-  for (const [days, title] of [[8, 'Private lesson'], [10, 'Private lesson']] as const) {
+  let juniorLesson: { id: string; time: string } | null = null
+  for (const days of [8, 10] as const) {
+    if (juniorLesson) {
+      let date = ''
+      for (let day = days; day < days + 14 && !date; day++) {
+        const slot = await openAt(alex.providerId, day, juniorLesson.time, 60)
+        if (slot.time === juniorLesson.time) date = slot.date
+      }
+      if (!date) throw new Error('No free junior opening at the definition’s own time')
+      await coach('offerings.addDate', { offeringId: juniorLesson.id, date, allowOverlap: true })
+      continue
+    }
     const slot = await openAt(alex.providerId, days, '17:00', 60)
-    await coach('offerings.create', { holidays: 'keep',
-      kind: 'private', title, capacity: 1, priceCents: 9000, methods: ['card', 'venmo'], cardTiming: 'at_booking', audience: 'juniors', courtId: court.id,
+    const created = await coach('offerings.create', { holidays: 'keep',
+      kind: 'private', title: 'Junior private lesson', capacity: 1, priceCents: 9000, methods: ['card', 'venmo'], cardTiming: 'at_booking', audience: 'juniors', courtId: court.id,
       startDate: slot.date, startTime: slot.time, durationMinutes: 60, allowOverlap: true,
     })
+    juniorLesson = { id: created.offering.id, time: slot.time }
   }
 
   const winterJuniorStart = inDays(14 + ((8 - weekdayOf(inDays(14))) % 7))
@@ -407,6 +405,260 @@ export async function seed(): Promise<boolean> {
     for (const player of [maya, sarah]) await runAs(player)('messages.setShowName', { threadId: groupThread.threadId, show: true })
   }
 
+  return true
+}
+
+export const PAYMENT_FIXTURE_TITLE = 'Private lesson · Card at booking'
+
+async function actorByPhone(phone: string): Promise<Actor> {
+  const [row] = await db.query<{ id: string }>(`SELECT id FROM users WHERE phone = $1`, [phone])
+  if (!row) throw new Error('Run the seed first.')
+  return (await loadActor(db, row.id))!
+}
+
+export async function seedPaidLessonFixture(): Promise<boolean> {
+  if (paymentsMode() !== 'dev') throw new Error('Seed data is for local development only.')
+  const alex = (await actorByPhone('+14155550101')) as ProviderActor
+  const dave = await actorByPhone('+14155550105')
+  if ((await db.query(`SELECT 1 FROM offerings WHERE provider_id = $1 AND title = $2`, [alex.providerId, PAYMENT_FIXTURE_TITLE])).length) return false
+  const noah = (await runAs(dave)('family.list', {})).find((p) => p.displayName === 'Noah Kim')
+  if (!noah) throw new Error('Run the seed first.')
+  const [court] = await db.query<{ id: string }>(`SELECT id FROM courts WHERE provider_id = $1 ORDER BY created_at LIMIT 1`, [alex.providerId])
+  const soon = await freeSlot(alex.providerId, 20, 60, 16, 22)
+  const lesson = await runAs(alex)('offerings.create', { holidays: 'keep',
+    kind: 'private', title: PAYMENT_FIXTURE_TITLE, capacity: 1, priceCents: 9000, methods: ['card', 'venmo'], cardTiming: 'at_booking', audience: 'all', courtId: court.id,
+    startDate: soon.date, startTime: soon.time, durationMinutes: 60, allowOverlap: true,
+  })
+  await runAs(dave)('players.update', { playerId: noah.id, tier: 'green_ball' })
+  const booked = await runAs(dave)('bookings.create', { sessionId: lesson.sessionId!, playerIds: [noah.id], method: 'card' })
+  const checkout = checkoutId(booked.checkoutUrl)
+  if (checkout) await simulate(db, 'checkout', checkout)
+  await db.query(`UPDATE players SET tier = NULL WHERE id = $1`, [noah.id])
+  return true
+}
+
+export const SELF_PLAY_FIXTURE_TITLE = 'Hit with Alex'
+
+async function openForAll(providerIds: string[], days: number, time: string, minutes: number): Promise<{ date: string; time: string }> {
+  const date = inDays(days)
+  const [h, m] = time.split(':').map(Number)
+  for (let step = 0; step < 12; step++) {
+    const total = h * 60 + m + step * 30
+    const at = `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
+    const starts = zonedToUtc(date, at, DEFAULT_TIME_ZONE)
+    const [taken] = await db.query(`SELECT 1 FROM sessions WHERE provider_id = ANY($1) AND status = 'scheduled' AND starts_at < $3 AND ends_at > $2 LIMIT 1`, [providerIds, starts, new Date(starts.getTime() + minutes * 60_000)])
+    if (!taken) return { date, time: at }
+  }
+  throw new Error(`No ${minutes}-minute opening for both coaches on day ${days}`)
+}
+
+export async function seedSelfPlayFixture(): Promise<boolean> {
+  assertSelfPlayEnv(process.env)
+  const alex = (await actorByPhone('+14155550101')) as ProviderActor
+  const sam = (await actorByPhone('+14155550102')) as ProviderActor
+  const offers = await db.query<{ id: string }>(`SELECT id FROM offerings WHERE provider_id = $1 AND title = $2`, [sam.providerId, SELF_PLAY_FIXTURE_TITLE])
+  const selfBookings = await db.query<{ id: string; offeringId: string; status: string; method: string | null }>(
+    `SELECT b.id, b.offering_id AS "offeringId", b.status, b.pay_method AS method FROM bookings b JOIN players p ON p.id = b.player_id JOIN providers pr ON pr.id = b.provider_id
+     WHERE p.user_id = $1 AND b.booked_by_user_id = $1 AND pr.user_id <> $1`, [alex.userId])
+  if (offers.length > 1) throw new Error('Self-play fixture stopped, nothing written: more than one Hit with Alex offering exists.')
+  if (offers.length === 1) {
+    const [sessions] = await db.query<{ n: number; scheduled: number }>(`SELECT count(*)::int AS n, count(*) FILTER (WHERE status = 'scheduled')::int AS scheduled FROM sessions WHERE offering_id = $1`, [offers[0].id])
+    const [bookings] = await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM bookings WHERE offering_id = $1`, [offers[0].id])
+    const whole = sessions.n === 1 && sessions.scheduled === 1 && bookings.n === 1 && selfBookings.length === 1 && selfBookings[0].offeringId === offers[0].id && selfBookings[0].status === 'confirmed' && selfBookings[0].method === 'cash'
+    if (!whole) throw new Error('Self-play fixture stopped, nothing written: Hit with Alex exists without exactly one confirmed cash self-booking by Alex on its one scheduled session.')
+    return false
+  }
+  if (selfBookings.length) throw new Error('Self-play fixture stopped, nothing written: Alex already has a self-play booking that is not this fixture.')
+  const [level] = await db.query<{ ntrp: number | null }>(`SELECT ntrp FROM players WHERE id = $1`, [alex.playerId])
+  if (level?.ntrp == null || level.ntrp < 4.5 || level.ntrp > 6) throw new Error('Self-play fixture stopped, nothing written: Alex has no level that fits the hit.')
+  const [court] = await db.query<{ id: string }>(`SELECT id FROM courts WHERE provider_id = $1 ORDER BY created_at LIMIT 1`, [sam.providerId])
+  const slot = await openForAll([alex.providerId, sam.providerId], 2, '15:00', 60)
+  const hit = await runAs(sam)('offerings.create', { holidays: 'keep',
+    kind: 'hitting', title: SELF_PLAY_FIXTURE_TITLE, capacity: 1, priceCents: 6000, methods: ['cash'], audience: 'adults', levelSystem: 'ntrp', levelMin: 4.5, levelMax: 6,
+    ...(court ? { courtId: court.id } : {}), startDate: slot.date, startTime: slot.time, durationMinutes: 60,
+  })
+  try {
+    await runAs(alex)('bookings.create', { sessionId: hit.sessionId!, method: 'cash' })
+  } catch (error) {
+    throw new Error('Self-play fixture stopped with a partial state: Hit with Alex exists without Alex’s booking. Reseed a fresh disposable database.', { cause: error })
+  }
+  return true
+}
+
+export const CHAT_REQUESTS_FIXTURE_OPT_IN = 'disposable-owned-db'
+
+const CHAT_REQUESTS_FORBIDDEN_CREDENTIALS = [
+  'RESEND_API_KEY', 'TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_FROM',
+  'APNS_KEY_ID', 'APNS_PRIVATE_KEY', 'APPLE_TEAM_ID', 'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'STRIPE_PRO_PRICE_ID',
+]
+
+export const CHAT_REQUEST_PLAN = [
+  { key: 'lee', fromPhone: '+14155550106', toPhone: '+14155550101', note: 'Hi Alex, I am looking for a hitting partner.' },
+  { key: 'maya', fromPhone: '+14155550103', toPhone: '+14155550105', note: 'Hi Dave, I would love to hit sometime.' },
+] as const
+
+export const CHAT_REQUEST_LEE_LEVEL = { playsTennis: true, level: { ntrp: 3 } } as const
+
+export function chatRequestsPreflight(env: NodeJS.ProcessEnv = process.env): string[] {
+  const failures: string[] = []
+  const set = (name: string) => Boolean(env[name]?.trim())
+  if (env.NODE_ENV === 'production' || set('STRIPE_SECRET_KEY')) failures.push('dev payments must be enabled')
+  if (env.PUSH_MODE?.trim() !== 'off') failures.push('PUSH_MODE=off must be set explicitly')
+  if (env.LOG_SINK?.trim() !== 'off') failures.push('LOG_SINK=off must be set explicitly')
+  if (env.CHAT_REQUESTS_FIXTURE_OPT_IN?.trim() !== CHAT_REQUESTS_FIXTURE_OPT_IN) failures.push(`CHAT_REQUESTS_FIXTURE_OPT_IN=${CHAT_REQUESTS_FIXTURE_OPT_IN} must be set explicitly for a disposable database you own`)
+  try {
+    if (!['localhost', '127.0.0.1', '::1'].includes(new URL(env.DATABASE_URL ?? '').hostname.replace(/^\[|\]$/g, ''))) failures.push('DATABASE_URL must be a loopback database')
+  } catch {
+    failures.push('DATABASE_URL must be a loopback database')
+  }
+  for (const name of CHAT_REQUESTS_FORBIDDEN_CREDENTIALS) if (set(name)) failures.push(`${name} must not be set`)
+  if (env === process.env) {
+    if (!devPaymentsEnabled()) failures.push('effective payments mode must be dev')
+    if (pushMode() !== 'off') failures.push('effective push mode must be off')
+    if (emailMode() !== 'log') failures.push('effective email mode must be log')
+    if (smsMode() === 'twilio') failures.push('effective SMS mode must be log or off')
+  }
+  return failures
+}
+
+interface ChatRequestParty { userId: string; phone: string; name: string; username: string }
+interface ChatRequestTargets { lee: ChatRequestParty; maya: ChatRequestParty; alex: ChatRequestParty; dave: ChatRequestParty }
+
+const refuse = (why: string): never => { throw new Error(`Fixture refused before any write: ${why}`) }
+
+async function resolveChatRequestTargets(): Promise<ChatRequestTargets> {
+  const party = async (phone: string): Promise<ChatRequestParty> => {
+    const rows = await db.query<{ userId: string; name: string; username: string; onboarded: boolean; verified: boolean; adult: boolean }>(
+      `SELECT id AS "userId", display_name AS name, username, onboarded_at IS NOT NULL AS onboarded, phone_verified_at IS NOT NULL AS verified, adult_confirmed_at IS NOT NULL AS adult FROM users WHERE phone = $1`, [phone])
+    if (rows.length !== 1) return refuse(`expected exactly one seeded user for ${phone}, found ${rows.length}. Run the seed first.`)
+    const r = rows[0]
+    if (!r.onboarded || !r.verified || !r.adult) return refuse(`${r.name} is not an onboarded adult with a verified phone.`)
+    return { userId: r.userId, phone, name: r.name, username: r.username }
+  }
+  return { lee: await party('+14155550106'), maya: await party('+14155550103'), alex: await party('+14155550101'), dave: await party('+14155550105') }
+}
+
+const CHAT_REQUEST_IDS = (t: ChatRequestTargets) => [t.lee.userId, t.maya.userId, t.alex.userId, t.dave.userId]
+
+async function levelSnapshot(t: ChatRequestTargets): Promise<Record<string, Record<string, unknown>>> {
+  const rows = await db.query<Record<string, unknown> & { userId: string }>(
+    `SELECT u.id AS "userId", u.plays_tennis AS "playsTennis", u.find_visibility AS "findVisibility", u.city, p.utr_singles AS "utrSingles", p.utr_doubles AS "utrDoubles", p.ntrp, p.wtn, p.utr_profile_id AS "utrProfileId", p.tier
+     FROM users u LEFT JOIN players p ON p.id = (SELECT id FROM players WHERE user_id = u.id AND guardian_user_id IS NULL ORDER BY created_at LIMIT 1) WHERE u.id = ANY($1::text[])`, [CHAT_REQUEST_IDS(t)])
+  return Object.fromEntries(rows.map(({ userId, ...rest }) => [userId, rest]))
+}
+
+async function chatRequestsEmptyFacts(t: ChatRequestTargets): Promise<string[]> {
+  const bad: string[] = []
+  const one = async (text: string, params: unknown[] = []) => (await db.query<{ n: number }>(text, params))[0].n
+  if (await one(`SELECT count(*)::int AS n FROM connection_requests`)) bad.push('connection requests already exist')
+  if (await one(`SELECT count(*)::int AS n FROM rate_limits WHERE key LIKE 'connections.request:%'`)) bad.push('a connection request limit counter already exists')
+  if (await one(`SELECT count(*)::int AS n FROM devices`)) bad.push('a registered device exists')
+  if (await one(`SELECT count(*)::int AS n FROM user_blocks WHERE blocker_user_id = ANY($1::text[]) OR blocked_user_id = ANY($1::text[])`, [CHAT_REQUEST_IDS(t)])) bad.push('a block involves these people')
+  if (await one(`SELECT count(*)::int AS n FROM provider_blocks pb JOIN providers p ON p.id = pb.provider_id WHERE p.user_id = ANY($1::text[]) OR pb.user_id = ANY($1::text[])`, [CHAT_REQUEST_IDS(t)])) bad.push('a provider block involves these people')
+  for (const [from, to] of [[t.lee, t.alex], [t.maya, t.dave]]) {
+    if (await one(`SELECT count(*)::int AS n FROM connections WHERE (user_a = $1 AND user_b = $2) OR (user_a = $2 AND user_b = $1)`, [from.userId, to.userId])) bad.push(`${from.name} is already connected to ${to.name}`)
+    const actor = await loadActor(db, from.userId)
+    if (!actor || !(await canSee(db, actor, to.userId))) bad.push(`${from.name} cannot see ${to.name}`)
+  }
+  const lee = await loadActor(db, t.lee.userId)
+  const [leeRow] = await db.query<{ playsTennis: boolean | null }>(`SELECT plays_tennis AS "playsTennis" FROM users WHERE id = $1`, [t.lee.userId])
+  if (!lee || !lee.needsRatingOrTier || leeRow.playsTennis !== null) bad.push('Lee’s level step is not in its original unanswered state')
+  for (const other of [t.maya, t.alex, t.dave]) {
+    const a = await loadActor(db, other.userId)
+    if (!a || a.next !== 'done' || a.needsRatingOrTier || !a.phoneVerified) bad.push(`${other.name} does not clear the generic command gate`)
+  }
+  return bad
+}
+
+export async function chatRequestsState(t: ChatRequestTargets): Promise<{ state: 'empty' | 'complete' | 'conflict'; reasons: string[] }> {
+  const requests = await db.query<{ fromUserId: string; toUserId: string; status: string; note: string | null }>(`SELECT from_user_id AS "fromUserId", to_user_id AS "toUserId", status, note FROM connection_requests`)
+  const notifications = await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM notifications WHERE kind = 'connection.request'`)
+  if (!requests.length && !notifications[0].n) {
+    const reasons = await chatRequestsEmptyFacts(t)
+    return { state: reasons.length ? 'conflict' : 'empty', reasons }
+  }
+  const expected = [[t.lee, t.alex, CHAT_REQUEST_PLAN[0].note], [t.maya, t.dave, CHAT_REQUEST_PLAN[1].note]] as const
+  const exact = requests.length === 2 && expected.every(([from, to, note]) => requests.filter((r) => r.fromUserId === from.userId && r.toUserId === to.userId && r.status === 'pending' && r.note === note).length === 1)
+  return exact ? { state: 'complete', reasons: [] } : { state: 'conflict', reasons: ['connection requests or their notifications exist that are not exactly this fixture'] }
+}
+
+export async function chatRequestsReport() {
+  const t = await resolveChatRequestTargets()
+  const actor = async (p: ChatRequestParty) => (await loadActor(db, p.userId))!
+  const view = async (p: ChatRequestParty) => {
+    const r = await runAs(await actor(p))('connections.requests', {})
+    return {
+      incoming: r.incoming.map((x) => ({ requestId: x.requestId, name: x.person.name, username: x.person.username, roleLabel: x.person.roleLabel, city: x.person.city, photoUrl: x.person.photoUrl, note: x.note })),
+      outgoing: r.outgoing.map((x) => ({ requestId: x.requestId, name: x.person.name, username: x.person.username })),
+    }
+  }
+  const requests = await db.query<{ requestId: string; from: string; to: string; status: string; note: string | null }>(
+    `SELECT r.id AS "requestId", r.from_user_id AS "from", r.to_user_id AS "to", r.status, r.note FROM connection_requests r ORDER BY r.created_at, r.id`)
+  const notifications = await db.query<{ userId: string; dedupeKey: string | null; email: string; sms: string; push: string }>(
+    `SELECT user_id AS "userId", dedupe_key AS "dedupeKey", email_status AS email, sms_status AS sms, push_status AS push FROM notifications WHERE kind = 'connection.request' ORDER BY user_id`)
+  const limits = await db.query<{ key: string; count: number }>(`SELECT key, count FROM rate_limits WHERE key LIKE 'connections.request:%' ORDER BY key`)
+  const [{ devices }] = await db.query<{ devices: number }>(`SELECT count(*)::int AS devices FROM devices`)
+  const [{ connections }] = await db.query<{ connections: number }>(`SELECT count(*)::int AS connections FROM connections`)
+  return {
+    people: t, requests, notifications, limits, devices, connections, levels: await levelSnapshot(t),
+    alex: await view(t.alex), dave: await view(t.dave), lee: await view(t.lee), maya: await view(t.maya),
+  }
+}
+
+type ChatRequestsReport = Awaited<ReturnType<typeof chatRequestsReport>>
+
+export function assertChatRequestsReport(r: ChatRequestsReport, ids?: { lee: string; maya: string }): void {
+  const bad = (why: string): never => { throw new Error(`The requests do not read back exactly (${why}). Nothing is repaired or replayed.`) }
+  const { lee, maya, alex, dave } = r.people
+  const expected = [{ from: lee, to: alex, note: CHAT_REQUEST_PLAN[0].note, city: 'Oakland', sender: r.alex, recipient: r.lee }, { from: maya, to: dave, note: CHAT_REQUEST_PLAN[1].note, city: 'Palo Alto', sender: r.dave, recipient: r.maya }]
+  if (r.requests.length !== 2) bad('request row count')
+  for (const e of expected) {
+    const row = r.requests.filter((x) => x.from === e.from.userId && x.to === e.to.userId)
+    if (row.length !== 1 || row[0].status !== 'pending' || row[0].note !== e.note) bad(`request ${e.from.name} to ${e.to.name}`)
+    if (ids && row[0].requestId !== ids[e.from === lee ? 'lee' : 'maya']) bad('request id differs from the one just created')
+    const inbox = e.sender.incoming
+    if (inbox.length !== 1 || e.sender.outgoing.length !== 0) bad(`${e.to.name} inbox counts`)
+    const x = inbox[0]
+    if (x.requestId !== row[0].requestId || x.name !== e.from.name || x.username !== e.from.username || x.roleLabel !== PLAYERS_COPY.roles.player || x.city !== e.city || x.photoUrl !== null || x.note !== e.note) bad(`${e.to.name} projected row`)
+    const out = e.recipient
+    if (out.outgoing.length !== 1 || out.incoming.length !== 0 || out.outgoing[0].requestId !== row[0].requestId || out.outgoing[0].name !== e.to.name || out.outgoing[0].username !== e.to.username) bad(`${e.from.name} outgoing row`)
+    const note = r.notifications.filter((n) => n.userId === e.to.userId)
+    if (note.length !== 1 || note[0].dedupeKey !== `connection.request:${row[0].requestId}` || note[0].email !== 'pending' || note[0].sms !== 'pending' || note[0].push !== 'pending') bad(`${e.to.name} notification`)
+  }
+  if (r.notifications.length !== 2) bad('notification count')
+  if (r.limits.length !== 2 || !r.limits.every((l) => l.count === 1) || !r.limits.some((l) => l.key === `connections.request:${lee.userId}`) || !r.limits.some((l) => l.key === `connections.request:${maya.userId}`)) bad('rate limit counters')
+  if (r.devices !== 0) bad('devices')
+  if (r.levels[lee.userId].playsTennis !== true || r.levels[lee.userId].ntrp !== 3) bad('Lee’s level')
+}
+
+export async function seedChatRequestsFixture(): Promise<boolean> {
+  const refused = chatRequestsPreflight()
+  if (refused.length) throw new Error(`Fixture refused before any write: ${refused.join('; ')}`)
+  if (paymentsMode() !== 'dev') throw new Error('Seed data is for local development only.')
+  const t = await resolveChatRequestTargets()
+  const { state, reasons } = await chatRequestsState(t)
+  if (state === 'conflict') throw new Error(`Fixture refused before any write: ${reasons.join('; ')}. Nothing is repaired or replayed.`)
+  if (state === 'complete') {
+    assertChatRequestsReport(await chatRequestsReport())
+    return false
+  }
+  const before = await levelSnapshot(t)
+  const answered = await runAs((await loadActor(db, t.lee.userId))!)('account.setLevel', { ...CHAT_REQUEST_LEE_LEVEL })
+  if (!answered || !answered.phoneVerified || answered.next !== 'done' || answered.needsRatingOrTier) throw new Error('Lee does not clear the generic command gate after the level step. Nothing is repaired or replayed.')
+  const afterLevel = await levelSnapshot(t)
+  for (const id of CHAT_REQUEST_IDS(t)) {
+    const expected = id === t.lee.userId ? { ...before[id], playsTennis: true, ntrp: 3 } : before[id]
+    if (JSON.stringify(afterLevel[id]) !== JSON.stringify(expected)) throw new Error('The level step changed more than Lee’s own level. Nothing is repaired or replayed.')
+  }
+  const ids: { lee: string; maya: string } = { lee: '', maya: '' }
+  for (const step of CHAT_REQUEST_PLAN) {
+    const from = step.key === 'lee' ? t.lee : t.maya
+    const to = step.key === 'lee' ? t.alex : t.dave
+    const sent = await runAs((await loadActor(db, from.userId))!)('connections.request', { userId: to.userId, note: step.note })
+    if (sent.state !== 'sent') throw new Error('A request did not report sent. Nothing is repaired or replayed.')
+    ids[step.key] = sent.requestId
+  }
+  assertChatRequestsReport(await chatRequestsReport(), ids)
   return true
 }
 

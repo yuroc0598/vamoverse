@@ -16,6 +16,7 @@ public enum AppLink: Hashable, Sendable {
     case home
     case find
     case provider(slug: String, invite: String? = nil)
+    case player(userId: String)
     case qrConnect(code: AdultQRCode?)
     case session(id: String)
     case booking(id: String, token: String?)
@@ -24,6 +25,7 @@ public enum AppLink: Hashable, Sendable {
     case notifications
     case settings
     case account
+    case myPage
     case family(welcome: Bool, kid: String? = nil)
     case business(welcome: Bool)
     case payments
@@ -35,6 +37,8 @@ public enum AppLink: Hashable, Sendable {
     case schedule
     case coachCalendar(view: String? = nil)
     case calendarWeek(start: String)
+    case calendarCourts
+    case calendarGap
     case lessons(schedule: String? = nil)
     case hitting(schedule: String? = nil)
     case manageSession(id: String)
@@ -92,7 +96,7 @@ public enum AppLink: Hashable, Sendable {
                 if p.hasPrefix(":") { params[String(p.dropFirst())] = s.removingPercentEncoding ?? s; return true }
                 return p == s
             }) else { continue }
-            if route.screen == "settingsFamily", let fragment = components.fragment, fragment.hasPrefix("ply_") {
+            if route.screen == "settingsFamily", let fragment = components.fragment, fragment.hasPrefix("ply_") || fragment == "add" {
                 return .family(welcome: query["welcome"] != nil, kid: fragment)
             }
             if route.screen == "settingsBusiness", let fragment = components.fragment {
@@ -112,6 +116,7 @@ public enum AppLink: Hashable, Sendable {
         switch screen {
         case "home", "today": return .home
         case "find": return .find
+        case "player": return params["userId"].flatMap { FindSafe.isID($0) ? .player(userId: $0) : nil }
         case "provider": return params["slug"].map { .provider(slug: $0, invite: query["invite"].flatMap { $0.isEmpty ? nil : $0 }) }
         case "session": return params["id"].map { .session(id: $0) }
         case "booking": return params["id"].map { .booking(id: $0, token: query["t"].flatMap { $0.isEmpty ? nil : $0 }) }
@@ -163,6 +168,7 @@ public enum AppLink: Hashable, Sendable {
         case .home: "/today"
         case .find: "/find"
         case .provider(let slug, let invite): "/p/\(slug)" + (invite.map { "?invite=\($0)" } ?? "")
+        case .player(let userId): "/players/\(userId)"
         case .qrConnect(let code): code?.path ?? "/q"
         case .session(let id): "/s/\(id)"
         case .booking(let id, let token): "/b/\(id)" + (token.map { "?t=\($0)" } ?? "")
@@ -171,6 +177,7 @@ public enum AppLink: Hashable, Sendable {
         case .notifications: "/notifications"
         case .settings: "/settings"
         case .account: "/settings/account"
+        case .myPage: "/me/my-page"
         case .family(_, let kid): "/settings/family" + (kid.map { "#\($0)" } ?? "")
         case .business: "/settings/business"
         case .payments: "/settings/payments"
@@ -181,6 +188,8 @@ public enum AppLink: Hashable, Sendable {
         case .schedule: "/schedule"
         case .coachCalendar(let view): "/calendar" + (view.map { "?view=\($0)" } ?? "")
         case .calendarWeek(let start): "/calendar/week/\(start)"
+        case .calendarCourts: "/calendar"
+        case .calendarGap: "/calendar"
         case .lessons(let schedule): "/lessons" + (schedule.map { "?schedule=\($0)" } ?? "")
         case .hitting(let schedule): "/hitting" + (schedule.map { "?schedule=\($0)" } ?? "")
         case .manageSession(let id): "/sessions/\(id)"

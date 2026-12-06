@@ -20,9 +20,10 @@ struct DirectChatTests {
         }
     }
 
-    @Test func withoutAnAuthoritativeMuteStateThereIsNoMenuAndNoSettings() {
-        let t = thread(kind: "direct")
-        #expect(DirectChat.menu(t, muted: nil).isEmpty && DirectChat.settingsRows(t, muted: nil).isEmpty && !DirectChat.hasMuteRow(t, muted: nil))
+    @Test func withoutAnAuthoritativeMuteStateThereIsNoMuteRowButMoreStillOffersSettingsForTheReportRow() {
+        let t = thread(kind: "direct", coach: false)
+        #expect(DirectChat.settingsRows(t, muted: nil).isEmpty && !DirectChat.hasMuteRow(t, muted: nil))
+        #expect(DirectChat.actions(t) == [.report] && DirectChat.menu(t, muted: nil) == [.settings])
     }
 
     @Test func groupAndUnknownKindsNeverGetTheOneToOneMenuAndOneToOneNeverGetsTheGroupMenu() {
@@ -37,7 +38,7 @@ struct DirectChatTests {
         }
     }
 
-    @Test func theOneToOneMenuHasNoSearchDetailsLeaveBlockOrReportAndNoIdentityRow() {
+    @Test func theOneToOneMenuHasNoDetailsLeaveOrIdentityRowAndItsOnlySettingsRowsAreMuteThenTheSafetyActions() {
         let t = thread(kind: "direct", muted: false, coach: true)
         #expect(DirectChat.menu(t, muted: false) == [DirectMenuItem.settings])
         let rows = DirectChat.settingsRows(t, muted: false)
@@ -133,10 +134,10 @@ struct DirectChatTests {
         #expect(DirectChat.menu(a.thread, muted: a.thread.muted) == [.settings] && DirectChat.settingsRows(a.thread, muted: a.thread.muted) == [.mute(muted: a.thread.muted ?? true)])
     }
 
-    @Test func groupThreadsKeepTheirComposerBehaviourEvenWhenTheServerSendsAnAnnouncementRestriction() throws {
+    @Test func groupThreadsWithAServerRestrictionShowTheNoticeInsteadOfTheComposerAndOthersKeepTheirComposer() throws {
         let announcement = try read("messages.read.player.created-group-announcement.json")
         #expect(announcement.thread.cantSend != nil && ChatList.isGroup(announcement.thread.kind))
-        #expect(DirectChat.restriction(announcement.thread) == nil && DirectChat.footer(announcement.thread) == .composer)
+        #expect(DirectChat.restriction(announcement.thread) == GroupChatCopy.coachPostsHere && DirectChat.footer(announcement.thread) == .restricted(GroupChatCopy.coachPostsHere))
     }
 
     @Test func theRestrictionIsReturnedVerbatimAndTrimmingOnlyDecidesWhetherItIsEmpty() {
@@ -149,6 +150,7 @@ struct DirectChatTests {
         for blank in ["", " ", "\n\t  "] {
             #expect(DirectChat.restriction(Conversation.Thread(id: "c", title: "T", kind: "direct", cantSend: blank)) == nil)
         }
-        #expect(DirectChat.restriction(Conversation.Thread(id: "c", title: "T", kind: "event", cantSend: padded)) == nil)
+        #expect(DirectChat.restriction(Conversation.Thread(id: "c", title: "T", kind: "event", cantSend: padded)) == padded, "a group shows another server reason verbatim")
+        #expect(DirectChat.restriction(Conversation.Thread(id: "c", title: "T", kind: "mystery", cantSend: padded)) == nil, "an unsupported kind stays untouched")
     }
 }

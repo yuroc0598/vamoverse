@@ -105,7 +105,7 @@ async function validate(db: Db, provider: ProviderSettings, o: OfferingFields): 
   if (o.priceCents > 0 && o.priceCents < 100) throw fail.badRequest('Set a price of at least $1, or make it free.')
   if (o.acceptsCredits && o.priceCents === 0) throw fail.badRequest('Free lessons don’t use packages.')
   if (o.kind === 'private' && o.capacity !== 1) throw fail.badRequest('Private lessons are for one player.')
-  if (o.kind === 'semi_private' && (o.capacity < 2 || o.capacity > 4)) throw fail.badRequest('Semi-private is 2–4 players.')
+  if (o.kind === 'semi_private' && (o.capacity < 2 || o.capacity > 4)) throw fail.badRequest('A lesson of this size takes 2–4 players.')
   if (o.slotsPerDay > 1 && o.capacity !== 1) throw fail.badRequest('Open slots are one player each.')
   if (o.discipline && ['mens_doubles', 'womens_doubles', 'mixed_doubles'].includes(o.discipline) && o.kind !== 'group' && o.kind !== 'semi_private') {
     throw fail.badRequest('Men’s, women’s, and mixed formats are for groups.')

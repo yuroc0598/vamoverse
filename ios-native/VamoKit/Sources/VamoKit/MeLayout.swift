@@ -20,6 +20,7 @@ public struct SettingsLayout: Sendable, Equatable {
 
     public let top: [MePage.Row]
     public let account: [SettingsEntry]
+    public let privacy: [Item]
     public let general: [Item]
     public let signOut: MePage.Row?
     public let delete: MePage.Row?
@@ -37,9 +38,9 @@ public struct SettingsLayout: Sendable, Equatable {
             entry("profile", id: "settings.profile", title: "Profile"),
             entry("account", id: "me.account", title: "Password & security"),
         ].compactMap { $0 }
+        privacy = [Item.visibility]
         general = [
             entry("notifications", id: "me.notifications", title: "Notifications").map(Item.link),
-            Item.visibility,
             entry("calendarSync", id: "me.calendarSync", title: "Calendar sync").map(Item.link),
         ].compactMap { $0 }
         let settingsRows = page.groups.first { $0.key == "settings" }?.rows ?? []
@@ -86,6 +87,17 @@ public struct MeLayout: Sendable, Equatable {
         }
         self.blocks = blocks
         settings = SettingsLayout(page, placed: seen)
+    }
+
+    public var rootBlocks: [Block] {
+        func rank(_ block: Block) -> Int {
+            switch block.key {
+            case "money": 0
+            case "family": 2
+            default: 1
+            }
+        }
+        return blocks.enumerated().sorted { rank($0.element) != rank($1.element) ? rank($0.element) < rank($1.element) : $0.offset < $1.offset }.map(\.element)
     }
 
     public static let helpCenter: [(title: String, text: String)] = [

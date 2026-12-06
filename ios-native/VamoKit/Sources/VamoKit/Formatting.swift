@@ -129,6 +129,15 @@ public enum VamoFormat {
         return "\(weekdays[p.weekday]), \(months[p.month]) \(p.day)"
     }
 
+    public static func weekdayTime(_ date: Date, timeZone: String) -> String {
+        "\(weekdays[parts(date, timeZone).weekday]) \(time(date, timeZone: timeZone))"
+    }
+
+    public static func monthDay(_ date: Date, timeZone: String) -> String {
+        let p = parts(date, timeZone)
+        return "\(months[p.month]) \(p.day)"
+    }
+
     public static func time(_ date: Date, timeZone: String) -> String {
         let p = parts(date, timeZone)
         let hour12 = p.hour % 12 == 0 ? 12 : p.hour % 12
@@ -155,6 +164,16 @@ public enum VamoFormat {
 
     public static func dateTime(_ date: Date, timeZone: String) -> String {
         "\(Self.date(date, timeZone: timeZone)), \(time(date, timeZone: timeZone))"
+    }
+
+    public static func chatTime(_ date: Date, timeZone: String, now: Date = Date()) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: timeZone) ?? TimeZone(identifier: "America/Los_Angeles")!
+        let ago = calendar.dateComponents([.day], from: calendar.startOfDay(for: date), to: calendar.startOfDay(for: now)).day ?? 0
+        let p = parts(date, timeZone)
+        if ago == 0 { return time(date, timeZone: timeZone) }
+        if ago < 7 { return "\(weekdays[p.weekday]) \(time(date, timeZone: timeZone))" }
+        return "\(months[p.month]) \(p.day)"
     }
 
     public static func dateTimeNoWeekday(_ date: Date, timeZone: String) -> String {

@@ -1,0 +1,25 @@
+import { formatPhone } from '@/lib/phone'
+import { MY_PAGE_COPY, ratingValueText, SETTINGS_PAGE_COPY, TIER_LABELS } from '@/lib/format'
+import { MY_PAGE_ORIGIN, MY_PAGE_PATH } from '@/lib/my-page'
+import { SubHeader } from '@/components/hub-rows'
+import { requireOnboarded } from '@/server/auth/guards'
+import { runAs } from '@/server/commands/run'
+import { canAddFirstChild, FIRST_CHILD_HREF } from '@/lib/settings-layout'
+import { ProfileRows } from './profile-rows'
+
+export default async function ProfilePage({ searchParams }: { searchParams: Promise<{ from?: string }> }) {
+  const actor = await requireOnboarded()
+  const { from } = await searchParams
+  const fromMyPage = from === MY_PAGE_ORIGIN
+  const run = runAs(actor)
+  const [family, account, firstChild] = await Promise.all([run('family.list', {}), run('account.get', {}), canAddFirstChild(() => run('me.get', {}))])
+  const me = family.find((p) => p.id === actor.playerId)
+  const parts = me ? [me.utrSingles != null ? `UTR ${me.utrSingles}` : null, me.ntrp != null ? `NTRP ${ratingValueText('ntrp', me.ntrp)}` : null, me.wtn != null ? `WTN ${me.wtn}` : null].filter(Boolean) : []
+  const rating = parts.length ? parts.join(' · ') : me?.tier ? TIER_LABELS[me.tier] : null
+  return (
+    <div className="space-y-3">
+      <SubHeader href={fromMyPage ? MY_PAGE_PATH : '/settings'} back={fromMyPage ? MY_PAGE_COPY.title : SETTINGS_PAGE_COPY.title} title={SETTINGS_PAGE_COPY.profile} />
+      <ProfileRows name={account.displayName || actor.displayName} username={account.username} photoUrl={account.photoUrl} phone={formatPhone(actor.phone)} email={account.email} rating={rating} addChildHref={firstChild && actor.adultConfirmed ? FIRST_CHILD_HREF : null} />
+    </div>
+  )
+}

@@ -2,6 +2,7 @@ import Foundation
 
 public enum CalendarFormCopy {
     public static let selectAgain = "Your calendar changed. Select the available time again."
+    public static let pickCourt = "Pick a court from Calendar settings."
 }
 
 public struct PrivateNote: Sendable, Equatable, CustomStringConvertible, CustomDebugStringConvertible {
@@ -82,6 +83,7 @@ public struct CalendarForm: Sendable, Equatable {
         case startMissing
         case endMissing
         case courtNeedsChoice
+        case courtsNoneListed
         case repeatNotAvailable
         case refreshPending
         case draftNoLongerFits
@@ -228,6 +230,10 @@ public struct CalendarForm: Sendable, Equatable {
 
     public func saveBlock(layout: DayModelLayout) -> SaveBlock? { evaluate(controls: layout.controls, blockControl: layout.blockControl) }
 
+    public func courtPrompt(controls: CalendarControls) -> String? { kind == .make && controls.createNeedsCourt ? CalendarFormCopy.pickCourt : nil }
+
+    public func courtPrompt(layout: DayModelLayout) -> String? { courtPrompt(controls: layout.controls) }
+
     private func evaluate(controls: CalendarControls, blockControl: ControlAvailability) -> SaveBlock? {
         switch phase {
         case .done: return .done
@@ -238,6 +244,7 @@ public struct CalendarForm: Sendable, Equatable {
         if revisionStale { return draftFits ? .refreshPending : .draftNoLongerFits }
         let control: ControlAvailability = switch kind { case .make: controls.create; case .edit: controls.edit; case .remove: controls.remove; case .block: blockControl }
         if case .hidden(let block) = control { return .controlHidden(block) }
+        if kind == .make, controls.createNeedsCourt { return .courtsNoneListed }
         if kind != .remove {
             if start == nil { return .startMissing }
             if end == nil { return .endMissing }

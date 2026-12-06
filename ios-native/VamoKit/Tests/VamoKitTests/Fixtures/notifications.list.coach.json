@@ -131,7 +131,7 @@
         "id": "ntf_b242ed738501467ab42588f1d7edc3ee",
         "kind": "booking.new",
         "title": "Kai and Ren booked",
-        "body": "Junior semi-private, Sun, Dec 6, 10:30 AM. Booked by Ken Ito.",
+        "body": "Junior small group, Sun, Dec 6, 10:30 AM. Booked by Ken Ito.",
         "link": "/sessions/ses_6a646c2f24bd4a2ea9ba12b728b6b51d",
         "readAt": null,
         "createdAt": "2026-12-02T21:30:04.699Z"
@@ -140,7 +140,7 @@
         "id": "ntf_68acf99b854a429dbed9c973d8a587d8",
         "kind": "booking.new",
         "title": "Sarah Patel booked",
-        "body": "Semi-private lesson, Sun, Dec 6, 9:00 AM.",
+        "body": "Small group lesson, Sun, Dec 6, 9:00 AM.",
         "link": "/sessions/ses_7dcb5e24ac6541f18b5e8a592be4fa14",
         "readAt": null,
         "createdAt": "2026-12-02T21:30:04.670Z"
@@ -149,7 +149,7 @@
         "id": "ntf_0f63461790df4b7e8c04a3244f08533a",
         "kind": "booking.new",
         "title": "Maya Chen booked",
-        "body": "Semi-private lesson, Sun, Dec 6, 9:00 AM.",
+        "body": "Small group lesson, Sun, Dec 6, 9:00 AM.",
         "link": "/sessions/ses_7dcb5e24ac6541f18b5e8a592be4fa14",
         "readAt": null,
         "createdAt": "2026-12-02T21:30:04.663Z"

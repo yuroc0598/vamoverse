@@ -5,6 +5,7 @@ struct LessonsScreen: View {
     let kind: String
     @Environment(SessionStore.self) private var session
     @Environment(Navigator.self) private var navigator
+    @Environment(\.dismiss) private var dismiss
     @State private var editing: LessonItem?
 
     private static let quickKinds: Set<String> = ["private", "semi_private", "hitting"]
@@ -15,9 +16,33 @@ struct LessonsScreen: View {
     var body: some View {
         Loaded(load: { () async throws(APIError) in try await session.api.run(.offeringsAll, OfferingsAllInput(kind: kind)) }) { data, reload in
             List {
+                Section("When and where") {
+                    Button { navigator.open(.coachCalendar(), isProvider: true) } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Calendar").foregroundStyle(Color.primary)
+                                Text("Set when I’m available").font(.caption).foregroundStyle(Color.secondary)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                        }
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("lessons.calendar")
+                }
                 Section("Current") {
                     if data.current.isEmpty { Text("Nothing yet.").foregroundStyle(.secondary).accessibilityIdentifier("lessons.empty") }
                     ForEach(data.current) { row($0) }
+                }
+                Section {
+                    NavigationLink(value: AppLink.parse("/settings/payouts")) { Text("Packages").frame(minHeight: 44, alignment: .leading) }
+                        .accessibilityIdentifier("me.packages")
+                    NavigationLink(value: AppLink.prices) { Text("Prices").frame(minHeight: 44, alignment: .leading) }
+                        .accessibilityIdentifier("me.prices")
+                    NavigationLink(value: AppLink.cancelRules) { Text("Cancel rules").frame(minHeight: 44, alignment: .leading) }
+                        .accessibilityIdentifier("me.cancelRules")
                 }
                 if !data.past.isEmpty {
                     Section("Past") { ForEach(data.past) { row($0) } }
@@ -35,14 +60,42 @@ struct LessonsScreen: View {
                 LessonPriceSheet(item: item) { await reload() }
             }
         }
-        .navigationTitle(hitting ? "Paid hitting" : "Lessons")
+        .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(true)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button { dismiss() } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "chevron.left").font(.body.weight(.semibold))
+                        Text(title).font(.headline)
+                    }
+                }
+                .accessibilityLabel("Back")
+                .accessibilityIdentifier("lessons.back")
+            }
+            ToolbarItem(placement: .principal) { Text("") }
+        }
     }
+
+    private var title: String { hitting ? "Paid hitting" : "Lessons" }
 
     @ViewBuilder
     private func row(_ item: LessonItem) -> some View {
         if !item.isEvent && Self.quickKinds.contains(item.kind) {
-            Button { editing = item } label: { rowLabel(item).contentShape(Rectangle()) }
+            Button {
+                editing = item
+            } label: {
+                if item.kind == "private" {
+                    HStack(spacing: 8) {
+                        rowLabel(item)
+                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary).accessibilityHidden(true)
+                    }
+                    .contentShape(Rectangle())
+                } else {
+                    rowLabel(item).contentShape(Rectangle())
+                }
+            }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("offerings.row")
         } else {
@@ -54,13 +107,23 @@ struct LessonsScreen: View {
     private func rowLabel(_ item: LessonItem) -> some View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack {
-                    Text(item.title).fontWeight(.medium)
+                    Text(item.shownTitle).fontWeight(.bold)
                     Spacer()
                     if let status = item.statusLabel { StatusBadge(text: status, variant: "muted") }
                 }
-                Text(item.isEvent ? "\(item.kindLabel) · \(item.summary)" : item.summary).font(.subheadline).foregroundStyle(.secondary)
-                if let series = item.seriesText { Text(series).font(.caption).foregroundStyle(.secondary) }
-                Text(item.cancelText).font(.caption).foregroundStyle(.secondary)
+                if item.isEvent {
+                    Text("\(item.kindLabel) · \(item.summary)").font(.subheadline).foregroundStyle(.secondary)
+                } else if let lines = item.factLines {
+                    ForEach(lines, id: \.self) { line in
+                        Text(LessonDetailLines.bindSeparators(line)).font(.subheadline).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityLabel(line)
+                    }
+                } else {
+                    Text(item.summary).font(.subheadline).foregroundStyle(.secondary)
+                    if let series = item.seriesText { Text(series).font(.caption).foregroundStyle(.secondary) }
+                }
+                Text(item.shownCancel).font(.caption).foregroundStyle(.secondary)
             }
     }
 }
@@ -88,7 +151,7 @@ struct LessonPriceSheet: View {
                     navigator.open(.offering(id: item.id), isProvider: true)
                 }
             }
-            .navigationTitle(item.title)
+            .navigationTitle(item.shownTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.accessibilityIdentifier("price.cancel") } }
         }

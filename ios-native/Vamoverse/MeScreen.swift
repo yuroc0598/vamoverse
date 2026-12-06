@@ -5,7 +5,9 @@ import VamoKit
 struct MeScreen: View {
     let account: Account
     @Environment(SessionStore.self) private var session
-    @State private var store = MeSnapshotStore()
+    @Environment(Navigator.self) private var navigator
+
+    private var store: MeSnapshotStore { navigator.meStore }
 
     struct Data: Sendable {
         let page: MePage
@@ -55,6 +57,18 @@ final class MeSnapshotStore {
         return shown
     }
 
+    func loadAuthoritative(_ session: SessionStore) async throws(APIError) -> MeScreen.Data {
+        let viewer = meScope(session)
+        let ticket = held.begin(for: viewer)
+        let fresh: MeScreen.Data
+        do throws(APIError) { fresh = try await MeScreen.load(session) } catch {
+            guard !Task.isCancelled, held.owns(ticket, startedFor: viewer, current: meScope(session)) else { throw .superseded }
+            throw error
+        }
+        guard let owned = held.completeAuthoritative(ticket, with: fresh, startedFor: viewer, current: meScope(session), alive: !Task.isCancelled) else { throw .superseded }
+        return owned
+    }
+
     func refresh(_ session: SessionStore) async {
         _ = try? await load(session)
     }
@@ -92,18 +106,37 @@ private struct MeList: View {
     private var canShareAdultQR: Bool { account.adultConfirmed && !account.isProvider && layout.share == nil }
 
     private var layout: MeLayout { MeLayout(data.page) }
-    private var profileRow: MePage.Row? { layout.profile }
+
+    private static let leftOffRoot: Set<String> = ["publicPage", "packages", "prices", "cancelRules"]
+
+    private var providerPublicLink: AppLink? {
+        guard account.isProvider,
+              let path = layout.blocks.flatMap(\.rows).first(where: { $0.key == "publicPage" })?.path else { return nil }
+        switch AppLink.parse(path) {
+        case .myPublicPage: return .myPublicPage
+        case .provider(let slug, _): return .provider(slug: slug)
+        default: return nil
+        }
+    }
 
     var body: some View {
         List {
             Section { header }
-            ForEach(layout.blocks) { block in
-                sectioned(block.heading) {
-                    ForEach(block.rows) { row in MeRow(row: row, kidPhoto: row.key.hasPrefix("kid:") ? row.photoUrl ?? "" : nil) }
+            ForEach(layout.rootBlocks) { block in
+                let rows = block.rows.filter { !Self.leftOffRoot.contains($0.key) }
+                if block.key == "family" || !rows.isEmpty {
+                    Section {
+                        if block.key == "family" {
+                            NavigationLink(value: AppLink.family(welcome: false)) { HubLabel(title: "Family", symbol: "person.3") }
+                                .accessibilityIdentifier("me.family")
+                        } else {
+                            ForEach(rows) { row in MeRow(row: row, hub: true) }
+                        }
+                    }
                 }
             }
             Section {
-                NavigationLink { SettingsScreen(store: store) } label: { Text("Settings").frame(minHeight: 44, alignment: .leading) }
+                NavigationLink { SettingsScreen(store: store) } label: { HubLabel(title: "Settings", symbol: "gearshape") }
                     .accessibilityIdentifier("me.settings")
             }
         }
@@ -122,25 +155,26 @@ private struct MeList: View {
 
     private var header: some View {
         HStack(spacing: 14) {
-            MePortrait(name: data.details.displayName, photoUrl: data.details.photoUrl, saved: reload)
+            MePortrait(name: data.details.displayName, photoUrl: data.details.photoUrl)
             VStack(alignment: .leading, spacing: 4) {
-                Button { editingName = true } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(data.details.displayName).meNameFont().foregroundStyle(CalendarInkStyle())
-                        Text("@\(data.details.username)").font(.subheadline).foregroundStyle(CalendarMutedStyle())
-                    }
-                    .frame(minHeight: 44, alignment: .leading)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityElement(children: .combine)
-                .accessibilityHint("Edit name and username")
-                .accessibilityIdentifier("me.name")
-                if let profileRow, let detail = profileRow.detail, let path = profileRow.path {
-                    NavigationLink(value: AppLink.parse(path)) {
-                        Text(detail).font(.subheadline).foregroundStyle(Color.accentColor).tapTarget()
-                    }
-                    .accessibilityIdentifier("me.profile")
+                if !account.isProvider {
+                    NavigationLink(value: AppLink.myPage) { nameBlock }
+                        .buttonStyle(.plain)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityHint("Open My page")
+                        .accessibilityIdentifier("me.name")
+                } else if let link = providerPublicLink {
+                    NavigationLink(value: link) { nameBlock }
+                        .buttonStyle(.plain)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityHint("Open my public page")
+                        .accessibilityIdentifier("me.name")
+                } else {
+                    Button { editingName = true } label: { nameBlock }
+                        .buttonStyle(.plain)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityHint("Edit name and username")
+                        .accessibilityIdentifier("me.name")
                 }
             }
             if layout.share != nil || canShareAdultQR {
@@ -162,6 +196,15 @@ private struct MeList: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("me.header")
+    }
+
+    private var nameBlock: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(data.details.displayName).meNameFont().foregroundStyle(CalendarInkStyle())
+            Text("@\(data.details.username)").font(.subheadline).foregroundStyle(CalendarMutedStyle())
+        }
+        .frame(minHeight: 44, alignment: .leading)
+        .contentShape(Rectangle())
     }
 
     private var qrGlyph: some View {
@@ -230,14 +273,26 @@ private struct SettingsContent: View {
     let reload: @MainActor () async -> Void
 
     private var settings: SettingsLayout { MeLayout(data.page).settings }
+    private var topRows: [MePage.Row] { settings.top.filter { $0.key != "addChild" && $0.key != "start" } }
 
     var body: some View {
         List {
-            if !settings.top.isEmpty {
-                Section { ForEach(settings.top) { row in MeRow(row: row) } }
+            if !topRows.isEmpty {
+                Section { ForEach(topRows) { row in MeRow(row: row) } }
             }
             if !settings.account.isEmpty {
                 Section("Account") { ForEach(settings.account) { entry in SettingsLink(entry: entry) } }
+            }
+            Section("Privacy") {
+                ForEach(Array(settings.privacy.enumerated()), id: \.offset) { _, item in
+                    switch item {
+                    case .link(let entry): SettingsLink(entry: entry)
+                    case .visibility: FindVisibilityRow(current: data.details.findVisibility) { value, savedFor in store.confirmFindVisibility(value, viewer: savedFor) }
+                    }
+                }
+                if let showName = data.details.showNameInNewGroups {
+                    ShowNameInNewGroupsRow(current: showName, store: store)
+                }
             }
             Section("General") {
                 ForEach(Array(settings.general.enumerated()), id: \.offset) { _, item in
@@ -248,16 +303,16 @@ private struct SettingsContent: View {
                 }
             }
             Section("Help") {
-                NavigationLink { HelpScreen() } label: { Text("Help & support").frame(minHeight: 44, alignment: .leading) }
+                NavigationLink { HelpScreen() } label: { HubLabel(title: "Help & support", symbol: "questionmark.circle") }
                     .accessibilityIdentifier("me.help")
-                NavigationLink { LegalScreen() } label: { Text("Terms & privacy").frame(minHeight: 44, alignment: .leading) }
+                NavigationLink { LegalScreen() } label: { HubLabel(title: "Terms & privacy", symbol: "lock") }
                     .accessibilityIdentifier("me.legal")
             }
-            if settings.signOut != nil || settings.delete != nil {
-                Section {
-                    if let signOut = settings.signOut { MeRow(row: signOut) }
-                    if let delete = settings.delete { MeRow(row: delete) }
-                }
+            if let signOut = settings.signOut {
+                Section { MeRow(row: signOut, centered: true) }
+            }
+            if let delete = settings.delete {
+                Section { MeRow(row: delete, centered: true) }
             }
         }
         .meListStyle()
@@ -269,7 +324,7 @@ private struct SettingsLink: View {
     let entry: SettingsEntry
 
     var body: some View {
-        NavigationLink(value: AppLink.parse(entry.path)) { Text(entry.title).frame(minHeight: 44, alignment: .leading) }
+        NavigationLink(value: AppLink.parse(entry.path)) { HubLabel(title: entry.title, symbol: HubSymbol.symbol(forSettings: entry.id)) }
             .accessibilityIdentifier(entry.id)
     }
 }
@@ -326,27 +381,53 @@ struct LegalScreen: View {
 private struct MeRow: View {
     let row: MePage.Row
     var kidPhoto: String? = nil
+    var centered = false
+    var hub = false
     @Environment(SessionStore.self) private var session
+    @Environment(Navigator.self) private var navigator
+    @State private var confirmingSignOut = false
 
     var body: some View {
         if row.action == "signOut" {
-            Button(row.title, role: .destructive) { session.signOut() }
-                .accessibilityIdentifier("settings.signOut")
+            Button(role: .destructive) { confirmingSignOut = true } label: {
+                Text(row.title).frame(maxWidth: .infinity, minHeight: 44, alignment: centered ? .center : .leading)
+            }
+            .accessibilityIdentifier("settings.signOut")
+            .alert("Sign out?", isPresented: $confirmingSignOut) {
+                Button("Cancel", role: .cancel) {}
+                Button("Sign out", role: .destructive) { session.signOut() }
+            } message: {
+                Text("I can sign back in.")
+            }
         } else if row.action == "share", let share = row.share, let url = URL(string: share.url) {
             ShareLink(item: url, message: Text(share.text)) { label }
                 .accessibilityIdentifier("me.\(row.key)")
         } else if row.key == "publicPage", let path = row.path, case .provider(let slug, _) = AppLink.parse(path) {
             NavigationLink(value: AppLink.provider(slug: slug)) { label }
                 .accessibilityIdentifier("me.\(row.key)")
+        } else if row.key == "delete", let path = row.path {
+            Button(role: .destructive) { navigator.open(AppLink.parse(path), isProvider: session.account?.isProvider ?? false) } label: {
+                Text(row.title).frame(maxWidth: .infinity, minHeight: 44, alignment: .center)
+            }
+            .accessibilityIdentifier("me.delete")
         } else if let path = row.path {
-            NavigationLink(value: AppLink.parse(path)) { label.foregroundStyle(row.key == "delete" ? Color.red : Color.primary) }
+            NavigationLink(value: AppLink.parse(path)) { label.foregroundStyle(Color.primary) }
                 .accessibilityIdentifier("me.\(row.key)")
         } else {
             label
         }
     }
 
+    @ViewBuilder
     private var label: some View {
+        if hub, let symbol = HubSymbol.symbol(forRow: row.key) {
+            HubLabel(title: row.title, symbol: symbol)
+        } else {
+            plainLabel
+        }
+    }
+
+    private var plainLabel: some View {
         HStack(spacing: 12) {
             if let kidPhoto { Avatar(name: row.title, photoUrl: kidPhoto.isEmpty ? nil : kidPhoto, size: 36) }
             VStack(alignment: .leading, spacing: 2) {
@@ -354,7 +435,7 @@ private struct MeRow: View {
                 if let detail = row.detail { Text(detail).font(.caption).foregroundStyle(.secondary) }
             }
         }
-        .frame(minHeight: 44, alignment: .leading)
+        .frame(maxWidth: centered ? .infinity : nil, minHeight: 44, alignment: centered ? .center : .leading)
     }
 }
 
@@ -400,10 +481,9 @@ private struct FindVisibilityRow: View {
             }
         } label: {
             HStack {
-                Text("Who can find me").foregroundStyle(.primary)
+                HubLabel(title: "Who can find me", symbol: "eye", neutralTitle: true)
                 Spacer()
-                Text(shown.label).foregroundStyle(.secondary)
-                Image(systemName: "chevron.up.chevron.down").font(.caption).foregroundStyle(.secondary)
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
             }
             .frame(minHeight: 44)
             .contentShape(Rectangle())
@@ -439,6 +519,67 @@ private struct FindVisibilityRow: View {
             } else if let done = choice.finish(token, success: true) {
                 confirmed(done, viewer)
                 if SaveEffects.mayToast(startedFor: viewer, current: current, visible: visible) { toasts.success(done.savedText) }
+            }
+        }
+    }
+}
+
+private struct ShowNameInNewGroupsRow: View {
+    let current: Bool
+    let store: MeSnapshotStore
+    @Environment(SessionStore.self) private var session
+    @Environment(Toasts.self) private var toasts
+    @State private var choice: OptimisticChoice<Bool>
+    @State private var visible = true
+
+    init(current: Bool, store: MeSnapshotStore) {
+        self.current = current
+        self.store = store
+        _choice = State(initialValue: OptimisticChoice(confirmed: current))
+    }
+
+    var body: some View {
+        Toggle("Show my name and photo in new groups", isOn: Binding(get: { choice.shown }, set: { pick($0) }))
+            .frame(minHeight: 44)
+            .disabled(choice.isSaving)
+            .accessibilityIdentifier("me.showNameInNewGroups")
+            .onChange(of: current) { _, value in choice.sync(value) }
+            .onAppear { visible = true }
+            .onDisappear { visible = false }
+    }
+
+    private func pick(_ value: Bool) {
+        let viewer = meScope(session)
+        guard let token = choice.begin(value) else { return }
+        Task {
+            guard SaveEffects.maySend(startedFor: viewer, current: meScope(session)) else {
+                choice.discard(token)
+                return
+            }
+            var failure: APIError?
+            do throws(APIError) { _ = try await session.api.run(.accountPatch, AccountPatchInput(showNameInNewGroups: value)) } catch { failure = error }
+            guard SaveEffects.mayComplete(startedFor: viewer, current: meScope(session)) else {
+                choice.discard(token)
+                return
+            }
+            if failure == nil {
+                var confirmedValue: Bool?
+                do throws(APIError) { confirmedValue = try await store.loadAuthoritative(session).details.showNameInNewGroups } catch { failure = error }
+                guard SaveEffects.mayComplete(startedFor: viewer, current: meScope(session)) else {
+                    choice.discard(token)
+                    return
+                }
+                if failure == nil {
+                    if let confirmedValue { choice.settle(token, with: confirmedValue) } else { choice.discard(token) }
+                    return
+                }
+            }
+            choice.discard(token)
+            if let latest = store.visible(for: viewer)?.details.showNameInNewGroups { choice.sync(latest) }
+            if let failure, !failure.isSuperseded {
+                let now = meScope(session)
+                if SaveEffects.mayHandle(startedFor: viewer, current: now, visible: visible) { session.handle(failure) }
+                if SaveEffects.mayToast(startedFor: viewer, current: now, visible: visible) { toasts.error(failure) }
             }
         }
     }

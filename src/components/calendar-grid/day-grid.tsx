@@ -19,6 +19,7 @@ export interface DayGridProps {
   overlay?: (context: OverlayContext) => ReactNode
   range?: { fromMin: number; toMin: number }
   bare?: boolean
+  toneOf?: (item: GridItem) => string | null
 }
 
 const KIND_CLASS: Record<GridItem['kind'], string> = {
@@ -34,7 +35,7 @@ export function itemRangeMode(model: DayModel, item: GridItem, lane: Lane): Rang
   return rangeModeFor(model.frame, item, lane)
 }
 
-export function DayGrid({ model, tabStopKey = null, renderSpan, overlay, range, bare = false }: DayGridProps) {
+export function DayGrid({ model, tabStopKey = null, renderSpan, overlay, range, bare = false, toneOf }: DayGridProps) {
   const { frame, date } = model
   if (model.status !== 'ok') return <div role="group" aria-label={`Calendar for ${date}`} data-day={date} data-frame={model.status} />
   const booked = [...model.items, ...model.busy].sort((a, b) => a.startMin - b.startMin || a.id.localeCompare(b.id))
@@ -72,7 +73,7 @@ export function DayGrid({ model, tabStopKey = null, renderSpan, overlay, range, 
         {visible.map((item) => {
           const lane = lanes.get(item.id)!
           const style = { ...rectOf(fromMin, item), ...laneStyle(lane.lane, lane.lanes, gutter) } as CSSProperties
-          const className = cn('absolute overflow-hidden rounded-lg border-l-4 px-2 py-1 text-xs', KIND_CLASS[item.kind], item.cancelled && 'opacity-60')
+          const className = cn('absolute overflow-hidden rounded-lg border-l-4 px-2 py-1 text-xs', toneOf?.(item) ?? KIND_CLASS[item.kind], item.cancelled && 'opacity-60')
           const mode = itemRangeMode(model, item, lane)
           const parts = rangeParts(frame, item.startMin, item.endMin)
           const attrs = { 'data-key': item.id, 'data-kind': item.kind, 'data-starts-at': item.startsAt, 'data-clipped': item.clipped ?? undefined, 'data-range': mode }

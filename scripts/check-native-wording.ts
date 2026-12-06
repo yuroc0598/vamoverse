@@ -38,7 +38,6 @@ const EXPECTED = new Set([
   "Group lesson",
   "Hitting session",
   "Private lesson",
-  "Semi-private lesson",
   "Switch any time. On both plans, players pay the card fee.",
   "You’re one of their students",
   "See the draw",

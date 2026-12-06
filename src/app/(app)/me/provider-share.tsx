@@ -6,6 +6,7 @@ import { Sheet } from '@/components/sheet'
 import { ShareButton } from '@/components/share-button'
 import { Button } from '@/components/ui/button'
 import { copyShareLink, SHARE_PAGE_COPY as C } from '@/lib/client/share-link'
+import { R4_PRIMARY, R4_SECONDARY } from '@/components/r4-buttons'
 
 export function ProviderShare({ url, text, qr }: { url: string; text: string; qr: string | null }) {
   const [open, setOpen] = useState(false)
@@ -24,7 +25,7 @@ export function ProviderShare({ url, text, qr }: { url: string; text: string; qr
   }
   return (
     <>
-      <Button ref={trigger} type="button" variant="ghost" size="icon" className="ml-auto size-11 shrink-0" aria-label={C.title} data-log="me.shareMyPage" onClick={() => setOpen(true)}>
+      <Button ref={trigger} type="button" variant="ghost" size="icon" className="size-11 shrink-0 rounded-[10px] border border-[#f1d3c1] bg-[#fdf1ea] text-clay-500 hover:bg-[#fbe6d9]" aria-label={C.title} data-log="me.shareMyPage" onClick={() => setOpen(true)}>
         <QrCode size={20} aria-hidden />
       </Button>
       <Sheet title={C.title} open={open} onClose={close}>
@@ -39,8 +40,8 @@ export function ProviderShareBody({ url, text, qr, field, onCopy }: { url: strin
     <div className="space-y-4">
       {qr && <div role="img" aria-label={C.qr} className="mx-auto w-48 rounded-xl border bg-white p-2 [&>svg]:h-auto [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: qr }} />}
       <input ref={field} aria-label={C.link} className="w-full rounded-xl border px-3 py-2 text-center text-sm" readOnly value={url} autoComplete="off" onFocus={(e) => e.currentTarget.select()} />
-      <Button type="button" className="w-full" autoFocus onClick={onCopy}>{C.copy}</Button>
-      <ShareButton title={text} url={url} label={C.share} className="w-full" />
+      <Button type="button" className={`w-full ${R4_PRIMARY}`} autoFocus onClick={onCopy}>{C.copy}</Button>
+      <ShareButton title={text} url={url} label={C.share} className={`w-full ${R4_SECONDARY}`} />
     </div>
   )
 }

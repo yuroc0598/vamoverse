@@ -2,9 +2,10 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ChevronLeft, Users } from 'lucide-react'
+import { BellOff, Search, Users } from 'lucide-react'
 import { toast } from 'sonner'
 import { Avatar } from '@/components/avatar'
+import { ThreadThumb } from '@/components/chat/thread-thumb'
 import { SwipeRow, type RowAction } from '@/components/chat/swipe-row'
 import { Button } from '@/components/ui/button'
 import { call } from '@/lib/client/api'
@@ -20,8 +21,6 @@ type View = 'chat' | 'requests'
 
 const REQUESTS_HREF = '/messages?view=requests'
 const BAND = 'bg-muted px-4 pb-1.5 pt-2 text-sm font-medium text-muted-foreground'
-
-const isGroup = (t: Thread) => t.kind !== 'direct' && t.kind !== 'pair'
 
 export function ChatList({ threads, requests, timeZone, view }: { threads: Thread[]; requests: Requests; timeZone: string; view: View }) {
   const router = useRouter()
@@ -62,22 +61,22 @@ export function ChatList({ threads, requests, timeZone, view }: { threads: Threa
   })
 
   const threadRow = (t: Thread) => {
-    const group = isGroup(t)
-    const line = group ? (t.subtitle ?? t.lastMessage) : (t.lastMessage ?? t.subtitle)
+    const line = t.lastMessage ? `${t.lastMessageMine ? C.mePrefix : ''}${t.lastMessage}` : null
     const { left, right } = actionsFor(t)
     return (
       <SwipeRow key={t.id} left={left} right={right}>
-        <Link href={`/messages/${t.id}`} data-log="chat.open" className={cn('flex min-h-[74px] items-center gap-3 px-4 py-2 hover:bg-[#fafafa]', busy === t.id && 'opacity-60')}>
+        <Link href={`/messages/${t.id}`} data-log="chat.open" className={cn('flex min-h-[69px] items-center gap-[11px] px-3.5 py-2.5 hover:bg-[#f9f9fa]', busy === t.id && 'opacity-60')}>
           <span className="relative shrink-0">
-            <Avatar name={t.title} photoUrl={group ? null : t.photoUrl} size={56} shape="square" />
-            {t.unread > 0 && <span className="absolute -right-1.5 -top-1.5 grid h-[17px] min-w-[17px] place-items-center rounded-full border border-white bg-alert px-1 text-[10px] font-bold leading-[15px] text-white">{t.unread}</span>}
+            <ThreadThumb thread={t} />
+            {t.unread > 0 && <span className="absolute -right-1.5 -top-[5px] grid h-[17px] min-w-[17px] place-items-center rounded-full border border-white bg-alert px-1 text-[10px] font-bold leading-[15px] text-white">{t.unread}</span>}
           </span>
           <span className="min-w-0 flex-1">
-            <span className={cn('block truncate text-[0.98rem] leading-snug', t.unread ? 'font-[760]' : 'font-[680]')}>{t.title}</span>
-            <span className="block truncate text-[0.84rem] text-muted-foreground">{line ?? C.noMessages}</span>
+            <span className={cn('block truncate text-[15px] leading-[1.35]', t.unread ? 'font-[760]' : 'font-semibold')}>{t.title}</span>
+            <span className="block truncate text-[13px] leading-[1.45] text-[#66676c]">{line ?? C.noMessages}</span>
           </span>
-          <span className="flex shrink-0 flex-col items-end self-stretch pt-1 text-xs tabular-nums text-muted-foreground">
+          <span className="flex shrink-0 flex-col items-end gap-1 self-stretch text-[11px] tabular-nums text-[#727478]">
             {t.lastMessageAt && <span>{chatTime(t.lastMessageAt, timeZone)}</span>}
+            {t.muted && <BellOff className="h-[13px] w-[13px]" aria-label={C.mutedLabel} role="img" />}
           </span>
         </Link>
       </SwipeRow>
@@ -107,12 +106,15 @@ export function ChatList({ threads, requests, timeZone, view }: { threads: Threa
   const shownView: View = view
 
   return (
-    <div className="space-y-3">
-      <div role="search" className="border-b bg-muted px-4 py-1.5">
-        <label htmlFor="chat-search" className="sr-only">{C.search}</label>
-        <input id="chat-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={C.search}
-          className="h-11 w-full max-w-[46rem] rounded-lg border border-[#d9d9dd] bg-white px-4 text-base sm:text-sm" />
-      </div>
+    <div>
+      {view === 'chat' && (
+        <div role="search" className="flex h-[53px] items-center gap-2 bg-[#f0f0f1] px-3.5 py-2 text-[#67686d]">
+          <Search className="h-4 w-4 shrink-0" aria-hidden />
+          <label htmlFor="chat-search" className="sr-only">{C.search}</label>
+          <input id="chat-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={C.search}
+            className="h-11 min-w-0 max-w-[46rem] flex-1 rounded-lg border border-[#d9d9dd] bg-white px-2.5 py-[7px] text-base text-foreground" />
+        </div>
+      )}
       {found ? (
         <>
           {found.threads.length > 0 && <ul className="bg-white">{found.threads.map(threadRow)}</ul>}
@@ -133,23 +135,18 @@ export function ChatList({ threads, requests, timeZone, view }: { threads: Threa
               </ul>
             </section>
           )}
-          {!found.threads.length && !found.people.length && <p className="px-1 text-sm text-muted-foreground">{C.nothingHere}</p>}
+          {!found.threads.length && !found.people.length && <p className="px-4 py-3 text-sm text-muted-foreground">{C.nothingHere}</p>}
         </>
       ) : (
         <>
           {shownView === 'chat' && (
             <Link href={REQUESTS_HREF} data-log="chat.requestsRow"
-              className="flex min-h-14 w-full items-center gap-3 border-b bg-white px-4 py-2 text-left hover:bg-[#fafafa] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-court-500">
-              <span className="flex h-[39px] w-[39px] items-center justify-center rounded-[7px] bg-[#f3e6dd] text-clay-500"><Users className="h-5 w-5" aria-hidden /></span>
-              <span className="min-w-0 flex-1 text-[0.98rem] font-[680]">{C.requestsRow.replace('{n}', String(requests.incoming.length))}</span>
+              className="relative flex min-h-[57px] w-full items-center gap-[11px] bg-white px-3.5 py-2.5 text-left after:pointer-events-none after:absolute after:bottom-0 after:left-[74px] after:right-0 after:h-px after:bg-[#ededee] hover:bg-[#f9f9fa] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-court-500">
+              <span className="mr-[9px] flex h-[39px] w-[39px] shrink-0 items-center justify-center rounded-[7px] bg-[#f3e6dd] text-clay-500"><Users className="h-5 w-5" aria-hidden /></span>
+              <span className="min-w-0 flex-1 text-[15px] font-semibold leading-[1.35]">{C.requestsRow.replace('{n}', String(requests.incoming.length))}</span>
             </Link>
           )}
-          {shownView === 'requests' && (
-            <Link href="/messages" data-log="chat.requestsBack" className="-my-1 -ml-1 flex min-h-11 w-fit items-center gap-0.5 pr-3 text-sm font-medium text-clay-600 hover:underline">
-              <ChevronLeft className="h-4 w-4" aria-hidden /> {C.back}
-            </Link>
-          )}
-          {shownView === 'requests' && requests.incoming.length === 0 && <p className="px-1 text-sm text-muted-foreground">{C.noRequests}</p>}
+          {shownView === 'requests' && requests.incoming.length === 0 && <p className="px-4 py-3 text-sm text-muted-foreground">{C.noRequests}</p>}
           {shownView === 'requests' && requests.incoming.length > 0 && (
             <section aria-label={C.requests}>
               <h2 className={BAND}>{C.requests}</h2>
@@ -181,7 +178,7 @@ export function ChatList({ threads, requests, timeZone, view }: { threads: Threa
                   </section>
                 )}
               </>
-            ) : <p className="px-1 text-sm text-muted-foreground">{threads.length ? C.nothingHere : C.empty}</p>
+            ) : <p className="px-4 py-3 text-sm text-muted-foreground">{threads.length ? C.nothingHere : C.empty}</p>
           )}
         </>
       )}

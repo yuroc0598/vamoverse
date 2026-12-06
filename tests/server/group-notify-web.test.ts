@@ -93,13 +93,13 @@ describe('group Settings → Notifications', () => {
     expect(await state()).toMatch(/role="radio" aria-checked="true"[^>]*>All/)
   })
 
-  it('an expired timed mute reads as All, and the Notifications screen is not available for a 1:1', async () => {
+  it('an expired timed mute reads as All, and the Notifications screen is not available for a 1:1 (its Settings page is the Mute switch)', async () => {
     const w = await world()
     await as(w.maya)('messages.notify', { threadId: w.threadId, mute: '1h' })
     await db.query(`UPDATE conversation_members SET mute_until = now() - interval '1 minute' WHERE conversation_id = $1`, [w.threadId])
     expect(await render(w.maya.userId, NotificationsPage as never, w.threadId)).toMatch(/role="radio" aria-checked="true"[^>]*>All/)
     await expect(render(w.maya.userId, NotificationsPage as never, w.direct)).rejects.toThrow(/NOT_FOUND/)
-    await expect(render(w.maya.userId, SettingsPage as never, w.direct)).rejects.toThrow(/NOT_FOUND/)
+    expect(await render(w.maya.userId, SettingsPage as never, w.direct)).toContain('chatInfo.mute')
   })
 
   it('source: the screen sends exactly one of tier or mute, never the legacy mute command for a group, and shows no remaining-time label', async () => {

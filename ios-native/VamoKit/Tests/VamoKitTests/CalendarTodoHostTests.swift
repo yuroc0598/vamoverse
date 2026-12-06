@@ -32,9 +32,9 @@ struct CalendarTodoHostTests {
     @Test(.enabled(if: CalendarTodoHostTests.appSources != nil)) func theProviderCalendarMountsTheTodoHostExactlyOnceAboveTheGrid() {
         let coach = Self.source("CoachCalendar.swift")
         let screen = Self.section(of: coach, from: "struct CoachCalendarScreen: View {", to: "struct CalendarWeekScreen: View {")
-        let hostAboveTheGrid = screen.contains("VStack(spacing: 0) {\n            CalendarTodoHost()\n            CalendarDayGridScreen(")
+        let hostAboveTheGrid = screen.contains("VStack(spacing: 0) {\n            coachHeader\n            CalendarTodoHost()\n            CalendarViewSwitch(selection: selection)") && (screen.range(of: "CalendarTodoHost()")?.lowerBound ?? screen.endIndex) < (screen.range(of: "CalendarDayGridScreen(")?.lowerBound ?? screen.startIndex)
         let onceInTheFile = Self.count(of: "CalendarTodoHost(", in: coach) == 1
-        let gridKeepsItsIdentity = screen.contains(".id(view)")
+        let gridKeepsItsIdentity = screen.contains(".id(gridIdentity)") && screen.contains("private var gridIdentity: String { \"\\(tab == .week ? \"week\" : \"day:\\(dayDate ?? today)\"):\\(todayStamp)\" }")
         #expect(!screen.isEmpty)
         #expect(hostAboveTheGrid)
         #expect(onceInTheFile)
@@ -47,7 +47,7 @@ struct CalendarTodoHostTests {
         let body = Self.section(of: host, from: "    var body: some View {", to: "    private func load() async {")
         let refresh = Self.section(of: body, from: ".refreshable {", to: ".frame(height:")
         let loadBody = Self.section(of: host, from: "    private func load() async {", to: "\n    }\n}\n")
-        let sharedSection = Self.count(of: "TodoSection(list: todo, reload: load)", in: host) == 1 && Self.count(of: "TodoSection(", in: host) == 1
+        let sharedSection = Self.count(of: "TodoSection(list: todo, reload: load, coachLayout: true)", in: host) == 1 && Self.count(of: "TodoSection(", in: host) == 1
         let hostIsTheOnlyNewSite = !Self.source("CalendarDayGrid.swift").contains("TodoSection(") && !Self.source("CalendarAvailabilitySheet.swift").contains("TodoSection(")
         let sameCommand = host.contains("try? await session.api.run(.todoList)") && Self.count(of: ".todoList", in: host) == 1
         let loadsOnAppearDataChangeAndForeground = host.contains(".task { await load() }") && host.contains(".onChange(of: session.dataVersion) { _, _ in Task { await load() } }") && host.contains(".onChange(of: scenePhase) { _, phase in if phase == .active { Task { await load() } } }")

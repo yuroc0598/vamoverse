@@ -46,7 +46,7 @@ describe('messages.groupDetails: facts from authorized sources', () => {
       expect(d.time).toMatch(/\d{1,2}(:\d{2})? (AM|PM)$/)
       expect(d.place).toEqual({ name: 'Fremont Courts', note: 'Park by gate B' })
     }
-    expect((await details(w.coach, w.threadId)).can).toEqual({ edit: false, announce: true, pin: true })
+    expect((await details(w.coach, w.threadId)).can).toEqual({ edit: true, announce: true, pin: true })
     expect((await details(w.maya, w.threadId)).can).toEqual({ edit: false, announce: false, pin: false })
   })
 
@@ -155,7 +155,7 @@ describe('messages.groupDetails: authorization', () => {
     const { threadId } = await as(coach)('messages.start', { eventId: created.event.id })
     const asNina = await details(nina, threadId)
     expect(asNina.can).toEqual({ edit: false, announce: false, pin: false })
-    expect((await details(coach, threadId)).can).toEqual({ edit: false, announce: true, pin: true })
+    expect((await details(coach, threadId)).can).toEqual({ edit: true, announce: true, pin: true })
   })
 
   it('an ended group stays readable with edit, announce and pin switched off, and mute does not change the read', async () => {

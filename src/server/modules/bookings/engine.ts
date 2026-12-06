@@ -1,4 +1,5 @@
 import { openClaimCheck } from '../payments/claim-checks'
+import { postGroupLessonCancelled } from '../messaging/group-events'
 import { postSystemMessage } from '../messaging/system'
 import { processingFeeCents, processingFeeSql } from '@/lib/fees'
 import { collectionOf, type CardTiming, type PayMethod } from '@/lib/pay-methods'
@@ -21,6 +22,7 @@ import { askBackText, sendsBackText, payLine, claimCoachText, claimFor, claimLef
 import { CHARGE_AFTER_END_HOURS, payDeadline, reconcileBookingClaim } from './owed'
 import { HOSTED_EVENT_DAY_SQL, requireSession, type SessionView } from '../schedule/sessions'
 import { assertJuniorBookable } from '../users/guardians'
+import { recordBookingFirstJoin } from '../users/first-join'
 import { getPlayer, lockLivePlayer, type Player } from '../users/players'
 import { addClient } from '../clients/clients'
 import { checkEligibility } from './eligibility'
@@ -221,11 +223,13 @@ const choiceOf = (b: Pick<Booking, 'payMethod' | 'cardTiming'>): PayChoice => ({
 export const payable = (session: SessionView) => ({ priceCents: session.priceCents, methods: session.methods, cardTiming: session.cardTiming, takesCards: session.takesCards })
 
 async function applyAllocation(t: Db, bookingId: string, session: SessionView, bookedByUserId: string, a: Allocation, order: PlaceOrder | null = null): Promise<string | null> {
+  const before = a.status === 'confirmed' ? (await maybeOne<{ status: string }>(t, `SELECT status FROM bookings WHERE id = $1`, [bookingId]))?.status ?? null : null
   await t.query(
     `UPDATE bookings SET status = $2, payment_status = $3, package_purchase_id = $4,
        hold_expires_at = CASE WHEN $2 = 'held' THEN $5::timestamptz END,
        offer_expires_at = CASE WHEN $2 IN ('offered','invited') THEN $5::timestamptz END, updated_at = now()
      WHERE id = $1`, [bookingId, a.status, a.paymentStatus, a.packagePurchaseId, a.expiresAt])
+  if (a.status === 'confirmed') await recordBookingFirstJoin(t, bookingId, before)
   if (a.paymentStatus === 'credit' || a.paymentStatus === 'none') await setChoice(t, bookingId, { payMethod: null, cardTiming: null })
   if (!a.checkout || a.status !== 'held') return null
   return createCheckoutPayment(t, {
@@ -680,7 +684,7 @@ export async function cancelFamilySeries(t: Db, ids: string[], primaryId: string
   return { booking: first.booking, effects, summary: allCancelledText(sessions, tz) }
 }
 
-export async function cancelSession(t: Db, providerId: string, sessionId: string, reason: string | null, opts: { quiet?: boolean; bySeries?: boolean } = {}): Promise<{ notified: number; effects: Effects }> {
+export async function cancelSession(t: Db, providerId: string, sessionId: string, reason: string | null, opts: { quiet?: boolean; bySeries?: boolean; announce?: boolean } = {}): Promise<{ notified: number; effects: Effects }> {
   const session = await lockSession(t, sessionId)
   if (session.providerId !== providerId) throw fail.notFound('Session')
   if (session.status !== 'scheduled') throw fail.conflict('This session is not scheduled.')
@@ -702,6 +706,7 @@ export async function cancelSession(t: Db, providerId: string, sessionId: string
     }
   }
   await t.query(`UPDATE sessions SET status = 'cancelled', cancel_reason = $2, series_cancel = $3, updated_at = now() WHERE id = $1`, [sessionId, reason, Boolean(opts.bySeries)])
+  if (opts.announce) await postGroupLessonCancelled(t, session, open.map((b) => b.bookedByUserId))
   return { notified: open.length, effects }
 }
 
@@ -1143,6 +1148,7 @@ async function confirmRepeat(t: Db, booking: Booking, session: SessionView, paym
     const other = await lockSession(t, sibling.sessionId)
     if (sibling.status === 'held' && other.status === 'scheduled' && new Date(other.startsAt).getTime() > Date.now()) {
       await t.query(`UPDATE bookings SET status = 'confirmed', payment_status = 'due', hold_expires_at = NULL, updated_at = now() WHERE id = $1`, [sibling.id])
+      await recordBookingFirstJoin(t, sibling.id, sibling.status)
       confirmed.push(other)
       confirmedIds.push(sibling.id)
     } else skipped.push(formatDateTime(other.startsAt, other.timezone, { weekday: undefined, hour: undefined, minute: undefined }))
@@ -1172,6 +1178,7 @@ export async function onBookingPaid(t: Db, payment: Payment, kind: 'paid' | 'car
     && session.status === 'scheduled' && new Date(session.startsAt).getTime() > Date.now() && !(await oneOnOneClash(t, session)))
   if (canTakeSeat) {
     await t.query(`UPDATE bookings SET status = 'confirmed', payment_status = $2, hold_expires_at = NULL, offer_expires_at = NULL, updated_at = now() WHERE id = $1`, [booking.id, paymentStatus])
+    await recordBookingFirstJoin(t, booking.id, booking.status)
     const seriesOn = kind === 'card_saved' && ['invited', 'held'].includes(booking.status) && (await maybeOne<{ on: boolean }>(t, `SELECT accept_series AS on FROM payments WHERE id = $1`, [payment.id]))?.on
     const series = seriesOn && booking.status === 'invited'
     const alsoConfirmed: SessionView[] = []

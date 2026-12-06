@@ -3,6 +3,7 @@ import { command } from '../../commands/define'
 import { fail } from '../../errors'
 import { block, blockUser, unblock, unblockUser } from '../clients/blocks'
 import { groupDetails, groupRecords } from './group-details'
+import { updateGroupDetails } from './group-details-edit'
 import { announce, pinMessage, unpin } from './group-actions'
 import { readAround } from './anchored-read'
 import { eventThread, groupThread, leaveThread, listMembers, listThreads, offeringThread, userBlockTarget, readThread, requireCoachThread, sendMessage, setMode, setMuted, setNotify, setShowName, setUnread, hideThread, startForRegistration, startWithClient, startWithProvider, startWithUser } from './messages'
@@ -119,6 +120,21 @@ export const messagingCommands = {
     run: ({ actor, db }, { threadId }) => groupDetails(db, actor, threadId),
   }),
 
+  'messages.updateGroupDetails': command({
+    summary: 'Coach: save the displayed Time, Place, Description and Plan of one group chat you own (all five fields every time; Description, Plan and the place note clear with null). Time and Place are display text only and never change the schedule, courts, map target, bookings, members, posting or notifications. Only the group’s current owner, and not once the group has ended; refusals write nothing. Returns only { changed }: a Save with the values already shown changes nothing. Refresh with messages.groupDetails afterwards.',
+    access: 'user',
+    mutates: true,
+    pumpsDelivery: false,
+    input: z.object({
+      threadId: z.string(),
+      time: z.string().trim().min(1).max(120),
+      place: z.object({ name: z.string().trim().min(1).max(120), note: z.string().trim().max(500).nullable().transform((v) => v || null) }).strict(),
+      description: z.string().trim().max(4000).nullable().transform((v) => v || null),
+      plan: z.string().trim().max(2000).nullable().transform((v) => v || null),
+    }).strict(),
+    run: ({ actor }, input) => updateGroupDetails(actor, input),
+  }),
+
   'messages.readAround': command({
     summary: 'A bounded window of one group chat around a message you can see, for jumping to it from Details → Announcements or a pin (newest-200 reads cannot reach old messages). Returns anchorId, the messages oldest first (before and after default 25, at most 100 each) in the same shape as messages.read, and hasOlder and hasNewer. It does not mark the chat read and sends nothing. A message that is not in this chat, is not visible to you, or is not a text message is not found; 1:1 chats are refused.',
     access: 'user',
@@ -218,7 +234,8 @@ export const messagingCommands = {
     summary: 'Coach: make a group chat an announcement (only you post; replies go to you privately) or a group chat (everyone talks).',
     access: 'provider',
     mutates: true,
-    input: z.object({ threadId: z.string(), mode: z.enum(['chat', 'announcement']) }),
+    chatBoundary: 'web-session',
+    input: z.object({ threadId: z.string(), mode: z.enum(['chat', 'announcement']), chatBoundary: boundary }),
     run: async ({ actor, db }, { threadId, mode }) => {
       await setMode(db, actor, threadId, mode)
       return { mode }

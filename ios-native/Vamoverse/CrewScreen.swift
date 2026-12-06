@@ -7,7 +7,6 @@ struct StudentsScreen: View {
     let account: Account
     @Environment(SessionStore.self) private var session
     @State private var search = ""
-    @State private var query = ""
 
     struct Data: Sendable {
         let clients: [Client]
@@ -16,28 +15,51 @@ struct StudentsScreen: View {
 
     @State private var isHitterOnly = false
 
+    private var searchField: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
+            TextField("Search", text: $search)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .submitLabel(.search)
+                .accessibilityLabel(isHitterOnly ? "Search players" : "Search students")
+                .accessibilityIdentifier("students.search")
+            if !search.isEmpty {
+                Button { search = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary).frame(minWidth: 44, minHeight: 44) }
+                    .accessibilityLabel("Clear search")
+                    .accessibilityIdentifier("students.search.clear")
+            }
+        }
+        .padding(.horizontal, 10)
+        .frame(minHeight: 44)
+        .background(Color(.secondarySystemFill), in: RoundedRectangle(cornerRadius: 8))
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(.bar)
+    }
+
     var body: some View {
         Loaded(load: { () async throws(APIError) in
             let api = session.api
-            let search = query.isEmpty ? nil : query
-            async let clients = attempt { () async throws(APIError) in try await api.run(.clientsList, ClientsListInput(search: search, includeArchived: true, booked: true)) }
+            async let clients = attempt { () async throws(APIError) in try await api.run(.clientsList, ClientsListInput(includeArchived: true, booked: true)) }
             async let settings = attempt { () async throws(APIError) in try await api.run(.providerSettings) }
             return Data(clients: try await clients.get(), timeZone: try await settings.get().timezone)
         }) { data, reload in
+            let shown = StudentSearch.filter(data.clients, query: search)
             List {
-                if data.clients.isEmpty {
-                    Text(query.isEmpty ? "No one has booked yet." : "No one by that name.").foregroundStyle(.secondary).accessibilityIdentifier("students.empty")
+                if shown.isEmpty {
+                    Text(data.clients.isEmpty ? (isHitterOnly ? "No players yet." : "No students yet.") : "No matches.").foregroundStyle(.secondary).accessibilityIdentifier("students.empty")
                 }
-                ForEach(StudentOrder.sorted(data.clients)) { ClientRow(client: $0, timeZone: data.timeZone, reload: reload) }
+                ForEach(StudentOrder.sorted(shown)) { ClientRow(client: $0, timeZone: data.timeZone) }
             }
+            .listStyle(.plain)
             .refreshable { await reload() }
         }
-        .id(query)
-        .searchable(text: $search, prompt: "Name or @username")
-        .onSubmit(of: .search) { query = search }
-        .onChange(of: search) { _, text in if text.isEmpty { query = "" } }
+        .safeAreaInset(edge: .top, spacing: 0) { searchField }
+        .onChange(of: session.signInGeneration) { _, _ in search = "" }
         .task { isHitterOnly = (try? await session.api.run(.providerSettings)).map { !$0.offersCoaching } ?? false }
         .navigationTitle(isHitterOnly ? "Players" : "Students")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -316,65 +338,22 @@ private struct InviteContent: View {
 private struct ClientRow: View {
     let client: Client
     let timeZone: String
-    let reload: @MainActor () async -> Void
-    @Environment(SessionStore.self) private var session
-    @Environment(Toasts.self) private var toasts
-    @Environment(Navigator.self) private var navigator
-    @State private var editing = false
-    @State private var notes = ""
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .top) {
-                NavigationLink(value: AppLink.student(id: client.playerId)) {
-                    HStack(alignment: .top, spacing: 12) {
-                    Avatar(name: client.playerName, photoUrl: client.photoUrl, size: 36)
-                    VStack(alignment: .leading, spacing: 2) {
-                        if let who = client.whoText {
-                            Text(who).fontWeight(.medium)
-                        } else {
-                            Text(client.playerName).fontWeight(.medium) + Text(client.junior ? " · parent \(client.contactName)" : "").foregroundStyle(.secondary)
-                        }
-                        let facts = [client.junior ? nil : client.contactUsername.map { "@\($0)" }, client.ratingText].compactMap { $0 }
-                        if !facts.isEmpty { Text(facts.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary) }
-                        (Text(client.upcomingText ?? (client.upcoming > 0 ? "\(client.upcoming) upcoming" : "Nothing booked"))
-                         + Text(client.lastSessionAt.map { " · last played \(VamoFormat.date($0, timeZone: timeZone))" } ?? "")
-                         + Text(client.owedCents > 0 ? " · \(VamoFormat.notPaid(client.owedCents))" : "").foregroundStyle(.red))
-                            .font(.caption).foregroundStyle(.secondary)
+        NavigationLink(value: AppLink.student(id: client.playerId)) {
+            HStack(spacing: 12) {
+                Avatar(name: client.playerName, photoUrl: client.photoUrl, size: 36)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(client.playerName).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    if let fact = StudentFact.text(client, timeZone: timeZone) {
+                        Text(fact).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("student.\(client.playerName)")
-                Spacer()
-                Button { Task { await message() } } label: { Image(systemName: "message") }.buttonStyle(.borderless).accessibilityLabel("Message \(client.playerName)")
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            if editing {
-                HStack {
-                    KeypadField(label: "Private notes", placeholder: "Only you can see this", text: $notes, alignment: .natural, keyboard: .default)
-                    Button("Save") { Task { await save() } }.buttonStyle(.borderless)
-                }
-            } else {
-                Button(client.notes.map { "Notes: \($0)" } ?? "+ Private notes") { notes = client.notes ?? ""; editing = true }
-                    .font(.caption).foregroundStyle(.secondary).buttonStyle(.borderless)
-            }
+            .frame(minHeight: 44)
         }
-        .padding(.vertical, 2)
-    }
-
-    private func save() async {
-        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.clientsUpdate, ClientNotesInput(playerId: client.playerId, notes: notes.isEmpty ? nil : notes)) }) != nil {
-            toasts.success("Notes saved")
-            editing = false
-            await reload()
-        }
-    }
-
-    private func message() async {
-        if let started = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesStart, StartThreadInput(playerId: client.playerId)) }) {
-            navigator.open(.conversation(id: started.threadId), isProvider: true)
-        }
+        .accessibilityIdentifier("student.\(client.playerName)")
     }
 }
 

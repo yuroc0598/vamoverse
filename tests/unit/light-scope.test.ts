@@ -53,10 +53,11 @@ describe('the new header and segment styling is scoped to Calendar, Chat, Find a
     expect(events).not.toMatch(/<Segments light/)
   })
 
-  it('Chat, Find and Me carry their own light titles locally and the shared default is untouched', async () => {
+  it('Chat and Find take the shared page title, Me keeps its own light title locally, and the shared default is untouched', async () => {
     const { readFileSync } = await import('fs')
-    for (const f of ['src/app/(app)/messages/page.tsx', 'src/app/(public)/find/page.tsx', 'src/app/(app)/me/page.tsx']) {
-      expect(readFileSync(f, 'utf8'), f).toContain(LIGHT_TITLE)
+    for (const f of ['src/app/(app)/messages/page.tsx', 'src/components/find/find-screen.tsx']) {
+      expect(readFileSync(f, 'utf8'), f).toMatch(/<PageTitle\b/)
     }
+    expect(readFileSync('src/app/(app)/me/page.tsx', 'utf8')).toContain(LIGHT_TITLE)
   })
 })

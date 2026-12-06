@@ -126,7 +126,22 @@ struct CalendarItemRow: View {
 struct CoachAddMenu: View {
     var date: String? = nil
     var time: String? = nil
+    var framed = false
     @Environment(Navigator.self) private var navigator
+    @Environment(\.colorScheme) private var scheme
+
+    @ViewBuilder private var plusFace: some View {
+        if framed {
+            let light = scheme == .light
+            Image(systemName: "plus").font(.body.weight(.semibold))
+                .foregroundStyle(light ? Color(hex: CoachCalendarChrome.plusGlyph) : Color.accentColor)
+                .frame(width: CoachCalendarChrome.target, height: CoachCalendarChrome.target)
+                .background(light ? Color(hex: CoachCalendarChrome.plusFill) : Color.accentColor.opacity(0.15), in: RoundedRectangle(cornerRadius: CoachCalendarChrome.plusRadius))
+                .contentShape(Rectangle())
+        } else {
+            Image(systemName: "plus").frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+    }
 
     private func link(_ key: String) -> AppLink? {
         switch key {
@@ -147,7 +162,7 @@ struct CoachAddMenu: View {
                     }
                 }
             } label: {
-                Image(systemName: "plus").frame(width: 44, height: 44).contentShape(Rectangle())
+                plusFace
             }
             .accessibilityLabel(date == nil ? "Add" : "Add on \(date ?? "")")
             .accessibilityIdentifier(date.map { "calendar.add.\($0)" } ?? "calendar.add")
@@ -155,32 +170,155 @@ struct CoachAddMenu: View {
     }
 }
 
-struct CoachCalendarScreen: View {
-    @AppStorage(CoachPrefs.calendarView) private var view = "day"
+struct CoachCalendarMoreMenu: View {
     @Environment(Navigator.self) private var navigator
+    @Environment(SessionStore.self) private var session
+    @Environment(\.colorScheme) private var scheme
+
+    private var allowed: Bool {
+        CoachCalendarChrome.showsMore(isProvider: session.account?.isProvider, confirmed: session.confirmedGeneration == session.signInGeneration)
+    }
+
+    var body: some View {
+        if allowed {
+            Menu {
+                Button { openCourts() } label: { Text(CoachCalendarChrome.courtsLabel) }
+                    .accessibilityIdentifier("calendar.more.courts")
+                Button { openGap() } label: { Text(CoachCalendarChrome.gapLabel) }
+                    .accessibilityIdentifier("calendar.more.gap")
+            } label: {
+                Image(systemName: "ellipsis").font(.body.weight(.semibold))
+                    .foregroundStyle(scheme == .light ? Color(hex: CoachCalendarChrome.plusGlyph) : Color.accentColor)
+                    .frame(width: CoachCalendarChrome.target, height: CoachCalendarChrome.target)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel(CoachCalendarChrome.moreLabel)
+            .accessibilityIdentifier("calendar.more")
+        }
+    }
+
+    private func openCourts() {
+        guard allowed else { return }
+        navigator.open(.calendarCourts, isProvider: true)
+    }
+
+    private func openGap() {
+        guard allowed else { return }
+        navigator.open(.calendarGap, isProvider: true)
+    }
+}
+
+struct CoachCalendarScreen: View {
+    let tabRoot: Bool
+    @AppStorage(CoachPrefs.calendarView) private var stored = "day"
+    @State private var choice = CalendarChipChoice()
+    @State private var dayDate: String?
+    @State private var anchor: String?
+    @State private var monthAnchor: String?
+    @State private var todayStamp = 0
+    @State private var sides = CoachSidesRead.loading
+    @State private var gridChoice = CalendarChipChoice()
+    @Environment(Navigator.self) private var navigator
+    @Environment(SessionStore.self) private var session
+    @Environment(\.colorScheme) private var scheme
+
+    init(tabRoot: Bool = false) {
+        self.tabRoot = tabRoot
+    }
 
     private var today: String { navigator.coachNav?.today ?? CalendarDates.phoneToday }
 
+    private var headerTitle: String { navigator.coachNav?.tabs.first { $0.key == "calendar" }?.label ?? "Calendar" }
+
+    private var coachHeader: some View {
+        VStack(spacing: 0) {
+            HStack(alignment: .center, spacing: 8) {
+                Text(headerTitle)
+                    .font(.title2.weight(.bold))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .layoutPriority(1)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("calendar.heading")
+                if showsToday {
+                    Button { goToday() } label: { Text("Today").font(.subheadline.weight(.semibold)).frame(minWidth: CoachCalendarChrome.target, minHeight: CoachCalendarChrome.target).contentShape(Rectangle()) }
+                        .fixedSize()
+                        .accessibilityIdentifier("calendar.today")
+                }
+                CoachCalendarMoreMenu().fixedSize()
+                CoachAddMenu(framed: true).fixedSize()
+            }
+            .padding(.horizontal, 16)
+            .frame(minHeight: CoachCalendarChrome.target)
+            Rectangle()
+                .fill(scheme == .light ? Color(hex: CoachCalendarChrome.headerLine) : Color(.separator))
+                .frame(height: 1)
+                .accessibilityHidden(true)
+        }
+    }
+
+    private var tab: CalendarViewTab { CalendarViewTab(stored: stored) }
+
+    private var current: String { anchor ?? dayDate ?? today }
+
+    private var gridIdentity: String { "\(tab == .week ? "week" : "day:\(dayDate ?? today)"):\(todayStamp)" }
+
+    private var showsToday: Bool { CoachCalendarChrome.showsToday(tab: tab, current: current, monthAnchor: monthAnchor, today: today) }
+
+    private func goToday() {
+        switch tab {
+        case .list: break
+        case .day, .week:
+            dayDate = today
+            anchor = today
+            todayStamp += 1
+        case .month: monthAnchor = nil
+        }
+    }
+
+    private var selection: Binding<CalendarViewTab> {
+        Binding(get: { tab }, set: { chosen in
+            let target = CoachCalendarAnchor.target(from: tab, to: chosen, current: current, today: today)
+            dayDate = target
+            anchor = target
+            stored = chosen.rawValue
+            if !chosen.honorsChips { choice.reset() }
+        })
+    }
+
     var body: some View {
         VStack(spacing: 0) {
+            coachHeader
             CalendarTodoHost()
-            CalendarDayGridScreen(date: view == "week" ? CalendarDates.startOfWeek(today) : today, view: view == "week" ? .week : .day)
-                .id(view)
-        }
-        .safeAreaInset(edge: .top) {
-            Picker("View", selection: $view) {
-                Text(Labels.shared.coachCalendar("todayAndTomorrow")).tag("day")
-                Text(Labels.shared.coachCalendar("byWeek")).tag("week")
+            CalendarViewSwitch(selection: selection)
+            switch tab {
+            case .list:
+                CoachAgendaHost(mode: .list, choice: $choice, monthDate: $monthAnchor, onDate: { _ in })
+            case .month:
+                CoachAgendaHost(mode: .month, choice: $choice, monthDate: $monthAnchor, onDate: { date in
+                    anchor = date
+                    dayDate = date
+                    choice.reset()
+                    stored = CalendarViewTab.day.rawValue
+                })
+            case .day, .week:
+                CoachScopeHost(sides: sides, choice: $gridChoice) { projection in
+                    CalendarDayGridScreen(date: tab == .week ? CalendarDates.startOfWeek(current) : (dayDate ?? today), view: tab == .week ? .week : .day,
+                                          onDate: { anchor = $0 }, onSides: { read in if read != .loading { sides = read } })
+                        .id(gridIdentity)
+                        .environment(\.coachScope, projection)
+                }
             }
-            .pickerStyle(.segmented)
-            .padding(.horizontal)
-            .padding(.vertical, 6)
-            .background(.bar)
-            .accessibilityIdentifier("calendar.view")
         }
-        .navigationTitle(navigator.coachNav?.tabs.first { $0.key == "calendar" }?.label ?? "Calendar")
+        .onChange(of: checkoutScope(session)) { _, _ in
+            sides = .loading
+            gridChoice.reset()
+        }
+        .onChange(of: sides) { old, new in
+            if CoachScopeBuilder.resetsChoice(from: old, to: new) { gridChoice.reset() }
+        }
+        .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .topBarTrailing) { CoachAddMenu() } }
+        .toolbar(CoachCalendarChrome.hidesNavigationBar(tabRoot: tabRoot, assistantEnabled: session.assistantEnabled) ? Visibility.hidden : Visibility.automatic, for: .navigationBar)
     }
 }
 

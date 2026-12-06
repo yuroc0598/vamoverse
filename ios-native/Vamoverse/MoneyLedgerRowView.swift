@@ -14,11 +14,11 @@ struct MoneyLedgerRowView: View {
     @State private var checkoutPage: HostedPage?
 
     private var heading: String {
-        [row.person, row.title].filter { !$0.isEmpty }.joined(separator: " · ")
+        [row.person, row.what.flatMap { $0.isEmpty ? nil : $0 } ?? row.title].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     private var detail: String {
-        [row.whenText, row.method.map(methodLabel) ?? "", row.label].filter { !$0.isEmpty }.joined(separator: " · ")
+        [row.dateText.flatMap { $0.isEmpty ? nil : $0 } ?? row.whenText, row.method.map(methodLabel) ?? "", compactLabel(row.label)].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     var body: some View {
@@ -39,6 +39,7 @@ struct MoneyLedgerRowView: View {
                     .padding(.leading, typeSize.isAccessibilitySize ? 0 : 38)
             }
         }
+        .alignmentGuide(.listRowSeparatorLeading) { dimensions in typeSize.isAccessibilitySize ? dimensions[.leading] : dimensions[.leading] + 38 }
         .bookingCheckout($bookingPage) { _ in Task { await reload() } }
         .checkoutSession($checkoutPage) { _ in Task { await reload() } }
     }
@@ -61,11 +62,11 @@ struct MoneyLedgerRowView: View {
 
     private var identity: some View {
         HStack(spacing: 10) {
-            Avatar(name: row.person, photoUrl: nil, size: 28)
+            Avatar(name: row.person, photoUrl: row.photoUrl, size: 28)
             VStack(alignment: .leading, spacing: 2) {
-                Text(heading).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                Text(heading).font(.subheadline.weight(.semibold)).foregroundStyle(.primary).lineLimit(1)
                 if !detail.isEmpty {
-                    Text(detail).font(.caption).foregroundStyle(.secondary)
+                    Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -102,6 +103,11 @@ struct MoneyLedgerRowView: View {
         }
     }
 
+    private func compactLabel(_ label: String) -> String {
+        if label == "Waiting for payment" { return "Waiting" }
+        return label.hasPrefix("Refunded to ") ? "Refunded" : label
+    }
+
     private func methodLabel(_ method: String) -> String {
         method == "cash" ? "Cash at court" : Labels.shared.payMethod(method)
     }
@@ -109,17 +115,18 @@ struct MoneyLedgerRowView: View {
     private func rowAction(_ action: MoneyLedgerAction) -> RowAction? {
         guard let label = actionLabel(action), action.methods?.isEmpty != true else { return nil }
         let role: ButtonRole? = action.key == "markNotPaid" ? .destructive : nil
+        let emphasis: RowAction.Emphasis = ["gotIt", "pay", "checkout", "iRefunded"].contains(action.key) ? .primary : .secondary
         let confirm = action.confirm.map { RowAction.Confirm(title: $0, yes: label, role: role) }
         if let methods = action.methods {
             var seen = Set<String>()
-            return RowAction(id: action.key, label: label, role: role, confirm: confirm ?? .init(title: label, yes: label),
+            return RowAction(id: action.key, label: label, role: role, emphasis: emphasis, confirm: confirm ?? .init(title: label, yes: label),
                              choices: methods.filter { seen.insert($0).inserted }.map { method in
                 RowAction.Choice(label: methodLabel(method), preferred: method == action.defaultMethod) {
                     await run(action, method: method)
                 }
             }) {}
         }
-        return RowAction(id: action.key, label: label, role: role, confirm: confirm) { await run(action) }
+        return RowAction(id: action.key, label: label, role: role, emphasis: emphasis, confirm: confirm) { await run(action) }
     }
 
     private func run(_ action: MoneyLedgerAction, method: String? = nil) async {

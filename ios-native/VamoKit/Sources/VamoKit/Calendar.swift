@@ -64,6 +64,8 @@ public struct CalendarItem: Decodable, Sendable, Equatable, Hashable, Identifiab
     public let cancelled: Bool
     public let statusLabel: String?
     public let link: Link
+    public var side: String? = nil
+    public var state: String? = nil
 }
 
 public struct CalendarBlock: Decodable, Sendable, Equatable, Hashable, Identifiable {
@@ -108,6 +110,9 @@ public struct CalendarDays: Decodable, Sendable, Equatable {
     public let today: String
     public let title: String
     public let days: [CalendarDay]
+    public var scopes: [CalendarScopeOption]? = nil
+
+    public var carriesSides: Bool { scopes != nil || days.contains { $0.items.contains { $0.side != nil } } }
 }
 
 public struct CalendarWeek: Decodable, Sendable, Equatable, Hashable, Identifiable {

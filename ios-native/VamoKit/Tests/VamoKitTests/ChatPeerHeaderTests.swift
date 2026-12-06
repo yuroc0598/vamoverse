@@ -251,7 +251,7 @@ struct ChatPeerHeaderTests {
         #expect(screen.components(separatedBy: "placement: .topBarLeading").count - 1 == 1)
         let shows = try #require(screen.range(of: "if ChatPeerHeader.shows(conversation.thread, loaded: loadedContext, current: currentContext()) {"))
         let item = try #require(screen.range(of: "ToolbarItem(placement: .topBarLeading) { peerAvatar(conversation.thread) }"))
-        let more = try #require(screen.range(of: "ToolbarItem(placement: .topBarTrailing) { DirectMenuButton(openSearch: { showSearch = true }) { showSettings = true } }"))
+        let more = try #require(screen.range(of: "DirectMoreToolbar(openSearch: { showSearch = true }, openSettings: { showSettings = true }, restingBackingHidden: scheme == .light)"))
         #expect(shows.lowerBound < item.lowerBound && item.lowerBound < more.lowerBound)
         #expect(!screen.contains("navigationBarBackButtonHidden") && !screen.contains(".topBarLeading) { Button"))
         #expect(screen.contains("Button { menuOpen = true } label: { Image(systemName: \"ellipsis\")") && screen.contains(".accessibilityLabel(\"More\").accessibilityIdentifier(\"direct.menu\")"))
@@ -271,6 +271,7 @@ struct ChatPeerHeaderTests {
         let avatarBody = String(screen[avatarStart.upperBound...].prefix(700))
         #expect(avatarBody.contains("Avatar(name: name, photoUrl: nil, size: avatarSize)") && avatarBody.contains("Avatar(name: name, photoUrl: url, size: avatarSize)"))
         #expect(screen.contains("private func face(_ picture: Avatar, message: ChatMessage, threadKind: String, current: GroupContext) -> some View {"))
-        #expect(screen.components(separatedBy: "GroupContext.live(").count - 1 == 5 && !screen.contains("GroupContext(userId: session.account"))
+        #expect(screen.components(separatedBy: "GroupContext.live(").count - 1 == 6 && !screen.contains("GroupContext(userId: session.account"))
+        #expect(screen.components(separatedBy: "func liveContext()").count - 1 == 1 && screen.contains("private func liveContext() -> GroupContext {\n        GroupContext.live(userId: session.account?.userId, threadId: threadId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration)\n    }"), "the sixth site is the one DirectSettingsScreen.liveContext() helper")
     }
 }

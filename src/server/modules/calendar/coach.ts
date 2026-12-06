@@ -5,7 +5,7 @@ import { getEventRow } from '../events/events'
 import { listOptions, toEventCard } from '../events/views'
 import { seriesStatuses } from '../schedule/series-status'
 import { clockText, daysText } from '../schedule/series-notice'
-import { CANCEL_RULE_COPY, FIND_CARD_COPY, formatMoney, WEEKDAY_LABELS, type OfferingKind } from '@/lib/format'
+import { CANCEL_RULE_COPY, FIND_CARD_COPY, formatMoney, KIND_LABELS, OFFERING_FACT_COPY, WEEKDAY_LABELS, type OfferingKind } from '@/lib/format'
 import { addDays, formatDateTime, formatTime, todayIn, weekdayOf, zonedParts, zonedToUtc } from '@/lib/time'
 import { CALENDAR_KIND_LABELS, COACH_ADD_LABELS, COACH_CALENDAR_COPY, COACH_MENU_LABELS, COACH_TAB_LABELS, MONEY_NOTICE, type CalendarKind } from '@/lib/calendar-format'
 import { maybeOne, type Db } from '../../db'
@@ -17,6 +17,7 @@ import { unclaimed, sentClaimOf } from '../payments/direct'
 import { providerTimeZone } from '../providers/profile'
 import { startOn, usualStart } from '../schedule/offerings'
 import { regDaysSql } from '../events/coverage'
+import { dayScopes, type DayScope } from './scopes'
 
 export interface CalendarItem {
   id: string
@@ -37,11 +38,30 @@ export interface CalendarItem {
   link: { sessionId: string | null; eventId: string | null; dayId: string | null; bookingId: string | null; registrationId: string | null }
 }
 
-interface Entry { date: string; counted: boolean; pending: boolean; eventId: string | null; eventTitle: string | null; offeringKind: OfferingKind | null; offeringId: string | null; weekly: boolean; slots: boolean; item: CalendarItem }
+export type CalendarSide = 'teach' | 'play' | 'family' | 'other'
+export type CalendarState = 'confirmed' | 'pending' | 'unbooked' | 'cancelled'
+
+export interface CalendarDayItem extends CalendarItem { side: CalendarSide; state: CalendarState }
+
+interface Entry { date: string; side: CalendarSide; state: CalendarState; counted: boolean; pending: boolean; eventId: string | null; eventTitle: string | null; offeringKind: OfferingKind | null; offeringId: string | null; weekly: boolean; slots: boolean; item: CalendarItem }
 
 const MAX_DAYS = 42
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
+export function dailySlots(startTime: string, durationMinutes: number, slotsPerDay: number): number {
+  const [h, m] = startTime.split(':').map(Number)
+  return Math.max(1, Math.min(slotsPerDay, Math.ceil((1440 - (h * 60 + m)) / durationMinutes)))
+}
+
+export function compactRange(startTime: string, durationMinutes: number): string {
+  const [h, m] = startTime.split(':').map(Number)
+  const end = (h * 60 + m + durationMinutes) % 1440
+  const part = (minutes: number) => `${Math.floor(minutes / 60) % 12 || 12}${minutes % 60 ? `:${String(minutes % 60).padStart(2, '0')}` : ''}`
+  const meridiem = (minutes: number) => (minutes < 720 ? 'AM' : 'PM')
+  const start = h * 60 + m
+  return meridiem(start) === meridiem(end) ? `${part(start)}–${part(end)} ${meridiem(end)}` : `${part(start)} ${meridiem(start)}–${part(end)} ${meridiem(end)}`
+}
 
 export function timeRangeText(startsAt: Date, endsAt: Date, timeZone: string): string {
   const a = formatTime(startsAt, timeZone).replace(/\u202f/g, ' ')
@@ -129,7 +149,8 @@ export async function loadEntries(db: Db, providerId: string, userId: string, fr
       ...(s.courtStatus === 'needs_booking' && !cancelled && new Date(s.startsAt).getTime() > now ? [COACH_CALENDAR_COPY.bookCourt] : []),
     ]
     return {
-      date: zonedParts(new Date(s.startsAt), timeZone).date, counted: !cancelled && s.confirmed > 0, pending: !cancelled && s.seats > 0 && s.confirmed === 0, eventId: null, eventTitle: null, offeringKind: s.kind, offeringId: s.offeringId, weekly: s.weekly, slots: s.slots,
+      date: zonedParts(new Date(s.startsAt), timeZone).date, side: 'teach', state: cancelled ? 'cancelled' : s.confirmed > 0 ? 'confirmed' : s.seats > 0 ? 'pending' : 'unbooked',
+      counted: !cancelled && s.confirmed > 0, pending: !cancelled && s.seats > 0 && s.confirmed === 0, eventId: null, eventTitle: null, offeringKind: s.kind, offeringId: s.offeringId, weekly: s.weekly, slots: s.slots,
       item: {
         id: `session:${s.id}`, kind, kindLabel: CALENDAR_KIND_LABELS[kind], title: s.title, startsAt: s.startsAt, endsAt: s.endsAt,
         timeText: timeRangeText(s.startsAt, s.endsAt, timeZone), place: s.place,
@@ -156,7 +177,8 @@ export async function loadEntries(db: Db, providerId: string, userId: string, fr
   for (const d of days) {
     const kind: CalendarKind = d.kind === 'match' ? 'tournament' : 'camp'
     entries.push({
-      date: zonedParts(new Date(d.startsAt), timeZone).date, counted: !d.cancelled && d.signedUp > 0, pending: false, eventId: d.eventId, eventTitle: d.title, offeringKind: null, offeringId: null, weekly: false, slots: false,
+      date: zonedParts(new Date(d.startsAt), timeZone).date, side: 'teach', state: d.cancelled ? 'cancelled' : d.signedUp > 0 ? 'confirmed' : 'unbooked',
+      counted: !d.cancelled && d.signedUp > 0, pending: false, eventId: d.eventId, eventTitle: d.title, offeringKind: null, offeringId: null, weekly: false, slots: false,
       item: {
         id: `eventday:${d.id}`, kind, kindLabel: CALENDAR_KIND_LABELS[kind], title: d.title, startsAt: d.startsAt, endsAt: d.endsAt,
         timeText: timeRangeText(d.startsAt, d.endsAt, timeZone), place: d.place,
@@ -167,16 +189,18 @@ export async function loadEntries(db: Db, providerId: string, userId: string, fr
       },
     })
   }
-  const own = await db.query<{ id: string; kind: 'booking' | 'signup'; title: string; coach: string; player: string; startsAt: Date; endsAt: Date; cancelled: boolean; place: string | null }>(
+  const own = await db.query<{ id: string; kind: 'booking' | 'signup'; title: string; coach: string; player: string; startsAt: Date; endsAt: Date; cancelled: boolean; place: string | null; self: boolean; guardian: boolean }>(
     `SELECT b.id, 'booking' AS kind, o.title, u.display_name AS coach, b.player_name AS player, s.starts_at AS "startsAt", s.ends_at AS "endsAt",
-       (s.status = 'cancelled') AS cancelled, COALESCE(c.name, o.location_name) AS place
+       (s.status = 'cancelled') AS cancelled, COALESCE(c.name, o.location_name) AS place,
+       COALESCE(p.user_id = $1 OR (b.player_id IS NULL AND b.booked_by_user_id = $1), false) AS self, COALESCE(p.guardian_user_id = $1, false) AS guardian
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id JOIN providers pr ON pr.id = b.provider_id
      JOIN users u ON u.id = pr.user_id LEFT JOIN players p ON p.id = b.player_id LEFT JOIN courts c ON c.id = o.court_id
      WHERE (b.booked_by_user_id = $1 OR p.user_id = $1 OR p.guardian_user_id = $1) AND pr.user_id <> $1
        AND b.status IN ('confirmed','attended','no_show') AND s.starts_at >= $2 AND s.starts_at < $3
      UNION ALL
      SELECT r.id || ':' || d.id, 'signup', e.title, (SELECT hu.display_name FROM event_hosts h JOIN users hu ON hu.id = h.user_id WHERE h.event_id = e.id AND h.role = 'creator' LIMIT 1),
-       r.player_name, d.starts_at, d.ends_at, (d.status = 'cancelled' OR e.status = 'cancelled'), COALESCE(c.name, e.location_name)
+       r.player_name, d.starts_at, d.ends_at, (d.status = 'cancelled' OR e.status = 'cancelled'), COALESCE(c.name, e.location_name),
+       COALESCE(p.user_id = $1 OR (r.player_id IS NULL AND r.booked_by_user_id = $1), false), COALESCE(p.guardian_user_id = $1, false)
      FROM event_registrations r JOIN event_options o ON o.id = r.option_id JOIN event_days d ON d.id = ANY(${regDaysSql('r', 'o')}) JOIN events e ON e.id = r.event_id
      LEFT JOIN players p ON p.id = r.player_id LEFT JOIN courts c ON c.id = e.court_id
      WHERE (r.booked_by_user_id = $1 OR p.user_id = $1 OR p.guardian_user_id = $1) AND r.status = 'confirmed'
@@ -185,7 +209,8 @@ export async function loadEntries(db: Db, providerId: string, userId: string, fr
   for (const b of own) {
     const [registrationId] = b.kind === 'signup' ? b.id.split(':') : [null]
     entries.push({
-      date: zonedParts(new Date(b.startsAt), timeZone).date, counted: false, pending: false, eventId: null, eventTitle: null, offeringKind: null, offeringId: null, weekly: false, slots: false,
+      date: zonedParts(new Date(b.startsAt), timeZone).date, side: b.self ? 'play' : b.guardian ? 'family' : 'other', state: b.cancelled ? 'cancelled' : 'confirmed',
+      counted: false, pending: false, eventId: null, eventTitle: null, offeringKind: null, offeringId: null, weekly: false, slots: false,
       item: {
         id: `${b.kind}:${b.id}`, kind: 'booking', kindLabel: CALENDAR_KIND_LABELS.booking, title: `${b.title} · ${b.coach}`, startsAt: b.startsAt, endsAt: b.endsAt,
         timeText: timeRangeText(b.startsAt, b.endsAt, timeZone), place: b.place, who: b.player, dayText: null, notPaid: null, alerts: [], open: false, cancelled: b.cancelled,
@@ -210,9 +235,9 @@ function dayTitle(date: string, today: string, timeZone: string): string {
 
 interface CalendarBlock { id: string; title: string; hasNote: boolean; startsAt: Date; endsAt: Date; timeText: string; weekly: boolean; repeatText: string | null }
 
-export interface CalendarDay { date: string; title: string; isToday: boolean; canAdd: boolean; addStart: { date: string; time: string } | null; emptyText: string; items: CalendarItem[]; blocks: CalendarBlock[] }
+export interface CalendarDay { date: string; title: string; isToday: boolean; canAdd: boolean; addStart: { date: string; time: string } | null; emptyText: string; items: CalendarDayItem[]; blocks: CalendarBlock[] }
 
-export async function calendarDays(db: Db, providerId: string, userId: string, from: string, to: string): Promise<{ timezone: string; today: string; title: string; days: CalendarDay[] }> {
+export async function calendarDays(db: Db, providerId: string, userId: string, from: string, to: string): Promise<{ timezone: string; today: string; title: string; days: CalendarDay[]; scopes: DayScope[] }> {
   const span = checkRange(from, to)
   const timeZone = await providerTimeZone(db, providerId)
   const today = todayIn(timeZone)
@@ -232,11 +257,11 @@ export async function calendarDays(db: Db, providerId: string, userId: string, f
       date, isToday: date === today, canAdd: addStart !== null, addStart,
       title: dayTitle(date, today, timeZone),
       emptyText: date === today ? COACH_CALENDAR_COPY.nothingToday : date === tomorrow ? COACH_CALENDAR_COPY.nothingTomorrow : COACH_CALENDAR_COPY.free,
-      items: entries.filter((e) => e.date === date).map((e) => e.item),
+      items: entries.filter((e) => e.date === date).map((e) => ({ ...e.item, side: e.side, state: e.state })),
       blocks: blockRows.filter((b) => b.date === date).map((b) => b.block),
     })
   }
-  return { timezone: timeZone, today, title: weekRangeText(from, to), days }
+  return { timezone: timeZone, today, title: weekRangeText(from, to), days, scopes: await dayScopes(db, userId, providerId) }
 }
 
 export interface CalendarWeek { start: string; end: string; title: string; hours: string | null; counts: string | null; notBooked: string | null; openTimes: number | null; notConfirmed: number | null; events: string | null; emptyText: string | null }
@@ -313,11 +338,13 @@ function seriesText(o: { repeatWeekdays: number[] | null; startTime: string; eve
   return [`${every} ${clockText(o.startTime)}`, o.students, span].filter(Boolean).join(' · ')
 }
 
-interface OfferingCard { id: string; title: string; kind: OfferingKind; kindLabel: string; summary: string; priceText: string; cancelText: string; seriesText: string | null; statusLabel: string | null }
+interface OfferingFacts { capacity: number; durationMinutes: number; priceCents: number | null; perPlayer: boolean; audience: 'adults' | 'juniors' | 'all'; recurring: boolean }
 
-type OfferingRow = { id: string; title: string; kind: OfferingKind; startDate: string; startTime: string; durationMinutes: number; repeatWeekdays: number[] | null; priceCents: number; methods: string[]; everyWeeks: number; weeksLeft: number; endDate: string | null; students: string | null }
+interface OfferingCard { id: string; title: string; displayTitle: string; kind: OfferingKind; kindLabel: string; summary: string; priceText: string; cancelText: string; seriesText: string | null; statusLabel: string | null; facts: OfferingFacts; factLines: string[]; cancelLine: string }
 
-const OFFERING_CARD_SQL = (today: string) => `o.id, o.title, o.kind, o.start_date::text AS "startDate", o.start_time::text AS "startTime", o.duration_minutes AS "durationMinutes",
+type OfferingRow = { id: string; title: string; kind: OfferingKind; capacity: number; slotsPerDay: number; audience: 'adults' | 'juniors' | 'all'; startDate: string; startTime: string; durationMinutes: number; repeatWeekdays: number[] | null; priceCents: number; methods: string[]; everyWeeks: number; weeksLeft: number; endDate: string | null; students: string | null }
+
+const OFFERING_CARD_SQL = (today: string) => `o.id, o.title, o.kind, o.capacity, o.slots_per_day AS "slotsPerDay", o.audience, o.start_date::text AS "startDate", o.start_time::text AS "startTime", o.duration_minutes AS "durationMinutes",
        o.repeat_weekdays AS "repeatWeekdays", o.price_cents AS "priceCents", o.pay_methods AS methods, o.repeat_every_weeks AS "everyWeeks",
        CASE WHEN o.end_date IS NULL OR o.end_date < ${today}::date THEN 0
          ELSE ceil((((o.end_date - GREATEST(${today}::date, o.start_date)) / 7) + 1)::numeric / GREATEST(o.repeat_every_weeks, 1))::int END AS "weeksLeft",
@@ -337,12 +364,28 @@ async function offeringCards(db: Db, rows: OfferingRow[], timeZone: string, prov
     const price = o.priceCents > 0 && o.methods.length ? formatMoney(o.priceCents) : 'Free'
     const kind = kindOf(o.kind)
     const cancelText = price === 'Free' ? CANCEL_RULE_COPY.free : freeUntilHours(windowHours)
-    return { id: o.id, title: o.title, kind: o.kind, kindLabel: CALENDAR_KIND_LABELS[kind], summary: `${when} · ${timeRangeText(startsAt, endsAt, timeZone)} · ${price}`, priceText: price, cancelText, seriesText: o.repeatWeekdays?.length ? seriesText(o) : null, statusLabel: statuses.get(o.id) ?? null }
+    const recurring = Boolean(o.repeatWeekdays?.length)
+    const series = recurring ? seriesText(o) : null
+    const free = price === 'Free'
+    const perPlayer = !free && o.capacity > 1
+    const facts: OfferingFacts = { capacity: o.capacity, durationMinutes: o.durationMinutes, priceCents: free ? null : o.priceCents, perPlayer, audience: o.audience, recurring }
+    const priceLine = perPlayer ? OFFERING_FACT_COPY.perPlayer.replace('{price}', price) : price
+    const single = o.kind === 'private' || o.kind === 'hitting'
+    const cadence = o.everyWeeks === 1 ? OFFERING_FACT_COPY.weekly : o.everyWeeks === 2 ? OFFERING_FACT_COPY.everyOtherWeek : OFFERING_FACT_COPY.everyNWeeks.replace('{n}', String(o.everyWeeks))
+    const groupSize = o.capacity === 2 ? OFFERING_FACT_COPY.twoPlayers : OFFERING_FACT_COPY.upTo.replace('{n}', String(o.capacity))
+    const days = recurring ? o.repeatWeekdays!.map((d) => WEEKDAY_LABELS[d]).join('/') : null
+    const hittingSchedule = recurring && o.kind === 'hitting' ? `${o.everyWeeks > 1 ? `${cadence} ` : ''}${days} ${compactRange(o.startTime, o.durationMinutes * dailySlots(o.startTime, o.durationMinutes, o.slotsPerDay))}` : null
+    const factLines = [single
+      ? [OFFERING_FACT_COPY.minutes.replace('{n}', String(o.durationMinutes)), priceLine, hittingSchedule]
+      : [OFFERING_FACT_COPY.groupLesson, o.audience === 'juniors' ? OFFERING_FACT_COPY.juniors : null, recurring ? cadence : null, groupSize, recurring ? `${days} ${compactRange(o.startTime, o.durationMinutes)}` : null, priceLine],
+    ].map((parts) => parts.filter(Boolean).join(' · '))
+    const displayTitle = o.kind === 'private' && o.title.trim() === KIND_LABELS.private ? OFFERING_FACT_COPY.private : o.title
+    return { id: o.id, title: o.title, displayTitle, kind: o.kind, kindLabel: CALENDAR_KIND_LABELS[kind], summary: `${when} · ${timeRangeText(startsAt, endsAt, timeZone)} · ${price}`, priceText: price, cancelText, seriesText: series, statusLabel: statuses.get(o.id) ?? null, facts, factLines, cancelLine: cancelText.replace(/\.$/, '') }
   })
 }
 
 type LessonItem = (OfferingCard & { type: 'offering' }) | (EventItem & { type: 'event' })
-interface EventItem { id: string; kind: 'camp' | 'match'; kindLabel: string; title: string; summary: string; priceText: string; cancelText: string; statusLabel: string | null }
+interface EventItem { id: string; kind: 'camp' | 'match'; kindLabel: string; title: string; summary: string; priceText: string; cancelText: string; cancelLine: string; statusLabel: string | null }
 
 async function hostedEvents(db: Db, userId: string): Promise<{ item: EventItem; past: boolean; at: string }[]> {
   const rows = await db.query<{ id: string; past: boolean; first: string | null; last: string | null }>(
@@ -367,7 +410,7 @@ async function hostedEvents(db: Db, userId: string): Promise<{ item: EventItem; 
       past: r.past, at: r.first ?? '',
       item: {
         id: e.id, kind: e.kind, kindLabel: CALENDAR_KIND_LABELS[e.kind === 'camp' ? 'camp' : 'tournament'], title: e.title,
-        summary: [when, priceText].filter(Boolean).join(' · '), priceText, cancelText,
+        summary: [when, priceText].filter(Boolean).join(' · '), priceText, cancelText, cancelLine: cancelText.replace(/\.$/, ''),
         statusLabel: e.status === 'published' ? null : EVENT_STATUS_LABELS[e.status],
       },
     })
@@ -377,15 +420,16 @@ async function hostedEvents(db: Db, userId: string): Promise<{ item: EventItem; 
 
 export async function allOfferings(db: Db, providerId: string, userId: string, tab: 'lessons' | 'hitting'): Promise<{ current: LessonItem[]; past: LessonItem[] }> {
   const timeZone = await providerTimeZone(db, providerId)
-  const rows = await db.query<OfferingRow & { past: boolean }>(
-    `SELECT ${OFFERING_CARD_SQL('$3')}, (o.status = 'archived' OR NOT EXISTS (SELECT 1 FROM sessions s WHERE s.offering_id = o.id AND s.status = 'scheduled' AND s.ends_at > now())) AS past
+  const rows = await db.query<OfferingRow & { past: boolean; visibility: 'public' | 'clients' | 'invite' }>(
+    `SELECT ${OFFERING_CARD_SQL('$3')}, o.visibility, (o.status = 'archived' OR NOT EXISTS (SELECT 1 FROM sessions s WHERE s.offering_id = o.id AND s.status = 'scheduled' AND s.ends_at > now())) AS past
      FROM offerings o WHERE o.provider_id = $1 AND o.kind = ANY($2)`, [providerId, TAB_KINDS[tab], todayIn(timeZone)])
   const cards = await offeringCards(db, rows, timeZone, providerId)
   const all = [
-    ...rows.map((r, i) => ({ past: r.past, at: `${r.startDate} ${r.startTime}`, item: { ...cards[i], type: 'offering' as const } })),
-    ...(tab === 'lessons' ? (await hostedEvents(db, userId)).map((e) => ({ ...e, item: { ...e.item, type: 'event' as const } })) : []),
+    ...rows.map((r, i) => ({ past: r.past, at: `${r.startDate} ${r.startTime}`, lead: r.kind === 'private' && r.title.trim() === KIND_LABELS.private && r.visibility !== 'invite' && r.audience !== 'juniors', item: { ...cards[i], type: 'offering' as const } })),
+    ...(tab === 'lessons' ? (await hostedEvents(db, userId)).map((e) => ({ ...e, lead: false, item: { ...e.item, type: 'event' as const } })) : []),
   ].sort((a, b) => a.at.localeCompare(b.at) || a.item.id.localeCompare(b.item.id))
-  return { current: all.filter((x) => !x.past).map((x) => x.item), past: all.filter((x) => x.past).reverse().map((x) => x.item) }
+  const open = all.filter((x) => !x.past)
+  return { current: [...open.filter((x) => x.lead), ...open.filter((x) => !x.lead)].map((x) => x.item), past: all.filter((x) => x.past).reverse().map((x) => x.item) }
 }
 
 export async function offeringsTab(db: Db, providerId: string, userId: string, tab: 'lessons' | 'hitting', schedule: 'weekly' | 'once') {

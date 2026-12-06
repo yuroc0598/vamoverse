@@ -32,6 +32,11 @@ struct InputSamplesTests {
         Sample(.accountSetPassword, SetPasswordInput(password: "correct horse", currentPassword: "old horse battery")),
         Sample(.coachSetup, NoInput()),
         Sample(.coachDismissSetup, NoInput()),
+        Sample(.availabilitySetGap, AvailabilitySetGapInput(gapMinutes: 15, revision: 7)),
+        Sample(.availabilitySetGap, AvailabilitySetGapInput(gapMinutes: 30, revision: 7, range: AvailabilityRange(from: "2026-12-04", to: "2026-12-04"))),
+        Sample(.messagesBlock, ThreadActionInput(threadId: "cnv_1")),
+        Sample(.messagesUnblock, ThreadActionInput(threadId: "cnv_1")),
+        Sample(.messagesReport, ThreadActionInput(threadId: "cnv_1")),
         Sample(.bookingsCancel, CancelBookingInput(bookingId: "bkg_1", token: "abc")),
         Sample(.bookingsCancel, CancelBookingInput(bookingId: "bkg_1", allInSeries: true)),
         Sample(.bookingsChangePaid, ChangePaidInput(bookingId: "bkg_1", method: "zelle")),
@@ -242,6 +247,14 @@ struct InputSamplesTests {
         Sample(.assistantResolve, AssistantResolveInput(actionId: "act_1", decision: "confirm")),
         Sample(.assistantReset, NoInput()),
         Sample(.assistantHistory, NoInput()),
+        Sample(.findSearch, FindSearchInput()),
+        Sample(.findSearch, FindSearchInput(what: ["group", "semi_private"], forPlayer: .player("ply_1"), matchLevel: true, days: [0], times: ["evening"], q: "Fremont", maxPriceCents: 9000)),
+        Sample(.findSearch, FindSearchInput(forPlayer: .browse, matchLevel: false)),
+        Sample(.findSearch, FindSearchInput(audience: "kids")),
+        Sample(.playersSearch, PlayersSearchInput(query: "")),
+        Sample(.playersSearch, PlayersSearchInput(query: "", nearMiles: 20)),
+        Sample(.playersSearch, PlayersSearchInput(query: "@dave", adultOnly: true, role: "hitter", level: "high", area: "San Jose")),
+        Sample(.playersProfile, PlayerProfileInput(userId: "usr_2")),
     ]
 
     @Test func everySampleEncodes() throws {

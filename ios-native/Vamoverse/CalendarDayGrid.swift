@@ -41,10 +41,20 @@ struct GridEntryCard: View {
     let item: CalendarItem?
     let timeZoneId: String
     let highlighted: Bool
+    @Environment(\.colorScheme) private var scheme
+
+    private var isTeaching: Bool { !entry.cancelled && CoachScopeProjection.isConfirmedTeaching(kind: entry.kind, item: item) }
+    private var teachInk: Color { scheme == .light ? Color(hex: CoachCalendarChrome.teachInk) : Color.primary }
+    private var teachFill: Color { scheme == .light ? Color(hex: CoachCalendarChrome.teachFill) : Color.green.opacity(0.22) }
+
+    private var isAvailable: Bool { entry.kind == .available }
+    private var availableInk: Color { scheme == .light ? Color(hex: CalendarAvailableLook.ink) : Color.secondary }
+    private var availableLine: Color { scheme == .light ? Color(hex: CalendarAvailableLook.line) : Color.secondary }
+    private var availableFill: Color { scheme == .light ? Color(hex: CalendarAvailableLook.fill) : Color.secondary.opacity(0.12) }
 
     private var tint: Color {
         switch entry.kind {
-        case .available: .green
+        case .available: .gray
         case .busy: .gray
         case .occupied: item.map { KindStyle($0.kind).color } ?? .gray
         case .booked: item.map { KindStyle($0.kind).color } ?? .accentColor
@@ -54,16 +64,17 @@ struct GridEntryCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(entry.visibleLabel).font(.caption.weight(.semibold)).strikethrough(entry.cancelled).lineLimit(1)
-            Text(GridTimeText.range(of: entry, timeZoneId: timeZoneId)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                .foregroundStyle(isAvailable ? availableInk : (isTeaching ? teachInk : Color.primary))
+            Text(GridTimeText.range(of: entry, timeZoneId: timeZoneId)).font(.caption2).foregroundStyle(isAvailable ? availableInk : (isTeaching ? teachInk : Color.secondary)).lineLimit(1)
         }
         .padding(.horizontal, 6).padding(.vertical, 3)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(tint.opacity(entry.kind == .available ? 0.08 : 0.2), in: RoundedRectangle(cornerRadius: 6))
+        .background(isAvailable ? availableFill : (isTeaching ? teachFill : tint.opacity(0.2)), in: RoundedRectangle(cornerRadius: 6))
         .overlay {
             if entry.kind == .available {
-                RoundedRectangle(cornerRadius: 6).strokeBorder(tint, style: StrokeStyle(lineWidth: 1.5, dash: [5, 3]))
+                RoundedRectangle(cornerRadius: 6).strokeBorder(availableLine, style: StrokeStyle(lineWidth: CalendarAvailableLook.lineWidth, dash: CalendarAvailableLook.dash.map { CGFloat($0) }))
             } else {
-                RoundedRectangle(cornerRadius: 2).fill(tint).frame(width: 3).frame(maxWidth: .infinity, alignment: .leading)
+                RoundedRectangle(cornerRadius: 2).fill(isTeaching ? teachInk : tint).frame(width: 3).frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .overlay {
@@ -185,6 +196,7 @@ struct DayGridCanvas: View {
     let onDismissMenu: () -> Void
 
     @State private var viewport = GridViewport()
+    @Environment(\.coachScope) private var coachScope
 
     private var layout: DayGridLayout { model.layout }
     private var metrics: DayGridMetrics { DayGridMetrics(layout: layout) }
@@ -241,7 +253,7 @@ struct DayGridCanvas: View {
 
     private func entryBlocks(width: CGFloat) -> some View {
         let contentWidth = max(0, width - GridConstants.gutter - 8)
-        return ForEach(layout.entries) { entry in
+        return ForEach(layout.entries.filter { coachScope.keeps(kind: $0.kind, item: item($0.sourceId)) }) { entry in
             let frame = metrics.frame(for: entry)
             let columnWidth = contentWidth / CGFloat(max(1, entry.columnCount))
             GridEntryView(entry: entry, item: item(entry.sourceId), timeZoneId: model.timezone, tappableAvailable: tappableAvailable, highlighted: highlighted,
@@ -287,6 +299,7 @@ struct WeekGridCanvas: View {
 
     @State private var viewport = GridViewport()
     @State private var horizontal = GridHorizontalViewport()
+    @Environment(\.coachScope) private var coachScope
 
     private var gridMinutes: Int { week.windowEndMinute - week.windowStartMinute }
     private var gridHeight: CGFloat { CGFloat(gridMinutes) / 60 * GridConstants.hourHeight }
@@ -353,8 +366,8 @@ struct WeekGridCanvas: View {
     }
 
     private func columnView(_ column: WeekColumn) -> some View {
-        let canChange = column.day.controls.edit == .enabled || column.day.controls.remove == .enabled
-        let canCreate = column.day.controls.create == .enabled || column.day.blockControl == .enabled
+        let canChange = coachScope.editable && (column.day.controls.edit == .enabled || column.day.controls.remove == .enabled)
+        let canCreate = coachScope.editable && (column.day.controls.create == .enabled || column.day.blockControl == .enabled)
         return ZStack(alignment: .topLeading) {
             Text(headerText(column))
                 .font(.caption.weight(.semibold)).lineLimit(1)
@@ -378,7 +391,7 @@ struct WeekGridCanvas: View {
                     }
                 }
             }
-            ForEach(column.entries) { weekEntry in
+            ForEach(column.entries.filter { coachScope.keeps(kind: $0.entry.kind, item: item($0.entry.sourceId)) }) { weekEntry in
                 let columnWidth = (GridConstants.weekColumn - 6) / CGFloat(max(1, weekEntry.columnCount))
                 let height = max(CGFloat(DayGridMetrics.minimumEntryHeight), CGFloat(weekEntry.heightMinutes) / 60 * GridConstants.hourHeight)
                 GridEntryView(entry: weekEntry.entry, item: item(weekEntry.entry.sourceId), timeZoneId: week.timezone, tappableAvailable: canChange, highlighted: highlighted,
@@ -418,11 +431,15 @@ struct WeekGridCanvas: View {
 struct CalendarDayGridScreen: View {
     @State var date: String
     var view: CalendarGridView = .day
+    var onDate: (String) -> Void = { _ in }
+    var onSides: (CoachSidesRead) -> Void = { _ in }
 
     @Environment(SessionStore.self) private var session
     @Environment(Navigator.self) private var navigator
     @Environment(Toasts.self) private var toasts
+    @Environment(\.coachScope) private var rawCoachScope
     @State private var model = CalendarModel()
+    @State private var retrying = false
     @State private var role: AvailabilityRole?
     @State private var selection = GridSelection()
     @State private var form: CalendarForm?
@@ -433,6 +450,10 @@ struct CalendarDayGridScreen: View {
     @AccessibilityFocusState private var focusedTarget: GridTarget?
     @AccessibilityFocusState private var menuFocused: Bool
 
+    private var coachScope: CoachScopeProjection { rawCoachScope.gated(by: sidesRead) }
+
+    private var sidesRead: CoachSidesRead { model.calendar.sidesRead }
+
     private var scope: CalendarScope {
         let confirmed = session.account != nil && session.confirmedGeneration == session.signInGeneration
         return CalendarScope(userId: confirmed ? session.account?.userId : nil, signInGeneration: session.signInGeneration,
@@ -440,7 +461,11 @@ struct CalendarDayGridScreen: View {
     }
 
     private var title: String {
-        if view == .day { return model.calendar.displayValue?.days.first { $0.date == date }?.title ?? date }
+        if view == .day {
+            return CalendarDayTitle.resolve(date: date, loadedTitle: model.calendar.displayValue?.days.first { $0.date == date }?.title,
+                                            loadedToday: model.calendar.displayValue?.today, navToday: navigator.coachNav?.today,
+                                            zone: model.providerTimezone, deviceZone: TimeZone.current.identifier, now: Date())
+        }
         guard let zone = model.providerTimezone, let first = model.dates.first, let last = model.dates.last,
               let a = DayFrame.make(date: first, timeZoneId: zone), let b = DayFrame.make(date: last, timeZoneId: zone) else { return date }
         return "\(VamoFormat.date(a.start, timeZone: zone)) \u{2013} \(VamoFormat.date(b.start, timeZone: zone))"
@@ -449,9 +474,11 @@ struct CalendarDayGridScreen: View {
     var body: some View {
         VStack(spacing: 0) {
             header
+            statusBar
             content
         }
         .task(id: scope) { await load() }
+        .onChange(of: sidesRead, initial: true) { _, read in onSides(read) }
         .onChange(of: awaitingReselect) { _, waiting in
             if waiting { sheetDetent = .medium }
         }
@@ -512,9 +539,44 @@ struct CalendarDayGridScreen: View {
         layout.revision.map { CalendarForm.Targeting(revision: $0, role: layout.role, scope: scope) }
     }
 
+    private var status: CalendarGridStatus { CalendarGridStatus.of(availability: model.availability, calendar: model.calendar) }
+
+    @ViewBuilder
+    private var statusBar: some View {
+        if let line = status.line {
+            HStack(spacing: 8) {
+                Text(line).font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("calendar.gridStatus")
+                if status.showsRetry {
+                    Button(CalendarGridCopy.retry) { retry() }
+                        .font(.footnote.weight(.semibold))
+                        .frame(minWidth: 44, minHeight: 44)
+                        .disabled(retrying)
+                        .accessibilityIdentifier("calendar.gridRetry")
+                }
+            }
+            .padding(.horizontal, 16)
+            .accessibilityElement(children: .contain)
+        }
+    }
+
     @ViewBuilder
     private var content: some View {
-        if view == .week { weekContent } else { dayContent }
+        if status.showsContent {
+            Group { if view == .week { weekContent } else { dayContent } }
+                .environment(\.coachScope, coachScope)
+        } else {
+            Spacer(minLength: 0)
+        }
+    }
+
+    private func retry() {
+        guard !retrying else { return }
+        retrying = true
+        Task {
+            await load()
+            retrying = false
+        }
     }
 
     @ViewBuilder
@@ -522,7 +584,7 @@ struct CalendarDayGridScreen: View {
         switch model.renderDay(date) {
         case .layout(let layout):
             if let gutter = GutterLabels.labels(for: layout.layout.rows, timeZoneId: layout.timezone) {
-                DayGridCanvas(model: layout, gutter: gutter, item: { model.item(id: $0) }, candidates: candidates(layout), tappableAvailable: changeEnabled(layout),
+                DayGridCanvas(model: layout, gutter: gutter, item: { model.item(id: $0) }, candidates: coachScope.editable ? candidates(layout) : [], tappableAvailable: coachScope.editable && changeEnabled(layout),
                               highlighted: selection.highlighted, menuTarget: selection.stage == .menu ? selection.target : nil, menuActions: selectionMenuActions(),
                               focusedTarget: $focusedTarget, menuFocused: $menuFocused,
                               onSlotTap: { slotTapped($0) }, onAvailableTap: { availableTapped($0) },
@@ -551,7 +613,7 @@ struct CalendarDayGridScreen: View {
 
     private var fallbackList: some View {
         List {
-            ForEach(model.calendar.displayValue?.days.first { $0.date == date }?.items ?? []) { item in CalendarItemRow(item: item) }
+            ForEach((model.calendar.displayValue?.days.first { $0.date == date }?.items ?? []).filter { coachScope.keepsItem($0) }) { item in CalendarItemRow(item: item) }
         }
         .listStyle(.plain)
     }
@@ -560,7 +622,7 @@ struct CalendarDayGridScreen: View {
         List {
             ForEach(model.calendar.displayValue?.days ?? []) { day in
                 Section(day.title) {
-                    ForEach(day.items) { item in CalendarItemRow(item: item) }
+                    ForEach(day.items.filter { coachScope.keepsItem($0) }) { item in CalendarItemRow(item: item) }
                 }
             }
         }
@@ -725,6 +787,7 @@ struct CalendarDayGridScreen: View {
 
     private func move(_ steps: Int) {
         date = CalendarDates.add(view == .day ? steps : steps * 7, to: date)
+        onDate(date)
     }
 
     private func fetch(_ started: CalendarScope, role requested: AvailabilityRole?) async {

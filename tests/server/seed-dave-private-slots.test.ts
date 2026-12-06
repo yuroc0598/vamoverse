@@ -24,7 +24,7 @@ const juniorSlots = () => db.query<{ id: string; startsAt: Date; endsAt: Date; p
   `SELECT s.id, s.starts_at AS "startsAt", s.ends_at AS "endsAt", o.price_cents AS "priceCents", o.audience, o.kind, o.capacity,
      (SELECT count(*) FROM bookings b WHERE b.session_id = s.id AND b.status IN ('confirmed','requested','held','invited','waitlisted','offered','attended'))::int AS open
    FROM sessions s JOIN offerings o ON o.id = s.offering_id
-   WHERE o.title = 'Private lesson' AND o.audience = 'juniors' AND o.kind = 'private' AND s.status = 'scheduled' AND s.starts_at > now() ORDER BY s.starts_at`)
+   WHERE o.title = 'Junior private lesson' AND o.audience = 'juniors' AND o.kind = 'private' AND s.status = 'scheduled' AND s.starts_at > now() ORDER BY s.starts_at`)
 
 describe('r4 persona fixtures: Dave’s two open private slots for Leo and Noah', () => {
   it('are two distinct unbooked 60-minute $90 junior privates more than a week out; Noah’s stock tier is still cleared', async () => {
