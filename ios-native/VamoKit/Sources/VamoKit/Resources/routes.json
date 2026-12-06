@@ -389,6 +389,7 @@
     "/settings/profile",
     "/me/my-page",
     "/calendar/gap",
+    "/calendar/courts",
     "/messages/:id/settings",
     "/messages/:id/search",
     "/messages/:id/info/announce",
