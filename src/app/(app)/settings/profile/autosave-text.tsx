@@ -3,6 +3,7 @@ import { useId } from 'react'
 import { useRouter } from 'next/navigation'
 import { call } from '@/lib/client/api'
 import { classifyWrite } from '@/lib/client/autosave-failure'
+import { PROFILE_FIELDS, type ProfileFieldKey } from '@/lib/profile-fields'
 import { cn } from '@/lib/utils'
 import { AutosaveStatus, useAutosave } from '../autosave'
 
@@ -10,18 +11,16 @@ export interface AutosaveTextProps {
   label: string
   initial: string
   logKey: string
-  normalize: (text: string) => string
-  validate: (text: string) => string | null
-  toInput: (text: string) => Record<string, unknown>
+  field: ProfileFieldKey
   type?: 'text' | 'email'
   prefix?: string
   autoComplete?: string
   hint?: string
   boundary: string | null
-  read: (account: Record<string, unknown>) => string
 }
 
-export function AutosaveText({ label, initial, logKey, normalize, validate, toInput, type = 'text', prefix, autoComplete, hint, boundary, read }: AutosaveTextProps) {
+export function AutosaveText({ label, initial, logKey, field: fieldKey, type = 'text', prefix, autoComplete, hint, boundary }: AutosaveTextProps) {
+  const { normalize, validate, toInput, read } = PROFILE_FIELDS[fieldKey]
   const router = useRouter()
   const id = useId()
   const statusId = `${id}-status`

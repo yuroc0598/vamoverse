@@ -52,6 +52,22 @@ export const accountInput = {
   email: (text: string) => ({ email: emailNormalize(text) || null }),
 } as const
 
+export type ProfileFieldKey = keyof typeof accountInput
+
+export interface ProfileField {
+  normalize: (text: string) => string
+  validate: (text: string) => string | null
+  toInput: (text: string) => Record<string, unknown>
+  read: (account: Record<string, unknown>) => string
+}
+
+export const PROFILE_FIELDS: Record<ProfileFieldKey, ProfileField> = {
+  name: { normalize: nameNormalize, validate: nameProblem, toInput: accountInput.name, read: (a) => String(a.displayName ?? '') },
+  username: { normalize: usernameNormalize, validate: usernameProblem, toInput: accountInput.username, read: (a) => String(a.username ?? '') },
+  city: { normalize: cityNormalize, validate: cityProblem, toInput: accountInput.city, read: (a) => String(a.city ?? '') },
+  email: { normalize: emailNormalize, validate: emailProblem, toInput: accountInput.email, read: (a) => String(a.email ?? '') },
+}
+
 const LEGACY_ACCOUNT_TARGETS: Record<string, string> = {
   profile: '/settings/profile/player',
   account: '/settings/profile',

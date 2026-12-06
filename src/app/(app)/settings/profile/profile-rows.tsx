@@ -3,7 +3,6 @@ import { ChevronRight, UserPlus } from 'lucide-react'
 import { HUB_ICON, HUB_ROW, HubBlock, HubItem } from '@/components/hub-rows'
 import { AccountPhoto } from '@/components/photo-sheet'
 import { ACCOUNT_COPY, PROFILE_COPY as C } from '@/lib/format'
-import { accountInput, cityNormalize, cityProblem, emailNormalize, emailProblem, nameNormalize, nameProblem, usernameNormalize, usernameProblem } from '@/lib/profile-fields'
 import { AutosaveText } from './autosave-text'
 
 export const PLAYER_PROFILE_PATH = '/settings/profile/player'
@@ -25,16 +24,16 @@ export function ProfileRows({ boundary, name, username, city, photoUrl, phone, e
     <>
       <AccountPhoto key={boundary ?? ''} boundary={boundary} name={name} photoUrl={photoUrl} />
       <HubBlock label={C.title}>
-        <HubItem><AutosaveText key={boundary ?? ''} boundary={boundary} read={(a) => String(a.displayName ?? '')} label={C.name} initial={name} logKey="profile.name" autoComplete="name" normalize={nameNormalize} validate={nameProblem} toInput={accountInput.name} /></HubItem>
-        <HubItem><AutosaveText key={boundary ?? ''} boundary={boundary} read={(a) => String(a.username ?? '')} label={C.username} initial={username ?? ''} logKey="profile.username" prefix="@" normalize={usernameNormalize} validate={usernameProblem} toInput={accountInput.username} /></HubItem>
-        <HubItem><AutosaveText key={boundary ?? ''} boundary={boundary} read={(a) => String(a.city ?? '')} label={C.city} initial={city ?? ''} logKey="profile.city" autoComplete="address-level2" normalize={cityNormalize} validate={cityProblem} toInput={accountInput.city} /></HubItem>
+        <HubItem><AutosaveText key={boundary ?? ''} boundary={boundary} field="name" label={C.name} initial={name} logKey="profile.name" autoComplete="name" /></HubItem>
+        <HubItem><AutosaveText key={boundary ?? ''} boundary={boundary} field="username" label={C.username} initial={username ?? ''} logKey="profile.username" prefix="@" /></HubItem>
+        <HubItem><AutosaveText key={boundary ?? ''} boundary={boundary} field="city" label={C.city} initial={city ?? ''} logKey="profile.city" autoComplete="address-level2" /></HubItem>
         <HubItem>
           <Link href={ratingHref} className={ROW} data-log="profile.rating">
             <Line title={C.rating} value={rating ?? C.addRating} />{chevron}
           </Link>
         </HubItem>
         {phone && <HubItem><div className="px-4 py-2.5" data-log="profile.mobile"><Line title={C.phone} value={phone} /></div></HubItem>}
-        <HubItem><AutosaveText key={boundary ?? ''} boundary={boundary} read={(a) => String(a.email ?? '')} label={C.email} initial={email ?? ''} logKey="profile.email" type="email" autoComplete="email" normalize={emailNormalize} validate={emailProblem} toInput={accountInput.email} hint={C.emailHint} /></HubItem>
+        <HubItem><AutosaveText key={boundary ?? ''} boundary={boundary} field="email" label={C.email} initial={email ?? ''} logKey="profile.email" type="email" autoComplete="email" hint={C.emailHint} /></HubItem>
         <HubItem>
           <Link href={PASSWORD_PATH} className={ROW} data-log="profile.password">
             <span className="min-w-0 flex-1 text-[15px] font-semibold">{ACCOUNT_COPY.passwordTitle}</span>{chevron}
