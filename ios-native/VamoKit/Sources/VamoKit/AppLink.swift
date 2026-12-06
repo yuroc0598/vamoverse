@@ -27,6 +27,7 @@ public enum AppLink: Hashable, Sendable {
     case account
     case accountSecurity
     case accountNotifications
+    case accountPrivacy
     case accountDelete
     case myPage
     case family(welcome: Bool, kid: String? = nil)
@@ -105,6 +106,7 @@ public enum AppLink: Hashable, Sendable {
             if route.screen == "settingsAccount", let fragment = components.fragment {
                 switch fragment {
                 case "notifications": return .accountNotifications
+                case "privacy": return .accountPrivacy
                 case "account", "password": return .accountSecurity
                 case "delete": return .accountDelete
                 default: break
@@ -160,7 +162,7 @@ public enum AppLink: Hashable, Sendable {
         case "cancelRules": return .cancelRules
         case "student": return params["id"].map { .student(id: $0) }
         case "money": return .money(month: query["month"].flatMap { $0.isEmpty ? nil : $0 })
-        case "verifyPhone": return .accountSecurity
+        case "verifyPhone": return .account
         case "levelGate": return .account
         case "settingsCalendar": return .calendar
         case "hosting": return .hosting(kind: query["kind"].flatMap { $0.isEmpty ? nil : $0 })
@@ -191,6 +193,7 @@ public enum AppLink: Hashable, Sendable {
         case .account: "/settings/account"
         case .accountSecurity: "/settings/account#account"
         case .accountNotifications: "/settings/account#notifications"
+        case .accountPrivacy: "/settings/account#privacy"
         case .accountDelete: "/settings/account#delete"
         case .myPage: "/me/my-page"
         case .family(_, let kid): "/settings/family" + (kid.map { "#\($0)" } ?? "")

@@ -419,13 +419,21 @@ public struct AccountPatchInput: Encodable, Sendable {
     public let notifySms: Bool?
     public let notifyPush: Bool?
     public let email: AccountUpdateInput.EmailChange
-    public init(displayName: String? = nil, username: String? = nil, findVisibility: FindVisibility? = nil, showNameInNewGroups: Bool? = nil,
-                notifyEmail: Bool? = nil, notifySms: Bool? = nil, notifyPush: Bool? = nil, email: AccountUpdateInput.EmailChange = .keep) {
-        self.displayName = displayName; self.username = username; self.findVisibility = findVisibility; self.showNameInNewGroups = showNameInNewGroups
-        self.notifyEmail = notifyEmail; self.notifySms = notifySms; self.notifyPush = notifyPush; self.email = email
+    public let city: CityChange
+
+    public enum CityChange: Sendable, Equatable {
+        case keep
+        case set(String)
+        case clear
     }
 
-    private enum Keys: String, CodingKey { case displayName, username, findVisibility, showNameInNewGroups, notifyEmail, notifySms, notifyPush, email }
+    public init(displayName: String? = nil, username: String? = nil, findVisibility: FindVisibility? = nil, showNameInNewGroups: Bool? = nil,
+                notifyEmail: Bool? = nil, notifySms: Bool? = nil, notifyPush: Bool? = nil, email: AccountUpdateInput.EmailChange = .keep, city: CityChange = .keep) {
+        self.displayName = displayName; self.username = username; self.findVisibility = findVisibility; self.showNameInNewGroups = showNameInNewGroups
+        self.notifyEmail = notifyEmail; self.notifySms = notifySms; self.notifyPush = notifyPush; self.email = email; self.city = city
+    }
+
+    private enum Keys: String, CodingKey { case displayName, username, findVisibility, showNameInNewGroups, notifyEmail, notifySms, notifyPush, email, city }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: Keys.self)
@@ -440,6 +448,11 @@ public struct AccountPatchInput: Encodable, Sendable {
         case .keep: break
         case .set(let value): try c.encode(value, forKey: .email)
         case .clear: try c.encodeNil(forKey: .email)
+        }
+        switch city {
+        case .keep: break
+        case .set(let value): try c.encode(value, forKey: .city)
+        case .clear: try c.encodeNil(forKey: .city)
         }
     }
 }

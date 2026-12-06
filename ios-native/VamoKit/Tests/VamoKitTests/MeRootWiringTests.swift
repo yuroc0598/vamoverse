@@ -66,7 +66,7 @@ struct MeRootPolishWiringTests {
         let me = Self.source("MeScreen.swift")
         #expect(me.contains("MePortrait(name: data.details.displayName, photoUrl: data.details.photoUrl)"))
         let settings = Self.source("SettingsScreens.swift")
-        #expect(settings.contains("PhotoButton(playerId: nil, name: details.displayName, photoUrl: details.photoUrl, size: 44, saved: reload)"))
+        #expect(settings.contains("PhotoButton(playerId: nil, name: details.displayName, photoUrl: details.photoUrl, size: 112, saved: reload)"))
     }
 }
 

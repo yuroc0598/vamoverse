@@ -2053,19 +2053,9 @@ final class Journeys: XCTestCase {
         XCTAssertTrue(((emailField.value as? String) ?? "").isEmpty || (emailField.value as? String) == emailField.placeholderValue, "the email field is empty: \(emailField.value ?? "")")
         emailField.typeText("\n")
         XCTAssertTrue(app.staticTexts["profile.email.saved"].waitForExistence(timeout: 15), "email removed on blur")
-        app.navigationBars.buttons.element(boundBy: 0).tap()
-        let notificationsRow = scrolledTo(app.buttons["me.notifications"], in: app)
-        XCTAssertTrue(notificationsRow.waitForExistence(timeout: 15), "Notifications in Settings")
-        notificationsRow.tap()
-        let emailSwitch = app.switches["account.notifyEmail"]
-        XCTAssertTrue(emailSwitch.waitForExistence(timeout: 20), "the Notifications page")
-        XCTAssertEqual(emailSwitch.value as? String, "0", "email updates turn off with no email")
-        app.navigationBars.buttons.element(boundBy: 0).tap()
-        let accountRow = scrolledTo(app.buttons["me.account"], in: app)
-        XCTAssertTrue(accountRow.waitForExistence(timeout: 15), "Password & security in Settings")
-        accountRow.tap()
         let change = scrolledTo(app.buttons["account.changePassword"], in: app)
-        XCTAssertTrue(change.waitForExistence(timeout: 20), "Change password on Password & security")
+        XCTAssertTrue(change.waitForExistence(timeout: 20), "Change password after Email on Profile")
+        XCTAssertGreaterThan(change.frame.minY, emailField.frame.minY, "the password row follows Email")
         change.tap()
         let current = app.secureTextFields["password.current"]
         XCTAssertTrue(current.waitForExistence(timeout: 15), "the change-password form")
@@ -2086,6 +2076,28 @@ final class Journeys: XCTestCase {
         app.buttons["password.save"].tap()
         let message = toastText(app)
         XCTAssertEqual(message, "Password changed")
+    }
+
+    @MainActor
+    func test72a_ProfileHasTheOrderedFieldsAndTheChangePasswordRowOpensTheGuardedScreenAndBackReturnsToProfile() {
+        let app = launch(as: "maya@demo.vamoverse.app")
+        openMe(app)
+        openProfile(app)
+        let order = ["photo.mine", "profile.name", "profile.username", "profile.city", "profile.rating", "account.phone", "profile.email", "account.changePassword"]
+        var last: CGFloat = -1
+        for id in order {
+            let element = scrolledTo(app.descendants(matching: .any)[id], in: app)
+            XCTAssertTrue(element.exists, "\(id) on Profile")
+            XCTAssertGreaterThan(element.frame.minY, last, "\(id) follows the previous Profile row")
+            last = element.frame.minY
+        }
+        XCTAssertFalse(app.buttons["account.saveEmail"].exists || app.buttons["name.save"].exists, "no Save controls on Profile")
+        scrolledTo(app.buttons["account.changePassword"], in: app).tap()
+        XCTAssertTrue(app.secureTextFields["password.new"].waitForExistence(timeout: 15), "the existing guarded password form")
+        XCTAssertFalse(app.buttons["password.save"].isEnabled, "nothing is saved until the explicit button is enabled by input")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.navigationBars["Profile"].waitForExistence(timeout: 15), "Back returns to Profile")
+        XCTAssertTrue(app.textFields["profile.name"].waitForExistence(timeout: 10), "the same Profile")
     }
 
     @MainActor
@@ -2149,15 +2161,23 @@ final class Journeys: XCTestCase {
         let name = app.buttons["me.name"]
         XCTAssertTrue(name.label.contains("Maya Chen") && name.label.contains("@mayachen"), "name and @username: \(name.label)")
         openSettings(app)
-        let find = scrolledTo(app.buttons["me.findVisibility"], in: app)
-        XCTAssertTrue(find.exists, "Who can find me in Settings")
-        XCTAssertEqual(find.value as? String, "Everyone", "the server's value")
+        let profileRow = app.buttons["settings.profile"]
         let notifications = app.buttons["me.notifications"]
+        let privacyRow = app.buttons["me.privacy"]
         let sync = app.buttons["me.calendarSync"]
+        XCTAssertTrue(profileRow.exists || scrolledTo(profileRow, in: app).exists, "Profile in Settings")
         XCTAssertTrue(notifications.exists || scrolledTo(notifications, in: app).exists, "Notifications in Settings")
+        XCTAssertTrue(privacyRow.exists || scrolledTo(privacyRow, in: app).exists, "Privacy in Settings")
         XCTAssertTrue(sync.exists || scrolledTo(sync, in: app).exists, "Calendar sync in Settings")
-        XCTAssertLessThan(find.frame.minY, notifications.frame.minY, "Who can find me (Privacy) comes before Notifications (General)")
-        XCTAssertLessThan(notifications.frame.minY, sync.frame.minY, "Notifications comes before Calendar sync")
+        XCTAssertFalse(app.buttons["me.findVisibility"].exists, "Who can find me lives on the Privacy page, not on the Settings list")
+        XCTAssertLessThan(profileRow.frame.minY, notifications.frame.minY, "Profile comes before Notifications")
+        XCTAssertLessThan(notifications.frame.minY, privacyRow.frame.minY, "Notifications comes before Privacy")
+        XCTAssertLessThan(privacyRow.frame.minY, sync.frame.minY, "Privacy (Account) comes before Calendar sync (General)")
+        privacyRow.tap()
+        XCTAssertTrue(app.navigationBars["Privacy"].waitForExistence(timeout: 15), "the Privacy page")
+        let find = scrolledTo(app.buttons["me.findVisibility"], in: app)
+        XCTAssertTrue(find.exists, "Who can find me on the Privacy page")
+        XCTAssertEqual(find.value as? String, "Everyone", "the server's value")
         find.tap()
         let none = app.buttons["No one"].exists ? app.buttons["No one"] : app.cells.containing(.staticText, identifier: "No one").firstMatch
         XCTAssertTrue(none.waitForExistence(timeout: 10), "the three choices")
@@ -2165,6 +2185,8 @@ final class Journeys: XCTestCase {
         none.tap()
         waitFor(app.buttons["toast"], named: "the saved message", "label BEGINSWITH %@", "No one can find you")
         waitFor(scrolledTo(app.buttons["me.findVisibility"], in: app), named: "Who can find me", "value == %@", "No one")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 15), "Back from Privacy returns to Settings")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.buttons["me.name"].waitForExistence(timeout: 15), "back on Me")
 
@@ -2204,13 +2226,16 @@ final class Journeys: XCTestCase {
         XCTAssertTrue(app.buttons["me.help"].waitForExistence(timeout: 15) || scrolledTo(app.buttons["me.help"], in: app).exists, "Settings is open")
         XCTAssertFalse(app.buttons["me.start"].exists, "the legacy Start coaching row is gone from Settings; My page carries the CTA")
         XCTAssertFalse(app.buttons["me.addChild"].exists, "Add child is not a Settings row")
+        XCTAssertFalse(app.buttons["me.account"].exists, "no Account or Password & security row on the Settings index")
         for title in ["Account", "General", "Help"] {
             XCTAssertTrue(app.staticTexts[title].exists || scrolledTo(app.staticTexts[title], in: app).exists, "\(title) section")
         }
-        for id in ["settings.profile", "me.account", "me.notifications", "me.findVisibility", "me.calendarSync", "me.help", "me.legal"] {
+        for id in ["settings.profile", "me.notifications", "me.privacy", "me.calendarSync", "me.help", "me.legal"] {
             XCTAssertTrue(scrolledTo(app.buttons[id], in: app).exists, "\(id) in Settings")
         }
-        XCTAssertLessThan(app.buttons["settings.profile"].frame.minY, app.buttons["me.account"].frame.minY, "Profile before Password & security")
+        XCTAssertFalse(app.buttons["me.findVisibility"].exists, "the Privacy controls moved onto the Privacy page")
+        XCTAssertLessThan(app.buttons["settings.profile"].frame.minY, app.buttons["me.notifications"].frame.minY, "Profile before Notifications")
+        XCTAssertLessThan(app.buttons["me.notifications"].frame.minY, app.buttons["me.privacy"].frame.minY, "Notifications before Privacy")
         let signOut = scrolledTo(app.buttons["settings.signOut"], in: app)
         let delete = scrolledTo(app.buttons["me.delete"], in: app)
         XCTAssertLessThan(signOut.frame.minY, delete.frame.minY, "Sign out then Delete account at the bottom")

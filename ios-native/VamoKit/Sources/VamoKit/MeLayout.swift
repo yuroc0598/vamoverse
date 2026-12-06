@@ -36,11 +36,10 @@ public struct SettingsLayout: Sendable, Equatable {
         }
         account = [
             entry("profile", id: "settings.profile", title: "Profile"),
-            entry("account", id: "me.account", title: "Password & security"),
+            entry("notifications", id: "me.notifications", title: "Notifications"),
         ].compactMap { $0 }
         privacy = [Item.visibility]
         general = [
-            entry("notifications", id: "me.notifications", title: "Notifications").map(Item.link),
             entry("calendarSync", id: "me.calendarSync", title: "Calendar sync").map(Item.link),
         ].compactMap { $0 }
         let settingsRows = page.groups.first { $0.key == "settings" }?.rows ?? []

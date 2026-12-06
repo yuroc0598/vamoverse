@@ -58,4 +58,27 @@ struct AccountFieldsTests {
         let data = try JSONEncoder().encode(AccountUpdateInput(displayName: "Dave", notifyEmail: true, notifySms: false, notifyPush: true))
         #expect(try #require(try JSONSerialization.jsonObject(with: data) as? NSDictionary) == ["displayName": "Dave", "notifyEmail": true, "notifySms": false, "notifyPush": true] as NSDictionary)
     }
+
+    @Test func aCityIsTrimmedSetOrClearedAndCappedLikeTheServer() {
+        #expect(AccountFields.city("", saved: nil) == .unchanged)
+        #expect(AccountFields.city("  Fremont ", saved: "Fremont") == .unchanged)
+        #expect(AccountFields.city("San Jose", saved: "Fremont") == .save(.set("San Jose")))
+        #expect(AccountFields.city("San Jose", saved: nil) == .save(.set("San Jose")))
+        #expect(AccountFields.city("   ", saved: "Fremont") == .save(.clear))
+        #expect(AccountFields.city(String(repeating: "a", count: 80), saved: nil) == .save(.set(String(repeating: "a", count: 80))))
+        #expect(AccountFields.city(String(repeating: "a", count: 81), saved: nil) == .invalid(AccountFields.cityTooLong))
+    }
+
+    @Test func theCityPatchIsSparseAndAClearIsAnExplicitNull() throws {
+        #expect(try Self.encoded(AccountPatchInput(city: .set("Fremont"))) == ["city": "Fremont"] as NSDictionary)
+        #expect(try Self.encoded(AccountPatchInput(city: .clear)) == ["city": NSNull()] as NSDictionary)
+        #expect(try Self.encoded(AccountPatchInput(displayName: "Dave", city: .keep)) == ["displayName": "Dave"] as NSDictionary)
+    }
+
+    @Test func theNormalizedFormsMatchWhatEachFieldIsSavedAs() {
+        #expect(AccountFields.normalizedName("  Dave Kim \n") == "Dave Kim")
+        #expect(AccountFields.normalizedUsername(" @Dave_K ") == "dave_k")
+        #expect(AccountFields.normalizedCity(" Fremont ") == "Fremont")
+        #expect(AccountFields.normalizedEmail(" a@b.co ") == "a@b.co")
+    }
 }

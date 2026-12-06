@@ -277,25 +277,16 @@ private struct SettingsContent: View {
             if !topRows.isEmpty {
                 Section { ForEach(topRows) { row in MeRow(row: row) } }
             }
-            if !settings.account.isEmpty {
-                Section("Account") { ForEach(settings.account) { entry in SettingsLink(entry: entry) } }
-            }
-            Section("Privacy") {
-                ForEach(Array(settings.privacy.enumerated()), id: \.offset) { _, item in
-                    switch item {
-                    case .link(let entry): SettingsLink(entry: entry)
-                    case .visibility: FindVisibilityRow(current: data.details.findVisibility) { value, savedFor in store.confirmFindVisibility(value, viewer: savedFor) }
-                    }
-                }
-                if let showName = data.details.showNameInNewGroups {
-                    ShowNameInNewGroupsRow(current: showName, store: store)
-                }
+            Section("Account") {
+                ForEach(settings.account) { entry in SettingsLink(entry: entry) }
+                NavigationLink(value: AppLink.accountPrivacy) { HubLabel(title: "Privacy", symbol: "lock.shield") }
+                    .accessibilityIdentifier("me.privacy")
             }
             Section("General") {
                 ForEach(Array(settings.general.enumerated()), id: \.offset) { _, item in
                     switch item {
                     case .link(let entry): SettingsLink(entry: entry)
-                    case .visibility: FindVisibilityRow(current: data.details.findVisibility) { value, savedFor in store.confirmFindVisibility(value, viewer: savedFor) }
+                    case .visibility: EmptyView()
                     }
                 }
             }
@@ -310,6 +301,50 @@ private struct SettingsContent: View {
             }
             if let delete = settings.delete {
                 Section { MeRow(row: delete, centered: true) }
+            }
+        }
+        .meListStyle()
+        .refreshable { await reload() }
+    }
+}
+
+struct PrivacyScreen: View {
+    let store: MeSnapshotStore
+    @Environment(SessionStore.self) private var session
+
+    var body: some View {
+        Group {
+            if let data = store.visible(for: meScope(session)) {
+                PrivacyContent(data: data, store: store, reload: { await store.refresh(session) })
+            } else {
+                Color.clear
+            }
+        }
+        .task { await store.refresh(session) }
+        .navigationTitle("Privacy")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct PrivacyContent: View {
+    let data: MeScreen.Data
+    let store: MeSnapshotStore
+    let reload: @MainActor () async -> Void
+
+    private var settings: SettingsLayout { MeLayout(data.page).settings }
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(Array(settings.privacy.enumerated()), id: \.offset) { _, item in
+                    switch item {
+                    case .link(let entry): SettingsLink(entry: entry)
+                    case .visibility: FindVisibilityRow(current: data.details.findVisibility) { value, savedFor in store.confirmFindVisibility(value, viewer: savedFor) }
+                    }
+                }
+                if let showName = data.details.showNameInNewGroups {
+                    ShowNameInNewGroupsRow(current: showName, store: store)
+                }
             }
         }
         .meListStyle()

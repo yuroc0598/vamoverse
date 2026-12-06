@@ -20,26 +20,26 @@ struct SettingsPrivacyLayoutTests {
         return String(text[from.lowerBound..<to.lowerBound])
     }
 
-    @Test(.enabled(if: SettingsPrivacyLayoutTests.appSources != nil)) func theSettingsListOrdersTopAccountPrivacyGeneralHelpSignOutDeleteWithThePrivacySectionAfterAccountAndBeforeGeneral() throws {
+    @Test(.enabled(if: SettingsPrivacyLayoutTests.appSources != nil)) func theSettingsListOrdersTopAccountWithThePrivacyLinkGeneralHelpSignOutDelete() throws {
         let me = Self.source("MeScreen.swift")
-        let content = Self.section(of: me, from: "private struct SettingsContent: View {", to: "private struct SettingsLink: View {")
+        let content = Self.section(of: me, from: "private struct SettingsContent: View {", to: "struct PrivacyScreen: View {")
         #expect(!content.isEmpty)
-        let marks = ["Section { ForEach(topRows)", "Section(\"Account\")", "Section(\"Privacy\")", "Section(\"General\")", "Section(\"Help\")", "Section { MeRow(row: signOut, centered: true) }", "Section { MeRow(row: delete, centered: true) }"]
+        let marks = ["Section { ForEach(topRows)", "Section(\"Account\")", "NavigationLink(value: AppLink.accountPrivacy)", "Section(\"General\")", "Section(\"Help\")", "Section { MeRow(row: signOut, centered: true) }", "Section { MeRow(row: delete, centered: true) }"]
         var positions: [String.Index] = []
         for mark in marks { positions.append(try #require(content.range(of: mark), "\(mark)").lowerBound) }
         #expect(positions == positions.sorted())
-        #expect(content.components(separatedBy: "Section(\"Privacy\")").count - 1 == 1)
-        #expect(content.contains("if !settings.account.isEmpty {") && content.contains("if !topRows.isEmpty {"))
+        #expect(!content.contains("Section(\"Privacy\")"), "Privacy is a link to its own page now")
+        #expect(content.contains("if !topRows.isEmpty {"))
     }
 
-    @Test(.enabled(if: SettingsPrivacyLayoutTests.appSources != nil)) func theFindRowIsRenderedOnlyInPrivacyWithTheSameConstructionAndGeneralKeepsItsOtherContents() throws {
+    @Test(.enabled(if: SettingsPrivacyLayoutTests.appSources != nil)) func theFindRowIsRenderedOnlyOnThePrivacyPageWithTheSameConstructionAndGeneralKeepsItsOtherContents() throws {
         let me = Self.source("MeScreen.swift")
-        let content = Self.section(of: me, from: "private struct SettingsContent: View {", to: "private struct SettingsLink: View {")
-        let privacy = Self.section(of: content, from: "Section(\"Privacy\") {", to: "Section(\"General\") {")
+        let content = Self.section(of: me, from: "private struct SettingsContent: View {", to: "struct PrivacyScreen: View {")
+        let privacy = Self.section(of: me, from: "private struct PrivacyContent: View {", to: "private struct SettingsLink: View {")
         let general = Self.section(of: content, from: "Section(\"General\") {", to: "Section(\"Help\") {")
         let find = "case .visibility: FindVisibilityRow(current: data.details.findVisibility) { value, savedFor in store.confirmFindVisibility(value, viewer: savedFor) }"
         #expect(privacy.contains("ForEach(Array(settings.privacy.enumerated()), id: \\.offset)") && privacy.contains(find))
-        #expect(content.components(separatedBy: "FindVisibilityRow(").count - 1 == 2 && general.contains(find), "the unreachable general case keeps the switch exhaustive")
+        #expect(me.components(separatedBy: "FindVisibilityRow(").count - 1 == 2 && !content.contains("FindVisibilityRow("), "one use, on the Privacy page")
         #expect(!general.contains("startRow") && general.contains("ForEach(Array(settings.general.enumerated()), id: \\.offset)") && general.contains("case .link(let entry): SettingsLink(entry: entry)"))
         let row = Self.section(of: me, from: "private struct FindVisibilityRow: View {", to: "struct PhotoButton: View {")
         for token in ["Menu {", "ForEach(FindVisibility.allCases, id: \\.self)", "HubLabel(title: \"Who can find me\", symbol: \"eye\", neutralTitle: true)", ".accessibilityLabel(\"Who can find me\")", ".accessibilityValue(shown.label)",
@@ -64,14 +64,14 @@ struct SettingsPrivacyLayoutTests {
 
     @Test(.enabled(if: SettingsPrivacyLayoutTests.appSources != nil)) func theNewSwitchIsRenderedOnlyForAConfirmedValueDirectlyAfterTheFindRowInPrivacyAndNowhereElse() throws {
         let me = Self.source("MeScreen.swift")
-        let content = Self.section(of: me, from: "private struct SettingsContent: View {", to: "private struct SettingsLink: View {")
-        let privacy = Self.section(of: content, from: "Section(\"Privacy\") {", to: "Section(\"General\") {")
+        let content = Self.section(of: me, from: "private struct SettingsContent: View {", to: "struct PrivacyScreen: View {")
+        let privacy = Self.section(of: me, from: "private struct PrivacyContent: View {", to: "private struct SettingsLink: View {")
         let guarded = "if let showName = data.details.showNameInNewGroups {\n                    ShowNameInNewGroupsRow(current: showName, store: store)\n                }"
         #expect(privacy.contains(guarded))
         let find = try #require(privacy.range(of: "FindVisibilityRow(current: data.details.findVisibility)"))
         let toggle = try #require(privacy.range(of: "ShowNameInNewGroupsRow(current: showName"))
         #expect(find.lowerBound < toggle.lowerBound)
-        #expect(content.components(separatedBy: "ShowNameInNewGroupsRow(").count - 1 == 1 && me.components(separatedBy: "ShowNameInNewGroupsRow(").count - 1 == 1, "exactly one use, inside the Settings list")
+        #expect(!content.contains("ShowNameInNewGroupsRow(") && me.components(separatedBy: "ShowNameInNewGroupsRow(").count - 1 == 1, "exactly one use, on the Privacy page")
         #expect(me.components(separatedBy: "private struct ShowNameInNewGroupsRow: View {").count - 1 == 1)
         for name in ["MeLook.swift", "SettingsScreens.swift", "InboxScreens.swift", "GroupDetailsScreen.swift", "MyPageScreen.swift"] {
             #expect(!Self.source(name).contains("showNameInNewGroups") && !Self.source(name).contains("ShowNameInNewGroups"), "\(name)")

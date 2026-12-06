@@ -76,7 +76,7 @@ describe('Native player My page source contract', () => {
     expect(navigator).toContain('let account: Account\n    @Environment(Navigator.self) private var navigator')
     expect(navigator.indexOf('case .account: ProfileScreen(account: account)')).toBeLessThan(navigator.indexOf('case .myPage: MyPageScreen(store: navigator.meStore)'))
     expect(navigator.match(/MyPageScreen\(/g)).toHaveLength(1)
-    expect(appLink).toContain('    case account\n    case accountSecurity\n    case accountNotifications\n    case accountDelete\n    case myPage\n')
+    expect(appLink).toContain('    case account\n    case accountSecurity\n    case accountNotifications\n    case accountPrivacy\n    case accountDelete\n    case myPage\n')
     expect(appLink).toContain('case .myPage: "/me/my-page"')
     expect(appLink).not.toMatch(/case "myPage"|\.myPage\s*$/m)
     expect(screen).toContain('NavigationLink(value: AppLink.account) { MyPageEditLabel() }')
