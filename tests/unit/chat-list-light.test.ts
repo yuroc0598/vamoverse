@@ -185,6 +185,6 @@ describe('Avatar shapes', () => {
       }
     }
     walk('src')
-    expect(files.filter((f) => /shape="square"/.test(readFileSync(f, 'utf8'))).sort()).toEqual(['src/app/(app)/me/me-profile.tsx', 'src/app/(app)/players/[userId]/page.tsx', 'src/app/(app)/settings/family/family-hub.tsx', 'src/app/(app)/settings/profile/profile-rows.tsx', 'src/components/chat/chat-list.tsx', 'src/components/chat/thread-thumb.tsx', 'src/components/find/find-parts.tsx'])
+    expect(files.filter((f) => /shape="square"/.test(readFileSync(f, 'utf8'))).sort()).toEqual(['src/app/(app)/me/me-profile.tsx', 'src/app/(app)/players/[userId]/page.tsx', 'src/app/(app)/settings/family/family-hub.tsx', 'src/components/chat/chat-list.tsx', 'src/components/chat/thread-thumb.tsx', 'src/components/find/find-parts.tsx', 'src/components/photo-sheet.tsx'])
   })
 })

@@ -12,7 +12,6 @@ describe('r4 button treatment on Me, Profile, Family and QR', () => {
 
   it('each Me-owned action button uses them', () => {
     const uses = (path: string, token: string) => expect(readFileSync(path, 'utf8'), path).toContain(token)
-    uses('src/app/(app)/me/name-edit-sheet.tsx', 'R4_PRIMARY')
     uses('src/app/(app)/me/adult-qr-share.tsx', 'R4_PRIMARY')
     uses('src/app/(app)/me/provider-share.tsx', 'R4_PRIMARY')
     uses('src/app/(app)/me/provider-share.tsx', 'R4_SECONDARY')

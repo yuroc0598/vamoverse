@@ -19,7 +19,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   return (
     <div className="space-y-3">
       <SubHeader href={fromMyPage ? MY_PAGE_PATH : '/settings'} back={fromMyPage ? MY_PAGE_COPY.title : SETTINGS_PAGE_COPY.title} title={SETTINGS_PAGE_COPY.profile} />
-      <ProfileRows name={account.displayName || actor.displayName} username={account.username} photoUrl={account.photoUrl} phone={formatPhone(actor.phone)} email={account.email} rating={rating} addChildHref={firstChild && actor.adultConfirmed ? FIRST_CHILD_HREF : null} />
+      <ProfileRows name={account.displayName || actor.displayName} username={account.username} city={account.city} photoUrl={account.photoUrl} phone={formatPhone(actor.phone)} email={account.email} rating={rating} addChildHref={firstChild && actor.adultConfirmed ? FIRST_CHILD_HREF : null} />
     </div>
   )
 }

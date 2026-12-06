@@ -216,11 +216,11 @@ describe('the shared Settings Back', () => {
   it('still shows exactly one Me Back on the other settings pages and none where a page owns its header', async () => {
     const maya = await makeUser('Maya Chen')
     await signIn(maya.userId)
-    for (const path of ['/settings/account', '/settings/payouts', '/settings/calendar', '/settings/getting-paid']) {
+    for (const path of ['/settings/payouts', '/settings/calendar', '/settings/getting-paid']) {
       request.pathname = path
       expect(backs(renderToStaticMarkup(SettingsLayout({ children: 'page' }) as ReactElement))).toEqual([toMe])
     }
-    for (const path of ['/settings', '/settings/legal', '/settings/profile', '/settings/family', '/settings/business', '/settings/business/']) {
+    for (const path of ['/settings', '/settings/account', '/settings/legal', '/settings/profile', '/settings/profile/player', '/settings/notifications', '/settings/privacy', '/settings/delete', '/settings/family', '/settings/business', '/settings/business/']) {
       request.pathname = path
       expect(backs(renderToStaticMarkup(SettingsLayout({ children: 'page' }) as ReactElement))).toEqual([])
     }

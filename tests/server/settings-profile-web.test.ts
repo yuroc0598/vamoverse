@@ -1,0 +1,404 @@
+import { readFileSync } from 'fs'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { renderToStaticMarkup } from 'react-dom/server'
+import type { ReactElement } from 'react'
+import { createSession } from '@/server/auth/sessions'
+import { webCookieName } from '@/server/auth/web-session'
+import { db } from '@/server/db'
+import { resetDb } from '../helpers/db'
+import { makeProvider, makeUser } from '../helpers/factories'
+import { as } from '../helpers/run'
+import { accountInput } from '@/lib/profile-fields'
+import { playerDraftPayload } from '@/lib/player-draft'
+import { emptyLevel, levelPayload } from '@/components/level-fields'
+import { classifyWrite } from '@/lib/client/autosave-failure'
+import { CommandError } from '@/lib/client/api'
+
+const request = vi.hoisted(() => ({ headers: new Headers() }))
+vi.mock('next/headers', () => ({
+  headers: async () => request.headers,
+  cookies: async () => {
+    const pairs = (request.headers.get('cookie') ?? '').split(';').map((c) => c.trim().split('=')).filter(([k]) => k)
+    const jar = new Map(pairs.map(([k, ...v]) => [k, v.join('=')]))
+    return { get: (name: string) => (jar.has(name) ? { name, value: jar.get(name)! } : undefined), getAll: () => [...jar].map(([name, value]) => ({ name, value })) }
+  },
+}))
+vi.mock('next/image', () => ({ default: () => null }))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  usePathname: () => '/settings',
+  notFound: () => { throw new Error('NEXT_NOT_FOUND') },
+  redirect: (to: string) => { throw Object.assign(new Error('NEXT_REDIRECT'), { target: to }) },
+}))
+
+const { default: ProfilePage } = await import('@/app/(app)/settings/profile/page')
+const { default: PlayerPage } = await import('@/app/(app)/settings/profile/player/page')
+const { default: NotificationsPage } = await import('@/app/(app)/settings/notifications/page')
+const { default: SettingsIndexPage } = await import('@/app/(app)/settings/page')
+const { default: AccountPage } = await import('@/app/(app)/settings/account/page')
+const { default: DeletePage } = await import('@/app/(app)/settings/delete/page')
+
+beforeEach(resetDb)
+
+async function page(userId: string, component: unknown, searchParams: Record<string, string> = {}): Promise<string> {
+  const s = await createSession(db, userId, 'web')
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+  return renderToStaticMarkup((await (component as (p: unknown) => Promise<unknown>)({ searchParams: Promise.resolve(searchParams) })) as ReactElement)
+}
+const inputs = (html: string) => [...html.matchAll(/<input\b[^>]*>/g)].map((m) => m[0])
+const buttons = (html: string) => [...html.matchAll(/<button\b[^>]*>(.*?)<\/button>/gs)].map((m) => m[1].replace(/<[^>]+>/g, '').trim())
+const read = (path: string) => readFileSync(path, 'utf8')
+
+describe('Settings → Profile is one page with no Save', () => {
+  it('shows the large photo first, then Name, @username, City, Rating, Mobile read-only and Email once each, then the existing password entry', async () => {
+    const maya = await makeUser('Maya Chen')
+    await as(maya)('account.update', { email: 'maya@example.com', city: 'Fremont' })
+    const html = await page(maya.userId, ProfilePage)
+    expect(html).toMatch(/<h1[^>]*>Profile<\/h1>/)
+    for (const label of ['>Name<', '>@username<', '>City<', '>Rating<', '>Mobile<', '>Email<']) expect(html.split(label).length - 1, label).toBe(1)
+    expect(html).toContain('value="Maya Chen"')
+    expect(html).toContain('value="Fremont"')
+    expect(html).toContain('value="maya@example.com"')
+    for (const log of ['profile.username', 'profile.city', 'profile.mobile', 'profile.rating', 'profile.email', 'profile.password']) expect(html, log).toContain(`data-log="${log}"`)
+    const order = ['type="file"', '>Name<', '>@username<', '>City<', '>Rating<', '>Mobile<', '>Email<', 'data-log="profile.password"'].map((m) => html.indexOf(m))
+    expect(order.every((i) => i > -1)).toBe(true)
+    expect(order).toEqual([...order].sort((a, b) => a - b))
+    expect(html).toContain('href="/settings/profile/player"')
+  })
+
+  it('keeps Change password reachable as one separate row after Email that opens the guarded password page, with no password field on Profile', async () => {
+    const maya = await makeUser('Maya Chen')
+    const html = await page(maya.userId, ProfilePage)
+    expect(html.split('href="/settings/account"').length - 1).toBe(1)
+    const entry = /<a [^>]*data-log="profile\.password"[^>]*>.*?<\/a>/s.exec(html)?.[0] ?? ''
+    expect(entry).toContain('href="/settings/account"')
+    expect(entry).toContain('Change password')
+    expect(html).not.toContain('type="password"')
+    expect(html).not.toContain('/settings/account#')
+  })
+
+  it('shows the real City value and nothing when none is set', async () => {
+    const maya = await makeUser('Maya Chen')
+    expect(await page(maya.userId, ProfilePage)).toMatch(/data-log="profile\.city"[^>]*value=""|value=""[^>]*data-log="profile\.city"/)
+    await as(maya)('account.update', { city: '  Fremont  ' })
+    expect(await page(maya.userId, ProfilePage)).toContain('value="Fremont"')
+  })
+
+  it('has no Save button, no edit sheet, no dialog and no duplicate Profile link', async () => {
+    const maya = await makeUser('Maya Chen')
+    const html = await page(maya.userId, ProfilePage)
+    expect(buttons(html).filter((b) => /^save$/i.test(b))).toEqual([])
+    expect(html).not.toContain('role="dialog"')
+    expect(html).not.toContain('Edit name and username')
+    expect(html).not.toContain('href="/settings/profile"')
+  })
+
+  it('Back from Profile goes to Settings, or to My page only for the exact my-page origin, never to Me', async () => {
+    const maya = await makeUser('Maya Chen')
+    const back = (html: string) => /<a [^>]*>/.exec(html.slice(html.indexOf('<a ')))?.[0] ?? ''
+    const plain = await page(maya.userId, ProfilePage)
+    expect(plain).toMatch(/aria-label="Settings"[^>]*href="\/settings"|href="\/settings"[^>]*aria-label="Settings"/)
+    expect(back(plain)).not.toContain('href="/me"')
+    const mine = await page(maya.userId, ProfilePage, { from: 'my-page' })
+    expect(mine).toMatch(/aria-label="My page"[^>]*href="\/me\/my-page"|href="\/me\/my-page"[^>]*aria-label="My page"/)
+    for (const from of ['me', 'my-page,my-page', 'MY-PAGE', '/me/my-page', '']) {
+      const other = await page(maya.userId, ProfilePage, { from })
+      expect(other, from).toMatch(/aria-label="Settings"[^>]*href="\/settings"|href="\/settings"[^>]*aria-label="Settings"/)
+      expect(other, from).not.toContain('href="/me/my-page"')
+    }
+  })
+
+  it('editing Email, Name, Username or City stays on Profile: none of them is a link, so none can send Back to Me', async () => {
+    const maya = await makeUser('Maya Chen')
+    const html = await page(maya.userId, ProfilePage)
+    const anchors = html.match(/<a [^>]*>/g) ?? []
+    expect(anchors.some((a) => /href="\/me"/.test(a))).toBe(false)
+    expect(anchors.filter((a) => /href="[^"]*#/.test(a) && !a.includes('data-log="profile.addChild"'))).toEqual([])
+    for (const log of ['profile.name', 'profile.username', 'profile.city', 'profile.email']) {
+      expect(html).toMatch(new RegExp(`<input[^>]*data-log="${log}"`))
+      expect(anchors.some((a) => a.includes(`data-log="${log}"`))).toBe(false)
+    }
+  })
+
+  it('makes Mobile a read-only value, not a field', async () => {
+    const maya = await makeUser('Maya Chen')
+    const html = await page(maya.userId, ProfilePage)
+    const mobile = /<div[^>]*data-log="profile\.mobile"[^>]*>(.*?)<\/div>/s.exec(html)?.[1] ?? ''
+    expect(mobile).toContain('Mobile')
+    expect(mobile).toMatch(/\(\d{3}\) \d{3}-\d{4}|\+1/)
+    expect(mobile).not.toContain('<input')
+    expect(inputs(html).filter((i) => /type="(tel|text)"/.test(i) && i.includes('profile.mobile'))).toEqual([])
+  })
+
+  it('opens the camera or library directly: the photo row is a label around an image-only file input, with no sheet and no Your photo', async () => {
+    const maya = await makeUser('Maya Chen')
+    const html = await page(maya.userId, ProfilePage)
+    expect(html).not.toContain('Your photo')
+    expect(html).not.toContain('Take photo')
+    expect(html).not.toContain('Choose photo')
+    const file = inputs(html).filter((i) => i.includes('type="file"'))
+    expect(file).toHaveLength(1)
+    expect(file[0]).toContain('accept="image/*"')
+    expect(file[0]).not.toContain('capture')
+    expect(html).toMatch(/<label[^>]*data-log="me\.photo"[^>]*>.*?type="file".*?<\/label>/s)
+    expect(html).toMatch(/<label[^>]*style="width:96px;height:96px"[^>]*data-log="me\.photo"/)
+  })
+
+  it('offers Remove photo only when there is a photo', async () => {
+    const maya = await makeUser('Maya Chen')
+    expect(buttons(await page(maya.userId, ProfilePage))).not.toContain('Remove')
+    await db.query(`UPDATE users SET avatar_url = '/api/photos/pho_${'c'.repeat(32)}' WHERE id = $1`, [maya.userId])
+    expect(buttons(await page(maya.userId, ProfilePage))).toContain('Remove')
+  })
+
+  it('keeps the first-child entry and the My page back link behavior', async () => {
+    const maya = await makeUser('Maya Chen')
+    const fromMyPage = await page(maya.userId, ProfilePage, { from: 'my-page' })
+    expect(fromMyPage).toMatch(/aria-label="My page"[^>]*href="\/me\/my-page"|href="\/me\/my-page"[^>]*aria-label="My page"/)
+    const plain = await page(maya.userId, ProfilePage)
+    expect(plain).toMatch(/aria-label="Settings"[^>]*href="\/settings"|href="\/settings"[^>]*aria-label="Settings"/)
+  })
+
+  it('renders the same single Profile for a coach', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    const html = await page(coach.userId, ProfilePage)
+    expect(html.split('>Name<').length - 1).toBe(1)
+    expect(buttons(html).filter((b) => /^save$/i.test(b))).toEqual([])
+  })
+})
+
+describe('Settings → Profile → Player profile autosaves with no Save', () => {
+  it('shows gender and the ratings of the signed-in player under its own header, and no Save', async () => {
+    const maya = await makeUser('Maya Chen')
+    const html = await page(maya.userId, PlayerPage)
+    expect(html).toMatch(/<h1[^>]*>Player profile<\/h1>/)
+    expect(html).toContain('Gender')
+    expect(html).toContain('NTRP')
+    expect(buttons(html).filter((b) => /^save$/i.test(b))).toEqual([])
+    expect(html).toMatch(/aria-label="Profile"[^>]*href="\/settings\/profile"|href="\/settings\/profile"[^>]*aria-label="Profile"/)
+  })
+
+  it('leaves the junior and signup continuation form untouched, with its Save', () => {
+    const form = read('src/components/player-profile-form.tsx')
+    expect(form).toContain("{save.pending ? 'Saving…' : 'Save'}")
+    expect(read('src/app/(app)/settings/family/page.tsx')).toContain('<PlayerProfileForm player={junior} showName next={next} />')
+    expect(read('src/app/(app)/settings/profile/player/player-profile-autosave.tsx')).not.toContain('PlayerProfileForm')
+  })
+})
+
+describe('Settings destinations are real standalone routes, with no fragments to chain', () => {
+  it('every Settings row opens its own page, none through a #fragment or the old account route', async () => {
+    const maya = await makeUser('Maya Chen')
+    const html = await page(maya.userId, SettingsIndexPage)
+    const hrefs = [...html.matchAll(/<a [^>]*href="([^"]+)"/g)].map((m) => m[1])
+    expect(hrefs.length).toBeGreaterThan(5)
+    expect(hrefs.filter((h) => h.includes('#'))).toEqual([])
+    expect(hrefs).not.toContain('/settings/account')
+    for (const real of ['/settings/profile', '/settings/notifications', '/settings/privacy', '/settings/calendar', '/settings/delete']) expect(hrefs, real).toContain(real)
+  })
+
+  it('Back from Notifications and from Profile each go to Settings and nothing else', async () => {
+    const maya = await makeUser('Maya Chen')
+    for (const view of [NotificationsPage, ProfilePage]) {
+      const html = await page(maya.userId, view)
+      expect(html.match(/aria-label="Settings"/g) ?? []).toHaveLength(1)
+      expect(html).toMatch(/aria-label="Settings"[^>]*href="\/settings"|href="\/settings"[^>]*aria-label="Settings"/)
+      expect(html).not.toContain('aria-label="Me"')
+      expect(html).not.toContain('href="/me"')
+    }
+  })
+})
+
+describe('Settings → Notifications autosaves inside Notifications only', () => {
+  it('shows the three channel toggles with no Save, the email toggle only with an email', async () => {
+    const maya = await makeUser('Maya Chen')
+    await as(maya)('account.update', { email: null })
+    const without = await page(maya.userId, NotificationsPage)
+    expect(without).toMatch(/<h1[^>]*>Notifications<\/h1>/)
+    expect(without).toContain('Text message')
+    expect(without).toContain('Push notifications')
+    expect(without).not.toContain('data-log="notifications.notifyEmail"')
+    expect(without).toContain('Add an email in Profile')
+    expect(buttons(without).filter((b) => /^save$/i.test(b))).toEqual([])
+    await as(maya)('account.update', { email: 'maya@example.com' })
+    const withEmail = await page(maya.userId, NotificationsPage)
+    expect(withEmail).toContain('data-log="notifications.notifyEmail"')
+    expect(withEmail).not.toContain('Add an email in Profile')
+  })
+
+  it('shows the real stored values as checked', async () => {
+    const maya = await makeUser('Maya Chen')
+    await as(maya)('account.update', { email: 'maya@example.com', notifyEmail: true, notifySms: false, notifyPush: true })
+    const html = await page(maya.userId, NotificationsPage)
+    const box = (channel: string) => new RegExp(`data-log="notifications\\.${channel}"[^>]*>.*?<input[^>]*type="checkbox"([^>]*)>`, 's').exec(html)?.[1] ?? ''
+    expect(box('notifyEmail')).toContain('checked')
+    expect(box('notifySms')).not.toContain('checked')
+    expect(box('notifyPush')).toContain('checked')
+  })
+
+  it('no longer lives on the account page or on Profile', async () => {
+    const maya = await makeUser('Maya Chen')
+    expect(await page(maya.userId, AccountPage)).not.toContain('Push notifications')
+    expect(await page(maya.userId, ProfilePage)).not.toContain('Push notifications')
+  })
+})
+
+describe('Password and Delete are their own pages with their explicit safeguards', () => {
+  it('Password & security holds only the password change with its explicit button', async () => {
+    const maya = await makeUser('Maya Chen')
+    const html = await page(maya.userId, AccountPage)
+    expect(html).toMatch(/<h1[^>]*>Password &amp; security<\/h1>/)
+    expect(html).toMatch(/aria-label="Profile"[^>]*href="\/settings\/profile"|href="\/settings\/profile"[^>]*aria-label="Profile"/)
+    expect(html).toContain('Current password')
+    expect(html).toContain('New password')
+    expect(buttons(html)).toContain('Change password')
+    for (const gone of ['>Name<', '>Email<', 'Push notifications', 'Delete my account', 'Your player profile']) expect(html, gone).not.toContain(gone)
+  })
+
+  it('Delete holds only the delete button, which still asks before it deletes and signs out', async () => {
+    const maya = await makeUser('Maya Chen')
+    const html = await page(maya.userId, DeletePage)
+    expect(html).toMatch(/<h1[^>]*>Delete account<\/h1>/)
+    expect(buttons(html)).toContain('Delete my account')
+    expect(html).not.toContain('Change password')
+    const form = read('src/app/(app)/settings/account/account-form.tsx')
+    expect(form).toContain('if (!(await ask(ACCOUNT_COPY.deleteConfirm, CONFIRM_COPY.delete))) return')
+    expect(form.indexOf('await ask(ACCOUNT_COPY.deleteConfirm')).toBeLessThan(form.indexOf("remove.run({ confirm: 'DELETE' })"))
+    expect(form.indexOf("remove.run({ confirm: 'DELETE' })")).toBeLessThan(form.indexOf("fetch('/api/auth/signout'"))
+  })
+
+  it('the old anchors still land on the right page without a new route and without a new guard', () => {
+    const anchor = read('src/app/(app)/settings/account/legacy-anchor.tsx')
+    expect(anchor).toContain('legacyAccountTarget(window.location.hash)')
+    expect(anchor).toContain('router.replace(target)')
+    expect(anchor).not.toMatch(/fetch\(|call\(/)
+  })
+})
+
+describe('what the autosave sends is accepted by the real commands', () => {
+  it('name, username and email each write only their own field', async () => {
+    const maya = await makeUser('Maya Chen')
+    await as(maya)('account.update', accountInput.name('  Maya C  '))
+    await as(maya)('account.update', accountInput.username(' @Maya_C '))
+    await as(maya)('account.update', accountInput.email(' maya@example.com '))
+    const [row] = await db.query<{ name: string; username: string; email: string | null }>(`SELECT display_name AS name, username, email FROM users WHERE id = $1`, [maya.userId])
+    expect(row).toEqual({ name: 'Maya C', username: 'maya_c', email: 'maya@example.com' })
+    await as(maya)('account.update', accountInput.email('  '))
+    const [cleared] = await db.query<{ email: string | null }>(`SELECT email FROM users WHERE id = $1`, [maya.userId])
+    expect(cleared.email).toBeNull()
+  })
+
+  it('city writes only city, blank clears it, and more than 80 characters is a rejection the field keeps editable', async () => {
+    const maya = await makeUser('Maya Chen')
+    await as(maya)('account.update', accountInput.city('  Fremont '))
+    expect((await db.query<{ city: string | null }>(`SELECT city FROM users WHERE id = $1`, [maya.userId]))[0].city).toBe('Fremont')
+    await as(maya)('account.update', accountInput.city('   '))
+    expect((await db.query<{ city: string | null }>(`SELECT city FROM users WHERE id = $1`, [maya.userId]))[0].city).toBeNull()
+    await as(maya)('account.update', accountInput.city('Fremont'))
+    const error = await as(maya)('account.update', { city: 'x'.repeat(81) }).then(() => null, (e: unknown) => e as { status: number; message: string; code: string })
+    expect(error).not.toBeNull()
+    expect(classifyWrite(new CommandError(error!.message, error!.code, error!.status)).kind).toBe('rejected')
+    expect((await db.query<{ city: string | null }>(`SELECT city FROM users WHERE id = $1`, [maya.userId]))[0].city).toBe('Fremont')
+  })
+
+  it('a taken, reserved or malformed username is refused by the server with a rejection the field keeps editable, and writes nothing', async () => {
+    const maya = await makeUser('Maya Chen')
+    const sam = await makeUser('Sam Lee')
+    await as(sam)('account.update', { username: 'samlee' })
+    const before = (await db.query<{ username: string }>(`SELECT username FROM users WHERE id = $1`, [maya.userId]))[0].username
+    for (const bad of ['samlee', 'admin', 'a b']) {
+      const error = await as(maya)('account.update', { username: bad }).then(() => null, (e: unknown) => e as { status: number; message: string; code: string })
+      expect(error, bad).not.toBeNull()
+      const failure = classifyWrite(new CommandError(error!.message, error!.code, error!.status))
+      expect(failure.kind, bad).toBe('rejected')
+      expect(failure.message.length).toBeGreaterThan(0)
+    }
+    expect((await db.query<{ username: string }>(`SELECT username FROM users WHERE id = $1`, [maya.userId]))[0].username).toBe(before)
+  })
+
+  it('each channel toggle writes only its own flag', async () => {
+    const maya = await makeUser('Maya Chen')
+    await as(maya)('account.update', { email: 'maya@example.com', notifyEmail: true, notifySms: true, notifyPush: true })
+    await as(maya)('account.update', { notifySms: false })
+    const [row] = await db.query<{ e: boolean; s: boolean; p: boolean }>(`SELECT notify_email AS e, notify_sms AS s, notify_push AS p FROM users WHERE id = $1`, [maya.userId])
+    expect(row).toEqual({ e: true, s: false, p: true })
+  })
+
+  it('the player draft payload is accepted by players.update and an out-of-range rating is refused', async () => {
+    const maya = await makeUser('Maya Chen')
+    const base = { gender: 'female', level: { ...emptyLevel(), ntrp: ' 3.5 ' } }
+    await as(maya)('players.update', { playerId: maya.playerId!, ...playerDraftPayload(base, levelPayload) } as never)
+    const [row] = await db.query<{ gender: string | null; ntrp: string | null }>(`SELECT gender, ntrp::text FROM players WHERE id = $1`, [maya.playerId])
+    expect(row).toEqual({ gender: 'female', ntrp: '3.5' })
+    const error = await as(maya)('players.update', { playerId: maya.playerId!, ...playerDraftPayload({ gender: 'female', level: { ...emptyLevel(), ntrp: '9' } }, levelPayload) } as never)
+      .then(() => null, (e: unknown) => e as { status: number; message: string; code: string })
+    expect(error).not.toBeNull()
+    expect(classifyWrite(new CommandError(error!.message, error!.code, error!.status)).kind).toBe('rejected')
+    const [after] = await db.query<{ ntrp: string | null }>(`SELECT ntrp::text FROM players WHERE id = $1`, [maya.playerId])
+    expect(after.ntrp).toBe('3.5')
+  })
+})
+
+describe('the autosave wiring', () => {
+  it('commits a text field on blur and on Enter only, keeps it read-only while saving, and writes through account.update then refreshes', () => {
+    const field = read('src/app/(app)/settings/profile/autosave-text.tsx')
+    expect(field).toContain('onBlur={() => void field.commit()}')
+    expect(field).toContain("if (e.key === 'Enter') { e.preventDefault(); void field.commit() }")
+    expect(field).toContain('readOnly={pending}')
+    expect(field).toContain("await call('account.update', toInput(next) as never)")
+    expect(field.indexOf("await call('account.update'")).toBeLessThan(field.indexOf('router.refresh()'))
+    expect(field).toContain('classify: classifyWrite')
+    expect(field).not.toMatch(/type="submit"|<form|<button/)
+  })
+
+  it('writes a toggle on change, restores it on any failure, and writes only its own channel', () => {
+    const form = read('src/app/(app)/settings/notifications/notifications-form.tsx')
+    expect(form).toContain('field.edit(e.currentTarget.checked); void field.commit()')
+    expect(form).toContain('restoreOnReject: true')
+    expect(form).toContain("await call('account.update', { [channel]: next })")
+    expect(form).not.toMatch(/<form|<Button|type="submit"/)
+  })
+
+  it('commits the player profile when a select changes, when focus leaves the form and on Enter in a field', () => {
+    const form = read('src/app/(app)/settings/profile/player/player-profile-autosave.tsx')
+    expect(form).toContain("if ((e.target as HTMLElement).tagName === 'SELECT') void form.commit()")
+    expect(form).toContain('if (!e.currentTarget.contains(e.relatedTarget as Node | null)) void form.commit()')
+    expect(form).toContain("if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT')")
+    expect(form).toContain("await call('players.update', { playerId: player.id, ...playerDraftPayload(draft, levelPayload) } as never)")
+    expect(form).not.toMatch(/<form|<Button|type="submit"/)
+  })
+
+  it('shows the own header on every settings page that draws one, so none gets a second Back', () => {
+    const back = read('src/app/(app)/settings/settings-back.tsx')
+    for (const path of ['/settings', '/settings/account', '/settings/delete', '/settings/notifications', '/settings/privacy', '/settings/profile', '/settings/profile/player', '/settings/family', '/settings/legal', '/settings/business']) expect(back, path).toContain(`'${path}'`)
+  })
+
+  it('mounts the legacy anchor handoff on the account page only', () => {
+    expect(read('src/app/(app)/settings/account/page.tsx')).toContain('<LegacyAccountAnchor />')
+    for (const other of ['profile/page.tsx', 'notifications/page.tsx', 'delete/page.tsx', 'privacy/page.tsx', 'page.tsx']) expect(read(`src/app/(app)/settings/${other}`), other).not.toContain('LegacyAccountAnchor')
+  })
+
+  it('the old name and email form, the notifications form and the name sheet are gone from the account page code', () => {
+    const form = read('src/app/(app)/settings/account/account-form.tsx')
+    for (const gone of ['AccountForm', 'NotificationsForm', 'export function PlayerProfile']) expect(form, gone).not.toContain(gone)
+    expect(() => read('src/app/(app)/me/name-edit-sheet.tsx')).toThrow()
+  })
+
+  it('uses the direct photo input only for the account and keeps the sheet for juniors', () => {
+    const sheet = read('src/components/photo-sheet.tsx')
+    expect(sheet).toContain('export function AccountPhoto')
+    expect(sheet).toContain('export function PhotoButton')
+    const account = sheet.slice(sheet.indexOf('export function AccountPhoto'))
+    expect(account).not.toContain('<Sheet')
+    expect(account).not.toContain('capture')
+    expect(account).toContain('accept="image/*"')
+    expect(account).toContain("await call('photos.set', { image: await readAsDataUrl(file) })")
+    expect(account).toContain("await call('photos.remove', {})")
+    expect(account.indexOf('await ask(C.removeMine, C.remove)')).toBeGreaterThan(-1)
+    expect(account.indexOf('await ask(C.removeMine, C.remove)')).toBeLessThan(account.indexOf("await call('photos.remove'"))
+    const kid = sheet.slice(sheet.indexOf('export function PhotoButton'), sheet.indexOf('export function AccountPhoto'))
+    expect(kid).toContain('<Sheet')
+    expect(kid).toContain("await call('photos.set', { image: await readAsDataUrl(file), playerId })")
+  })
+})
