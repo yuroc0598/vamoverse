@@ -691,6 +691,7 @@ struct KeypadField: UIViewRepresentable {
     var identifier: String? = nil
     var secure = false
     var onSubmit: (@MainActor () -> Void)? = nil
+    var onEnd: (@MainActor () -> Void)? = nil
     var format: (@MainActor (String) -> String)? = nil
 
     private var usesDoneBar: Bool { [.decimalPad, .numberPad, .phonePad].contains(keyboard) }
@@ -714,6 +715,7 @@ struct KeypadField: UIViewRepresentable {
         field.setContentHuggingPriority(.defaultLow, for: .horizontal)
         field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         field.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .editingChanged)
+        field.addTarget(context.coordinator, action: #selector(Coordinator.ended(_:)), for: .editingDidEnd)
         if usesDoneBar {
             let bar = UIToolbar()
             bar.items = [UIBarButtonItem(systemItem: .flexibleSpace), UIBarButtonItem(systemItem: .done, primaryAction: UIAction { [weak field] _ in field?.resignFirstResponder() })]
@@ -730,6 +732,7 @@ struct KeypadField: UIViewRepresentable {
     func updateUIView(_ field: UITextField, context: Context) {
         context.coordinator.text = $text
         context.coordinator.onSubmit = onSubmit
+        context.coordinator.onEnd = onEnd
         context.coordinator.format = format
         field.accessibilityLabel = label
         let enabled = context.environment.isEnabled
@@ -753,8 +756,12 @@ struct KeypadField: UIViewRepresentable {
         var wantsEnabled = true
         var text: Binding<String>
         var onSubmit: (@MainActor () -> Void)?
+        var onEnd: (@MainActor () -> Void)?
         var format: (@MainActor (String) -> String)?
         init(text: Binding<String>) { self.text = text }
+        @objc func ended(_ field: UITextField) {
+            onEnd?()
+        }
         @objc func changed(_ field: UITextField) {
             if let format, let raw = field.text {
                 let formatted = format(raw)
@@ -933,10 +940,11 @@ struct FormField: View {
     var autocorrect: Bool
     var identifier: String?
     var format: (@MainActor (String) -> String)?
+    var onEnd: (@MainActor () -> Void)?
 
     init(_ label: String, text: Binding<String>, prompt: String = "", multiline: Bool = false, keyboard: UIKeyboardType = .default, hint: String? = nil,
          contentType: UITextContentType? = nil, capitalization: UITextAutocapitalizationType = .sentences, autocorrect: Bool = true, identifier: String? = nil,
-         format: (@MainActor (String) -> String)? = nil) {
+         format: (@MainActor (String) -> String)? = nil, onEnd: (@MainActor () -> Void)? = nil) {
         self.label = label
         self._text = text
         self.prompt = prompt
@@ -948,6 +956,7 @@ struct FormField: View {
         self.autocorrect = autocorrect
         self.identifier = identifier
         self.format = format
+        self.onEnd = onEnd
     }
 
     var body: some View {
@@ -958,7 +967,7 @@ struct FormField: View {
                     MultilineField(label: label, placeholder: prompt, text: $text, identifier: identifier)
                 } else {
                     KeypadField(label: label, placeholder: prompt, text: $text, alignment: .natural, keyboard: keyboard, contentType: contentType,
-                                capitalization: capitalization, autocorrect: autocorrect, identifier: identifier, format: format)
+                                capitalization: capitalization, autocorrect: autocorrect, identifier: identifier, onEnd: onEnd, format: format)
                 }
             }
             .keyboardType(keyboard)

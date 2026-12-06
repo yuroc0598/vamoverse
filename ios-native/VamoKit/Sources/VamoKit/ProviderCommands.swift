@@ -415,8 +415,32 @@ public struct AccountPatchInput: Encodable, Sendable {
     public let username: String?
     public let findVisibility: FindVisibility?
     public let showNameInNewGroups: Bool?
-    public init(displayName: String? = nil, username: String? = nil, findVisibility: FindVisibility? = nil, showNameInNewGroups: Bool? = nil) {
+    public let notifyEmail: Bool?
+    public let notifySms: Bool?
+    public let notifyPush: Bool?
+    public let email: AccountUpdateInput.EmailChange
+    public init(displayName: String? = nil, username: String? = nil, findVisibility: FindVisibility? = nil, showNameInNewGroups: Bool? = nil,
+                notifyEmail: Bool? = nil, notifySms: Bool? = nil, notifyPush: Bool? = nil, email: AccountUpdateInput.EmailChange = .keep) {
         self.displayName = displayName; self.username = username; self.findVisibility = findVisibility; self.showNameInNewGroups = showNameInNewGroups
+        self.notifyEmail = notifyEmail; self.notifySms = notifySms; self.notifyPush = notifyPush; self.email = email
+    }
+
+    private enum Keys: String, CodingKey { case displayName, username, findVisibility, showNameInNewGroups, notifyEmail, notifySms, notifyPush, email }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: Keys.self)
+        try c.encodeIfPresent(displayName, forKey: .displayName)
+        try c.encodeIfPresent(username, forKey: .username)
+        try c.encodeIfPresent(findVisibility, forKey: .findVisibility)
+        try c.encodeIfPresent(showNameInNewGroups, forKey: .showNameInNewGroups)
+        try c.encodeIfPresent(notifyEmail, forKey: .notifyEmail)
+        try c.encodeIfPresent(notifySms, forKey: .notifySms)
+        try c.encodeIfPresent(notifyPush, forKey: .notifyPush)
+        switch email {
+        case .keep: break
+        case .set(let value): try c.encode(value, forKey: .email)
+        case .clear: try c.encodeNil(forKey: .email)
+        }
     }
 }
 
