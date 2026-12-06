@@ -2,9 +2,9 @@ import { openClaimLabel } from '@/lib/order-status-label'
 import Link from 'next/link'
 import { StartThreadButton } from '@/components/start-thread-button'
 import { CalendarPlus } from 'lucide-react'
-import { EVENT_COPY, HOLD_COPY, ME_COPY, PAY_COPY, formatMoney, paymentLabel } from '@/lib/format'
+import { EVENT_COPY, HOLD_COPY, ME_COPY, ME_TABS_COPY, PAY_COPY, formatMoney, paymentLabel } from '@/lib/format'
 import { BackLink } from '@/components/back-to-me'
-import { backWithCalendarOrigin } from '@/lib/calendar-origin'
+import { validCalendarOrigin } from '@/lib/calendar-origin'
 import { formatSessionRange } from '@/lib/time'
 import { orNotFound, requireOnboarded } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
@@ -20,7 +20,8 @@ const TONE = { success: 'bg-green-50 text-green-900', warning: 'bg-amber-50 text
 
 export default async function RegistrationPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ t?: string; paid?: string; checkout?: string; from?: string }> }) {
   const [{ id }, { t: token, paid, checkout, from }] = await Promise.all([params, searchParams])
-  const back = backWithCalendarOrigin(from, { href: '/money', label: ME_COPY.money })
+  const calendar = validCalendarOrigin(from)
+  const back = calendar ? { href: calendar, label: ME_TABS_COPY.calendar } : { href: '/money', label: ME_COPY.money }
   const actor = await requireOnboarded()
   let d
   try {

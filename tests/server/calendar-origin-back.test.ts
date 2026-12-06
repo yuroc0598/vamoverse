@@ -139,6 +139,11 @@ describe('opening a camp registration from the Calendar and going Back', () => {
     expect(backOf(await detail(RegistrationPage, maya.userId, id, { from: `${from}&evil=1` }))).toEqual({ href: from, label: 'Calendar' })
     expect(backOf(await detail(RegistrationPage, maya.userId, id, {}))).toEqual({ href: '/money', label: 'Money' })
     expect(backOf(await detail(RegistrationPage, maya.userId, id, { from: '/money' }))).toEqual({ href: '/money', label: 'Money' })
+    for (const other of ['/messages/thr_1', '/people/ply_1?x=1', '/lessons?type=group', '/calendar/courts?view=day', '/calendar/gap', '//evil.example/calendar', 'https://evil.example/calendar', '/calendarx', 'javascript:alert(1)', '/find?q=%3Cscript%3E', '']) {
+      expect(backOf(await detail(RegistrationPage, maya.userId, id, { from: other })), other).toEqual({ href: '/money', label: 'Money' })
+    }
+    expect(backOf(await detail(RegistrationPage, maya.userId, id, { from: `/calendar?${'a=1&'.repeat(200)}evil=1` }))).toEqual({ href: '/calendar', label: 'Calendar' })
+    expect(backOf(await detail(RegistrationPage, maya.userId, id, { from: '/calendar?view=day&date=2026-02-31' }))).toEqual({ href: '/calendar?view=day', label: 'Calendar' })
     const agenda = await calendar(maya.userId, { view: 'list' })
     const [content] = findDeep(agenda, CalendarContent)
     const paths = (content.props as unknown as { scope: { items: { path: string }[] } }).scope.items.map((i) => i.path)
