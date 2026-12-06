@@ -39,6 +39,7 @@ public enum SignInCopy {
     public static let fallback = "I couldn’t continue. Try again."
     public static let startAgain = "Start again from Sign in."
     public static let expired = "That code has expired. Send a new one."
+    public static let resetLapsed = "That reset ran out. Sign in, or ask for a new code."
 
     public static func sentTo(_ formatted: String) -> String { "We texted a code to \(formatted)" }
     public static func resendIn(_ seconds: Int) -> String { "Resend in \(seconds / 60):" + (seconds % 60 < 10 ? "0" : "") + "\(seconds % 60)" }

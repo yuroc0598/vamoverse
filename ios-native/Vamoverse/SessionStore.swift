@@ -16,6 +16,7 @@ final class SessionStore {
     private(set) var signedOutNotice: String?
     private(set) var choosingPassword = false
     private(set) var resettingPassword = false
+    private(set) var retainedPhone: String?
     private(set) var unread = 0
     private(set) var dataVersion = 0
     private(set) var signInGeneration = 0
@@ -154,11 +155,18 @@ final class SessionStore {
         signedOutNotice = notice
     }
 
+    func settleSignedOut(notice: String, phone: String?) {
+        if phase != .signedOut { signOut() }
+        signedOutNotice = notice
+        retainedPhone = phone
+    }
+
     func signedIn(_ result: AuthSignedIn, resetting: Bool = false) async {
         resettingPassword = resetting
         signInGeneration += 1
         tokens.save(result.session)
         signedOutNotice = nil
+        retainedPhone = nil
         wantsPhoneStep = false
         choosingPassword = result.next == "setPassword"
         await reload()
@@ -269,6 +277,7 @@ final class SessionStore {
     func signOut() {
         signInGeneration += 1
         let generation = signInGeneration
+        retainedPhone = nil
         PhotoCache.shared.clear()
         clearLetIn()
         let device = account != nil ? UserDefaults.standard.string(forKey: Self.deviceTokenKey) : nil

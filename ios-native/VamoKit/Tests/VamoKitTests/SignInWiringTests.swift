@@ -20,16 +20,19 @@ struct SignInWiringTests {
         return String(text[from.lowerBound..<to.lowerBound])
     }
 
-    @Test(.enabled(if: SignInWiringTests.appSources != nil)) func thePageUsesOnlyTheExistingPasswordCommandAndTheOneGatewayForCodeFlows() {
+    @Test(.enabled(if: SignInWiringTests.appSources != nil)) func thePageUsesTheExistingPasswordCommandAndTheGatewayOnlyForTheReviewedCodeCommands() {
         let view = Self.source("SignInView.swift")
         let page = Self.section(of: view, from: "private struct SignInPage: View {", to: "struct SetPasswordScreen: View {")
         #expect(!page.isEmpty)
         #expect(page.components(separatedBy: ".authSignIn").count - 1 == 1 && page.contains("AuthSignInInput(phone: ticket.phone, password: password)"))
-        for legacy in [".authStart", ".authSendCode", ".authVerifyCode", ".accountSetPassword", "authRequestCode", "authVerifyPhoneCode"] { #expect(!page.contains(legacy), "\(legacy)") }
+        for legacy in [".authStart", ".authSendCode", ".authVerifyCode", ".accountSetPassword", "authRequestCode", "authVerifyPhoneCode", "api.run"] { #expect(!page.replacingOccurrences(of: "session.api.run(.authSignIn", with: "").contains(legacy), "\(legacy)") }
         #expect(page.components(separatedBy: "CodeFlowGateway.").count - 1 == 3)
         let gateway = Self.section(of: view, from: "enum CodeFlowGateway {", to: "private struct SignInPage: View {")
-        #expect(!gateway.contains("session.api") && !gateway.contains(".run("), "the unreviewed code wires are not connected")
-        #expect(gateway.components(separatedBy: "throw unwired").count - 1 == 3)
+        #expect(gateway.contains("session.api.run(.authSendIntentCode, AuthIntentSendInput(phone: phone, intent: wire))"))
+        #expect(gateway.contains("session.api.run(.authVerifyIntentCode, AuthIntentVerifyInput(phone: phone, code: code, intent: wire))") && gateway.contains("answer.outcome(for: intent)"))
+        #expect(gateway.contains("session.api.run(.authCompleteSignUp, AuthCompleteSignUpInput(completionToken: token.completionToken, displayName: name, password: password))"))
+        for legacy in [".authStart", ".authSendCode", ".authVerifyCode", ".accountSetPassword", ".authCompleteReset", "unwired"] { #expect(!gateway.contains(legacy), "\(legacy)") }
+        #expect(gateway.components(separatedBy: "guard let wire = intent.wire").count - 1 == 2, "login never reaches a code command")
     }
 
     @Test(.enabled(if: SignInWiringTests.appSources != nil)) func theLoginPageHasTheApprovedControlsAndTheCodeActionIsASeparateIntent() {
@@ -65,12 +68,22 @@ struct SignInWiringTests {
         #expect(!page.contains("Task.sleep") && !page.contains("while ") && !page.contains(".task {") && !page.contains(".onAppear"))
     }
 
-    @Test(.enabled(if: SignInWiringTests.appSources != nil)) func theResetFinishesOnTheExistingNewPasswordScreenAndSetPasswordStaysTheOnlyWriter() {
+    @Test(.enabled(if: SignInWiringTests.appSources != nil)) func theResetFinishesSignedInWithTheFreshSessionOnTheNormalPostSignInPath() {
         let view = Self.source("SignInView.swift")
         let screen = Self.section(of: view, from: "struct SetPasswordScreen: View {", to: "struct DifferentNumberButton: View {")
-        #expect(screen.contains("resetting ? SignInCopy.newPasswordTitle") && screen.contains("resetting ? SignInCopy.setNewPassword"))
-        #expect(screen.contains("try await session.api.run(.accountSetPassword, SetPasswordInput(password: password))") && screen.contains("await session.passwordSaved()"))
-        #expect(screen.contains("guard password.count >= 8 else") && screen.contains("DifferentNumberButton()"))
+        #expect(screen.contains("resetting ? SignInCopy.newPasswordTitle") && screen.contains("resetting ? SignInCopy.setNewPassword") && screen.contains("guard password.count >= 8 else") && screen.contains("DifferentNumberButton()"))
+        #expect(screen.contains("let fresh = try await session.api.run(.authCompleteReset, AuthCompleteResetInput(password: password))"))
+        #expect(screen.contains("guard generation == session.signInGeneration else { return }\n                password = \"\"\n                await session.signedIn(fresh)"))
+        #expect(!screen.contains("signedIn(fresh, resetting"), "the fresh session is an ordinary session, not another reset")
+        #expect(screen.contains("_ = try await session.api.run(.accountSetPassword, SetPasswordInput(password: password))\n                await session.passwordSaved()"), "the legacy signed-in setPassword stays as it was")
+        #expect(screen.contains("if finishing, error.isUnauthorized || error.reason == \"reset_required\"") && screen.contains("session.settleSignedOut(notice: SignInCopy.resetLapsed, phone: lapsedPhone)"))
+        let store = Self.source("SessionStore.swift")
+        let signedIn = Self.section(of: store, from: "    func signedIn(_ result: AuthSignedIn, resetting: Bool = false) async {", to: "    func devSignIn(")
+        #expect(signedIn.contains("tokens.save(result.session)") && signedIn.contains("retainedPhone = nil") && signedIn.contains("await reload()"))
+        let after = Self.section(of: store, from: "    private func afterSignIn() async {", to: "    func refreshUnread()")
+        #expect(after.contains("await registerPendingDevice()"), "push is registered again after a fresh sign-in")
+        let signOut = Self.section(of: store, from: "    func signOut() {", to: "        PhotoCache.shared.clear()")
+        #expect(signOut.contains("retainedPhone = nil"))
         let app = Self.source("VamoverseApp.swift")
         #expect(app.contains("case .signedIn(let account) where account.next == \"setPassword\" || session.choosingPassword:\n                SetPasswordScreen(account: account)"))
     }
@@ -78,7 +91,7 @@ struct SignInWiringTests {
     @Test(.enabled(if: SignInWiringTests.appSources != nil)) func theSignedOutNoticeTermsAndTheDevServerLineAreKept() {
         let view = Self.source("SignInView.swift")
         let outer = Self.section(of: view, from: "struct SignInView: View {", to: "private func auth(")
-        #expect(outer.contains("session.signedOutNotice") && outer.contains("signin.notice") && outer.contains("SignInPage()") && outer.contains("appending(path: \"terms\")") && outer.contains("appending(path: \"privacy\")") && outer.contains("AppConfig.usesDevSignIn"))
+        #expect(outer.contains("session.signedOutNotice") && outer.contains("signin.notice") && outer.contains("SignInPage(phone: session.retainedPhone.map(formatPhone) ?? \"\")") && outer.contains("appending(path: \"terms\")") && outer.contains("appending(path: \"privacy\")") && outer.contains("AppConfig.usesDevSignIn"))
         #expect(outer.contains("BrandMark()") && !outer.contains("PhoneSignInForm"))
     }
 }
