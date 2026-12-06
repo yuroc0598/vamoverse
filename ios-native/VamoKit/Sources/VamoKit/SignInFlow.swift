@@ -6,6 +6,10 @@ public struct SignUpToken: Equatable, Sendable {
     public init(completionToken: String, expiresAt: Date) { self.completionToken = completionToken; self.expiresAt = expiresAt }
 }
 
+public extension APIError {
+    var endedWithoutAnAnswer: Bool { status == 0 || status >= 500 || (200..<300).contains(status) }
+}
+
 public enum SignInCopy {
     public static let loginTitle = "Sign in"
     public static let signUpTitle = "Sign up"
@@ -39,7 +43,9 @@ public enum SignInCopy {
     public static let fallback = "I couldn’t continue. Try again."
     public static let startAgain = "Start again from Sign in."
     public static let expired = "That code has expired. Send a new one."
-    public static let resetLapsed = "That reset ran out. Sign in, or ask for a new code."
+    public static let resetUnconfirmed = "We couldn’t confirm the change. Sign in with your new password, or ask for a new code if that doesn’t work."
+    public static let resetUnanswered = "We couldn’t confirm the change. Check your connection and try again."
+    public static let signUpMayExist = "If your account was created, sign in with your number and the password you chose."
 
     public static func sentTo(_ formatted: String) -> String { "We texted a code to \(formatted)" }
     public static func resendIn(_ seconds: Int) -> String { "Resend in \(seconds / 60):" + (seconds % 60 < 10 ? "0" : "") + "\(seconds % 60)" }
@@ -120,6 +126,7 @@ public struct SignInFlow: Equatable, Sendable {
     public private(set) var busy: Ticket?
     public private(set) var codeUsable = true
     public private(set) var holdUntil: Date?
+    public private(set) var unansweredToken: String?
     private var issued = 0
 
     public init(phone: String = "", intent: Intent = .login) { self.phone = phone; self.intent = intent }
@@ -168,6 +175,7 @@ public struct SignInFlow: Equatable, Sendable {
         busy = nil
         holdUntil = nil
         codeUsable = true
+        unansweredToken = nil
         raise(.phone)
     }
 
@@ -219,6 +227,11 @@ public struct SignInFlow: Equatable, Sendable {
     public mutating func beginComplete(nameFilled: Bool, passwordFilled: Bool, now: Date) -> Ticket? {
         guard case .details(let token) = step, canComplete(nameFilled: nameFilled, passwordFilled: passwordFilled) else { return nil }
         if now >= token.expiresAt {
+            if unansweredToken == token.completionToken {
+                go(.login)
+                notice = SignInCopy.signUpMayExist
+                return nil
+            }
             step = .phone
             message = SignInCopy.expired
             raise(.phone)
@@ -309,14 +322,16 @@ public struct SignInFlow: Equatable, Sendable {
             message = nil
             return signedIn
         case .failure(let error):
+            if error.endedWithoutAnAnswer { unansweredToken = ticket.token?.completionToken } else if error.status == 400 { unansweredToken = nil }
             switch error.reason {
             case "code_expired":
                 step = .phone
                 message = SignInCopy.expired
                 raise(.phone)
             case "sign_up_unavailable":
+                let maybe = unansweredToken != nil && unansweredToken == ticket.token?.completionToken
                 go(.login)
-                notice = SignInCopy.startAgain
+                notice = maybe ? SignInCopy.signUpMayExist : SignInCopy.startAgain
                 raise(.phone)
             case "weak_password", "common_password":
                 message = error.plainMessage
@@ -337,6 +352,7 @@ public struct SignInFlow: Equatable, Sendable {
         busy = nil
         holdUntil = nil
         codeUsable = true
+        unansweredToken = nil
         raise(.phone)
     }
 

@@ -25,14 +25,11 @@ struct SignInWiringTests {
         let page = Self.section(of: view, from: "private struct SignInPage: View {", to: "struct SetPasswordScreen: View {")
         #expect(!page.isEmpty)
         #expect(page.components(separatedBy: ".authSignIn").count - 1 == 1 && page.contains("AuthSignInInput(phone: ticket.phone, password: password)"))
-        for legacy in [".authStart", ".authSendCode", ".authVerifyCode", ".accountSetPassword", "authRequestCode", "authVerifyPhoneCode", "api.run"] { #expect(!page.replacingOccurrences(of: "session.api.run(.authSignIn", with: "").contains(legacy), "\(legacy)") }
-        #expect(page.components(separatedBy: "CodeFlowGateway.").count - 1 == 3)
-        let gateway = Self.section(of: view, from: "enum CodeFlowGateway {", to: "private struct SignInPage: View {")
-        #expect(gateway.contains("session.api.run(.authSendIntentCode, AuthIntentSendInput(phone: phone, intent: wire))"))
-        #expect(gateway.contains("session.api.run(.authVerifyIntentCode, AuthIntentVerifyInput(phone: phone, code: code, intent: wire))") && gateway.contains("answer.outcome(for: intent)"))
-        #expect(gateway.contains("session.api.run(.authCompleteSignUp, AuthCompleteSignUpInput(completionToken: token.completionToken, displayName: name, password: password))"))
-        for legacy in [".authStart", ".authSendCode", ".authVerifyCode", ".accountSetPassword", ".authCompleteReset", "unwired"] { #expect(!gateway.contains(legacy), "\(legacy)") }
-        #expect(gateway.components(separatedBy: "guard let wire = intent.wire").count - 1 == 2, "login never reaches a code command")
+        for legacy in [".authStart", ".authSendCode", ".authVerifyCode", ".accountSetPassword", "authRequestCode", "authVerifyPhoneCode", ".authCompleteReset"] { #expect(!page.contains(legacy), "\(legacy)") }
+        #expect(page.components(separatedBy: "session.api.run(").count - 1 == 1)
+        #expect(page.contains("CodeFlowGateway.send(session.api, phone: ticket.phone, intent: ticket.intent)") && page.contains("CodeFlowGateway.verify(session.api, phone: ticket.phone, code: code, intent: ticket.intent)"))
+        #expect(page.contains("CodeFlowGateway.complete(session.api, token: token,") && page.components(separatedBy: "CodeFlowGateway.").count - 1 == 3)
+        #expect(!view.contains("enum CodeFlowGateway"))
     }
 
     @Test(.enabled(if: SignInWiringTests.appSources != nil)) func theLoginPageHasTheApprovedControlsAndTheCodeActionIsASeparateIntent() {
@@ -54,7 +51,7 @@ struct SignInWiringTests {
         #expect(code.contains("PrimaryButton(title: SignInCopy.verify, id: \"signin.verify\", disabled: !flow.canVerify) { await verify() }"))
         #expect(!page.contains("onChange(of: flow.code") && !page.contains(".onChange(of: code"), "no auto-submit on six digits")
         #expect(code.contains("SignInCopy.sentTo(SignInCopy.destination(sent))") && code.contains("Button { flow.editNumber() }") && code.contains("SignInCopy.resendIn(wait)"))
-        let boxes = Self.section(of: view, from: "private struct CodeBoxes: View {", to: "enum CodeFlowGateway {")
+        let boxes = Self.section(of: view, from: "private struct CodeBoxes: View {", to: "private struct SignInPage: View {")
         #expect(boxes.contains("keyboard: .numberPad, contentType: .oneTimeCode") && boxes.contains("format: SignInFlow.normalizeCode") && boxes.contains(".accessibilityHidden(true)"))
     }
 
@@ -72,14 +69,18 @@ struct SignInWiringTests {
         let view = Self.source("SignInView.swift")
         let screen = Self.section(of: view, from: "struct SetPasswordScreen: View {", to: "struct DifferentNumberButton: View {")
         #expect(screen.contains("resetting ? SignInCopy.newPasswordTitle") && screen.contains("resetting ? SignInCopy.setNewPassword") && screen.contains("guard password.count >= 8 else") && screen.contains("DifferentNumberButton()"))
-        #expect(screen.contains("let fresh = try await session.api.run(.authCompleteReset, AuthCompleteResetInput(password: password))"))
-        #expect(screen.contains("guard generation == session.signInGeneration else { return }\n                password = \"\"\n                await session.signedIn(fresh)"))
+        #expect(screen.contains("switch await CodeFlowGateway.finishReset(session.api, password: password) {"))
+        #expect(screen.contains("case .fresh(let fresh):\n                guard generation == session.signInGeneration else { return }\n                password = \"\"\n                await session.signedIn(fresh)"))
         #expect(!screen.contains("signedIn(fresh, resetting"), "the fresh session is an ordinary session, not another reset")
-        #expect(screen.contains("_ = try await session.api.run(.accountSetPassword, SetPasswordInput(password: password))\n                await session.passwordSaved()"), "the legacy signed-in setPassword stays as it was")
-        #expect(screen.contains("if finishing, error.isUnauthorized || error.reason == \"reset_required\"") && screen.contains("session.settleSignedOut(notice: SignInCopy.resetLapsed, phone: lapsedPhone)"))
+        #expect(screen.contains("case .unconfirmed:\n                guard generation == session.signInGeneration else { return }\n                session.settleSignedOut(notice: SignInCopy.resetUnconfirmed, phone: lapsedPhone)"))
+        #expect(!screen.contains("phase == .signedOut") && !screen.contains("|| session.phase"), "a late answer never overwrites a newer sign-in flow")
+        #expect(screen.contains("_ = try await session.api.run(.accountSetPassword, SetPasswordInput(password: password))\n            await session.passwordSaved()"), "the legacy signed-in setPassword stays as it was")
         let store = Self.source("SessionStore.swift")
         let signedIn = Self.section(of: store, from: "    func signedIn(_ result: AuthSignedIn, resetting: Bool = false) async {", to: "    func devSignIn(")
         #expect(signedIn.contains("tokens.save(result.session)") && signedIn.contains("retainedPhone = nil") && signedIn.contains("await reload()"))
+        #expect(signedIn.contains("if case .signedIn = phase { phase = .loading }"), "the restricted account is dropped before the fresh reload")
+        #expect(signedIn.range(of: "phase = .loading")!.lowerBound < signedIn.range(of: "tokens.save(result.session)")!.lowerBound)
+        #expect(signedIn.range(of: "tokens.save(result.session)")!.lowerBound < signedIn.range(of: "await reload()")!.lowerBound)
         let after = Self.section(of: store, from: "    private func afterSignIn() async {", to: "    func refreshUnread()")
         #expect(after.contains("await registerPendingDevice()"), "push is registered again after a fresh sign-in")
         let signOut = Self.section(of: store, from: "    func signOut() {", to: "        PhotoCache.shared.clear()")

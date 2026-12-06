@@ -208,6 +208,40 @@ struct SignInFlowTests {
         #expect(flow.focus == .name && flow.message == "Enter a name.")
     }
 
+    @Test func anAttemptThatEndedWithoutAnAnswerIsTreatedAsPossiblyDone() {
+        for status in [0, 200, 204, 500, 502, 503] { #expect(APIError(code: "x", message: "", status: status).endedWithoutAnAnswer, "\(status)") }
+        for status in [400, 401, 403, 404, 409, 429] { #expect(!APIError(code: "x", message: "", status: status).endedWithoutAnAnswer, "\(status)") }
+        #expect(SignInCopy.resetUnconfirmed == "We couldn’t confirm the change. Sign in with your new password, or ask for a new code if that doesn’t work.")
+        #expect(SignInCopy.signUpMayExist == "If your account was created, sign in with your number and the password you chose.")
+    }
+
+    @Test func aSignUpConflictAfterALostAnswerSaysTheAccountMayAlreadyExist() {
+        func completing(_ failures: [APIError]) -> SignInFlow {
+            var (flow, _) = Self.atCode(.signUp)
+            flow.setCode("123456")
+            let verify = flow.beginVerify()!
+            _ = flow.finishVerify(verify, .success(.token(SignUpToken(completionToken: "tok", expiresAt: Self.now.addingTimeInterval(600)))), now: Self.now)
+            for failure in failures {
+                let ticket = flow.beginComplete(nameFilled: true, passwordFilled: true, now: Self.now)!
+                _ = flow.finishComplete(ticket, .failure(failure))
+            }
+            return flow
+        }
+        let conflict = Self.error("sign_up_unavailable", status: 409)
+        let lost = APIError(code: "network", message: "", status: 0)
+        var flow = completing([lost])
+        #expect(flow.unansweredToken != nil && flow.step != .phone && flow.message == "I couldn’t continue. Try again.")
+        flow = completing([conflict])
+        #expect(flow.intent == .login && flow.notice == SignInCopy.startAgain && flow.unansweredToken == nil)
+        flow = completing([lost, conflict])
+        #expect(flow.intent == .login && flow.notice == SignInCopy.signUpMayExist && flow.unansweredToken == nil)
+        flow = completing([lost, Self.error("weak_password", details: ["field": .string("password")]), conflict])
+        #expect(flow.notice == SignInCopy.startAgain, "a validation answer in between proves nothing was created")
+        flow = completing([lost])
+        let expired = flow.beginComplete(nameFilled: true, passwordFilled: true, now: Self.now.addingTimeInterval(601))
+        #expect(expired == nil && flow.intent == .login && flow.notice == SignInCopy.signUpMayExist)
+    }
+
     @Test func changeNumberAndSwitchingDropEveryInFlightResult() {
         var (flow, _) = Self.atCode()
         flow.setCode("123456")

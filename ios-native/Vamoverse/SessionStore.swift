@@ -162,6 +162,7 @@ final class SessionStore {
     }
 
     func signedIn(_ result: AuthSignedIn, resetting: Bool = false) async {
+        if case .signedIn = phase { phase = .loading }
         resettingPassword = resetting
         signInGeneration += 1
         tokens.save(result.session)

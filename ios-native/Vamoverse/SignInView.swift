@@ -161,25 +161,6 @@ private struct CodeBoxes: View {
     }
 }
 
-@MainActor
-enum CodeFlowGateway {
-    static func send(_ session: SessionStore, phone: String, intent: SignInFlow.Intent) async throws(APIError) -> PhoneCodeSent {
-        guard let wire = intent.wire else { throw APIError(code: "bad_request", message: "", status: 400) }
-        return try await session.api.run(.authSendIntentCode, AuthIntentSendInput(phone: phone, intent: wire))
-    }
-
-    static func verify(_ session: SessionStore, phone: String, code: String, intent: SignInFlow.Intent) async throws(APIError) -> SignInFlow.Verified {
-        guard let wire = intent.wire else { throw APIError(code: "bad_request", message: "", status: 400) }
-        let answer = try await session.api.run(.authVerifyIntentCode, AuthIntentVerifyInput(phone: phone, code: code, intent: wire))
-        guard let outcome = answer.outcome(for: intent) else { throw APIError(code: "bad_response", message: "", status: 502) }
-        return outcome
-    }
-
-    static func complete(_ session: SessionStore, token: SignUpToken, name: String, password: String) async throws(APIError) -> AuthSignedIn {
-        try await session.api.run(.authCompleteSignUp, AuthCompleteSignUpInput(completionToken: token.completionToken, displayName: name, password: password))
-    }
-}
-
 private struct SignInPage: View {
     private enum Anchor: Hashable { case error, resend }
 
@@ -358,7 +339,7 @@ private struct SignInPage: View {
 
     private func deliver(_ ticket: SignInFlow.Ticket) async {
         let result: Result<PhoneCodeSent, APIError>
-        do throws(APIError) { result = .success(try await CodeFlowGateway.send(session, phone: ticket.phone, intent: ticket.intent)) } catch { result = .failure(error) }
+        do throws(APIError) { result = .success(try await CodeFlowGateway.send(session.api, phone: ticket.phone, intent: ticket.intent)) } catch { result = .failure(error) }
         flow.finishSend(ticket, result)
     }
 
@@ -366,7 +347,7 @@ private struct SignInPage: View {
         guard let ticket = flow.beginVerify(), let code = ticket.code else { return }
         let generation = session.signInGeneration
         let result: Result<SignInFlow.Verified, APIError>
-        do throws(APIError) { result = .success(try await CodeFlowGateway.verify(session, phone: ticket.phone, code: code, intent: ticket.intent)) } catch { result = .failure(error) }
+        do throws(APIError) { result = .success(try await CodeFlowGateway.verify(session.api, phone: ticket.phone, code: code, intent: ticket.intent)) } catch { result = .failure(error) }
         guard case .session(let signedIn, let resetting)? = flow.finishVerify(ticket, result, now: Date()), applies(generation) else { return }
         await session.signedIn(signedIn, resetting: resetting)
     }
@@ -375,7 +356,7 @@ private struct SignInPage: View {
         guard let ticket = flow.beginComplete(nameFilled: !name.trimmingCharacters(in: .whitespaces).isEmpty, passwordFilled: !newPassword.isEmpty, now: Date()), let token = ticket.token else { return }
         let generation = session.signInGeneration
         let result: Result<AuthSignedIn, APIError>
-        do throws(APIError) { result = .success(try await CodeFlowGateway.complete(session, token: token, name: name.trimmingCharacters(in: .whitespaces), password: newPassword)) } catch { result = .failure(error) }
+        do throws(APIError) { result = .success(try await CodeFlowGateway.complete(session.api, token: token, name: name.trimmingCharacters(in: .whitespaces), password: newPassword)) } catch { result = .failure(error) }
         guard let signedIn = flow.finishComplete(ticket, result), applies(generation) else { return }
         newPassword = ""
         await session.signedIn(signedIn)
@@ -436,22 +417,26 @@ struct SetPasswordScreen: View {
         let finishing = resetting
         let lapsedPhone = account.phone
         let generation = session.signInGeneration
-        do throws(APIError) {
-            if finishing {
-                let fresh = try await session.api.run(.authCompleteReset, AuthCompleteResetInput(password: password))
+        if finishing {
+            switch await CodeFlowGateway.finishReset(session.api, password: password) {
+            case .fresh(let fresh):
                 guard generation == session.signInGeneration else { return }
                 password = ""
                 await session.signedIn(fresh)
                 toasts.success(auth("passwordChanged", "Password changed"))
-            } else {
-                _ = try await session.api.run(.accountSetPassword, SetPasswordInput(password: password))
-                await session.passwordSaved()
+            case .rejected(let message), .refused(let message), .unanswered(let message):
+                guard generation == session.signInGeneration else { return }
+                error = message
+            case .unconfirmed:
+                guard generation == session.signInGeneration else { return }
+                session.settleSignedOut(notice: SignInCopy.resetUnconfirmed, phone: lapsedPhone)
             }
+            return
+        }
+        do throws(APIError) {
+            _ = try await session.api.run(.accountSetPassword, SetPasswordInput(password: password))
+            await session.passwordSaved()
         } catch {
-            if finishing, error.isUnauthorized || error.reason == "reset_required" {
-                if generation == session.signInGeneration || session.phase == .signedOut { session.settleSignedOut(notice: SignInCopy.resetLapsed, phone: lapsedPhone) }
-                return
-            }
             guard generation == session.signInGeneration else { return }
             self.error = error.message
         }
