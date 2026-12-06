@@ -47,8 +47,9 @@ async function expand(node: ReactNode): Promise<ReactNode> {
 }
 const html = async (node: unknown) => renderToStaticMarkup((await expand((await node) as ReactNode)) as ReactElement)
 
-describe('New group is off by default', () => {
+describe('New group with the switch off', () => {
   it('shows only New message in the Chat + menu and answers the route with a 404', async () => {
+    process.env.ADULT_GROUPS_ENABLED = '0'
     const user = await makeUser('Maya Chen')
     await signIn(user.userId)
     const chat = await html(ChatPage({ searchParams: Promise.resolve({}) } as never))

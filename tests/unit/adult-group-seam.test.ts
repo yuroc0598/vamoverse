@@ -48,10 +48,22 @@ describe('the shared group seam', () => {
     ])
   })
 
-  it('is off unless the switch is explicitly on, and gates only creation and its menu entry', () => {
-    expect(adultGroupsCreationEnabled({})).toBe(false)
-    for (const off of ['', '0', 'false', 'no', ' ', 'off', '2']) expect(adultGroupsCreationEnabled({ ADULT_GROUPS_ENABLED: off }), off).toBe(false)
-    for (const on of ['1', 'true', ' TRUE ']) expect(adultGroupsCreationEnabled({ ADULT_GROUPS_ENABLED: on }), on).toBe(true)
+  it('uses the one server switch (off in production unless explicitly on), and gates only creation and its menu entry', () => {
+    const previous = process.env.ADULT_GROUPS_ENABLED
+    try {
+      for (const off of ['', '0', 'false', 'no', 'off-ish', '2']) {
+        process.env.ADULT_GROUPS_ENABLED = off
+        expect(adultGroupsCreationEnabled(), off).toBe(off === '' ? process.env.NODE_ENV === 'test' : false)
+      }
+      for (const on of ['1', 'true', ' TRUE ', 'on']) {
+        process.env.ADULT_GROUPS_ENABLED = on
+        expect(adultGroupsCreationEnabled(), on).toBe(true)
+      }
+    } finally {
+      if (previous === undefined) delete process.env.ADULT_GROUPS_ENABLED
+      else process.env.ADULT_GROUPS_ENABLED = previous
+    }
+    expect(readFileSync('src/lib/adult-groups-ui.ts', 'utf8')).toContain("import { adultGroupsEnabled } from '@/server/config'")
     const users = ['src/app/(app)/messages/new-group/page.tsx', 'src/app/(app)/messages/page.tsx']
     for (const file of users) expect(readFileSync(file, 'utf8')).toContain('adultGroupsCreationEnabled()')
     for (const file of ['src/components/chat/thread-menu.tsx', 'src/app/(app)/messages/[id]/info/page.tsx', 'src/app/(app)/messages/[id]/settings/page.tsx', 'src/app/(app)/messages/[id]/info/thread-settings.tsx']) {

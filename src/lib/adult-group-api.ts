@@ -8,18 +8,15 @@ export interface AdultGroupApi {
   remove(input: { threadId: string; memberRef: string }): Promise<{ removed: true }>
   rename(input: { threadId: string; name: string }): Promise<{ title: string }>
   setMode(input: { threadId: string; mode: 'chat' | 'announcement' }): Promise<unknown>
-  leave(input: { threadId: string }): Promise<{ left: true; archived?: true }>
+  leave(input: { threadId: string }): Promise<{ left: boolean }>
 }
 
-type Untyped = (name: string, input: unknown) => Promise<unknown>
-const post = call as unknown as Untyped
-
 export const adultGroupApi: AdultGroupApi = {
-  people: () => post('messages.newGroupPeople', {}) as Promise<NewGroupPeople>,
-  create: (input) => post('messages.newGroup', input) as Promise<NewGroupResult>,
-  add: (input) => post('messages.addGroupMembers', input) as Promise<AddGroupResult>,
-  remove: (input) => post('messages.removeGroupMember', input) as Promise<{ removed: true }>,
-  rename: (input) => post('messages.renameGroup', input) as Promise<{ title: string }>,
-  setMode: (input) => post('messages.setMode', input),
-  leave: (input) => post('messages.leave', input) as Promise<{ left: true; archived?: true }>,
+  people: () => call('messages.newGroupPeople', {}),
+  create: (input) => call('messages.newGroup', input),
+  add: (input) => call('messages.addGroupMembers', input),
+  remove: (input) => call('messages.removeGroupMember', input),
+  rename: (input) => call('messages.renameGroup', input),
+  setMode: (input) => call('messages.setMode', input),
+  leave: (input) => call('messages.leave', input),
 }
