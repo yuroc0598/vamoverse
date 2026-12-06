@@ -461,7 +461,11 @@ struct CalendarDayGridScreen: View {
     }
 
     private var title: String {
-        if view == .day { return model.calendar.displayValue?.days.first { $0.date == date }?.title ?? date }
+        if view == .day {
+            return CalendarDayTitle.resolve(date: date, loadedTitle: model.calendar.displayValue?.days.first { $0.date == date }?.title,
+                                            loadedToday: model.calendar.displayValue?.today, navToday: navigator.coachNav?.today,
+                                            zone: model.providerTimezone, deviceZone: TimeZone.current.identifier, now: Date())
+        }
         guard let zone = model.providerTimezone, let first = model.dates.first, let last = model.dates.last,
               let a = DayFrame.make(date: first, timeZoneId: zone), let b = DayFrame.make(date: last, timeZoneId: zone) else { return date }
         return "\(VamoFormat.date(a.start, timeZone: zone)) \u{2013} \(VamoFormat.date(b.start, timeZone: zone))"
