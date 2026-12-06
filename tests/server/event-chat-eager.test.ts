@@ -3,7 +3,7 @@ import { db } from '@/server/db'
 import { addDays, daysFromToday } from '@/lib/time'
 import * as channels from '@/server/modules/notifications/channels'
 import { resetDb } from '../helpers/db'
-import { inDays, makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
+import { inDays, inviteCode, makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
 import { as } from '../helpers/run'
 import type { ProviderActor } from '@/server/commands/define'
 
@@ -79,6 +79,46 @@ describe('events.publish creates the existing-kind event chat at the true draft 
     expect(await eventThreads(id)).toMatchObject([{ mode: 'announcement', title: 'Junior Camp' }])
   })
 
+  it('adds an accepted co-host as a member at creation, with the same alias path, and leaves a pending invitee out', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    const cohost = await makeProvider('Jo Lee')
+    const pending = await makeProvider('Pat Quinn')
+    const id = await draftCamp(coach)
+    await as(coach)('events.inviteHost', { eventId: id, email: cohost.email })
+    await as(cohost)('events.respondHost', { eventId: id, accept: true })
+    await as(coach)('events.inviteHost', { eventId: id, email: pending.email })
+    expect(await eventThreads(id)).toEqual([])
+    await as(coach)('events.publish', { eventId: id })
+    const [thread] = await eventThreads(id)
+    expect(thread).toMatchObject({ kind: 'event', title: 'Winter Camp', providerId: coach.providerId })
+    const joined = await members(thread.id)
+    expect(joined.map((m) => m.userId).sort()).toEqual([coach.userId, cohost.userId].sort())
+    expect(joined.map((m) => m.userId)).not.toContain(pending.userId)
+    expect(joined.every((m) => typeof m.alias === 'string' && m.alias.length > 0)).toBe(true)
+    expect(new Set(joined.map((m) => m.alias)).size).toBe(2)
+    expect((await threadsOf(cohost as unknown as ProviderActor)).filter((t) => t.kind === 'event').map((t) => t.id)).toEqual([thread.id])
+    expect((await threadsOf(pending as unknown as ProviderActor)).filter((t) => t.kind === 'event')).toEqual([])
+    expect((await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM messages`))[0].n).toBe(0)
+    expect(await eventThreads(id)).toHaveLength(1)
+    expect((await as(cohost)('messages.start', { eventId: id })).threadId).toBe(thread.id)
+    expect(await eventThreads(id)).toHaveLength(1)
+    expect((await members(thread.id)).length).toBe(2)
+  })
+
+  it('does not add a co-host who accepts only after the publish until the existing membership paths run, and never changes the creator', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    const cohost = await makeProvider('Jo Lee')
+    const id = await draftCamp(coach)
+    await as(coach)('events.inviteHost', { eventId: id, email: cohost.email })
+    await as(coach)('events.publish', { eventId: id })
+    const [thread] = await eventThreads(id)
+    expect((await members(thread.id)).map((m) => m.userId)).toEqual([coach.userId])
+    await as(cohost)('events.respondHost', { eventId: id, accept: true })
+    await as(cohost)('messages.start', { eventId: id })
+    expect((await members(thread.id)).map((m) => m.userId).sort()).toEqual([coach.userId, cohost.userId].sort())
+    expect(await eventThreads(id)).toHaveLength(1)
+  })
+
   it('creates nothing on a draft save, an update or a refused publish, and a repeat or concurrent double publish leaves exactly one chat', async () => {
     const coach = await makeProvider('Alex Rivera')
     const stranger = await makeProvider('Taylor Quinn')
@@ -134,6 +174,7 @@ describe('offerings.create creates the existing-kind chat inside the create tran
       expect((await members(threads[0].id)).map((m) => m.userId)).toEqual([coach.userId])
     }
     expect((await offeringThreads(group.offering.id))[0].title).toBe('Clinic')
+    for (const made of [group, semi]) expect((await members((await offeringThreads(made.offering.id))[0].id)).map((m) => typeof m.alias === 'string' && m.alias.length > 0)).toEqual([true])
     expect(await offeringThreads(priv.offering.id)).toEqual([])
     expect(await offeringThreads(hit.offering.id)).toEqual([])
     expect((await threadsOf(coach)).map((t) => t.title).sort()).toEqual(['Clinic', 'Pair lesson'])
@@ -160,6 +201,42 @@ describe('offerings.create creates the existing-kind chat inside the create tran
     const jo = await makeUser('Jo Park')
     await as(jo)('messages.threads', {})
     expect((await members(threads[0].id)).map((m) => m.userId)).toEqual([coach.userId])
+  })
+
+  it('makes an invite-only semi-private lesson for an existing connected player with a coach-only chat, until the existing membership qualification holds', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    const maya = await makeUser('Maya Chen')
+    await as(maya)('clients.join', { code: await inviteCode(coach) })
+    const before = await sideEffects()
+    const made = await as(coach)('offerings.create', {
+      kind: 'semi_private', title: 'Pair lesson', capacity: 2, priceCents: 6000, methods: ['cash'], startDate: daysFromToday(3), startTime: '18:00', durationMinutes: 60, holidays: 'keep', forPlayerId: maya.playerId,
+    } as never)
+    expect(made.offering).toMatchObject({ kind: 'semi_private', visibility: 'invite' })
+    expect(made.booking).toMatchObject({ status: 'invited' })
+    const [thread] = await offeringThreads(made.offering.id)
+    expect(thread).toMatchObject({ mode: 'chat', title: 'Pair lesson' })
+    expect((await members(thread.id)).map((m) => m.userId)).toEqual([coach.userId])
+    expect((await threadsOf(maya as unknown as ProviderActor)).filter((t) => t.id === thread.id)).toEqual([])
+    expect((await threadsOf(coach)).filter((t) => t.id === thread.id)).toHaveLength(1)
+    expect((await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM messages WHERE conversation_id = $1`, [thread.id]))[0].n).toBe(0)
+    expect((await sideEffects()).messages - before.messages).toBeLessThanOrEqual(1)
+    expect(await offeringThreads(made.offering.id)).toHaveLength(1)
+    await as(maya)('bookings.acceptInvite', { bookingId: made.booking!.id })
+    expect((await threadsOf(maya as unknown as ProviderActor)).filter((t) => t.id === thread.id)).toHaveLength(1)
+    expect((await members(thread.id)).map((m) => m.userId).sort()).toEqual([coach.userId, maya.userId].sort())
+    expect(await offeringThreads(made.offering.id)).toHaveLength(1)
+  })
+
+  it('does not widen a private lesson made for a connected player, which creates no chat at all', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    const maya = await makeUser('Maya Chen')
+    await as(maya)('clients.join', { code: await inviteCode(coach) })
+    const made = await as(coach)('offerings.create', {
+      kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['cash'], startDate: daysFromToday(3), startTime: '18:00', durationMinutes: 60, holidays: 'keep', forPlayerId: maya.playerId,
+    } as never)
+    expect(made.booking).toMatchObject({ status: 'invited' })
+    expect(await offeringThreads(made.offering.id)).toEqual([])
+    expect((await threadsOf(maya as unknown as ProviderActor)).filter((t) => t.kind === 'offering')).toEqual([])
   })
 
   it('rolls the whole create back when the chat cannot be created, leaving no offering, session or conversation', async () => {
