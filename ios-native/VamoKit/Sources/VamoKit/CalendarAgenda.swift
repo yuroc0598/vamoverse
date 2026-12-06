@@ -417,4 +417,6 @@ public enum CalendarViewTab: String, CaseIterable, Sendable {
     }
 
     public var honorsChips: Bool { self == .list || self == .month }
+
+    public var showsTodo: Bool { self == .day }
 }

@@ -2082,6 +2082,9 @@ final class Journeys: XCTestCase {
     func test73_ParentSeesEachBillOnceInToDo() {
         let app = launch(as: "dave@demo.vamoverse.app")
         XCTAssertTrue(app.tabBars.buttons["Calendar"].waitForExistence(timeout: 30), "the parent's tabs")
+        let day = app.buttons["calendar.view.day"]
+        XCTAssertTrue(day.waitForExistence(timeout: 30), "the Day view")
+        day.tap()
         let card = app.buttons["todo.pay"].firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 30), "a To do pay card on Home")
         XCTAssertTrue(card.label.hasPrefix("Pay "), "pay card: \(card.label)")

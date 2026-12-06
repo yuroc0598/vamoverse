@@ -68,7 +68,7 @@ struct CoachCalendarChromeTests {
     @Test(.enabled(if: CoachCalendarChromeTests.appSources != nil)) func theHeaderChangeLeavesTheGridMutationScopeAndChipsAlone() {
         let coach = Self.source("CoachCalendar.swift")
         let screen = Self.section(of: coach, from: "struct CoachCalendarScreen: View {", to: "struct CalendarWeekScreen: View {")
-        #expect(screen.contains("CalendarTodoHost()\n            CalendarViewSwitch(selection: selection)\n            switch tab {") && screen.contains(".id(gridIdentity)"))
+        #expect(screen.contains("CalendarTodoHost(showing: tab.showsTodo)\n            CalendarViewSwitch(selection: selection)\n            switch tab {") && screen.contains(".id(gridIdentity)"))
         #expect(coach.components(separatedBy: "CalendarDayGridScreen(").count - 1 == 1)
         #expect(!screen.contains("AgendaChipBar") && screen.components(separatedBy: "CoachScopeHost(").count - 1 == 1 && screen.components(separatedBy: ".environment(\\.coachScope, projection)").count - 1 == 1)
         let grid = Self.source("CalendarDayGrid.swift")
@@ -101,8 +101,8 @@ struct CoachCalendarChromeTests {
         #expect(header.contains(".fill(scheme == .light ? Color(hex: CoachCalendarChrome.headerLine) : Color(.separator))") && !coach.contains("CalendarPalette."))
         #expect(screen.contains("@Environment(\\.colorScheme) private var scheme") && header.components(separatedBy: "Rectangle()\n                .fill(").count - 1 == 1 && header.components(separatedBy: "Rectangle()").count - 1 == 2, "one divider rectangle; the other is the Today button's hit shape")
         let body = screen.components(separatedBy: "    var body: some View {\n        VStack(spacing: 0) {\n").last ?? ""
-        #expect(body.hasPrefix("            coachHeader\n            CalendarTodoHost()\n            CalendarViewSwitch(selection: selection)\n"), "the header is the first child, above To do")
-        #expect(screen.components(separatedBy: "coachHeader").count - 1 == 2 && screen.components(separatedBy: "CalendarTodoHost()").count - 1 == 1)
+        #expect(body.hasPrefix("            coachHeader\n            CalendarTodoHost(showing: tab.showsTodo)\n            CalendarViewSwitch(selection: selection)\n"), "the header is the first child, above To do")
+        #expect(screen.components(separatedBy: "coachHeader").count - 1 == 2 && screen.components(separatedBy: "CalendarTodoHost(showing: tab.showsTodo)").count - 1 == 1)
     }
 
     @Test(.enabled(if: CoachCalendarChromeTests.appSources != nil)) func onlyTheCoachTitleTodayAndAddToolbarItemsMovedAndTheBarHidesOnlyThroughTheRootPolicy() {

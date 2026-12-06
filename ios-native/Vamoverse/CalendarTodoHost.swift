@@ -7,6 +7,7 @@ private struct TodoHostHeightKey: PreferenceKey {
 }
 
 struct CalendarTodoHost: View {
+    let showing: Bool
     @Environment(SessionStore.self) private var session
     @Environment(\.scenePhase) private var scenePhase
     @State private var gate = TodoReadGate<TodoList>()
@@ -20,6 +21,7 @@ struct CalendarTodoHost: View {
     }
 
     private var visible: TodoList? {
+        guard showing else { return nil }
         guard let todo = gate.value(for: scope) else { return nil }
         return !todo.cards.isEmpty || !session.letIn.lines.isEmpty ? todo : nil
     }
