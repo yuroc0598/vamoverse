@@ -165,7 +165,7 @@ describe('Me: r4 light profile band and flat groups', () => {
     const { default: LessonsPage } = await import('@/app/(app)/lessons/page')
     const s = await createSession(db, coach.userId, 'web')
     request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
-    const element = (await LessonsPage()) as ReactElement<Record<string, unknown>>
+    const element = (await LessonsPage({ searchParams: Promise.resolve({}) })) as ReactElement<Record<string, unknown>>
     const m = plain(renderToStaticMarkup(await (element.type as (props: unknown) => Promise<ReactElement>)(element.props)))
     expect(m).toContain('>60 min · $90<')
     expect(m).not.toMatch(/Tue|Thu/)
@@ -181,7 +181,7 @@ describe('Me: r4 light profile band and flat groups', () => {
     const { default: LessonsPage } = await import('@/app/(app)/lessons/page')
     const s = await createSession(db, coach.userId, 'web')
     request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
-    const element = (await LessonsPage()) as ReactElement<Record<string, unknown>>
+    const element = (await LessonsPage({ searchParams: Promise.resolve({}) })) as ReactElement<Record<string, unknown>>
     const raw = renderToStaticMarkup(await (element.type as (props: unknown) => Promise<ReactElement>)(element.props))
     const m = plain(raw)
     const rows = m.replace(/<button type="button" aria-pressed="[a-z]+"[^>]*>[^<]*<\/button>/g, '')
