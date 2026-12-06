@@ -1,3 +1,4 @@
+import { logger } from '@/lib/logger'
 import { inTransaction, maybeOne, tx, type Db } from '../../db'
 import { fail } from '../../errors'
 import { newId } from '../../ids'
@@ -636,6 +637,23 @@ async function groupConvo(db: Db, insert: { kind: ThreadKind; providerId: string
   const id = (await maybeOne<{ id: string }>(db, `SELECT id FROM conversations WHERE ${insert.column} = $1 AND kind = $2`, [insert.value, insert.kind]))!.id
   await syncMembers(db, id, insert.kind)
   return id
+}
+
+export async function createThreadRowsInTx(t: Db, spec: { kind: 'event' | 'offering'; providerId: string; title: string; audience: string; column: 'event_id' | 'offering_id'; value: string }): Promise<string> {
+  await t.query(
+    `INSERT INTO conversations (id, provider_id, kind, ${spec.column}, title, mode) VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING`,
+    [newId('cnv'), spec.providerId, spec.kind, spec.value, spec.title, spec.audience === 'juniors' ? 'announcement' : 'chat'])
+  const id = (await maybeOne<{ id: string }>(t, `SELECT id FROM conversations WHERE ${spec.column} = $1 AND kind = $2`, [spec.value, spec.kind]))!.id
+  await syncMemberRows(t, id, spec.kind)
+  return id
+}
+
+export async function settleAliases(conversationId: string): Promise<void> {
+  try {
+    await assignAliases(conversationId)
+  } catch (error) {
+    logger.warn('chat.alias_settle_failed', { conversationId, error })
+  }
 }
 
 export async function offeringThread(db: Db, providerId: string, offeringId: string): Promise<string> {

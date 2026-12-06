@@ -35,7 +35,7 @@ const counts = async () => ({
   reminders: Number((await db.query<{ n: string }>(`SELECT count(*) AS n FROM payment_reminders`))[0].n),
   notices: Number((await db.query<{ n: string }>(`SELECT count(*) AS n FROM notifications WHERE kind = 'payment.reminder'`))[0].n),
   updates: Number((await db.query<{ n: string }>(`SELECT count(*) AS n FROM messages WHERE kind = 'update'`))[0].n),
-  threads: Number((await db.query<{ n: string }>(`SELECT count(*) AS n FROM conversations`))[0].n),
+  threads: Number((await db.query<{ n: string }>(`SELECT count(*) AS n FROM conversations WHERE kind = 'direct'`))[0].n),
 })
 const seen = async (who: Actor, threadId: string) => (await as(who)('messages.read', { threadId })).messages.filter((m) => m.update)
 const pendingRow = async (who: Actor) => (await as(who)('money.ledger', { timezone: 'America/Los_Angeles', before: null })).pending[0]
