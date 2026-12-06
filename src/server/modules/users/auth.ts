@@ -1,4 +1,5 @@
 import { createHmac, randomBytes, randomInt, scrypt as scryptCb, timingSafeEqual, type ScryptOptions } from 'crypto'
+import { after } from 'next/server'
 import { logger } from '@/lib/logger'
 import { PHONE_NOT_SUPPORTED, formatPhone, toNorthAmericanPhone } from '@/lib/phone'
 import { AUTH_COPY, ERROR_REASONS } from '@/lib/format'
@@ -169,6 +170,161 @@ export async function startSignIn(db: Db, rawPhone: string, ip: string | null): 
   const account = await accountFor(db, phone)
   if (account?.hasPassword) return { phone, phoneText: formatPhone(phone)!, step: 'password', code: null }
   return { phone, phoneText: formatPhone(phone)!, step: 'code', code: await issueCode(db, phone, account ? 'signIn' : 'signUp', ip) }
+}
+
+export type Intent = 'signUp' | 'signIn' | 'resetPassword'
+export interface Completion { completionToken: string; expiresAt: Date }
+
+const COMPLETION_MS = 10 * 60_000
+const INTENT_TEXT: Record<Intent, (code: string) => string> = {
+  signUp: (code) => `Vamoverse sign-up code: ${code}. It expires in 10 minutes.`,
+  signIn: (code) => `Vamoverse sign-in code: ${code}. It expires in 10 minutes.`,
+  resetPassword: (code) => `Vamoverse password reset code: ${code}. It expires in 10 minutes. If you didn't ask for it, ignore this text.`,
+}
+
+const intentHash = (phone: string, intent: Intent, code: string) =>
+  createHmac('sha256', secret('AUTH_SECRET')).update(`${phone}:${intent}:v2:${code}`).digest('hex')
+
+const completionKey = () => createHmac('sha256', secret('AUTH_SECRET')).update('vamoverse:signup-complete:key').digest()
+
+function mintCompletion(phone: string): Completion {
+  const issuedAt = Date.now()
+  const claims = { p: phone, i: issuedAt, e: issuedAt + COMPLETION_MS, n: randomBytes(16).toString('hex') }
+  const body = Buffer.from(JSON.stringify(claims)).toString('base64url')
+  const mac = createHmac('sha256', completionKey()).update(body).digest('base64url')
+  return { completionToken: `${body}.${mac}`, expiresAt: new Date(claims.e) }
+}
+
+function readCompletion(token: string): { phone: string; nonce: string } | null {
+  const dot = token.indexOf('.')
+  if (dot <= 0) return null
+  const body = token.slice(0, dot)
+  if (!same(token.slice(dot + 1), createHmac('sha256', completionKey()).update(body).digest('base64url'))) return null
+  try {
+    const claims = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) as { p?: unknown; e?: unknown; n?: unknown }
+    if (typeof claims.p !== 'string' || typeof claims.e !== 'number' || typeof claims.n !== 'string' || !/^[0-9a-f]{32}$/.test(claims.n)) return null
+    return claims.e > Date.now() ? { phone: claims.p, nonce: claims.n } : null
+  } catch {
+    return null
+  }
+}
+
+const resendKey = (intent: Intent, phone: string) => `intent-resend:${intent}:${phone}`
+
+export async function sendIntentCode(db: Db, rawPhone: string, intent: Intent, ip: string | null): Promise<CodeSent> {
+  const phone = requirePhone(rawPhone)
+  if (!devCodes() && (await isLimited(db, 'sms-budget:day', smsDailyBudget(), DAY))) throw fail.unavailable(ERROR_REASONS.auth_unavailable, { reason: 'auth_unavailable' })
+  if (!(await consume(db, resendKey(intent, phone), 1, RESEND_MS / 1000))) throw fail.rateLimited({ reason: 'resend_too_soon', resendAt: await retryAt(db, resendKey(intent, phone), RESEND_MS / 1000) })
+  if (await isLimited(db, wrongCodesKey(phone), MAX_WRONG_CODES_PER_DAY, DAY)) throw await codeLocked(db, phone)
+  await limit(db, [...(countsIp(ip) ? [[`phone-code:ip:${ip}`, 60] as [string, number]] : []), [`phone-code:number:${phone}`, 5], [`phone-code:day:${phone}`, MAX_CODES_PER_DAY, DAY]])
+  const account = await accountFor(db, phone)
+  const eligible = intent === 'signUp' ? !account : Boolean(account)
+  const code = devCodes() ? DEV_PHONE_CODE : String(randomInt(1_000_000)).padStart(6, '0')
+  const now = Date.now()
+  const expiresAt = new Date(now + CODE_TTL_MS)
+  const resendAt = new Date(now + RESEND_MS)
+  await db.query(
+    `INSERT INTO auth_codes (phone, purpose, code_hash, expires_at, resend_at, attempts, created_at) VALUES ($1, $2, $3, $4, $5, 0, now())
+     ON CONFLICT (phone) DO UPDATE SET purpose = $2, code_hash = $3, expires_at = $4, resend_at = $5, attempts = 0, created_at = now()`,
+    [phone, intent, eligible ? intentHash(phone, intent, code) : randomBytes(32).toString('hex'), expiresAt, resendAt])
+  const deliver = async () => {
+    if (!eligible || devCodes()) return
+    if (!(await withinTextBudget(db))) {
+      logger.error('auth.sms_failed', { reason: 'budget' })
+      return
+    }
+    try {
+      if (!(await sendSms(phone, INTENT_TEXT[intent](code)))) logger.error('auth.sms_failed', { reason: 'not_sent' })
+    } catch (error) {
+      logger.error('auth.sms_failed', { error })
+    }
+  }
+  try {
+    after(deliver)
+  } catch (error) {
+    logger.error('auth.after_unavailable', { error })
+    throw fail.unavailable(ERROR_REASONS.auth_unavailable, { reason: 'auth_unavailable' })
+  }
+  return { phone, phoneText: formatPhone(phone)!, expiresAt, resendAt, attemptsLeft: MAX_ATTEMPTS }
+}
+
+export type IntentVerified = (SignedIn & { completionToken?: undefined; expiresAt?: undefined }) | { completionToken: string; expiresAt: Date; session?: undefined; next?: undefined }
+
+export async function verifyIntentCode(db: Db, rawPhone: string, rawCode: string, intent: Intent, device: Device = {}): Promise<IntentVerified> {
+  const phone = requirePhone(rawPhone)
+  const code = rawCode.trim()
+  if (await isLimited(db, wrongCodesKey(phone), MAX_WRONG_CODES_PER_DAY, DAY)) throw await codeLocked(db, phone)
+  const [claimed] = await db.query<{ codeHash: string; attempts: number }>(
+    `UPDATE auth_codes SET attempts = attempts + 1 WHERE phone = $1 AND purpose = $3 AND attempts < $2 AND expires_at > now()
+     RETURNING code_hash AS "codeHash", attempts`, [phone, MAX_ATTEMPTS, intent])
+  if (!claimed) {
+    const row = await maybeOne<{ attempts: number }>(db, `SELECT attempts FROM auth_codes WHERE phone = $1 AND purpose = $2`, [phone, intent])
+    if (!row) throw fail.badRequest(ERROR_REASONS.no_code, { reason: 'no_code' })
+    if (row.attempts >= MAX_ATTEMPTS) throw fail.badRequest(ERROR_REASONS.too_many_attempts, { reason: 'too_many_attempts' })
+    throw fail.badRequest(ERROR_REASONS.code_expired, { reason: 'code_expired' })
+  }
+  const tries = await bump(db, wrongCodesKey(phone), DAY)
+  if (tries > MAX_WRONG_CODES_PER_DAY) throw await codeLocked(db, phone)
+  if (!same(claimed.codeHash, intentHash(phone, intent, code))) {
+    if (tries >= MAX_WRONG_CODES_PER_DAY) {
+      await db.query(`DELETE FROM auth_codes WHERE phone = $1`, [phone])
+      throw await codeLocked(db, phone)
+    }
+    const attemptsLeft = Math.max(0, MAX_ATTEMPTS - claimed.attempts)
+    throw fail.badRequest(attemptsLeft ? ERROR_REASONS.code_wrong : ERROR_REASONS.too_many_attempts, { reason: attemptsLeft ? 'code_wrong' : 'too_many_attempts', attemptsLeft, field: 'code' })
+  }
+  const consumed = await db.query(`DELETE FROM auth_codes WHERE phone = $1 AND attempts = $2 AND purpose = $3 RETURNING phone`, [phone, claimed.attempts, intent])
+  if (!consumed.length) throw fail.badRequest(ERROR_REASONS.no_code, { reason: 'no_code' })
+  await clearLimit(db, wrongCodesKey(phone))
+  const account = await accountFor(db, phone)
+  if (intent === 'signUp') {
+    if (account) throw fail.badRequest(ERROR_REASONS.no_code, { reason: 'no_code' })
+    return mintCompletion(phone)
+  }
+  if (!account) throw fail.badRequest(ERROR_REASONS.no_code, { reason: 'no_code' })
+  return finish(db, account.id, phone, intent, device)
+}
+
+const signUpUnavailable = () => fail.conflict('That didn’t work. Sign in with your number, or start again.', { reason: 'sign_up_unavailable' })
+
+export async function completeSignUp(db: Db, completionToken: string, displayName: string, password: string, ip: string | null, device: Device = {}): Promise<SignedIn> {
+  const claims = readCompletion(completionToken)
+  if (!claims) throw fail.badRequest(ERROR_REASONS.code_expired, { reason: 'code_expired' })
+  checkPassword(password)
+  await limit(db, [...(countsIp(ip) ? [[`signup-complete:ip:${ip}`, 30] as [string, number]] : []), [`signup-complete:phone:${claims.phone}`, 10]])
+  const hash = await hashPassword(password)
+  const phone = claims.phone
+  try {
+    return await tx(async (t) => {
+      await t.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`signup-complete:${phone}`])
+      if (!(await consume(t, `signup-complete:nonce:${claims.nonce}`, 1, COMPLETION_MS / 1000))) throw signUpUnavailable()
+      if (await maybeOne(t, `SELECT 1 FROM users WHERE phone = $1 AND phone_verified_at IS NOT NULL`, [phone])) throw signUpUnavailable()
+      await t.query(`UPDATE users SET phone = NULL, email = COALESCE(email, 'released+' || id || '@invalid'), updated_at = now() WHERE phone = $1 AND phone_verified_at IS NULL`, [phone])
+      const id = newId('usr')
+      await ensureActor(t, { id, phone, name: displayName, phoneConfirmed: true })
+      await t.query(`UPDATE users SET password_hash = $2, password_set_at = now(), updated_at = now() WHERE id = $1`, [id, hash])
+      const actor = (await loadActor(t, id))!
+      const session = await createSession(t, id, device.client ?? 'app', { userAgent: device.userAgent })
+      return { session, next: actor.next, actor }
+    })
+  } catch (error) {
+    if (error instanceof Error && 'details' in error && (error as { details?: { reason?: string } }).details?.reason === 'identity_conflict') throw signUpUnavailable()
+    throw error
+  }
+}
+
+const resetRequired = () => fail.forbidden('Start from Forgot password to set a new password.', { reason: 'reset_required' })
+
+export async function completeReset(db: Db, actor: Actor, token: string | null, password: string): Promise<{ done: true }> {
+  if (!(await resettingPassword(db, token))) throw resetRequired()
+  checkPassword(password)
+  const hash = await hashPassword(password)
+  await tx(async (t) => {
+    if (!(await takePasswordReset(t, token))) throw resetRequired()
+    await t.query(`UPDATE users SET password_hash = $2, password_set_at = now(), updated_at = now() WHERE id = $1`, [actor.userId, hash])
+    await revokeUserSessions(t, actor.userId, null)
+  })
+  return { done: true }
 }
 
 export async function sendCode(db: Db, rawPhone: string, purpose: 'signIn' | 'resetPassword', ip: string | null): Promise<CodeSent> {

@@ -17,7 +17,7 @@ import { recordCommandFailed } from '@/server/activity/record'
 export const maxDuration = 300
 
 const PRIVATE_WHEN_SIGNED_IN = new Set(['schedule.public', 'messages.searchThread', 'messages.openSearchHit', 'find.search', 'players.search', 'players.profile'])
-const SIGN_IN_COMMANDS = new Set(['auth.start', 'auth.sendCode', 'auth.verifyCode', 'auth.signIn', 'auth.refresh', 'auth.signOut', 'auth.signOutWithProof'])
+const SIGN_IN_COMMANDS = new Set(['auth.start', 'auth.sendCode', 'auth.verifyCode', 'auth.sendIntentCode', 'auth.verifyIntentCode', 'auth.completeSignUp', 'auth.signIn', 'auth.refresh', 'auth.signOut', 'auth.signOutWithProof'])
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ name: string }> }) {
   const name = (await params).name
@@ -56,7 +56,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ nam
     }
     const response = NextResponse.json({ data: result ?? null })
     if (qr || (actor && PRIVATE_WHEN_SIGNED_IN.has(name))) markPrivate(response.headers, ['Authorization', 'Cookie'])
-    if (name === 'auth.signOut' && browser) dropWebSession(response)
+    if ((name === 'auth.signOut' || name === 'auth.completeReset') && browser) dropWebSession(response)
     return response
   } catch (error) {
     if (!ran && !qr) recordCommandFailed(name, { actor: null, client: isBrowser(req) ? 'web' : 'app', requestId: meta.requestId, ...trace }, performance.now() - started, error)
