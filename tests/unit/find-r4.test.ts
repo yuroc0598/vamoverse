@@ -93,7 +93,7 @@ describe('fence', () => {
 
 describe('targets', () => {
   it('only the existing session, event and provider pages are ever linked', () => {
-    expect(cardHref({ target: { kind: 'session', id: 'ses_abc123' } })).toBe('/s/ses_abc123')
+    expect(cardHref({ target: { kind: 'session', id: 'ses_abc123' } })).toBe('/s/ses_abc123?from=%2Ffind')
     expect(cardHref({ target: { kind: 'event', id: 'evt_abc123' } })).toBe('/e/evt_abc123')
     expect(cardHref({ target: { kind: 'session', id: '../admin' } })).toBeNull()
     expect(cardHref({ target: { kind: 'session', id: 'a b' } })).toBeNull()

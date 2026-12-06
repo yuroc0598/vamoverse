@@ -71,7 +71,7 @@ describe('Sessions on the real find.search', () => {
       expect(c.typeText.length).toBeGreaterThan(0)
       expect(html).toContain(c.typeText)
     }
-    expect([...html.matchAll(/href="([^"]+)"/g)].every((m) => /^\/(s|e)\/[A-Za-z0-9_-]+$/.test(m[1]))).toBe(true)
+    expect([...html.matchAll(/href="([^"]+)"/g)].every((m) => /^\/(s\/[A-Za-z0-9_-]+\?from=%2Ffind|e\/[A-Za-z0-9_-]+)$/.test(m[1]))).toBe(true)
     expect(html).toContain('Winter Junior Camp')
     expect(html).toMatch(/Camp · 3 days/)
     expect(html).toMatch(/Kids only/)
