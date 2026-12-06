@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactElement } from 'react'
@@ -26,14 +27,45 @@ vi.mock('next/navigation', () => ({
 
 const { default: LessonsPage } = await import('@/app/(app)/lessons/page')
 const { default: HittingPage } = await import('@/app/(app)/hitting/page')
+const { default: OfferingPage } = await import('@/app/(app)/offerings/[id]/page')
+const { default: ManageEventPage } = await import('@/app/(app)/events/[id]/page')
+const { BackLink } = await import('@/components/back-to-me')
 
 beforeEach(resetDb)
 
-async function render(page: () => Promise<unknown>, userId: string): Promise<string> {
+async function sign(userId: string) {
   const s = await createSession(db, userId, 'web')
   request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
-  const element = (await page()) as ReactElement<Record<string, unknown>>
+}
+async function elementOf(page: (props: never) => Promise<unknown>, userId: string, search: Record<string, string> = {}): Promise<ReactElement<Record<string, unknown>>> {
+  await sign(userId)
+  const element = (await page({ searchParams: Promise.resolve(search) } as never)) as ReactElement<Record<string, unknown>>
+  return (typeof element.type === 'function' ? await (element.type as (props: unknown) => Promise<ReactElement<Record<string, unknown>>>)(element.props) : element)
+}
+async function render(page: (props: never) => Promise<unknown>, userId: string, search: Record<string, string> = {}): Promise<string> {
+  await sign(userId)
+  const element = (await page({ searchParams: Promise.resolve(search) } as never)) as ReactElement<Record<string, unknown>>
   return renderToStaticMarkup(await (element.type as (props: unknown) => Promise<ReactElement>)(element.props))
+}
+function deep(node: unknown, type: unknown, out: Record<string, unknown>[] = [], seen = new Set<unknown>()): Record<string, unknown>[] {
+  if (!node || typeof node !== 'object' || seen.has(node)) return out
+  seen.add(node)
+  if ((node as { type?: unknown }).type === type) out.push(((node as { props?: Record<string, unknown> }).props) ?? {})
+  for (const v of Object.values(node as object)) deep(v, type, out, seen)
+  return out
+}
+function withOrigin(node: unknown, out: string[] = [], seen = new Set<unknown>()): string[] {
+  if (!node || typeof node !== 'object' || seen.has(node)) return out
+  seen.add(node)
+  const origin = (node as { props?: { origin?: unknown } }).props?.origin
+  if (typeof origin === 'string') out.push(origin)
+  for (const v of Object.values(node as object)) withOrigin(v, out, seen)
+  return out
+}
+async function detailBack(page: (props: never) => Promise<unknown>, userId: string, id: string, search: Record<string, string>) {
+  await sign(userId)
+  const element = (await page({ params: Promise.resolve({ id }), searchParams: Promise.resolve(search) } as never)) as ReactElement
+  return deep(element, BackLink)[0] as unknown as { href: string; label: string }
 }
 
 async function world() {
@@ -104,3 +136,59 @@ describe('Me → Lessons: Current type chips and Past year chips', () => {
     expect(m).not.toContain('Past lesson year')
   })
 })
+
+describe('the selected facets survive the dedicated Back from a linked offering or event', () => {
+  const ORIGIN = '/lessons?type=group&year=2025'
+  const ENCODED = encodeURIComponent(ORIGIN)
+
+  it('shows the route selection, and puts it on every linked row and the price sheet details link', async () => {
+    const { coach } = await world()
+    const m = await render(LessonsPage, coach.userId, { type: 'group', year: '2025' })
+    const current = m.slice(m.indexOf('aria-label="Current lesson type"'), m.indexOf('aria-label="Past lesson year"'))
+    expect(pressed(current)).toEqual(['Group'])
+    expect(titles(m)).toContain('Saturday Clinic')
+    expect(titles(m)).not.toContain('Winter Camp')
+    expect(titles(m)).not.toContain('Old Private 2026')
+    expect(titles(m)).toContain('Old Clinic 2025')
+    const hrefs = [...m.matchAll(/href="(\/(?:offerings|events)\/[^"]+)"/g)].map((x) => x[1]).filter((h) => !h.startsWith('/offerings/new'))
+    expect(hrefs.length).toBeGreaterThan(0)
+    expect(hrefs.every((h) => h.includes(`from=${ENCODED}`))).toBe(true)
+    const tree = await elementOf(LessonsPage, coach.userId, { type: 'group', year: '2025' })
+    const origins = withOrigin(tree)
+    expect(origins.length).toBeGreaterThan(0)
+    expect(origins.every((o) => o === ORIGIN)).toBe(true)
+    const source = readFileSync('src/app/(app)/lessons/price-sheet-row.tsx', 'utf8')
+    expect(source).toContain('href={origin ? withFrom(`/offerings/${offeringId}`, origin) : `/offerings/${offeringId}`}')
+    expect(source).toContain('origin?: string')
+  })
+
+  it('goes Back to Lessons with both selections from an offering and from an event, and ignores anything else', async () => {
+    const { coach, priv } = await world()
+    const [event] = await db.query<{ id: string }>(`SELECT id FROM events WHERE title = 'Winter Camp'`)
+    const offeringId = priv.offering.id
+    for (const [page, id] of [[OfferingPage, offeringId], [ManageEventPage, event.id]] as const) {
+      expect(await detailBack(page, coach.userId, id, { from: ORIGIN })).toEqual({ href: ORIGIN, label: 'Lessons' })
+      expect(await detailBack(page, coach.userId, id, { from: `${ORIGIN}&evil=1&next=https%3A%2F%2Fx.example` })).toEqual({ href: ORIGIN, label: 'Lessons' })
+      expect(await detailBack(page, coach.userId, id, { from: '/lessons?type=hitting&year=abcd' })).toEqual({ href: '/lessons', label: 'Lessons' })
+      expect(await detailBack(page, coach.userId, id, {})).toEqual({ href: '/lessons', label: 'Lessons' })
+      expect(await detailBack(page, coach.userId, id, { from: 'https://evil.example/lessons' })).toEqual({ href: '/lessons', label: 'Lessons' })
+      expect(await detailBack(page, coach.userId, id, { from: '//evil.example' })).toEqual({ href: '/lessons', label: 'Lessons' })
+      expect(await detailBack(page, coach.userId, id, { from: '/money' })).toEqual({ href: '/lessons', label: 'Lessons' })
+    }
+  })
+
+  it('treats an invalid or ineligible selection as All and keeps Paid hitting untouched', async () => {
+    const { coach } = await world()
+    const m = await render(LessonsPage, coach.userId, { type: 'bogus', year: '2019' })
+    const current = m.slice(m.indexOf('aria-label="Current lesson type"'), m.indexOf('aria-label="Past lesson year"'))
+    expect(pressed(current)).toEqual(['All'])
+    expect(pressed(m.slice(m.indexOf('aria-label="Past lesson year"')).split('</div>')[0])).toEqual(['All'])
+    await db.query(`UPDATE providers SET offers_hitting = true, hitting_minutes = 45 WHERE id = $1`, [coach.providerId])
+    const hit = await makeSeries(coach, { kind: 'hitting', title: 'Paid hitting', capacity: 1, priceCents: 5000, methods: ['venmo'], repeatWeekdays: null, startDate: daysFromToday(3) })
+    const h = await render(HittingPage, coach.userId, { type: 'group', year: '2025' })
+    expect(h).not.toContain('from=')
+    expect(h).not.toContain('aria-pressed')
+    expect(await detailBack(OfferingPage, coach.userId, hit.offering.id, { from: ORIGIN })).toEqual({ href: '/hitting', label: 'Paid hitting' })
+  })
+})
+
