@@ -20,7 +20,7 @@ function Line({ title, value }: { title: string; value: string }) {
   )
 }
 
-export function ProfileRows({ name, username, city, photoUrl, phone, email, rating, addChildHref }: { name: string; username: string | null; city: string | null; photoUrl: string | null; phone: string | null; email: string | null; rating: string | null; addChildHref: string | null }) {
+export function ProfileRows({ name, username, city, photoUrl, phone, email, rating, ratingHref, addChildHref }: { name: string; username: string | null; city: string | null; photoUrl: string | null; phone: string | null; email: string | null; rating: string | null; ratingHref: string; addChildHref: string | null }) {
   return (
     <>
       <AccountPhoto name={name} photoUrl={photoUrl} />
@@ -29,7 +29,7 @@ export function ProfileRows({ name, username, city, photoUrl, phone, email, rati
         <HubItem><AutosaveText label={C.username} initial={username ?? ''} logKey="profile.username" prefix="@" normalize={usernameNormalize} validate={usernameProblem} toInput={accountInput.username} /></HubItem>
         <HubItem><AutosaveText label={C.city} initial={city ?? ''} logKey="profile.city" autoComplete="address-level2" normalize={cityNormalize} validate={cityProblem} toInput={accountInput.city} /></HubItem>
         <HubItem>
-          <Link href={PLAYER_PROFILE_PATH} className={ROW} data-log="profile.rating">
+          <Link href={ratingHref} className={ROW} data-log="profile.rating">
             <Line title={C.rating} value={rating ?? C.addRating} />{chevron}
           </Link>
         </HubItem>

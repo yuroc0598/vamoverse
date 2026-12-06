@@ -41,7 +41,7 @@ const { default: DeletePage } = await import('@/app/(app)/settings/delete/page')
 
 beforeEach(resetDb)
 
-async function page(userId: string, component: unknown, searchParams: Record<string, string> = {}): Promise<string> {
+async function page(userId: string, component: unknown, searchParams: Record<string, string | string[]> = {}): Promise<string> {
   const s = await createSession(db, userId, 'web')
   request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
   return renderToStaticMarkup((await (component as (p: unknown) => Promise<unknown>)({ searchParams: Promise.resolve(searchParams) })) as ReactElement)
@@ -165,6 +165,70 @@ describe('Settings → Profile is one page with no Save', () => {
     const html = await page(coach.userId, ProfilePage)
     expect(html.split('>Name<').length - 1).toBe(1)
     expect(buttons(html).filter((b) => /^save$/i.test(b))).toEqual([])
+  })
+})
+
+const anchor = (html: string, log: string) => new RegExp(`<a [^>]*data-log="${log}"[^>]*>`).exec(html)?.[0] ?? ''
+const hrefOf = (tag: string) => /href="([^"]*)"/.exec(tag)?.[1] ?? ''
+const headerBack = (html: string) => /<a [^>]*aria-label="[^"]*"[^>]*>/.exec(html)?.[0] ?? ''
+const queryOf = (href: string): Record<string, string> => Object.fromEntries(new URL(href, 'http://x').searchParams)
+
+describe('the My page origin survives Profile → Rating → Back, and only its exact value does', () => {
+  it('the Rating link carries from=my-page only when Profile itself was opened from My page', async () => {
+    const maya = await makeUser('Maya Chen')
+    expect(hrefOf(anchor(await page(maya.userId, ProfilePage), 'profile.rating'))).toBe('/settings/profile/player')
+    expect(hrefOf(anchor(await page(maya.userId, ProfilePage, { from: 'my-page' }), 'profile.rating'))).toBe('/settings/profile/player?from=my-page')
+  })
+
+  it.each([['me'], ['MY-PAGE'], ['my-page,my-page'], ['/me/my-page'], [' my-page'], ['my-page '], ['']])('any other origin %j is dropped from the Rating link and from both Back controls', async (from) => {
+    const maya = await makeUser('Maya Chen')
+    const profile = await page(maya.userId, ProfilePage, { from })
+    expect(hrefOf(anchor(profile, 'profile.rating'))).toBe('/settings/profile/player')
+    expect(hrefOf(headerBack(profile))).toBe('/settings')
+    const player = await page(maya.userId, PlayerPage, { from })
+    expect(hrefOf(headerBack(player))).toBe('/settings/profile')
+    expect(player).not.toContain('my-page')
+  })
+
+  it('a repeated from is rejected like any other non-exact value', async () => {
+    const maya = await makeUser('Maya Chen')
+    const profile = await page(maya.userId, ProfilePage, { from: ['my-page', 'my-page'] })
+    expect(hrefOf(anchor(profile, 'profile.rating'))).toBe('/settings/profile/player')
+    expect(hrefOf(headerBack(profile))).toBe('/settings')
+    const player = await page(maya.userId, PlayerPage, { from: ['my-page', 'my-page'] })
+    expect(hrefOf(headerBack(player))).toBe('/settings/profile')
+    expect(await page(maya.userId, PlayerPage, { from: ['my-page'] })).not.toContain('from=')
+  })
+
+  it('Player profile Back returns to Profile, keeping the origin only for the exact value, and its label stays Profile', async () => {
+    const maya = await makeUser('Maya Chen')
+    const player = await page(maya.userId, PlayerPage, { from: 'my-page' })
+    expect(hrefOf(headerBack(player))).toBe('/settings/profile?from=my-page')
+    expect(headerBack(player)).toContain('aria-label="Profile"')
+    const plain = await page(maya.userId, PlayerPage)
+    expect(hrefOf(headerBack(plain))).toBe('/settings/profile')
+  })
+
+  it('My page → Profile → Rating → Back → Back lands on My page, and from Settings it lands on Settings', async () => {
+    const maya = await makeUser('Maya Chen')
+    let profile = await page(maya.userId, ProfilePage, { from: 'my-page' })
+    expect(hrefOf(headerBack(profile))).toBe('/me/my-page')
+    const rating = hrefOf(anchor(profile, 'profile.rating'))
+    const player = await page(maya.userId, PlayerPage, queryOf(rating))
+    const backToProfile = hrefOf(headerBack(player))
+    profile = await page(maya.userId, ProfilePage, queryOf(backToProfile))
+    expect(hrefOf(headerBack(profile))).toBe('/me/my-page')
+    profile = await page(maya.userId, ProfilePage)
+    const viaSettings = await page(maya.userId, PlayerPage, queryOf(hrefOf(anchor(profile, 'profile.rating'))))
+    expect(hrefOf(headerBack(await page(maya.userId, ProfilePage, queryOf(hrefOf(headerBack(viaSettings))))))).toBe('/settings')
+  })
+
+  it('does not change the photo input or the Remove confirmation', () => {
+    const sheet = read('src/components/photo-sheet.tsx')
+    const account = sheet.slice(sheet.indexOf('export function AccountPhoto'))
+    expect(account).toContain('await ask(C.removeMine, C.remove)')
+    expect(account).toContain('type="file" accept="image/*"')
+    expect(account).not.toContain('capture')
   })
 })
 
