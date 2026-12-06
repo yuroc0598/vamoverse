@@ -153,8 +153,8 @@ public enum ChatRowCopy {
         return link
     }
 
-    public static func author(_ message: ChatMessage) -> String {
-        message.mine ? me : message.senderName.trimmingCharacters(in: .whitespacesAndNewlines)
+    public static func author(_ message: ChatMessage) -> String? {
+        message.mine ? nil : message.senderName.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
 
