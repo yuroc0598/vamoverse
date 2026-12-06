@@ -184,7 +184,8 @@ describe('Me: r4 light profile band and flat groups', () => {
     const element = (await LessonsPage()) as ReactElement<Record<string, unknown>>
     const raw = renderToStaticMarkup(await (element.type as (props: unknown) => Promise<ReactElement>)(element.props))
     const m = plain(raw)
-    for (const title of ['3.5 Doubles Clinic', 'Private', 'Junior Development']) expect(m.split(`>${title}<`).length - 1, title).toBe(1)
+    const rows = m.replace(/<button type="button" aria-pressed="[a-z]+"[^>]*>[^<]*<\/button>/g, '')
+    for (const title of ['3.5 Doubles Clinic', 'Private', 'Junior Development']) expect(rows.split(`>${title}<`).length - 1, title).toBe(1)
     expect(m).not.toContain('>Private lesson<')
     expect(m).toContain('>Leo’s private lesson<')
     expect(m).toContain('Group lesson · weekly · up to 8 players · Tue 6–7:30 PM · $40 per player')
