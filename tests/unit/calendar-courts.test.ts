@@ -1,5 +1,8 @@
 import { readFileSync } from 'fs'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
+import { CourtsHeader } from '@/app/(app)/calendar/courts/courts-header'
 import { calendarCourtsHref, calendarCourtsReturnHref } from '@/lib/calendar-courts'
 import { addDays } from '@/lib/time'
 
@@ -58,5 +61,37 @@ describe('the Calendar → Courts link and its way back', () => {
     expect(page).not.toContain('public-page')
     expect(page).not.toContain('router')
     expect(readFileSync('src/app/(app)/me/public-page/page.tsx', 'utf8')).toContain('<CourtsManager courts={courts} />')
+  })
+})
+
+describe('the Courts header keeps one visible Back to Calendar at every width', () => {
+  const href = '/calendar?view=week&date=2026-12-02&who=teach'
+  const html = renderToStaticMarkup(createElement(CourtsHeader, { href }))
+  const link = /<a ([^>]*)>(.*?)<\/a>/.exec(html)!
+
+  it('has exactly one link, to the preserved Calendar return href, with the Calendar name visible beside the chevron', () => {
+    expect(html.match(/<a /g)).toHaveLength(1)
+    expect(link[1]).toContain('href="/calendar?view=week&amp;date=2026-12-02&amp;who=teach"')
+    expect(link[1]).toContain('data-log="calendar.courts.back"')
+    expect(link[2]).toMatch(/^<svg [^>]*aria-hidden="true"[^>]*>.*<\/svg><span>Calendar<\/span>$/)
+    expect(html).not.toContain('sr-only')
+    expect(html).not.toContain('not-sr-only')
+    expect(html.indexOf('<a ')).toBeLessThan(html.indexOf('<h1'))
+  })
+
+  it('keeps a touch target of at least 44 points, as the link name is its own visible text', () => {
+    const tokens = /class="([^"]*)"/.exec(link[1])![1].split(' ')
+    for (const token of ['h-11', 'min-w-11', 'shrink-0', 'items-center', 'md:min-h-11']) expect(tokens, token).toContain(token)
+    expect(tokens).not.toContain('w-11')
+    expect(link[2].replace(/<[^>]*>/g, '')).toBe('Calendar')
+  })
+
+  it('shows the Courts title once, on one line that can shrink inside a 390 px row', () => {
+    expect(html.match(/<h1 /g)).toHaveLength(1)
+    const title = /<h1 class="([^"]*)">Courts<\/h1>/.exec(html)!
+    const tokens = title[1].split(' ')
+    for (const token of ['min-w-0', 'max-md:truncate', 'font-bold']) expect(tokens, token).toContain(token)
+    const row = /<div class="([^"]*)"/.exec(html)![1].split(' ')
+    for (const token of ['flex', 'min-h-11', 'items-center', 'max-md:px-4']) expect(row, token).toContain(token)
   })
 })
