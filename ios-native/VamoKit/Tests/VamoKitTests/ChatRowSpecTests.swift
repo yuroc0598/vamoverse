@@ -84,7 +84,7 @@ struct ChatRowSpecTests {
         let light = direct.components(separatedBy: "guard scheme == .light else { return (Text(when).fontWeight(.semibold) + Text(titles)).font(.footnote) }")[1].components(separatedBy: "\n    }\n")[0]
         #expect(light.contains("count.foregroundColor = Color(hex: ChatRowSpec.stripStrong)") && light.contains("summary.foregroundColor = Color(hex: ChatRowSpec.stripInk)") && light.contains("count.font = .footnote.weight(.semibold)"))
         #expect(direct.contains("let when = UpdateRuns.label(count: run.messages.count, day: run.day, now: Date(), calendar: ChatMessageTime.calendar())") && direct.contains("let titles = \" · \" + UpdateRuns.summary(run.messages.compactMap(\\.updateTitle))"))
-        #expect(direct.contains("Text(ChatRowCopy.author(message)).chatAuthorLook(mine: message.mine)") && !direct.contains(".caption.weight(.semibold)"))
+        #expect(direct.contains("if let author = ChatRowCopy.author(message) { Text(author).chatAuthorLook(mine: message.mine) }") && !direct.contains(".caption.weight(.semibold)"))
         #expect(!direct.contains("session.api") && !direct.contains("Task {") && !direct.contains("navigator.open(.") )
         let group = Self.section(of: inbox, from: "    private func bubble(_ message: ChatMessage, threadKind: String) -> some View {", to: "    private func directRows(_ conversation: Conversation) -> [ChatRow] {")
         #expect(!group.contains("ChatRowWidth") && !group.contains("chatAuthorLook") && group.contains("if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(ChatMutedStyle()) }"))

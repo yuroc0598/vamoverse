@@ -892,14 +892,7 @@ struct ConversationScreen: View {
 
     @ViewBuilder
     private func groupBubbleBody(_ message: ChatMessage) -> some View {
-        if message.mine && message.kind == "text" {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(ChatRowCopy.me).font(.caption.weight(.semibold)).opacity(0.85)
-                bubbleContent(message)
-            }
-        } else {
-            bubbleContent(message)
-        }
+        bubbleContent(message)
     }
 
     @ViewBuilder
@@ -993,7 +986,7 @@ struct ConversationScreen: View {
                 if !message.mine { avatar(message, threadKind: threadKind) }
                 VStack(alignment: message.mine ? .trailing : .leading, spacing: 2) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(ChatRowCopy.author(message)).chatAuthorLook(mine: message.mine)
+                        if let author = ChatRowCopy.author(message) { Text(author).chatAuthorLook(mine: message.mine) }
                         bubbleContent(message)
                     }
                     .padding(.horizontal, 12).padding(.vertical, 8)
