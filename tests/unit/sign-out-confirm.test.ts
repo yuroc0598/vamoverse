@@ -1,0 +1,192 @@
+import { readFileSync } from 'fs'
+import { createElement, isValidElement, type ReactElement, type ReactNode } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+const shown = vi.hoisted(() => ({ tree: null as unknown, unmounted: 0 }))
+vi.mock('react-dom/client', () => ({ createRoot: () => ({ render: (tree: unknown) => { shown.tree = tree }, unmount: () => { shown.unmounted += 1 } }) }))
+vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }) }))
+
+const { SIGN_OUT_CONFIRM, SignOutButton, confirmAndSignOut } = await import('@/app/(app)/me/sign-out-button')
+const { choose } = await import('@/lib/client/choose')
+
+const source = readFileSync('src/app/(app)/me/sign-out-button.tsx', 'utf8')
+
+function nodes(node: ReactNode, out: ReactElement[] = []): ReactElement[] {
+  if (Array.isArray(node)) { node.forEach((n) => nodes(n, out)); return out }
+  if (!isValidElement(node)) return out
+  out.push(node)
+  nodes((node.props as { children?: ReactNode }).children, out)
+  return out
+}
+const text = (node: ReactNode): string => (Array.isArray(node) ? node.map(text).join('') : typeof node === 'string' || typeof node === 'number' ? String(node) : isValidElement(node) ? text((node.props as { children?: ReactNode }).children) : '')
+const buttons = () => nodes(shown.tree as ReactNode).filter((n) => n.type === 'button') as ReactElement<{ onClick: () => void; children: ReactNode }>[]
+const press = (label: string) => {
+  const found = buttons().filter((b) => text(b.props.children) === label)
+  expect(found).toHaveLength(1)
+  found[0].props.onClick()
+}
+
+vi.stubGlobal('document', { createElement: () => ({ remove: () => undefined }), body: { appendChild: () => undefined } })
+afterEach(() => { shown.tree = null; shown.unmounted = 0 })
+
+const flush = async () => { for (let i = 0; i < 5; i += 1) await Promise.resolve() }
+function setup(over: Partial<{ pick: typeof choose; post: () => Promise<unknown> }> = {}) {
+  const calls: string[] = []
+  const guard = { current: false }
+  const deps = {
+    pick: over.pick ?? choose,
+    post: over.post ?? (async () => { calls.push('post') }),
+    leave: () => { calls.push('leave') },
+  }
+  return { calls, guard, deps, run: () => confirmAndSignOut(guard, deps) }
+}
+
+describe('Sign out asks first, with the r4 sentence and the two r4 buttons', () => {
+  it('pins the exact copy', () => {
+    expect(SIGN_OUT_CONFIRM).toEqual({ title: 'Sign out?', body: 'I can sign back in.', confirm: 'Sign out', cancel: 'Cancel' })
+  })
+
+  it('shows the title, the sentence, then Sign out and Cancel in that order, and nothing else to press', async () => {
+    const t = setup()
+    const done = t.run()
+    await flush()
+    const tree = nodes(shown.tree as ReactNode)
+    const dialog = tree.find((n) => (n.props as { role?: string }).role === 'dialog') as ReactElement<{ role: string; 'aria-modal': string; onClick?: unknown; onKeyDown?: unknown }>
+    expect(dialog.props['aria-modal']).toBe('true')
+    expect(dialog.props.onClick).toBeUndefined()
+    expect(dialog.props.onKeyDown).toBeUndefined()
+    expect(tree.find((n) => n.type === 'h2')?.props).toMatchObject({ children: 'Sign out?' })
+    expect(tree.find((n) => n.type === 'p')?.props).toMatchObject({ children: 'I can sign back in.' })
+    expect(buttons().map((b) => text(b.props.children))).toEqual(['Sign out', 'Cancel'])
+    expect(t.calls).toEqual([])
+    press('Cancel')
+    expect(await done).toBe(false)
+  })
+
+  it('does nothing before the person answers: no sign-out request, no navigation', async () => {
+    const t = setup()
+    const done = t.run()
+    await flush()
+    expect(t.calls).toEqual([])
+    press('Cancel')
+    await done
+  })
+})
+
+describe('Cancel cannot sign out', () => {
+  it('Cancel closes the dialog, sends no request, does not navigate and leaves the row usable', async () => {
+    const t = setup()
+    const first = t.run()
+    await flush()
+    press('Cancel')
+    expect(await first).toBe(false)
+    expect(t.calls).toEqual([])
+    expect(shown.unmounted).toBe(1)
+    expect(t.guard.current).toBe(false)
+    const again = t.run()
+    await flush()
+    expect(buttons()).toHaveLength(2)
+    press('Cancel')
+    expect(await again).toBe(false)
+    expect(t.calls).toEqual([])
+  })
+
+  it('any answer that is not an explicit Sign out (no answer, an unknown key) is Cancel', async () => {
+    for (const answer of [null, undefined, 'no', 'NO', 'yes ', '', 0, false]) {
+      const t = setup({ pick: (async () => answer) as unknown as typeof choose })
+      expect(await t.run()).toBe(false)
+      expect(t.calls).toEqual([])
+      expect(t.guard.current).toBe(false)
+    }
+  })
+})
+
+describe('Sign out confirms once and runs the existing sign-out work', () => {
+  it('Sign out posts once, then leaves, and the dialog is gone', async () => {
+    const t = setup()
+    const done = t.run()
+    await flush()
+    press('Sign out')
+    expect(await done).toBe(true)
+    expect(t.calls).toEqual(['post', 'leave'])
+    expect(shown.unmounted).toBe(1)
+  })
+
+  it('asks with exactly the pinned title, sentence and labels', async () => {
+    const pick = vi.fn(async () => 'no') as unknown as typeof choose
+    const t = setup({ pick })
+    await t.run()
+    expect(pick).toHaveBeenCalledTimes(1)
+    expect(pick).toHaveBeenCalledWith('I can sign back in.', { yes: 'Sign out', no: 'Cancel' }, ['yes', 'no'], 'Sign out?')
+  })
+
+  it('a second tap while the dialog is open, or while the request is in flight, or after it succeeded, never asks or posts again', async () => {
+    let release: () => void = () => undefined
+    const post = vi.fn(() => new Promise<void>((resolve) => { release = resolve }))
+    const pick = vi.fn(async () => 'yes') as unknown as typeof choose
+    const t = setup({ pick, post })
+    const first = t.run()
+    expect(await t.run()).toBe(false)
+    await flush()
+    expect(await t.run()).toBe(false)
+    expect(post).toHaveBeenCalledTimes(1)
+    expect(pick).toHaveBeenCalledTimes(1)
+    release()
+    expect(await first).toBe(true)
+    expect(await t.run()).toBe(false)
+    expect(post).toHaveBeenCalledTimes(1)
+    expect(pick).toHaveBeenCalledTimes(1)
+    expect(t.calls).toEqual(['leave'])
+  })
+
+  it('a failed request does not navigate, surfaces as before, and the next tap can retry from the dialog', async () => {
+    let fail = true
+    const calls: string[] = []
+    const guard = { current: false }
+    const deps = {
+      pick: (async () => 'yes') as unknown as typeof choose,
+      post: async () => { calls.push('post'); if (fail) throw new Error('network') },
+      leave: () => { calls.push('leave') },
+    }
+    await expect(confirmAndSignOut(guard, deps)).rejects.toThrow('network')
+    expect(calls).toEqual(['post'])
+    expect(guard.current).toBe(false)
+    fail = false
+    expect(await confirmAndSignOut(guard, deps)).toBe(true)
+    expect(calls).toEqual(['post', 'post', 'leave'])
+  })
+
+  it('the request is the existing sign-out call and the navigation is the existing one', () => {
+    expect(source).toContain("fetch(apiUrl('/api/auth/signout'), { method: 'POST' })")
+    expect(source).toContain("router.replace('/login'); router.refresh()")
+    expect(source.indexOf('await deps.pick(')).toBeLessThan(source.indexOf('await deps.post()'))
+    expect(source.match(/\/api\/auth\/signout/g)).toHaveLength(1)
+  })
+})
+
+describe('placement and row are unchanged', () => {
+  it('renders the same row button with the given label and no dialog until tapped', () => {
+    const html = renderToStaticMarkup(createElement(SignOutButton, { label: 'Sign out' }))
+    expect(html).toBe('<button type="button" class="' + html.match(/class="([^"]*)"/)![1] + '">Sign out</button>')
+    expect(html).toContain('justify-center text-[#a3172a]')
+    expect(html).not.toContain('dialog')
+    expect(html).not.toContain('Sign out?')
+  })
+
+  it('Settings still renders this one button at its existing place with the item title', () => {
+    const page = readFileSync('src/app/(app)/settings/page.tsx', 'utf8')
+    expect(page).toContain("import { SignOutButton } from '../me/sign-out-button'")
+    expect(page).toContain("if (item.kind === 'signOut') return <SignOutButton label={item.title} />")
+    const layout = readFileSync('src/lib/settings-layout.ts', 'utf8')
+    expect(layout).toContain("{ kind: 'signOut', title: labels.signOut }")
+  })
+
+  it('uses the existing shared choose dialog, with no new dialog component and no copy added to the shared format file', () => {
+    expect(source).toContain("import { choose } from '@/lib/client/choose'")
+    expect(source).not.toMatch(/createRoot|createPortal|role="dialog"|alertdialog/)
+    const format = readFileSync('src/lib/format.ts', 'utf8')
+    expect(format).not.toContain('I can sign back in')
+    expect(format).not.toContain('Sign out?')
+  })
+})
