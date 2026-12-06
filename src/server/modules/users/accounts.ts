@@ -7,6 +7,7 @@ import { CLEAR_CLAIM } from '../payments/direct'
 import { formatPhone } from '@/lib/phone'
 import { ERROR_REASONS, ME_TABS_COPY } from '@/lib/format'
 import { revokeUserSessions } from '../../auth/sessions'
+import { acquireStripes, busy, deletionBudgetMs, isRolledBack, lockedAdultGroups, settleDeletedMember } from '../messaging/adult-group-lifecycle'
 
 export interface Identity {
   id: string
@@ -205,7 +206,17 @@ async function deletionBlocker(t: Db, userId: string): Promise<string | null> {
 }
 
 export async function deleteAccount(db: Db, actor: Actor): Promise<void> {
+  try {
+    await deleteAccountTx(actor)
+  } catch (error) {
+    if (isRolledBack(error)) throw busy('deletion_busy')
+    throw error
+  }
+}
+
+async function deleteAccountTx(actor: Actor): Promise<void> {
   await tx(async (t) => {
+    await acquireStripes(t, [actor.userId], 'exclusive', { budgetMs: deletionBudgetMs(), reason: 'deletion_busy' })
     await t.query(`SELECT 1 FROM sessions s JOIN providers pr ON pr.id = s.provider_id WHERE pr.user_id = $1 AND s.status = 'scheduled' FOR UPDATE OF s`, [actor.userId])
     const blocker = await deletionBlocker(t, actor.userId)
     if (blocker) throw fail.conflict(blocker)
@@ -214,6 +225,7 @@ export async function deleteAccount(db: Db, actor: Actor): Promise<void> {
     await t.query(`DELETE FROM players WHERE guardian_user_id = $1`, [actor.userId])
     await t.query(`DELETE FROM photos WHERE user_id = $1`, [actor.userId])
     await t.query(`UPDATE players SET avatar_url = NULL WHERE user_id = $1`, [actor.userId])
+    await settleDeletedMember(t, actor.userId, await lockedAdultGroups(t, actor.userId))
     await t.query(`DELETE FROM conversation_members WHERE user_id = $1`, [actor.userId])
     await t.query(`UPDATE event_hosts SET status = 'removed' WHERE user_id = $1 AND role = 'cohost' AND status IN ('invited','accepted')`, [actor.userId])
     await t.query(`DELETE FROM event_hosts h USING users u WHERE u.id = $1 AND h.user_id IS NULL AND h.status = 'invited'

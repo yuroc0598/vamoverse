@@ -28,6 +28,11 @@ export const smsMode = (): 'twilio' | 'log' | 'off' =>
   env('TWILIO_ACCOUNT_SID') && env('TWILIO_AUTH_TOKEN') && env('TWILIO_FROM') ? 'twilio' : isProduction() ? 'off' : 'log'
 export const smsDailyBudget = (): number => Math.max(1, Number(env('SMS_DAILY_BUDGET')) || 1000)
 export const devCodes = (): boolean => !isProduction() && smsMode() !== 'twilio'
+export const adultGroupsEnabled = (): boolean => {
+  const value = env('ADULT_GROUPS_ENABLED')?.toLowerCase()
+  if (value === undefined) return process.env.NODE_ENV === 'test'
+  return value === '1' || value === 'true' || value === 'on'
+}
 export const aiEnabled = (): boolean => Boolean(env('ANTHROPIC_API_KEY'))
 
 export const appleTeamId = (): string | undefined => env('APPLE_TEAM_ID')
