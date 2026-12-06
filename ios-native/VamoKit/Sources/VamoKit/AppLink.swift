@@ -25,6 +25,9 @@ public enum AppLink: Hashable, Sendable {
     case notifications
     case settings
     case account
+    case accountSecurity
+    case accountNotifications
+    case accountDelete
     case myPage
     case family(welcome: Bool, kid: String? = nil)
     case business(welcome: Bool)
@@ -99,6 +102,14 @@ public enum AppLink: Hashable, Sendable {
             if route.screen == "settingsFamily", let fragment = components.fragment, fragment.hasPrefix("ply_") || fragment == "add" {
                 return .family(welcome: query["welcome"] != nil, kid: fragment)
             }
+            if route.screen == "settingsAccount", let fragment = components.fragment {
+                switch fragment {
+                case "notifications": return .accountNotifications
+                case "account", "password": return .accountSecurity
+                case "delete": return .accountDelete
+                default: break
+                }
+            }
             if route.screen == "settingsBusiness", let fragment = components.fragment {
                 if fragment == "rates" { return .prices }
                 if fragment == "cancel-rules" { return .cancelRules }
@@ -149,7 +160,8 @@ public enum AppLink: Hashable, Sendable {
         case "cancelRules": return .cancelRules
         case "student": return params["id"].map { .student(id: $0) }
         case "money": return .money(month: query["month"].flatMap { $0.isEmpty ? nil : $0 })
-        case "verifyPhone", "levelGate": return .account
+        case "verifyPhone": return .accountSecurity
+        case "levelGate": return .account
         case "settingsCalendar": return .calendar
         case "hosting": return .hosting(kind: query["kind"].flatMap { $0.isEmpty ? nil : $0 })
         case "eventNew": return .newEvent(kind: query["kind"].flatMap { $0.isEmpty ? nil : $0 }, date: query["date"].flatMap { $0.isEmpty ? nil : $0 })
@@ -177,6 +189,9 @@ public enum AppLink: Hashable, Sendable {
         case .notifications: "/notifications"
         case .settings: "/settings"
         case .account: "/settings/account"
+        case .accountSecurity: "/settings/account#account"
+        case .accountNotifications: "/settings/account#notifications"
+        case .accountDelete: "/settings/account#delete"
         case .myPage: "/me/my-page"
         case .family(_, let kid): "/settings/family" + (kid.map { "#\($0)" } ?? "")
         case .business: "/settings/business"

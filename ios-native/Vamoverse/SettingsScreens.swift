@@ -1,10 +1,34 @@
 import SwiftUI
 import VamoKit
 
-struct AccountScreen: View {
+enum SaveLine: Equatable {
+    case idle
+    case saving
+    case saved
+    case failed(String)
+}
+
+struct SaveLineText: View {
+    let line: SaveLine
+    var identifier: String
+
+    var body: some View {
+        switch line {
+        case .idle:
+            EmptyView()
+        case .saving:
+            Text("Saving…").font(.caption).foregroundStyle(.secondary).accessibilityIdentifier(identifier + ".saving")
+        case .saved:
+            Text("Saved").font(.caption).foregroundStyle(.secondary).accessibilityIdentifier(identifier + ".saved")
+        case .failed(let message):
+            Text(message).font(.caption).foregroundStyle(.red).accessibilityIdentifier(identifier + ".error")
+        }
+    }
+}
+
+struct ProfileScreen: View {
     let account: Account
     @Environment(SessionStore.self) private var session
-    @State private var editingName = false
 
     struct Data: Sendable {
         let details: AccountDetails
@@ -17,99 +41,335 @@ struct AccountScreen: View {
             let family = try await session.api.run(.familyList)
             return Data(details: try await session.api.run(.accountGet), me: family.first { $0.id == account.playerId }, hasChildren: family.contains { $0.isJunior })
         }, reloadsOnDataChange: false) { data, reload in
-            Form {
-                Section {
-                    Button { editingName = true } label: {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(data.details.displayName).foregroundStyle(.primary)
-                                Text("@\(data.details.username)").font(.caption).foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
-                        }
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
-                    }
-                    .accessibilityIdentifier("profile.name")
-                    HStack {
-                        Text("Photo")
-                        Spacer()
-                        PhotoButton(playerId: nil, name: data.details.displayName, photoUrl: data.details.photoUrl, size: 44, saved: reload)
-                    }
-                } header: {
-                    Text("Name and username")
-                }
-                AccountSection(account: account, details: data.details, reload: reload)
-                if account.adultConfirmed && !data.hasChildren {
-                    Section {
-                        NavigationLink(value: AppLink.parse("/settings/family#add")) { HubLabel(title: "Add a child", symbol: "person.badge.plus") }
-                            .accessibilityIdentifier("profile.addChild")
-                    }
-                }
-                SignInDetailsSection(details: data.details, reload: reload)
-                if let me = data.me {
-                    Section {
-                        PlayerProfileForm(player: me, saved: reload)
-                    } header: {
-                        Text("Your player profile")
-                    } footer: {
-                        Text("Helps coaches place you in the right group.")
-                    }
-                }
-                DeleteAccountSection()
-            }
-            .refreshable { await reload() }
-            .sheet(isPresented: $editingName) {
-                NameSheet(details: data.details) { await reload() }
-            }
+            ProfileForm(account: account, data: data, reload: reload)
         }
         .navigationTitle("Profile")
     }
 }
 
-private struct SignInDetailsSection: View {
+private struct ProfileForm: View {
+    enum Field: Hashable {
+        case name, username, email
+    }
+
+    let account: Account
+    let data: ProfileScreen.Data
+    let reload: @MainActor () async -> Void
+    @Environment(SessionStore.self) private var session
+    @State private var name = ""
+    @State private var username = ""
+    @State private var email = ""
+    @State private var savedName = ""
+    @State private var savedUsername = ""
+    @State private var savedEmail: String?
+    @State private var lines: [Field: SaveLine] = [:]
+    @State private var writing: Set<Field> = []
+    @State private var filled = false
+
+    private var details: AccountDetails { data.details }
+
+    private func line(_ field: Field) -> SaveLine { lines[field] ?? .idle }
+
+    var body: some View {
+        Form {
+            Section {
+                HStack {
+                    Text("Photo")
+                    Spacer()
+                    PhotoButton(playerId: nil, name: details.displayName, photoUrl: details.photoUrl, size: 44, saved: reload)
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    FormField("Name", text: $name, contentType: .name, capitalization: .words, identifier: "profile.name", onEnd: { commit(.name) })
+                    SaveLineText(line: line(.name), identifier: "profile.name")
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 4) {
+                        Text("@").foregroundStyle(.secondary)
+                        KeypadField(label: "Username", placeholder: details.username, text: $username, alignment: .natural, keyboard: .asciiCapable,
+                                    capitalization: .none, autocorrect: false, identifier: "profile.username", onEnd: { commit(.username) }, format: { $0.lowercased() })
+                            .frame(minHeight: 44)
+                    }
+                    SaveLineText(line: line(.username), identifier: "profile.username")
+                }
+            } header: {
+                Text("Profile details")
+            } footer: {
+                Text("3 to 20 letters, numbers, dots or underscores.")
+            }
+            Section {
+                LabeledContent("Mobile", value: details.phoneText ?? details.phone ?? "")
+                    .accessibilityIdentifier("account.phone")
+                VStack(alignment: .leading, spacing: 4) {
+                    FormField("Email (optional)", text: $email, keyboard: .emailAddress, contentType: .emailAddress, capitalization: .none, autocorrect: false,
+                              identifier: "profile.email", onEnd: { commit(.email) })
+                    SaveLineText(line: line(.email), identifier: "profile.email")
+                }
+            } header: {
+                Text("Contact")
+            }
+            if account.adultConfirmed && !data.hasChildren {
+                Section {
+                    NavigationLink(value: AppLink.parse("/settings/family#add")) { HubLabel(title: "Add a child", symbol: "person.badge.plus") }
+                        .accessibilityIdentifier("profile.addChild")
+                }
+            }
+            if let me = data.me {
+                Section {
+                    PlayerProfileForm(player: me, saved: reload)
+                } header: {
+                    Text("Your player profile")
+                } footer: {
+                    Text("Helps coaches place you in the right group.")
+                }
+            }
+        }
+        .refreshable { await reload() }
+        .onAppear {
+            guard !filled else { return }
+            filled = true
+            adopt(details)
+        }
+        .onDisappear {
+            commit(.name)
+            commit(.username)
+            commit(.email)
+        }
+    }
+
+    private func adopt(_ details: AccountDetails) {
+        name = details.displayName; savedName = details.displayName
+        username = details.username; savedUsername = details.username
+        email = details.email ?? ""; savedEmail = details.email
+    }
+
+    private func restore(_ field: Field) {
+        switch field {
+        case .name: name = savedName
+        case .username: username = savedUsername
+        case .email: email = savedEmail ?? ""
+        }
+    }
+
+    private func commit(_ field: Field) {
+        guard !writing.contains(field) else { return }
+        let patch: AccountPatchInput
+        switch field {
+        case .name:
+            switch AccountFields.name(name, saved: savedName) {
+            case .unchanged: return
+            case .invalid(let message): lines[.name] = .failed(message); return
+            case .save(let value): patch = AccountPatchInput(displayName: value)
+            }
+        case .username:
+            switch AccountFields.username(username, saved: savedUsername) {
+            case .unchanged: return
+            case .invalid(let message): lines[.username] = .failed(message); return
+            case .save(let value): patch = AccountPatchInput(username: value)
+            }
+        case .email:
+            switch AccountFields.email(email, saved: savedEmail) {
+            case .unchanged: return
+            case .invalid(let message): lines[.email] = .failed(message); return
+            case .save(.clear): patch = AccountFields.emailClearPatch(notifyEmail: details.notifyEmail)
+            case .save(let change): patch = AccountPatchInput(email: change)
+            }
+        }
+        writing.insert(field)
+        lines[field] = .saving
+        Task {
+            defer { writing.remove(field) }
+            do throws(APIError) {
+                _ = try await session.api.run(.accountPatch, patch)
+                switch field {
+                case .name: savedName = name.trimmingCharacters(in: .whitespacesAndNewlines); name = savedName
+                case .username:
+                    let trimmed = username.trimmingCharacters(in: .whitespacesAndNewlines)
+                    savedUsername = (trimmed.hasPrefix("@") ? String(trimmed.dropFirst()) : trimmed).lowercased(); username = savedUsername
+                case .email:
+                    let clean = email.trimmingCharacters(in: .whitespacesAndNewlines)
+                    savedEmail = clean.isEmpty ? nil : clean; email = clean
+                }
+                lines[field] = .saved
+                session.dataChanged()
+                await session.refreshAccount()
+                await reload()
+            } catch {
+                session.handle(error)
+                restore(field)
+                lines[field] = .failed(error.plainMessage)
+            }
+        }
+    }
+}
+
+struct PasswordSecurityScreen: View {
+    @Environment(SessionStore.self) private var session
+
+    private var verification: String { session.account?.phoneVerified == false ? "Not verified" : "Verified" }
+
+    var body: some View {
+        Form {
+            Section {
+                NavigationLink { ChangePasswordScreen() } label: { Text("Change password").frame(minHeight: 44, alignment: .leading) }
+                    .accessibilityIdentifier("account.changePassword")
+            } header: {
+                Text("Password")
+            }
+            Section {
+                LabeledContent("Mobile number", value: verification)
+                    .accessibilityIdentifier("account.phoneVerification")
+            } header: {
+                Text("Verification")
+            }
+        }
+        .navigationTitle("Password & security")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+struct NotificationsSettingsScreen: View {
+    @Environment(SessionStore.self) private var session
+
+    var body: some View {
+        Loaded(load: { () async throws(APIError) in
+            try await session.api.run(.accountGet)
+        }, reloadsOnDataChange: false) { details, reload in
+            NotificationSwitches(details: details, reload: reload)
+        }
+        .navigationTitle("Notifications")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct NotificationSwitches: View {
+    enum Channel: Hashable {
+        case email, sms, push
+    }
+
     let details: AccountDetails
     let reload: @MainActor () async -> Void
     @Environment(SessionStore.self) private var session
-    @Environment(Toasts.self) private var toasts
-    @State private var email = ""
+    @Environment(PushCenter.self) private var pushCenter
+    @State private var email = false
+    @State private var sms = false
+    @State private var push = false
+    @State private var lines: [Channel: SaveLine] = [:]
+    @State private var writing: Set<Channel> = []
     @State private var filled = false
-    @State private var saving = false
+
+    private func line(_ channel: Channel) -> SaveLine { lines[channel] ?? .idle }
 
     var body: some View {
-        Section {
-            LabeledContent("Mobile", value: details.phoneText ?? details.phone ?? "")
-                .accessibilityIdentifier("account.phone")
-            FormField("Email (optional)", text: $email, keyboard: .emailAddress, contentType: .emailAddress, capitalization: .none, autocorrect: false)
-            if email.trimmingCharacters(in: .whitespaces) != (details.email ?? "") {
-                Button(saving ? "Saving…" : "Save email", action: save).disabled(saving).transaction { $0.animation = nil }
-                    .accessibilityIdentifier("account.saveEmail")
+        Form {
+            Section {
+                VStack(alignment: .leading, spacing: 4) {
+                    Toggle("Email", isOn: binding(.email))
+                        .disabled(writing.contains(.email))
+                        .accessibilityIdentifier("account.notifyEmail")
+                    SaveLineText(line: line(.email), identifier: "account.notifyEmail")
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    Toggle(isOn: binding(.sms)) {
+                        VStack(alignment: .leading) {
+                            Text("Text message")
+                            if details.phone == nil { Text("Sign in with your phone number to get texts.").font(.caption).foregroundStyle(.secondary) }
+                        }
+                    }
+                    .disabled(details.phone == nil || writing.contains(.sms))
+                    .accessibilityIdentifier("account.notifySms")
+                    SaveLineText(line: line(.sms), identifier: "account.notifySms")
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    Toggle(isOn: binding(.push)) {
+                        VStack(alignment: .leading) {
+                            Text("Push notifications")
+                            if push && pushCenter.status == .denied {
+                                Text("Notifications are off for Vamoverse in iOS Settings.").font(.caption).foregroundStyle(.secondary)
+                                Button("Open iOS Settings") {
+                                    if let url = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(url) }
+                                }
+                                .font(.caption)
+                            }
+                        }
+                    }
+                    .disabled(writing.contains(.push))
+                    .accessibilityIdentifier("account.notifyPush")
+                    SaveLineText(line: line(.push), identifier: "account.notifyPush")
+                }
+            } header: {
+                Text("How I’m notified")
+            } footer: {
+                Text("Reminders and updates: choose how you want to hear from Vamoverse.")
             }
-            NavigationLink { ChangePasswordScreen() } label: { Text("Change password") }
-                .accessibilityIdentifier("account.changePassword")
-        } header: {
-            Text("Sign-in")
         }
         .onAppear {
             guard !filled else { return }
             filled = true
-            email = details.email ?? ""
+            email = details.notifyEmail; sms = details.notifySms; push = details.notifyPush
         }
     }
 
-    private func save() {
-        saving = true
+    private func current(_ channel: Channel) -> Bool {
+        switch channel {
+        case .email: email
+        case .sms: sms
+        case .push: push
+        }
+    }
+
+    private func set(_ channel: Channel, _ value: Bool) {
+        switch channel {
+        case .email: email = value
+        case .sms: sms = value
+        case .push: push = value
+        }
+    }
+
+    private func binding(_ channel: Channel) -> Binding<Bool> {
+        Binding(get: { current(channel) }, set: { change(channel, to: $0) })
+    }
+
+    private func change(_ channel: Channel, to value: Bool) {
+        guard !writing.contains(channel), current(channel) != value else { return }
+        if channel == .email && value && (details.email ?? "").isEmpty {
+            lines[.email] = .failed(AccountFields.emailForNotifications)
+            return
+        }
+        let previous = current(channel)
+        set(channel, value)
+        writing.insert(channel)
+        lines[channel] = .saving
         Task {
-            defer { saving = false }
-            let trimmed = email.trimmingCharacters(in: .whitespaces)
-            let input = AccountUpdateInput(displayName: details.displayName, notifyEmail: details.notifyEmail && !trimmed.isEmpty, notifySms: details.notifySms,
-                                           notifyPush: details.notifyPush, email: trimmed.isEmpty ? .clear : .set(trimmed))
-            if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.accountUpdate, input) }) != nil {
-                toasts.success("Saved")
+            defer { writing.remove(channel) }
+            let patch: AccountPatchInput
+            switch channel {
+            case .email: patch = AccountFields.notificationPatch(email: value)
+            case .sms: patch = AccountFields.notificationPatch(sms: value)
+            case .push: patch = AccountFields.notificationPatch(push: value)
+            }
+            do throws(APIError) {
+                _ = try await session.api.run(.accountPatch, patch)
+                lines[channel] = .saved
+                session.dataChanged()
+                await session.refreshAccount()
                 await reload()
+                if channel == .push && value && pushCenter.status == .notDetermined { await pushCenter.requestPermission() }
+            } catch {
+                session.handle(error)
+                set(channel, previous)
+                lines[channel] = .failed(error.plainMessage)
             }
         }
+    }
+}
+
+struct DeleteAccountScreen: View {
+    var body: some View {
+        Form {
+            DeleteAccountSection()
+        }
+        .navigationTitle("Delete account")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -171,74 +431,6 @@ private struct ChangePasswordScreen: View {
         } catch {
             let field = FieldError(error)
             self.error = FieldError(field: field?.field == "currentPassword" && hasPassword ? "currentPassword" : "password", message: error.message)
-        }
-    }
-}
-
-private struct AccountSection: View {
-    let account: Account
-    let details: AccountDetails
-    let reload: @MainActor () async -> Void
-    @Environment(SessionStore.self) private var session
-    @Environment(Toasts.self) private var toasts
-    @State private var name = ""
-    @State private var email = true
-    @State private var sms = false
-    @State private var push = true
-    @State private var filled = false
-    @Environment(PushCenter.self) private var pushCenter
-    @State private var saving = false
-
-    var body: some View {
-        Section {
-            FormField("Name", text: $name, contentType: .name, capitalization: .words)
-            Toggle("Email", isOn: $email)
-            Toggle(isOn: $sms) {
-                VStack(alignment: .leading) {
-                    Text("Text message")
-                    if details.phone == nil { Text("Sign in with your phone number to get texts.").font(.caption).foregroundStyle(.secondary) }
-                }
-            }
-            .disabled(details.phone == nil)
-            Toggle(isOn: $push) {
-                VStack(alignment: .leading) {
-                    Text("Push notifications")
-                    if push && pushCenter.status == .denied {
-                        Text("Notifications are off for Vamoverse in iOS Settings.").font(.caption).foregroundStyle(.secondary)
-                        Button("Open iOS Settings") {
-                            if let url = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(url) }
-                        }
-                        .font(.caption)
-                    }
-                }
-            }
-            .onChange(of: push) { _, on in
-                if on && pushCenter.status == .notDetermined { Task { await pushCenter.requestPermission() } }
-            }
-            .accessibilityIdentifier("account.notifyPush")
-            Button(saving ? "Saving…" : "Save") { endEditingThen { save() } }.disabled(saving).transaction { $0.animation = nil }
-        } header: {
-            Text("Account")
-        } footer: {
-            Text((details.phoneText ?? details.phone ?? details.email ?? "") + " · Reminders and updates: choose how you want to hear from Vamoverse.")
-        }
-        .onAppear {
-            guard !filled else { return }
-            filled = true
-            name = details.displayName; email = details.notifyEmail; sms = details.notifySms; push = details.notifyPush
-        }
-        .onChange(of: details.notifyEmail) { _, now in email = now }
-    }
-
-    private func save() {
-        saving = true
-        Task {
-            defer { saving = false }
-            if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.accountUpdate, AccountUpdateInput(displayName: name, notifyEmail: email, notifySms: sms, notifyPush: push)) }) != nil {
-                toasts.success("Saved.")
-                await session.reload()
-                await reload()
-            }
         }
     }
 }

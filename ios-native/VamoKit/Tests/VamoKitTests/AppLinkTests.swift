@@ -74,7 +74,7 @@ struct AppLinkTests {
         ])
         let screens: [(String, [String: String], [String: String], AppLink?)] = [
             ("money", [:], ["month": "2026-10"], .money(month: "2026-10")),
-            ("verifyPhone", [:], ["next": "/today"], .account),
+            ("verifyPhone", [:], ["next": "/today"], .accountSecurity),
             ("levelGate", [:], [:], .account),
             ("settingsCalendar", [:], [:], .calendar),
             ("hosting", [:], ["scope": "past"], .hosting()),
@@ -116,5 +116,24 @@ struct AppLinkTests {
         #expect(AppLink.parse("/me/my-page") == .web(path: "/me/my-page"))
         #expect(AppLink.parse(AppLink.myPage.path) == .web(path: "/me/my-page"))
         #expect(AppLink.parse("/settings/account") == .account && AppLink.parse(AppLink.account.path) == .account)
+    }
+
+    @Test func theAccountFragmentsOpenTheirOwnDestinationsAndTheProfileStaysTheDefault() {
+        #expect(AppLink.parse("/settings/account#profile") == .account)
+        #expect(AppLink.parse("/settings/account#notifications") == .accountNotifications)
+        #expect(AppLink.parse("/settings/account#account") == .accountSecurity)
+        #expect(AppLink.parse("/settings/account#password") == .accountSecurity)
+        #expect(AppLink.parse("/settings/account#delete") == .accountDelete)
+        #expect(AppLink.parse("/settings/account#unknown") == .account)
+        #expect(AppLink.parse("/settings/account") == .account)
+        let all: [AppLink] = [.account, .accountSecurity, .accountNotifications, .accountDelete]
+        #expect(Set(all).count == 4)
+        #expect(AppLink.accountSecurity.path == "/settings/account#account" && AppLink.accountNotifications.path == "/settings/account#notifications" && AppLink.accountDelete.path == "/settings/account#delete")
+        for link in all { #expect(AppLink.parse(link.path) == link) }
+    }
+
+    @Test func theLevelAndVerificationScreensReachAWorkingDestination() {
+        #expect(AppLink.destination(screen: "levelGate", params: [:], query: [:]) == .account)
+        #expect(AppLink.destination(screen: "verifyPhone", params: [:], query: [:]) == .accountSecurity)
     }
 }

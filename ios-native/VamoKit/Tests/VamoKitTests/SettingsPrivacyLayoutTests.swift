@@ -41,7 +41,7 @@ struct SettingsPrivacyLayoutTests {
         #expect(privacy.contains("ForEach(Array(settings.privacy.enumerated()), id: \\.offset)") && privacy.contains(find))
         #expect(content.components(separatedBy: "FindVisibilityRow(").count - 1 == 2 && general.contains(find), "the unreachable general case keeps the switch exhaustive")
         #expect(!general.contains("startRow") && general.contains("ForEach(Array(settings.general.enumerated()), id: \\.offset)") && general.contains("case .link(let entry): SettingsLink(entry: entry)"))
-        let row = Self.section(of: me, from: "private struct FindVisibilityRow: View {", to: "struct NameSheet: View {")
+        let row = Self.section(of: me, from: "private struct FindVisibilityRow: View {", to: "struct PhotoButton: View {")
         for token in ["Menu {", "ForEach(FindVisibility.allCases, id: \\.self)", "HubLabel(title: \"Who can find me\", symbol: \"eye\", neutralTitle: true)", ".accessibilityLabel(\"Who can find me\")", ".accessibilityValue(shown.label)",
                       ".accessibilityIdentifier(\"me.findVisibility\")", ".disabled(choice.isSaving)", "session.api.run(.accountPatch, AccountPatchInput(findVisibility: value))", "SaveEffects.maySend(startedFor: viewer, current: meScope(session))",
                       "SaveEffects.mayComplete(startedFor: viewer, current: current)", "confirmed(done, viewer)"] {
@@ -80,7 +80,7 @@ struct SettingsPrivacyLayoutTests {
 
     @Test(.enabled(if: SettingsPrivacyLayoutTests.appSources != nil)) func theSwitchRowCarriesTheFrozenLabelIdentifierPendingGuardAndSessionScopedSave() throws {
         let me = Self.source("MeScreen.swift")
-        let row = Self.section(of: me, from: "private struct ShowNameInNewGroupsRow: View {", to: "struct NameSheet: View {")
+        let row = Self.section(of: me, from: "private struct ShowNameInNewGroupsRow: View {", to: "struct PhotoButton: View {")
         #expect(!row.isEmpty)
         for token in ["Toggle(\"Show my name and photo in new groups\", isOn: Binding(get: { choice.shown }, set: { pick($0) }))", ".frame(minHeight: 44)", ".disabled(choice.isSaving)",
                       ".accessibilityIdentifier(\"me.showNameInNewGroups\")", ".onChange(of: current) { _, value in choice.sync(value) }",
@@ -98,7 +98,7 @@ struct SettingsPrivacyLayoutTests {
 
     @Test(.enabled(if: SettingsPrivacyLayoutTests.appSources != nil)) func theConfirmedValueComesOnlyFromTheAuthoritativeAccountReadAfterTheWriteAndNeverFromTheRequestedValue() throws {
         let me = Self.source("MeScreen.swift")
-        let row = Self.section(of: me, from: "private struct ShowNameInNewGroupsRow: View {", to: "struct NameSheet: View {")
+        let row = Self.section(of: me, from: "private struct ShowNameInNewGroupsRow: View {", to: "struct PhotoButton: View {")
         let write = try #require(row.range(of: "AccountPatchInput(showNameInNewGroups: value)"))
         let read = try #require(row.range(of: "confirmedValue = try await store.loadAuthoritative(session).details.showNameInNewGroups"))
         let settle = try #require(row.range(of: "choice.settle(token, with: confirmedValue)"))
@@ -136,7 +136,7 @@ struct SettingsPrivacyLayoutTests {
     @Test(.enabled(if: SettingsPrivacyLayoutTests.appSources != nil)) func theFindRowDoesNotReadOrWriteTheNewFieldAndTheNewRowDoesNotReadOrWriteTheFindField() throws {
         let me = Self.source("MeScreen.swift")
         let find = Self.section(of: me, from: "private struct FindVisibilityRow: View {", to: "private struct ShowNameInNewGroupsRow: View {")
-        let row = Self.section(of: me, from: "private struct ShowNameInNewGroupsRow: View {", to: "struct NameSheet: View {")
+        let row = Self.section(of: me, from: "private struct ShowNameInNewGroupsRow: View {", to: "struct PhotoButton: View {")
         #expect(!find.isEmpty && !row.isEmpty)
         #expect(!find.contains("showNameInNewGroups") && !find.contains("ShowNameInNewGroups"))
         #expect(!row.contains("findVisibility") && !row.contains("FindVisibility"))
