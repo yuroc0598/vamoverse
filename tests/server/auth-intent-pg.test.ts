@@ -81,7 +81,7 @@ describe.skipIf(!real)('sign-in intents on a real PostgreSQL server', () => {
     expect(outcomes.verified + outcomes.neutral).toBe(20)
   }, 180_000)
 
-  it('completeReset racing a fresh sign-in leaves the reset session revoked and the new password in place', async () => {
+  it('completeReset racing a fresh sign-in ends the reset session, keeps the new password and returns an ordinary session', async () => {
     for (let i = 0; i < 12; i++) {
       await resetDb()
       const holder = await makeUser('Pat Password')
@@ -94,7 +94,9 @@ describe.skipIf(!real)('sign-in intents on a real PostgreSQL server', () => {
       const signIn = anon('auth.signIn', { phone, password: 'a-long-pass-phrase-9' })
       const [done] = await Promise.allSettled([finish, signIn])
       expect(done.status).toBe('fulfilled')
+      const session = (done as PromiseFulfilledResult<{ session: { token: string } }>).value.session
       expect(await sessionForToken(db, verified.session!.token)).toBeNull()
+      expect((await sessionForToken(db, session.token))!.resettingPassword).toBe(false)
       expect((await loadActor(db, holder.userId))!.hasPassword).toBe(true)
       await expect(anon('auth.signIn', { phone, password: 'a-long-pass-phrase-9' })).rejects.toMatchObject({ details: { reason: 'wrong_password' } })
       expect((await anon('auth.signIn', { phone, password: 'a-brand-new-pass-1' })).next).toBe('done')

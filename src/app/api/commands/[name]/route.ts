@@ -56,7 +56,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ nam
     }
     const response = NextResponse.json({ data: result ?? null })
     if (qr || (actor && PRIVATE_WHEN_SIGNED_IN.has(name))) markPrivate(response.headers, ['Authorization', 'Cookie'])
-    if ((name === 'auth.signOut' || name === 'auth.completeReset') && browser) dropWebSession(response)
+    if (name === 'auth.signOut' && browser) dropWebSession(response)
     return response
   } catch (error) {
     if (!ran && !qr) recordCommandFailed(name, { actor: null, client: isBrowser(req) ? 'web' : 'app', requestId: meta.requestId, ...trace }, performance.now() - started, error)

@@ -315,16 +315,18 @@ export async function completeSignUp(db: Db, completionToken: string, displayNam
 
 const resetRequired = () => fail.forbidden('Start from Forgot password to set a new password.', { reason: 'reset_required' })
 
-export async function completeReset(db: Db, actor: Actor, token: string | null, password: string): Promise<{ done: true }> {
+export async function completeReset(db: Db, actor: Actor, token: string | null, password: string, device: Device = {}): Promise<SignedIn> {
   if (!(await resettingPassword(db, token))) throw resetRequired()
   checkPassword(password)
   const hash = await hashPassword(password)
-  await tx(async (t) => {
+  return tx(async (t) => {
     if (!(await takePasswordReset(t, token))) throw resetRequired()
     await t.query(`UPDATE users SET password_hash = $2, password_set_at = now(), updated_at = now() WHERE id = $1`, [actor.userId, hash])
     await revokeUserSessions(t, actor.userId, null)
+    const fresh = (await loadActor(t, actor.userId))!
+    const session = await createSession(t, actor.userId, device.client ?? 'app', { userAgent: device.userAgent })
+    return { session, next: fresh.next, actor: fresh }
   })
-  return { done: true }
 }
 
 export async function sendCode(db: Db, rawPhone: string, purpose: 'signIn' | 'resetPassword', ip: string | null): Promise<CodeSent> {

@@ -237,7 +237,7 @@ describe('the four flows', () => {
     await expect(anon('auth.verifyIntentCode', { phone: w.holderPhone, code: DEV_PHONE_CODE, intent: 'signIn' })).rejects.toMatchObject({ details: { reason: 'no_code' } })
   })
 
-  it('reset: the restricted session and the legacy effects at verify, then completeReset leaves nobody signed in and the new password works', async () => {
+  it('reset: the restricted session and the legacy effects at verify, then completeReset ends it and returns a fresh ordinary session; the new password works', async () => {
     const w = await world()
     const other = await createSession(db, w.holder.userId, 'app')
     await db.query(`INSERT INTO devices (id, user_id, platform, token, environment) VALUES ('dev_1', $1, 'ios', $2, 'sandbox')`, [w.holder.userId, 'a'.repeat(64)])
@@ -256,9 +256,18 @@ describe('the four flows', () => {
     await expect(run('short')).rejects.toMatchObject({ details: { reason: 'weak_password' } })
     expect(await sessionForToken(db, verified.session!.token)).toBeTruthy()
     await expect(run('password123')).rejects.toMatchObject({ details: { reason: 'common_password' } })
-    await expect(run('a-brand-new-pass-1')).resolves.toEqual({ done: true })
+    const finished = (await run('a-brand-new-pass-1')) as { session: { token: string; refreshToken: string }; next: string }
+    expect(Object.keys(finished).sort()).toEqual(['next', 'session'])
+    expect(finished.next).toBe('done')
     expect(await sessionForToken(db, verified.session!.token)).toBeNull()
-    expect(await count(`SELECT count(*)::int AS n FROM auth_sessions WHERE user_id = $1 AND revoked_at IS NULL`, [w.holder.userId])).toBe(0)
+    expect(finished.session.token).not.toBe(verified.session!.token)
+    const ordinary = await sessionForToken(db, finished.session.token)
+    expect(ordinary).toMatchObject({ userId: w.holder.userId, resettingPassword: false })
+    expect(await count(`SELECT count(*)::int AS n FROM auth_sessions WHERE user_id = $1 AND revoked_at IS NULL`, [w.holder.userId])).toBe(1)
+    expect(await count(`SELECT count(*)::int AS n FROM auth_sessions WHERE user_id = $1 AND revoked_at IS NULL AND password_reset_until IS NOT NULL`, [w.holder.userId])).toBe(0)
+    const normal = (await resetActor(db, finished.session.token))!
+    expect(normal.resettingPassword).toBeFalsy()
+    await expect(as(normal)('todo.list', {} as never)).resolves.toBeTruthy()
     await expect(run('another-new-pass-2')).rejects.toBeTruthy()
     await expect(anon('auth.signIn', { phone: w.holderPhone, password: 'a-long-pass-phrase-9' })).rejects.toMatchObject({ details: { reason: 'wrong_password' } })
     expect((await anon('auth.signIn', { phone: w.holderPhone, password: 'a-brand-new-pass-1' })).next).toBe('done')
@@ -388,11 +397,10 @@ describe('wiring', () => {
     const sign = route.match(/const SIGN_IN_COMMANDS = new Set\(\[([^\]]*)\]/)![1]
     for (const name of ['auth.sendIntentCode', 'auth.verifyIntentCode', 'auth.completeSignUp']) expect(sign).toContain(`'${name}'`)
     expect(sign).not.toContain('auth.completeReset')
-    expect(route).toContain("(name === 'auth.signOut' || name === 'auth.completeReset') && browser")
+    expect(route).toContain("if (name === 'auth.signOut' && browser) dropWebSession(response)")
     const session = { token: 't', expiresAt: new Date().toISOString() }
-    for (const name of ['auth.verifyIntentCode', 'auth.completeSignUp']) expect(sessionOf(name, { session, next: 'setup' })).toBe(session)
+    for (const name of ['auth.verifyIntentCode', 'auth.completeSignUp', 'auth.completeReset']) expect(sessionOf(name, { session, next: 'setup' })).toBe(session)
     expect(sessionOf('auth.verifyIntentCode', { completionToken: 'x', expiresAt: new Date() })).toBeNull()
-    expect(sessionOf('auth.completeReset', { done: true })).toBeNull()
   })
 })
 

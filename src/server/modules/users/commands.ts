@@ -280,14 +280,17 @@ export const userCommands = {
   }),
 
   'auth.completeReset': command({
-    summary: 'Finish a password reset: send the new password from the reset session. It sets the password and signs out every session, including this one; sign in again with the new password.',
+    summary: 'Finish a password reset: send the new password from the reset session. It sets the password, ends the reset session and every other session, and returns a fresh ordinary session and the next step, so you end signed in.',
     access: 'user',
     verifiedPhone: 'exempt',
     levelGate: 'exempt',
     mutates: true,
     assistant: false,
     input: z.object({ password: z.string().max(200) }),
-    run: ({ actor, db, token }, { password }) => completeReset(db, actor, token ?? null, password),
+    run: async ({ actor, db, token, client, userAgent }, { password }) => {
+      const done = await completeReset(db, actor, token ?? null, password, { client, userAgent })
+      return { session: done.session, next: done.next }
+    },
   }),
 
   'auth.signIn': command({
