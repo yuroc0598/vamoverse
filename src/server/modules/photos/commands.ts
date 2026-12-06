@@ -8,7 +8,8 @@ export const photoCommands = {
     access: 'user',
     mutates: true,
     assistant: false,
-    input: z.object({ playerId: z.string().optional(), image: z.string().max(16_000_000) }),
+    chatBoundary: 'web-session-if-sent',
+    input: z.object({ chatBoundary: z.unknown().optional(), playerId: z.string().optional(), image: z.string().max(16_000_000) }),
     run: ({ actor, db }, { playerId, image }) => setPhoto(db, actor, playerId, image),
   }),
 
@@ -16,7 +17,8 @@ export const photoCommands = {
     summary: 'Remove a profile photo: yours (no playerId), or a junior you manage (playerId).',
     access: 'user',
     mutates: true,
-    input: z.object({ playerId: z.string().optional() }),
+    chatBoundary: 'web-session-if-sent',
+    input: z.object({ chatBoundary: z.unknown().optional(), playerId: z.string().optional() }),
     run: ({ actor, db }, { playerId }) => removePhoto(db, actor, playerId),
   }),
 }
