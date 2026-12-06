@@ -7,6 +7,8 @@ struct LessonsScreen: View {
     @Environment(Navigator.self) private var navigator
     @Environment(\.dismiss) private var dismiss
     @State private var editing: LessonItem?
+    @State private var typeFilter: LessonTypeFilter = .all
+    @State private var yearFilter: LessonYearFilter = .all
 
     private static let quickKinds: Set<String> = ["private", "semi_private", "hitting"]
     private var hitting: Bool { kind == "hitting" }
@@ -34,7 +36,14 @@ struct LessonsScreen: View {
                 }
                 Section("Current") {
                     if data.current.isEmpty { Text("Nothing yet.").foregroundStyle(.secondary).accessibilityIdentifier("lessons.empty") }
-                    ForEach(data.current) { row($0) }
+                    if !hitting && !data.current.isEmpty {
+                        LessonChips(label: LessonFilters.currentGroup, options: LessonTypeFilter.allCases.map { ($0, $0.label) }, selection: $typeFilter, identifier: "lessons.type")
+                    }
+                    let currentRows = hitting ? data.current : LessonFilters.current(data.current, type: typeFilter)
+                    if !data.current.isEmpty && currentRows.isEmpty {
+                        Text(LessonFilters.noCurrent).foregroundStyle(.secondary).accessibilityIdentifier("lessons.current.empty")
+                    }
+                    ForEach(currentRows) { row($0) }
                 }
                 Section {
                     NavigationLink(value: AppLink.parse("/settings/payouts")) { Text("Packages").frame(minHeight: 44, alignment: .leading) }
@@ -45,7 +54,16 @@ struct LessonsScreen: View {
                         .accessibilityIdentifier("me.cancelRules")
                 }
                 if !data.past.isEmpty {
-                    Section("Past") { ForEach(data.past) { row($0) } }
+                    Section("Past") {
+                        if !hitting {
+                            LessonChips(label: LessonFilters.pastGroup, options: [(LessonYearFilter.all, LessonFilters.allYears)] + LessonFilters.years(data.past).map { (LessonYearFilter.year($0), String($0)) }, selection: $yearFilter, identifier: "lessons.year")
+                        }
+                        let pastRows = hitting ? data.past : LessonFilters.past(data.past, year: yearFilter)
+                        if pastRows.isEmpty {
+                            Text(LessonFilters.noPast).foregroundStyle(.secondary).accessibilityIdentifier("lessons.past.empty")
+                        }
+                        ForEach(pastRows) { row($0) }
+                    }
                 }
                 Section {
                     Button { navigator.open(addLink, isProvider: true) } label: {
@@ -125,6 +143,35 @@ struct LessonsScreen: View {
                 }
                 Text(item.shownCancel).font(.caption).foregroundStyle(.secondary)
             }
+    }
+}
+
+private struct LessonChips<Value: Hashable>: View {
+    let label: String
+    let options: [(Value, String)]
+    @Binding var selection: Value
+    let identifier: String
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(Array(options.enumerated()), id: \.offset) { _, option in
+                    let on = option.0 == selection
+                    Button { selection = option.0 } label: {
+                        Text(option.1).font(.subheadline.weight(on ? .bold : .semibold)).padding(.horizontal, 12).frame(minHeight: 44)
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(on ? Color.accentColor : Color.primary)
+                    .background(RoundedRectangle(cornerRadius: 8).fill(on ? Color.accentColor.opacity(0.12) : Color.clear))
+                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(on ? Color.accentColor : Color.secondary.opacity(0.4)))
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                    .accessibilityIdentifier("\(identifier).\(option.1)")
+                }
+            }
+        }
+        .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(label)
     }
 }
 
