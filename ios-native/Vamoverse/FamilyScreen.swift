@@ -361,7 +361,7 @@ struct PlayerProfileForm: View {
         wtn = player.wtn.map(format) ?? ""
         utrProfileId = player.utrProfileId ?? ""
         tier = player.tier
-        if autosave { autosaveState = PlayerProfileAutosave(player: player, showsName: showName) }
+        if autosave { autosaveState = PlayerProfileAutosave(player: player, showsName: showName, scope: liveScope()) }
     }
 
     private func format(_ value: Double) -> String { value == value.rounded() ? String(Int(value)) : String(value) }
@@ -392,13 +392,13 @@ struct PlayerProfileForm: View {
 
     private func request(_ field: PlayerProfileField) {
         guard autosave, autosaveState != nil else { return }
-        autosaveState?.request(field)
+        autosaveState?.request(field, current: liveScope())
         Task { await drain() }
     }
 
     private func flush() {
-        guard autosave, let pending = autosaveState?.unsaved(draft: currentValues()), !pending.isEmpty else { return }
-        for field in pending { autosaveState?.request(field) }
+        guard autosave, let pending = autosaveState?.unsaved(draft: currentValues(), scope: liveScope()), !pending.isEmpty else { return }
+        for field in pending { autosaveState?.request(field, current: liveScope()) }
         Task { await drain() }
     }
 
@@ -420,23 +420,51 @@ struct PlayerProfileForm: View {
 
     private func adopt(_ fresh: Player) {
         guard autosave else { return }
-        for update in autosaveState?.adopt(fresh, current: currentValues()) ?? [] { apply(update) }
+        for update in autosaveState?.adopt(fresh, current: currentValues(), scope: liveScope()) ?? [] { apply(update) }
+    }
+
+    private func liveScope() -> PlayerProfileScope {
+        PlayerProfileScope.live(userId: session.account?.userId, playerId: player.id, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration)
     }
 
     private func drain() async {
+        let session = session
+        let playerId = player.id
+        let live: @MainActor () -> PlayerProfileScope = {
+            PlayerProfileScope.live(userId: session.account?.userId, playerId: playerId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration)
+        }
+        guard let started = autosaveState?.scope else { return }
+        let stillCurrent: @Sendable () async -> Bool = { await MainActor.run { started.accepts(live()) } }
+        let api = session.api
         var changed = false
-        while let write = autosaveState?.begin(draft: currentValues()) {
+        while let write = autosaveState?.begin(draft: currentValues(), current: live()) {
             do throws(APIError) {
-                let result = try await session.api.run(.playersPatch, write.patch)
-                if let update = autosaveState?.succeeded(write, authoritative: PlayerProfileValues(player: result), current: currentValues()) { apply(update) }
+                let result = try await api.runBound(.playersPatch, write.patch, stillCurrent: stillCurrent)
+                if let update = autosaveState?.succeeded(write, authoritative: PlayerProfileValues(player: result), current: currentValues(), scope: live()) { apply(update) }
                 changed = true
             } catch {
+                if error.isSuperseded {
+                    autosaveState?.notSent(write, scope: live())
+                    continue
+                }
+                guard started.accepts(live()) else { break }
                 session.handle(error)
-                if let update = autosaveState?.failed(write, error: error, current: currentValues()) { apply(update) }
-                if !PlayerProfileAutosave.isRejection(error) { changed = true }
+                switch autosaveState?.failed(write, error: error, current: currentValues(), scope: live()) {
+                case .reverted(let update)?:
+                    if let update { apply(update) }
+                    changed = true
+                case .reconcile?:
+                    let fresh = try? await api.runBound(.familyList, NoInput(), stillCurrent: stillCurrent)
+                    let authoritative = fresh?.first { $0.id == playerId }.map { PlayerProfileValues(player: $0) }
+                    let outcome = autosaveState?.reconciled(write, authoritative: authoritative, current: currentValues(), scope: live())
+                    if let update = outcome?.update { apply(update) }
+                    if outcome?.landed != nil { changed = true }
+                case .kept?, .discarded?, nil:
+                    break
+                }
             }
         }
-        if changed {
+        if changed, autosaveState?.isStale == false, autosaveState?.scope.accepts(live()) == true {
             session.dataChanged()
             await saved()
         }
