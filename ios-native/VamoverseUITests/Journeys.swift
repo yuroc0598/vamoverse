@@ -2400,4 +2400,41 @@ final class Journeys: XCTestCase {
         app.coordinate(withNormalizedOffset: .zero).withOffset(center).tap()
         assertProfileOpensThenBackReturns(app, edit: edit)
     }
+
+    @MainActor
+    private func openSettingsSignOutDialog(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        openMe(app, file: file, line: line)
+        openSettings(app, file: file, line: line)
+        let signOut = scrolledTo(app.buttons["settings.signOut"], in: app)
+        XCTAssertTrue(signOut.waitForExistence(timeout: 15) && signOut.isHittable, "the Sign out row in Settings", file: file, line: line)
+        signOut.tap()
+        XCTAssertTrue(app.staticTexts["Sign out?"].waitForExistence(timeout: 10), "the confirmation title", file: file, line: line)
+        XCTAssertTrue(app.staticTexts["I can sign back in."].exists, "the confirmation message", file: file, line: line)
+        XCTAssertTrue(app.buttons["Cancel"].exists, "Cancel in the confirmation", file: file, line: line)
+        XCTAssertTrue(confirmSignOutButton(app).exists, "the destructive Sign out button in the confirmation", file: file, line: line)
+    }
+
+    @MainActor
+    private func confirmSignOutButton(_ app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != %@", "Sign out", "settings.signOut")).firstMatch
+    }
+
+    @MainActor
+    func test82_SettingsSignOutAsksFirstAndCancelStaysSignedIn() {
+        let app = launch(as: "maya@demo.vamoverse.app")
+        openSettingsSignOutDialog(app)
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(app.staticTexts["Sign out?"].waitForNonExistence(timeout: 10), "Cancel closes the confirmation")
+        XCTAssertTrue(app.navigationBars["Settings"].exists, "still on Settings")
+        XCTAssertTrue(app.tabBars.buttons["Me"].exists, "still signed in")
+        XCTAssertTrue(app.buttons["settings.signOut"].exists, "the Sign out row is still there")
+    }
+
+    @MainActor
+    func test82a_SettingsSignOutConfirmSignsOutOnce() {
+        let app = launch(as: "maya@demo.vamoverse.app")
+        openSettingsSignOutDialog(app)
+        confirmSignOutButton(app).tap()
+        XCTAssertTrue(app.tabBars.buttons["Me"].waitForNonExistence(timeout: 20), "confirming signs out and leaves the signed-in tabs")
+    }
 }

@@ -35,6 +35,24 @@ describe('Native Settings source contract', () => {
     expect(me).toContain('.accessibilityIdentifier("me.\\(row.key)")')
   })
 
+  it('asks Sign out? with the exact copy first, signs out once only from the destructive confirm, and cancelling or dismissing leaves the session alone', () => {
+    const row = me.slice(me.indexOf('private struct MeRow'), me.indexOf('extension FindVisibility'))
+    const branch = row.slice(row.indexOf('if row.action == "signOut" {'), row.indexOf('} else if row.action == "share"'))
+    expect(row).toContain('@State private var confirmingSignOut = false')
+    expect(branch).toContain('Button(role: .destructive) { confirmingSignOut = true } label: {')
+    expect(branch).toContain('Text(row.title).frame(maxWidth: .infinity, minHeight: 44, alignment: centered ? .center : .leading)')
+    expect(branch).toContain('.accessibilityIdentifier("settings.signOut")')
+    expect(branch).toContain('.confirmationDialog("Sign out?", isPresented: $confirmingSignOut, titleVisibility: .visible) {')
+    expect(branch).toContain('Button("Sign out", role: .destructive) { session.signOut() }')
+    expect(branch).toContain('Button("Cancel", role: .cancel) {}')
+    expect(branch).toContain('Text("I can sign back in.")')
+    expect(branch.match(/session\.signOut\(\)/g)).toHaveLength(1)
+    expect(branch.indexOf('confirmationDialog')).toBeGreaterThan(branch.indexOf('.accessibilityIdentifier("settings.signOut")'))
+    expect(branch.indexOf('Button("Sign out", role: .destructive)')).toBeLessThan(branch.indexOf('Button("Cancel", role: .cancel)'))
+    expect(me.match(/session\.signOut\(\)/g)).toHaveLength(1)
+    expect(me.match(/confirmingSignOut/g)).toHaveLength(3)
+  })
+
   it('does not change what Sign out does or where Delete account goes, and shows Delete account as a centered destructive button without a disclosure chevron', () => {
     expect(me).toContain('session.signOut()')
     const row = me.slice(me.indexOf('private struct MeRow'), me.indexOf('extension FindVisibility'))
