@@ -50,7 +50,7 @@ struct ChatEventDatesTests {
     }
 
     private func decode(_ json: String) throws -> MessageThread {
-        try JSONDecoder().decode(MessageThread.self, from: Data(json.utf8))
+        try VamoJSON.decoder().decode(MessageThread.self, from: Data(json.utf8))
     }
 
     private func row(kind: String = "event", extra: String = "") -> String {
@@ -79,7 +79,7 @@ struct ChatEventDatesTests {
     @Test func onlyEventRowsEverShowDates() throws {
         let dates = ",\"eventDates\":{\"startDate\":\"2026-12-28\",\"endDate\":\"2026-12-30\"}"
         for kind in ["direct", "pair", "group", "offering", "coach"] {
-            #expect(try decode(row(kind: kind, extra: dates)).eventDateText == nil, kind)
+            #expect(try decode(row(kind: kind, extra: dates)).eventDateText == nil, "\(kind)")
         }
         #expect(try decode(row(kind: "event", extra: dates)).eventDateText == "Dec 28–30")
     }
