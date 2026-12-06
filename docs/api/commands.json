@@ -396,6 +396,56 @@
       }
     },
     {
+      "name": "auth.completeReset",
+      "access": "user",
+      "mutates": true,
+      "summary": "Finish a password reset: send the new password from the reset session. It sets the password, ends the reset session and every other session, and returns a fresh ordinary session and the next step, so you end signed in.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "password"
+        ]
+      }
+    },
+    {
+      "name": "auth.completeSignUp",
+      "access": "public",
+      "mutates": true,
+      "summary": "Finish sign-up after the phone code: send the completionToken with your name and a password (at least 8 characters). This creates the account and signs you in; next is setup.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "completionToken": {
+            "type": "string",
+            "minLength": 20,
+            "maxLength": 600
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "completionToken",
+          "displayName",
+          "password"
+        ]
+      }
+    },
+    {
       "name": "auth.refresh",
       "access": "public",
       "mutates": true,
@@ -440,6 +490,35 @@
         "required": [
           "phone",
           "purpose"
+        ]
+      }
+    },
+    {
+      "name": "auth.sendIntentCode",
+      "access": "public",
+      "mutates": true,
+      "summary": "Text a 6-digit code for one purpose: signUp (create an account), signIn (a one-time sign-in to an existing account) or resetPassword (set a new password). The answer is the same for every number, so it never says whether an account exists; a text is sent only when the purpose fits. The code lasts 10 minutes; ask again after 30 seconds.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          },
+          "intent": {
+            "type": "string",
+            "enum": [
+              "signUp",
+              "signIn",
+              "resetPassword"
+            ]
+          }
+        },
+        "required": [
+          "phone",
+          "intent"
         ]
       }
     },
@@ -587,6 +666,40 @@
         "required": [
           "phone",
           "code"
+        ]
+      }
+    },
+    {
+      "name": "auth.verifyIntentCode",
+      "access": "public",
+      "mutates": true,
+      "summary": "Enter the code for the same purpose it was sent for. signIn returns the session and next step; resetPassword returns the restricted reset session (next setPassword); signUp returns a short-lived completionToken only, with no account or session until auth.completeSignUp. A code sent for another purpose answers no_code.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^\\d{6}$"
+          },
+          "intent": {
+            "type": "string",
+            "enum": [
+              "signUp",
+              "signIn",
+              "resetPassword"
+            ]
+          }
+        },
+        "required": [
+          "phone",
+          "code",
+          "intent"
         ]
       }
     },

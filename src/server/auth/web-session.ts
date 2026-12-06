@@ -2,7 +2,7 @@ import type { NextRequest, NextResponse } from 'next/server'
 import type { AuthSession } from './sessions'
 import { WEB_SECONDS } from './sessions'
 
-const SESSION_COMMANDS = new Set(['auth.verifyCode', 'auth.signIn', 'auth.refresh'])
+const SESSION_COMMANDS = new Set(['auth.verifyCode', 'auth.verifyIntentCode', 'auth.completeSignUp', 'auth.completeReset', 'auth.signIn', 'auth.refresh'])
 
 const production = () => process.env.NODE_ENV === 'production'
 

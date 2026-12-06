@@ -11,7 +11,7 @@ import { requireManagedPlayer, getPlayer, levelInput, listFamily, playerUpdateIn
 import { mintSignOutProof, redeemSignOutProof } from '../../auth/sign-out-proofs'
 import { chatBoundaryMatches } from '../../auth/chat-boundary'
 import { deviceToken, registrationOf } from '../devices/devices'
-import { sendCode, setPassword, signInWithPassword, signOutSession, refreshSession, startSignIn, verifyCode } from './auth'
+import { completeReset, completeSignUp, sendCode, sendIntentCode, setPassword, signInWithPassword, signOutSession, refreshSession, startSignIn, verifyCode, verifyIntentCode } from './auth'
 import { formatPhone } from '@/lib/phone'
 import { appLayout } from './tabs'
 import { claimUsername, setUsername, suggestUsername, usernameInput } from './usernames'
@@ -242,6 +242,53 @@ export const userCommands = {
     input: z.object({ phone: z.string().trim().min(1).max(32), code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code.') }),
     run: async ({ db, client, userAgent }, { phone, code }) => {
       const done = await verifyCode(db, phone, code, { client, userAgent })
+      return { session: done.session, next: done.next }
+    },
+  }),
+
+  'auth.sendIntentCode': command({
+    summary: 'Text a 6-digit code for one purpose: signUp (create an account), signIn (a one-time sign-in to an existing account) or resetPassword (set a new password). The answer is the same for every number, so it never says whether an account exists; a text is sent only when the purpose fits. The code lasts 10 minutes; ask again after 30 seconds.',
+    access: 'public',
+    mutates: true,
+    assistant: false,
+    input: z.object({ phone: z.string().trim().min(1, 'Enter your mobile number.').max(32), intent: z.enum(['signUp', 'signIn', 'resetPassword']) }),
+    run: ({ db, ip }, { phone, intent }) => sendIntentCode(db, phone, intent, ip),
+  }),
+
+  'auth.verifyIntentCode': command({
+    summary: 'Enter the code for the same purpose it was sent for. signIn returns the session and next step; resetPassword returns the restricted reset session (next setPassword); signUp returns a short-lived completionToken only, with no account or session until auth.completeSignUp. A code sent for another purpose answers no_code.',
+    access: 'public',
+    mutates: true,
+    assistant: false,
+    input: z.object({ phone: z.string().trim().min(1).max(32), code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code.'), intent: z.enum(['signUp', 'signIn', 'resetPassword']) }),
+    run: async ({ db, client, userAgent }, { phone, code, intent }) => {
+      const done = await verifyIntentCode(db, phone, code, intent, { client, userAgent })
+      return done.completionToken ? { completionToken: done.completionToken, expiresAt: done.expiresAt } : { session: done.session, next: done.next }
+    },
+  }),
+
+  'auth.completeSignUp': command({
+    summary: 'Finish sign-up after the phone code: send the completionToken with your name and a password (at least 8 characters). This creates the account and signs you in; next is setup.',
+    access: 'public',
+    mutates: true,
+    assistant: false,
+    input: z.object({ completionToken: z.string().min(20).max(600), displayName: personName, password: z.string().max(200) }),
+    run: async ({ db, ip, client, userAgent }, { completionToken, displayName, password }) => {
+      const done = await completeSignUp(db, completionToken, displayName, password, ip, { client, userAgent })
+      return { session: done.session, next: done.next }
+    },
+  }),
+
+  'auth.completeReset': command({
+    summary: 'Finish a password reset: send the new password from the reset session. It sets the password, ends the reset session and every other session, and returns a fresh ordinary session and the next step, so you end signed in.',
+    access: 'user',
+    verifiedPhone: 'exempt',
+    levelGate: 'exempt',
+    mutates: true,
+    assistant: false,
+    input: z.object({ password: z.string().max(200) }),
+    run: async ({ actor, db, token, client, userAgent }, { password }) => {
+      const done = await completeReset(db, actor, token ?? null, password, { client, userAgent })
       return { session: done.session, next: done.next }
     },
   }),
