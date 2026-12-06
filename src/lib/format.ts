@@ -2117,3 +2117,39 @@ export const COPY_LINK_COPY = { copy: 'Copy link', copied: 'Link copied', failed
 export const SESSION_PLAYERS_TITLE = 'Players'
 
 export const NO_SHOW_FALLBACK = 'Mark {name} as a no-show?'
+
+export const ADULT_GROUP_COPY = {
+  newGroup: 'New group',
+  myConnections: 'My connections',
+  continue: 'Continue',
+  nameTitle: 'Name the group',
+  groupName: 'Group name',
+  create: 'Create group',
+  creating: 'Creating…',
+  cancel: 'Cancel',
+  back: 'Back',
+  selected: '{n} selected',
+  noConnections: 'No eligible connections yet.',
+  loading: 'Loading my connections…',
+  loadFailed: 'Couldn’t load my connections.',
+  unavailable: 'New groups aren’t available right now.',
+  addUnavailable: 'Adding people isn’t available right now.',
+  tryAgain: 'Try again',
+  refused: 'Couldn’t create the group. My draft is still here.',
+  selectionGone: 'One of my selections is no longer available. I can go back to choose again.',
+  uncertain: 'Couldn’t confirm whether the group was created. My draft is still here.',
+  retry: 'Retry',
+  discard: 'Discard draft',
+  admin: 'Admin',
+  leaveGroup: 'Leave group',
+  leaveConfirm: 'Leave this group? I won’t be able to read it or post in it afterwards.',
+  leaveCancel: 'Stay in group',
+  posting: 'Who can post',
+  everyone: 'Everyone',
+  onlyMe: 'Only me',
+  addPeople: 'Add people',
+  removeMember: 'Remove',
+  rename: 'Rename',
+  cantSend: 'Only the group admin can post in this group right now.',
+} as const
+
