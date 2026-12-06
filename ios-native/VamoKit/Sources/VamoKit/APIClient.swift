@@ -35,6 +35,14 @@ public final class APIClient: Sendable {
         }
     }
 
+    public func runOnce<Input, Output>(_ command: Command<Input, Output>, _ input: Input) async throws(APIError) -> Output {
+        let body: Data
+        do { body = try VamoJSON.encoder().encode(input) } catch { throw .decoding(command.name, error, status: 0) }
+        let bearer = await token()
+        if bearer != nil { await ActivityLog.shared.use(token: token) }
+        return try await post(path: "api/commands/\(command.name)", body: body, label: command.name, bearer: bearer)
+    }
+
     private func send<Input, Output>(_ command: Command<Input, Output>, _ input: Input) async throws(APIError) -> Output {
         let body: Data
         do { body = try VamoJSON.encoder().encode(input) } catch { throw .decoding(command.name, error, status: 0) }
