@@ -1,3 +1,4 @@
+import { withFrom } from '@/lib/back'
 import type { CommandInput, CommandOutput } from '@/server/commands/registry'
 
 export type FindSide = 'sessions' | 'players'
@@ -170,12 +171,18 @@ export function createFence() {
   }
 }
 
+export const FIND_ORIGIN = '/find'
+
 const SAFE_ID = /^[A-Za-z0-9_-]{1,80}$/
 
 export function cardHref(card: Pick<FindCard, 'target'>): string | null {
   const { kind, id } = card.target
   if (!SAFE_ID.test(id)) return null
-  return kind === 'session' ? `/s/${id}` : kind === 'event' ? `/e/${id}` : null
+  return kind === 'session' ? withFrom(`/s/${id}`, FIND_ORIGIN) : kind === 'event' ? `/e/${id}` : null
+}
+
+export function cameFromFind(from: unknown): boolean {
+  return from === FIND_ORIGIN
 }
 
 const SAFE_SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/

@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { withFrom } from '@/lib/back'
 import { ChevronLeft } from 'lucide-react'
+import { BackLink } from '@/components/back-to-me'
 import { SessionDetails } from '@/components/session-details'
 import { ShareButton } from '@/components/share-button'
 import { Badge } from '@/components/ui/badge'
@@ -12,7 +13,8 @@ import { isPerLesson } from '@/server/modules/bookings/payment-scope'
 import { orNotFound, currentVisitor } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
 import { BookPanel } from './book-panel'
-import { OFFERING_NOUNS, ERROR_REASONS } from '@/lib/format'
+import { cameFromFind, FIND_ORIGIN } from '@/lib/find-r4'
+import { OFFERING_NOUNS, ERROR_REASONS, ME_TABS_COPY } from '@/lib/format'
 
 async function load(id: string) {
   const actor = await currentVisitor()
@@ -26,7 +28,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   return { title, description, openGraph: { title, description } }
 }
 
-export default async function SessionPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ cancelled?: string; players?: string }> }) {
+export default async function SessionPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ cancelled?: string; players?: string; from?: string | string[] }> }) {
   const { id } = await params
   const query = await searchParams
   const { actor, view } = await load(id)
@@ -40,6 +42,7 @@ export default async function SessionPage({ params, searchParams }: { params: Pr
   const displayedBookings = hitting ? openBookings : openBookings.slice(0, 1)
   return (
     <div className="space-y-6">
+      {cameFromFind(query.from) && <BackLink href={FIND_ORIGIN} label={ME_TABS_COPY.find} />}
       <section className="rounded-2xl border bg-white p-6">
         <div className="flex items-start justify-between gap-3">
           <div>

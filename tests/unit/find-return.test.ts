@@ -1,0 +1,38 @@
+import { readFileSync } from 'fs'
+import { describe, expect, it } from 'vitest'
+import { cameFromFind, cardHref, FIND_ORIGIN, playerHref } from '@/lib/find-r4'
+
+describe('Find marks only its session rows as coming from Find', () => {
+  it('appends the one fixed marker to session cards and leaves events, players and unsafe ids alone', () => {
+    expect(FIND_ORIGIN).toBe('/find')
+    expect(cardHref({ target: { kind: 'session', id: 'ses_abc123' } })).toBe('/s/ses_abc123?from=%2Ffind')
+    expect(cardHref({ target: { kind: 'event', id: 'evt_abc123' } })).toBe('/e/evt_abc123')
+    for (const id of ['../admin', 'a b', '', 'a'.repeat(81), 'x?from=/money', 'x/y']) expect(cardHref({ target: { kind: 'session', id } }), id).toBeNull()
+    expect(playerHref({ target: { kind: 'provider', slug: 'alex-coach', userId: null, href: '/p/alex-coach' } } as never)).toBe('/p/alex-coach')
+  })
+
+  it('accepts exactly /find as the origin and nothing else', () => {
+    expect(cameFromFind('/find')).toBe(true)
+    for (const bad of [undefined, null, '', '/find?x=1', '/find/', '/findx', '/Find', 'find', ' /find', '/find ', '//find', '//evil.example', 'https://evil.example/find', '/calendar', '/money', '/sessions/ses_1', ['/find'], ['/find', '/find'], ['/find', '/money'], 5, {}]) expect(cameFromFind(bad), String(JSON.stringify(bad))).toBe(false)
+  })
+
+  it('reads the marker only on the public session page, through the existing component, and leaves every other control alone', () => {
+    const page = readFileSync('src/app/(public)/s/[id]/page.tsx', 'utf8')
+    expect(page).toContain('from?: string | string[] }> })')
+    expect(page).toContain('{cameFromFind(query.from) && <BackLink href={FIND_ORIGIN} label={ME_TABS_COPY.find} />}')
+    expect(page.match(/<BackLink /g)).toHaveLength(1)
+    expect(page.indexOf('cameFromFind(query.from)')).toBeLessThan(page.indexOf('<section className="rounded-2xl border bg-white p-6">'))
+    expect(page).toContain('<Link href={withFrom(`/p/${session.providerSlug}`, `/s/${session.id}`)}')
+    expect(page).toContain('<BookPanel key=')
+    expect(page).toContain('withFrom(bookingPath(b.id), `/s/${session.id}`)')
+    expect(page).not.toMatch(/safeFrom|backTo\(|redirect\(|router\./)
+    const back = readFileSync('src/lib/back.ts', 'utf8')
+    expect(back).toContain('[/^\\/find/, ME_TABS_COPY.find],')
+    const parts = readFileSync('src/components/find/find-parts.tsx', 'utf8')
+    expect(parts).toContain('onClick={onLeave}')
+    expect(parts.match(/cardHref\(card\)/g)).toHaveLength(1)
+    const screen = readFileSync('src/components/find/find-screen.tsx', 'utf8')
+    expect(screen).toContain('const leave = () => holdFind(boundary, { side, sf, pf, scrollY: window.scrollY })')
+    expect(screen).toContain('restoreSnapshot(peekFind(boundary), { signedIn })')
+  })
+})
