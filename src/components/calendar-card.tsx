@@ -5,6 +5,7 @@ import type { CalendarItem } from '@/server/modules/calendar/coach'
 import { cn } from '@/lib/utils'
 import { PageTitle } from './page-title'
 import { bookingPath } from '@/server/modules/bookings/links'
+import { originPath } from '@/lib/calendar-origin'
 
 const KIND_STYLE: Record<CalendarKind, { icon: typeof User; tag: string; bar: string }> = {
   lesson: { icon: User, tag: 'bg-blue-50 text-blue-700', bar: 'border-l-blue-500' },
@@ -23,9 +24,9 @@ function KindTag({ kind, label }: { kind: CalendarKind; label: string }) {
 export const calendarItemHref = ({ link }: CalendarItem) => link.sessionId ? `/sessions/${link.sessionId}` : link.bookingId ? bookingPath(link.bookingId)
   : link.registrationId ? `/r/${link.registrationId}` : `/events/${link.eventId}/days/${link.dayId}`
 
-export function CalendarCard({ item }: { item: CalendarItem }) {
+export function CalendarCard({ item, origin }: { item: CalendarItem; origin?: string }) {
   return (
-    <Link href={calendarItemHref(item)} className={cn('block rounded-xl border border-l-4 bg-white p-3 hover:border-gray-300', KIND_STYLE[item.kind].bar, (item.open || item.cancelled) && 'opacity-60')}>
+    <Link href={originPath(calendarItemHref(item), origin)} className={cn('block rounded-xl border border-l-4 bg-white p-3 hover:border-gray-300', KIND_STYLE[item.kind].bar, (item.open || item.cancelled) && 'opacity-60')}>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="font-semibold tabular-nums">{item.timeText}</span>
         <KindTag kind={item.kind} label={item.kindLabel} />
