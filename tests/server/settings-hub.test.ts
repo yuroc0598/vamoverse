@@ -26,10 +26,11 @@ vi.mock('next/navigation', () => ({
 
 const { default: SettingsPage } = await import('@/app/(app)/settings/page')
 const { default: ProfilePage } = await import('@/app/(app)/settings/profile/page')
+const { default: PrivacyPage } = await import('@/app/(app)/settings/privacy/page')
 
 beforeEach(resetDb)
 
-async function html(userId: string, page: typeof SettingsPage | typeof ProfilePage = SettingsPage): Promise<string> {
+async function html(userId: string, page: typeof SettingsPage | typeof ProfilePage | typeof PrivacyPage = SettingsPage): Promise<string> {
   const s = await createSession(db, userId, 'web')
   request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
   if (page === ProfilePage) return renderToStaticMarkup((await ProfilePage({ searchParams: Promise.resolve({}) })) as ReactElement)
@@ -72,7 +73,7 @@ describe('the first-child entry lives in Settings → Profile, only for adults w
 
   it('shows Who can find me with no visible value while the chooser and its checked state stay', async () => {
     const coach = await makeProvider('Alex Rivera')
-    const page = await html(coach.userId)
+    const page = await html(coach.userId, PrivacyPage)
     expect(page).toContain('Who can find me')
     expect(page).toMatch(/<span class="sr-only">Everyone<\/span>/)
     expect(page).not.toContain('text-[13px] font-normal text-[#66676c]')

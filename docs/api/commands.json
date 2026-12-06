@@ -9607,6 +9607,7 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "chatBoundary": {},
           "playerId": {
             "type": "string"
           }
@@ -9622,6 +9623,7 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "chatBoundary": {},
           "playerId": {
             "type": "string"
           },

@@ -8,13 +8,12 @@ export type SettingsItem =
   | { kind: 'newGroupName'; value: boolean }
   | { kind: 'signOut'; title: string }
 
-export interface SettingsSection { key: 'account' | 'privacy' | 'general' | 'help'; title: string | null; items: SettingsItem[] }
+export interface SettingsSection { key: 'account' | 'general' | 'help'; title: string | null; items: SettingsItem[] }
 export interface SettingsLayout { sections: SettingsSection[]; bottom: SettingsItem[] }
 
 export interface SettingsLabels {
   account: string
   profile: string
-  password: string
   general: string
   privacy: string
   notifications: string
@@ -34,33 +33,34 @@ export interface SettingsOptional {
 }
 
 export const FIRST_CHILD_HREF = '/settings/family?from=profile#add'
-const NOTIFICATIONS = '/settings/account#notifications'
+const NOTIFICATIONS = '/settings/notifications'
+const PRIVACY = '/settings/privacy'
 const CALENDAR_SYNC = '/settings/calendar'
 const ACCOUNT_PROFILE = '/settings/profile'
-const ACCOUNT_PASSWORD = '/settings/account#password'
-const ACCOUNT_DELETE = '/settings/account#delete'
+const ACCOUNT_DELETE = '/settings/delete'
 const HELP = '/help'
 const LEGAL = '/settings/legal'
 
 const link = (key: string, title: string, href: string): SettingsItem => ({ kind: 'link', key, title, href })
 
-export function settingsLayout(optional: SettingsOptional, labels: SettingsLabels): SettingsLayout {
-  const account: SettingsItem[] = [link('profile', labels.profile, ACCOUNT_PROFILE), link('password', labels.password, ACCOUNT_PASSWORD)]
-  const general: SettingsItem[] = []
-  general.push(link('notifications', labels.notifications, NOTIFICATIONS))
-  general.push(link('calendarSync', labels.calendarSync, CALENDAR_SYNC))
-  const privacy: SettingsItem[] = []
-  if (optional.findVisibility) privacy.push({ kind: 'findMe', value: optional.findVisibility })
-  if (optional.showNameInNewGroups !== null) privacy.push({ kind: 'newGroupName', value: optional.showNameInNewGroups })
+export function settingsLayout(labels: SettingsLabels): SettingsLayout {
+  const account: SettingsItem[] = [link('profile', labels.profile, ACCOUNT_PROFILE), link('notifications', labels.notifications, NOTIFICATIONS), link('privacy', labels.privacy, PRIVACY)]
+  const general: SettingsItem[] = [link('calendarSync', labels.calendarSync, CALENDAR_SYNC)]
   return {
     sections: [
       { key: 'account', title: labels.account, items: account },
-      { key: 'privacy', title: labels.privacy, items: privacy },
       { key: 'general', title: labels.general, items: general },
       { key: 'help', title: labels.helpHeading, items: [link('help', labels.help, HELP), link('legal', labels.termsPrivacy, LEGAL)] },
     ],
     bottom: [{ kind: 'signOut', title: labels.signOut }, { kind: 'link', key: 'delete', title: labels.deleteAccount, href: ACCOUNT_DELETE, danger: true }],
   }
+}
+
+export function privacyItems(optional: Pick<SettingsOptional, 'findVisibility' | 'showNameInNewGroups'>): SettingsItem[] {
+  const items: SettingsItem[] = []
+  if (optional.findVisibility) items.push({ kind: 'findMe', value: optional.findVisibility })
+  if (optional.showNameInNewGroups !== null) items.push({ kind: 'newGroupName', value: optional.showNameInNewGroups })
+  return items
 }
 
 interface MeGroups { groups: { key: string; rows: { key: string }[] }[] }

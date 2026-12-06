@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { canAddFirstChild, FIRST_CHILD_HREF, meGroupRows, settingsLayout, settingsOptional, type FindLevel, type SettingsOptional } from '@/lib/settings-layout'
+import { canAddFirstChild, FIRST_CHILD_HREF, meGroupRows, privacyItems, settingsLayout, settingsOptional, type FindLevel, type SettingsOptional } from '@/lib/settings-layout'
 
 const labels = {
-  account: 'Account', profile: 'Profile', password: 'Password & security', privacy: 'Privacy', general: 'General', notifications: 'Notifications', calendarSync: 'Calendar sync',
+  account: 'Account', profile: 'Profile', privacy: 'Privacy', general: 'General', notifications: 'Notifications', calendarSync: 'Calendar sync',
   addChild: 'Add child', termsPrivacy: 'Terms & privacy', helpHeading: 'Help', help: 'Help & support', signOut: 'Sign out', deleteAccount: 'Delete account',
 }
 const row = (key: string) => ({ key })
@@ -14,21 +14,23 @@ const boom = (what: string) => async (): Promise<never> => { throw new Error(`${
 const hrefs = (l: ReturnType<typeof settingsLayout>) => [...l.sections.flatMap((s) => s.items), ...l.bottom].filter((i) => i.kind === 'link').map((i) => (i as { href: string }).href)
 
 describe('settings landing', () => {
-  it('maps the existing destinations into Account, Privacy, General and Help sections, with Privacy right after Account', () => {
-    const layout = settingsLayout(opt(), labels)
-    expect(layout.sections.map((s) => [s.key, s.title])).toEqual([['account', 'Account'], ['privacy', 'Privacy'], ['general', 'General'], ['help', 'Help']])
-    expect(keys(layout.sections[0].items)).toEqual(['profile', 'password'])
-    expect(keys(layout.sections[1].items)).toEqual(['findMe', 'newGroupName'])
-    expect(keys(layout.sections[2].items)).toEqual(['notifications', 'calendarSync'])
-    expect(keys(layout.sections[3].items)).toEqual(['help', 'legal'])
-    expect(hrefs(layout)).toEqual(['/settings/profile', '/settings/account#password', '/settings/account#notifications', '/settings/calendar', '/help', '/settings/legal', '/settings/account#delete'])
+  it('links only Profile, Notifications and Privacy from Account, only Calendar sync from General, then Help, with no Account or security row', () => {
+    const layout = settingsLayout(labels)
+    expect(layout.sections.map((s) => [s.key, s.title])).toEqual([['account', 'Account'], ['general', 'General'], ['help', 'Help']])
+    expect(keys(layout.sections[0].items)).toEqual(['profile', 'notifications', 'privacy'])
+    expect(keys(layout.sections[1].items)).toEqual(['calendarSync'])
+    expect(keys(layout.sections[2].items)).toEqual(['help', 'legal'])
+    expect(hrefs(layout)).toEqual(['/settings/profile', '/settings/notifications', '/settings/privacy', '/settings/calendar', '/help', '/settings/legal', '/settings/delete'])
+    expect(new Set(hrefs(layout)).size).toBe(hrefs(layout).length)
+    expect(JSON.stringify(layout)).not.toMatch(/password|security|"\/settings\/account"/i)
+  })
+
+  it('never links the index to a fragment of another page, so no row can land on a duplicate Profile', () => {
+    expect(hrefs(settingsLayout(labels)).filter((h) => h.includes('#'))).toEqual([])
   })
 
   it('keeps the first-child entry and the legacy Start coaching row out of the Settings list', () => {
-    const layout = settingsLayout(opt({ addChild: true }), labels)
-    expect(keys(layout.sections[0].items)).toEqual(['profile', 'password'])
-    expect(keys(layout.sections[1].items)).toEqual(['findMe', 'newGroupName'])
-    expect(keys(layout.sections[2].items)).toEqual(['notifications', 'calendarSync'])
+    const layout = settingsLayout(labels)
     expect(hrefs(layout)).not.toContain(FIRST_CHILD_HREF)
     expect(hrefs(layout).filter((h) => h.includes('/settings/business'))).toEqual([])
     expect(JSON.stringify(layout)).not.toMatch(/Start coaching|"start"|welcome=1/)
@@ -44,66 +46,57 @@ describe('settings landing', () => {
     expect(await canAddFirstChild(boom('me.get'))).toBe(false)
   })
 
-  it('ends with Sign out and then Delete account, last', () => {
-    const layout = settingsLayout(opt({ addChild: true }), labels)
+  it('ends with Sign out and then Delete account, last, with Delete on its own page', () => {
+    const layout = settingsLayout(labels)
     expect(keys(layout.bottom)).toEqual(['signOut', 'delete'])
-    expect(layout.bottom[1]).toMatchObject({ kind: 'link', href: '/settings/account#delete', danger: true })
+    expect(layout.bottom[1]).toMatchObject({ kind: 'link', href: '/settings/delete', danger: true })
   })
+})
 
-  it('shows the real Find visibility value and never a guessed one, moved intact into Privacy', () => {
-    expect(settingsLayout(opt({ findVisibility: 'none' }), labels).sections[1].items.find((i) => i.kind === 'findMe')).toEqual({ kind: 'findMe', value: 'none' })
-    expect(keys(settingsLayout(opt({ findVisibility: null }), labels).sections[1].items)).toEqual(['newGroupName'])
-    expect(keys(settingsLayout(opt({ findVisibility: null }), labels).sections[2].items)).toEqual(['notifications', 'calendarSync'])
+describe('the Privacy page items', () => {
+  it('shows the real Find visibility value and never a guessed one', () => {
+    expect(privacyItems(opt({ findVisibility: 'none' })).find((i) => i.kind === 'findMe')).toEqual({ kind: 'findMe', value: 'none' })
+    expect(keys(privacyItems(opt({ findVisibility: null })))).toEqual(['newGroupName'])
   })
 
   it('shows the new-group switch with the confirmed value, Off included, and omits it only when that value is unknown, leaving Find me alone', () => {
-    const find = (over: Partial<SettingsOptional>) => settingsLayout(opt(over), labels).sections[1].items
-    expect(find({ showNameInNewGroups: false }).find((i) => i.kind === 'newGroupName')).toEqual({ kind: 'newGroupName', value: false })
-    expect(find({ showNameInNewGroups: true }).find((i) => i.kind === 'newGroupName')).toEqual({ kind: 'newGroupName', value: true })
-    expect(keys(find({ showNameInNewGroups: null }))).toEqual(['findMe'])
-    expect(keys(find({ showNameInNewGroups: null, findVisibility: null }))).toEqual([])
+    const items = (over: Partial<SettingsOptional>) => privacyItems(opt(over))
+    expect(items({ showNameInNewGroups: false }).find((i) => i.kind === 'newGroupName')).toEqual({ kind: 'newGroupName', value: false })
+    expect(items({ showNameInNewGroups: true }).find((i) => i.kind === 'newGroupName')).toEqual({ kind: 'newGroupName', value: true })
+    expect(keys(items({ showNameInNewGroups: null }))).toEqual(['findMe'])
+    expect(keys(items({ showNameInNewGroups: null, findVisibility: null }))).toEqual([])
   })
 
-  it('puts Find me first and the new switch second, with no other row in Privacy', () => {
-    expect(keys(settingsLayout(opt(), labels).sections[1].items)).toEqual(['findMe', 'newGroupName'])
+  it('puts Find me first and the new switch second, with no other row', () => {
+    expect(keys(privacyItems(opt()))).toEqual(['findMe', 'newGroupName'])
   })
 })
 
 describe('settings when an optional read fails', () => {
-  it('still renders the static Account links, Sign out and Delete when BOTH reads are unknown', () => {
-    const layout = settingsLayout(opt({ addChild: null, findVisibility: null, showNameInNewGroups: null }), labels)
-    expect(keys(layout.sections[0].items)).toEqual(['profile', 'password'])
-    expect(keys(layout.sections[1].items)).toEqual([])
-    expect(keys(layout.sections[2].items)).toEqual(['notifications', 'calendarSync'])
-    expect(keys(layout.sections[3].items)).toEqual(['help', 'legal'])
+  it('still renders every static link, Sign out and Delete: the index no longer depends on any read', () => {
+    const layout = settingsLayout(labels)
+    expect(keys(layout.sections[0].items)).toEqual(['profile', 'notifications', 'privacy'])
+    expect(keys(layout.sections[1].items)).toEqual(['calendarSync'])
     expect(keys(layout.bottom)).toEqual(['signOut', 'delete'])
-    expect(hrefs(layout)).toContain('/settings/account#delete')
+    expect(hrefs(layout)).toContain('/settings/delete')
   })
 
   it('me.get failing drops only Add child, keeps the account value for Find visibility', async () => {
     const optional = await settingsOptional({ me: boom('me.get'), account: accountRead('connections') })
     expect(optional).toEqual({ addChild: null, findVisibility: 'connections', showNameInNewGroups: null })
-    const layout = settingsLayout(optional, labels)
-    expect(keys(layout.sections[0].items)).toEqual(['profile', 'password'])
-    expect(keys(layout.sections[1].items)).toEqual(['findMe'])
-    expect(keys(layout.sections[2].items)).toEqual(['notifications', 'calendarSync'])
-    expect(keys(layout.bottom)).toEqual(['signOut', 'delete'])
+    expect(keys(privacyItems(optional))).toEqual(['findMe'])
   })
 
   it('account.get failing drops the Privacy values and keeps the me.get decision', async () => {
     const optional = await settingsOptional({ me: meRead(['addChild', 'notifications'], ['start']), account: boom('account.get') })
     expect(optional).toEqual({ addChild: true, findVisibility: null, showNameInNewGroups: null })
-    const layout = settingsLayout(optional, labels)
-    expect(keys(layout.sections[0].items)).toEqual(['profile', 'password'])
-    expect(keys(layout.sections[1].items)).toEqual([])
-    expect(keys(layout.sections[2].items)).toEqual(['notifications', 'calendarSync'])
-    expect(keys(layout.bottom)).toEqual(['signOut', 'delete'])
+    expect(keys(privacyItems(optional))).toEqual([])
   })
 
-  it('both reads failing never throws and still ends with Sign out then Delete', async () => {
+  it('both reads failing never throws and shows no Privacy control', async () => {
     const optional = await settingsOptional({ me: boom('me.get'), account: boom('account.get') })
     expect(optional).toEqual({ addChild: null, findVisibility: null, showNameInNewGroups: null })
-    expect(keys(settingsLayout(optional, labels).bottom)).toEqual(['signOut', 'delete'])
+    expect(keys(privacyItems(optional))).toEqual([])
   })
 
   it('reads the facts from healthy responses and ignores the legacy start row', async () => {
@@ -122,10 +115,10 @@ describe('settings when an optional read fails', () => {
   it('keeps Find me when only the new value is missing, and a failing account read drops both', async () => {
     const missing = await settingsOptional({ me: meRead([], []), account: accountRead('everyone') })
     expect(missing).toMatchObject({ findVisibility: 'everyone', showNameInNewGroups: null })
-    expect(keys(settingsLayout(missing, labels).sections[1].items)).toEqual(['findMe'])
+    expect(keys(privacyItems(missing))).toEqual(['findMe'])
     const failed = await settingsOptional({ me: meRead([], []), account: boom('account.get') })
     expect(failed).toMatchObject({ findVisibility: null, showNameInNewGroups: null })
-    expect(keys(settingsLayout(failed, labels).sections[1].items)).toEqual([])
+    expect(keys(privacyItems(failed))).toEqual([])
   })
 })
 

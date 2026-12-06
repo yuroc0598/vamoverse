@@ -67,7 +67,7 @@ describe('Me: r4 light profile band and flat groups', () => {
     request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
     const { default: ProfilePage } = await import('@/app/(app)/settings/profile/page')
     const profile = renderToStaticMarkup((await ProfilePage({ searchParams: Promise.resolve({}) })) as ReactElement)
-    expect(profile).toContain('>Photo<')
+    expect(profile).toContain('type="file"')
     expect(profile).toContain('data-log="me.photo"')
     expect(profile).toContain('lucide-camera')
   })
