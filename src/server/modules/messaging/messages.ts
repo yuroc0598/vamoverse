@@ -8,7 +8,7 @@ import { canSee } from '../discovery/players'
 import { isConnected, notConnected } from '../connections/connections'
 import { CHAT_UPDATE_ACTIONS, CONNECT_COPY, MESSAGE_COPY, type ChatUpdateKind } from '@/lib/format'
 import { assignAliases } from './aliases'
-import { groupSubtitles } from './subtitles'
+import { groupSubtitles, groupThreadPresentation, type EventDateSpan } from './subtitles'
 import { mentionSpansFor, type MentionSpan } from './mention-labels'
 import { checkMentionSpans, mentionableUsers, mentionRef, invalidMention, resolveMentionRefs } from './mentions'
 import { UPDATE_VISIBLE_SQL } from './visibility'
@@ -34,6 +34,7 @@ export interface Thread {
   muteChoice: MuteChoice
   past: boolean
   lastMessageAt: Date | null
+  eventDates?: EventDateSpan
   lastMessage: string | null
   lastMessageMine: boolean
   photoTiles: ThreadPhotoTile[]
@@ -339,7 +340,7 @@ export async function listThreads(db: Db, actor: Actor): Promise<Thread[]> {
      WHERE cm.user_id = $1 AND cm.left_at IS NULL AND (c.kind NOT IN ('direct', 'pair') OR EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = c.id AND ${UPDATE_VISIBLE_SQL('m', 'cm.user_id', 'c', 'pr')}))
        AND ${SHOWN_SQL}
      ORDER BY lm.at DESC NULLS LAST, c.created_at DESC, c.id`, [actor.userId])
-  const subtitles = await groupSubtitles(db, rows.map((r) => r.id))
+  const { subtitles, eventDates } = await groupThreadPresentation(db, rows.map((r) => r.id))
   const tiles = await groupPhotoTiles(db, actor.userId, rows.filter((r) => !oneToOne(r.kind)).map((r) => ({ id: r.id, viewerHost: r.viewerHost })))
   const hidden = await hiddenPeers(db, actor.userId, rows.flatMap((r) => (r.peerId ? [r.peerId] : [])))
   return rows.map(({ viewerHost: _viewerHost, peerId, providerUserId, coachName, directName, otherName, coachUsername, directUsername, otherUsername, coachPhoto, directPhoto, otherPhoto, ...r }): Thread => ({
@@ -347,6 +348,7 @@ export async function listThreads(db: Db, actor: Actor): Promise<Thread[]> {
     username: r.kind === 'pair' ? otherUsername : r.kind !== 'direct' ? null : actor.userId === providerUserId ? directUsername : coachUsername,
     photoUrl: peerId && hidden.has(peerId) ? null : r.kind === 'pair' ? otherPhoto : r.kind !== 'direct' ? null : actor.userId === providerUserId ? directPhoto : coachPhoto,
     photoTiles: tiles.get(r.id) ?? [],
+    ...(eventDates.has(r.id) ? { eventDates: eventDates.get(r.id)! } : {}),
     subtitle: subtitles.get(r.id) ?? null, swipeLeft: oneToOne(r.kind) || r.past ? 'delete' : r.muted ? 'unmute' : 'mute',
   }))
 }
