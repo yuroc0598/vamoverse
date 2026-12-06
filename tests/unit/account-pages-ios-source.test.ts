@@ -103,7 +103,7 @@ describe('Native account pages source contract', () => {
     expect(profile).toContain('NavigationLink { ChangePasswordScreen() } label: { Text("Change password").frame(minHeight: 44, alignment: .leading) }\n                    .accessibilityIdentifier("account.changePassword")')
     expect(profile).toContain('if account.adultConfirmed && !data.hasChildren {')
     expect(profile).not.toMatch(/Toggle\(|\bButton\(|PlayerProfileForm|Mobile verif|Verified|Not verified/)
-    expect(rating).toContain('PlayerProfileForm(player: player, saved: reload)')
+    expect(rating).toContain('PlayerProfileForm(player: player, autosave: true, saved: reload)')
     expect(rating).toContain('.navigationTitle("Rating")')
     expect(settings.match(/PlayerProfileForm\(/g)).toHaveLength(1)
     expect(settings.match(/ChangePasswordScreen\(\)/g)).toHaveLength(1)

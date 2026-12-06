@@ -72,7 +72,7 @@ struct RatingScreen: View {
 
     var body: some View {
         Form {
-            PlayerProfileForm(player: player, saved: reload)
+            PlayerProfileForm(player: player, autosave: true, saved: reload)
         }
         .navigationTitle("Rating")
         .navigationBarTitleDisplayMode(.inline)
