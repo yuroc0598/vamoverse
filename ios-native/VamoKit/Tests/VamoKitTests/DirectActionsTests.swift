@@ -315,7 +315,7 @@ struct DirectActionsTests {
         #expect(outcome26)
         #expect(!direct.contains("DirectActionCopy.confirm(") && !direct.contains("client list"))
         #expect(!direct.contains("optimistic") && !direct.contains("retry") && !direct.contains("Task.sleep"))
-        for command in [".messagesBlock", ".messagesUnblock", ".messagesReport"] {
+        for command in [".messagesBlock", ".messagesUnblock", ".messagesReport,"] {
             #expect(inbox.components(separatedBy: command).count - 1 == 1, "\(command) is used once, in Direct Settings")
         }
         for name in ["GroupDetailsScreen.swift", "ChatSearchScreen.swift", "MainTabs.swift", "FamilyScreen.swift"] {

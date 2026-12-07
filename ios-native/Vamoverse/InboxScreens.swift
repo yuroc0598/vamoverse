@@ -1212,6 +1212,7 @@ private enum GroupSettingsPush: Hashable {
     case notifications
     case posting(GroupContext)
     case addPeople
+    case report(GroupContext)
 }
 
 private struct GroupSettingsScreen: View {
@@ -1310,6 +1311,16 @@ private struct GroupSettingsScreen: View {
                     .disabled(writesBusy)
                     .accessibilityIdentifier("group.settings.showName")
             }
+            if GroupReport.canReport(loaded) {
+                Button { push = .report(context()) } label: {
+                    Text(GroupReportCopy.row).epText(.destructive).frame(maxWidth: .infinity, minHeight: 44)
+                        .overlay(RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.buttonRadius, style: .continuous).strokeBorder(Color(ep: EmeraldPearl.fieldBorder), lineWidth: EmeraldPearl.Geometry.hairline))
+                }
+                .buttonStyle(.plain)
+                .epRow()
+                .disabled(writesBusy)
+                .accessibilityIdentifier("group.settings.report")
+            }
             ForEach(Array(GroupChat.menu(thread, membership: loaded, muted: nil).enumerated()), id: \.offset) { _, item in
                 if case .leave(let enabled, let note) = item {
                     Button(role: .destructive) { leaveIntent = context() } label: {
@@ -1367,6 +1378,8 @@ private struct GroupSettingsScreen: View {
             }
         case .addPeople:
             if let screen = adultStore.addPeopleScreen(session: session, threadId: threadId, thread: thread, context: context) { screen }
+        case .report(let opened):
+            GroupReportScreen(threadId: threadId, opened: opened, context: context, lost: { await loadMembership() })
         }
     }
 

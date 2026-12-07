@@ -119,7 +119,7 @@ struct GroupSettingsLookTests {
         }
         #expect(!settings.contains("navigationTitle") && !inbox.contains("GroupSettingsSubtitleLook") && inbox.components(separatedBy: "GroupSettingsShell(").count - 1 == 3, "one Emerald shell per screen: Settings, Who can send and Notifications")
         #expect(settings.components(separatedBy: "GroupContext.live(").count - 1 == 2 && inbox.components(separatedBy: "GroupContext.live(").count - 1 == 6)
-        for token in ["Add people", "Remove people", "Report", "Edit"] { #expect(!settings.contains(token), "\(token)") }
+        for token in ["Add people", "Remove people", "Edit"] { #expect(!settings.contains(token), "\(token)") }
         let direct = Self.section(of: inbox, from: "private struct DirectSettingsScreen: View {", to: "private struct GroupTitleView: View {")
         #expect(!direct.isEmpty)
         for token in ["GroupSettingsRowLabel", "GroupChoiceLightLabel", "GroupChoiceRowLook", "GroupSettingsShell", "GroupSettingsLook"] { #expect(!direct.contains(token), "\(token)") }
