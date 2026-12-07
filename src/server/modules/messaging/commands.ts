@@ -342,7 +342,7 @@ export const messagingCommands = {
   }),
 
   'messages.reportGroup': command({
-    summary: 'Report a group chat you are in, with one of three reasons (spam, harassment, other; no free text). Allowed for current members who are not the group’s admin (the coach, an accepted event host or the adult group’s owner), for lesson-group, event, coach-made group and adult-group chats; never for a 1:1. We save one report for you and that group: nobody is blocked and your membership does not change. Reporting the same group again returns alreadyReported true and keeps the first reason. The reply says nothing about the group. Check canReportGroup on messages.thread or messages.members before showing the option.',
+    summary: 'Report a group chat you are in, with one of three reasons (spam, harassment, other; no free text). Allowed for current members who are not the group’s admin (the coach, an accepted event host or the adult group’s owner), for lesson-group, event, coach-made group and adult-group chats; never for a 1:1. We save one report for you and that group: nobody is blocked and your membership does not change. Reporting the same group again returns alreadyReported true and keeps the first reason. The reply says nothing about the group. Check canReportGroup on messages.read or messages.members before showing the option.',
     access: 'user',
     mutates: true,
     pumpsDelivery: false,
