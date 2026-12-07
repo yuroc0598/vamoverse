@@ -422,17 +422,22 @@ struct LegalScreen: View {
     @State private var reading: LegalDocument?
 
     var body: some View {
-        List {
-            ForEach(LegalDocument.documents(base: session.api.baseURL), id: \.title) { document in
-                Section(document.title) {
-                    Button { if document.opensInSheet { reading = document } } label: { Text("Read \(document.title.lowercased())").tapTarget() }
+        EPScreen(title: "Terms & privacy") {
+            List {
+                ForEach(LegalDocument.documents(base: session.api.baseURL), id: \.title) { document in
+                    Text(document.title)
+                        .font(.headline)
+                        .epText(.primary)
+                        .accessibilityAddTraits(.isHeader)
+                        .epRow()
+                        .listRowSeparator(.hidden)
+                    Button { if document.opensInSheet { reading = document } } label: { Text("Read \(document.title.lowercased())").epText(.accent).tapTarget() }
                         .accessibilityAddTraits(.isLink)
                         .accessibilityIdentifier("legal.\(document.title.lowercased())")
+                        .epRow()
                 }
             }
         }
-        .navigationTitle("Terms & privacy")
-        .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $reading) { document in
             LegalSafariSheet(url: document.url) { reading = nil }
                 .ignoresSafeArea()
