@@ -10,7 +10,7 @@ import config from '../../tailwind.config'
 
 const read = (path: string) => readFileSync(path, 'utf8')
 const RAMP = 'clamp(1.5rem,3.4vw,2.15rem)'
-const SURFACES = ['src/components/calendar-card.tsx', 'src/components/find/find-screen.tsx', 'src/app/(app)/messages/page.tsx', 'src/app/(app)/money/page.tsx']
+const SURFACES = ['src/components/calendar-card.tsx', 'src/app/(app)/messages/page.tsx', 'src/app/(app)/money/page.tsx']
 
 async function emitted() {
   const result = await postcss([tailwindcss({ ...config, content: [{ raw: read('src/components/page-title.tsx'), extension: 'tsx' }] })]).process('@tailwind utilities;', { from: undefined })
@@ -81,7 +81,6 @@ describe('the four top-level surfaces consume it and nothing else changes', () =
     expect(money).toContain('<PageTitle className="min-w-0">{MONEY_PAGE_COPY.title}</PageTitle>')
     expect(money).not.toMatch(/text-\[17px\]|max-md:text-\[1\.5rem\]|max-md:font-\[760\]|truncate/)
     expect(read('src/components/calendar-card.tsx')).toContain('<PageTitle className="min-w-0">Calendar</PageTitle>')
-    expect(read('src/components/find/find-screen.tsx')).toContain('<PageTitle>{C.title}</PageTitle>')
     expect(read('src/app/(app)/messages/page.tsx')).toContain('<PageTitle className="px-1">{ME_TABS_COPY.chat}</PageTitle>')
   })
 
@@ -119,6 +118,6 @@ describe('the four top-level surfaces consume it and nothing else changes', () =
       }
     }
     walk('src')
-    expect(users.sort()).toEqual(['src/app/(app)/messages/page.tsx', 'src/app/(app)/money/page.tsx', 'src/components/calendar-card.tsx', 'src/components/find/find-screen.tsx', 'src/components/page.tsx'].sort())
+    expect(users.sort()).toEqual(['src/app/(app)/messages/page.tsx', 'src/app/(app)/money/page.tsx', 'src/components/calendar-card.tsx', 'src/components/page.tsx'].sort())
   })
 })
