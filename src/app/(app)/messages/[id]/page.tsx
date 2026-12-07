@@ -40,7 +40,6 @@ export default async function ThreadPage({ params, searchParams }: { params: Pro
   const zone = await viewerTimeZone()
   const coachTools = thread.bookThemIn && actor.providerId
   const targets = coachTools ? await inviteTargets(actor as ProviderActor) : []
-  const coachName = thread.replyPrivately ? messages.find((m) => m.fromCoach)?.senderName ?? thread.title : null
   const directTap = resolveTap({ shownAs: thread.peer?.shownAs, profile: thread.blocked ? null : thread.peer?.profile, name: thread.peer?.label ?? thread.title, from: `/messages/${thread.id}` })
   const header = group ? (
     <div data-ep-header className={cn(EP.hero, 'flex items-center gap-2 px-4 pb-[13px] pt-[calc(8px+env(safe-area-inset-top))]')}>
@@ -72,7 +71,7 @@ export default async function ThreadPage({ params, searchParams }: { params: Pro
         <div data-ep-sheet className={EP_THREAD_SHEET}>
         {group && <PinBar timeZone={zone} />}
         <Conversation threadId={thread.id} chatBoundary={chatBoundary} group={group} zone={zone} jump={jumped ? { anchorId: jumped.anchorId } : null} initialDraft={draft?.slice(0, 2000) ?? ''}
-          cantSend={thread.cantSend} replyPrivately={thread.replyPrivately && coachName ? { providerId: thread.replyPrivately.providerId, coach: coachName.split(' ')[0] } : null}
+          cantSend={thread.cantSend} replyPrivately={thread.replyPrivately ? { providerId: thread.replyPrivately.providerId, coach: thread.replyPrivately.coach.split(' ')[0] } : null}
           initial={messages.map((m) => ({ id: m.id, kind: m.kind, senderName: m.senderName, senderPhotoUrl: m.senderPhotoUrl, body: m.body, createdAt: new Date(m.createdAt).toISOString(), mine: m.mine, fromCoach: m.fromCoach, senderShownAs: m.senderShownAs, senderProfile: m.senderProfile, updateAction: m.update?.action ?? null, update: m.update ? { kind: m.update.kind, title: m.update.title } : null, mentionSpans: projectedSpans(m), ...(m.isAnnouncement ? { isAnnouncement: true as const } : {}) }))} />
         </div>
       </ThreadSurface>

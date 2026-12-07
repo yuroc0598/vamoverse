@@ -4,7 +4,7 @@ import { fail } from '../../errors'
 import { newId } from '../../ids'
 import { enqueue } from '../notifications/outbox'
 import type { Actor } from '../users/accounts'
-import { eitherBlocked, isBlocked, requireNotBlocked } from '../clients/blocks'
+import { eitherBlocked, isBlocked } from '../clients/blocks'
 import { canSee } from '../discovery/players'
 import { isConnected, notConnected } from '../connections/connections'
 import { CHAT_UPDATE_ACTIONS, CONNECT_COPY, MESSAGE_COPY, type ChatUpdateKind } from '@/lib/format'
@@ -72,7 +72,7 @@ export interface ThreadView {
   coach: boolean
   past: boolean
   cantSend: string | null
-  replyPrivately: { providerId: string; connected: boolean } | null
+  replyPrivately: { providerId: string; connected: boolean; coach: string } | null
   admin?: boolean
   people: Person[]
   bookThemIn: { players: Person[] } | null
@@ -242,6 +242,15 @@ async function blockState(db: Db, convo: Convo, userId: string): Promise<BlockSt
   return { other, mine: r.mine || (coachSide && coachBlocked), theirs: r.theirs || (!coachSide && coachBlocked) || crossPair, coachBlocked }
 }
 
+interface GroupSendBlock { message: string; reason: 'blocked' | 'announcement' }
+
+async function groupSendBlock(db: Db, actor: Actor, convo: Convo): Promise<GroupSendBlock | null> {
+  const coachName = convo.coachName!
+  if (actor.userId !== convo.providerUserId && await isBlocked(db, convo.providerId!, actor.userId)) return { message: MESSAGE_COPY.blocked.replace('{coach}', coachName), reason: 'blocked' }
+  if (convo.mode === 'announcement' && !(await isHost(db, convo, actor.userId))) return { message: MESSAGE_COPY.announcement.replace('{coach}', coachName), reason: 'announcement' }
+  return null
+}
+
 async function sendBlocker(db: Db, actor: Actor, convo: Convo): Promise<string | null> {
   if (convo.kind === 'pair') {
     const b = await blockState(db, convo, actor.userId)
@@ -256,11 +265,7 @@ async function sendBlocker(db: Db, actor: Actor, convo: Convo): Promise<string |
   }
   const providerId = convo.providerId!
   const coachName = convo.coachName!
-  if (convo.kind !== 'direct') {
-    if (actor.userId !== convo.providerUserId && await isBlocked(db, providerId, actor.userId)) return MESSAGE_COPY.blocked.replace('{coach}', coachName)
-    if (convo.mode === 'announcement' && !(await isHost(db, convo, actor.userId))) return MESSAGE_COPY.announcement.replace('{coach}', coachName)
-    return null
-  }
+  if (convo.kind !== 'direct') return (await groupSendBlock(db, actor, convo))?.message ?? null
   const familyUserId = convo.directUserId!
   const coachSide = actor.userId === convo.providerUserId
   const b = await blockState(db, convo, actor.userId)
@@ -476,7 +481,7 @@ export async function presentMessages(db: Db, actor: Actor, convo: Convo, rows: 
 export async function threadViewOf(db: Db, actor: Actor, convo: Awaited<ReturnType<typeof requireMember>>): Promise<ThreadView> {
   const conversationId = convo.id
   const direct = oneToOne(convo.kind)
-  const viewerHost = await isHost(db, convo, actor.userId)
+  const groupBlock = !direct && convo.kind !== 'adult_group' ? await groupSendBlock(db, actor, convo) : null
   const extra = (await maybeOne<{ directName: string | null; past: boolean }>(db,
     `SELECT du.display_name AS "directName", ${PAST_SQL} AS past FROM conversations c LEFT JOIN users du ON du.id = c.direct_user_id WHERE c.id = $1`, [conversationId]))!
   const coach = actor.userId === convo.providerUserId
@@ -495,7 +500,7 @@ export async function threadViewOf(db: Db, actor: Actor, convo: Awaited<ReturnTy
     subtitle: (await groupSubtitles(db, [convo.id])).get(convo.id) ?? null,
     cantSend: await sendBlocker(db, actor, convo),
     ...(convo.kind === 'adult_group' && actor.userId === convo.ownerUserId ? { admin: true } : {}),
-    replyPrivately: !direct && convo.kind !== 'adult_group' && convo.mode === 'announcement' && !viewerHost ? { providerId: convo.providerId!, connected: await isConnected(db, actor.userId, convo.providerUserId!) } : null,
+    replyPrivately: groupBlock?.reason === 'announcement' && !(await providerStartRefusal(db, actor, convo.providerId!)) ? { providerId: convo.providerId!, connected: true, coach: convo.coachName! } : null,
     people: convo.kind === 'direct' && coach ? await familyPlayers(db, convo.providerId!, convo.directUserId!, false) : [],
     bookThemIn: coach && !blocked ? await bookThemIn(db, convo) : null,
     canBlock: Boolean(blocks && (coach || !blocks.theirs)),
@@ -594,16 +599,22 @@ export async function startWithClient(db: Db, actor: Actor & { providerId: strin
   return threadId
 }
 
-export async function startWithProvider(db: Db, actor: Actor, providerId: string): Promise<string> {
+async function providerStartRefusal(db: Db, actor: Actor, providerId: string): Promise<Error | null> {
   const provider = await maybeOne<{ userId: string; name: string }>(db,
     `SELECT pr.user_id AS "userId", u.display_name AS name FROM providers pr JOIN users u ON u.id = pr.user_id WHERE pr.id = $1`, [providerId])
-  if (!provider) throw fail.notFound('Coach')
-  if (provider.userId === actor.userId) throw fail.badRequest(MESSAGE_COPY.ownPage)
-  await requireNotBlocked(db, providerId, actor.userId)
-  if (await eitherBlocked(db, actor.userId, provider.userId)) throw fail.forbidden(MESSAGE_COPY.cantMessage.replace('{name}', provider.name))
+  if (!provider) return fail.notFound('Coach')
+  if (provider.userId === actor.userId) return fail.badRequest(MESSAGE_COPY.ownPage)
+  if (await isBlocked(db, providerId, actor.userId)) return fail.forbidden(MESSAGE_COPY.blocked.replace('{coach}', provider.name))
+  if (await eitherBlocked(db, actor.userId, provider.userId)) return fail.forbidden(MESSAGE_COPY.cantMessage.replace('{name}', provider.name))
   const s = await standing(db, providerId, actor.userId)
-  if (removed(s)) throw fail.forbidden(MESSAGE_COPY.removedStudent.replace('{coach}', provider.name))
-  if (!(await isConnected(db, actor.userId, provider.userId))) throw notConnected(provider.name)
+  if (removed(s)) return fail.forbidden(MESSAGE_COPY.removedStudent.replace('{coach}', provider.name))
+  if (!(await isConnected(db, actor.userId, provider.userId))) return notConnected(provider.name)
+  return null
+}
+
+export async function startWithProvider(db: Db, actor: Actor, providerId: string): Promise<string> {
+  const refusal = await providerStartRefusal(db, actor, providerId)
+  if (refusal) throw refusal
   return directThread(db, providerId, actor.userId)
 }
 

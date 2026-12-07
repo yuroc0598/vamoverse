@@ -161,6 +161,6 @@ describe('what connects', () => {
     await as(maya)('bookings.create', { sessionId })
     const { threadId } = await as(coach)('messages.start', { offeringId: offering.id })
     await as(coach)('messages.setMode', { threadId, mode: 'announcement' })
-    expect((await as(maya)('messages.read', { threadId })).thread.replyPrivately).toEqual({ providerId: coach.providerId, connected: true })
+    expect((await as(maya)('messages.read', { threadId })).thread.replyPrivately).toEqual({ providerId: coach.providerId, connected: true, coach: 'Alex Rivera' })
   })
 })
