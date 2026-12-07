@@ -1,6 +1,4 @@
 "use client"
-import { epButton } from '@/components/emerald/styles'
-import { cn } from '@/lib/utils'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { QrCode } from 'lucide-react'
 import { toast } from 'sonner'
@@ -9,6 +7,7 @@ import { ShareButton } from '@/components/share-button'
 import { Button } from '@/components/ui/button'
 import { copyShareLink, SHARE_PAGE_COPY as C } from '@/lib/client/share-link'
 import { R4_PRIMARY, R4_SECONDARY } from '@/components/r4-buttons'
+import { ME_QR_TRIGGER } from './qr-trigger'
 
 export function ProviderShare({ url, text, qr }: { url: string; text: string; qr: string | null }) {
   const [open, setOpen] = useState(false)
@@ -27,7 +26,7 @@ export function ProviderShare({ url, text, qr }: { url: string; text: string; qr
   }
   return (
     <>
-      <Button ref={trigger} type="button" variant="ghost" size="icon" className={cn(epButton({ surface: 'sheet', variant: 'tinted' }), 'size-11 shrink-0 px-0')} aria-label={C.title} data-log="me.shareMyPage" onClick={() => setOpen(true)}>
+      <Button ref={trigger} type="button" variant="ghost" size="icon" className={ME_QR_TRIGGER} aria-label={C.title} data-log="me.shareMyPage" onClick={() => setOpen(true)}>
         <QrCode size={20} aria-hidden />
       </Button>
       <Sheet title={C.title} open={open} onClose={close}>
