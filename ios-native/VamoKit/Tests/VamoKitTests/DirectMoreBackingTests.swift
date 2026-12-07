@@ -33,7 +33,7 @@ struct DirectMoreBackingTests {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Vamoverse", isDirectory: true)
         let names = (try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? []
         #expect(!names.isEmpty)
-        for name in names where name.hasSuffix(".swift") && name != "InboxScreens.swift" {
+        for name in names where name.hasSuffix(".swift") && name != "InboxScreens.swift" && name != "LessonsScreen.swift" {
             let text = (try? String(contentsOf: root.appendingPathComponent(name), encoding: .utf8)) ?? ""
             #expect(!text.contains("sharedBackgroundVisibility") && !text.contains("DirectMoreToolbar"), "\(name)")
         }

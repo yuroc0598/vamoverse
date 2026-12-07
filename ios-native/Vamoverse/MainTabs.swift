@@ -70,11 +70,6 @@ struct MainTabs: View {
                 self.tab(tab) { root(tab) }
             }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if !keyboardVisible {
-                EPTabBar(items: AppTab.allCases.map { EPTabBar.Item(tab: $0, label: tabLabel($0), badge: badge($0)) }, selected: navigator.selected) { self.navigator.selected = $0 }
-            }
-        }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
             withAnimation(.easeOut(duration: 0.2)) { keyboardVisible = true }
         }
@@ -124,9 +119,16 @@ struct MainTabs: View {
         }
     }
 
+    @ViewBuilder private var bottomBar: some View {
+        if !keyboardVisible {
+            EPTabBar(items: AppTab.allCases.map { EPTabBar.Item(tab: $0, label: tabLabel($0), badge: badge($0)) }, selected: navigator.selected) { self.navigator.selected = $0 }
+        }
+    }
+
     private func tab(_ tab: AppTab, @ViewBuilder content: () -> some View) -> some View {
         NavigationStack(path: navigator.path(for: tab)) {
             content()
+                .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar }
                 .toolbar { TopBar(account: account) }
                 .navigationDestination(for: AppLink.self) { link in
                     LinkDestination(link: link, account: account)
