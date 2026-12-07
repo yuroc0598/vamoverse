@@ -81,12 +81,13 @@ private struct BrandMark: View {
 
 private struct AuthFieldBox<Content: View>: View {
     let label: String
+    var focused = false
     @ViewBuilder let content: Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
             Text(label).font(.footnote.weight(.medium)).epText(.secondary)
-            EPFieldBox(size: .auth) {
+            EPFieldBox(size: .auth, focused: focused) {
                 HStack(spacing: 8) { content }
             }
         }
@@ -129,13 +130,15 @@ private struct PasswordField: View {
     var onSubmit: (@MainActor () -> Void)? = nil
     @State private var reveal = false
     @State private var toggles = 0
+    @State private var focused = false
 
     var body: some View {
-        AuthFieldBox(label: label) {
+        AuthFieldBox(label: label, focused: focused) {
             KeypadField(label: label, placeholder: "", text: $text, alignment: .natural, keyboard: .default, contentType: contentType,
-                        focusOnAppear: focus || toggles > 0, capitalization: .none, autocorrect: false, identifier: identifier, secure: !reveal, onSubmit: onSubmit)
+                        focusOnAppear: focus || toggles > 0, capitalization: .none, autocorrect: false, identifier: identifier, secure: !reveal, onSubmit: onSubmit,
+                        isFocused: $focused)
                 .id(toggles)
-            Button { reveal.toggle(); toggles += 1 } label: {
+            Button { reveal.toggle(); toggles += 1; focused = false } label: {
                 Image(systemName: reveal ? "eye.slash" : "eye").epText(.secondary).frame(width: 48, height: 48)
             }
             .accessibilityLabel(reveal ? SignInCopy.hidePassword : SignInCopy.showPassword)
@@ -176,6 +179,8 @@ private struct SignInPage: View {
     @State private var password = ""
     @State private var name = ""
     @State private var newPassword = ""
+    @State private var phoneFocused = false
+    @State private var nameFocused = false
     @AccessibilityFocusState private var anchored: Anchor?
 
     init(phone: String = "") { _flow = State(initialValue: SignInFlow(phone: phone)) }
@@ -238,6 +243,8 @@ private struct SignInPage: View {
         }
         .disabled(flow.isBusy)
         .onChange(of: flow.focusToken) { _, _ in
+            phoneFocused = false
+            nameFocused = false
             switch flow.focus {
             case .error?: anchored = .error
             case .resend?: anchored = .resend
@@ -260,11 +267,11 @@ private struct SignInPage: View {
     }
 
     private var phoneField: some View {
-        AuthFieldBox(label: SignInCopy.phoneLabel) {
+        AuthFieldBox(label: SignInCopy.phoneLabel, focused: phoneFocused) {
             EPFieldPrefix(text: "+1").accessibilityHidden(true)
             KeypadField(label: SignInCopy.phoneLabel, placeholder: "(415) 555-0101", text: Binding(get: { flow.phone }, set: { flow.setPhone($0) }), alignment: .natural,
                         keyboard: .phonePad, contentType: flow.intent == .login ? .username : .telephoneNumber, focusOnAppear: flow.focusToken > 0,
-                        identifier: "signin.phone", format: formatPhone)
+                        identifier: "signin.phone", format: formatPhone, isFocused: $phoneFocused)
                 .id(flow.focusToken)
         }
     }
@@ -320,9 +327,9 @@ private struct SignInPage: View {
 
     private var detailsStep: some View {
         VStack(alignment: .leading, spacing: 16) {
-            AuthFieldBox(label: SignInCopy.nameLabel) {
+            AuthFieldBox(label: SignInCopy.nameLabel, focused: nameFocused) {
                 KeypadField(label: SignInCopy.nameLabel, placeholder: "", text: $name, alignment: .natural, keyboard: .default, contentType: .name,
-                            focusOnAppear: true, capitalization: .words, identifier: "signin.name")
+                            focusOnAppear: true, capitalization: .words, identifier: "signin.name", isFocused: $nameFocused)
             }
             PasswordField(label: SignInCopy.passwordLabel, identifier: "signin.newPassword", contentType: .newPassword, text: $newPassword,
                           onSubmit: { Task { await complete() } })
