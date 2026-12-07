@@ -14,10 +14,11 @@ import { gridFrom, type FragmentInfo, type GridDay, type SourceDay } from '@/lib
 import { NO_SELECTION, selectionReducer, slotKey } from '@/lib/calendar-grid/selection'
 import { emptySlots, type EmptySlot } from '@/lib/calendar-grid/slots'
 import type { SelectionState } from '@/lib/calendar-grid/selection'
-import { visibleRange } from '@/lib/calendar-grid/model'
+import { visibleRange, type DayModel } from '@/lib/calendar-grid/model'
 import { dayToneOf, dismissForScope, scopedModel, writesAllowed } from '@/lib/calendar-day-scope'
 import { gridPermissions } from '@/lib/calendar-grid/permissions'
 import { CALENDAR_VIEW_LABELS } from '@/lib/calendar-view'
+import { calendarOrigin, withCalendarOrigin } from '@/lib/calendar-origin'
 import { cn } from '@/lib/utils'
 import { EP } from '@/components/emerald/styles'
 import { DayGrid, type OverlayContext } from './day-grid'
@@ -42,6 +43,32 @@ interface Target { day: GridDay; fragment: FragmentInfo; startMin: number; endMi
 const MENU_ITEM = 44
 const MENU_PAD = 8
 const MENU_GAP = 6
+
+const SESSION_PATH = /^\/sessions\/[^/?#]+$/
+
+function withWeekOrigin(model: DayModel, origin: string): DayModel {
+  return { ...model, items: model.items.map((item) => (item.href && SESSION_PATH.test(item.href) ? { ...item, href: withCalendarOrigin(item.href, origin) } : item)) }
+}
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const
+
+function compactHour(label: string): string {
+  return label.replace(/^(\d{1,2}) ([AP])M$/, (_, hour: string, half: string) => `${hour}${half.toLowerCase()}`)
+}
+
+function WeekDayHead({ day, href }: { day: GridDay; href?: string }) {
+  const name = `${day.title} · ${CALENDAR_VIEW_LABELS.day}`
+  const body = (
+    <>
+      <small aria-hidden="true" className={cn('text-[10px] leading-none', EP.text.secondary)}>{WEEKDAYS[new Date(`${day.date}T00:00:00Z`).getUTCDay()]}</small>
+      <b aria-hidden="true" className={cn('text-sm leading-tight', day.isToday ? EP.text.link : EP.text.title)}>{Number(day.date.slice(8))}</b>
+    </>
+  )
+  const box = cn('flex h-11 flex-col items-center justify-center rounded-lg text-center', day.isToday && EP.block)
+  return href
+    ? <Link href={href} data-date={day.date} aria-label={name} aria-current={day.isToday ? 'date' : undefined} className={cn(box, LOOK.focus)}>{body}</Link>
+    : <span data-date={day.date} className={box}><span className="sr-only">{day.title}</span>{body}</span>
+}
 
 export function CalendarGrid({ view, dates, read: initial, sources, today, fallback, writer = httpWriter, dayHrefs, now = Date.now }: CalendarGridProps) {
   const scope = useDayScope()
@@ -270,6 +297,7 @@ export function CalendarGrid({ view, dates, read: initial, sources, today, fallb
   }
 
   const week = view === 'week'
+  const weekOrigin = calendarOrigin({ view: 'week', date: dates[0], who: null })
   const normal = days.filter((d) => d.model.frame.lengthMin === 24 * 60)
   const union = normal.length
     ? normal.map((d) => visibleRange(d.model.frame, [...d.model.items, ...d.model.busy, ...d.model.availability.spans]))
@@ -277,7 +305,7 @@ export function CalendarGrid({ view, dates, read: initial, sources, today, fallb
   const weekRange = union.length ? { fromMin: Math.min(...union.map((r) => r.fromMin)), toMin: Math.max(...union.map((r) => r.toMin)) } : null
   const gutterFrame = normal[0]?.model.frame ?? null
   const gutterLines = gutterFrame && weekRange ? hourLines(gutterFrame, weekRange.fromMin, weekRange.toMin) : []
-  const gutterPx = gutterFor(gutterLines.map((l) => l.label))
+  const gutterPx = gutterFor(gutterLines.map((l) => compactHour(l.label)))
 
   const nowMs = now()
   const rangeOfDay = (d: GridDay) => (week && weekRange && d.model.frame.lengthMin === 24 * 60
@@ -320,27 +348,29 @@ export function CalendarGrid({ view, dates, read: initial, sources, today, fallb
       )}
       {week && (
         <div className={cn('overflow-x-auto rounded-[7px] border', EP.hairline, LOOK.sheet, LOOK.focus)} role="region" tabIndex={0} aria-label={`${days[0].title} – ${days[days.length - 1].title}`} data-week>
-          <div className="flex min-w-max">
+          <div className="flex w-full min-w-[48rem]">
             {gutterLines.length > 0 && weekRange && gutterFrame && (
               <div className={cn('sticky left-0 z-10 shrink-0', LOOK.sheet)} style={{ width: gutterPx }} aria-hidden="true">
-                <div className="h-8" />
+                <div className="h-11" />
                 <div className="relative" style={{ height: lineTop(weekRange.fromMin, weekRange.toMin) }}>
-                  {gutterLines.map((line) => line.label && <div key={line.key} className={cn('absolute left-0 text-xs', EP.text.secondary)} style={{ top: lineTop(weekRange.fromMin, line.atMin) + 2 }}>{line.label}</div>)}
+                  {gutterLines.map((line) => line.label && <div key={line.key} className={cn('absolute left-0 text-[10px] leading-tight', EP.text.secondary)} style={{ top: lineTop(weekRange.fromMin, line.atMin) + 2 }}>{compactHour(line.label)}</div>)}
                 </div>
               </div>
             )}
             {days.map((day) => (
-              <section key={day.date} className={cn('w-40 shrink-0 px-1', day.isToday && cn('rounded-2xl', EP.block))} aria-label={day.title}>
+              <section key={day.date} className="min-w-0 flex-1 basis-0 px-px" aria-label={day.title}>
                 {day.model.frame.lengthMin === 24 * 60 && weekRange
                   ? (
                     <>
-                      <h2 className={cn('mb-1 h-8 truncate text-sm font-bold', day.isToday ? EP.text.link : EP.text.secondary)}>{day.title}</h2>
-                      <DayGrid model={scopedModel(day.model, scope)} bare range={weekRange} toneOf={dayToneOf} renderSpan={scope === 'play' ? undefined : renderSpan(day)} overlay={scope === 'play' ? undefined : overlayFor(day)} />
+                      <h2 className="m-0 text-sm">
+                        <WeekDayHead day={day} href={dayHrefs?.[day.date]} />
+                      </h2>
+                      <DayGrid model={withWeekOrigin(scopedModel(day.model, scope), weekOrigin)} bare range={weekRange} toneOf={dayToneOf} renderSpan={scope === 'play' ? undefined : renderSpan(day)} overlay={scope === 'play' ? undefined : overlayFor(day)} />
                     </>
                   )
                   : (
                     <>
-                      <h2 className="mb-1 flex h-8 items-center text-sm font-semibold">
+                      <h2 className="m-0 flex h-11 items-center text-sm font-semibold">
                         {dayHrefs?.[day.date] ? <Link href={dayHrefs[day.date]} data-day-fallback={day.date} className={cn('truncate underline underline-offset-2', EP.text.link)}>{day.title} · {CALENDAR_VIEW_LABELS.day}</Link> : <span className="truncate">{day.title}</span>}
                       </h2>
                       <div aria-hidden="true" data-day-fallback-box={day.date} className="rounded-lg border-[1.5px] border-dashed border-current" style={{ height: weekRange ? lineTop(weekRange.fromMin, weekRange.toMin) : 120 }} />
