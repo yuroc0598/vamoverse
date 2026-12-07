@@ -39,4 +39,18 @@ describe('the Terms & privacy hub', () => {
     expect(m).toContain('>Privacy<')
     expect(m).not.toMatch(/href="\/(terms|privacy)"/)
   })
+
+  it('renders the r6 Emerald page: header with Back to Settings, one white sheet and two document rows', async () => {
+    const user = await makeUser('Maya Chen')
+    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${(await createSession(db, user.userId, 'web')).token}` })
+    const m = renderToStaticMarkup((await LegalPage()) as ReactElement)
+    expect(m.match(/data-ep-page/g)).toHaveLength(1)
+    expect(m.match(/data-ep-sheet/g)).toHaveLength(1)
+    expect(m).toMatch(/<h1[^>]*>Terms &amp; privacy<\/h1>/)
+    expect(m).toMatch(/aria-label="Settings"/)
+    expect(m).toContain('data-log="settings.terms"')
+    expect(m).toContain('data-log="settings.privacy"')
+    expect(m.match(/<li>/g)).toHaveLength(2)
+    expect(m).not.toMatch(/clay-|#f9f9fa|#ededee/)
+  })
 })
