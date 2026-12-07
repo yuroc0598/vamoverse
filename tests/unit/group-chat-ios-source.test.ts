@@ -74,7 +74,7 @@ describe('iOS Details lists the projected members', () => {
     expect(members).toContain('FaceAvatar(face: member.face, size: 40)')
     expect(members).toContain('Text(GroupMembers.rowTitle(member))')
     expect(members).toContain('Text(GroupMembers.heading(details)).accessibilityIdentifier("details.members.heading")')
-    expect(members).toContain('if let footer = GroupMembers.footer(details) { Text(footer).accessibilityIdentifier("details.members.footer") }')
+    expect(members).toContain('if let footer = GroupMembers.footer(details) { Text(footer).epText(.secondary).accessibilityIdentifier("details.members.footer") }')
     expect(members).not.toMatch(/Button|NavigationLink|onTapGesture|session\.api|\.run\(|Photos/)
     expect(records).toContain('public static func members(_ count: Int) -> String { "Members · \\(count)" }')
     expect(records).toContain('if details.membersTruncated && hosts == details.members.count { return nil }')
