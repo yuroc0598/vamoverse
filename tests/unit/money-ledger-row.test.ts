@@ -58,10 +58,10 @@ describe('Money ledger row', () => {
     expect(descriptor.input).toEqual({ orderId: 'ord_1' })
   })
 
-  it('keeps a flat row with an inset divider aligned to the text column, never a boxed card', () => {
+  it('keeps a flat hairline row on the white sheet, never a boxed card', () => {
     const html = render({}, true)
-    expect(html).toContain('after:left-[38px]')
-    expect(html).toContain('after:h-px')
+    expect(html).toContain('border-b border-emerald-pearl-jade-mint/30')
+    expect(html).toContain('hover:bg-emerald-pearl-pearl-white')
     expect(html).not.toMatch(/rounded-(xl|2xl)|shadow/)
   })
 
@@ -75,8 +75,8 @@ describe('Money ledger row', () => {
     expect(ledgerActionIsPrimary(action('gotIt', 'unknown.command'))).toBe(false)
     const both = render({ side: 'receive', amountText: '+$60', actions: [action('gotIt', 'orders.markPaid'), action('remind', 'money.remind')] }, true)
     expect(both.indexOf('Got it')).toBeGreaterThan(-1)
-    expect(both).toMatch(/border-gray-900 bg-gray-900 text-white[^>]*>Got it/)
-    expect(both).toMatch(/border-clay-500 bg-white text-clay-500[^>]*>Remind/)
+    expect(both).toMatch(/bg-emerald-pearl-emerald-green text-white[^>]*>Got it/)
+    expect(both).toMatch(/bg-emerald-pearl-pearl-white text-emerald-pearl-text-on-white[^>]*>Remind/)
     expect(both).not.toContain('bg-clay-500 text-white')
     expect(both.match(/min-h-11/g)?.length).toBeGreaterThanOrEqual(2)
   })
@@ -124,7 +124,7 @@ describe('Money ledger row', () => {
   it('shows initials behind a photo so a photo that is still loading never leaves a blank slot', () => {
     const photo = '/api/photos/pho_0123456789abcdef0123456789abcdef'
     const html = render({ person: 'Maya', photoUrl: photo }, true)
-    expect(html).toMatch(/<span aria-hidden="true" class="absolute inset-0 flex items-center justify-center rounded-full bg-gray-100[^"]*">M<\/span><img[^>]*src="\/api\/photos\/pho_0123456789abcdef0123456789abcdef"/)
+    expect(html).toMatch(/<span aria-hidden="true" class="absolute inset-0 flex items-center justify-center rounded-full bg-emerald-pearl-pearl-white[^"]*">M<\/span><img[^>]*src="\/api\/photos\/pho_0123456789abcdef0123456789abcdef"/)
     expect(render({ person: 'Maya Chen', photoUrl: photo }, false)).toContain('>MC</span><img')
     const none = render({ person: 'Maya', photoUrl: null }, true)
     expect(none).toContain('>M</span>')

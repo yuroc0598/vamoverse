@@ -32,45 +32,46 @@ async function signIn(userId: string) {
   request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
 }
 
-describe('Money: r4 compact header and flat provider entry', () => {
-  it('a payer sees the shared page title beside a Back chevron to Me, with no raised card', async () => {
+describe('Money: r6 Emerald header and white sheet', () => {
+  it('a payer sees the shared page title beside a Back chevron to Me on the green header, with the segmented control on green and no raised card', async () => {
     const payer = await makeUser('Maya Chen')
     await signIn(payer.userId)
     const html = renderToStaticMarkup((await MoneyPage({ searchParams: Promise.resolve({}) })) as ReactElement)
+    expect(html).toContain('data-ep-page="true"')
     expect(html).toMatch(/<a aria-label="Me"[^>]*href="\/me"/)
-    expect(html).toContain('text-[clamp(1.5rem,3.4vw,2.15rem)] font-[760] leading-[1.12] tracking-[-0.045em] min-w-0')
+    expect(html).toContain('min-w-0 flex-1 text-[clamp(1.5rem,3.4vw,2.15rem)] font-[760] leading-[1.12] tracking-[-0.045em]')
     expect(html).not.toContain('text-[17px]')
-    expect(html).toContain('>Money<')
+    expect(html).toContain('>Money</h1>')
     expect(html).not.toContain('text-2xl')
     expect(html).not.toContain('rounded-2xl')
     expect(html).not.toContain('How I get paid')
-    expect(html).toContain('>Completed<')
-    expect(html).toContain('>Pending<')
+    const controls = html.slice(html.indexOf('data-ep-controls'), html.indexOf('data-ep-sheet'))
+    expect(controls).toContain('>Completed<')
+    expect(controls).toContain('>Pending<')
+    expect(html.indexOf('data-ep-controls')).toBeGreaterThan(html.indexOf('>Money</h1>'))
+    expect(html.indexOf('data-ep-sheet')).toBeGreaterThan(html.indexOf('>Pending<'))
     expect(html).not.toContain('href="/settings/payments"')
     expect(html).not.toContain('Last 30 days')
     expect(html).not.toContain('>Receipts<')
   })
 
-  it('a payer gets the shared page title at every width and one local full-width mobile header divider, with Back, money.back and the row unchanged', async () => {
+  it('a payer gets one header with Back and money.back, the title once, and none of the old mobile divider', async () => {
     const payer = await makeUser('Maya Chen')
     await signIn(payer.userId)
     const html = renderToStaticMarkup((await MoneyPage({ searchParams: Promise.resolve({}) })) as ReactElement)
-    const header = /<div class="flex min-h-11 items-center gap-1\.5[^"]*">.*?<\/h1><\/div>/.exec(html)?.[0] ?? ''
-    expect(header).toContain('max-md:-mx-4 max-md:border-b max-md:border-[#e3e3e6] max-md:px-4')
-    expect(header).toContain('<h1 class="text-[clamp(1.5rem,3.4vw,2.15rem)] font-[760] leading-[1.12] tracking-[-0.045em] min-w-0">Money</h1>')
-    expect(header).toMatch(/<a aria-label="Me" data-log="money\.back" class="flex h-11 w-9 shrink-0 items-center justify-center text-clay-600 hover:text-clay-700" href="\/me"/)
+    const header = /<header data-ep-header[^>]*>.*?<\/header>/.exec(html)?.[0] ?? ''
+    expect(header).toMatch(/<a aria-label="Me" data-log="money\.back" class="[^"]*text-emerald-pearl-text-on-green[^"]*" href="\/me"/)
+    expect(header).toContain('>Money</h1>')
     expect((html.match(/data-log="money\.back"/g) ?? []).length).toBe(1)
     expect((html.match(/<h1/g) ?? []).length).toBe(1)
-    expect((html.match(/border-\[#e3e3e6\]/g) ?? []).length).toBe(1)
-    expect(html).not.toMatch(/text-\[17px\]|font-bold|max-md:text-|max-md:font-|max-md:leading|max-md:tracking|(?<!max-)md:text-|truncate/)
-    expect(html).toContain('>Completed<')
-    expect(html).toContain('>Pending<')
+    expect(html).not.toContain('border-[#e3e3e6]')
+    expect(html).not.toMatch(/max-md:/)
   })
 
-  it('the provider keeps the same header with the How I get paid entry and the ledger after it, and the report view keeps its old header', async () => {
+  it('the provider keeps How I get paid and the ledger inside the sheet after the title, and the report view keeps its old header', async () => {
     const coach = await makeProvider('Alex Rivera')
     await signIn(coach.userId)
-    type Node = { type?: unknown; props?: { className?: string; children?: unknown; title?: string } } | null | undefined | false | string
+    type Node = { type?: unknown; props?: { className?: string; children?: unknown; title?: string; howIGetPaid?: { type?: { name?: string } } | null } } | null | undefined | false | string
     const flat = (node: unknown, out: Node[] = []): Node[] => {
       if (Array.isArray(node)) { node.forEach((n) => flat(n, out)); return out }
       if (node && typeof node === 'object') { out.push(node as Node); flat((node as { props?: { children?: unknown } }).props?.children, out) }
@@ -78,12 +79,15 @@ describe('Money: r4 compact header and flat provider entry', () => {
     }
     const name = (n: Node) => (n && typeof n === 'object' && typeof n.type === 'function' ? (n.type as { name: string }).name : n && typeof n === 'object' ? String(n.type) : '')
     const tree = flat(await MoneyPage({ searchParams: Promise.resolve({}) }))
-    const names = tree.map(name)
-    const title = tree.find((n) => n && typeof n === 'object' && typeof n.type === 'function' && (n.type as { name: string }).name === 'PageTitle') as { props: { className: string; children: string } }
-    expect(title.props.className).toBe('min-w-0')
-    expect(title.props.children).toBe('Money')
-    expect(names.indexOf('PageTitle')).toBeLessThan(names.indexOf('HowIGetPaidRow'))
-    expect(names.indexOf('HowIGetPaidRow')).toBeLessThan(names.indexOf('MoneyLedgerScreen'))
+    const screen = tree.find((n) => name(n) === 'MoneyLedgerScreen') as { props: { howIGetPaid: { type: { name: string } } | null; isProvider: boolean } }
+    expect(screen.props.isProvider).toBe(true)
+    expect(screen.props.howIGetPaid?.type.name).toBe('HowIGetPaidRow')
+    expect(tree.map(name)).toContain('LegacyHowForward')
+    const payer = await makeUser('Maya Chen')
+    await signIn(payer.userId)
+    const payerScreen = flat(await MoneyPage({ searchParams: Promise.resolve({}) })).find((n) => name(n) === 'MoneyLedgerScreen') as { props: { howIGetPaid: unknown } }
+    expect(payerScreen.props.howIGetPaid).toBeNull()
+    await signIn(coach.userId)
     const reportTree = flat(await MoneyPage({ searchParams: Promise.resolve({ month: '2026-12' }) }))
     const reportNames = reportTree.map(name)
     expect(reportNames).toContain('PageHeader')
