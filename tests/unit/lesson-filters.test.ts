@@ -5,24 +5,24 @@ import { filterByType, filterByYear, lessonsBack, lessonsHref, LESSON_FILTER_COP
 
 const router = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn() }))
 vi.mock('next/navigation', () => ({ useRouter: () => router }))
-const { CurrentLessons, PastLessons } = await import('@/components/lesson-filter-lists')
-const { Chip } = await import('@/components/find/find-parts')
+const { CurrentLessons, LessonTypeChips, PastLessons } = await import('@/components/lesson-filter-lists')
+const { EpChip } = await import('@/components/emerald/controls')
 
 const row = (key: string, lessonType: 'private' | 'group' | 'camps' | null) => ({ key, lessonType, node: createElement('li', { key }, `row:${key}`) })
 const past = (key: string, startYear: number | null) => ({ key, startYear, node: createElement('li', { key }, `past:${key}`) })
 const pressed = (m: string) => [...m.matchAll(/aria-pressed="true"[^>]*>([^<]*)</g)].map((x) => x[1])
 
-type El = ReactElement<{ children?: unknown; label?: string; onPick?: () => void }>
+type El = ReactElement<{ children?: unknown; onClick?: () => void }>
 function chips(node: unknown, out: El[] = []): El[] {
   if (Array.isArray(node)) node.forEach((n) => chips(n, out))
   else if (node && typeof node === 'object' && 'props' in (node as object)) {
     const el = node as El
-    if (el.type === Chip) out.push(el)
+    if (el.type === EpChip) out.push(el)
     chips(el.props?.children, out)
   }
   return out
 }
-const pick = (tree: unknown, label: string) => { router.replace.mockClear(); chips(tree).find((c) => c.props.label === label)!.props.onPick!(); return router.replace.mock.calls[0] }
+const pick = (tree: unknown, label: string) => { router.replace.mockClear(); chips(tree).find((c) => c.props.children === label)!.props.onClick!(); return router.replace.mock.calls[0] }
 
 describe('Lessons type and year filters', () => {
   const current = [row('a', 'private'), row('b', 'group'), row('c', 'camps'), row('d', 'camps'), row('e', null)]
@@ -86,7 +86,7 @@ describe('Lessons type and year filters', () => {
   })
 
   it('writes both selections into the route when a chip is tapped, each independent of the other', () => {
-    const currentTree = CurrentLessons({ title: 'Current', rows: current, type: 'group', year: 2025 })
+    const currentTree = LessonTypeChips({ type: 'group', year: 2025 })
     expect(pick(currentTree, 'Camps & events')).toEqual(['/lessons?type=camps&year=2025', { scroll: false }])
     expect(pick(currentTree, 'All')).toEqual(['/lessons?year=2025', { scroll: false }])
     const pastTree = PastLessons({ title: 'Past', rows: [past('x', 2025), past('y', 2026)], type: 'group', year: 2025 })
