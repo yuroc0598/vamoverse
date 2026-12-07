@@ -120,7 +120,9 @@ struct SignInWiringTests {
         let boxes = Self.section(of: view, from: "private struct CodeBoxes: View {", to: "private struct SignInPage: View {")
         #expect(!boxes.contains("isFocused") && !boxes.contains("EPFieldBox"), "the code cells and the operative code input are unchanged")
         let screen = Self.section(of: view, from: "struct SetPasswordScreen: View {", to: "struct DifferentNumberButton: View {")
-        #expect(screen.contains("EPScreen(title: resetting ? SignInCopy.newPasswordTitle : auth(\"setPasswordTitle\", \"Choose a password\"))") && screen.contains(".buttonStyle(EPButtonStyle(role: .primary))"))
+        #expect(screen.contains("EPScreen(title: resetting ? SignInCopy.newPasswordTitle : auth(\"setPasswordTitle\", \"Choose a password\"))") && screen.contains("PrimaryButton(title: busy ? auth(\"working\", \"Please wait…\") : (resetting ? SignInCopy.setNewPassword : auth(\"savePassword\", \"Save password\")),"))
+        #expect(screen.contains("AuthFieldBox(label: auth(\"phoneLabel\", \"Mobile number\"))") && screen.contains("PasswordField(label: auth(\"newPasswordLabel\", \"Password\"), identifier: \"password.new\", contentType: .newPassword, text: $password,"), "Set password uses the shared 52pt auth field and eye toggle, not grouped Form rows")
+        #expect(!screen.contains("Form {") && screen.contains("ScrollView {") && screen.contains(".epSheetPadding()") && screen.contains("Text(error).font(.footnote).epText(.primary)"), "the approved r6 auth error is Ink on the white sheet")
         for id in ["password.new", "password.error", "password.save"] { #expect(screen.contains("\"\(id)\"")) }
         #expect(view.contains("signin.differentNumber"))
     }

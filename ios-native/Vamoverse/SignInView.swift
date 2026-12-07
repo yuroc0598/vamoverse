@@ -424,35 +424,31 @@ struct SetPasswordScreen: View {
     var body: some View {
         NavigationStack {
             EPScreen(title: resetting ? SignInCopy.newPasswordTitle : auth("setPasswordTitle", "Choose a password")) {
-                Form {
-                    Section {
-                        TextField(auth("phoneLabel", "Mobile number"), text: .constant(account.phoneText ?? account.phone ?? ""))
-                            .textContentType(.username)
-                            .epText(.secondary)
-                            .disabled(true)
-                            .epRow()
-                        KeypadField(label: auth("newPasswordLabel", "Password"), placeholder: auth("newPasswordLabel", "Password"), text: $password, alignment: .natural,
-                                    keyboard: .default, contentType: .newPassword, focusOnAppear: true, capitalization: .none, autocorrect: false,
-                                    identifier: "password.new", secure: true, onSubmit: { Task { await save() } })
-                            .epRow()
-                    } header: {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        AuthFieldBox(label: auth("phoneLabel", "Mobile number")) {
+                            TextField(auth("phoneLabel", "Mobile number"), text: .constant(account.phoneText ?? account.phone ?? ""))
+                                .textContentType(.username)
+                                .epText(.secondary)
+                                .disabled(true)
+                        }
+                        PasswordField(label: auth("newPasswordLabel", "Password"), identifier: "password.new", contentType: .newPassword, text: $password,
+                                      focus: true, onSubmit: { Task { await save() } })
                         if let error {
-                            Text(error).font(.subheadline).epText(.destructive).textCase(nil).fixedSize(horizontal: false, vertical: true)
+                            Text(error).font(.footnote).epText(.primary).fixedSize(horizontal: false, vertical: true)
                                 .accessibilityIdentifier("password.error")
                         }
-                    } footer: {
                         Text(auth("passwordRule", "At least 8 characters. Your iPhone can save it, so next time you sign in with Face ID."))
-                            .epText(.secondary)
+                            .font(.footnote).epText(.secondary).fixedSize(horizontal: false, vertical: true)
+                        PrimaryButton(title: busy ? auth("working", "Please wait…") : (resetting ? SignInCopy.setNewPassword : auth("savePassword", "Save password")),
+                                      id: "password.save", disabled: busy || password.isEmpty) { await save() }
+                        DifferentNumberButton()
                     }
-                    Section {
-                        Button(busy ? auth("working", "Please wait…") : (resetting ? SignInCopy.setNewPassword : auth("savePassword", "Save password"))) { Task { await save() } }
-                            .buttonStyle(EPButtonStyle(role: .primary))
-                            .disabled(busy || password.isEmpty)
-                            .epRow()
-                            .accessibilityIdentifier("password.save")
-                    }
-                    Section { DifferentNumberButton().epRow() }
+                    .epSheetPadding()
+                    .padding(.top, 20)
+                    .padding(.bottom, 8)
                 }
+                .scrollDismissesKeyboard(.interactively)
             }
         }
     }
