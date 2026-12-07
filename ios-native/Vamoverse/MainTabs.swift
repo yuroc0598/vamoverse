@@ -59,6 +59,7 @@ struct MainTabs: View {
 
     private var tabs: some View {
         @Bindable var navigator = navigator
+        _ = EPTabBarAppearance.installed
         return TabView(selection: $navigator.selected) {
             ForEach(AppTab.allCases, id: \.self) { tab in
                 self.tab(tab) { root(tab) }
