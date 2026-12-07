@@ -13,6 +13,12 @@ struct MoneyScreen: View {
         self.host = host
     }
 
+    private var showsLedger: Bool {
+        if host == .payments { return false }
+        if month != nil, isProvider { return false }
+        return true
+    }
+
     var body: some View {
         Group {
             if host == .payments {
@@ -20,12 +26,12 @@ struct MoneyScreen: View {
             } else if let month, isProvider {
                 YouGetPaidList(month: month == "" ? nil : month)
             } else {
-                MoneyLedgerScreen()
+                MoneyLedgerScreen(entryHost: isProvider ? host : nil)
                     .id(session.signInGeneration)
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            if isProvider { HowIGetPaidEntry(host: host) }
+            if isProvider, !showsLedger { HowIGetPaidEntry(host: host) }
         }
         .navigationTitle(Labels.shared.moneyPage("title", fallback: "Money"))
         .navigationBarTitleDisplayMode(.inline)
