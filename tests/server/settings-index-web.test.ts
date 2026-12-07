@@ -92,13 +92,14 @@ describe.each(Object.entries(ROLES))('Web Settings index (r6 p. 15) for the %s',
     expect(page).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
   })
 
-  it('uses the r6 icons (eye for Privacy, shield for Password) in Ink, and keeps Delete account in the destructive colour', async () => {
+  it('uses the r6 icons (eye for Privacy, shield for Password) in Ink, and gives Delete account the r6 shield icon with an alert-red label', async () => {
     const actor = await make()
     const page = await html(actor.userId)
     expect(/href="\/settings\/privacy"[^>]*><svg[^>]*lucide-eye/.test(page)).toBe(true)
     expect(/href="\/settings\/password"[^>]*><svg[^>]*lucide-shield-check/.test(page)).toBe(true)
     expect(page).toContain('[&amp;_svg]:!text-emerald-pearl-text-on-white')
-    expect(page).toContain('[&amp;_.text-emerald-pearl-alert-red]:!text-emerald-pearl-alert-red')
+    expect(page).not.toContain('lucide-trash')
+    expect(/href="\/settings\/delete"[^>]*><svg[^>]*lucide-shield-check/.test(page)).toBe(true)
   })
 
   it('keeps a visible focus ring on every row so focus is not only a pearl fill', async () => {

@@ -1,4 +1,4 @@
-import { CalendarDays, CircleHelp, Eye, Lock, LogOut, Settings, ShieldCheck, Trash2, UserRound, type LucideIcon } from 'lucide-react'
+import { CalendarDays, CircleHelp, Eye, Lock, LogOut, Settings, ShieldCheck, UserRound, type LucideIcon } from 'lucide-react'
 import { EmeraldPage } from '@/components/emerald/page'
 import { EpBackLink, EpList, EpRow, EpSection } from '@/components/me-settings/ep-parts'
 import { ME_COPY, ME_TABS_COPY, SETTINGS_PAGE_COPY as C } from '@/lib/format'
@@ -8,11 +8,11 @@ import { SignOutButton } from '../me/sign-out-button'
 
 const ICONS: Record<string, LucideIcon> = {
   profile: UserRound, notifications: Settings, privacy: Eye, password: ShieldCheck,
-  calendarSync: CalendarDays, help: CircleHelp, legal: Lock, delete: Trash2,
+  calendarSync: CalendarDays, help: CircleHelp, legal: Lock, delete: ShieldCheck,
 }
 
-// r6 draws these icons in Ink, like the label; the shared row icon is Emerald. Local override until the foundation has an icon role; Delete keeps its destructive colour.
-const ICON_INK = '[&_svg]:!text-emerald-pearl-text-on-white [&_.text-emerald-pearl-alert-red]:!text-emerald-pearl-alert-red'
+// r6 draws every Settings icon in Ink, like the label; the shared row icon is Emerald and a danger row's icon is red. Local override until the foundation has an icon role. Delete account keeps its alert-red label (UX ruling b) with the r6 shield icon in Ink.
+const ICON_INK = '[&_svg]:!text-emerald-pearl-text-on-white'
 
 export default async function SettingsPage() {
   await requireOnboarded()
