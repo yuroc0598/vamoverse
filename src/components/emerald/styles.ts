@@ -52,7 +52,12 @@ export const EP = {
   dotLime: 'h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-pearl-fresh-lime',
   cellSelected: 'bg-emerald-pearl-pearl-white font-bold text-emerald-pearl-emerald-green',
   tag: 'inline-flex items-center rounded-md bg-emerald-pearl-pearl-white px-1.5 py-0.5 align-middle text-[11px] font-semibold leading-4 text-emerald-pearl-text-on-white',
+  menu: {
+    panel: 'z-30 min-w-48 overflow-hidden rounded-[14px] bg-emerald-pearl-pure-white py-1 text-emerald-pearl-text-on-white shadow-[0_5px_20px_rgb(18_75_61/0.18)]',
+    item: 'flex min-h-11 items-center gap-3 px-4 text-sm text-emerald-pearl-text-on-white hover:bg-emerald-pearl-pearl-white focus-visible:bg-emerald-pearl-pearl-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-pearl-emerald-green',
+  },
   badge: 'rounded-[9px] bg-emerald-pearl-alert-red px-1.5 py-px text-[11px] font-bold leading-4 text-white',
+  focusOnSheet: 'focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-pearl-emerald-green',
   focusOnGreen: 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-pearl-fresh-lime',
   nav: {
     side: 'hidden w-[166px] shrink-0 flex-col border-r border-white/20 bg-emerald-pearl-deep-emerald px-[10px] pb-3 pt-[18px] text-white md:flex',
