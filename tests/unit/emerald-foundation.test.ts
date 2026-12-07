@@ -140,3 +140,25 @@ describe('inputs and confirmations follow the UX ruling', () => {
     expect(source).toContain('<Button variant={variant} className="w-full text-red-700"')
   })
 })
+
+describe('the auth seams are opt-in and leave other sheets alone', () => {
+  it('the auth layout adds a flex column to the sheet only when asked, so a short form can push its footer down and a tall one scrolls in normal flow', () => {
+    const plain = renderToStaticMarkup(createElement(EmeraldPage, { title: 'T' }, 'x'))
+    const auth = renderToStaticMarkup(createElement(EmeraldPage, { title: 'T', sheetLayout: 'auth' }, 'x'))
+    expect(plain).not.toMatch(/data-ep-sheet="true" class="[^"]*\bflex flex-col\b/)
+    expect(auth).toMatch(/data-ep-sheet="true" class="[^"]*\bflex flex-col\b/)
+    expect(EP.sheetAuth).toBe('flex flex-col')
+    expect(EP.sheet).toContain('min-w-0 flex-1')
+  })
+
+  it('the chevron mark is a static 25px white tile and the default mark is unchanged', async () => {
+    const { EpMark } = await import('@/components/emerald/controls')
+    const chevron = renderToStaticMarkup(createElement(EpMark, { variant: 'chevron' }))
+    expect(chevron).toContain('h-[25px] w-[25px]')
+    expect(chevron).toContain('lucide-chevron-down')
+    expect(chevron).not.toContain('<a ')
+    const tile = renderToStaticMarkup(createElement(EpMark))
+    expect(tile).toContain('h-8 w-8')
+    expect(tile).toContain('>V<')
+  })
+})

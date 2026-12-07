@@ -1,6 +1,6 @@
 import { forwardRef } from 'react'
 import Link from 'next/link'
-import { ChevronLeft, Search } from 'lucide-react'
+import { ChevronDown, ChevronLeft, Search } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { EP, epButton, epChip, type EpButtonProps, type EpChipProps } from './styles'
 
@@ -57,6 +57,7 @@ export function EpTag({ children, className }: { children: React.ReactNode; clas
   return <span className={cn(EP.tag, className)}>{children}</span>
 }
 
-export function EpMark({ className }: { className?: string }) {
+export function EpMark({ className, variant = 'tile' }: { className?: string; variant?: 'tile' | 'chevron' }) {
+  if (variant === 'chevron') return <span aria-hidden className={cn('flex h-[25px] w-[25px] items-center justify-center rounded-md bg-emerald-pearl-pure-white text-emerald-pearl-emerald-green', className)}><ChevronDown className="h-4 w-4" strokeWidth={3} /></span>
   return <span aria-hidden className={cn('flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-pearl-pure-white font-bold text-emerald-pearl-emerald-green', className)}>V</span>
 }

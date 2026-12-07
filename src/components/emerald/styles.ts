@@ -18,6 +18,7 @@ export const EP = {
   },
   controls: 'grid min-w-0 gap-2 px-4 pb-[14px]',
   sheet: 'relative min-w-0 flex-1 rounded-t-[20px] bg-emerald-pearl-pure-white px-4 pb-[23px] pt-[15px] text-emerald-pearl-text-on-white',
+  sheetAuth: 'flex flex-col',
   sheetFooter: 'sticky bottom-[var(--tab-bar-height,calc(62px+env(safe-area-inset-bottom)))] z-10 border-t border-emerald-pearl-jade-mint/30 bg-emerald-pearl-pure-white px-4 py-2 text-emerald-pearl-text-on-white md:bottom-0',
   text: {
     title: 'text-emerald-pearl-text-on-white',

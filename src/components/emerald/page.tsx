@@ -20,17 +20,18 @@ export function EmeraldHeader({ title, size = 'list', titleSize = 'large', back,
   )
 }
 
-export function EmeraldSheet({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <div data-ep-sheet className={cn(EP.sheet, className)}>{children}</div>
+export function EmeraldSheet({ children, className, layout = 'default' }: { children: React.ReactNode; className?: string; layout?: 'default' | 'auth' }) {
+  return <div data-ep-sheet className={cn(EP.sheet, layout === 'auth' && EP.sheetAuth, className)}>{children}</div>
 }
 
-export function EmeraldPage({ title, size = 'list', titleSize = 'large', brand, back, actions, controls, footer, children, className }: {
+export function EmeraldPage({ title, size = 'list', titleSize = 'large', brand, back, actions, controls, footer, sheetLayout = 'default', children, className }: {
   title: React.ReactNode
   size?: EpHeaderSize
   titleSize?: EpTitleSize
   back?: React.ReactNode
   actions?: React.ReactNode
   brand?: React.ReactNode
+  sheetLayout?: 'default' | 'auth'
   controls?: React.ReactNode
   footer?: React.ReactNode
   children?: React.ReactNode
@@ -43,7 +44,7 @@ export function EmeraldPage({ title, size = 'list', titleSize = 'large', brand, 
         <EmeraldHeader title={title} size={size} titleSize={titleSize} back={back} actions={actions} />
         {controls ? <div data-ep-controls className={EP.controls}>{controls}</div> : null}
       </div>
-      <EmeraldSheet>{children}</EmeraldSheet>
+      <EmeraldSheet layout={sheetLayout}>{children}</EmeraldSheet>
       {footer}
     </div>
   )
