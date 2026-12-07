@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { DayGrid, itemRangeMode } from '@/components/calendar-grid/day-grid'
+import { EP } from '@/components/emerald/styles'
 import { clockLabel, dateLabel, dayFrame, elapsedMin, elapsedOfWall, hourLines, gmtOffsetLabel, passOf, rangeLabel, rangeParts, repeatedHours, splitOffset } from '@/lib/calendar-grid/frame'
 import { GUTTER_PX, gutterFor, HOUR_PX, laneStyle, rangeMode, rectOf, WRAP_RANGE_MIN_HEIGHT_PX } from '@/lib/calendar-grid/geometry'
 import { isCalendarDate, parseInstant } from '@/lib/calendar-grid/instant'
@@ -370,6 +373,28 @@ describe('neutral Busy and private fields, in text, accessible names and attribu
     const markup = html({ date: PLAIN, items: [item({ id: 'b1', startsAt: '2026-12-04T18:00:00.000Z', endsAt: '2026-12-04T19:00:00.000Z', cancelled: true, statusLabel: 'Cancelled' })] })
     expect(markup).toContain('aria-label="Maya · Clinic · Cancelled · Fri, Dec 4 · 10–11 AM"')
     expect(markup).toContain('line-through')
+  })
+
+  it('a cancelled item is set apart by its strike and a solid readable colour, never by opacity, so its text clears 4.5:1 on Pearl and white', () => {
+    const cancelled = item({ id: 'b1', startsAt: '2026-12-04T18:00:00.000Z', endsAt: '2026-12-04T19:00:00.000Z', cancelled: true, statusLabel: 'Cancelled' })
+    const live = item({ id: 'b2', startsAt: '2026-12-04T20:00:00.000Z', endsAt: '2026-12-04T21:00:00.000Z' })
+    const markup = html({ date: PLAIN, items: [cancelled, live], hrefOf: (i) => `/sessions/${i.id}` })
+    const li = (key: string) => new RegExp(`<li[^>]*data-key="${key}"[^>]*>`).exec(markup)![0]
+    expect(li('b1')).not.toMatch(/opacity/)
+    expect(li('b1')).toContain(EP.text.secondary)
+    expect(li('b1')).not.toContain(EP.block.split(' ').find((c) => c.startsWith('text-'))!)
+    expect(li('b2')).not.toContain(EP.text.secondary)
+    expect(markup).toMatch(/<b class="[^"]*line-through[^"]*">Maya · Clinic<\/b>/)
+    expect(markup).toContain('aria-label="Maya · Clinic · Cancelled · Fri, Dec 4 · 10–11 AM"')
+    expect(markup).toContain('href="/sessions/b1"')
+    const css = readFileSync(path.resolve(__dirname, '../../src/app/globals.css'), 'utf8')
+    const token = (name: string) => /(\d+) (\d+) (\d+)/.exec(new RegExp(`--ep-${name}:\\s*([^;]+);`).exec(css)![1])!.slice(1).map(Number)
+    const [ink, muted, pearl, white] = [token('ink'), token('muted'), token('pearl'), token('white')]
+    const readable = ink.map((v, i) => Math.round(muted[i] * 0.64 + v * 0.36))
+    const lum = (c: number[]) => c.map((v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4 }).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0)
+    const ratio = (a: number[], b: number[]) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05)
+    expect(ratio(readable, pearl)).toBeGreaterThanOrEqual(4.5)
+    expect(ratio(readable, white)).toBeGreaterThanOrEqual(4.5)
   })
 
   it('a linked item carries its name on the link only, an unlinked item on the list item only, with one roving tab stop', () => {

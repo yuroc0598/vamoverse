@@ -1,5 +1,6 @@
 "use client"
 import { useRef } from 'react'
+import { LogOut } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { EP_ROW, EP_ROW_ICON } from '@/components/me-settings/ep-parts'
 import { apiUrl } from '@/lib/client/api'
@@ -29,7 +30,7 @@ export async function confirmAndSignOut(guard: { current: boolean }, deps: SignO
   }
 }
 
-export function SignOutButton({ label, icon: Icon }: { label: string; icon?: React.ComponentType<{ className?: string }> }) {
+export function SignOutButton({ label }: { label: string }) {
   const router = useRouter()
   const guard = useRef(false)
   return (
@@ -38,7 +39,7 @@ export function SignOutButton({ label, icon: Icon }: { label: string; icon?: Rea
       post: () => fetch(apiUrl('/api/auth/signout'), { method: 'POST' }),
       leave: () => { router.replace('/login'); router.refresh() },
     })}>
-      {Icon && <Icon className={EP_ROW_ICON} aria-hidden />}
+      <LogOut className={EP_ROW_ICON} aria-hidden />
       <span className="min-w-0 flex-1">{label}</span>
     </button>
   )

@@ -53,7 +53,7 @@ function functionPath(value: unknown, path = '', seen = new Set<unknown>()): str
     for (const [i, item] of value.entries()) { const hit = functionPath(item, `${path}[${i}]`, seen); if (hit) return hit }
     return null
   }
-  if ('$$typeof' in value) return null
+  if ('$$typeof' in value) return value.$$typeof === Symbol.for('react.transitional.element') || value.$$typeof === Symbol.for('react.element') ? null : path || '(value)'
   for (const [key, item] of Object.entries(value)) { const hit = functionPath(item, path ? `${path}.${key}` : key, seen); if (hit) return hit }
   return null
 }
@@ -109,6 +109,12 @@ describe('what a Server Component hands a Client Component must be serializable'
     expect(await crossings(bad)).toEqual(['AutosaveText receives a function in props.normalize'])
     expect(await crossings(createElement('div', null, bad))).toHaveLength(1)
     expect(await crossings(createElement('div', null, createElement('button', { onClick: () => undefined }, 'x')))).toEqual(['<button> receives a function in props.onClick'])
+    const { LogOut } = await import('lucide-react')
+    const { SignOutButton } = await import('@/app/(app)/me/sign-out-button')
+    expect(functionPath({ icon: LogOut })).toBe('icon')
+    expect(functionPath({ icon: createElement(LogOut) })).toBeNull()
+    expect(await crossings(createElement(SignOutButton, { label: 'Sign out', icon: LogOut } as never))).toEqual(['SignOutButton receives a function in props.icon'])
+    expect(await crossings(createElement(SignOutButton, { label: 'Sign out' }))).toEqual([])
     expect(functionPath({ a: [{ b: () => 1 }] })).toBe('a[0].b')
     expect(functionPath({ when: new Date(), list: [1, 'x', null] })).toBeNull()
     expect(CLIENT.has('AutosaveText')).toBe(true)

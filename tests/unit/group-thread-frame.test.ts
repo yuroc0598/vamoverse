@@ -3,7 +3,7 @@ import autoprefixer from 'autoprefixer'
 import postcss, { type AtRule, type Container, type Rule } from 'postcss'
 import tailwind from 'tailwindcss'
 import { describe, expect, it } from 'vitest'
-import { DIRECT_FRAME, EP_THREAD_FRAME, GROUP_FRAME } from '@/lib/thread-frame'
+import { DIRECT_FRAME, EP_THREAD_FRAME, EP_THREAD_SHEET, GROUP_FRAME } from '@/lib/thread-frame'
 import { EP } from '@/components/emerald/styles'
 import { observeTabBarHeight, TAB_BAR_HEIGHT_VAR } from '@/lib/tab-bar-height'
 
@@ -199,7 +199,7 @@ describe('the thread page and its footer region', () => {
   })
 
   it('the Group and Direct composers sit 8px above their edge on a phone and 12px again from md up, and the restricted and private-reply footers keep theirs', () => {
-    expect(conversation).toContain('<form className="mt-3 flex gap-2 border-t border-emerald-pearl-jade-mint/30 pb-2 pt-3 md:pb-3"')
+    expect(conversation).toContain('<form className="-mx-4 flex gap-2 border-t border-emerald-pearl-jade-mint/30 px-3 pb-2 pt-2 md:pb-3"')
     expect(conversation).not.toMatch(/group \? 'pb-2 md:pb-3' : 'pb-3'/)
     expect(conversation).toContain('<p className="mt-3 pb-3 text-center text-sm text-emerald-pearl-readable">{cantSend}</p>')
     expect(conversation).toContain('<div className="mt-3 space-y-2 pb-3 text-center">')
@@ -214,7 +214,7 @@ describe('the thread page and its footer region', () => {
       expect(conversation).toContain(tag)
       expect(tag).not.toMatch(/border|sticky|fixed|absolute/)
     }
-    const composerForm = '<form className="mt-3 flex gap-2 border-t border-emerald-pearl-jade-mint/30 pb-2 pt-3 md:pb-3"'
+    const composerForm = '<form className="-mx-4 flex gap-2 border-t border-emerald-pearl-jade-mint/30 px-3 pb-2 pt-2 md:pb-3"'
     expect(conversation).toContain(composerForm)
     expect(composerForm).not.toMatch(/sticky|fixed|absolute/)
     expect(composerForm.match(/border/g)).toHaveLength(2)
@@ -367,7 +367,7 @@ describe('the composer Send is the form’s one real submit control', () => {
   const source = readFileSync('src/app/(app)/messages/[id]/conversation.tsx', 'utf8')
 
   it('is a submit button with its eligibility unchanged, so a click runs the form’s submit handler', () => {
-    expect(source).toContain('<EpButton type="submit" surface="sheet" variant="primary" disabled={sending || composing || unverified || !draft.trim()} data-log="chat.send">{C.send}</EpButton>')
+    expect(source).toContain('<EpButton type="submit" surface="sheet" variant="primary" className="min-h-11 rounded-[8px] px-3 py-[7px] text-[13px]" disabled={sending || composing || unverified || !draft.trim()} data-log="chat.send">{C.send}</EpButton>')
     expect(source.match(/type="submit"/g)).toHaveLength(1)
     expect(source).toContain('onSubmit={(e) => {')
     expect(source).toContain("e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit() }")
@@ -379,5 +379,52 @@ describe('the composer Send is the form’s one real submit control', () => {
     const { EpButton } = await import('@/components/emerald/controls')
     expect(renderToStaticMarkup(createElement(EpButton, { surface: 'sheet' }, 'Send'))).toContain('type="button"')
     expect(renderToStaticMarkup(createElement(EpButton, { surface: 'sheet', type: 'submit' }, 'Send'))).toContain('type="submit"')
+  })
+})
+
+describe('the composer matches the frozen r6 footer, field, focus ring and Send with strictly local classes', () => {
+  const source = readFileSync('src/app/(app)/messages/[id]/conversation.tsx', 'utf8')
+  const formClass = /<form className="([^"]+)"/.exec(source)![1].split(' ')
+  const fieldClass = /className="(min-h-11 min-w-0 flex-1 resize-none[^"]+)" \/>/.exec(source)![1].split(' ')
+
+  it('takes its full-bleed inset from the actual parent: the form cancels exactly the sheet’s horizontal padding and sets the 12px footer inset and 8px top', () => {
+    const sheetPad = /(?:^|\s)px-(\d+)(?:\s|$)/.exec(EP_THREAD_SHEET)![1]
+    expect(formClass).toContain(`-mx-${sheetPad}`)
+    expect(formClass).toContain('px-3')
+    expect(formClass).toContain('pt-2')
+    expect(formClass).toContain('pb-2')
+    expect(formClass).toContain('border-t')
+    expect(formClass).toContain('border-emerald-pearl-jade-mint/30')
+    expect(formClass).not.toContain('mt-3')
+    expect(formClass.filter((c) => /^(sticky|fixed|absolute|overflow)/.test(c))).toEqual([])
+  })
+
+  it('draws the field as r6 does: 9px radius, 9px 14px padding, 16px text at every width, the full Mint rim, and a 2px Emerald focus ring with no offset', () => {
+    for (const token of ['rounded-[9px]', 'px-[14px]', 'py-[9px]', 'text-base', 'min-h-11', 'min-w-0', 'flex-1', 'resize-none', 'border', 'border-emerald-pearl-jade-mint', 'focus-visible:outline', 'focus-visible:outline-2', 'focus-visible:outline-offset-0', 'focus-visible:outline-emerald-pearl-emerald-green']) expect(fieldClass, token).toContain(token)
+    for (const token of ['sm:text-sm', 'rounded-xl', 'px-4', 'py-2.5', 'focus-visible:outline-offset-2', 'border-emerald-pearl-jade-mint/30']) expect(fieldClass, token).not.toContain(token)
+  })
+
+  it('sizes Send locally to r6 (8px radius, 44px hit height, 7px 12px padding, 13px text) and leaves the shared button as it was', () => {
+    expect(source).toContain('className="min-h-11 rounded-[8px] px-3 py-[7px] text-[13px]"')
+    expect(readFileSync('src/components/emerald/styles.ts', 'utf8')).toContain("'inline-flex min-h-11 items-center justify-center gap-2 rounded-[10px] border px-4 text-[15px] font-semibold")
+  })
+
+  it('keeps the submit wiring, the disabled guard, Enter and the single scroller', () => {
+    expect(source).toContain('type="submit"')
+    expect(source).toContain('disabled={sending || composing || unverified || !draft.trim()}')
+    expect(source).toContain("e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit() }")
+    expect((source.match(/overflow-y-auto/g) ?? []).length).toBeGreaterThanOrEqual(1)
+    expect(source).toContain('<ol className="flex-1 space-y-3 overflow-y-auto px-1 py-3" aria-live="polite">')
+  })
+
+  it('every class the composer uses generates CSS with the real configuration', async () => {
+    const { default: postcss } = await import('postcss')
+    const { default: tailwindcss } = await import('tailwindcss')
+    const { default: config } = await import('../../tailwind.config')
+    const tokens = [...formClass, ...fieldClass, ...'min-h-11 rounded-[8px] px-3 py-[7px] text-[13px]'.split(' ')]
+    const css = (await postcss([tailwindcss({ ...config, content: [{ raw: tokens.join(' '), extension: 'html' }] })]).process('@tailwind utilities;', { from: undefined })).css
+    const esc = (c: string) => c.replace(/[^a-zA-Z0-9_-]/g, (ch) => (ch === ',' ? '\\2c ' : `\\${ch}`))
+    expect(tokens.filter((t) => !t.startsWith('focus-visible:') && !css.includes(`.${esc(t)}`))).toEqual([])
+    expect(css).toMatch(/\.focus-visible\\:outline-offset-0:focus-visible\s*\{\s*outline-offset:\s*0px/)
   })
 })

@@ -1,4 +1,4 @@
-import { CalendarDays, CircleHelp, Eye, Lock, LogOut, Settings, ShieldCheck, UserRound, type LucideIcon } from 'lucide-react'
+import { CalendarDays, CircleHelp, Eye, Lock, Settings, ShieldCheck, UserRound, type LucideIcon } from 'lucide-react'
 import { EmeraldPage } from '@/components/emerald/page'
 import { EpBackLink, EpList, EpRow, EpSection } from '@/components/me-settings/ep-parts'
 import { ME_COPY, ME_TABS_COPY, SETTINGS_PAGE_COPY as C } from '@/lib/format'
@@ -21,7 +21,7 @@ export default async function SettingsPage() {
     signOut: ME_COPY.signOut, deleteAccount: ME_COPY.deleteAccount,
   })
   const render = (item: SettingsItem) => {
-    if (item.kind === 'signOut') return <SignOutButton label={item.title} icon={LogOut} />
+    if (item.kind === 'signOut') return <SignOutButton label={item.title} />
     if (item.kind !== 'link') return null
     return <EpRow href={item.href} icon={ICONS[item.key]} title={item.title} danger={item.danger} />
   }

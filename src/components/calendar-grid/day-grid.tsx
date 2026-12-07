@@ -65,7 +65,7 @@ export function DayGrid({ model, tabStopKey = null, renderSpan, overlay, range, 
         {visible.map((item) => {
           const lane = lanes.get(item.id)!
           const style = { ...rectOf(fromMin, item), ...laneStyle(lane.lane, lane.lanes, gutter) } as CSSProperties
-          const className = cn('absolute overflow-hidden px-2 py-1 text-xs', toneOf?.(item) ?? EP.block, item.kind === 'busy' && EP.text.secondary, item.cancelled && 'opacity-60')
+          const className = cn('absolute overflow-hidden px-2 py-1 text-xs', toneOf?.(item) ?? EP.block, (item.kind === 'busy' || item.cancelled) && EP.text.secondary)
           const mode = itemRangeMode(model, item, lane)
           const parts = rangeParts(frame, item.startMin, item.endMin)
           const attrs = { 'data-key': item.id, 'data-kind': item.kind, 'data-starts-at': item.startsAt, 'data-clipped': item.clipped ?? undefined, 'data-range': mode }

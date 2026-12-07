@@ -291,7 +291,7 @@ describe('1:1 mobile composer-to-tabs geometry (rendered route)', () => {
       const classes = frame(html).split(' ')
       for (const token of ['h-[calc(100dvh-var(--tab-bar-height,62px))]', 'flex-col', 'bg-emerald-pearl-emerald-green', 'md:h-screen']) expect(classes, token).toContain(token)
       expect(frame(html)).not.toMatch(/13rem|safe-area-inset-bottom/)
-      expect(form(html).split(' ')).toEqual(['mt-3', 'flex', 'gap-2', 'border-t', 'border-emerald-pearl-jade-mint/30', 'pb-2', 'pt-3', 'md:pb-3'])
+      expect(form(html).split(' ')).toEqual(['-mx-4', 'flex', 'gap-2', 'border-t', 'border-emerald-pearl-jade-mint/30', 'px-3', 'pb-2', 'pt-2', 'md:pb-3'])
       expect(html).toContain('id="composer"')
       expect(html).toContain('data-log="thread.back"')
     }
