@@ -4,6 +4,7 @@ import { adultGroupsEnabled } from '../../config'
 import { fail } from '../../errors'
 import { newId } from '../../ids'
 import { ERROR_REASONS } from '@/lib/format'
+import { chatBoundaryMatches } from '../../auth/chat-boundary'
 import { lockBlockPair } from '../clients/blocks'
 import { PHOTO_USER_OK } from '../users/photo-policy'
 import type { Actor } from '../users/accounts'
@@ -210,8 +211,13 @@ export async function setGroupMode(actor: Actor, conversationId: string, mode: C
   return true
 }
 
-export async function leaveAdultGroup(actor: Actor, conversationId: string): Promise<boolean> {
+export interface WebBinding { authKind?: 'web' | 'app' | null; authSessionKey?: string | null; chatBoundary?: unknown }
+
+export async function leaveAdultGroup(actor: Actor, conversationId: string, web?: WebBinding): Promise<boolean> {
   if (!(await isAdultGroup(conversationId))) return false
+  if (web?.authKind === 'web' && (!web.authSessionKey || !chatBoundaryMatches(web.authSessionKey, web.chatBoundary))) {
+    throw fail.unauthorized(ERROR_REASONS.session_expired, { reason: 'session_changed' })
+  }
   await mutate(() => tx(async (t) => {
     const group = await lockGroup(t, actor, conversationId, false)
     if (group.ownerUserId === actor.userId) await succeedOrArchive(t, group.id, actor.userId)

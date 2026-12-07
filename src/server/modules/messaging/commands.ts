@@ -94,7 +94,8 @@ export const messagingCommands = {
     summary: 'The adults you are connected with who can be added to a new group of people you know: their name, username and photo where allowed. Never children or guardians’ children.',
     access: 'user',
     mutates: false,
-    input: z.object({}),
+    chatBoundary: 'web-session',
+    input: z.object({ chatBoundary: boundary }),
     run: ({ actor, db }) => newGroupPeople(db, actor),
   }),
 
@@ -103,7 +104,8 @@ export const messagingCommands = {
     access: 'user',
     mutates: true,
     pumpsDelivery: false,
-    input: z.object({ requestId: z.string().trim().min(1).max(128), name: z.string().trim().min(1).max(60), userIds: z.array(z.string().min(1).max(128)).min(1).max(99) }),
+    chatBoundary: 'web-session',
+    input: z.object({ requestId: z.string().trim().min(1).max(128), name: z.string().trim().min(1).max(60), userIds: z.array(z.string().min(1).max(128)).min(1).max(99), chatBoundary: boundary }),
     run: ({ actor }, input) => newGroup(actor, input),
   }),
 
@@ -112,7 +114,8 @@ export const messagingCommands = {
     access: 'user',
     mutates: true,
     pumpsDelivery: false,
-    input: z.object({ threadId: z.string().max(64), userIds: z.array(z.string().min(1).max(128)).min(1).max(99) }),
+    chatBoundary: 'web-session',
+    input: z.object({ threadId: z.string().max(64), userIds: z.array(z.string().min(1).max(128)).min(1).max(99), chatBoundary: boundary }),
     run: ({ actor }, input) => addGroupMembers(actor, input),
   }),
 
@@ -121,7 +124,8 @@ export const messagingCommands = {
     access: 'user',
     mutates: true,
     pumpsDelivery: false,
-    input: z.object({ threadId: z.string().max(64), memberRef: z.string().regex(MEMBER_REF_FORMAT) }),
+    chatBoundary: 'web-session',
+    input: z.object({ threadId: z.string().max(64), memberRef: z.string().regex(MEMBER_REF_FORMAT), chatBoundary: boundary }),
     run: ({ actor }, input) => removeGroupMember(actor, input),
   }),
 
@@ -130,7 +134,8 @@ export const messagingCommands = {
     access: 'user',
     mutates: true,
     pumpsDelivery: false,
-    input: z.object({ threadId: z.string().max(64), name: z.string().trim().min(1).max(60) }),
+    chatBoundary: 'web-session',
+    input: z.object({ threadId: z.string().max(64), name: z.string().trim().min(1).max(60), chatBoundary: boundary }),
     run: ({ actor }, input) => renameGroup(actor, input),
   }),
 
@@ -269,9 +274,10 @@ export const messagingCommands = {
     summary: 'Leave a group chat. You come back if you book or sign up again.',
     access: 'user',
     mutates: true,
-    input: threadInput,
-    run: async ({ actor, db }, { threadId }) => {
-      if (!(await leaveAdultGroup(actor, threadId))) await leaveThread(db, actor, threadId)
+    chatBoundary: 'web-session-if-sent',
+    input: threadInput.extend({ chatBoundary: boundary }),
+    run: async ({ actor, db, authKind, authSessionKey }, { threadId, chatBoundary }) => {
+      if (!(await leaveAdultGroup(actor, threadId, { authKind, authSessionKey, chatBoundary }))) await leaveThread(db, actor, threadId)
       return { left: true }
     },
   }),
