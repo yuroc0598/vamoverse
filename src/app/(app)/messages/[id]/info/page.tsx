@@ -152,7 +152,6 @@ export default async function ThreadInfoPage({ params }: { params: Promise<{ id:
     )
   }
 
-  // 1:1 and pair Details are not part of this r6 lane (Group Details, p. 9): unchanged.
   return (
     <div className="mx-auto max-w-2xl space-y-5">
       <BackLink href={`/messages/${thread.id}`} label={thread.title} />

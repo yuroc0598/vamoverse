@@ -51,7 +51,6 @@ async function render(userId: string, page: (p: never) => Promise<unknown>, id: 
   return renderToStaticMarkup((await page({ params: Promise.resolve({ id }) } as never)) as ReactElement)
 }
 
-// A radio button reads as selected when its own aria-checked is true and its leading mark holds the check icon before the label.
 const checked = (label: string) => new RegExp(`role="radio" aria-checked="true"(?:(?!</button>)[\\s\\S])*?<svg(?:(?!</button>)[\\s\\S])*?<span>${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}</span>`)
 
 describe('group Settings → Notifications', () => {

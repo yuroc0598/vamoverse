@@ -11,7 +11,6 @@ const ICONS: Record<string, LucideIcon> = {
   calendarSync: CalendarDays, help: CircleHelp, legal: Lock, delete: ShieldCheck,
 }
 
-// r6 draws every Settings icon in Ink, like the label; the shared row icon is Emerald and a danger row's icon is red. Local override until the foundation has an icon role. Delete account keeps its alert-red label (UX ruling b) with the r6 shield icon in Ink.
 const ICON_INK = '[&_svg]:!text-emerald-pearl-text-on-white'
 
 export default async function SettingsPage() {
