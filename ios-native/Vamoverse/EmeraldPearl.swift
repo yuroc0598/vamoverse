@@ -620,42 +620,83 @@ extension View {
     func epComposerBar() -> some View { modifier(EPComposerBar()) }
 }
 
-enum EPTabBarAppearance {
-    @MainActor static let installed: Void = install()
-
-    @MainActor
-    static func install() {
-        let appearance = UITabBarAppearance()
-        appearance.configureWithOpaqueBackground()
-        appearance.backgroundColor = uiColor(EPColor(EmeraldPearl.tabBar.background))
-        appearance.shadowColor = uiColor(EmeraldPearl.tabBar.border)
-        let white = uiColor(EPColor(EmeraldPearl.tabBar.foreground))
-        let item = UITabBarItemAppearance(style: .stacked)
-        for state in [item.normal, item.selected, item.disabled, item.focused] {
-            state.iconColor = white
-            state.titleTextAttributes = [.foregroundColor: white]
-            state.badgeBackgroundColor = uiColor(EPColor(EmeraldPearl.red))
-            state.badgeTextAttributes = [.foregroundColor: white]
-        }
-        appearance.stackedLayoutAppearance = item
-        appearance.inlineLayoutAppearance = item
-        appearance.compactInlineLayoutAppearance = item
-        appearance.selectionIndicatorImage = indicatorImage()
-        UITabBar.appearance().standardAppearance = appearance
-        UITabBar.appearance().scrollEdgeAppearance = appearance
+struct EPTabBar: View {
+    struct Item: Identifiable {
+        let tab: AppTab
+        let label: String
+        let badge: Int
+        var id: AppTab { tab }
     }
 
-    private static func uiColor(_ color: EPColor) -> UIColor { UIColor(ep: color) }
+    let items: [Item]
+    let selected: AppTab
+    let select: (AppTab) -> Void
 
-    @MainActor
-    private static func indicatorImage() -> UIImage {
-        let screenWidth = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first?.screen.bounds.width ?? 390
-        let size = CGSize(width: screenWidth / CGFloat(AppTab.allCases.count), height: 49)
-        let bar = CGSize(width: EmeraldPearl.Geometry.tabIndicatorWidth, height: EmeraldPearl.Geometry.tabIndicatorHeight)
-        let image = UIGraphicsImageRenderer(size: size).image { _ in
-            uiColor(EPColor(EmeraldPearl.tabBar.indicator)).setFill()
-            UIBezierPath(roundedRect: CGRect(x: (size.width - bar.width) / 2, y: 0, width: bar.width, height: bar.height), cornerRadius: bar.height).fill()
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(items) { item in
+                EPTabBarButton(item: item, selected: item.tab == selected) { select(item.tab) }
+            }
         }
-        return image.withRenderingMode(.alwaysOriginal)
+        .frame(maxWidth: .infinity)
+        .background(EP.deep.ignoresSafeArea(edges: .bottom))
+        .overlay(alignment: .top) { Rectangle().fill(Color(ep: EmeraldPearl.tabBar.border)).frame(height: 1) }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("tab.bar")
+    }
+}
+
+private struct EPTabBarButton: View {
+    let item: EPTabBar.Item
+    let selected: Bool
+    let action: () -> Void
+
+    private var tint: Color { selected ? Color(ep: EPColor(EmeraldPearl.tabBar.foreground)) : Color(ep: EmeraldPearl.tabBarUnselected) }
+
+    private var unread: String {
+        guard item.badge > 0 else { return "" }
+        return item.badge > 99 ? "more than 99 unread" : "\(item.badge) unread"
+    }
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 2) {
+                Image(systemName: item.tab.icon)
+                    .font(.system(size: 22))
+                    .frame(height: 26)
+                    .overlay(alignment: .topTrailing) { badge }
+                    .accessibilityHidden(true)
+                Text(item.label)
+                    .font(.caption2)
+                    .accessibilityHidden(true)
+                Capsule()
+                    .fill(selected ? Color(ep: EPColor(EmeraldPearl.tabBar.indicator)) : Color.clear)
+                    .frame(width: EmeraldPearl.Geometry.tabIndicatorWidth, height: EmeraldPearl.Geometry.tabIndicatorHeight)
+                    .accessibilityHidden(true)
+            }
+            .foregroundStyle(tint)
+            .padding(.vertical, 4)
+            .frame(maxWidth: .infinity, minHeight: 49)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(item.label)
+        .accessibilityValue(unread)
+        .accessibilityAddTraits(selected ? AccessibilityTraits.isSelected : AccessibilityTraits())
+        .accessibilityIdentifier("tab.\(item.tab.rawValue)")
+    }
+
+    @ViewBuilder
+    private var badge: some View {
+        if item.badge > 0 {
+            Text(item.badge > 99 ? "99+" : "\(item.badge)")
+                .font(.caption2.bold())
+                .foregroundStyle(EP.white)
+                .padding(.horizontal, 5)
+                .frame(minWidth: 18, minHeight: 18)
+                .background(Capsule().fill(EP.red))
+                .offset(x: 14, y: -6)
+                .accessibilityHidden(true)
+        }
     }
 }

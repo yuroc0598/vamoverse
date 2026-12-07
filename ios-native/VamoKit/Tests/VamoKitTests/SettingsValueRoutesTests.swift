@@ -82,6 +82,6 @@ struct SettingsValueRoutesTests {
         let tabs = Self.source("MainTabs.swift")
         #expect(tabs.components(separatedBy: ".navigationDestination(for: AppLink.self)").count - 1 == 2)
         #expect(tabs.components(separatedBy: "NavigationStack(path: navigator.path(for: tab))").count - 1 == 1 && tabs.components(separatedBy: "NavigationStack(path: $navigator.sheetPath)").count - 1 == 1)
-        #expect(tabs.components(separatedBy: ".contentMargins(.bottom, 96, for: .scrollContent)").count - 1 == 2, "pushed destinations, now including Settings, Help, Terms and Rating, receive the shell bottom margin through LinkDestination")
+        #expect(tabs.components(separatedBy: ".safeAreaInset(edge: .bottom, spacing: 0)").count - 1 == 1 && !tabs.contains(".contentMargins(.bottom, 96, for: .scrollContent)"), "pushed destinations, including Settings, Help, Terms and Rating, receive the bottom clearance from the shell's one bottom safe-area inset")
     }
 }

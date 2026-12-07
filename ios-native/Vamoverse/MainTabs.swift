@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import VamoKit
 
 struct MainTabs: View {
@@ -8,6 +9,7 @@ struct MainTabs: View {
     @Environment(Toasts.self) private var toasts
     @Environment(\.scenePhase) private var scenePhase
     @State private var navError: APIError?
+    @State private var keyboardVisible = false
 
     var body: some View {
         if account.isProvider && navigator.coachNav == nil {
@@ -47,6 +49,10 @@ struct MainTabs: View {
         (session.account ?? account).tabs?.first { $0.key == tab.rawValue }?.badge ?? 0
     }
 
+    private func tabLabel(_ tab: AppTab) -> String {
+        (session.account ?? account).tabs?.first { $0.key == tab.rawValue }?.label ?? tab.label
+    }
+
     @ViewBuilder
     private func root(_ tab: AppTab) -> some View {
         switch tab {
@@ -59,12 +65,21 @@ struct MainTabs: View {
 
     private var tabs: some View {
         @Bindable var navigator = navigator
-        _ = EPTabBarAppearance.installed
         return TabView(selection: $navigator.selected) {
             ForEach(AppTab.allCases, id: \.self) { tab in
                 self.tab(tab) { root(tab) }
-                    .badge(badge(tab))
             }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if !keyboardVisible {
+                EPTabBar(items: AppTab.allCases.map { EPTabBar.Item(tab: $0, label: tabLabel($0), badge: badge($0)) }, selected: navigator.selected) { self.navigator.selected = $0 }
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+            withAnimation(.easeOut(duration: 0.2)) { keyboardVisible = true }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            withAnimation(.easeOut(duration: 0.2)) { keyboardVisible = false }
         }
         .onAppear {
             navigator.reset(isProvider: account.isProvider)
@@ -112,15 +127,14 @@ struct MainTabs: View {
     private func tab(_ tab: AppTab, @ViewBuilder content: () -> some View) -> some View {
         NavigationStack(path: navigator.path(for: tab)) {
             content()
-                .contentMargins(.bottom, 96, for: .scrollContent)
                 .toolbar { TopBar(account: account) }
                 .navigationDestination(for: AppLink.self) { link in
                     LinkDestination(link: link, account: account)
-                        .contentMargins(.bottom, 96, for: .scrollContent)
                         .toolbar { TopBar(account: account) }
                 }
         }
-        .tabItem { Label((session.account ?? account).tabs?.first { $0.key == tab.rawValue }?.label ?? tab.label, systemImage: tab.icon) }
+        .toolbar(.hidden, for: .tabBar)
+        .tabItem { Label(tabLabel(tab), systemImage: tab.icon) }
         .tag(tab)
     }
 }

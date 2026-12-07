@@ -86,6 +86,7 @@ public enum EmeraldPearl {
     public static let fieldBorder = EPColor(mint)
     public static let greenSegmentBorder = EPColor(white, alpha: 0.42)
     public static let tabBarBorder = EPColor(white, alpha: 0.20)
+    public static let tabBarUnselected = EPColor(white, alpha: 0.70)
     public static let searchFill = EPColor(0x124B3D, alpha: 0.30)
     public static let greenSearchBorder = greenControlBorder
 

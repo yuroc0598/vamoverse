@@ -228,7 +228,8 @@ final class Journeys: XCTestCase {
         let app = launch(fresh: true)
         signIn(app, phone: env("VAMO_PHONE"), password: env("VAMO_PASSWORD"))
         XCTAssertTrue(app.navigationBars["Calendar"].waitForExistence(timeout: 15), "the player calendar")
-        XCTAssertEqual(app.tabBars.buttons.allElementsBoundByIndex.map(\.label), ["Calendar", "Chat", "Find", "Me"], "the four tabs")
+        XCTAssertTrue(app.otherElements["tab.bar"].waitForExistence(timeout: 15), "the custom tab bar")
+        XCTAssertEqual(["calendar", "chat", "find", "me"].map { app.buttons["tab.\($0)"].label }, ["Calendar", "Chat", "Find", "Me"], "the four tabs")
 
         app.terminate()
         let again = launch()
@@ -294,8 +295,9 @@ final class Journeys: XCTestCase {
     @MainActor
     private func toastIsAboveTheTabBar(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         let toast = app.buttons["toast"]
-        let tabBar = app.tabBars.firstMatch
-        guard toast.exists, tabBar.exists, tabBar.frame.height > 0 else { return }
+        let tabBar = app.otherElements["tab.bar"]
+        guard toast.exists else { return }
+        XCTAssertTrue(tabBar.exists && tabBar.frame.height > 0, "the custom tab bar is present with the toast", file: file, line: line)
         XCTAssertLessThanOrEqual(toast.frame.maxY, tabBar.frame.minY + 1, "the toast (\(toast.frame)) is above the tab bar (\(tabBar.frame))", file: file, line: line)
     }
 
@@ -407,8 +409,9 @@ final class Journeys: XCTestCase {
         XCTAssertTrue(app.images["invite.qr"].exists, "the QR code")
         XCTAssertFalse(app.staticTexts["Current"].exists, "no student list on the Invite page")
         let sendOnLoad = app.buttons["invite.phone.send"]
-        XCTAssertTrue(sendOnLoad.exists && sendOnLoad.frame.maxY <= app.tabBars.firstMatch.frame.minY,
-                      "Send (\(sendOnLoad.frame)) shows above the tab bar (\(app.tabBars.firstMatch.frame)) without scrolling")
+        XCTAssertTrue(app.otherElements["tab.bar"].exists, "the custom tab bar")
+        XCTAssertTrue(sendOnLoad.exists && sendOnLoad.frame.maxY <= app.otherElements["tab.bar"].frame.minY,
+                      "Send (\(sendOnLoad.frame)) shows above the tab bar (\(app.otherElements["tab.bar"].frame)) without scrolling")
         let phoneName = scrolledTo(app.textFields["invite.phone.name"], in: app)
         focus(phoneName, in: app)
         phoneName.typeText("Tess \(run)")
@@ -577,8 +580,8 @@ final class Journeys: XCTestCase {
         turnOn(app.switches["setup.adult"], in: app, named: "I’m 18 or older")
         XCTAssertTrue(problem.waitForNonExistence(timeout: 5), "the error goes once the form changes")
         setUp(app, name: "Nina Park", ntrp: "3.5")
-        XCTAssertTrue(app.tabBars.buttons["Calendar"].waitForExistence(timeout: 20), "the player tabs")
-        app.tabBars.buttons["Me"].tap()
+        XCTAssertTrue(app.buttons["tab.calendar"].waitForExistence(timeout: 20), "the player tabs")
+        app.buttons["tab.me"].tap()
         let me = app.buttons["me.name"]
         XCTAssertTrue(me.waitForExistence(timeout: 20), "the name in Me")
         XCTAssertTrue(me.label.contains("@\(suggested)"), "the suggested username was kept: \(me.label)")
@@ -594,12 +597,12 @@ final class Journeys: XCTestCase {
         enterCode(app)
         XCTAssertTrue(app.navigationBars["Set a new password"].waitForExistence(timeout: 20), "a reset says Set a new password")
         choosePassword(app, env("VAMO_NEW_PASSWORD"), toast: "Password changed")
-        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 20), "signed in with the new password")
+        XCTAssertTrue(app.otherElements["tab.bar"].waitForExistence(timeout: 20), "signed in with the new password")
         app.terminate()
 
         let again = launch(fresh: true)
         signIn(again, phone: env("VAMO_PHONE"), password: env("VAMO_NEW_PASSWORD"))
-        XCTAssertTrue(again.tabBars.firstMatch.waitForExistence(timeout: 20), "the new password works")
+        XCTAssertTrue(again.otherElements["tab.bar"].waitForExistence(timeout: 20), "the new password works")
     }
 
     @MainActor
@@ -607,7 +610,7 @@ final class Journeys: XCTestCase {
         let app = launch(fresh: true)
         signUp(app, phone: env("VAMO_PHONE"), password: env("VAMO_PASSWORD"))
         setUp(app, name: "Dana \(env("VAMO_RUN"))", kids: [("Mia \(env("VAMO_RUN"))", "Orange ball"), ("Leo \(env("VAMO_RUN"))", "Red ball")])
-        XCTAssertTrue(app.tabBars.buttons["Calendar"].waitForExistence(timeout: 20), "in, with both kids added")
+        XCTAssertTrue(app.buttons["tab.calendar"].waitForExistence(timeout: 20), "in, with both kids added")
     }
 
     @MainActor
@@ -1050,7 +1053,7 @@ final class Journeys: XCTestCase {
         XCTAssertTrue(rain.exists, "Cancel day")
         XCTAssertEqual(rain.label, "Cancel day")
         XCTAssertGreaterThanOrEqual(rain.frame.height, 44, "Cancel day is easy to tap")
-        let tabBar = app.tabBars.firstMatch
+        let tabBar = app.otherElements["tab.bar"]
         if tabBar.exists { XCTAssertLessThanOrEqual(rain.frame.maxY, tabBar.frame.minY, "Cancel day is not under the tab bar") }
         rain.tap()
         let item = app.descendants(matching: .any)["cancelDay.item"].firstMatch
@@ -1072,7 +1075,7 @@ final class Journeys: XCTestCase {
     func test36_CoachSeesWeekAndCalendar() {
         var app = launch(as: "alex@demo.vamoverse.app")
         XCTAssertTrue(app.navigationBars["Calendar"].waitForExistence(timeout: 20), "the coach's calendar")
-        XCTAssertEqual(app.tabBars.buttons.allElementsBoundByIndex.map(\.label), ["Calendar", "Chat", "Find", "Me"], "the same four tabs as everyone")
+        XCTAssertEqual(["calendar", "chat", "find", "me"].map { app.buttons["tab.\($0)"].label }, ["Calendar", "Chat", "Find", "Me"], "the same four tabs as everyone")
         XCTAssertGreaterThanOrEqual(app.navigationBars["Calendar"].staticTexts["Calendar"].frame.width, 60, "the Calendar title isn’t cut off")
         app.buttons["Today & tomorrow"].tap()
         XCTAssertTrue(text(containing: "Today · ", in: app).waitForExistence(timeout: 20), "the Today section")
@@ -1089,7 +1092,7 @@ final class Journeys: XCTestCase {
         let title = app.staticTexts["week.title"].label
         app.buttons["week.next"].tap()
         waitFor(app.staticTexts["week.title"], named: "the following week", "label != %@", title, timeout: 15)
-        app.tabBars.buttons["Me"].tap()
+        app.buttons["tab.me"].tap()
         XCTAssertTrue(app.navigationBars["Me"].waitForExistence(timeout: 15), "the Me tab")
         let lessons = app.buttons["me.lessons"]
         XCTAssertTrue(lessons.waitForExistence(timeout: 15) || scrolledTo(lessons, in: app).exists, "Lessons in Me")
@@ -1532,7 +1535,7 @@ final class Journeys: XCTestCase {
         XCTAssertTrue(app.staticTexts[env("VAMO_EVENT_TITLE")].exists || app.navigationBars[env("VAMO_EVENT_TITLE")].exists, "for the same event")
         let picked = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND selected == true", "signup.player.")).count
         XCTAssertEqual(picked, 0, "nobody is selected")
-        XCTAssertFalse(app.tabBars.buttons["Find"].isSelected, "did not jump to Find")
+        XCTAssertFalse(app.buttons["tab.find"].isSelected, "did not jump to Find")
     }
 
     @MainActor
@@ -1688,7 +1691,7 @@ final class Journeys: XCTestCase {
         let signUpButton = app.buttons["event.signup"]
         XCTAssertTrue(scrolledTo(signUpButton, in: app).waitForExistence(timeout: 30), "the camp page first, signed out")
         XCTAssertTrue(app.buttons["visitor.signIn"].exists, "a small Sign in at the top")
-        XCTAssertFalse(app.tabBars.firstMatch.exists, "no tabs for a visitor")
+        XCTAssertFalse(app.otherElements["tab.bar"].exists, "no tabs for a visitor")
         signUpButton.tap()
         signUp(app, phone: env("VAMO_PHONE"), password: env("VAMO_PASSWORD"))
         setUp(app, name: "Dana \(run)", kids: [(mia, "Orange ball"), (leo, "Orange ball")])
@@ -1737,7 +1740,7 @@ final class Journeys: XCTestCase {
         let app = launch(fresh: true, open: "/p/\(env("VAMO_SLUG"))")
         let row = slowlyScrolledTo(app.buttons["session.row.\(env("VAMO_SESSION_ID"))"], in: app)
         XCTAssertTrue(row.waitForExistence(timeout: 30), "the coach page first, with open times")
-        XCTAssertFalse(app.tabBars.firstMatch.exists, "no tabs for a visitor")
+        XCTAssertFalse(app.otherElements["tab.bar"].exists, "no tabs for a visitor")
         row.tap()
         let book = app.buttons["book.submit"]
         XCTAssertTrue(scrolledTo(book, in: app).waitForExistence(timeout: 20), "Book on the lesson page")
@@ -1770,7 +1773,7 @@ final class Journeys: XCTestCase {
         XCTAssertTrue(textCode.waitForExistence(timeout: 15), "Text me a code instead")
         textCode.tap()
         enterCode(app)
-        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 20), "signed in with a code")
+        XCTAssertTrue(app.otherElements["tab.bar"].waitForExistence(timeout: 20), "signed in with a code")
     }
 
     @MainActor
@@ -1787,7 +1790,7 @@ final class Journeys: XCTestCase {
         }
         XCTAssertTrue(app.buttons["setup.action.firstLesson"].exists, "add your first lesson time")
         XCTAssertTrue(app.buttons["setup.share"].exists, "a real Share button")
-        XCTAssertTrue(app.tabBars.buttons.element(boundBy: 0).isSelected, "on Calendar")
+        XCTAssertTrue(app.buttons["tab.calendar"].isSelected, "on Calendar")
         app.buttons["setup.option.Card"].tap()
         XCTAssertTrue(app.navigationBars["Card payments"].waitForExistence(timeout: 15), "Card opens card setup")
         app.navigationBars.buttons["BackButton"].firstMatch.tap()
@@ -1919,17 +1922,17 @@ final class Journeys: XCTestCase {
     @MainActor
     func test66_ShortTokenIsRefreshed() {
         let app = launch(as: "ken@demo.vamoverse.app", tokenSeconds: 70)
-        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 30), "signed in")
+        XCTAssertTrue(app.otherElements["tab.bar"].waitForExistence(timeout: 30), "signed in")
         sleep(15)
-        app.tabBars.buttons["Find"].tap()
-        waitFor(app.tabBars.buttons["Find"], named: "Find", "selected == true")
+        app.buttons["tab.find"].tap()
+        waitFor(app.buttons["tab.find"], named: "Find", "selected == true")
         sleep(3)
         XCTAssertFalse(app.textFields["signin.phone"].exists, "not signed out")
         sleep(60)
-        app.tabBars.buttons["Chat"].tap()
-        waitFor(app.tabBars.buttons["Chat"], named: "Chat", "selected == true")
+        app.buttons["tab.chat"].tap()
+        waitFor(app.buttons["tab.chat"], named: "Chat", "selected == true")
         sleep(3)
-        XCTAssertTrue(app.tabBars.firstMatch.exists, "still signed in after the first token expired")
+        XCTAssertTrue(app.otherElements["tab.bar"].exists, "still signed in after the first token expired")
         XCTAssertFalse(app.textFields["signin.phone"].exists, "not signed out")
         XCTAssertFalse(app.staticTexts["Can’t reach Vamoverse"].exists, "no error")
     }
@@ -1940,7 +1943,7 @@ final class Journeys: XCTestCase {
         XCTAssertTrue(app.textFields["signin.phone"].waitForExistence(timeout: 30), "sign-in, not a dead end")
         XCTAssertTrue(app.staticTexts["signin.notice"].exists, "told they were signed out")
         signIn(app, phone: env("VAMO_PHONE"), password: env("VAMO_PASSWORD"))
-        waitFor(app.tabBars.buttons["Chat"], named: "the link opened after sign-in", "selected == true", timeout: 30)
+        waitFor(app.buttons["tab.chat"], named: "the link opened after sign-in", "selected == true", timeout: 30)
     }
 
     @MainActor
@@ -2031,7 +2034,7 @@ final class Journeys: XCTestCase {
         XCTAssertTrue(error.waitForNonExistence(timeout: 10), "the message clears while retyping")
         field.typeText(env("VAMO_PASSWORD"))
         app.buttons["signin.submit"].tap()
-        let me = app.tabBars.buttons["Me"]
+        let me = app.buttons["tab.me"]
         XCTAssertTrue(me.waitForExistence(timeout: 30), "signed in")
         me.tap()
         XCTAssertTrue(app.navigationBars["Me"].waitForExistence(timeout: 20), "the Me page")
@@ -2110,7 +2113,7 @@ final class Journeys: XCTestCase {
     @MainActor
     func test73_ParentSeesEachBillOnceInToDo() {
         let app = launch(as: "dave@demo.vamoverse.app")
-        XCTAssertTrue(app.tabBars.buttons["Calendar"].waitForExistence(timeout: 30), "the parent's tabs")
+        XCTAssertTrue(app.buttons["tab.calendar"].waitForExistence(timeout: 30), "the parent's tabs")
         let day = app.buttons["calendar.view.day"]
         XCTAssertTrue(day.waitForExistence(timeout: 30), "the Day view")
         day.tap()
@@ -2127,7 +2130,7 @@ final class Journeys: XCTestCase {
 
     @MainActor
     private func openMe(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        let tab = app.tabBars.buttons["Me"]
+        let tab = app.buttons["tab.me"]
         XCTAssertTrue(tab.waitForExistence(timeout: 30), "the Me tab", file: file, line: line)
         tab.tap()
         XCTAssertTrue(app.buttons["me.name"].waitForExistence(timeout: 20), "the name at the top of Me", file: file, line: line)
@@ -2279,8 +2282,8 @@ final class Journeys: XCTestCase {
         app.buttons["student.Maya Chen"].tap()
         XCTAssertTrue(app.navigationBars.buttons["BackButton"].firstMatch.waitForExistence(timeout: 15), "her page")
 
-        app.tabBars.buttons["Me"].tap()
-        app.tabBars.buttons["Me"].tap()
+        app.buttons["tab.me"].tap()
+        app.buttons["tab.me"].tap()
         let page = scrolledTo(app.buttons["me.name"], in: app)
         XCTAssertTrue(page.exists, "the header opens the public page")
         page.tap()
@@ -2477,7 +2480,7 @@ final class Journeys: XCTestCase {
         signOutAlert(app).buttons["Cancel"].tap()
         XCTAssertTrue(signOutAlert(app).waitForNonExistence(timeout: 10), "Cancel closes the confirmation")
         XCTAssertTrue(app.navigationBars["Settings"].exists, "still on Settings")
-        XCTAssertTrue(app.tabBars.buttons["Me"].exists, "still signed in")
+        XCTAssertTrue(app.buttons["tab.me"].exists, "still signed in")
         XCTAssertTrue(app.buttons["settings.signOut"].exists, "the Sign out row is still there")
     }
 
@@ -2486,6 +2489,6 @@ final class Journeys: XCTestCase {
         let app = launch(as: "maya@demo.vamoverse.app")
         openSettingsSignOutDialog(app)
         confirmSignOutButton(app).tap()
-        XCTAssertTrue(app.tabBars.buttons["Me"].waitForNonExistence(timeout: 20), "confirming signs out and leaves the signed-in tabs")
+        XCTAssertTrue(app.buttons["tab.me"].waitForNonExistence(timeout: 20), "confirming signs out and leaves the signed-in tabs")
     }
 }
