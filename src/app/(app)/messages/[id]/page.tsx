@@ -1,5 +1,7 @@
 import Link from 'next/link'
-import { ChevronLeft } from 'lucide-react'
+import { EpBack } from '@/components/emerald/controls'
+import { EP } from '@/components/emerald/styles'
+import { cn } from '@/lib/utils'
 import { AvatarTap } from '@/components/chat/avatar-tap'
 import { InviteToButton } from '@/components/chat/invite-to'
 import { ThreadMenu } from '@/components/chat/thread-menu'
@@ -15,7 +17,7 @@ import { ThreadSurface } from '@/components/chat/thread-surface'
 import { viewerTimeZone } from '@/lib/viewer-time-zone'
 import type { PinPage } from '@/lib/group-pins'
 import { projectedSpans } from '@/lib/mentions'
-import { DIRECT_FRAME, GROUP_FRAME } from '@/lib/thread-frame'
+import { EP_THREAD_FRAME, EP_THREAD_SHEET } from '@/lib/thread-frame'
 import { chatBoundaryOf } from '@/server/auth/chat-boundary'
 import { resolveAuth } from '@/server/auth/session'
 import { Conversation } from './conversation'
@@ -40,45 +42,39 @@ export default async function ThreadPage({ params, searchParams }: { params: Pro
   const targets = coachTools ? await inviteTargets(actor as ProviderActor) : []
   const coachName = thread.replyPrivately ? messages.find((m) => m.fromCoach)?.senderName ?? thread.title : null
   const directTap = resolveTap({ shownAs: thread.peer?.shownAs, profile: thread.blocked ? null : thread.peer?.profile, name: thread.peer?.label ?? thread.title, from: `/messages/${thread.id}` })
-  const header = (
-    <>
-      {group ? (
-        <div className="mb-3 flex items-center gap-2 border-b border-[#E3E3E6] pb-2">
-          <Link href="/messages" aria-label={ME_TABS_COPY.chat} data-log="thread.back" className="flex h-11 w-9 shrink-0 items-center justify-center text-clay-600 hover:text-clay-700">
-            <ChevronLeft className="h-6 w-6" aria-hidden />
-          </Link>
-          <div className="min-w-0 flex-1">
-            <h1 className="text-[clamp(1.12rem,2.3vw,1.5rem)] font-[760] leading-tight tracking-[-0.02em] [overflow-wrap:anywhere]">{thread.title}</h1>
-            {thread.subtitle && <p className="truncate text-xs text-muted-foreground">{thread.subtitle}</p>}
-          </div>
-          {coachTools && <InviteToButton playerIds={thread.people.map((p) => p.playerId)} targets={targets} />}
-          <ThreadMenu searchHref={`/messages/${thread.id}/search`} detailsHref={`/messages/${thread.id}/info`} settingsHref={`/messages/${thread.id}/settings`} plain />
-        </div>
-      ) : (
-        <div className="mb-3 flex items-center gap-2 border-b border-[#E3E3E6] pb-2">
-          <Link href="/messages" aria-label={ME_TABS_COPY.chat} data-log="thread.back" className="flex h-11 w-9 shrink-0 items-center justify-center text-clay-600 hover:text-clay-700">
-            <ChevronLeft className="h-6 w-6" aria-hidden />
-          </Link>
-          <AvatarTap action={directTap} name={thread.peer?.label ?? thread.title} photoUrl={tapPhoto('real', thread.peer?.photoUrl)} size={40} />
-          <Link href={`/messages/${thread.id}/info`} className="flex min-h-11 min-w-0 flex-1 items-center" data-log="chat.info">
-            <span className="min-w-0">
-              <span className="block truncate text-lg font-semibold">{thread.title}</span>
-              {(thread.subtitle || thread.username) && <span className="block truncate text-xs text-muted-foreground">{thread.subtitle ?? `@${thread.username}`}</span>}
-            </span>
-          </Link>
-          <ThreadMenu searchHref={`/messages/${thread.id}/search`} settingsHref={`/messages/${thread.id}/settings`} plain />
-        </div>
-      )}
-      {group && <PinBar timeZone={zone} />}
-    </>
+  const header = group ? (
+    <div data-ep-header className={cn(EP.hero, 'flex items-center gap-2 px-4 pb-[13px] pt-[calc(8px+env(safe-area-inset-top))]')}>
+      <EpBack href="/messages" label={ME_TABS_COPY.chat} data-log="thread.back" />
+      <div className="min-w-0 flex-1">
+        <h1 className={cn(EP.title.thread, '[overflow-wrap:anywhere]')}>{thread.title}</h1>
+        {thread.subtitle && <p className={cn('truncate text-xs', EP.text.onGreenSub)}>{thread.subtitle}</p>}
+      </div>
+      {coachTools && <InviteToButton tone="emerald" playerIds={thread.people.map((p) => p.playerId)} targets={targets} />}
+      <ThreadMenu tone="emerald" searchHref={`/messages/${thread.id}/search`} detailsHref={`/messages/${thread.id}/info`} settingsHref={`/messages/${thread.id}/settings`} plain />
+    </div>
+  ) : (
+    <div data-ep-header className={cn(EP.hero, 'flex items-center gap-2 px-4 pb-[13px] pt-[calc(8px+env(safe-area-inset-top))]')}>
+      <EpBack href="/messages" label={ME_TABS_COPY.chat} data-log="thread.back" />
+      <AvatarTap action={directTap} name={thread.peer?.label ?? thread.title} photoUrl={tapPhoto('real', thread.peer?.photoUrl)} size={40} />
+      <Link href={`/messages/${thread.id}/info`} className={cn('flex min-h-11 min-w-0 flex-1 items-center', EP.focusOnGreen)} data-log="chat.info">
+        <span className="min-w-0">
+          <span className={cn('block truncate', EP.title.thread)}>{thread.title}</span>
+          {(thread.subtitle || thread.username) && <span className={cn('block truncate text-xs', EP.text.onGreenSub)}>{thread.subtitle ?? `@${thread.username}`}</span>}
+        </span>
+      </Link>
+      <ThreadMenu tone="emerald" searchHref={`/messages/${thread.id}/search`} settingsHref={`/messages/${thread.id}/settings`} plain />
+    </div>
   )
   return (
-    <div className={group ? GROUP_FRAME : DIRECT_FRAME}>
+    <div data-ep-page className={EP_THREAD_FRAME}>
       <PinsProvider key={`${thread.id}:${chatBoundary ?? ''}`} initial={pinPage} canPin={Boolean(details?.can.pin)}>
       <ThreadSurface key={`${thread.id}:${chatBoundary ?? ''}`} chatBoundary={chatBoundary} header={header}>
+        <div data-ep-sheet className={EP_THREAD_SHEET}>
+        {group && <PinBar timeZone={zone} />}
         <Conversation threadId={thread.id} chatBoundary={chatBoundary} group={group} zone={zone} jump={jumped ? { anchorId: jumped.anchorId } : null} initialDraft={draft?.slice(0, 2000) ?? ''}
           cantSend={thread.cantSend} replyPrivately={thread.replyPrivately && coachName ? { providerId: thread.replyPrivately.providerId, coach: coachName.split(' ')[0] } : null}
           initial={messages.map((m) => ({ id: m.id, kind: m.kind, senderName: m.senderName, senderPhotoUrl: m.senderPhotoUrl, body: m.body, createdAt: new Date(m.createdAt).toISOString(), mine: m.mine, fromCoach: m.fromCoach, senderShownAs: m.senderShownAs, senderProfile: m.senderProfile, updateAction: m.update?.action ?? null, update: m.update ? { kind: m.update.kind, title: m.update.title } : null, mentionSpans: projectedSpans(m), ...(m.isAnnouncement ? { isAnnouncement: true as const } : {}) }))} />
+        </div>
       </ThreadSurface>
       </PinsProvider>
     </div>

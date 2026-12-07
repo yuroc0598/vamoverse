@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { Avatar } from '@/components/avatar'
 import { AvatarTap } from '@/components/chat/avatar-tap'
 import { Button } from '@/components/ui/button'
+import { EpButton } from '@/components/emerald/controls'
 import { MentionText } from '@/components/chat/mention-text'
 import { usePins } from '@/components/chat/pins-context'
 import { Sheet } from '@/components/sheet'
@@ -254,29 +255,29 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
   const entries = group ? messages.map((item): Entry<Item> => ({ type: 'row', item })) : groupUpdates(messages, zone, { older: jump !== null || messages.length >= 200, newer: jump !== null })
   const rowOf = (m: Item) => (
   m.kind === 'system' ? (
-            <li key={m.id} className="text-center text-xs text-muted-foreground">
+            <li key={m.id} className="text-center text-xs text-emerald-pearl-readable">
               {m.body}
-              {m.updateAction && <> <Link href={m.updateAction.path} className="inline-flex min-h-11 items-center font-semibold text-clay-700 underline">{m.updateAction.label}</Link></>}
-              <time dateTime={m.createdAt} className="block text-[11px] text-muted-foreground" data-log="chat.time">{messageTime(m.createdAt, zone)}</time>
+              {m.updateAction && <> <Link href={m.updateAction.path} className="inline-flex min-h-11 items-center font-semibold text-emerald-pearl-emerald-green underline">{m.updateAction.label}</Link></>}
+              <time dateTime={m.createdAt} className="block text-[11px] text-emerald-pearl-readable" data-log="chat.time">{messageTime(m.createdAt, zone)}</time>
             </li>
           ) : !group ? (
-            <li key={m.id} data-msg={m.id} className={cn('flex items-start gap-2 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-clay-500', jump && m.id === jump.anchorId && 'outline outline-2 outline-clay-500', m.mine && 'flex-row-reverse')}>
+            <li key={m.id} data-msg={m.id} className={cn('flex items-start gap-2 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-pearl-emerald-green', jump && m.id === jump.anchorId && 'outline outline-2 outline-emerald-pearl-emerald-green', m.mine && 'flex-row-reverse')}>
               <AvatarTap action={resolveTap({ shownAs: m.senderShownAs, profile: m.senderProfile, mine: m.mine, row: m.kind, name: m.senderName, from: `/messages/${threadId}` })} name={m.senderName} photoUrl={tapPhoto(m.senderShownAs, m.senderPhotoUrl)} size={28} />
               <span className={cn('flex min-w-0 max-w-[80%] flex-col', m.mine ? 'items-end' : 'items-start')}>
-                <span className={cn('whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm', m.mine ? 'bg-clay-500 text-white' : 'border border-[#E3E3E6] bg-white')}>
-                  {!m.mine && <small className="mb-0.5 block text-xs font-semibold text-muted-foreground" data-log="chat.author">{m.senderName}</small>}
+                <span className={cn('whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm', m.mine ? 'bg-emerald-pearl-emerald-green text-white' : 'bg-emerald-pearl-pearl-white text-emerald-pearl-text-on-white')}>
+                  {!m.mine && <small className="mb-0.5 block text-xs font-semibold text-emerald-pearl-readable" data-log="chat.author">{m.senderName}</small>}
                   <MentionText text={m.body} spans={m.mentionSpans} mine={m.mine} />
                 </span>
-                <time dateTime={m.createdAt} className="mt-0.5 text-xs text-muted-foreground" data-log="chat.time">{messageTime(m.createdAt, zone)}</time>
+                <time dateTime={m.createdAt} className="mt-0.5 text-xs text-emerald-pearl-readable" data-log="chat.time">{messageTime(m.createdAt, zone)}</time>
               </span>
             </li>
           ) : (
-            <li key={m.id} data-msg={m.id} className={cn('flex gap-2 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-clay-500', jump && m.id === jump.anchorId && 'outline outline-2 outline-clay-500', m.mine ? 'items-start justify-end' : 'items-end justify-start')} {...(pinnable(pins.canPin, m.kind, group) ? pinHandlers(m.id) : jump && m.id === jump.anchorId ? { tabIndex: -1 } : {})}>
+            <li key={m.id} data-msg={m.id} className={cn('flex gap-2 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-pearl-emerald-green', jump && m.id === jump.anchorId && 'outline outline-2 outline-emerald-pearl-emerald-green', m.mine ? 'items-start justify-end' : 'items-end justify-start')} {...(pinnable(pins.canPin, m.kind, group) ? pinHandlers(m.id) : jump && m.id === jump.anchorId ? { tabIndex: -1 } : {})}>
               {group && !m.mine && <AvatarTap action={resolveTap({ shownAs: m.senderShownAs, profile: m.senderProfile, mine: m.mine, row: m.kind, name: m.senderName, from: `/messages/${threadId}` })} name={m.senderName} photoUrl={tapPhoto(m.senderShownAs, m.senderPhotoUrl)} size={28} />}
               <span className={cn('flex max-w-[80%] flex-col', m.mine ? 'items-end' : 'items-start')}>
-                {group && !m.mine && <span className="text-xs text-muted-foreground">{m.senderName}</span>}
-                <span className={cn('whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm', m.isAnnouncement ? 'border border-l-4 border-[#e2b579] border-l-[#a65013] bg-[#fff3df] text-[#422006]' : m.mine ? 'bg-clay-500 text-white' : 'border bg-white')}>{m.isAnnouncement && <small className="mb-[5px] flex items-center gap-[5px] border-b border-[#ebcfa7] pb-1 text-[11px] font-[750] text-[#713f12]" data-announcement><span aria-hidden="true">📌</span> {PIN_COPY.announcementLabel}</small>}<MentionText text={m.body} spans={m.mentionSpans} mine={m.mine && !m.isAnnouncement} /></span>
-                <time dateTime={m.createdAt} className="mt-0.5 text-xs text-muted-foreground" data-log="chat.time">{messageTime(m.createdAt, zone)}</time>
+                {group && !m.mine && <span className="text-xs text-emerald-pearl-readable">{m.senderName}</span>}
+                <span className={cn('whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm', m.isAnnouncement ? 'border border-l-4 border-[#e2b579] border-l-[#a65013] bg-[#fff3df] text-[#422006]' : m.mine ? 'bg-emerald-pearl-emerald-green text-white' : 'bg-emerald-pearl-pearl-white text-emerald-pearl-text-on-white')}>{m.isAnnouncement && <small className="mb-[5px] flex items-center gap-[5px] border-b border-[#ebcfa7] pb-1 text-[11px] font-[750] text-[#713f12]" data-announcement><span aria-hidden="true">📌</span> {PIN_COPY.announcementLabel}</small>}<MentionText text={m.body} spans={m.mentionSpans} mine={m.mine && !m.isAnnouncement} /></span>
+                <time dateTime={m.createdAt} className="mt-0.5 text-xs text-emerald-pearl-readable" data-log="chat.time">{messageTime(m.createdAt, zone)}</time>
               </span>
               {m.mine && <span aria-hidden="true" data-own-portrait><Avatar name={m.senderName} photoUrl={tapPhoto(m.senderShownAs, m.senderPhotoUrl)} size={28} /></span>}
             </li>
@@ -287,13 +288,13 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
   return (
     <>
       <ol className="flex-1 space-y-3 overflow-y-auto px-1 py-3" aria-live="polite">
-        {messages.length === 0 && <li className="text-center text-sm text-muted-foreground">{C.noMessages}</li>}
+        {messages.length === 0 && <li className="text-center text-sm text-emerald-pearl-readable">{C.noMessages}</li>}
         {entries.map((entry) => entry.type === 'run' ? (
           <li key={entry.key} className="flex justify-center">
             <div className="w-[92%]">
               <button type="button" aria-expanded={openRuns.has(entry.key)} data-log="chat.updates" onClick={() => setOpenRuns((set) => { const next = new Set(set); if (next.has(entry.key)) next.delete(entry.key); else next.add(entry.key); return next })}
-                className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl bg-gray-100 px-3 py-2 text-left text-xs text-slate-600">
-                <span className="min-w-0"><b className="text-gray-800">{runLabel(entry.items.length, entry.day, zone)}</b> · {runSummary(entry.items.map((m) => m.update!.title))}</span>
+                className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl bg-emerald-pearl-pearl-white px-3 py-2 text-left text-xs text-emerald-pearl-readable">
+                <span className="min-w-0"><b className="text-emerald-pearl-text-on-white">{runLabel(entry.items.length, entry.day, zone)}</b> · {runSummary(entry.items.map((m) => m.update!.title))}</span>
                 <span aria-hidden>{openRuns.has(entry.key) ? '−' : '›'}</span>
               </button>
               {openRuns.has(entry.key) && <ul className="mt-2 space-y-3">{entry.items.map((m) => rowOf(m))}</ul>}
@@ -310,14 +311,14 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
         )}
       </Sheet>
       {cantSend ? (
-        <p className="mt-3 pb-3 text-center text-sm text-muted-foreground">{cantSend}</p>
+        <p className="mt-3 pb-3 text-center text-sm text-emerald-pearl-readable">{cantSend}</p>
       ) : replyPrivately ? (
         <div className="mt-3 space-y-2 pb-3 text-center">
-          <p className="text-sm text-muted-foreground">{MESSAGE_COPY.announcement.replace('{coach}', replyPrivately.coach)}</p>
+          <p className="text-sm text-emerald-pearl-readable">{MESSAGE_COPY.announcement.replace('{coach}', replyPrivately.coach)}</p>
           <Button variant="outline" onClick={replyToCoach} data-log="chat.replyPrivately">{C.replyPrivately.replace('{coach}', replyPrivately.coach)}</Button>
         </div>
       ) : (
-        <form className="mt-3 flex gap-2 pb-2 md:pb-3" onSubmit={(e) => {
+        <form className="mt-3 flex gap-2 border-t border-emerald-pearl-jade-mint/30 pb-2 pt-3 md:pb-3" onSubmit={(e) => {
           e.preventDefault()
           void submit()
         }}>
@@ -328,13 +329,13 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
                 {unverified ? <p role="alert" id="mention-refusal" className="px-4 py-3 text-sm">Replace the draft to remove unverified mentions.</p>
                   : mentionInvalid && <p role="alert" id="mention-refusal" className="px-4 py-3 text-sm">{MESSAGE_COPY.mentionInvalid}</p>}
                 {pickerOpen && (roster === undefined ? <div className="h-11" aria-busy="true" /> : matches.length === 0
-                  ? <p role="status" className="px-4 py-3 text-sm text-muted-foreground">No matching members.</p>
+                  ? <p role="status" className="px-4 py-3 text-sm text-emerald-pearl-readable">No matching members.</p>
                   : (
                     <ul id="mention-list" role="listbox" aria-label="Members" className="max-h-56 overflow-y-auto py-1">
                       {matches.map((m, i) => (
                         <li key={m.ref} id={optionId(i)} role="option" aria-selected={i === selected}>
                           <button type="button" tabIndex={-1} onPointerDown={(e) => e.preventDefault()} onClick={() => choose(m)}
-                            className={cn('flex min-h-11 w-full items-center gap-3 px-3 text-left text-sm', i === selected ? 'bg-clay-50' : 'hover:bg-gray-50')}>
+                            className={cn('flex min-h-11 w-full items-center gap-3 px-3 text-left text-sm', i === selected ? 'bg-emerald-pearl-pearl-white' : 'hover:bg-emerald-pearl-pearl-white')}>
                             <Avatar name={m.label} photoUrl={m.photoUrl} size={32} />
                             <span className="min-w-0 flex-1 truncate">{m.label}</span>
                           </button>
@@ -385,8 +386,8 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
               }
               if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit() }
             }}
-            className="min-h-11 flex-1 resize-none rounded-lg border border-[#d9d9dd] bg-white px-4 py-2.5 text-base sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-clay-500" />
-          <Button disabled={sending || composing || unverified || !draft.trim()} data-log="chat.send">{C.send}</Button>
+            className="min-h-11 flex-1 resize-none rounded-xl border border-emerald-pearl-jade-mint bg-emerald-pearl-pure-white px-4 py-2.5 text-base text-emerald-pearl-text-on-white placeholder:text-emerald-pearl-readable sm:text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-pearl-emerald-green" />
+          <EpButton surface="sheet" variant="primary" disabled={sending || composing || unverified || !draft.trim()} data-log="chat.send">{C.send}</EpButton>
         </form>
       )}
     </>

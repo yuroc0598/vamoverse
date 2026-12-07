@@ -131,8 +131,8 @@ describe('typed update runs in a 1:1', () => {
     const source = readFileSync('src/app/(app)/messages/[id]/conversation.tsx', 'utf8')
     expect(source).toContain('entry.items.map((m) => rowOf(m))')
     expect(source.match(/data-log="chat\.time"/g)).toHaveLength(3)
-    expect(source.match(/className="block text-\[11px\] text-muted-foreground" data-log="chat\.time"/g)).toHaveLength(1)
-    expect(source.match(/className="mt-0\.5 text-xs text-muted-foreground" data-log="chat\.time"/g)).toHaveLength(2)
+    expect(source.match(/className="block text-\[11px\] text-emerald-pearl-readable" data-log="chat\.time"/g)).toHaveLength(1)
+    expect(source.match(/className="mt-0\.5 text-xs text-emerald-pearl-readable" data-log="chat\.time"/g)).toHaveLength(2)
   })
 
   it('leaves a group thread without the Updates strip, even for adjacent same-day updates, and shows each update row’s own real stored time', async () => {
@@ -148,8 +148,8 @@ describe('typed update runs in a 1:1', () => {
     const html = await render(w.maya.userId, group)
     expect(html).not.toContain('data-log="chat.updates"')
     expect(html.match(/<time [^>]*>[^<]*<\/time>/g)).toEqual([
-      '<time dateTime="2025-06-10T19:00:00.000Z" class="block text-[11px] text-muted-foreground" data-log="chat.time">Jun 10, 2025, 12:00 PM</time>',
-      '<time dateTime="2025-06-10T19:30:00.000Z" class="block text-[11px] text-muted-foreground" data-log="chat.time">Jun 10, 2025, 12:30 PM</time>',
+      '<time dateTime="2025-06-10T19:00:00.000Z" class="block text-[11px] text-emerald-pearl-readable" data-log="chat.time">Jun 10, 2025, 12:00 PM</time>',
+      '<time dateTime="2025-06-10T19:30:00.000Z" class="block text-[11px] text-emerald-pearl-readable" data-log="chat.time">Jun 10, 2025, 12:30 PM</time>',
     ])
     expect(html.match(/Alex moved the Clinic|moved/g)?.length ?? 0).toBeGreaterThanOrEqual(2)
   })

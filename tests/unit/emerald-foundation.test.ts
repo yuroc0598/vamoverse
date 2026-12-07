@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest'
 import config from '../../tailwind.config'
 import { EmeraldPage } from '@/components/emerald/page'
 import { EP, epButton, epChip } from '@/components/emerald/styles'
+import { EP_THREAD_FRAME, EP_THREAD_SHEET } from '@/lib/thread-frame'
 
 const globals = readFileSync('src/app/globals.css', 'utf8')
 const token = (name: string) => new RegExp(`--${name}:\\s*([^;]+);`).exec(globals)?.[1].trim()
@@ -84,6 +85,8 @@ describe('every shared class generates CSS with the real configuration', () => {
   const tokens = (value: unknown): string[] => (typeof value === 'string' ? value.split(/\s+/).filter(Boolean) : value && typeof value === 'object' ? Object.values(value).flatMap(tokens) : [])
   const all = new Set<string>([
     ...tokens(EP),
+    ...EP_THREAD_FRAME.split(/\s+/),
+    ...EP_THREAD_SHEET.split(/\s+/),
     ...['green', 'sheet'].flatMap((surface) => ['primary', 'secondary', 'tinted', 'destructive', 'destructiveFilled', 'outline', 'cancel'].flatMap((variant) => epButton({ surface: surface as 'green' | 'sheet', variant: variant as 'primary' }).split(/\s+/))),
     ...['green', 'sheet'].flatMap((surface) => [true, false].flatMap((selected) => epChip({ surface: surface as 'green' | 'sheet', selected }).split(/\s+/))),
   ])

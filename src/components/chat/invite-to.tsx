@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { Sheet } from '@/components/sheet'
 import { useThreadSurface } from '@/components/chat/thread-surface'
 import { Button } from '@/components/ui/button'
+import { epButton } from '@/components/emerald/styles'
 import { call } from '@/lib/client/api'
 import { INVITE_TO_SHEET_COPY as C } from '@/lib/format'
 import { runWhileLive } from '@/lib/surface-life'
@@ -11,7 +12,7 @@ import { cn } from '@/lib/utils'
 
 export interface InviteTarget { key: string; title: string; detail: string; target: { offeringId: string } | { eventId: string } }
 
-export function InviteToButton({ playerIds, targets, className }: { playerIds: string[]; targets: InviteTarget[]; className?: string }) {
+export function InviteToButton({ playerIds, targets, className, tone = 'default' }: { playerIds: string[]; targets: InviteTarget[]; className?: string; tone?: 'default' | 'emerald' }) {
   const [open, setOpen] = useState(false)
   const [picked, setPicked] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
@@ -35,7 +36,9 @@ export function InviteToButton({ playerIds, targets, className }: { playerIds: s
 
   return (
     <>
-      <Button variant="outline" size="sm" className={className} onClick={() => { setPicked(null); setOpen(true) }} data-log="chat.inviteTo">{C.title}</Button>
+      {tone === 'emerald'
+        ? <button type="button" className={cn(epButton({ surface: 'green', variant: 'secondary' }), 'min-h-9 px-3 text-sm', className)} onClick={() => { setPicked(null); setOpen(true) }} data-log="chat.inviteTo">{C.title}</button>
+        : <Button variant="outline" size="sm" className={className} onClick={() => { setPicked(null); setOpen(true) }} data-log="chat.inviteTo">{C.title}</Button>}
       <Sheet title={C.title} open={open} onClose={close}>
         {targets.length ? (
           <div className="space-y-4">

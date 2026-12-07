@@ -3,7 +3,7 @@ import autoprefixer from 'autoprefixer'
 import postcss, { type AtRule, type Container, type Rule } from 'postcss'
 import tailwind from 'tailwindcss'
 import { describe, expect, it } from 'vitest'
-import { DIRECT_FRAME, GROUP_FRAME } from '@/lib/thread-frame'
+import { DIRECT_FRAME, EP_THREAD_FRAME, GROUP_FRAME } from '@/lib/thread-frame'
 import { EP } from '@/components/emerald/styles'
 import { observeTabBarHeight, TAB_BAR_HEIGHT_VAR } from '@/lib/tab-bar-height'
 
@@ -191,28 +191,33 @@ describe('the thread page and its footer region', () => {
   const page = readFileSync('src/app/(app)/messages/[id]/page.tsx', 'utf8')
   const conversation = readFileSync('src/app/(app)/messages/[id]/conversation.tsx', 'utf8')
 
-  it('picks the frame by thread kind and defines no height of its own', () => {
-    expect(page).toContain('<div className={group ? GROUP_FRAME : DIRECT_FRAME}>')
+  it('mounts the thread through the Emerald frame, which takes its height from the tab bar variable', () => {
+    expect(page).toContain('<div data-ep-page className={EP_THREAD_FRAME}>')
+    expect(EP_THREAD_FRAME).toContain('h-[calc(100dvh-var(--tab-bar-height,62px))]')
+    expect(EP_THREAD_FRAME).toContain('md:h-screen')
     expect(page).not.toMatch(/13rem|100dvh/)
   })
 
   it('the Group and Direct composers sit 8px above their edge on a phone and 12px again from md up, and the restricted and private-reply footers keep theirs', () => {
-    expect(conversation).toContain('<form className="mt-3 flex gap-2 pb-2 md:pb-3"')
+    expect(conversation).toContain('<form className="mt-3 flex gap-2 border-t border-emerald-pearl-jade-mint/30 pb-2 pt-3 md:pb-3"')
     expect(conversation).not.toMatch(/group \? 'pb-2 md:pb-3' : 'pb-3'/)
-    expect(conversation).toContain('<p className="mt-3 pb-3 text-center text-sm text-muted-foreground">{cantSend}</p>')
+    expect(conversation).toContain('<p className="mt-3 pb-3 text-center text-sm text-emerald-pearl-readable">{cantSend}</p>')
     expect(conversation).toContain('<div className="mt-3 space-y-2 pb-3 text-center">')
   })
 
   it('adds no second separator: none of the three footer containers has a border, and none is sticky or fixed, so the only line at the seam is the tab bar’s own', () => {
     const containers = [
-      '<p className="mt-3 pb-3 text-center text-sm text-muted-foreground">{cantSend}</p>',
+      '<p className="mt-3 pb-3 text-center text-sm text-emerald-pearl-readable">{cantSend}</p>',
       '<div className="mt-3 space-y-2 pb-3 text-center">',
-      '<form className="mt-3 flex gap-2 pb-2 md:pb-3"',
     ]
     for (const tag of containers) {
       expect(conversation).toContain(tag)
       expect(tag).not.toMatch(/border|sticky|fixed|absolute/)
     }
+    const composerForm = '<form className="mt-3 flex gap-2 border-t border-emerald-pearl-jade-mint/30 pb-2 pt-3 md:pb-3"'
+    expect(conversation).toContain(composerForm)
+    expect(composerForm).not.toMatch(/sticky|fixed|absolute/)
+    expect(composerForm.match(/border/g)).toHaveLength(2)
     expect(EP.nav.bar).toContain('fixed inset-x-0 bottom-0 z-20 grid')
     expect(EP.nav.bar).toContain('border-t')
   })

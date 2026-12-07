@@ -17,7 +17,7 @@ export function PinBar({ timeZone }: { timeZone: string }) {
   const at = clampPinIndex(index, items.length)
   const pin = items[at]
   return (
-    <div className="mb-3 flex items-center gap-1 border-b border-[#eee] bg-[#fff8f1] px-3" data-pinbar>
+    <div className="mb-3 flex items-center gap-1 rounded-[11px] bg-emerald-pearl-pearl-white px-[9px] text-emerald-pearl-text-on-white" data-pinbar>
       <button type="button" onClick={() => setOpen(true)} data-log="chat.pin.open"
         className="flex min-h-11 min-w-0 flex-1 items-center gap-[5px] text-left text-sm">
         <Avatar name={pin.author.label} photoUrl={pin.author.photoUrl} size={22} />
@@ -25,7 +25,7 @@ export function PinBar({ timeZone }: { timeZone: string }) {
       </button>
       {items.length > 1 && (
         <button type="button" aria-label={C.nextPin} onClick={() => setIndex(nextPinIndex(at, items.length))} data-log="chat.pin.next"
-          className="flex min-h-11 shrink-0 items-center whitespace-nowrap text-sm font-medium tabular-nums text-[#9a3412]">{pinCounter(C.pinOf, at, items.length)}</button>
+          className="flex min-h-11 shrink-0 items-center whitespace-nowrap text-sm font-medium tabular-nums text-emerald-pearl-emerald-green">{pinCounter(C.pinOf, at, items.length)}</button>
       )}
       <Sheet title={C.pinnedMessage} open={open} onClose={() => setOpen(false)}>
         <div className="space-y-3">
@@ -35,7 +35,7 @@ export function PinBar({ timeZone }: { timeZone: string }) {
               <b className="text-sm">{pin.author.label}</b>
             </div>
             <p className="whitespace-pre-wrap text-sm"><MentionText text={pin.text} spans={pin.mentionSpans} /></p>
-            <small className="mt-2 block text-xs text-muted-foreground">{formatDateTime(pin.sentAt, timeZone)}</small>
+            <small className="mt-2 block text-xs text-emerald-pearl-readable">{formatDateTime(pin.sentAt, timeZone)}</small>
           </div>
           <Button variant="secondary" className="w-full" onClick={() => setOpen(false)}>{C.backToChat}</Button>
         </div>

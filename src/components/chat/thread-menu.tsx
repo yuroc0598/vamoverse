@@ -3,10 +3,12 @@ import { useEffect, useId, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Info, MoreHorizontal, Search, Settings } from 'lucide-react'
 import { CHAT_SEARCH_COPY as S } from '@/lib/chat-search'
+import { EP } from '@/components/emerald/styles'
 import { THREAD_COPY as C } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
-export function ThreadMenu({ searchHref, detailsHref, settingsHref, plain = false }: { searchHref: string; detailsHref?: string; settingsHref: string; plain?: boolean }) {
+export function ThreadMenu({ searchHref, detailsHref, settingsHref, plain = false, tone = 'default' }: { searchHref: string; detailsHref?: string; settingsHref: string; plain?: boolean; tone?: 'default' | 'emerald' }) {
+  const emerald = tone === 'emerald'
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
@@ -36,13 +38,13 @@ export function ThreadMenu({ searchHref, detailsHref, settingsHref, plain = fals
   return (
     <div ref={box} className="relative" onBlur={(e) => { if (open && !box.current?.contains(e.relatedTarget as Node | null)) setOpen(false) }}>
       <button ref={button} type="button" aria-label={C.more} aria-expanded={open} aria-controls={panel} data-log="thread.more" onClick={() => setOpen((v) => !v)}
-        className={cn('flex h-11 w-11 items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-clay-500', plain ? cn('rounded-lg text-clay-500 hover:bg-gray-50 active:bg-clay-50', open && 'bg-clay-50') : 'rounded-xl bg-clay-50 text-clay-500 hover:bg-clay-100')}>
+        className={emerald ? cn('flex h-11 w-11 items-center justify-center rounded-[10px] border border-white/45 bg-transparent text-white', EP.focusOnGreen) : cn('flex h-11 w-11 items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-clay-500', plain ? cn('rounded-lg text-clay-500 hover:bg-gray-50 active:bg-clay-50', open && 'bg-clay-50') : 'rounded-xl bg-clay-50 text-clay-500 hover:bg-clay-100')}>
         <MoreHorizontal className="h-6 w-6" aria-hidden />
       </button>
-      <div id={panel} hidden={!open} className="absolute right-0 top-12 z-30 min-w-48 overflow-hidden rounded-xl bg-gray-900 py-1 text-white shadow-lg">
+      <div id={panel} hidden={!open} className={emerald ? cn(EP.menu.panel, 'absolute right-0 top-12') : 'absolute right-0 top-12 z-30 min-w-48 overflow-hidden rounded-xl bg-gray-900 py-1 text-white shadow-lg'}>
         {items.map(({ href, label, log, Icon }) => (
           <Link key={log} href={href} data-log={log} tabIndex={open ? 0 : -1} onClick={() => setOpen(false)}
-            className="flex min-h-11 items-center gap-3 px-4 text-sm hover:bg-gray-800 focus-visible:bg-gray-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white">
+            className={emerald ? EP.menu.item : 'flex min-h-11 items-center gap-3 px-4 text-sm hover:bg-gray-800 focus-visible:bg-gray-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white'}>
             <Icon className="h-4 w-4" aria-hidden />{label}
           </Link>
         ))}
