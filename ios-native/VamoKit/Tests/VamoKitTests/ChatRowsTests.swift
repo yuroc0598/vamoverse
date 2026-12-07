@@ -199,7 +199,7 @@ struct ChatRowsTests {
     @Test(.enabled(if: ChatRowsTests.appSources != nil)) func theSettingsHeaderIsOneRowPortraitThenSettingsOverThePeerAndTheActionsAreUntouched() {
         let inbox = Self.inbox()
         let settings = Self.section(of: inbox, from: "private struct DirectSettingsScreen: View {", to: "private struct GroupTitleView: View {")
-        #expect(settings.contains("HStack(spacing: 8) {\n                        settingsPortrait\n                        VStack(spacing: 1) {\n                            Text(GroupChatCopy.settings).font(.headline).lineLimit(1)"))
+        #expect(settings.contains("HStack(spacing: 8) {\n                        settingsPortrait\n                        VStack(spacing: 1) {\n                            Text(GroupChatCopy.settings).font(.headline).foregroundStyle(EP.text(.primary, on: .green)).lineLimit(1)"))
         #expect(settings.contains("switch ChatPeerHeader.settingsFace(thread) {") && settings.contains("Avatar(name: name, photoUrl: url, size: 24).accessibilityHidden(true)"))
         for kept in ["Toggle(\"Mute\"", "ForEach(available, id: \\.self) { action in", "Button(DirectActionCopy.cancel, role: .cancel) { answer(false) }", ".task(id: actionTaskID) { await runAction(actionTaskID) }"] {
             #expect(settings.contains(kept), "\(kept)")

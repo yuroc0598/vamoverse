@@ -1677,7 +1677,16 @@ private struct DirectMenuButton: View {
     @State private var open = false
 
     var body: some View {
-        Button { open = true } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(Rectangle()) }
+        Button { open = true } label: {
+            Image(systemName: "ellipsis")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(EP.text(.primary, on: .green))
+                .frame(width: 44, height: 44)
+                .background(Color(ep: EmeraldPearl.greenFill), in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.controlRadius, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.controlRadius, style: .continuous).strokeBorder(EP.white.opacity(0.6), lineWidth: EmeraldPearl.Geometry.hairline))
+                .contentShape(Rectangle())
+        }
+            .buttonStyle(.plain)
             .accessibilityLabel("More").accessibilityIdentifier("direct.menu")
             .popover(isPresented: $open) {
                 VStack(spacing: 0) {
@@ -1691,6 +1700,10 @@ private struct DirectMenuButton: View {
                     .accessibilityIdentifier("direct.menu.settings")
                 }
                 .padding(.horizontal, 16).frame(minWidth: 220)
+                .foregroundStyle(EP.ink)
+                .tint(EP.green)
+                .presentationBackground(EP.white)
+                .environment(\.colorScheme, .light)
                 .presentationCompactAdaptation(.popover)
             }
     }
@@ -1703,7 +1716,6 @@ private struct DirectSettingsScreen: View {
     let reconcile: @MainActor (GroupContext) async -> Void
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
-    @Environment(\.colorScheme) private var scheme
     @State private var machine = MuteMachine()
     @State private var actions = DirectActionMachine()
     @State private var asking: DirectAction?
@@ -1728,7 +1740,9 @@ private struct DirectSettingsScreen: View {
 
     private var confirmName: String { DirectChat.settingsSubtitle(thread) ?? thread.title }
 
-    var body: some View {
+    var body: some View { chatBody.chatScreen() }
+
+    private var chatBody: some View {
         let taskID = machine.activeID
         let actionTaskID = actions.activeID
         return List {
@@ -1743,8 +1757,9 @@ private struct DirectSettingsScreen: View {
             }
             ForEach(available, id: \.self) { action in
                 Button(role: action == .unblock ? nil : .destructive) { startAction(action) } label: {
-                    Label(DirectActionCopy.label(action), systemImage: DirectSettingsIcons.name(for: action, light: scheme == .light))
+                    Label(DirectActionCopy.label(action), systemImage: DirectSettingsIcons.name(for: action, light: true))
                         .directSettingsLabel()
+                        .foregroundStyle(action == .unblock ? EP.green : EP.red)
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 }
                 .disabled(machine.activeID != nil || actions.busy)
@@ -1768,8 +1783,8 @@ private struct DirectSettingsScreen: View {
                     HStack(spacing: 8) {
                         settingsPortrait
                         VStack(spacing: 1) {
-                            Text(GroupChatCopy.settings).font(.headline).lineLimit(1)
-                            Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
+                            Text(GroupChatCopy.settings).font(.headline).foregroundStyle(EP.text(.primary, on: .green)).lineLimit(1)
+                            Text(subtitle).font(.caption).foregroundStyle(EP.text(.secondary, on: .green)).lineLimit(1).truncationMode(.tail)
                         }
                     }
                     .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
@@ -1857,9 +1872,9 @@ private struct DirectTitleView: View {
 
     var body: some View {
         VStack(spacing: 1) {
-            Text(identity.name).font(.headline).lineLimit(1).truncationMode(.tail)
+            Text(identity.name).font(.headline).foregroundStyle(EP.text(.primary, on: .green)).lineLimit(1).truncationMode(.tail)
             if let handle = identity.handle {
-                Text(handle).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail).accessibilityIdentifier("conversation.handle")
+                Text(handle).font(.caption).foregroundStyle(EP.text(.secondary, on: .green)).lineLimit(1).truncationMode(.tail).accessibilityIdentifier("conversation.handle")
             }
         }
         .frame(maxWidth: .infinity)
