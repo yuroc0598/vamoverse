@@ -79,7 +79,9 @@ struct AdultGroupMemberListScreen: View {
 
     private var visible: AdultGroupMembers? { membersFor?.accepts(context()) == true ? members : nil }
 
-    var body: some View {
+    var body: some View { chatBody.chatScreen() }
+
+    @ViewBuilder private var chatBody: some View {
         List {
             if let loaded = visible {
                 AdultGroupDetailsBody(

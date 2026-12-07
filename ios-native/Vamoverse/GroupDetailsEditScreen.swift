@@ -24,7 +24,9 @@ struct GroupDetailsEditScreen: View {
         _draft = State(initialValue: GroupDetailsEditDraft(details: details))
     }
 
-    var body: some View {
+    var body: some View { chatBody.chatScreen() }
+
+    @ViewBuilder private var chatBody: some View {
         Form {
             Section {
                 TextField(GroupDetailsEditCopy.time, text: $draft.time).accessibilityIdentifier("edit.time")

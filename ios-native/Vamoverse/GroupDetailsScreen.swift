@@ -23,7 +23,9 @@ struct GroupDetailsScreen: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    var body: some View {
+    var body: some View { chatBody.chatScreen() }
+
+    @ViewBuilder private var chatBody: some View {
         Group {
             if let details, let announcements, loadedFor?.accepts(context()) == true {
                 content(details, announcements)
@@ -210,7 +212,9 @@ struct AnnounceScreen: View {
     @State private var draft = ""
     @State private var busy = false
 
-    var body: some View {
+    var body: some View { chatBody.chatScreen() }
+
+    @ViewBuilder private var chatBody: some View {
         Form {
             Section {
                 MultilineField(label: GroupDetailsCopy.messageLabel, placeholder: GroupDetailsCopy.announcementPlaceholder, text: $draft, lines: 3...8, identifier: "announce.message")
@@ -298,9 +302,18 @@ struct RecordAvatar: View {
 
 private struct GroupAnnounceLabelLook: ViewModifier {
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.epActive) private var ep
 
     func body(content: Content) -> some View {
-        if scheme == .light {
+        if ep {
+            content
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(EP.white)
+                .padding(.horizontal, GroupDetailsLook.announceHorizontalPadding)
+                .frame(minWidth: GroupDetailsLook.announceMinWidth, minHeight: GroupDetailsLook.announceMinHeight)
+                .background(EP.green, in: RoundedRectangle(cornerRadius: GroupDetailsLook.announceCorner))
+                .contentShape(RoundedRectangle(cornerRadius: GroupDetailsLook.announceCorner))
+        } else if scheme == .light {
             content
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(Color(hex: GroupDetailsLook.announceInk))
@@ -335,7 +348,9 @@ struct PinnedMessageScreen: View {
     let accepts: @MainActor () -> Bool
     @Environment(\.dismiss) private var dismiss
 
-    var body: some View {
+    var body: some View { chatBody.chatScreen() }
+
+    @ViewBuilder private var chatBody: some View {
         Group {
             if let record, accepts() { content(record) } else { Color.clear.onAppear { dismiss() } }
         }
@@ -375,7 +390,9 @@ struct AnchoredMessagesScreen: View {
     @State private var loadedFor: GroupContext?
     @State private var failed: APIError?
 
-    var body: some View {
+    var body: some View { chatBody.chatScreen() }
+
+    @ViewBuilder private var chatBody: some View {
         Group {
             if let window, loadedFor?.accepts(context()) == true {
                 ScrollViewReader { proxy in
