@@ -533,7 +533,7 @@ private struct GroupDetailsTitleView: View {
 
     var body: some View {
         VStack(spacing: 1) {
-            Text(title).font(.headline).lineLimit(1).truncationMode(.tail)
+            Text(title).font(.headline).epText(.primary, surface: .green).lineLimit(1).truncationMode(.tail)
             Text(subtitle).font(.caption).epText(.secondary, surface: .green).lineLimit(1).truncationMode(.head).accessibilityIdentifier("details.subtitle")
         }
         .frame(maxWidth: .infinity)

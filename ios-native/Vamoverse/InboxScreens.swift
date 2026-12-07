@@ -741,7 +741,7 @@ struct ConversationScreen: View {
                         ToolbarItem(placement: .principal) { GroupTitleView(header: header) }
                         ToolbarItem(placement: .topBarTrailing) {
                             if GroupChat.hasMuteRow(conversation.thread, membership: nil, muted: muteState.value) {
-                                Button { menuOpen = true } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(Rectangle()) }
+                                Button { menuOpen = true } label: { Image(systemName: "ellipsis").foregroundStyle(EP.text(.primary, on: .green)).frame(width: 44, height: 44).contentShape(Rectangle()) }
                                     .accessibilityLabel("Chat menu").accessibilityIdentifier("group.menu")
                                     .popover(isPresented: $menuOpen) {
                                         VStack(spacing: 0) {
@@ -1882,9 +1882,9 @@ private struct GroupTitleView: View {
 
     var body: some View {
         VStack(spacing: 1) {
-            Text(header.title).font(.headline).lineLimit(1).truncationMode(.tail)
+            Text(header.title).font(.headline).foregroundStyle(EP.text(.primary, on: .green)).lineLimit(1).truncationMode(.tail)
             if let subtitle = header.subtitle {
-                Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head).accessibilityIdentifier("group.subtitle")
+                Text(subtitle).font(.caption).foregroundStyle(EP.text(.secondary, on: .green)).lineLimit(1).truncationMode(.head).accessibilityIdentifier("group.subtitle")
             }
         }
         .frame(maxWidth: .infinity)
