@@ -61,7 +61,7 @@ export const EP = {
   focusOnSheet: 'focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-pearl-emerald-green',
   focusOnGreen: 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-pearl-fresh-lime',
   nav: {
-    side: 'hidden w-[166px] shrink-0 flex-col border-r border-white/20 bg-emerald-pearl-deep-emerald px-[10px] pb-3 pt-[18px] text-white md:flex',
+    side: 'hidden w-[166px] shrink-0 flex-col border-r border-white/20 bg-emerald-pearl-deep-emerald px-[10px] pb-3 pt-[18px] text-white md:sticky md:top-0 md:flex md:h-screen md:self-start md:overflow-y-auto',
     sideHead: 'px-1.5 pb-[10px] text-[17.92px] font-bold tracking-[-0.035em]',
     sideItem: 'flex min-h-11 items-center gap-2 [&>svg]:text-white rounded-[11px] px-2 py-[9px] text-[15px] font-medium text-emerald-pearl-nav-inactive hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-pearl-fresh-lime',
     sideItemOn: 'flex min-h-11 items-center gap-2 rounded-[11px] bg-emerald-pearl-pure-white px-2 py-[9px] text-[15px] font-[730] text-emerald-pearl-emerald-green focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-pearl-fresh-lime',
