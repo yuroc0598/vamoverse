@@ -1,13 +1,14 @@
-import { CalendarDays, CircleHelp, KeyRound, Lock, Settings, ShieldCheck, UserRound, type LucideIcon } from 'lucide-react'
+import { CalendarDays, CircleHelp, KeyRound, Lock, LogOut, Settings, ShieldCheck, Trash2, UserRound, type LucideIcon } from 'lucide-react'
+import { EmeraldPage } from '@/components/emerald/page'
+import { EpBackLink, EpList, EpRow, EpSection } from '@/components/me-settings/ep-parts'
 import { ME_COPY, ME_TABS_COPY, SETTINGS_PAGE_COPY as C } from '@/lib/format'
 import { settingsLayout, type SettingsItem } from '@/lib/settings-layout'
-import { BandHeading, HubBlock, HubItem, HubRow, SubHeader } from '@/components/hub-rows'
 import { requireOnboarded } from '@/server/auth/guards'
 import { SignOutButton } from '../me/sign-out-button'
 
 const ICONS: Record<string, LucideIcon> = {
   profile: UserRound, notifications: Settings, privacy: ShieldCheck, password: KeyRound,
-  calendarSync: CalendarDays, help: CircleHelp, legal: Lock,
+  calendarSync: CalendarDays, help: CircleHelp, legal: Lock, delete: Trash2,
 }
 
 export default async function SettingsPage() {
@@ -18,22 +19,20 @@ export default async function SettingsPage() {
     signOut: ME_COPY.signOut, deleteAccount: ME_COPY.deleteAccount,
   })
   const render = (item: SettingsItem) => {
-    if (item.kind === 'signOut') return <SignOutButton label={item.title} />
+    if (item.kind === 'signOut') return <SignOutButton label={item.title} icon={LogOut} />
     if (item.kind !== 'link') return null
-    return <HubRow href={item.href} icon={ICONS[item.key]} title={item.title} danger={item.danger} chevron={!item.danger} />
+    return <EpRow href={item.href} icon={ICONS[item.key]} title={item.title} danger={item.danger} />
   }
   return (
-    <div className="space-y-3">
-      <SubHeader href="/me" back={ME_TABS_COPY.me} title={C.title} />
-      <div>
-        {layout.sections.filter((s) => s.items.length).map((s) => (
-          <section key={s.key} aria-label={s.title ?? undefined}>
-            {s.title && <BandHeading>{s.title}</BandHeading>}
-            <HubBlock>{s.items.map((i, n) => <HubItem key={`${s.key}:${n}`}>{render(i)}</HubItem>)}</HubBlock>
-          </section>
-        ))}
-        <div className="mt-3"><HubBlock>{layout.bottom.map((i, n) => <HubItem key={`bottom:${n}`}>{render(i)}</HubItem>)}</HubBlock></div>
+    <EmeraldPage title={C.title} size="default" titleSize="default" back={<EpBackLink href="/me" label={ME_TABS_COPY.me} />}>
+      {layout.sections.filter((s) => s.items.length).map((s) => (
+        <EpSection key={s.key} title={s.title ?? ''}>
+          <EpList>{s.items.map((i, n) => <li key={`${s.key}:${n}`}>{render(i)}</li>)}</EpList>
+        </EpSection>
+      ))}
+      <div className="mt-4 border-t border-emerald-pearl-jade-mint/30 pt-1">
+        <EpList>{layout.bottom.map((i, n) => <li key={`bottom:${n}`}>{render(i)}</li>)}</EpList>
       </div>
-    </div>
+    </EmeraldPage>
   )
 }
