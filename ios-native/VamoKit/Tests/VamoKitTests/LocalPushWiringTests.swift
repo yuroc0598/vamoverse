@@ -63,6 +63,17 @@ struct LocalPushWiringTests {
         #expect(views.contains("Button { openAddPeople() } label: {\n                        LocalPushLabel { Text(AdultGroupAdminCopy.addPeople).frame(minHeight: 44, alignment: .leading) }\n                    }\n                    .buttonStyle(.plain)\n                    .disabled(!state.canAdd || flow.isBusy)"), "Add people keeps its gate")
     }
 
+    @Test(.enabled(if: LocalPushWiringTests.appSources != nil)) func bothCancelDayLinksArePlainValueLinksKeepingTheirLabelsAndIdentifiers() {
+        let calendar = Self.source("CoachCalendar.swift")
+        let link = Self.section(of: calendar, from: "struct CancelDayLink: View {", to: "\n}\n")
+        #expect(link.contains("        NavigationLink(value: AppLink.cancelDay(date: date)) {\n            Text(Labels.shared.coachLesson(\"cancelDay\", fallback: \"Cancel day\")).font(.caption.weight(.medium)).frame(minHeight: 44)\n        }\n        .textCase(nil)\n        .accessibilityIdentifier(\"calendar.cancelDay.\\(date)\")"), "the calendar link")
+        #expect(!calendar.contains("CancelDayScreen("), "no direct screen construction in the calendar file")
+        let manage = Self.source("ManageSessionScreen.swift")
+        #expect(manage.contains("NavigationLink(value: AppLink.cancelDay(date: Zoned.strings(session.startsAt, timeZone: session.timezone).date)) { Text(rainOutLabel).frame(minHeight: 44) }\n                        .disabled(busy).accessibilityIdentifier(\"manage.cancelDay\")"), "the manage-session link keeps its date, label, gate and identifier")
+        #expect(!manage.contains("CancelDayScreen("), "no direct screen construction in the manage file")
+        #expect(Self.count(of: "AppLink.cancelDay(date:", in: calendar) == 1 && Self.count(of: "AppLink.cancelDay(date:", in: manage) == 1, "one link each")
+    }
+
     @Test(.enabled(if: LocalPushWiringTests.appSources != nil)) func theSearchHitsPushTheSameWindowScreenFromAnIntentOnTheScreenRoot() {
         let search = Self.source("ChatSearchScreen.swift")
         #expect(search.contains("private enum ChatSearchPush: Hashable {\n    case hit(String)\n}"), "one scoped intent carrying the message id")

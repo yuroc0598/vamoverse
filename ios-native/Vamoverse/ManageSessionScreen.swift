@@ -449,7 +449,7 @@ private struct CancelSessionSection: View {
                 if restOfDay {
                     Button { confirm = .day } label: { Text(rainOutLabel).frame(minHeight: 44) }.disabled(busy).accessibilityIdentifier("manage.cancelDay")
                 } else {
-                    NavigationLink { CancelDayScreen(date: Zoned.strings(session.startsAt, timeZone: session.timezone).date) } label: { Text(rainOutLabel).frame(minHeight: 44) }
+                    NavigationLink(value: AppLink.cancelDay(date: Zoned.strings(session.startsAt, timeZone: session.timezone).date)) { Text(rainOutLabel).frame(minHeight: 44) }
                         .disabled(busy).accessibilityIdentifier("manage.cancelDay")
                 }
             }
