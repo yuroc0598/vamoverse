@@ -35,14 +35,16 @@ async function html(userId: string): Promise<string> {
 }
 
 describe('Me: r4 light profile band and flat groups', () => {
-  it('a round 56px portrait on the white Emerald sheet, a heavier ink name, and no camera badge or edit control on the Me portrait', async () => {
+  it('r6 Me: a 72px rounded-square portrait (54px on narrow Web) on the white Emerald sheet, a heavier ink name, and no camera badge or edit control on the Me portrait', async () => {
     const coach = await makeProvider('Alex Rivera')
     const m = await html(coach.userId)
     expect(m).toContain('data-ep-page')
     expect(m).toContain('data-ep-sheet')
-    expect(m).toContain('min-h-[80px]')
-    expect(m).toContain('width:56px;height:56px')
-    expect(m).toContain('rounded-full')
+    expect(m).toMatch(/<h1[^>]*>Me<\/h1>/)
+    expect(m).toContain('min-h-[94px]')
+    expect(m).toContain('width:72px;height:72px;border-radius:12px')
+    expect(m).toContain('max-[700px]:!size-[54px]')
+    expect(m).not.toContain('rounded-full')
     expect(m).toContain('font-[740]')
     expect(m).toContain('text-emerald-pearl-text-on-white')
     expect(m).toContain('text-emerald-pearl-readable')
@@ -86,6 +88,11 @@ describe('Me: r4 light profile band and flat groups', () => {
     expect(m).not.toContain('rounded-2xl')
     for (const label of ['aria-label="Coaching"', 'aria-label="Family"', 'aria-label="Money"']) expect(m).not.toContain(label)
     expect((m.match(/<h2/g) ?? []).length).toBe(0)
+    // r6 p.14: hairlines divide only the rows inside a group; each single-row group has none after it, and groups are 9px apart
+    const lists = [...m.matchAll(/<ul class="mt-\[9px\]">(.*?)<\/ul>/g)].map((x) => x[1])
+    expect(lists.length).toBe(3)
+    expect(lists.map((l) => (l.match(/<li /g) ?? []).length)).toEqual([1, 2, 1])
+    expect(m).not.toContain('<ul aria-label=')
     expect(m).toContain('min-h-[53px]')
     expect(m).toContain('text-[15px] font-semibold')
     expect(m).not.toContain('lucide-chevron-right')
@@ -102,7 +109,7 @@ describe('Me: r4 light profile band and flat groups', () => {
   })
 
   it('each role gets its own Me root and nothing extrapolated: coach, paid hitter, player, parent', async () => {
-    const rows = (m: string) => [...m.matchAll(/<a [^>]*min-h-\[53px\][^>]*href="([^"]*)"[^>]*>(?:<svg[^>]*>.*?<\/svg>)?<span[^>]*><span[^>]*>([^<]*)<\/span>/g)].map((x) => [x[1], x[2]])
+    const rows = (m: string) => [...m.matchAll(/<a [^>]*min-h-\[53px\][^>]*href="([^"]*)"[^>]*>(?:<svg[^>]*>.*?<\/svg>)?<span[^>]*>([^<]*)<\/span>/g)].map((x) => [x[1], x[2]])
     const coach = rows(await html((await makeProvider('Alex Rivera')).userId))
     expect(coach).toEqual([['/money', 'Money'], ['/lessons', 'Lessons'], ['/students', 'Students · 0'], ['/settings', 'Settings']])
     const hitter = rows(await html((await makeProvider('Sam Okafor', { coaching: false, hitting: true })).userId))

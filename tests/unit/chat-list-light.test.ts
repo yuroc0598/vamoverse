@@ -195,7 +195,7 @@ describe('Avatar shapes', () => {
     expect(render({ photoUrl: PHOTO, shape: 'square', size: 56 })).toContain('border-radius:9px')
   })
 
-  it('only the Chat list (and its thumbnail), My page and the Family kid rows opt in; the Me profile band is a round Emerald-sheet portrait; every other screen keeps round avatars', async () => {
+  it('only the Chat list (and its thumbnail), the Me profile band, My page and the Family kid rows opt in; every other screen keeps round avatars', async () => {
     const { readFileSync, readdirSync, statSync } = await import('fs')
     const { join } = await import('path')
     const files: string[] = []
@@ -207,6 +207,6 @@ describe('Avatar shapes', () => {
       }
     }
     walk('src')
-    expect(files.filter((f) => /shape="square"/.test(readFileSync(f, 'utf8'))).sort()).toEqual(['src/app/(app)/players/[userId]/page.tsx', 'src/app/(app)/settings/family/family-hub.tsx', 'src/components/chat/chat-list.tsx', 'src/components/chat/thread-thumb.tsx', 'src/components/find/find-parts.tsx', 'src/components/photo-sheet.tsx'])
+    expect(files.filter((f) => /shape="square"/.test(readFileSync(f, 'utf8'))).sort()).toEqual(['src/app/(app)/me/me-profile.tsx', 'src/app/(app)/players/[userId]/page.tsx', 'src/app/(app)/settings/family/family-hub.tsx', 'src/components/chat/chat-list.tsx', 'src/components/chat/thread-thumb.tsx', 'src/components/find/find-parts.tsx', 'src/components/photo-sheet.tsx'])
   })
 })
