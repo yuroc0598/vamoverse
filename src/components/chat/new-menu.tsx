@@ -2,7 +2,9 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import Link from 'next/link'
 import { MessageSquare, Plus, Users } from 'lucide-react'
+import { EP, epButton } from '@/components/emerald/styles'
 import { ADULT_GROUP_COPY as G, CHAT_LIST_COPY as C } from '@/lib/format'
+import { cn } from '@/lib/utils'
 
 export function NewMenu({ groups = false }: { groups?: boolean }) {
   const [open, setOpen] = useState(false)
@@ -29,17 +31,17 @@ export function NewMenu({ groups = false }: { groups?: boolean }) {
   return (
     <div ref={box} className="relative" onBlur={(e) => { if (open && !box.current?.contains(e.relatedTarget as Node | null)) setOpen(false) }}>
       <button ref={button} type="button" aria-label={C.newMenu} aria-expanded={open} aria-controls={panel} data-log="chat.plus" onClick={() => setOpen((v) => !v)}
-        className="flex h-11 w-11 items-center justify-center rounded-xl bg-clay-50 text-clay-500 hover:bg-clay-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-clay-500">
+        className={cn(epButton({ surface: 'green', variant: 'primary' }), 'h-11 w-11 min-h-0 px-0')}>
         <Plus className="h-6 w-6" aria-hidden />
       </button>
-      <div id={panel} hidden={!open} className="absolute right-0 top-12 z-30 min-w-48 overflow-hidden rounded-xl bg-gray-900 py-1 text-white shadow-lg">
+      <div id={panel} hidden={!open} className={cn(EP.menu.panel, 'absolute right-0 top-12')}>
         <Link href="/messages/new" data-log="chat.new" tabIndex={open ? 0 : -1} onClick={() => setOpen(false)}
-          className="flex min-h-11 items-center gap-3 px-4 text-sm hover:bg-gray-800 focus-visible:bg-gray-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white">
+          className={EP.menu.item}>
           <MessageSquare className="h-4 w-4" aria-hidden />{C.newMessage}
         </Link>
         {groups && (
           <Link href="/messages/new-group" data-log="chat.newGroup" tabIndex={open ? 0 : -1} onClick={() => setOpen(false)}
-            className="flex min-h-11 items-center gap-3 px-4 text-sm hover:bg-gray-800 focus-visible:bg-gray-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white">
+            className={EP.menu.item}>
             <Users className="h-4 w-4" aria-hidden />{G.newGroup}
           </Link>
         )}
