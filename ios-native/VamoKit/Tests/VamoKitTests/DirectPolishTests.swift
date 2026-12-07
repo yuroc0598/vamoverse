@@ -58,7 +58,7 @@ struct DirectPolishTests {
         let look = Self.source("ChatLook.swift")
         let bubble = Self.section(of: look, from: "struct ChatBubbleLook: ViewModifier {", to: "struct ChatFieldLook: ViewModifier {")
         #expect(bubble.contains("if mine { return scheme == .light ? CalendarPalette.accent : Color.accentColor }"))
-        #expect(bubble.contains(".overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(scheme == .light && !mine ? CalendarPalette.line : Color.clear, lineWidth: 1))"))
+        #expect(bubble.contains(".overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(scheme == .light && !mine && !ep ? CalendarPalette.line : Color.clear, lineWidth: 1))"))
         #expect(bubble.contains(".background(fill, in: RoundedRectangle(cornerRadius: 16))"))
     }
 }
