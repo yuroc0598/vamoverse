@@ -810,6 +810,7 @@ struct MultilineField: UIViewRepresentable {
     var requestedSelection: NSRange? = nil
     var onTextEdit: ((NSRange?, String?, String) -> Void)? = nil
     var onSelection: ((NSRange?) -> Void)? = nil
+    var placeholderColor: UIColor? = nil
 
     func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
 
@@ -833,7 +834,7 @@ struct MultilineField: UIViewRepresentable {
         hint.text = placeholder
         hint.font = view.font
         hint.adjustsFontForContentSizeCategory = true
-        hint.textColor = .placeholderText
+        hint.textColor = placeholderColor ?? .placeholderText
         hint.numberOfLines = 0
         hint.isAccessibilityElement = false
         hint.translatesAutoresizingMaskIntoConstraints = false

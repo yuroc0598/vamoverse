@@ -1939,7 +1939,7 @@ private struct MessageComposer: View, Equatable {
             HStack(alignment: .bottom, spacing: 8) {
                 MultilineField(label: "Message", placeholder: "Message", text: textBinding, lines: 1...5, doneBar: false, identifier: "conversation.composer", focusRequest: focusRequest,
                 requestedSelection: requestedSelection, onTextEdit: editHandler,
-                onSelection: selectionHandler)
+                onSelection: selectionHandler, placeholderColor: UIColor(Color(hex: EmeraldPearl.muted)))
                     .padding(.horizontal, 12).padding(.vertical, 8)
                     .chatFieldLook()
                 Button {
