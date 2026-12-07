@@ -51,13 +51,16 @@ async function render(userId: string, page: (p: never) => Promise<unknown>, id: 
   return renderToStaticMarkup((await page({ params: Promise.resolve({ id }) } as never)) as ReactElement)
 }
 
+// A radio button reads as selected when its own aria-checked is true and its leading mark holds the check icon before the label.
+const checked = (label: string) => new RegExp(`role="radio" aria-checked="true"(?:(?!</button>)[\\s\\S])*?<svg(?:(?!</button>)[\\s\\S])*?<span>${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}</span>`)
+
 describe('group Settings → Notifications', () => {
   it('the group Settings page shows a Notifications row with the current preference and keeps the plain Mute switch for a 1:1', async () => {
     const w = await world()
     const group = await render(w.maya.userId, SettingsPage as never, w.threadId)
     expect(group).toContain(`href="/messages/${w.threadId}/info/notifications"`)
     expect(group).toContain('>Notifications<')
-    expect(group).toMatch(/Notifications<span[^>]*>All</)
+    expect(group).toMatch(/Notifications<\/span><span class="contents"><span[^>]*>All</)
     expect(group).not.toContain('data-log="chatInfo.mute"')
     const direct = await render(w.maya.userId, InfoPage as never, w.direct)
     expect(direct).toContain('data-log="chatInfo.mute"')
@@ -73,31 +76,31 @@ describe('group Settings → Notifications', () => {
     expect(fresh).toContain(`href="/messages/${w.threadId}/settings"`)
     expect(fresh).not.toContain(`href="/messages/${w.threadId}/info"`)
     for (const label of ['All', 'Only @mentions', 'Updates only', 'Mute']) expect(fresh).toContain(label)
-    expect(fresh).toMatch(/role="radio" aria-checked="true"[^>]*>All/)
+    expect(fresh).toMatch(checked('All'))
     expect(fresh).not.toContain('>1 hour<')
     await as(w.maya)('messages.notify', { threadId: w.threadId, tier: 'mentions' })
-    expect(await state()).toMatch(/role="radio" aria-checked="true"[^>]*>Only @mentions/)
+    expect(await state()).toMatch(checked('Only @mentions'))
     await as(w.maya)('messages.notify', { threadId: w.threadId, tier: 'updates' })
-    expect(await state()).toMatch(/role="radio" aria-checked="true"[^>]*>Updates only/)
+    expect(await state()).toMatch(checked('Updates only'))
     await as(w.maya)('messages.notify', { threadId: w.threadId, mute: '1h' })
     const muted = await state()
-    expect(muted).toMatch(/role="radio" aria-checked="true"[^>]*>Mute/)
+    expect(muted).toMatch(checked('Mute'))
     for (const label of ['1 hour', '8 hours', '1 week', 'Always']) expect(muted).toContain(`>${label}<`)
-    expect(muted).toMatch(/aria-checked="true"[^>]*>1 hour/)
+    expect(muted).toMatch(checked('1 hour'))
     for (const [mute, label] of [['1h', '1 hour'], ['8h', '8 hours'], ['1w', '1 week'], ['always', 'Always']] as const) {
       await as(w.maya)('messages.notify', { threadId: w.threadId, mute })
-      expect(await render(w.maya.userId, SettingsPage as never, w.threadId)).toMatch(new RegExp(`Notifications<span[^>]*>Muted · ${label}<`))
+      expect(await render(w.maya.userId, SettingsPage as never, w.threadId)).toMatch(new RegExp(`Notifications</span><span class="contents"><span[^>]*>Muted · ${label}<`))
     }
     await as(w.maya)('messages.notify', { threadId: w.threadId, mute: '1h' })
     await as(w.maya)('messages.notify', { threadId: w.threadId, tier: 'all' })
-    expect(await state()).toMatch(/role="radio" aria-checked="true"[^>]*>All/)
+    expect(await state()).toMatch(checked('All'))
   })
 
   it('an expired timed mute reads as All, and the Notifications screen is not available for a 1:1 (its Settings page is the Mute switch)', async () => {
     const w = await world()
     await as(w.maya)('messages.notify', { threadId: w.threadId, mute: '1h' })
     await db.query(`UPDATE conversation_members SET mute_until = now() - interval '1 minute' WHERE conversation_id = $1`, [w.threadId])
-    expect(await render(w.maya.userId, NotificationsPage as never, w.threadId)).toMatch(/role="radio" aria-checked="true"[^>]*>All/)
+    expect(await render(w.maya.userId, NotificationsPage as never, w.threadId)).toMatch(checked('All'))
     await expect(render(w.maya.userId, NotificationsPage as never, w.direct)).rejects.toThrow(/NOT_FOUND/)
     expect(await render(w.maya.userId, SettingsPage as never, w.direct)).toContain('chatInfo.mute')
   })

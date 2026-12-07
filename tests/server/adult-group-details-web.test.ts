@@ -171,6 +171,17 @@ describe('standalone group Settings', () => {
     expect(await render(w.coach.userId, SettingsPage, w.threadId)).not.toContain(`>${ADULT_GROUP_COPY.leaveGroup}<`)
   })
 
+  it('draws the admin controls on the Emerald page: Posting as chips, Leave as a red text button, and no earlier clay, gray or red-700 styling', async () => {
+    const w = await world()
+    state.adult = { admin: true, mode: 'chat', canLeave: true }
+    const html = await render(w.coach.userId, SettingsPage, w.threadId)
+    expect(html).toContain('data-ep-page')
+    expect(html).toMatch(/role="radio" aria-checked="true"[^>]*data-log="chatInfo\.mode\.chat"[^>]*class="[^"]*bg-emerald-pearl-emerald-green[^"]*text-white/)
+    expect(html).toMatch(/role="radio" aria-checked="false"[^>]*data-log="chatInfo\.mode\.announcement"[^>]*class="[^"]*bg-emerald-pearl-pearl-white/)
+    expect(html).toMatch(/class="[^"]*text-emerald-pearl-alert-red[^"]*"[^>]*data-log="chatInfo\.leave"/)
+    expect(html).not.toMatch(/\bclay-|text-red-700|bg-gray-|text-muted-foreground/)
+  })
+
   it('never calls the event and lesson details read or shows the lesson posting page link', async () => {
     const w = await world()
     state.adult = { admin: true, mode: 'chat', canLeave: true }
