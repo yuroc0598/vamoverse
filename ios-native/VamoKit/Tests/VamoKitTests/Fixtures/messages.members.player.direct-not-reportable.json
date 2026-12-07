@@ -1,0 +1,38 @@
+{
+  "data": {
+    "members": [
+      {
+        "mention": null,
+        "label": "Alex Rivera",
+        "username": "alexrivera",
+        "photoUrl": null,
+        "me": false,
+        "coach": true,
+        "shownAs": "real",
+        "profile": {
+          "type": "provider",
+          "slug": "alex-rivera"
+        }
+      },
+      {
+        "mention": null,
+        "label": "Maya Chen",
+        "username": "mayachen",
+        "photoUrl": null,
+        "me": true,
+        "coach": false,
+        "shownAs": "real",
+        "profile": null
+      }
+    ],
+    "muted": false,
+    "notifyTier": "all",
+    "muteUntil": null,
+    "muteChoice": null,
+    "showName": false,
+    "showNameParentWarning": false,
+    "canLeave": false,
+    "leaveReason": null,
+    "canReportGroup": false
+  }
+}

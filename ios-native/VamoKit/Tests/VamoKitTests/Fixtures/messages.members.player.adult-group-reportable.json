@@ -1,0 +1,51 @@
+{
+  "data": {
+    "members": [
+      {
+        "mention": "GE3ssSdMN5GvcwGd4cvuS3",
+        "label": "Polished Armadillo",
+        "username": null,
+        "photoUrl": null,
+        "me": false,
+        "coach": false,
+        "shownAs": "alias",
+        "profile": null,
+        "ref": "IEdok0F1gqvijQfH5HGWEs",
+        "admin": true
+      },
+      {
+        "mention": null,
+        "label": "Ava Park",
+        "username": "avapark",
+        "photoUrl": null,
+        "me": true,
+        "coach": false,
+        "shownAs": "real",
+        "profile": null,
+        "ref": "Kf1kqAjuy8fipEvfXmukaj",
+        "admin": false
+      },
+      {
+        "mention": "KlHqG03pDm0dcfEw_6Fvnd",
+        "label": "Jazzy Catfish",
+        "username": null,
+        "photoUrl": null,
+        "me": false,
+        "coach": false,
+        "shownAs": "alias",
+        "profile": null,
+        "ref": "t36XWF93vK_L6gXkxkfM4E",
+        "admin": false
+      }
+    ],
+    "muted": false,
+    "notifyTier": "all",
+    "muteUntil": null,
+    "muteChoice": null,
+    "showName": false,
+    "showNameParentWarning": false,
+    "canLeave": true,
+    "leaveReason": null,
+    "canReportGroup": true
+  }
+}

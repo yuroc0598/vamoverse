@@ -1,0 +1,30 @@
+{
+  "data": {
+    "thread": {
+      "id": "cnv_be7add381b5f4b5b9013dbbca350042b",
+      "kind": "adult_group",
+      "mode": "chat",
+      "muted": false,
+      "notifyTier": "all",
+      "muteUntil": null,
+      "muteChoice": null,
+      "blocked": false,
+      "coach": false,
+      "past": false,
+      "title": "Saturday crew",
+      "username": null,
+      "subtitle": null,
+      "cantSend": null,
+      "admin": true,
+      "replyPrivately": null,
+      "people": [],
+      "bookThemIn": null,
+      "canBlock": false,
+      "iBlocked": false,
+      "canReportGroup": false,
+      "peer": null
+    },
+    "messages": [],
+    "chatBoundary": null
+  }
+}

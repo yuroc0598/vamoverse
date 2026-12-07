@@ -1,0 +1,9 @@
+{
+  "error": {
+    "code": "forbidden",
+    "message": "Group admins can’t report their own group.",
+    "details": {
+      "reason": "group_admin"
+    }
+  }
+}

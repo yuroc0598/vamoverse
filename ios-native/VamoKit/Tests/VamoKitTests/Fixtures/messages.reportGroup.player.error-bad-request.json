@@ -1,0 +1,9 @@
+{
+  "error": {
+    "code": "bad_request",
+    "message": "You can report a group from a group chat.",
+    "details": {
+      "reason": "not_group"
+    }
+  }
+}

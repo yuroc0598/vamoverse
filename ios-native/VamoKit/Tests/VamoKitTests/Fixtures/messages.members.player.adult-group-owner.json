@@ -1,0 +1,51 @@
+{
+  "data": {
+    "members": [
+      {
+        "mention": null,
+        "label": "Dana Owner",
+        "username": "danaowner",
+        "photoUrl": null,
+        "me": true,
+        "coach": false,
+        "shownAs": "real",
+        "profile": null,
+        "ref": "7WoLvOCDQvEA97Z5CaS6Ij",
+        "admin": true
+      },
+      {
+        "mention": "EBxP62OzXmcMo4DpEsIRF_",
+        "label": "Jazzy Catfish",
+        "username": null,
+        "photoUrl": null,
+        "me": false,
+        "coach": false,
+        "shownAs": "alias",
+        "profile": null,
+        "ref": "VwoYFg5-2Mo-FMuvzyGEhz",
+        "admin": false
+      },
+      {
+        "mention": "61WgCUJeub1nyIZQS3YANR",
+        "label": "Polished Mallard",
+        "username": null,
+        "photoUrl": null,
+        "me": false,
+        "coach": false,
+        "shownAs": "alias",
+        "profile": null,
+        "ref": "wUVcuiLmcuCm3CeFUqQ1a0",
+        "admin": false
+      }
+    ],
+    "muted": false,
+    "notifyTier": "all",
+    "muteUntil": null,
+    "muteChoice": null,
+    "showName": false,
+    "showNameParentWarning": false,
+    "canLeave": true,
+    "leaveReason": null,
+    "canReportGroup": false
+  }
+}
