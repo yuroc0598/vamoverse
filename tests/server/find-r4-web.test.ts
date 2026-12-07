@@ -198,7 +198,7 @@ describe('Players on the real players.search', () => {
     expect(plain.results.length).toBeGreaterThan(0)
     expect(plain.results.every((r) => r.target.kind === 'adult' && r.target.href === `/players/${r.userId}`)).toBe(true)
     const linked = renderToStaticMarkup(createElement(PlayerRows, { players: named.results }))
-    expect([...linked.matchAll(/href="([^"]+)"/g)].map((m) => m[1])).toContain('/p/alex-rivera')
+    expect([...linked.matchAll(/href="([^"]+)"/g)].map((m) => m[1])).toContain('/p/alex-rivera?from=%2Ffind')
     const adults = renderToStaticMarkup(createElement(PlayerRows, { players: plain.results }))
     expect([...adults.matchAll(/href="([^"]+)"/g)].map((m) => m[1]).sort()).toEqual(plain.results.map((r) => `/players/${r.userId}`).sort())
     expect(adults.match(/lucide-chevron-right/g)).toHaveLength(plain.results.length)
