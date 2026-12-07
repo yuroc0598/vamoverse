@@ -1,0 +1,299 @@
+{
+ "cases": [
+  {
+   "name": "a complete pending list counts receive, pay and a refund whose signed cents flip its direction",
+   "pages": [
+    {
+     "before": null,
+     "page": {
+      "timezone": "America/Los_Angeles",
+      "pendingCount": 3,
+      "pendingIncomplete": false,
+      "pending": [
+       {
+        "id": "p1",
+        "kind": "booking",
+        "ref": "ref-p1",
+        "side": "receive",
+        "amountCents": 9000,
+        "amountText": "+$90",
+        "person": "Fixture Person",
+        "title": "Lesson",
+        "whenText": "Dec 2",
+        "at": "2026-12-03T01:00:00.000Z",
+        "state": "sent",
+        "label": "Waiting",
+        "method": "cash",
+        "actions": [],
+        "destination": null
+       },
+       {
+        "id": "p2",
+        "kind": "booking",
+        "ref": "ref-p2",
+        "side": "pay",
+        "amountCents": -3500,
+        "amountText": "−$35",
+        "person": "Fixture Person",
+        "title": "Lesson",
+        "whenText": "Dec 2",
+        "at": "2026-12-03T01:00:00.000Z",
+        "state": "sent",
+        "label": "Waiting",
+        "method": "cash",
+        "actions": [],
+        "destination": null
+       },
+       {
+        "id": "p3",
+        "kind": "booking",
+        "ref": "ref-p3",
+        "side": "pay",
+        "amountCents": 2500,
+        "amountText": "+$25",
+        "person": "Fixture Person",
+        "title": "Lesson",
+        "whenText": "Dec 2",
+        "at": "2026-12-03T01:00:00.000Z",
+        "state": "refund",
+        "label": "Refund",
+        "method": "cash",
+        "actions": [],
+        "destination": null
+       }
+      ],
+      "completed": [],
+      "nextBefore": null
+     }
+    }
+   ],
+   "expect": {
+    "pending": {
+     "receiveCents": 11500,
+     "payCents": 3500
+    },
+    "completed": {
+     "receiveCents": 0,
+     "payCents": 0
+    }
+   }
+  },
+  {
+   "name": "an incomplete pending projection suppresses Pending totals and leaves a complete Completed ledger alone",
+   "pages": [
+    {
+     "before": null,
+     "page": {
+      "timezone": "America/Los_Angeles",
+      "pendingCount": 1,
+      "pendingIncomplete": true,
+      "pending": [
+       {
+        "id": "p1",
+        "kind": "booking",
+        "ref": "ref-p1",
+        "side": "pay",
+        "amountCents": -3200,
+        "amountText": "−$32",
+        "person": "Fixture Person",
+        "title": "Lesson",
+        "whenText": "Dec 2",
+        "at": "2026-12-03T01:00:00.000Z",
+        "state": "sent",
+        "label": "Waiting",
+        "method": "cash",
+        "actions": [],
+        "destination": null
+       }
+      ],
+      "completed": [
+       {
+        "month": "2026-11",
+        "monthText": "November 2026",
+        "rows": [
+         {
+          "id": "c1",
+          "kind": "booking",
+          "ref": "ref-c1",
+          "side": "pay",
+          "amountCents": -3200,
+          "amountText": "−$32",
+          "person": "Fixture Person",
+          "title": "Lesson",
+          "whenText": "Dec 2",
+          "at": "2026-12-03T01:00:00.000Z",
+          "state": "paid",
+          "label": "Paid at court",
+          "method": "cash",
+          "actions": [],
+          "destination": null
+         },
+         {
+          "id": "c2",
+          "kind": "booking",
+          "ref": "ref-c2",
+          "side": "receive",
+          "amountCents": 7000,
+          "amountText": "+$70",
+          "person": "Fixture Person",
+          "title": "Lesson",
+          "whenText": "Dec 2",
+          "at": "2026-12-03T01:00:00.000Z",
+          "state": "paid",
+          "label": "Paid at court",
+          "method": "cash",
+          "actions": [],
+          "destination": null
+         }
+        ]
+       }
+      ],
+      "nextBefore": null
+     }
+    }
+   ],
+   "expect": {
+    "pending": null,
+    "completed": {
+     "receiveCents": 7000,
+     "payCents": 3200
+    }
+   }
+  },
+  {
+   "name": "paginated Completed totals stay unavailable until every page is loaded, then sum all months",
+   "pages": [
+    {
+     "before": null,
+     "page": {
+      "timezone": "America/Los_Angeles",
+      "pendingCount": 0,
+      "pendingIncomplete": false,
+      "pending": [],
+      "completed": [
+       {
+        "month": "2026-12",
+        "monthText": "December 2026",
+        "rows": [
+         {
+          "id": "c1",
+          "kind": "booking",
+          "ref": "ref-c1",
+          "side": "receive",
+          "amountCents": 5000,
+          "amountText": "+$50",
+          "person": "Fixture Person",
+          "title": "Lesson",
+          "whenText": "Dec 2",
+          "at": "2026-12-03T01:00:00.000Z",
+          "state": "paid",
+          "label": "Paid at court",
+          "method": "cash",
+          "actions": [],
+          "destination": null
+         }
+        ]
+       }
+      ],
+      "nextBefore": "2026-12"
+     }
+    },
+    {
+     "before": "2026-12",
+     "page": {
+      "timezone": "America/Los_Angeles",
+      "pendingCount": 0,
+      "pendingIncomplete": false,
+      "pending": [],
+      "completed": [
+       {
+        "month": "2026-11",
+        "monthText": "November 2026",
+        "rows": [
+         {
+          "id": "c2",
+          "kind": "booking",
+          "ref": "ref-c2",
+          "side": "pay",
+          "amountCents": -1500,
+          "amountText": "−$15",
+          "person": "Fixture Person",
+          "title": "Lesson",
+          "whenText": "Dec 2",
+          "at": "2026-12-03T01:00:00.000Z",
+          "state": "paid",
+          "label": "Paid at court",
+          "method": "cash",
+          "actions": [],
+          "destination": null
+         },
+         {
+          "id": "c3",
+          "kind": "booking",
+          "ref": "ref-c3",
+          "side": "pay",
+          "amountCents": 2000,
+          "amountText": "+$20",
+          "person": "Fixture Person",
+          "title": "Lesson",
+          "whenText": "Dec 2",
+          "at": "2026-12-03T01:00:00.000Z",
+          "state": "paid",
+          "label": "Paid at court",
+          "method": "cash",
+          "actions": [],
+          "destination": null
+         }
+        ]
+       }
+      ],
+      "nextBefore": null
+     }
+    }
+   ],
+   "afterFirst": {
+    "pending": {
+     "receiveCents": 0,
+     "payCents": 0
+    },
+    "completed": null
+   },
+   "expect": {
+    "pending": {
+     "receiveCents": 0,
+     "payCents": 0
+    },
+    "completed": {
+     "receiveCents": 7000,
+     "payCents": 1500
+    }
+   }
+  },
+  {
+   "name": "a complete empty ledger is a real zero, never an unavailable total",
+   "pages": [
+    {
+     "before": null,
+     "page": {
+      "timezone": "America/Los_Angeles",
+      "pendingCount": 0,
+      "pendingIncomplete": false,
+      "pending": [],
+      "completed": [],
+      "nextBefore": null
+     }
+    }
+   ],
+   "expect": {
+    "pending": {
+     "receiveCents": 0,
+     "payCents": 0
+    },
+    "completed": {
+     "receiveCents": 0,
+     "payCents": 0
+    }
+   }
+  }
+ ]
+}
