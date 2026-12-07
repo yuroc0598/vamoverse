@@ -98,12 +98,12 @@ describe('shared Web success toast', () => {
     expect(list.length).toBe(1)
     expect(list[0].selector.replace(/\\2c /g, ',')).toMatch(/^\.focus-visible\\:\\\[box-shadow\\:[^ ]+:focus-visible$/)
     expect(list[0].selector).not.toContain('focus-within')
-    expect(list[0].body).toBe('box-shadow: 0 0 0 2px rgb(var(--ep-white)),0 0 0 4px rgb(var(--ep-deep)),0 0 0 6px rgb(var(--ep-white)),0 4px 12px rgba(0,0,0,0.1)')
+    expect(list[0].body).toBe('box-shadow: 0 0 0 2px rgb(var(--ep-white)),0 0 0 5px rgb(var(--ep-deep)),0 0 0 7px rgb(var(--ep-white)),0 4px 12px rgba(0,0,0,0.1)')
     const widths = [...list[0].body.matchAll(/0 0 0 (\d+)px/g)].map((m) => Number(m[1]))
-    expect(widths).toEqual([2, 4, 6])
+    expect(widths).toEqual([2, 5, 7])
     const mobile = props.mobileOffset as unknown as { left: number; right: number }
     const desktop = props.offset as unknown as { right: number; bottom: number }
-    expect(Math.min(mobile.left, mobile.right, desktop.right, desktop.bottom), 'the 6px ring fits inside every viewport inset').toBeGreaterThan(6)
+    expect(Math.min(mobile.left, mobile.right, desktop.right, desktop.bottom), 'the 7px ring fits inside every viewport inset').toBeGreaterThan(7)
     expect(contrast(token('ep-deep'), token('ep-white')), 'the emerald ring is flanked by white on both sides').toBeGreaterThanOrEqual(3)
   })
 
@@ -112,7 +112,7 @@ describe('shared Web success toast', () => {
     const list = rules(css)
     const ring = list.filter((rule) => rule.selector.endsWith(':focus-visible') && !rule.selector.includes('[data-button]'))
     expect(ring.length).toBe(1)
-    expect(ring[0].body).toBe('box-shadow: 0 0 0 2px rgb(var(--ep-white)),0 0 0 4px rgb(var(--ep-deep)),0 0 0 6px rgb(var(--ep-white)),0 4px 12px rgba(0,0,0,0.1)')
+    expect(ring[0].body).toBe('box-shadow: 0 0 0 2px rgb(var(--ep-white)),0 0 0 5px rgb(var(--ep-deep)),0 0 0 7px rgb(var(--ep-white)),0 4px 12px rgba(0,0,0,0.1)')
     const action = list.filter((rule) => rule.selector.includes('[data-button]'))
     expect(action.length).toBe(6)
     expect(action.every((rule) => /\[data-button\](:focus-visible)?$/.test(rule.selector) && rule.body.includes('!important'))).toBe(true)

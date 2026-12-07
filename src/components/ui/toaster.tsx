@@ -17,7 +17,7 @@ const SUCCESS_ACTION = [
   '[&_[data-button]:focus-visible]:!shadow-[0_0_0_2px_rgb(var(--ep-white))]',
 ].join(' ')
 
-const TOAST_FOCUS = 'focus-visible:[box-shadow:0_0_0_2px_rgb(var(--ep-white)),0_0_0_4px_rgb(var(--ep-deep)),0_0_0_6px_rgb(var(--ep-white)),0_4px_12px_rgba(0,0,0,0.1)]'
+const TOAST_FOCUS = 'focus-visible:[box-shadow:0_0_0_2px_rgb(var(--ep-white)),0_0_0_5px_rgb(var(--ep-deep)),0_0_0_7px_rgb(var(--ep-white)),0_4px_12px_rgba(0,0,0,0.1)]'
 
 export function Toaster() {
   return <SonnerToaster richColors position="bottom-right" offset={DESKTOP} mobileOffset={ABOVE_TAB_BAR} style={VARIABLES} toastOptions={{ classNames: { toast: TOAST_FOCUS, success: SUCCESS_ACTION } }} />
