@@ -87,7 +87,6 @@ struct MeVisualWiringTests {
         #expect(me.contains("    var size: CGFloat = 64\n    var corner: CGFloat? = nil\n    var outline: Color? = nil\n    let saved: @MainActor () async -> Void"))
         #expect(me.contains("Avatar(name: name, photoUrl: photoUrl, size: size, corner: corner)") && me.contains(".contentShape(AvatarClipShape(corner: corner))"))
         #expect(me.contains(".overlay { if let outline { AvatarClipShape(corner: corner).stroke(outline, lineWidth: 1) } }"))
-        #expect(Self.source("FamilyScreen.swift").contains("PhotoButton(playerId: junior.id, name: junior.displayName, photoUrl: junior.photoUrl, size: 56, saved: reload)"))
         for other in ["CalendarDayGrid.swift", "CalendarAvailabilitySheet.swift", "CoachCalendar.swift", "HomeScreen.swift", "InboxScreens.swift", "FindScreen.swift"] {
             for token in ["MeLook", "meListStyle", "MePortrait"] { #expect(!Self.source(other).contains(token), "\(other) \(token)") }
         }

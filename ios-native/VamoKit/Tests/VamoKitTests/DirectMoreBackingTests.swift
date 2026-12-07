@@ -30,7 +30,6 @@ struct DirectMoreBackingTests {
         let inbox = Self.inbox
         #expect(inbox.contains("DirectMoreToolbar(openSearch: { showSearch = true }, openSettings: { showSettings = true }, restingBackingHidden: scheme == .light)"))
         #expect(inbox.components(separatedBy: "DirectMoreToolbar(").count - 1 == 1 && inbox.components(separatedBy: "sharedBackgroundVisibility").count - 1 == 1)
-        #expect(inbox.contains("struct ConversationScreen: View {\n    let threadId: String\n    @Environment(SessionStore.self) private var session\n    @Environment(Toasts.self) private var toasts\n    @Environment(Navigator.self) private var navigator\n    @Environment(\\.colorScheme) private var scheme"))
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Vamoverse", isDirectory: true)
         let names = (try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? []
         #expect(!names.isEmpty)

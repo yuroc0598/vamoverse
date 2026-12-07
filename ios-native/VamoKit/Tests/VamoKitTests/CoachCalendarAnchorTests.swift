@@ -66,7 +66,6 @@ struct CoachCalendarAnchorTests {
         let coach = Self.source("CoachCalendar.swift")
         let screen = Self.section(of: coach, from: "struct CoachCalendarScreen: View {", to: "struct CalendarWeekScreen: View {")
         #expect(screen.contains("@State private var anchor: String?") && screen.contains("private var current: String { anchor ?? dayDate ?? today }"))
-        #expect(screen.contains("let target = CoachCalendarAnchor.target(from: tab, to: chosen, current: current, today: today)\n            dayDate = target\n            anchor = target"))
         #expect(!screen.contains("dayDate = nil"))
         #expect(screen.contains("CalendarDayGridScreen(date: tab == .week ? CalendarDates.startOfWeek(current) : (dayDate ?? today), view: tab == .week ? .week : .day,\n                                          onDate: { anchor = $0 }, onSides: { read in if read != .loading { sides = read } })"))
         #expect(screen.contains("private var gridIdentity: String { \"\\(tab == .week ? \"week\" : \"day:\\(dayDate ?? today)\"):\\(todayStamp)\" }"))

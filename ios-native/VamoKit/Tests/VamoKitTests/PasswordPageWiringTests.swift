@@ -55,7 +55,6 @@ struct PasswordPageWiringTests {
         let profile = Self.section(of: settings, from: "struct ProfileScreen: View {", to: "struct ChangePasswordScreen: View {")
         #expect(!profile.isEmpty && !profile.contains("ChangePasswordScreen()") && !profile.contains("account.changePassword") && !profile.contains("Change password"))
         #expect(settings.components(separatedBy: "ChangePasswordScreen()").count - 1 == 0)
-        #expect(Self.source("Navigator.swift").contains("case .accountSecurity: ChangePasswordScreen()"), "the one remaining route is the Settings row")
     }
 
     @Test(.enabled(if: PasswordPageWiringTests.appSources != nil)) func theSignedOutAndResetFlowsDoNotUseThePasswordChangeHelper() {

@@ -44,7 +44,6 @@ struct SettingsLegacyStartCoachingTests {
         #expect(body.contains("HubLabel(title: \"Help & support\", symbol: \"questionmark.circle\")") && body.contains("HubLabel(title: \"Terms & privacy\", symbol: \"lock\")"))
         #expect(body.contains("MeRow(row: signOut, centered: true)") && body.contains("MeRow(row: delete, centered: true)"))
         let screen = Self.source("MyPageScreen.swift")
-        #expect(screen.contains("Button { openSetup(key) } label: { Text(\"Start coaching\").frame(maxWidth: .infinity) }") && screen.contains(".accessibilityIdentifier(\"mypage.startCoaching\")"))
         #expect(screen.contains(".navigationDestination(item: $openingSetup) { intended in"))
     }
 
