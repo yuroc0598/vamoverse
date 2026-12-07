@@ -53,9 +53,9 @@ describe('the new header and segment styling is scoped to Calendar, Chat, Find a
     expect(events).not.toMatch(/<Segments light/)
   })
 
-  it('Chat takes the shared page title, Find and Me take the Emerald page, and the shared default is untouched', async () => {
+  it('Chat, Find and Me take the Emerald page, and the shared default is untouched', async () => {
     const { readFileSync } = await import('fs')
-    expect(readFileSync('src/app/(app)/messages/page.tsx', 'utf8')).toMatch(/<PageTitle\b/)
+    expect(readFileSync('src/components/chat/chat-list.tsx', 'utf8')).toMatch(/<EmeraldPage\b/)
     expect(readFileSync('src/components/find/find-screen.tsx', 'utf8')).toMatch(/<EmeraldPage\b/)
     expect(readFileSync('src/app/(app)/me/page.tsx', 'utf8')).toContain('<EmeraldPage title={ME_TABS_COPY.me}>')
   })

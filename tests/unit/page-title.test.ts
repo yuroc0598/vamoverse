@@ -10,7 +10,7 @@ import config from '../../tailwind.config'
 
 const read = (path: string) => readFileSync(path, 'utf8')
 const RAMP = 'clamp(1.5rem,3.4vw,2.15rem)'
-const SURFACES = ['src/app/(app)/messages/page.tsx', 'src/app/(app)/money/page.tsx']
+const SURFACES = ['src/app/(app)/money/page.tsx']
 
 async function emitted() {
   const result = await postcss([tailwindcss({ ...config, content: [{ raw: read('src/components/page-title.tsx'), extension: 'tsx' }] })]).process('@tailwind utilities;', { from: undefined })
@@ -70,17 +70,18 @@ describe('the one shared page-title token', () => {
 })
 
 describe('the four top-level surfaces consume it and nothing else changes', () => {
-  it('Calendar, Find, Chat List and non-report Money use PageTitle and carry no copy of the ramp or the old Money branch', () => {
+  it('non-report Money uses PageTitle and carries no copy of the ramp or the old Money branch; Chat List takes its title through the Emerald page', () => {
     for (const file of SURFACES) {
       const source = read(file)
       expect(source, file).toMatch(/<PageTitle\b/)
       expect(source, file).toContain("page-title'")
-      expect(source.includes('font-[760]') && !file.includes('messages/page.tsx'), file).toBe(false)
+      expect(source.includes('font-[760]'), file).toBe(false)
     }
     const money = read('src/app/(app)/money/page.tsx')
     expect(money).toContain('<PageTitle className="min-w-0">{MONEY_PAGE_COPY.title}</PageTitle>')
     expect(money).not.toMatch(/text-\[17px\]|max-md:text-\[1\.5rem\]|max-md:font-\[760\]|truncate/)
-    expect(read('src/app/(app)/messages/page.tsx')).toContain('<PageTitle className="px-1">{ME_TABS_COPY.chat}</PageTitle>')
+    expect(read('src/app/(app)/messages/page.tsx')).not.toMatch(/PageTitle|<h1\b/)
+    expect(read('src/components/chat/chat-list.tsx')).toMatch(/<EmeraldPage\b/)
   })
 
   it('the Calendar PageHeader light branch takes the token and the default branch stays text-2xl font-bold', () => {
@@ -91,8 +92,8 @@ describe('the four top-level surfaces consume it and nothing else changes', () =
 
   it('every excluded heading keeps its own style: nested Requests, Me, Family hub, SubHeader, Gap, thread, detail and Settings titles, and the Money report title', () => {
     const messages = read('src/app/(app)/messages/page.tsx')
-    expect(messages).toContain(`<h1 className="px-1 text-[${RAMP}] font-[760] leading-[1.12] tracking-[-0.045em]">{CHAT_LIST_COPY.requests}</h1>`)
-    expect((messages.match(/<h1\b/g) ?? []).length).toBe(1)
+    expect(messages).toContain('title={requestsView ? CHAT_LIST_COPY.requests : ME_TABS_COPY.chat}')
+    expect(messages).not.toMatch(/<h1\b/)
     expect(read('src/app/(app)/me/page.tsx')).toContain('<EmeraldPage title={ME_TABS_COPY.me}>')
     expect(read('src/app/(app)/settings/family/family-hub.tsx')).toContain(`<h1 className="px-1 text-[${RAMP}] font-[760] leading-[1.12] tracking-[-0.045em]">{title}</h1>`)
     const hub = read('src/components/hub-rows.tsx')
@@ -119,6 +120,6 @@ describe('the four top-level surfaces consume it and nothing else changes', () =
       }
     }
     walk('src')
-    expect(users.sort()).toEqual(['src/app/(app)/messages/page.tsx', 'src/app/(app)/money/page.tsx', 'src/components/page.tsx'].sort())
+    expect(users.sort()).toEqual(['src/app/(app)/money/page.tsx', 'src/components/page.tsx'].sort())
   })
 })
