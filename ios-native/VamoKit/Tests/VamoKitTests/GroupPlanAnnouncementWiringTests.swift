@@ -48,8 +48,9 @@ struct GroupPlanAnnouncementWiringTests {
         #expect(row.contains("Text(GroupDetailsCopy.announcementLine(when: VamoFormat.dateTime(record.sentAt, timeZone: defaultTimeZone), pinned: record.pinned))"))
         #expect(row.contains(".frame(minHeight: AnnouncementRowLook.minHeight)"))
         #expect(row.contains("if let target = GroupRecords.jumpTarget(record.jump) {"))
-        #expect(row.contains("NavigationLink { AnchoredMessagesScreen(threadId: threadId, messageId: target, context: context) } label: { line }"))
-        #expect(Self.count(of: "NavigationLink", in: row) == 1 && Self.count(of: "AnchoredMessagesScreen(", in: row) == 1)
+        #expect(row.contains("Button { push = .anchor(target) } label: { LocalPushLabel { line } }"))
+        #expect(Self.count(of: "NavigationLink", in: row) == 0 && Self.count(of: "push = .anchor(", in: row) == 1 && Self.count(of: "AnchoredMessagesScreen(", in: row) == 0)
+        #expect(Self.count(of: "AnchoredMessagesScreen(", in: details) == 1 && details.contains("        case .anchor(let target):\n            AnchoredMessagesScreen(threadId: threadId, messageId: target, context: context)"))
         #expect(row.contains("} else {\n            line.accessibilityIdentifier(\"details.announcement.\\(record.id)\")"))
         #expect(Self.count(of: "details.announcement.", in: row) == 2)
     }
@@ -57,9 +58,10 @@ struct GroupPlanAnnouncementWiringTests {
     @Test(.enabled(if: GroupPlanAnnouncementWiringTests.appSources != nil)) func theAvatarIsNeverAProfileActionOrALookupAndNoEditEntryIsAdded() {
         let details = Self.source("GroupDetailsScreen.swift")
         let row = Self.section(of: details, from: "    @ViewBuilder private func row(_ record: AnnouncementRecord) -> some View {", to: "    private func load() async {")
-        for token in ["profileTap", "AppLink", "ChatProfileTap", "session.api.run(.players", "onTapGesture", "Button", "photoUrl", "FaceAvatar(", "GroupFace"] {
+        for token in ["profileTap", "AppLink", "ChatProfileTap", "session.api.run(.players", "onTapGesture", "photoUrl", "FaceAvatar(", "GroupFace"] {
             #expect(!row.contains(token), "\(token)")
         }
+        #expect(Self.count(of: "Button", in: row) == 1, "the only control on the row is the jump button")
         for token in ["details.can.edit", "\"Edit\"", "can.edit"] { #expect(!details.contains(token), "\(token)") }
         #expect(Self.count(of: "AnnouncementRowLook.", in: details) == 3)
         #expect(Self.count(of: "GroupPlanText.", in: details) == 1)

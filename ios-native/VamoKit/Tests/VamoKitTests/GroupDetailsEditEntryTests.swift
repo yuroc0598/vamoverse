@@ -27,10 +27,11 @@ struct GroupDetailsEditEntryTests {
         let toolbar = Self.section(of: screen, from: "        .toolbar {", to: "        .task(id: context())")
         #expect(!toolbar.isEmpty)
         let entry = Self.section(of: screen, from: "            if let details, let opened = loadedFor, GroupDetailsEdit.offered(details, loaded: opened, current: context()) {", to: "        .task(id: context())")
-        #expect(entry.contains("ToolbarItem(placement: .topBarTrailing) {") && entry.contains("NavigationLink {") && entry.contains("Text(GroupDetailsEditCopy.edit)"))
+        #expect(entry.contains("ToolbarItem(placement: .topBarTrailing) {") && entry.contains("Button { push = .edit } label: {") && !entry.contains("NavigationLink") && entry.contains("Text(GroupDetailsEditCopy.edit)"))
         #expect(entry.contains(".accessibilityIdentifier(\"details.edit\")"))
         #expect(Self.count(of: "GroupDetailsEditScreen(", in: screen) == 1 && Self.count(of: "GroupDetailsEdit.offered(", in: screen) == 1 && Self.count(of: "GroupDetailsEdit.canEdit(", in: screen) == 0)
-        #expect(entry.contains("GroupDetailsEditScreen(threadId: threadId, details: details, opened: opened, context: context) { fresh in adopt(fresh) }"))
+        #expect(screen.contains("        case .edit:\n            if let details, let opened = loadedFor {\n                GroupDetailsEditScreen(threadId: threadId, details: details, opened: opened, context: context) { fresh in adopt(fresh) }"))
+        #expect(screen.contains(".navigationDestination(item: $push) { destination($0) }") && screen.contains(".onChange(of: context()) { _, _ in push = nil }"))
         for token in ["Button(", "onTapGesture", "disabled", "\"Edit\"", "can.edit", "dismiss"] { #expect(!toolbar.contains(token), "\(token)") }
     }
 
