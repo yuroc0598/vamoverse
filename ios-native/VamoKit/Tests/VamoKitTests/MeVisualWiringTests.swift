@@ -79,12 +79,10 @@ struct MeVisualWiringTests {
         }
         #expect(!myPage.contains(".meListStyle()") && !myPage.contains("meQRLook"))
         let me = Self.source("MeScreen.swift")
-        #expect(me.components(separatedBy: ".meListStyle()").count - 1 == 2, "one each on the Settings list and the Privacy page; the Me list is the r6 EPScreen sheet")
-        let meList = Self.section(of: me, from: "private struct MeList: View {", to: "struct MeShareScreen: View {")
-        #expect(!meList.isEmpty && !meList.contains(".meListStyle()"))
-        for (start, end) in [("private struct SettingsContent: View {", "struct PrivacyScreen: View {"), ("private struct PrivacyContent: View {", "private struct SettingsLink: View {")] {
+        #expect(me.components(separatedBy: ".meListStyle()").count - 1 == 1, "only the Privacy page keeps the legacy list style")
+        for (start, end, count) in [("private struct MeList: View {", "struct MeShareScreen: View {", 0), ("private struct SettingsContent: View {", "struct PrivacyScreen: View {", 0), ("private struct PrivacyContent: View {", "private struct SettingsLink: View {", 1)] {
             let page = Self.section(of: me, from: start, to: end)
-            #expect(!page.isEmpty && page.components(separatedBy: ".meListStyle()").count - 1 == 1, "\(start)")
+            #expect(!page.isEmpty && page.components(separatedBy: ".meListStyle()").count - 1 == count, "\(start)")
         }
         #expect(me.components(separatedBy: ".meQRLook()").count - 1 == 1 && me.components(separatedBy: ".meNameFont()").count - 1 == 1 && me.components(separatedBy: "MePortrait(").count - 1 == 1)
         #expect(me.contains("    var size: CGFloat = 64\n    var corner: CGFloat? = nil\n    var outline: Color? = nil\n    let saved: @MainActor () async -> Void"))
