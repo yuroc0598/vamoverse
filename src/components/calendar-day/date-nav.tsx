@@ -38,10 +38,11 @@ export function DayStrip({ date, today, marked }: { date: string; today: string;
       <Arrow href={hop(addDays(date, -7))} label="Earlier week" side="left" />
       {dates.map((d, i) => {
         const on = d === date
+        const filled = !on && d === today
         return (
           <Link key={d} href={calendarHref({ view: 'day', date: d })} data-date={d} aria-current={on ? 'date' : undefined} aria-label={d}
             className={cn(epChip({ surface: 'green', selected: on }), 'min-h-11 flex-1 flex-col gap-0 rounded-lg px-0 py-1 text-center', !on && d !== today && 'border-transparent bg-transparent')}>
-            <small className={cn('text-[11px]', on ? EP.text.link : EP.text.onGreenSub)}>{LETTERS[i]}</small>
+            <small className={cn('text-[11px]', on ? EP.text.link : filled ? EP.text.onGreen : EP.text.onGreenSub)}>{LETTERS[i]}</small>
             <b className="text-[0.95rem]">{Number(d.slice(8))}</b>
             <i className={cn('block h-1.5 w-1.5 rounded-full', marked.has(d) ? (on ? EP.dot : EP.dotLime) : 'bg-transparent')} aria-hidden />
           </Link>
