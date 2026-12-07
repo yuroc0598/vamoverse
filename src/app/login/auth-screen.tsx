@@ -132,7 +132,7 @@ export function AuthScreen({ flow, view, now, dev }: { flow: AuthFlow; view: Aut
               <div className="relative" data-otp>
                 <div className="grid grid-cols-6 gap-2" aria-hidden>
                   {Array.from({ length: 6 }, (_, i) => (
-                    <span key={i} data-active={i === active || undefined} className={cn(EP.inputAuth, 'grid h-[52px] place-items-center px-0 text-xl font-semibold tabular-nums data-[active]:ring-1 data-[active]:ring-current')}>{view.code[i] ?? ''}</span>
+                    <span key={i} data-active={i === active || undefined} className={cn(EP.inputAuth, 'grid h-[52px] place-items-center rounded-[10px] px-0 text-[23px] font-semibold leading-none tabular-nums data-[active]:ring-1 data-[active]:ring-current')}>{view.code[i] ?? ''}</span>
                   ))}
                 </div>
                 <input id={codeId} data-field="code" name="code" type="text" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoComplete="one-time-code" required aria-invalid={invalid('code')}
