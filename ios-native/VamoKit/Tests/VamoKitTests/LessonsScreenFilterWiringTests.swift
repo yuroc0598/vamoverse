@@ -35,8 +35,24 @@ struct LessonsScreenFilterWiringTests {
         let past = screen.range(of: "Text(\"Past\")")
         let add = screen.range(of: "offerings.add")
         #expect(when != nil && current != nil && tools != nil && past != nil && add != nil)
-        #expect(when!.lowerBound < current!.lowerBound && current!.lowerBound < tools!.lowerBound && tools!.lowerBound < past!.lowerBound && past!.lowerBound < add!.lowerBound)
+        #expect(when!.lowerBound < current!.lowerBound && current!.lowerBound < tools!.lowerBound && tools!.lowerBound < add!.lowerBound && add!.lowerBound < past!.lowerBound, "r6 p.17: Add sits above Past")
         #expect(screen.contains("NavigationLink(value: item.isEvent ? AppLink.manageEvent(id: item.id) : AppLink.offering(id: item.id))") && screen.contains("LessonPriceSheet(item: item)"))
         #expect(screen.contains("Text(\"Nothing yet.\")") && screen.contains("\"lessons.empty\""))
+    }
+
+    @Test(.enabled(if: LessonsScreenFilterWiringTests.appSources != nil)) func r6HeaderChipsSitOnTheGreenHeaderForLessonsOnlyAndBackAndTheHittingRouteAreUnchanged() {
+        let screen = Self.source("LessonsScreen.swift")
+        #expect(screen.contains("if !hitting && !data.current.isEmpty {\n                    EPScreen(controls: {\n                        LessonChips(label: LessonFilters.currentGroup"), "type chips are the green header controls, Lessons only")
+        #expect(screen.contains("} else {\n                    EPScreen { lessonList(data, reload) }"), "Paid hitting and an empty Current keep a plain header with no chips")
+        #expect(screen.contains(".epNavigationBar()\n        .tint(.white)\n        .navigationTitle(title)"), "loading and error states keep the green bar and a white Back")
+        #expect(screen.contains(".navigationBarBackButtonHidden(true)") && screen.contains("Button { dismiss() } label: {") && screen.contains("Text(title).font(.headline)") && screen.contains(".accessibilityIdentifier(\"lessons.back\")"))
+        #expect(screen.contains("private var title: String { hitting ? \"Paid hitting\" : \"Lessons\" }") && screen.contains("private var addLink: AppLink { hitting ? .newOffering(kind: \"hitting\") : .newOffering() }"))
+        #expect(screen.contains("Text(addLabel).frame(maxWidth: .infinity, minHeight: 44)") && screen.contains(".buttonStyle(EPButtonStyle(role: .secondary))"))
+        for title in ["When and where", "Current", "Past"] {
+            #expect(screen.contains("Text(\"\(title)\").font(.subheadline.weight(.bold)).epText(.primary).textCase(nil)"), "\(title) is a bold Ink section title")
+        }
+        for banned in [".foregroundStyle(.secondary)", ".foregroundStyle(Color.", ".buttonStyle(.bordered)", "preferredColorScheme", "Color(hex:", "Color.accentColor", "Label(addLabel"] {
+            #expect(!screen.contains(banned), "\(banned)")
+        }
     }
 }

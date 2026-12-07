@@ -17,82 +17,22 @@ struct LessonsScreen: View {
 
     var body: some View {
         Loaded(load: { () async throws(APIError) in try await session.api.run(.offeringsAll, OfferingsAllInput(kind: kind)) }) { data, reload in
-            EPScreen(controls: {
+            Group {
                 if !hitting && !data.current.isEmpty {
-                    LessonChips(label: LessonFilters.currentGroup, options: LessonTypeFilter.allCases.map { ($0, $0.label) }, selection: $typeFilter, identifier: "lessons.type")
+                    EPScreen(controls: {
+                        LessonChips(label: LessonFilters.currentGroup, options: LessonTypeFilter.allCases.map { ($0, $0.label) }, selection: $typeFilter, identifier: "lessons.type")
+                    }, content: { lessonList(data, reload) })
+                } else {
+                    EPScreen { lessonList(data, reload) }
                 }
-            }, content: {
-                List {
-                    Section {
-                        Button { navigator.open(.coachCalendar(), isProvider: true) } label: {
-                            HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text("Calendar").epText(.primary)
-                                    Text("Set when I’m available").font(.caption).epText(.secondary)
-                                }
-                                Spacer()
-                                Image(systemName: "chevron.right").font(.caption).epText(.accent)
-                            }
-                            .frame(minHeight: 44)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .epRow()
-                        .accessibilityIdentifier("lessons.calendar")
-                    } header: {
-                        Text("When and where").epText(.secondary)
-                    }
-                    Section {
-                        if data.current.isEmpty { Text("Nothing yet.").epText(.secondary).epRow().accessibilityIdentifier("lessons.empty") }
-                        let currentRows = hitting ? data.current : LessonFilters.current(data.current, type: typeFilter)
-                        if !data.current.isEmpty && currentRows.isEmpty {
-                            Text(LessonFilters.noCurrent).epText(.secondary).epRow().accessibilityIdentifier("lessons.current.empty")
-                        }
-                        ForEach(currentRows) { row($0).epRow() }
-                    } header: {
-                        Text("Current").epText(.secondary)
-                    }
-                    Section {
-                        NavigationLink(value: AppLink.parse("/settings/payouts")) { Text("Packages").epText(.primary).frame(minHeight: 44, alignment: .leading) }
-                            .epRow()
-                            .accessibilityIdentifier("me.packages")
-                        NavigationLink(value: AppLink.prices) { Text("Prices").epText(.primary).frame(minHeight: 44, alignment: .leading) }
-                            .epRow()
-                            .accessibilityIdentifier("me.prices")
-                        NavigationLink(value: AppLink.cancelRules) { Text("Cancel rules").epText(.primary).frame(minHeight: 44, alignment: .leading) }
-                            .epRow()
-                            .accessibilityIdentifier("me.cancelRules")
-                    }
-                    if !data.past.isEmpty {
-                        Section {
-                            if !hitting {
-                                LessonChips(label: LessonFilters.pastGroup, options: [(LessonYearFilter.all, LessonFilters.allYears)] + LessonFilters.years(data.past).map { (LessonYearFilter.year($0), String($0)) }, selection: $yearFilter, identifier: "lessons.year")
-                            }
-                            let pastRows = hitting ? data.past : LessonFilters.past(data.past, year: yearFilter)
-                            if pastRows.isEmpty {
-                                Text(LessonFilters.noPast).epText(.secondary).epRow().accessibilityIdentifier("lessons.past.empty")
-                            }
-                            ForEach(pastRows) { row($0).epRow() }
-                        } header: {
-                            Text("Past").epText(.secondary)
-                        }
-                    }
-                    Section {
-                        Button { navigator.open(addLink, isProvider: true) } label: {
-                            Label(addLabel, systemImage: "plus.circle").frame(maxWidth: .infinity, minHeight: 44)
-                        }
-                        .buttonStyle(EPButtonStyle(role: .secondary))
-                        .epRow()
-                        .accessibilityIdentifier("offerings.add")
-                    }
-                }
-                .refreshable { await reload() }
-            })
+            }
             .sheet(item: $editing) { item in
                 LessonPriceSheet(item: item) { await reload() }
                     .epModalSheet()
             }
         }
+        .epNavigationBar()
+        .tint(.white)
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(true)
@@ -109,6 +49,76 @@ struct LessonsScreen: View {
             }
             ToolbarItem(placement: .principal) { Text("") }
         }
+    }
+
+    @ViewBuilder
+    private func lessonList(_ data: AllOfferings, _ reload: @escaping @MainActor () async -> Void) -> some View {
+        List {
+            Section {
+                Button { navigator.open(.coachCalendar(), isProvider: true) } label: {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Calendar").fontWeight(.bold).epText(.primary)
+                            Text("Set when I’m available").font(.caption).epText(.secondary)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.caption).epText(.accent)
+                    }
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .epRow()
+                .accessibilityIdentifier("lessons.calendar")
+            } header: {
+                Text("When and where").font(.subheadline.weight(.bold)).epText(.primary).textCase(nil)
+            }
+            Section {
+                if data.current.isEmpty { Text("Nothing yet.").epText(.secondary).epRow().accessibilityIdentifier("lessons.empty") }
+                let currentRows = hitting ? data.current : LessonFilters.current(data.current, type: typeFilter)
+                if !data.current.isEmpty && currentRows.isEmpty {
+                    Text(LessonFilters.noCurrent).epText(.secondary).epRow().accessibilityIdentifier("lessons.current.empty")
+                }
+                ForEach(currentRows) { row($0).epRow() }
+            } header: {
+                Text("Current").font(.subheadline.weight(.bold)).epText(.primary).textCase(nil)
+            }
+            Section {
+                NavigationLink(value: AppLink.parse("/settings/payouts")) { Text("Packages").epText(.primary).frame(minHeight: 44, alignment: .leading) }
+                    .epRow()
+                    .accessibilityIdentifier("me.packages")
+                NavigationLink(value: AppLink.prices) { Text("Prices").epText(.primary).frame(minHeight: 44, alignment: .leading) }
+                    .epRow()
+                    .accessibilityIdentifier("me.prices")
+                NavigationLink(value: AppLink.cancelRules) { Text("Cancel rules").epText(.primary).frame(minHeight: 44, alignment: .leading) }
+                    .epRow()
+                    .accessibilityIdentifier("me.cancelRules")
+            }
+            Section {
+                Button { navigator.open(addLink, isProvider: true) } label: {
+                    Text(addLabel).frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(EPButtonStyle(role: .secondary))
+                .epRow()
+                .listRowSeparator(.hidden)
+                .accessibilityIdentifier("offerings.add")
+            }
+            if !data.past.isEmpty {
+                Section {
+                    if !hitting {
+                        LessonChips(label: LessonFilters.pastGroup, options: [(LessonYearFilter.all, LessonFilters.allYears)] + LessonFilters.years(data.past).map { (LessonYearFilter.year($0), String($0)) }, selection: $yearFilter, identifier: "lessons.year")
+                    }
+                    let pastRows = hitting ? data.past : LessonFilters.past(data.past, year: yearFilter)
+                    if pastRows.isEmpty {
+                        Text(LessonFilters.noPast).epText(.secondary).epRow().accessibilityIdentifier("lessons.past.empty")
+                    }
+                    ForEach(pastRows) { row($0).epRow() }
+                } header: {
+                    Text("Past").font(.subheadline.weight(.bold)).epText(.primary).textCase(nil)
+                }
+            }
+        }
+        .refreshable { await reload() }
     }
 
     private var title: String { hitting ? "Paid hitting" : "Lessons" }
@@ -260,6 +270,7 @@ private struct LessonPriceForm: View {
                     .accessibilityIdentifier("price.details")
             }
         }
+        .scrollContentBackground(.hidden)
         .onChange(of: price) { _, _ in error = nil }
         .onAppear {
             guard !filled else { return }
