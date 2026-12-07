@@ -750,6 +750,7 @@ struct KeypadField: UIViewRepresentable {
             }
         }
         if !field.isFirstResponder && field.text != text { field.text = text }
+        if context.environment.epActive { field.applyEmeraldPearl(surface: context.environment.epSurface, placeholder: placeholder) }
     }
 
     @MainActor final class Coordinator: NSObject {
