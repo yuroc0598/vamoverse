@@ -49,6 +49,8 @@ public enum AppLink: Hashable, Sendable {
     case calendarCourts
     case calendarGap
     case cancelDay(date: String)
+    case todo
+    case todoItem(id: String)
     case lessons(schedule: String? = nil)
     case hitting(schedule: String? = nil)
     case manageSession(id: String)
@@ -220,6 +222,7 @@ public enum AppLink: Hashable, Sendable {
         case .calendarCourts: "/calendar"
         case .calendarGap: "/calendar"
         case .cancelDay: "/calendar"
+        case .todo, .todoItem: "/messages"
         case .lessons(let schedule): "/lessons" + (schedule.map { "?schedule=\($0)" } ?? "")
         case .hitting(let schedule): "/hitting" + (schedule.map { "?schedule=\($0)" } ?? "")
         case .manageSession(let id): "/sessions/\(id)"

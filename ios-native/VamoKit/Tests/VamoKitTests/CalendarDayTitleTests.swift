@@ -147,6 +147,6 @@ struct CalendarDayTitleTests {
         #expect(body.contains("guard let zone = model.providerTimezone, let first = model.dates.first, let last = model.dates.last,"))
         #expect(body.contains("let a = DayFrame.make(date: first, timeZoneId: zone), let b = DayFrame.make(date: last, timeZoneId: zone) else { return date }"))
         #expect(body.contains("return \"\\(VamoFormat.date(a.start, timeZone: zone)) \\u{2013} \\(VamoFormat.date(b.start, timeZone: zone))\""))
-        #expect(grid.components(separatedBy: "Text(title).font(.headline).accessibilityAddTraits(.isHeader).accessibilityIdentifier(\"calendar.gridTitle\")").count == 2)
+        #expect(grid.components(separatedBy: "Text(title).font(.headline).foregroundStyle(EP.text(.primary, on: .green)).accessibilityAddTraits(.isHeader).accessibilityIdentifier(\"calendar.gridTitle\")").count == 2)
     }
 }

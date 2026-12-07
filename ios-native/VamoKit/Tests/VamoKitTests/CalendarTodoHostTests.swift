@@ -29,15 +29,13 @@ struct CalendarTodoHostTests {
         #expect(present || !required)
     }
 
-    @Test(.enabled(if: CalendarTodoHostTests.appSources != nil)) func theProviderCalendarMountsTheTodoHostExactlyOnceAboveTheGrid() {
+    @Test(.enabled(if: CalendarTodoHostTests.appSources != nil)) func theProviderCalendarDoesNotMountTheTodoHostAndTheGridKeepsItsIdentity() {
         let coach = Self.source("CoachCalendar.swift")
         let screen = Self.section(of: coach, from: "struct CoachCalendarScreen: View {", to: "struct CalendarWeekScreen: View {")
-        let hostAboveTheGrid = screen.contains("VStack(spacing: 0) {\n            coachHeader\n            CalendarTodoHost(showing: tab.showsTodo)\n            CalendarViewSwitch(selection: selection)") && (screen.range(of: "CalendarTodoHost(showing: tab.showsTodo)")?.lowerBound ?? screen.endIndex) < (screen.range(of: "CalendarDayGridScreen(")?.lowerBound ?? screen.startIndex)
-        let onceInTheFile = Self.count(of: "CalendarTodoHost(", in: coach) == 1
+        let noHost = Self.count(of: "CalendarTodoHost", in: coach) == 0
         let gridKeepsItsIdentity = screen.contains(".id(gridIdentity)") && screen.contains("private var gridIdentity: String { \"\\(tab == .week ? \"week\" : \"day:\\(dayDate ?? today)\"):\\(todayStamp)\" }")
         #expect(!screen.isEmpty)
-        #expect(hostAboveTheGrid)
-        #expect(onceInTheFile)
+        #expect(noHost)
         #expect(!coach.contains("CalendarGridFlag") && !coach.contains("TodayAndTomorrow") && !coach.contains("CalendarWeeksList"))
         #expect(gridKeepsItsIdentity)
     }

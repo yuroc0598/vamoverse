@@ -246,12 +246,12 @@ struct CoachCalendarScopeTests {
     @Test(.enabled(if: CoachCalendarScopeTests.appSources != nil)) func theScopeSitsDirectlyBelowTheTabsTakesEverythingFromTheDaysReadAndHasNoSecondRead() {
         let coach = Self.source("CoachCalendar.swift")
         let screen = Self.section(of: coach, from: "struct CoachCalendarScreen: View {", to: "struct CalendarWeekScreen: View {")
-        #expect(screen.contains("CalendarTodoHost(showing: tab.showsTodo)\n            CalendarViewSwitch(selection: selection)\n            switch tab {"))
+        #expect(screen.contains("EPSegmented(selection: selection, options: CalendarViewTab.allCases.map { (value: $0, label: $0.label) }, label: \"View\", identifier: \"calendar.view\",") && screen.contains("            switch tab {"))
         #expect(screen.contains("CoachScopeHost(sides: sides, choice: $gridChoice) { projection in") && screen.contains(".environment(\\.coachScope, projection)") && screen.contains(".id(gridIdentity)"))
         #expect(screen.contains("@State private var sides = CoachSidesRead.loading") && screen.contains("@State private var gridChoice = CalendarChipChoice()") && screen.contains("onSides: { read in if read != .loading { sides = read } })"))
         #expect(screen.contains("if !chosen.honorsChips { choice.reset() }"))
         let host = Self.source("CoachScopeHost.swift")
-        #expect(host.contains("CoachScopeBuilder.resolve(read: sides, viewer: checkoutScope(session) ?? \"\", choice: choice)") && host.contains("if let scope = resolved.scope {\n                AgendaChipBar(scope: scope, choice: $choice)") && host.contains("content(resolved.projection)"))
+        #expect(host.contains("CoachScopeBuilder.resolve(read: sides, viewer: checkoutScope(session) ?? \"\", choice: choice)") && host.contains("if let scope = resolved.scope, scope.chips.count > 1 {\n                EPGreenRegion { AgendaChipBar(scope: scope, choice: $choice) }") && host.contains("content(resolved.projection)"))
         for source in [host, coach, Self.source("CalendarDayGrid.swift")] {
             let withoutStyle = source.replacingOccurrences(of: ".calendarListStyle()", with: "")
             #expect(!withoutStyle.contains("calendarList") && !withoutStyle.contains("CalendarListResult") && !withoutStyle.contains("CalendarListInput") && !withoutStyle.contains("CalendarAgendaScope(base") && !withoutStyle.contains("CalendarAgendaScope(data"))

@@ -36,7 +36,7 @@ struct CalendarReadOnlyBoundaryTests {
         #expect(!host.isEmpty && !views.isEmpty)
         for (name, text) in [("CalendarReadOnlyHost.swift", host), ("CalendarReadOnlyViews.swift", views)] {
             for token in ["CalendarDayGridScreen", "CalendarDayGrid", "CalendarAvailabilitySheet", "AvailabilityRead", "GridSelection", "CalendarDaySession", "CalendarDayModel", "CalendarScope", "AnchoredMenu", "GridFocus", "GridCopy",
-                          ".calendarDays", ".calendarWeeks", "availability", "Availability", "sheet", "Sheet", "Menu", "onTapGesture", "DragGesture", "LongPressGesture", "perform(", "Toasts", "toasts", "confirm", "Command<", "UserDefaults"] {
+                          ".calendarDays", ".calendarWeeks", "availability", "Availability", ".sheet(", ".presentationDetents", "Menu", "onTapGesture", "DragGesture", "LongPressGesture", "perform(", "Toasts", "toasts", "confirm", "Command<", "UserDefaults"] {
                 #expect(!text.contains(token), "\(name) \(token)")
             }
         }
@@ -46,10 +46,10 @@ struct CalendarReadOnlyBoundaryTests {
         #expect(mounts == ["CoachCalendar.swift"])
     }
 
-    @Test(.enabled(if: CalendarReadOnlyBoundaryTests.appDirectory != nil)) func theHomeScreenReadsOnlyTheSameSevenAuthorizedCommandsAndTheReadOnlyRowsOpenOnlyTheirOwnRoute() {
+    @Test(.enabled(if: CalendarReadOnlyBoundaryTests.appDirectory != nil)) func theHomeScreenReadsOnlyTheSameSixAuthorizedCommandsAndTheReadOnlyRowsOpenOnlyTheirOwnRoute() {
         let home = Self.source("HomeScreen.swift")
-        for command in [".calendarList", ".bookingsMine", ".creditsMine", ".coachesMine", ".eventsHosting", ".eventsMine", ".todoList"] { #expect(home.contains("session.api.run(\(command)"), "\(command)") }
-        #expect(home.components(separatedBy: "api.run(").count - 1 == 7)
+        for command in [".calendarList", ".bookingsMine", ".creditsMine", ".coachesMine", ".eventsHosting", ".eventsMine"] { #expect(home.contains("session.api.run(\(command)"), "\(command)") }
+        #expect(home.components(separatedBy: "api.run(").count - 1 == 6)
         for token in [".calendarDays", ".calendarWeeks", "availability", "Availability", "CalendarDayGridScreen"] { #expect(!home.contains(token), "\(token)") }
         let views = Self.source("CalendarReadOnlyViews.swift")
         #expect(views.components(separatedBy: "navigator.open(").count - 1 == 1)

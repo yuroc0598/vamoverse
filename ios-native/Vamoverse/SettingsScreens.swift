@@ -101,6 +101,24 @@ struct RatingScreen: View {
 private struct ProfileForm: View {
     enum Field: Hashable, CaseIterable {
         case name, username, city, email
+
+        var key: String {
+            switch self {
+            case .name: "name"
+            case .username: "username"
+            case .city: "city"
+            case .email: "email"
+            }
+        }
+
+        var title: String {
+            switch self {
+            case .name: "Name"
+            case .username: "Username"
+            case .city: "City"
+            case .email: "Email"
+            }
+        }
     }
 
     private enum Plan {
@@ -118,10 +136,15 @@ private struct ProfileForm: View {
     @State private var drafts: [Field: String] = [:]
     @State private var autosaves: [Field: TextAutosave] = [:]
     @State private var lines: [Field: SaveLine] = [:]
-    @State private var visible = true
+    @State private var indexShown = true
+    @State private var leafShown = false
     @State private var filled = false
+    @State private var open: Field?
+    @State private var scope: String?
+    @State private var focused: Field?
 
     private var details: AccountDetails { data.details }
+    private var visible: Bool { indexShown || leafShown }
 
     private func draft(_ field: Field) -> Binding<String> {
         Binding(get: { drafts[field] ?? "" }, set: { drafts[field] = $0 })
@@ -129,69 +152,53 @@ private struct ProfileForm: View {
 
     private func line(_ field: Field) -> SaveLine { lines[field] ?? .idle }
 
+    private func focus(_ field: Field) -> Binding<Bool> {
+        Binding(get: { focused == field }, set: { isFocused in
+            if isFocused { focused = field } else if focused == field { focused = nil }
+        })
+    }
+
     var body: some View {
-        Form {
-            Section {
+        EPScreen(title: "Profile") {
+            List {
                 HStack {
                     Spacer()
-                    PhotoButton(playerId: nil, name: details.displayName, photoUrl: details.photoUrl, size: 112, saved: reload)
+                    PhotoButton(playerId: nil, name: details.displayName, photoUrl: details.photoUrl, size: 96, saved: reload)
                     Spacer()
                 }
-                .listRowBackground(Color.clear)
-            }
-            Section {
-                VStack(alignment: .leading, spacing: 4) {
-                    FormField("Name", text: draft(.name), contentType: .name, capitalization: .words, identifier: "profile.name", onEnd: { commit(.name) })
-                    SaveLineText(line: line(.name), identifier: "profile.name")
-                }
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 4) {
-                        Text("@").foregroundStyle(.secondary)
-                        KeypadField(label: "Username", placeholder: details.username, text: draft(.username), alignment: .natural, keyboard: .asciiCapable,
-                                    capitalization: .none, autocorrect: false, identifier: "profile.username", onEnd: { commit(.username) }, format: { $0.lowercased() })
-                            .frame(minHeight: 44)
-                    }
-                    SaveLineText(line: line(.username), identifier: "profile.username")
-                }
-                VStack(alignment: .leading, spacing: 4) {
-                    FormField("City", text: draft(.city), contentType: .addressCity, capitalization: .words, identifier: "profile.city", onEnd: { commit(.city) })
-                    SaveLineText(line: line(.city), identifier: "profile.city")
-                }
+                .epRow()
+                .listRowSeparator(.hidden)
+                fieldRow(.name)
+                fieldRow(.username)
+                fieldRow(.city)
                 if let me = data.me {
                     NavigationLink(value: AppLink.rating) {
                         HStack {
-                            Text("Rating")
+                            Text("Rating").epText(.primary)
                             Spacer()
-                            Text(VamoFormat.levelSummary(ratings: me.ratings, tier: me.tier) ?? "Add rating").foregroundStyle(.secondary)
+                            Text(VamoFormat.levelSummary(ratings: me.ratings, tier: me.tier) ?? "Not set").epText(.secondary)
                         }
                         .frame(minHeight: 44)
                     }
+                    .epRow()
                     .accessibilityIdentifier("profile.rating")
                 }
-                LabeledContent("Mobile", value: details.phoneText ?? details.phone ?? "")
+                staticRow("Mobile", details.phoneText ?? details.phone ?? "")
                     .accessibilityIdentifier("account.phone")
-                VStack(alignment: .leading, spacing: 4) {
-                    FormField("Email (optional)", text: draft(.email), keyboard: .emailAddress, contentType: .emailAddress, capitalization: .none, autocorrect: false,
-                              identifier: "profile.email", onEnd: { commit(.email) })
-                    SaveLineText(line: line(.email), identifier: "profile.email")
-                }
-            } header: {
-                Text("Profile details")
-            } footer: {
-                Text("Username: 3 to 20 letters, numbers, dots or underscores.")
-            }
-            if account.adultConfirmed && !data.hasChildren {
-                Section {
+                fieldRow(.email)
+                if account.adultConfirmed && !data.hasChildren {
                     NavigationLink(value: AppLink.parse("/settings/family#add")) { HubLabel(title: "Add a child", symbol: "person.badge.plus") }
+                        .epRow()
                         .accessibilityIdentifier("profile.addChild")
                 }
             }
+            .refreshable { await reload() }
         }
-        .refreshable { await reload() }
         .onAppear {
-            visible = true
+            indexShown = true
             guard !filled else { return }
             filled = true
+            scope = meScope(session)
             gate = ReadGate(applied: data.serial)
             for field in Field.allCases {
                 let value = canonical(field, details)
@@ -200,9 +207,93 @@ private struct ProfileForm: View {
             }
         }
         .onChange(of: data.serial) { _, serial in resync(data.details, serial) }
+        .onChange(of: meScope(session)) { _, current in
+            open = nil
+            if current != scope { scope = nil }
+        }
+        .navigationDestination(item: $open) { fieldLeaf($0) }
         .onDisappear {
-            visible = false
+            indexShown = false
             for field in Field.allCases { commit(field) }
+        }
+    }
+
+    private func shown(_ field: Field) -> String {
+        let value = autosaves[field]?.saved ?? normalized(field, canonical(field, details))
+        return value.isEmpty ? "Not set" : value
+    }
+
+    private func staticRow(_ title: String, _ value: String) -> some View {
+        HStack(spacing: 8) {
+            Text(title).epText(.primary)
+            Spacer()
+            Text(value).epText(.secondary).lineLimit(1)
+        }
+        .frame(minHeight: 44)
+        .epRow()
+        .accessibilityElement(children: .combine)
+    }
+
+    private func fieldRow(_ field: Field) -> some View {
+        Button { open = field } label: {
+            HStack(spacing: 8) {
+                Text(field.title).epText(.primary)
+                Spacer()
+                Text(shown(field)).epText(.secondary).lineLimit(1)
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).epText(.secondary).accessibilityHidden(true)
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .epRow()
+        .accessibilityIdentifier("profile.row.\(field.key)")
+    }
+
+    private func fieldLeaf(_ field: Field) -> some View {
+        EPScreen(title: field.title) {
+            List {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(field.title).font(.subheadline.weight(.semibold)).epText(.primary).accessibilityHidden(true)
+                    fieldEditor(field)
+                    ProfileSaveLine(line: line(field), identifier: "profile.\(field.key)")
+                }
+                .padding(.vertical, 12)
+                .epRow()
+                .listRowSeparator(.hidden)
+                if field == .username {
+                    Text("Username: 3 to 20 letters, numbers, dots or underscores.").font(.footnote).epText(.secondary).epRow().listRowSeparator(.hidden)
+                }
+            }
+        }
+        .onAppear { leafShown = true }
+        .onDisappear {
+            leafShown = false
+            focused = nil
+            commit(field)
+        }
+    }
+
+    @ViewBuilder private func fieldEditor(_ field: Field) -> some View {
+        EPFieldBox(focused: focused == field) {
+            switch field {
+            case .name:
+                KeypadField(label: "Name", placeholder: "", text: draft(.name), alignment: .natural, keyboard: .default, contentType: .name,
+                            capitalization: .words, identifier: "profile.name", onEnd: { commit(.name) }, isFocused: focus(.name))
+            case .username:
+                HStack(spacing: 10) {
+                    EPFieldPrefix(text: "@")
+                    KeypadField(label: "Username", placeholder: details.username, text: draft(.username), alignment: .natural, keyboard: .asciiCapable,
+                                capitalization: .none, autocorrect: false, identifier: "profile.username", onEnd: { commit(.username) }, format: { $0.lowercased() }, isFocused: focus(.username))
+                        .frame(minHeight: 44)
+                }
+            case .city:
+                KeypadField(label: "City", placeholder: "", text: draft(.city), alignment: .natural, keyboard: .default, contentType: .addressCity,
+                            capitalization: .words, identifier: "profile.city", onEnd: { commit(.city) }, isFocused: focus(.city))
+            case .email:
+                KeypadField(label: "Email", placeholder: "", text: draft(.email), alignment: .natural, keyboard: .emailAddress, contentType: .emailAddress,
+                            capitalization: .none, autocorrect: false, identifier: "profile.email", onEnd: { commit(.email) }, isFocused: focus(.email))
+            }
         }
     }
 
@@ -258,7 +349,7 @@ private struct ProfileForm: View {
     }
 
     private func commit(_ field: Field) {
-        let viewer = meScope(session)
+        let viewer = scope
         guard SaveEffects.maySend(startedFor: viewer, current: meScope(session)), var state = autosaves[field] else { return }
         switch plan(field) {
         case .none:
@@ -355,6 +446,26 @@ private struct ProfileForm: View {
             case .saved: lines[field] = .saved
             case .notSaved: lines[field] = .failed(AccountFields.notSaved)
             }
+        }
+    }
+}
+
+private struct ProfileSaveLine: View {
+    let line: SaveLine
+    let identifier: String
+
+    var body: some View {
+        switch line {
+        case .idle:
+            EmptyView()
+        case .saving:
+            Text("Saving…").font(.caption).epText(.secondary).accessibilityIdentifier(identifier + ".saving")
+        case .saved:
+            Text("Saved").font(.caption).epText(.secondary).accessibilityIdentifier(identifier + ".saved")
+        case .unconfirmed(let message):
+            Text(message).font(.caption).epText(.primary).accessibilityIdentifier(identifier + ".unconfirmed")
+        case .failed(let message):
+            Text(message).font(.caption).epText(.destructive).accessibilityIdentifier(identifier + ".error")
         }
     }
 }

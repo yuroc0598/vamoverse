@@ -12,6 +12,8 @@ enum AgendaLook {
     static let dash: [CGFloat] = [5, 3]
     static let dot: CGFloat = 6
     static let chipBorder = Color(hex: CalendarPaletteSpec.agendaChipBorder)
+    /// r6 p. 1 flat List row: vertical padding inside the hairline-separated row.
+    static let flatRowInset: CGFloat = 12
 
     static func fill(_ slot: Int, light: Bool) -> Color {
         light ? Color(hex: CalendarPaletteSpec.agendaFills[slot]) : Color(.secondarySystemBackground)
@@ -36,8 +38,31 @@ struct AgendaRowSurface: ViewModifier {
     let dashed: Bool
     let cancelled: Bool
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.epActive) private var epActive
 
+    @ViewBuilder
     func body(content: Content) -> some View {
+        if epActive {
+            let shape = RoundedRectangle(cornerRadius: AgendaLook.rowRadius, style: .continuous)
+            content
+                .foregroundStyle(EP.ink)
+                .strikethrough(cancelled)
+                .padding(.horizontal, dashed ? 12 : 0)
+                .padding(.vertical, AgendaLook.flatRowInset)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .overlay {
+                    if dashed { shape.strokeBorder(EP.green, style: StrokeStyle(lineWidth: 1.5, dash: AgendaLook.dash)) }
+                }
+                .overlay(alignment: .bottom) {
+                    if !dashed { Rectangle().fill(EP.line).frame(height: EmeraldPearl.Geometry.hairline).accessibilityHidden(true) }
+                }
+        } else {
+            legacy(content)
+        }
+    }
+
+    @ViewBuilder
+    private func legacy(_ content: Content) -> some View {
         let light = scheme == .light
         let ink = AgendaLook.ink(slot, light: light)
         let base: Color = dashed ? (light ? CalendarPalette.surface : Color.clear) : AgendaLook.fill(slot, light: light)
@@ -59,8 +84,19 @@ struct AgendaRowSurface: ViewModifier {
 struct AgendaChipLook: ViewModifier {
     let selected: Bool
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.epActive) private var epActive
 
+    @ViewBuilder
     func body(content: Content) -> some View {
+        if epActive {
+            content.lineLimit(1).epChipLook(selected: selected)
+        } else {
+            legacy(content)
+        }
+    }
+
+    @ViewBuilder
+    private func legacy(_ content: Content) -> some View {
         let light = scheme == .light
         content
             .font(.footnote.weight(selected ? .bold : .semibold))
@@ -97,8 +133,24 @@ struct AgendaTabLook: ViewModifier {
 struct AgendaPayTagLook: ViewModifier {
     let notPaid: Bool
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.epActive) private var epActive
 
+    @ViewBuilder
     func body(content: Content) -> some View {
+        if epActive {
+            content
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(EP.ink)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(EP.pearl, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        } else {
+            legacy(content)
+        }
+    }
+
+    @ViewBuilder
+    private func legacy(_ content: Content) -> some View {
         let light = scheme == .light
         let ink: Color = light ? (notPaid ? Color(hex: CalendarPaletteSpec.agendaClash) : CalendarPalette.muted) : (notPaid ? Color.red : Color.secondary)
         let fill: Color = light ? (notPaid ? Color(hex: CalendarPaletteSpec.agendaNotPaidFill) : CalendarPalette.surface) : Color.secondary.opacity(0.2)

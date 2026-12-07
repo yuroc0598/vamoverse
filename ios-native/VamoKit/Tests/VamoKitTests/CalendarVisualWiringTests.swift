@@ -73,10 +73,10 @@ struct CalendarVisualWiringTests {
 
     @Test(.enabled(if: CalendarVisualWiringTests.appSources != nil)) func theStyleIsAppliedOnlyToTheLegacyCalendarListsAndNeverToTheMountedGridItsSheetOrTheSharedCalendarRoot() {
         let users = Self.allSources().filter { $0.text.contains("calendarListStyle()") && $0.name != "CalendarPalette.swift" }.map(\.name)
-        #expect(users == ["CoachCalendar.swift", "HomeScreen.swift"])
+        #expect(users.isEmpty)
         let coach = Self.source("CoachCalendar.swift")
-        #expect(coach.components(separatedBy: ".calendarListStyle()").count - 1 == 1)
-        #expect(Self.source("HomeScreen.swift").components(separatedBy: ".calendarListStyle()").count - 1 == 1)
+        #expect(coach.components(separatedBy: ".calendarListStyle()").count - 1 == 0)
+        #expect(Self.source("HomeScreen.swift").components(separatedBy: ".calendarListStyle()").count - 1 == 0)
         for mounted in ["CalendarDayGrid.swift", "CalendarAvailabilitySheet.swift"] {
             let text = Self.source(mounted)
             for token in ["CalendarPalette", "calendarListStyle", "calendarRowBackground", "calendarHeaderCase", "CalendarInkStyle", "CalendarMutedStyle", "CalendarDayTitleStyle"] {
@@ -93,12 +93,14 @@ struct CalendarVisualWiringTests {
         let todo = Self.source("TodoSection.swift")
         #expect(todo.contains("Text(TodoLayout.heading(cardCount: list.cards.count, coach: coachLayout)).calendarHeaderCase()"))
         #expect(todo.contains(".calendarRowBackground()"))
-        #expect(coach.contains("Text(day.title).foregroundStyle(CalendarDayTitleStyle(isToday: day.isToday)).fontWeight(day.isToday ? .bold : .regular).calendarHeaderCase()"))
-        #expect(coach.contains(".calendarRowBackground(isToday: day.isToday, legacyTodayWash: true)"))
+        let weekScreen = Self.section(of: coach, from: "struct CalendarWeekScreen: View {", to: "struct CancelDayLink: View {")
+        #expect(weekScreen.contains("Text(day.title).fontWeight(day.isToday ? .bold : .regular).epText(day.isToday ? .accent : .secondary)"))
+        #expect(weekScreen.contains("EPScreen(controls: {") && weekScreen.contains("ForEach(day.items) { item in CalendarItemRow(item: item).epRow() }") && weekScreen.contains(".epNavigationBar()"))
+        #expect(!weekScreen.contains("calendarListStyle") && !weekScreen.contains("calendarRowBackground") && !weekScreen.contains("calendarHeaderCase") && !weekScreen.contains("CalendarDayTitleStyle") && !weekScreen.contains("CalendarMutedStyle") && !weekScreen.contains("safeAreaInset"))
         let framedPlus = Self.section(of: coach, from: "struct CoachAddMenu: View {", to: "    private func link(_ key: String) -> AppLink? {")
         let moreMenu = Self.section(of: coach, from: "struct CoachCalendarMoreMenu: View {", to: "struct CoachCalendarScreen: View {")
         #expect(coach.components(separatedBy: "Color.accentColor").count - 1 == 3 && framedPlus.components(separatedBy: "Color.accentColor").count - 1 == 2 && moreMenu.components(separatedBy: "Color.accentColor").count - 1 == 1 && !coach.contains(".opacity(0.08)"))
-        #expect(moreMenu.contains(".foregroundStyle(scheme == .light ? Color(hex: CoachCalendarChrome.plusGlyph) : Color.accentColor)") && moreMenu.components(separatedBy: "Color.accentColor").count - 1 == 1 && !moreMenu.contains("opacity(") && !moreMenu.contains(".background"), "More has only the glyph's dark fallback and no fill")
+        #expect(moreMenu.contains(".foregroundStyle(epActive ? EP.white : (scheme == .light ? Color(hex: CoachCalendarChrome.plusGlyph) : Color.accentColor))") && moreMenu.components(separatedBy: "Color.accentColor").count - 1 == 1 && !moreMenu.contains("opacity(") && !moreMenu.contains(".background"), "More has only the glyph's dark fallback and no fill")
         #expect(coach.components(separatedBy: "opacity(").count - 1 == 3 && framedPlus.components(separatedBy: "opacity(").count - 1 == 1 && framedPlus.contains("Color.accentColor.opacity(0.15)"), "the More menu adds no opacity; the file keeps its three existing uses, one of them the Add dark fill")
         #expect(framedPlus.contains(".foregroundStyle(light ? Color(hex: CoachCalendarChrome.plusGlyph) : Color.accentColor)") && framedPlus.contains(".background(light ? Color(hex: CoachCalendarChrome.plusFill) : Color.accentColor.opacity(0.15), in: RoundedRectangle(cornerRadius: CoachCalendarChrome.plusRadius))"))
         #expect(framedPlus.contains("if framed {\n            let light = scheme == .light"))
@@ -109,7 +111,7 @@ struct CalendarVisualWiringTests {
         for identifier in ["todo.\\(card.kind)", "todo.confirm", "todo.confirm.yes", "todo.confirm.back", "todo.\\(card.kind).\\(action.key)"] {
             #expect(todo.contains("\"\(identifier)\""), "\(identifier)")
         }
-        for label in ["CalendarViewSwitch(selection: selection)", "Labels.shared.coachCalendar(\"free\")", ".navigationBarTitleDisplayMode(.inline)"] {
+        for label in ["EPSegmented(selection: selection,", "Labels.shared.coachCalendar(\"free\")", ".navigationBarTitleDisplayMode(.inline)"] {
             #expect(coach.contains(label), "\(label)")
         }
         #expect(todo.contains("toasts.success(message)"))

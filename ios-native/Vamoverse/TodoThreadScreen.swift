@@ -1,0 +1,210 @@
+import SwiftUI
+import VamoKit
+
+struct TodoThreadScreen: View {
+    @Environment(SessionStore.self) private var session
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var gate = TodoReadGate<TodoThread>()
+    @State private var doneOpen = false
+    @State private var failed = false
+
+    private var scope: TodoReadScope {
+        let confirmed = session.account != nil && session.confirmedGeneration == session.signInGeneration
+        return TodoReadScope(userId: confirmed ? session.account?.userId : nil, generation: session.signInGeneration)
+    }
+
+    var body: some View {
+        EPScreen(title: TodoThreadCopy.title) {
+            content
+        }
+        .task { await load() }
+        .onChange(of: session.dataVersion) { _, _ in Task { await load() } }
+        .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await load() } } }
+        .onChange(of: scope) { _, current in
+            gate.scopeChanged(current: current)
+            doneOpen = false
+            Task { await load() }
+        }
+        .accessibilityIdentifier("todo.thread")
+    }
+
+    @ViewBuilder private var content: some View {
+        if let thread = gate.value(for: scope) {
+            List {
+                HStack(spacing: 8) {
+                    Text(TodoThreadCopy.open).font(.system(size: 15, weight: .bold)).epText(.primary)
+                    Text("\(thread.count)").font(.system(size: 13, weight: .semibold)).epText(.secondary)
+                        .accessibilityLabel("\(thread.count) open")
+                }
+                .frame(minHeight: 44, alignment: .leading)
+                .accessibilityIdentifier("todo.count")
+                .listRowSeparator(.hidden)
+                .epRow()
+                if thread.open.isEmpty {
+                    Text(TodoThreadCopy.empty).font(.system(size: 14)).epText(.secondary)
+                        .padding(.vertical, 12)
+                        .accessibilityIdentifier("todo.empty")
+                        .epRow()
+                }
+                ForEach(thread.open) { item in
+                    TodoThreadRow(item: item, reload: load).epRow()
+                }
+                doneSection(thread)
+            }
+            .listStyle(.plain)
+            .refreshable { await load() }
+        } else if failed {
+            VStack(spacing: 12) {
+                Text(TodoThreadCopy.unavailable).epText(.secondary)
+                Button(TodoThreadCopy.tryAgain) { Task { await load() } }.buttonStyle(EPButtonStyle(role: .primary, fillsWidth: false))
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .accessibilityIdentifier("todo.failed")
+        } else {
+            ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity).accessibilityIdentifier("todo.loading")
+        }
+    }
+
+    @ViewBuilder private func doneSection(_ thread: TodoThread) -> some View {
+        Button { doneOpen.toggle() } label: {
+            HStack(spacing: 9) {
+                Text(TodoThreadCopy.doneToggle(count: thread.done.count)).font(.system(size: 14, weight: .semibold)).epText(.primary)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).epText(.accent)
+                    .rotationEffect(.degrees(doneOpen ? 90 : 0))
+                    .accessibilityHidden(true)
+            }
+            .frame(minHeight: 47)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("todo.done.toggle")
+        .accessibilityValue(doneOpen ? "Expanded" : "Collapsed")
+        .epRow()
+        if doneOpen {
+            if thread.done.isEmpty {
+                Text(TodoThreadCopy.noDone).font(.system(size: 14)).epText(.secondary).padding(.vertical, 12)
+                    .accessibilityIdentifier("todo.done.empty")
+                    .epRow()
+            }
+            ForEach(thread.done) { item in
+                TodoThreadRow(item: item, reload: load).epRow()
+            }
+        }
+    }
+
+    private func load() async {
+        while let ticket = gate.begin(current: scope) {
+            let fetched = try? await session.api.run(.todoThread)
+            if !gate.finish(ticket, result: fetched, current: scope) { break }
+            if fetched == nil { break }
+        }
+        failed = gate.value(for: scope) == nil
+    }
+}
+
+struct TodoThreadRow: View {
+    let item: TodoThread.Item
+    let reload: @MainActor () async -> Void
+    @Environment(SessionStore.self) private var session
+    @Environment(Navigator.self) private var navigator
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            EPCheck(isDone: item.isDone).padding(.top, 14)
+            VStack(alignment: .leading, spacing: 4) {
+                Button {
+                    navigator.open(AppLink.todoItem(id: item.id), isProvider: session.account?.isProvider ?? false)
+                } label: {
+                    TodoThreadSummary(item: item).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("todo.row.\(item.id)")
+                TodoThreadActionLine(item: item, reload: reload)
+            }
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+struct TodoThreadSummary: View {
+    let item: TodoThread.Item
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(item.title).font(.system(size: 15, weight: .semibold)).epText(.primary).multilineTextAlignment(.leading)
+            HStack(spacing: 4) {
+                Text(item.secondLine).lineLimit(1)
+                Text("·").accessibilityHidden(true)
+                Text(TodoThreadLayout.moment(item.at, now: Date(), timeZone: TimeZone(identifier: defaultTimeZone) ?? .current)).lineLimit(1).fixedSize()
+            }
+            .font(.system(size: 13)).epText(.secondary)
+        }
+        .frame(minHeight: 44, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct TodoThreadActionLine: View {
+    let item: TodoThread.Item
+    let reload: @MainActor () async -> Void
+    @Environment(SessionStore.self) private var session
+    @Environment(Toasts.self) private var toasts
+    @Environment(Navigator.self) private var navigator
+    @State private var confirming: TodoList.Action?
+    @State private var busy = false
+
+    var body: some View {
+        if let action = confirming, let confirm = action.confirm {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(confirm.text).font(.system(size: 14)).epText(.primary).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("todo.confirm")
+                HStack(spacing: 6) {
+                    Button(confirm.confirmLabel) { Task { await run(action) } }
+                        .buttonStyle(EPButtonStyle(role: .primary, fillsWidth: false))
+                        .accessibilityIdentifier("todo.confirm.yes")
+                    Button(TodoThreadCopy.cancel) { confirming = nil }
+                        .buttonStyle(EPButtonStyle(role: .secondary, fillsWidth: false))
+                        .accessibilityIdentifier("todo.confirm.back")
+                }
+            }
+            .disabled(busy)
+        } else if item.primary != nil || item.secondary != nil {
+            HStack(spacing: 6) {
+                if let primary = item.primary { button(primary, role: .primary) }
+                if let secondary = item.secondary { button(secondary, role: item.secondaryIsDestructive ? .destructive : .secondary) }
+            }
+            .disabled(busy)
+        }
+    }
+
+    private func button(_ action: TodoList.Action, role: EPButtonRole) -> some View {
+        Button(action.label) { tap(action) }
+            .buttonStyle(EPButtonStyle(role: role, fillsWidth: false))
+            .accessibilityIdentifier("todo.\(item.kind).\(action.key)")
+    }
+
+    private func tap(_ action: TodoList.Action) {
+        switch TodoActionPlan.plan(action, confirmed: false) {
+        case .open(let path):
+            navigator.open(AppLink.parse(path), isProvider: session.account?.isProvider ?? false)
+        case .confirm:
+            confirming = action
+        case .run:
+            Task { await run(action) }
+        case .messageRequest, .unavailable:
+            break
+        }
+    }
+
+    private func run(_ action: TodoList.Action) async {
+        guard !busy, case .run(let name, let input) = TodoActionPlan.plan(action, confirmed: true) else { return }
+        busy = true
+        defer { busy = false }
+        if let output = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(Command<JSONValue, JSONValue>(name), input) }) {
+            confirming = nil
+            if case .object(let fields) = output, case .string(let message)? = fields["message"], !message.isEmpty { toasts.success(message) }
+            await reload()
+        }
+    }
+}

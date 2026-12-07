@@ -48,7 +48,7 @@ struct CoachCalendarChromeTests {
         #expect(screen.contains("private var showsToday: Bool { CoachCalendarChrome.showsToday(tab: tab, current: current, monthAnchor: monthAnchor, today: today) }"))
         #expect(screen.contains("frame(minWidth: CoachCalendarChrome.target, minHeight: CoachCalendarChrome.target)"))
         #expect(!screen.contains("ellipsis") && !screen.contains("\"Courts\"") && !screen.contains("Time between lessons") && !screen.contains("Menu {"))
-        let add = Self.section(of: coach, from: "struct CoachAddMenu: View {", to: "struct CoachCalendarScreen: View {")
+        let add = Self.section(of: coach, from: "struct CoachAddMenu: View {", to: "struct CoachCalendarMoreMenu: View {")
         #expect(add.contains("Color(hex: CoachCalendarChrome.plusFill)") && add.contains("Color(hex: CoachCalendarChrome.plusGlyph)") && add.contains("RoundedRectangle(cornerRadius: CoachCalendarChrome.plusRadius)") && !add.contains("strokeBorder") && !add.contains(".border("))
         #expect(coach.components(separatedBy: "CoachAddMenu(").count - 1 == 2 && coach.components(separatedBy: "CoachAddMenu(framed: true)").count - 1 == 1 && coach.components(separatedBy: "CoachAddMenu(date: start.date, time: start.time)").count - 1 == 1 && coach.components(separatedBy: "ForEach(add, id: \\.key)").count - 1 == 1)
     }
@@ -60,7 +60,7 @@ struct CoachCalendarChromeTests {
         #expect(today.contains("case .list: break") && today.contains("dayDate = today\n            anchor = today\n            todayStamp += 1") && today.contains("case .month: monthAnchor = nil"))
         #expect(!today.contains("choice.reset()") && !today.contains("choice ="))
         let views = Self.source("CalendarAgendaViews.swift")
-        #expect(views.contains("onDate: onDate, showsToday: false)") && views.contains("var showsToday = true") && views.contains("@Binding var monthDate: String?"))
+        #expect(views.contains("onDate: onDate, showsToday: false, part: .header)") && views.contains("onDate: onDate, showsToday: false, part: .grid)") && views.contains("var showsToday = true") && views.contains("@Binding var monthDate: String?"))
         let home = Self.source("HomeScreen.swift")
         #expect(!home.contains("showsToday"))
     }
@@ -68,7 +68,7 @@ struct CoachCalendarChromeTests {
     @Test(.enabled(if: CoachCalendarChromeTests.appSources != nil)) func theHeaderChangeLeavesTheGridMutationScopeAndChipsAlone() {
         let coach = Self.source("CoachCalendar.swift")
         let screen = Self.section(of: coach, from: "struct CoachCalendarScreen: View {", to: "struct CalendarWeekScreen: View {")
-        #expect(screen.contains("CalendarTodoHost(showing: tab.showsTodo)\n            CalendarViewSwitch(selection: selection)\n            switch tab {") && screen.contains(".id(gridIdentity)"))
+        #expect(screen.contains("EPSegmented(selection: selection, options: CalendarViewTab.allCases.map { (value: $0, label: $0.label) }, label: \"View\", identifier: \"calendar.view\",") && screen.contains("            switch tab {") && screen.contains(".id(gridIdentity)"))
         #expect(coach.components(separatedBy: "CalendarDayGridScreen(").count - 1 == 1)
         #expect(!screen.contains("AgendaChipBar") && screen.components(separatedBy: "CoachScopeHost(").count - 1 == 1 && screen.components(separatedBy: ".environment(\\.coachScope, projection)").count - 1 == 1)
         let grid = Self.source("CalendarDayGrid.swift")
@@ -84,7 +84,7 @@ struct CoachCalendarChromeTests {
         #expect(CoachCalendarChrome.headerLine == CalendarPaletteSpec.line)
     }
 
-    @Test(.enabled(if: CoachCalendarChromeTests.appSources != nil)) func theAppOwnedHeaderRowHasTheFullTitleThenTodayThenTheFramedAddThenOneDividerAndNeverTruncates() {
+    @Test(.enabled(if: CoachCalendarChromeTests.appSources != nil)) func theAppOwnedHeaderRowHasTheFullTitleThenTodayThenMoreThenTheFramedAddOnTheGreenHeroAndNeverTruncates() {
         let coach = Self.source("CoachCalendar.swift")
         let screen = Self.section(of: coach, from: "struct CoachCalendarScreen: View {", to: "struct CalendarWeekScreen: View {")
         let headerStart = screen.range(of: "    private var coachHeader: some View {")
@@ -92,17 +92,16 @@ struct CoachCalendarChromeTests {
         let header = headerStart.map { String(screen[$0.lowerBound...]).components(separatedBy: "\n    }\n")[0] } ?? ""
         #expect(!header.isEmpty && header.components(separatedBy: "Text(headerTitle)").count - 1 == 1)
         #expect(screen.contains("private var headerTitle: String { navigator.coachNav?.tabs.first { $0.key == \"calendar\" }?.label ?? \"Calendar\" }"))
-        #expect(header.contains("Text(headerTitle)\n                    .font(.title2.weight(.bold))\n                    .frame(maxWidth: .infinity, alignment: .leading)\n                    .layoutPriority(1)\n                    .accessibilityAddTraits(.isHeader)\n                    .accessibilityIdentifier(\"calendar.heading\")"))
-        let order = ["Text(headerTitle)", "if showsToday {", "Button { goToday() }", ".accessibilityIdentifier(\"calendar.today\")", "CoachAddMenu(framed: true).fixedSize()", "Rectangle()\n                .fill(", ".frame(height: 1)", ".accessibilityHidden(true)"].compactMap { header.range(of: $0)?.lowerBound }
-        #expect(order.count == 8 && order == order.sorted())
-        #expect(header.contains("frame(minWidth: CoachCalendarChrome.target, minHeight: CoachCalendarChrome.target)") && header.contains("}\n                        .fixedSize()\n                        .accessibilityIdentifier(\"calendar.today\")"))
-        #expect(header.contains(".frame(minHeight: CoachCalendarChrome.target)") && header.contains(".padding(.horizontal, 16)"))
+        #expect(header.contains("Text(headerTitle)\n                .font(.system(size: EmeraldPearl.Geometry.pageTitleSize, weight: .bold))\n                .frame(maxWidth: .infinity, alignment: .leading)\n                .layoutPriority(1)\n                .accessibilityAddTraits(.isHeader)\n                .accessibilityIdentifier(\"calendar.heading\")"))
+        let order = ["Text(headerTitle)", "if showsToday {", "Button { goToday() }", ".accessibilityIdentifier(\"calendar.today\")", "CoachCalendarMoreMenu().fixedSize()", "CoachAddMenu(framed: true).fixedSize()"].compactMap { header.range(of: $0)?.lowerBound }
+        #expect(order.count == 6 && order == order.sorted())
+        #expect(header.contains("frame(minWidth: CoachCalendarChrome.target, minHeight: CoachCalendarChrome.target)") && header.contains("}\n                    .fixedSize()\n                    .accessibilityIdentifier(\"calendar.today\")"))
+        #expect(header.contains(".frame(minHeight: CoachCalendarChrome.target)") && !header.contains(".padding(.horizontal, 16)"), "the green region owns the 16pt padding")
         #expect(!header.contains("lineLimit") && !header.contains("minimumScaleFactor") && !header.contains("truncationMode") && !header.contains("ellipsis") && !header.contains("Menu {"), "the title wraps at larger Dynamic Type; it is never truncated or shrunk")
-        #expect(header.contains(".fill(scheme == .light ? Color(hex: CoachCalendarChrome.headerLine) : Color(.separator))") && !coach.contains("CalendarPalette."))
-        #expect(screen.contains("@Environment(\\.colorScheme) private var scheme") && header.components(separatedBy: "Rectangle()\n                .fill(").count - 1 == 1 && header.components(separatedBy: "Rectangle()").count - 1 == 2, "one divider rectangle; the other is the Today button's hit shape")
+        #expect(!header.contains("Rectangle().fill") && !header.contains("headerLine"), "no divider under the green hero")
         let body = screen.components(separatedBy: "    var body: some View {\n        VStack(spacing: 0) {\n").last ?? ""
-        #expect(body.hasPrefix("            coachHeader\n            CalendarTodoHost(showing: tab.showsTodo)\n            CalendarViewSwitch(selection: selection)\n"), "the header is the first child, above To do")
-        #expect(screen.components(separatedBy: "coachHeader").count - 1 == 2 && screen.components(separatedBy: "CalendarTodoHost(showing: tab.showsTodo)").count - 1 == 1)
+        #expect(body.hasPrefix("            EPGreenRegion {\n                VStack(alignment: .leading, spacing: 8) {\n                    coachHeader\n                    EPSegmented(selection: selection,"), "the header is the first child of the hero, above the view switch")
+        #expect(screen.components(separatedBy: "coachHeader").count - 1 == 2 && !screen.contains("CalendarTodoHost"))
     }
 
     @Test(.enabled(if: CoachCalendarChromeTests.appSources != nil)) func onlyTheCoachTitleTodayAndAddToolbarItemsMovedAndTheBarHidesOnlyThroughTheRootPolicy() {

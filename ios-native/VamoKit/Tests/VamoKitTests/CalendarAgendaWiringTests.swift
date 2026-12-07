@@ -29,7 +29,7 @@ struct CalendarAgendaWiringTests {
 
     @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func onlyTheCalendarSurfacesUseTheAgendaAndNoOtherOwnersScreenDoes() {
         let users = Self.allSources().filter { $0.text.contains("CalendarAgenda") || $0.text.contains("AgendaRow") || $0.text.contains("AgendaChipBar") || $0.text.contains("CoachAgendaHost") }.map(\.name)
-        #expect(users == ["CalendarAgendaLook.swift", "CalendarAgendaViews.swift", "CalendarReadOnlyHost.swift", "CalendarReadOnlyViews.swift", "CoachCalendar.swift", "CoachScopeHost.swift", "HomeScreen.swift"])
+        #expect(users == ["CalendarAgendaLook.swift", "CalendarAgendaViews.swift", "CalendarReadOnlyHost.swift", "CalendarReadOnlyViews.swift", "CalendarWeekStrip.swift", "CoachCalendar.swift", "CoachScopeHost.swift", "HomeScreen.swift"])
         for other in ["CalendarDayGrid.swift", "CalendarAvailabilitySheet.swift", "FindScreen.swift", "MoneyScreen.swift", "InboxScreens.swift", "TodoSection.swift", "CalendarTodoHost.swift"] {
             let text = Self.source(other)
             for token in ["CalendarAgenda", "AgendaRow", "AgendaChip", "AgendaLook", "CalendarViewSwitch"] { #expect(!text.contains(token), "\(other) \(token)") }
@@ -60,19 +60,19 @@ struct CalendarAgendaWiringTests {
     @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func playersAndParentsGetTheReadOnlyListDayWeekMonthSwitchBackedOnlyByTheAuthorizedListAndNeverTheProviderHostOrEditing() {
         let home = Self.source("HomeScreen.swift")
         for token in ["CoachAgendaHost", "AgendaMonthView", "dayDate", "calendarDays", "calendarWeeks", "CalendarDayGridScreen", "CalendarAvailabilitySheet", "availability", "Availability"] { #expect(!home.contains(token), "\(token)") }
-        #expect(home.contains("@State private var tab = CalendarViewTab.list") && home.contains("Section { CalendarViewSwitch(selection: $tab) }") && home.contains("onDay: { anchor = $0; tab = .day }"))
-        #expect(home.contains("if tab.showsTodo, let todo = data.todo { TodoSection(list: todo, reload: reload) }") && home.contains("PlayerRangeHost(tab: tab, anchor: anchor ?? CalendarAgenda.today(zone: data.zone) ?? \"\", choice: $choice,"))
-        let order = ["TodoSection(list: todo", "CalendarViewSwitch(selection: $tab)", "PlayerRangeHost(tab: tab", "AgendaChipBar(scope: scope", "AgendaSections(scope: scope"].compactMap { home.range(of: $0)?.lowerBound }
-        #expect(order.count == 5 && order == order.sorted())
+        #expect(home.contains("@State private var tab = CalendarViewTab.list") && home.contains("EPSegmented(selection: $tab, options: CalendarViewTab.allCases.map { (value: $0, label: $0.label) }, label: \"View\", identifier: \"calendar.view\",") && home.contains("onDay: { anchor = $0; tab = .day }"))
+        #expect(!home.contains("TodoSection") && home.contains("PlayerRangeHost(tab: tab, anchor: anchor ?? CalendarAgenda.today(zone: data.zone) ?? \"\", choice: $choice,"))
+        let order = ["EPSegmented(selection: $tab", "PlayerRangeHost(tab: tab", "AgendaChipBar(scope: scope", "AgendaSections(scope: scope"].compactMap { home.range(of: $0)?.lowerBound }
+        #expect(order.count == 4 && order == order.sorted())
     }
 
-    @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func theProviderSwitchSitsBelowTheIndependentTodoHostAndOnlyListAndMonthShowAChipFilter() {
+    @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func theProviderSwitchSitsInTheGreenHeroAndOnlyListAndMonthShowAChipFilter() {
         let coach = Self.source("CoachCalendar.swift")
         let screen = coach.components(separatedBy: "struct CoachCalendarScreen: View {").last?.components(separatedBy: "struct CalendarWeekScreen: View {").first ?? ""
-        let body = screen.components(separatedBy: "    var body: some View {\n        VStack(spacing: 0) {\n").last?.components(separatedBy: "\n        .navigationTitle(").first ?? ""
-        #expect(!body.isEmpty && body.components(separatedBy: "CalendarTodoHost(showing: tab.showsTodo)").count - 1 == 1 && body.components(separatedBy: "CalendarViewSwitch(selection: selection)").count - 1 == 1)
-        let order = ["CalendarTodoHost(showing: tab.showsTodo)", "CalendarViewSwitch(selection: selection)", "switch tab {", "case .list:", "case .month:", "case .day, .week:"].compactMap { body.range(of: $0)?.lowerBound }
-        #expect(order.count == 6 && order == order.sorted())
+        let body = screen.components(separatedBy: "    var body: some View {\n        VStack(spacing: 0) {\n").last?.components(separatedBy: "\n        .background(EP.hero.ignoresSafeArea())").first ?? ""
+        #expect(!body.isEmpty && !body.contains("CalendarTodoHost") && body.components(separatedBy: "EPSegmented(selection: selection,").count - 1 == 1 && !body.contains("CalendarViewSwitch"))
+        let order = ["EPGreenRegion {", "coachHeader", "EPSegmented(selection: selection,", "switch tab {", "case .list:", "case .month:", "case .day, .week:"].compactMap { body.range(of: $0)?.lowerBound }
+        #expect(order.count == 7 && order == order.sorted())
         #expect(screen.contains("if !chosen.honorsChips { choice.reset() }") && screen.contains("let target = CoachCalendarAnchor.target(from: tab, to: chosen, current: current, today: today)\n            dayDate = target\n            anchor = target"))
         #expect(screen.contains("anchor = date\n                    dayDate = date\n                    choice.reset()\n                    stored = CalendarViewTab.day.rawValue"))
         #expect(screen.contains("CoachAgendaHost(mode: .list, choice: $choice") && screen.contains("CoachAgendaHost(mode: .month, choice: $choice"))
@@ -85,7 +85,7 @@ struct CalendarAgendaWiringTests {
         #expect(views.contains("if let route = item.route {") && views.contains("Button { navigator.open(route, isProvider: session.account?.isProvider ?? false) } label: { content }"))
         for token in ["NavigationLink", "AppLink.parse(item", "item.link.", "UIApplication", "openURL", "Link(destination"] { #expect(!views.contains(token), "\(token)") }
         #expect(views.contains("let link = AppLink.parse(empty.action.path)") && views.contains("if case .web = link {\n                EmptyView()"))
-        #expect(views.components(separatedBy: "navigator.open(").count - 1 == 2)
+        #expect(views.components(separatedBy: "navigator.open(").count - 1 == 3)
     }
 
     @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func monthDatesOpenTheExactDayAndTheArrowsStayInsideTheServersWindow() {
@@ -131,7 +131,7 @@ struct CalendarAgendaWiringTests {
         #expect(look.contains("light ? Color(hex: CalendarPaletteSpec.agendaFills[slot]) : Color(.secondarySystemBackground)") && look.contains("return [Color.green, Color.blue, Color.purple, Color.orange][slot]"))
         #expect(look.contains("static func clash(_ light: Bool) -> Color { light ? Color(hex: CalendarPaletteSpec.agendaClash) : Color.red }") && !look.contains("Color(hex: 0x") && !look.contains("Color(red:"))
         #expect(look.contains("let base: Color = dashed ? (light ? CalendarPalette.surface : Color.clear) : AgendaLook.fill(slot, light: light)") && look.contains("StrokeStyle(lineWidth: 1.5, dash: AgendaLook.dash)") && look.contains(".opacity(cancelled ? 0.5 : 1)"))
-        #expect(views.contains(".strikethrough(item.isCancelled)") && views.contains("if let status = item.status, !item.isCancelled {") && views.contains("CalendarAgenda.slot(item.whose.color), dashed: CalendarAgenda.isDashed(item), cancelled: item.isCancelled"))
+        #expect(views.contains(".strikethrough(item.isCancelled)") && views.contains("if let status = item.status, epActive || !item.isCancelled {") && views.contains("CalendarAgenda.slot(item.whose.color), dashed: CalendarAgenda.isDashed(item), cancelled: item.isCancelled"))
     }
 
     @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func theTodoRowsShowOnlyTheServersAuthorizedPersonThroughTheSharedAvatarAndKeepTheirActionsAndIdentifiers() {

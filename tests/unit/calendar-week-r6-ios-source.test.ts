@@ -1,0 +1,100 @@
+import { readFileSync } from 'fs'
+import { describe, expect, it } from 'vitest'
+
+// Source pins for the r6 p.3 Calendar Week appearance (i-cal-week). These are static pins, not a compile or a render result.
+const read = (name: string) => readFileSync(`ios-native/Vamoverse/${name}`, 'utf8')
+const part = (text: string, from: string, to: string) => {
+  const start = text.indexOf(from)
+  expect(start, from).toBeGreaterThan(-1)
+  const end = text.indexOf(to, start + from.length)
+  expect(end, to).toBeGreaterThan(start)
+  return text.slice(start, end)
+}
+const count = (text: string, token: string) => text.split(token).length - 1
+
+const grid = read('CalendarDayGrid.swift')
+const coach = read('CoachCalendar.swift')
+const readOnly = read('CalendarReadOnlyViews.swift')
+const week = part(grid, 'struct WeekGridCanvas: View {', 'struct CalendarDayGridScreen: View {')
+const route = part(coach, 'struct CalendarWeekScreen: View {', 'struct CancelDayLink: View {')
+const readOnlyWeekAt = readOnly.indexOf('struct ReadOnlyWeekView: View {')
+const readOnlyWeek = readOnly.slice(readOnlyWeekAt)
+
+describe('r6 Calendar Week: coach grid (WeekGridCanvas)', () => {
+  it('paints Mint hairlines, a Pearl gutter with a Mint rim and a Pearl today header only inside the foundation, and keeps legacy colors otherwise', () => {
+    expect(week).toContain('@Environment(\\.epActive) private var epActive')
+    expect(week).toContain('.foregroundStyle(GridInk.gutter(epActive))')
+    expect(week).toContain('Rectangle().fill(GridInk.line(epActive)).frame(width: GridConstants.weekColumn, height: 1)')
+    expect(week).toContain('.background(epActive ? EP.pearl : Color.clear)')
+    expect(week).toContain('if epActive { Rectangle().fill(EP.mint).frame(width: 1).accessibilityHidden(true) }')
+    expect(week).toContain('private func headerFill(_ column: WeekColumn) -> Color { epActive && isToday(column) ? EP.pearl : Color.clear }')
+    expect(week).toContain('return isToday(column) ? EP.green : EP.ink')
+    expect(week).toContain('.background(headerFill(column), in: RoundedRectangle(cornerRadius: 8))')
+    expect(week).toContain('private func isToday(_ column: WeekColumn) -> Bool { column.day.day.frame.start <= now && now < column.day.day.frame.end }')
+  })
+
+  it('does not use the legacy Calendar palette, hard-coded hexes or a forced color scheme in the mounted grid file', () => {
+    for (const banned of ['CalendarPalette', 'calendarListStyle', 'calendarRowBackground', 'calendarHeaderCase', 'CalendarInkStyle', 'CalendarMutedStyle', 'CalendarDayTitleStyle', 'preferredColorScheme', 'Color(hex: 0x', 'Color(red:']) {
+      expect(week.includes(banned), banned).toBe(false)
+    }
+  })
+
+  it('keeps the shared gutter outside the sideways scroll, one column per model column, the shared entry view and the same accessibility identifiers', () => {
+    expect(week).toContain('gutterColumn\n                    ScrollView(.horizontal, showsIndicators: true) {')
+    expect(week).toContain('ForEach(week.columns) { column in columnView(column) }')
+    expect(week).toContain('GridEntryView(entry: weekEntry.entry')
+    for (const id of ['calendar.weekGrid', 'calendar.weekHeader']) expect(week).toContain(`"${id}"`)
+    expect(week).toContain('.accessibilityAddTraits(.isHeader)')
+    expect(count(week, 'GridMenuView(')).toBe(1)
+  })
+})
+
+describe('r6 Calendar Week: pushed route (CalendarWeekScreen)', () => {
+  it('is one Emerald hero with the range control over one white sheet and shows the system Back', () => {
+    expect(route).toContain('EPScreen(controls: {')
+    expect(route).toContain('.epNavigationBar()')
+    expect(route).toContain('.navigationBarTitleDisplayMode(.inline)')
+    expect(route).not.toContain('.navigationBarBackButtonHidden')
+    expect(route).not.toContain('toolbar(.hidden')
+    for (const legacy of ['calendarListStyle', 'calendarRowBackground', 'calendarHeaderCase', 'CalendarDayTitleStyle', 'CalendarMutedStyle', 'safeAreaInset', '.background(.bar)']) {
+      expect(route.includes(legacy), legacy).toBe(false)
+    }
+  })
+
+  it('keeps previous/next/title identifiers and labels, the 44pt targets, Cancel day, Add and the empty-day copy', () => {
+    for (const token of ['"Previous week"', '"Next week"', '"week.previous"', '"week.next"', '"week.title"', 'Labels.shared.coachCalendar("free")', 'CancelDayLink(date: day.date)', 'CoachAddMenu(date: start.date, time: start.time).textCase(nil)']) {
+      expect(route, token).toContain(token)
+    }
+    expect(count(route, '.frame(width: 44, height: 44)')).toBe(2)
+    expect(route).toContain('shown = CalendarDates.add(-7, to: week)')
+    expect(route).toContain('shown = CalendarDates.add(7, to: week)')
+  })
+
+  it('uses hairline rows and role colors from the foundation, and today is Emerald bold', () => {
+    expect(route).toContain('ForEach(day.items) { item in CalendarItemRow(item: item).epRow() }')
+    expect(route).toContain('Text(Labels.shared.coachCalendar("free")).epText(.secondary).epRow()')
+    expect(route).toContain('Text(day.title).fontWeight(day.isToday ? .bold : .regular).epText(day.isToday ? .accent : .secondary)')
+    expect(route).toContain('Text(data.title).font(.headline).epText(.primary)')
+  })
+})
+
+describe('r6 Calendar Week: read-only roles (ReadOnlyWeekView)', () => {
+  it('draws Mint hour hairlines, a Pearl gutter with readable labels and a Pearl today header inside the foundation only', () => {
+    expect(readOnlyWeek).toContain('@Environment(\\.epActive) private var epActive')
+    expect(readOnlyWeek).toContain('if epActive { hourLines(model) }')
+    expect(readOnlyWeek).toContain('Rectangle().fill(GridInk.line(epActive)).frame(height: 1).frame(height: ReadOnlyGrid.hourHeight, alignment: .top)')
+    expect(readOnlyWeek).toContain('.font(.system(size: epActive ? 10 : 9)).foregroundStyle(GridInk.gutter(epActive))')
+    expect(readOnlyWeek).toContain('.background(headerFill(day.isToday), in: RoundedRectangle(cornerRadius: 8))')
+    expect(readOnlyWeek).toContain('.background(epActive ? EP.pearl : Color.clear)')
+    expect(readOnlyWeek).toContain('private func headerFill(_ isToday: Bool) -> Color { epActive && isToday ? EP.pearl : Color.clear }')
+    expect(readOnlyWeek).toContain('if epActive { return isToday ? EP.green : EP.ink }')
+    expect(readOnlyWeek).toContain('if epActive { return Color.clear }')
+  })
+
+  it('keeps the read-only boundary: no editing, no provider commands and no new navigation', () => {
+    for (const banned of ['CalendarDayGridScreen', 'Availability', 'availability', 'Menu', 'onTapGesture', 'DragGesture', 'LongPressGesture', 'confirm', 'Toasts', 'toasts', '.run(', 'api.', 'navigator.open(']) {
+      expect(readOnlyWeek.includes(banned), banned).toBe(false)
+    }
+    for (const id of ['calendar.readonly.weekGrid', 'calendar.week.day.', 'calendar.week.fallback.', 'calendar.week.empty']) expect(readOnlyWeek).toContain(id)
+  })
+})

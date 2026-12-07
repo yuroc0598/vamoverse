@@ -49,10 +49,15 @@ struct AgendaRow: View {
     let zone: String
     let notes: [String]
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.epActive) private var epActive
     @Environment(Navigator.self) private var navigator
     @Environment(SessionStore.self) private var session
 
     private var light: Bool { scheme == .light }
+
+    private var subColor: Color { epActive ? EP.readable : AgendaLook.sub(light) }
+
+    private var clashColor: Color { epActive ? EP.ink : AgendaLook.clash(light) }
 
     private var sub: String {
         [item.place, item.who].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
@@ -78,13 +83,13 @@ struct AgendaRow: View {
             .frame(width: AgendaLook.timeColumn, alignment: .leading)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .top, spacing: 6) {
-                    Text(item.title).font(.subheadline.weight(.semibold)).strikethrough(item.isCancelled).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(item.title).font(.subheadline.weight(epActive ? .bold : .semibold)).strikethrough(item.isCancelled).frame(maxWidth: .infinity, alignment: .leading)
                     if let pay = item.pay { AgendaPayTag(pay: pay) }
                 }
-                if !sub.isEmpty { Text(sub).font(.caption).foregroundStyle(AgendaLook.sub(light)) }
-                if let zoneNote = item.zoneNote { Text(zoneNote).font(.caption).foregroundStyle(AgendaLook.sub(light)) }
-                if let status = item.status, !item.isCancelled { Text(status.label).font(.caption.weight(.medium)) }
-                if let clash = item.clash { Text(clash).font(.caption.weight(.semibold)).foregroundStyle(AgendaLook.clash(light)) }
+                if !sub.isEmpty { Text(sub).font(.caption).foregroundStyle(subColor) }
+                if let zoneNote = item.zoneNote { Text(zoneNote).font(.caption).foregroundStyle(subColor) }
+                if let status = item.status, epActive || !item.isCancelled { Text(status.label).font(.caption.weight(.medium)) }
+                if let clash = item.clash { Text(clash).font(.caption.weight(epActive ? .bold : .semibold)).foregroundStyle(clashColor) }
                 ForEach(notes, id: \.self) { note in Text(note).font(.caption.weight(.medium)) }
             }
         }
@@ -95,6 +100,7 @@ struct AgendaRow: View {
 
 struct AgendaEmpty: View {
     let empty: CalendarListEmpty
+    @Environment(\.epActive) private var epActive
     @Environment(Navigator.self) private var navigator
     @Environment(SessionStore.self) private var session
 
@@ -105,8 +111,14 @@ struct AgendaEmpty: View {
             if case .web = link {
                 EmptyView()
             } else {
-                Button { navigator.open(link, isProvider: session.account?.isProvider ?? false) } label: { Text(empty.action.label).frame(minHeight: AgendaLook.target) }
-                    .buttonStyle(.borderedProminent)
+                let open = { navigator.open(link, isProvider: session.account?.isProvider ?? false) }
+                if epActive {
+                    Button(action: open) { Text(empty.action.label) }
+                        .buttonStyle(EPButtonStyle(role: .primary, fillsWidth: false))
+                } else {
+                    Button(action: open) { Text(empty.action.label).frame(minHeight: AgendaLook.target) }
+                        .buttonStyle(.borderedProminent)
+                }
             }
         }
         .padding(.vertical, 6)
@@ -120,6 +132,7 @@ struct AgendaSections: View {
     let zone: String
     let notes: [String: [String]]
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.epActive) private var epActive
 
     var body: some View {
         if let empty = scope.empty {
@@ -129,17 +142,22 @@ struct AgendaSections: View {
             ForEach(days) { day in
                 Section {
                     if day.emptyToday {
-                        Text(CalendarAgenda.nothingToday).font(.subheadline).foregroundStyle(AgendaLook.sub(scheme == .light)).listRowSeparator(.hidden)
+                        Text(CalendarAgenda.nothingToday).font(.subheadline).foregroundStyle(epActive ? EP.ink : AgendaLook.sub(scheme == .light)).listRowSeparator(.hidden)
                     } else {
                         ForEach(day.items) { item in
                             AgendaRow(item: item, zone: zone, notes: notes[item.id] ?? [])
-                                .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+                                .listRowInsets(EdgeInsets(top: epActive ? 0 : 4, leading: 16, bottom: epActive ? 0 : 4, trailing: 16))
                                 .listRowSeparator(.hidden)
                                 .listRowBackground(Color.clear)
                         }
                     }
                 } header: {
-                    Text(day.title).font(.subheadline.weight(.semibold)).textCase(nil).accessibilityAddTraits(.isHeader)
+                    if epActive {
+                        Text(day.title).font(.footnote.weight(.bold)).foregroundStyle(EP.ink).textCase(nil).accessibilityAddTraits(.isHeader)
+                            .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8).background(EP.white)
+                    } else {
+                        Text(day.title).font(.subheadline.weight(.semibold)).textCase(nil).accessibilityAddTraits(.isHeader)
+                    }
                 }
             }
         }
@@ -153,28 +171,47 @@ struct AgendaMonthView: View {
     let onMove: (String) -> Void
     let onDate: (String) -> Void
     var showsToday = true
+    var part = Part.all
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.epActive) private var epActive
+
+    enum Part { case all, header, grid }
 
     private var light: Bool { scheme == .light }
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 2), count: 7)
     private let weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 
+    /// r6 p. 4 dot inks: I teach Emerald, my own and the first child Ink, the second child the secondary gray.
+    private func dot(_ slot: Int) -> Color {
+        guard epActive else { return AgendaLook.dotColor(slot, light: light) }
+        return [EP.green, EP.ink, EP.ink, Color(hex: EmeraldPearl.muted)][slot % 4]
+    }
+
+    private var cellHeight: CGFloat { epActive ? 52 : AgendaLook.target }
+
     var body: some View {
         VStack(spacing: 8) {
-            header
+            if part != .grid { header }
+            if part != .header { grid }
+        }
+        .padding(.horizontal, part == .header ? 0 : 16)
+        .padding(.vertical, part == .all ? 8 : 0)
+    }
+
+    private var grid: some View {
+        VStack(spacing: 8) {
             LazyVGrid(columns: columns, spacing: 2) {
                 ForEach(weekdays, id: \.self) { day in
-                    Text(day).font(.caption.weight(.semibold)).foregroundStyle(AgendaLook.sub(light)).frame(maxWidth: .infinity, minHeight: 24).accessibilityHidden(true)
+                    Text(day).font(epActive ? Font.caption2 : Font.caption.weight(.semibold)).foregroundStyle(epActive ? EP.readable : AgendaLook.sub(light)).frame(maxWidth: .infinity, minHeight: 24).accessibilityHidden(true)
                 }
                 ForEach(Array(model.weeks.joined().enumerated()), id: \.offset) { _, cell in
-                    if let cell { dayCell(cell) } else { Color.clear.frame(minHeight: AgendaLook.target).accessibilityHidden(true) }
+                    if let cell { dayCell(cell) } else { Color.clear.frame(minHeight: cellHeight).accessibilityHidden(true) }
                 }
             }
             .accessibilityElement(children: .contain)
             .accessibilityLabel(model.title)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
+        .padding(.top, part == .grid ? 8 : 0)
     }
 
     private var header: some View {
@@ -203,24 +240,25 @@ struct AgendaMonthView: View {
                 Image(systemName: "chevron.right").frame(width: AgendaLook.target, height: AgendaLook.target).opacity(0.3).accessibilityHidden(true)
             }
         }
-        .tint(light ? CalendarPalette.accent : nil)
+        .tint(epActive ? nil : (light ? CalendarPalette.accent : nil))
     }
 
     private func dayCell(_ cell: CalendarMonthCell) -> some View {
         Button { onDate(cell.date) } label: {
-            VStack(spacing: 2) {
-                Text("\(cell.day)").font(.subheadline.weight(cell.isToday ? .bold : .regular))
+            VStack(spacing: epActive ? 4 : 2) {
+                Text("\(cell.day)").font(epActive ? Font.footnote.weight(cell.isToday ? .semibold : .regular) : Font.subheadline.weight(cell.isToday ? .bold : .regular))
                 HStack(spacing: 2) {
                     ForEach(Array(cell.marks.enumerated()), id: \.offset) { _, slot in
-                        Circle().fill(AgendaLook.dotColor(slot, light: light)).frame(width: AgendaLook.dot, height: AgendaLook.dot)
+                        Circle().fill(dot(slot)).frame(width: AgendaLook.dot, height: AgendaLook.dot)
                     }
                 }
                 .frame(height: AgendaLook.dot)
                 .accessibilityHidden(true)
             }
-            .foregroundStyle(cell.isToday ? (light ? CalendarPalette.accent : Color.accentColor) : (light ? CalendarPalette.ink : Color.primary))
-            .frame(maxWidth: .infinity, minHeight: AgendaLook.target)
-            .background(cell.isToday ? (light ? CalendarPalette.tint : Color.accentColor.opacity(0.15)) : Color.clear, in: RoundedRectangle(cornerRadius: 8))
+            .foregroundStyle(epActive ? (cell.isToday ? EP.green : EP.ink) : (cell.isToday ? (light ? CalendarPalette.accent : Color.accentColor) : (light ? CalendarPalette.ink : Color.primary)))
+            .padding(.vertical, epActive ? 4 : 0)
+            .frame(maxWidth: .infinity, minHeight: cellHeight)
+            .background(epActive ? (cell.isToday ? EP.pearl : Color.clear) : (cell.isToday ? (light ? CalendarPalette.tint : Color.accentColor.opacity(0.15)) : Color.clear), in: RoundedRectangle(cornerRadius: 8))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -300,15 +338,17 @@ struct CoachAgendaHost: View {
             if let snapshot = read.visible(for: viewer), matches(snapshot) {
                 content(snapshot, viewer: viewer ?? "")
             } else if let loadError {
-                VStack(spacing: 8) {
-                    Text(loadError.message).font(.subheadline).multilineTextAlignment(.center)
-                    Button("Try again") { Task { await load(loadKey) } }.buttonStyle(.bordered)
+                EPSheet {
+                    VStack(spacing: 8) {
+                        Text(loadError.message).font(.subheadline).multilineTextAlignment(.center)
+                        Button("Try again") { Task { await load(loadKey) } }.buttonStyle(EPButtonStyle(role: .primary, fillsWidth: false))
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .padding()
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .padding()
                 .accessibilityIdentifier("calendar.agenda.error")
             } else {
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity).accessibilityLabel("Loading").accessibilityIdentifier("calendar.agenda.loading")
+                EPSheet { ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity).accessibilityLabel("Loading").accessibilityIdentifier("calendar.agenda.loading") }
             }
         }
         .task(id: loadKey) { await load(loadKey) }
@@ -318,23 +358,34 @@ struct CoachAgendaHost: View {
     @ViewBuilder private func content(_ snapshot: Snapshot, viewer: String) -> some View {
         let scope = CalendarAgendaScope(snapshot.result, viewer: viewer)
         let selected = choice.selected(in: scope)
+        let month = CalendarAgenda.month(snapshot.month, today: scope.today, items: scope.visibleItems(selected), zone: snapshot.zone)
         switch mode {
         case .list:
-            List {
-                AgendaChipBar(scope: scope, choice: $choice).listRowSeparator(.hidden).listRowBackground(Color.clear)
-                AgendaSections(scope: scope, selected: selected, zone: snapshot.zone, notes: [:])
-            }
-            .listStyle(.plain)
-            .refreshable { await load(loadKey) }
-        case .month:
-            ScrollView {
-                VStack(spacing: 0) {
-                    AgendaChipBar(scope: scope, choice: $choice).padding(.horizontal, 16).padding(.top, 8)
-                    AgendaMonthView(model: CalendarAgenda.month(snapshot.month, today: scope.today, items: scope.visibleItems(selected), zone: snapshot.zone),
-                                    today: scope.today, anchor: snapshot.month, onMove: { monthDate = $0 }, onDate: onDate, showsToday: false)
+            VStack(spacing: 0) {
+                if scope.chips.count > 1 { EPGreenRegion { AgendaChipBar(scope: scope, choice: $choice) } }
+                EPSheet {
+                    List {
+                        AgendaSections(scope: scope, selected: selected, zone: snapshot.zone, notes: [:])
+                    }
+                    .listStyle(.plain)
+                    .refreshable { await load(loadKey) }
                 }
             }
-            .refreshable { await load(loadKey) }
+        case .month:
+            VStack(spacing: 0) {
+                EPGreenRegion {
+                    VStack(alignment: .leading, spacing: 8) {
+                        AgendaChipBar(scope: scope, choice: $choice)
+                        AgendaMonthView(model: month, today: scope.today, anchor: snapshot.month, onMove: { monthDate = $0 }, onDate: onDate, showsToday: false, part: .header)
+                    }
+                }
+                EPSheet {
+                    ScrollView {
+                        AgendaMonthView(model: month, today: scope.today, anchor: snapshot.month, onMove: { monthDate = $0 }, onDate: onDate, showsToday: false, part: .grid)
+                    }
+                    .refreshable { await load(loadKey) }
+                }
+            }
         }
     }
 
