@@ -43,7 +43,7 @@ struct MeVisualWiringTests {
 
     @Test(.enabled(if: MeVisualWiringTests.appSources != nil)) func everyMeStyleAppliesInLightOnlyAndEachDarkBranchIsTheOriginalValue() {
         let look = Self.source("MeLook.swift")
-        for token in ["static let portraitSize: CGFloat = 72", "static let portraitCorner: CGFloat = 12", "static let qrCorner: CGFloat = 8", "Color(hex: CalendarPaletteSpec.qrBorder)"] {
+        for token in ["static let portraitSize: CGFloat = 72", "static let portraitCorner: CGFloat = 12", "static let qrCorner: CGFloat = 8", "static let qrBorder = EP.mint", "static let rowMinHeight: CGFloat = 52"] {
             #expect(look.contains(token), "\(token)")
         }
         #expect(look.contains("size: scheme == .light ? MeLook.portraitSize : 64,"))
@@ -59,8 +59,9 @@ struct MeVisualWiringTests {
         #expect(!list.contains(".tint("), "the Me list styling must not tint the list, the Settings controls or the name sheet")
         #expect(look.components(separatedBy: ".tint(").count - 1 == 1)
         #expect(look.contains("content.font(scheme == .light ? Font.title2.weight(.bold) : Font.title3.weight(.semibold))"))
-        let qr = Self.section(of: look, from: "struct MeQRLook: ViewModifier {", to: "extension View")
-        #expect(qr.contains(".background(light ? CalendarPalette.tint : Color.clear, in: RoundedRectangle(cornerRadius: MeLook.qrCorner))") && qr.contains(".strokeBorder(light ? MeLook.qrBorder : Color.clear, lineWidth: 1)") && qr.contains(".tint(light ? CalendarPalette.accent : nil)"))
+        let qr = Self.section(of: look, from: "struct MeQRLook: ViewModifier {", to: "struct MeBlockSeparators")
+        #expect(qr.contains(".background(EP.pearl, in: RoundedRectangle(cornerRadius: MeLook.qrCorner))") && qr.contains(".strokeBorder(MeLook.qrBorder, lineWidth: 1)") && qr.contains(".tint(EP.green)"))
+        #expect(!qr.contains("CalendarPalette") && !qr.contains("scheme"), "the r6 Me QR control is Pearl with a Mint rim and Emerald glyph on the white sheet, never a scheme branch")
         #expect(!look.contains("photoUrl: data") && !look.contains("URL(") && !look.contains("session.") && !look.contains("AsyncImage"))
         for (name, text) in Self.allSources() {
             #expect(!text.contains("preferredColorScheme") && !text.contains("overrideUserInterfaceStyle") && !text.contains("UIUserInterfaceStyle"), "\(name)")
@@ -78,8 +79,10 @@ struct MeVisualWiringTests {
         }
         #expect(!myPage.contains(".meListStyle()") && !myPage.contains("meQRLook"))
         let me = Self.source("MeScreen.swift")
-        #expect(me.components(separatedBy: ".meListStyle()").count - 1 == 3, "one each on the Me list, the Settings list and the Privacy page")
-        for (start, end) in [("private struct MeList: View {", "struct MeShareScreen: View {"), ("private struct SettingsContent: View {", "struct PrivacyScreen: View {"), ("private struct PrivacyContent: View {", "private struct SettingsLink: View {")] {
+        #expect(me.components(separatedBy: ".meListStyle()").count - 1 == 2, "one each on the Settings list and the Privacy page; the Me list is the r6 EPScreen sheet")
+        let meList = Self.section(of: me, from: "private struct MeList: View {", to: "struct MeShareScreen: View {")
+        #expect(!meList.isEmpty && !meList.contains(".meListStyle()"))
+        for (start, end) in [("private struct SettingsContent: View {", "struct PrivacyScreen: View {"), ("private struct PrivacyContent: View {", "private struct SettingsLink: View {")] {
             let page = Self.section(of: me, from: start, to: end)
             #expect(!page.isEmpty && page.components(separatedBy: ".meListStyle()").count - 1 == 1, "\(start)")
         }
@@ -94,14 +97,14 @@ struct MeVisualWiringTests {
 
     @Test(.enabled(if: MeVisualWiringTests.appSources != nil)) func actionsIdentifiersHintsAndDataAreUntouchedAndNoPhotoOrPaymentCodeChanged() {
         let me = Self.source("MeScreen.swift")
-        for token in ["NavigationLink(value: AppLink.account) { nameBlock }", ".accessibilityHint(\"Open Profile\")", "NavigationLink(value: AppLink.myPage) { nameBlock }", ".accessibilityHint(\"Open My page\")", ".accessibilityIdentifier(\"me.name\")", ".accessibilityIdentifier(\"me.share\")", ".accessibilityLabel(\"Share my page\")", ".accessibilityIdentifier(\"me.header\")", ".accessibilityIdentifier(\"me.settings\")", "Button { showingShare = true } label: {", "Image(systemName: \"qrcode\").font(.title3).frame(width: 44, height: 44).contentShape(Rectangle())", "NavigationLink(value: AppLink.settingsHub) { HubLabel(title: \"Settings\", symbol: \"gearshape\") }", "Text(\"@\\(data.details.username)\")", "data.details.displayName", ".frame(minWidth: 44, minHeight: 44)", ".accessibilityLabel(mine ? \"Profile photo\" : \"\\(first)’s photo\")", ".accessibilityIdentifier(mine ? \"photo.mine\" : \"photo.kid\")", "Labels.shared.photoCopy(\"add\", fallback: \"Add photo\")", ".photosPicker(isPresented: $picking, selection: $picked, matching: .images)", "Image(systemName: \"camera.fill\")", ".background(Circle().fill(Color.accentColor))", ".navigationTitle(\"Calendar\")"] where token != ".navigationTitle(\"Calendar\")" {
+        for token in ["NavigationLink(value: AppLink.account) { nameBlock }", ".accessibilityHint(\"Open Profile\")", "NavigationLink(value: AppLink.myPage) { nameBlock }", ".accessibilityHint(\"Open My page\")", ".accessibilityIdentifier(\"me.name\")", ".accessibilityIdentifier(\"me.share\")", ".accessibilityLabel(\"Share my page\")", ".accessibilityIdentifier(\"me.header\")", ".accessibilityIdentifier(\"me.settings\")", "Button { showingShare = true } label: {", "Image(systemName: \"qrcode\").font(.title3).frame(width: 44, height: 44).contentShape(Rectangle())", "NavigationLink(value: AppLink.settingsHub) { MeHubLabel(title: \"Settings\", symbol: \"gearshape\") }", "Text(\"@\\(data.details.username)\")", "data.details.displayName", ".frame(minWidth: 44, minHeight: 44)", ".accessibilityLabel(mine ? \"Profile photo\" : \"\\(first)’s photo\")", ".accessibilityIdentifier(mine ? \"photo.mine\" : \"photo.kid\")", "Labels.shared.photoCopy(\"add\", fallback: \"Add photo\")", ".photosPicker(isPresented: $picking, selection: $picked, matching: .images)", "Image(systemName: \"camera.fill\")", ".background(Circle().fill(Color.accentColor))", ".navigationTitle(\"Calendar\")"] where token != ".navigationTitle(\"Calendar\")" {
             #expect(me.contains(token), "\(token)")
         }
-        #expect(me.contains("MeRow(row: row, hub: true)") && me.contains("NavigationLink(value: AppLink.family(welcome: false)) { HubLabel(title: \"Family\", symbol: \"person.3\") }"))
+        #expect(me.contains("MeRow(row: row, hub: true)") && me.contains("NavigationLink(value: AppLink.family(welcome: false)) { MeHubLabel(title: \"Family\", symbol: \"person.3\") }"))
         #expect(!me.contains("editingName") && me.contains(".navigationDestination(isPresented: $showingShare) {"))
         #expect(me.contains("Text(\"Sign out\")") || me.contains("settings.signOut") )
         let header = Self.section(of: me, from: "private var header: some View {", to: "@ViewBuilder\n    private func sectioned")
         #expect(header.contains("MePortrait(name: data.details.displayName, photoUrl: data.details.photoUrl)") && !header.contains("Avatar(") && !header.contains("PhotoButton"))
-        #expect(me.contains("Text(data.details.displayName).meNameFont().foregroundStyle(CalendarInkStyle())") && me.contains("Text(\"@\\(data.details.username)\").font(.subheadline).foregroundStyle(CalendarMutedStyle())"))
+        #expect(me.contains("Text(data.details.displayName).meNameFont().epText(.primary)") && me.contains("Text(\"@\\(data.details.username)\").font(.subheadline).epText(.secondary)"))
     }
 }
