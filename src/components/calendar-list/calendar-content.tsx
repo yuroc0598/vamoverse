@@ -72,7 +72,7 @@ function Agenda({ scope, items, zone }: { scope: CalendarScope; items: ScopeItem
     <div className="space-y-4">
       {days.map((d) => (
         <section key={d.date} aria-label={d.title}>
-          <h2 className={cn('pb-1 text-sm font-bold', EP.text.title)}>{d.title}</h2>
+          <h2 className={cn('pb-1 text-[0.79rem] font-[670] tracking-[0.008em]', EP.text.title)}>{d.title}</h2>
           {d.emptyToday ? <p className={cn('text-sm', EP.text.secondary)}>{CALENDAR_LIST_COPY.nothingToday}</p>
             : <div>{d.items.map((i) => <AgendaRow key={i.id} item={i} zone={zone} />)}</div>}
         </section>
@@ -86,20 +86,20 @@ function AgendaRow({ item, zone }: { item: ScopeItem; zone: string }) {
   const cancelled = item.status?.key === 'cancelled'
   const sub = [item.place, item.who].filter(Boolean).join(' · ')
   return (
-    <Link href={item.path} className={cn('flex w-full items-start gap-2.5 py-2.5', dashed ? cn('my-1 px-3', EP.pendingBlock) : EP.row, cancelled && 'opacity-60')}>
+    <Link href={item.path} className={cn('flex w-full items-start gap-2.5 py-2.5 tabular-nums', dashed ? cn('my-1 px-3', EP.pendingBlock) : cn(EP.row, 'last:border-b'), cancelled && 'line-through')}>
       <div className={cn('w-[62px] flex-none text-xs tabular-nums', EP.text.secondary)}>
         <b className={cn('block text-[0.82rem]', EP.text.title)}>{clock(item.startsAt, zone)}</b>
         {clock(item.endsAt, zone)}
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <div className="flex items-start gap-1.5">
-          <b className={cn('flex-1 text-sm font-bold', EP.text.title, cancelled && 'line-through')}>{item.title}</b>
-          {item.pay && <span className={cn('self-start whitespace-nowrap', PILL, item.pay.key === 'not_paid' && EP.text.danger)}>{item.pay.label}</span>}
+          <b className={cn('flex-1 text-sm font-semibold', EP.text.title)}>{item.title}</b>
+          {item.pay && <span className={cn('self-start whitespace-nowrap', PILL)}>{item.pay.label}</span>}
         </div>
         {sub && <small className={cn('text-xs', EP.text.secondary)}>{sub}</small>}
         {item.zoneNote && <small className={cn('text-xs', EP.text.secondary)}>{item.zoneNote}</small>}
-        {item.status && !cancelled && <div className={cn('text-xs font-medium', EP.text.title)}>{item.status.label}</div>}
-        {item.clash && <div className={cn('text-xs font-semibold', EP.text.danger)}>{item.clash}</div>}
+        {item.status && <div className={cn('text-xs font-medium', EP.text.title)}>{item.status.label}</div>}
+        {item.clash && <div className={cn('text-xs font-semibold', EP.text.title)}>{item.clash}</div>}
       </div>
     </Link>
   )
