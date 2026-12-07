@@ -65,8 +65,7 @@ extension UITextField {
     func applyEmeraldPearl(surface: EPSurface, placeholder: String?) {
         textColor = UIColor(ep: EmeraldPearl.text(.primary, on: surface))
         tintColor = UIColor(ep: EmeraldPearl.text(.accent, on: surface))
-        let hint = surface == .green ? EmeraldPearl.quiet : EPColor(EmeraldPearl.readable)
-        if let placeholder { attributedPlaceholder = NSAttributedString(string: placeholder, attributes: [.foregroundColor: UIColor(ep: hint)]) }
+        if let placeholder { attributedPlaceholder = NSAttributedString(string: placeholder, attributes: [.foregroundColor: UIColor(ep: EmeraldPearl.placeholder(on: surface))]) }
     }
 }
 
@@ -104,21 +103,36 @@ struct EPScreen<Controls: View, Trailing: View, Content: View>: View {
     private let hasTrailing: Bool
     private let controls: Controls
     private let hasControls: Bool
+    private let controlsMaxHeight: CGFloat?
     private let content: Content
 
-    init(title: String? = nil, @ViewBuilder trailing: () -> Trailing, @ViewBuilder controls: () -> Controls, @ViewBuilder content: () -> Content) {
+    init(title: String? = nil, controlsMaxHeight: CGFloat? = nil, @ViewBuilder trailing: () -> Trailing, @ViewBuilder controls: () -> Controls, @ViewBuilder content: () -> Content) {
         self.title = title
         self.trailing = trailing()
         self.hasTrailing = true
         self.controls = controls()
         self.hasControls = true
+        self.controlsMaxHeight = controlsMaxHeight
         self.content = content()
+    }
+
+    @ViewBuilder private var controlsRegion: some View {
+        let stack = VStack(alignment: .leading, spacing: EmeraldPearl.Geometry.controlsGap) { controls }
+        if let controlsMaxHeight {
+            ViewThatFits(in: .vertical) {
+                stack
+                ScrollView { stack }.scrollBounceBehavior(.basedOnSize)
+            }
+            .frame(maxHeight: controlsMaxHeight)
+        } else {
+            stack
+        }
     }
 
     var body: some View {
         VStack(spacing: 0) {
             if hasControls {
-                VStack(alignment: .leading, spacing: EmeraldPearl.Geometry.controlsGap) { controls }
+                controlsRegion
                     .padding(.horizontal, EmeraldPearl.Geometry.headerPadding)
                     .padding(.bottom, EmeraldPearl.Geometry.controlsBottom)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -155,12 +169,13 @@ private struct EPTitle: ViewModifier {
 }
 
 extension EPScreen where Trailing == EmptyView {
-    init(title: String? = nil, @ViewBuilder controls: () -> Controls, @ViewBuilder content: () -> Content) {
+    init(title: String? = nil, controlsMaxHeight: CGFloat? = nil, @ViewBuilder controls: () -> Controls, @ViewBuilder content: () -> Content) {
         self.title = title
         self.trailing = EmptyView()
         self.hasTrailing = false
         self.controls = controls()
         self.hasControls = true
+        self.controlsMaxHeight = controlsMaxHeight
         self.content = content()
     }
 }
@@ -172,6 +187,7 @@ extension EPScreen where Controls == EmptyView, Trailing == EmptyView {
         self.hasTrailing = false
         self.controls = EmptyView()
         self.hasControls = false
+        self.controlsMaxHeight = nil
         self.content = content()
     }
 }
@@ -183,6 +199,7 @@ extension EPScreen where Controls == EmptyView {
         self.hasTrailing = true
         self.controls = EmptyView()
         self.hasControls = false
+        self.controlsMaxHeight = nil
         self.content = content()
     }
 }
@@ -190,12 +207,14 @@ extension EPScreen where Controls == EmptyView {
 struct EPHeader: View {
     let title: String
     var subtitle: String? = nil
+    var size: EPHeaderSize = .page
 
     var body: some View {
+        let points = size == .auth ? EmeraldPearl.Geometry.authTitleSize : EmeraldPearl.Geometry.pageTitleSize
         VStack(alignment: .leading, spacing: 3) {
             Text(title)
-                .font(.system(size: 28, weight: .bold))
-                .tracking(-0.98)
+                .font(.system(size: points, weight: .bold))
+                .tracking(size == .auth ? -0.055 * points : -0.035 * points)
                 .foregroundStyle(EP.text(.primary, on: .green))
                 .accessibilityAddTraits(.isHeader)
             if let subtitle {
@@ -204,6 +223,22 @@ struct EPHeader: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, 2)
+    }
+}
+
+struct EPGreenRegion<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        content
+            .environment(\.epSurface, .green)
+            .environment(\.epActive, true)
+            .environment(\.colorScheme, .dark)
+            .foregroundStyle(EP.text(.primary, on: .green))
+            .tint(.white)
+            .padding(.horizontal, EmeraldPearl.Geometry.headerPadding)
+            .padding(.bottom, EmeraldPearl.Geometry.controlsBottom)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -233,7 +268,9 @@ private struct EPButtonBody: View {
     @Environment(\.isEnabled) private var enabled
 
     var body: some View {
-        let spec = EmeraldPearl.button(role, on: surface ?? inherited, enabled: enabled)
+        let resolved = surface ?? inherited
+        let base = EmeraldPearl.button(role, on: resolved, enabled: enabled)
+        let spec = configuration.isPressed && enabled ? EmeraldPearl.pressed(base, on: resolved) : base
         let shape = RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.buttonRadius, style: .continuous)
         configuration.label
             .font(.body.weight(.semibold))
@@ -242,7 +279,6 @@ private struct EPButtonBody: View {
             .padding(.horizontal, 16)
             .background(shape.fill(spec.fill.map { Color(ep: $0) } ?? Color.clear))
             .overlay(shape.strokeBorder(spec.border.map { Color(ep: $0) } ?? Color.clear, lineWidth: 1))
-            .opacity(configuration.isPressed ? 0.85 : 1)
             .contentShape(shape)
     }
 }
@@ -257,23 +293,35 @@ struct EPButtonStyle: ButtonStyle {
     }
 }
 
+struct EPChipLook: ViewModifier {
+    let selected: Bool
+    var pressed = false
+    var surface: EPSurface? = nil
+    @Environment(\.epSurface) private var inherited
+
+    func body(content: Content) -> some View {
+        let resolved = surface ?? inherited
+        let base = EmeraldPearl.chip(selected: selected, on: resolved)
+        let spec = pressed ? EmeraldPearl.pressed(base, on: resolved) : base
+        let shape = RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.chipRadius, style: .continuous)
+        content
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(Color(ep: spec.foreground))
+            .padding(.horizontal, 12)
+            .frame(minHeight: EmeraldPearl.chipHeight(on: resolved))
+            .background(shape.fill(spec.fill.map { Color(ep: $0) } ?? Color.clear))
+            .frame(minHeight: EmeraldPearl.Geometry.sheetChipHeight)
+            .contentShape(Rectangle())
+    }
+}
+
 private struct EPChipBody: View {
     let configuration: ButtonStyleConfiguration
     let selected: Bool
     let surface: EPSurface?
-    @Environment(\.epSurface) private var inherited
 
     var body: some View {
-        let spec = EmeraldPearl.chip(selected: selected, on: surface ?? inherited)
-        let shape = RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.chipRadius, style: .continuous)
-        configuration.label
-            .font(.subheadline.weight(.medium))
-            .foregroundStyle(Color(ep: spec.foreground))
-            .padding(.horizontal, 12)
-            .frame(minHeight: EmeraldPearl.Geometry.chipHeight)
-            .background(shape.fill(spec.fill.map { Color(ep: $0) } ?? Color.clear))
-            .opacity(configuration.isPressed ? 0.85 : 1)
-            .contentShape(shape)
+        configuration.label.modifier(EPChipLook(selected: selected, pressed: configuration.isPressed, surface: surface))
     }
 }
 
@@ -289,29 +337,42 @@ struct EPChipStyle: ButtonStyle {
 struct EPChip: View {
     let title: String
     let selected: Bool
-    let action: @MainActor () -> Void
+    var wraps = false
+    private let action: () -> Void
+
+    init(title: String, selected: Bool, wraps: Bool = false, action: @escaping () -> Void) {
+        self.title = title
+        self.selected = selected
+        self.wraps = wraps
+        self.action = action
+    }
 
     var body: some View {
-        Button(action: action) { Text(title).lineLimit(1) }
-            .buttonStyle(EPChipStyle(selected: selected))
-            .accessibilityAddTraits(selected ? .isSelected : [])
+        Button { action() } label: {
+            Text(title)
+                .lineLimit(wraps ? nil : 1)
+                .fixedSize(horizontal: false, vertical: wraps)
+                .multilineTextAlignment(.center)
+        }
+        .buttonStyle(EPChipStyle(selected: selected))
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
-private struct EPSegmentBody: View {
+struct EPSegmentBody: View {
     let configuration: ButtonStyleConfiguration
     let selected: Bool
     @Environment(\.epSurface) private var surface
 
     var body: some View {
-        let spec = EmeraldPearl.chip(selected: selected, on: surface)
+        let base = EmeraldPearl.chip(selected: selected, on: surface)
+        let spec = configuration.isPressed ? EmeraldPearl.pressed(base, on: surface) : base
         let shape = RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.segmentButtonRadius, style: .continuous)
         configuration.label
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(Color(ep: spec.foreground))
             .frame(maxWidth: .infinity, minHeight: EmeraldPearl.Geometry.segmentButtonHeight)
             .background(shape.fill(spec.fill.map { Color(ep: $0) } ?? Color.clear))
-            .opacity(configuration.isPressed ? 0.85 : 1)
             .contentShape(shape)
     }
 }
@@ -319,6 +380,9 @@ private struct EPSegmentBody: View {
 struct EPSegmented<Value: Hashable>: View {
     @Binding var selection: Value
     let options: [(value: Value, label: String)]
+    var label: String? = nil
+    var identifier: String? = nil
+    var optionIdentifier: ((Value) -> String)? = nil
     @Environment(\.epSurface) private var surface
 
     var body: some View {
@@ -328,6 +392,7 @@ struct EPSegmented<Value: Hashable>: View {
                 Button { selection = option.value } label: { Text(option.label).lineLimit(1) }
                     .buttonStyle(EPSegmentStyle(selected: selection == option.value))
                     .accessibilityAddTraits(selection == option.value ? .isSelected : [])
+                    .accessibilityIdentifier(optionIdentifier?(option.value) ?? "")
             }
         }
         .padding(EmeraldPearl.Geometry.segmentInset)
@@ -337,6 +402,9 @@ struct EPSegmented<Value: Hashable>: View {
                     .strokeBorder(Color(ep: EmeraldPearl.greenSegmentBorder), lineWidth: 1)
             }
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(label ?? "")
+        .accessibilityIdentifier(identifier ?? "")
     }
 }
 
@@ -358,43 +426,101 @@ private struct EPTextBody: ViewModifier {
     }
 }
 
-struct EPField: View {
-    let title: String
-    @Binding var text: String
+struct EPFieldBox<Content: View>: View {
     var surface: EPSurface? = nil
+    var size: EPFieldSize = .standard
+    var focused = false
+    @ViewBuilder let content: Content
     @Environment(\.epSurface) private var inherited
 
     var body: some View {
         let resolved = surface ?? inherited
-        let shape = RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.controlRadius, style: .continuous)
-        TextField("", text: $text, prompt: Text(title).foregroundStyle(resolved == .green ? Color(ep: EmeraldPearl.quiet) : EP.readable))
-            .foregroundStyle(EP.text(.primary, on: resolved))
+        let metrics = EmeraldPearl.fieldMetrics(size, on: resolved)
+        let shape = RoundedRectangle(cornerRadius: metrics.radius, style: .continuous)
+        let ring = focused ? Color(ep: EmeraldPearl.text(.accent, on: resolved)) : Color(ep: EmeraldPearl.fieldBoundary(on: resolved))
+        content
             .padding(.horizontal, 12)
-            .frame(minHeight: EmeraldPearl.Geometry.fieldHeight)
+            .frame(minHeight: metrics.height)
             .background(shape.fill(resolved == .white ? EP.pearl : Color.clear))
-            .overlay(shape.strokeBorder(resolved == .green ? Color(ep: EmeraldPearl.greenFieldBorder) : EP.line, lineWidth: 1))
-            .accessibilityLabel(title)
+            .overlay(shape.strokeBorder(ring, lineWidth: focused ? EmeraldPearl.Geometry.focusRing : 1))
+    }
+}
+
+struct EPFieldPrefix: View {
+    let text: String
+    @Environment(\.epSurface) private var surface
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Text(text).foregroundStyle(EP.text(.secondary, on: surface))
+            Rectangle().fill(Color(ep: EmeraldPearl.fieldBoundary(on: surface))).frame(width: EmeraldPearl.Geometry.hairline).padding(.vertical, 10).accessibilityHidden(true)
+        }
+        .fixedSize()
+    }
+}
+
+struct EPField: View {
+    let title: String
+    @Binding var text: String
+    var surface: EPSurface? = nil
+    var size: EPFieldSize = .standard
+    var prefix: String? = nil
+    @Environment(\.epSurface) private var inherited
+
+    var body: some View {
+        let resolved = surface ?? inherited
+        EPFieldBox(surface: resolved, size: size) {
+            HStack(spacing: 10) {
+                if let prefix { EPFieldPrefix(text: prefix) }
+                TextField("", text: $text, prompt: Text(title).foregroundStyle(Color(ep: EmeraldPearl.placeholder(on: resolved))))
+                    .foregroundStyle(EP.text(.primary, on: resolved))
+            }
+        }
+        .accessibilityLabel(title)
     }
 }
 
 struct EPSearchField: View {
     let title: String
     @Binding var text: String
+    var identifier: String? = nil
+    var focus: FocusState<Bool>.Binding? = nil
+    var onSubmit: (@MainActor () -> Void)? = nil
+    var clearIdentifier: String? = nil
+    var clearLabel = "Clear search"
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.controlRadius, style: .continuous)
         HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass").foregroundStyle(Color(ep: EmeraldPearl.quiet)).accessibilityHidden(true)
-            TextField("", text: $text, prompt: Text(title).foregroundStyle(Color(ep: EmeraldPearl.quiet)))
-                .foregroundStyle(EP.text(.primary, on: .green))
-                .submitLabel(.search)
+            Image(systemName: "magnifyingglass").foregroundStyle(Color(ep: EmeraldPearl.placeholder(on: .green))).accessibilityHidden(true)
+            field
+            if let clearIdentifier, !text.isEmpty {
+                Button { text = "" } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(Color(ep: EmeraldPearl.placeholder(on: .green)))
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .padding(.trailing, -12)
+                .accessibilityLabel(clearLabel)
+                .accessibilityIdentifier(clearIdentifier)
+            }
         }
         .padding(.horizontal, 12)
         .frame(minHeight: EmeraldPearl.Geometry.fieldHeight)
         .background(shape.fill(Color(ep: EmeraldPearl.searchFill)))
         .overlay(shape.strokeBorder(Color(ep: EmeraldPearl.greenSearchBorder), lineWidth: 1))
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(title)
+    }
+
+    @ViewBuilder private var field: some View {
+        let base = TextField("", text: $text, prompt: Text(title).foregroundStyle(Color(ep: EmeraldPearl.placeholder(on: .green))))
+            .foregroundStyle(EP.text(.primary, on: .green))
+            .submitLabel(.search)
+            .onSubmit { onSubmit?() }
+            .accessibilityLabel(title)
+            .accessibilityIdentifier(identifier ?? "")
+        if let focus { base.focused(focus) } else { base }
     }
 }
 
@@ -415,10 +541,16 @@ struct EPCheck: View {
 struct EPCheckButton: View {
     let isDone: Bool
     let label: String
-    let action: @MainActor () -> Void
+    private let action: () -> Void
+
+    init(isDone: Bool, label: String, action: @escaping () -> Void) {
+        self.isDone = isDone
+        self.label = label
+        self.action = action
+    }
 
     var body: some View {
-        Button(action: action) { EPCheck(isDone: isDone).frame(width: 44, height: 44) }
+        Button { action() } label: { EPCheck(isDone: isDone).frame(width: 44, height: 44) }
             .buttonStyle(.plain)
             .accessibilityLabel(label)
             .accessibilityValue(isDone ? "Done" : "Not done")
@@ -484,6 +616,7 @@ extension View {
     func epNavigationBar() -> some View { modifier(EPNavigationBar()) }
     func epSheetPadding() -> some View { padding(.horizontal, EmeraldPearl.Geometry.sheetPadding) }
     func epPinnedBar() -> some View { modifier(EPPinnedBar()) }
+    func epChipLook(selected: Bool, surface: EPSurface? = nil) -> some View { modifier(EPChipLook(selected: selected, surface: surface)) }
     func epComposerBar() -> some View { modifier(EPComposerBar()) }
 }
 

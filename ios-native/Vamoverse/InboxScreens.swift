@@ -14,11 +14,13 @@ struct MessagesScreen: View {
     @State private var handoff = RequestsHandoff()
     @State private var showNewMessage = false
     @State private var showNewGroup = false
+    @FocusState private var searchFocused: Bool
     @Environment(\.colorScheme) private var scheme
 
     struct Data: Sendable {
         let threads: [MessageThread]
         let requests: ConnectionRequests?
+        let pinned: TodoThread.Pinned?
     }
 
     enum SearchState: Equatable {
@@ -32,38 +34,7 @@ struct MessagesScreen: View {
     private var trimmed: String { query.trimmingCharacters(in: .whitespaces) }
 
     var body: some View {
-        Loaded(load: load) { data, reload in
-            List {
-                if scheme == .light {
-                    ChatSearchBand(text: $query)
-                        .listRowInsets(EdgeInsets())
-                        .listRowSeparator(.hidden)
-                        .listRowBackground(Color(hex: 0xF0F0F1))
-                }
-                requestsRow(data.requests)
-                if !trimmed.isEmpty {
-                    searchSections
-                } else {
-                    threadSections(ChatList.sections(data.threads))
-                }
-                requestedSection(ChatList.requested(data.requests))
-            }
-            .listStyle(.plain)
-            .chatListStyle()
-            .chatSearch(text: $query)
-            .onAppear { openHandoff() }
-            .task(id: trimmed) { await runSearch() }
-            .onChange(of: session.dataVersion) { _, _ in if !trimmed.isEmpty { Task { await runSearch(quiet: true) } } }
-            .alert(deleting.map(ChatList.deleteTitle) ?? "", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { thread in
-                Button("Delete", role: .destructive) { Task { await hide(thread) } }
-                Button("Back", role: .cancel) {}
-            } message: { thread in
-                Text(ChatList.deleteMessage(thread))
-            }
-            .refreshable { await reload() }
-        }
-        .navigationTitle("Chat")
-        .toolbar { ToolbarItem(placement: .topBarTrailing) { plusMenu } }
+        EPScreen(title: "Chat", trailing: { plusMenu }, controls: { searchField }, content: { threadList })
         .onAppear { openRequestsFromQR() }
         .onChange(of: navigator.requestsFromQR) { _, _ in openRequestsFromQR() }
         .navigationDestination(isPresented: $showRequests) {
@@ -87,6 +58,39 @@ struct MessagesScreen: View {
             NewGroupScreen(scope: NewGroupScope.live(userId: session.account?.userId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration),
                            opened: { threadId in open(threadId, closing: $showNewGroup) },
                            cancelled: { showNewGroup = false })
+        }
+    }
+
+    private var searchField: some View {
+        EPSearchField(title: "Search", text: $query, identifier: "chat.search", focus: $searchFocused, onSubmit: { searchFocused = false }, clearIdentifier: "chat.search.clear", clearLabel: "Clear")
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+    }
+
+    private var threadList: some View {
+        Loaded(load: load) { data, reload in
+            List {
+                if let pinned = data.pinned { pinnedTodoRow(pinned) }
+                requestsRow(data.requests)
+                if !trimmed.isEmpty {
+                    searchSections
+                } else {
+                    threadSections(ChatList.sections(data.threads))
+                }
+                requestedSection(ChatList.requested(data.requests))
+            }
+            .listStyle(.plain)
+            .listRowSeparatorTint(EP.line)
+            .onAppear { openHandoff() }
+            .task(id: trimmed) { await runSearch() }
+            .onChange(of: session.dataVersion) { _, _ in if !trimmed.isEmpty { Task { await runSearch(quiet: true) } } }
+            .alert(deleting.map(ChatList.deleteTitle) ?? "", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { thread in
+                Button("Delete", role: .destructive) { Task { await hide(thread) } }
+                Button("Back", role: .cancel) {}
+            } message: { thread in
+                Text(ChatList.deleteMessage(thread))
+            }
+            .refreshable { await reload() }
         }
     }
 
@@ -114,7 +118,7 @@ struct MessagesScreen: View {
                 .frame(width: scheme == .light ? ChatLook.requestThumbSize : 44, height: scheme == .light ? ChatLook.requestThumbSize : 44)
                 .padding(.trailing, scheme == .light ? ChatLook.requestTextGap : 0)
                 .accessibilityHidden(true)
-                Text(ChatList.requestsTitle(count: requests.map { $0.incoming.count })).chatRequestTitle().foregroundStyle(.primary)
+                Text(ChatList.requestsTitle(count: requests.map { $0.incoming.count })).chatRequestTitle().epText(.primary)
                 Spacer(minLength: 0)
                 if scheme != .light {
                     Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
@@ -128,16 +132,17 @@ struct MessagesScreen: View {
         .chatRowMetrics()
     }
 
+    private func pinnedTodoRow(_ pinned: TodoThread.Pinned) -> some View {
+        ChatPinnedTodoRow(pinned: pinned) { navigator.open(AppLink.todo, isProvider: isProvider) }
+    }
+
     @ViewBuilder private func threadSections(_ sections: ChatSections) -> some View {
         if sections.isEmpty {
             Text(ChatList.emptyText(searching: false)).foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 24)
                 .listRowSeparator(.hidden).accessibilityIdentifier("chat.empty")
         }
-        if !sections.live.isEmpty {
-            Section { ForEach(sections.live) { threadRow($0) } }
-        }
-        if !sections.past.isEmpty {
-            Section("Past") { ForEach(sections.past) { threadRow($0) } }
+        if !sections.threads.isEmpty {
+            Section { ForEach(sections.threads) { threadRow($0) } }
         }
     }
 
@@ -171,7 +176,7 @@ struct MessagesScreen: View {
                     }
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(thread.title).chatRowTitleFont().chatNameWeight(unread: thread.unread).lineLimit(1)
+                    Text(thread.title).chatRowTitleFont().chatNameWeight(unread: thread.unread).epText(.primary).lineLimit(1)
                     Text(ChatList.preview(thread)).chatRowPreviewFont().foregroundStyle(ChatMutedStyle()).lineLimit(1)
                 }
                 Spacer(minLength: 0)
@@ -239,7 +244,8 @@ struct MessagesScreen: View {
     private func load() async throws(APIError) -> Data {
         let threads = try await session.api.run(.messagesThreads)
         let requests = try? await session.api.run(.connectionsRequests)
-        return Data(threads: threads, requests: requests)
+        let pinned = (try? await session.api.run(.todoThread))?.pinned
+        return Data(threads: threads, requests: requests, pinned: pinned)
     }
 
     private func runSearch(quiet: Bool = false) async {

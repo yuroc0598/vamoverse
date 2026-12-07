@@ -29,6 +29,7 @@ public enum EPSurface: Hashable, Sendable {
 public enum EPButtonRole: Hashable, Sendable {
     case primary
     case secondary
+    case outlined
     case destructive
 }
 
@@ -38,6 +39,16 @@ public enum EPTextRole: Hashable, Sendable {
     case accent
     case number
     case destructive
+}
+
+public enum EPFieldSize: Hashable, Sendable {
+    case standard
+    case auth
+}
+
+public enum EPHeaderSize: Hashable, Sendable {
+    case page
+    case auth
 }
 
 public struct EPControlSpec: Equatable, Sendable {
@@ -69,12 +80,14 @@ public enum EmeraldPearl {
     public static let line = EPColor(mint, alpha: 0.30)
     public static let quiet = EPColor(white, alpha: 0.75)
     public static let greenFill = EPColor(white, alpha: 0.14)
-    public static let greenOutline = EPColor(white, alpha: 0.45)
-    public static let greenFieldBorder = EPColor(white, alpha: 0.55)
+    public static let greenControlBorder = EPColor(white, alpha: 0.60)
+    public static let greenOutline = greenControlBorder
+    public static let greenFieldBorder = greenControlBorder
+    public static let fieldBorder = EPColor(mint)
     public static let greenSegmentBorder = EPColor(white, alpha: 0.42)
     public static let tabBarBorder = EPColor(white, alpha: 0.20)
     public static let searchFill = EPColor(0x124B3D, alpha: 0.30)
-    public static let greenSearchBorder = EPColor(white, alpha: 0.48)
+    public static let greenSearchBorder = greenControlBorder
 
     public struct HeroStop: Equatable, Sendable {
         public let location: Double
@@ -99,8 +112,14 @@ public enum EmeraldPearl {
         public static let segmentInset = 3.0
         public static let segmentButtonHeight = 39.0
         public static let chipHeight = 34.0
+        public static let sheetChipHeight = 44.0
         public static let buttonHeight = 44.0
         public static let fieldHeight = 44.0
+        public static let authFieldHeight = 52.0
+        public static let fieldRadius = 10.0
+        public static let focusRing = 2.0
+        public static let pageTitleSize = 28.0
+        public static let authTitleSize = 34.0
         public static let hairline = 1.0
         public static let checkSize = 22.0
         public static let checkBorder = 2.0
@@ -129,7 +148,7 @@ public enum EmeraldPearl {
             guard enabled else { return EPControlSpec(fill: greenFill, foreground: EPColor(softWhiteOnGreen), border: nil) }
             switch role {
             case .primary: return EPControlSpec(fill: EPColor(white), foreground: EPColor(green), border: EPColor(white))
-            case .secondary: return EPControlSpec(fill: nil, foreground: EPColor(white), border: greenOutline)
+            case .secondary, .outlined: return EPControlSpec(fill: nil, foreground: EPColor(white), border: greenOutline)
             case .destructive: return EPControlSpec(fill: greenFill, foreground: EPColor(white), border: nil)
             }
         case .white:
@@ -137,6 +156,7 @@ public enum EmeraldPearl {
             switch role {
             case .primary: return EPControlSpec(fill: EPColor(green), foreground: EPColor(white), border: nil)
             case .secondary: return EPControlSpec(fill: EPColor(pearl), foreground: EPColor(ink), border: nil)
+            case .outlined: return EPControlSpec(fill: EPColor(pearl), foreground: EPColor(ink), border: fieldBorder)
             case .destructive: return EPControlSpec(fill: nil, foreground: EPColor(red), border: nil)
             }
         }
@@ -149,6 +169,38 @@ public enum EmeraldPearl {
         case (.white, true): EPControlSpec(fill: EPColor(green), foreground: EPColor(white), border: nil)
         case (.white, false): EPControlSpec(fill: EPColor(pearl), foreground: EPColor(ink), border: nil)
         }
+    }
+
+    public static func fieldMetrics(_ size: EPFieldSize, on surface: EPSurface) -> (height: Double, radius: Double) {
+        switch size {
+        case .auth: (Geometry.authFieldHeight, Geometry.controlRadius)
+        case .standard: (Geometry.fieldHeight, surface == .green ? Geometry.controlRadius : Geometry.fieldRadius)
+        }
+    }
+
+    public static func chipHeight(on surface: EPSurface) -> Double {
+        surface == .white ? Geometry.sheetChipHeight : Geometry.chipHeight
+    }
+
+    public static func placeholder(on surface: EPSurface) -> EPColor {
+        surface == .green ? EPColor(softWhiteOnGreen) : EPColor(readable)
+    }
+
+    public static func fieldBoundary(on surface: EPSurface) -> EPColor {
+        surface == .green ? greenControlBorder : fieldBorder
+    }
+
+    public static func pressed(_ spec: EPControlSpec, on surface: EPSurface) -> EPControlSpec {
+        let fill: EPColor?
+        switch (surface, spec.fill) {
+        case (.green, nil): fill = EPColor(deep, alpha: 0.35)
+        case (.green, let base?) where base.alpha < 1: fill = EPColor(deep, alpha: 0.35)
+        case (.green, _): fill = EPColor(pearl)
+        case (.white, nil): fill = EPColor(pearl)
+        case (.white, let base?) where base.hex == pearl && spec.border != nil: fill = EPColor(white)
+        case (.white, let base?): fill = EPColor(mix(base.hex, percent: 88, base.hex == green ? deep : ink))
+        }
+        return EPControlSpec(fill: fill, foreground: spec.foreground, border: spec.border)
     }
 
     public static func rowSeparator(on surface: EPSurface) -> EPColor {

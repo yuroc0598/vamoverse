@@ -86,7 +86,7 @@ struct EmeraldPearlSystemTests {
                     #expect(EmeraldPearl.contrast(spec.foreground, over: fill) >= 4.5, "chip \(surface) \(selected) over \(String(backdrop, radix: 16))")
                 }
             }
-            for role in [EPButtonRole.primary, .secondary, .destructive] {
+            for role in [EPButtonRole.primary, .secondary, .outlined, .destructive] {
                 let spec = EmeraldPearl.button(role, on: surface)
                 let backdrops = surface == .green ? greenBackdrops : [EmeraldPearl.white]
                 for backdrop in backdrops {
@@ -103,5 +103,76 @@ struct EmeraldPearlSystemTests {
         #expect(EPColor(0xFFFFFF, alpha: 0.5).flattened(over: 0x000000) == 0x808080)
         #expect(EPColor(0x123456).flattened(over: 0xFFFFFF) == 0x123456)
         #expect(EmeraldPearl.mix(0xFFFFFF, percent: 100, 0x000000) == 0xFFFFFF && EmeraldPearl.mix(0xFFFFFF, percent: 0, 0x000000) == 0x000000)
+    }
+
+    @Test func functionalBoundariesClearThreeToOneAgainstTheirNeighborsWhileDecorativeHairlinesStayFaint() {
+        let stops = EmeraldPearl.heroStops.map(\.hex)
+        #expect(EmeraldPearl.contrast(EmeraldPearl.fieldBoundary(on: .white), over: EmeraldPearl.white) >= 3.0, "white field rim over the sheet")
+        #expect(EmeraldPearl.contrast(EmeraldPearl.fieldBoundary(on: .white), over: EmeraldPearl.pearl) >= 3.0, "white field rim over a Pearl fill")
+        for stop in stops {
+            #expect(EmeraldPearl.contrast(EmeraldPearl.fieldBoundary(on: .green), over: stop) >= 3.0, "green field rim over \(String(stop, radix: 16))")
+            #expect(EmeraldPearl.contrast(EmeraldPearl.button(.secondary, on: .green).border!, over: stop) >= 3.0, "outlined secondary over \(String(stop, radix: 16))")
+            #expect(EmeraldPearl.contrast(EmeraldPearl.greenSearchBorder, over: EmeraldPearl.searchFill.flattened(over: stop)) >= 3.0, "search rim over its fill \(String(stop, radix: 16))")
+        }
+        #expect(EmeraldPearl.contrast(EmeraldPearl.line, over: EmeraldPearl.white) < 3.0, "the Jade 30% hairline is decorative only")
+        #expect(EmeraldPearl.fieldBoundary(on: .white) != EmeraldPearl.line && EmeraldPearl.greenFieldBorder == EmeraldPearl.greenControlBorder)
+    }
+
+    @Test func placeholdersClearReadableContrastOnTheirActualFill() {
+        let stops = EmeraldPearl.heroStops.map(\.hex)
+        for stop in stops {
+            #expect(EmeraldPearl.contrast(EmeraldPearl.placeholder(on: .green), over: stop) >= 4.5, "placeholder on the hero \(String(stop, radix: 16))")
+            #expect(EmeraldPearl.contrast(EmeraldPearl.placeholder(on: .green), over: EmeraldPearl.searchFill.flattened(over: stop)) >= 4.5, "placeholder in the search fill \(String(stop, radix: 16))")
+        }
+        #expect(EmeraldPearl.contrast(EmeraldPearl.placeholder(on: .white), over: EmeraldPearl.white) >= 4.5)
+        #expect(EmeraldPearl.contrast(EmeraldPearl.placeholder(on: .white), over: EmeraldPearl.pearl) >= 4.5, "placeholder on a Pearl field")
+    }
+
+    @Test func pressedControlsKeepTheirTextAtFullContrast() {
+        let stops = EmeraldPearl.heroStops.map(\.hex)
+        for surface in [EPSurface.green, .white] {
+            var specs: [EPControlSpec] = [true, false].map { EmeraldPearl.chip(selected: $0, on: surface) }
+            specs += [EPButtonRole.primary, .secondary, .outlined, .destructive].map { EmeraldPearl.button($0, on: surface) }
+            for base in specs {
+                let pressed = EmeraldPearl.pressed(base, on: surface)
+                #expect(pressed.foreground == base.foreground && pressed.border == base.border && pressed.fill != base.fill)
+                for backdrop in surface == .green ? stops : [EmeraldPearl.white] {
+                    let fill = pressed.fill.map { $0.flattened(over: backdrop) } ?? backdrop
+                    #expect(EmeraldPearl.contrast(pressed.foreground, over: fill) >= 4.5, "pressed \(surface) \(base) over \(String(backdrop, radix: 16))")
+                }
+            }
+        }
+    }
+
+    @Test func fieldMetricsAreTheProfileAndAuthVariants() {
+        #expect(EmeraldPearl.fieldMetrics(.standard, on: .white) == (height: 44, radius: 10))
+        #expect(EmeraldPearl.fieldMetrics(.standard, on: .green) == (height: 44, radius: 12))
+        #expect(EmeraldPearl.fieldMetrics(.auth, on: .white) == (height: 52, radius: 12))
+        #expect(EmeraldPearl.fieldBorder == EPColor(0x479B7A) && EmeraldPearl.fieldBoundary(on: .white) == EmeraldPearl.fieldBorder, "solid Mint is the functional rim on white")
+    }
+
+    @Test func theOutlinedRoleIsAPearlButtonWithAFunctionalMintBoundaryOnWhite() {
+        let spec = EmeraldPearl.button(.outlined, on: .white)
+        #expect(spec == EPControlSpec(fill: EPColor(EmeraldPearl.pearl), foreground: EPColor(EmeraldPearl.ink), border: EmeraldPearl.fieldBorder))
+        #expect(EmeraldPearl.contrast(spec.border!, over: EmeraldPearl.white) >= 3.0)
+        #expect(EmeraldPearl.button(.outlined, on: .green) == EmeraldPearl.button(.secondary, on: .green))
+        #expect(EmeraldPearl.Geometry.authTitleSize == 34 && EmeraldPearl.Geometry.pageTitleSize == 28 && EmeraldPearl.Geometry.focusRing == 2)
+    }
+
+    @Test func boundariesClearThreeToOneOnBothEdgesIncludingTheSearchRimOutsideItsFillAndThePressedOutlinedButton() {
+        for stop in EmeraldPearl.heroStops.map(\.hex) {
+            #expect(EmeraldPearl.contrast(EmeraldPearl.greenSearchBorder, over: stop) >= 3.0, "search rim against the hero outside its fill \(String(stop, radix: 16))")
+        }
+        let base = EmeraldPearl.button(.outlined, on: .white)
+        let pressed = EmeraldPearl.pressed(base, on: .white)
+        let border = base.border!
+        #expect(EmeraldPearl.contrast(border, over: EmeraldPearl.white) >= 3.0, "outlined rim against the surrounding sheet")
+        #expect(EmeraldPearl.contrast(border, over: pressed.fill!.flattened(over: EmeraldPearl.white)) >= 3.0, "outlined rim against its own pressed fill")
+        #expect(EmeraldPearl.contrast(border, over: base.fill!.flattened(over: EmeraldPearl.white)) >= 3.0, "outlined rim against its resting Pearl fill")
+        #expect(pressed.fill != base.fill && pressed.border == base.border)
+    }
+
+    @Test func chipsAre44ptOnTheSheetAnd34ptOnTheHero() {
+        #expect(EmeraldPearl.chipHeight(on: .white) == 44 && EmeraldPearl.chipHeight(on: .green) == 34)
     }
 }

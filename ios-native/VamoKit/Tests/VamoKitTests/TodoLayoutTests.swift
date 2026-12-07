@@ -44,7 +44,7 @@ struct TodoLayoutTests {
 
     @Test(.enabled(if: TodoLayoutTests.appSources != nil)) func onlyTheCoachCalendarHostOptsInAndPlayerHomeIsUnchanged() {
         #expect(Self.source("CalendarTodoHost.swift").contains("TodoSection(list: todo, reload: load, coachLayout: true)"))
-        #expect(Self.source("HomeScreen.swift").contains("TodoSection(list: todo, reload: reload)") && !Self.source("HomeScreen.swift").contains("coachLayout"))
+        #expect(!Self.source("HomeScreen.swift").contains("TodoSection") && !Self.source("HomeScreen.swift").contains("coachLayout"))
         let todo = Self.source("TodoSection.swift")
         #expect(todo.contains("var coachLayout = false") && todo.components(separatedBy: "var coachLayout = false").count - 1 == 2)
     }

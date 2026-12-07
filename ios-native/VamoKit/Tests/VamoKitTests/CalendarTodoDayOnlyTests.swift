@@ -37,30 +37,26 @@ struct CalendarTodoDayOnlyTests {
         #expect(CalendarViewTab.list.label == "List" && CalendarViewTab.day.label == "Day" && CalendarViewTab.week.label == "Week" && CalendarViewTab.month.label == "Month")
     }
 
-    @Test(.enabled(if: CalendarTodoDayOnlyTests.appSources != nil)) func theParentAndPlayerCalendarGatesItsSingleTodoSectionOnTheDayViewAndKeepsItsDefaultViewAndSingleRead() {
+    @Test(.enabled(if: CalendarTodoDayOnlyTests.appSources != nil)) func theParentAndPlayerCalendarNoLongerMountsATodoSectionOrReadsTheTodoListAndKeepsItsDefaultView() {
         let home = Self.source("HomeScreen.swift")
         #expect(!home.isEmpty)
-        #expect(Self.count(of: "TodoSection(", in: home) == 1)
-        #expect(home.contains("                if tab.showsTodo, let todo = data.todo { TodoSection(list: todo, reload: reload) }\n"))
-        #expect(!home.contains("if let todo = data.todo {"))
+        #expect(!home.contains("TodoSection") && !home.contains("showsTodo") && !home.contains(".todoList") && !home.contains("data.todo") && !home.contains("let todo"))
         #expect(home.contains("@State private var tab = CalendarViewTab.list"))
-        #expect(Self.count(of: "session.api.run(", in: home) == 7 && Self.count(of: ".todoList", in: home) == 1)
+        #expect(Self.count(of: "session.api.run(", in: home) == 6)
         #expect(!home.contains(".task") && !home.contains(".onChange(") && !home.contains(".onAppear"))
-        let order = ["tab.showsTodo, let todo = data.todo", "CalendarViewSwitch(selection: $tab)", "PlayerRangeHost(tab: tab"].compactMap { home.range(of: $0)?.lowerBound }
+        let order = ["EPSegmented(selection: $tab", "PlayerRangeHost(tab: tab", "AgendaSections(scope: scope"].compactMap { home.range(of: $0)?.lowerBound }
         #expect(order.count == 3 && order == order.sorted())
     }
 
-    @Test(.enabled(if: CalendarTodoDayOnlyTests.appSources != nil)) func theProviderCalendarKeepsTheHostMountedOnEveryViewAndOnlyTellsItWhetherToShow() {
+    @Test(.enabled(if: CalendarTodoDayOnlyTests.appSources != nil)) func theProviderCalendarNoLongerMountsTheTodoHostOnAnyViewAndSharedTodoCodeStays() {
         let coach = Self.source("CoachCalendar.swift")
         let screen = Self.section(of: coach, from: "struct CoachCalendarScreen: View {", to: "struct CalendarWeekScreen: View {")
         #expect(!screen.isEmpty)
-        #expect(Self.count(of: "CalendarTodoHost(", in: coach) == 1)
-        #expect(screen.contains("            coachHeader\n            CalendarTodoHost(showing: tab.showsTodo)\n            CalendarViewSwitch(selection: selection)\n            switch tab {"))
-        let body = Self.section(of: screen, from: "    var body: some View {\n        VStack(spacing: 0) {\n", to: "\n        .navigationTitle(")
-        let hostLine = body.components(separatedBy: "\n").first { $0.contains("CalendarTodoHost(") } ?? ""
-        #expect(hostLine == "            CalendarTodoHost(showing: tab.showsTodo)")
-        #expect(!body.contains("if tab") && !body.contains("tab == .day {\n            CalendarTodoHost") && !body.contains("tab.showsTodo {"))
-        #expect(Self.count(of: "showsTodo", in: coach) == 1)
+        #expect(!coach.contains("CalendarTodoHost") && !coach.contains("TodoSection") && !coach.contains("showsTodo"))
+        #expect(screen.contains("            EPGreenRegion {\n                VStack(alignment: .leading, spacing: 8) {\n                    coachHeader\n                    EPSegmented(selection: selection,"))
+        let body = Self.section(of: screen, from: "    var body: some View {\n        VStack(spacing: 0) {\n", to: "\n        .background(EP.hero.ignoresSafeArea())")
+        #expect(body.contains("switch tab {") && !body.contains("if tab") && !body.contains("tab.showsTodo"))
+        #expect(!Self.source("CalendarTodoHost.swift").isEmpty && !Self.source("TodoSection.swift").isEmpty)
     }
 
     @Test(.enabled(if: CalendarTodoDayOnlyTests.appSources != nil)) func theHostTakesOnlyAShowingFlagHidesItsContentWithoutTouchingItsLoadsGateEligibilityOrRefresh() {
@@ -91,6 +87,6 @@ struct CalendarTodoDayOnlyTests {
                 if Self.source(name).contains("showsTodo") { users.append(name) }
             }
         }
-        #expect(users == ["CoachCalendar.swift", "HomeScreen.swift"])
+        #expect(users.isEmpty)
     }
 }

@@ -3,8 +3,6 @@ import VamoKit
 
 private enum FindSide: Hashable { case sessions, players }
 
-private enum FindField { case sessions, players }
-
 private enum FindRunKey: Equatable {
     case waiting
     case sessions(String, FindFilters, FindViewer, ReadScope)
@@ -29,7 +27,6 @@ struct FindScreen: View {
     @State private var sessionsLoad = FindLoad<FindSearchResult>()
     @State private var playersLoad = FindLoad<PlayersSearchResult>()
     @State private var lastQuery = ""
-    @FocusState private var focused: FindField?
 
     private var signedIn: Bool { session.account != nil }
 
@@ -71,22 +68,16 @@ struct FindScreen: View {
     var body: some View {
         let key = runKey
         let scope = readScope
-        List {
-            if signedIn {
-                FindSideSwitch(side: $side)
-                    .findHeaderRow()
+        EPScreen(title: "Find", controlsMaxHeight: FindLook.controlsMaxHeight, controls: { controls }, content: {
+            List {
+                switch side {
+                case .sessions: sessionResults
+                case .players: playersResults
+                }
             }
-            switch side {
-            case .sessions: sessionsContent
-            case .players: playersContent
-            }
-        }
-        .listStyle(.plain)
-        .findListStyle()
-        .scrollDismissesKeyboard(.interactively)
-        .navigationTitle("Find")
-        .navigationBarTitleDisplayMode(.large)
-        .onChange(of: side) { _, _ in focused = nil }
+            .scrollDismissesKeyboard(.interactively)
+        })
+        .onChange(of: side) { _, _ in FindKeyboard.hide() }
         .onChange(of: FindBoundary.key(readScope)) { old, new in if FindBoundary.resets(from: old, to: new) { resetLocal() } }
         .onChange(of: readyViewer) { _, viewer in if let viewer { filters = filters.reconciled(viewer) } }
         .task(id: scope) { await loadFamily(scope) }
@@ -94,21 +85,20 @@ struct FindScreen: View {
         .refreshable { await fetch(runKey) }
     }
 
-    @ViewBuilder private var sessionsContent: some View {
-        TextField("Coach, club or area", text: $sessionsQuery)
-            .submitLabel(.search)
-            .onSubmit { focused = nil }
-            .focused($focused, equals: .sessions)
-            .findFieldLook(focused: focused == .sessions)
-            .accessibilityIdentifier("find.search")
-            .findHeaderRow()
-        let typing = !sessionsQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        if typing {
-            sessionResults
+    @ViewBuilder private var controls: some View {
+        if signedIn {
+            EPSegmented(selection: $side, options: [(FindSide.sessions, "Sessions"), (FindSide.players, "Players")], label: "Find", identifier: "find.side",
+                        optionIdentifier: { $0 == .sessions ? "find.side.sessions" : "find.side.players" })
+        }
+        switch side {
+        case .sessions:
+            EPSearchField(title: "Coach, club or area", text: $sessionsQuery, identifier: "find.search", onSubmit: { FindKeyboard.hide() })
             sessionFilters
-        } else {
-            sessionFilters
-            sessionResults
+        case .players:
+            EPSearchField(title: "Name or @username", text: $playersQuery, identifier: "find.players.search", onSubmit: { FindKeyboard.hide() })
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            playersFilterRows
         }
     }
 
@@ -119,7 +109,6 @@ struct FindScreen: View {
                     FindChip(title: what.label, selected: filters.what == what, identifier: "find.what.\(what.label)") { filters.what = what }
                 }
             }
-            .findFilterRow()
             FindFilterRow(label: "For") {
                 if viewer.isGuardian {
                     ForEach(viewer.children) { child in
@@ -131,13 +120,11 @@ struct FindScreen: View {
                     }
                 }
             }
-            .findFilterRow()
             if signedIn, let levelLabel = filters.levelLabel(viewer) {
                 FindFilterRow(label: "Level") {
                     FindChip(title: levelLabel, selected: !filters.anyLevel, identifier: "find.level.mine") { filters.anyLevel = false }
                     FindChip(title: "Any", selected: filters.anyLevel, identifier: "find.level.any") { filters.anyLevel = true }
                 }
-                .findFilterRow()
             }
             FindFilterRow(label: "When") {
                 FindMenuChip(title: filters.day?.label ?? FindPrice.anyDayLabel, active: filters.day != nil, name: "Day", identifier: "find.day") {
@@ -153,7 +140,6 @@ struct FindScreen: View {
                     }
                 }
             }
-            .findFilterRow()
             FindFilterRow(label: "Price") {
                 FindMenuChip(title: filters.maxPrice.map(FindPrice.label) ?? FindPrice.anyLabel, active: filters.maxPrice != nil, name: "Price", identifier: "find.price") {
                     Button(FindPrice.anyLabel) { filters.maxPrice = nil }
@@ -162,7 +148,6 @@ struct FindScreen: View {
                     }
                 }
             }
-            .findFilterRow()
         }
     }
 
@@ -191,45 +176,22 @@ struct FindScreen: View {
         }
     }
 
-    @ViewBuilder private var playersContent: some View {
-        TextField("Name or @username", text: $playersQuery)
-            .textInputAutocapitalization(.never)
-            .autocorrectionDisabled()
-            .submitLabel(.search)
-            .onSubmit { focused = nil }
-            .focused($focused, equals: .players)
-            .findFieldLook(focused: focused == .players)
-            .accessibilityIdentifier("find.players.search")
-            .findHeaderRow()
-        let typing = !playersQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        if typing {
-            playersResults
-            playersFilterRows
-        } else {
-            playersFilterRows
-            playersResults
-        }
-    }
-
     @ViewBuilder private var playersFilterRows: some View {
         FindFilterRow(label: "Role", labelWidth: FindLook.playersLabelWidth) {
             ForEach(PlayersRole.allCases, id: \.self) { role in
                 FindChip(title: role.label, selected: playersFilters.role == role, identifier: "find.players.role.\(role.label)") { playersFilters.role = role }
             }
         }
-        .findFilterRow()
         FindFilterRow(label: "Level", labelWidth: FindLook.playersLabelWidth) {
             ForEach(PlayersLevel.allCases, id: \.self) { level in
                 FindChip(title: level.label, selected: playersFilters.level == level, identifier: "find.players.level.\(level.label)") { playersFilters.level = level }
             }
         }
-        .findFilterRow()
         FindFilterRow(label: "Area", labelWidth: FindLook.playersLabelWidth) {
             ForEach(PlayersArea.allCases, id: \.self) { place in
                 FindChip(title: place.label, selected: playersFilters.area == place, identifier: "find.players.area.\(place.label)") { playersFilters.area = place }
             }
         }
-        .findFilterRow()
     }
 
     @ViewBuilder private var playersResults: some View {
@@ -243,7 +205,7 @@ struct FindScreen: View {
                 FindStateRow.empty("No one found.", identifier: "find.players.empty")
             } else {
                 if let near = PlayersText.nearHeader(result, query: playersQuery, filters: playersFilters) {
-                    Text(near).font(.footnote.weight(.semibold)).foregroundStyle(CalendarMutedStyle()).findHeaderRow()
+                    Text(near).font(.footnote.weight(.semibold)).epText(.secondary).findStateRow()
                 }
                 ForEach(result.results) { player in
                     FindNavigationRow(route: PlayersText.route(player)) { FindPlayerRow(player: player) }
@@ -308,7 +270,7 @@ struct FindScreen: View {
         playersQuery = ""
         playersFilters = PlayersFilters()
         lastQuery = ""
-        focused = nil
+        FindKeyboard.hide()
     }
 
     private func loadFamily(_ scope: ReadScope) async {
@@ -326,39 +288,13 @@ struct FindScreen: View {
 }
 
 private extension View {
-    func findHeaderRow() -> some View { listRowSeparator(.hidden) }
-
-    func findFilterRow() -> some View {
-        listRowSeparator(.hidden)
-            .listRowInsets(EdgeInsets(top: FindLook.groupInsetY, leading: FindLook.rowInset, bottom: FindLook.groupInsetY, trailing: FindLook.rowInset))
-    }
+    func findStateRow() -> some View { epRow().listRowSeparator(.hidden) }
 }
 
-private struct FindSideSwitch: View {
-    @Binding var side: FindSide
-
-    var body: some View {
-        HStack(spacing: 0) {
-            FindSideTab(title: "Sessions", selected: side == .sessions, identifier: "find.side.sessions") { side = .sessions }
-            FindSideTab(title: "Players", selected: side == .players, identifier: "find.side.players") { side = .players }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Find")
-        .accessibilityIdentifier("find.side")
-    }
-}
-
-private struct FindSideTab: View {
-    let title: String
-    let selected: Bool
-    let identifier: String
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) { Text(title).findSideTabLook(selected: selected) }
-            .buttonStyle(.plain)
-            .accessibilityAddTraits(selected ? .isSelected : [])
-            .accessibilityIdentifier(identifier)
+@MainActor
+private enum FindKeyboard {
+    static func hide() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 }
 
@@ -369,9 +305,7 @@ private struct FindChip: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) { Text(title).findChipLook(selected: selected) }
-            .buttonStyle(.plain)
-            .accessibilityAddTraits(selected ? .isSelected : [])
+        EPChip(title: title, selected: selected, wraps: true, action: action)
             .accessibilityIdentifier(identifier)
     }
 }
@@ -384,7 +318,7 @@ private struct FindMenuChip<Items: View>: View {
     @ViewBuilder var items: () -> Items
 
     var body: some View {
-        Menu { items() } label: { Text(title).findChipLook(selected: active) }
+        Menu { items() } label: { Text(title).epChipLook(selected: active) }
             .accessibilityLabel("\(name), \(title)")
             .accessibilityIdentifier(identifier)
     }
@@ -399,7 +333,7 @@ private struct FindFilterRow<Content: View>: View {
         HStack(alignment: .top, spacing: 10) {
             Text(label)
                 .font(.footnote.weight(.semibold))
-                .foregroundStyle(CalendarMutedStyle())
+                .epText(.secondary)
                 .fixedSize(horizontal: true, vertical: false)
                 .frame(minWidth: labelWidth, minHeight: FindLook.chipTarget, alignment: .leading)
             FindFlow { content() }
@@ -416,29 +350,29 @@ private enum FindStateRow {
             .padding(.vertical, 24)
             .accessibilityLabel("Loading")
             .accessibilityIdentifier("find.loading")
-            .findHeaderRow()
+            .findStateRow()
     }
 
     static func failed(_ message: String, retry: @escaping () -> Void) -> some View {
         VStack(spacing: 8) {
-            Text(message).font(.subheadline).multilineTextAlignment(.center)
-            Button("Try again", action: retry).buttonStyle(.bordered)
+            Text(message).font(.subheadline).epText(.primary).multilineTextAlignment(.center)
+            Button("Try again", action: retry).buttonStyle(EPButtonStyle(role: .secondary, fillsWidth: false))
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 16)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("find.error")
-        .findHeaderRow()
+        .findStateRow()
     }
 
     static func empty(_ text: String, identifier: String) -> some View {
         Text(text)
             .font(.subheadline)
-            .foregroundStyle(CalendarMutedStyle())
+            .epText(.secondary)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, 12)
             .accessibilityIdentifier(identifier)
-            .findHeaderRow()
+            .findStateRow()
     }
 }
 
@@ -457,8 +391,7 @@ private struct FindNavigationRow<Content: View>: View {
                 content().findRowLook()
             }
         }
-        .listRowInsets(EdgeInsets(top: 0, leading: FindLook.rowInset, bottom: 0, trailing: FindLook.rowInset))
-        .alignmentGuide(.listRowSeparatorLeading) { _ in FindLook.separatorInset }
+        .epRow()
     }
 }
 
@@ -475,20 +408,20 @@ private struct FindRowBody: View {
             Avatar(name: name, photoUrl: photoUrl, size: FindLook.photo, corner: FindLook.photoCorner).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(title).font(.headline)
+                    Text(title).font(.headline).epText(.primary)
                     if let tag { Text(tag).findTagLook() }
                 }
                 ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                     Text(line.0)
                         .font(line.1 ? .caption.weight(.semibold) : .caption)
-                        .foregroundStyle(CalendarMutedStyle())
+                        .epText(.secondary)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if chevron {
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(CalendarMutedStyle())
+                    .epText(.secondary)
                     .padding(.top, 12)
                     .accessibilityHidden(true)
             }

@@ -43,22 +43,24 @@ struct ChatRowAvatar: View {
 
 struct ChatRequestThumb: View {
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.epActive) private var ep
 
     var body: some View {
         ZStack {
-            AvatarClipShape(corner: scheme == .light ? ChatLook.requestCorner : nil).fill(scheme == .light ? CalendarPalette.tint : Color.accentColor.opacity(0.15))
-            Image(systemName: "person.2.fill").foregroundStyle(scheme == .light ? CalendarPalette.accent : Color.accentColor)
+            AvatarClipShape(corner: scheme == .light ? ChatLook.requestCorner : nil).fill(ep ? EP.pearl : (scheme == .light ? CalendarPalette.tint : Color.accentColor.opacity(0.15)))
+            Image(systemName: "person.2.fill").foregroundStyle(ep ? EP.green : (scheme == .light ? CalendarPalette.accent : Color.accentColor))
         }
     }
 }
 
 struct ChatBadgeLook: ViewModifier {
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.epActive) private var ep
 
     func body(content: Content) -> some View {
         content
-            .background(scheme == .light ? ChatLook.unread : Color.accentColor, in: Capsule())
-            .overlay(Capsule().strokeBorder(scheme == .light ? Color.white : Color.clear, lineWidth: 1))
+            .background(ep ? EP.red : (scheme == .light ? ChatLook.unread : Color.accentColor), in: Capsule())
+            .overlay(Capsule().strokeBorder(scheme == .light ? Color.white : Color.clear, lineWidth: ep ? 2 : 1))
     }
 }
 

@@ -67,7 +67,7 @@ struct LetInRowWiringTests {
         let signOut = Self.section(of: store, from: "    func signOut() {", to: "    func passwordSaved() async {")
         let enter = Self.section(of: store, from: "    private func enter(_ account: Account, generation: Int) {", to: "    func refreshAccount() async {")
         let navigation = todo.contains(".onChange(of: navigationSignature) { _, _ in session.clearLetIn() }") && todo.contains("\\(navigator.selected.rawValue)|\\(navigator.paths[navigator.selected]?.count ?? 0)|\\(navigator.sheet == nil ? 0 : 1)")
-        let explicitRefresh = !coach.contains("clearLetIn") && Self.source("CalendarTodoHost.swift").contains("session.clearLetIn()\n                    await load()") && home.contains(".refreshable {\n                session.clearLetIn()\n                await reload()")
+        let explicitRefresh = !coach.contains("clearLetIn") && Self.source("CalendarTodoHost.swift").contains("session.clearLetIn()\n                    await load()") && home.contains(".refreshable {\n                            session.clearLetIn()\n                            await reload()")
         let signOutClears = signOut.contains("clearLetIn()")
         let accountChangeClears = enter.contains("previous.userId != account.userId") && enter.contains("clearLetIn()")
         let storeOwnsTheState = store.contains("private(set) var letIn = LetInFeedback()") && store.contains("func recordLetIn(rowKey: String, position: Int, output: JSONValue?) -> LetInOutcome {") && store.contains("func clearLetIn() {")

@@ -4,119 +4,35 @@ import VamoKit
 enum FindLook {
     static let rowMinHeight: CGFloat = 62
     static let rowExtraPadding: CGFloat = 6
-    static let fieldRadius: CGFloat = 8
-    static let fieldHeight: CGFloat = 44
-    static let fieldInset: CGFloat = 10
-    static let idleBorder = Color(hex: CalendarPaletteSpec.findIdleBorder)
-    static let chipBorder = Color(hex: CalendarPaletteSpec.findChipBorder)
-    static let tagFill = Color(hex: CalendarPaletteSpec.findKidsTagFill)
-    static let tagInk = Color(hex: CalendarPaletteSpec.findKidsTagInk)
     static let photo: CGFloat = 42
     static let photoCorner: CGFloat = 8
-    static let chipRadius: CGFloat = 8
-    static let chipInsetX: CGFloat = 9
-    static let chipInsetY: CGFloat = 6
     static let chipTarget: CGFloat = 44
-    static let chipVisual: CGFloat = 40
     static let chipRowGap: CGFloat = 2
-    static let groupInsetY: CGFloat = 4
+    static let filterRowGap: CGFloat = 2
+    static let controlsMaxHeight: CGFloat = 320
     static let sessionsLabelWidth: CGFloat = 40
     static let playersLabelWidth: CGFloat = 44
-    static let sideUnderline: CGFloat = 2
-    static let rowInset: CGFloat = 16
     static let photoGap: CGFloat = 12
-    static var separatorInset: CGFloat { rowInset + photo + photoGap }
-}
-
-struct FindListStyle: ViewModifier {
-    @Environment(\.colorScheme) private var scheme
-
-    func body(content: Content) -> some View {
-        content
-            .listRowSeparatorTint(scheme == .light ? CalendarPalette.line : nil)
-            .tint(scheme == .light ? CalendarPalette.accent : nil)
-    }
-}
-
-struct FindFieldLook: ViewModifier {
-    let focused: Bool
-    @Environment(\.colorScheme) private var scheme
-
-    func body(content: Content) -> some View {
-        let light = scheme == .light
-        content
-            .frame(minHeight: light ? FindLook.fieldHeight : nil)
-            .padding(.horizontal, light ? FindLook.fieldInset : 0)
-            .background(light ? Color(hex: CalendarPaletteSpec.paper) : Color.clear, in: RoundedRectangle(cornerRadius: FindLook.fieldRadius))
-            .overlay(RoundedRectangle(cornerRadius: FindLook.fieldRadius).strokeBorder(light ? (focused ? CalendarPalette.accent : FindLook.idleBorder) : Color.clear, lineWidth: light && focused ? 2 : 1))
-    }
+    static let tagRadius: CGFloat = 4
 }
 
 struct FindRowLook: ViewModifier {
-    @Environment(\.colorScheme) private var scheme
-
     func body(content: Content) -> some View {
         content
-            .padding(.vertical, scheme == .light ? FindLook.rowExtraPadding : 0)
-            .frame(minHeight: scheme == .light ? FindLook.rowMinHeight : nil)
-    }
-}
-
-extension View {
-    func findListStyle() -> some View { modifier(FindListStyle()) }
-    func findFieldLook(focused: Bool) -> some View { modifier(FindFieldLook(focused: focused)) }
-    func findRowLook() -> some View { modifier(FindRowLook()) }
-}
-
-struct FindChipLook: ViewModifier {
-    let selected: Bool
-    @Environment(\.colorScheme) private var scheme
-
-    func body(content: Content) -> some View {
-        let light = scheme == .light
-        content
-            .font(.footnote.weight(selected ? .bold : .semibold))
-            .multilineTextAlignment(.center)
-            .foregroundStyle(light ? (selected ? CalendarPalette.accent : CalendarPalette.ink) : (selected ? Color.accentColor : Color.primary))
-            .padding(.horizontal, FindLook.chipInsetX)
-            .padding(.vertical, FindLook.chipInsetY)
-            .frame(minHeight: FindLook.chipVisual)
-            .background(light ? (selected ? CalendarPalette.tint : CalendarPalette.surface) : (selected ? Color.accentColor.opacity(0.15) : Color.clear), in: RoundedRectangle(cornerRadius: FindLook.chipRadius))
-            .overlay(RoundedRectangle(cornerRadius: FindLook.chipRadius).strokeBorder(light ? (selected ? CalendarPalette.accent : FindLook.chipBorder) : (selected ? Color.accentColor : Color.secondary.opacity(0.4)), lineWidth: 1))
-            .frame(minHeight: FindLook.chipTarget)
-            .contentShape(Rectangle())
-    }
-}
-
-struct FindSideTabLook: ViewModifier {
-    let selected: Bool
-    @Environment(\.colorScheme) private var scheme
-
-    func body(content: Content) -> some View {
-        let light = scheme == .light
-        content
-            .font(.footnote.weight(selected ? .bold : .semibold))
-            .foregroundStyle(light ? (selected ? CalendarPalette.accent : CalendarPalette.muted) : (selected ? Color.accentColor : Color.secondary))
-            .frame(maxWidth: .infinity, minHeight: FindLook.chipTarget)
-            .overlay(alignment: .bottom) {
-                Rectangle()
-                    .fill(selected ? (light ? CalendarPalette.accent : Color.accentColor) : Color.clear)
-                    .frame(height: FindLook.sideUnderline)
-            }
-            .contentShape(Rectangle())
+            .padding(.vertical, FindLook.rowExtraPadding)
+            .frame(minHeight: FindLook.rowMinHeight)
     }
 }
 
 struct FindTagLook: ViewModifier {
-    @Environment(\.colorScheme) private var scheme
-
     func body(content: Content) -> some View {
+        let spec = EmeraldPearl.chip(selected: false, on: .white)
         content
             .font(.caption2.weight(.semibold))
-            .foregroundStyle(scheme == .light ? FindLook.tagInk : Color.primary)
+            .foregroundStyle(Color(ep: spec.foreground))
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
-            .background(scheme == .light ? FindLook.tagFill : Color.secondary.opacity(0.2), in: RoundedRectangle(cornerRadius: 4))
+            .background(spec.fill.map { Color(ep: $0) } ?? Color.clear, in: RoundedRectangle(cornerRadius: FindLook.tagRadius))
     }
 }
 
@@ -159,7 +75,6 @@ struct FindFlow: Layout {
 }
 
 extension View {
-    func findChipLook(selected: Bool) -> some View { modifier(FindChipLook(selected: selected)) }
+    func findRowLook() -> some View { modifier(FindRowLook()) }
     func findTagLook() -> some View { modifier(FindTagLook()) }
-    func findSideTabLook(selected: Bool) -> some View { modifier(FindSideTabLook(selected: selected)) }
 }

@@ -1,9 +1,8 @@
 import Foundation
 
 public struct ChatSections: Sendable, Equatable {
-    public let live: [MessageThread]
-    public let past: [MessageThread]
-    public var isEmpty: Bool { live.isEmpty && past.isEmpty }
+    public let threads: [MessageThread]
+    public var isEmpty: Bool { threads.isEmpty }
 }
 
 public enum ChatSwipe: Sendable, Equatable {
@@ -33,7 +32,7 @@ public enum ChatList {
     public static func isKnownKind(_ kind: String) -> Bool { groupKinds.contains(kind) || oneToOneKinds.contains(kind) }
 
     public static func sections(_ threads: [MessageThread]) -> ChatSections {
-        ChatSections(live: threads.filter { !$0.past }, past: threads.filter(\.past))
+        ChatSections(threads: threads)
     }
 
     public static let mePrefix = "Me: "

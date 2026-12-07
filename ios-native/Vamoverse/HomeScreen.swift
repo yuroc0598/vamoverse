@@ -12,7 +12,6 @@ struct HomeScreen: View {
         let coaches: [MyCoach]
         let hosting: HostingList?
         let signups: [MyRegistration]
-        let todo: TodoList?
         let agenda: CalendarListResult
         let zone: String
     }
@@ -23,22 +22,21 @@ struct HomeScreen: View {
 
     var body: some View {
         Loaded(load: load) { data, reload in
-            List {
-                if tab.showsTodo, let todo = data.todo { TodoSection(list: todo, reload: reload) }
-                Section { CalendarViewSwitch(selection: $tab) }
-                    .listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Color.clear)
-                if tab != .list {
-                    Section {
-                        PlayerRangeHost(tab: tab, anchor: anchor ?? CalendarAgenda.today(zone: data.zone) ?? "", choice: $choice,
-                                        onAnchor: { anchor = $0 }, onDay: { anchor = $0; tab = .day })
-                    }
-                    .listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Color.clear)
+            let scope = CalendarAgendaScope(data.agenda, viewer: checkoutScope(session) ?? "")
+            let selected = choice.selected(in: scope)
+            VStack(spacing: 0) {
+                EPGreenRegion {
+                    EPSegmented(selection: $tab, options: CalendarViewTab.allCases.map { (value: $0, label: $0.label) }, label: "View", identifier: "calendar.view",
+                                optionIdentifier: { "calendar.view.\($0.rawValue)" })
                 }
-                let scope = CalendarAgendaScope(data.agenda, viewer: checkoutScope(session) ?? "")
-                let selected = choice.selected(in: scope)
-                if tab == .list {
-                AgendaChipBar(scope: scope, choice: $choice).listRowSeparator(.hidden).listRowBackground(Color.clear)
-                AgendaSections(scope: scope, selected: selected, zone: data.zone, notes: notes(data))
+                if tab != .list {
+                    PlayerRangeHost(tab: tab, anchor: anchor ?? CalendarAgenda.today(zone: data.zone) ?? "", choice: $choice,
+                                    onAnchor: { anchor = $0 }, onDay: { anchor = $0; tab = .day })
+                } else {
+                    if scope.chips.count > 1 { EPGreenRegion { AgendaChipBar(scope: scope, choice: $choice) } }
+                    EPSheet {
+                        List {
+                            AgendaSections(scope: scope, selected: selected, zone: data.zone, notes: notes(data))
                 let shown = CalendarAgenda.shownLinks(items: scope.items, today: scope.today)
                 let outsideInvites = data.bookings.filter { $0.inviteGroup != nil && !shown.bookings.contains($0.booking.id) }
                 if !outsideInvites.isEmpty {
@@ -104,15 +102,21 @@ struct HomeScreen: View {
                         }
                     }
                 }
+
+                        }
+                        .listStyle(.plain)
+                        .refreshable {
+                            session.clearLetIn()
+                            await reload()
+                        }
+                    }
                 }
             }
-            .calendarListStyle()
-            .refreshable {
-                session.clearLetIn()
-                await reload()
-            }
+            .background(EP.hero.ignoresSafeArea())
+            .epNavigationBar()
         }
         .navigationTitle("Calendar")
+        .navigationBarTitleDisplayMode(.inline)
     }
 
     private func notes(_ data: Data) -> [String: [String]] {
@@ -140,8 +144,7 @@ struct HomeScreen: View {
         async let coaches = session.api.run(.coachesMine)
         let hosting = try? await session.api.run(.eventsHosting, HostingInput())
         let signups = (try? await session.api.run(.eventsMine, MineInput())) ?? []
-        let todo = try? await session.api.run(.todoList)
-        do { return try await Data(bookings: bookings, credits: credits, coaches: coaches, hosting: hosting, signups: signups, todo: todo, agenda: agenda, zone: zone) } catch let error as APIError { throw error } catch { throw APIError(code: "internal", message: "Something went wrong.", status: 0) }
+        do { return try await Data(bookings: bookings, credits: credits, coaches: coaches, hosting: hosting, signups: signups, agenda: agenda, zone: zone) } catch let error as APIError { throw error } catch { throw APIError(code: "internal", message: "Something went wrong.", status: 0) }
     }
 }
 

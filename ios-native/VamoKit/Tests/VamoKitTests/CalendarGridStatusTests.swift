@@ -92,7 +92,7 @@ struct CalendarGridStatusTests {
     @Test(.enabled(if: CalendarGridStatusTests.appSources != nil)) func theGridShowsOneStatusUnderTheDateControlsAndRetriesOnceThroughTheExistingLoadWithoutAWrite() {
         let grid = Self.source("CalendarDayGrid.swift")
         let screen = Self.section(of: grid, from: "struct CalendarDayGridScreen: View {", to: "    private func fetch(")
-        #expect(screen.contains("VStack(spacing: 0) {\n            header\n            statusBar\n            content\n        }"))
+        #expect(screen.contains("VStack(spacing: 0) {\n            EPGreenRegion {\n                VStack(alignment: .leading, spacing: 8) {") && screen.contains("                    header\n                    statusBar\n                }\n            }\n            EPSheet { content }\n        }"))
         #expect(screen.contains("private var status: CalendarGridStatus { CalendarGridStatus.of(availability: model.availability, calendar: model.calendar) }"))
         #expect(screen.contains("if status.showsContent {\n            Group { if view == .week { weekContent } else { dayContent } }") && screen.contains("} else {\n            Spacer(minLength: 0)\n        }"))
         #expect(screen.contains("Button(CalendarGridCopy.retry) { retry() }") && screen.contains(".disabled(retrying)") && screen.contains(".frame(minWidth: 44, minHeight: 44)") && screen.contains("if status.showsRetry {"))

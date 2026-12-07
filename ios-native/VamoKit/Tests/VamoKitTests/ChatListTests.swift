@@ -155,10 +155,11 @@ struct ChatListTests {
         #expect(ChatSearchGate.apply(rows, after: .hidden("missing")).threads.count == 3)
     }
 
-    @Test func sectionsSplitLiveFromPastAndKeepServerOrder() {
+    @Test func endedChatsStayInTheOneOrdinaryListInServerOrderUntilDeleteOrLeave() {
         let all = [thread("a"), thread("g1", kind: "offering", title: "Tue Clinic"), thread("g2", kind: "event", title: "Camp", past: true), thread("p", kind: "pair", title: "Sam")]
         let sections = ChatList.sections(all)
-        #expect(sections.live.map(\.id) == ["a", "g1", "p"] && sections.past.map(\.id) == ["g2"] && !sections.isEmpty)
+        #expect(sections.threads.map(\.id) == ["a", "g1", "g2", "p"] && !sections.isEmpty, "no Past split")
+        #expect(ChatList.sections(all.filter { $0.id != "g2" }).threads.map(\.id) == ["a", "g1", "p"], "a deleted or left chat is simply gone")
         #expect(ChatList.sections([]).isEmpty)
     }
 
