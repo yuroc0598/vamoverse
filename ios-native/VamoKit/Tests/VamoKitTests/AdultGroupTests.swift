@@ -17,8 +17,8 @@ struct AdultGroupTests {
         try JSONDecoder().decode(type, from: Data(text.utf8))
     }
 
-    @Test func theNewGroupEntryIsOffByDefault() {
-        #expect(AdultGroupsFeature.newGroupEntry == false, "the client entry ships default-off")
+    @Test func theNewGroupEntryIsOnByDefault() {
+        #expect(AdultGroupsFeature.newGroupEntry == true, "the client entry ships on")
     }
 
     @Test func commandNamesMatchThePinnedWire() {
