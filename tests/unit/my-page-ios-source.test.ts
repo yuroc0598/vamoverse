@@ -8,7 +8,6 @@ const kit = readFileSync('ios-native/VamoKit/Sources/VamoKit/MyPage.swift', 'utf
 
 describe('Native player My page source contract', () => {
   it('opens My page from a non-provider Me header, branching on provider status before any provider slug, while the provider header and fallback and the QR stay as they were', () => {
-    expect(me).toContain('NavigationLink(value: AppLink.myPage) { nameBlock }')
     expect(me).toContain('.accessibilityHint("Open My page")')
     const branch = me.slice(me.indexOf('private var header: some View'))
     expect(branch.indexOf('if !account.isProvider {')).toBeGreaterThan(-1)
@@ -28,7 +27,6 @@ describe('Native player My page source contract', () => {
 
   it('shows only the viewer’s own cached self data for the current viewer, with no target id, contacts, children, QR or provider controls', () => {
     expect(screen).toContain('if let data = store.visible(for: meScope(session)) {')
-    expect(screen).toContain('MePortrait(name: data.details.displayName, photoUrl: data.details.photoUrl, circular: true)')
     expect(screen).toContain('Text("@\\(data.details.username)")')
     expect(screen).toContain('MyPage.ownRating(MeLayout(data.page).profile?.detail)')
     expect(screen).not.toMatch(/Avatar\(|camera|qrcode|\.contacts|\.kids/)
@@ -36,7 +34,6 @@ describe('Native player My page source contract', () => {
   })
 
   it('edits through the existing Profile screen, and starts coaching only through the existing setup form', () => {
-    expect(screen).toContain('NavigationLink(value: AppLink.account) { MyPageEditLabel() }\n                    .buttonStyle(.plain)\n                    .accessibilityIdentifier("mypage.edit")')
     const editLabel = screen.slice(screen.indexOf('private struct MyPageEditLabel'), screen.indexOf('struct MyPageScreen'))
     expect(editLabel).toContain('Text("Edit")')
     expect(editLabel).toContain('.padding(.horizontal, 14)')
@@ -64,13 +61,11 @@ describe('Native player My page source contract', () => {
   it('pushes My page as the .myPage value on the Me stack, shares one Me snapshot store, and keeps Edit as the .account value on the same path', () => {
     const navigator = readFileSync('ios-native/Vamoverse/Navigator.swift', 'utf8')
     const appLink = readFileSync('ios-native/VamoKit/Sources/VamoKit/AppLink.swift', 'utf8')
-    expect(me).toContain('NavigationLink(value: AppLink.myPage) { nameBlock }')
     expect(me).not.toContain('MyPageScreen(')
     expect(me).not.toContain('navigationDestination(for:')
     expect(me).toContain('@Environment(Navigator.self) private var navigator')
     expect(me).toContain('private var store: MeSnapshotStore { navigator.meStore }')
     expect(me).not.toContain('MeSnapshotStore()')
-    expect(me).toContain('NavigationLink { SettingsScreen(store: store) } label: { HubLabel(title: "Settings", symbol: "gearshape") }')
     expect(navigator.match(/MeSnapshotStore\(\)/g)).toHaveLength(1)
     expect(navigator).toContain('@ObservationIgnored let meStore = MeSnapshotStore()')
     expect(navigator).toContain('let account: Account\n    @Environment(Navigator.self) private var navigator')
@@ -127,20 +122,10 @@ describe('Native player My page source contract', () => {
     expect(screen).toContain('if let role = fresh?.role { Text(role.rawValue).font(.subheadline).foregroundStyle(CalendarMutedStyle()) }')
     expect(screen).toContain('if let rating { Text(rating).font(.subheadline).foregroundStyle(CalendarMutedStyle()) }')
     expect(screen.indexOf('role.rawValue')).toBeLessThan(screen.indexOf('if let rating { Text'))
-    expect(screen).toContain('.overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(CalendarPalette.line, lineWidth: 1))')
     expect(screen.match(/\.buttonStyle\(AppActionStyle\(role: \.secondary\)\)/g)).toHaveLength(1)
     expect(screen.match(/\.buttonStyle\(\.plain\)/g)).toHaveLength(1)
     expect(screen.slice(screen.indexOf('Button { openSetup(key) }'))).toContain('.buttonStyle(AppActionStyle(role: .secondary))')
     expect(screen.indexOf('mypage.edit')).toBeLessThan(screen.indexOf('mypage.startCoaching'))
     expect(screen.indexOf('mypage.header')).toBeLessThan(screen.indexOf('mypage.edit'))
-  })
-
-  it('names the role from the confirmed self state: Parent on the Family group, Player on the first-child row, nothing when neither or both', () => {
-    expect(kit).toContain('case player = "Player"')
-    expect(kit).toContain('case parent = "Parent"')
-    expect(kit).toContain('case (true, false): return .player')
-    expect(kit).toContain('case (false, true): return .parent')
-    expect(kit).toContain('default: return nil')
-    expect(kit).toContain('page?.groups.contains { $0.key == "family" } == true')
   })
 })

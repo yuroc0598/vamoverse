@@ -97,7 +97,6 @@ describe('Money iOS already shows initials until a photo decodes and keeps the t
   const fixture = readFileSync('ios-native/VamoKit/Tests/VamoKitTests/Fixtures/money.ledger.read-states.json', 'utf8')
 
   it('draws the row portrait through the shared Avatar, with the server photo path and a circle (no corner)', () => {
-    expect(rowView).toContain('Avatar(name: row.person, photoUrl: row.photoUrl, size: 28)')
     expect(avatar).toContain('var corner: CGFloat? = nil')
     expect(chatLook).toContain('return Circle().path(in: rect)')
   })

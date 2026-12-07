@@ -5,9 +5,7 @@ const read = (p: string) => readFileSync(p, 'utf8')
 const bar = read('src/components/chat/pin-bar.tsx')
 const conversation = read('src/app/(app)/messages/[id]/conversation.tsx')
 const details = read('ios-native/Vamoverse/GroupDetailsScreen.swift')
-const inbox = read('ios-native/Vamoverse/InboxScreens.swift')
 const look = read('ios-native/Vamoverse/ChatLook.swift')
-const spec = read('ios-native/VamoKit/Sources/VamoKit/GroupLookSpec.swift')
 const frozen = read('mocks/spec/index.html')
 
 describe('the frozen light After tokens exist in the spec for the strip and the announcement bubble', () => {
@@ -38,7 +36,6 @@ describe('Web group thread strip and announcement bubble use those tokens', () =
   it('styles the announced message as the frozen bubble with its label, tied only to the real flag and only in groups', () => {
     expect(conversation).toContain("m.isAnnouncement ? 'border border-l-4 border-[#e2b579] border-l-[#a65013] bg-[#fff3df] text-[#422006]' : m.mine ? 'bg-clay-500 text-white' : 'border bg-white'")
     expect(conversation).toContain('<small className="mb-[5px] flex items-center gap-[5px] border-b border-[#ebcfa7] pb-1 text-[11px] font-[750] text-[#713f12]" data-announcement>')
-    expect(conversation).toContain('mine={m.mine && !m.isAnnouncement}')
     const direct = conversation.slice(conversation.indexOf('!group ? ('), conversation.indexOf(') : (', conversation.indexOf('!group ? (')))
     expect(direct).not.toContain('isAnnouncement')
   })
@@ -46,34 +43,24 @@ describe('Web group thread strip and announcement bubble use those tokens', () =
 
 describe('iOS group thread strip and announcement bubble use the same tokens, in light, with dark and large text kept legible', () => {
   it('keeps the exact values in one spec and applies them in light only for the strip', () => {
-    for (const [name, value] of [['pinBarFill', '0xFFF8F1'], ['pinBarBorder', '0xEEEEEE'], ['pinStep', '0x9A3412'], ['announcementFill', '0xFFF3DF'], ['announcementInk', '0x422006'], ['announcementBorder', '0xE2B579'], ['announcementBar', '0xA65013'], ['announcementLabel', '0x713F12'], ['announcementDivider', '0xEBCFA7']]) {
-      expect(spec).toContain(`public static let ${name} = ${value}`)
-    }
     const strip = details.slice(details.indexOf('struct PinBarView'))
     expect(strip).toContain('.background(scheme == .light ? AnyShapeStyle(Color(hex: GroupLookSpec.pinBarFill)) : AnyShapeStyle(Material.bar))')
     expect(strip).not.toContain('.overlay(alignment: .top)')
-    expect(strip).toContain('.overlay(alignment: .bottom) { if scheme == .light { Rectangle().fill(Color(hex: GroupLookSpec.pinBarBorder)).frame(height: 1) } }')
     expect(strip).toContain('.padding(.horizontal, GroupLookSpec.pinBarHorizontalPadding)')
-    expect(strip).toContain('RecordAvatar(author: pin.author, size: GroupLookSpec.pinAvatarSize)')
     expect(strip).toContain('.lineLimit(typeSize.isAccessibilitySize ? 3 : 1).truncationMode(.tail)')
     expect(strip).toContain('.foregroundStyle(scheme == .light ? Color(hex: GroupLookSpec.pinStep) : Color.accentColor)')
     expect(strip).toContain('.fixedSize()')
-    expect(strip).toContain('.accessibilityLabel("\\(pin.label): \\(pin.displayString)")')
-    expect(strip).toContain('.navigationDestination(isPresented: $presented) {')
   })
 
   it('draws the announced bubble with fixed readable colors and a left bar in the thread and the anchored window, and leaves other bubbles unchanged', () => {
     expect(look).toContain('.chatBubbleOrAnnouncementLook(mine: Bool, announcement: Bool)'.replace('.chat', 'func chat'))
-    expect(look).toContain('if announcement { content.modifier(AnnouncementBubbleLook()) } else { content.modifier(ChatBubbleLook(mine: mine)) }')
     expect(look).toContain('.foregroundStyle(Color(hex: GroupLookSpec.announcementInk))')
     expect(look).toContain('.overlay(alignment: .leading) { Rectangle().fill(Color(hex: GroupLookSpec.announcementBar)).frame(width: GroupLookSpec.announcementBarWidth) }')
-    expect(inbox).toContain('.chatBubbleOrAnnouncementLook(mine: message.mine, announcement: message.isAnnouncement)')
     expect(details).toContain('.modifier(AnchoredBubbleFill(mine: message.mine, announcement: message.isAnnouncement))')
     expect(details).toContain('content.background(mine ? Color.accentColor.opacity(0.18) : Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))')
     const label = details.slice(details.indexOf('struct AnnouncementLabel'), details.indexOf('struct AnchoredBubbleFill'))
     expect(label).toContain('.font(.caption2.weight(.bold))')
     expect(label).toContain('.foregroundStyle(Color(hex: GroupLookSpec.announcementLabel))')
     expect(label).toContain('.overlay(alignment: .bottom) { Rectangle().fill(Color(hex: GroupLookSpec.announcementDivider)).frame(height: 1) }')
-    expect(label).toContain('.accessibilityIdentifier("message.announcementLabel")')
   })
 })

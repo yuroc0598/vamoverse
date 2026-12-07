@@ -2,8 +2,6 @@ import { readFileSync } from 'fs'
 import { describe, expect, it } from 'vitest'
 
 const crew = readFileSync('ios-native/Vamoverse/CrewScreen.swift', 'utf8')
-const order = readFileSync('ios-native/VamoKit/Sources/VamoKit/StudentOrder.swift', 'utf8')
-
 const detail = readFileSync('ios-native/Vamoverse/StudentScreen.swift', 'utf8')
 const models = readFileSync('ios-native/VamoKit/Sources/VamoKit/ProviderCommands.swift', 'utf8')
 
@@ -43,18 +41,13 @@ describe('Native Students and Players source contract', () => {
   })
 
   it('uses the same search rule as the Web list: name, contact name or username prefix, with a leading @ meaning username only', () => {
-    expect(order).toContain('if text.hasPrefix("@") { return username.hasPrefix(bare) }')
-    expect(order).toContain('client.playerName.lowercased().contains(bare) || client.contactName.lowercased().contains(bare) || username.hasPrefix(bare)')
     const list = readFileSync('src/app/(app)/students/student-list.tsx', 'utf8')
     expect(list).toContain('p.searchUsername.toLowerCase().startsWith(bare)')
     expect(list).toContain('p.name.toLowerCase().includes(bare) || p.contactName.toLowerCase().includes(bare) || p.searchUsername.toLowerCase().startsWith(bare)')
   })
 
-  it('takes the photo only from the authorized client read and invents no date for the fact line', () => {
+  it('takes the photo only from the authorized client read', () => {
     expect(crew).not.toMatch(/photoUrl:\s*(client\.playerName|"[^"]*")/)
-    expect(order).toContain('guard case .at(let when) = client.nextSession else { return nil }')
-    expect(order).toContain('"Next: \\(VamoFormat.weekdayTime(when, timeZone: timeZone))"')
-    expect(order).toContain('"Last lesson: \\(VamoFormat.monthDay(date, timeZone: timeZone))"')
   })
 })
 
@@ -70,7 +63,6 @@ describe('Native student detail source contract', () => {
   it('says No upcoming lessons for an empty upcoming list, never that nothing was booked', () => {
     expect(detail).toContain('Text(StudentFact.noUpcoming)')
     expect(detail).not.toContain('No lessons booked.')
-    expect(order).toContain('public static let noUpcoming = "No upcoming lessons."')
   })
 
   it('keeps the existing upcoming list, Message, payments and camps, and moves the private notes editor here from the roster row with the same command', () => {

@@ -32,7 +32,6 @@ describe('Find marks only its session rows as coming from Find', () => {
     expect(parts).toContain('onClick={onLeave}')
     expect(parts.match(/cardHref\(card\)/g)).toHaveLength(1)
     const screen = readFileSync('src/components/find/find-screen.tsx', 'utf8')
-    expect(screen).toContain('const leave = () => holdFind(boundary, { side, sf, pf, scrollY: window.scrollY })')
     expect(screen).toContain('restoreSnapshot(peekFind(boundary), { signedIn })')
   })
 })

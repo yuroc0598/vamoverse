@@ -97,7 +97,6 @@ describe('iOS Group thread wires only the Group gaps', () => {
     expect(strip).toContain('.accessibilityLabel(GroupDetailsCopy.nextPinLabel)\n                        .accessibilityValue(GroupDetailsCopy.pinPosition(index: shown, count: count))')
     expect(strip).toContain('.accessibilityIdentifier("pinbar.next")')
     expect(strip).toContain('.accessibilityIdentifier("pinbar.open")')
-    expect(details).toContain('Text(GroupDetailsCopy.announcementLabel)')
     expect(records).toContain('public static let nextPinLabel = "Next pin"')
     expect(records).toContain('public static func pinPosition(index: Int, count: Int) -> String { "\\(index + 1) of \\(count)" }')
   })

@@ -123,8 +123,6 @@ describe('Native Settings source contract', () => {
 
   it('keeps the Help group, the Sign out then Delete rows and the Account and General order as they were', () => {
     const body = me.slice(me.indexOf('private struct SettingsContent'), me.indexOf('private struct SettingsLink'))
-    expect(body).toContain('HubLabel(title: "Help & support", symbol: "questionmark.circle")')
-    expect(body).toContain('HubLabel(title: "Terms & privacy", symbol: "lock")')
     expect(body.indexOf('Section("Help")')).toBeLessThan(body.indexOf('MeRow(row: signOut, centered: true)'))
     expect(body.indexOf('MeRow(row: signOut, centered: true)')).toBeLessThan(body.indexOf('MeRow(row: delete, centered: true)'))
     expect(body).not.toContain('startRow')

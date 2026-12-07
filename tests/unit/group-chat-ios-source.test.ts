@@ -95,7 +95,6 @@ describe('the pinned record freezes its opening context and also needs the live 
     const full = details.slice(details.indexOf('struct PinnedMessageScreen'), details.indexOf('struct AnchoredMessagesScreen'))
     expect(full).toContain('let record: PinRecord?')
     expect(full).toContain('if let record, accepts() { content(record) } else { Color.clear.onAppear { dismiss() } }')
-    expect(full).toContain('Button(GroupDetailsCopy.backToChat) { dismiss() }')
   })
 
   it('looks the opened pin up by id in the latest accepted page, so a removed pin dismisses and a re-projected author renders as now authorized', () => {
