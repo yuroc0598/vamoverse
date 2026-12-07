@@ -73,6 +73,7 @@ const LEGACY_ACCOUNT_TARGETS: Record<string, string> = {
   account: '/settings/profile',
   notifications: '/settings/notifications',
   delete: '/settings/delete',
+  password: '/settings/password',
 }
 
 export function legacyAccountTarget(hash: string): string | null {

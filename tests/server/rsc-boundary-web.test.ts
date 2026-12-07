@@ -127,6 +127,7 @@ describe('what a Server Component hands a Client Component must be serializable'
     ['Privacy', '@/app/(app)/settings/privacy/page', {}],
     ['Delete account', '@/app/(app)/settings/delete/page', {}],
     ['Account handoff', '@/app/(app)/settings/account/page', {}],
+    ['Password', '@/app/(app)/settings/password/page', {}],
   ] as const)('%s hands only serializable props across to client components', async (_name, path, searchParams) => {
     const user = await makeUser('Maya Chen')
     const { default: page } = await import(/* @vite-ignore */ path)

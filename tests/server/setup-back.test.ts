@@ -220,7 +220,7 @@ describe('the shared Settings Back', () => {
       request.pathname = path
       expect(backs(renderToStaticMarkup(SettingsLayout({ children: 'page' }) as ReactElement))).toEqual([toMe])
     }
-    for (const path of ['/settings', '/settings/account', '/settings/legal', '/settings/profile', '/settings/profile/player', '/settings/notifications', '/settings/privacy', '/settings/delete', '/settings/family', '/settings/business', '/settings/business/', '/settings/payouts', '/settings/payouts/']) {
+    for (const path of ['/settings', '/settings/account', '/settings/password', '/settings/legal', '/settings/profile', '/settings/profile/player', '/settings/notifications', '/settings/privacy', '/settings/delete', '/settings/family', '/settings/business', '/settings/business/', '/settings/payouts', '/settings/payouts/']) {
       request.pathname = path
       expect(backs(renderToStaticMarkup(SettingsLayout({ children: 'page' }) as ReactElement))).toEqual([])
     }

@@ -2,7 +2,7 @@ import { SubHeader } from '@/components/hub-rows'
 import { Section } from '@/components/page'
 import { ME_COPY, SETTINGS_PAGE_COPY } from '@/lib/format'
 import { requireOnboarded } from '@/server/auth/guards'
-import { DeleteAccount } from '../account/account-form'
+import { DeleteAccount } from './delete-account'
 
 export default async function DeleteAccountPage() {
   await requireOnboarded()

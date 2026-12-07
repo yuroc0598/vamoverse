@@ -38,6 +38,7 @@ const { default: PlayerPage } = await import('@/app/(app)/settings/profile/playe
 const { default: NotificationsPage } = await import('@/app/(app)/settings/notifications/page')
 const { default: SettingsIndexPage } = await import('@/app/(app)/settings/page')
 const { default: AccountPage } = await import('@/app/(app)/settings/account/page')
+const { default: PasswordPage } = await import('@/app/(app)/settings/password/page')
 const { default: DeletePage } = await import('@/app/(app)/settings/delete/page')
 
 beforeEach(resetDb)
@@ -52,7 +53,7 @@ const buttons = (html: string) => [...html.matchAll(/<button\b[^>]*>(.*?)<\/butt
 const read = (path: string) => readFileSync(path, 'utf8')
 
 describe('Settings → Profile is one page with no Save', () => {
-  it('shows the large photo first, then Name, @username, City, Rating, Mobile read-only and Email once each, then the existing password entry', async () => {
+  it('shows the large photo first, then Name, @username, City, Rating, Mobile read-only and Email once each', async () => {
     const maya = await makeUser('Maya Chen')
     await as(maya)('account.update', { email: 'maya@example.com', city: 'Fremont' })
     const html = await page(maya.userId, ProfilePage)
@@ -61,22 +62,21 @@ describe('Settings → Profile is one page with no Save', () => {
     expect(html).toContain('value="Maya Chen"')
     expect(html).toContain('value="Fremont"')
     expect(html).toContain('value="maya@example.com"')
-    for (const log of ['profile.username', 'profile.city', 'profile.mobile', 'profile.rating', 'profile.email', 'profile.password']) expect(html, log).toContain(`data-log="${log}"`)
-    const order = ['type="file"', '>Name<', '>@username<', '>City<', '>Rating<', '>Mobile<', '>Email<', 'data-log="profile.password"'].map((m) => html.indexOf(m))
+    for (const log of ['profile.username', 'profile.city', 'profile.mobile', 'profile.rating', 'profile.email']) expect(html, log).toContain(`data-log="${log}"`)
+    const order = ['type="file"', '>Name<', '>@username<', '>City<', '>Rating<', '>Mobile<', '>Email<'].map((m) => html.indexOf(m))
     expect(order.every((i) => i > -1)).toBe(true)
     expect(order).toEqual([...order].sort((a, b) => a - b))
     expect(html).toContain('href="/settings/profile/player"')
   })
 
-  it('keeps Change password reachable as one separate row after Email that opens the guarded password page, with no password field on Profile', async () => {
+  it('has no password row, field or link on Profile: the password lives only on its own page', async () => {
     const maya = await makeUser('Maya Chen')
     const html = await page(maya.userId, ProfilePage)
-    expect(html.split('href="/settings/account"').length - 1).toBe(1)
-    const entry = /<a [^>]*data-log="profile\.password"[^>]*>.*?<\/a>/s.exec(html)?.[0] ?? ''
-    expect(entry).toContain('href="/settings/account"')
-    expect(entry).toContain('Change password')
+    expect(html).not.toContain('Change password')
     expect(html).not.toContain('type="password"')
-    expect(html).not.toContain('/settings/account#')
+    expect(html).not.toContain('/settings/account')
+    expect(html).not.toContain('/settings/password')
+    expect(html).not.toContain('data-log="profile.password"')
   })
 
   it('shows the real City value and nothing when none is set', async () => {
@@ -310,15 +310,48 @@ describe('Settings → Notifications autosaves inside Notifications only', () =>
 })
 
 describe('Password and Delete are their own pages with their explicit safeguards', () => {
-  it('Password & security holds only the password change with its explicit button', async () => {
+  it('Password holds only the password change with Current, New and Confirm and its explicit button, and Back goes to Settings', async () => {
     const maya = await makeUser('Maya Chen')
-    const html = await page(maya.userId, AccountPage)
-    expect(html).toMatch(/<h1[^>]*>Password &amp; security<\/h1>/)
-    expect(html).toMatch(/aria-label="Profile"[^>]*href="\/settings\/profile"|href="\/settings\/profile"[^>]*aria-label="Profile"/)
-    expect(html).toContain('Current password')
-    expect(html).toContain('New password')
+    const html = await page(maya.userId, PasswordPage)
+    expect(html).toMatch(/<h1[^>]*>Password<\/h1>/)
+    expect(html).toMatch(/aria-label="Settings"[^>]*href="\/settings"|href="\/settings"[^>]*aria-label="Settings"/)
+    expect(html).not.toContain('aria-label="Profile"')
+    expect(html).not.toContain('aria-label="Me"')
+    for (const label of ['Current password', 'New password', 'Confirm new password']) expect(html.split(`>${label}<`).length - 1, label).toBe(1)
+    expect((html.match(/type="password"/g) ?? []).length).toBe(3)
     expect(buttons(html)).toContain('Change password')
+    expect(html).not.toContain('onBlur')
     for (const gone of ['>Name<', '>Email<', 'Push notifications', 'Delete my account', 'Your player profile']) expect(html, gone).not.toContain(gone)
+  })
+
+  it('the Password page hands its form the session boundary as plain data, and the form fails closed without it', async () => {
+    const maya = await makeUser('Maya Chen')
+    const web = await tree(maya.userId, 'web', PasswordPage)
+    const form = flat(web.element).find((el) => typeof el.type === 'function' && el.type.name === 'ChangePasswordForm') as ReactElement<{ boundary: string | null; username: string }> | undefined
+    expect(form?.props.boundary).toBe(chatBoundaryOf(web.key))
+    expect(typeof form?.props.username).toBe('string')
+    const bearer = await tree(maya.userId, 'app', PasswordPage)
+    const closed = flat(bearer.element).find((el) => typeof el.type === 'function' && el.type.name === 'ChangePasswordForm') as ReactElement<{ boundary: string | null }> | undefined
+    expect(closed?.props.boundary).toBeNull()
+  })
+
+  it('the form takes one flight before its one request, through the shared submit step, with no autosave', () => {
+    const form = read('src/app/(app)/settings/password/password-form.tsx')
+    expect(form).toContain('useState(() => new SingleFlight())')
+    expect(form).toContain('changePassword(flight, io, form, boundary)')
+    expect(form).toContain("call('account.setPassword', input)")
+    expect((form.match(/call\(/g) ?? []).length).toBe(1)
+    expect(form).toContain('if (!boundary) return')
+    expect(form).not.toMatch(/onBlur|useAutosave|createAutosave/)
+    const step = read('src/lib/password-change.ts')
+    expect(step).toContain('chatBoundary: boundary')
+    expect(step.indexOf('flight.begin()')).toBeLessThan(step.indexOf('await io.setPassword'))
+    expect(step.indexOf('form.password.length < 8')).toBeLessThan(step.indexOf('await io.setPassword'))
+  })
+
+  it('the old account route renders only the one-time handoff, never a password form', async () => {
+    const maya = await makeUser('Maya Chen')
+    expect(await page(maya.userId, AccountPage)).toBe('')
   })
 
   it('Delete holds only the delete button, which still asks before it deletes and signs out', async () => {
@@ -327,7 +360,7 @@ describe('Password and Delete are their own pages with their explicit safeguards
     expect(html).toMatch(/<h1[^>]*>Delete account<\/h1>/)
     expect(buttons(html)).toContain('Delete my account')
     expect(html).not.toContain('Change password')
-    const form = read('src/app/(app)/settings/account/account-form.tsx')
+    const form = read('src/app/(app)/settings/delete/delete-account.tsx')
     expect(form).toContain('if (!(await ask(ACCOUNT_COPY.deleteConfirm, CONFIRM_COPY.delete))) return')
     expect(form.indexOf('await ask(ACCOUNT_COPY.deleteConfirm')).toBeLessThan(form.indexOf("remove.run({ confirm: 'DELETE' })"))
     expect(form.indexOf("remove.run({ confirm: 'DELETE' })")).toBeLessThan(form.indexOf("fetch('/api/auth/signout'"))
@@ -336,7 +369,8 @@ describe('Password and Delete are their own pages with their explicit safeguards
   it('the old anchors still land on the right page without a new route and without a new guard', () => {
     const anchor = read('src/app/(app)/settings/account/legacy-anchor.tsx')
     expect(anchor).toContain('legacyAccountTarget(window.location.hash)')
-    expect(anchor).toContain('router.replace(target)')
+    expect(anchor).toContain('router.replace(target ?? PASSWORD_PATH)')
+    expect(anchor).toContain("const PASSWORD_PATH = '/settings/password'")
     expect(anchor).not.toMatch(/fetch\(|call\(/)
   })
 })
@@ -438,7 +472,7 @@ describe('the autosave wiring', () => {
 
   it('shows the own header on every settings page that draws one, so none gets a second Back', () => {
     const back = read('src/app/(app)/settings/settings-back.tsx')
-    for (const path of ['/settings', '/settings/account', '/settings/delete', '/settings/notifications', '/settings/privacy', '/settings/profile', '/settings/profile/player', '/settings/family', '/settings/legal', '/settings/business']) expect(back, path).toContain(`'${path}'`)
+    for (const path of ['/settings', '/settings/account', '/settings/password', '/settings/delete', '/settings/notifications', '/settings/privacy', '/settings/profile', '/settings/profile/player', '/settings/family', '/settings/legal', '/settings/business']) expect(back, path).toContain(`'${path}'`)
   })
 
   it('mounts the legacy anchor handoff on the account page only', () => {
@@ -447,8 +481,9 @@ describe('the autosave wiring', () => {
   })
 
   it('the old name and email form, the notifications form and the name sheet are gone from the account page code', () => {
-    const form = read('src/app/(app)/settings/account/account-form.tsx')
-    for (const gone of ['AccountForm', 'NotificationsForm', 'export function PlayerProfile']) expect(form, gone).not.toContain(gone)
+    expect(() => read('src/app/(app)/settings/account/account-form.tsx')).toThrow()
+    const form = read('src/app/(app)/settings/password/password-form.tsx')
+    for (const gone of ['AccountForm', 'NotificationsForm', 'export function PlayerProfile', 'DeleteAccount']) expect(form, gone).not.toContain(gone)
     expect(() => read('src/app/(app)/me/name-edit-sheet.tsx')).toThrow()
   })
 

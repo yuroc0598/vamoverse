@@ -1,0 +1,572 @@
+{
+  "send_ok": {
+    "call": "auth.sendIntentCode {phone:\"(415) 555-0142\", intent:\"signUp\"}",
+    "httpStatus": 200,
+    "body": {
+      "data": {
+        "phone": "+14155550142",
+        "phoneText": "(415) 555-0142",
+        "expiresAt": "2026-12-06T23:14:03.276Z",
+        "resendAt": "2026-12-06T23:04:33.276Z",
+        "attemptsLeft": 5
+      }
+    }
+  },
+  "send_resend_too_soon": {
+    "call": "auth.sendIntentCode again inside 30 s",
+    "httpStatus": 429,
+    "body": {
+      "error": {
+        "code": "rate_limited",
+        "message": "Wait a few seconds before asking for another code.",
+        "details": {
+          "reason": "resend_too_soon",
+          "resendAt": "2026-12-06T23:04:33.273Z"
+        }
+      }
+    }
+  },
+  "send_invalid_phone": {
+    "call": "auth.sendIntentCode {phone:\"555\"}",
+    "httpStatus": 400,
+    "body": {
+      "error": {
+        "code": "bad_request",
+        "message": "Enter a valid mobile number.",
+        "details": {
+          "reason": "invalid_phone",
+          "field": "phone"
+        }
+      }
+    }
+  },
+  "send_phone_not_supported": {
+    "call": "auth.sendIntentCode {phone:\"+442071838750\"}",
+    "httpStatus": 400,
+    "body": {
+      "error": {
+        "code": "bad_request",
+        "message": "Only US and Canada mobile numbers are supported for now.",
+        "details": {
+          "reason": "phone_not_supported",
+          "field": "phone"
+        }
+      }
+    }
+  },
+  "verify_code_wrong": {
+    "call": "auth.verifyIntentCode wrong 6 digits, live signUp challenge",
+    "httpStatus": 400,
+    "body": {
+      "error": {
+        "code": "bad_request",
+        "message": "That code isn’t right.",
+        "details": {
+          "reason": "code_wrong",
+          "attemptsLeft": 4,
+          "field": "code"
+        }
+      }
+    }
+  },
+  "verify_wrong_intent_no_code": {
+    "call": "auth.verifyIntentCode intent signIn while the live challenge is signUp (any wrong-purpose or missing challenge)",
+    "httpStatus": 400,
+    "body": {
+      "error": {
+        "code": "bad_request",
+        "message": "Send a code to this number first.",
+        "details": {
+          "reason": "no_code"
+        }
+      }
+    }
+  },
+  "signup_verify_token": {
+    "call": "auth.verifyIntentCode intent signUp, right code: completion token only (no session key)",
+    "httpStatus": 200,
+    "body": {
+      "data": {
+        "completionToken": "eyJwIjoiKzE0MTU1NTUwMTQyIiwiZSI6MTc5NjU5ODgyNDA1NH0.SYNTHETICmacSYNTHETICmacSYNTHETICmac000000",
+        "expiresAt": "2026-12-06T23:14:03.303Z"
+      }
+    }
+  },
+  "complete_weak_password": {
+    "call": "auth.completeSignUp password \"short\"",
+    "httpStatus": 400,
+    "body": {
+      "error": {
+        "code": "bad_request",
+        "message": "Use at least 8 characters.",
+        "details": {
+          "reason": "weak_password",
+          "field": "password"
+        }
+      }
+    }
+  },
+  "complete_bad_token_code_expired": {
+    "call": "auth.completeSignUp with a tampered or expired token",
+    "httpStatus": 400,
+    "body": {
+      "error": {
+        "code": "bad_request",
+        "message": "That code has expired. Send a new one.",
+        "details": {
+          "reason": "code_expired"
+        }
+      }
+    }
+  },
+  "complete_ok": {
+    "call": "auth.completeSignUp success",
+    "httpStatus": 200,
+    "body": {
+      "data": {
+        "session": {
+          "token": "SYNTHETICaccessTOKENforTESTSonly00000000000",
+          "refreshToken": "aus_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.SYNTHETICrefreshSECRETforTESTSonly000000000",
+          "expiresAt": "2026-12-07T00:04:03.369Z"
+        },
+        "next": "setup"
+      }
+    }
+  },
+  "complete_replay_sign_up_unavailable": {
+    "call": "auth.completeSignUp replay of the same token after success (also: number taken meanwhile)",
+    "httpStatus": 409,
+    "body": {
+      "error": {
+        "code": "conflict",
+        "message": "That didn’t work. Sign in with your number, or start again.",
+        "details": {
+          "reason": "sign_up_unavailable"
+        }
+      }
+    }
+  },
+  "send_signin_ok": {
+    "call": "auth.sendIntentCode intent signIn, existing number",
+    "httpStatus": 200,
+    "body": {
+      "data": {
+        "phone": "+14155550001",
+        "phoneText": "(415) 555-0001",
+        "expiresAt": "2026-12-06T23:14:03.425Z",
+        "resendAt": "2026-12-06T23:04:33.425Z",
+        "attemptsLeft": 5
+      }
+    }
+  },
+  "signin_verify_session": {
+    "call": "auth.verifyIntentCode intent signIn right code",
+    "httpStatus": 200,
+    "body": {
+      "data": {
+        "session": {
+          "token": "SYNTHETICaccessTOKENforTESTSonly00000000000",
+          "refreshToken": "aus_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.SYNTHETICrefreshSECRETforTESTSonly000000000",
+          "expiresAt": "2026-12-07T00:04:03.433Z"
+        },
+        "next": "done"
+      }
+    }
+  },
+  "signin_verify_replay_no_code": {
+    "call": "same call again after success",
+    "httpStatus": 400,
+    "body": {
+      "error": {
+        "code": "bad_request",
+        "message": "Send a code to this number first.",
+        "details": {
+          "reason": "no_code"
+        }
+      }
+    }
+  },
+  "password_wrong_pair": {
+    "call": "auth.signIn wrong password, existing number",
+    "httpStatus": 400,
+    "body": {
+      "error": {
+        "code": "bad_request",
+        "message": "That number and password don’t match.",
+        "details": {
+          "reason": "wrong_password",
+          "attemptsLeft": 9
+        }
+      }
+    }
+  },
+  "password_unknown_number": {
+    "call": "auth.signIn unknown number (identical to the wrong pair)",
+    "httpStatus": 400,
+    "body": {
+      "error": {
+        "code": "bad_request",
+        "message": "That number and password don’t match.",
+        "details": {
+          "reason": "wrong_password",
+          "attemptsLeft": 9
+        }
+      }
+    }
+  },
+  "send_reset_ok": {
+    "call": "auth.sendIntentCode intent resetPassword",
+    "httpStatus": 200,
+    "body": {
+      "data": {
+        "phone": "+14155550001",
+        "phoneText": "(415) 555-0001",
+        "expiresAt": "2026-12-06T23:14:03.584Z",
+        "resendAt": "2026-12-06T23:04:33.584Z",
+        "attemptsLeft": 5
+      }
+    }
+  },
+  "reset_verify_session": {
+    "call": "auth.verifyIntentCode intent resetPassword right code: the RESTRICTED reset session, next setPassword (15 minute window; other sessions revoked, devices deleted)",
+    "httpStatus": 200,
+    "body": {
+      "data": {
+        "session": {
+          "token": "SYNTHETICaccessTOKENforTESTSonly00000000000",
+          "refreshToken": "aus_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.SYNTHETICrefreshSECRETforTESTSonly000000000",
+          "expiresAt": "2026-12-07T00:04:03.592Z"
+        },
+        "next": "setPassword"
+      }
+    }
+  },
+  "reset_account_me_restricted": {
+    "call": "account.me with the reset session: resettingPassword true, next setPassword",
+    "httpStatus": 200,
+    "body": {
+      "data": {
+        "userId": "usr_4f7d3ad5226b43fbb799cd0aa37b538e",
+        "email": "patpassword1@example.com",
+        "phone": "+14155550001",
+        "displayName": "Pat Password",
+        "username": "patpassword",
+        "isAdmin": false,
+        "adultConfirmed": true,
+        "onboarded": true,
+        "playerId": "ply_343ba427e17d44c187efc6e1a1633ca3",
+        "providerId": null,
+        "phoneVerified": true,
+        "next": "setPassword",
+        "hasPassword": true,
+        "needsRatingOrTier": false,
+        "canSkipLevel": true,
+        "resettingPassword": true,
+        "phoneText": "(415) 555-0001",
+        "tabs": [
+          {
+            "key": "calendar",
+            "label": "Calendar",
+            "path": "/calendar",
+            "badge": null
+          },
+          {
+            "key": "chat",
+            "label": "Chat",
+            "path": "/messages",
+            "badge": null
+          },
+          {
+            "key": "find",
+            "label": "Find",
+            "path": "/find",
+            "badge": null
+          },
+          {
+            "key": "me",
+            "label": "Me",
+            "path": "/me",
+            "badge": null
+          }
+        ],
+        "add": [],
+        "iconCount": 0
+      }
+    }
+  },
+  "reset_other_command_setup_required": {
+    "call": "any other authenticated command with the reset session (todo.list shown)",
+    "httpStatus": 403,
+    "body": {
+      "error": {
+        "code": "forbidden",
+        "message": "Finish setting up your account to continue.",
+        "details": {
+          "reason": "setup_required"
+        }
+      }
+    }
+  },
+  "reset_complete_weak_password": {
+    "call": "auth.completeReset weak password (window stays open)",
+    "httpStatus": 400,
+    "body": {
+      "error": {
+        "code": "bad_request",
+        "message": "Use at least 8 characters.",
+        "details": {
+          "reason": "weak_password",
+          "field": "password"
+        }
+      }
+    }
+  },
+  "reset_complete_common_password": {
+    "call": "auth.completeReset common password (window stays open)",
+    "httpStatus": 400,
+    "body": {
+      "error": {
+        "code": "bad_request",
+        "message": "That password is too easy to guess. Pick another one.",
+        "details": {
+          "reason": "common_password",
+          "field": "password"
+        }
+      }
+    }
+  },
+  "reset_complete_ok": {
+    "call": "auth.completeReset success: fresh ORDINARY session, next done",
+    "httpStatus": 200,
+    "body": {
+      "data": {
+        "session": {
+          "token": "SYNTHETICaccessTOKENforTESTSonly00000000000",
+          "refreshToken": "aus_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.SYNTHETICrefreshSECRETforTESTSonly000000000",
+          "expiresAt": "2026-12-07T00:04:03.682Z"
+        },
+        "next": "done"
+      }
+    }
+  },
+  "reset_account_me_after": {
+    "call": "account.me with the fresh session: no resettingPassword key",
+    "httpStatus": 200,
+    "body": {
+      "data": {
+        "userId": "usr_4f7d3ad5226b43fbb799cd0aa37b538e",
+        "email": "patpassword1@example.com",
+        "phone": "+14155550001",
+        "displayName": "Pat Password",
+        "username": "patpassword",
+        "isAdmin": false,
+        "adultConfirmed": true,
+        "onboarded": true,
+        "playerId": "ply_343ba427e17d44c187efc6e1a1633ca3",
+        "providerId": null,
+        "phoneVerified": true,
+        "next": "done",
+        "hasPassword": true,
+        "needsRatingOrTier": false,
+        "canSkipLevel": true,
+        "phoneText": "(415) 555-0001",
+        "tabs": [
+          {
+            "key": "calendar",
+            "label": "Calendar",
+            "path": "/calendar",
+            "badge": null
+          },
+          {
+            "key": "chat",
+            "label": "Chat",
+            "path": "/messages",
+            "badge": null
+          },
+          {
+            "key": "find",
+            "label": "Find",
+            "path": "/find",
+            "badge": null
+          },
+          {
+            "key": "me",
+            "label": "Me",
+            "path": "/me",
+            "badge": null
+          }
+        ],
+        "add": [],
+        "iconCount": 0
+      }
+    }
+  },
+  "reset_old_token_revoked_401": {
+    "call": "account.me with the old reset token after success (401 session_expired)",
+    "httpStatus": 401,
+    "body": {
+      "error": {
+        "code": "unauthorized",
+        "message": "You were signed out. Please sign in again.",
+        "details": {
+          "reason": "session_expired"
+        }
+      }
+    }
+  },
+  "reset_complete_replay_with_old_token": {
+    "call": "auth.completeReset retried with the old reset token after a lost response (401 session_expired): the \"possibly succeeded\" case",
+    "httpStatus": 401,
+    "body": {
+      "error": {
+        "code": "unauthorized",
+        "message": "You were signed out. Please sign in again.",
+        "details": {
+          "reason": "session_expired"
+        }
+      }
+    }
+  },
+  "reset_complete_with_ordinary_session_reset_required": {
+    "call": "auth.completeReset with the fresh ordinary session (403 reset_required)",
+    "httpStatus": 403,
+    "body": {
+      "error": {
+        "code": "forbidden",
+        "message": "Start from Forgot password to set a new password.",
+        "details": {
+          "reason": "reset_required"
+        }
+      }
+    }
+  },
+  "reset_required_ordinary": {
+    "call": "auth.completeReset with any ordinary session (403 reset_required)",
+    "httpStatus": 403,
+    "body": {
+      "error": {
+        "code": "forbidden",
+        "message": "Start from Forgot password to set a new password.",
+        "details": {
+          "reason": "reset_required"
+        }
+      }
+    }
+  },
+  "send_rate_limited": {
+    "call": "auth.sendIntentCode over the per-number daily cap (retryAt)",
+    "httpStatus": 429,
+    "body": {
+      "error": {
+        "code": "rate_limited",
+        "message": "Too many tries. Try again in 24 hours.",
+        "details": {
+          "reason": "rate_limited",
+          "retryAt": "2026-12-07T23:04:03.712Z"
+        }
+      }
+    }
+  },
+  "send_code_locked": {
+    "call": "auth.sendIntentCode for a number locked by wrong codes (retryAt)",
+    "httpStatus": 429,
+    "body": {
+      "error": {
+        "code": "rate_limited",
+        "message": "Too many wrong codes for this number. Try again tomorrow.",
+        "details": {
+          "reason": "code_locked",
+          "retryAt": "2026-12-07T23:04:03.745Z"
+        }
+      }
+    }
+  },
+  "verify_attempt_0": {
+    "call": "wrong code, 4 left",
+    "httpStatus": 400,
+    "body": {
+      "error": {
+        "code": "bad_request",
+        "message": "That code isn’t right.",
+        "details": {
+          "reason": "code_wrong",
+          "attemptsLeft": 4,
+          "field": "code"
+        }
+      }
+    }
+  },
+  "verify_attempt_1": {
+    "call": "wrong code, 3 left",
+    "httpStatus": 400,
+    "body": {
+      "error": {
+        "code": "bad_request",
+        "message": "That code isn’t right.",
+        "details": {
+          "reason": "code_wrong",
+          "attemptsLeft": 3,
+          "field": "code"
+        }
+      }
+    }
+  },
+  "verify_attempt_2": {
+    "call": "wrong code, 2 left",
+    "httpStatus": 400,
+    "body": {
+      "error": {
+        "code": "bad_request",
+        "message": "That code isn’t right.",
+        "details": {
+          "reason": "code_wrong",
+          "attemptsLeft": 2,
+          "field": "code"
+        }
+      }
+    }
+  },
+  "verify_attempt_3": {
+    "call": "wrong code, 1 left",
+    "httpStatus": 400,
+    "body": {
+      "error": {
+        "code": "bad_request",
+        "message": "That code isn’t right.",
+        "details": {
+          "reason": "code_wrong",
+          "attemptsLeft": 1,
+          "field": "code"
+        }
+      }
+    }
+  },
+  "verify_attempt_4": {
+    "call": "fifth wrong code: too_many_attempts (attemptsLeft 0)",
+    "httpStatus": 400,
+    "body": {
+      "error": {
+        "code": "bad_request",
+        "message": "Too many wrong codes. Send a new one.",
+        "details": {
+          "reason": "too_many_attempts",
+          "attemptsLeft": 0,
+          "field": "code"
+        }
+      }
+    }
+  },
+  "verify_code_expired": {
+    "call": "verify after the challenge expired",
+    "httpStatus": 400,
+    "body": {
+      "error": {
+        "code": "bad_request",
+        "message": "That code has expired. Send a new one.",
+        "details": {
+          "reason": "code_expired"
+        }
+      }
+    }
+  }
+}
