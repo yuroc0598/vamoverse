@@ -2053,10 +2053,12 @@ final class Journeys: XCTestCase {
         XCTAssertTrue(((emailField.value as? String) ?? "").isEmpty || (emailField.value as? String) == emailField.placeholderValue, "the email field is empty: \(emailField.value ?? "")")
         emailField.typeText("\n")
         XCTAssertTrue(app.staticTexts["profile.email.saved"].waitForExistence(timeout: 15), "email removed on blur")
-        let change = scrolledTo(app.buttons["account.changePassword"], in: app)
-        XCTAssertTrue(change.waitForExistence(timeout: 20), "Change password after Email on Profile")
-        XCTAssertGreaterThan(change.frame.minY, emailField.frame.minY, "the password row follows Email")
-        change.tap()
+        if app.keyboards.firstMatch.exists { dismissKeyboard(app) }
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 15), "Back returns to Settings")
+        let passwordRow = scrolledTo(app.buttons["me.password"], in: app)
+        XCTAssertTrue(passwordRow.waitForExistence(timeout: 20), "Password in the Settings Account section")
+        passwordRow.tap()
         let current = app.secureTextFields["password.current"]
         XCTAssertTrue(current.waitForExistence(timeout: 15), "the change-password form")
         focus(current, in: app)
@@ -2064,6 +2066,9 @@ final class Journeys: XCTestCase {
         let new = app.secureTextFields["password.new"]
         focus(new, in: app)
         new.typeText(env("VAMO_NEW_PASSWORD"))
+        let confirm = app.secureTextFields["password.confirm"]
+        focus(confirm, in: app)
+        confirm.typeText(env("VAMO_NEW_PASSWORD"))
         app.buttons["password.save"].tap()
         let wrong = app.staticTexts["password.error"]
         XCTAssertTrue(wrong.waitForExistence(timeout: 20), "the wrong current password message")
@@ -2079,11 +2084,11 @@ final class Journeys: XCTestCase {
     }
 
     @MainActor
-    func test72a_ProfileHasTheOrderedFieldsAndTheChangePasswordRowOpensTheGuardedScreenAndBackReturnsToProfile() {
+    func test72a_ProfileHasTheOrderedFieldsAndThePasswordPageOpensFromSettingsAccountAndBackReturnsToSettings() {
         let app = launch(as: "maya@demo.vamoverse.app")
         openMe(app)
         openProfile(app)
-        let order = ["photo.mine", "profile.name", "profile.username", "profile.city", "profile.rating", "account.phone", "profile.email", "account.changePassword"]
+        let order = ["photo.mine", "profile.name", "profile.username", "profile.city", "profile.rating", "account.phone", "profile.email"]
         var last: CGFloat = -1
         for id in order {
             let element = scrolledTo(app.descendants(matching: .any)[id], in: app)
@@ -2092,12 +2097,14 @@ final class Journeys: XCTestCase {
             last = element.frame.minY
         }
         XCTAssertFalse(app.buttons["account.saveEmail"].exists || app.buttons["name.save"].exists, "no Save controls on Profile")
-        scrolledTo(app.buttons["account.changePassword"], in: app).tap()
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 15), "Back from Profile returns to Settings")
+        scrolledTo(app.buttons["me.password"], in: app).tap()
         XCTAssertTrue(app.secureTextFields["password.new"].waitForExistence(timeout: 15), "the existing guarded password form")
         XCTAssertFalse(app.buttons["password.save"].isEnabled, "nothing is saved until the explicit button is enabled by input")
         app.navigationBars.buttons.element(boundBy: 0).tap()
-        XCTAssertTrue(app.navigationBars["Profile"].waitForExistence(timeout: 15), "Back returns to Profile")
-        XCTAssertTrue(app.textFields["profile.name"].waitForExistence(timeout: 10), "the same Profile")
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 15), "Back returns to Settings")
+        XCTAssertTrue(app.buttons["me.password"].waitForExistence(timeout: 10), "the same Settings")
     }
 
     @MainActor
