@@ -55,7 +55,7 @@ struct LegalSafariSheetTests {
     @Test(.enabled(if: LegalSafariSheetTests.appSources != nil)) func theSheetIsTheSystemBrowserWithTheSystemDoneAndNoOtherBehavior() {
         let sheet = Self.source("LegalSafariSheet.swift")
         #expect(sheet.contains("import SafariServices") && sheet.contains("SFSafariViewController(url: url, configuration: configuration)"))
-        #expect(sheet.contains("controller.dismissButtonStyle = .done") && sheet.contains("controller.delegate = context.coordinator") && sheet.contains("func safariViewControllerDidFinish(_ controller: SFSafariViewController) { onDone() }"))
+        #expect(sheet.contains("controller.dismissButtonStyle = .done") && sheet.contains("controller.delegate = context.coordinator") && sheet.contains("func safariViewControllerDidFinish(_ controller: SFSafariViewController) {") && sheet.contains("let done = onDone") && sheet.contains("MainActor.assumeIsolated { done() }"))
         #expect(sheet.contains("configuration.entersReaderIfAvailable = false"))
         for forbidden in ["URLSession", "UIApplication", "open(", "openURL", "WKWebView", "Navigator", "SessionStore", "AppLink", "NavigationLink", "UserDefaults"] { #expect(!sheet.contains(forbidden), "\(forbidden)") }
     }
