@@ -1,4 +1,4 @@
-import { TODO_THREAD_COPY as C } from '@/lib/format'
+import { CLAIMS_COPY, TODO_THREAD_COPY as C } from '@/lib/format'
 import { logger } from '@/lib/logger'
 import { maybeOne, type Db } from '../../db'
 import type { Actor } from '../users/accounts'
@@ -11,7 +11,27 @@ const WATCHED = new Set([
   'bookings.admit', 'events.admit', 'attendance.everyoneCame', 'bookings.attendance',
 ])
 
-export interface Watch { actor: Actor; name: string; cards: TodoCardX[]; sessionId: string | null }
+export interface Watch { actor: Actor; name: string; cards: TodoCardX[]; sessionId: string | null; priorStatus: string | null }
+
+export const WATCH_DEADLINE_MS = 2000
+
+export async function withDeadline<T>(job: Promise<T>, ms: number): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), ms) })
+  try {
+    return await Promise.race([job.catch(() => null), late])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+export const changedByThisRun = (name: string, watch: Watch, input: Record<string, unknown>, result: unknown): boolean => {
+  const out = result && typeof result === 'object' ? result as Record<string, unknown> : {}
+  if (name === 'money.claimAnswer') return out.message !== CLAIMS_COPY.alreadyAnswered
+  if (name === 'attendance.everyoneCame') return typeof out.marked === 'number' && out.marked > 0
+  if (name === 'bookings.attendance') return watch.priorStatus !== null && watch.priorStatus !== input.outcome
+  return true
+}
 
 const IGNORED_INPUT_KEYS = new Set(['method', 'ledgerSnapshot', 'token', 'allInSeries'])
 
@@ -48,20 +68,31 @@ function outcomeFor(name: string, input: Record<string, unknown>, card: TodoCard
 export async function watchCompletion(db: Db, name: string, actor: Actor | null, input: unknown): Promise<Watch | null> {
   if (!actor || !WATCHED.has(name)) return null
   try {
-    const sessionId = name === 'bookings.attendance' && input && typeof (input as { bookingId?: unknown }).bookingId === 'string'
-      ? (await maybeOne<{ id: string }>(db, `SELECT session_id AS id FROM bookings WHERE id = $1`, [(input as { bookingId: string }).bookingId]))?.id ?? null
+    const prior = name === 'bookings.attendance' && input && typeof (input as { bookingId?: unknown }).bookingId === 'string'
+      ? await maybeOne<{ id: string; status: string }>(db, `SELECT session_id AS id, status FROM bookings WHERE id = $1`, [(input as { bookingId: string }).bookingId])
       : null
-    return { actor, name, cards: await todoCards(db, actor), sessionId }
+    const cards = await withDeadline(todoCards(db, actor), WATCH_DEADLINE_MS)
+    if (!cards) {
+      logger.warn('todo.watch_late', { name })
+      return null
+    }
+    return { actor, name, cards, sessionId: prior?.id ?? null, priorStatus: prior?.status ?? null }
   } catch (error) {
     logger.warn('todo.watch_failed', { name, error })
     return null
   }
 }
 
-export async function recordCompletion(db: Db, watch: Watch, input: unknown): Promise<void> {
+export async function recordCompletion(db: Db, watch: Watch, input: unknown, result: unknown = undefined): Promise<void> {
   try {
     const executed = input && typeof input === 'object' ? input as Record<string, unknown> : {}
-    const now = new Set((await todoCards(db, watch.actor)).map((c) => c.id))
+    if (!changedByThisRun(watch.name, watch, executed, result)) return
+    const after = await withDeadline(todoCards(db, watch.actor), WATCH_DEADLINE_MS)
+    if (!after) {
+      logger.warn('todo.record_late', { name: watch.name })
+      return
+    }
+    const now = new Set(after.map((c) => c.id))
     const gone = watch.cards.filter((c) => !now.has(c.id))
     if (!gone.length) return
     const times = await itemTimes(db, gone)
@@ -74,7 +105,7 @@ export async function recordCompletion(db: Db, watch: Watch, input: unknown): Pr
            at = EXCLUDED.at, outcome = EXCLUDED.outcome, command = EXCLUDED.command, completed_at = now()`,
         [watch.actor.userId, card.id, card.kind, card.r6.title, card.r6.context, [card.text, card.detail].filter(Boolean).join(' · '), card.path, times.get(card.id) ?? new Date(), outcome, watch.name])
     }
-    await db.query(`DELETE FROM todo_done WHERE user_id = $1 AND completed_at < now() - make_interval(days => $2)`, [watch.actor.userId, DONE_HISTORY_DAYS])
+    await db.query(`DELETE FROM todo_done WHERE ctid IN (SELECT ctid FROM todo_done WHERE completed_at < now() - make_interval(days => $1) LIMIT 100)`, [DONE_HISTORY_DAYS])
   } catch (error) {
     logger.warn('todo.record_failed', { name: watch.name, error })
   }

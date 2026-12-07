@@ -5,6 +5,9 @@ import { resetDb } from '../helpers/db'
 import { connectPayouts, makeProvider, makeSeries, makeUser, startSession, verifySafety } from '../helpers/factories'
 import { as } from '../helpers/run'
 import type { Actor } from '@/server/modules/users/accounts'
+import { changedByThisRun, withDeadline, type Watch } from '@/server/modules/calendar/todo-completion'
+import { CLAIMS_COPY } from '@/lib/format'
+import { readFileSync } from 'node:fs'
 
 beforeEach(resetDb)
 
@@ -231,3 +234,73 @@ describe('payment claims in the To do thread', () => {
     expect(after.pinned.preview).toBe('Done · Confirmed $90 from Dave')
   })
 })
+
+describe('Done is stamped only for a genuine completion', () => {
+  const watch = (over: Partial<Watch> = {}): Watch => ({ actor: {} as never, name: 'x', cards: [], sessionId: null, priorStatus: null, ...over })
+
+  it('does not stamp a replayed Got it, an Everyone came that marked nobody, or an attendance save that changed nothing', () => {
+    expect(changedByThisRun('money.claimAnswer', watch(), { checkId: 'c' }, { message: CLAIMS_COPY.alreadyAnswered })).toBe(false)
+    expect(changedByThisRun('money.claimAnswer', watch(), { checkId: 'c' }, { message: 'Recorded.' })).toBe(true)
+    expect(changedByThisRun('attendance.everyoneCame', watch(), {}, { marked: 0, message: 'Already marked.' })).toBe(false)
+    expect(changedByThisRun('attendance.everyoneCame', watch(), {}, { marked: 3 })).toBe(true)
+    expect(changedByThisRun('bookings.attendance', watch({ priorStatus: 'attended' }), { outcome: 'attended' }, {})).toBe(false)
+    expect(changedByThisRun('bookings.attendance', watch({ priorStatus: 'confirmed' }), { outcome: 'attended' }, {})).toBe(true)
+    expect(changedByThisRun('bookings.attendance', watch(), { outcome: 'attended' }, {})).toBe(false)
+  })
+
+  it('records Everyone came through the card’s own button, and a second press records nothing new', async () => {
+    const w = await claimWorldForAttendance()
+    const card = (await thread(w.coach)).open.find((i) => i.kind === 'attendance')!
+    await run(w.coach, card.actions.find((a) => a.key === 'all')!)
+    const rows = await doneRows(w.coach)
+    expect(rows).toEqual([{ itemId: card.id, outcome: 'Saved attendance · everyone came', command: 'attendance.everyoneCame' }])
+    const stamp = (await db.query<{ at: Date }>(`SELECT completed_at AS at FROM todo_done WHERE user_id = $1`, [w.coach.userId]))[0].at
+    await as(w.coach)('attendance.everyoneCame', { sessionId: card.id.replace('attendance:', '') })
+    expect(new Date((await db.query<{ at: Date }>(`SELECT completed_at AS at FROM todo_done WHERE user_id = $1`, [w.coach.userId]))[0].at).getTime()).toBe(new Date(stamp).getTime())
+  })
+
+  it('bounds the extra reads: a late or failing read yields nothing instead of delaying the command', async () => {
+    expect(await withDeadline(Promise.resolve(7), 50)).toBe(7)
+    expect(await withDeadline(new Promise((resolve) => setTimeout(() => resolve(1), 400)), 30)).toBeNull()
+    expect(await withDeadline(Promise.reject(new Error('down')), 50)).toBeNull()
+  })
+
+  it('prunes expired history of any account, including one whose owner was deleted by older code', async () => {
+    const w = await world()
+    const gone = await makeUser('Gone Person')
+    const insert = (userId: string, id: string, days: number) => db.query(
+      `INSERT INTO todo_done (user_id, item_id, kind, title, context, detail, path, at, outcome, command, completed_at) VALUES ($1, $2, 'invite', 'T', 'C', 'D', '/b/x', now(), 'Declined', 'bookings.declineInvite', now() - make_interval(days => $3::int))`, [userId, id, days])
+    await insert(gone.userId, 'invite:stale', 40)
+    await insert(gone.userId, 'invite:fresh', 2)
+    const invite = (await thread(w.maya)).open.find((i) => i.kind === 'invite')!
+    await run(w.maya, invite.actions.find((a) => a.key === 'decline')!)
+    expect((await db.query<{ id: string }>(`SELECT item_id AS id FROM todo_done WHERE user_id = $1`, [gone.userId])).map((r) => r.id)).toEqual(['invite:fresh'])
+  })
+})
+
+describe('account deletion on both sides of migration 0073', () => {
+  it('removes the person’s Done history, and still deletes an account on a database that does not have the table yet', async () => {
+    const withRows = await makeUser('Ola Rows')
+    await db.query(`INSERT INTO todo_done (user_id, item_id, kind, title, context, detail, path, at, outcome, command) VALUES ($1, 'invite:x', 'invite', 'T', 'C', 'D', '/b/x', now(), 'Declined', 'bookings.declineInvite')`, [withRows.userId])
+    await as(withRows)('account.delete', { confirm: 'DELETE' })
+    expect(await db.query(`SELECT 1 FROM todo_done WHERE user_id = $1`, [withRows.userId])).toEqual([])
+    const older = await makeUser('Ola Older')
+    await db.query(`DROP TABLE todo_done`)
+    try {
+      await as(older)('account.delete', { confirm: 'DELETE' })
+      expect((await db.query<{ gone: boolean }>(`SELECT deleted_at IS NOT NULL AS gone FROM users WHERE id = $1`, [older.userId]))[0].gone).toBe(true)
+    } finally {
+      await db.query(readFileSync('db/migrations/0073_todo_done.sql', 'utf8'))
+    }
+  })
+})
+
+async function claimWorldForAttendance() {
+  const coach = await venmoCoach()
+  const lesson = await makeSeries(coach, { title: 'Junior lesson', kind: 'private', capacity: 1, audience: 'all', methods: ['cash'], priceCents: 9000, startDate: daysFromToday(2), startTime: '09:00', repeatWeekdays: null })
+  const dave = await makeUser('Dave Kim')
+  const kid = (await as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: `${new Date().getUTCFullYear() - 10}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!.id
+  await as(dave)('bookings.create', { sessionId: lesson.sessionIds[0], playerIds: [kid], method: 'cash' })
+  await startSession(lesson.sessionIds[0])
+  return { coach }
+}

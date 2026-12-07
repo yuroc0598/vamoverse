@@ -106,7 +106,7 @@ async function execute(name: string, input: unknown, context: RunContext): Promi
   if (SHOWS_HOLDS.has(name)) await releaseExpiredHolds(db)
   const watch = await watchCompletion(db, name, actor, parsed.data)
   const result = await def.run({ ...context, db } as never, parsed.data)
-  if (watch) await recordCompletion(db, watch, parsed.data)
+  if (watch) await recordCompletion(db, watch, parsed.data, result)
   return { parsed: parsed.data, result }
 }
 

@@ -230,9 +230,10 @@ async function deleteAccountTx(actor: Actor): Promise<void> {
     await t.query(`UPDATE event_hosts SET status = 'removed' WHERE user_id = $1 AND role = 'cohost' AND status IN ('invited','accepted')`, [actor.userId])
     await t.query(`DELETE FROM event_hosts h USING users u WHERE u.id = $1 AND h.user_id IS NULL AND h.status = 'invited'
                    AND (lower(h.invite_email) = lower(u.email) OR h.invite_phone = u.phone)`, [actor.userId])
-    for (const table of ['assistant_messages', 'assistant_pending_actions', 'notifications', 'payment_methods', 'devices', 'calendar_feeds', 'todo_done']) {
+    for (const table of ['assistant_messages', 'assistant_pending_actions', 'notifications', 'payment_methods', 'devices', 'calendar_feeds']) {
       await t.query(`DELETE FROM ${table} WHERE user_id = $1`, [actor.userId])
     }
+    if ((await maybeOne<{ present: boolean }>(t, `SELECT to_regclass('todo_done') IS NOT NULL AS present`))?.present) await t.query(`DELETE FROM todo_done WHERE user_id = $1`, [actor.userId])
     await t.query(`UPDATE offerings o SET status = 'archived' FROM providers pr WHERE pr.user_id = $1 AND o.provider_id = pr.id`, [actor.userId])
     await t.query(`UPDATE sessions s SET status = 'cancelled', cancel_reason = 'No longer offered' FROM providers pr
                    WHERE pr.user_id = $1 AND s.provider_id = pr.id AND s.status = 'scheduled' AND s.starts_at > now()`, [actor.userId])
