@@ -20,7 +20,6 @@ struct GroupDetailsScreen: View {
     @State private var failed: APIError?
     @State private var loadingMore = false
     @State private var push: GroupDetailsPush?
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View { chatBody.chatScreen() }
@@ -46,6 +45,7 @@ struct GroupDetailsScreen: View {
                     Button { push = .edit } label: {
                         Text(GroupDetailsEditCopy.edit)
                     }
+                    .buttonStyle(EPButtonStyle(role: .secondary, surface: .green, fillsWidth: false))
                     .accessibilityIdentifier("details.edit")
                 }
             }
@@ -78,7 +78,9 @@ struct GroupDetailsScreen: View {
             }
             Section {
                 if announcements.items.isEmpty {
-                    Text(GroupDetailsCopy.noAnnouncements).foregroundStyle(.secondary).accessibilityIdentifier("details.noAnnouncements")
+                    Text(GroupDetailsCopy.noAnnouncements).epText(.secondary).accessibilityIdentifier("details.noAnnouncements")
+                        .frame(minHeight: 44, alignment: .leading)
+                        .epRow()
                 }
                 ForEach(announcements.items) { record in
                     row(record)
@@ -86,7 +88,7 @@ struct GroupDetailsScreen: View {
                 }
             } header: {
                 HStack {
-                    Text(GroupDetailsCopy.announcements)
+                    Text(GroupDetailsCopy.announcements).font(.subheadline.weight(.semibold)).epText(.primary)
                     Spacer()
                     if GroupRecords.canAnnounce(details) {
                         Button { push = .announce } label: {
@@ -107,30 +109,35 @@ struct GroupDetailsScreen: View {
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("details.member")
+                    .epRow()
                 }
             } header: {
-                Text(GroupMembers.heading(details)).accessibilityIdentifier("details.members.heading")
+                Text(GroupMembers.heading(details)).accessibilityIdentifier("details.members.heading").font(.subheadline.weight(.semibold)).epText(.primary)
             } footer: {
-                if let footer = GroupMembers.footer(details) { Text(footer).accessibilityIdentifier("details.members.footer") }
+                if let footer = GroupMembers.footer(details) { Text(footer).epText(.secondary).accessibilityIdentifier("details.members.footer") }
             }
         }
         .refreshable { await load() }
     }
 
     @ViewBuilder private func fact(_ label: String, _ value: String) -> some View {
-        switch GroupDetailsLook.FactLayout.of(light: scheme == .light, accessibilitySize: typeSize.isAccessibilitySize) {
+        switch GroupDetailsLook.FactLayout.of(light: true, accessibilitySize: typeSize.isAccessibilitySize) {
         case .sideBySide:
             HStack(alignment: .firstTextBaseline, spacing: GroupDetailsLook.factGap) {
-                Text(label).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: true, vertical: false).layoutPriority(1)
+                Text(label).font(.subheadline).epText(.secondary).fixedSize(horizontal: true, vertical: false).layoutPriority(1)
                 Text(value).multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .trailing)
             }
             .accessibilityElement(children: .combine)
+            .padding(.vertical, 10)
+            .epRow()
         case .stacked:
             VStack(alignment: .leading, spacing: 2) {
-                Text(label).font(.caption).foregroundStyle(.secondary)
+                Text(label).font(.caption).epText(.secondary)
                 Text(value).fixedSize(horizontal: false, vertical: true)
             }
             .accessibilityElement(children: .combine)
+            .padding(.vertical, 10)
+            .epRow()
         }
     }
 
@@ -138,9 +145,9 @@ struct GroupDetailsScreen: View {
         let line = HStack(alignment: .top, spacing: AnnouncementRowLook.avatarGap) {
             RecordAvatar(author: record.author, size: AnnouncementRowLook.avatarSize)
             VStack(alignment: .leading, spacing: 2) {
-                Text(record.text).fixedSize(horizontal: false, vertical: true)
+                Text(record.text).fixedSize(horizontal: false, vertical: true).fontWeight(.semibold)
                 Text(GroupDetailsCopy.announcementLine(when: VamoFormat.dateTime(record.sentAt, timeZone: defaultTimeZone), pinned: record.pinned))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).epText(.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -150,8 +157,10 @@ struct GroupDetailsScreen: View {
             Button { push = .anchor(target) } label: { LocalPushLabel { line } }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("details.announcement.\(record.id)")
+                .epRow()
         } else {
             line.accessibilityIdentifier("details.announcement.\(record.id)")
+                .epRow()
         }
     }
 
@@ -219,14 +228,15 @@ struct AnnounceScreen: View {
             Section {
                 MultilineField(label: GroupDetailsCopy.messageLabel, placeholder: GroupDetailsCopy.announcementPlaceholder, text: $draft, lines: 3...8, identifier: "announce.message")
             } header: {
-                Text(GroupDetailsCopy.messageLabel)
+                Text(GroupDetailsCopy.messageLabel).epText(.secondary)
             }
             Section {
-                Text(GroupAnnounceCopy.helper).font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("announce.helper")
+                Text(GroupAnnounceCopy.helper).font(.footnote).epText(.secondary).accessibilityIdentifier("announce.helper")
             }
             Section {
                 Button(GroupDetailsCopy.announce) { endEditingThen { Task { await send() } } }
                     .frame(minHeight: 44)
+                    .buttonStyle(EPButtonStyle(role: .primary))
                     .disabled(busy)
                     .accessibilityIdentifier("announce.send")
             }
@@ -524,7 +534,7 @@ private struct GroupDetailsTitleView: View {
     var body: some View {
         VStack(spacing: 1) {
             Text(title).font(.headline).lineLimit(1).truncationMode(.tail)
-            Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head).accessibilityIdentifier("details.subtitle")
+            Text(subtitle).font(.caption).epText(.secondary, surface: .green).lineLimit(1).truncationMode(.head).accessibilityIdentifier("details.subtitle")
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)

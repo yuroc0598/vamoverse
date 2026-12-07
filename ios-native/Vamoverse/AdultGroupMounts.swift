@@ -91,7 +91,7 @@ struct AdultGroupMemberListScreen: View {
                 )
             } else if failed {
                 VStack(spacing: 12) {
-                    Text(GroupChatCopy.membershipFailed).foregroundStyle(.secondary)
+                    Text(GroupChatCopy.membershipFailed).epText(.secondary)
                     Button(GroupChatCopy.tryAgain) { failed = false; Task { _ = await load() } }
                 }
                 .frame(maxWidth: .infinity).padding(.vertical, 24).listRowSeparator(.hidden)

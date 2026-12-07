@@ -48,12 +48,12 @@ struct GroupDetailsLookTests {
             #expect(details.contains(line), "\(line)")
         }
         let fact = Self.section(of: details, from: "    @ViewBuilder private func fact(", to: "    @ViewBuilder private func row(")
-        #expect(fact.contains("switch GroupDetailsLook.FactLayout.of(light: scheme == .light, accessibilitySize: typeSize.isAccessibilitySize) {"))
+        #expect(fact.contains("switch GroupDetailsLook.FactLayout.of(light: true, accessibilitySize: typeSize.isAccessibilitySize) {"))
         #expect(fact.contains("case .sideBySide:") && fact.contains("case .stacked:"))
         #expect(fact.contains("HStack(alignment: .firstTextBaseline, spacing: GroupDetailsLook.factGap) {"))
-        #expect(fact.contains("Text(label).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: true, vertical: false).layoutPriority(1)"))
+        #expect(fact.contains("Text(label).font(.subheadline).epText(.secondary).fixedSize(horizontal: true, vertical: false).layoutPriority(1)"))
         #expect(fact.contains("Text(value).multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .trailing)"))
-        #expect(fact.contains("VStack(alignment: .leading, spacing: 2) {") && fact.contains("Text(label).font(.caption).foregroundStyle(.secondary)") && fact.contains("Text(value).fixedSize(horizontal: false, vertical: true)"))
+        #expect(fact.contains("VStack(alignment: .leading, spacing: 2) {") && fact.contains("Text(label).font(.caption).epText(.secondary)") && fact.contains("Text(value).fixedSize(horizontal: false, vertical: true)"))
         #expect(fact.components(separatedBy: ".accessibilityElement(children: .combine)").count - 1 == 2)
         for token in ["Button", "NavigationLink", "onTapGesture", "Link(", "openURL", "Map", "lineLimit", "truncationMode"] { #expect(!fact.contains(token), "\(token)") }
     }
@@ -83,7 +83,7 @@ struct GroupDetailsLookTests {
                       "ContentUnavailableView(\"Something went wrong\"", "ProgressView()", "if let target = GroupRecords.jumpTarget(record.jump) {",
                       "ForEach(Array(details.members.enumerated()), id: \\.offset) { _, member in", "FaceAvatar(face: member.face, size: 40)", "Text(GroupMembers.rowTitle(member))",
                       "Text(GroupMembers.heading(details)).accessibilityIdentifier(\"details.members.heading\")", "if let footer = GroupMembers.footer(details) {",
-                      "Text(GroupDetailsCopy.noAnnouncements).foregroundStyle(.secondary).accessibilityIdentifier(\"details.noAnnouncements\")"] {
+                      "Text(GroupDetailsCopy.noAnnouncements).epText(.secondary).accessibilityIdentifier(\"details.noAnnouncements\")"] {
             #expect(details.contains(token), "\(token)")
         }
         for token in ["navigationBarBackButtonHidden", "\"Edit\"", "can.edit", "Photos", "topBarLeading", "bottomBar"] { #expect(!details.contains(token), "\(token)") }
