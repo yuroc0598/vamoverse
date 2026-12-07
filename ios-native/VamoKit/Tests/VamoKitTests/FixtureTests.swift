@@ -39,6 +39,7 @@ struct FixtureTests {
         "messages.threads": { _ = try decode($0, as: [MessageThread].self) },
         "messages.read": { _ = try decode($0, as: Conversation.self) },
         "messages.members": { _ = try decode($0, as: GroupMembership.self) },
+        "messages.reportGroup": { _ = try decode($0, as: GroupReportResult.self) },
         "messages.setShowName": { _ = try decode($0, as: ShowNameResult.self) },
         "messages.leave": { _ = try decode($0, as: LeaveResult.self) },
         "messages.mute": { _ = try decode($0, as: ThreadMuteResult.self) },
