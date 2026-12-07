@@ -161,6 +161,17 @@ describe('Chat list: r4 light rows', () => {
     expect(req).toContain('Sam Okafor')
   })
 
+  it('the pin slot puts the BE1 To do entry first in the sheet, above the Requests strip and every thread row, and is absent when not passed', () => {
+    const withPin = renderToStaticMarkup(createElement(ChatList, { threads: [thread()] as never, requests: requests as never, timeZone: 'America/Los_Angeles', view: 'chat', pin: createElement('a', { id: 'todo-pin', href: '/messages/todo' }, 'To do') }))
+    const at = (needle: string) => withPin.indexOf(needle)
+    expect(at('id="todo-pin"')).toBeGreaterThan(-1)
+    expect(at('id="todo-pin"')).toBeLessThan(at('href="/messages?view=requests"'))
+    expect(at('href="/messages?view=requests"')).toBeLessThan(at('href="/messages/cnv_1"'))
+    expect(withPin.match(/id="todo-pin"/g)).toHaveLength(1)
+    expect(html([thread()])).not.toContain('todo-pin')
+    expect(withPin).not.toContain('>Past<')
+  })
+
   it('the Chat and Requests pages hand the title and the New menu to the shared Emerald page', async () => {
     const { readFileSync } = await import('fs')
     const page = readFileSync('src/app/(app)/messages/page.tsx', 'utf8')
