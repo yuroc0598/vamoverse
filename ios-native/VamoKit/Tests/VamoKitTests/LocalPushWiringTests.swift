@@ -37,6 +37,24 @@ struct LocalPushWiringTests {
         #expect(label.contains(".contentShape(Rectangle())") && label.contains("Spacer(minLength: 0)"), "the whole row is the target")
     }
 
+    @Test(.enabled(if: LocalPushWiringTests.appSources != nil)) func eachOwnerRegistersExactlyOneLocalDestinationOutsideItsRowsAndNoOtherOwnedFileRegistersOne() {
+        let details = Self.source("GroupDetailsScreen.swift")
+        let owner = Self.section(of: details, from: "struct GroupDetailsScreen: View {", to: "struct AnnounceScreen: View {")
+        #expect(Self.count(of: ".navigationDestination(", in: owner) == 1 && details.contains("        .task(id: context()) { await load() }\n        .navigationDestination(item: $push) { destination($0) }\n        .onChange(of: context()) { _, _ in push = nil }"), "details: one registration on the root view after its load task")
+        let rows = Self.section(of: details, from: "    private func content(", to: "    @ViewBuilder private func fact(")
+        #expect(!rows.contains(".navigationDestination("), "details: none inside the List content")
+        let search = Self.source("ChatSearchScreen.swift")
+        #expect(Self.count(of: ".navigationDestination(", in: search) == 1, "search: one registration")
+        let searchRows = Self.section(of: search, from: "    @ViewBuilder\n    private var content: some View {", to: "    private func search() async {")
+        #expect(!searchRows.contains(".navigationDestination("), "search: none inside the result rows")
+        let inbox = Self.source("InboxScreens.swift")
+        let settings = Self.section(of: inbox, from: "private struct GroupSettingsScreen: View {", to: "private struct PostingScreen: View {")
+        #expect(Self.count(of: ".navigationDestination(", in: settings) == 1, "settings: one registration")
+        for name in ["AdultGroupAdminViews.swift", "AdultGroupMounts.swift"] {
+            #expect(!Self.source(name).contains(".navigationDestination("), "\(name): the admin views and mounts register nothing")
+        }
+    }
+
     @Test(.enabled(if: LocalPushWiringTests.appSources != nil)) func theGroupSettingsScreenRegistersOneDestinationOnItsListAndBuildsEveryScreenFromLiveState() {
         let inbox = Self.source("InboxScreens.swift")
         let screen = Self.section(of: inbox, from: "private enum GroupSettingsPush: Hashable {", to: "private struct PostingScreen: View {")
