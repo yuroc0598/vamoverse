@@ -3,7 +3,7 @@ import { logger } from '@/lib/logger'
 import { tx, type Db } from '../../db'
 import type { Actor } from '../users/accounts'
 import { todoCards, type TodoCardX } from './todo-list'
-import { DONE_HISTORY_DAYS, itemTimes } from './todo-thread'
+import { itemTimes } from './todo-thread'
 
 const WATCHED = new Set([
   'bookings.declineInvite', 'bookings.acceptInvite', 'bookings.moveAnswer', 'money.claimAnswer',
@@ -119,8 +119,6 @@ export async function recordCompletion(watch: Watch, input: unknown, result: unk
          ON CONFLICT (user_id, item_id) DO UPDATE SET kind = EXCLUDED.kind, title = EXCLUDED.title, context = EXCLUDED.context, detail = EXCLUDED.detail,
            path = EXCLUDED.path, at = EXCLUDED.at, outcome = EXCLUDED.outcome, command = EXCLUDED.command, completed_at = now()`,
         [watch.actor.userId, JSON.stringify(payload), watch.name])
-      if (!live()) return true
-      await t.query(`DELETE FROM todo_done WHERE ctid IN (SELECT ctid FROM todo_done WHERE completed_at < now() - make_interval(days => $1) LIMIT 100)`, [DONE_HISTORY_DAYS])
       return true
     })
     if (done === null) logger.warn('todo.record_skipped', { name: watch.name })

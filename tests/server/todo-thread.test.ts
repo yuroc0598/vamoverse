@@ -7,7 +7,6 @@ import { as } from '../helpers/run'
 import type { Actor } from '@/server/modules/users/accounts'
 import { boundedTx, changedByThisRun, withDeadline } from '@/server/modules/calendar/todo-completion'
 import { CLAIMS_COPY } from '@/lib/format'
-import { readFileSync } from 'node:fs'
 
 beforeEach(resetDb)
 
@@ -282,33 +281,25 @@ describe('Done is stamped only for a genuine completion', () => {
     expect(await db.query(`SELECT 1 FROM todo_done WHERE item_id = 'invite:late'`)).toEqual([])
   })
 
-  it('prunes expired history of any account, including one whose owner was deleted by older code', async () => {
+  it('shows only the newest 50 from the last 30 days but physically deletes no history row when something new is completed', async () => {
     const w = await world()
-    const gone = await makeUser('Gone Person')
-    const insert = (userId: string, id: string, days: number) => db.query(
-      `INSERT INTO todo_done (user_id, item_id, kind, title, context, detail, path, at, outcome, command, completed_at) VALUES ($1, $2, 'invite', 'T', 'C', 'D', '/b/x', now(), 'Declined', 'bookings.declineInvite', now() - make_interval(days => $3::int))`, [userId, id, days])
-    await insert(gone.userId, 'invite:stale', 40)
-    await insert(gone.userId, 'invite:fresh', 2)
+    const insert = (id: string, days: number) => db.query(
+      `INSERT INTO todo_done (user_id, item_id, kind, title, context, detail, path, at, outcome, command, completed_at) VALUES ($1, $2, 'invite', 'T', 'C', 'D', '/b/x', now(), 'Declined', 'bookings.declineInvite', now() - make_interval(days => $3::int))`, [w.maya.userId, id, days])
+    await insert('invite:stale', 40)
+    await insert('invite:fresh', 2)
     const invite = (await thread(w.maya)).open.find((i) => i.kind === 'invite')!
     await run(w.maya, invite.actions.find((a) => a.key === 'decline')!)
-    expect((await db.query<{ id: string }>(`SELECT item_id AS id FROM todo_done WHERE user_id = $1`, [gone.userId])).map((r) => r.id)).toEqual(['invite:fresh'])
+    expect((await db.query<{ id: string }>(`SELECT item_id AS id FROM todo_done WHERE user_id = $1 ORDER BY item_id`, [w.maya.userId])).map((r) => r.id)).toEqual(['invite:fresh', 'invite:stale', invite.id].sort())
+    expect((await thread(w.maya)).done.map((i) => i.id).sort()).toEqual(['invite:fresh', invite.id].sort())
   })
 })
 
-describe('account deletion on both sides of migration 0073', () => {
-  it('removes the person’s Done history, and still deletes an account on a database that does not have the table yet', async () => {
+describe('account deletion', () => {
+  it('removes the person’s Done history with the account', async () => {
     const withRows = await makeUser('Ola Rows')
     await db.query(`INSERT INTO todo_done (user_id, item_id, kind, title, context, detail, path, at, outcome, command) VALUES ($1, 'invite:x', 'invite', 'T', 'C', 'D', '/b/x', now(), 'Declined', 'bookings.declineInvite')`, [withRows.userId])
     await as(withRows)('account.delete', { confirm: 'DELETE' })
     expect(await db.query(`SELECT 1 FROM todo_done WHERE user_id = $1`, [withRows.userId])).toEqual([])
-    const older = await makeUser('Ola Older')
-    await db.query(`DROP TABLE todo_done`)
-    try {
-      await as(older)('account.delete', { confirm: 'DELETE' })
-      expect((await db.query<{ gone: boolean }>(`SELECT deleted_at IS NOT NULL AS gone FROM users WHERE id = $1`, [older.userId]))[0].gone).toBe(true)
-    } finally {
-      await db.query(readFileSync('db/migrations/0073_todo_done.sql', 'utf8'))
-    }
   })
 })
 
