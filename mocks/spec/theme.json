@@ -1,23 +1,47 @@
 {
-  "name": "Jade & Pearl",
+  "name": "Emerald & Pearl",
   "colors": [
-    { "name": "Pearl White", "token": "pearlWhite", "hex": "#F6F4EC", "roles": ["background"] },
-    { "name": "Jade Green", "token": "jadeGreen", "hex": "#176B55", "roles": ["primary buttons", "active navigation", "key interactive elements"] },
-    { "name": "Jade Mint", "token": "jadeMint", "hex": "#479B7A", "roles": ["secondary depth"] },
-    { "name": "Soft Jade", "token": "softJade", "hex": "#A6D0B8", "roles": ["secondary depth"] },
-    { "name": "Ice Jade", "token": "iceJade", "hex": "#D8E7DF", "roles": ["cards", "highlights", "secondary sections"] }
+    { "name": "Emerald Green", "token": "emeraldGreen", "hex": "#176B55", "roles": ["dominant primary background", "primary button text on green", "button background on white cards"] },
+    { "name": "Deep Emerald", "token": "deepEmerald", "hex": "#124B3D", "roles": ["navigation bars", "darker sections", "depth"] },
+    { "name": "Jade Mint", "token": "jadeMint", "hex": "#479B7A", "roles": ["secondary green sections", "subtle gradients"] },
+    { "name": "Fresh Lime", "token": "freshLime", "hex": "#B7D987", "roles": ["vibrant accent", "important numbers on green", "active navigation indicator"] },
+    { "name": "Pure White", "token": "pureWhite", "hex": "#FFFFFF", "roles": ["primary surface for cards, panels, and modals", "primary button background on green", "secondary button border on green"] },
+    { "name": "Pearl White", "token": "pearlWhite", "hex": "#F6F4EC", "roles": ["selective secondary and softer surfaces"] },
+    { "name": "Text on green", "token": "textOnGreen", "hex": "#FFFFFF", "roles": ["text on green surfaces", "white button and navigation labels"] },
+    { "name": "Text on white", "token": "textOnWhite", "hex": "#183B30", "roles": ["primary text on white surfaces"] },
+    { "name": "Secondary text on white", "token": "secondaryTextOnWhite", "hex": "#71847A", "roles": ["secondary text on white surfaces"] }
   ],
-  "principles": [
-    "Premium, fresh, elegant, modern, and vibrant.",
-    "Use subtle green gradients and smooth transitions.",
-    "Use refined rounded corners and generous whitespace.",
-    "Balance green with warm white."
+  "surfaceRules": [
+    "Use Emerald Green as the dominant background, not just an accent.",
+    "Layer Pure White cards, panels, and modals over green.",
+    "Use Pearl White selectively for softer secondary surfaces.",
+    "Use Deep Emerald for depth and Jade Mint for variation in secondary green sections."
+  ],
+  "typographyRules": [
+    "Use white text on green surfaces, with Fresh Lime for important numbers.",
+    "Use #183B30 for primary text and #71847A for secondary text on white."
+  ],
+  "buttonRules": [
+    "On green, use a white background and Emerald Green text for primary buttons.",
+    "On green, use a transparent background with a white border and white text for secondary buttons.",
+    "On white cards, use Emerald Green buttons with white text."
+  ],
+  "navigationRules": [
+    "Use Deep Emerald for bottom navigation, with white icons and labels and a Fresh Lime active indicator."
+  ],
+  "use": [
+    "Green as the visual identity.",
+    "White cards layered over green to create contrast.",
+    "Jade Mint for depth and subtle gradients where they add depth.",
+    "Fresh Lime sparingly for important numbers and active navigation."
   ],
   "avoid": [
-    "Oversaturated greens",
-    "Harsh contrast",
-    "Generic pure-white-and-green styling",
-    "A corporate look",
-    "Lifeless minimalism"
-  ]
+    "Predominantly white backgrounds",
+    "Generic white dashboards with green icons",
+    "Too many dark blocks without variation",
+    "Neon green",
+    "Heavy shadows",
+    "Decorative gradients"
+  ],
+  "finalGoal": "Green is the identity. White creates contrast. Jade adds depth. Lime adds energy."
 }

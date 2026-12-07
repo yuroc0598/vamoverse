@@ -14,12 +14,16 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        "jade-pearl": {
-          "pearl-white": "#F6F4EC",
-          "jade-green": "#176B55",
+        "emerald-pearl": {
+          "emerald-green": "#176B55",
+          "deep-emerald": "#124B3D",
           "jade-mint": "#479B7A",
-          "soft-jade": "#A6D0B8",
-          "ice-jade": "#D8E7DF",
+          "fresh-lime": "#B7D987",
+          "pure-white": "#FFFFFF",
+          "pearl-white": "#F6F4EC",
+          "text-on-green": "#FFFFFF",
+          "text-on-white": "#183B30",
+          "secondary-text-on-white": "#71847A",
         },
         background: "#FAFAFA",
         foreground: "#19191B",
