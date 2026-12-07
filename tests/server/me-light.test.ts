@@ -204,7 +204,7 @@ describe('Me: r4 light profile band and flat groups', () => {
     expect(m).not.toMatch(/truncate[^>]*>Free to cancel/)
     expect(m).not.toMatch(/truncate[^>]*>(Group lesson|60 min)/)
     expect(m).toContain('aria-label="Back"')
-    expect(m).toMatch(/<h1 class="min-w-0 flex-1 text-\[clamp\(1\.5rem,3\.4vw,2\.15rem\)\][^"]*">Lessons<\/h1>/)
+    expect(m).toMatch(/<h1 class="min-w-0 flex-1 text-\[2\.15rem\][^"]*">Lessons<\/h1>/)
     expect(m).not.toContain('>Me<')
   })
 

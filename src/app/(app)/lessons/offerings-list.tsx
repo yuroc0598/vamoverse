@@ -37,7 +37,7 @@ export async function OfferingsListPage({ actor, kind, params }: { actor: Provid
   const hub: HubOrigin = hitting ? '/hitting' : '/lessons'
   const heading = hitting ? ME_COPY.hitting : ME_COPY.lessons
   const back = (
-    <Link href="/me" aria-label={ME_LISTS_COPY.back} data-log="me.subBack" className={cn('-ml-2 flex h-11 w-9 shrink-0 items-center justify-center rounded-lg', EP.text.onGreen, EP.focusOnGreen)}>
+    <Link href="/me" aria-label={ME_LISTS_COPY.back} data-log="me.subBack" className={EP.back}>
       <ChevronLeft className="h-6 w-6" aria-hidden />
     </Link>
   )
