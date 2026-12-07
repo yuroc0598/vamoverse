@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/server/db'
 import { resetDb } from '../helpers/db'
 import { makeProvider, makeSeries, makeUser } from '../helpers/factories'
@@ -38,6 +38,47 @@ const otherRef = async (viewer: Actor, id: string) => (await as(viewer)('message
 const counts = async () => (await db.query<{ c: number; m: number; r: number }>(
   `SELECT (SELECT count(*)::int FROM conversations WHERE kind = 'adult_group') AS c, (SELECT count(*)::int FROM conversation_members) AS m, (SELECT count(*)::int FROM chat_group_requests) AS r`))[0]
 const notices = () => db.query<{ kind: string; userId: string }>(`SELECT kind, user_id AS "userId" FROM notifications WHERE kind LIKE 'message.%' ORDER BY id`)
+
+describe('the switch defaults to on, for every adult role, and an explicit off still wins', () => {
+  it('lets a player, a parent, a coach and a paid hitter each pick an adult connection and create a group when the variable is unset', async () => {
+    delete process.env.ADULT_GROUPS_ENABLED
+    const player = await makeUser('Pia Player')
+    const parent = await makeUser('Pat Parent')
+    await as(parent)('family.addJunior', { displayName: 'Kid Parent', birthDate: `${new Date().getUTCFullYear() - 10}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } })
+    const coach = await makeProvider('Coach Cam')
+    const hitter = await makeProvider('Hank Hitter', { coaching: false, hitting: true })
+    for (const who of [player, parent, coach, hitter]) {
+      const friend = await makeUser(`Friend of ${who.displayName}`)
+      await connect(who, friend)
+      const listed = (await as(who)('messages.newGroupPeople', {})).people.map((p) => p.userId)
+      expect(listed).toEqual([friend.userId])
+      const made = await create(who, [friend.userId], { requestId: `role-${who.userId}` })
+      expect(made.created).toBe(true)
+      expect((await convo(made.threadId)).owner).toBe(who.userId)
+    }
+  })
+
+  it('treats the unset variable as on and the explicit off values as off, in production too, with the same refusal and no write', async () => {
+    vi.stubEnv('NODE_ENV', 'production')
+    delete process.env.ADULT_GROUPS_ENABLED
+    const { adultGroupsEnabled } = await import('@/server/config')
+    expect(adultGroupsEnabled()).toBe(true)
+    for (const off of ['false', '0', 'off', 'FALSE']) {
+      process.env.ADULT_GROUPS_ENABLED = off
+      expect(adultGroupsEnabled()).toBe(false)
+    }
+    for (const on of ['true', '1', 'on']) {
+      process.env.ADULT_GROUPS_ENABLED = on
+      expect(adultGroupsEnabled()).toBe(true)
+    }
+    vi.unstubAllEnvs()
+    const w = await world()
+    process.env.ADULT_GROUPS_ENABLED = 'off'
+    const before = await counts()
+    await expect(create(w.admin, [w.people[0].userId], { requestId: 'off-explicit' })).rejects.toMatchObject({ details: { reason: 'adult_groups_unavailable' } })
+    expect(await counts()).toEqual(before)
+  })
+})
 
 describe('picking people and creating a group', () => {
   it('lists only eligible adult connections and never the caller, unconnected people, blocked people or the deleted', async () => {
