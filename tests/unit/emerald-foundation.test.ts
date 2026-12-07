@@ -84,7 +84,7 @@ describe('every shared class generates CSS with the real configuration', () => {
   const tokens = (value: unknown): string[] => (typeof value === 'string' ? value.split(/\s+/).filter(Boolean) : value && typeof value === 'object' ? Object.values(value).flatMap(tokens) : [])
   const all = new Set<string>([
     ...tokens(EP),
-    ...['green', 'sheet'].flatMap((surface) => ['primary', 'secondary', 'tinted', 'destructive', 'destructiveFilled', 'outline'].flatMap((variant) => epButton({ surface: surface as 'green' | 'sheet', variant: variant as 'primary' }).split(/\s+/))),
+    ...['green', 'sheet'].flatMap((surface) => ['primary', 'secondary', 'tinted', 'destructive', 'destructiveFilled', 'outline', 'cancel'].flatMap((variant) => epButton({ surface: surface as 'green' | 'sheet', variant: variant as 'primary' }).split(/\s+/))),
     ...['green', 'sheet'].flatMap((surface) => [true, false].flatMap((selected) => epChip({ surface: surface as 'green' | 'sheet', selected }).split(/\s+/))),
   ])
   const escape = (cls: string) => cls.replace(/[^a-zA-Z0-9_-]/g, (c) => (c === ',' ? '\\2c ' : `\\${c}`))
@@ -112,5 +112,28 @@ describe('the shell makes room for an Emerald page without hiding its last contr
     expect(EP.shell).toContain('max-md:pb-[var(--tab-bar-height,calc(62px+env(safe-area-inset-bottom)))]')
     expect(EP.sheetFooter).toContain('sticky')
     expect(EP.sheetFooter).toContain('bottom-[var(--tab-bar-height,calc(62px+env(safe-area-inset-bottom)))]')
+  })
+})
+
+describe('inputs and confirmations follow the UX ruling', () => {
+  it('the generic sheet input and the auth input carry the full Mint rim, not the decorative hairline', () => {
+    expect(EP.inputSheet).toContain('border-emerald-pearl-jade-mint ')
+    expect(EP.inputSheet).not.toContain('jade-mint/30')
+    expect(EP.inputAuth).toContain('border-emerald-pearl-jade-mint ')
+    expect(EP.inputAuth).toContain('min-h-[52px]')
+  })
+
+  it('the shared confirmation keeps the existing primitive and adds an Emerald tone with a 20px inset, Pearl and Emerald Cancel and a filled red action', () => {
+    expect(EP.confirm.surface).toContain('rounded-[20px]')
+    expect(EP.confirm.surface).toContain('p-5')
+    expect(EP.confirm.scrim).toContain('bg-emerald-pearl-text-on-white/35')
+    expect(epButton({ surface: 'sheet', variant: 'cancel' })).toContain('text-emerald-pearl-emerald-green')
+    expect(epButton({ surface: 'sheet', variant: 'destructiveFilled' })).toContain('bg-emerald-pearl-alert-red')
+    const source = readFileSync('src/components/confirm-cancel.tsx', 'utf8')
+    expect(source).toContain("tone = 'default'")
+    expect(source).toContain('EP.confirm.surface')
+    expect(source).toContain("e.key === 'Escape'")
+    expect(source).toContain('autoFocus')
+    expect(source).toContain('<Button variant={variant} className="w-full text-red-700"')
   })
 })
