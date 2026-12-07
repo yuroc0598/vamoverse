@@ -55,7 +55,7 @@ export function AppShell({ user, children }: { user: ShellUser; children: React.
     <div className="flex min-h-screen">
       <aside className={EP.nav.side}>
         <div className={EP.nav.sideHead}><Logo href="/calendar" onDark /></div>
-        <nav className="flex-1 space-y-1 p-3" aria-label="Main">
+        <nav className="flex-1 space-y-[5px]" aria-label="Main">
           {user.tabs.map((t) => {
             const Icon = ICONS[t.key]
             return (
@@ -82,7 +82,7 @@ export function AppShell({ user, children }: { user: ShellUser; children: React.
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <main className="flex-1 overflow-x-hidden p-4 pb-[var(--shell-pad-bottom)] pt-[var(--shell-pad-top)] has-[[data-ep-page]]:p-0 md:p-6 md:pb-6">{children}</main>
+        <main className="flex-1 overflow-x-hidden p-4 pb-[var(--shell-pad-bottom)] pt-[var(--shell-pad-top)] has-[[data-ep-page]]:overflow-x-clip has-[[data-ep-page]]:p-0 md:p-6 md:pb-6">{children}</main>
       </div>
 
       <nav className={EP.nav.bar} ref={tabBar} style={{ gridTemplateColumns: `repeat(${user.tabs.length}, minmax(0, 1fr))` }} aria-label="Main">
@@ -92,7 +92,7 @@ export function AppShell({ user, children }: { user: ShellUser; children: React.
             <Link key={t.key} href={t.path} aria-current={isActive(t.key, t.path) ? 'page' : undefined}
               className={cn(EP.nav.tab, isActive(t.key, t.path) && EP.nav.tabOn)}>
               <Icon className="h-5 w-5" aria-hidden /> {t.label}
-              {t.badge ? <span className={cn(EP.badge, 'absolute right-[calc(50%-1.25rem)] top-0 px-1 text-[10px]')}>{t.badge}</span> : null}
+              {t.badge ? <span className={cn(EP.badge, 'absolute right-[calc(50%-1.25rem)] top-0')}>{t.badge}</span> : null}
             </Link>
           )
         })}

@@ -6,7 +6,7 @@ import { currentActor } from '@/server/auth/session'
 export default async function PublicLayout({ children }: { children: React.ReactNode }) {
   const actor = await currentActor()
   if (actor && actor.onboarded && !actor.needsRatingOrTier && actor.phoneVerified && actor.next === 'done') {
-    return <AppFrame actor={actor}><div className="mx-auto max-w-3xl">{children}</div></AppFrame>
+    return <AppFrame actor={actor}><div className="mx-auto max-w-3xl has-[[data-ep-page]]:max-w-none">{children}</div></AppFrame>
   }
   return (
     <div className="min-h-screen">
