@@ -1207,6 +1207,12 @@ struct ConversationScreen: View {
     }
 }
 
+private enum GroupSettingsPush: Hashable {
+    case notifications
+    case posting
+    case addPeople
+}
+
 private struct GroupSettingsScreen: View {
     let threadId: String
     let thread: Conversation.Thread
@@ -1234,6 +1240,9 @@ private struct GroupSettingsScreen: View {
     @State private var authoritative: String?
     @State private var capable = false
     @State private var epoch = 0
+    @State private var push: GroupSettingsPush?
+    @State private var postingOpened: GroupContext?
+    @State private var adultStore = AdultGroupSettingsStore()
 
     private struct ShowIntent: Equatable {
         let context: GroupContext
@@ -1250,11 +1259,10 @@ private struct GroupSettingsScreen: View {
         let setting = notify.value
         return List {
             if let setting, NotifyOptions.available(oneToOne: false, setting: setting) {
-                NavigationLink {
-                    NotificationsScreen(threadId: threadId, notify: $notify, mute: $mute, context: context, reconcile: reconcile)
-                } label: {
-                    GroupSettingsRowLabel(title: NotifyCopy.title, summary: NotifyOptions.summary(setting))
+                Button { push = .notifications } label: {
+                    LocalPushLabel { GroupSettingsRowLabel(title: NotifyCopy.title, summary: NotifyOptions.summary(setting)) }
                 }
+                .buttonStyle(.plain)
                 .accessibilityIdentifier("group.settings.notifications")
             }
             ForEach(GroupChat.settingsRows(thread, membership: membership, muted: mute.value), id: \.self) { row in
@@ -1267,7 +1275,7 @@ private struct GroupSettingsScreen: View {
             }
             if thread.coach == true, denied { recoveryRows }
             if thread.coach == false { memberRows }
-            if GroupChat.isAdultGroup(thread) { AdultGroupSettingsMount(threadId: threadId, thread: thread, context: context) }
+            if GroupChat.isAdultGroup(thread) { AdultGroupSettingsMount(threadId: threadId, thread: thread, context: context, store: adultStore, openAddPeople: { push = .addPeople }) }
             if PostingGate.capable(canSetMode: GroupChat.canSetMode(thread), accepted: accepted), !denied { postingRow }
         }
         .confirmationDialog(GroupChatCopy.showNameConfirmTitle, isPresented: Binding(get: { showIntent != nil }, set: { if !$0 { showIntent = nil } }), titleVisibility: .visible, presenting: showIntent) { intent in
@@ -1281,9 +1289,10 @@ private struct GroupSettingsScreen: View {
         .navigationTitle(GroupChatCopy.settings)
         .navigationBarTitleDisplayMode(.inline)
         .modifier(GroupSettingsSubtitleLook(title: thread.title))
+        .navigationDestination(item: $push) { destination($0) }
         .onChange(of: thread.mode, initial: true) { _, new in authoritative = new; mode = nil; modeFor = nil }
         .onChange(of: PostingGate.capable(canSetMode: GroupChat.canSetMode(thread), accepted: accepted), initial: true) { _, able in capable = able }
-        .onChange(of: context()) { _, _ in clearIntents(); mode = nil; modeFor = nil }
+        .onChange(of: context()) { _, _ in clearIntents(); push = nil; postingOpened = nil; mode = nil; modeFor = nil }
         .onChange(of: loadedMembership) { _, _ in clearIntents() }
         .task(id: taskID) { await run(taskID) }
         .task(id: context()) { await loadMembership() }
@@ -1333,15 +1342,26 @@ private struct GroupSettingsScreen: View {
     }
 
     private var postingRow: some View {
-        let opened = context()
-        return NavigationLink {
-            PostingScreen(opened: opened, authoritative: $authoritative, capable: $capable, mode: $mode, modeFor: $modeFor, deniedFor: $deniedFor, working: $working, machine: $machine, live: live, context: context) { value, intended in
-                await setMode(value, intended: intended)
-            }
-        } label: {
-            GroupSettingsRowLabel(title: GroupChatCopy.whoCanSend, summary: shownMode.map { GroupChatCopy.postingValue($0) })
+        Button { postingOpened = context(); push = .posting } label: {
+            LocalPushLabel { GroupSettingsRowLabel(title: GroupChatCopy.whoCanSend, summary: shownMode.map { GroupChatCopy.postingValue($0) }) }
         }
+        .buttonStyle(.plain)
         .accessibilityIdentifier("group.settings.posting")
+    }
+
+    @ViewBuilder private func destination(_ push: GroupSettingsPush) -> some View {
+        switch push {
+        case .notifications:
+            NotificationsScreen(threadId: threadId, notify: $notify, mute: $mute, context: context, reconcile: reconcile)
+        case .posting:
+            if let opened = postingOpened {
+                PostingScreen(opened: opened, authoritative: $authoritative, capable: $capable, mode: $mode, modeFor: $modeFor, deniedFor: $deniedFor, working: $working, machine: $machine, live: live, context: context) { value, intended in
+                    await setMode(value, intended: intended)
+                }
+            }
+        case .addPeople:
+            if let screen = adultStore.addPeopleScreen(session: session, threadId: threadId, thread: thread, context: context) { screen }
+        }
     }
 
     private func clearIntents() {

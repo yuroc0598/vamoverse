@@ -380,7 +380,7 @@ struct CancelDayLink: View {
     let date: String
 
     var body: some View {
-        NavigationLink { CancelDayScreen(date: date) } label: {
+        NavigationLink(value: AppLink.cancelDay(date: date)) {
             Text(Labels.shared.coachLesson("cancelDay", fallback: "Cancel day")).font(.caption.weight(.medium)).frame(minHeight: 44)
         }
         .textCase(nil)

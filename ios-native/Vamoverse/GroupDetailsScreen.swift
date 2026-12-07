@@ -1,6 +1,12 @@
 import SwiftUI
 import VamoKit
 
+private enum GroupDetailsPush: Hashable {
+    case edit
+    case announce
+    case anchor(String)
+}
+
 struct GroupDetailsScreen: View {
     let threadId: String
     let subtitle: String?
@@ -13,6 +19,7 @@ struct GroupDetailsScreen: View {
     @State private var loadedFor: GroupContext?
     @State private var failed: APIError?
     @State private var loadingMore = false
+    @State private var push: GroupDetailsPush?
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -34,9 +41,7 @@ struct GroupDetailsScreen: View {
             }
             if let details, let opened = loadedFor, GroupDetailsEdit.offered(details, loaded: opened, current: context()) {
                 ToolbarItem(placement: .topBarTrailing) {
-                    NavigationLink {
-                        GroupDetailsEditScreen(threadId: threadId, details: details, opened: opened, context: context) { fresh in adopt(fresh) }
-                    } label: {
+                    Button { push = .edit } label: {
                         Text(GroupDetailsEditCopy.edit)
                     }
                     .accessibilityIdentifier("details.edit")
@@ -44,6 +49,21 @@ struct GroupDetailsScreen: View {
             }
         }
         .task(id: context()) { await load() }
+        .navigationDestination(item: $push) { destination($0) }
+        .onChange(of: context()) { _, _ in push = nil }
+    }
+
+    @ViewBuilder private func destination(_ push: GroupDetailsPush) -> some View {
+        switch push {
+        case .edit:
+            if let details, let opened = loadedFor {
+                GroupDetailsEditScreen(threadId: threadId, details: details, opened: opened, context: context) { fresh in adopt(fresh) }
+            }
+        case .announce:
+            AnnounceScreen(threadId: threadId, context: context) { change in await posted(change) }
+        case .anchor(let target):
+            AnchoredMessagesScreen(threadId: threadId, messageId: target, context: context)
+        }
     }
 
     private func content(_ details: GroupDetails, _ announcements: GroupRecordPage<AnnouncementRecord>) -> some View {
@@ -67,9 +87,7 @@ struct GroupDetailsScreen: View {
                     Text(GroupDetailsCopy.announcements)
                     Spacer()
                     if GroupRecords.canAnnounce(details) {
-                        NavigationLink {
-                            AnnounceScreen(threadId: threadId, context: context) { change in await posted(change) }
-                        } label: {
+                        Button { push = .announce } label: {
                             Text(GroupDetailsCopy.announce).modifier(GroupAnnounceLabelLook())
                         }
                             .textCase(nil)
@@ -127,7 +145,8 @@ struct GroupDetailsScreen: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .frame(minHeight: AnnouncementRowLook.minHeight)
         if let target = GroupRecords.jumpTarget(record.jump) {
-            NavigationLink { AnchoredMessagesScreen(threadId: threadId, messageId: target, context: context) } label: { line }
+            Button { push = .anchor(target) } label: { LocalPushLabel { line } }
+                .buttonStyle(.plain)
                 .accessibilityIdentifier("details.announcement.\(record.id)")
         } else {
             line.accessibilityIdentifier("details.announcement.\(record.id)")

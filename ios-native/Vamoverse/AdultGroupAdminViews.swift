@@ -133,6 +133,7 @@ struct AdultGroupSettingsAdminSection: View {
     let state: AdultGroupAdminState
     let actions: AdultGroupAdminActions
     let refresh: @MainActor () async -> Void
+    let openAddPeople: () -> Void
     @State private var flow = AdultGroupAdminFlow()
     @State private var removing: AdultGroupMember?
 
@@ -140,11 +141,10 @@ struct AdultGroupSettingsAdminSection: View {
         Group {
             if state.isAdmin {
                 Section {
-                    NavigationLink {
-                        AdultGroupAddPeopleScreen(state: state, actions: actions, refresh: refresh)
-                    } label: {
-                        Text(AdultGroupAdminCopy.addPeople).frame(minHeight: 44, alignment: .leading)
+                    Button { openAddPeople() } label: {
+                        LocalPushLabel { Text(AdultGroupAdminCopy.addPeople).frame(minHeight: 44, alignment: .leading) }
                     }
+                    .buttonStyle(.plain)
                     .disabled(!state.canAdd || flow.isBusy)
                     .accessibilityIdentifier("group.add")
                 } header: {

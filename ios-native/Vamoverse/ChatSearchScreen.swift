@@ -1,6 +1,10 @@
 import SwiftUI
 import VamoKit
 
+private enum ChatSearchPush: Hashable {
+    case hit(String)
+}
+
 struct ChatSearchScreen: View {
     let threadId: String
     let context: @MainActor () -> GroupContext
@@ -11,6 +15,7 @@ struct ChatSearchScreen: View {
     @State private var submitted = ""
     @State private var gate = LatestReadGate()
     @State private var loadedFor: GroupContext?
+    @State private var push: ChatSearchPush?
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -33,7 +38,13 @@ struct ChatSearchScreen: View {
         }
         .navigationTitle(ChatSearchCopy.title)
         .navigationBarTitleDisplayMode(.inline)
-        .onChange(of: context()) { _, _ in clearIfStale() }
+        .navigationDestination(item: $push) { push in
+            switch push {
+            case .hit(let messageId):
+                SearchHitWindowScreen(threadId: threadId, messageId: messageId, context: context, backToChat: backToChat)
+            }
+        }
+        .onChange(of: context()) { _, _ in push = nil; clearIfStale() }
     }
 
     @ViewBuilder
@@ -59,16 +70,17 @@ struct ChatSearchScreen: View {
             } else {
                 Section {
                     ForEach(hits) { hit in
-                        NavigationLink {
-                            SearchHitWindowScreen(threadId: threadId, messageId: hit.messageId, context: context, backToChat: backToChat)
-                        } label: {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(hit.displayText).fixedSize(horizontal: false, vertical: true)
-                                Text(ChatSearchCopy.line(for: hit, when: VamoFormat.dateTime(hit.sentAt, timeZone: defaultTimeZone))).font(.caption).foregroundStyle(.secondary)
+                        Button { push = .hit(hit.messageId) } label: {
+                            LocalPushLabel {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(hit.displayText).fixedSize(horizontal: false, vertical: true)
+                                    Text(ChatSearchCopy.line(for: hit, when: VamoFormat.dateTime(hit.sentAt, timeZone: defaultTimeZone))).font(.caption).foregroundStyle(.secondary)
+                                }
+                                .frame(minHeight: 44, alignment: .leading)
+                                .accessibilityElement(children: .combine)
                             }
-                            .frame(minHeight: 44, alignment: .leading)
-                            .accessibilityElement(children: .combine)
                         }
+                        .buttonStyle(.plain)
                         .accessibilityIdentifier("chatsearch.hit")
                     }
                     if more == .failed { Text(ChatSearchCopy.moreFailed).foregroundStyle(.secondary).accessibilityIdentifier("chatsearch.moreFailed") }
