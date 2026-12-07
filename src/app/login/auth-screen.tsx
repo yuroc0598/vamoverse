@@ -11,7 +11,9 @@ const link = 'appearance-none border-0 bg-transparent p-0 text-left font-semibol
 const primary = 'mt-2 grid min-h-[52px] w-full place-items-center rounded-xl border border-transparent bg-[#111827] text-base font-semibold text-white disabled:bg-[#e9ebef] disabled:text-[#525866] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-[#111827]'
 const outline = 'grid min-h-[52px] w-full place-items-center rounded-xl border border-[#ddd6d1] bg-white text-base font-semibold text-[#211f1d] hover:border-[#aa8c7e] hover:bg-[#fcfaf9] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-[#111827]'
 
-function Mark() {
+export const authStyles = { link, primary }
+
+export function Mark() {
   return (
     <div className="flex items-center gap-[9px] text-[15px] font-bold leading-6 text-[#292320]">
       <span className="grid h-[25px] w-[25px] place-items-center rounded-lg bg-[#111827] text-white" aria-hidden>
@@ -31,7 +33,7 @@ function Labeled({ id, label, children }: { id: string; label: string; children:
   )
 }
 
-function PasswordField({ label, field, auto, value, onChange, invalid }: { label: string; field: Field; auto: 'current-password' | 'new-password'; value: string; onChange: (value: string) => void; invalid: boolean }) {
+export function PasswordField({ label, field, auto, value, onChange, invalid }: { label: string; field: Field; auto: 'current-password' | 'new-password'; value: string; onChange: (value: string) => void; invalid: boolean }) {
   const id = useId()
   const [shown, setShown] = useState(false)
   return (

@@ -70,7 +70,7 @@ describe('the signed-out Sign in page', () => {
     expect(html).not.toMatch(/Dev only|000000|demo|Prototype|one-time code by text/i)
   })
 
-  it('sends someone who is signed in on to their destination or to onboarding, and shows Sign in to everyone else', async () => {
+  it('sends someone who is signed in on to their destination or to onboarding, and shows Sign in to a signed-out visitor and Choose a password to a signed-in account with no password', async () => {
     const maya = await makeUser('Maya Chen')
     const token = (await createSession(db, maya.userId, 'web')).token
     request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${token}` })
@@ -79,8 +79,10 @@ describe('the signed-out Sign in page', () => {
     await db.query(`UPDATE users SET onboarded_at = NULL WHERE id = $1`, [maya.userId])
     const setup = await render({ next: '/calendar' }).then(() => null, (e: { target: string }) => e.target)
     expect(setup).toBe('/onboarding?next=%2Fcalendar')
-    await db.query(`UPDATE users SET onboarded_at = now(), password_set_at = NULL WHERE id = $1`, [maya.userId])
-    expect(await render({ next: '/calendar' })).toMatch(/<h1[^>]*>Sign in<\/h1>/)
+    await db.query(`UPDATE users SET onboarded_at = now(), password_set_at = NULL, password_hash = NULL WHERE id = $1`, [maya.userId])
+    const choose = await render({ next: '/calendar' })
+    expect(choose).toMatch(/<h1[^>]*>Set a password<\/h1>/)
+    expect(choose).not.toMatch(/<h1[^>]*>Sign in<\/h1>/)
   })
 
   it('never reads the old ?step=password and does not show a password step for it', async () => {
