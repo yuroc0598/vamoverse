@@ -4,7 +4,10 @@ import { apiUrl, call } from '@/lib/client/api'
 import { AUTH_COPY, AUTH_FLOW_COPY as C } from '@/lib/format'
 import { SingleFlight } from '@/lib/group-mode'
 import { choosePassword, type ChooseIo } from '@/lib/choose-password'
-import { authStyles, Mark, PasswordField } from './auth-screen'
+import { cn } from '@/lib/utils'
+import { EP } from '@/components/emerald/styles'
+import { EpButton } from '@/components/emerald/controls'
+import { AuthFrame, AuthLink, authStyles, PasswordField } from './auth-screen'
 
 export function ChoosePassword({ userId, phoneText, boundary, next }: { userId: string; phoneText: string; boundary: string | null; next: string }) {
   const [flight] = useState(() => new SingleFlight())
@@ -23,7 +26,8 @@ export function ChoosePassword({ userId, phoneText, boundary, next }: { userId: 
   }
 
   return (
-    <form className="flex min-h-[533px] flex-col" noValidate onSubmit={async (e) => {
+    <AuthFrame title={AUTH_COPY.setPasswordTitle} subtitle={AUTH_COPY.setPasswordWhy}>
+    <form className="flex min-h-[420px] flex-1 flex-col" noValidate onSubmit={async (e) => {
       e.preventDefault()
       setBusy(true)
       setMessage(null)
@@ -36,26 +40,22 @@ export function ChoosePassword({ userId, phoneText, boundary, next }: { userId: 
       else setMessage(outcome.message)
     }}>
       <div className="min-w-0">
-        <Mark />
-        <header className="my-6 min-w-0">
-          <h1 className="text-[34px] font-bold leading-[1.11] tracking-[-0.055em] text-[#211f1d]">{AUTH_COPY.setPasswordTitle}</h1>
-          <p className="mt-2.5 text-[15px] leading-[1.45] text-[#625953]">{AUTH_COPY.setPasswordWhy}</p>
-        </header>
         <div className="grid gap-4">
           <div className="grid gap-[7px]">
-            <span className="text-[13px] font-medium leading-[17px] text-[#564d47]">{C.phoneLabel}</span>
-            <div className="flex min-h-[52px] items-center rounded-xl border border-[#ddd6d1] bg-[#f8f5f3] px-3.5 text-base text-[#211f1d]" data-log="login.phone">{phoneText}</div>
+            <span className={cn('text-[13px] font-medium leading-[17px]', EP.text.secondary)}>{C.phoneLabel}</span>
+            <div className={cn(EP.inputAuth, 'flex items-center text-base')} data-log="login.phone">{phoneText}</div>
           </div>
           <input type="hidden" name="username" autoComplete="username" value={phoneText} readOnly />
           <PasswordField label={AUTH_COPY.newPasswordLabel} field="new" auto="new-password" value={password} onChange={(v) => { setMessage(null); setPassword(v) }} invalid={message !== null} />
-          <p className="-mt-2 text-[13px] text-[#625953]">{AUTH_COPY.passwordRule}</p>
-          {message && <p className="m-0 text-[13px] leading-[1.4] text-[#9a2932]" role="alert">{message}</p>}
-          <button type="submit" className={authStyles.primary} disabled={busy || !password || !boundary} aria-busy={busy || undefined}>{AUTH_COPY.savePassword}</button>
+          <p className={cn('-mt-2 text-[13px]', EP.text.secondary)}>{AUTH_COPY.passwordRule}</p>
+          {message && <p className={cn('m-0 text-[13px] font-medium leading-[1.4]', EP.text.title)} role="alert">{message}</p>}
+          <EpButton type="submit" surface="sheet" variant="primary" size="auth" className={authStyles.submitButton} disabled={busy || !password || !boundary} aria-busy={busy || undefined}>{AUTH_COPY.savePassword}</EpButton>
         </div>
       </div>
-      <footer className="mt-auto pt-8 text-center text-sm leading-5 text-[#625953]">
-        <button type="button" className={authStyles.link} onClick={() => void signOut()}>Not you? Use a different number</button>
+      <footer className={cn('mt-auto pt-8 text-center text-sm leading-5', EP.text.secondary)}>
+        <AuthLink onClick={() => void signOut()}>Not you? Use a different number</AuthLink>
       </footer>
     </form>
+    </AuthFrame>
   )
 }

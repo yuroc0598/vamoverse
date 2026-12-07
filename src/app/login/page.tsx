@@ -17,10 +17,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   if (actor && actor.next === 'done') redirect(next)
   const choosing = actor !== null && actor.next === 'setPassword' && !actor.resettingPassword
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#f8f5f3] px-5 py-9">
-      <div className="w-full max-w-[400px] rounded-[22px] border border-[#e9e1dc] bg-white p-8 shadow-[0_15px_52px_-28px_rgba(116,84,64,0.31)]">
-        {choosing ? <ChoosePassword userId={actor.userId} phoneText={formatPhone(actor.phone) ?? ''} boundary={await settingsBoundary()} next={next} /> : <LoginForm next={next} dev={devCodes()} />}
-      </div>
+    <main>
+      {choosing ? <ChoosePassword userId={actor.userId} phoneText={formatPhone(actor.phone) ?? ''} boundary={await settingsBoundary()} next={next} /> : <LoginForm next={next} dev={devCodes()} />}
     </main>
   )
 }
