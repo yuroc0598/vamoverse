@@ -77,13 +77,14 @@ struct GroupSettingsLookTests {
         #expect(!posting.isEmpty)
         for token in ["ForEach([(\"chat\", GroupChatCopy.everyone), (\"announcement\", GroupChatCopy.onlyMe)], id: \\.0) { value, title in", "Button { tap(value) } label: {",
                       ".disabled(busy)", ".accessibilityIdentifier(\"group.settings.mode.\\(value)\")", ".accessibilityAddTraits(shown == value ? .isSelected : [])",
-                      ".navigationTitle(GroupChatCopy.whoCanSend)", ".navigationBarTitleDisplayMode(.inline)", ".onChange(of: allowed) { _, stillAllowed in if !stillAllowed { dismiss() } }",
-                      "GroupChoiceLightLabel(title: title, selected: shown == value, hasChoice: true).foregroundStyle(.primary)", ".modifier(GroupChoiceRowLook(selected: shown == value))",
-                      "Text(title).foregroundStyle(.primary)", "if shown == value { Image(systemName: \"checkmark\") }", "if scheme == .light {", "private func tap(_ value: String) {",
+                      "GroupSettingsShell(title: GroupChatCopy.whoCanSend, groupTitle: nil) { listBody }", ".onChange(of: allowed) { _, stillAllowed in if !stillAllowed { dismiss() } }",
+                      "GroupChoiceLightLabel(title: title, selected: shown == value, hasChoice: true)", ".buttonStyle(.plain)", ".modifier(GroupChoiceRowLook(selected: shown == value))",
+                      "private func tap(_ value: String) {",
                       "guard mayDispatch(value) else { return }", "await choose(value, opened)"] {
             #expect(posting.contains(token), "\(token)")
         }
         #expect(posting.components(separatedBy: "await choose(value, opened)").count - 1 == 1 && !posting.contains("Subtitle") && !posting.contains("GroupContext.live("))
+        #expect(!posting.contains("navigationTitle") && !posting.contains("colorScheme") && !posting.contains("scheme == .light"), "the shell owns the title and the screen never branches on the system scheme")
         for token in ["navigationBarBackButtonHidden", "toolbar", "Add people", "Remove people", "Report"] { #expect(!posting.contains(token), "\(token)") }
     }
 
@@ -94,12 +95,12 @@ struct GroupSettingsLookTests {
         for token in ["ForEach(NotifyOptions.tierRows(setting)) { option in", "if choosingMute || setting.tier == .mute {", "ForEach(NotifyOptions.muteRows(setting)) { option in",
                       "Button { select(option) } label: {", ".disabled(pending)", ".accessibilityIdentifier(\"group.notify.\\(option.id)\")",
                       ".accessibilityAddTraits(option.selected ? .isSelected : [])", "GroupChoiceLightLabel(title: option.label, selected: option.selected, hasChoice: option.choice != nil)",
-                      ".modifier(GroupChoiceRowLook(selected: option.selected))", ".foregroundStyle(.primary)", "if option.selected { Image(systemName: \"checkmark\").foregroundStyle(Color.accentColor) }",
+                      ".buttonStyle(.plain)", ".modifier(GroupChoiceRowLook(selected: option.selected))",
                       "guard let choice = option.choice else {", "choosingMute.toggle()", "guard !option.selected, !pending else { return }", ".onAppear { choosingMute = notify.value?.tier == .mute }",
-                      ".navigationTitle(NotifyCopy.title)", ".navigationBarTitleDisplayMode(.inline)", "let result = try await session.api.run(.messagesNotify, NotifyInput(threadId: threadId, choice: choice))"] {
+                      "GroupSettingsShell(title: NotifyCopy.title, groupTitle: nil) { listBody }", "let result = try await session.api.run(.messagesNotify, NotifyInput(threadId: threadId, choice: choice))"] {
             #expect(notifications.contains(token), "\(token)")
         }
-        #expect(!notifications.contains("Subtitle") && !notifications.contains("GroupContext.live("))
+        #expect(!notifications.contains("Subtitle") && !notifications.contains("GroupContext.live(") && !notifications.contains("navigationTitle") && !notifications.contains("scheme == .light"))
     }
 
     @Test(.enabled(if: GroupSettingsLookTests.appSources != nil)) func theSettingsRowsKeepTheirGatesDisclosureIdentifiersAndHandlersAndOnlyTheSubtitleAndSummaryLayoutAreNew() {
@@ -110,18 +111,35 @@ struct GroupSettingsLookTests {
                       ".accessibilityIdentifier(\"group.settings.notifications\")", "Toggle(\"Mute\", isOn: Binding(get: { muted }, set: { tap($0) }))", ".accessibilityIdentifier(\"group.settings.mute\")",
                       "if thread.coach == true, denied { recoveryRows }", "if thread.coach == false { memberRows }", "if PostingGate.capable(canSetMode: GroupChat.canSetMode(thread), accepted: accepted), !denied { postingRow }",
                       "GroupSettingsRowLabel(title: GroupChatCopy.whoCanSend, summary: shownMode.map { GroupChatCopy.postingValue($0) })", ".accessibilityIdentifier(\"group.settings.posting\")",
-                      ".navigationTitle(GroupChatCopy.settings)", ".navigationBarTitleDisplayMode(.inline)", ".modifier(GroupSettingsSubtitleLook(title: thread.title))",
+                      "GroupSettingsShell(title: GroupChatCopy.settings, groupTitle: thread.title) { listBody }",
                       "Toggle(GroupChatCopy.showName, isOn: Binding(get: { shown }, set: { tapShowName($0, loaded) }))", ".accessibilityIdentifier(\"group.settings.showName\")",
                       ".accessibilityIdentifier(\"group.settings.leave\")", ".accessibilityIdentifier(\"group.settings.leaveNote\")", ".accessibilityIdentifier(\"group.settings.membershipFailed\")",
                       ".accessibilityIdentifier(\"group.settings.recoveryFailed\")", ".accessibilityIdentifier(\"group.settings.loading\")", ".accessibilityIdentifier(\"group.settings.recovering\")"] {
             #expect(settings.contains(token), "\(token)")
         }
-        #expect(settings.components(separatedBy: "GroupSettingsSubtitleLook(").count - 1 == 1 && inbox.components(separatedBy: "GroupSettingsSubtitleLook(").count - 1 == 1)
+        #expect(!settings.contains("navigationTitle") && !inbox.contains("GroupSettingsSubtitleLook") && inbox.components(separatedBy: "GroupSettingsShell(").count - 1 == 3, "one Emerald shell per screen: Settings, Who can send and Notifications")
         #expect(settings.components(separatedBy: "GroupContext.live(").count - 1 == 2 && inbox.components(separatedBy: "GroupContext.live(").count - 1 == 6)
         for token in ["Add people", "Remove people", "Report", "Edit"] { #expect(!settings.contains(token), "\(token)") }
         let direct = Self.section(of: inbox, from: "private struct DirectSettingsScreen: View {", to: "private struct GroupTitleView: View {")
         #expect(!direct.isEmpty)
-        for token in ["GroupSettingsRowLabel", "GroupChoiceLightLabel", "GroupChoiceRowLook", "GroupSettingsSubtitleLook", "GroupSettingsLook"] { #expect(!direct.contains(token), "\(token)") }
+        for token in ["GroupSettingsRowLabel", "GroupChoiceLightLabel", "GroupChoiceRowLook", "GroupSettingsShell", "GroupSettingsLook"] { #expect(!direct.contains(token), "\(token)") }
+    }
+
+    @Test(.enabled(if: GroupSettingsLookTests.appSources != nil)) func theThreeGroupSettingsScreensSitInTheEmeraldShellWithTheGroupTitleInTheHeaderAndReadableRows() {
+        let views = Self.source("GroupSettingsLookViews.swift")
+        let shell = Self.section(of: views, from: "struct GroupSettingsShell<Content: View>: View {", to: "\n}\n")
+        #expect(shell.contains("EPScreen(title: title, controls: {") && shell.contains(".epText(.secondary)") && shell.contains(".accessibilityIdentifier(\"group.settings.subtitle\")") && shell.contains("EPScreen(title: title) { content }"), "the group title sits under the screen title on the green header; the pushed screens have only the title")
+        #expect(shell.contains("GroupSettingsLook.subtitle(title: groupTitle, light: true)"), "the subtitle is still the trimmed real group title and never empty")
+        let inbox = Self.source("InboxScreens.swift")
+        let screens = Self.section(of: inbox, from: "private struct GroupSettingsScreen: View {", to: "private struct DirectMoreToolbar: ToolbarContent {")
+        #expect(!screens.contains("scheme == .light") && !screens.contains("colorScheme") && !screens.contains("foregroundStyle(.secondary)") && !screens.contains("navigationBarTitleDisplayMode"), "the one light palette: no system-scheme branch and no system gray text")
+        for id in ["notifications", "mute", "showName", "posting", "leave", "leaveNote", "membershipFailed", "recoveryFailed", "loading", "recovering"] {
+            #expect(screens.contains("\"group.settings.\(id)\"") , "group.settings.\(id)")
+        }
+        let rowLook = Self.section(of: views, from: "struct GroupChoiceRowLook: ViewModifier {", to: "struct GroupSettingsRowLabel: View {")
+        #expect(rowLook.contains("content.epRow().listRowBackground(") && rowLook.contains(".fill(EP.pearl)") && rowLook.contains(".strokeBorder(EP.green"), "the chosen option is a Pearl row with an Emerald rim; the other rows are hairline rows")
+        let chevron = Self.source("LocalPushLabel.swift")
+        #expect(chevron.contains("@Environment(\\.epActive) private var epActive") && chevron.contains("(epActive && epSurface == .white) ? AnyShapeStyle(EP.mint)"), "the disclosure chevron keeps 3:1 on the white sheet and is unchanged elsewhere")
     }
 
     @Test(.enabled(if: GroupSettingsLookTests.appSources != nil)) func theLookViewsAreInertDecorativeMarksAndLabelsAndOnlySettingsPostingAndNotificationsUseThem() {

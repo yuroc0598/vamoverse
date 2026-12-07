@@ -146,17 +146,18 @@ struct AdultGroupSettingsAdminSection: View {
             if state.isAdmin {
                 Section {
                     Button { openAddPeople() } label: {
-                        LocalPushLabel { Text(AdultGroupAdminCopy.addPeople).frame(minHeight: 44, alignment: .leading) }
+                        LocalPushLabel { Text(AdultGroupAdminCopy.addPeople).epText(.primary).frame(minHeight: 44, alignment: .leading) }
                     }
                     .buttonStyle(.plain)
+                    .epRow()
                     .disabled(!state.canAdd || flow.isBusy)
                     .accessibilityIdentifier("group.add")
                 } header: {
-                    Text(AdultGroupAdminCopy.adminHeader)
+                    Text(AdultGroupAdminCopy.adminHeader).epText(.secondary)
                 } footer: {
                     VStack(alignment: .leading, spacing: 6) {
-                        if state.admissionsAvailable == false { Text(AdultGroupCopy.addUnavailable).accessibilityIdentifier("group.add.unavailable") }
-                        else if state.members.count >= AdultGroupLimits.membersMax { Text(AdultGroupCopy.full).accessibilityIdentifier("group.add.full") }
+                        if state.admissionsAvailable == false { Text(AdultGroupCopy.addUnavailable).epText(.secondary).accessibilityIdentifier("group.add.unavailable") }
+                        else if state.members.count >= AdultGroupLimits.membersMax { Text(AdultGroupCopy.full).epText(.secondary).accessibilityIdentifier("group.add.full") }
                         if let banner = flow.banner { AdultGroupBannerRow(banner: banner) }
                     }
                 }
@@ -172,9 +173,10 @@ struct AdultGroupSettingsAdminSection: View {
                                     .accessibilityLabel("\(AdultGroupAdminCopy.remove) \(member.label)")
                                     .accessibilityIdentifier("group.remove")
                             }
+                            .epRow()
                         }
                     } header: {
-                        Text(AdultGroupAdminCopy.removeHeader)
+                        Text(AdultGroupAdminCopy.removeHeader).epText(.secondary)
                     }
                 }
             }

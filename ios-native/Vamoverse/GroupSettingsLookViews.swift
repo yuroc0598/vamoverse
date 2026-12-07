@@ -52,7 +52,14 @@ struct GroupChoiceRowLook: ViewModifier {
 
     func body(content: Content) -> some View {
         if ep {
-            content.listRowBackground(selected ? EP.pearl : Color.clear)
+            content.epRow().listRowBackground(
+                selected
+                    ? AnyView(RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.controlRadius, style: .continuous)
+                        .fill(EP.pearl)
+                        .overlay(RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.controlRadius, style: .continuous).strokeBorder(EP.green, lineWidth: EmeraldPearl.Geometry.hairline))
+                        .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding / 2))
+                    : AnyView(Color.clear)
+            )
         } else if GroupSettingsLook.highlighted(light: scheme == .light, selected: selected) {
             content.listRowBackground(
                 Color(hex: GroupSettingsLook.selectedFill)
@@ -88,25 +95,22 @@ struct GroupSettingsRowLabel: View {
     }
 }
 
-struct GroupSettingsSubtitleLook: ViewModifier {
+struct GroupSettingsShell<Content: View>: View {
     let title: String
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.epActive) private var ep
+    let groupTitle: String?
+    @ViewBuilder let content: Content
 
-    func body(content: Content) -> some View {
-        if let subtitle = GroupSettingsLook.subtitle(title: title, light: scheme == .light) {
-            content.safeAreaInset(edge: .top, spacing: 0) {
+    var body: some View {
+        if let groupTitle, let subtitle = GroupSettingsLook.subtitle(title: groupTitle, light: true) {
+            EPScreen(title: title, controls: {
                 Text(subtitle)
-                    .font(.footnote)
-                    .foregroundStyle(ep ? EP.text(.secondary, on: .white) : Color.secondary)
+                    .font(.subheadline)
+                    .epText(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, GroupSettingsLook.subtitleHorizontalPadding)
-                    .padding(.vertical, 6)
-                    .background(ep ? Color.clear : Color(.systemGroupedBackground))
                     .accessibilityIdentifier("group.settings.subtitle")
-            }
+            }, content: { content })
         } else {
-            content
+            EPScreen(title: title) { content }
         }
     }
 }

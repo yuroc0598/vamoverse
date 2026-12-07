@@ -1255,6 +1255,10 @@ private struct GroupSettingsScreen: View {
     private var denied: Bool { deniedFor?.accepts(context()) == true }
 
     var body: some View {
+        GroupSettingsShell(title: GroupChatCopy.settings, groupTitle: thread.title) { listBody }
+    }
+
+    private var listBody: some View {
         let taskID = machine.activeID
         let setting = notify.value
         return List {
@@ -1263,12 +1267,14 @@ private struct GroupSettingsScreen: View {
                     LocalPushLabel { GroupSettingsRowLabel(title: NotifyCopy.title, summary: NotifyOptions.summary(setting)) }
                 }
                 .buttonStyle(.plain)
+                .epRow()
                 .accessibilityIdentifier("group.settings.notifications")
             }
             ForEach(GroupChat.settingsRows(thread, membership: membership, muted: mute.value), id: \.self) { row in
                 if case .mute(let muted) = row, setting == nil {
                     Toggle("Mute", isOn: Binding(get: { muted }, set: { tap($0) }))
                         .frame(minHeight: 44)
+                        .epRow()
                         .disabled(machine.activeID != nil || working)
                         .accessibilityIdentifier("group.settings.mute")
                 }
@@ -1286,9 +1292,6 @@ private struct GroupSettingsScreen: View {
             Button(GroupChatCopy.leaveConfirmButton, role: .destructive) { Task { await leave(intended: intended) } }
             Button("Cancel", role: .cancel) {}
         } message: { _ in Text(GroupChat.isAdultGroup(thread) ? AdultGroupAdminCopy.leaveMessage(isAdmin: thread.admin == true) : GroupChatCopy.leaveConfirmMessage) }
-        .navigationTitle(GroupChatCopy.settings)
-        .navigationBarTitleDisplayMode(.inline)
-        .modifier(GroupSettingsSubtitleLook(title: thread.title))
         .navigationDestination(item: $push) { destination($0) }
         .onChange(of: thread.mode, initial: true) { _, new in authoritative = new; mode = nil; modeFor = nil }
         .onChange(of: PostingGate.capable(canSetMode: GroupChat.canSetMode(thread), accepted: accepted), initial: true) { _, able in capable = able }
@@ -1303,41 +1306,45 @@ private struct GroupSettingsScreen: View {
             if let shown = loaded.showName {
                 Toggle(GroupChatCopy.showName, isOn: Binding(get: { shown }, set: { tapShowName($0, loaded) }))
                     .frame(minHeight: 44)
+                    .epRow()
                     .disabled(writesBusy)
                     .accessibilityIdentifier("group.settings.showName")
             }
             ForEach(Array(GroupChat.menu(thread, membership: loaded, muted: nil).enumerated()), id: \.offset) { _, item in
                 if case .leave(let enabled, let note) = item {
                     Button(role: .destructive) { leaveIntent = context() } label: {
-                        Text(GroupChat.isAdultGroup(thread) ? AdultGroupCopy.leaveGroup : GroupChatCopy.leave).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        Text(GroupChat.isAdultGroup(thread) ? AdultGroupCopy.leaveGroup : GroupChatCopy.leave).epText(.destructive).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     }
+                    .epRow()
                     .disabled(!enabled || writesBusy)
                     .accessibilityIdentifier("group.settings.leave")
-                    if let note { Text(note).font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("group.settings.leaveNote") }
+                    if let note { Text(note).font(.footnote).epText(.secondary).epRow().accessibilityIdentifier("group.settings.leaveNote") }
                 }
             }
         } else if membershipFailed {
             VStack(alignment: .leading, spacing: 8) {
-                Text(GroupChatCopy.membershipFailed).foregroundStyle(.secondary)
+                Text(GroupChatCopy.membershipFailed).epText(.secondary)
                 Button(GroupChatCopy.tryAgain) { membershipFailed = false; Task { await loadMembership() } }
             }
             .frame(minHeight: 44)
+            .epRow()
             .accessibilityIdentifier("group.settings.membershipFailed")
         } else {
-            ProgressView().frame(maxWidth: .infinity, minHeight: 44).accessibilityIdentifier("group.settings.loading")
+            ProgressView().frame(maxWidth: .infinity, minHeight: 44).epRow().accessibilityIdentifier("group.settings.loading")
         }
     }
 
     @ViewBuilder private var recoveryRows: some View {
         if membershipFailed {
             VStack(alignment: .leading, spacing: 8) {
-                Text(GroupChatCopy.membershipFailed).foregroundStyle(.secondary)
+                Text(GroupChatCopy.membershipFailed).epText(.secondary)
                 Button(GroupChatCopy.tryAgain) { membershipFailed = false; Task { await loadMembership() } }
             }
             .frame(minHeight: 44)
+            .epRow()
             .accessibilityIdentifier("group.settings.recoveryFailed")
         } else {
-            ProgressView().frame(maxWidth: .infinity, minHeight: 44).accessibilityIdentifier("group.settings.recovering")
+            ProgressView().frame(maxWidth: .infinity, minHeight: 44).epRow().accessibilityIdentifier("group.settings.recovering")
         }
     }
 
@@ -1346,6 +1353,7 @@ private struct GroupSettingsScreen: View {
             LocalPushLabel { GroupSettingsRowLabel(title: GroupChatCopy.whoCanSend, summary: shownMode.map { GroupChatCopy.postingValue($0) }) }
         }
         .buttonStyle(.plain)
+        .epRow()
         .accessibilityIdentifier("group.settings.posting")
     }
 
@@ -1503,7 +1511,6 @@ private struct PostingScreen: View {
     let context: @MainActor () -> GroupContext
     let choose: @MainActor (String, GroupContext) async -> Void
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var scheme
 
     private var denied: Bool { deniedFor?.accepts(context()) == true }
     private var shown: String? { PostingGate.shown(authoritative: authoritative, override: mode, overrideContext: modeFor, current: context()) }
@@ -1511,23 +1518,18 @@ private struct PostingScreen: View {
     private var allowed: Bool { PostingGate.allowed(opened: opened, current: context(), capable: capable && live(), denied: denied) }
 
     var body: some View {
+        GroupSettingsShell(title: GroupChatCopy.whoCanSend, groupTitle: nil) { listBody }
+    }
+
+    private var listBody: some View {
         List {
             if allowed {
                 Section {
                     ForEach([("chat", GroupChatCopy.everyone), ("announcement", GroupChatCopy.onlyMe)], id: \.0) { value, title in
                         Button { tap(value) } label: {
-                            if scheme == .light {
-                                GroupChoiceLightLabel(title: title, selected: shown == value, hasChoice: true).foregroundStyle(.primary)
-                            } else {
-                                HStack {
-                                    Text(title).foregroundStyle(.primary)
-                                    Spacer()
-                                    if shown == value { Image(systemName: "checkmark") }
-                                }
-                                .frame(minHeight: 44)
-                                .contentShape(Rectangle())
-                            }
+                            GroupChoiceLightLabel(title: title, selected: shown == value, hasChoice: true)
                         }
+                        .buttonStyle(.plain)
                         .modifier(GroupChoiceRowLook(selected: shown == value))
                         .disabled(busy)
                         .accessibilityIdentifier("group.settings.mode.\(value)")
@@ -1536,8 +1538,6 @@ private struct PostingScreen: View {
                 }
             }
         }
-        .navigationTitle(GroupChatCopy.whoCanSend)
-        .navigationBarTitleDisplayMode(.inline)
         .onAppear { if !allowed { dismiss() } }
         .onChange(of: allowed) { _, stillAllowed in if !stillAllowed { dismiss() } }
     }
@@ -1565,9 +1565,12 @@ private struct NotificationsScreen: View {
     @Environment(Toasts.self) private var toasts
     @State private var choosingMute = false
     @State private var pending = false
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
+        GroupSettingsShell(title: NotifyCopy.title, groupTitle: nil) { listBody }
+    }
+
+    private var listBody: some View {
         List {
             if let setting = notify.value {
                 Section {
@@ -1576,35 +1579,25 @@ private struct NotificationsScreen: View {
                     }
                 }
                 if choosingMute || setting.tier == .mute {
-                    Section(NotifyCopy.mute) {
+                    Section {
                         ForEach(NotifyOptions.muteRows(setting)) { option in
                             optionRow(option)
                         }
+                    } header: {
+                        Text(NotifyCopy.mute).epText(.secondary)
                     }
                 }
             }
         }
-        .navigationTitle(NotifyCopy.title)
-        .navigationBarTitleDisplayMode(.inline)
         .onAppear { choosingMute = notify.value?.tier == .mute }
     }
 
     private func optionRow(_ option: NotifyOption) -> some View {
         Button { select(option) } label: {
-            if scheme == .light {
-                GroupChoiceLightLabel(title: option.label, selected: option.selected, hasChoice: option.choice != nil)
-            } else {
-                HStack {
-                    Text(option.label)
-                    Spacer()
-                    if option.selected { Image(systemName: "checkmark").foregroundStyle(Color.accentColor) }
-                }
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
-            }
+            GroupChoiceLightLabel(title: option.label, selected: option.selected, hasChoice: option.choice != nil)
         }
+        .buttonStyle(.plain)
         .modifier(GroupChoiceRowLook(selected: option.selected))
-        .foregroundStyle(.primary)
         .disabled(pending)
         .accessibilityIdentifier("group.notify.\(option.id)")
         .accessibilityAddTraits(option.selected ? .isSelected : [])

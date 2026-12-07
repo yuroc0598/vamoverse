@@ -182,13 +182,14 @@ struct AdultGroupSettingsMount: View {
         return Group {
             switch phase {
             case .loading:
-                ProgressView().frame(maxWidth: .infinity, minHeight: 44).accessibilityIdentifier("adultgroup.settings.loading")
+                ProgressView().frame(maxWidth: .infinity, minHeight: 44).epRow().accessibilityIdentifier("adultgroup.settings.loading")
             case .failed:
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(GroupChatCopy.membershipFailed).foregroundStyle(.secondary)
+                    Text(GroupChatCopy.membershipFailed).epText(.secondary)
                     Button(GroupChatCopy.tryAgain) { store.failed = false; Task { _ = await store.load(session: session, threadId: threadId, context: context) } }
                 }
                 .frame(minHeight: 44)
+                .epRow()
                 .accessibilityIdentifier("adultgroup.settings.failed")
             case .admin:
                 if let state = store.state(threadId: threadId, thread: thread, context: context()) {
