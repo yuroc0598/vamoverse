@@ -4,6 +4,7 @@ import postcss, { type AtRule, type Container, type Rule } from 'postcss'
 import tailwind from 'tailwindcss'
 import { describe, expect, it } from 'vitest'
 import { DIRECT_FRAME, GROUP_FRAME } from '@/lib/thread-frame'
+import { EP } from '@/components/emerald/styles'
 import { observeTabBarHeight, TAB_BAR_HEIGHT_VAR } from '@/lib/tab-bar-height'
 
 interface Env { vh: number; safeT: number; safeB: number }
@@ -88,14 +89,15 @@ describe('the shared shell geometry keeps today’s numbers', () => {
 
   it('AppShell reads the same variables, adds no fixed tab bar height, and keeps the bar’s own padding and single border', () => {
     const shell = readFileSync('src/components/layout/AppShell.tsx', 'utf8')
-    expect(shell).toContain('pb-[var(--shell-pad-bottom)] pt-[var(--shell-pad-top)] md:p-6 md:pb-6')
-    const navAt = shell.indexOf('<nav className="fixed inset-x-0 bottom-0 z-20')
+    expect(shell).toContain('pb-[var(--shell-pad-bottom)] pt-[var(--shell-pad-top)] has-[[data-ep-page]]:overflow-x-clip has-[[data-ep-page]]:p-0 md:p-6 md:pb-6')
+    const navAt = shell.indexOf('<nav className={EP.nav.bar}')
     expect(navAt).toBeGreaterThan(0)
     const nav = shell.slice(navAt, shell.indexOf('>', navAt))
     expect(nav).toContain('ref={tabBar}')
-    expect(nav).toContain('border-t')
-    expect(nav).toContain('pb-[max(0.375rem,env(safe-area-inset-bottom))] pt-1.5 md:hidden')
-    expect(nav).not.toMatch(/\b(h|min-h|max-h)-/)
+    expect(EP.nav.bar).toContain('border-t')
+    expect(EP.nav.bar).toContain('pb-[max(12px,env(safe-area-inset-bottom))] pt-1.5')
+    expect(EP.nav.bar).toContain('md:hidden')
+    expect(EP.nav.bar).not.toMatch(/(^|\s)(h|min-h|max-h)-/)
   })
 })
 
@@ -211,8 +213,8 @@ describe('the thread page and its footer region', () => {
       expect(conversation).toContain(tag)
       expect(tag).not.toMatch(/border|sticky|fixed|absolute/)
     }
-    const shell = readFileSync('src/components/layout/AppShell.tsx', 'utf8')
-    expect(shell).toContain('fixed inset-x-0 bottom-0 z-20 grid border-t')
+    expect(EP.nav.bar).toContain('fixed inset-x-0 bottom-0 z-20 grid')
+    expect(EP.nav.bar).toContain('border-t')
   })
 
   it('keeps the messages list the only scroller: it flexes inside the fixed-height frame', () => {
@@ -272,7 +274,7 @@ describe('the tab bar height is measured from the real bar, never guessed', () =
   it('the shell wires it in a layout effect on the real nav, only when ResizeObserver exists', () => {
     const shell = readFileSync('src/components/layout/AppShell.tsx', 'utf8')
     expect(shell).toContain("useLayoutEffect(() => observeTabBarHeight(tabBar.current, document.documentElement, typeof ResizeObserver === 'undefined' ? undefined : ResizeObserver), [])")
-    expect(shell).toMatch(/<nav className="fixed inset-x-0 bottom-0 z-20[^"]*" ref=\{tabBar\}/)
+    expect(shell).toContain('<nav className={EP.nav.bar} ref={tabBar}')
   })
 })
 

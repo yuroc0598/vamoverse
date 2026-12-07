@@ -1,9 +1,9 @@
 import Link from 'next/link'
 
-export function Logo({ href = '/' }: { href?: string }) {
+export function Logo({ href = '/', onDark = false }: { href?: string; onDark?: boolean }) {
   return (
     <Link href={href} className="flex items-center gap-2 font-bold" aria-label="Vamoverse home">
-      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-clay-500 text-white">V</span>
+      <span className={onDark ? 'flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-pearl-pure-white text-emerald-pearl-emerald-green' : 'flex h-8 w-8 items-center justify-center rounded-lg bg-clay-500 text-white'}>V</span>
       <span>Vamoverse</span>
     </Link>
   )
