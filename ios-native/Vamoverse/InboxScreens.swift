@@ -1215,7 +1215,7 @@ struct ConversationScreen: View {
 
 private enum GroupSettingsPush: Hashable {
     case notifications
-    case posting
+    case posting(GroupContext)
     case addPeople
 }
 
@@ -1247,7 +1247,6 @@ private struct GroupSettingsScreen: View {
     @State private var capable = false
     @State private var epoch = 0
     @State private var push: GroupSettingsPush?
-    @State private var postingOpened: GroupContext?
     @State private var adultStore = AdultGroupSettingsStore()
 
     private struct ShowIntent: Equatable {
@@ -1298,7 +1297,7 @@ private struct GroupSettingsScreen: View {
         .navigationDestination(item: $push) { destination($0) }
         .onChange(of: thread.mode, initial: true) { _, new in authoritative = new; mode = nil; modeFor = nil }
         .onChange(of: PostingGate.capable(canSetMode: GroupChat.canSetMode(thread), accepted: accepted), initial: true) { _, able in capable = able }
-        .onChange(of: context()) { _, _ in clearIntents(); push = nil; postingOpened = nil; mode = nil; modeFor = nil }
+        .onChange(of: context()) { _, _ in clearIntents(); push = nil; mode = nil; modeFor = nil }
         .onChange(of: loadedMembership) { _, _ in clearIntents() }
         .task(id: taskID) { await run(taskID) }
         .task(id: context()) { await loadMembership() }
@@ -1348,7 +1347,7 @@ private struct GroupSettingsScreen: View {
     }
 
     private var postingRow: some View {
-        Button { postingOpened = context(); push = .posting } label: {
+        Button { push = .posting(context()) } label: {
             LocalPushLabel { GroupSettingsRowLabel(title: GroupChatCopy.whoCanSend, summary: shownMode.map { GroupChatCopy.postingValue($0) }) }
         }
         .buttonStyle(.plain)
@@ -1359,11 +1358,9 @@ private struct GroupSettingsScreen: View {
         switch push {
         case .notifications:
             NotificationsScreen(threadId: threadId, notify: $notify, mute: $mute, context: context, reconcile: reconcile)
-        case .posting:
-            if let opened = postingOpened {
-                PostingScreen(opened: opened, authoritative: $authoritative, capable: $capable, mode: $mode, modeFor: $modeFor, deniedFor: $deniedFor, working: $working, machine: $machine, live: live, context: context) { value, intended in
-                    await setMode(value, intended: intended)
-                }
+        case .posting(let opened):
+            PostingScreen(opened: opened, authoritative: $authoritative, capable: $capable, mode: $mode, modeFor: $modeFor, deniedFor: $deniedFor, working: $working, machine: $machine, live: live, context: context) { value, intended in
+                await setMode(value, intended: intended)
             }
         case .addPeople:
             if let screen = adultStore.addPeopleScreen(session: session, threadId: threadId, thread: thread, context: context) { screen }
@@ -1546,6 +1543,7 @@ private struct PostingScreen: View {
         }
         .navigationTitle(GroupChatCopy.whoCanSend)
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear { if !allowed { dismiss() } }
         .onChange(of: allowed) { _, stillAllowed in if !stillAllowed { dismiss() } }
     }
 
