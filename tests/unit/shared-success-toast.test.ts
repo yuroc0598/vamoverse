@@ -19,22 +19,24 @@ const channel = (v: number) => { const s = v / 255; return s <= 0.03928 ? s / 12
 const luminance = ([r, g, b]: number[]) => 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
 const contrast = (a: number[], b: number[]) => { const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05) }
 
+const ERROR_FILL: [number, number, number] = [255, 240, 240]
+
 const element = () => Toaster() as unknown as { props: Record<string, unknown> & { toastOptions: { classNames: Record<string, string> }; style: Record<string, string> } }
 
 const compile = async (classes: string) => (await postcss([tailwindcss({ ...config, content: [{ raw: classes, extension: 'html' }] })]).process('@tailwind utilities;', { from: undefined })).css
 const rules = (css: string) => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ selector: m[1].trim(), body: m[2].replace(/\s+/g, ' ').trim() }))
 
 describe('shared Web success toast', () => {
-  it('keeps the Toaster configuration and styles only the success variant', () => {
+  it('keeps the Toaster configuration and styles only the success and error variables', () => {
     const { props } = element()
     expect(Object.keys(props).sort()).toEqual(['mobileOffset', 'offset', 'position', 'richColors', 'style', 'toastOptions'])
     expect(props.richColors).toBe(true)
     expect(props.position).toBe('bottom-right')
     expect(props.offset).toEqual({ bottom: 24, right: 24 })
     expect(props.mobileOffset).toEqual({ bottom: 'calc(8rem + env(safe-area-inset-bottom))', left: 16, right: 16 })
-    expect(props.style).toEqual({ '--success-bg': 'rgb(var(--ep-deep))', '--success-border': 'rgb(var(--ep-deep))', '--success-text': 'rgb(var(--ep-white))' })
+    expect(props.style).toEqual({ '--success-bg': 'rgb(var(--ep-deep))', '--success-border': 'rgb(var(--ep-deep))', '--success-text': 'rgb(var(--ep-white))', '--error-text': 'rgb(var(--ep-red))' })
     expect(Object.keys(props.toastOptions)).toEqual(['classNames'])
-    expect(Object.keys(props.toastOptions.classNames)).toEqual(['success'])
+    expect(Object.keys(props.toastOptions.classNames)).toEqual(['toast', 'success'])
   })
 
   it('is solid Deep Emerald with opaque white from the palette tokens, with AA text and non-text contrast', () => {
@@ -44,6 +46,8 @@ describe('shared Web success toast', () => {
     expect(white).toEqual([255, 255, 255])
     expect(contrast(white, deep), 'message text, icon, action label on the fill').toBeGreaterThan(4.5)
     expect(contrast(white, deep), 'white outline and white focus ring against the fill').toBeGreaterThan(3)
+    expect(token('ep-red')).toEqual([167, 32, 45])
+    expect(contrast(token('ep-red'), ERROR_FILL), 'error message text and icon on the unchanged error fill').toBeGreaterThanOrEqual(4.5)
     expect(Object.values(element().props.style).every((value) => value.startsWith('rgb(var(--ep-') && !value.includes('/') && !value.includes('rgba'))).toBe(true)
   })
 
@@ -52,6 +56,8 @@ describe('shared Web success toast', () => {
     expect(sonnerCss).toContain("[data-rich-colors='true'][data-sonner-toast][data-type='success'] { background: var(--success-bg); border-color: var(--success-border); color: var(--success-text); }")
     for (const kept of ['--error-bg: hsl(359, 100%, 97%)', '--error-border: hsl(359, 100%, 94%)', '--error-text: hsl(360, 100%, 45%)', '--normal-bg: #fff', '--normal-border: var(--gray4)', '--normal-text: var(--gray12)', '--info-bg: hsl(208, 100%, 97%)', '--warning-bg: hsl(49, 100%, 97%)']) expect(sonnerCss).toContain(kept)
     expect(sonnerCss).toContain("[data-sonner-toast][data-styled='true'] [data-button] { border-radius: 4px;")
+    expect(sonnerCss).toContain("[data-rich-colors='true'][data-sonner-toast][data-type='error'] { background: var(--error-bg); border-color: var(--error-border); color: var(--error-text); }")
+    expect(sonnerCss).toContain(':where([data-sonner-toast]:focus-visible) { box-shadow: 0px 4px 12px rgba(0, 0, 0, 0.1), 0 0 0 2px rgba(0, 0, 0, 0.2); }')
   })
 
   it('scopes the action-button treatment to the success toast through descendant rules that outrank Sonner', async () => {
@@ -81,6 +87,36 @@ describe('shared Web success toast', () => {
     expect(focus).toContain('--tw-shadow: 0 0 0 2px rgb(var(--ep-white)) !important')
     expect(focus).toContain('box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow) !important')
     expect(contrast(token('ep-white'), token('ep-deep')), 'label, outline and ring against the button fill').toBeGreaterThan(4.5)
+  })
+
+  it('rings the toast element itself on keyboard focus with white, Deep Emerald and white layers over the existing drop shadow', async () => {
+    const { props } = element()
+    const cls = props.toastOptions.classNames.toast
+    expect(cls.split(' ').length).toBe(1)
+    const css = await compile(cls)
+    const list = rules(css)
+    expect(list.length).toBe(1)
+    expect(list[0].selector.replace(/\\2c /g, ',')).toMatch(/^\.focus-visible\\:\\\[box-shadow\\:[^ ]+:focus-visible$/)
+    expect(list[0].selector).not.toContain('focus-within')
+    expect(list[0].body).toBe('box-shadow: 0 0 0 2px rgb(var(--ep-white)),0 0 0 4px rgb(var(--ep-deep)),0 0 0 6px rgb(var(--ep-white)),0 4px 12px rgba(0,0,0,0.1)')
+    const widths = [...list[0].body.matchAll(/0 0 0 (\d+)px/g)].map((m) => Number(m[1]))
+    expect(widths).toEqual([2, 4, 6])
+    const mobile = props.mobileOffset as unknown as { left: number; right: number }
+    const desktop = props.offset as unknown as { right: number; bottom: number }
+    expect(Math.min(mobile.left, mobile.right, desktop.right, desktop.bottom), 'the 6px ring fits inside every viewport inset').toBeGreaterThan(6)
+    expect(contrast(token('ep-deep'), token('ep-white')), 'the emerald ring is flanked by white on both sides').toBeGreaterThanOrEqual(3)
+  })
+
+  it('emits the ring and the success action rules when the real toaster.tsx file is scanned, as the build does', async () => {
+    const css = (await postcss([tailwindcss({ ...config, content: ['src/components/ui/toaster.tsx'] })]).process('@tailwind utilities;', { from: undefined })).css
+    const list = rules(css)
+    const ring = list.filter((rule) => rule.selector.endsWith(':focus-visible') && !rule.selector.includes('[data-button]'))
+    expect(ring.length).toBe(1)
+    expect(ring[0].body).toBe('box-shadow: 0 0 0 2px rgb(var(--ep-white)),0 0 0 4px rgb(var(--ep-deep)),0 0 0 6px rgb(var(--ep-white)),0 4px 12px rgba(0,0,0,0.1)')
+    const action = list.filter((rule) => rule.selector.includes('[data-button]'))
+    expect(action.length).toBe(6)
+    expect(action.every((rule) => /\[data-button\](:focus-visible)?$/.test(rule.selector) && rule.body.includes('!important'))).toBe(true)
+    expect(list.length).toBe(7)
   })
 
   it('leaves the Money Mark paid Undo producer unchanged', () => {

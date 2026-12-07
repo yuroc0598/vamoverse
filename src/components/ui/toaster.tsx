@@ -8,7 +8,8 @@ const ABOVE_TAB_BAR = { bottom: 'calc(8rem + env(safe-area-inset-bottom))', left
 
 const DEEP = 'rgb(var(--ep-deep))'
 const WHITE = 'rgb(var(--ep-white))'
-const SUCCESS = { '--success-bg': DEEP, '--success-border': DEEP, '--success-text': WHITE } as CSSProperties
+const RED = 'rgb(var(--ep-red))'
+const VARIABLES = { '--success-bg': DEEP, '--success-border': DEEP, '--success-text': WHITE, '--error-text': RED } as CSSProperties
 
 const SUCCESS_ACTION = [
   '[&_[data-button]]:!border [&_[data-button]]:!border-solid [&_[data-button]]:!border-[color:rgb(var(--ep-white))]',
@@ -16,6 +17,8 @@ const SUCCESS_ACTION = [
   '[&_[data-button]:focus-visible]:!shadow-[0_0_0_2px_rgb(var(--ep-white))]',
 ].join(' ')
 
+const TOAST_FOCUS = 'focus-visible:[box-shadow:0_0_0_2px_rgb(var(--ep-white)),0_0_0_4px_rgb(var(--ep-deep)),0_0_0_6px_rgb(var(--ep-white)),0_4px_12px_rgba(0,0,0,0.1)]'
+
 export function Toaster() {
-  return <SonnerToaster richColors position="bottom-right" offset={DESKTOP} mobileOffset={ABOVE_TAB_BAR} style={SUCCESS} toastOptions={{ classNames: { success: SUCCESS_ACTION } }} />
+  return <SonnerToaster richColors position="bottom-right" offset={DESKTOP} mobileOffset={ABOVE_TAB_BAR} style={VARIABLES} toastOptions={{ classNames: { toast: TOAST_FOCUS, success: SUCCESS_ACTION } }} />
 }
