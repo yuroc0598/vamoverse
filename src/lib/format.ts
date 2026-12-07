@@ -843,6 +843,32 @@ export const ATTENDANCE_COPY = {
   already: 'Everyone was already marked.',
 } as const
 
+export const TODO_THREAD_COPY = {
+  invited: '{coach} invited {who} to {title}',
+  offer: 'A spot opened in {title}',
+  confirmBy: 'confirm by {time}',
+  moved: '{whose} lesson moved',
+  your: 'Your',
+  pay: 'Pay for {what}',
+  check: 'Check {payer}’s payment',
+  claim: 'Check {payer}’s {amount} {method}',
+  request: '{name} asked to join {title}',
+  waiting: '{name} is waiting for a spot in {title}',
+  attendance: 'Record {title} attendance',
+  empty: 'No tasks yet',
+  donePrefix: 'Done',
+  pendingReminder: 'Reminder sent to {name} · still waiting',
+  declinedInvite: 'Declined the invite from {coach}',
+  acceptedInvite: 'Accepted the lesson with {coach}',
+  confirmedMove: 'Confirmed the new time',
+  confirmedPayment: 'Confirmed {amount} from {payer}',
+  confirmedPaymentNoAmount: 'Confirmed the payment from {payer}',
+  letIn: 'Let {name} in',
+  declinedRequest: 'Declined {name}’s request',
+  attendanceAll: 'Saved attendance · everyone came',
+  attendanceSaved: 'Saved attendance',
+} as const
+
 export const TODO_LIST_COPY = {
   invited: '{coach} invited {who} to {title} on {when}.',
   invitedSeries: '{coach} invited {who} to {lessons} · {days} from {date}',

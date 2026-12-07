@@ -10814,10 +10814,41 @@
       }
     },
     {
+      "name": "todo.item",
+      "access": "user",
+      "mutates": false,
+      "summary": "One To do item, open or done, for its details screen (itemId from todo.thread). An item that is gone, or not yours, is not found.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "itemId"
+        ]
+      }
+    },
+    {
       "name": "todo.list",
       "access": "user",
       "mutates": false,
       "summary": "To do: one list across everything you do. Each card says what’s waiting, carries its buttons (a command to run, or a page to open), and goes away once it’s dealt with. badge is the number of cards, each a thing waiting on you; money to send back lives in Money, not here. A card led by a person carries person with that person’s first name and a photo only where the viewer may see it, otherwise null.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "todo.thread",
+      "access": "user",
+      "mutates": false,
+      "summary": "The To do thread pinned in Chat: count (open items), pinned (the Chat-list row: title, count, preview, time), open (oldest first) and done (history of what you completed through an item’s own button, newest first). Each item has a title, a short context line, the full sentence in detail, its time, and up to two buttons in todo.list’s shape (primary first). Items finish only through their own action; opening one completes nothing. done keeps 30 days and at most 50 items, and an item that just goes away (a cancelled lesson, an expired offer, someone else answering) leaves the list without a done entry.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",

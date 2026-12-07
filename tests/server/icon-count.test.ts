@@ -35,19 +35,22 @@ const openThread = async (coach: Parameters<typeof as>[0], playerId: string) => 
 const say = (who: Parameters<typeof as>[0], threadId: string, body: string) => as(who)('messages.send', { threadId, body } as never)
 
 describe('one authoritative icon count on account.me', () => {
-  it('equals the Calendar To do badge plus the eligible Chat unread, from the same layout counts', async () => {
+  it('puts the open To do count and the eligible Chat unread on the Chat tab once, shows nothing on Calendar, and the icon count is that same total', async () => {
     const { coach, player, requestId } = await world()
     expect(requestId).toBeTruthy()
-    const before = await me(coach)
-    expect(tab(before, 'calendar')).toBe(1)
-    expect(tab(before, 'chat')).toBe(0)
+    const before = await me(coach) as Me & { chatBadge: { unread: number; todo: number; total: number } }
+    expect(tab(before, 'calendar')).toBe(0)
+    expect(before.tabs.find((t) => t.key === 'calendar')!.badge).toBeNull()
+    expect(tab(before, 'chat')).toBe(1)
+    expect(before.chatBadge).toEqual({ unread: 0, todo: 1, total: 1 })
     expect(before.iconCount).toBe(1)
     const thread = await openThread(coach, player.playerId)
     await say(player, thread, 'Hi coach')
-    const after = await me(coach)
-    expect(tab(after, 'calendar')).toBe(1)
-    expect(tab(after, 'chat')).toBe(1)
-    expect(after.iconCount).toBe(tab(after, 'calendar') + tab(after, 'chat'))
+    const after = await me(coach) as Me & { chatBadge: { unread: number; todo: number; total: number } }
+    expect(after.tabs.find((t) => t.key === 'calendar')!.badge).toBeNull()
+    expect(tab(after, 'chat')).toBe(2)
+    expect(after.chatBadge).toEqual({ unread: 1, todo: 1, total: 2 })
+    expect(after.iconCount).toBe(tab(after, 'chat'))
     expect(after.iconCount).toBe(2)
     expect((await me(player)).iconCount).toBe(0)
   })

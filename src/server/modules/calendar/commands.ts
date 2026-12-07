@@ -4,6 +4,7 @@ import { calendarFeed, resetCalendarFeed } from './feed'
 import { allOfferings, calendarDays, calendarWeeks, coachNav, offeringsTab } from './coach'
 import { calendarList } from './list'
 import { todoList } from './todo-list'
+import { todoItem, todoThread } from './todo-thread'
 import { everyoneCameToDay, everyoneCameToSession } from '../bookings/everyone-came'
 import { requirePerms } from '../events/commands'
 import { runEffects } from '../payments/settlement'
@@ -48,6 +49,22 @@ export const calendarCommands = {
     run: async ({ actor, db }) => {
       return todoList(db, actor)
     },
+  }),
+
+  'todo.thread': command({
+    summary: 'The To do thread pinned in Chat: count (open items), pinned (the Chat-list row: title, count, preview, time), open (oldest first) and done (history of what you completed through an item’s own button, newest first). Each item has a title, a short context line, the full sentence in detail, its time, and up to two buttons in todo.list’s shape (primary first). Items finish only through their own action; opening one completes nothing. done keeps 30 days and at most 50 items, and an item that just goes away (a cancelled lesson, an expired offer, someone else answering) leaves the list without a done entry.',
+    access: 'user',
+    mutates: false,
+    input: z.object({}),
+    run: async ({ actor, db }) => todoThread(db, actor),
+  }),
+
+  'todo.item': command({
+    summary: 'One To do item, open or done, for its details screen (itemId from todo.thread). An item that is gone, or not yours, is not found.',
+    access: 'user',
+    mutates: false,
+    input: z.object({ itemId: z.string().min(1).max(200) }),
+    run: async ({ actor, db }, { itemId }) => todoItem(db, actor, itemId),
   }),
 
   'attendance.everyoneCame': command({
