@@ -419,18 +419,24 @@ struct ContactUsScreen: View {
 
 struct LegalScreen: View {
     @Environment(SessionStore.self) private var session
+    @State private var reading: LegalDocument?
 
     var body: some View {
         List {
-            ForEach(MeLayout.legalURLs(base: session.api.baseURL), id: \.title) { entry in
-                Section(entry.title) {
-                    Link(destination: entry.url) { Text("Read \(entry.title.lowercased())").tapTarget() }
-                        .accessibilityIdentifier("legal.\(entry.title.lowercased())")
+            ForEach(LegalDocument.documents(base: session.api.baseURL), id: \.title) { document in
+                Section(document.title) {
+                    Button { if document.opensInSheet { reading = document } } label: { Text("Read \(document.title.lowercased())").tapTarget() }
+                        .accessibilityAddTraits(.isLink)
+                        .accessibilityIdentifier("legal.\(document.title.lowercased())")
                 }
             }
         }
         .navigationTitle("Terms & privacy")
         .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $reading) { document in
+            LegalSafariSheet(url: document.url) { reading = nil }
+                .ignoresSafeArea()
+        }
     }
 }
 
