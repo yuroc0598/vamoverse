@@ -14,7 +14,7 @@ import { gutterFor, lineTop } from '@/lib/calendar-grid/geometry'
 import { hourLines } from '@/lib/calendar-grid/frame'
 import { CALENDAR_LIST_COPY } from '@/lib/calendar-format'
 import { monthModel, nextMonth, prevMonth } from '@/lib/calendar-month'
-import { inScope, selectedKey, type CalendarScope, type ScopeItem } from '@/lib/calendar-scope'
+import { heldChip, holdChip, inScope, selectedKey, type CalendarScope, type ScopeItem } from '@/lib/calendar-scope'
 import { todayOffScreen } from '@/lib/calendar-today'
 import { calendarHref, inCalendarRange } from '@/lib/calendar-view'
 import { addDays, formatTime } from '@/lib/time'
@@ -36,13 +36,13 @@ const PILL = cn(epChip({ surface: 'sheet', selected: false }), 'min-h-0 rounded-
 export const tonedBlock = (item: ScopeItem) => (isDashed(item) ? EP.pendingBlock : EP.block)
 
 export function CalendarContent({ scope, mode, zone, date, hideToday = false, frame, after }: { scope: CalendarScope; mode: CalendarMode; zone: string; date: string; hideToday?: boolean; frame: CalendarFrame; after?: ReactNode }) {
-  const [picked, setPicked] = useState<{ signature: string; key: string } | null>(null)
+  const [picked, setPicked] = useState<{ signature: string; key: string } | null>(() => { const key = heldChip(scope.signature); return key ? { signature: scope.signature, key } : null })
   const selected = selectedKey(scope.chips, picked && picked.signature === scope.signature ? picked.key : null)
   const items = inScope(scope.items, selected)
   const chips = scope.chips.length > 1 && (
     <div className="flex flex-wrap gap-2" role="group" aria-label="Show">
       {scope.chips.map((c) => (
-        <button key={c.key} type="button" aria-pressed={selected === c.key} onClick={() => setPicked({ signature: scope.signature, key: c.key })} className={epChip({ surface: 'green', selected: selected === c.key })}>
+        <button key={c.key} type="button" aria-pressed={selected === c.key} onClick={() => { holdChip(scope.signature, c.key); setPicked({ signature: scope.signature, key: c.key }) }} className={epChip({ surface: 'green', selected: selected === c.key })}>
           {c.label}
         </button>
       ))}
