@@ -118,16 +118,16 @@ function MonthNav({ scope, date, hideToday }: { scope: CalendarScope; date: stri
 function Month({ scope, items, date }: { scope: CalendarScope; items: ScopeItem[]; date: string }) {
   const model = monthModel(date, scope.today, items)
   return (
-    <div className="grid grid-cols-7 gap-1 text-center" role="grid" aria-label={model.title}>
-      {WEEKDAYS.map((w) => <div key={w} role="columnheader" className={cn('py-1 text-xs font-semibold', EP.text.secondary)}>{w}</div>)}
+    <div className="grid grid-cols-7 gap-0.5 text-center" role="grid" aria-label={model.title}>
+      {WEEKDAYS.map((w) => <div key={w} role="columnheader" className={cn('py-1 text-[11px] font-semibold', EP.text.secondary)}>{w}</div>)}
       {model.weeks.flat().map((cell, i) => cell === null
         ? <div key={`blank-${i}`} role="gridcell" aria-hidden />
         : (
           <Link key={cell.date} role="gridcell" href={calendarHref({ view: 'day', date: cell.date })} data-date={cell.date}
-            aria-label={`${cell.date}${cell.items ? `, ${cell.items} ${cell.items === 1 ? 'item' : 'items'}` : ''}`}
-            className={cn('flex min-h-11 flex-col items-center justify-center rounded-lg text-sm', EP.text.title, cell.isToday ? EP.cellSelected : LOOK.hover)}>
+            aria-label={`${cell.date}${cell.items ? `, ${cell.items} ${cell.items === 1 ? 'item' : 'items'}` : ''}`} aria-current={cell.isToday ? 'date' : undefined}
+            className={cn('flex min-h-[52px] flex-col items-center justify-center gap-1 rounded-lg text-[13px]', EP.text.title, cell.isToday ? EP.cellSelected : LOOK.hover)}>
             {cell.day}
-            <span className="mt-0.5 flex h-1.5 gap-0.5" aria-hidden>
+            <span className="flex h-1.5 gap-0.5" aria-hidden>
               {cell.marks.map((m) => <i key={m} className={cn('block h-1.5 w-1.5 rounded-full', EP.dot)} />)}
             </span>
           </Link>
