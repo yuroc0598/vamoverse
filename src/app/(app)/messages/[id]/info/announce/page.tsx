@@ -1,4 +1,5 @@
-import { BackLink } from '@/components/back-to-me'
+import { EpBack } from '@/components/emerald/controls'
+import { EmeraldPage } from '@/components/emerald/page'
 import { GROUP_DETAILS_COPY as G } from '@/lib/format'
 import { notFound } from 'next/navigation'
 import { chatBoundaryOf } from '@/server/auth/chat-boundary'
@@ -15,10 +16,13 @@ export default async function AnnouncePage({ params }: { params: Promise<{ id: s
   const details = await runAs(actor)('messages.groupDetails', { threadId: id }).catch(() => null)
   if (!details || !details.can.announce) notFound()
   return (
-    <div className="mx-auto max-w-2xl space-y-5">
-      <BackLink href={`/messages/${id}/info`} label={details.title} />
-      <h1 className="px-1 text-3xl font-bold">{G.announce}</h1>
+    <EmeraldPage
+      title={G.announce}
+      size="default"
+      titleSize="default"
+      back={<EpBack href={`/messages/${id}/info`} label={`Back to ${details.title} details`} />}
+    >
       <AnnounceForm threadId={id} chatBoundary={chatBoundary} />
-    </div>
+    </EmeraldPage>
   )
 }

@@ -3,12 +3,13 @@ import { ChevronRight } from 'lucide-react'
 import { Avatar } from '@/components/avatar'
 import { AvatarTap } from '@/components/chat/avatar-tap'
 import { BackLink } from '@/components/back-to-me'
-import { OWNER_ANNOUNCE, OWNER_BACK, OWNER_ROW, OWNER_BACK_ICON, OWNER_BACK_LABEL, OWNER_HEAD, OWNER_SUBTITLE, OWNER_TILE, OWNER_TITLE, PLAIN_ANNOUNCE } from '@/lib/details-look'
-import { ChevronLeft } from 'lucide-react'
-import { AnnouncementRow } from '@/components/chat/announcement-row'
+import { EpBack, EpSectionHeading } from '@/components/emerald/controls'
+import { EmeraldPage } from '@/components/emerald/page'
+import { EP, epButton } from '@/components/emerald/styles'
 import { InviteToButton } from '@/components/chat/invite-to'
 import { buttonVariants } from '@/components/ui/button'
 import { CHAT_LABELS, GROUP_DETAILS_COPY as G, THREAD_INFO_COPY as C } from '@/lib/format'
+import { formatDateTime } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import { inviteTargets } from '@/server/chat-targets'
 import type { ProviderActor } from '@/server/commands/define'
@@ -23,6 +24,29 @@ import { chatBoundaryOf } from '@/server/auth/chat-boundary'
 import { resolveAuth } from '@/server/auth/session'
 import { adultMember, isAdultGroup, viewerIsAdmin } from '@/lib/adult-group-details'
 import { ADULT_GROUP_COPY as AG } from '@/lib/format'
+
+type Announcement = { id: string; text: string; sentAt: Date | string; pinned: boolean; author: { label: string; photoUrl: string | null }; jump: { messageId: string } | null }
+
+function GroupAnnouncement({ threadId, item, zone }: { threadId: string; item: Announcement; zone: string }) {
+  const inner = (
+    <>
+      <Avatar name={item.author.label} photoUrl={item.author.photoUrl} size={40} />
+      <span className="min-w-0 flex-1">
+        <span className={cn('block break-words text-sm font-semibold', EP.text.title)}>{item.text}</span>
+        <span className={cn('block text-xs', EP.text.secondary)}>{formatDateTime(item.sentAt, zone)}{item.pinned ? ` · ${G.pinned}` : ''}</span>
+      </span>
+      {item.jump && <ChevronRight className={cn('h-4 w-4 shrink-0', EP.text.title)} aria-hidden />}
+    </>
+  )
+  const cls = cn(EP.row, 'flex min-h-[68px] items-center gap-3 px-1 py-3')
+  return (
+    <li>
+      {item.jump
+        ? <Link href={`/messages/${threadId}?around=${encodeURIComponent(item.jump.messageId)}`} data-log="chatInfo.announcementJump" className={cls}>{inner}</Link>
+        : <div className={cls}>{inner}</div>}
+    </li>
+  )
+}
 
 export default async function ThreadInfoPage({ params }: { params: Promise<{ id: string }> }) {
   const actor = await requireOnboarded()
@@ -39,73 +63,114 @@ export default async function ThreadInfoPage({ params }: { params: Promise<{ id:
   const coach = !adultThread && Boolean(actor.providerId) && thread.coach
   const back = encodeURIComponent(`/messages/${thread.id}/info`)
   const coachTools = !group && thread.bookThemIn && actor.providerId
-  const ownerLook = group && coach
   const [book, targets] = coachTools
     ? await Promise.all([run('messages.bookDraft', { threadId: id }), inviteTargets(actor as ProviderActor)])
     : [null, []]
   const bookHref = book && book.players[0]
     ? `/offerings/new?${new URLSearchParams({ for: book.players[0].playerId, ...(book.date ? { date: book.date } : {}), ...(book.startTime ? { time: book.startTime } : {}) })}`
     : null
+  const membersLabel = C.members.replace('{n}', String(info.members.length))
+  const memberLabel = (m: (typeof info.members)[number]) => `${m.label}${m.me ? ` · ${C.you}` : m.coach ? ` · ${C.coach}` : ''}${adultThread && adultMember(m).admin ? ` · ${AG.admin}` : ''}`
+  const memberKey = (m: (typeof info.members)[number]) => adultThread ? adultMember(m).ref ?? `${m.label}:${m.username ?? ''}` : `${m.label}:${m.username ?? ''}`
+
+  if (group) {
+    const fact = (label: string, value: React.ReactNode, wrap = false) => (
+      <div className="flex justify-between gap-3"><dt className={cn('shrink-0', EP.text.secondary)}>{label}</dt><dd className={cn('min-w-0 break-words text-right', wrap && 'whitespace-pre-wrap', EP.text.title)}>{value}</dd></div>
+    )
+    return (
+      <EmeraldPage
+        title={<span className="block truncate">{thread.title}</span>}
+        size="default"
+        titleSize="default"
+        back={<EpBack href={`/messages/${thread.id}`} label={`Back to ${thread.title}`} />}
+        controls={thread.subtitle ? <p className={cn('-mt-2.5 truncate text-sm', EP.text.onGreenSub)}>{thread.subtitle}</p> : undefined}
+      >
+        <div>
+          {viewerAdmin && adminScope && <div className="pb-2"><AdultRename key={`${adminScope.threadId}:${adminScope.viewer}:${adminScope.boundary ?? ''}`} scope={adminScope} title={thread.title} /></div>}
+          {details && (
+            <>
+              <dl className="space-y-2 px-3.5 pb-1 text-sm">
+                {details.time && fact(G.time, details.time)}
+                {details.place && fact(G.place, <>{details.place.name}{details.place.note && <span className={cn('block text-xs', EP.text.secondary)}>{details.place.note}</span>}</>)}
+                {details.plan && fact(G.plan, details.plan, true)}
+                {fact(G.description, details.description ?? G.noDescription, true)}
+              </dl>
+              <section aria-label={G.announcements}>
+                <div className="mt-3 flex items-center justify-between gap-2">
+                  <EpSectionHeading className="py-0">{G.announcements}</EpSectionHeading>
+                  {details.can.announce && (
+                    <Link href={`/messages/${thread.id}/info/announce`} data-log="chatInfo.announce" className={epButton({ surface: 'sheet', variant: 'primary' })}>{G.announce}</Link>
+                  )}
+                </div>
+                {details.announcements.items.length ? (
+                  <ul className="mt-1">
+                    {details.announcements.items.map((a) => <GroupAnnouncement key={a.id} threadId={thread.id} item={a} zone={zone} />)}
+                  </ul>
+                ) : <p className={cn('p-3 text-sm', EP.pendingBlock, EP.text.secondary)}>{G.noAnnouncements}</p>}
+              </section>
+            </>
+          )}
+          <section aria-label={membersLabel}>
+            <EpSectionHeading>{membersLabel}</EpSectionHeading>
+            <ul>
+              {info.members.map((m) => {
+                const self = coach && m.players?.length === 1 && m.players[0].name === m.label ? m.players[0] : null
+                const kids = coach && !self ? m.players ?? [] : []
+                const tap = resolveTap({ shownAs: m.shownAs, profile: m.profile, mine: m.me, name: m.label, from: `/messages/${thread.id}/info` })
+                const text = (
+                  <span className="min-w-0 flex-1">
+                    <span className={cn('block break-words text-sm font-semibold', EP.text.title)}>{memberLabel(m)}</span>
+                    {m.username && <span className={cn('block break-words text-xs', EP.text.secondary)}>@{m.username}</span>}
+                  </span>
+                )
+                return (
+                  <li key={memberKey(m)} className={cn(EP.row, 'px-1 py-3')}>
+                    <div className="flex min-h-11 items-center gap-2">
+                      <AvatarTap action={tap} name={m.label} photoUrl={tapPhoto(m.shownAs, m.photoUrl)} size={40} />
+                      {self
+                        ? <Link href={`/people/${self.playerId}?from=${back}`} className="flex min-h-11 min-w-0 flex-1 items-center gap-3" data-log="chatInfo.person">{text}<ChevronRight className={cn('h-4 w-4 shrink-0', EP.text.secondary)} aria-hidden /></Link>
+                        : <div className="flex min-h-11 min-w-0 flex-1 items-center">{text}</div>}
+                    </div>
+                    {kids.length > 0 && (
+                      <ul className="mt-1 space-y-1 pl-12">
+                        {kids.map((p) => (
+                          <li key={p.playerId}>
+                            <Link href={`/people/${p.playerId}?from=${back}`} className={cn('flex min-h-11 items-center justify-between gap-2 rounded-lg px-2 text-sm font-semibold hover:bg-emerald-pearl-pearl-white', EP.text.title)} data-log="chatInfo.person">
+                              {p.name}<ChevronRight className={cn('h-4 w-4', EP.text.secondary)} aria-hidden />
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+        </div>
+      </EmeraldPage>
+    )
+  }
+
+  // 1:1 and pair Details are not part of this r6 lane (Group Details, p. 9): unchanged.
   return (
     <div className="mx-auto max-w-2xl space-y-5">
-      {ownerLook ? (
-        <div className={OWNER_ROW}>
-          <Link href={`/messages/${thread.id}`} className={OWNER_BACK}>
-            <ChevronLeft className={OWNER_BACK_ICON} aria-hidden /> <span className={OWNER_BACK_LABEL}>{thread.title}</span>
-          </Link>
-          <div className={OWNER_HEAD}>
-            <span className={OWNER_TILE}><Avatar name={thread.title} size={56} /></span>
-            <div className="min-w-0">
-              <h1 className={OWNER_TITLE}>{thread.title}</h1>
-              {thread.subtitle && <p className={OWNER_SUBTITLE}>{thread.subtitle}</p>}
-            </div>
-          </div>
+      <BackLink href={`/messages/${thread.id}`} label={thread.title} />
+      <div className="flex items-center gap-3 px-1">
+        <Avatar name={thread.title} size={56} />
+        <div className="min-w-0">
+          <h1 className="truncate text-2xl font-bold">{thread.title}</h1>
+          {thread.subtitle && <p className="text-sm text-muted-foreground">{thread.subtitle}</p>}
         </div>
-      ) : (
-        <>
-          <BackLink href={`/messages/${thread.id}`} label={thread.title} />
-          <div className="flex items-center gap-3 px-1">
-            <Avatar name={thread.title} size={56} />
-            <div className="min-w-0">
-              <h1 className="truncate text-2xl font-bold">{thread.title}</h1>
-              {thread.subtitle && <p className="text-sm text-muted-foreground">{thread.subtitle}</p>}
-            </div>
-          </div>
-          {viewerAdmin && adminScope && <div className="px-1"><AdultRename key={`${adminScope.threadId}:${adminScope.viewer}:${adminScope.boundary ?? ''}`} scope={adminScope} title={thread.title} /></div>}
-        </>
-      )}
+      </div>
       {(bookHref || coachTools) && (
         <div className="flex flex-wrap items-center gap-2 px-1">
           {bookHref && <Link href={bookHref} className={cn(buttonVariants({ size: 'sm' }), 'flex')} data-log="chat.book">{CHAT_LABELS.bookThemIn}</Link>}
           {coachTools && <InviteToButton playerIds={thread.people.map((p) => p.playerId)} targets={targets} />}
         </div>
       )}
-      {details && (
-        <>
-          <dl className="space-y-2 rounded-2xl border bg-white p-4 text-sm">
-            {details.time && <div className="flex gap-3"><dt className="w-24 shrink-0 text-muted-foreground">{G.time}</dt><dd className="min-w-0 break-words">{details.time}</dd></div>}
-            {details.place && <div className="flex gap-3"><dt className="w-24 shrink-0 text-muted-foreground">{G.place}</dt><dd className="min-w-0 break-words">{details.place.name}{details.place.note && <span className="block text-xs text-muted-foreground">{details.place.note}</span>}</dd></div>}
-            {details.plan && <div className="flex gap-3"><dt className="w-24 shrink-0 text-muted-foreground">{G.plan}</dt><dd className="min-w-0 whitespace-pre-wrap break-words">{details.plan}</dd></div>}
-            <div className="flex gap-3"><dt className="w-24 shrink-0 text-muted-foreground">{G.description}</dt><dd className="min-w-0 whitespace-pre-wrap break-words">{details.description ?? G.noDescription}</dd></div>
-          </dl>
-          <section aria-label={G.announcements}>
-            <div className="mb-2 flex items-center justify-between gap-2 px-1">
-              <h2 className="text-sm font-semibold text-muted-foreground">{G.announcements}</h2>
-              {details.can.announce && (
-                <Link href={`/messages/${thread.id}/info/announce`} data-log="chatInfo.announce"
-                  className={ownerLook ? OWNER_ANNOUNCE : PLAIN_ANNOUNCE}>{G.announce}</Link>
-              )}
-            </div>
-            {details.announcements.items.length ? (
-              <ul className="divide-y overflow-hidden rounded-2xl border bg-white">
-                {details.announcements.items.map((a) => <AnnouncementRow key={a.id} threadId={thread.id} item={a} zone={zone} />)}
-              </ul>
-            ) : <p className="rounded-2xl border border-dashed bg-white p-4 text-sm text-muted-foreground">{G.noAnnouncements}</p>}
-          </section>
-        </>
-      )}
-      <section aria-label={C.members.replace('{n}', String(info.members.length))}>
-        <h2 className="mb-2 px-1 text-sm font-semibold text-muted-foreground">{C.members.replace('{n}', String(info.members.length))}</h2>
+      <section aria-label={membersLabel}>
+        <h2 className="mb-2 px-1 text-sm font-semibold text-muted-foreground">{membersLabel}</h2>
         <ul className="divide-y overflow-hidden rounded-2xl border bg-white">
           {info.members.map((m) => {
             const self = coach && m.players?.length === 1 && m.players[0].name === m.label ? m.players[0] : null
@@ -114,28 +179,14 @@ export default async function ThreadInfoPage({ params }: { params: Promise<{ id:
               <>
                 <Avatar name={m.label} photoUrl={m.photoUrl} size={40} />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">{m.label}{m.me ? ` · ${C.you}` : m.coach ? ` · ${C.coach}` : ''}{adultThread && adultMember(m).admin ? ` · ${AG.admin}` : ''}</span>
+                  <span className="block truncate text-sm font-medium">{memberLabel(m)}</span>
                   {m.username && <span className="block truncate text-xs text-muted-foreground">@{m.username}</span>}
                 </span>
               </>
             )
-            const text = (
-              <span className="min-w-0 flex-1">
-                <span className="block break-words text-sm font-medium">{m.label}{m.me ? ` · ${C.you}` : m.coach ? ` · ${C.coach}` : ''}{adultThread && adultMember(m).admin ? ` · ${AG.admin}` : ''}</span>
-                {m.username && <span className="block break-words text-xs text-muted-foreground">@{m.username}</span>}
-              </span>
-            )
-            const tap = resolveTap({ shownAs: m.shownAs, profile: m.profile, mine: m.me, name: m.label, from: `/messages/${thread.id}/info` })
             return (
-              <li key={adultThread ? adultMember(m).ref ?? `${m.label}:${m.username ?? ''}` : `${m.label}:${m.username ?? ''}`} className="px-4 py-2">
-                {group ? (
-                  <div className="flex min-h-11 items-center gap-2">
-                    <AvatarTap action={tap} name={m.label} photoUrl={tapPhoto(m.shownAs, m.photoUrl)} size={40} />
-                    {self
-                      ? <Link href={`/people/${self.playerId}?from=${back}`} className="flex min-h-11 min-w-0 flex-1 items-center gap-3" data-log="chatInfo.person">{text}<ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden /></Link>
-                      : <div className="flex min-h-11 min-w-0 flex-1 items-center">{text}</div>}
-                  </div>
-                ) : self
+              <li key={memberKey(m)} className="px-4 py-2">
+                {self
                   ? <Link href={`/people/${self.playerId}?from=${back}`} className="flex min-h-11 items-center gap-3" data-log="chatInfo.person">{head}<ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden /></Link>
                   : <div className="flex min-h-11 items-center gap-3">{head}</div>}
                 {kids.length > 0 && (
@@ -154,10 +205,8 @@ export default async function ThreadInfoPage({ params }: { params: Promise<{ id:
           })}
         </ul>
       </section>
-      {!group && (
-        <ThreadSettings threadId={thread.id} name={thread.title} group={group} coach={coach} muted={info.muted} notify={stateOf(info.notifyTier)} muteChoice={choiceOf(info.muteChoice)} showName={info.showName} mode={thread.mode}
-          canLeave={info.canLeave} leaveReason={info.leaveReason} canBlock={thread.canBlock} iBlocked={thread.iBlocked} />
-      )}
+      <ThreadSettings threadId={thread.id} name={thread.title} group={group} coach={coach} muted={info.muted} notify={stateOf(info.notifyTier)} muteChoice={choiceOf(info.muteChoice)} showName={info.showName} mode={thread.mode}
+        canLeave={info.canLeave} leaveReason={info.leaveReason} canBlock={thread.canBlock} iBlocked={thread.iBlocked} />
     </div>
   )
 }
