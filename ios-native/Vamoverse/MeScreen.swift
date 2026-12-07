@@ -281,6 +281,8 @@ private struct SettingsContent: View {
                 ForEach(settings.account) { entry in SettingsLink(entry: entry) }
                 NavigationLink(value: AppLink.accountPrivacy) { HubLabel(title: "Privacy", symbol: "lock.shield") }
                     .accessibilityIdentifier("me.privacy")
+                NavigationLink(value: AppLink.accountSecurity) { HubLabel(title: "Password", symbol: "key") }
+                    .accessibilityIdentifier("me.password")
             }
             Section("General") {
                 ForEach(Array(settings.general.enumerated()), id: \.offset) { _, item in

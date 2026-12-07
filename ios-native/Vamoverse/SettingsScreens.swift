@@ -561,6 +561,7 @@ struct ChangePasswordScreen: View {
     @Environment(\.dismiss) private var dismiss
     @State private var current = ""
     @State private var new = ""
+    @State private var confirm = ""
     @State private var error: FieldError?
     @State private var busy = false
 
@@ -577,20 +578,26 @@ struct ChangePasswordScreen: View {
                 KeypadField(label: Labels.shared.authCopy("newPasswordLabel", fallback: "New password"), placeholder: "New password", text: $new, alignment: .natural,
                             keyboard: .default, contentType: .newPassword, focusOnAppear: !hasPassword, capitalization: .none, autocorrect: false, identifier: "password.new", secure: true)
                 errorLine(for: "password")
+                KeypadField(label: "Confirm new password", placeholder: "Confirm new password", text: $confirm, alignment: .natural,
+                            keyboard: .default, contentType: .newPassword, capitalization: .none, autocorrect: false, identifier: "password.confirm", secure: true)
+                errorLine(for: "confirm")
+            } header: {
+                Text("Change password")
             } footer: {
                 Text(Labels.shared.authCopy("passwordRule", fallback: "At least 8 characters."))
             }
             Section {
                 Button(busy ? "Saving…" : "Change password") { Task { await save() } }
-                    .disabled(busy || (hasPassword && current.isEmpty) || new.isEmpty)
+                    .disabled(!PasswordChange.canSubmit(current: current, new: new, confirm: confirm, hasPassword: hasPassword, busy: busy))
                     .transaction { $0.animation = nil }
                     .accessibilityIdentifier("password.save")
             }
         }
-        .navigationTitle("Change password")
+        .navigationTitle("Password")
         .navigationBarTitleDisplayMode(.inline)
         .onChange(of: current) { _, _ in if error?.field == "currentPassword" { error = nil } }
-        .onChange(of: new) { _, _ in if error?.field == "password" { error = nil } }
+        .onChange(of: new) { _, _ in if error?.field == "password" || error?.field == "confirm" { error = nil } }
+        .onChange(of: confirm) { _, _ in if error?.field == "confirm" { error = nil } }
     }
 
     @ViewBuilder
@@ -601,12 +608,19 @@ struct ChangePasswordScreen: View {
     }
 
     private func save() async {
-        guard new.count >= 8 else { error = FieldError(field: "password", message: Labels.shared.errorReason("weak_password") ?? "Use at least 8 characters."); return }
+        if let failure = PasswordChange.failure(current: current, new: new, confirm: confirm, hasPassword: hasPassword) {
+            switch failure {
+            case .currentRequired: error = FieldError(field: "currentPassword", message: "Enter your current password.")
+            case .weak: error = FieldError(field: "password", message: Labels.shared.errorReason("weak_password") ?? "Use at least 8 characters.")
+            case .mismatch: error = FieldError(field: "confirm", message: PasswordChange.mismatchMessage)
+            }
+            return
+        }
         busy = true
         error = nil
         defer { busy = false }
         do throws(APIError) {
-            _ = try await session.api.run(.accountSetPassword, SetPasswordInput(password: new, currentPassword: hasPassword ? current : nil))
+            _ = try await session.api.run(.accountSetPassword, PasswordChange.input(current: current, new: new, hasPassword: hasPassword))
             toasts.success(Labels.shared.authCopy("passwordChanged", fallback: "Password changed"))
             dismiss()
             await session.reload()
