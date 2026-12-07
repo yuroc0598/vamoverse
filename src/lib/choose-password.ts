@@ -15,7 +15,7 @@ export type ChooseOutcome =
 
 export interface ChooseIo {
   set: (input: { password: string; chatBoundary: string }) => Promise<unknown>
-  reread: () => Promise<{ next: Next } | null>
+  reread: () => Promise<{ userId?: string; next: Next } | null>
 }
 
 const unanswered = (error: unknown): boolean =>
@@ -24,18 +24,18 @@ const unanswered = (error: unknown): boolean =>
 const ended = (error: unknown): boolean =>
   error instanceof CommandError && (error.status === 401 || error.reason === 'session_changed' || error.reason === 'session_expired')
 
-export async function choosePassword(flight: SingleFlight, io: ChooseIo, password: string, boundary: string | null): Promise<ChooseOutcome> {
-  if (!boundary) return { kind: 'missing' }
+export async function choosePassword(flight: SingleFlight, io: ChooseIo, password: string, boundary: string | null, expectedUser: string): Promise<ChooseOutcome> {
+  if (!boundary || !expectedUser) return { kind: 'missing' }
   if (!flight.begin()) return { kind: 'busy' }
   try {
     if (password.length < 8) return { kind: 'invalid', message: AUTH_FLOW_COPY.passwordShort }
     try {
       const out = (await io.set({ password, chatBoundary: boundary })) as { next?: Next } | null | undefined
       if (out && (out.next === 'setup' || out.next === 'done')) return { kind: 'done', next: out.next }
-      return await settled(io)
+      return await settled(io, expectedUser)
     } catch (error) {
       if (ended(error)) return { kind: 'signin' }
-      if (unanswered(error)) return await settled(io)
+      if (unanswered(error)) return await settled(io, expectedUser)
       const message = error instanceof Error ? error.message.replace(/^[\w.]+: /, '') : AUTH_FLOW_COPY.fallback
       return { kind: 'refused', message: message || AUTH_COPY.passwordRule }
     }
@@ -44,10 +44,10 @@ export async function choosePassword(flight: SingleFlight, io: ChooseIo, passwor
   }
 }
 
-async function settled(io: ChooseIo): Promise<ChooseOutcome> {
+async function settled(io: ChooseIo, expectedUser: string): Promise<ChooseOutcome> {
   try {
     const actor = await io.reread()
-    if (!actor) return { kind: 'signin' }
+    if (!actor || actor.userId !== expectedUser) return { kind: 'signin' }
     if (actor.next === 'setup' || actor.next === 'done') return { kind: 'done', next: actor.next }
     return { kind: 'again', message: AUTH_FLOW_COPY.fallback }
   } catch (error) {

@@ -93,6 +93,18 @@ describe('the signed-in Choose a password continuation for a legacy no-password 
     expect((await anon('auth.signIn', { phone, password: 'a-brand-new-pass-1' })).next).toBe('done')
   })
 
+  it('the real account read the screen re-checks with returns the user id and next step, so another account’s read can be told apart', async () => {
+    const { user } = await noPasswordAccount()
+    const other = await makeUser('Sam Other')
+    const mine = (await loadActor(db, user.userId))!
+    const theirs = (await loadActor(db, other.userId))!
+    const readMine = await as(mine)('account.me', {})
+    const readTheirs = await as(theirs)('account.me', {})
+    expect(readMine).toMatchObject({ userId: user.userId, next: 'setPassword' })
+    expect(readTheirs).toMatchObject({ userId: other.userId })
+    expect(readTheirs!.userId).not.toBe(user.userId)
+  })
+
   it('a restricted reset session never gets the form and never reaches account.setPassword; it sees plain Sign in', async () => {
     const holder = await makeUser('Pat Resetter')
     const [{ phone }] = await db.query<{ phone: string }>(`SELECT phone FROM users WHERE id = $1`, [holder.userId])
@@ -156,6 +168,7 @@ describe('the signed-in Choose a password continuation for a legacy no-password 
     const choose = walk([element]).find((el) => typeof el.type === 'function' && el.type.name === 'ChoosePassword')
     expect(choose).toBeTruthy()
     for (const value of Object.values(choose!.props)) expect(['string', 'object']).toContain(typeof value)
+    expect(choose!.props.userId).toBe(user.userId)
     expect(typeof choose!.props.phoneText).toBe('string')
     expect(choose!.props.next).toBe('/me')
     expect(typeof choose!.props.boundary === 'string' || choose!.props.boundary === null).toBe(true)
@@ -169,6 +182,7 @@ describe('the signed-in Choose a password continuation for a legacy no-password 
     const screen = read('src/app/login/choose-password.tsx')
     expect(screen).toContain("call('account.setPassword', input)")
     expect(screen).toContain("call('account.me', {})")
+    expect(screen).toContain('choosePassword(flight, io, password, boundary, userId)')
     expect(screen).not.toMatch(/auth\.(start|sendCode|sendIntentCode|verifyCode|verifyIntentCode|completeReset|completeSignUp)|accountCreate/)
     expect(screen).toContain("fetch(apiUrl('/api/auth/signout')")
   })

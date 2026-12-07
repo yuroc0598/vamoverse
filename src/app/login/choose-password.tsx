@@ -6,11 +6,11 @@ import { SingleFlight } from '@/lib/group-mode'
 import { choosePassword, type ChooseIo } from '@/lib/choose-password'
 import { authStyles, Mark, PasswordField } from './auth-screen'
 
-export function ChoosePassword({ phoneText, boundary, next }: { phoneText: string; boundary: string | null; next: string }) {
+export function ChoosePassword({ userId, phoneText, boundary, next }: { userId: string; phoneText: string; boundary: string | null; next: string }) {
   const [flight] = useState(() => new SingleFlight())
   const [io] = useState<ChooseIo>(() => ({
     set: (input) => call('account.setPassword', input),
-    reread: async () => (await call('account.me', {})) as { next: 'setup' | 'done' | 'setPassword' } | null,
+    reread: async () => (await call('account.me', {})) as { userId?: string; next: 'setup' | 'done' | 'setPassword' } | null,
   }))
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
@@ -27,7 +27,7 @@ export function ChoosePassword({ phoneText, boundary, next }: { phoneText: strin
       e.preventDefault()
       setBusy(true)
       setMessage(null)
-      const outcome = await choosePassword(flight, io, password, boundary)
+      const outcome = await choosePassword(flight, io, password, boundary, userId)
       if (outcome.kind === 'busy') return
       setBusy(false)
       if (outcome.kind === 'done') leave(outcome.next === 'setup' ? `/onboarding?next=${encodeURIComponent(next)}` : next)
