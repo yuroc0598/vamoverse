@@ -6533,7 +6533,8 @@
               "minLength": 1,
               "maxLength": 128
             }
-          }
+          },
+          "chatBoundary": {}
         },
         "required": [
           "threadId",
@@ -6702,7 +6703,8 @@
         "properties": {
           "threadId": {
             "type": "string"
-          }
+          },
+          "chatBoundary": {}
         },
         "required": [
           "threadId"
@@ -6804,7 +6806,8 @@
               "minLength": 1,
               "maxLength": 128
             }
-          }
+          },
+          "chatBoundary": {}
         },
         "required": [
           "requestId",
@@ -6821,7 +6824,9 @@
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
-        "properties": {}
+        "properties": {
+          "chatBoundary": {}
+        }
       }
     },
     {
@@ -6982,7 +6987,8 @@
           "memberRef": {
             "type": "string",
             "pattern": "^[A-Za-z0-9_-]{22}$"
-          }
+          },
+          "chatBoundary": {}
         },
         "required": [
           "threadId",
@@ -7007,7 +7013,8 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 60
-          }
+          },
+          "chatBoundary": {}
         },
         "required": [
           "threadId",
