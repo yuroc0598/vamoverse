@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactElement } from 'react'
-import { matchAppRoute } from '@/lib/app-routes'
+import { existsSync } from 'node:fs'
 import { createSession } from '@/server/auth/sessions'
 import { webCookieName } from '@/server/auth/web-session'
 import { db } from '@/server/db'
@@ -78,7 +78,7 @@ describe.each(Object.entries(ROLES))('Web Settings index (r6 p. 15) for the %s',
     const actor = await make()
     const page = await html(actor.userId)
     expect(page).toMatch(/<button type="button"[^>]*>(?:<svg[^>]*>.*?<\/svg>)?<span[^>]*>Sign out<\/span><\/button>/s)
-    expect(page).toMatch(/<a [^>]*href="\/settings\/delete"[^>]*text-emerald-pearl-alert-red/)
+    expect(page).toMatch(/<a [^>]*text-emerald-pearl-alert-red[^>]*href="\/settings\/delete"/)
     expect(page).not.toMatch(/<form\b|method="post"/i)
   })
 
@@ -92,6 +92,15 @@ describe.each(Object.entries(ROLES))('Web Settings index (r6 p. 15) for the %s',
     expect(page).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
   })
 
+  it('uses the r6 icons (eye for Privacy, shield for Password) in Ink, and keeps Delete account in the destructive colour', async () => {
+    const actor = await make()
+    const page = await html(actor.userId)
+    expect(/href="\/settings\/privacy"[^>]*><svg[^>]*lucide-eye/.test(page)).toBe(true)
+    expect(/href="\/settings\/password"[^>]*><svg[^>]*lucide-shield-check/.test(page)).toBe(true)
+    expect(page).toContain('[&amp;_svg]:!text-emerald-pearl-text-on-white')
+    expect(page).toContain('[&amp;_.text-emerald-pearl-alert-red]:!text-emerald-pearl-alert-red')
+  })
+
   it('keeps a visible focus ring on every row so focus is not only a pearl fill', async () => {
     const actor = await make()
     const rows = [...(await html(actor.userId)).matchAll(/<(?:a|button)\b[^>]*min-h-\[53px\][^>]*>/g)].map((m) => m[0])
@@ -101,7 +110,7 @@ describe.each(Object.entries(ROLES))('Web Settings index (r6 p. 15) for the %s',
 
   it('opens every destination as a real route for this role, each with Back to the same Settings index; the index itself goes back to Me', async () => {
     const actor = await make()
-    for (const href of [...SECTIONS.flatMap(([, rows]) => rows.map(([, h]) => h)), '/settings/delete']) expect(matchAppRoute(href), href).not.toBeNull()
+    for (const href of [...SECTIONS.flatMap(([, rows]) => rows.map(([, h]) => h)), '/settings/delete']) expect(existsSync(`src/app/(app)${href}/page.tsx`), href).toBe(true)
     const index = await html(actor.userId)
     expect(/<a [^>]*data-log="me\.subBack"[^>]*>/.exec(index)?.[0]).toMatch(/href="\/me"[^>]*aria-label="Me"|aria-label="Me"[^>]*href="\/me"/)
     const dest: [string, () => Promise<{ default: unknown }>][] = [

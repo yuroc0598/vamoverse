@@ -1,4 +1,4 @@
-import { CalendarDays, CircleHelp, KeyRound, Lock, LogOut, Settings, ShieldCheck, Trash2, UserRound, type LucideIcon } from 'lucide-react'
+import { CalendarDays, CircleHelp, Eye, Lock, LogOut, Settings, ShieldCheck, Trash2, UserRound, type LucideIcon } from 'lucide-react'
 import { EmeraldPage } from '@/components/emerald/page'
 import { EpBackLink, EpList, EpRow, EpSection } from '@/components/me-settings/ep-parts'
 import { ME_COPY, ME_TABS_COPY, SETTINGS_PAGE_COPY as C } from '@/lib/format'
@@ -7,9 +7,12 @@ import { requireOnboarded } from '@/server/auth/guards'
 import { SignOutButton } from '../me/sign-out-button'
 
 const ICONS: Record<string, LucideIcon> = {
-  profile: UserRound, notifications: Settings, privacy: ShieldCheck, password: KeyRound,
+  profile: UserRound, notifications: Settings, privacy: Eye, password: ShieldCheck,
   calendarSync: CalendarDays, help: CircleHelp, legal: Lock, delete: Trash2,
 }
+
+// r6 draws these icons in Ink, like the label; the shared row icon is Emerald. Local override until the foundation has an icon role; Delete keeps its destructive colour.
+const ICON_INK = '[&_svg]:!text-emerald-pearl-text-on-white [&_.text-emerald-pearl-alert-red]:!text-emerald-pearl-alert-red'
 
 export default async function SettingsPage() {
   await requireOnboarded()
@@ -25,13 +28,15 @@ export default async function SettingsPage() {
   }
   return (
     <EmeraldPage title={C.title} size="default" titleSize="default" back={<EpBackLink href="/me" label={ME_TABS_COPY.me} />}>
-      {layout.sections.filter((s) => s.items.length).map((s) => (
-        <EpSection key={s.key} title={s.title ?? ''}>
-          <EpList>{s.items.map((i, n) => <li key={`${s.key}:${n}`}>{render(i)}</li>)}</EpList>
-        </EpSection>
-      ))}
-      <div className="mt-4 border-t border-emerald-pearl-jade-mint/30 pt-1">
-        <EpList>{layout.bottom.map((i, n) => <li key={`bottom:${n}`}>{render(i)}</li>)}</EpList>
+      <div data-settings-index className={ICON_INK}>
+        {layout.sections.filter((s) => s.items.length).map((s) => (
+          <EpSection key={s.key} title={s.title ?? ''}>
+            <EpList>{s.items.map((i, n) => <li key={`${s.key}:${n}`}>{render(i)}</li>)}</EpList>
+          </EpSection>
+        ))}
+        <div className="mt-4 border-t border-emerald-pearl-jade-mint/30 pt-1">
+          <EpList>{layout.bottom.map((i, n) => <li key={`bottom:${n}`}>{render(i)}</li>)}</EpList>
+        </div>
       </div>
     </EmeraldPage>
   )
