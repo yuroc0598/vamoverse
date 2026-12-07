@@ -19,7 +19,7 @@ describe('Native Settings source contract', () => {
     expect(me).toContain('HubLabel(title: "Help & support", symbol: "questionmark.circle")')
     expect(me).toContain('HubLabel(title: "Terms & privacy", symbol: "lock")')
     expect(me).toContain('HubLabel(title: "Who can find me", symbol: "eye", neutralTitle: true)')
-    expect(me).toContain('ForEach(MeLayout.legalURLs(base: session.api.baseURL), id: \\.title)')
+    expect(me).toContain('ForEach(LegalDocument.documents(base: session.api.baseURL), id: \\.title)')
     expect(me).toContain('ContactUsPlaceholder.title')
     expect(look).toContain('struct HubLabel: View')
   })
