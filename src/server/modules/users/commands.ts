@@ -360,7 +360,8 @@ export const userCommands = {
     levelGate: 'exempt',
     mutates: true,
     assistant: false,
-    input: z.object({ password: z.string().max(200), currentPassword: z.string().max(200).nullish() }),
+    chatBoundary: 'web-session-if-sent',
+    input: z.object({ password: z.string().max(200), currentPassword: z.string().max(200).nullish(), chatBoundary: z.unknown().optional() }),
     run: async ({ actor, db, token }, { password, currentPassword }) => ({ next: (await setPassword(db, actor, password, token ?? null, currentPassword)).next }),
   }),
 
