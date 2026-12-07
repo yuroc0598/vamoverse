@@ -40,7 +40,6 @@ describe('Day date strip weekday letters on the green hero', () => {
     for (const d of ['2026-12-13', '2026-12-14', '2026-12-15', '2026-12-17', '2026-12-18', '2026-12-19']) expect(chip(away, d)).not.toContain(FILL)
   })
 
-  // Calculated, not measured: the --ep-* tokens from globals.css, the hero gradient end stop and the chip's 14% white fill.
   it('calculated: white clears 4.5:1 on the retained Today chip background and on the lightest hero-plus-fill state; the old on-green-sub pair did not', () => {
     const css = readFileSync(path.resolve(__dirname, '../../src/app/globals.css'), 'utf8')
     const token = (name: string) => /(\d+) (\d+) (\d+)/.exec(new RegExp(`--ep-${name}:\\s*([^;]+);`).exec(css)![1])!.slice(1).map(Number)
