@@ -50,6 +50,9 @@ function findAll(node: ReactNode, type: unknown, out: ReactElement<Record<string
 const html = async (userId: string) => renderToStaticMarkup(await page(userId))
 const SHARE_BUTTON = 'aria-label="Share my page"'
 const ADULT_BUTTON = 'aria-label="Share my QR"'
+// r6 p.14 (UX ruling): both triggers share one Me-scoped look: 44x44, 8px radius, 1px Mint outline, Pearl fill, 23px Ink glyph
+const QR_LOOK = ['size-11', 'md:h-11 md:w-11', 'rounded-lg', 'border-emerald-pearl-jade-mint', 'bg-emerald-pearl-pearl-white', 'text-emerald-pearl-text-on-white', '[&amp;&gt;svg]:size-[23px]']
+const triggerOf = (m: string, label: string) => m.match(new RegExp(`<button[^>]*class="([^"]*)"[^>]*${label}`))?.[1] ?? ''
 
 describe('Me: provider Share my page QR entry', () => {
   it('a coach sees the 44px trailing QR button, never the adult QR, and keeps Public page', async () => {
@@ -58,6 +61,8 @@ describe('Me: provider Share my page QR entry', () => {
     expect(m).toContain(SHARE_BUTTON)
     expect(m).toContain('data-log="me.shareMyPage"')
     expect(m).toContain('size-11')
+    for (const c of QR_LOOK) expect(triggerOf(m, SHARE_BUTTON)).toContain(c)
+    expect(triggerOf(m, SHARE_BUTTON)).not.toMatch(/clay|f1d3c1|rounded-\[10px\]|text-emerald-pearl-emerald-green/)
     expect(m).not.toContain(ADULT_BUTTON)
     expect(m).toContain('href="/me/public"')
     expect(m).not.toMatch(/<\/svg> Share<\/button>/)
@@ -73,6 +78,7 @@ describe('Me: provider Share my page QR entry', () => {
     const adult = await makeUser('Maya Chen')
     const m = await html(adult.userId)
     expect(m).toContain(ADULT_BUTTON)
+    for (const c of QR_LOOK) expect(triggerOf(m, ADULT_BUTTON)).toContain(c)
     expect(m).not.toContain(SHARE_BUTTON)
     expect(m).not.toContain('me.shareMyPage')
   })

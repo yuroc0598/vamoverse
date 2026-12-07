@@ -87,7 +87,7 @@ describe('the setup Back for an eligible player entering from My page', () => {
   it('keeps the previous Business frame: the Back first, then the same space-y-6 content stack', async () => {
     const maya = await makeUser('Maya Chen')
     const html = await composed(maya.userId, { welcome: '1' })
-    expect(html.startsWith('<div class="mx-auto max-w-3xl space-y-4"><div class="space-y-6"><div class="space-y-4">' + toMe + '<div class="space-y-6"><section')).toBe(true)
+    expect(html.startsWith('<div class="mx-auto max-w-3xl space-y-4 has-[[data-ep-page]]:max-w-none has-[[data-ep-page]]:space-y-0"><div class="space-y-6 has-[[data-ep-page]]:space-y-0"><div class="space-y-4">' + toMe + '<div class="space-y-6"><section')).toBe(true)
   })
 
   it('opens from the real My page link target', async () => {
@@ -216,11 +216,11 @@ describe('the shared Settings Back', () => {
   it('still shows exactly one Me Back on the other settings pages and none where a page owns its header', async () => {
     const maya = await makeUser('Maya Chen')
     await signIn(maya.userId)
-    for (const path of ['/settings/calendar', '/settings/getting-paid']) {
+    for (const path of ['/settings/getting-paid']) {
       request.pathname = path
       expect(backs(renderToStaticMarkup(SettingsLayout({ children: 'page' }) as ReactElement))).toEqual([toMe])
     }
-    for (const path of ['/settings', '/settings/account', '/settings/password', '/settings/legal', '/settings/profile', '/settings/profile/player', '/settings/notifications', '/settings/privacy', '/settings/delete', '/settings/family', '/settings/business', '/settings/business/', '/settings/payouts', '/settings/payouts/']) {
+    for (const path of ['/settings', '/settings/account', '/settings/password', '/settings/legal', '/settings/profile', '/settings/profile/player', '/settings/profile/name', '/settings/profile/email', '/settings/calendar', '/settings/notifications', '/settings/privacy', '/settings/delete', '/settings/family', '/settings/business', '/settings/business/', '/settings/payouts', '/settings/payouts/']) {
       request.pathname = path
       expect(backs(renderToStaticMarkup(SettingsLayout({ children: 'page' }) as ReactElement))).toEqual([])
     }

@@ -195,7 +195,7 @@ describe('Avatar shapes', () => {
     expect(render({ photoUrl: PHOTO, shape: 'square', size: 56 })).toContain('border-radius:9px')
   })
 
-  it('only the Chat list (and its thumbnail), the Me profile band, My page and the Me kid rows opt in; every other screen keeps round avatars', async () => {
+  it('only the Chat list (and its thumbnail), the Me profile band, My page and the Family kid rows opt in; every other screen keeps round avatars', async () => {
     const { readFileSync, readdirSync, statSync } = await import('fs')
     const { join } = await import('path')
     const files: string[] = []

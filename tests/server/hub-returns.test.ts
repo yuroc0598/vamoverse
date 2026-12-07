@@ -127,14 +127,14 @@ describe('Prices, Cancel rules and Packages return to the hub that opened them',
     const coach = await makeProvider('Alex Rivera')
     const composed = await payoutsComposed(coach.userId, { from: '/lessons' })
     expect(backs(composed)).toHaveLength(1)
-    expect(composed.startsWith(`<div class="mx-auto max-w-3xl space-y-4"><div class="space-y-6"><div class="space-y-4">${hubBackMarkup('/lessons', 'Lessons')}<`)).toBe(true)
+    expect(composed.startsWith(`<div class="mx-auto max-w-3xl space-y-4 has-[[data-ep-page]]:max-w-none has-[[data-ep-page]]:space-y-0"><div class="space-y-6 has-[[data-ep-page]]:space-y-0"><div class="space-y-4">${hubBackMarkup('/lessons', 'Lessons')}<`)).toBe(true)
     const direct = await payouts(coach.userId, { from: '/lessons' })
     expect(direct.startsWith(`<div class="space-y-4">${hubBackMarkup('/lessons', 'Lessons')}<`)).toBe(true)
   })
 
   it('leaves the other Settings pages with the wrapper Back to Me, so only Packages changed', async () => {
     const { SettingsBack } = await import('@/app/(app)/settings/settings-back')
-    for (const path of ['/settings/payments', '/settings/calendar', '/settings/getting-paid']) {
+    for (const path of ['/settings/payments', '/settings/getting-paid']) {
       request.pathname = path
       expect(renderToStaticMarkup(SettingsBack() as ReactElement)).toBe(toMe)
     }
