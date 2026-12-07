@@ -63,12 +63,14 @@ export function PickChip({ label, title, on, options, onPick }: { label: string;
     <>
       <button ref={opener} type="button" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)} className={greenChip(on)}>{label}</button>
       <Sheet title={title} open={open} onClose={close}>
-        <div className="flex flex-col" role="group" aria-label={title}>
+        <div className="flex flex-col gap-2.5" role="group" aria-label={title}>
           {options.map((o) => (
             <button key={o.label} type="button" aria-pressed={o.selected} autoFocus={o.selected} onClick={() => { onPick(o.value); close() }}
-              className={cn('flex min-h-12 items-center justify-between border-b px-1 text-left text-base last:border-b-0', o.selected && 'font-semibold text-clay-500')}>
+              className={cn('flex min-h-12 w-full items-center gap-3 rounded-xl border px-3.5 py-3 text-left text-base text-emerald-pearl-text-on-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-pearl-emerald-green',
+                o.selected ? 'border-emerald-pearl-emerald-green bg-emerald-pearl-pearl-white font-semibold' : 'border-emerald-pearl-jade-mint')}>
+              <span aria-hidden className={cn('flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-[1.5px] text-[13px] font-bold leading-none',
+                o.selected ? 'border-emerald-pearl-emerald-green bg-emerald-pearl-emerald-green text-white' : 'border-emerald-pearl-secondary-text-on-white')}>{o.selected ? '✓' : ''}</span>
               <span>{o.label}</span>
-              {o.selected && <span aria-hidden>✓</span>}
             </button>
           ))}
         </div>
@@ -87,7 +89,7 @@ export function SessionRows({ cards, onLeave }: { cards: readonly FindCard[]; on
         const href = cardHref(card)
         const body = (
           <>
-            <Avatar name={card.providerName} photoUrl={card.providerPhotoUrl} size={42} shape="square" />
+            <Avatar name={card.providerName} photoUrl={card.providerPhotoUrl} size={42} shape="square" className="bg-emerald-pearl-pearl-white text-emerald-pearl-readable" />
             <div className="min-w-0 flex-1">
               <div className={cn('font-bold', EP.text.title)}>{lines.title}{lines.kidsOnly && <>{' '}<EpTag>{C.kidsOnly}</EpTag></>}</div>
               <div className={cn('text-sm font-semibold', EP.text.secondary)}>{lines.type}</div>
@@ -95,6 +97,7 @@ export function SessionRows({ cards, onLeave }: { cards: readonly FindCard[]; on
               {lines.extra && <div className={cn('text-sm', EP.text.secondary)}>{lines.extra}</div>}
               {lines.needsOk && <div className={cn('text-sm', EP.text.secondary)}>{lines.needsOk}</div>}
             </div>
+            {href && <ChevronRight className={cn('h-4 w-4 shrink-0 self-center', EP.text.secondary)} aria-hidden />}
           </>
         )
         return (
