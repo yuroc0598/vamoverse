@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { addDays, todayIn, weekdayOf } from '@/lib/time'
 import { getCommand } from '@/server/commands/run'
-import { db } from '@/server/db'
+import { db, type Db } from '@/server/db'
 import { loadConvo } from '@/server/modules/messaging/messages'
-import { groupReportStanding } from '@/server/modules/messaging/reports'
+import { groupReportStanding, reportGroupConversation } from '@/server/modules/messaging/reports'
 import { newId } from '@/server/ids'
 import { resetDb } from '../helpers/db'
 import { makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
@@ -212,6 +212,46 @@ describe('the duplicate answer comes from one eligibility-gated statement', () =
     await db.query(`INSERT INTO provider_blocks (provider_id, user_id) VALUES ($1, $2)`, [w.coach.providerId, w.sam.userId])
     expect(await standing(w.sam, w.offering)).toBe('ineligible')
     expect(await groupRows()).toHaveLength(1)
+  })
+})
+
+describe('the two branches after a zero-row insert, forced deterministically', () => {
+  const interfering = (after: () => Promise<void>): Db => {
+    let fired = false
+    return {
+      query: async (text, params) => {
+        const rows = await db.query(text, params)
+        if (!fired && /INSERT INTO message_reports/.test(text) && rows.length === 0) {
+          fired = true
+          await after()
+        }
+        return rows as never
+      },
+    }
+  }
+
+  it('retries the insert when the conflicting report vanishes between the insert and the read', async () => {
+    const w = await world()
+    await report(w.sam, w.offering, 'spam')
+    const racing = interfering(async () => { await db.query(`DELETE FROM message_reports WHERE reporter_user_id = $1`, [w.sam.userId]) })
+    expect(await reportGroupConversation(racing, w.sam, w.offering, 'harassment')).toEqual({ reported: true, alreadyReported: false })
+    expect(await groupRows()).toMatchObject([{ reason: 'harassment' }])
+  })
+
+  it('refuses when the caller loses eligibility between the insert and the read, although a report exists', async () => {
+    const w = await world()
+    await report(w.sam, w.offering, 'spam')
+    const racing = interfering(async () => { await db.query(`INSERT INTO provider_blocks (provider_id, user_id) VALUES ($1, $2)`, [w.coach.providerId, w.sam.userId]) })
+    await expect(reportGroupConversation(racing, w.sam, w.offering, 'spam')).rejects.toMatchObject({ code: 'not_found', status: 404 })
+    expect(await groupRows()).toHaveLength(1)
+  })
+
+  it('answers duplicate when the conflict stands and the caller is still eligible', async () => {
+    const w = await world()
+    await report(w.sam, w.offering, 'spam')
+    const calm = interfering(async () => undefined)
+    expect(await reportGroupConversation(calm, w.sam, w.offering, 'other')).toEqual({ reported: true, alreadyReported: true })
+    expect(await groupRows()).toMatchObject([{ reason: 'spam' }])
   })
 })
 
