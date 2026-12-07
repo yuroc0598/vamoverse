@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { canAddFirstChild, FIRST_CHILD_HREF, meGroupRows, privacyItems, settingsLayout, settingsOptional, type FindLevel, type SettingsOptional } from '@/lib/settings-layout'
 
 const labels = {
-  account: 'Account', profile: 'Profile', privacy: 'Privacy', general: 'General', notifications: 'Notifications', calendarSync: 'Calendar sync',
+  account: 'Account', profile: 'Profile', password: 'Password', privacy: 'Privacy', general: 'General', notifications: 'Notifications', calendarSync: 'Calendar sync',
   addChild: 'Add child', termsPrivacy: 'Terms & privacy', helpHeading: 'Help', help: 'Help & support', signOut: 'Sign out', deleteAccount: 'Delete account',
 }
 const row = (key: string) => ({ key })
@@ -14,15 +14,15 @@ const boom = (what: string) => async (): Promise<never> => { throw new Error(`${
 const hrefs = (l: ReturnType<typeof settingsLayout>) => [...l.sections.flatMap((s) => s.items), ...l.bottom].filter((i) => i.kind === 'link').map((i) => (i as { href: string }).href)
 
 describe('settings landing', () => {
-  it('links only Profile, Notifications and Privacy from Account, only Calendar sync from General, then Help, with no Account or security row', () => {
+  it('links Profile, Notifications, Privacy and Password from Account, only Calendar sync from General, then Help, with no Account row', () => {
     const layout = settingsLayout(labels)
     expect(layout.sections.map((s) => [s.key, s.title])).toEqual([['account', 'Account'], ['general', 'General'], ['help', 'Help']])
-    expect(keys(layout.sections[0].items)).toEqual(['profile', 'notifications', 'privacy'])
+    expect(keys(layout.sections[0].items)).toEqual(['profile', 'notifications', 'privacy', 'password'])
     expect(keys(layout.sections[1].items)).toEqual(['calendarSync'])
     expect(keys(layout.sections[2].items)).toEqual(['help', 'legal'])
-    expect(hrefs(layout)).toEqual(['/settings/profile', '/settings/notifications', '/settings/privacy', '/settings/calendar', '/help', '/settings/legal', '/settings/delete'])
+    expect(hrefs(layout)).toEqual(['/settings/profile', '/settings/notifications', '/settings/privacy', '/settings/password', '/settings/calendar', '/help', '/settings/legal', '/settings/delete'])
     expect(new Set(hrefs(layout)).size).toBe(hrefs(layout).length)
-    expect(JSON.stringify(layout)).not.toMatch(/password|security|"\/settings\/account"/i)
+    expect(JSON.stringify(layout)).not.toMatch(/"\/settings\/account"/)
   })
 
   it('never links the index to a fragment of another page, so no row can land on a duplicate Profile', () => {
@@ -75,7 +75,7 @@ describe('the Privacy page items', () => {
 describe('settings when an optional read fails', () => {
   it('still renders every static link, Sign out and Delete: the index no longer depends on any read', () => {
     const layout = settingsLayout(labels)
-    expect(keys(layout.sections[0].items)).toEqual(['profile', 'notifications', 'privacy'])
+    expect(keys(layout.sections[0].items)).toEqual(['profile', 'notifications', 'privacy', 'password'])
     expect(keys(layout.sections[1].items)).toEqual(['calendarSync'])
     expect(keys(layout.bottom)).toEqual(['signOut', 'delete'])
     expect(hrefs(layout)).toContain('/settings/delete')

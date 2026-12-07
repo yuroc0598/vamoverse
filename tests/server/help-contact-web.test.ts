@@ -44,7 +44,7 @@ describe('Help & support and Contact us on Web', () => {
     expect(m).toContain('>Help &amp; support<')
     expect(m.match(/href="\/help"/g)).toHaveLength(1)
     expect(m.indexOf('href="/help"')).toBeLessThan(m.indexOf('href="/settings/legal"'))
-    for (const href of ['/settings/profile', '/settings/notifications', '/settings/privacy', '/settings/calendar', '/settings/delete']) expect(m).toContain(`href="${href}"`)
+    for (const href of ['/settings/profile', '/settings/notifications', '/settings/privacy', '/settings/password', '/settings/calendar', '/settings/delete']) expect(m).toContain(`href="${href}"`)
     expect(m).toContain('>Terms &amp; privacy<')
     expect(m).toContain('>Help<')
   })

@@ -2,11 +2,10 @@ import Link from 'next/link'
 import { ChevronRight, UserPlus } from 'lucide-react'
 import { HUB_ICON, HUB_ROW, HubBlock, HubItem } from '@/components/hub-rows'
 import { AccountPhoto } from '@/components/photo-sheet'
-import { ACCOUNT_COPY, PROFILE_COPY as C } from '@/lib/format'
+import { PROFILE_COPY as C } from '@/lib/format'
 import { AutosaveText } from './autosave-text'
 
 export const PLAYER_PROFILE_PATH = '/settings/profile/player'
-export const PASSWORD_PATH = '/settings/account'
 const chevron = <ChevronRight className="h-4 w-4 shrink-0 text-[#a8a9ae]" aria-hidden />
 const ROW = `${HUB_ROW} items-center py-2.5 font-normal`
 
@@ -34,11 +33,6 @@ export function ProfileRows({ boundary, name, username, city, photoUrl, phone, e
         </HubItem>
         {phone && <HubItem><div className="px-4 py-2.5" data-log="profile.mobile"><Line title={C.phone} value={phone} /></div></HubItem>}
         <HubItem><AutosaveText key={boundary ?? ''} boundary={boundary} field="email" label={C.email} initial={email ?? ''} logKey="profile.email" type="email" autoComplete="email" hint={C.emailHint} /></HubItem>
-        <HubItem>
-          <Link href={PASSWORD_PATH} className={ROW} data-log="profile.password">
-            <span className="min-w-0 flex-1 text-[15px] font-semibold">{ACCOUNT_COPY.passwordTitle}</span>{chevron}
-          </Link>
-        </HubItem>
       </HubBlock>
       {addChildHref && (
         <HubBlock>

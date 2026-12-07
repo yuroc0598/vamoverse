@@ -390,6 +390,7 @@
     "/settings/profile/player",
     "/settings/notifications",
     "/settings/privacy",
+    "/settings/password",
     "/settings/delete",
     "/me/my-page",
     "/calendar/gap",

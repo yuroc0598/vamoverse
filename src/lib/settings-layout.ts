@@ -14,6 +14,7 @@ export interface SettingsLayout { sections: SettingsSection[]; bottom: SettingsI
 export interface SettingsLabels {
   account: string
   profile: string
+  password: string
   general: string
   privacy: string
   notifications: string
@@ -38,13 +39,14 @@ const PRIVACY = '/settings/privacy'
 const CALENDAR_SYNC = '/settings/calendar'
 const ACCOUNT_PROFILE = '/settings/profile'
 const ACCOUNT_DELETE = '/settings/delete'
+const PASSWORD = '/settings/password'
 const HELP = '/help'
 const LEGAL = '/settings/legal'
 
 const link = (key: string, title: string, href: string): SettingsItem => ({ kind: 'link', key, title, href })
 
 export function settingsLayout(labels: SettingsLabels): SettingsLayout {
-  const account: SettingsItem[] = [link('profile', labels.profile, ACCOUNT_PROFILE), link('notifications', labels.notifications, NOTIFICATIONS), link('privacy', labels.privacy, PRIVACY)]
+  const account: SettingsItem[] = [link('profile', labels.profile, ACCOUNT_PROFILE), link('notifications', labels.notifications, NOTIFICATIONS), link('privacy', labels.privacy, PRIVACY), link('password', labels.password, PASSWORD)]
   const general: SettingsItem[] = [link('calendarSync', labels.calendarSync, CALENDAR_SYNC)]
   return {
     sections: [

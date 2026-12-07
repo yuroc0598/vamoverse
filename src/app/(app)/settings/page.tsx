@@ -1,4 +1,4 @@
-import { CalendarDays, CircleHelp, Lock, Settings, ShieldCheck, UserRound, type LucideIcon } from 'lucide-react'
+import { CalendarDays, CircleHelp, KeyRound, Lock, Settings, ShieldCheck, UserRound, type LucideIcon } from 'lucide-react'
 import { ME_COPY, ME_TABS_COPY, SETTINGS_PAGE_COPY as C } from '@/lib/format'
 import { settingsLayout, type SettingsItem } from '@/lib/settings-layout'
 import { BandHeading, HubBlock, HubItem, HubRow, SubHeader } from '@/components/hub-rows'
@@ -6,14 +6,14 @@ import { requireOnboarded } from '@/server/auth/guards'
 import { SignOutButton } from '../me/sign-out-button'
 
 const ICONS: Record<string, LucideIcon> = {
-  profile: UserRound, notifications: Settings, privacy: ShieldCheck,
+  profile: UserRound, notifications: Settings, privacy: ShieldCheck, password: KeyRound,
   calendarSync: CalendarDays, help: CircleHelp, legal: Lock,
 }
 
 export default async function SettingsPage() {
   await requireOnboarded()
   const layout = settingsLayout({
-    account: C.account, profile: C.profile, privacy: C.privacy, general: C.general, termsPrivacy: C.termsPrivacy, helpHeading: C.helpHeading, help: C.help,
+    account: C.account, profile: C.profile, password: C.password, privacy: C.privacy, general: C.general, termsPrivacy: C.termsPrivacy, helpHeading: C.helpHeading, help: C.help,
     notifications: ME_COPY.notifications, calendarSync: ME_COPY.calendarSync, addChild: ME_COPY.addChild,
     signOut: ME_COPY.signOut, deleteAccount: ME_COPY.deleteAccount,
   })
