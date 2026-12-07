@@ -656,8 +656,20 @@ struct AppActionStyle: ButtonStyle {
     let role: Role
     @Environment(\.colorScheme) private var scheme
     @Environment(\.isEnabled) private var enabled
+    @Environment(\.epActive) private var epActive
 
+    @ViewBuilder
     func makeBody(configuration: Configuration) -> some View {
+        if epActive {
+            EPButtonStyle(role: role == .primary ? .primary : .secondary, fillsWidth: false).makeBody(configuration: configuration)
+                .frame(minWidth: Self.minimumSize, minHeight: Self.minimumSize)
+        } else {
+            legacyBody(configuration)
+        }
+    }
+
+    @ViewBuilder
+    private func legacyBody(_ configuration: Configuration) -> some View {
         let light = scheme == .light
         let accent: Color = light ? CalendarPalette.accent : Color.accentColor
         let fill: Color = light ? Self.navy : Color.primary
@@ -693,6 +705,7 @@ struct KeypadField: UIViewRepresentable {
     var onSubmit: (@MainActor () -> Void)? = nil
     var onEnd: (@MainActor () -> Void)? = nil
     var format: (@MainActor (String) -> String)? = nil
+    var isFocused: Binding<Bool>? = nil
 
     private var usesDoneBar: Bool { [.decimalPad, .numberPad, .phonePad].contains(keyboard) }
 
@@ -716,6 +729,7 @@ struct KeypadField: UIViewRepresentable {
         field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         field.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .editingChanged)
         field.addTarget(context.coordinator, action: #selector(Coordinator.ended(_:)), for: .editingDidEnd)
+        field.addTarget(context.coordinator, action: #selector(Coordinator.began(_:)), for: .editingDidBegin)
         if usesDoneBar {
             let bar = UIToolbar()
             bar.items = [UIBarButtonItem(systemItem: .flexibleSpace), UIBarButtonItem(systemItem: .done, primaryAction: UIAction { [weak field] _ in field?.resignFirstResponder() })]
@@ -734,6 +748,7 @@ struct KeypadField: UIViewRepresentable {
         context.coordinator.onSubmit = onSubmit
         context.coordinator.onEnd = onEnd
         context.coordinator.format = format
+        context.coordinator.focus = isFocused
         field.accessibilityLabel = label
         let enabled = context.environment.isEnabled
         let coordinator = context.coordinator
@@ -750,6 +765,7 @@ struct KeypadField: UIViewRepresentable {
             }
         }
         if !field.isFirstResponder && field.text != text { field.text = text }
+        if context.environment.epActive { field.applyEmeraldPearl(surface: context.environment.epSurface, placeholder: placeholder) }
     }
 
     @MainActor final class Coordinator: NSObject {
@@ -758,8 +774,13 @@ struct KeypadField: UIViewRepresentable {
         var onSubmit: (@MainActor () -> Void)?
         var onEnd: (@MainActor () -> Void)?
         var format: (@MainActor (String) -> String)?
+        var focus: Binding<Bool>?
         init(text: Binding<String>) { self.text = text }
+        @objc func began(_ field: UITextField) {
+            focus?.wrappedValue = true
+        }
         @objc func ended(_ field: UITextField) {
+            focus?.wrappedValue = false
             onEnd?()
         }
         @objc func changed(_ field: UITextField) {

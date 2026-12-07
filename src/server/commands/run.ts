@@ -6,6 +6,7 @@ import type { Actor } from '../modules/users/accounts'
 import type { CommandDef } from './define'
 import { commands, type CommandInput, type CommandName, type CommandOutput } from './registry'
 import { releaseExpiredHolds } from '../modules/bookings/sweep'
+import { recordCompletion, watchCompletion } from '../modules/calendar/todo-completion'
 import { chatBoundaryMatches } from '../auth/chat-boundary'
 import { isAdultQrCommand } from '../modules/connections/qr-commands'
 import { recordCommandFailed, recordCommandOk, safelyForget, safelyWhoToForget } from '../activity/record'
@@ -103,7 +104,10 @@ async function execute(name: string, input: unknown, context: RunContext): Promi
     throw fail.badRequest(issue.message, { ...z.flattenError(parsed.error), field: issue.path.join('.') })
   }
   if (SHOWS_HOLDS.has(name)) await releaseExpiredHolds(db)
-  return { parsed: parsed.data, result: await def.run({ ...context, db } as never, parsed.data) }
+  const watch = await watchCompletion(name, actor)
+  const result = await def.run({ ...context, db } as never, parsed.data)
+  if (watch) await recordCompletion(watch, parsed.data, result)
+  return { parsed: parsed.data, result }
 }
 
 export function runAs(actor: Actor | null, meta: { ip?: string | null; requestId?: string; token?: string | null } = {}) {

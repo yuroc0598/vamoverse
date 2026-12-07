@@ -47,6 +47,20 @@ export function scopeOf(list: CalendarListRead, marker: string): CalendarScope {
   return { today: list.today, signature, chips: chips.length > 1 ? chips : [], items, empty: list.empty }
 }
 
+const held: { signature: string; key: string }[] = []
+
+export function holdChip(signature: string, key: string): void {
+  held.length = 0
+  held.push({ signature, key })
+}
+
+export function heldChip(signature: string): string | null {
+  const hit = held[0]
+  if (!hit) return null
+  if (hit.signature !== signature) { held.length = 0; return null }
+  return hit.key
+}
+
 export function selectedKey(chips: { key: string }[], selected: string | null): string {
   return selected && selected !== SCOPE_ALL && chips.some((c) => c.key === selected) ? selected : SCOPE_ALL
 }

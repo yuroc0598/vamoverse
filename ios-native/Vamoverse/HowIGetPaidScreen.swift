@@ -33,37 +33,60 @@ final class PaidSummaryStore {
 
 struct HowIGetPaidEntry: View {
     let host: MoneyHost
+    var embedded = false
     @Environment(SessionStore.self) private var session
     @State private var store = PaidSummaryStore()
 
     var body: some View {
         Group {
             if HowIGetPaid.entryVisible(liveIsProvider: session.account?.isProvider) {
-                NavigationLink(value: AppLink.howIGetPaid(from: host)) {
-                    HStack(spacing: 12) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("How I get paid").foregroundStyle(.primary)
-                            if case .loaded(let paid) = store.presentation(session), let subtitle = HowIGetPaid.subtitle(paid) {
-                                Text(subtitle).font(.caption).foregroundStyle(.secondary)
-                            }
-                        }
-                        Spacer(minLength: 0)
-                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
-                    }
-                    .frame(minHeight: 55, alignment: .leading)
-                    .contentShape(Rectangle())
+                if embedded {
+                    entryLink
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("money.howIGetPaid")
+                } else {
+                    entryLink
+                        .padding(.horizontal)
+                        .background(.bar)
+                        .overlay(alignment: .bottom) { Divider() }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("money.howIGetPaid")
                 }
-                .buttonStyle(.plain)
-                .padding(.horizontal)
-                .background(.bar)
-                .overlay(alignment: .bottom) { Divider() }
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("money.howIGetPaid")
             }
         }
         .onAppear { Task { await store.refresh(session) } }
         .onChange(of: session.dataVersion) { _, _ in Task { await store.refresh(session) } }
         .onChange(of: session.account?.isProvider) { _, _ in Task { await store.refresh(session) } }
+    }
+
+    private var entryLink: some View {
+        NavigationLink(value: AppLink.howIGetPaid(from: host)) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    if embedded {
+                        Text("How I get paid").epText(.primary)
+                    } else {
+                        Text("How I get paid").foregroundStyle(.primary)
+                    }
+                    if case .loaded(let paid) = store.presentation(session), let subtitle = HowIGetPaid.subtitle(paid) {
+                        if embedded {
+                            Text(subtitle).font(.caption).epText(.secondary)
+                        } else {
+                            Text(subtitle).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                Spacer(minLength: 0)
+                if embedded {
+                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).epText(.accent).accessibilityHidden(true)
+                } else {
+                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
+                }
+            }
+            .frame(minHeight: 55, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }
 

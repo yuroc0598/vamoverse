@@ -212,6 +212,8 @@ struct LinkDestination: View {
         case .calendarWeek(let start): CalendarWeekScreen(start: start)
         case .calendarGap: if account.isProvider { CalendarGapScreen() } else { ContentUnavailableView(CoachCalendarChrome.gapUnavailable, systemImage: "lock") }
         case .cancelDay(let date): CancelDayScreen(date: date)
+        case .todo: TodoThreadScreen()
+        case .todoItem(let id): TodoDetailScreen(itemId: id)
         case .calendarCourts: if account.isProvider { CalendarCourtsScreen() } else { ContentUnavailableView(CoachCalendarChrome.courtsUnavailable, systemImage: "lock") }
         case .lessons: LessonsScreen(kind: "lessons")
         case .hitting: LessonsScreen(kind: "hitting")

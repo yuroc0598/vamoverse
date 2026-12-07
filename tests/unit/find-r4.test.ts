@@ -98,7 +98,7 @@ describe('targets', () => {
     expect(cardHref({ target: { kind: 'session', id: '../admin' } })).toBeNull()
     expect(cardHref({ target: { kind: 'session', id: 'a b' } })).toBeNull()
     const t = (target: Partial<FindPlayer['target']>) => ({ target: { kind: 'adult', slug: null, userId: null, href: '/x', ...target } }) as Pick<FindPlayer, 'target'>
-    expect(playerHref(t({ kind: 'provider', slug: 'alex-rivera', href: '/p/alex-rivera' }))).toBe('/p/alex-rivera')
+    expect(playerHref(t({ kind: 'provider', slug: 'alex-rivera', href: '/p/alex-rivera' }))).toBe('/p/alex-rivera?from=%2Ffind')
     expect(playerHref(t({ kind: 'provider', slug: '../x', href: '/p/../x' }))).toBeNull()
     expect(playerHref(t({ kind: 'provider', slug: 'alex-rivera', href: '/people/ply_1' }))).toBeNull()
     expect(playerHref(t({ kind: 'adult', userId: 'usr_abc123', href: '/players/usr_abc123' }))).toBe('/players/usr_abc123')

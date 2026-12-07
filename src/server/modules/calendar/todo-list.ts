@@ -1,6 +1,6 @@
-import { formatMoney, KIND_LABELS, type OfferingKind, PAY_METHOD_LABELS, TODO_COPY, TODO_LIST_COPY as T } from '@/lib/format'
+import { formatMoney, KIND_LABELS, type OfferingKind, PAY_METHOD_LABELS, TODO_COPY, TODO_LIST_COPY as T, TODO_THREAD_COPY } from '@/lib/format'
 import { formatDateTime, formatTime, zonedParts } from '@/lib/time'
-import type { Db } from '../../db'
+import { maybeOne, type Db } from '../../db'
 import type { Actor } from '../users/accounts'
 import { openClaimChecks } from '../payments/claim-checks'
 import { readClaims } from '../payments/claims-list'
@@ -23,6 +23,10 @@ interface Action {
 }
 
 export interface TodoCard { id: string; kind: string; text: string; detail?: string | null; badge: boolean; actions: Action[]; path: string; person: TodoPerson | null }
+
+export interface TodoCardX extends TodoCard { r6: { title: string; context: string; pending?: string | null } }
+
+const whoName = (self: boolean, name: string) => (self ? T.you : first(name))
 
 const run = (key: string, label: string, command: string, input: Record<string, unknown>, style: Action['style'] = 'primary', confirm: Action['confirm'] = null): Action =>
   ({ key, label, style, command, input, path: null, confirm })
@@ -128,8 +132,8 @@ export function payerPhotoOf(art: Map<string, PayerArt>, ids: (string | null | u
   return records[0].photo
 }
 
-async function playerCards(db: Db, actor: Actor): Promise<TodoCard[]> {
-  const cards: TodoCard[] = []
+async function playerCards(db: Db, actor: Actor): Promise<TodoCardX[]> {
+  const cards: TodoCardX[] = []
   const mine = await db.query<{ id: string; status: string; playerName: string; self: boolean; title: string; coach: string; coachPhoto: string | null; startsAt: Date; timezone: string; moved: boolean; offerUntil: Date | null; movedFrom: Date | null
     offeringId: string; playerId: string | null; kind: OfferingKind; everyWeeks: number | null }>(
     `SELECT b.id, b.status, b.player_name AS "playerName", b.offering_id AS "offeringId", b.player_id AS "playerId", o.kind, o.repeat_every_weeks AS "everyWeeks", (p.user_id = $1 OR (b.player_id IS NULL AND b.booked_by_user_id = $1)) AS self, o.title, u.display_name AS coach, u.avatar_url AS "coachPhoto", b.moved_from AS "movedFrom",
@@ -148,18 +152,22 @@ async function playerCards(db: Db, actor: Actor): Promise<TodoCard[]> {
     if (series.length > 1) {
       if (series[0].id !== b.id) continue
       cards.push({ id: `invite_series:${b.offeringId}:${b.playerId}`, kind: 'invite_series', badge: true, path, person: person(b.coach, b.coachPhoto),
+        r6: { title: TODO_THREAD_COPY.invited.replace('{coach}', first(b.coach)).replace('{who}', whoName(b.self, b.playerName)).replace('{title}', b.title), context: `${series.length} lessons · from ${formatDateTime(series[0].startsAt, b.timezone, { weekday: undefined, hour: undefined, minute: undefined })}` },
         text: seriesInviteText(series, first(b.coach), b.self ? T.you : first(b.playerName)),
         actions: [open('accept', T.accept, path), run('decline', T.decline, 'bookings.declineInvite', { bookingId: b.id, allInSeries: true }, 'secondary', { text: T.declineSeries.replace('{n}', String(series.length)), confirmLabel: T.decline })] })
     } else if (b.status === 'invited') {
       cards.push({ id: `invite:${b.id}`, kind: 'invite', badge: true, path, person: person(b.coach, b.coachPhoto),
+        r6: { title: TODO_THREAD_COPY.invited.replace('{coach}', first(b.coach)).replace('{who}', whoName(b.self, b.playerName)).replace('{title}', b.title), context: when(b.startsAt, b.timezone) },
         text: T.invited.replace('{coach}', b.coach).replace('{who}', b.self ? T.you : first(b.playerName)).replace('{title}', b.title).replace('{when}', when(b.startsAt, b.timezone)),
         actions: [open('accept', T.accept, path), run('decline', T.decline, 'bookings.declineInvite', { bookingId: b.id }, 'secondary', { text: T.declineInvite, confirmLabel: T.decline })] })
     } else if (b.status === 'offered') {
       cards.push({ id: `offer:${b.id}`, kind: 'offer', badge: true, path, person: person(b.coach, b.coachPhoto),
+        r6: { title: TODO_THREAD_COPY.offer.replace('{title}', b.title), context: `${when(b.startsAt, b.timezone)}${b.offerUntil ? ` · ${TODO_THREAD_COPY.confirmBy.replace('{time}', formatTime(b.offerUntil, b.timezone))}` : ''}` },
         text: T.offered.replace('{title}', b.title).replace('{when}', when(b.startsAt, b.timezone)).replace('{time}', b.offerUntil ? formatTime(b.offerUntil, b.timezone) : ''),
         actions: [open('confirm', T.confirm, path)] })
     } else if (b.moved) {
       cards.push({ id: `move:${b.id}`, kind: 'move_ok', badge: true, path, person: person(b.coach, b.coachPhoto),
+        r6: { title: TODO_THREAD_COPY.moved.replace('{whose}', b.self ? TODO_THREAD_COPY.your : T.kids.replace('{kid}', first(b.playerName || ''))), context: `${b.title} · ${movedWhen(b.movedFrom, b.startsAt, b.timezone)}` },
         text: T.moved.replace('{coach}', first(b.coach)).replace('{whose}', b.self ? T.my : b.playerName ? T.kids.replace('{kid}', first(b.playerName)) : T.theirs).replace('{title}', b.title).replace('{when}', movedWhen(b.movedFrom, b.startsAt, b.timezone)),
         actions: [run('ok', T.ok, 'bookings.moveAnswer', { bookingId: b.id, answer: 'ok' }), open('cant', T.cantGo, path, 'secondary')] })
     }
@@ -170,6 +178,7 @@ async function playerCards(db: Db, actor: Actor): Promise<TodoCard[]> {
      WHERE (r.booked_by_user_id = $1 OR p.guardian_user_id = $1) AND r.status = 'offered'`, [actor.userId])
   for (const r of offeredSignups) {
     cards.push({ id: `offer:${r.id}`, kind: 'offer', badge: true, path: `/r/${r.id}`, person: null,
+      r6: { title: TODO_THREAD_COPY.offer.replace('{title}', r.title), context: `${r.startsAt ? when(r.startsAt, r.timezone) : ''}${r.offerUntil ? `${r.startsAt ? ' · ' : ''}${TODO_THREAD_COPY.confirmBy.replace('{time}', formatTime(r.offerUntil, r.timezone))}` : ''}` },
       text: T.offered.replace('{title}', r.title).replace('{when}', r.startsAt ? when(r.startsAt, r.timezone) : '').replace('{time}', r.offerUntil ? formatTime(r.offerUntil, r.timezone) : ''),
       actions: [open('confirm', T.confirm, `/r/${r.id}`)] })
   }
@@ -187,6 +196,7 @@ async function playerCards(db: Db, actor: Actor): Promise<TodoCard[]> {
     const what = payWhat(item, solo.get(key), generic.has(item.bookingId ?? ''))
     const head = fill(base, { coach, fee: item.feeKind === 'no_show' ? T.noShowFee : T.lateFee, amount: item.amountText, what: day ? fill(T.payOn, { what, date: day }) : what })
     cards.push({ id: `pay:${item.bookingId ?? item.registrationId}`, kind: 'pay', badge: true, path: item.link,
+      r6: { title: TODO_THREAD_COPY.pay.replace('{what}', what), context: [coach ? first(coach) : null, `${item.amountText} due`, item.cardFailed ? T.cardFailed : null].filter(Boolean).join(' · ') },
       text: head, person: person(item.coachName, photos.get(item.bookingId ?? item.registrationId ?? '')),
       detail: [item.cardFailed ? T.cardFailed : null, item.note].filter(Boolean).join(' · ') || null,
       actions: [cash ? open('open', T.open, item.link) : open('pay', T.payAmount.replace('{amount}', item.amountText), item.link)] })
@@ -194,8 +204,8 @@ async function playerCards(db: Db, actor: Actor): Promise<TodoCard[]> {
   return cards
 }
 
-async function coachCards(db: Db, actor: Actor, providerId: string): Promise<TodoCard[]> {
-  const cards: TodoCard[] = []
+async function coachCards(db: Db, actor: Actor, providerId: string): Promise<TodoCardX[]> {
+  const cards: TodoCardX[] = []
   const checks = await openClaimChecks(db, providerId)
   const claims = (await readClaims(db, providerId))?.rows ?? []
   const payerPhoto = await payerPhotos(db, providerId,
@@ -203,6 +213,7 @@ async function coachCards(db: Db, actor: Actor, providerId: string): Promise<Tod
     [...checks.flatMap((c) => (c.registrationId ? [c.registrationId] : [])), ...claims.flatMap((c) => c.registrationIds)])
   for (const c of checks) {
     cards.push({ id: `check:${c.id}`, kind: 'claim_check', badge: true, path: '/money', text: c.text, person: person(c.payerName, payerPhotoOf(payerPhoto, [c.bookingId, c.registrationId])),
+      r6: { title: TODO_THREAD_COPY.check.replace('{payer}', c.payerName || ''), context: c.text },
       actions: [run('yes', T.gotIt, 'money.claimAnswer', { checkId: c.id, got: true })] })
   }
   for (const c of claims) {
@@ -210,9 +221,14 @@ async function coachCards(db: Db, actor: Actor, providerId: string): Promise<Tod
     const { groups } = await pendingGroups(db, actor, { bookingIds: c.bookingIds, registrationIds: c.registrationIds }, { early: true })
     const group = groups.find((g) => g.status.side === 'receive' && (c.orderId ? g.status.scope === 'order' && g.status.ref === c.orderId : g.status.ref === (c.bookingId ?? c.registrationId)))
     const remind = group?.actions.find((a) => a.key === 'remind')
+    const reminded = !remind && (c.bookingIds.length || c.registrationIds.length)
+      ? Boolean(await maybeOne(db, `SELECT 1 FROM payment_reminders r WHERE r.kind = 'manual' AND NOT r.skipped AND r.sent_at > now() - interval '1 day'
+          AND (r.booking_id = ANY($1::text[]) OR r.registration_id = ANY($2::text[])) LIMIT 1`, [c.bookingIds, c.registrationIds]))
+      : false
     const text = TODO_COPY.claimAsk.replace('{payer}', c.payerLabel).replace('{amount}', formatMoney(c.amountCents)).replace('{method}', PAY_METHOD_LABELS[c.sentMethod as 'venmo'] ?? c.sentMethod)
       .replace('{whose}', c.payerIsPlayer ? '' : `${first(c.playerName)}’s `).replace('{title}', c.title.split(' · ')[0])
-    cards.push({ id: `claim:${c.orderId ?? c.bookingId ?? c.registrationId}`, kind: 'claim', badge: true, path: '/money', text, person: person(c.payerLabel, payerPhotoOf(payerPhoto, [...c.bookingIds, ...c.registrationIds])),
+    cards.push({ id: `claim:${c.orderId ?? c.bookingId ?? c.registrationId}`, kind: 'claim', badge: true, path: '/money', text,
+      r6: { title: TODO_THREAD_COPY.claim.replace('{payer}', first(c.payerLabel)).replace('{amount}', formatMoney(c.amountCents)).replace('{method}', PAY_METHOD_LABELS[c.sentMethod as 'venmo'] ?? c.sentMethod), context: `${c.payerIsPlayer ? '' : `${first(c.playerName)}’s `}${c.title.split(' · ')[0]}`, pending: reminded ? TODO_THREAD_COPY.pendingReminder.replace('{name}', first(c.payerLabel)) : null }, person: person(c.payerLabel, payerPhotoOf(payerPhoto, [...c.bookingIds, ...c.registrationIds])),
       actions: [run('yes', T.gotIt, `${target.cmd}.markPaid`, { ...target.input, method: c.markPaidMethod }), ...(remind ? [run('remind', T.remind, 'money.remind', remind.input, 'secondary')] : [])] })
   }
   const requests = await db.query<{ id: string; playerName: string; photoUrl: string | null; title: string; startsAt: Date; timezone: string; sessionId: string; messageableKind: boolean }>(
@@ -222,6 +238,7 @@ async function coachCards(db: Db, actor: Actor, providerId: string): Promise<Tod
      WHERE b.provider_id = $1 AND b.status = 'requested' AND s.status = 'scheduled' AND s.starts_at > now() ORDER BY s.starts_at, b.created_at`, [providerId])
   for (const r of requests) {
     cards.push({ id: `request:${r.id}`, kind: 'join_request', badge: true, path: `/sessions/${r.sessionId}`, person: person(r.playerName, r.photoUrl),
+      r6: { title: TODO_THREAD_COPY.request.replace('{name}', r.playerName).replace('{title}', r.title), context: when(r.startsAt, r.timezone) },
       text: T.request.replace('{name}', r.playerName).replace('{title}', r.title).replace('{when}', when(r.startsAt, r.timezone)),
       actions: [run('approve', T.letIn, 'bookings.approve', { bookingId: r.id }),
         run('decline', T.decline, 'bookings.decline', { bookingId: r.id }, 'secondary', { text: T.declineRequest.replace('{name}', first(r.playerName)), confirmLabel: T.decline }),
@@ -236,6 +253,7 @@ async function coachCards(db: Db, actor: Actor, providerId: string): Promise<Tod
     if (!session) continue
     const { admitConfirm } = admitTexts(w, session)
     cards.push({ id: `waiting:${w.id}`, kind: 'waiting', badge: true, path: `/sessions/${w.sessionId}`, person: person(w.playerName, w.photoUrl),
+      r6: { title: TODO_THREAD_COPY.waiting.replace('{name}', w.playerName).replace('{title}', session.title), context: when(session.startsAt, session.timezone) },
       text: T.waiting.replace('{name}', w.playerName).replace('{title}', session.title).replace('{when}', when(session.startsAt, session.timezone)),
       actions: [run('admit', T.letIn, 'bookings.admit', { bookingId: w.id }, 'primary', admitConfirm ? { text: admitConfirm, confirmLabel: T.letIn } : null)] })
   }
@@ -245,13 +263,18 @@ async function coachCards(db: Db, actor: Actor, providerId: string): Promise<Tod
        AND EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = s.id AND b.status = 'confirmed') ORDER BY s.starts_at`, [providerId])
   for (const s of ended) {
     cards.push({ id: `attendance:${s.id}`, kind: 'attendance', badge: true, path: `/sessions/${s.id}`, person: null,
+      r6: { title: TODO_THREAD_COPY.attendance.replace('{title}', s.title), context: when(s.startsAt, s.timezone) },
       text: T.attendance.replace('{title}', s.title),
       actions: [run('all', T.everyoneCame, 'attendance.everyoneCame', { sessionId: s.id }), open('mark', T.attendanceButton, `/sessions/${s.id}`, 'secondary')] })
   }
   return cards
 }
 
+export async function todoCards(db: Db, actor: Actor): Promise<TodoCardX[]> {
+  return [...(actor.providerId ? await coachCards(db, actor, actor.providerId) : []), ...(await playerCards(db, actor))]
+}
+
 export async function todoList(db: Db, actor: Actor): Promise<{ badge: number; cards: TodoCard[] }> {
-  const cards = [...(actor.providerId ? await coachCards(db, actor, actor.providerId) : []), ...(await playerCards(db, actor))]
+  const cards = (await todoCards(db, actor)).map(({ r6: _r6, ...card }) => card)
   return { badge: cards.length, cards }
 }

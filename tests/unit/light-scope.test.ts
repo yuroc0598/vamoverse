@@ -17,7 +17,7 @@ describe('the new header and segment styling is scoped to Calendar, Chat, Find a
     expect(light).not.toContain('text-2xl font-bold')
   })
 
-  it('Segments keep the old filled-pill look by default (Events) and the underline tabs only when asked (Calendar)', () => {
+  it('Segments keep the old filled-pill look by default (Events) and the segmented tabs on green only when asked (Calendar)', () => {
     const plain = renderToStaticMarkup(createElement(Segments, { options }))
     expect(plain).toContain('inline-flex rounded-xl border bg-white p-1 text-sm')
     expect(plain).toContain('bg-clay-500 text-white')
@@ -26,8 +26,8 @@ describe('the new header and segment styling is scoped to Calendar, Chat, Find a
     expect(plain.match(/role="tab"/g)).toHaveLength(2)
     expect(plain).toContain('aria-selected="true"')
     const light = renderToStaticMarkup(createElement(Segments, { options, light: true }))
-    expect(light).toContain('inline-flex border-b text-[0.85rem]')
-    expect(light).toContain('border-b-2')
+    expect(light).toContain('inline-grid auto-cols-fr grid-flow-col gap-1 rounded-xl border border-white/30 p-0.5 text-[0.85rem]')
+    expect(light).toContain('bg-emerald-pearl-pure-white text-emerald-pearl-emerald-green')
     expect(light).not.toContain('bg-clay-500 text-white')
     expect(light.match(/role="tab"/g)).toHaveLength(2)
   })
@@ -53,11 +53,10 @@ describe('the new header and segment styling is scoped to Calendar, Chat, Find a
     expect(events).not.toMatch(/<Segments light/)
   })
 
-  it('Chat and Find take the shared page title, Me keeps its own light title locally, and the shared default is untouched', async () => {
+  it('Chat, Find and Me take the Emerald page, and the shared default is untouched', async () => {
     const { readFileSync } = await import('fs')
-    for (const f of ['src/app/(app)/messages/page.tsx', 'src/components/find/find-screen.tsx']) {
-      expect(readFileSync(f, 'utf8'), f).toMatch(/<PageTitle\b/)
-    }
-    expect(readFileSync('src/app/(app)/me/page.tsx', 'utf8')).toContain(LIGHT_TITLE)
+    expect(readFileSync('src/components/chat/chat-list.tsx', 'utf8')).toMatch(/<EmeraldPage\b/)
+    expect(readFileSync('src/components/find/find-screen.tsx', 'utf8')).toMatch(/<EmeraldPage\b/)
+    expect(readFileSync('src/app/(app)/me/page.tsx', 'utf8')).toContain('<EmeraldPage title={ME_TABS_COPY.me}>')
   })
 })

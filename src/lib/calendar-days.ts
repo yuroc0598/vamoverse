@@ -1,6 +1,5 @@
 import { dayFrame } from '@/lib/calendar-grid/frame'
-import { buildDay, UNKNOWN, visibleRange, type DayModel, type GridItem, type ItemLike } from '@/lib/calendar-grid/model'
-import { whoseColor, isDashed } from '@/lib/calendar-agenda'
+import { buildDay, UNKNOWN, visibleRange, type DayModel, type ItemLike } from '@/lib/calendar-grid/model'
 import type { ScopeItem } from '@/lib/calendar-scope'
 import { addDays, weekdayOf } from '@/lib/time'
 
@@ -25,14 +24,4 @@ export function weekRangeOf(models: DayModel[]): { fromMin: number; toMin: numbe
   const usable = models.filter((m) => m.status === 'ok' && m.frame.lengthMin === 24 * 60)
   const ranges = usable.map((m) => visibleRange(m.frame, m.items.filter((i) => !i.cancelled)))
   return ranges.length ? { fromMin: Math.min(...ranges.map((r) => r.fromMin)), toMin: Math.max(...ranges.map((r) => r.toMin)) } : null
-}
-
-export function toneFor(items: ScopeItem[]): (item: GridItem) => string | null {
-  const byId = new Map(items.map((i) => [i.id, i]))
-  return (item) => {
-    const source = byId.get(item.id)
-    if (!source) return null
-    const color = whoseColor(source.whose.color)
-    return isDashed(source) ? `border-dashed border-[1.5px] bg-white ${color.ink} ${color.edge}` : `${color.fill} ${color.ink} ${color.edge}`
-  }
 }

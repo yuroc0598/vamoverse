@@ -38,6 +38,7 @@ const D = daysFromToday(3)
 type Node = ReactElement<{ children?: unknown }>
 function findDeep(node: unknown, type: unknown, out: Node[] = []): Node[] {
   if (Array.isArray(node)) node.forEach((n) => findDeep(n, type, out))
+  else if (node && typeof node === 'object' && !(node instanceof Date) && !('props' in (node as object))) Object.values(node as object).forEach((v) => findDeep(v, type, out))
   else if (node && typeof node === 'object' && 'props' in (node as object)) {
     const el = node as Node
     if (el.type === type) out.push(el)
@@ -71,23 +72,18 @@ async function coachWithVenmoLesson() {
 }
 
 describe('opening a booking from the Calendar and going Back', () => {
-  it('carries the Calendar view, date and filter on To do and agenda links, and leaves Pay and every other action path as it was', async () => {
+  it('carries the Calendar view, date and filter on agenda links, and the Calendar page no longer shows To do cards', async () => {
     const { sessionId } = await coachWithVenmoLesson()
     const maya = await makeUser('Maya Chen')
     const { booking } = await as(maya)('bookings.create', { sessionId, method: 'venmo' })
     const origin = encodeURIComponent(`/calendar?view=day&date=${D}`)
     const day = await calendar(maya.userId, { view: 'day', date: D, who: 'teach' })
-    const [strip] = findDeep(day, TodoStrip)
-    const cards = (strip.props as unknown as { cards: { kind: string; path: string; actions: { key: string; path: string | null }[] }[] }).cards
-    const pay = cards.find((c) => c.kind === 'pay')!
-    expect(pay.path).toContain(`/b/${booking.id}`)
-    expect(pay.path).toContain(`from=${origin}`)
-    expect(pay.actions.map((a) => a.path).every((p) => p === null || !p.includes('from='))).toBe(true)
+    expect(findDeep(day, TodoStrip)).toHaveLength(0)
     const [content] = findDeep(day, CalendarContent)
     const items = (content.props as unknown as { scope: { items: { path: string }[] } }).scope.items
     expect(items.map((i) => i.path)).toEqual([expect.stringContaining(`from=${origin}`)])
     expect(items[0].path.startsWith(`/b/${booking.id}`)).toBe(true)
-    expect(JSON.stringify([cards, items])).not.toContain('who=')
+    expect(JSON.stringify(items)).not.toContain('who=')
   })
 
   it('never puts a URL who, such as a managed child id, into a player’s links', async () => {
@@ -97,9 +93,9 @@ describe('opening a booking from the Calendar and going Back', () => {
     const mia = (await as(dave)('family.addJunior', { displayName: 'Mia Kim', birthDate: `${new Date().getUTCFullYear() - 11}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!.id
     await as(dave)('bookings.create', { sessionId, playerIds: [mia], method: 'venmo' })
     const day = await calendar(dave.userId, { view: 'day', date: D, who: mia })
-    const [strip] = findDeep(day, TodoStrip)
+    expect(findDeep(day, TodoStrip)).toHaveLength(0)
     const [content] = findDeep(day, CalendarContent)
-    const text = JSON.stringify([strip.props, content.props])
+    const text = JSON.stringify((content.props as unknown as { scope: unknown }).scope)
     expect(text).not.toContain(mia)
     expect(text).toContain('from=%2Fcalendar%3Fview%3Dday%26date%3D' + D)
   })

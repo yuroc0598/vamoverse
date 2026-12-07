@@ -2,7 +2,12 @@ import SwiftUI
 import UIKit
 import VamoKit
 
-typealias ChatMutedStyle = CalendarMutedStyle
+struct ChatMutedStyle: ShapeStyle {
+    func resolve(in environment: EnvironmentValues) -> AnyShapeStyle {
+        if environment.epActive { return AnyShapeStyle(EP.text(.secondary, on: .white)) }
+        return environment.colorScheme == .light ? AnyShapeStyle(CalendarPalette.muted) : AnyShapeStyle(HierarchicalShapeStyle.secondary)
+    }
+}
 
 enum ChatLook {
     static let rowAvatarSize: CGFloat = 48
@@ -43,22 +48,24 @@ struct ChatRowAvatar: View {
 
 struct ChatRequestThumb: View {
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.epActive) private var ep
 
     var body: some View {
         ZStack {
-            AvatarClipShape(corner: scheme == .light ? ChatLook.requestCorner : nil).fill(scheme == .light ? CalendarPalette.tint : Color.accentColor.opacity(0.15))
-            Image(systemName: "person.2.fill").foregroundStyle(scheme == .light ? CalendarPalette.accent : Color.accentColor)
+            AvatarClipShape(corner: scheme == .light ? ChatLook.requestCorner : nil).fill(ep ? EP.pearl : (scheme == .light ? CalendarPalette.tint : Color.accentColor.opacity(0.15)))
+            Image(systemName: "person.2.fill").foregroundStyle(ep ? EP.green : (scheme == .light ? CalendarPalette.accent : Color.accentColor))
         }
     }
 }
 
 struct ChatBadgeLook: ViewModifier {
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.epActive) private var ep
 
     func body(content: Content) -> some View {
         content
-            .background(scheme == .light ? ChatLook.unread : Color.accentColor, in: Capsule())
-            .overlay(Capsule().strokeBorder(scheme == .light ? Color.white : Color.clear, lineWidth: 1))
+            .background(ep ? EP.red : (scheme == .light ? ChatLook.unread : Color.accentColor), in: Capsule())
+            .overlay(Capsule().strokeBorder(scheme == .light ? Color.white : Color.clear, lineWidth: ep ? 2 : 1))
     }
 }
 
@@ -179,20 +186,10 @@ struct ChatListStyle: ViewModifier {
 
 struct ChatThreadBackground: ViewModifier {
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.epActive) private var ep
 
     func body(content: Content) -> some View {
-        content.background(scheme == .light ? CalendarPalette.quiet : Color.clear)
-    }
-}
-
-struct ChatHeaderDivider: View {
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        Rectangle()
-            .fill(scheme == .light ? CalendarPalette.line : Color(.separator))
-            .frame(height: 1)
-            .accessibilityHidden(true)
+        content.background(scheme == .light && !ep ? CalendarPalette.quiet : Color.clear)
     }
 }
 
@@ -273,6 +270,7 @@ struct ChatRowWidth<Content: View>: View {
 
 struct ChatUpdateStripLook: ViewModifier {
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.epActive) private var ep
 
     func body(content: Content) -> some View {
         if scheme == .light {
@@ -280,8 +278,8 @@ struct ChatUpdateStripLook: ViewModifier {
                 .padding(.horizontal, ChatRowSpec.stripPaddingHorizontal)
                 .padding(.vertical, ChatRowSpec.stripPaddingVertical)
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                .foregroundStyle(Color(hex: ChatRowSpec.stripInk))
-                .background(Color(hex: ChatRowSpec.stripFill), in: RoundedRectangle(cornerRadius: ChatRowSpec.stripRadius))
+                .foregroundStyle(ep ? EP.ink : Color(hex: ChatRowSpec.stripInk))
+                .background(ep ? EP.pearl : Color(hex: ChatRowSpec.stripFill), in: RoundedRectangle(cornerRadius: ChatRowSpec.stripRadius))
         } else {
             content
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -293,10 +291,11 @@ struct ChatUpdateStripLook: ViewModifier {
 struct ChatAuthorLook: ViewModifier {
     let mine: Bool
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.epActive) private var ep
 
     func body(content: Content) -> some View {
         if scheme == .light {
-            content.font(.caption2.weight(.semibold)).foregroundStyle(Color(hex: mine ? ChatRowSpec.authorMine : ChatRowSpec.authorIncoming))
+            content.font(.caption2.weight(.semibold)).foregroundStyle(ep ? (mine ? EP.white : EP.readable) : Color(hex: mine ? ChatRowSpec.authorMine : ChatRowSpec.authorIncoming))
         } else {
             content.font(.caption.weight(.semibold)).opacity(0.85)
         }
@@ -305,14 +304,15 @@ struct ChatAuthorLook: ViewModifier {
 
 struct DirectSettingsListLook: ViewModifier {
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.epActive) private var ep
 
     func body(content: Content) -> some View {
         if scheme == .light {
             content
                 .listStyle(.plain)
                 .scrollContentBackground(.hidden)
-                .background(CalendarPalette.quiet)
-                .listRowSeparatorTint(CalendarPalette.line)
+                .background(ep ? Color.clear : CalendarPalette.quiet)
+                .listRowSeparatorTint(ep ? EP.line : CalendarPalette.line)
         } else {
             content
         }
@@ -323,6 +323,7 @@ struct DirectSettingsRowLook: ViewModifier {
     let icon: String?
     let position: DirectSettingsPosition?
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.epActive) private var ep
     @ScaledMetric(relativeTo: .body) private var minHeight = DirectSettingsSpec.rowMinHeight
 
     func body(content: Content) -> some View {
@@ -330,7 +331,7 @@ struct DirectSettingsRowLook: ViewModifier {
             HStack(spacing: DirectSettingsSpec.iconGap) {
                 if let icon {
                     Image(systemName: icon)
-                        .foregroundStyle(CalendarPalette.accent)
+                        .foregroundStyle(ep ? EP.green : CalendarPalette.accent)
                         .frame(width: DirectSettingsSpec.iconColumn)
                         .accessibilityHidden(true)
                 }
@@ -338,7 +339,7 @@ struct DirectSettingsRowLook: ViewModifier {
             }
             .frame(minHeight: minHeight)
             .listRowInsets(EdgeInsets(top: 0, leading: DirectSettingsSpec.rowInset, bottom: 0, trailing: DirectSettingsSpec.rowInset))
-            .listRowBackground(CalendarPalette.surface)
+            .listRowBackground(ep ? Color.clear : CalendarPalette.surface)
             .listRowSeparator(position?.isFirst == true ? .hidden : .automatic, edges: .top)
             .listRowSeparator(position?.isLast == true ? .hidden : .automatic, edges: .bottom)
             .alignmentGuide(.listRowSeparatorLeading) { _ in CGFloat(DirectSettingsSpec.separatorLeading) }
@@ -349,10 +350,12 @@ struct DirectSettingsRowLook: ViewModifier {
 }
 
 struct DirectSettingsLabelStyle: LabelStyle {
+    @Environment(\.epActive) private var ep
+
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: DirectSettingsSpec.iconGap) {
             configuration.icon
-                .foregroundStyle(CalendarPalette.accent)
+                .foregroundStyle(ep ? EP.green : CalendarPalette.accent)
                 .frame(width: DirectSettingsSpec.iconColumn)
                 .accessibilityHidden(true)
             configuration.title
@@ -371,22 +374,25 @@ struct DirectSettingsLabel: ViewModifier {
 struct ChatBubbleLook: ViewModifier {
     let mine: Bool
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.epActive) private var ep
 
     private var fill: Color {
+        if ep { return mine ? EP.green : EP.pearl }
         if mine { return scheme == .light ? CalendarPalette.accent : Color.accentColor }
         return scheme == .light ? CalendarPalette.surface : Color(.secondarySystemBackground)
     }
 
     func body(content: Content) -> some View {
         content
-            .foregroundStyle(mine ? Color.white : (scheme == .light ? CalendarPalette.ink : Color.primary))
+            .foregroundStyle(mine ? Color.white : (ep ? EP.ink : (scheme == .light ? CalendarPalette.ink : Color.primary)))
             .background(fill, in: RoundedRectangle(cornerRadius: 16))
-            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(scheme == .light && !mine ? CalendarPalette.line : Color.clear, lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(scheme == .light && !mine && !ep ? CalendarPalette.line : Color.clear, lineWidth: 1))
     }
 }
 
 struct ChatFieldLook: ViewModifier {
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.epActive) private var ep
     @State private var focused = false
 
     private static func isComposer(_ note: Notification) -> Bool {
@@ -396,10 +402,11 @@ struct ChatFieldLook: ViewModifier {
     func body(content: Content) -> some View {
         let light = scheme == .light
         let radius: CGFloat = light ? 9 : 18
-        let outline: AnyShapeStyle = light ? AnyShapeStyle(focused ? CalendarPalette.accent : ChatLook.composerIdleBorder) : AnyShapeStyle(HierarchicalShapeStyle.quaternary)
+        let idle: Color = ep ? Color(ep: EmeraldPearl.fieldBoundary(on: .white)) : ChatLook.composerIdleBorder
+        let outline: AnyShapeStyle = light ? AnyShapeStyle(focused ? (ep ? EP.green : CalendarPalette.accent) : idle) : AnyShapeStyle(HierarchicalShapeStyle.quaternary)
         content
             .background(RoundedRectangle(cornerRadius: radius).strokeBorder(outline, lineWidth: light && focused ? 2 : 1))
-            .background(light ? Color(hex: CalendarPaletteSpec.paper) : Color.clear, in: RoundedRectangle(cornerRadius: radius))
+            .background(light ? (ep ? EP.white : Color(hex: CalendarPaletteSpec.paper)) : Color.clear, in: RoundedRectangle(cornerRadius: radius))
             .onReceive(NotificationCenter.default.publisher(for: UITextView.textDidBeginEditingNotification)) { if Self.isComposer($0) { focused = true } }
             .onReceive(NotificationCenter.default.publisher(for: UITextView.textDidEndEditingNotification)) { if Self.isComposer($0) { focused = false } }
     }
@@ -407,19 +414,21 @@ struct ChatFieldLook: ViewModifier {
 
 struct ChatComposerBarLook: ViewModifier {
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.epActive) private var ep
 
     func body(content: Content) -> some View {
         content
-            .background(scheme == .light ? AnyShapeStyle(CalendarPalette.surface) : AnyShapeStyle(Material.bar))
-            .overlay(alignment: .top) { Rectangle().fill(scheme == .light ? CalendarPalette.line : Color.clear).frame(height: 1) }
+            .background(scheme == .light ? AnyShapeStyle(ep ? EP.white : CalendarPalette.surface) : AnyShapeStyle(Material.bar))
+            .overlay(alignment: .top) { Rectangle().fill(scheme == .light ? (ep ? EP.line : CalendarPalette.line) : Color.clear).frame(height: 1) }
     }
 }
 
 struct ChatSendTint: ViewModifier {
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.epActive) private var ep
 
     func body(content: Content) -> some View {
-        content.tint(scheme == .light ? CalendarPalette.accent : nil)
+        content.tint(scheme == .light ? (ep ? EP.green : CalendarPalette.accent) : nil)
     }
 }
 
@@ -444,4 +453,28 @@ extension View {
     func chatFieldLook() -> some View { modifier(ChatFieldLook()) }
     func chatComposerBarLook() -> some View { modifier(ChatComposerBarLook()) }
     func chatSendTint() -> some View { modifier(ChatSendTint()) }
+}
+
+extension View {
+    func chatScreen() -> some View { EPScreen { self } }
+}
+
+struct ChatUpdateStripText: View {
+    let when: String
+    let titles: String
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.epActive) private var ep
+
+    var body: some View {
+        if scheme == .light {
+            var count = AttributedString(when)
+            var summary = AttributedString(titles)
+            count.font = .footnote.weight(.semibold)
+            summary.font = .footnote
+            count.foregroundColor = ep ? EP.ink : Color(hex: ChatRowSpec.stripStrong)
+            summary.foregroundColor = ep ? EP.readable : Color(hex: ChatRowSpec.stripInk)
+            return Text(count + summary)
+        }
+        return (Text(when).fontWeight(.semibold) + Text(titles)).font(.footnote)
+    }
 }

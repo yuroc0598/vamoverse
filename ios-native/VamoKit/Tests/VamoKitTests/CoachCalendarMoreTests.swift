@@ -48,9 +48,9 @@ struct CoachCalendarMoreTests {
         let coach = Self.source("CoachCalendar.swift")
         let screen = Self.section(of: coach, from: "struct CoachCalendarScreen: View {", to: "struct CalendarWeekScreen: View {")
         let header = screen.range(of: "    private var coachHeader: some View {").map { String(screen[$0.lowerBound...]).components(separatedBy: "\n    }\n")[0] } ?? ""
-        let order = ["Text(headerTitle)", "if showsToday {", ".accessibilityIdentifier(\"calendar.today\")", "CoachCalendarMoreMenu().fixedSize()", "CoachAddMenu(framed: true).fixedSize()", "Rectangle()\n                .fill("].compactMap { header.range(of: $0)?.lowerBound }
-        #expect(order.count == 6 && order == order.sorted())
-        #expect(header.contains("CoachCalendarMoreMenu().fixedSize()\n                CoachAddMenu(framed: true).fixedSize()"))
+        let order = ["Text(headerTitle)", "if showsToday {", ".accessibilityIdentifier(\"calendar.today\")", "CoachCalendarMoreMenu().fixedSize()", "CoachAddMenu(framed: true).fixedSize()"].compactMap { header.range(of: $0)?.lowerBound }
+        #expect(order.count == 5 && order == order.sorted())
+        #expect(header.contains("CoachCalendarMoreMenu().fixedSize()\n            CoachAddMenu(framed: true).fixedSize()"))
         #expect(header.components(separatedBy: "CoachCalendarMoreMenu()").count - 1 == 1)
         for other in ["CalendarScreen.swift", "HomeScreen.swift", "MainTabs.swift", "CalendarDayGrid.swift", "CalendarAgendaViews.swift", "CalendarTodoHost.swift", "SettingsScreens.swift", "Navigator.swift"] {
             #expect(!Self.source(other).contains("CoachCalendarMoreMenu"), "\(other)")

@@ -7,7 +7,11 @@ import { as } from '../helpers/run'
 
 beforeEach(resetDb)
 
-const calendarBadge = async (who: Parameters<typeof as>[0]) => (await as(who)('account.me', {}))!.tabs.find((t) => t.key === 'calendar')!.badge
+const calendarBadge = async (who: Parameters<typeof as>[0]) => {
+  const me = (await as(who)('account.me', {}))! as unknown as { tabs: { key: string; badge: number | null }[]; chatBadge: { todo: number } }
+  expect(me.tabs.find((t) => t.key === 'calendar')!.badge).toBeNull()
+  return me.chatBadge.todo || null
+}
 const dayOf = (n: number) => new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(`${daysFromToday(n)}T12:00:00Z`))
 const payCards = async (who: Parameters<typeof as>[0]) => (await as(who)('todo.list', {})).cards.filter((c) => c.kind === 'pay')
 

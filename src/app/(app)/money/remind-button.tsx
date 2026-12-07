@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { EpButton } from '@/components/emerald/controls'
 import { useCommand } from '@/lib/client/api'
 import { MARK_PAID_COPY, PAY_COPY, PAY_METHOD_LABELS } from '@/lib/format'
 
@@ -97,7 +98,7 @@ export function FixPaidButton({ fix, onDone }: { fix: PaidFix; onDone?: () => vo
   )
 }
 
-export function ClaimAnswerButtons({ checkId, yesLabel, reload }: { checkId: string; yesLabel: string; reload?: () => Promise<void> }) {
+export function ClaimAnswerButtons({ checkId, yesLabel, reload, emerald = false }: { checkId: string; yesLabel: string; reload?: () => Promise<void>; emerald?: boolean }) {
   const router = useRouter()
   const answer = useCommand('money.claimAnswer')
   const gotIt = async () => {
@@ -108,5 +109,6 @@ export function ClaimAnswerButtons({ checkId, yesLabel, reload }: { checkId: str
       else router.refresh()
     }
   }
+  if (emerald) return <EpButton surface="sheet" variant="primary" disabled={answer.pending} onClick={gotIt}>{yesLabel}</EpButton>
   return <Button size="sm" variant="outline" disabled={answer.pending} onClick={gotIt}>{yesLabel}</Button>
 }

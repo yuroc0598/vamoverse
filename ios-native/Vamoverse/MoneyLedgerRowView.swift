@@ -39,7 +39,6 @@ struct MoneyLedgerRowView: View {
                     .padding(.leading, typeSize.isAccessibilitySize ? 0 : 38)
             }
         }
-        .alignmentGuide(.listRowSeparatorLeading) { dimensions in typeSize.isAccessibilitySize ? dimensions[.leading] : dimensions[.leading] + 38 }
         .bookingCheckout($bookingPage) { _ in Task { await reload() } }
         .checkoutSession($checkoutPage) { _ in Task { await reload() } }
     }
@@ -64,9 +63,9 @@ struct MoneyLedgerRowView: View {
         HStack(spacing: 10) {
             Avatar(name: row.person, photoUrl: row.photoUrl, size: 28)
             VStack(alignment: .leading, spacing: 2) {
-                Text(heading).font(.subheadline.weight(.semibold)).foregroundStyle(.primary).lineLimit(1)
+                Text(heading).font(.subheadline.weight(.semibold)).epText(.primary).lineLimit(1)
                 if !detail.isEmpty {
-                    Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Text(detail).font(.caption).epText(.secondary).lineLimit(1)
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -77,18 +76,18 @@ struct MoneyLedgerRowView: View {
     private var amount: some View {
         Text(row.amountText)
             .font(.subheadline.weight(.semibold).monospacedDigit())
-            .foregroundStyle(.primary)
+            .epText(.number)
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
             .background {
                 if isPending {
-                    RoundedRectangle(cornerRadius: 5).fill(Color(.secondarySystemBackground))
+                    RoundedRectangle(cornerRadius: 5).fill(EP.white)
                 }
             }
             .overlay {
                 if isPending {
                     RoundedRectangle(cornerRadius: 5)
-                        .strokeBorder(Color(.systemGray), style: StrokeStyle(lineWidth: 1, dash: [3, 2]))
+                        .strokeBorder(Color(hex: EmeraldPearl.muted), style: StrokeStyle(lineWidth: 1, dash: [3, 2]))
                         .accessibilityHidden(true)
                 }
             }

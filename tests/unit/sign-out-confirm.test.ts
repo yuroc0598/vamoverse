@@ -168,8 +168,11 @@ describe('Sign out confirms once and runs the existing sign-out work', () => {
 describe('placement and row are unchanged', () => {
   it('renders the same row button with the given label and no dialog until tapped', () => {
     const html = renderToStaticMarkup(createElement(SignOutButton, { label: 'Sign out' }))
-    expect(html).toBe('<button type="button" class="' + html.match(/class="([^"]*)"/)![1] + '">Sign out</button>')
-    expect(html).toContain('justify-center text-[#a3172a]')
+    const rowClass = html.match(/^<button type="button" class="([^"]*)">/)![1]
+    expect(html).toMatch(new RegExp('^<button type="button" class="' + rowClass.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&') + '"><svg [^>]*class="[^"]*h-\\[18px\\][^"]*"[^>]*aria-hidden="true"[^>]*>.*</svg><span class="min-w-0 flex-1">Sign out</span></button>$'))
+    expect((html.match(/<svg\b/g) ?? []).length).toBe(1)
+    expect(html).toContain('min-h-[53px]')
+    expect(html).toContain('text-[15px] font-semibold')
     expect(html).not.toContain('dialog')
     expect(html).not.toContain('Sign out?')
   })
@@ -178,6 +181,7 @@ describe('placement and row are unchanged', () => {
     const page = readFileSync('src/app/(app)/settings/page.tsx', 'utf8')
     expect(page).toContain("import { SignOutButton } from '../me/sign-out-button'")
     expect(page).toContain("if (item.kind === 'signOut') return <SignOutButton label={item.title} />")
+    expect(page).not.toMatch(/LogOut|icon=\{LogOut\}/)
     const layout = readFileSync('src/lib/settings-layout.ts', 'utf8')
     expect(layout).toContain("{ kind: 'signOut', title: labels.signOut }")
   })

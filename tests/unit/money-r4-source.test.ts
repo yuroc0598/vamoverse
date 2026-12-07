@@ -8,20 +8,17 @@ const rowView = swift('MoneyLedgerRowView.swift')
 const components = swift('Components.swift')
 
 describe('Money iOS selector source contract', () => {
-  it('replaces the stock picker with the underline tabs, Completed first then Pending', () => {
+  it('keeps the custom selector, now in the foundation segmented look, Completed first then Pending', () => {
     expect(screen).not.toContain('Picker("Money"')
     expect(screen).not.toContain('.pickerStyle(.segmented)')
     expect(screen).toContain('MoneySegmentBar(selection:')
-    expect(screen).toContain('ForEach([MoneyLedgerSegment.completed, .pending], id: \\.self)')
+    expect(screen).toContain('options: [MoneyLedgerSegment.completed, .pending].map { ($0, $0.title) }')
   })
 
-  it('marks the chosen tab selected for accessibility and keeps stable identifiers and 44pt targets', () => {
-    expect(screen).toContain('.accessibilityAddTraits(selected ? .isSelected : [])')
-    expect(screen).toContain('.accessibilityIdentifier("money.segment")')
-    expect(screen).toContain('.accessibilityIdentifier("money.segment.\\(segment.rawValue)")')
-    expect(screen).toContain('.accessibilityLabel("Money")')
-    expect(screen).toContain('minHeight: 44')
-    expect(screen).toContain('.frame(height: 2)')
+  it('marks the chosen tab selected for accessibility and keeps the stable identifiers', () => {
+    expect(screen).toContain('EPSegmented(selection: $selection')
+    expect(screen).toContain('label: "Money", identifier: "money.segment", optionIdentifier: { "money.segment.\\($0.rawValue)" }')
+    expect(screen).not.toContain('CalendarPalette')
   })
 
   it('still counts a tap as an explicit segment choice, so the default and refresh rules are untouched', () => {
@@ -66,7 +63,7 @@ describe('Money iOS row and footer source contract', () => {
   })
 
   it('keeps line one on a single line and the whole label available to VoiceOver', () => {
-    expect(rowView).toContain('Text(heading).font(.subheadline.weight(.semibold)).foregroundStyle(.primary).lineLimit(1)')
+    expect(rowView).toContain('Text(heading).font(.subheadline.weight(.semibold)).epText(.primary).lineLimit(1)')
     expect(rowView).toContain('.accessibilityElement(children: .combine)')
   })
 
@@ -84,7 +81,7 @@ describe('Money iOS row and footer source contract', () => {
     expect(rowView).toContain('row.dateText.flatMap { $0.isEmpty ? nil : $0 } ?? row.whenText')
     expect(rowView).toContain('compactLabel(row.label)')
     expect(rowView).toContain('if label == "Waiting for payment" { return "Waiting" }')
-    expect(rowView).toContain('Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)')
+    expect(rowView).toContain('Text(detail).font(.caption).epText(.secondary).lineLimit(1)')
     expect(screen).not.toContain('Section(month.monthText)')
     expect(screen).toContain('ForEach(snapshot.completed) { month in')
   })
@@ -193,5 +190,44 @@ describe('Money iOS app action style source contract', () => {
     const agenda = readFileSync('ios-native/Vamoverse/CalendarAgendaLook.swift', 'utf8')
     expect(chat).toContain('content.buttonStyle(TodoActionStyle(primary: primary))')
     expect(agenda).toContain('struct TodoActionStyle: ButtonStyle')
+  })
+})
+
+describe('Money r6 native shell and totals', () => {
+  const entry = swift('HowIGetPaidScreen.swift')
+  const money = swift('MoneyScreen.swift')
+  const model = readFileSync('ios-native/VamoKit/Sources/VamoKit/MoneyLedger.swift', 'utf8')
+
+  it('mounts the Emerald screen with the totals and the selector on green and the ledger on the white sheet', () => {
+    expect(screen).toContain('EPScreen(controls: {')
+    expect(screen).toContain('if let totals = ledger.totals(selection) {')
+    expect(screen).toContain('MoneyTotalsStrip(segment: selection, totals: totals)')
+    expect(screen).toContain('Text(VamoFormat.money(cents)).font(.system(size: amountSize, weight: .bold).monospacedDigit()).epText(.number)')
+    expect(screen).toContain('.refreshable { await refresh() }')
+    expect(screen).toContain('MoneyLedgerRowView(row: row, isPending: true, reload: refresh).epRow()')
+    expect(screen).toContain('MoneyLedgerRowView(row: row, isPending: false, reload: refresh).epRow()')
+  })
+
+  it('puts How I get paid at the top of the white sheet for the ledger and keeps the old strip above the report and receipts views', () => {
+    expect(screen).toContain('HowIGetPaidEntry(host: entryHost, embedded: true).epRow()')
+    expect(money).toContain('MoneyLedgerScreen(entryHost: isProvider ? host : nil)')
+    expect(money).toContain('if isProvider, !showsLedger { HowIGetPaidEntry(host: host) }')
+    expect(entry).toContain('var embedded = false')
+    expect(entry).toContain('.accessibilityIdentifier("money.howIGetPaid")')
+  })
+
+  it('draws pending amounts as a dashed outline on white and every amount in Emerald, keeping the signed text and speech', () => {
+    expect(rowView).toContain('.epText(.number)')
+    expect(rowView).toContain('RoundedRectangle(cornerRadius: 5).fill(EP.white)')
+    expect(rowView).toContain('strokeBorder(Color(hex: EmeraldPearl.muted), style: StrokeStyle(lineWidth: 1, dash: [3, 2]))')
+    expect(rowView).toContain('pendingAmountSpeech')
+    expect(rowView).not.toContain('listRowSeparatorLeading')
+  })
+
+  it('reads the hero totals from the accepted ledger only, never from the rows on screen', () => {
+    expect(model).toContain('public func totals(_ segment: MoneyLedgerSegment) -> MoneyTotals?')
+    expect(model).toContain('guard first == .ready, let snapshot else { return nil }')
+    expect(model).toContain('guard older == .ready, snapshot.nextBefore == nil else { return nil }')
+    expect(model).toContain('return snapshot.pendingIncomplete ? nil : MoneyTotals(snapshot.pending)')
   })
 })

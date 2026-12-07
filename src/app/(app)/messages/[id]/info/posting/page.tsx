@@ -1,7 +1,7 @@
 import { randomUUID } from 'crypto'
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { ChevronLeft } from 'lucide-react'
+import { EpBack } from '@/components/emerald/controls'
+import { EmeraldPage } from '@/components/emerald/page'
 import { THREAD_COPY, THREAD_INFO_COPY as C } from '@/lib/format'
 import { isGroupMode } from '@/lib/group-mode'
 import { orNotFound, requireOnboarded } from '@/server/auth/guards'
@@ -20,15 +20,8 @@ export default async function PostingPage({ params }: { params: Promise<{ id: st
   const auth = await resolveAuth()
   const chatBoundary = auth?.kind === 'web' ? chatBoundaryOf(auth.authSessionKey) : null
   return (
-    <div className="mx-auto max-w-2xl space-y-5 max-md:space-y-3">
-      <div className="max-md:-mx-4 max-md:flex max-md:min-h-11 max-md:items-center max-md:gap-1.5 max-md:border-b max-md:border-[#e3e3e6] max-md:px-4 md:contents md:space-y-5">
-        <Link href={`/messages/${thread.id}/settings`} prefetch={false} className="flex h-11 w-11 shrink-0 items-center justify-center text-clay-600 hover:text-clay-700 md:-my-2 md:-ml-1 md:h-auto md:min-h-11 md:w-fit md:justify-start md:gap-0.5 md:pr-3 md:text-sm md:font-medium md:hover:underline">
-          <ChevronLeft className="h-6 w-6 md:h-4 md:w-4" aria-hidden />
-          <span className="sr-only md:not-sr-only">{THREAD_COPY.settings}</span>
-        </Link>
-        <h1 className="min-w-0 font-bold max-md:break-words max-md:text-[17px] max-md:leading-tight md:px-1 md:text-3xl">{C.mode}</h1>
-      </div>
+    <EmeraldPage title={C.mode} size="default" titleSize="default" back={<EpBack href={`/messages/${thread.id}/settings`} prefetch={false} label={THREAD_COPY.settings} />}>
       <PostingForm key={`${thread.id}:${chatBoundary ?? ''}`} threadId={thread.id} mode={thread.mode} chatBoundary={chatBoundary} stamp={randomUUID()} />
-    </div>
+    </EmeraldPage>
   )
 }

@@ -6,30 +6,34 @@ struct SignInView: View {
     @Environment(SessionStore.self) private var session
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                if !inSheet { BrandMark().padding(.top, 40) }
-                if let notice = session.signedOutNotice {
-                    Text(notice)
-                        .font(.subheadline)
-                        .padding(12)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Color.orange.opacity(0.15), in: RoundedRectangle(cornerRadius: 10))
-                        .accessibilityIdentifier("signin.notice")
+        GeometryReader { proxy in
+            ScrollView {
+                VStack(spacing: 0) {
+                    SignInPage(phone: session.retainedPhone.map(formatPhone) ?? "")
+                    legal
                 }
-                SignInPage(phone: session.retainedPhone.map(formatPhone) ?? "")
+                .frame(minHeight: proxy.size.height)
             }
-            .padding(24)
+        }
+        .background(EP.hero.ignoresSafeArea())
+        .epNavigationBar()
+        .scrollDismissesKeyboard(.interactively)
+    }
+
+    private var legal: some View {
+        VStack(spacing: 4) {
             HStack(spacing: 16) {
-                Link(destination: session.api.baseURL.appending(path: "terms")) { Text("Terms").tapTarget(alignment: .center) }
-                Link(destination: session.api.baseURL.appending(path: "privacy")) { Text("Privacy").tapTarget(alignment: .center) }
+                Link(destination: session.api.baseURL.appending(path: "terms")) { Text("Terms").epText(.accent).tapTarget(alignment: .center) }
+                Link(destination: session.api.baseURL.appending(path: "privacy")) { Text("Privacy").epText(.accent).tapTarget(alignment: .center) }
             }
             .font(.footnote)
             if AppConfig.usesDevSignIn {
-                Text("Server: \(session.api.baseURL.absoluteString)").font(.caption2).foregroundStyle(.tertiary).padding(.top, 8)
+                Text("Server: \(session.api.baseURL.absoluteString)").font(.caption2).epText(.secondary)
             }
         }
-        .scrollDismissesKeyboard(.interactively)
+        .frame(maxWidth: .infinity)
+        .padding(.bottom, 8)
+        .background(EP.white)
     }
 }
 
@@ -52,23 +56,23 @@ func formatPhone(_ raw: String) -> String {
     return "(\(area)) \(middle)-\(last)"
 }
 
-private let darkPrimary = Color(hex: 0x111827)
+private let authControlHeight = CGFloat(EmeraldPearl.Geometry.authFieldHeight)
 
 private struct BrandMark: View {
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 9) {
             ZStack {
-                RoundedRectangle(cornerRadius: 9).fill(darkPrimary)
+                RoundedRectangle(cornerRadius: 8, style: .continuous).fill(EP.white)
                 Path { path in
-                    path.move(to: CGPoint(x: 8, y: 9))
-                    path.addLine(to: CGPoint(x: 14, y: 20))
-                    path.addLine(to: CGPoint(x: 20, y: 9))
+                    path.move(to: CGPoint(x: 7.9, y: 8.2))
+                    path.addLine(to: CGPoint(x: 12.5, y: 16.7))
+                    path.addLine(to: CGPoint(x: 17.1, y: 8.2))
                 }
-                .stroke(.white, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+                .stroke(EP.green, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
             }
-            .frame(width: 28, height: 28)
+            .frame(width: 25, height: 25)
             .accessibilityHidden(true)
-            Text("Vamoverse").font(.title3.weight(.semibold))
+            Text("Vamoverse").font(.subheadline.weight(.bold))
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Vamoverse")
@@ -77,15 +81,15 @@ private struct BrandMark: View {
 
 private struct AuthFieldBox<Content: View>: View {
     let label: String
+    var focused = false
     @ViewBuilder let content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(label).font(.subheadline.weight(.medium))
-            HStack(spacing: 8) { content }
-                .padding(.horizontal, 14)
-                .frame(height: 52)
-                .background(RoundedRectangle(cornerRadius: 12).strokeBorder(.quaternary))
+        VStack(alignment: .leading, spacing: 7) {
+            Text(label).font(.footnote.weight(.medium)).epText(.secondary)
+            EPFieldBox(size: .auth, focused: focused) {
+                HStack(spacing: 8) { content }
+            }
         }
     }
 }
@@ -97,9 +101,10 @@ private struct PrimaryButton: View {
     let action: @MainActor () async -> Void
 
     var body: some View {
-        Button { Task { await action() } } label: { Text(title).font(.body.weight(.semibold)).foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 52) }
-            .background(darkPrimary.opacity(disabled ? 0.35 : 1), in: RoundedRectangle(cornerRadius: 12))
+        Button { Task { await action() } } label: { Text(title).frame(maxWidth: .infinity, minHeight: authControlHeight) }
+            .buttonStyle(EPButtonStyle(role: .primary))
             .disabled(disabled)
+            .padding(.top, 8)
             .accessibilityIdentifier(id)
     }
 }
@@ -110,8 +115,8 @@ private struct OutlineButton: View {
     let action: @MainActor () -> Void
 
     var body: some View {
-        Button { action() } label: { Text(title).font(.body.weight(.medium)).foregroundStyle(.primary).frame(maxWidth: .infinity, minHeight: 52) }
-            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.quaternary))
+        Button { action() } label: { Text(title).frame(maxWidth: .infinity, minHeight: authControlHeight) }
+            .buttonStyle(EPButtonStyle(role: .outlined))
             .accessibilityIdentifier(id)
     }
 }
@@ -125,14 +130,16 @@ private struct PasswordField: View {
     var onSubmit: (@MainActor () -> Void)? = nil
     @State private var reveal = false
     @State private var toggles = 0
+    @State private var focused = false
 
     var body: some View {
-        AuthFieldBox(label: label) {
+        AuthFieldBox(label: label, focused: focused) {
             KeypadField(label: label, placeholder: "", text: $text, alignment: .natural, keyboard: .default, contentType: contentType,
-                        focusOnAppear: focus || toggles > 0, capitalization: .none, autocorrect: false, identifier: identifier, secure: !reveal, onSubmit: onSubmit)
+                        focusOnAppear: focus || toggles > 0, capitalization: .none, autocorrect: false, identifier: identifier, secure: !reveal, onSubmit: onSubmit,
+                        isFocused: $focused)
                 .id(toggles)
-            Button { reveal.toggle(); toggles += 1 } label: {
-                Image(systemName: reveal ? "eye.slash" : "eye").foregroundStyle(.secondary).frame(width: 44, height: 44)
+            Button { reveal.toggle(); toggles += 1; focused = false } label: {
+                Image(systemName: reveal ? "eye.slash" : "eye").epText(.secondary).frame(width: 48, height: 48)
             }
             .accessibilityLabel(reveal ? SignInCopy.hidePassword : SignInCopy.showPassword)
             .accessibilityIdentifier("\(identifier).reveal")
@@ -148,8 +155,11 @@ private struct CodeBoxes: View {
             HStack(spacing: 8) {
                 ForEach(0..<SignInFlow.codeLength, id: \.self) { index in
                     let digit = index < text.count ? String(Array(text)[index]) : ""
-                    Text(digit).font(.title3.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 52)
-                        .background(RoundedRectangle(cornerRadius: 10).strokeBorder(index == min(text.count, SignInFlow.codeLength - 1) ? Color.accentColor : Color.secondary.opacity(0.35), lineWidth: 1.5))
+                    let active = index == min(text.count, SignInFlow.codeLength - 1)
+                    let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    Text(digit).font(.title3.weight(.semibold)).monospacedDigit().frame(maxWidth: .infinity, minHeight: authControlHeight)
+                        .background(shape.fill(EP.pearl))
+                        .overlay(shape.strokeBorder(active ? EP.green : EP.mint, lineWidth: active ? 2 : 1))
                 }
             }
             .accessibilityHidden(true)
@@ -157,7 +167,7 @@ private struct CodeBoxes: View {
                         focusOnAppear: true, identifier: "signin.code", format: SignInFlow.normalizeCode)
                 .opacity(0.011)
         }
-        .frame(height: 52)
+        .frame(height: authControlHeight)
     }
 }
 
@@ -169,6 +179,8 @@ private struct SignInPage: View {
     @State private var password = ""
     @State private var name = ""
     @State private var newPassword = ""
+    @State private var phoneFocused = false
+    @State private var nameFocused = false
     @AccessibilityFocusState private var anchored: Anchor?
 
     init(phone: String = "") { _flow = State(initialValue: SignInFlow(phone: phone)) }
@@ -184,18 +196,55 @@ private struct SignInPage: View {
         }
     }
 
+    private var subtitle: String? {
+        if case .code(let sent) = flow.step { return SignInCopy.sentTo(SignInCopy.destination(sent)) }
+        return nil
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            Text(title).font(.title.bold()).accessibilityAddTraits(.isHeader)
-            switch flow.step {
-            case .phone: phoneStep
-            case .code(let sent): codeStep(sent)
-            case .details: detailsStep
+        VStack(spacing: 0) {
+            EPHero {
+                VStack(alignment: .leading, spacing: 20) {
+                    BrandMark()
+                    VStack(alignment: .leading, spacing: 6) {
+                        EPHeader(title: title, size: .auth)
+                        if let subtitle {
+                            Text(subtitle).font(.subheadline).epText(.secondary).fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("signin.sentTo")
+                        }
+                    }
+                }
+                .padding(.top, 4)
+                .padding(.bottom, 8)
             }
-            footer
+            EPSheet {
+                VStack(alignment: .leading, spacing: 16) {
+                    if let notice = session.signedOutNotice {
+                        Text(notice)
+                            .font(.subheadline)
+                            .padding(12)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(EP.pearl, in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.controlRadius, style: .continuous))
+                            .accessibilityIdentifier("signin.notice")
+                    }
+                    switch flow.step {
+                    case .phone: phoneStep
+                    case .code(let sent): codeStep(sent)
+                    case .details: detailsStep
+                    }
+                    Spacer(minLength: 16)
+                    footer
+                }
+                .epSheetPadding()
+                .padding(.top, 20)
+                .padding(.bottom, 8)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            }
         }
         .disabled(flow.isBusy)
         .onChange(of: flow.focusToken) { _, _ in
+            phoneFocused = false
+            nameFocused = false
             switch flow.focus {
             case .error?: anchored = .error
             case .resend?: anchored = .resend
@@ -208,21 +257,21 @@ private struct SignInPage: View {
     private var feedback: some View {
         Group {
             if let message = flow.message {
-                Text(message).font(.subheadline).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+                Text(message).font(.footnote).epText(.destructive).fixedSize(horizontal: false, vertical: true)
                     .accessibilityFocused($anchored, equals: .error)
                     .accessibilityIdentifier("signin.error")
             } else if let note = flow.notice {
-                Text(note).font(.subheadline).foregroundStyle(.secondary).accessibilityIdentifier("signin.notice.inline")
+                Text(note).font(.footnote).epText(.secondary).accessibilityIdentifier("signin.notice.inline")
             }
         }
     }
 
     private var phoneField: some View {
-        AuthFieldBox(label: SignInCopy.phoneLabel) {
-            Text("+1").foregroundStyle(.secondary).accessibilityHidden(true)
+        AuthFieldBox(label: SignInCopy.phoneLabel, focused: phoneFocused) {
+            EPFieldPrefix(text: "+1").accessibilityHidden(true)
             KeypadField(label: SignInCopy.phoneLabel, placeholder: "(415) 555-0101", text: Binding(get: { flow.phone }, set: { flow.setPhone($0) }), alignment: .natural,
                         keyboard: .phonePad, contentType: flow.intent == .login ? .username : .telephoneNumber, focusOnAppear: flow.focusToken > 0,
-                        identifier: "signin.phone", format: formatPhone)
+                        identifier: "signin.phone", format: formatPhone, isFocused: $phoneFocused)
                 .id(flow.focusToken)
         }
     }
@@ -235,16 +284,16 @@ private struct SignInPage: View {
                               onSubmit: { Task { await login() } })
                 HStack {
                     Spacer()
-                    Button(SignInCopy.forgot) { switchTo(.reset) }.font(.subheadline).foregroundStyle(Color.accentColor).frame(minHeight: 44)
+                    Button(SignInCopy.forgot) { switchTo(.reset) }.font(.footnote.weight(.semibold)).epText(.accent).frame(minHeight: 44)
                         .accessibilityIdentifier("signin.forgot")
                 }
-                .padding(.top, -12)
+                .padding(.top, -16)
                 feedback
                 PrimaryButton(title: SignInCopy.signIn, id: "signin.submit", disabled: !flow.canLogin(passwordFilled: !password.isEmpty)) { await login() }
                 HStack(spacing: 12) {
-                    Rectangle().fill(.quaternary).frame(height: 1)
-                    Text(SignInCopy.or).font(.footnote).foregroundStyle(.secondary)
-                    Rectangle().fill(.quaternary).frame(height: 1)
+                    EPHairline()
+                    Text(SignInCopy.or).font(.footnote).epText(.secondary)
+                    EPHairline()
                 }
                 OutlineButton(title: SignInCopy.textCode, id: "signin.textCode") { switchTo(.code) }
             } else {
@@ -256,7 +305,6 @@ private struct SignInPage: View {
 
     private func codeStep(_ sent: PhoneCodeSent) -> some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(SignInCopy.sentTo(SignInCopy.destination(sent))).foregroundStyle(.secondary).accessibilityIdentifier("signin.sentTo")
             CodeBoxes(text: Binding(get: { flow.code }, set: { flow.setCode($0) })).id(flow.focusToken)
             feedback
             PrimaryButton(title: SignInCopy.verify, id: "signin.verify", disabled: !flow.canVerify) { await verify() }
@@ -264,24 +312,24 @@ private struct SignInPage: View {
                 let wait = flow.resendWait(now: context.date)
                 HStack {
                     Button { Task { await resend() } } label: {
-                        Text(wait > 0 ? SignInCopy.resendIn(wait) : SignInCopy.resendCode).frame(minHeight: 44)
+                        Text(wait > 0 ? SignInCopy.resendIn(wait) : SignInCopy.resendCode).epText(wait > 0 || flow.isBusy ? .secondary : .accent).frame(minHeight: 44)
                     }
                     .disabled(flow.isBusy || wait > 0)
                     .accessibilityFocused($anchored, equals: .resend)
                     .accessibilityIdentifier("signin.resend")
                     Spacer()
-                    Button { flow.editNumber() } label: { Text(SignInCopy.changeNumber).frame(minHeight: 44) }.accessibilityIdentifier("signin.changeNumber")
+                    Button { flow.editNumber() } label: { Text(SignInCopy.changeNumber).epText(.accent).frame(minHeight: 44) }.accessibilityIdentifier("signin.changeNumber")
                 }
-                .font(.subheadline)
+                .font(.subheadline.weight(.semibold))
             }
         }
     }
 
     private var detailsStep: some View {
         VStack(alignment: .leading, spacing: 16) {
-            AuthFieldBox(label: SignInCopy.nameLabel) {
+            AuthFieldBox(label: SignInCopy.nameLabel, focused: nameFocused) {
                 KeypadField(label: SignInCopy.nameLabel, placeholder: "", text: $name, alignment: .natural, keyboard: .default, contentType: .name,
-                            focusOnAppear: true, capitalization: .words, identifier: "signin.name")
+                            focusOnAppear: true, capitalization: .words, identifier: "signin.name", isFocused: $nameFocused)
             }
             PasswordField(label: SignInCopy.passwordLabel, identifier: "signin.newPassword", contentType: .newPassword, text: $newPassword,
                           onSubmit: { Task { await complete() } })
@@ -296,13 +344,13 @@ private struct SignInPage: View {
             Spacer()
             switch flow.intent {
             case .login:
-                Text(SignInCopy.newHere).foregroundStyle(.secondary)
-                Button(SignInCopy.signUp) { switchTo(.signUp) }.foregroundStyle(Color.accentColor).accessibilityIdentifier("signin.signUp")
+                Text(SignInCopy.newHere).epText(.secondary)
+                Button(SignInCopy.signUp) { switchTo(.signUp) }.fontWeight(.semibold).epText(.accent).accessibilityIdentifier("signin.signUp")
             case .signUp:
-                Text(SignInCopy.haveAccount).foregroundStyle(.secondary)
-                Button(SignInCopy.signIn) { switchTo(.login) }.foregroundStyle(Color.accentColor).accessibilityIdentifier("signin.backToSignIn")
+                Text(SignInCopy.haveAccount).epText(.secondary)
+                Button(SignInCopy.signIn) { switchTo(.login) }.fontWeight(.semibold).epText(.accent).accessibilityIdentifier("signin.backToSignIn")
             case .code, .reset:
-                Button(SignInCopy.backToSignIn) { switchTo(.login) }.foregroundStyle(Color.accentColor).accessibilityIdentifier("signin.backToSignIn")
+                Button(SignInCopy.backToSignIn) { switchTo(.login) }.fontWeight(.semibold).epText(.accent).accessibilityIdentifier("signin.backToSignIn")
             }
             Spacer()
         }
@@ -375,31 +423,33 @@ struct SetPasswordScreen: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    TextField(auth("phoneLabel", "Mobile number"), text: .constant(account.phoneText ?? account.phone ?? ""))
-                        .textContentType(.username)
-                        .foregroundStyle(.secondary)
-                        .disabled(true)
-                    KeypadField(label: auth("newPasswordLabel", "Password"), placeholder: auth("newPasswordLabel", "Password"), text: $password, alignment: .natural,
-                                keyboard: .default, contentType: .newPassword, focusOnAppear: true, capitalization: .none, autocorrect: false,
-                                identifier: "password.new", secure: true, onSubmit: { Task { await save() } })
-                } header: {
-                    if let error {
-                        Text(error).font(.subheadline).foregroundStyle(.red).textCase(nil).fixedSize(horizontal: false, vertical: true)
-                            .accessibilityIdentifier("password.error")
+            EPScreen(title: resetting ? SignInCopy.newPasswordTitle : auth("setPasswordTitle", "Choose a password")) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        AuthFieldBox(label: auth("phoneLabel", "Mobile number")) {
+                            TextField(auth("phoneLabel", "Mobile number"), text: .constant(account.phoneText ?? account.phone ?? ""))
+                                .textContentType(.username)
+                                .epText(.secondary)
+                                .disabled(true)
+                        }
+                        PasswordField(label: auth("newPasswordLabel", "Password"), identifier: "password.new", contentType: .newPassword, text: $password,
+                                      focus: true, onSubmit: { Task { await save() } })
+                        if let error {
+                            Text(error).font(.footnote).epText(.primary).fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("password.error")
+                        }
+                        Text(auth("passwordRule", "At least 8 characters. Your iPhone can save it, so next time you sign in with Face ID."))
+                            .font(.footnote).epText(.secondary).fixedSize(horizontal: false, vertical: true)
+                        PrimaryButton(title: busy ? auth("working", "Please wait…") : (resetting ? SignInCopy.setNewPassword : auth("savePassword", "Save password")),
+                                      id: "password.save", disabled: busy || password.isEmpty) { await save() }
+                        DifferentNumberButton()
                     }
-                } footer: {
-                    Text(auth("passwordRule", "At least 8 characters. Your iPhone can save it, so next time you sign in with Face ID."))
+                    .epSheetPadding()
+                    .padding(.top, 20)
+                    .padding(.bottom, 8)
                 }
-                Section {
-                    Button(busy ? auth("working", "Please wait…") : (resetting ? SignInCopy.setNewPassword : auth("savePassword", "Save password"))) { Task { await save() } }
-                        .disabled(busy || password.isEmpty)
-                        .accessibilityIdentifier("password.save")
-                }
-                Section { DifferentNumberButton() }.listRowBackground(Color.clear)
+                .scrollDismissesKeyboard(.interactively)
             }
-            .navigationTitle(resetting ? SignInCopy.newPasswordTitle : auth("setPasswordTitle", "Choose a password"))
         }
     }
 
@@ -449,7 +499,7 @@ struct DifferentNumberButton: View {
     var body: some View {
         Button { session.useDifferentNumber() } label: { Text(auth("differentNumber", "Not you? Use a different number")).frame(minHeight: 44) }
             .font(.footnote)
-            .foregroundStyle(.secondary)
+            .epText(.secondary)
             .frame(maxWidth: .infinity)
             .accessibilityIdentifier("signin.differentNumber")
     }

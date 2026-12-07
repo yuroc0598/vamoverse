@@ -44,7 +44,7 @@ struct PasswordPageWiringTests {
 
     @Test(.enabled(if: PasswordPageWiringTests.appSources != nil)) func theSettingsAccountSectionOpensItThroughTheExistingRouteAfterPrivacy() {
         let me = Self.source("MeScreen.swift")
-        let account = Self.section(of: me, from: "            Section(\"Account\") {", to: "            Section(\"General\") {")
+        let account = Self.section(of: me, from: "            Section(header: SettingsHeading(title: \"Account\")) {", to: "            Section(header: SettingsHeading(title: \"General\")) {")
         #expect(account.contains("ForEach(settings.account) { entry in SettingsLink(entry: entry) }\n                NavigationLink(value: AppLink.accountPrivacy) { HubLabel(title: \"Privacy\", symbol: \"lock.shield\") }\n                    .accessibilityIdentifier(\"me.privacy\")\n                NavigationLink(value: AppLink.accountSecurity) { HubLabel(title: \"Password\", symbol: \"key\") }\n                    .accessibilityIdentifier(\"me.password\")"))
         let navigator = Self.source("Navigator.swift")
         #expect(navigator.contains("case .accountSecurity: ChangePasswordScreen()"))

@@ -4,6 +4,8 @@ import { useRouter } from 'next/navigation'
 import { Check } from 'lucide-react'
 import { toast } from 'sonner'
 import { Avatar } from '@/components/avatar'
+import { EpSectionHeading } from '@/components/emerald/controls'
+import { EP, epButton, epChip } from '@/components/emerald/styles'
 import { Sheet } from '@/components/sheet'
 import { adultGroupApi, type AdultGroupApi } from '@/lib/adult-group-api'
 import { ADULT_GROUP_NAME_MAX, classifyAdultGroupError, type AdultGroupPerson } from '@/lib/adult-group'
@@ -16,7 +18,9 @@ import { SingleFlight } from '@/lib/group-mode'
 import { cn } from '@/lib/utils'
 
 
-const row = 'flex min-h-12 w-full items-center px-4 py-2 text-left text-sm font-medium hover:bg-gray-50 disabled:opacity-60'
+const row = cn('flex min-h-[53px] w-full items-center py-2 text-left text-[15px] font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-pearl-emerald-green disabled:text-emerald-pearl-readable', EP.text.title)
+const primary = epButton({ surface: 'sheet', variant: 'primary' })
+const secondary = epButton({ surface: 'sheet', variant: 'secondary' })
 
 function useAdminWrite(scope: AdultScope) {
   const router = useRouter()
@@ -52,7 +56,7 @@ function useAdminWrite(scope: AdultScope) {
 }
 
 function Notice({ text }: { text: string | null }) {
-  return text ? <p role="alert" className="px-4 py-2 text-sm text-red-700">{text}</p> : null
+  return text ? <p role="alert" className={cn('py-2 text-sm', EP.text.danger)}>{text}</p> : null
 }
 
 export function AdultRename({ scope, title, api = adultGroupApi }: { scope: AdultScope; title: string; api?: AdultGroupApi }) {
@@ -63,7 +67,7 @@ export function AdultRename({ scope, title, api = adultGroupApi }: { scope: Adul
   if (!editing) {
     return (
       <div>
-        <button type="button" disabled={pending} className="min-h-11 rounded-lg px-3 text-sm font-medium text-clay-600 hover:bg-gray-50 disabled:opacity-60" data-log="chatInfo.rename"
+        <button type="button" disabled={pending} className={secondary} data-log="chatInfo.rename"
           onClick={() => { setDraft(title); setProblem(null); setEditing(true) }}>{A.rename}</button>
         <Notice text={notice} />
       </div>
@@ -79,14 +83,14 @@ export function AdultRename({ scope, title, api = adultGroupApi }: { scope: Adul
   }
   return (
     <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); void save() }}>
-      <label className="block text-sm font-medium" htmlFor="adult-group-rename">{A.groupName}</label>
+      <label className={cn('block text-sm font-semibold', EP.text.title)} htmlFor="adult-group-rename">{A.groupName}</label>
       <input id="adult-group-rename" value={draft} maxLength={ADULT_GROUP_NAME_MAX + 20} disabled={pending} onChange={(e) => { setDraft(e.target.value); setProblem(null) }}
-        className="min-h-11 w-full rounded-xl border px-3 text-base" aria-invalid={problem ? true : undefined} />
-      {problem && <p role="alert" className="text-sm text-red-700">{problem}</p>}
+        className={EP.inputSheet} aria-invalid={problem ? true : undefined} />
+      {problem && <p role="alert" className={cn('text-sm', EP.text.danger)}>{problem}</p>}
       <Notice text={notice} />
       <div className="flex gap-2">
-        <button type="submit" disabled={pending} className="min-h-11 rounded-xl bg-clay-500 px-4 text-sm font-medium text-white disabled:opacity-60" data-log="chatInfo.renameSave">{A.rename}</button>
-        <button type="button" disabled={pending} className="min-h-11 rounded-xl border px-4 text-sm font-medium" data-log="chatInfo.renameCancel"
+        <button type="submit" disabled={pending} className={primary} data-log="chatInfo.renameSave">{A.rename}</button>
+        <button type="button" disabled={pending} className={secondary} data-log="chatInfo.renameCancel"
           onClick={() => { setEditing(false); setProblem(null) }}>{A.cancel}</button>
       </div>
     </form>
@@ -97,13 +101,13 @@ export function AdultPosting({ scope, mode, api = adultGroupApi }: { scope: Adul
   const { pending, notice, run, boundary } = useAdminWrite(scope)
   const choices = [{ value: 'chat', label: A.everyone }, { value: 'announcement', label: A.onlyMe }] as const
   return (
-    <div className="px-4 py-3" role="radiogroup" aria-label={A.posting}>
-      <p className="mb-2 text-sm font-medium">{A.posting}</p>
+    <div className="py-3" role="radiogroup" aria-label={A.posting}>
+      <p className={cn('mb-2 text-[15px] font-semibold', EP.text.title)}>{A.posting}</p>
       <div className="flex gap-2">
         {choices.map((c) => (
           <button key={c.value} type="button" role="radio" aria-checked={mode === c.value} disabled={pending} data-log={`chatInfo.mode.${c.value}`}
             onClick={() => { if (boundary && mode !== c.value) void run(() => adultCalls.setMode(api, scope, c.value), () => D.saved) }}
-            className={cn('flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border px-3 text-sm font-medium disabled:opacity-60', mode === c.value && 'border-clay-500 bg-clay-50')}>
+            className={cn(epChip({ surface: 'sheet', selected: mode === c.value }), 'min-h-11 flex-1 gap-2 disabled:text-emerald-pearl-readable')}>
             {mode === c.value && <Check className="h-4 w-4" aria-hidden />}{c.label}
           </button>
         ))}
@@ -118,12 +122,12 @@ export function AdultMembersAdmin({ scope, members, api = adultGroupApi }: { sco
   if (!members.length) return null
   return (
     <section aria-label={D.members}>
-      <h2 className="px-4 pb-1 pt-3 text-sm font-semibold text-muted-foreground">{D.members}</h2>
-      <ul className="divide-y">
+      <EpSectionHeading>{D.members}</EpSectionHeading>
+      <ul>
         {members.map((m) => (
-          <li key={m.ref} className="flex min-h-12 items-center justify-between gap-3 px-4 py-1">
-            <span className="min-w-0 break-words text-sm">{m.label}</span>
-            <button type="button" disabled={pending} data-log="chatInfo.removeMember" className="min-h-11 shrink-0 rounded-lg px-3 text-sm font-medium text-red-700 hover:bg-gray-50 disabled:opacity-60"
+          <li key={m.ref} className={cn(EP.row, 'flex min-h-[53px] items-center justify-between gap-3 py-1')}>
+            <span className={cn('min-w-0 break-words text-[15px]', EP.text.title)}>{m.label}</span>
+            <button type="button" disabled={pending} data-log="chatInfo.removeMember" className={cn(epButton({ surface: 'sheet', variant: 'destructive' }), 'shrink-0')}
               onClick={async () => {
                 if (!boundary) return
                 const yes = await choose(D.removeConfirm.replace('{name}', m.label), { yes: A.removeMember, no: A.cancel }, ['yes', 'no'])
@@ -170,28 +174,28 @@ export function AdultAddPeople({ scope, api = adultGroupApi }: { scope: AdultSco
       <Notice text={open ? null : notice} />
       <Sheet title={A.addPeople} open={open} onClose={close}>
         <div className="space-y-3">
-          {people.status === 'loading' && <p role="status" className="text-sm text-muted-foreground">…</p>}
-          {people.status === 'unavailable' && <p role="alert" className="text-sm text-red-700">{A.addUnavailable}</p>}
+          {people.status === 'loading' && <p role="status" className={cn('text-sm', EP.text.secondary)}>…</p>}
+          {people.status === 'unavailable' && <p role="alert" className={cn('text-sm', EP.text.danger)}>{A.addUnavailable}</p>}
           {people.status === 'failed' && (
             <div className="space-y-2">
-              <p role="alert" className="text-sm text-red-700">{D.peopleFailed}</p>
-              <button type="button" className="min-h-11 rounded-xl border px-4 text-sm font-medium" onClick={() => void load()}>{A.retry}</button>
+              <p role="alert" className={cn('text-sm', EP.text.danger)}>{D.peopleFailed}</p>
+              <button type="button" className={epButton({ surface: 'sheet', variant: 'outline' })} onClick={() => void load()}>{A.retry}</button>
             </div>
           )}
-          {people.status === 'ready' && !people.people.length && <p className="text-sm text-muted-foreground">{A.noConnections}</p>}
+          {people.status === 'ready' && !people.people.length && <p className={cn('text-sm', EP.text.secondary)}>{A.noConnections}</p>}
           {people.status === 'ready' && people.people.length > 0 && (
             <>
-              <p className="text-sm text-muted-foreground" aria-live="polite">{A.selected.replace('{n}', String(selected.length))}</p>
-              <ul className="max-h-[50vh] divide-y overflow-y-auto rounded-2xl border">
+              <p className={cn('text-sm', EP.text.secondary)} aria-live="polite">{A.selected.replace('{n}', String(selected.length))}</p>
+              <ul className="max-h-[50vh] overflow-y-auto">
                 {people.people.map((p) => {
                   const on = selected.includes(p.userId)
                   return (
-                    <li key={p.userId}>
+                    <li key={p.userId} className={EP.row}>
                       <button type="button" aria-pressed={on} disabled={pending} data-log="chatInfo.pickPerson" onClick={() => { setSelected((s) => toggled(s, p.userId)); setProblem(null) }}
-                        className="flex min-h-12 w-full items-center gap-3 px-3 py-1 text-left hover:bg-gray-50">
+                        className="flex min-h-12 w-full items-center gap-3 py-1 text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-pearl-emerald-green disabled:text-emerald-pearl-readable">
                         <Avatar name={p.name} photoUrl={p.photoUrl} size={40} />
-                        <span className="min-w-0 flex-1"><span className="block break-words text-sm font-medium">{p.name}</span>{p.username && <span className="block break-words text-xs text-muted-foreground">@{p.username}</span>}</span>
-                        <span aria-hidden className={cn('flex h-6 w-6 shrink-0 items-center justify-center rounded-full border', on && 'border-clay-500 bg-clay-500 text-white')}>{on && <Check className="h-4 w-4" />}</span>
+                        <span className="min-w-0 flex-1"><span className={cn('block break-words text-sm font-semibold', EP.text.title)}>{p.name}</span>{p.username && <span className={cn('block break-words text-xs', EP.text.secondary)}>@{p.username}</span>}</span>
+                        <span aria-hidden className={cn('flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-emerald-pearl-secondary-text-on-white', on && 'border-emerald-pearl-emerald-green bg-emerald-pearl-emerald-green text-white')}>{on && <Check className="h-4 w-4" />}</span>
                       </button>
                     </li>
                   )
@@ -199,12 +203,12 @@ export function AdultAddPeople({ scope, api = adultGroupApi }: { scope: AdultSco
               </ul>
             </>
           )}
-          {problem && <p role="alert" className="text-sm text-red-700">{problem}</p>}
+          {problem && <p role="alert" className={cn('text-sm', EP.text.danger)}>{problem}</p>}
           <Notice text={open ? notice : null} />
           <div className="flex gap-2">
-            <button type="button" disabled={pending || people.status !== 'ready' || !people.people.length} className="min-h-11 flex-1 rounded-xl bg-clay-500 px-4 text-sm font-medium text-white disabled:opacity-60" data-log="chatInfo.addConfirm"
+            <button type="button" disabled={pending || people.status !== 'ready' || !people.people.length} className={cn(primary, 'flex-1')} data-log="chatInfo.addConfirm"
               onClick={() => void submit()}>{A.addPeople}</button>
-            <button type="button" disabled={pending} className="min-h-11 flex-1 rounded-xl border px-4 text-sm font-medium" data-log="chatInfo.addCancel" onClick={close}>{A.cancel}</button>
+            <button type="button" disabled={pending} className={cn(secondary, 'flex-1')} data-log="chatInfo.addCancel" onClick={close}>{A.cancel}</button>
           </div>
         </div>
       </Sheet>
@@ -216,7 +220,7 @@ export function AdultLeave({ scope, api = adultGroupApi }: { scope: AdultScope; 
   const { pending, notice, run, router, boundary } = useAdminWrite(scope)
   return (
     <div>
-      <button type="button" className={cn(row, 'text-red-700')} disabled={pending} data-log="chatInfo.leave"
+      <button type="button" className={cn(epButton({ surface: 'sheet', variant: 'destructive' }), 'w-full')} disabled={pending} data-log="chatInfo.leave"
         onClick={async () => {
           if (!boundary) return
           const yes = await choose(A.leaveConfirm, { yes: A.leaveGroup, no: A.leaveCancel }, ['yes', 'no'])

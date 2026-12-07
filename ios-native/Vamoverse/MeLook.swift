@@ -5,7 +5,8 @@ enum MeLook {
     static let portraitSize: CGFloat = 72
     static let portraitCorner: CGFloat = 12
     static let qrCorner: CGFloat = 8
-    static let qrBorder = Color(hex: CalendarPaletteSpec.qrBorder)
+    static let qrBorder = EP.mint
+    static let rowMinHeight: CGFloat = 52
 }
 
 struct MePortrait: View {
@@ -52,14 +53,35 @@ struct MeNameFont: ViewModifier {
 }
 
 struct MeQRLook: ViewModifier {
-    @Environment(\.colorScheme) private var scheme
+    func body(content: Content) -> some View {
+        content
+            .background(EP.pearl, in: RoundedRectangle(cornerRadius: MeLook.qrCorner))
+            .overlay(RoundedRectangle(cornerRadius: MeLook.qrCorner).strokeBorder(MeLook.qrBorder, lineWidth: 1))
+            .tint(EP.green)
+    }
+}
+
+struct MeBlockSeparators: ViewModifier {
+    let first: Bool
+    let last: Bool
 
     func body(content: Content) -> some View {
-        let light = scheme == .light
         content
-            .background(light ? CalendarPalette.tint : Color.clear, in: RoundedRectangle(cornerRadius: MeLook.qrCorner))
-            .overlay(RoundedRectangle(cornerRadius: MeLook.qrCorner).strokeBorder(light ? MeLook.qrBorder : Color.clear, lineWidth: 1))
-            .tint(light ? CalendarPalette.accent : nil)
+            .listRowSeparator(first ? .hidden : .automatic, edges: .top)
+            .listRowSeparator(last ? .hidden : .automatic, edges: .bottom)
+    }
+}
+
+struct MeHubLabel: View {
+    let title: String
+    let symbol: String
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol).foregroundStyle(EP.text(.accent, on: .white)).frame(width: 24)
+            Text(title).foregroundStyle(EP.text(.primary, on: .white))
+        }
+        .frame(minHeight: MeLook.rowMinHeight, alignment: .leading)
     }
 }
 
@@ -67,6 +89,7 @@ extension View {
     func meListStyle() -> some View { modifier(MeListStyle()) }
     func meNameFont() -> some View { modifier(MeNameFont()) }
     func meQRLook() -> some View { modifier(MeQRLook()) }
+    func meBlockSeparators(first: Bool, last: Bool) -> some View { modifier(MeBlockSeparators(first: first, last: last)) }
 }
 
 struct HubLabel: View {

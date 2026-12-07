@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Check } from 'lucide-react'
 import { toast } from 'sonner'
+import { EP } from '@/components/emerald/styles'
 import { call } from '@/lib/client/api'
 import { THREAD_INFO_COPY as C } from '@/lib/format'
 import { isDenial, isGroupMode, mayComplete, postingLocked, shownMode, SingleFlight, type GroupMode, type HeldResult } from '@/lib/group-mode'
@@ -68,16 +69,15 @@ export function PostingForm({ threadId, mode: served, chatBoundary, stamp }: { t
   }
 
   if (mode === null || denied) return null
-  const row = (selected: boolean) => cn('flex min-h-12 w-full items-center justify-between gap-3 px-4 py-2 text-left text-sm font-medium hover:bg-gray-50 aria-disabled:opacity-60',
-    'max-md:justify-start max-md:rounded-xl max-md:border max-md:px-3.5 max-md:py-3 max-md:text-[15px] max-md:leading-[1.35] max-md:focus-visible:outline max-md:focus-visible:outline-2 max-md:focus-visible:-outline-offset-2 max-md:focus-visible:outline-[#9a3412]',
-    selected ? 'bg-clay-50 max-md:border-[#c2410c] max-md:bg-[#fff1e8]' : 'max-md:border-[#e5e7eb] max-md:bg-white')
+  const row = (selected: boolean) => cn('flex min-h-[48px] w-full items-center gap-3 rounded-xl border px-3.5 py-3 text-left text-[15px] font-semibold leading-[1.35] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-pearl-emerald-green aria-disabled:text-emerald-pearl-readable',
+    EP.text.title, selected ? 'border-emerald-pearl-emerald-green bg-emerald-pearl-pearl-white' : 'border-emerald-pearl-jade-mint bg-emerald-pearl-pure-white hover:bg-emerald-pearl-pearl-white')
   return (
-    <ul role="radiogroup" aria-label={C.mode} className="divide-y overflow-hidden rounded-2xl border bg-white max-md:divide-y-0 max-md:rounded-xl max-md:border-[#e5e7eb]">
+    <ul role="radiogroup" aria-label={C.mode} className="grid gap-2">
       {CHOICES.map((c) => (
         <li key={c.value}>
           <button type="button" role="radio" aria-checked={mode === c.value} aria-disabled={locked || undefined} data-log={`chatInfo.mode.${c.value}`} className={row(mode === c.value)} onClick={() => void save(c.value)}>
-            <span aria-hidden className={cn('flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-[1.5px] md:hidden', mode === c.value ? 'border-[#c2410c] bg-[#c2410c] text-white' : 'border-[#9ca3af]')}>{mode === c.value && <Check className="h-3.5 w-3.5" strokeWidth={3} />}</span>
-            <span>{c.label}</span>{mode === c.value && <span className="text-clay-600 max-md:hidden" aria-hidden>✓</span>}
+            <span aria-hidden className={cn('flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-[1.5px]', mode === c.value ? 'border-emerald-pearl-emerald-green bg-emerald-pearl-emerald-green text-white' : 'border-emerald-pearl-secondary-text-on-white')}>{mode === c.value && <Check className="h-3.5 w-3.5" strokeWidth={3} />}</span>
+            <span>{c.label}</span>
           </button>
         </li>
       ))}

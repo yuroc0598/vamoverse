@@ -182,7 +182,7 @@ public enum GroupChat {
     }
 }
 
-public struct GroupContext: Sendable, Equatable {
+public struct GroupContext: Sendable, Hashable {
     public let userId: String?
     public let threadId: String
     public let signInGeneration: Int

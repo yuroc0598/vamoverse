@@ -2,13 +2,14 @@ import { readFileSync } from 'fs'
 import { describe, expect, it } from 'vitest'
 import { cameFromFind, cardHref, FIND_ORIGIN, playerHref } from '@/lib/find-r4'
 
-describe('Find marks only its session rows as coming from Find', () => {
-  it('appends the one fixed marker to session cards and leaves events, players and unsafe ids alone', () => {
+describe('Find marks only its session rows and provider players as coming from Find', () => {
+  it('appends the one fixed marker to session cards and provider players and leaves events, adult players and unsafe ids alone', () => {
     expect(FIND_ORIGIN).toBe('/find')
     expect(cardHref({ target: { kind: 'session', id: 'ses_abc123' } })).toBe('/s/ses_abc123?from=%2Ffind')
     expect(cardHref({ target: { kind: 'event', id: 'evt_abc123' } })).toBe('/e/evt_abc123')
     for (const id of ['../admin', 'a b', '', 'a'.repeat(81), 'x?from=/money', 'x/y']) expect(cardHref({ target: { kind: 'session', id } }), id).toBeNull()
-    expect(playerHref({ target: { kind: 'provider', slug: 'alex-coach', userId: null, href: '/p/alex-coach' } } as never)).toBe('/p/alex-coach')
+    expect(playerHref({ target: { kind: 'provider', slug: 'alex-coach', userId: null, href: '/p/alex-coach' } } as never)).toBe('/p/alex-coach?from=%2Ffind')
+    expect(playerHref({ target: { kind: 'adult', slug: null, userId: 'usr_abc123', href: '/players/usr_abc123' } } as never)).toBe('/players/usr_abc123')
   })
 
   it('accepts exactly /find as the origin and nothing else', () => {

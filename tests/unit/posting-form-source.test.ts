@@ -43,15 +43,15 @@ describe('Who can send messages screen', () => {
 
   it('opens only for the coach of a group with a known mode, and goes back to Settings', () => {
     expect(page).toContain("if (!group || !actor.providerId || !thread.coach || !isGroupMode(thread.mode)) notFound()")
-    expect(page).toContain('<Link href={`/messages/${thread.id}/settings`} prefetch={false} className="flex h-11 w-11 shrink-0')
-    expect(page).toContain('<span className="sr-only md:not-sr-only">{THREAD_COPY.settings}</span>')
-    expect((page.match(/<Link /g) ?? []).length).toBe(1)
+    expect(page).toContain('back={<EpBack href={`/messages/${thread.id}/settings`} prefetch={false} label={THREAD_COPY.settings} />}')
+    expect(page).toContain('<EmeraldPage title={C.mode}')
+    expect((page.match(/<EpBack /g) ?? []).length).toBe(1)
     expect(page).toContain("const chatBoundary = auth?.kind === 'web' ? chatBoundaryOf(auth.authSessionKey) : null")
     expect(page).toContain('<PostingForm key={`${thread.id}:${chatBoundary ?? \'\'}`} threadId={thread.id} mode={thread.mode} chatBoundary={chatBoundary} stamp={randomUUID()} />')
   })
 
   it('leaves Settings with one link row carrying the current value and no inline choices', () => {
-    expect(settings).toContain('{group && coach && isGroupMode(mode) && <li><Link href={`/messages/${threadId}/info/posting`} prefetch={false} data-log="chatInfo.posting"')
+    expect(settings).toContain('{group && coach && isGroupMode(mode) && <li className={item}><Link href={`/messages/${threadId}/info/posting`} prefetch={false} data-log="chatInfo.posting"')
     expect(settings).toContain("{mode === 'announcement' ? C.modeOnlyMe : C.modeEveryone}</span><ChevronRight")
     expect(settings).not.toContain('messages.setMode')
     expect(settings).not.toContain('chatInfo.mode.')

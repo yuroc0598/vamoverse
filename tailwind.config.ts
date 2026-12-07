@@ -1,5 +1,7 @@
 import type { Config } from "tailwindcss";
 
+const token = (name: string) => `rgb(var(--${name}) / <alpha-value>)`;
+
 const config: Config = {
   darkMode: ["class"],
   future: { hoverOnlyWhenSupported: true },
@@ -14,12 +16,20 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        "jade-pearl": {
-          "pearl-white": "#F6F4EC",
-          "jade-green": "#176B55",
-          "jade-mint": "#479B7A",
-          "soft-jade": "#A6D0B8",
-          "ice-jade": "#D8E7DF",
+        "emerald-pearl": {
+          "emerald-green": token("ep-green"),
+          "deep-emerald": token("ep-deep"),
+          "jade-mint": token("ep-mint"),
+          "fresh-lime": token("ep-lime"),
+          "pure-white": token("ep-white"),
+          "pearl-white": token("ep-pearl"),
+          "text-on-green": token("ep-white"),
+          "text-on-white": token("ep-ink"),
+          "secondary-text-on-white": token("ep-muted"),
+          "alert-red": token("ep-red"),
+          "readable": "var(--ep-readable)",
+          "on-green-sub": "var(--ep-on-green-sub)",
+          "nav-inactive": "var(--ep-nav-inactive)",
         },
         background: "#FAFAFA",
         foreground: "#19191B",
@@ -73,6 +83,9 @@ const config: Config = {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
+      },
+      backgroundImage: {
+        "ep-hero": "var(--ep-hero)",
       },
       borderRadius: {
         lg: "var(--radius)",

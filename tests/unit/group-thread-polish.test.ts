@@ -11,15 +11,17 @@ const details = read('ios-native/Vamoverse/GroupDetailsScreen.swift')
 const rows = read('ios-native/VamoKit/Sources/VamoKit/ChatRows.swift')
 const records = read('ios-native/VamoKit/Sources/VamoKit/GroupRecords.swift')
 
-const group = page.slice(page.indexOf('{group ? ('), page.indexOf(') : (', page.indexOf('{group ? (')))
-const direct = page.slice(page.indexOf(') : (', page.indexOf('{group ? (')), page.indexOf('{group && <PinBar'))
+const headerAt = page.indexOf('const header = group ? (')
+const group = page.slice(headerAt, page.indexOf(') : (', headerAt))
+const direct = page.slice(page.indexOf(') : (', headerAt), page.indexOf('  return (', headerAt))
 const groupRow = conversation.slice(conversation.indexOf(') : (\n            <li key={m.id} data-msg={m.id} className={cn(\'flex gap-2'), conversation.indexOf('  if (denied) return null'))
 const directRow = conversation.slice(conversation.indexOf(') : !group ? ('), conversation.indexOf(') : (\n            <li key={m.id} data-msg={m.id} className={cn(\'flex gap-2'))
 
 describe('Web Group thread header and surface match the accepted 1:1 treatment, Group only', () => {
   it('uses the plain accent menu button and a thin header divider, with the menu items and gates unchanged', () => {
-    expect(group).toContain('className="mb-3 flex items-center gap-2 border-b border-[#E3E3E6] pb-2"')
-    expect(group).toContain('<ThreadMenu searchHref={`/messages/${thread.id}/search`} detailsHref={`/messages/${thread.id}/info`} settingsHref={`/messages/${thread.id}/settings`} plain />')
+    expect(group).toContain('data-ep-header')
+    expect(group).toContain('<EpBack href="/messages" label={ME_TABS_COPY.chat} data-log="thread.back" />')
+    expect(group).toContain('<ThreadMenu tone="emerald" searchHref={`/messages/${thread.id}/search`} detailsHref={`/messages/${thread.id}/info`} settingsHref={`/messages/${thread.id}/settings`} plain />')
     expect(group).toContain('{coachTools && <InviteToButton')
     expect(direct).toContain('plain />')
     expect(menu).toContain("plain ? cn('rounded-lg text-clay-500 hover:bg-gray-50 active:bg-clay-50', open && 'bg-clay-50')")
@@ -40,16 +42,16 @@ describe('Web Group rows show the own portrait and the real time, no own label, 
 
   it('keeps the peer avatar tap, alias label and announcement styling, and adds the genuine time under every group text message', () => {
     expect(groupRow).toContain('{group && !m.mine && <AvatarTap action={resolveTap({ shownAs: m.senderShownAs, profile: m.senderProfile, mine: m.mine, row: m.kind, name: m.senderName, from: `/messages/${threadId}` })} name={m.senderName} photoUrl={tapPhoto(m.senderShownAs, m.senderPhotoUrl)} size={28} />}')
-    expect(groupRow).toContain('{group && !m.mine && <span className="text-xs text-muted-foreground">{m.senderName}</span>}')
+    expect(groupRow).toContain('{group && !m.mine && <span className="text-xs text-emerald-pearl-readable">{m.senderName}</span>}')
     expect(groupRow).toContain("m.isAnnouncement ? 'border border-l-4 border-[#e2b579] border-l-[#a65013] bg-[#fff3df] text-[#422006]'")
-    expect(groupRow).toContain('<time dateTime={m.createdAt} className="mt-0.5 text-xs text-muted-foreground" data-log="chat.time">{messageTime(m.createdAt, zone)}</time>')
+    expect(groupRow).toContain('<time dateTime={m.createdAt} className="mt-0.5 text-xs text-emerald-pearl-readable" data-log="chat.time">{messageTime(m.createdAt, zone)}</time>')
     expect(groupRow).toContain('mine={m.mine && !m.isAnnouncement}')
     expect(groupRow).toContain('{...(pinnable(pins.canPin, m.kind, group) ? pinHandlers(m.id)')
   })
 
   it('shows the real stored time on system rows too, with no face, name, Me or new action, and leaves the 1:1 row exactly as it was', () => {
     const system = conversation.slice(conversation.indexOf("m.kind === 'system' ? ("), conversation.indexOf(') : !group ? ('))
-    expect(system).toContain('<time dateTime={m.createdAt} className="block text-[11px] text-muted-foreground" data-log="chat.time">{messageTime(m.createdAt, zone)}</time>')
+    expect(system).toContain('<time dateTime={m.createdAt} className="block text-[11px] text-emerald-pearl-readable" data-log="chat.time">{messageTime(m.createdAt, zone)}</time>')
     expect(system).not.toContain('!group &&')
     expect(system).not.toMatch(/Avatar|C\.me|senderName|isAnnouncement/)
     expect(system).toContain('{m.updateAction && <>')
@@ -61,7 +63,7 @@ describe('Web Group rows show the own portrait and the real time, no own label, 
 
 describe('the Web pin strip is author face, text and the exact counter, with no standalone pin glyph', () => {
   it('has no pin icon, keeps open, Next pin with the counter and the author face', () => {
-    expect(bar).toContain('border-b border-[#eee] bg-[#fff8f1]')
+    expect(bar).toContain('rounded-[11px] bg-emerald-pearl-pearl-white')
     expect(bar).not.toMatch(/border-(y|t)\b/)
     expect(bar).not.toContain('lucide-react')
     expect(bar).not.toMatch(/<Pin\b/)
@@ -102,14 +104,20 @@ describe('iOS Group thread wires only the Group gaps', () => {
   })
 })
 
-describe('native Group thread gets the one header divider and does not double the strip border', () => {
-  it('applies the existing divider for 1:1 and Group above the strip or the messages, once, and the strip keeps only its bottom hairline', () => {
-    expect(inbox.match(/ChatHeaderDivider\(\)/g)).toHaveLength(1)
-    expect(inbox).toContain('VStack(spacing: 0) {\n                    if DirectChat.isOneToOne(conversation.thread) || GroupChat.isGroup(conversation.thread) { ChatHeaderDivider() }\n                    if GroupChat.isGroup(conversation.thread), let pins, pinsFor?.accepts(currentContext()) == true {\n                        PinBarView(')
+describe('native Group thread uses the r6 sheet without a doubled strip border', () => {
+  it('places one Group pin above the messages without a separate header divider and keeps the legacy light strip hairline', () => {
+    const thread = inbox.slice(inbox.indexOf('struct ConversationScreen'), inbox.indexOf('struct GroupSettingsScreen'))
+    expect(thread).toContain('var body: some View { chatBody.chatScreen() }')
+    expect(thread).not.toContain('ChatHeaderDivider()')
+    expect(thread.match(/PinBarView\(pins:/g) ?? []).toHaveLength(1)
+    expect(thread).toContain('if GroupChat.isGroup(conversation.thread), let pins, pinsFor?.accepts(currentContext()) == true {\n                        PinBarView(')
     const strip = details.slice(details.indexOf('struct PinBarView'))
     expect(strip).not.toContain('.overlay(alignment: .top)')
-    expect(strip).toContain('.overlay(alignment: .bottom) { if scheme == .light { Rectangle().fill(Color(hex: GroupLookSpec.pinBarBorder)).frame(height: 1) } }')
-    expect(read('ios-native/Vamoverse/ChatLook.swift')).toContain('.fill(scheme == .light ? CalendarPalette.line : Color(.separator))')
+    expect(strip).toContain('.overlay(alignment: .bottom) { if scheme == .light && !ep { Rectangle().fill(Color(hex: GroupLookSpec.pinBarBorder)).frame(height: 1) } }')
+    const look = read('ios-native/Vamoverse/ChatLook.swift')
+    expect(look).toContain('func chatScreen() -> some View { EPScreen { self } }')
+    const composer = look.slice(look.indexOf('struct ChatComposerBarLook'), look.indexOf('struct ChatSendTint'))
+    expect(composer).toContain('.overlay(alignment: .top) { Rectangle().fill(scheme == .light ? (ep ? EP.line : CalendarPalette.line) : Color.clear).frame(height: 1) }')
     for (const other of ['GroupDetailsScreen.swift', 'ChatSearchScreen.swift', 'ChatThumb.swift', 'MainTabs.swift']) expect(read(`ios-native/Vamoverse/${other}`)).not.toContain('ChatHeaderDivider')
   })
 })

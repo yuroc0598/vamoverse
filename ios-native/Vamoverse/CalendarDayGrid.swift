@@ -30,6 +30,12 @@ private enum GridConstants {
     static let hourHeight: CGFloat = 56
 }
 
+enum GridInk {
+    static func gutter(_ ep: Bool) -> Color { ep ? EP.readable : Color.secondary }
+    static func line(_ ep: Bool) -> Color { ep ? EP.mint : Color.secondary.opacity(0.25) }
+    static func ring(_ ep: Bool) -> Color { ep ? EP.green : Color.accentColor }
+}
+
 struct DayGridMenuAction: Identifiable {
     let id: String
     let title: String
@@ -42,6 +48,7 @@ struct GridEntryCard: View {
     let timeZoneId: String
     let highlighted: Bool
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.epActive) private var epActive
 
     private var isTeaching: Bool { !entry.cancelled && CoachScopeProjection.isConfirmedTeaching(kind: entry.kind, item: item) }
     private var teachInk: Color { scheme == .light ? Color(hex: CoachCalendarChrome.teachInk) : Color.primary }
@@ -61,7 +68,37 @@ struct GridEntryCard: View {
         }
     }
 
+    private var epTitleInk: Color { entry.cancelled ? EP.readable : ((isAvailable || isTeaching) ? EP.green : EP.ink) }
+
+    @ViewBuilder
     var body: some View {
+        if epActive {
+            epCard
+        } else {
+            legacyCard
+        }
+    }
+
+    private var epCard: some View {
+        let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
+        return VStack(alignment: .leading, spacing: 1) {
+            Text(entry.visibleLabel).font(.caption.weight(.semibold)).strikethrough(entry.cancelled).lineLimit(1).foregroundStyle(epTitleInk)
+            Text(GridTimeText.range(of: entry, timeZoneId: timeZoneId)).font(.caption2).foregroundStyle(entry.cancelled ? EP.readable : (isAvailable || isTeaching ? EP.green : EP.readable)).lineLimit(1)
+        }
+        .padding(.horizontal, 6).padding(.vertical, 3)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(isAvailable ? EP.white : EP.pearl, in: shape)
+        .overlay {
+            if isAvailable {
+                shape.strokeBorder(EP.green, style: StrokeStyle(lineWidth: CalendarAvailableLook.lineWidth, dash: CalendarAvailableLook.dash.map { CGFloat($0) }))
+            }
+        }
+        .overlay {
+            if highlighted { shape.stroke(EP.green, lineWidth: 2) }
+        }
+    }
+
+    private var legacyCard: some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(entry.visibleLabel).font(.caption.weight(.semibold)).strikethrough(entry.cancelled).lineLimit(1)
                 .foregroundStyle(isAvailable ? availableInk : (isTeaching ? teachInk : Color.primary))
@@ -135,12 +172,13 @@ struct GridSlotButton: View {
     let timeZoneId: String
     let focusedTarget: AccessibilityFocusState<GridTarget?>.Binding
     let tap: () -> Void
+    @Environment(\.epActive) private var epActive
 
     var body: some View {
         Button(action: tap) {
             RoundedRectangle(cornerRadius: 6)
-                .fill(selected ? Color.accentColor.opacity(0.18) : Color.clear)
-                .overlay(RoundedRectangle(cornerRadius: 6).stroke(selected ? Color.accentColor : Color.clear, lineWidth: 2))
+                .fill(selected ? GridInk.ring(epActive).opacity(0.18) : Color.clear)
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(selected ? GridInk.ring(epActive) : Color.clear, lineWidth: 2))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -197,6 +235,7 @@ struct DayGridCanvas: View {
 
     @State private var viewport = GridViewport()
     @Environment(\.coachScope) private var coachScope
+    @Environment(\.epActive) private var epActive
 
     private var layout: DayGridLayout { model.layout }
     private var metrics: DayGridMetrics { DayGridMetrics(layout: layout) }
@@ -230,11 +269,11 @@ struct DayGridCanvas: View {
             ForEach(layout.rows) { row in
                 HStack(alignment: .top, spacing: 0) {
                     Text(gutter[row.offsetMinutes] ?? row.label)
-                        .font(.caption2).foregroundStyle(.secondary)
+                        .font(.caption2).foregroundStyle(GridInk.gutter(epActive))
                         .frame(width: GridConstants.gutter, alignment: .trailing)
                         .padding(.trailing, 6)
                         .accessibilityHidden(true)
-                    Rectangle().fill(Color.secondary.opacity(0.25)).frame(height: 1)
+                    Rectangle().fill(GridInk.line(epActive)).frame(height: 1)
                 }
                 .frame(height: metrics.hourHeight, alignment: .top)
             }
@@ -300,12 +339,22 @@ struct WeekGridCanvas: View {
     @State private var viewport = GridViewport()
     @State private var horizontal = GridHorizontalViewport()
     @Environment(\.coachScope) private var coachScope
+    @Environment(\.epActive) private var epActive
 
     private var gridMinutes: Int { week.windowEndMinute - week.windowStartMinute }
     private var gridHeight: CGFloat { CGFloat(gridMinutes) / 60 * GridConstants.hourHeight }
     private var totalHeight: CGFloat { GridConstants.weekHeader + gridHeight }
 
     private func y(_ minutes: Int) -> CGFloat { GridConstants.weekHeader + CGFloat(minutes) / 60 * GridConstants.hourHeight }
+
+    private func isToday(_ column: WeekColumn) -> Bool { column.day.day.frame.start <= now && now < column.day.day.frame.end }
+
+    private func headerInk(_ column: WeekColumn) -> Color {
+        guard epActive else { return Color.primary }
+        return isToday(column) ? EP.green : EP.ink
+    }
+
+    private func headerFill(_ column: WeekColumn) -> Color { epActive && isToday(column) ? EP.pearl : Color.clear }
 
     var body: some View {
         GeometryReader { outer in
@@ -352,13 +401,17 @@ struct WeekGridCanvas: View {
             Color.clear.frame(height: GridConstants.weekHeader)
             ForEach(week.gutter, id: \.wallMinute) { row in
                 Text(row.label)
-                    .font(.caption2).foregroundStyle(.secondary)
+                    .font(.caption2).foregroundStyle(GridInk.gutter(epActive))
                     .frame(width: GridConstants.gutter, height: GridConstants.hourHeight, alignment: .topTrailing)
                     .padding(.trailing, 6)
                     .accessibilityHidden(true)
             }
         }
         .frame(width: GridConstants.gutter + 6)
+        .background(epActive ? EP.pearl : Color.clear)
+        .overlay(alignment: .trailing) {
+            if epActive { Rectangle().fill(EP.mint).frame(width: 1).accessibilityHidden(true) }
+        }
     }
 
     private func headerText(_ column: WeekColumn) -> String {
@@ -371,11 +424,14 @@ struct WeekGridCanvas: View {
         return ZStack(alignment: .topLeading) {
             Text(headerText(column))
                 .font(.caption.weight(.semibold)).lineLimit(1)
+                .foregroundStyle(headerInk(column))
+                .frame(width: GridConstants.weekColumn - 6, height: GridConstants.weekHeader - 8)
+                .background(headerFill(column), in: RoundedRectangle(cornerRadius: 8))
                 .frame(width: GridConstants.weekColumn, height: GridConstants.weekHeader)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("calendar.weekHeader")
             ForEach(Array(week.gutter.enumerated()), id: \.offset) { index, _ in
-                Rectangle().fill(Color.secondary.opacity(0.25)).frame(width: GridConstants.weekColumn, height: 1)
+                Rectangle().fill(GridInk.line(epActive)).frame(width: GridConstants.weekColumn, height: 1)
                     .offset(y: y(index * 60))
             }
             if canCreate {
@@ -473,9 +529,17 @@ struct CalendarDayGridScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            header
-            statusBar
-            content
+            EPGreenRegion {
+                VStack(alignment: .leading, spacing: 8) {
+                    if view == .day {
+                        CalendarWeekStrip(date: date, today: navigator.coachNav?.today ?? CalendarDates.phoneToday, hasMarks: { _ in false },
+                                          hop: { CalendarDates.add($0, to: date) }, onDate: { setDate($0) })
+                    }
+                    header
+                    statusBar
+                }
+            }
+            EPSheet { content }
         }
         .task(id: scope) { await load() }
         .onChange(of: sidesRead, initial: true) { _, read in onSides(read) }
@@ -504,12 +568,12 @@ struct CalendarDayGridScreen: View {
             Button { move(-1) } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44) }
                 .accessibilityLabel(view == .day ? "Previous day" : "Previous week")
             Spacer()
-            Text(title).font(.headline).accessibilityAddTraits(.isHeader).accessibilityIdentifier("calendar.gridTitle")
+            Text(title).font(.headline).foregroundStyle(EP.text(.primary, on: .green)).accessibilityAddTraits(.isHeader).accessibilityIdentifier("calendar.gridTitle")
             Spacer()
             Button { move(1) } label: { Image(systemName: "chevron.right").frame(width: 44, height: 44) }
                 .accessibilityLabel(view == .day ? "Next day" : "Next week")
         }
-        .padding(.horizontal, 8)
+        .padding(.horizontal, -8)
     }
 
     private func layout(for date: String) -> DayModelLayout? {
@@ -545,7 +609,7 @@ struct CalendarDayGridScreen: View {
     private var statusBar: some View {
         if let line = status.line {
             HStack(spacing: 8) {
-                Text(line).font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                Text(line).font(.footnote).foregroundStyle(EP.text(.secondary, on: .green)).frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier("calendar.gridStatus")
                 if status.showsRetry {
                     Button(CalendarGridCopy.retry) { retry() }
@@ -555,7 +619,6 @@ struct CalendarDayGridScreen: View {
                         .accessibilityIdentifier("calendar.gridRetry")
                 }
             }
-            .padding(.horizontal, 16)
             .accessibilityElement(children: .contain)
         }
     }
@@ -783,6 +846,11 @@ struct CalendarDayGridScreen: View {
             targets += candidates(layout) + available
         }
         return targets
+    }
+
+    private func setDate(_ target: String) {
+        date = target
+        onDate(date)
     }
 
     private func move(_ steps: Int) {

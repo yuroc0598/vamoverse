@@ -18,12 +18,13 @@ struct MeScreen: View {
     }
 
     var body: some View {
-        Loaded(load: { () async throws(APIError) in
-            try await store.load(session)
-        }) { _, reload in
-            MeContent(account: session.account ?? account, store: store, reload: reload)
+        EPScreen(title: "Me") {
+            Loaded(load: { () async throws(APIError) in
+                try await store.load(session)
+            }) { _, reload in
+                MeContent(account: session.account ?? account, store: store, reload: reload)
+            }
         }
-        .navigationTitle("Me")
     }
 
     @MainActor
@@ -121,26 +122,33 @@ private struct MeList: View {
 
     var body: some View {
         List {
-            Section { header }
+            Section { header.epRow().meBlockSeparators(first: true, last: true) }
             ForEach(layout.rootBlocks) { block in
                 let rows = block.rows.filter { !Self.leftOffRoot.contains($0.key) }
                 if block.key == "family" || !rows.isEmpty {
                     Section {
                         if block.key == "family" {
-                            NavigationLink(value: AppLink.family(welcome: false)) { HubLabel(title: "Family", symbol: "person.3") }
+                            NavigationLink(value: AppLink.family(welcome: false)) { MeHubLabel(title: "Family", symbol: "person.3") }
                                 .accessibilityIdentifier("me.family")
+                                .epRow()
+                                .meBlockSeparators(first: true, last: true)
                         } else {
-                            ForEach(rows) { row in MeRow(row: row, hub: true) }
+                            ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                                MeRow(row: row, hub: true)
+                                    .epRow()
+                                    .meBlockSeparators(first: index == 0, last: index == rows.count - 1)
+                            }
                         }
                     }
                 }
             }
             Section {
-                NavigationLink(value: AppLink.settingsHub) { HubLabel(title: "Settings", symbol: "gearshape") }
+                NavigationLink(value: AppLink.settingsHub) { MeHubLabel(title: "Settings", symbol: "gearshape") }
                     .accessibilityIdentifier("me.settings")
+                    .epRow()
+                    .meBlockSeparators(first: true, last: true)
             }
         }
-        .meListStyle()
         .refreshable { await reload() }
         .navigationDestination(isPresented: $showingShare) {
             if let share = layout.share { MeShareScreen(share: share) }
@@ -191,14 +199,15 @@ private struct MeList: View {
                 .meQRLook()
             }
         }
+        .padding(.vertical, 14)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("me.header")
     }
 
     private var nameBlock: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(data.details.displayName).meNameFont().foregroundStyle(CalendarInkStyle())
-            Text("@\(data.details.username)").font(.subheadline).foregroundStyle(CalendarMutedStyle())
+            Text(data.details.displayName).meNameFont().epText(.primary)
+            Text("@\(data.details.username)").font(.subheadline).epText(.secondary)
         }
         .frame(minHeight: 44, alignment: .leading)
         .contentShape(Rectangle())
@@ -251,11 +260,13 @@ struct SettingsScreen: View {
     @Environment(SessionStore.self) private var session
 
     var body: some View {
-        Group {
-            if let data = store.visible(for: meScope(session)) {
-                SettingsContent(data: data, store: store, reload: { await store.refresh(session) })
-            } else {
-                Color.clear
+        EPScreen {
+            Group {
+                if let data = store.visible(for: meScope(session)) {
+                    SettingsContent(data: data, store: store, reload: { await store.refresh(session) })
+                } else {
+                    Color.clear
+                }
             }
         }
         .task { await store.refresh(session) }
@@ -277,14 +288,14 @@ private struct SettingsContent: View {
             if !topRows.isEmpty {
                 Section { ForEach(topRows) { row in MeRow(row: row) } }
             }
-            Section("Account") {
+            Section(header: SettingsHeading(title: "Account")) {
                 ForEach(settings.account) { entry in SettingsLink(entry: entry) }
                 NavigationLink(value: AppLink.accountPrivacy) { HubLabel(title: "Privacy", symbol: "lock.shield") }
                     .accessibilityIdentifier("me.privacy")
                 NavigationLink(value: AppLink.accountSecurity) { HubLabel(title: "Password", symbol: "key") }
                     .accessibilityIdentifier("me.password")
             }
-            Section("General") {
+            Section(header: SettingsHeading(title: "General")) {
                 ForEach(Array(settings.general.enumerated()), id: \.offset) { _, item in
                     switch item {
                     case .link(let entry): SettingsLink(entry: entry)
@@ -292,7 +303,7 @@ private struct SettingsContent: View {
                     }
                 }
             }
-            Section("Help") {
+            Section(header: SettingsHeading(title: "Help")) {
                 NavigationLink(value: AppLink.help) { HubLabel(title: "Help & support", symbol: "questionmark.circle") }
                     .accessibilityIdentifier("me.help")
                 NavigationLink(value: AppLink.legal) { HubLabel(title: "Terms & privacy", symbol: "lock") }
@@ -305,7 +316,6 @@ private struct SettingsContent: View {
                 Section { MeRow(row: delete, centered: true) }
             }
         }
-        .meListStyle()
         .refreshable { await reload() }
     }
 }
@@ -363,6 +373,18 @@ private struct SettingsLink: View {
     }
 }
 
+private struct SettingsHeading: View {
+    let title: String
+
+    var body: some View {
+        Text(title)
+            .font(.subheadline.weight(.semibold))
+            .epText(.primary)
+            .textCase(nil)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
 struct HelpScreen: View {
     var body: some View {
         List {
@@ -397,18 +419,29 @@ struct ContactUsScreen: View {
 
 struct LegalScreen: View {
     @Environment(SessionStore.self) private var session
+    @State private var reading: LegalDocument?
 
     var body: some View {
-        List {
-            ForEach(MeLayout.legalURLs(base: session.api.baseURL), id: \.title) { entry in
-                Section(entry.title) {
-                    Link(destination: entry.url) { Text("Read \(entry.title.lowercased())").tapTarget() }
-                        .accessibilityIdentifier("legal.\(entry.title.lowercased())")
+        EPScreen(title: "Terms & privacy") {
+            List {
+                ForEach(LegalDocument.documents(base: session.api.baseURL), id: \.title) { document in
+                    Text(document.title)
+                        .font(.headline)
+                        .epText(.primary)
+                        .accessibilityAddTraits(.isHeader)
+                        .epRow()
+                        .listRowSeparator(.hidden)
+                    Button { if document.opensInSheet { reading = document } } label: { Text("Read \(document.title.lowercased())").epText(.accent).tapTarget() }
+                        .accessibilityAddTraits(.isLink)
+                        .accessibilityIdentifier("legal.\(document.title.lowercased())")
+                        .epRow()
                 }
             }
         }
-        .navigationTitle("Terms & privacy")
-        .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $reading) { document in
+            LegalSafariSheet(url: document.url) { if reading?.id == document.id { reading = nil } }
+                .ignoresSafeArea()
+        }
     }
 }
 
@@ -455,7 +488,7 @@ private struct MeRow: View {
     @ViewBuilder
     private var label: some View {
         if hub, let symbol = HubSymbol.symbol(forRow: row.key) {
-            HubLabel(title: row.title, symbol: symbol)
+            MeHubLabel(title: row.title, symbol: symbol)
         } else {
             plainLabel
         }

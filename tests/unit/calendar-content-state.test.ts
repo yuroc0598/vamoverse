@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactElement } from 'react'
-import { scopeOf as scopeOfList, type CalendarScope } from '@/lib/calendar-scope'
+import { heldChip, scopeOf as scopeOfList, type CalendarScope } from '@/lib/calendar-scope'
 import type { calendarList, ListItem } from '@/server/modules/calendar/list'
 
 type CalendarListRead = Awaited<ReturnType<typeof calendarList>>
 
 const store = vi.hoisted(() => ({ value: undefined as unknown, set: (v: unknown) => { store.value = v } }))
-vi.mock('react', async (load) => ({ ...(await load<typeof import('react')>()), useState: (initial: unknown) => [store.value === undefined ? initial : store.value, store.set] }))
+vi.mock('react', async (load) => ({ ...(await load<typeof import('react')>()), useState: (initial: unknown) => [store.value === undefined ? (typeof initial === 'function' ? (initial as () => unknown)() : initial) : store.value, store.set] }))
 
 const { CalendarContent } = await import('@/components/calendar-list/calendar-content')
 
@@ -31,16 +31,16 @@ function buttons(node: unknown, out: Node[] = []): Node[] {
   else if (node && typeof node === 'object' && 'props' in (node as object)) {
     const el = node as Node
     if (el.type === 'button') out.push(el)
-    buttons(el.props?.children, out)
+    Object.values(el.props ?? {}).forEach((v) => { if (v && typeof v === 'object') buttons(v, out) })
   }
   return out
 }
 
-const draw = (scope: CalendarScope) => CalendarContent({ scope, mode: 'list', zone: 'America/New_York', date: '2026-12-04' }) as ReactElement
+const draw = (scope: CalendarScope) => CalendarContent({ frame: { tabs: null }, scope, mode: 'list', zone: 'America/New_York', date: '2026-12-04' }) as ReactElement
 const titlesShown = (scope: CalendarScope) => { const html = renderToStaticMarkup(draw(scope)); return ['Mia Clinic', 'Leo Clinic', 'Own Lesson'].filter((t) => html.includes(t)) }
 const choose = (scope: CalendarScope, label: string) => { const b = buttons(draw(scope)).find((x) => x.props.children === label); b!.props.onClick!() }
 
-beforeEach(() => { store.value = undefined })
+beforeEach(() => { store.value = undefined; heldChip('reset') })
 
 describe('choosing a chip is local state, with no URL and no identifier', () => {
   it('starts on everyone, then shows exactly one child, then the other, then everyone again', () => {

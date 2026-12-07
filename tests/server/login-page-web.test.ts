@@ -33,7 +33,7 @@ const read = (path: string) => readFileSync(path, 'utf8')
 const tag = (html: string, pattern: RegExp) => pattern.exec(html)?.[0] ?? ''
 
 describe('the signed-out Sign in page', () => {
-  it('is one page with Phone number, Password, a disabled dark Sign in, Forgot password?, one outline code action and a Sign up footer', async () => {
+  it('is one page with Phone number, Password, a disabled Emerald Sign in, Forgot password?, one outline code action and a Sign up footer', async () => {
     const html = await render()
     expect(html).toMatch(/<h1[^>]*>Sign in<\/h1>/)
     expect(html).toContain('>Phone number<')
@@ -46,7 +46,7 @@ describe('the signed-out Sign in page', () => {
     expect(html).toMatch(/<button[^>]*>Sign up<\/button>/)
     const submit = tag(html, /<button[^>]*type="submit"[^>]*>/)
     expect(submit).toContain('disabled')
-    expect(submit).toContain('bg-[#111827]')
+    expect(submit).toContain('bg-emerald-pearl-emerald-green')
     expect(html.match(/>Sign in<\/button>/g)).toHaveLength(1)
     expect(html).not.toMatch(/Sign in with a code|Use a code instead|Mobile number|Set a password|Confirm new password/)
   })
@@ -165,7 +165,7 @@ describe('every other screen of the sign-in flow', () => {
     expect(html).not.toMatch(/\+1 ?\(415\)|\+14155550101/)
     expect((html.match(/name="code"/g) ?? [])).toHaveLength(1)
     expect(html).toMatch(/<input[^>]*autoComplete="one-time-code"[^>]*>/)
-    expect((html.match(/<span[^>]*data-active|<span class="grid h-\[52px\]/g) ?? []).length).toBe(6)
+    expect((html.match(/<span[^>]*h-\[52px\]/g) ?? []).length).toBe(6)
     expect(primaryOf(html)).toBe('Verify and continue')
     expect(html).toContain('>Change number<')
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Resend in 0:30<\/button>|<button[^>]*>Resend in 0:30<\/button>/)

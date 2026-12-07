@@ -75,7 +75,7 @@ struct SettingsValueRoutesTests {
         #expect(route.contains("RatingScreen(player: me, reload: reload)") && route.contains(".navigationTitle(\"Rating\")") && route.contains(".navigationBarTitleDisplayMode(.inline)"))
         let profile = Self.section(of: settings, from: "private struct ProfileForm: View {", to: "struct NotificationsSettingsScreen: View {")
         #expect(profile.contains("if let me = data.me {\n                    NavigationLink(value: AppLink.rating) {") && profile.contains(".accessibilityIdentifier(\"profile.rating\")"))
-        #expect(profile.contains("VamoFormat.levelSummary(ratings: me.ratings, tier: me.tier) ?? \"Add rating\""))
+        #expect(profile.contains("VamoFormat.levelSummary(ratings: me.ratings, tier: me.tier) ?? \"Not set\""))
     }
 
     @Test(.enabled(if: SettingsValueRoutesTests.appSources != nil)) func theTabAndSheetStacksStillRegisterTheSameOneAppLinkDestination() {

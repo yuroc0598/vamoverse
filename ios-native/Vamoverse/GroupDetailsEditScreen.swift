@@ -24,36 +24,38 @@ struct GroupDetailsEditScreen: View {
         _draft = State(initialValue: GroupDetailsEditDraft(details: details))
     }
 
-    var body: some View {
+    var body: some View { chatBody.chatScreen() }
+
+    @ViewBuilder private var chatBody: some View {
         Form {
             Section {
                 TextField(GroupDetailsEditCopy.time, text: $draft.time).accessibilityIdentifier("edit.time")
                 problemLine(.time)
             } header: {
-                Text(GroupDetailsEditCopy.time)
+                Text(GroupDetailsEditCopy.time).epText(.secondary)
             }
             Section {
                 TextField(GroupDetailsEditCopy.place, text: $draft.place).accessibilityIdentifier("edit.place")
                 problemLine(.place)
             } header: {
-                Text(GroupDetailsEditCopy.place)
+                Text(GroupDetailsEditCopy.place).epText(.secondary)
             }
             Section {
                 MultilineField(label: GroupDetailsEditCopy.description, text: $draft.description, lines: 2...6, identifier: "edit.description")
                 problemLine(.description)
             } header: {
-                Text(GroupDetailsEditCopy.description)
+                Text(GroupDetailsEditCopy.description).epText(.secondary)
             }
             Section {
                 MultilineField(label: GroupDetailsEditCopy.plan, text: $draft.plan, lines: 2...6, identifier: "edit.plan")
                 problemLine(.plan)
             } header: {
-                Text(GroupDetailsEditCopy.plan)
+                Text(GroupDetailsEditCopy.plan).epText(.secondary)
             }
             if let notice {
                 Section {
                     Text(notice == .refreshFailed ? GroupDetailsEditCopy.savedRefreshFailed : GroupDetailsEditCopy.saveUnconfirmed)
-                        .foregroundStyle(.secondary)
+                        .epText(.secondary)
                         .accessibilityIdentifier("edit.notice")
                     if notice == .refreshFailed {
                         Button(GroupDetailsEditCopy.retryRead) { Task { await retryRead() } }
@@ -66,6 +68,7 @@ struct GroupDetailsEditScreen: View {
             Section {
                 Button(GroupDetailsEditCopy.save) { endEditingThen { Task { await save() } } }
                     .frame(minHeight: 44)
+                    .buttonStyle(EPButtonStyle(role: .primary))
                     .disabled(busy || notice == .refreshFailed || !live)
                     .accessibilityIdentifier("edit.save")
             }
@@ -80,7 +83,7 @@ struct GroupDetailsEditScreen: View {
         if let problem = draft.problem(field), attempted || problem != .blank {
             Text(Self.text(for: problem))
                 .font(.footnote)
-                .foregroundStyle(.red)
+                .epText(.destructive)
                 .accessibilityIdentifier("edit.problem")
         }
     }

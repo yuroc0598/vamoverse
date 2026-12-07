@@ -78,17 +78,15 @@ struct FindCorrectionsWiringTests {
     @Test(.enabled(if: FindCorrectionsWiringTests.present)) func theFiltersAreDenseWithTheRightLabelColumnsAndKeepFortyFourPointHitFramesAndDynamicTypeReflow() {
         let find = Self.app("FindScreen.swift")
         let look = Self.app("FindLook.swift")
-        #expect(find.components(separatedBy: ".findFilterRow()").count - 1 == 8)
+        #expect(!find.contains(".findFilterRow()") && find.components(separatedBy: "FindFilterRow(").count - 1 == 8)
         #expect(find.contains("var labelWidth: CGFloat = FindLook.sessionsLabelWidth") && find.contains(".frame(minWidth: labelWidth, minHeight: FindLook.chipTarget, alignment: .leading)"))
         #expect(find.components(separatedBy: "labelWidth: FindLook.playersLabelWidth").count - 1 == 3)
-        for token in ["static let chipTarget: CGFloat = 44", "static let chipVisual: CGFloat = 40", "static let chipRowGap: CGFloat = 2", "static let groupInsetY: CGFloat = 4", "static let sessionsLabelWidth: CGFloat = 40",
-                      "static let playersLabelWidth: CGFloat = 44", "static let chipInsetX: CGFloat = 9", "static let chipInsetY: CGFloat = 6", "static let chipRadius: CGFloat = 8", "var spacing: CGFloat = 6", "y += rowHeight + rowSpacing"] {
+        for token in ["static let chipTarget: CGFloat = 44", "static let chipRowGap: CGFloat = 2", "static let filterRowGap: CGFloat = 2", "static let controlsMaxHeight: CGFloat = 320", "static let sessionsLabelWidth: CGFloat = 40",
+                      "static let playersLabelWidth: CGFloat = 44", "var spacing: CGFloat = 6", "y += rowHeight + rowSpacing"] {
             #expect(look.contains(token), "\(token)")
         }
-        let chip = look.components(separatedBy: "struct FindChipLook: ViewModifier {").last?.components(separatedBy: "struct FindSideTabLook").first ?? ""
-        let order = [".frame(minHeight: FindLook.chipVisual)", ".background(", ".overlay(RoundedRectangle", ".frame(minHeight: FindLook.chipTarget)", ".contentShape(Rectangle())"].compactMap { chip.range(of: $0)?.lowerBound }
-        #expect(order.count == 5 && order == order.sorted())
-        #expect(!find.contains(".lineLimit(1)") && !find.contains("ScrollView(.horizontal") && !look.contains(".lineLimit(1)") && chip.contains(".multilineTextAlignment(.center)"))
+        #expect(!find.contains(".lineLimit(1)") && !find.contains("ScrollView(.horizontal") && !look.contains(".lineLimit(1)"))
+        #expect(find.contains("wraps: true") && find.contains(".epChipLook(selected: active)") && find.contains("FindFlow { content() }"))
         #expect(look.contains("if size.width > width, width.isFinite { size = view.sizeThatFits(ProposedViewSize(width: width, height: nil)) }"))
     }
 
@@ -130,7 +128,7 @@ struct FindCorrectionsWiringTests {
             #expect(find.contains(token), "\(token)")
         }
         let reset = find.components(separatedBy: "    private func resetLocal() {\n").last?.components(separatedBy: "\n    }\n").first ?? ""
-        let body = ["side = .sessions", "sessionsQuery = \"\"", "filters = FindFilters()", "playersQuery = \"\"", "playersFilters = PlayersFilters()", "lastQuery = \"\"", "focused = nil"]
+        let body = ["side = .sessions", "sessionsQuery = \"\"", "filters = FindFilters()", "playersQuery = \"\"", "playersFilters = PlayersFilters()", "lastQuery = \"\"", "FindKeyboard.hide()"]
         #expect(body.allSatisfy { reset.contains($0) } && reset.components(separatedBy: "\n").count == body.count)
         #expect(find.components(separatedBy: "resetLocal()").count - 1 == 2 && find.components(separatedBy: "filters.reconciled(").count - 1 == 2)
         #expect(find.components(separatedBy: ".phase").count - 1 == find.components(separatedBy: ".phase(for: readScope)").count - 1)

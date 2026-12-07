@@ -8,7 +8,8 @@ export interface RowAction { key: string; label: string; tone?: 'danger' | 'plai
 
 const WIDTH = 88
 
-export function SwipeRow({ left, right, children }: { left: RowAction | null; right: RowAction | null; children: React.ReactNode }) {
+export function SwipeRow({ left, right, children, tone = 'default' }: { left: RowAction | null; right: RowAction | null; children: React.ReactNode; tone?: 'default' | 'emerald' }) {
+  const emerald = tone === 'emerald'
   const [dx, setDx] = useState(0)
   const [menu, setMenu] = useState(false)
   const start = useRef<{ x: number; y: number; base: number; locked: boolean | null } | null>(null)
@@ -29,11 +30,11 @@ export function SwipeRow({ left, right, children }: { left: RowAction | null; ri
     setDx((d) => (d > WIDTH / 2 ? WIDTH : d < -WIDTH / 2 ? -WIDTH : 0))
   }
   const act = (a: RowAction) => { setDx(0); setMenu(false); a.run() }
-  const actionClass = (a: RowAction) => cn('flex h-full w-[88px] items-center justify-center text-sm font-semibold text-white', a.tone === 'danger' ? 'bg-red-600' : 'bg-gray-700')
+  const actionClass = (a: RowAction) => cn('flex h-full w-[88px] items-center justify-center text-sm font-semibold text-white', a.tone === 'danger' ? (emerald ? 'bg-emerald-pearl-alert-red' : 'bg-red-600') : (emerald ? 'bg-emerald-pearl-deep-emerald' : 'bg-gray-700'))
 
   return (
-    <li className="relative overflow-hidden after:pointer-events-none after:absolute after:bottom-0 after:left-[74px] after:right-0 after:z-10 after:h-px after:bg-[#ededee] last:after:hidden">
-      {left && <button type="button" tabIndex={open === 'left' ? 0 : -1} aria-hidden={open !== 'left'} className={cn(actionClass(left), 'absolute inset-y-0 left-0 bg-court-500')} onClick={() => act(left)}>{left.label}</button>}
+    <li className={cn('relative overflow-hidden after:pointer-events-none after:absolute after:bottom-0 after:right-0 after:z-10 after:h-px last:after:hidden', emerald ? 'after:left-0 after:bg-emerald-pearl-jade-mint/30' : 'after:left-[74px] after:bg-[#ededee]')}>
+      {left && <button type="button" tabIndex={open === 'left' ? 0 : -1} aria-hidden={open !== 'left'} className={cn(actionClass(left), 'absolute inset-y-0 left-0', emerald ? 'bg-emerald-pearl-emerald-green' : 'bg-court-500')} onClick={() => act(left)}>{left.label}</button>}
       {right && <button type="button" tabIndex={open === 'right' ? 0 : -1} aria-hidden={open !== 'right'} className={cn(actionClass(right), 'absolute inset-y-0 right-0')} onClick={() => act(right)}>{right.label}</button>}
       <div className="relative flex items-stretch bg-white transition-transform duration-150" style={{ transform: `translateX(${dx}px)` }}
         onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd}

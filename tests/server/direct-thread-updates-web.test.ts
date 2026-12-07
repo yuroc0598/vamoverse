@@ -127,12 +127,24 @@ describe('typed update runs in a 1:1', () => {
     expect(typed).toContain('href="/money"')
     expect(typed).toContain('View payment')
     expect(typed).toMatch(/<time dateTime="2025-06-11T19:00:00.000Z"[^>]*data-log="chat\.time">Jun 11, 2025, 12:00 PM<\/time>/)
-    expect(typed.indexOf('View payment')).toBeLessThan(typed.indexOf('<time'))
+    expect(typed.indexOf('View payment')).toBeGreaterThan(typed.indexOf('<time'))
+    const action = typed.slice(typed.lastIndexOf('<a ', typed.indexOf('View payment')), typed.indexOf('</a>', typed.indexOf('View payment')))
+    expect(action).toContain('bg-emerald-pearl-pearl-white')
+    expect(action).toContain('min-h-11')
+    expect(action).not.toContain('underline')
+    expect(typed).toContain('text-center text-emerald-pearl-text-on-white text-[13px]')
+    const legacyRow = html.slice(html.lastIndexOf('<li ', html.indexOf('Maya booked a lesson.')), html.indexOf('Maya booked a lesson.'))
+    expect(legacyRow).toContain('text-center text-emerald-pearl-text-on-white text-xs')
+    expect(legacyRow).not.toContain('text-[13px]')
+    expect(legacy).not.toContain('chat.updateAction')
     const source = readFileSync('src/app/(app)/messages/[id]/conversation.tsx', 'utf8')
+    expect(source).toContain("m.kind === 'system' && !group ? (")
+    expect(source).toContain("m.kind === 'system' ? (\n            <li key={m.id} className=\"text-center text-xs text-emerald-pearl-readable\">")
+    expect(source).toContain('rounded-[10px] bg-emerald-pearl-pearl-white px-3 py-2 text-left text-[13px] text-emerald-pearl-text-on-white')
     expect(source).toContain('entry.items.map((m) => rowOf(m))')
-    expect(source.match(/data-log="chat\.time"/g)).toHaveLength(3)
-    expect(source.match(/className="block text-\[11px\] text-muted-foreground" data-log="chat\.time"/g)).toHaveLength(1)
-    expect(source.match(/className="mt-0\.5 text-xs text-muted-foreground" data-log="chat\.time"/g)).toHaveLength(2)
+    expect(source.match(/data-log="chat\.time"/g)).toHaveLength(4)
+    expect(source.match(/className="block text-\[11px\] text-emerald-pearl-readable" data-log="chat\.time"/g)).toHaveLength(2)
+    expect(source.match(/className="mt-0\.5 text-xs text-emerald-pearl-readable" data-log="chat\.time"/g)).toHaveLength(2)
   })
 
   it('leaves a group thread without the Updates strip, even for adjacent same-day updates, and shows each update row’s own real stored time', async () => {
@@ -148,8 +160,8 @@ describe('typed update runs in a 1:1', () => {
     const html = await render(w.maya.userId, group)
     expect(html).not.toContain('data-log="chat.updates"')
     expect(html.match(/<time [^>]*>[^<]*<\/time>/g)).toEqual([
-      '<time dateTime="2025-06-10T19:00:00.000Z" class="block text-[11px] text-muted-foreground" data-log="chat.time">Jun 10, 2025, 12:00 PM</time>',
-      '<time dateTime="2025-06-10T19:30:00.000Z" class="block text-[11px] text-muted-foreground" data-log="chat.time">Jun 10, 2025, 12:30 PM</time>',
+      '<time dateTime="2025-06-10T19:00:00.000Z" class="block text-[11px] text-emerald-pearl-readable" data-log="chat.time">Jun 10, 2025, 12:00 PM</time>',
+      '<time dateTime="2025-06-10T19:30:00.000Z" class="block text-[11px] text-emerald-pearl-readable" data-log="chat.time">Jun 10, 2025, 12:30 PM</time>',
     ])
     expect(html.match(/Alex moved the Clinic|moved/g)?.length ?? 0).toBeGreaterThanOrEqual(2)
   })

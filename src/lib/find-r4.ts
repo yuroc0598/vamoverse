@@ -189,7 +189,7 @@ const SAFE_SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/
 
 export function playerHref(player: Pick<FindPlayer, 'target'>): string | null {
   const { kind, slug, userId, href } = player.target
-  if (kind === 'provider') return slug && SAFE_SLUG.test(slug) && href === `/p/${slug}` ? href : null
+  if (kind === 'provider') return slug && SAFE_SLUG.test(slug) && href === `/p/${slug}` ? withFrom(href, FIND_ORIGIN) : null
   if (kind === 'adult') return userId && SAFE_ID.test(userId) && href === `/players/${userId}` ? href : null
   return null
 }

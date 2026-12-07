@@ -85,3 +85,22 @@ html {
     scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom));
   }
 }
+
+@layer base {
+  :root {
+    --ep-green: 23 107 85;
+    --ep-deep: 18 75 61;
+    --ep-mint: 71 155 122;
+    --ep-lime: 183 217 135;
+    --ep-white: 255 255 255;
+    --ep-pearl: 246 244 236;
+    --ep-ink: 24 59 48;
+    --ep-muted: 113 132 122;
+    --ep-red: 167 32 45;
+    --ep-readable: color-mix(in srgb, rgb(var(--ep-muted)) 64%, rgb(var(--ep-ink)));
+    --ep-on-green-sub: color-mix(in srgb, rgb(var(--ep-white)) 83%, rgb(var(--ep-green)));
+    --ep-nav-inactive: color-mix(in srgb, rgb(var(--ep-white)) 70%, rgb(var(--ep-deep)));
+    --ep-hero: linear-gradient(110deg, rgb(var(--ep-deep)), rgb(var(--ep-green)) 58%, color-mix(in srgb, rgb(var(--ep-green)) 94%, rgb(var(--ep-mint))));
+    --ep-pad: 16px;
+  }
+}

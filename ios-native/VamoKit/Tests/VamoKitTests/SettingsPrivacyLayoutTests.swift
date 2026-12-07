@@ -24,7 +24,7 @@ struct SettingsPrivacyLayoutTests {
         let me = Self.source("MeScreen.swift")
         let content = Self.section(of: me, from: "private struct SettingsContent: View {", to: "struct PrivacyScreen: View {")
         #expect(!content.isEmpty)
-        let marks = ["Section { ForEach(topRows)", "Section(\"Account\")", "NavigationLink(value: AppLink.accountPrivacy)", "Section(\"General\")", "Section(\"Help\")", "Section { MeRow(row: signOut, centered: true) }", "Section { MeRow(row: delete, centered: true) }"]
+        let marks = ["Section { ForEach(topRows)", "Section(header: SettingsHeading(title: \"Account\"))", "NavigationLink(value: AppLink.accountPrivacy)", "Section(header: SettingsHeading(title: \"General\"))", "Section(header: SettingsHeading(title: \"Help\"))", "Section { MeRow(row: signOut, centered: true) }", "Section { MeRow(row: delete, centered: true) }"]
         var positions: [String.Index] = []
         for mark in marks { positions.append(try #require(content.range(of: mark), "\(mark)").lowerBound) }
         #expect(positions == positions.sorted())
@@ -36,7 +36,7 @@ struct SettingsPrivacyLayoutTests {
         let me = Self.source("MeScreen.swift")
         let content = Self.section(of: me, from: "private struct SettingsContent: View {", to: "struct PrivacyScreen: View {")
         let privacy = Self.section(of: me, from: "private struct PrivacyContent: View {", to: "private struct SettingsLink: View {")
-        let general = Self.section(of: content, from: "Section(\"General\") {", to: "Section(\"Help\") {")
+        let general = Self.section(of: content, from: "Section(header: SettingsHeading(title: \"General\")) {", to: "Section(header: SettingsHeading(title: \"Help\")) {")
         let find = "case .visibility: FindVisibilityRow(current: data.details.findVisibility) { value, savedFor in store.confirmFindVisibility(value, viewer: savedFor) }"
         #expect(privacy.contains("ForEach(Array(settings.privacy.enumerated()), id: \\.offset)") && privacy.contains(find))
         #expect(me.components(separatedBy: "FindVisibilityRow(").count - 1 == 1 && !content.contains("FindVisibilityRow("), "one use, on the Privacy page (the unreachable general case no longer draws it)")
@@ -55,7 +55,7 @@ struct SettingsPrivacyLayoutTests {
         for token in ["private var topRows: [MePage.Row] { settings.top.filter { $0.key != \"addChild\" && $0.key != \"start\" } }",
                       "NavigationLink(value: AppLink.help) { HubLabel(title: \"Help & support\", symbol: \"questionmark.circle\") }", ".accessibilityIdentifier(\"me.help\")",
                       "NavigationLink(value: AppLink.legal) { HubLabel(title: \"Terms & privacy\", symbol: \"lock\") }", ".accessibilityIdentifier(\"me.legal\")",
-                      "if let signOut = settings.signOut {", "if let delete = settings.delete {", ".meListStyle()", ".refreshable { await reload() }"] {
+                      "if let signOut = settings.signOut {", "if let delete = settings.delete {", ".refreshable { await reload() }"] {
             #expect(content.contains(token), "\(token)")
         }
         #expect(!content.contains("Toggle("), "the switch lives in its own row view, never inline in the list")

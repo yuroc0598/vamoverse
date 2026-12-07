@@ -1,7 +1,8 @@
 "use client"
 import { useRef } from 'react'
+import { LogOut } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import { HUB_ROW } from '@/components/hub-rows'
+import { EP_ROW, EP_ROW_ICON } from '@/components/me-settings/ep-parts'
 import { apiUrl } from '@/lib/client/api'
 import { choose } from '@/lib/client/choose'
 
@@ -33,12 +34,13 @@ export function SignOutButton({ label }: { label: string }) {
   const router = useRouter()
   const guard = useRef(false)
   return (
-    <button type="button" className={`${HUB_ROW} justify-center text-[#a3172a]`} onClick={() => void confirmAndSignOut(guard, {
+    <button type="button" className={EP_ROW} onClick={() => void confirmAndSignOut(guard, {
       pick: choose,
       post: () => fetch(apiUrl('/api/auth/signout'), { method: 'POST' }),
       leave: () => { router.replace('/login'); router.refresh() },
     })}>
-      {label}
+      <LogOut className={EP_ROW_ICON} aria-hidden />
+      <span className="min-w-0 flex-1">{label}</span>
     </button>
   )
 }

@@ -93,7 +93,7 @@ async function world() {
 }
 
 const pressed = (m: string) => [...m.matchAll(/aria-pressed="true"[^>]*>([^<]*)</g)].map((x) => x[1])
-const titles = (m: string) => [...m.matchAll(/<span class="block text-sm font-bold">([^<]*)<\/span>/g)].map((x) => x[1])
+const titles = (m: string) => [...m.matchAll(/<span class="block text-sm font-bold[^"]*">([^<]*)<\/span>/g)].map((x) => x[1])
 
 describe('Me → Lessons: Current type chips and Past year chips', () => {
   it('shows All, Private, Group and Camps & events with All on and every current row, then the tools block, then Past years newest first, and keeps the old order and destinations', async () => {
@@ -115,6 +115,41 @@ describe('Me → Lessons: Current type chips and Past year chips', () => {
     expect(titles(m)).toContain('Old Private 2026')
     expect(m).toContain('href="/events/')
     expect(m).toContain('href="/offerings/')
+  })
+
+  it('puts the Current type chips on the green controls band and the Past year chips on the white sheet, with the page title and Back in the green header', async () => {
+    const { coach } = await world()
+    const m = await render(LessonsPage, coach.userId)
+    const controlsAt = m.indexOf('data-ep-controls')
+    const sheetAt = m.indexOf('data-ep-sheet')
+    expect(m.indexOf('>Lessons</h1>')).toBeLessThan(controlsAt)
+    expect(controlsAt).toBeLessThan(sheetAt)
+    const typeAt = m.indexOf('aria-label="Current lesson type"')
+    const yearAt = m.indexOf('aria-label="Past lesson year"')
+    expect(typeAt).toBeGreaterThan(controlsAt)
+    expect(typeAt).toBeLessThan(sheetAt)
+    expect(yearAt).toBeGreaterThan(sheetAt)
+    const typeChips = m.slice(typeAt, sheetAt)
+    expect(typeChips).toMatch(/aria-pressed="true"[^>]*bg-emerald-pearl-pure-white[^>]*>All</)
+    expect(typeChips).toMatch(/aria-pressed="false"[^>]*bg-white\/\[0\.14\][^>]*>Private</)
+    const yearChips = m.slice(yearAt)
+    expect(yearChips).toMatch(/aria-pressed="true"[^>]*bg-emerald-pearl-emerald-green text-white[^>]*>All</)
+    expect(yearChips).toMatch(/aria-pressed="false"[^>]*bg-emerald-pearl-pearl-white[^>]*>2026</)
+    expect(yearChips.slice(0, yearChips.indexOf('</div>')).match(/min-h-11/g)).toHaveLength(3)
+    expect(m).toMatch(/<a aria-label="[^"]*" data-log="me\.subBack"[^>]*href="\/me"/)
+    expect(m.match(/aria-label="Current lesson type"/g)).toHaveLength(1)
+  })
+
+  it('keeps Paid hitting titled Paid hitting on the same green and white shell with no filter band', async () => {
+    const { coach } = await world()
+    await db.query(`UPDATE providers SET offers_hitting = true, hitting_minutes = 45 WHERE id = $1`, [coach.providerId])
+    await makeSeries(coach, { kind: 'hitting', title: 'Paid hitting', capacity: 1, priceCents: 5000, methods: ['venmo'], repeatWeekdays: null, startDate: daysFromToday(3) })
+    const m = await render(HittingPage, coach.userId)
+    expect(m).toContain('data-ep-page="true"')
+    expect(m).toMatch(/<h1 [^>]*>Paid hitting<\/h1>/)
+    expect(m).not.toContain('>Lessons</h1>')
+    expect(m).not.toContain('data-ep-controls')
+    expect(m).toMatch(/href="\/me"/)
   })
 
   it('does not filter Paid hitting', async () => {

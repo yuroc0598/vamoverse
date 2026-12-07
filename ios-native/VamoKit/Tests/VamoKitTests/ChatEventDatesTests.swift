@@ -116,7 +116,7 @@ struct ChatEventDatesWiringTests {
         #expect(inbox.contains("private func threadRow(_ thread: MessageThread, showsEventDates: Bool = true) -> some View {"))
         #expect(inbox.components(separatedBy: "ChatRowEventDates(").count - 1 == 1 && inbox.components(separatedBy: "ChatRowTime(at: at)").count - 1 == 1)
         #expect(inbox.contains("if thread.muted { Image(systemName: \"bell.slash.fill\")") && inbox.contains("Text(ChatList.preview(thread)).chatRowPreviewFont()"))
-        #expect(inbox.contains("Text(thread.title).chatRowTitleFont().chatNameWeight(unread: thread.unread).lineLimit(1)"))
+        #expect(inbox.contains("Text(thread.title).chatRowTitleFont().chatNameWeight(unread: thread.unread).epText(.primary).lineLimit(1)"))
         let look = Self.source("ChatLook.swift")
         let view = look.components(separatedBy: "struct ChatRowEventDates: View {").dropFirst().first?.components(separatedBy: "struct ChatRowMetrics").first ?? ""
         #expect(view.contains(".multilineTextAlignment(.trailing)") && view.contains(".fixedSize(horizontal: false, vertical: true)") && view.contains(".layoutPriority(1)"))
@@ -132,6 +132,6 @@ struct ChatEventDatesWiringTests {
         let inbox = Self.source("InboxScreens.swift")
         #expect(inbox.components(separatedBy: "eventDateText").count - 1 == 1, "only the Chat-list row reads it")
         #expect(inbox.contains("if !result.threads.isEmpty { Section { ForEach(result.threads) { threadRow($0, showsEventDates: false) } } }"), "search results keep the message time")
-        #expect(inbox.contains("Section { ForEach(sections.live) { threadRow($0) } }") && inbox.contains("Section(\"Past\") { ForEach(sections.past) { threadRow($0) } }"))
+        #expect(inbox.contains("Section { ForEach(sections.threads) { threadRow($0) } }") && !inbox.contains("Section(\"Past\")"), "one ordinary list: ended chats stay in it until Delete or Leave")
     }
 }

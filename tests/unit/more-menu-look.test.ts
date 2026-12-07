@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { CalendarHeader, MoreMenu } from '@/components/calendar-card'
+import { CalendarActions, MoreMenu } from '@/components/calendar-card'
 
 const items = [{ href: '/me/public-page#courts', label: 'Courts' }, { href: '/calendar/gap?view=day&date=2026-12-05', label: 'Time between lessons' }]
 const menu = (look?: 'coach') => renderToStaticMarkup(createElement(MoreMenu, { items, look }))
@@ -20,7 +20,7 @@ describe('the shared More menu', () => {
   })
 
   it('the default header still renders the default menu, and the coach opt-in renders the dark mobile one', () => {
-    const header = (look?: 'coach') => renderToStaticMarkup(CalendarHeader({ today: null, addItems: [], moreItems: items, moreLook: look }) as never)
+    const header = (look?: 'coach') => renderToStaticMarkup(CalendarActions({ today: null, addItems: [], moreItems: items, moreLook: look }) as never)
     expect(header()).not.toContain('max-md')
     expect(header()).toContain(panel(menu()))
     expect(header('coach')).toContain('max-md:bg-[#343437]')
@@ -65,7 +65,7 @@ describe('the coach Calendar More menu look', () => {
   })
 
   it('keeps native details and summary and the same ⋯ trigger', () => {
-    expect(html).toMatch(/^<details class="relative"><summary aria-label="More" class="flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded-lg text-xl font-semibold text-\[#9a3412\] hover:bg-\[#fff2e9\]">⋯<\/summary>/)
+    expect(html).toMatch(/^<details class="relative"><summary aria-label="More" class="[^"]*w-11 cursor-pointer list-none px-0 text-xl[^"]*">⋯<\/summary>/)
     expect(html.endsWith('</div></details>')).toBe(true)
     expect(html).not.toContain('role="menu"')
   })

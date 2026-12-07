@@ -2,6 +2,7 @@ import SwiftUI
 import VamoKit
 
 struct MoneyLedgerScreen: View {
+    var entryHost: MoneyHost?
     @Environment(SessionStore.self) private var session
     @Environment(\.scenePhase) private var scenePhase
     @State private var selection = MoneyLedgerSegment.pending
@@ -14,50 +15,58 @@ struct MoneyLedgerScreen: View {
         let status = ledger.status(selection)
         let snapshot = ledger.snapshot
         let hasRows = selection == .pending ? !(snapshot?.pending.isEmpty ?? true) : !(snapshot?.completed.isEmpty ?? true)
-        List {
-            if let checks {
-                let standalone = checks.rows.filter { $0.sharedOrder != true }
-                if !standalone.isEmpty {
-                    Section(checks.title) {
-                        ForEach(standalone) { row in ClaimCheckRow(row: row, reload: refresh) }
-                    }
-                }
+        EPScreen(controls: {
+            if let totals = ledger.totals(selection) {
+                MoneyTotalsStrip(segment: selection, totals: totals)
             }
-            if status != .loaded {
-                Section {
-                    statusRow(status)
-                    if status == .loading && !hasRows {
-                        ForEach(0..<3) { _ in loadingRow }
-                    }
+            MoneySegmentBar(selection: Binding(get: { selection }, set: { segmentChosen = true; selection = $0 }))
+        }, content: {
+            List {
+                if let entryHost {
+                    HowIGetPaidEntry(host: entryHost, embedded: true).epRow()
                 }
-            }
-            if let snapshot {
-                if selection == .pending {
-                    ForEach(snapshot.pending) { row in
-                        MoneyLedgerRowView(row: row, isPending: true, reload: refresh)
-                    }
-                } else {
-                    ForEach(snapshot.completed) { month in
+                if let checks {
+                    let standalone = checks.rows.filter { $0.sharedOrder != true }
+                    if !standalone.isEmpty {
                         Section {
-                            ForEach(month.rows) { row in
-                                MoneyLedgerRowView(row: row, isPending: false, reload: refresh)
-                            }
+                            ForEach(standalone) { row in ClaimCheckRow(row: row, reload: refresh).epRow() }
+                        } header: {
+                            Text(checks.title).epText(.secondary)
                         }
                     }
-                    if ledger.canLoadOlder, let before = snapshot.nextBefore {
-                        Color.clear.frame(height: 1)
-                            .accessibilityHidden(true)
-                            .onAppear { Task { await read(before: before) } }
+                }
+                if status != .loaded {
+                    Section {
+                        statusRow(status).epRow()
+                        if status == .loading && !hasRows {
+                            ForEach(0..<3) { _ in loadingRow.epRow() }
+                        }
+                    }
+                }
+                if let snapshot {
+                    if selection == .pending {
+                        ForEach(snapshot.pending) { row in
+                            MoneyLedgerRowView(row: row, isPending: true, reload: refresh).epRow()
+                        }
+                    } else {
+                        ForEach(snapshot.completed) { month in
+                            Section {
+                                ForEach(month.rows) { row in
+                                    MoneyLedgerRowView(row: row, isPending: false, reload: refresh).epRow()
+                                }
+                            }
+                        }
+                        if ledger.canLoadOlder, let before = snapshot.nextBefore {
+                            Color.clear.frame(height: 1)
+                                .accessibilityHidden(true)
+                                .onAppear { Task { await read(before: before) } }
+                        }
                     }
                 }
             }
-        }
-        .listStyle(.plain)
-        .safeAreaInset(edge: .top, spacing: 0) {
-            MoneySegmentBar(selection: Binding(get: { selection }, set: { segmentChosen = true; selection = $0 }))
-        }
+            .refreshable { await refresh() }
+        })
         .task { await refresh() }
-        .refreshable { await refresh() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active, ledger.snapshot != nil { Task { await refresh() } }
         }
@@ -74,7 +83,7 @@ struct MoneyLedgerScreen: View {
         return VStack(alignment: .leading, spacing: 4) {
             Text(message)
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .epText(.secondary)
                 .accessibilityIdentifier("money.readStatus")
             if status == .failed || status == .incomplete {
                 Button("Try again") {
@@ -96,7 +105,7 @@ struct MoneyLedgerScreen: View {
             Capsule().frame(width: 95, height: 9)
         }
         .padding(.vertical, 8)
-        .foregroundStyle(Color(.tertiarySystemFill))
+        .foregroundStyle(Color(ep: EmeraldPearl.line))
         .accessibilityHidden(true)
     }
 
@@ -143,41 +152,35 @@ struct MoneyLedgerScreen: View {
 
 struct MoneySegmentBar: View {
     @Binding var selection: MoneyLedgerSegment
-    @Environment(\.colorScheme) private var scheme
-
-    private var light: Bool { scheme == .light }
 
     var body: some View {
-        HStack(spacing: 0) {
-            ForEach([MoneyLedgerSegment.completed, .pending], id: \.self) { segment in
-                tab(segment, selected: selection == segment)
-            }
-        }
-        .background(.bar)
-        .overlay(alignment: .bottom) {
-            Rectangle().fill(light ? CalendarPalette.line : Color(.separator)).frame(height: 1).accessibilityHidden(true)
+        EPSegmented(selection: $selection, options: [MoneyLedgerSegment.completed, .pending].map { ($0, $0.title) },
+                    label: "Money", identifier: "money.segment", optionIdentifier: { "money.segment.\($0.rawValue)" })
+    }
+}
+
+struct MoneyTotalsStrip: View {
+    let segment: MoneyLedgerSegment
+    let totals: MoneyTotals
+    @ScaledMetric(relativeTo: .title) private var amountSize = 27.0
+
+    var body: some View {
+        let labels = segment.totalLabels
+        HStack(alignment: .top, spacing: 12) {
+            cell(labels.receive, totals.receiveCents)
+            Rectangle().fill(Color.white.opacity(0.28)).frame(width: 1).accessibilityHidden(true)
+            cell(labels.pay, totals.payCents)
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Money")
-        .accessibilityIdentifier("money.segment")
+        .accessibilityIdentifier("money.totals")
     }
 
-    private func tab(_ segment: MoneyLedgerSegment, selected: Bool) -> some View {
-        let accent = light ? CalendarPalette.accent : Color.accentColor
-        return Button {
-            selection = segment
-        } label: {
-            Text(segment.title)
-                .font(.footnote.weight(selected ? .bold : .semibold))
-                .foregroundStyle(selected ? accent : (light ? CalendarPalette.muted : Color.secondary))
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .overlay(alignment: .bottom) {
-                    Rectangle().fill(selected ? accent : Color.clear).frame(height: 2).accessibilityHidden(true)
-                }
-                .contentShape(Rectangle())
+    private func cell(_ label: String, _ cents: Int) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label).font(.footnote).epText(.secondary)
+            Text(VamoFormat.money(cents)).font(.system(size: amountSize, weight: .bold).monospacedDigit()).epText(.number)
         }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityIdentifier("money.segment.\(segment.rawValue)")
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 }

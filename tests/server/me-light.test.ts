@@ -35,12 +35,19 @@ async function html(userId: string): Promise<string> {
 }
 
 describe('Me: r4 light profile band and flat groups', () => {
-  it('a larger rounded-square portrait in a white profile band, a heavier name, and no camera badge or edit control on the Me portrait', async () => {
+  it('r6 Me: a 72px rounded-square portrait (54px on narrow Web) on the white Emerald sheet, a heavier ink name, and no camera badge or edit control on the Me portrait', async () => {
     const coach = await makeProvider('Alex Rivera')
     const m = await html(coach.userId)
-    expect(m).toContain('min-h-[92px]')
+    expect(m).toContain('data-ep-page')
+    expect(m).toContain('data-ep-sheet')
+    expect(m).toMatch(/<h1[^>]*>Me<\/h1>/)
+    expect(m).toContain('min-h-[94px]')
     expect(m).toContain('width:72px;height:72px;border-radius:12px')
+    expect(m).toContain('max-[700px]:!size-[54px]')
+    expect(m).not.toContain('rounded-full')
     expect(m).toContain('font-[740]')
+    expect(m).toContain('text-emerald-pearl-text-on-white')
+    expect(m).toContain('text-emerald-pearl-readable')
     expect(m).toContain('Alex Rivera')
     expect(m).not.toContain('data-log="me.photo"')
     expect(m).not.toContain('lucide-camera')
@@ -72,12 +79,20 @@ describe('Me: r4 light profile band and flat groups', () => {
     expect(profile).toContain('lucide-camera')
   })
 
-  it('groups are flat white icon-led blocks with quiet hairline dividers, rows are 53px, and no decorative chevron or detail line remains', async () => {
+  it('rows are icon-led hairline rows on one white sheet with no group labels, 53px high, and no decorative chevron or detail line remains', async () => {
     const coach = await makeProvider('Alex Rivera')
     const m = await html(coach.userId)
-    expect(m).toContain('border-y bg-white')
+    expect(m).toContain('border-b border-emerald-pearl-jade-mint/30')
+    expect(m).not.toContain('border-y bg-white')
     expect(m).not.toContain('divide-y')
     expect(m).not.toContain('rounded-2xl')
+    for (const label of ['aria-label="Coaching"', 'aria-label="Family"', 'aria-label="Money"']) expect(m).not.toContain(label)
+    expect((m.match(/<h2/g) ?? []).length).toBe(0)
+    // r6 p.14: hairlines divide only the rows inside a group; each single-row group has none after it, and groups are 9px apart
+    const lists = [...m.matchAll(/<ul class="mt-\[9px\]">(.*?)<\/ul>/g)].map((x) => x[1])
+    expect(lists.length).toBe(3)
+    expect(lists.map((l) => (l.match(/<li /g) ?? []).length)).toEqual([1, 2, 1])
+    expect(m).not.toContain('<ul aria-label=')
     expect(m).toContain('min-h-[53px]')
     expect(m).toContain('text-[15px] font-semibold')
     expect(m).not.toContain('lucide-chevron-right')
@@ -196,15 +211,15 @@ describe('Me: r4 light profile band and flat groups', () => {
     expect(m).not.toMatch(/Free to cancel[^<]*\.</)
     expect(m).toMatch(/>Free to cancel[^<.]*</)
     expect(m).not.toMatch(/(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}/)
-    expect(m).toMatch(/<span class="block text-sm font-bold">Private<\/span>/)
-    expect(m).toMatch(/<span class="block break-words text-xs leading-snug text-muted-foreground">Group lesson · weekly · up to 8 players · Tue 6–7:30 PM · \$40 per player<\/span>/)
+    expect(m).toMatch(/<span class="block text-sm font-bold[^"]*">Private<\/span>/)
+    expect(m).toMatch(/<span class="block break-words text-xs leading-snug[^"]*">Group lesson · weekly · up to 8 players · Tue 6–7:30 PM · \$40 per player<\/span>/)
     expect(raw).toContain('<span class="inline-block max-w-full">Tue 6–7:30 PM\u00a0·</span> <span class="inline-block max-w-full">$40 per player</span>')
     expect(raw).not.toMatch(/<span class="inline-block max-w-full">·/)
-    expect(m).toMatch(/<span class="block break-words text-xs leading-snug text-muted-foreground">Free to cancel until 24 hours before<\/span>/)
+    expect(m).toMatch(/<span class="block break-words text-xs leading-snug[^"]*">Free to cancel until 24 hours before<\/span>/)
     expect(m).not.toMatch(/truncate[^>]*>Free to cancel/)
     expect(m).not.toMatch(/truncate[^>]*>(Group lesson|60 min)/)
     expect(m).toContain('aria-label="Back"')
-    expect(m).toMatch(/<h1 class="[^"]*text-\[17px\][^"]*">Lessons<\/h1>/)
+    expect(m).toMatch(/<h1 class="min-w-0 flex-1 text-\[2\.15rem\][^"]*">Lessons<\/h1>/)
     expect(m).not.toContain('>Me<')
   })
 

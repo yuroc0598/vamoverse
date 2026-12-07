@@ -38,8 +38,8 @@ struct SignInWiringTests {
         for token in ["PasswordField(label: SignInCopy.passwordLabel, identifier: \"signin.password\", contentType: .password", "Button(SignInCopy.forgot) { switchTo(.reset) }", "OutlineButton(title: SignInCopy.textCode, id: \"signin.textCode\") { switchTo(.code) }", "PrimaryButton(title: SignInCopy.signIn, id: \"signin.submit\", disabled: !flow.canLogin(passwordFilled: !password.isEmpty))", "PrimaryButton(title: SignInCopy.sendCode, id: \"signin.continue\", disabled: !flow.canSend)", "Text(SignInCopy.or)"] {
             #expect(phone.contains(token), "\(token)")
         }
-        #expect(view.contains("contentType: flow.intent == .login ? .username : .telephoneNumber") && view.contains("Text(\"+1\")") && view.contains("format: formatPhone"))
-        #expect(view.contains("private let darkPrimary = Color(hex: 0x111827)"))
+        #expect(view.contains("contentType: flow.intent == .login ? .username : .telephoneNumber") && view.contains("EPFieldPrefix(text: \"+1\")") && view.contains("format: formatPhone"))
+        #expect(!view.contains("darkPrimary") && !view.contains("0x111827"), "the auth colors come from the shared Emerald & Pearl foundation, not a local palette")
         let footer = Self.section(of: view, from: "    private var footer: some View {", to: "    private func switchTo(")
         #expect(footer.contains("SignInCopy.newHere") && footer.contains("switchTo(.signUp)") && footer.contains("SignInCopy.haveAccount") && footer.contains("switchTo(.login)"))
     }
@@ -50,7 +50,10 @@ struct SignInWiringTests {
         let code = Self.section(of: page, from: "    private func codeStep(", to: "    private var detailsStep: some View {")
         #expect(code.contains("PrimaryButton(title: SignInCopy.verify, id: \"signin.verify\", disabled: !flow.canVerify) { await verify() }"))
         #expect(!page.contains("onChange(of: flow.code") && !page.contains(".onChange(of: code"), "no auto-submit on six digits")
-        #expect(code.contains("SignInCopy.sentTo(SignInCopy.destination(sent))") && code.contains("Button { flow.editNumber() }") && code.contains("SignInCopy.resendIn(wait)"))
+        #expect(code.contains("Button { flow.editNumber() }") && code.contains("SignInCopy.resendIn(wait)"))
+        #expect(!code.contains("signin.sentTo"), "the sent-to line is the hero subtitle, not part of the sheet")
+        let hero = Self.section(of: page, from: "    private var subtitle: String? {", to: "    private var feedback: some View {")
+        #expect(hero.contains("SignInCopy.sentTo(SignInCopy.destination(sent))") && hero.contains(".accessibilityIdentifier(\"signin.sentTo\")"))
         let boxes = Self.section(of: view, from: "private struct CodeBoxes: View {", to: "private struct SignInPage: View {")
         #expect(boxes.contains("keyboard: .numberPad, contentType: .oneTimeCode") && boxes.contains("format: SignInFlow.normalizeCode") && boxes.contains(".accessibilityHidden(true)"))
     }
@@ -92,7 +95,35 @@ struct SignInWiringTests {
     @Test(.enabled(if: SignInWiringTests.appSources != nil)) func theSignedOutNoticeTermsAndTheDevServerLineAreKept() {
         let view = Self.source("SignInView.swift")
         let outer = Self.section(of: view, from: "struct SignInView: View {", to: "private func auth(")
-        #expect(outer.contains("session.signedOutNotice") && outer.contains("signin.notice") && outer.contains("SignInPage(phone: session.retainedPhone.map(formatPhone) ?? \"\")") && outer.contains("appending(path: \"terms\")") && outer.contains("appending(path: \"privacy\")") && outer.contains("AppConfig.usesDevSignIn"))
-        #expect(outer.contains("BrandMark()") && !outer.contains("PhoneSignInForm"))
+        #expect(outer.contains("SignInPage(phone: session.retainedPhone.map(formatPhone) ?? \"\")") && outer.contains("appending(path: \"terms\")") && outer.contains("appending(path: \"privacy\")") && outer.contains("AppConfig.usesDevSignIn"))
+        #expect(!outer.contains("PhoneSignInForm"))
+        let page = Self.section(of: view, from: "private struct SignInPage: View {", to: "struct SetPasswordScreen: View {")
+        #expect(page.contains("session.signedOutNotice") && page.contains("signin.notice\")") && page.contains("BrandMark()"), "the signed-out notice and the brand now live in the Emerald hero / white sheet")
+    }
+
+    @Test(.enabled(if: SignInWiringTests.appSources != nil)) func theAuthScreensUseTheSharedEmeraldPearlHeroAndSheetAndNeverSetTheirOwnPaletteOrScheme() {
+        let view = Self.source("SignInView.swift")
+        let page = Self.section(of: view, from: "private struct SignInPage: View {", to: "struct SetPasswordScreen: View {")
+        #expect(page.contains("EPHero {") && page.contains("EPHeader(title: title, size: .auth)") && page.contains("EPSheet {") && page.contains(".epSheetPadding()"))
+        let controls = Self.section(of: view, from: "private struct PrimaryButton: View {", to: "private struct PasswordField: View {")
+        #expect(controls.contains(".buttonStyle(EPButtonStyle(role: .primary))") && controls.contains(".buttonStyle(EPButtonStyle(role: .outlined))") && !controls.contains("role: .secondary"))
+        #expect(page.contains("EPHeader(title: title, size: .auth)"))
+        let box = Self.section(of: view, from: "private struct AuthFieldBox<Content: View>: View {", to: "private struct PrimaryButton: View {")
+        #expect(box.contains("EPFieldBox(size: .auth, focused: focused) {") && !box.contains("strokeBorder") && !box.contains("RoundedRectangle"), "the 52pt Pearl field with the solid Mint rim is the shared EPFieldBox")
+        for forbidden in ["preferredColorScheme", "colorScheme", "Color(hex:", "Color.accentColor", ".foregroundStyle(.red)", ".quaternary"] { #expect(!view.contains(forbidden), "\(forbidden)") }
+        #expect(view.contains(".epNavigationBar()") && view.contains("EPHairline()"))
+        let page2 = Self.section(of: view, from: "private struct SignInPage: View {", to: "struct SetPasswordScreen: View {")
+        let password = Self.section(of: view, from: "private struct PasswordField: View {", to: "private struct CodeBoxes: View {")
+        #expect(password.contains("AuthFieldBox(label: label, focused: focused)") && password.contains("isFocused: $focused") && password.contains("Button { reveal.toggle(); toggles += 1; focused = false }") && password.contains(".id(toggles)") && password.contains("focusOnAppear: focus || toggles > 0"))
+        #expect(page2.contains("AuthFieldBox(label: SignInCopy.phoneLabel, focused: phoneFocused)") && page2.contains("isFocused: $phoneFocused") && page2.contains(".id(flow.focusToken)"))
+        #expect(page2.contains("AuthFieldBox(label: SignInCopy.nameLabel, focused: nameFocused)") && page2.contains("isFocused: $nameFocused") && page2.contains("phoneFocused = false\n            nameFocused = false"))
+        let boxes = Self.section(of: view, from: "private struct CodeBoxes: View {", to: "private struct SignInPage: View {")
+        #expect(!boxes.contains("isFocused") && !boxes.contains("EPFieldBox"), "the code cells and the operative code input are unchanged")
+        let screen = Self.section(of: view, from: "struct SetPasswordScreen: View {", to: "struct DifferentNumberButton: View {")
+        #expect(screen.contains("EPScreen(title: resetting ? SignInCopy.newPasswordTitle : auth(\"setPasswordTitle\", \"Choose a password\"))") && screen.contains("PrimaryButton(title: busy ? auth(\"working\", \"Please wait…\") : (resetting ? SignInCopy.setNewPassword : auth(\"savePassword\", \"Save password\")),"))
+        #expect(screen.contains("AuthFieldBox(label: auth(\"phoneLabel\", \"Mobile number\"))") && screen.contains("PasswordField(label: auth(\"newPasswordLabel\", \"Password\"), identifier: \"password.new\", contentType: .newPassword, text: $password,"), "Set password uses the shared 52pt auth field and eye toggle, not grouped Form rows")
+        #expect(!screen.contains("Form {") && screen.contains("ScrollView {") && screen.contains(".epSheetPadding()") && screen.contains("Text(error).font(.footnote).epText(.primary)"), "the approved r6 auth error is Ink on the white sheet")
+        for id in ["password.new", "password.error", "password.save"] { #expect(screen.contains("\"\(id)\"")) }
+        #expect(view.contains("signin.differentNumber"))
     }
 }

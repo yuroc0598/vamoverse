@@ -10,19 +10,20 @@ private struct AdultGroupMemberRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(member.label).font(.body)
                 if let username = member.username, !username.isEmpty {
-                    Text("@\(username)").font(.footnote).foregroundStyle(.secondary)
+                    Text("@\(username)").font(.footnote).epText(.secondary)
                 }
             }
             Spacer(minLength: 8)
             if member.admin {
-                Text(AdultGroupCopy.admin).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                Text(AdultGroupCopy.admin).font(.caption.weight(.semibold)).epText(.secondary)
                     .padding(.horizontal, 8).padding(.vertical, 3)
-                    .background(Capsule().fill(.quaternary))
+                    .background(Capsule().fill(EP.pearl))
                     .accessibilityIdentifier("group.member.admin")
             }
         }
         .frame(minHeight: 44)
         .accessibilityElement(children: .combine)
+        .epRow()
     }
 }
 
@@ -32,7 +33,7 @@ private struct AdultGroupBannerRow: View {
     var body: some View {
         Text(banner.text)
             .font(.subheadline)
-            .foregroundStyle({ if case .error = banner { return Color.red } else { return Color.secondary } }())
+            .foregroundStyle({ if case .error = banner { return EP.text(.destructive, on: .white) } else { return EP.text(.secondary, on: .white) } }())
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityIdentifier("group.admin.banner")
     }
@@ -49,7 +50,8 @@ struct AdultGroupDetailsBody: View {
     var body: some View {
         Section {
             if state.canRename {
-                Button { draft = state.title; renaming = true } label: { Text(AdultGroupAdminCopy.renameRow).frame(minHeight: 44, alignment: .leading) }
+                Button { draft = state.title; renaming = true } label: { Text(AdultGroupAdminCopy.renameRow).epText(.accent).frame(minHeight: 44, alignment: .leading) }
+                    .epRow()
                     .disabled(flow.isBusy)
                     .accessibilityIdentifier("group.rename")
                     .id(state.threadId)
@@ -63,7 +65,7 @@ struct AdultGroupDetailsBody: View {
                 AdultGroupMemberRow(member: member)
             }
         } header: {
-            Text("\(AdultGroupAdminCopy.members) (\(state.memberCount))").accessibilityIdentifier("group.members")
+            Text("\(AdultGroupAdminCopy.members) (\(state.memberCount))").accessibilityIdentifier("group.members").font(.subheadline.weight(.semibold)).epText(.primary)
         } footer: {
             if let banner = flow.banner { AdultGroupBannerRow(banner: banner) }
         }
@@ -111,6 +113,7 @@ private struct AdultGroupRenameSheet: View {
                     if let error { AdultGroupBannerRow(banner: error) }
                 }
             }
+            .scrollContentBackground(.hidden)
             .navigationTitle(AdultGroupAdminCopy.renameTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -125,6 +128,7 @@ private struct AdultGroupRenameSheet: View {
             }
         }
         .presentationDetents([.medium])
+        .epModalSheet()
         .interactiveDismissDisabled(busy)
     }
 }
@@ -142,17 +146,18 @@ struct AdultGroupSettingsAdminSection: View {
             if state.isAdmin {
                 Section {
                     Button { openAddPeople() } label: {
-                        LocalPushLabel { Text(AdultGroupAdminCopy.addPeople).frame(minHeight: 44, alignment: .leading) }
+                        LocalPushLabel { Text(AdultGroupAdminCopy.addPeople).epText(.primary).frame(minHeight: 44, alignment: .leading) }
                     }
                     .buttonStyle(.plain)
+                    .epRow()
                     .disabled(!state.canAdd || flow.isBusy)
                     .accessibilityIdentifier("group.add")
                 } header: {
-                    Text(AdultGroupAdminCopy.adminHeader)
+                    Text(AdultGroupAdminCopy.adminHeader).epText(.secondary)
                 } footer: {
                     VStack(alignment: .leading, spacing: 6) {
-                        if state.admissionsAvailable == false { Text(AdultGroupCopy.addUnavailable).accessibilityIdentifier("group.add.unavailable") }
-                        else if state.members.count >= AdultGroupLimits.membersMax { Text(AdultGroupCopy.full).accessibilityIdentifier("group.add.full") }
+                        if state.admissionsAvailable == false { Text(AdultGroupCopy.addUnavailable).epText(.secondary).accessibilityIdentifier("group.add.unavailable") }
+                        else if state.members.count >= AdultGroupLimits.membersMax { Text(AdultGroupCopy.full).epText(.secondary).accessibilityIdentifier("group.add.full") }
                         if let banner = flow.banner { AdultGroupBannerRow(banner: banner) }
                     }
                 }
@@ -168,9 +173,10 @@ struct AdultGroupSettingsAdminSection: View {
                                     .accessibilityLabel("\(AdultGroupAdminCopy.remove) \(member.label)")
                                     .accessibilityIdentifier("group.remove")
                             }
+                            .epRow()
                         }
                     } header: {
-                        Text(AdultGroupAdminCopy.removeHeader)
+                        Text(AdultGroupAdminCopy.removeHeader).epText(.secondary)
                     }
                 }
             }

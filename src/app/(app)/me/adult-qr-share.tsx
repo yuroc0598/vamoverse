@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { qrShareUrl, qrUnavailable } from '@/lib/adult-qr'
 import { qrCommand } from '@/lib/client/adult-qr'
 import { R4_PRIMARY } from '@/components/r4-buttons'
+import { ME_QR_TRIGGER } from './qr-trigger'
 
 export function AdultQrShare({ boundary, origin }: { boundary: string; origin: string }) {
   const [open, setOpen] = useState(false)
@@ -24,7 +25,7 @@ export function AdultQrShare({ boundary, origin }: { boundary: string; origin: s
   }, [close])
   return (
     <>
-      <Button type="button" variant="ghost" size="icon" className="size-11 shrink-0 rounded-[10px] border border-[#f1d3c1] bg-[#fdf1ea] text-clay-500 hover:bg-[#fbe6d9]" aria-label="Share my QR" onClick={() => setOpen(true)}>
+      <Button type="button" variant="ghost" size="icon" className={ME_QR_TRIGGER} aria-label="Share my QR" onClick={() => setOpen(true)}>
         <QrCode size={20} aria-hidden />
       </Button>
       <Sheet title="Share my QR" open={open} onClose={close}>

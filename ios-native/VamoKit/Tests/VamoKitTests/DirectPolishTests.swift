@@ -22,29 +22,26 @@ struct DirectPolishTests {
         #expect(CalendarPaletteSpec.line == 0xE3E3E6 && CalendarPaletteSpec.surface == 0xFFFFFF && CalendarPaletteSpec.accent == 0x9A3412)
     }
 
-    @Test(.enabled(if: !DirectPolishTests.source("ChatLook.swift").isEmpty)) func theHeaderDividerIsOneHairlineWithTheLightLineAndTheDarkSeparatorAndIsHiddenFromAccessibility() {
+    @Test(.enabled(if: !DirectPolishTests.source("ChatLook.swift").isEmpty)) func theHeaderDividerIsGoneBecauseTheEmeraldHeaderMeetsTheWhiteSheetDirectly() {
         let look = Self.source("ChatLook.swift")
-        let divider = Self.section(of: look, from: "struct ChatHeaderDivider: View {", to: "struct ChatBubbleLook: ViewModifier {")
-        #expect(divider.contains(".fill(scheme == .light ? CalendarPalette.line : Color(.separator))") && divider.contains(".frame(height: 1)") && divider.contains(".accessibilityHidden(true)"))
-        #expect(!divider.contains("Button") && !divider.contains("onTapGesture"))
-        #expect(look.components(separatedBy: "struct ChatHeaderDivider").count - 1 == 1)
-    }
-
-    @Test(.enabled(if: !DirectPolishTests.source("InboxScreens.swift").isEmpty)) func theDividerSitsFirstUnderTheNavBarForOneToOneAndGroupsAndTheRestOfTheGroupBranchIsUntouched() {
+        #expect(!look.contains("ChatHeaderDivider"))
         let inbox = Self.source("InboxScreens.swift")
-        #expect(inbox.components(separatedBy: "ChatHeaderDivider()").count - 1 == 1)
-        let top = "                VStack(spacing: 0) {\n                    if DirectChat.isOneToOne(conversation.thread) || GroupChat.isGroup(conversation.thread) { ChatHeaderDivider() }\n                    if GroupChat.isGroup(conversation.thread), let pins, pinsFor?.accepts(currentContext()) == true {\n                        PinBarView("
-        #expect(inbox.contains(top))
+        #expect(!inbox.contains("ChatHeaderDivider"))
+        let top = "                VStack(spacing: 0) {\n                    if GroupChat.isGroup(conversation.thread), let pins, pinsFor?.accepts(currentContext()) == true {\n"
+        #expect(inbox.contains(top), "the pinned bar is the first row under the header")
         for other in ["GroupDetailsScreen.swift", "ChatSearchScreen.swift", "ChatThumb.swift", "MainTabs.swift"] { #expect(!Self.source(other).contains("ChatHeaderDivider"), "\(other)") }
         #expect(inbox.components(separatedBy: "GroupContext.live(").count - 1 == 6)
         let group = Self.section(of: inbox, from: "ToolbarItem(placement: .principal) { GroupTitleView(header: header) }", to: "if let identity = DirectChat.identity(conversation.thread) {")
-        #expect(!group.contains("ChatHeaderDivider") && !group.contains("DirectTitleView"))
+        #expect(!group.contains("DirectTitleView"))
     }
 
-    @Test(.enabled(if: !DirectPolishTests.source("InboxScreens.swift").isEmpty)) func theMoreTriggerStaysABareAccentGlyphWithTheSameTargetAndNoFilledRestingTile() {
+    @Test(.enabled(if: !DirectPolishTests.source("InboxScreens.swift").isEmpty)) func theMoreTriggerIsTheR6WhiteOutlinedTileWithTheSameTargetAndNoSystemButtonBacking() {
         let inbox = Self.source("InboxScreens.swift")
         let more = Self.section(of: inbox, from: "private struct DirectMenuButton: View {", to: "private struct DirectSettingsScreen: View {")
-        for filled in [".background", ".overlay", ".buttonStyle(.bordered", ".buttonStyle(.borderedProminent", "Capsule", "RoundedRectangle", ".fill("] { #expect(!more.contains(filled), "\(filled)") }
+        #expect(more.contains(".foregroundStyle(EP.text(.primary, on: .green))") && more.contains(".frame(width: 44, height: 44)"), "white glyph in a 44pt target")
+        #expect(more.contains(".background(Color(ep: EmeraldPearl.greenFill), in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.controlRadius, style: .continuous))"), "14% white tile")
+        #expect(more.contains(".strokeBorder(EP.white.opacity(0.6), lineWidth: EmeraldPearl.Geometry.hairline)") && more.contains(".buttonStyle(.plain)"), "white 60% functional outline; the plain style keeps the explicit colors")
+        for filled in [".buttonStyle(.bordered", ".buttonStyle(.borderedProminent", "Capsule", ".fill(", "glassEffect"] { #expect(!more.contains(filled), "\(filled)") }
     }
 
     @Test(.enabled(if: !DirectPolishTests.source("InboxScreens.swift").isEmpty)) func theNameHasNoDecorativeChevronAndTheSettingsRowIsOnePortraitSettingsAndPeerRow() {
@@ -58,7 +55,7 @@ struct DirectPolishTests {
         let look = Self.source("ChatLook.swift")
         let bubble = Self.section(of: look, from: "struct ChatBubbleLook: ViewModifier {", to: "struct ChatFieldLook: ViewModifier {")
         #expect(bubble.contains("if mine { return scheme == .light ? CalendarPalette.accent : Color.accentColor }"))
-        #expect(bubble.contains(".overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(scheme == .light && !mine ? CalendarPalette.line : Color.clear, lineWidth: 1))"))
+        #expect(bubble.contains(".overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(scheme == .light && !mine && !ep ? CalendarPalette.line : Color.clear, lineWidth: 1))"))
         #expect(bubble.contains(".background(fill, in: RoundedRectangle(cornerRadius: 16))"))
     }
 }

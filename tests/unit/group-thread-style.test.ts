@@ -8,25 +8,25 @@ const details = read('ios-native/Vamoverse/GroupDetailsScreen.swift')
 const look = read('ios-native/Vamoverse/ChatLook.swift')
 const frozen = read('mocks/spec/index.html')
 
-describe('the frozen light After tokens exist in the spec for the strip and the announcement bubble', () => {
-  it('has the exact colors, borders and one-line ellipsis the product copies', () => {
-    expect(frozen).toContain('.group-pinbar{display:flex;align-items:center;gap:4px;padding:0 12px;border-block:1px solid #eee;background:#fff8f1;flex:none}')
+describe('the approved r6 mock includes the group pin and announcement styles', () => {
+  it('shows the Pearl pin inside the white sheet and preserves truncation and the announcement label', () => {
+    expect(frozen).toContain('html[data-pb-look=after] #stage .ep-sheet .group-pinbar{margin:0 0 14px;padding:0 9px;border:0;border-radius:11px;background:var(--ep-pearl)!important;color:var(--ep-ink);position:relative;top:auto}')
     expect(frozen).toContain('.pin-open span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}')
-    expect(frozen).toContain('.pin-step{flex:none;color:#9a3412;white-space:nowrap}')
-    expect(frozen).toContain('.announcement-bubble,.announcement-bubble.me{background:#fff3df;color:#422006;border:1px solid #e2b579;border-left:4px solid #a65013}')
-    expect(frozen).toContain('.bub.announcement-bubble .announcement-label{display:flex;gap:5px;align-items:center;color:#713f12!important;font-weight:750;border-bottom:1px solid #ebcfa7;margin-bottom:5px;padding-bottom:4px}')
+    expect(frozen).toContain('html[data-pb-look=after] #stage .ep-sheet .group-pinbar .pin-open span:first-child{color:var(--ep-green)!important}')
+    expect(frozen).toContain('.announcement-bubble,.announcement-bubble.me{background:#F6F4EC;color:#183B30;border:1px solid #479B7A;border-left:4px solid #479B7A}')
+    expect(frozen).toContain('.bub.announcement-bubble .announcement-label{display:flex;gap:5px;align-items:center;color:#71847A!important;font-weight:750;border-bottom:1px solid #479B7A;margin-bottom:5px;padding-bottom:4px}')
   })
 })
 
-describe('Web group thread strip and announcement bubble use those tokens', () => {
+describe('Web group thread strip and announcement bubble wiring', () => {
   it('shows a full-width cream bar with only its bottom edge under the header divider, one truncated line, a 22px author and a burnt-orange non-wrapping marker', () => {
-    expect(bar).toContain('className="mb-3 flex items-center gap-1 border-b border-[#eee] bg-[#fff8f1] px-3" data-pinbar')
+    expect(bar).toContain('className="mb-3 flex items-center gap-1 rounded-[11px] bg-emerald-pearl-pearl-white px-[9px] text-emerald-pearl-text-on-white" data-pinbar')
     expect(bar).not.toContain('border-y')
     expect(bar).not.toContain('border-t')
     expect(bar).toContain('flex min-h-11 min-w-0 flex-1 items-center gap-[5px] text-left text-sm')
     expect(bar).toContain('size={22}')
     expect(bar).toContain('<span className="min-w-0 flex-1 truncate">')
-    expect(bar).toContain('whitespace-nowrap text-sm font-medium tabular-nums text-[#9a3412]')
+    expect(bar).toContain('whitespace-nowrap text-sm font-medium tabular-nums text-emerald-pearl-emerald-green')
     expect(bar).not.toContain('rounded-lg border bg-white')
     expect(bar).toContain('data-log="chat.pin.open"')
     expect(bar).toContain('onClick={() => setOpen(false)}')
@@ -34,21 +34,21 @@ describe('Web group thread strip and announcement bubble use those tokens', () =
   })
 
   it('styles the announced message as the frozen bubble with its label, tied only to the real flag and only in groups', () => {
-    expect(conversation).toContain("m.isAnnouncement ? 'border border-l-4 border-[#e2b579] border-l-[#a65013] bg-[#fff3df] text-[#422006]' : m.mine ? 'bg-clay-500 text-white' : 'border bg-white'")
+    expect(conversation).toContain("m.isAnnouncement ? 'border border-l-4 border-[#e2b579] border-l-[#a65013] bg-[#fff3df] text-[#422006]' : m.mine ? 'bg-emerald-pearl-emerald-green text-white' : 'bg-emerald-pearl-pearl-white text-emerald-pearl-text-on-white'")
     expect(conversation).toContain('<small className="mb-[5px] flex items-center gap-[5px] border-b border-[#ebcfa7] pb-1 text-[11px] font-[750] text-[#713f12]" data-announcement>')
     const direct = conversation.slice(conversation.indexOf('!group ? ('), conversation.indexOf(') : (', conversation.indexOf('!group ? (')))
     expect(direct).not.toContain('isAnnouncement')
   })
 })
 
-describe('iOS group thread strip and announcement bubble use the same tokens, in light, with dark and large text kept legible', () => {
-  it('keeps the exact values in one spec and applies them in light only for the strip', () => {
+describe('iOS group thread strip and announcement bubble keep the r6 and legacy paint branches', () => {
+  it('uses the Pearl strip in the r6 sheet and preserves legacy light and dark paints and large-text truncation', () => {
     const strip = details.slice(details.indexOf('struct PinBarView'))
-    expect(strip).toContain('.background(scheme == .light ? AnyShapeStyle(Color(hex: GroupLookSpec.pinBarFill)) : AnyShapeStyle(Material.bar))')
+    expect(strip).toContain('.background(ep ? AnyShapeStyle(EP.pearl) : (scheme == .light ? AnyShapeStyle(Color(hex: GroupLookSpec.pinBarFill)) : AnyShapeStyle(Material.bar)), in: RoundedRectangle(cornerRadius: ep ? 11 : 0, style: .continuous))')
     expect(strip).not.toContain('.overlay(alignment: .top)')
-    expect(strip).toContain('.padding(.horizontal, GroupLookSpec.pinBarHorizontalPadding)')
+    expect(strip).toContain('.padding(.horizontal, ep ? 9 : GroupLookSpec.pinBarHorizontalPadding)')
     expect(strip).toContain('.lineLimit(typeSize.isAccessibilitySize ? 3 : 1).truncationMode(.tail)')
-    expect(strip).toContain('.foregroundStyle(scheme == .light ? Color(hex: GroupLookSpec.pinStep) : Color.accentColor)')
+    expect(strip).toContain('.foregroundStyle(ep ? EP.green : (scheme == .light ? Color(hex: GroupLookSpec.pinStep) : Color.accentColor))')
     expect(strip).toContain('.fixedSize()')
   })
 

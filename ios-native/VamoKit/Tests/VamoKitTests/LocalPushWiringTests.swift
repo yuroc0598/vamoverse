@@ -58,17 +58,35 @@ struct LocalPushWiringTests {
     @Test(.enabled(if: LocalPushWiringTests.appSources != nil)) func theGroupSettingsScreenRegistersOneDestinationOnItsListAndBuildsEveryScreenFromLiveState() {
         let inbox = Self.source("InboxScreens.swift")
         let screen = Self.section(of: inbox, from: "private enum GroupSettingsPush: Hashable {", to: "private struct PostingScreen: View {")
-        #expect(screen.contains("    case notifications\n    case posting\n    case addPeople\n"), "one scoped intent per local route")
+        #expect(screen.contains("    case notifications\n    case posting(GroupContext)\n    case addPeople\n"), "one scoped intent per local route")
         #expect(Self.count(of: ".navigationDestination(item: $push) { destination($0) }", in: screen) == 1, "one registration on the owner")
-        #expect(screen.contains("        .modifier(GroupSettingsSubtitleLook(title: thread.title))\n        .navigationDestination(item: $push) { destination($0) }"), "registered on the List chain, outside the rows")
-        #expect(screen.contains("Button { push = .notifications } label: {") && screen.contains("Button { postingOpened = context(); push = .posting } label: {"), "the rows set the intent; posting captures its opening context at the tap")
+        #expect(screen.contains("GroupChatCopy.leaveConfirmMessage) }\n        .navigationDestination(item: $push) { destination($0) }"), "registered on the List chain, outside the rows")
+        #expect(screen.contains("Button { push = .notifications } label: {") && screen.contains("Button { push = .posting(context()) } label: {"), "the rows set the intent; posting captures its opening context at the tap")
         #expect(screen.contains("        case .notifications:\n            NotificationsScreen(threadId: threadId, notify: $notify, mute: $mute, context: context, reconcile: reconcile)"), "live bindings of the owner")
-        #expect(screen.contains("        case .posting:\n            if let opened = postingOpened {\n                PostingScreen(opened: opened, authoritative: $authoritative, capable: $capable, mode: $mode, modeFor: $modeFor, deniedFor: $deniedFor, working: $working, machine: $machine, live: live, context: context) { value, intended in\n                    await setMode(value, intended: intended)\n                }"), "the posting screen keeps its eight live bindings and its opened context")
+        #expect(screen.contains("        case .posting(let opened):\n            PostingScreen(opened: opened, authoritative: $authoritative, capable: $capable, mode: $mode, modeFor: $modeFor, deniedFor: $deniedFor, working: $working, machine: $machine, live: live, context: context) { value, intended in\n                await setMode(value, intended: intended)\n            }"), "the posting screen keeps its eight live bindings and gets its opening context from the intent itself, never from a separate optional")
+        #expect(!screen.contains("postingOpened") && !screen.contains("if let opened"), "the destination cannot be built without its context")
         #expect(screen.contains("        case .addPeople:\n            if let screen = adultStore.addPeopleScreen(session: session, threadId: threadId, thread: thread, context: context) { screen }"), "Add people is built from the live roster store")
-        #expect(screen.contains(".onChange(of: context()) { _, _ in clearIntents(); push = nil; postingOpened = nil; mode = nil; modeFor = nil }"), "a context change drops the pushed screen")
+        #expect(screen.contains(".onChange(of: context()) { _, _ in clearIntents(); push = nil; mode = nil; modeFor = nil }"), "a context change drops the pushed screen")
         let clear = Self.section(of: screen, from: "    private func clearIntents() {", to: "    private func tapShowName")
-        #expect(!clear.contains("push") && !clear.contains("postingOpened"), "a membership refresh never pops a pushed screen")
+        #expect(!clear.contains("push"), "a membership refresh never pops a pushed screen")
         #expect(screen.contains("store: adultStore, openAddPeople: { push = .addPeople }"), "the adult mount opens Add people through the owner")
+    }
+
+    @Test func theOpeningContextIsAValueThatKeepsEveryFieldAndDistinguishesIntents() {
+        let a = GroupContext(userId: "u1", threadId: "t1", signInGeneration: 1)
+        let sameAsA = GroupContext(userId: "u1", threadId: "t1", signInGeneration: 1)
+        let otherThread = GroupContext(userId: "u1", threadId: "t2", signInGeneration: 1)
+        let otherUser = GroupContext(userId: "u2", threadId: "t1", signInGeneration: 1)
+        let otherGeneration = GroupContext(userId: "u1", threadId: "t1", signInGeneration: 2)
+        #expect(Set([a, sameAsA, otherThread, otherUser, otherGeneration]).count == 4, "equal contexts collapse, any differing field is a different intent")
+        #expect(a.accepts(sameAsA) && !a.accepts(otherThread) && !a.accepts(otherUser) && !a.accepts(otherGeneration), "acceptance is unchanged")
+    }
+
+    @Test(.enabled(if: LocalPushWiringTests.appSources != nil)) func thePostingScreenNeverStaysBlankWhenItIsNotAllowedAtItsFirstAppearance() {
+        let inbox = Self.source("InboxScreens.swift")
+        let posting = Self.section(of: inbox, from: "private struct PostingScreen: View {", to: "private struct NotificationsScreen: View {")
+        #expect(posting.contains("        .onAppear { if !allowed { dismiss() } }\n        .onChange(of: allowed) { _, stillAllowed in if !stillAllowed { dismiss() } }"), "an initially disallowed screen leaves at once instead of showing an empty list")
+        #expect(posting.contains("            if allowed {\n                Section {"), "the choices still render only when allowed")
     }
 
     @Test(.enabled(if: LocalPushWiringTests.appSources != nil)) func theAdultSettingsMountOwnsItsRosterInOneObservableStoreThatTheOwnerHolds() {
@@ -78,7 +96,7 @@ struct LocalPushWiringTests {
         #expect(mounts.contains("    let store: AdultGroupSettingsStore\n    let openAddPeople: () -> Void"), "the mount only reads the store and asks the owner to push")
         #expect(mounts.contains("        guard let loaded = visible(context), loaded.viewerIsAdmin else { return nil }"), "admin only")
         let views = Self.source("AdultGroupAdminViews.swift")
-        #expect(views.contains("Button { openAddPeople() } label: {\n                        LocalPushLabel { Text(AdultGroupAdminCopy.addPeople).frame(minHeight: 44, alignment: .leading) }\n                    }\n                    .buttonStyle(.plain)\n                    .disabled(!state.canAdd || flow.isBusy)"), "Add people keeps its gate")
+        #expect(views.contains("Button { openAddPeople() } label: {\n                        LocalPushLabel { Text(AdultGroupAdminCopy.addPeople).epText(.primary).frame(minHeight: 44, alignment: .leading) }\n                    }\n                    .buttonStyle(.plain)\n                    .epRow()\n                    .disabled(!state.canAdd || flow.isBusy)"), "Add people keeps its gate")
     }
 
     @Test(.enabled(if: LocalPushWiringTests.appSources != nil)) func bothCancelDayLinksArePlainValueLinksKeepingTheirLabelsAndIdentifiers() {

@@ -17,67 +17,22 @@ struct LessonsScreen: View {
 
     var body: some View {
         Loaded(load: { () async throws(APIError) in try await session.api.run(.offeringsAll, OfferingsAllInput(kind: kind)) }) { data, reload in
-            List {
-                Section("When and where") {
-                    Button { navigator.open(.coachCalendar(), isProvider: true) } label: {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Calendar").foregroundStyle(Color.primary)
-                                Text("Set when I’m available").font(.caption).foregroundStyle(Color.secondary)
-                            }
-                            Spacer()
-                            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
-                        }
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("lessons.calendar")
-                }
-                Section("Current") {
-                    if data.current.isEmpty { Text("Nothing yet.").foregroundStyle(.secondary).accessibilityIdentifier("lessons.empty") }
-                    if !hitting && !data.current.isEmpty {
+            Group {
+                if !hitting && !data.current.isEmpty {
+                    EPScreen(controls: {
                         LessonChips(label: LessonFilters.currentGroup, options: LessonTypeFilter.allCases.map { ($0, $0.label) }, selection: $typeFilter, identifier: "lessons.type")
-                    }
-                    let currentRows = hitting ? data.current : LessonFilters.current(data.current, type: typeFilter)
-                    if !data.current.isEmpty && currentRows.isEmpty {
-                        Text(LessonFilters.noCurrent).foregroundStyle(.secondary).accessibilityIdentifier("lessons.current.empty")
-                    }
-                    ForEach(currentRows) { row($0) }
-                }
-                Section {
-                    NavigationLink(value: AppLink.parse("/settings/payouts")) { Text("Packages").frame(minHeight: 44, alignment: .leading) }
-                        .accessibilityIdentifier("me.packages")
-                    NavigationLink(value: AppLink.prices) { Text("Prices").frame(minHeight: 44, alignment: .leading) }
-                        .accessibilityIdentifier("me.prices")
-                    NavigationLink(value: AppLink.cancelRules) { Text("Cancel rules").frame(minHeight: 44, alignment: .leading) }
-                        .accessibilityIdentifier("me.cancelRules")
-                }
-                if !data.past.isEmpty {
-                    Section("Past") {
-                        if !hitting {
-                            LessonChips(label: LessonFilters.pastGroup, options: [(LessonYearFilter.all, LessonFilters.allYears)] + LessonFilters.years(data.past).map { (LessonYearFilter.year($0), String($0)) }, selection: $yearFilter, identifier: "lessons.year")
-                        }
-                        let pastRows = hitting ? data.past : LessonFilters.past(data.past, year: yearFilter)
-                        if pastRows.isEmpty {
-                            Text(LessonFilters.noPast).foregroundStyle(.secondary).accessibilityIdentifier("lessons.past.empty")
-                        }
-                        ForEach(pastRows) { row($0) }
-                    }
-                }
-                Section {
-                    Button { navigator.open(addLink, isProvider: true) } label: {
-                        Label(addLabel, systemImage: "plus.circle").frame(maxWidth: .infinity, minHeight: 44)
-                    }
-                    .buttonStyle(.bordered)
-                    .accessibilityIdentifier("offerings.add")
+                    }, content: { lessonList(data, reload) })
+                } else {
+                    EPScreen { lessonList(data, reload) }
                 }
             }
-            .refreshable { await reload() }
             .sheet(item: $editing) { item in
                 LessonPriceSheet(item: item) { await reload() }
+                    .epModalSheet()
             }
         }
+        .epNavigationBar()
+        .tint(.white)
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(true)
@@ -96,6 +51,76 @@ struct LessonsScreen: View {
         }
     }
 
+    @ViewBuilder
+    private func lessonList(_ data: AllOfferings, _ reload: @escaping @MainActor () async -> Void) -> some View {
+        List {
+            Section {
+                Button { navigator.open(.coachCalendar(), isProvider: true) } label: {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Calendar").fontWeight(.bold).epText(.primary)
+                            Text("Set when I’m available").font(.caption).epText(.secondary)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.caption).epText(.accent)
+                    }
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .epRow()
+                .accessibilityIdentifier("lessons.calendar")
+            } header: {
+                Text("When and where").font(.subheadline.weight(.bold)).epText(.primary).textCase(nil)
+            }
+            Section {
+                if data.current.isEmpty { Text("Nothing yet.").epText(.secondary).epRow().accessibilityIdentifier("lessons.empty") }
+                let currentRows = hitting ? data.current : LessonFilters.current(data.current, type: typeFilter)
+                if !data.current.isEmpty && currentRows.isEmpty {
+                    Text(LessonFilters.noCurrent).epText(.secondary).epRow().accessibilityIdentifier("lessons.current.empty")
+                }
+                ForEach(currentRows) { row($0).epRow() }
+            } header: {
+                Text("Current").font(.subheadline.weight(.bold)).epText(.primary).textCase(nil)
+            }
+            Section {
+                NavigationLink(value: AppLink.parse("/settings/payouts")) { Text("Packages").epText(.primary).frame(minHeight: 44, alignment: .leading) }
+                    .epRow()
+                    .accessibilityIdentifier("me.packages")
+                NavigationLink(value: AppLink.prices) { Text("Prices").epText(.primary).frame(minHeight: 44, alignment: .leading) }
+                    .epRow()
+                    .accessibilityIdentifier("me.prices")
+                NavigationLink(value: AppLink.cancelRules) { Text("Cancel rules").epText(.primary).frame(minHeight: 44, alignment: .leading) }
+                    .epRow()
+                    .accessibilityIdentifier("me.cancelRules")
+            }
+            Section {
+                Button { navigator.open(addLink, isProvider: true) } label: {
+                    Text(addLabel).frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(EPButtonStyle(role: .secondary))
+                .epRow()
+                .listRowSeparator(.hidden)
+                .accessibilityIdentifier("offerings.add")
+            }
+            if !data.past.isEmpty {
+                Section {
+                    if !hitting {
+                        LessonChips(label: LessonFilters.pastGroup, options: [(LessonYearFilter.all, LessonFilters.allYears)] + LessonFilters.years(data.past).map { (LessonYearFilter.year($0), String($0)) }, selection: $yearFilter, identifier: "lessons.year")
+                    }
+                    let pastRows = hitting ? data.past : LessonFilters.past(data.past, year: yearFilter)
+                    if pastRows.isEmpty {
+                        Text(LessonFilters.noPast).epText(.secondary).epRow().accessibilityIdentifier("lessons.past.empty")
+                    }
+                    ForEach(pastRows) { row($0).epRow() }
+                } header: {
+                    Text("Past").font(.subheadline.weight(.bold)).epText(.primary).textCase(nil)
+                }
+            }
+        }
+        .refreshable { await reload() }
+    }
+
     private var title: String { hitting ? "Paid hitting" : "Lessons" }
 
     @ViewBuilder
@@ -107,7 +132,7 @@ struct LessonsScreen: View {
                 if item.kind == "private" {
                     HStack(spacing: 8) {
                         rowLabel(item)
-                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary).accessibilityHidden(true)
+                        Image(systemName: "chevron.right").font(.caption).epText(.accent).accessibilityHidden(true)
                     }
                     .contentShape(Rectangle())
                 } else {
@@ -125,23 +150,23 @@ struct LessonsScreen: View {
     private func rowLabel(_ item: LessonItem) -> some View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack {
-                    Text(item.shownTitle).fontWeight(.bold)
+                    Text(item.shownTitle).fontWeight(.bold).epText(.primary)
                     Spacer()
                     if let status = item.statusLabel { StatusBadge(text: status, variant: "muted") }
                 }
                 if item.isEvent {
-                    Text("\(item.kindLabel) · \(item.summary)").font(.subheadline).foregroundStyle(.secondary)
+                    Text("\(item.kindLabel) · \(item.summary)").font(.subheadline).epText(.secondary)
                 } else if let lines = item.factLines {
                     ForEach(lines, id: \.self) { line in
-                        Text(LessonDetailLines.bindSeparators(line)).font(.subheadline).foregroundStyle(.secondary)
+                        Text(LessonDetailLines.bindSeparators(line)).font(.subheadline).epText(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityLabel(line)
                     }
                 } else {
-                    Text(item.summary).font(.subheadline).foregroundStyle(.secondary)
-                    if let series = item.seriesText { Text(series).font(.caption).foregroundStyle(.secondary) }
+                    Text(item.summary).font(.subheadline).epText(.secondary)
+                    if let series = item.seriesText { Text(series).font(.caption).epText(.secondary) }
                 }
-                Text(item.shownCancel).font(.caption).foregroundStyle(.secondary)
+                Text(item.shownCancel).font(.caption).epText(.secondary)
             }
     }
 }
@@ -157,15 +182,8 @@ private struct LessonChips<Value: Hashable>: View {
             HStack(spacing: 8) {
                 ForEach(Array(options.enumerated()), id: \.offset) { _, option in
                     let on = option.0 == selection
-                    Button { selection = option.0 } label: {
-                        Text(option.1).font(.subheadline.weight(on ? .bold : .semibold)).padding(.horizontal, 12).frame(minHeight: 44)
-                    }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(on ? Color.accentColor : Color.primary)
-                    .background(RoundedRectangle(cornerRadius: 8).fill(on ? Color.accentColor.opacity(0.12) : Color.clear))
-                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(on ? Color.accentColor : Color.secondary.opacity(0.4)))
-                    .accessibilityAddTraits(on ? .isSelected : [])
-                    .accessibilityIdentifier("\(identifier).\(option.1)")
+                    EPChip(title: option.1, selected: on) { selection = option.0 }
+                        .accessibilityIdentifier("\(identifier).\(option.1)")
                 }
             }
         }
@@ -241,14 +259,18 @@ private struct LessonPriceForm: View {
             }
             Section {
                 Button(busy ? "Saving…" : "Save") { endEditingThen { Task { await save() } } }
+                    .buttonStyle(EPButtonStyle(role: .primary))
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .disabled(busy)
                     .transaction { $0.animation = nil }
                     .accessibilityIdentifier("price.save")
                 Button { openDetails() } label: { Text("All details").frame(maxWidth: .infinity, minHeight: 44) }
+                    .buttonStyle(.plain)
+                    .epText(.accent)
                     .accessibilityIdentifier("price.details")
             }
         }
+        .scrollContentBackground(.hidden)
         .onChange(of: price) { _, _ in error = nil }
         .onAppear {
             guard !filled else { return }
