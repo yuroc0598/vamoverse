@@ -131,17 +131,33 @@ struct AdultGroupSettingsMount: View {
     @State private var members: AdultGroupMembers?
     @State private var membersFor: GroupContext?
     @State private var admissionsClosed = false
+    @State private var failed = false
 
     private var visible: AdultGroupMembers? { membersFor?.accepts(context()) == true ? members : nil }
 
     var body: some View {
-        Group {
-            if let loaded = visible, loaded.viewerIsAdmin {
-                AdultGroupSettingsAdminSection(
-                    state: AdultGroupAdminState.make(threadId: threadId, title: thread.title, mode: thread.mode, members: loaded, admissionsAvailable: admissionsClosed ? false : nil),
-                    actions: AdultGroupLive.actions(session: session, threadId: threadId, context: context, reload: { await load() }, onUnavailable: { admissionsClosed = true }),
-                    refresh: { _ = await load() }
-                )
+        let phase = AdultGroupSettingsPhase.of(loaded: visible, failed: failed)
+        return Group {
+            switch phase {
+            case .loading:
+                ProgressView().frame(maxWidth: .infinity, minHeight: 44).accessibilityIdentifier("adultgroup.settings.loading")
+            case .failed:
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(GroupChatCopy.membershipFailed).foregroundStyle(.secondary)
+                    Button(GroupChatCopy.tryAgain) { failed = false; Task { _ = await load() } }
+                }
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("adultgroup.settings.failed")
+            case .admin:
+                if let loaded = visible {
+                    AdultGroupSettingsAdminSection(
+                        state: AdultGroupAdminState.make(threadId: threadId, title: thread.title, mode: thread.mode, members: loaded, admissionsAvailable: admissionsClosed ? false : nil),
+                        actions: AdultGroupLive.actions(session: session, threadId: threadId, context: context, reload: { await load() }, onUnavailable: { admissionsClosed = true }),
+                        refresh: { _ = await load() }
+                    )
+                }
+            case .member:
+                EmptyView()
             }
         }
         .task(id: context()) { _ = await load() }
@@ -155,9 +171,12 @@ struct AdultGroupSettingsMount: View {
         case .success(let fresh):
             members = fresh
             membersFor = started
+            failed = false
             return fresh
         case .failure(let error):
-            if !error.isSuperseded { session.handle(error) }
+            if error.isSuperseded { return nil }
+            session.handle(error)
+            if visible == nil { failed = true }
             return nil
         }
     }
