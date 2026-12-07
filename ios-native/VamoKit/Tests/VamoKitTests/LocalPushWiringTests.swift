@@ -33,7 +33,7 @@ struct LocalPushWiringTests {
             #expect(Self.count(of: "NavigationLink {", in: text) == 0 && Self.count(of: "NavigationLink(destination", in: text) == 0, "\(name)")
         }
         let label = Self.source("LocalPushLabel.swift")
-        #expect(label.contains("Image(systemName: \"chevron.right\").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)"), "the chevron keeps the app's existing look")
+        #expect(label.contains("Image(systemName: \"chevron.right\").font(.footnote.weight(.semibold)).foregroundStyle((epActive && epSurface == .white) ? AnyShapeStyle(EP.mint) : AnyShapeStyle(HierarchicalShapeStyle.tertiary)).accessibilityHidden(true)"), "the chevron keeps the app's existing tertiary look except Mint on a converted white-sheet row")
         #expect(label.contains(".contentShape(Rectangle())") && label.contains("Spacer(minLength: 0)"), "the whole row is the target")
     }
 
