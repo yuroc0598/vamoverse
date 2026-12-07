@@ -2152,4 +2152,3 @@ export const ADULT_GROUP_COPY = {
   rename: 'Rename',
   cantSend: 'Only the group admin can post in this group right now.',
 } as const
-

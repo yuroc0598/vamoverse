@@ -9,7 +9,8 @@ vi.mock('@/lib/client/api', async (original) => ({
   call: async (name: string, input: unknown) => { calls.push({ name, input }); return { ok: true } },
 }))
 
-const { adultGroupApi } = await import('@/lib/adult-group-api')
+const { adultGroupApi, bindAdultGroupApi } = await import('@/lib/adult-group-api')
+const { classifyAdultGroupError } = await import('@/lib/adult-group')
 
 describe('the shared group seam', () => {
   it('keeps the exact UX copy', () => {
@@ -29,22 +30,51 @@ describe('the shared group seam', () => {
     expect(C.admin).toBe('Admin')
   })
 
-  it('maps each adapter call to its pinned command with the pinned input and nothing else', async () => {
-    await adultGroupApi.people()
-    await adultGroupApi.create({ requestId: 'r', name: 'n', userIds: ['u'] })
-    await adultGroupApi.add({ threadId: 't', userIds: ['u'] })
-    await adultGroupApi.remove({ threadId: 't', memberRef: 'ref' })
-    await adultGroupApi.rename({ threadId: 't', name: 'n' })
-    await adultGroupApi.setMode({ threadId: 't', mode: 'announcement' })
-    await adultGroupApi.leave({ threadId: 't' })
+  it('maps each adapter call to its pinned command and passes chatBoundary through unchanged', async () => {
+    const chatBoundary = 'b'.repeat(22)
+    await adultGroupApi.people({ chatBoundary })
+    await adultGroupApi.create({ requestId: 'r', name: 'n', userIds: ['u'], chatBoundary })
+    await adultGroupApi.add({ threadId: 't', userIds: ['u'], chatBoundary })
+    await adultGroupApi.remove({ threadId: 't', memberRef: 'ref', chatBoundary })
+    await adultGroupApi.rename({ threadId: 't', name: 'n', chatBoundary })
+    await adultGroupApi.setMode({ threadId: 't', mode: 'announcement', chatBoundary })
+    await adultGroupApi.leave({ threadId: 't', chatBoundary })
     expect(calls).toEqual([
-      { name: 'messages.newGroupPeople', input: {} },
-      { name: 'messages.newGroup', input: { requestId: 'r', name: 'n', userIds: ['u'] } },
-      { name: 'messages.addGroupMembers', input: { threadId: 't', userIds: ['u'] } },
-      { name: 'messages.removeGroupMember', input: { threadId: 't', memberRef: 'ref' } },
-      { name: 'messages.renameGroup', input: { threadId: 't', name: 'n' } },
-      { name: 'messages.setMode', input: { threadId: 't', mode: 'announcement' } },
-      { name: 'messages.leave', input: { threadId: 't' } },
+      { name: 'messages.newGroupPeople', input: { chatBoundary } },
+      { name: 'messages.newGroup', input: { requestId: 'r', name: 'n', userIds: ['u'], chatBoundary } },
+      { name: 'messages.addGroupMembers', input: { threadId: 't', userIds: ['u'], chatBoundary } },
+      { name: 'messages.removeGroupMember', input: { threadId: 't', memberRef: 'ref', chatBoundary } },
+      { name: 'messages.renameGroup', input: { threadId: 't', name: 'n', chatBoundary } },
+      { name: 'messages.setMode', input: { threadId: 't', mode: 'announcement', chatBoundary } },
+      { name: 'messages.leave', input: { threadId: 't', chatBoundary } },
+    ])
+  })
+
+  it('fails closed without a boundary: nothing is sent and the refusal is the definite session_changed one', async () => {
+    calls.length = 0
+    for (const chatBoundary of ['', undefined as unknown as string]) {
+      const attempts = [
+        adultGroupApi.people({ chatBoundary }),
+        adultGroupApi.create({ requestId: 'r', name: 'n', userIds: ['u'], chatBoundary }),
+        adultGroupApi.add({ threadId: 't', userIds: ['u'], chatBoundary }),
+        adultGroupApi.remove({ threadId: 't', memberRef: 'ref', chatBoundary }),
+        adultGroupApi.rename({ threadId: 't', name: 'n', chatBoundary }),
+        adultGroupApi.setMode({ threadId: 't', mode: 'chat', chatBoundary }),
+        adultGroupApi.leave({ threadId: 't', chatBoundary }),
+      ]
+      for (const attempt of attempts) await expect(attempt).rejects.toMatchObject({ status: 401, reason: 'session_changed' })
+    }
+    const bound = bindAdultGroupApi(null)
+    await expect(bound.people()).rejects.toMatchObject({ status: 401, reason: 'session_changed' })
+    await expect(bound.create({ requestId: 'r', name: 'n', userIds: ['u'] })).rejects.toMatchObject({ status: 401, reason: 'session_changed' })
+    expect(calls).toEqual([])
+    expect(classifyAdultGroupError(await bound.people().catch((e: unknown) => e))).toBe('refused')
+    const ok = bindAdultGroupApi('c'.repeat(22))
+    await ok.people()
+    await ok.create({ requestId: 'r', name: 'n', userIds: ['u'] })
+    expect(calls).toEqual([
+      { name: 'messages.newGroupPeople', input: { chatBoundary: 'c'.repeat(22) } },
+      { name: 'messages.newGroup', input: { requestId: 'r', name: 'n', userIds: ['u'], chatBoundary: 'c'.repeat(22) } },
     ])
   })
 

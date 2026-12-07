@@ -2,7 +2,7 @@ import {
   ADULT_GROUP_NAME_MAX, ADULT_GROUP_SELECTION_MAX, classifyAdultGroupError, validGroupName,
   type AdultGroupPerson, type NewGroupInput,
 } from '@/lib/adult-group'
-import type { AdultGroupApi } from '@/lib/adult-group-api'
+import type { BoundGroupApi } from '@/lib/adult-group-api'
 
 export type PeopleLoad =
   | { status: 'loading' }
@@ -25,7 +25,7 @@ export interface NewGroupState {
 }
 
 export interface NewGroupDeps {
-  api: Pick<AdultGroupApi, 'people' | 'create'>
+  api: BoundGroupApi
   mintId: () => string
   open: (threadId: string) => void
   leave: () => void

@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createElement, isValidElement, type ReactElement, type ReactNode } from 'react'
 import { createSession } from '@/server/auth/sessions'
+import { chatBoundaryOf } from '@/server/auth/chat-boundary'
+import { resolveAuth } from '@/server/auth/session'
 import { webCookieName } from '@/server/auth/web-session'
 import { db } from '@/server/db'
 import { resetDb } from '../helpers/db'
@@ -85,5 +87,21 @@ describe('New group with the switch on', () => {
     expect(m).toContain('Loading my connections…')
     expect(m).toContain('>Cancel<')
     expect(m).not.toContain(user.userId)
+  })
+
+  it('carries a serializable server-rendered boundary that follows the cookie session and none without one', async () => {
+    process.env.ADULT_GROUPS_ENABLED = '1'
+    const user = await makeUser('Maya Chen')
+    await signIn(user.userId)
+    const first = (await NewGroupPage()) as ReactElement<{ viewer: string; boundary: string | null }>
+    const auth = await resolveAuth()
+    expect(auth?.kind).toBe('web')
+    expect(first.props.boundary).toBe(chatBoundaryOf(auth!.authSessionKey))
+    expect(first.props.boundary).toHaveLength(22)
+    expect(first.props.viewer).toBe(user.userId)
+    await signIn(user.userId)
+    const second = (await NewGroupPage()) as ReactElement<{ boundary: string | null }>
+    expect(second.props.boundary).not.toBe(first.props.boundary)
+    expect(JSON.parse(JSON.stringify(first.props))).toEqual(first.props)
   })
 })

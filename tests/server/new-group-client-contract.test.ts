@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CommandError } from '@/lib/client/api'
-import type { AdultGroupApi } from '@/lib/adult-group-api'
+import type { BoundGroupApi } from '@/lib/adult-group-api'
 import { createNewGroupSession, type NewGroupSession } from '@/lib/new-group-session'
 import { AppError } from '@/server/errors'
 import { db } from '@/server/db'
@@ -27,7 +27,7 @@ const wire = async <T>(run: () => Promise<T>): Promise<T> => {
   }
 }
 
-function serverApi(actor: Actor, lose: { create: boolean } = { create: false }): Pick<AdultGroupApi, 'people' | 'create'> {
+function serverApi(actor: Actor, lose: { create: boolean } = { create: false }): BoundGroupApi {
   const run = as(actor)
   return {
     people: () => wire(() => run('messages.newGroupPeople', {})),
@@ -57,7 +57,7 @@ async function world() {
   return { me, friends, stranger }
 }
 
-function drive(api: Pick<AdultGroupApi, 'people' | 'create'>) {
+function drive(api: BoundGroupApi) {
   let n = 0
   const open = vi.fn()
   const leave = vi.fn()
