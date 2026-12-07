@@ -227,12 +227,17 @@ struct FixtureTests {
         walk(.object(envelope), "")
     }
 
-    @Test(arguments: fixtures.filter { decoders[$0.command] != nil && !$0.isError })
+    // The argument arrays are precomputed because Swift 6.0.3 on Linux crashes (signal 11 in swift-frontend,
+    // ExpandPeerMacroRequest / FragileFunctionKindRequest) on a closure or key path inside @Test(arguments:).
+    static let decodableFixtures: [Fixture] = fixtures.filter { decoders[$0.command] != nil && !$0.isError }
+    static let errorFixtures: [Fixture] = fixtures.filter(\.isError)
+
+    @Test(arguments: decodableFixtures)
     func decodesIntoTheModel(_ fixture: Fixture) throws {
         try Self.decoders[fixture.command]!(fixture.data)
     }
 
-    @Test(arguments: fixtures.filter(\.isError))
+    @Test(arguments: errorFixtures)
     func errorFixturesBecomeAPIErrors(_ fixture: Fixture) {
         do {
             let _: JSONValue = try APIClient.decode(fixture.data, status: 400, label: fixture.command)
