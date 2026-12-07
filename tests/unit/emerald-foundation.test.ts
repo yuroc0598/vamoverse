@@ -155,7 +155,8 @@ describe('the auth seams are opt-in and leave other sheets alone', () => {
     const { EpMark } = await import('@/components/emerald/controls')
     const chevron = renderToStaticMarkup(createElement(EpMark, { variant: 'chevron' }))
     expect(chevron).toContain('h-[25px] w-[25px]')
-    expect(chevron).toContain('rounded-lg')
+    expect(chevron).toContain('rounded-[8px]')
+    expect(chevron).not.toContain('rounded-lg')
     expect(chevron).toContain('width="17" height="17" viewBox="0 0 24 24"')
     expect(chevron).toContain('<path d="m5.5 6 6.5 12L18.5 6"')
     expect(chevron).toContain('stroke-width="2.8"')
@@ -167,5 +168,13 @@ describe('the auth seams are opt-in and leave other sheets alone', () => {
     const tile = renderToStaticMarkup(createElement(EpMark))
     expect(tile).toContain('h-8 w-8')
     expect(tile).toContain('>V<')
+  })
+})
+
+describe('the chevron mark corner is an exact 8px, not the repository radius token', () => {
+  it('generates border-radius 8px for the corner class, while rounded-lg maps to the shared radius variable', async () => {
+    const css = (await postcss([tailwindcss({ ...config, content: [{ raw: 'rounded-[8px] rounded-lg', extension: 'html' }] })]).process('@tailwind utilities;', { from: undefined })).css
+    expect(css).toMatch(/\.rounded-\\\[8px\\\]\s*\{\s*border-radius:\s*8px;?\s*\}/)
+    expect(css).toMatch(/\.rounded-lg\s*\{\s*border-radius:\s*var\(--radius\)/)
   })
 })
