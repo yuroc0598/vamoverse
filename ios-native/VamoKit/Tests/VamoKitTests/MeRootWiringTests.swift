@@ -32,8 +32,8 @@ struct MeRootWiringTests {
 
     @Test(.enabled(if: MeRootWiringTests.appSources != nil)) func lessonsAndPaidHittingOpenWithWhenAndWhereCalendarAndKeepPackagesPricesAndCancelRules() {
         let lessons = Self.source("LessonsScreen.swift")
-        let when = lessons.range(of: "Section(\"When and where\")")
-        let current = lessons.range(of: "Section(\"Current\")")
+        let when = lessons.range(of: "Text(\"When and where\")")
+        let current = lessons.range(of: "Text(\"Current\")")
         #expect(when != nil && current != nil && when!.lowerBound < current!.lowerBound)
         #expect(lessons.contains("navigator.open(.coachCalendar(), isProvider: true)") && lessons.contains("Text(\"Set when I’m available\")"))
         for token in ["AppLink.parse(\"/settings/payouts\")", "AppLink.prices", "AppLink.cancelRules", ".accessibilityIdentifier(\"me.packages\")", ".accessibilityIdentifier(\"me.prices\")", ".accessibilityIdentifier(\"me.cancelRules\")"] {
@@ -104,16 +104,16 @@ struct LessonsDefinitionRowTests {
     @Test(.enabled(if: LessonsDefinitionRowTests.appSources != nil)) func theCalendarRowIsPlainBlackAndGreyAndThePrivateSheetRowCarriesTheSameChevron() throws {
         let root = try #require(Self.appSources)
         let lessons = try String(contentsOf: root.appendingPathComponent("LessonsScreen.swift"), encoding: .utf8)
-        let calendar = try #require(lessons.range(of: "Section(\"When and where\") {"))
-        let current = try #require(lessons.range(of: "Section(\"Current\") {"))
+        let calendar = try #require(lessons.range(of: "Button { navigator.open(.coachCalendar(), isProvider: true) } label: {"))
+        let current = try #require(lessons.range(of: "Text(\"Current\")"))
         let calendarSection = String(lessons[calendar.lowerBound..<current.lowerBound])
-        #expect(calendarSection.contains("Text(\"Calendar\").foregroundStyle(Color.primary)") && calendarSection.contains("Text(\"Set when I’m available\").font(.caption).foregroundStyle(Color.secondary)"))
-        #expect(calendarSection.contains(".buttonStyle(.plain)\n                    .accessibilityIdentifier(\"lessons.calendar\")"), "plain style keeps the Calendar button label independent of the accent tint")
+        #expect(calendarSection.contains("Text(\"Calendar\").epText(.primary)") && calendarSection.contains("Text(\"Set when I’m available\").font(.caption).epText(.secondary)"))
+        #expect(calendarSection.contains(".buttonStyle(.plain)\n                        .epRow()\n                        .accessibilityIdentifier(\"lessons.calendar\")"), "plain style keeps the Calendar button label independent of the accent tint")
         #expect(calendarSection.contains("navigator.open(.coachCalendar(), isProvider: true)"))
         let quick = try #require(lessons.range(of: "if !item.isEvent && Self.quickKinds.contains(item.kind) {"))
         let link = try #require(lessons.range(of: "} else {\n            NavigationLink(value: item.isEvent", range: quick.upperBound..<lessons.endIndex))
         let quickRow = String(lessons[quick.lowerBound..<link.lowerBound])
-        for token in ["editing = item", "if item.kind == \"private\" {", "Image(systemName: \"chevron.right\").font(.caption).foregroundStyle(.secondary).accessibilityHidden(true)", ".contentShape(Rectangle())", ".buttonStyle(.plain)", ".accessibilityIdentifier(\"offerings.row\")", "rowLabel(item)"] {
+        for token in ["editing = item", "if item.kind == \"private\" {", "Image(systemName: \"chevron.right\").font(.caption).epText(.accent).accessibilityHidden(true)", ".contentShape(Rectangle())", ".buttonStyle(.plain)", ".accessibilityIdentifier(\"offerings.row\")", "rowLabel(item)"] {
             #expect(quickRow.contains(token), "\(token)")
         }
         #expect(quickRow.contains("} else {\n                    rowLabel(item).contentShape(Rectangle())\n                }"))
@@ -122,14 +122,14 @@ struct LessonsDefinitionRowTests {
     @Test(.enabled(if: LessonsDefinitionRowTests.appSources != nil)) func theCurrentListKeepsTheServersOrderSoTheCanonicalPrivateStaysFirst() throws {
         let root = try #require(Self.appSources)
         let lessons = try String(contentsOf: root.appendingPathComponent("LessonsScreen.swift"), encoding: .utf8)
-        #expect(lessons.contains("let currentRows = hitting ? data.current : LessonFilters.current(data.current, type: typeFilter)") && lessons.contains("ForEach(currentRows) { row($0) }"), "the only transform is the order-preserving type filter, and All and Paid hitting keep the server's rows as they came")
+        #expect(lessons.contains("let currentRows = hitting ? data.current : LessonFilters.current(data.current, type: typeFilter)") && lessons.contains("ForEach(currentRows) { row($0).epRow() }"), "the only transform is the order-preserving type filter, and All and Paid hitting keep the server's rows as they came")
         #expect(!lessons.contains("data.current.sorted") && !lessons.contains("data.current.filter") && !lessons.contains("data.current.reversed"))
     }
 
     @Test(.enabled(if: LessonsDefinitionRowTests.appSources != nil)) func wrappedFactsStayUnclampedFullTextAndKeepTheRowHitArea() throws {
         let root = try #require(Self.appSources)
         let lessons = try String(contentsOf: root.appendingPathComponent("LessonsScreen.swift"), encoding: .utf8)
-        for token in ["Text(LessonDetailLines.bindSeparators(line)).font(.subheadline).foregroundStyle(.secondary)", ".fixedSize(horizontal: false, vertical: true)", ".accessibilityLabel(line)", "rowLabel(item).contentShape(Rectangle())"] {
+        for token in ["Text(LessonDetailLines.bindSeparators(line)).font(.subheadline).epText(.secondary)", ".fixedSize(horizontal: false, vertical: true)", ".accessibilityLabel(line)", "rowLabel(item).contentShape(Rectangle())"] {
             #expect(lessons.contains(token), "\(token)")
         }
         #expect(!lessons.contains(".lineLimit("), "no clamp: larger accessibility text may grow past two lines")
