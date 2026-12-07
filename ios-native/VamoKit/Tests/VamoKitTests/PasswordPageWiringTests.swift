@@ -50,6 +50,14 @@ struct PasswordPageWiringTests {
         #expect(navigator.contains("case .accountSecurity: ChangePasswordScreen()"))
     }
 
+    @Test(.enabled(if: PasswordPageWiringTests.appSources != nil)) func theProfilePageNoLongerOffersTheInterimChangePasswordRow() {
+        let settings = Self.source("SettingsScreens.swift")
+        let profile = Self.section(of: settings, from: "struct ProfileScreen: View {", to: "struct ChangePasswordScreen: View {")
+        #expect(!profile.isEmpty && !profile.contains("ChangePasswordScreen()") && !profile.contains("account.changePassword") && !profile.contains("Change password"))
+        #expect(settings.components(separatedBy: "ChangePasswordScreen()").count - 1 == 0)
+        #expect(Self.source("Navigator.swift").contains("case .accountSecurity: ChangePasswordScreen()"), "the one remaining route is the Settings row")
+    }
+
     @Test(.enabled(if: PasswordPageWiringTests.appSources != nil)) func theSignedOutAndResetFlowsDoNotUseThePasswordChangeHelper() {
         for name in ["SignInView.swift", "SessionStore.swift", "VamoverseApp.swift"] { #expect(!Self.source(name).contains("PasswordChange"), "\(name)") }
         let setPassword = Self.section(of: Self.source("SignInView.swift"), from: "struct SetPasswordScreen: View {", to: "struct DifferentNumberButton: View {")

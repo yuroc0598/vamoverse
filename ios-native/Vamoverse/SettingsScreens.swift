@@ -161,10 +161,6 @@ private struct ProfileForm: View {
             } footer: {
                 Text("Username: 3 to 20 letters, numbers, dots or underscores.")
             }
-            Section {
-                NavigationLink { ChangePasswordScreen() } label: { Text("Change password").frame(minHeight: 44, alignment: .leading) }
-                    .accessibilityIdentifier("account.changePassword")
-            }
             if account.adultConfirmed && !data.hasChildren {
                 Section {
                     NavigationLink(value: AppLink.parse("/settings/family#add")) { HubLabel(title: "Add a child", symbol: "person.badge.plus") }

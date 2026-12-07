@@ -89,8 +89,8 @@ describe('Native account pages source contract', () => {
     expect(privacy).toContain('.task { await store.refresh(session) }')
   })
 
-  it('draws Profile as a large centered photo, then Name, Username, City, Rating, Mobile and Email, then the password row and Add a child, with no Save control', () => {
-    order(profile, ['PhotoButton(playerId: nil', 'FormField("Name"', 'KeypadField(label: "Username"', 'FormField("City"', 'profile.rating', 'LabeledContent("Mobile"', 'FormField("Email (optional)"', 'NavigationLink { ChangePasswordScreen() }', 'profile.addChild'])
+  it('draws Profile as a large centered photo, then Name, Username, City, Rating, Mobile and Email, then Add a child, with no Save control and no password row', () => {
+    order(profile, ['PhotoButton(playerId: nil', 'FormField("Name"', 'KeypadField(label: "Username"', 'FormField("City"', 'profile.rating', 'LabeledContent("Mobile"', 'FormField("Email (optional)"', 'profile.addChild'])
     expect(profile).toContain('PhotoButton(playerId: nil, name: details.displayName, photoUrl: details.photoUrl, size: 112, saved: reload)')
     expect(profile.match(/FormField\("Name"/g)).toHaveLength(1)
     expect(profile).toContain('Text("Profile details")')
@@ -101,13 +101,14 @@ describe('Native account pages source contract', () => {
     expect(profile).toContain('LabeledContent("Mobile", value: details.phoneText ?? details.phone ?? "")')
     expect(profile).toContain('NavigationLink { RatingScreen(player: me, reload: reload) } label: {')
     expect(profile).toContain('VamoFormat.levelSummary(ratings: me.ratings, tier: me.tier) ?? "Add rating"')
-    expect(profile).toContain('NavigationLink { ChangePasswordScreen() } label: { Text("Change password").frame(minHeight: 44, alignment: .leading) }\n                    .accessibilityIdentifier("account.changePassword")')
+    expect(profile).not.toContain('ChangePasswordScreen()')
+    expect(profile).not.toContain('account.changePassword')
     expect(profile).toContain('if account.adultConfirmed && !data.hasChildren {')
     expect(profile).not.toMatch(/Toggle\(|\bButton\(|PlayerProfileForm|Mobile verif|Verified|Not verified/)
     expect(rating).toContain('PlayerProfileForm(player: player, autosave: true, saved: reload)')
     expect(rating).toContain('.navigationTitle("Rating")')
     expect(settings.match(/PlayerProfileForm\(/g)).toHaveLength(1)
-    expect(settings.match(/ChangePasswordScreen\(\)/g)).toHaveLength(1)
+    expect(settings.match(/ChangePasswordScreen\(\)/g)).toBeNull()
   })
 
   it('records the value actually submitted, keeps a newer draft and sends it next, and never marks unsent text Saved', () => {
