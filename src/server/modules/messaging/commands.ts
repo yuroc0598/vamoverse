@@ -11,7 +11,7 @@ import { readAround } from './anchored-read'
 import { eventThread, groupThread, leaveThread, listMembers, listThreads, offeringThread, userBlockTarget, readThread, requireCoachThread, sendMessage, setMode, setMuted, setNotify, setShowName, setUnread, hideThread, startForRegistration, startWithClient, startWithProvider, startWithUser } from './messages'
 import { maybeOne, tx } from '../../db'
 import { runEffects } from '../payments/settlement'
-import { reportThread } from './reports'
+import { GROUP_REPORT_REASONS, reportGroupConversation, reportThread } from './reports'
 import { bookDraft } from './book-draft'
 import { listContacts, searchChat } from './contacts'
 import { ERROR_REASONS, MESSAGE_COPY } from '@/lib/format'
@@ -339,6 +339,15 @@ export const messagingCommands = {
       await reportThread(db, actor, threadId, reason ?? null)
       return { reported: true, blocked: true }
     },
+  }),
+
+  'messages.reportGroup': command({
+    summary: 'Report a group chat you are in, with one of three reasons (spam, harassment, other; no free text). Allowed for current members who are not the group’s admin (the coach, an accepted event host or the adult group’s owner), for lesson-group, event, coach-made group and adult-group chats; never for a 1:1. We save one report for you and that group: nobody is blocked and your membership does not change. Reporting the same group again returns alreadyReported true and keeps the first reason. The reply says nothing about the group. Check canReportGroup on messages.thread or messages.members before showing the option.',
+    access: 'user',
+    mutates: true,
+    pumpsDelivery: false,
+    input: z.object({ threadId: z.string(), reason: z.enum(GROUP_REPORT_REASONS) }).strict(),
+    run: ({ actor, db }, { threadId, reason }) => reportGroupConversation(db, actor, threadId, reason),
   }),
 
   'messages.bookDraft': command({
