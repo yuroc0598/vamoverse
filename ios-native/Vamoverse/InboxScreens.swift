@@ -785,7 +785,9 @@ struct ConversationScreen: View {
             }
         }
         .navigationDestination(isPresented: $showDetails) {
-            if let conversation, GroupChat.isGroup(conversation.thread), ChatRead.visible(loaded: loadedContext, current: currentContext()) {
+            if let conversation, GroupChat.isAdultGroup(conversation.thread), ChatRead.visible(loaded: loadedContext, current: currentContext()) {
+                AdultGroupMemberListScreen(threadId: threadId, thread: conversation.thread, context: { currentContext() })
+            } else if let conversation, GroupChat.isGroup(conversation.thread), ChatRead.visible(loaded: loadedContext, current: currentContext()) {
                 GroupDetailsScreen(threadId: threadId, subtitle: GroupChat.header(conversation.thread)?.subtitle, context: { currentContext() }) { page in
                     pins = page
                     pinsFor = currentContext()
@@ -1265,6 +1267,7 @@ private struct GroupSettingsScreen: View {
             }
             if thread.coach == true, denied { recoveryRows }
             if thread.coach == false { memberRows }
+            if GroupChat.isAdultGroup(thread) { AdultGroupSettingsMount(threadId: threadId, thread: thread, context: context) }
             if PostingGate.capable(canSetMode: GroupChat.canSetMode(thread), accepted: accepted), !denied { postingRow }
         }
         .confirmationDialog(GroupChatCopy.showNameConfirmTitle, isPresented: Binding(get: { showIntent != nil }, set: { if !$0 { showIntent = nil } }), titleVisibility: .visible, presenting: showIntent) { intent in
@@ -1274,7 +1277,7 @@ private struct GroupSettingsScreen: View {
         .confirmationDialog(GroupChatCopy.leaveConfirmTitle, isPresented: Binding(get: { leaveIntent != nil }, set: { if !$0 { leaveIntent = nil } }), titleVisibility: .visible, presenting: leaveIntent) { intended in
             Button(GroupChatCopy.leaveConfirmButton, role: .destructive) { Task { await leave(intended: intended) } }
             Button("Cancel", role: .cancel) {}
-        } message: { _ in Text(GroupChatCopy.leaveConfirmMessage) }
+        } message: { _ in Text(GroupChat.isAdultGroup(thread) ? AdultGroupAdminCopy.leaveMessage(isAdmin: thread.admin == true) : GroupChatCopy.leaveConfirmMessage) }
         .navigationTitle(GroupChatCopy.settings)
         .navigationBarTitleDisplayMode(.inline)
         .modifier(GroupSettingsSubtitleLook(title: thread.title))
@@ -1297,7 +1300,7 @@ private struct GroupSettingsScreen: View {
             ForEach(Array(GroupChat.menu(thread, membership: loaded, muted: nil).enumerated()), id: \.offset) { _, item in
                 if case .leave(let enabled, let note) = item {
                     Button(role: .destructive) { leaveIntent = context() } label: {
-                        Text(GroupChatCopy.leave).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        Text(GroupChat.isAdultGroup(thread) ? AdultGroupCopy.leaveGroup : GroupChatCopy.leave).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     }
                     .disabled(!enabled || writesBusy)
                     .accessibilityIdentifier("group.settings.leave")
