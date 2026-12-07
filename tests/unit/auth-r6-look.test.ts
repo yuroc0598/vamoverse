@@ -33,7 +33,7 @@ describe('r6 auth screens are built on the Emerald foundation and nothing else',
     expect(screen).not.toMatch(/<Logo\b|components\/brand|<Link\b|next\/link|href=|AuthMark/)
     expect(screen).not.toMatch(/<EpMark[^>]*(onClick|tabIndex|href)/)
     const brand = screen.slice(screen.indexOf('function AuthBrand'), screen.indexOf('export function AuthFrame'))
-    expect(brand).toContain('<EpMark />')
+    expect(brand).toContain('<EpMark variant="chevron" />')
     expect(brand).toContain('{C.brand}')
     expect(brand).toContain('EP.text.onGreen')
     expect(brand).not.toMatch(/aria-hidden|<a\b|<button|tabIndex|onClick|href|<Link\b/)
@@ -41,7 +41,7 @@ describe('r6 auth screens are built on the Emerald foundation and nothing else',
   })
 
   it('puts the title in the Emerald hero above one white sheet, full width, with no card, and mounts without the app shell', () => {
-    expect(screen).toContain('<EmeraldPage title={title} size="default" titleSize="large" brand={<AuthBrand />} className="max-md:pb-0"')
+    expect(screen).toContain('<EmeraldPage title={title} size="default" titleSize="large" brand={<AuthBrand />} className="max-md:pb-0" sheetLayout="auth"')
     expect(screen).not.toMatch(/data-ep-page|EP\.shell|EP\.hero|<EmeraldHeader|<EmeraldSheet/)
     expect(screen.slice(screen.indexOf('export function AuthScreen')).includes('<h1')).toBe(false)
     expect(EP.shell).toContain('max-md:pb-[var(--tab-bar-height')
@@ -78,8 +78,18 @@ describe('r6 auth screens are built on the Emerald foundation and nothing else',
     expect(column).toBe('flex w-full flex-col')
     expect(column).not.toMatch(/mx-auto|max-w-|w-\[|min-w-/)
     expect(screen).not.toMatch(/max-w-\[(?:4|5)\d\dpx\]|mx-auto/)
-    expect(screen).toContain("cn(column, 'min-h-[420px]')")
+    expect(screen).toContain("cn(column, 'min-h-[420px] flex-1')")
     expect(choose).not.toMatch(/mx-auto|max-w-/)
+  })
+
+  it('keeps the short-form footer at the bottom only through the opt-in auth sheet layout, with the static chevron mark and no new tab stop', () => {
+    expect(EP.sheetAuth).toBe('flex flex-col')
+    expect(EP.sheet).not.toContain('flex-col')
+    expect(screen).toContain('sheetLayout="auth"')
+    expect(screen).toContain("cn(column, 'min-h-[420px] flex-1')")
+    expect(screen).toContain('className="flex min-h-[420px] flex-1 flex-col"')
+    expect(screen).toContain('<footer className={cn(\'mt-auto pt-8 ')
+    expect(screen).not.toMatch(/fixed|sticky|h-screen|min-h-screen|100dvh|100vh/)
   })
 
   it('keeps every state reachable without colour alone: labelled eye with pressed state, alert role, aria-invalid, focus outline and 44px targets', () => {

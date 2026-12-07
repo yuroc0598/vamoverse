@@ -20,7 +20,7 @@ export const authStyles = { submitButton, wideButton, column, fieldInput }
 function AuthBrand() {
   return (
     <div className="flex items-center gap-2" data-auth-brand>
-      <EpMark />
+      <EpMark variant="chevron" />
       <span className={cn('text-[15px] font-bold leading-6', EP.text.onGreen)}>{C.brand}</span>
     </div>
   )
@@ -28,9 +28,9 @@ function AuthBrand() {
 
 export function AuthFrame({ title, subtitle, children }: { title: string; subtitle?: string | null; children: React.ReactNode }) {
   return (
-    <EmeraldPage title={title} size="default" titleSize="large" brand={<AuthBrand />} className="max-md:pb-0"
+    <EmeraldPage title={title} size="default" titleSize="large" brand={<AuthBrand />} className="max-md:pb-0" sheetLayout="auth"
       controls={subtitle ? <p className={cn('text-[15px] leading-[1.45]', EP.text.onGreenSub)}>{subtitle}</p> : undefined}>
-      <div className={cn(column, 'min-h-[420px]')}>{children}</div>
+      <div className={cn(column, 'min-h-[420px] flex-1')}>{children}</div>
     </EmeraldPage>
   )
 }
