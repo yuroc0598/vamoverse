@@ -73,6 +73,15 @@ describe('r6 auth screens are built on the Emerald foundation and nothing else',
     expect(epButton({ surface: 'sheet', variant: 'primary' })).toContain('disabled:bg-emerald-pearl-pearl-white')
   })
 
+  it('lets the form fill the sheet inset from the title edge, as the frozen r6 sheet does, instead of a centered fixed column', () => {
+    const column = /const column = '([^']*)'/.exec(screen)?.[1] ?? ''
+    expect(column).toBe('flex w-full flex-col')
+    expect(column).not.toMatch(/mx-auto|max-w-|w-\[|min-w-/)
+    expect(screen).not.toMatch(/max-w-\[(?:4|5)\d\dpx\]|mx-auto/)
+    expect(screen).toContain("cn(column, 'min-h-[420px]')")
+    expect(choose).not.toMatch(/mx-auto|max-w-/)
+  })
+
   it('keeps every state reachable without colour alone: labelled eye with pressed state, alert role, aria-invalid, focus outline and 44px targets', () => {
     expect(screen).toContain('aria-pressed={shown}')
     expect(screen).toContain('aria-label={shown ? C.hidePassword : C.showPassword}')

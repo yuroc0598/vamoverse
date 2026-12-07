@@ -13,7 +13,7 @@ const fieldInput = cn(EP.inputAuth, 'text-base')
 const focusLink = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-current'
 const submitButton = 'mt-2 w-full text-base'
 const wideButton = 'w-full text-base'
-const column = 'mx-auto flex w-full max-w-[400px] flex-col'
+const column = 'flex w-full flex-col'
 
 export const authStyles = { submitButton, wideButton, column, fieldInput }
 
