@@ -30,7 +30,7 @@ export const smsDailyBudget = (): number => Math.max(1, Number(env('SMS_DAILY_BU
 export const devCodes = (): boolean => !isProduction() && smsMode() !== 'twilio'
 export const adultGroupsEnabled = (): boolean => {
   const value = env('ADULT_GROUPS_ENABLED')?.toLowerCase()
-  if (value === undefined) return process.env.NODE_ENV === 'test'
+  if (value === undefined) return true
   return value === '1' || value === 'true' || value === 'on'
 }
 export const aiEnabled = (): boolean => Boolean(env('ANTHROPIC_API_KEY'))
