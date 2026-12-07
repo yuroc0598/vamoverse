@@ -869,6 +869,22 @@ export const TODO_THREAD_COPY = {
   attendanceSaved: 'Saved attendance',
 } as const
 
+export const TODO_WEB_COPY = {
+  title: 'To do',
+  open: 'Open',
+  done: 'Done',
+  caughtUp: 'You’re all caught up.',
+  noneDone: 'No completed items yet.',
+  pinned: 'Pinned',
+  back: 'Back',
+  unavailable: 'This item is unavailable.',
+  openCount: '{n} open to-dos',
+  completesWithAction: 'Completes when its action is finished',
+  doneLabel: 'Done',
+  resultPrefix: 'Done · ',
+  detailsTitle: 'To do details',
+} as const
+
 export const TODO_LIST_COPY = {
   invited: '{coach} invited {who} to {title} on {when}.',
   invitedSeries: '{coach} invited {who} to {lessons} · {days} from {date}',
