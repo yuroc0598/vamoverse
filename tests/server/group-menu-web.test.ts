@@ -20,6 +20,7 @@ vi.mock('next/headers', () => ({
 }))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  usePathname: () => '/',
   notFound: () => { throw Object.assign(new Error('NEXT_NOT_FOUND'), { digest: 'NEXT_HTTP_ERROR_FALLBACK;404' }) },
   redirect: (to: string) => { throw Object.assign(new Error('NEXT_REDIRECT'), { digest: `NEXT_REDIRECT;replace;${to};307;`, target: to }) },
 }))
@@ -31,6 +32,7 @@ const { default: SettingsPage } = await import('@/app/(app)/messages/[id]/settin
 const { default: NotificationsPage } = await import('@/app/(app)/messages/[id]/info/notifications/page')
 const { default: PostingPage } = await import('@/app/(app)/messages/[id]/info/posting/page')
 const { default: AnnouncePage } = await import('@/app/(app)/messages/[id]/info/announce/page')
+const { default: ReportPage } = await import('@/app/(app)/messages/[id]/settings/report/page')
 
 beforeEach(resetDb)
 
@@ -63,6 +65,7 @@ const settings = pageOf(SettingsPage)
 const notifications = pageOf(NotificationsPage)
 const announce = pageOf(AnnouncePage)
 const posting = pageOf(PostingPage)
+const report = pageOf(ReportPage)
 
 const menuHrefs = (html: string) => [...html.matchAll(/<a [^>]*data-log="(thread\.(?:search|details|settings))"[^>]*>/g)].map((m) => [m[1], m[0].match(/href="([^"]+)"/)![1]])
 
@@ -133,7 +136,9 @@ describe('Settings (group): Notifications, Show name, Who can post, Leave', () =
     expect(html).not.toContain('chatInfo.mode')
     expect(html).not.toContain('chatInfo.mute"')
     expect(html).not.toContain('chatInfo.block')
-    expect(html).not.toContain('chatInfo.report')
+    expect(html).not.toContain('data-log="chatInfo.report"')
+    expect(members.canReportGroup).toBe(true)
+    expect(html).toContain('data-log="chatInfo.reportGroup"')
     if (members.canLeave) expect(html).toContain('data-log="chatInfo.leave"')
     else expect(html).toContain(members.leaveReason)
     for (const detail of ['>Announcements<', 'Members ·', '>Time<', '/info/announce']) expect(html).not.toContain(detail)
@@ -242,5 +247,58 @@ describe('Settings (group): Notifications, Show name, Who can post, Leave', () =
     expect((page.match(/aria-checked="true"/g) ?? []).length).toBe(1)
     expect(page).not.toMatch(/\bclay-|#c2410c|✓/)
     expect(page.indexOf('data-log="chatInfo.mode.chat"')).toBeLessThan(page.indexOf('data-log="chatInfo.mode.announcement"'))
+  })
+})
+
+const redirectTarget = async (run: Promise<unknown>) => {
+  const error = await run.then(() => null, (e: unknown) => e as { message: string; target?: string })
+  expect(error?.message).toBe('NEXT_REDIRECT')
+  return error!.target
+}
+
+describe('Settings (group): the Report row and its reason route', () => {
+  it('a member sees one outlined Report link to the reason route, above Leave', async () => {
+    const w = await world()
+    const html = await settings(w.maya.userId, w.threadId)
+    const link = html.match(/<a [^>]*data-log="chatInfo\.reportGroup"[^>]*>/)![0]
+    expect(link).toContain(`href="/messages/${w.threadId}/settings/report"`)
+    expect(link).toContain('border-emerald-pearl-jade-mint')
+    expect(link).toContain('text-emerald-pearl-alert-red')
+    expect(link).not.toContain('border-emerald-pearl-alert-red')
+    expect(html.match(/chatInfo\.reportGroup/g)).toHaveLength(1)
+    expect(html).toMatch(/data-log="chatInfo\.reportGroup"[^>]*>Report<\/a>/)
+    const members = await as(w.maya)('messages.members', { threadId: w.threadId })
+    const leave = html.indexOf('data-log="chatInfo.leave"')
+    if (members.canLeave) expect(html.indexOf('data-log="chatInfo.reportGroup"')).toBeLessThan(leave)
+  })
+
+  it('the host coach does not see Report, and the 1:1 chat keeps its own Report and not this one', async () => {
+    const w = await world()
+    const host = await settings(w.coach.userId, w.threadId)
+    expect(host).not.toContain('chatInfo.reportGroup')
+    expect((await as(w.coach)('messages.members', { threadId: w.threadId })).canReportGroup).toBe(false)
+    const direct = await settings(w.maya.userId, w.direct)
+    expect(direct).toContain('data-log="chatInfo.report"')
+    expect(direct).not.toContain('chatInfo.reportGroup')
+    expect((await as(w.maya)('messages.members', { threadId: w.direct })).canReportGroup).toBe(false)
+  })
+
+  it('the reason route for a member shows Spam, Harassment and Something else with a Back to Settings and no free text', async () => {
+    const w = await world()
+    const html = await report(w.maya.userId, w.threadId)
+    expect(html).toContain('>Report<')
+    for (const label of ['>Spam<', '>Harassment<', '>Something else<']) expect(html).toContain(label)
+    expect(html).toContain(`href="/messages/${w.threadId}/settings"`)
+    expect(html).not.toContain('<textarea')
+    expect(html).not.toContain('<input')
+    expect(html).not.toContain('role="dialog"')
+  })
+
+  it('sends the host, a 1:1 chat and a thread that does not exist away without showing reasons', async () => {
+    const w = await world()
+    expect(await redirectTarget(report(w.coach.userId, w.threadId))).toBe(`/messages/${w.threadId}/settings`)
+    expect(await redirectTarget(report(w.maya.userId, w.direct))).toBe(`/messages/${w.direct}/settings`)
+    await expect(report(w.rae.userId, w.threadId)).rejects.toThrow('NEXT_NOT_FOUND')
+    await expect(report(w.maya.userId, 'cnv_missing')).rejects.toThrow('NEXT_NOT_FOUND')
   })
 })

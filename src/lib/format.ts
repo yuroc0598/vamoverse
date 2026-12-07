@@ -2204,6 +2204,21 @@ export const NEW_OFFERING_COPY = {
 
 export const TODO_TITLE = 'To do'
 
+export const GROUP_REPORT_COPY = {
+  row: 'Report',
+  title: 'Report',
+  reasons: { spam: 'Spam', harassment: 'Harassment', other: 'Something else' },
+  confirmTitle: 'Send report?',
+  confirmBody: 'This sends a report about this group for review. It won’t block anyone.',
+  confirm: 'Report',
+  back: 'Back',
+  saved: 'Report saved.',
+  retryable: 'Couldn’t send the report. Try again.',
+  failed: 'Couldn’t send the report.',
+  unknown: 'We couldn’t confirm whether the report was sent.',
+  toSettings: 'Back to Settings',
+} as const
+
 export const CONFIRM_COPY = {
   confirm: 'Confirm',
   back: 'Back',
