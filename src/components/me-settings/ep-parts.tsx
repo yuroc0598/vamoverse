@@ -10,7 +10,7 @@ export function EpBackLink({ href, label, dataLog = 'me.subBack' }: { href: stri
   return <EpBack href={href} label={label} data-log={dataLog} />
 }
 
-export const EP_ROW = cn(EP.row, EP.settingsRow, 'w-full text-left text-[15px] font-semibold focus-visible:outline-none', EP.text.title)
+export const EP_ROW = cn(EP.row, EP.settingsRow, 'w-full text-left text-[15px] font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-pearl-emerald-green', EP.text.title)
 export const EP_ROW_ICON = cn('h-[18px] w-[18px] shrink-0', EP.text.link)
 
 export function EpRow({ href, icon: Icon, title, value, chevron = false, danger = false, dataLog }: {
@@ -48,7 +48,7 @@ export function SettingsLeaf({ title, children }: { title: string; children: Rea
 }
 
 export function EpList({ label, children }: { label?: string; children: React.ReactNode }) {
-  return <ul aria-label={label}>{children}</ul>
+  return <ul aria-label={label} className="[&>li:not(:last-child)>*]:!border-b">{children}</ul>
 }
 
 export function EpSection({ title, children }: { title: string; children: React.ReactNode }) {
