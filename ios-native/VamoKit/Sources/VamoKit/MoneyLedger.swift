@@ -75,6 +75,26 @@ public enum MoneyLedgerSegment: String, CaseIterable, Hashable, Sendable {
 
     public var title: String { self == .pending ? "Pending" : "Completed" }
     public var empty: String { self == .pending ? "Nothing pending." : "No completed payments." }
+    public var totalLabels: (receive: String, pay: String) { self == .pending ? ("To receive", "To pay") : ("Received", "Paid") }
+}
+
+public struct MoneyTotals: Equatable, Sendable {
+    public let receiveCents: Int
+    public let payCents: Int
+
+    public init(receiveCents: Int, payCents: Int) {
+        self.receiveCents = receiveCents
+        self.payCents = payCents
+    }
+
+    init(_ rows: [MoneyLedgerRow]) {
+        var receive = 0
+        var pay = 0
+        for row in rows {
+            if row.amountCents > 0 { receive += row.amountCents } else { pay -= row.amountCents }
+        }
+        self.init(receiveCents: receive, payCents: pay)
+    }
 }
 
 public struct MoneyLedgerRead: Sendable {
@@ -147,5 +167,17 @@ public struct MoneyLedgerRead: Sendable {
 
     public func retryBefore(_ segment: MoneyLedgerSegment) -> String? {
         first == .ready && older == .failed && segment == .completed ? snapshot?.nextBefore : nil
+    }
+
+    /// Hero totals come only from the currently accepted ledger read; nil when they cannot be stated.
+    public func totals(_ segment: MoneyLedgerSegment) -> MoneyTotals? {
+        guard first == .ready, let snapshot else { return nil }
+        switch segment {
+        case .pending:
+            return snapshot.pendingIncomplete ? nil : MoneyTotals(snapshot.pending)
+        case .completed:
+            guard older == .ready, snapshot.nextBefore == nil else { return nil }
+            return MoneyTotals(snapshot.completed.flatMap(\.rows))
+        }
     }
 }
