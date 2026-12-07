@@ -324,18 +324,29 @@ describe('Password and Delete are their own pages with their explicit safeguards
     for (const gone of ['>Name<', '>Email<', 'Push notifications', 'Delete my account', 'Your player profile']) expect(html, gone).not.toContain(gone)
   })
 
-  it('submits only after the client checks length and confirmation, with the unchanged command payload and no autosave', () => {
+  it('the Password page hands its form the session boundary as plain data, and the form fails closed without it', async () => {
+    const maya = await makeUser('Maya Chen')
+    const web = await tree(maya.userId, 'web', PasswordPage)
+    const form = flat(web.element).find((el) => typeof el.type === 'function' && el.type.name === 'ChangePasswordForm') as ReactElement<{ boundary: string | null; username: string }> | undefined
+    expect(form?.props.boundary).toBe(chatBoundaryOf(web.key))
+    expect(typeof form?.props.username).toBe('string')
+    const bearer = await tree(maya.userId, 'app', PasswordPage)
+    const closed = flat(bearer.element).find((el) => typeof el.type === 'function' && el.type.name === 'ChangePasswordForm') as ReactElement<{ boundary: string | null }> | undefined
+    expect(closed?.props.boundary).toBeNull()
+  })
+
+  it('the form takes one flight before its one request, through the shared submit step, with no autosave', () => {
     const form = read('src/app/(app)/settings/password/password-form.tsx')
-    const check = form.indexOf('form.password.length < 8')
-    const mismatch = form.indexOf('form.password !== form.confirm')
-    const send = form.indexOf("call('account.setPassword'")
-    expect(check).toBeGreaterThan(-1)
-    expect(check).toBeLessThan(mismatch)
-    expect(mismatch).toBeLessThan(send)
-    expect(form).toContain("call('account.setPassword', { password: form.password, currentPassword: form.currentPassword })")
-    expect(form).toContain('if (pending) return')
-    expect(form).not.toMatch(/onBlur|useAutosave|createAutosave/)
+    expect(form).toContain('useState(() => new SingleFlight())')
+    expect(form).toContain('changePassword(flight, io, form, boundary)')
+    expect(form).toContain("call('account.setPassword', input)")
     expect((form.match(/call\(/g) ?? []).length).toBe(1)
+    expect(form).toContain('if (!boundary) return')
+    expect(form).not.toMatch(/onBlur|useAutosave|createAutosave/)
+    const step = read('src/lib/password-change.ts')
+    expect(step).toContain('chatBoundary: boundary')
+    expect(step.indexOf('flight.begin()')).toBeLessThan(step.indexOf('await io.setPassword'))
+    expect(step.indexOf('form.password.length < 8')).toBeLessThan(step.indexOf('await io.setPassword'))
   })
 
   it('the old account route renders only the one-time handoff, never a password form', async () => {
