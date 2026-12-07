@@ -298,6 +298,7 @@ export function CalendarGrid({ view, dates, read: initial, sources, today, fallb
 
   const week = view === 'week'
   const weekOrigin = calendarOrigin({ view: 'week', date: dates[0], who: null })
+  const dayOrigin = calendarOrigin({ view: 'day', date: dates[0], who: null })
   const normal = days.filter((d) => d.model.frame.lengthMin === 24 * 60)
   const union = normal.length
     ? normal.map((d) => visibleRange(d.model.frame, [...d.model.items, ...d.model.busy, ...d.model.availability.spans]))
@@ -344,7 +345,7 @@ export function CalendarGrid({ view, dates, read: initial, sources, today, fallb
     <div ref={container} data-calendar-view={view}>
       {banner && mode === null && <p ref={bannerEl} tabIndex={-1} role="alert" data-grid-banner className={cn(EP.pearlStrip, 'mb-3 text-sm outline-none')}>{banner}</p>}
       {!week && days[0] && (
-        <DayGrid model={scopedModel(days[0].model, scope)} range={rangeOfDay(days[0])} toneOf={dayToneOf} renderSpan={scope === 'play' ? undefined : renderSpan(days[0])} overlay={scope === 'play' ? undefined : overlayFor(days[0])} />
+        <DayGrid model={withWeekOrigin(scopedModel(days[0].model, scope), dayOrigin)} range={rangeOfDay(days[0])} toneOf={dayToneOf} renderSpan={scope === 'play' ? undefined : renderSpan(days[0])} overlay={scope === 'play' ? undefined : overlayFor(days[0])} />
       )}
       {week && (
         <div className={cn('overflow-x-auto rounded-[7px] border', EP.hairline, LOOK.sheet, LOOK.focus)} role="region" tabIndex={0} aria-label={`${days[0].title} – ${days[days.length - 1].title}`} data-week>
