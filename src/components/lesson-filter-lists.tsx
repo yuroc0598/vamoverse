@@ -8,13 +8,14 @@ import { cn } from '@/lib/utils'
 
 const HEADING = cn('mb-1 text-sm font-semibold', EP.text.secondary)
 const EMPTY = cn('py-3 text-sm', EP.text.secondary)
+const SHEET_CHIP = 'min-h-11'
 
 export function LessonTypeChips({ type, year, surface = 'green' }: { type: TypeFilter; year: YearFilter; surface?: 'green' | 'sheet' }) {
   const router = useRouter()
   return (
     <div role="group" aria-label={C.currentGroup} className="flex flex-wrap gap-1.5">
       {LESSON_TYPE_CHIPS.map((chip) => (
-        <EpChip key={chip.key} surface={surface} selected={type === chip.key} onClick={() => router.replace(lessonsHref({ type: chip.key, year }), { scroll: false })}>{chip.label}</EpChip>
+        <EpChip key={chip.key} surface={surface} selected={type === chip.key} className={surface === 'sheet' ? SHEET_CHIP : undefined} onClick={() => router.replace(lessonsHref({ type: chip.key, year }), { scroll: false })}>{chip.label}</EpChip>
       ))}
     </div>
   )
@@ -41,8 +42,8 @@ export function PastLessons({ title, rows, type, year }: { title: string; rows: 
     <section aria-label={title} className="mb-5">
       <h2 className={HEADING}>{title}</h2>
       <div role="group" aria-label={C.pastGroup} className="mb-2 flex flex-wrap gap-1.5">
-        <EpChip surface="sheet" selected={year === 'all'} onClick={() => router.replace(lessonsHref({ type, year: 'all' }), { scroll: false })}>{C.allYears}</EpChip>
-        {years.map((y) => <EpChip key={y} surface="sheet" selected={year === y} onClick={() => router.replace(lessonsHref({ type, year: y }), { scroll: false })}>{String(y)}</EpChip>)}
+        <EpChip surface="sheet" selected={year === 'all'} className={SHEET_CHIP} onClick={() => router.replace(lessonsHref({ type, year: 'all' }), { scroll: false })}>{C.allYears}</EpChip>
+        {years.map((y) => <EpChip key={y} surface="sheet" selected={year === y} className={SHEET_CHIP} onClick={() => router.replace(lessonsHref({ type, year: y }), { scroll: false })}>{String(y)}</EpChip>)}
       </div>
       {shown.length
         ? <ul>{shown.map((row) => <FragmentRow key={row.key}>{row.node}</FragmentRow>)}</ul>

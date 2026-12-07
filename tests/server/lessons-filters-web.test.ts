@@ -135,6 +135,7 @@ describe('Me → Lessons: Current type chips and Past year chips', () => {
     const yearChips = m.slice(yearAt)
     expect(yearChips).toMatch(/aria-pressed="true"[^>]*bg-emerald-pearl-emerald-green text-white[^>]*>All</)
     expect(yearChips).toMatch(/aria-pressed="false"[^>]*bg-emerald-pearl-pearl-white[^>]*>2026</)
+    expect(yearChips.slice(0, yearChips.indexOf('</div>')).match(/min-h-11/g)).toHaveLength(3)
     expect(m).toMatch(/<a aria-label="[^"]*" data-log="me\.subBack"[^>]*href="\/me"/)
     expect(m.match(/aria-label="Current lesson type"/g)).toHaveLength(1)
   })
