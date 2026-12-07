@@ -93,7 +93,7 @@ describe('the four top-level surfaces consume it and nothing else changes', () =
     const messages = read('src/app/(app)/messages/page.tsx')
     expect(messages).toContain(`<h1 className="px-1 text-[${RAMP}] font-[760] leading-[1.12] tracking-[-0.045em]">{CHAT_LIST_COPY.requests}</h1>`)
     expect((messages.match(/<h1\b/g) ?? []).length).toBe(1)
-    expect(read('src/app/(app)/me/page.tsx')).toContain(`<h1 className="px-1 pb-1.5 text-[${RAMP}] font-[760] leading-[1.12] tracking-[-0.045em]">`)
+    expect(read('src/app/(app)/me/page.tsx')).toContain('<EmeraldPage title={ME_TABS_COPY.me}>')
     expect(read('src/app/(app)/settings/family/family-hub.tsx')).toContain(`<h1 className="px-1 text-[${RAMP}] font-[760] leading-[1.12] tracking-[-0.045em]">{title}</h1>`)
     const hub = read('src/components/hub-rows.tsx')
     expect(hub).toContain(`<h1 className="px-1 text-[${RAMP}] font-[760] leading-[1.12] tracking-[-0.045em]">{title}</h1>`)

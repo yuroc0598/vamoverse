@@ -1,4 +1,6 @@
 "use client"
+import { epButton } from '@/components/emerald/styles'
+import { cn } from '@/lib/utils'
 import { useCallback, useEffect, useState } from 'react'
 import Image from 'next/image'
 import QRCode from 'qrcode'
@@ -24,7 +26,7 @@ export function AdultQrShare({ boundary, origin }: { boundary: string; origin: s
   }, [close])
   return (
     <>
-      <Button type="button" variant="ghost" size="icon" className="size-11 shrink-0 rounded-[10px] border border-[#f1d3c1] bg-[#fdf1ea] text-clay-500 hover:bg-[#fbe6d9]" aria-label="Share my QR" onClick={() => setOpen(true)}>
+      <Button type="button" variant="ghost" size="icon" className={cn(epButton({ surface: 'sheet', variant: 'tinted' }), 'size-11 shrink-0 px-0')} aria-label="Share my QR" onClick={() => setOpen(true)}>
         <QrCode size={20} aria-hidden />
       </Button>
       <Sheet title="Share my QR" open={open} onClose={close}>
