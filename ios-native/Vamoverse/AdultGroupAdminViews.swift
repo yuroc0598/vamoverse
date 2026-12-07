@@ -47,28 +47,25 @@ struct AdultGroupDetailsBody: View {
     @State private var draft = ""
 
     var body: some View {
-        Group {
-            Section {
-                if state.canRename {
-                    Button { draft = state.title; renaming = true } label: { Text(AdultGroupAdminCopy.renameRow).frame(minHeight: 44, alignment: .leading) }
-                        .disabled(flow.isBusy)
-                        .accessibilityIdentifier("group.rename")
-                }
-                ForEach(state.members) { member in
-                    AdultGroupMemberRow(member: member)
-                }
-            } header: {
-                Text("\(AdultGroupAdminCopy.members) (\(state.memberCount))").accessibilityIdentifier("group.members")
-            } footer: {
-                if let banner = flow.banner { AdultGroupBannerRow(banner: banner) }
+        Section {
+            if state.canRename {
+                Button { draft = state.title; renaming = true } label: { Text(AdultGroupAdminCopy.renameRow).frame(minHeight: 44, alignment: .leading) }
+                    .disabled(flow.isBusy)
+                    .accessibilityIdentifier("group.rename")
+                    .id(state.threadId)
+                    .sheet(isPresented: $renaming) {
+                        AdultGroupRenameSheet(draft: $draft, error: flow.banner, busy: flow.isBusy) {
+                            Task { await rename() }
+                        } cancel: { renaming = false }
+                    }
             }
-        }
-        .disabled(flow.isBusy)
-        .id(state.threadId)
-        .sheet(isPresented: $renaming) {
-            AdultGroupRenameSheet(draft: $draft, error: flow.banner, busy: flow.isBusy) {
-                Task { await rename() }
-            } cancel: { renaming = false }
+            ForEach(state.members) { member in
+                AdultGroupMemberRow(member: member)
+            }
+        } header: {
+            Text("\(AdultGroupAdminCopy.members) (\(state.memberCount))").accessibilityIdentifier("group.members")
+        } footer: {
+            if let banner = flow.banner { AdultGroupBannerRow(banner: banner) }
         }
     }
 

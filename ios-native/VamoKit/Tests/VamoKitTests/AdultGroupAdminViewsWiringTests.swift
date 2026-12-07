@@ -30,12 +30,25 @@ struct AdultGroupAdminViewsWiringTests {
         let details = Self.section(of: view, from: "struct AdultGroupDetailsBody: View {", to: "private extension AdultGroupAdminFlow.Action {")
         #expect(!details.isEmpty)
         #expect(Self.section(of: view, from: "private struct AdultGroupMemberRow: View {", to: "private struct AdultGroupBannerRow: View {").contains("if member.admin {\n                Text(AdultGroupCopy.admin)"))
-        #expect(details.contains("if state.canRename {") && details.contains("ForEach(state.members) { member in\n                    AdultGroupMemberRow(member: member)\n                }"), "members keep the server order")
+        #expect(details.contains("if state.canRename {") && details.contains("ForEach(state.members) { member in\n                AdultGroupMemberRow(member: member)\n            }"), "members keep the server order")
         #expect(!details.contains("remove") && !details.contains("Remove") && !details.contains("leave") && !details.contains("add("), "Details only renames")
         #expect(!view.contains(".sorted") && !view.contains(".sort("))
         let rows = Self.section(of: view, from: "private struct AdultGroupMemberRow: View {", to: "struct AdultGroupAddPeopleScreen: View {")
         #expect(!rows.contains("userId"), "a member row never carries or maps a user id")
         #expect(details.contains("actions.rename(") && details.contains("flow.finish(ticket, outcome, current: state.threadId)"))
+    }
+
+    @Test(.enabled(if: AdultGroupAdminViewsWiringTests.appSources != nil)) func theRenameEditorHasOneStablePresenterOnTheRenameButtonAndNoneOnTheRows() {
+        let view = Self.source()
+        let details = Self.section(of: view, from: "struct AdultGroupDetailsBody: View {", to: "private extension AdultGroupAdminFlow.Action {")
+        #expect(view.components(separatedBy: ".sheet(").count - 1 == 1, "the whole file has exactly one sheet, so one binding has one presenter")
+        #expect(details.contains("    var body: some View {\n        Section {\n            if state.canRename {\n                Button { draft = state.title; renaming = true }"))
+        #expect(details.contains(".accessibilityIdentifier(\"group.rename\")\n                    .id(state.threadId)\n                    .sheet(isPresented: $renaming) {"), "the sheet is chained on the Rename button itself, not on a container")
+        #expect(!details.contains("Group {"), "no Group wrapper whose modifiers would be applied to every row")
+        let afterRows = Self.section(of: details, from: "        } header: {", to: "    private func rename() async {")
+        #expect(!afterRows.contains(".sheet(") && !afterRows.contains(".id(") && !afterRows.contains(".disabled("), "no presentation, identity or disabled modifier after the section content")
+        #expect(details.contains("Button { draft = state.title; renaming = true }") && details.contains(".disabled(flow.isBusy)"), "the draft starts from the current title and the opener is off while a write is in flight")
+        #expect(details.contains("} cancel: { renaming = false }") && !Self.section(of: details, from: "} cancel: {", to: "            }\n            ForEach").contains("actions."), "Cancel only closes the editor")
     }
 
     @Test(.enabled(if: AdultGroupAdminViewsWiringTests.appSources != nil)) func leaveAlwaysAsksFirstAndCancelCallsNothing() {
