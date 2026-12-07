@@ -25,4 +25,3 @@ export function weekRangeOf(models: DayModel[]): { fromMin: number; toMin: numbe
   const ranges = usable.map((m) => visibleRange(m.frame, m.items.filter((i) => !i.cancelled)))
   return ranges.length ? { fromMin: Math.min(...ranges.map((r) => r.fromMin)), toMin: Math.max(...ranges.map((r) => r.toMin)) } : null
 }
-
