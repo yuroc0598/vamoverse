@@ -24,6 +24,7 @@ import { COACH_CALENDAR_COPY } from '@/lib/calendar-format'
 import { calendarCourtsHref } from '@/lib/calendar-courts'
 import { calendarGapHref } from '@/lib/calendar-gap'
 import { calendarOrigin, originPath, originScope } from '@/lib/calendar-origin'
+import { listOriginScope } from '@/lib/return-origin'
 import { CALENDAR_VIEW_COOKIE, CALENDAR_VIEW_LABELS, WEEK_START, calendarHref, calendarState, inCalendarRange, type CalendarState, type CalendarView } from '@/lib/calendar-view'
 import { addDays, todayIn } from '@/lib/time'
 import { cn } from '@/lib/utils'
@@ -62,7 +63,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
     : state.view === 'month' ? { from: monthStart(state.date), to: monthEnd(state.date) } : { from: week[0], to: week[6] }
   const list = await run('calendar.list', { ...range, timezone: zone })
   const origin = calendarOrigin({ view: state.view, date: state.date, who: null })
-  const scope = originScope(await scopeFor(actor.userId, list), origin)
+  const scope = (state.view === 'list' ? listOriginScope : originScope)(await scopeFor(actor.userId, list), origin)
   const tabs = <Segments light full options={PLAYER_VIEWS.map((v) => ({ href: calendarHref({ view: v, date: v === 'list' ? undefined : state.date }), label: CALENDAR_VIEW_LABELS[v], active: v === state.view }))} />
   return (
     <>
@@ -85,7 +86,7 @@ async function CoachCalendar({ params, saved }: { params: Params; saved: string 
   if (state.view === 'list') {
     const zone = await viewerTimeZone()
     const today = todayIn(zone)
-    const scope = originScope(await scopeFor(actor.userId, await run('calendar.list', { from: today, to: addDays(today, AGENDA_SPAN - 1), timezone: zone })), calendarOrigin(state))
+    const scope = listOriginScope(await scopeFor(actor.userId, await run('calendar.list', { from: today, to: addDays(today, AGENDA_SPAN - 1), timezone: zone })), calendarOrigin(state))
     return (
       <>
         <RememberView view={state.view} />

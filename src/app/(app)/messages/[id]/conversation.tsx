@@ -317,13 +317,13 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
           </Button>
         )}
       </Sheet>
-      {cantSend ? (
-        <p className="mt-3 pb-3 text-center text-sm text-emerald-pearl-readable">{cantSend}</p>
-      ) : replyPrivately ? (
+      {replyPrivately ? (
         <div className="mt-3 space-y-2 pb-3 text-center">
-          <p className="text-sm text-emerald-pearl-readable">{MESSAGE_COPY.announcement.replace('{coach}', replyPrivately.coach)}</p>
-          <Button variant="outline" onClick={replyToCoach} data-log="chat.replyPrivately">{C.replyPrivately.replace('{coach}', replyPrivately.coach)}</Button>
+          <p className="text-sm text-emerald-pearl-readable">{cantSend ?? MESSAGE_COPY.announcement.replace('{coach}', replyPrivately.coach)}</p>
+          <Button variant="outline" onClick={replyToCoach} data-log="chat.replyPrivately">{C.replyPrivately}</Button>
         </div>
+      ) : cantSend ? (
+        <p className="mt-3 pb-3 text-center text-sm text-emerald-pearl-readable">{cantSend}</p>
       ) : (
         <form className="-mx-4 flex gap-2 border-t border-emerald-pearl-jade-mint/30 px-3 pb-2 pt-2 md:pb-3" onSubmit={(e) => {
           e.preventDefault()

@@ -96,7 +96,7 @@ struct FindCorrectionsWiringTests {
             for token in ["contentMargins", "safeAreaInset", ".padding(.bottom", "Spacer(minLength: 9", "UIScreen", "safeAreaInsets"] { #expect(!text.contains(token), "\(name) \(token)") }
         }
         let tabs = Self.app("MainTabs.swift")
-        #expect(tabs.components(separatedBy: ".contentMargins(.bottom, 96, for: .scrollContent)").count - 1 == 2)
+        #expect(tabs.components(separatedBy: ".safeAreaInset(edge: .bottom, spacing: 0)").count - 1 == 1 && !tabs.contains(".contentMargins(.bottom, 96, for: .scrollContent)"))
         let find = Self.app("FindScreen.swift")
         for token in ["@State private var side = FindSide.sessions", "@State private var filters = FindFilters()", "@State private var playersFilters = PlayersFilters()", "@State private var sessionsQuery = \"\"", "@State private var playersQuery = \"\"",
                       "Button { navigator.open(route, isProvider: session.account?.isProvider ?? false) } label:"] { #expect(find.contains(token), "\(token)") }

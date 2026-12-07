@@ -324,7 +324,7 @@ export const THREAD_COPY = {
   message: 'Message',
   send: 'Send',
   noMessages: 'No messages yet.',
-  replyPrivately: 'Reply to {coach}',
+  replyPrivately: 'Reply',
   info: 'Info',
   me: 'Me',
 } as const

@@ -42,14 +42,19 @@ struct EmeraldPearlWiringTests {
         for forbidden in ["NavigationLink", "NavigationStack", "navigationDestination", "AppLink", "Navigator"] { #expect(!file.contains(forbidden), "\(forbidden)") }
     }
 
-    @Test(.enabled(if: EmeraldPearlWiringTests.appSources != nil)) func theTabBarIsDeepEmeraldWithWhiteItemsAndALimeIndicatorAndNoNavigationChange() {
+    @Test(.enabled(if: EmeraldPearlWiringTests.appSources != nil)) func theTabBarIsACustomDeepEmeraldBarWithWhiteItemsALimeUnderlineAndNoNavigationChange() {
         let file = Self.source("EmeraldPearl.swift")
-        let tab = Self.section(of: file, from: "enum EPTabBarAppearance {", to: "\u{0}")
-        let body = tab.isEmpty ? String(file[file.range(of: "enum EPTabBarAppearance {")!.lowerBound...]) : tab
-        #expect(body.contains("appearance.backgroundColor = uiColor(EPColor(EmeraldPearl.tabBar.background))") && body.contains("appearance.selectionIndicatorImage = indicatorImage()") && body.contains("EmeraldPearl.tabBar.indicator"))
-        #expect(body.contains("state.iconColor = white") && body.contains("state.titleTextAttributes = [.foregroundColor: white]") && body.contains("UITabBar.appearance().scrollEdgeAppearance = appearance"))
+        let section = Self.section(of: file, from: "struct EPTabBar: View {", to: "\u{0}")
+        let body = section.isEmpty ? String(file[file.range(of: "struct EPTabBar: View {")!.lowerBound...]) : section
+        #expect(body.contains(".background(EP.deep.ignoresSafeArea(edges: .bottom))") && body.contains("EmeraldPearl.tabBar.border") && body.contains("EmeraldPearl.tabBar.indicator") && body.contains("EmeraldPearl.tabBar.foreground") && body.contains("EmeraldPearl.tabBarUnselected"))
+        #expect(body.contains("EmeraldPearl.Geometry.tabIndicatorWidth") && body.contains("EmeraldPearl.Geometry.tabIndicatorHeight") && body.contains("minHeight: 49") && body.contains(".contentShape(Rectangle())"))
+        #expect(body.contains(".accessibilityIdentifier(\"tab.bar\")") && body.contains(".accessibilityIdentifier(\"tab.\\(item.tab.rawValue)\")") && body.contains(".accessibilityLabel(item.label)") && body.contains(".accessibilityValue(unread)") && body.contains("AccessibilityTraits.isSelected") && body.contains("\\(item.badge) unread") && body.contains("more than 99 unread"))
+        #expect(!file.contains("EPTabBarAppearance") && !file.contains("UITabBarAppearance") && !file.contains("UITabBar.appearance"))
         let tabs = Self.source("MainTabs.swift")
-        #expect(tabs.contains("_ = EPTabBarAppearance.installed") && tabs.components(separatedBy: ".navigationDestination(for: AppLink.self)").count - 1 == 2 && tabs.components(separatedBy: ".contentMargins(.bottom, 96, for: .scrollContent)").count - 1 == 2)
+        #expect(!tabs.contains("EPTabBarAppearance") && tabs.components(separatedBy: ".toolbar(.hidden, for: .tabBar)").count - 1 == 1 && tabs.components(separatedBy: ".safeAreaInset(edge: .bottom, spacing: 0)").count - 1 == 1)
+        #expect(!tabs.contains(".contentMargins(.bottom, 96, for: .scrollContent)") && !tabs.contains(".toolbarBackground(") && !tabs.contains(".badge(badge(tab))"))
+        #expect(tabs.components(separatedBy: ".navigationDestination(for: AppLink.self)").count - 1 == 2 && tabs.contains(".tag(tab)") && tabs.contains("TabView(selection: $navigator.selected)") && tabs.contains("self.navigator.selected = $0"))
+        #expect(tabs.contains("if !keyboardVisible {") && tabs.contains("UIResponder.keyboardWillShowNotification") && tabs.contains("UIResponder.keyboardWillHideNotification") && tabs.contains("label: tabLabel($0), badge: badge($0)"))
     }
 
     @Test(.enabled(if: EmeraldPearlWiringTests.appSources != nil)) func theAppearanceIsOwnedByTheFoundationAndKeypadFieldReadsItFromTheEnvironment() {

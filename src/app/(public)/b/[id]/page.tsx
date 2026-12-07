@@ -5,7 +5,7 @@ import { CheckCircle2, Clock, XCircle } from 'lucide-react'
 import { SessionDetails } from '@/components/session-details'
 import { BOOKING_COPY, HOLD_COPY, INVITE_COPY, ME_COPY, PAY_COPY, formatMoney, paymentLabel } from '@/lib/format'
 import { BackLink } from '@/components/back-to-me'
-import { backWithCalendarOrigin } from '@/lib/calendar-origin'
+import { originBack } from '@/lib/return-origin'
 import { collectionOf } from '@/lib/pay-methods'
 import { orNotFound, requireSignedIn } from '@/server/auth/guards'
 import { payScopeOf } from '@/server/auth/pay-scope'
@@ -29,7 +29,7 @@ const TONE = { good: 'bg-green-50 text-green-900', wait: 'bg-amber-50 text-amber
 
 export default async function BookingPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ t?: string; paid?: string; saved?: string; checkout?: string; from?: string }> }) {
   const [{ id }, { t: token, paid, saved, checkout, from }] = await Promise.all([params, searchParams])
-  const back = backWithCalendarOrigin(from, { href: '/money', label: ME_COPY.money })
+  const back = originBack(from, { href: '/money', label: ME_COPY.money })
   const actor = await requireSignedIn()
   let detail
   try {

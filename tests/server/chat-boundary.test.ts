@@ -7,6 +7,7 @@ import { chatBoundaryOf } from '@/server/auth/chat-boundary'
 import * as auth from '@/server/modules/users/auth'
 import { DEV_PHONE_CODE } from '@/server/modules/users/auth'
 import { postSystemMessage } from '@/server/modules/messaging/system'
+import { blockUser } from '@/server/modules/clients/blocks'
 import { db, tx } from '@/server/db'
 import { flushActivity } from '@/server/activity/sink'
 import { resetDb } from '../helpers/db'
@@ -381,12 +382,12 @@ describe('telemetry', () => {
 })
 
 describe('the Reply privately invariant (pinned, no behavior change)', () => {
-  it('replyPrivately is set only for a non-host viewer of an announcement-mode group, and for exactly that viewer cantSend is the announcement text, so the UI (which renders cantSend before replyPrivately) never offers the button', async () => {
+  it('replyPrivately is set only for a non-host viewer of an announcement-mode group who can also start the 1:1, and for exactly that viewer cantSend is the announcement text, so the UI offers the Reply in place of the composer', async () => {
     const { as } = await import('../helpers/run')
     const w = await world()
     await as(w.coach)('messages.setMode', { threadId: w.threadId, mode: 'announcement' })
     const parent = await as(w.dave)('messages.read', { threadId: w.threadId })
-    expect(parent.thread.replyPrivately).toMatchObject({ providerId: w.coach.providerId })
+    expect(parent.thread.replyPrivately).toEqual({ providerId: w.coach.providerId, connected: true, coach: 'Alex Rivera' })
     expect(parent.thread.cantSend).toBe('Only Alex Rivera can post here. Your reply goes to them privately.')
     const host = await as(w.coach)('messages.read', { threadId: w.threadId })
     expect(host.thread.replyPrivately).toBeNull()
@@ -395,5 +396,81 @@ describe('the Reply privately invariant (pinned, no behavior change)', () => {
     const open = await as(w.dave)('messages.read', { threadId: w.threadId })
     expect(open.thread.replyPrivately).toBeNull()
     expect(open.thread.cantSend).toBeNull()
+  })
+})
+
+describe('the private Reply to the coach', () => {
+  const ANNOUNCEMENT = 'Only Alex Rivera can post here. Your reply goes to them privately.'
+
+  async function announcementWorld() {
+    const { as } = await import('../helpers/run')
+    const w = await world()
+    await as(w.coach)('messages.setMode', { threadId: w.threadId, mode: 'announcement' })
+    return { ...w, as }
+  }
+
+  async function conversationProps(userId: string, threadId: string) {
+    request.headers = new Headers({ host: 'localhost:3000', ...cookieOf(await webSession(userId)) })
+    const tree = await ThreadPage({ params: Promise.resolve({ id: threadId }), searchParams: Promise.resolve({}) })
+    return find(tree, (el) => 'threadId' in (el.props as object) && 'chatBoundary' in (el.props as object))!.props as { cantSend: string | null; replyPrivately: { providerId: string; coach: string } | null }
+  }
+
+  it('is offered to an eligible Parent with the coach name from the server on a thread with no coach message, and messages.start accepts the same Parent', async () => {
+    const w = await announcementWorld()
+    const read = await w.as(w.dave)('messages.read', { threadId: w.threadId })
+    expect(read.messages.every((m) => m.kind !== 'text')).toBe(true)
+    expect(read.thread.title).toBe('Doubles Clinic')
+    expect(read.thread.cantSend).toBe(ANNOUNCEMENT)
+    expect(read.thread.replyPrivately).toEqual({ providerId: w.coach.providerId, connected: true, coach: 'Alex Rivera' })
+    const props = await conversationProps(w.dave.userId, w.threadId)
+    expect(props.replyPrivately).toEqual({ providerId: w.coach.providerId, coach: 'Alex' })
+    expect(props.cantSend).toBe(ANNOUNCEMENT)
+    await expect(w.as(w.dave)('messages.start', { providerId: w.coach.providerId! })).resolves.toMatchObject({ threadId: expect.any(String) })
+  })
+
+  it('is not offered to the host or in a normal chat thread', async () => {
+    const w = await announcementWorld()
+    const host = await w.as(w.coach)('messages.read', { threadId: w.threadId })
+    expect(host.thread).toMatchObject({ cantSend: null, replyPrivately: null })
+    expect((await conversationProps(w.coach.userId, w.threadId)).replyPrivately).toBeNull()
+    await w.as(w.coach)('messages.setMode', { threadId: w.threadId, mode: 'chat' })
+    const open = await w.as(w.dave)('messages.read', { threadId: w.threadId })
+    expect(open.thread).toMatchObject({ cantSend: null, replyPrivately: null })
+    expect((await conversationProps(w.dave.userId, w.threadId)).replyPrivately).toBeNull()
+  })
+
+  it('is not offered once the Parent is no longer connected to the coach, and messages.start refuses for the same reason', async () => {
+    const w = await announcementWorld()
+    await db.query(`DELETE FROM connections WHERE (user_a = $1 AND user_b = $2) OR (user_a = $2 AND user_b = $1)`, [w.coach.userId, w.dave.userId])
+    const read = await w.as(w.dave)('messages.read', { threadId: w.threadId })
+    expect(read.thread).toMatchObject({ cantSend: ANNOUNCEMENT, replyPrivately: null })
+    expect((await conversationProps(w.dave.userId, w.threadId)).replyPrivately).toBeNull()
+    await expect(w.as(w.dave)('messages.start', { providerId: w.coach.providerId! })).rejects.toMatchObject({ code: 'forbidden', details: { reason: 'not_connected' } })
+  })
+
+  it('is not offered when the Parent blocked the coach, and messages.start refuses', async () => {
+    const w = await announcementWorld()
+    await tx((t) => blockUser(t, w.dave.userId, w.coach.userId))
+    const read = await w.as(w.dave)('messages.read', { threadId: w.threadId })
+    expect(read.thread.replyPrivately).toBeNull()
+    expect((await conversationProps(w.dave.userId, w.threadId)).replyPrivately).toBeNull()
+    await expect(w.as(w.dave)('messages.start', { providerId: w.coach.providerId! })).rejects.toMatchObject({ code: 'forbidden' })
+  })
+
+  it('is not offered to a removed client, who also loses the thread, and messages.start refuses with the removal text', async () => {
+    const w = await announcementWorld()
+    const [{ id: bookingId }] = await db.query<{ id: string }>(`SELECT id FROM bookings WHERE booked_by_user_id = $1`, [w.dave.userId])
+    await w.as(w.coach)('clients.update', { playerId: w.dave.playerId, status: 'archived' })
+    await w.as(w.dave)('bookings.cancel', { bookingId })
+    await expect(w.as(w.dave)('messages.read', { threadId: w.threadId })).rejects.toMatchObject({ code: 'not_found' })
+    await expect(w.as(w.dave)('messages.start', { providerId: w.coach.providerId! })).rejects.toMatchObject({ code: 'forbidden', message: 'You can message Alex Rivera again once you book with them.' })
+  })
+
+  it('is not offered when the coach blocked the Parent, who loses the thread, and messages.start refuses', async () => {
+    const w = await announcementWorld()
+    const { threadId: direct } = await w.as(w.dave)('messages.start', { providerId: w.coach.providerId! })
+    await w.as(w.coach)('messages.block', { threadId: direct })
+    await expect(w.as(w.dave)('messages.read', { threadId: w.threadId })).rejects.toMatchObject({ code: 'not_found' })
+    await expect(w.as(w.dave)('messages.start', { providerId: w.coach.providerId! })).rejects.toMatchObject({ code: 'forbidden', message: 'Alex Rivera isn’t taking bookings or messages from you.' })
   })
 })

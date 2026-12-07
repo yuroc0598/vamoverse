@@ -35,6 +35,13 @@ struct EmeraldPearlSystemTests {
         #expect(EmeraldPearl.red != EmeraldPearl.green && EmeraldPearl.tabBar.background == EmeraldPearl.deep && EmeraldPearl.tabBar.indicator == EmeraldPearl.lime && EmeraldPearl.tabBar.foreground == EmeraldPearl.white)
     }
 
+    @Test func theTabBarHasReadableSelectedAndUnselectedItemsOnDeepEmerald() {
+        #expect(EmeraldPearl.tabBarUnselected == EPColor(EmeraldPearl.white, alpha: 0.70))
+        #expect(EmeraldPearl.contrast(EPColor(EmeraldPearl.tabBar.foreground), over: EmeraldPearl.tabBar.background) >= 4.5)
+        #expect(EmeraldPearl.contrast(EmeraldPearl.tabBarUnselected, over: EmeraldPearl.tabBar.background) >= 4.5)
+        #expect(EmeraldPearl.contrast(EPColor(EmeraldPearl.tabBar.indicator), over: EmeraldPearl.tabBar.background) >= 3)
+    }
+
     @Test func theSheetAndControlGeometryIsTheApprovedOne() {
         typealias G = EmeraldPearl.Geometry
         #expect(G.sheetTopRadius == 20 && G.sheetPadding == 16 && G.headerPadding == 16 && G.modalRadius == 20)

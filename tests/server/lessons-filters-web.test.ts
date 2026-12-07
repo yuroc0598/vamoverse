@@ -208,7 +208,8 @@ describe('the selected facets survive the dedicated Back from a linked offering 
       expect(await detailBack(page, coach.userId, id, {})).toEqual({ href: '/lessons', label: 'Lessons' })
       expect(await detailBack(page, coach.userId, id, { from: 'https://evil.example/lessons' })).toEqual({ href: '/lessons', label: 'Lessons' })
       expect(await detailBack(page, coach.userId, id, { from: '//evil.example' })).toEqual({ href: '/lessons', label: 'Lessons' })
-      expect(await detailBack(page, coach.userId, id, { from: '/money' })).toEqual({ href: '/lessons', label: 'Lessons' })
+      expect(await detailBack(page, coach.userId, id, { from: '/money' })).toEqual(page === ManageEventPage ? { href: '/money', label: 'Money' } : { href: '/lessons', label: 'Lessons' })
+      expect(await detailBack(page, coach.userId, id, { from: '/moneyx' })).toEqual({ href: '/lessons', label: 'Lessons' })
     }
   })
 

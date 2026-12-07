@@ -10,10 +10,11 @@ import { YouGetPaid } from './get-paid'
 import { HowIGetPaidRow } from './how-i-get-paid-row'
 import { LegacyHowForward } from './legacy-how-forward'
 import { MoneyLedgerScreen } from './money-ledger-screen'
+import { parseMoneyView } from '@/lib/return-origin'
 
-export default async function MoneyPage({ searchParams }: { searchParams: Promise<{ month?: string; returned?: string }> }) {
+export default async function MoneyPage({ searchParams }: { searchParams: Promise<{ month?: string; returned?: string; view?: string }> }) {
   const actor = await requireOnboarded()
-  const [{ month }, timeZone] = await Promise.all([searchParams, viewerTimeZone()])
+  const [{ month, view }, timeZone] = await Promise.all([searchParams, viewerTimeZone()])
   const isProvider = Boolean(actor.providerId)
   const report = isProvider && month !== undefined
   if (report) {
@@ -35,7 +36,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
   return (
     <>
       {isProvider && <LegacyHowForward />}
-      <MoneyLedgerScreen key={`${actor.userId}:${actor.providerId ?? ''}:${timeZone}`} timeZone={timeZone} isProvider={isProvider} back={back} howIGetPaid={isProvider ? <HowIGetPaidRow actor={actor as ProviderActor} /> : null} />
+      <MoneyLedgerScreen key={`${actor.userId}:${actor.providerId ?? ''}:${timeZone}`} timeZone={timeZone} isProvider={isProvider} initialView={parseMoneyView(view)} back={back} howIGetPaid={isProvider ? <HowIGetPaidRow actor={actor as ProviderActor} /> : null} />
     </>
   )
 }

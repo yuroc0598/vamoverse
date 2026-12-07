@@ -77,7 +77,7 @@ struct CalendarTodoDayOnlyTests {
     @Test(.enabled(if: CalendarTodoDayOnlyTests.appSources != nil)) func theCalendarTabBadgeTheDayTitleAndTheOtherTodoSitesAreUntouched() {
         let tabs = Self.source("MainTabs.swift")
         #expect(tabs.contains("    private func badge(_ tab: AppTab) -> Int {\n        (session.account ?? account).tabs?.first { $0.key == tab.rawValue }?.badge ?? 0\n    }"))
-        #expect(tabs.contains(".badge(badge(tab))"))
+        #expect(tabs.contains("label: tabLabel($0), badge: badge($0)") && !tabs.contains(".badge(badge(tab))"))
         #expect(!tabs.contains("showsTodo") && !Self.source("SessionStore.swift").contains("showsTodo"))
         let grid = Self.source("CalendarDayGrid.swift")
         #expect(grid.contains("return CalendarDayTitle.resolve(date: date, loadedTitle: model.calendar.displayValue?.days.first { $0.date == date }?.title,") && Self.count(of: "CalendarDayTitle.resolve(", in: grid) == 1 && !grid.contains("showsTodo") && !grid.contains("TodoSection"))

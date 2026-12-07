@@ -5,6 +5,7 @@ import { CalendarPlus } from 'lucide-react'
 import { EVENT_COPY, HOLD_COPY, ME_COPY, ME_TABS_COPY, PAY_COPY, formatMoney, paymentLabel } from '@/lib/format'
 import { BackLink } from '@/components/back-to-me'
 import { validCalendarOrigin } from '@/lib/calendar-origin'
+import { validMoneyOrigin } from '@/lib/return-origin'
 import { formatSessionRange } from '@/lib/time'
 import { orNotFound, requireOnboarded } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
@@ -21,7 +22,7 @@ const TONE = { success: 'bg-green-50 text-green-900', warning: 'bg-amber-50 text
 export default async function RegistrationPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ t?: string; paid?: string; checkout?: string; from?: string }> }) {
   const [{ id }, { t: token, paid, checkout, from }] = await Promise.all([params, searchParams])
   const calendar = validCalendarOrigin(from)
-  const back = calendar ? { href: calendar, label: ME_TABS_COPY.calendar } : { href: '/money', label: ME_COPY.money }
+  const back = calendar ? { href: calendar, label: ME_TABS_COPY.calendar } : { href: validMoneyOrigin(from) ?? '/money', label: ME_COPY.money }
   const actor = await requireOnboarded()
   let d
   try {

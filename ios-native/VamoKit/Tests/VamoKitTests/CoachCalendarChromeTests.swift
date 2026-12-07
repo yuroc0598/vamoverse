@@ -116,7 +116,7 @@ struct CoachCalendarChromeTests {
         let navigator = Self.source("Navigator.swift")
         #expect(navigator.components(separatedBy: "CoachCalendarScreen()").count - 1 == 2 && navigator.components(separatedBy: "CoachCalendarScreen(").count - 1 == 2 && !navigator.contains("tabRoot"))
         #expect(tabs.components(separatedBy: ".toolbar { TopBar(account: account) }").count - 1 == 2 && tabs.contains("if session.assistantEnabled {\n            ToolbarItem(placement: .topBarLeading) { AssistantButton() }\n        }"), "the shared shell and the optional Assistant are unchanged")
-        #expect(!tabs.contains("toolbar(.hidden") && !tabs.contains("Visibility.hidden"))
+        #expect(!tabs.replacingOccurrences(of: ".toolbar(.hidden, for: .tabBar)", with: "").contains("toolbar(.hidden") && !tabs.contains("Visibility.hidden"))
         for (name, text) in Self.allSources() where !["MainTabs.swift", "Navigator.swift", "CoachCalendar.swift"].contains(name) { #expect(!text.contains("CoachCalendarScreen("), "\(name)") }
     }
 }
