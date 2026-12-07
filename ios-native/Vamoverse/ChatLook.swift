@@ -458,3 +458,23 @@ extension View {
 extension View {
     func chatScreen() -> some View { EPScreen { self } }
 }
+
+struct ChatUpdateStripText: View {
+    let when: String
+    let titles: String
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.epActive) private var ep
+
+    var body: some View {
+        if scheme == .light {
+            var count = AttributedString(when)
+            var summary = AttributedString(titles)
+            count.font = .footnote.weight(.semibold)
+            summary.font = .footnote
+            count.foregroundColor = ep ? EP.ink : Color(hex: ChatRowSpec.stripStrong)
+            summary.foregroundColor = ep ? EP.readable : Color(hex: ChatRowSpec.stripInk)
+            return Text(count + summary)
+        }
+        return (Text(when).fontWeight(.semibold) + Text(titles)).font(.footnote)
+    }
+}

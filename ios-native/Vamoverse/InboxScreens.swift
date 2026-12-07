@@ -958,17 +958,11 @@ struct ConversationScreen: View {
         }
     }
 
-    private func stripText(_ run: UpdateRun) -> Text {
-        let when = UpdateRuns.label(count: run.messages.count, day: run.day, now: Date(), calendar: ChatMessageTime.calendar())
-        let titles = " · " + UpdateRuns.summary(run.messages.compactMap(\.updateTitle))
-        guard scheme == .light else { return (Text(when).fontWeight(.semibold) + Text(titles)).font(.footnote) }
-        var count = AttributedString(when)
-        var summary = AttributedString(titles)
-        count.font = .footnote.weight(.semibold)
-        summary.font = .footnote
-        count.foregroundColor = Color(hex: ChatRowSpec.stripStrong)
-        summary.foregroundColor = Color(hex: ChatRowSpec.stripInk)
-        return Text(count + summary)
+    private func stripText(_ run: UpdateRun) -> some View {
+        ChatUpdateStripText(
+            when: UpdateRuns.label(count: run.messages.count, day: run.day, now: Date(), calendar: ChatMessageTime.calendar()),
+            titles: " · " + UpdateRuns.summary(run.messages.compactMap(\.updateTitle))
+        )
     }
 
     private func activateUpdate(_ id: String, expecting: AppLink, rendered: GroupContext?) {
