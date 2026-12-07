@@ -7,6 +7,7 @@ import { Avatar } from '@/components/avatar'
 import { AvatarTap } from '@/components/chat/avatar-tap'
 import { Button } from '@/components/ui/button'
 import { EpButton } from '@/components/emerald/controls'
+import { epButton } from '@/components/emerald/styles'
 import { MentionText } from '@/components/chat/mention-text'
 import { usePins } from '@/components/chat/pins-context'
 import { Sheet } from '@/components/sheet'
@@ -254,7 +255,13 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
 
   const entries = group ? messages.map((item): Entry<Item> => ({ type: 'row', item })) : groupUpdates(messages, zone, { older: jump !== null || messages.length >= 200, newer: jump !== null })
   const rowOf = (m: Item) => (
-  m.kind === 'system' ? (
+  m.kind === 'system' && !group ? (
+            <li key={m.id} className={cn('text-center text-emerald-pearl-text-on-white', m.updateAction ? 'text-[13px]' : 'text-xs')}>
+              {m.body}
+              <time dateTime={m.createdAt} className="block text-[11px] text-emerald-pearl-readable" data-log="chat.time">{messageTime(m.createdAt, zone)}</time>
+              {m.updateAction && <Link href={m.updateAction.path} data-log="chat.updateAction" className={cn(epButton({ surface: 'sheet', variant: 'secondary' }), 'mt-1 text-[13px]')}>{m.updateAction.label}</Link>}
+            </li>
+          ) : m.kind === 'system' ? (
             <li key={m.id} className="text-center text-xs text-emerald-pearl-readable">
               {m.body}
               {m.updateAction && <> <Link href={m.updateAction.path} className="inline-flex min-h-11 items-center font-semibold text-emerald-pearl-emerald-green underline">{m.updateAction.label}</Link></>}
@@ -263,9 +270,9 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
           ) : !group ? (
             <li key={m.id} data-msg={m.id} className={cn('flex items-start gap-2 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-pearl-emerald-green', jump && m.id === jump.anchorId && 'outline outline-2 outline-emerald-pearl-emerald-green', m.mine && 'flex-row-reverse')}>
               <AvatarTap action={resolveTap({ shownAs: m.senderShownAs, profile: m.senderProfile, mine: m.mine, row: m.kind, name: m.senderName, from: `/messages/${threadId}` })} name={m.senderName} photoUrl={tapPhoto(m.senderShownAs, m.senderPhotoUrl)} size={28} />
-              <span className={cn('flex min-w-0 max-w-[80%] flex-col', m.mine ? 'items-end' : 'items-start')}>
-                <span className={cn('whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm', m.mine ? 'bg-emerald-pearl-emerald-green text-white' : 'bg-emerald-pearl-pearl-white text-emerald-pearl-text-on-white')}>
-                  {!m.mine && <small className="mb-0.5 block text-xs font-semibold text-emerald-pearl-readable" data-log="chat.author">{m.senderName}</small>}
+              <span className={cn('flex min-w-0 max-w-[78%] flex-col', m.mine ? 'items-end' : 'items-start')}>
+                <span className={cn('whitespace-pre-wrap rounded-[18px] px-3 py-2 text-[15px]', m.mine ? 'bg-emerald-pearl-emerald-green text-white' : 'border border-emerald-pearl-jade-mint/30 bg-emerald-pearl-pearl-white text-emerald-pearl-text-on-white')}>
+                  {!m.mine && <small className="mb-0.5 block text-[11px] font-semibold text-emerald-pearl-readable" data-log="chat.author">{m.senderName}</small>}
                   <MentionText text={m.body} spans={m.mentionSpans} mine={m.mine} />
                 </span>
                 <time dateTime={m.createdAt} className="mt-0.5 text-xs text-emerald-pearl-readable" data-log="chat.time">{messageTime(m.createdAt, zone)}</time>
@@ -293,7 +300,7 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
           <li key={entry.key} className="flex justify-center">
             <div className="w-[92%]">
               <button type="button" aria-expanded={openRuns.has(entry.key)} data-log="chat.updates" onClick={() => setOpenRuns((set) => { const next = new Set(set); if (next.has(entry.key)) next.delete(entry.key); else next.add(entry.key); return next })}
-                className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl bg-emerald-pearl-pearl-white px-3 py-2 text-left text-xs text-emerald-pearl-readable">
+                className="flex min-h-11 w-full items-center justify-between gap-2 rounded-[10px] bg-emerald-pearl-pearl-white px-3 py-2 text-left text-[13px] text-emerald-pearl-text-on-white">
                 <span className="min-w-0"><b className="text-emerald-pearl-text-on-white">{runLabel(entry.items.length, entry.day, zone)}</b> · {runSummary(entry.items.map((m) => m.update!.title))}</span>
                 <span aria-hidden>{openRuns.has(entry.key) ? '−' : '›'}</span>
               </button>
