@@ -1,49 +1,29 @@
-import Link from 'next/link'
-import { ChevronRight, UserPlus } from 'lucide-react'
-import { HUB_ICON, HUB_ROW, HubBlock, HubItem } from '@/components/hub-rows'
+import { UserPlus } from 'lucide-react'
+import { EpList, EpRow, EpStaticRow } from '@/components/me-settings/ep-parts'
 import { AccountPhoto } from '@/components/photo-sheet'
 import { PROFILE_COPY as C } from '@/lib/format'
-import { AutosaveText } from './autosave-text'
+import { profileLeafHref } from '@/lib/profile-leaves'
 
 export const PLAYER_PROFILE_PATH = '/settings/profile/player'
-const chevron = <ChevronRight className="h-4 w-4 shrink-0 text-[#a8a9ae]" aria-hidden />
-const ROW = `${HUB_ROW} items-center py-2.5 font-normal`
 
-function Line({ title, value }: { title: string; value: string }) {
-  return (
-    <span className="min-w-0 flex-1">
-      <span className="block text-[13px] text-[#66676c]">{title}</span>
-      <span className="block truncate text-[15px] font-semibold">{value}</span>
-    </span>
-  )
-}
-
-export function ProfileRows({ boundary, name, username, city, photoUrl, phone, email, rating, ratingHref, addChildHref }: { boundary: string | null; name: string; username: string | null; city: string | null; photoUrl: string | null; phone: string | null; email: string | null; rating: string | null; ratingHref: string; addChildHref: string | null }) {
+export function ProfileRows({ boundary, name, username, city, photoUrl, phone, email, rating, ratingHref, addChildHref, from }: {
+  boundary: string | null; name: string; username: string | null; city: string | null; photoUrl: string | null; phone: string | null; email: string | null
+  rating: string | null; ratingHref: string; addChildHref: string | null; from: string | null
+}) {
   return (
     <>
-      <AccountPhoto key={boundary ?? ''} boundary={boundary} name={name} photoUrl={photoUrl} />
-      <HubBlock label={C.title}>
-        <HubItem><AutosaveText key={boundary ?? ''} boundary={boundary} field="name" label={C.name} initial={name} logKey="profile.name" autoComplete="name" /></HubItem>
-        <HubItem><AutosaveText key={boundary ?? ''} boundary={boundary} field="username" label={C.username} initial={username ?? ''} logKey="profile.username" prefix="@" /></HubItem>
-        <HubItem><AutosaveText key={boundary ?? ''} boundary={boundary} field="city" label={C.city} initial={city ?? ''} logKey="profile.city" autoComplete="address-level2" /></HubItem>
-        <HubItem>
-          <Link href={ratingHref} className={ROW} data-log="profile.rating">
-            <Line title={C.rating} value={rating ?? C.addRating} />{chevron}
-          </Link>
-        </HubItem>
-        {phone && <HubItem><div className="px-4 py-2.5" data-log="profile.mobile"><Line title={C.phone} value={phone} /></div></HubItem>}
-        <HubItem><AutosaveText key={boundary ?? ''} boundary={boundary} field="email" label={C.email} initial={email ?? ''} logKey="profile.email" type="email" autoComplete="email" hint={C.emailHint} /></HubItem>
-      </HubBlock>
-      {addChildHref && (
-        <HubBlock>
-          <HubItem>
-            <Link href={addChildHref} className={HUB_ROW} data-log="profile.addChild">
-              <UserPlus className={HUB_ICON} aria-hidden />
-              <span className="min-w-0 flex-1">{C.addChild}</span>{chevron}
-            </Link>
-          </HubItem>
-        </HubBlock>
-      )}
+      <div className="flex justify-center pb-2 pt-1">
+        <AccountPhoto key={boundary ?? ''} boundary={boundary} name={name} photoUrl={photoUrl} />
+      </div>
+      <EpList label={C.title}>
+        <li><EpRow href={profileLeafHref('name', from)} title={C.name} value={name} chevron dataLog="profile.name" /></li>
+        <li><EpRow href={profileLeafHref('username', from)} title={C.usernameLabel} value={username || C.none} chevron dataLog="profile.username" /></li>
+        <li><EpRow href={profileLeafHref('city', from)} title={C.city} value={city || C.none} chevron dataLog="profile.city" /></li>
+        <li><EpRow href={ratingHref} title={C.rating} value={rating ?? C.none} chevron dataLog="profile.rating" /></li>
+        {phone && <li><EpStaticRow title={C.phone} value={phone} dataLog="profile.mobile" /></li>}
+        <li><EpRow href={profileLeafHref('email', from)} title={C.email} value={email || C.none} chevron dataLog="profile.email" /></li>
+        {addChildHref && <li><EpRow href={addChildHref} icon={UserPlus} title={C.addChild} chevron dataLog="profile.addChild" /></li>}
+      </EpList>
     </>
   )
 }

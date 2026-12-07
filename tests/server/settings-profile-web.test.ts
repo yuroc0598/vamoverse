@@ -34,6 +34,7 @@ vi.mock('next/navigation', () => ({
 }))
 
 const { default: ProfilePage } = await import('@/app/(app)/settings/profile/page')
+const { default: LeafPage } = await import('@/app/(app)/settings/profile/[field]/page')
 const { default: PlayerPage } = await import('@/app/(app)/settings/profile/player/page')
 const { default: NotificationsPage } = await import('@/app/(app)/settings/notifications/page')
 const { default: SettingsIndexPage } = await import('@/app/(app)/settings/page')
@@ -48,22 +49,29 @@ async function page(userId: string, component: unknown, searchParams: Record<str
   request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
   return renderToStaticMarkup((await (component as (p: unknown) => Promise<unknown>)({ searchParams: Promise.resolve(searchParams) })) as ReactElement)
 }
+async function leaf(userId: string, field: string, searchParams: Record<string, string | string[]> = {}): Promise<string> {
+  const s = await createSession(db, userId, 'web')
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+  return renderToStaticMarkup((await LeafPage({ params: Promise.resolve({ field }), searchParams: Promise.resolve(searchParams) })) as ReactElement)
+}
 const inputs = (html: string) => [...html.matchAll(/<input\b[^>]*>/g)].map((m) => m[0])
 const buttons = (html: string) => [...html.matchAll(/<button\b[^>]*>(.*?)<\/button>/gs)].map((m) => m[1].replace(/<[^>]+>/g, '').trim())
 const read = (path: string) => readFileSync(path, 'utf8')
 
 describe('Settings → Profile is one page with no Save', () => {
-  it('shows the large photo first, then Name, @username, City, Rating, Mobile read-only and Email once each', async () => {
+  it('shows the large photo first, then Name, Username, City, Rating, Mobile read-only and Email once each as rows with their current values', async () => {
     const maya = await makeUser('Maya Chen')
     await as(maya)('account.update', { email: 'maya@example.com', city: 'Fremont' })
     const html = await page(maya.userId, ProfilePage)
     expect(html).toMatch(/<h1[^>]*>Profile<\/h1>/)
-    for (const label of ['>Name<', '>@username<', '>City<', '>Rating<', '>Mobile<', '>Email<']) expect(html.split(label).length - 1, label).toBe(1)
-    expect(html).toContain('value="Maya Chen"')
-    expect(html).toContain('value="Fremont"')
-    expect(html).toContain('value="maya@example.com"')
-    for (const log of ['profile.username', 'profile.city', 'profile.mobile', 'profile.rating', 'profile.email']) expect(html, log).toContain(`data-log="${log}"`)
-    const order = ['type="file"', '>Name<', '>@username<', '>City<', '>Rating<', '>Mobile<', '>Email<'].map((m) => html.indexOf(m))
+    expect(html).toContain('data-ep-page')
+    for (const label of ['>Name<', '>Username<', '>City<', '>Rating<', '>Mobile<', '>Email<']) expect(html.split(label).length - 1, label).toBe(1)
+    expect(html).not.toContain('>@username<')
+    expect(inputs(html).filter((i) => !i.includes('type="file"'))).toEqual([])
+    for (const value of ['>Maya Chen<', '>Fremont<', '>maya@example.com<']) expect(html, value).toContain(value)
+    expect(html).toMatch(/@?>[a-z0-9._]+<\/span><\/span><svg[^>]*lucide-chevron-right/)
+    for (const log of ['profile.name', 'profile.username', 'profile.city', 'profile.mobile', 'profile.rating', 'profile.email']) expect(html, log).toContain(`data-log="${log}"`)
+    const order = ['type="file"', '>Name<', '>Username<', '>City<', '>Rating<', '>Mobile<', '>Email<'].map((m) => html.indexOf(m))
     expect(order.every((i) => i > -1)).toBe(true)
     expect(order).toEqual([...order].sort((a, b) => a - b))
     expect(html).toContain('href="/settings/profile/player"')
@@ -79,11 +87,15 @@ describe('Settings → Profile is one page with no Save', () => {
     expect(html).not.toContain('data-log="profile.password"')
   })
 
-  it('shows the real City value and nothing when none is set', async () => {
+  it('shows the real City value, and Not set when there is none, on the index and in its one-field editor', async () => {
     const maya = await makeUser('Maya Chen')
-    expect(await page(maya.userId, ProfilePage)).toMatch(/data-log="profile\.city"[^>]*value=""|value=""[^>]*data-log="profile\.city"/)
+    const none = await page(maya.userId, ProfilePage)
+    expect(anchor(none, 'profile.city')).toBeTruthy()
+    expect(/data-log="profile\.city"[^>]*>.*?Not set/s.test(none)).toBe(true)
+    expect(await leaf(maya.userId, 'city')).toMatch(/data-log="profile\.city"[^>]*value=""|value=""[^>]*data-log="profile\.city"/)
     await as(maya)('account.update', { city: '  Fremont  ' })
-    expect(await page(maya.userId, ProfilePage)).toContain('value="Fremont"')
+    expect(await page(maya.userId, ProfilePage)).toContain('>Fremont<')
+    expect(await leaf(maya.userId, 'city')).toContain('value="Fremont"')
   })
 
   it('has no Save button, no edit sheet, no dialog and no duplicate Profile link', async () => {
@@ -110,16 +122,48 @@ describe('Settings → Profile is one page with no Save', () => {
     }
   })
 
-  it('editing Email, Name, Username or City stays on Profile: none of them is a link, so none can send Back to Me', async () => {
+  it('Name, Username, City and Email are links to one-field editors whose Back returns to the same Profile, and none can send Back to Me', async () => {
     const maya = await makeUser('Maya Chen')
     const html = await page(maya.userId, ProfilePage)
     const anchors = html.match(/<a [^>]*>/g) ?? []
     expect(anchors.some((a) => /href="\/me"/.test(a))).toBe(false)
-    expect(anchors.filter((a) => /href="[^"]*#/.test(a) && !a.includes('data-log="profile.addChild"'))).toEqual([])
-    for (const log of ['profile.name', 'profile.username', 'profile.city', 'profile.email']) {
-      expect(html).toMatch(new RegExp(`<input[^>]*data-log="${log}"`))
-      expect(anchors.some((a) => a.includes(`data-log="${log}"`))).toBe(false)
+    for (const [log, leafName] of [['profile.name', 'name'], ['profile.username', 'username'], ['profile.city', 'city'], ['profile.email', 'email']]) {
+      expect(hrefOf(anchor(html, log)), log).toBe(`/settings/profile/${leafName}`)
+      const editor = await leaf(maya.userId, leafName)
+      expect(editor, leafName).toMatch(new RegExp(`<input[^>]*data-log="profile\\.${leafName}"`))
+      expect(editor).toMatch(/<h1[^>]*>(Name|Username|City|Email)<\/h1>/)
+      expect(buttons(editor).filter((b) => /^save$/i.test(b))).toEqual([])
+      expect(hrefOf(headerBack(editor))).toBe('/settings/profile')
+      expect(editor).toContain('aria-label="Profile"')
+      expect(inputs(editor).filter((i) => !i.includes('type="hidden"')).length).toBe(1)
     }
+    const mine = await page(maya.userId, ProfilePage, { from: 'my-page' })
+    expect(hrefOf(anchor(mine, 'profile.name'))).toBe('/settings/profile/name?from=my-page')
+    expect(hrefOf(headerBack(await leaf(maya.userId, 'name', { from: 'my-page' })))).toBe('/settings/profile?from=my-page')
+    for (const from of ['me', 'MY-PAGE', ['my-page', 'my-page'], '', '/me/my-page']) {
+      expect(hrefOf(headerBack(await leaf(maya.userId, 'email', { from }))), String(from)).toBe('/settings/profile')
+    }
+  })
+
+  it('serves only the four fields as leaves: anything else is a 404 and the Rating route is untouched', async () => {
+    const maya = await makeUser('Maya Chen')
+    for (const field of ['mobile', 'phone', 'rating', 'password', 'NAME', '', 'name/extra', '../me', 'player']) {
+      await expect(leaf(maya.userId, field), field).rejects.toThrow('NEXT_NOT_FOUND')
+    }
+    expect(await page(maya.userId, PlayerPage)).toContain('Rating')
+  })
+
+  it('keeps the leaf values, labels and hints: username shows its @, email shows its hint, name and city are plain', async () => {
+    const maya = await makeUser('Maya Chen')
+    await as(maya)('account.update', { email: 'maya@example.com' })
+    const username = await leaf(maya.userId, 'username')
+    expect(username).toContain('>@<')
+    expect(username).toMatch(/<label[^>]*>Username<\/label>/)
+    const email = await leaf(maya.userId, 'email')
+    expect(email).toContain('value="maya@example.com"')
+    expect(email).toContain('Optional. Only for receipts and updates. You still sign in with your phone.')
+    expect(email).toContain('type="email"')
+    expect(await leaf(maya.userId, 'name')).toContain('value="Maya Chen"')
   })
 
   it('makes Mobile a read-only value, not a field', async () => {
@@ -568,7 +612,10 @@ describe('Profile and Notifications controls are bound to the session that rende
 
   it('every control is keyed by its boundary, so a render for a new session remounts it and a late result cannot land in the new scope', () => {
     const rows = read('src/app/(app)/settings/profile/profile-rows.tsx')
-    expect((rows.match(/key=\{boundary \?\? ''\}/g) ?? []).length).toBe(5)
+    expect((rows.match(/key=\{boundary \?\? ''\}/g) ?? []).length).toBe(1)
+    const leafPage = read('src/app/(app)/settings/profile/[field]/page.tsx')
+    expect((leafPage.match(/key=\{boundary \?\? ''\}/g) ?? []).length).toBe(1)
+    expect(leafPage).toContain('const boundary = await settingsBoundary()')
     const form = read('src/app/(app)/settings/notifications/notifications-form.tsx')
     expect((form.match(/key=\{`(email|sms|push):\$\{props\.boundary \?\? ''\}`\}/g) ?? []).length).toBe(3)
   })

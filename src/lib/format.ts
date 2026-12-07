@@ -788,6 +788,7 @@ export const PROFILE_COPY = {
   title: 'Profile',
   name: 'Name',
   username: '@username',
+  usernameLabel: 'Username',
   phone: 'Mobile',
   city: 'City',
   rating: 'Rating',

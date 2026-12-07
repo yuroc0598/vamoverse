@@ -146,7 +146,16 @@ describe('what a Server Component hands a Client Component must be serializable'
   it('the Profile rows reach the client component with plain strings and the session boundary only', async () => {
     const maya = await makeUser('Maya Chen')
     const { default: page } = await import('@/app/(app)/settings/profile/page')
-    const texts = (await clientElements(await tree(maya.userId, page))).filter((el) => nameOf(el) === 'AutosaveText').map((el) => el.props)
+    const { default: leafPage } = await import('@/app/(app)/settings/profile/[field]/page')
+    const index = (await clientElements(await tree(maya.userId, page))).filter((el) => nameOf(el) === 'AutosaveText')
+    expect(index).toEqual([])
+    const texts: Record<string, unknown>[] = []
+    for (const field of ['name', 'username', 'city', 'email']) {
+      const s = await createSession(db, maya.userId, 'web')
+      request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+      const element = await (leafPage as (p: unknown) => Promise<unknown>)({ params: Promise.resolve({ field }), searchParams: Promise.resolve({}) })
+      texts.push(...(await clientElements(element)).filter((el) => nameOf(el) === 'AutosaveText').map((el) => el.props))
+    }
     expect(texts.map((p) => p.field)).toEqual(['name', 'username', 'city', 'email'])
     for (const props of texts) {
       expect(Object.keys(props).sort()).toEqual(expect.arrayContaining(['boundary', 'field', 'initial', 'label', 'logKey']))
