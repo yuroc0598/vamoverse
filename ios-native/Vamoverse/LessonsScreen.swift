@@ -37,16 +37,7 @@ struct LessonsScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(true)
         .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                Button { dismiss() } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "chevron.left").font(.body.weight(.semibold))
-                        Text(title).font(.headline)
-                    }
-                }
-                .accessibilityLabel("Back")
-                .accessibilityIdentifier("lessons.back")
-            }
+            LessonsBackToolbar(title: title)
             ToolbarItem(placement: .principal) { Text("") }
         }
     }
@@ -305,5 +296,43 @@ private struct LessonPriceForm: View {
             session.handle(error)
             if let field = FieldError(error), field.field == "priceCents" { self.error = field } else { toasts.error(error) }
         }
+    }
+}
+
+private struct LessonsBackToolbar: ToolbarContent {
+    let title: String
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some ToolbarContent {
+        backless
+    }
+
+    @ToolbarContentBuilder private var standard: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) { backButton }
+    }
+
+    @ToolbarContentBuilder private var backless: some ToolbarContent {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            ToolbarItem(placement: .topBarLeading) { backButton }
+                .sharedBackgroundVisibility(.hidden)
+        } else {
+            standard
+        }
+        #else
+        standard
+        #endif
+    }
+
+    private var backButton: some View {
+        Button { dismiss() } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "chevron.left").font(.body.weight(.semibold))
+                Text(title).font(.headline)
+            }
+            .foregroundStyle(EP.text(.primary, on: .green))
+        }
+        .accessibilityLabel("Back")
+        .accessibilityIdentifier("lessons.back")
     }
 }
