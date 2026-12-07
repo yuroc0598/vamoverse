@@ -223,23 +223,28 @@ describe('frozen r4 geometry and the bottom bar', () => {
   const screen = readFileSync('src/components/find/find-screen.tsx', 'utf8')
   const shell = readFileSync('src/components/layout/AppShell.tsx', 'utf8')
 
-  it('every chip is the compact r4 chip with a 44px target, 8px corners, 12.5px text, the paper-tint selected state and the accent outline', () => {
+  it('every filter chip is the Emerald chip on green: a 39px target, 10px corners, white selected and 14% white unselected', () => {
     const m = renderToStaticMarkup(createElement(FindScreen, { signedIn: false, boundary: 'guest' }))
-    const chips = [...m.matchAll(/<button[^>]*class="([^"]*min-h-11[^"]*)"[^>]*>(All|Private|Adults|Any day|Any price)</g)]
+    const chips = [...m.matchAll(/<button[^>]*class="([^"]*min-h-\[39px\][^"]*)"[^>]*>(All|Private|Adults|Any day|Any price)</g)]
     expect(chips.map((c) => c[2]).sort()).toEqual(['Adults', 'All', 'Any day', 'Any price', 'Private'])
-    for (const [, cls] of chips) for (const token of ['min-h-11', 'rounded-lg', 'border', 'px-[9px]', 'py-1.5', 'text-[12.5px]']) expect(cls.split(' ')).toContain(token)
-    for (const [, cls] of chips) expect(cls.split(' ').some((c) => c === 'font-semibold' || c === 'font-bold')).toBe(true)
-    expect(m).toContain('border-clay-500 bg-[#fff2e9]')
-    expect(m).toContain('border-[#d5d5d9] bg-white')
+    for (const [, cls] of chips) for (const token of ['min-h-[39px]', 'rounded-[10px]', 'border', 'px-3', 'text-sm', 'font-semibold']) expect(cls.split(' ')).toContain(token)
+    const selected = chips.map((c) => c[1]).filter((cls) => cls.includes('bg-emerald-pearl-pure-white'))
+    const unselected = chips.map((c) => c[1]).filter((cls) => !cls.includes('bg-emerald-pearl-pure-white'))
+    expect(selected.length).toBeGreaterThan(0)
+    for (const cls of selected) expect(cls).toContain('bg-emerald-pearl-pure-white text-emerald-pearl-emerald-green')
+    for (const cls of unselected) expect(cls).toContain('bg-white/[0.14] text-white')
     expect(m).toMatch(/flex min-w-0 flex-1 flex-wrap gap-1\.5/)
-    expect(m).toMatch(/w-10 shrink-0 text-\[13px\] font-semibold/)
-    expect(m).toContain('h-11 w-full rounded-lg border border-[#d5d5d9] bg-[#fafafa]')
+    expect(m).toMatch(/w-10 shrink-0 text-\[13px\] font-semibold text-emerald-pearl-on-green-sub/)
+    expect(m).toContain('min-h-11 w-full rounded-xl border border-white/[0.48]')
+    expect(m).toContain('data-ep-page')
+    expect(m).not.toMatch(/clay-|#fff2e9|#d5d5d9|#fafafa/)
   })
 
-  it('rows are the 62px flat rows with a 42px rounded-square photo, and Try again is the accent-outlined secondary button', () => {
+  it('rows are the 62px flat hairline rows with a 42px rounded-square photo, and Try again is the Emerald primary button on the sheet', () => {
     expect(parts).toContain('min-h-[62px]')
     expect(parts.match(/size=\{42\} shape="square"/g)).toHaveLength(2)
-    expect(screen).toContain('border border-clay-500 bg-white px-4 text-sm font-semibold text-clay-500')
+    expect(screen).toContain('<EpButton surface="sheet" variant="primary" onClick={retry}>{C.tryAgain}</EpButton>')
+    expect(parts).toContain("cn(EP.row, 'flex min-h-[62px] items-start gap-3 py-2.5 text-left')")
     expect(screen).not.toMatch(/bg-clay-500 text-white|bg-black|bg-primary/)
   })
 

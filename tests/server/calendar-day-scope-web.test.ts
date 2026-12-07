@@ -49,7 +49,7 @@ const { CalendarGrid } = await import('@/components/calendar-grid/calendar-grid'
 const { DayScopeProvider, ScopedNode } = await import('@/components/calendar-day/day-scope')
 const { CalendarStatus } = await import('@/components/calendar-day/calendar-status')
 const { CancelDay } = await import('@/components/cancel-day')
-const { CalendarHeader, Segments } = await import('@/components/calendar-card')
+const { CalendarActions, Segments } = await import('@/components/calendar-card')
 const { TodoStrip } = await import('@/components/todo-strip')
 const { PlayerBookings } = await import('@/components/player-bookings')
 
@@ -64,6 +64,7 @@ const D = daysFromToday(3)
 type Node = ReactElement<Record<string, unknown>>
 function findDeep(node: unknown, match: (el: Node) => boolean, out: Node[] = []): Node[] {
   if (Array.isArray(node)) node.forEach((n) => findDeep(n, match, out))
+  else if (node && typeof node === 'object' && !(node instanceof Date) && !('props' in (node as object))) Object.values(node as object).forEach((v) => findDeep(v, match, out))
   else if (node && typeof node === 'object' && 'props' in (node as object)) {
     const el = node as Node
     if (match(el)) out.push(el)
@@ -125,12 +126,12 @@ describe('the real Day grid with the coach’s three scopes', () => {
     const tree = await page(alex.userId, { view: 'day', date: D })
     const p = provider(tree).props as unknown as { scopes: { key: string; label: string }[]; children: unknown }
     expect(p.scopes).toEqual([{ key: 'all', label: 'All' }, { key: 'teach', label: 'I teach' }, { key: 'play', label: 'I play' }])
-    const root = tree as Node
-    const kids = (root.props.children as unknown[]).flat(Infinity) as (Node | null | false)[]
-    const order = kids.flatMap((k) => (k ? [k.type === CalendarHeader ? 'header' : k.type === TodoStrip ? 'todo' : k.type === Segments ? 'tabs' : k.type === DayScopeProvider ? 'scope' : ''] : [])).filter(Boolean)
-    expect(order).toEqual(['header', 'todo', 'tabs', 'scope'])
-    const inner = (p.children as unknown as { props: { children: unknown[] } }).props.children
-    expect((Array.isArray(inner) ? inner : [inner]).flat(Infinity).filter(Boolean).map((k) => (k as Node).type && ((k as Node).type as { name?: string }).name)[0]).toBe('DateNav')
+    const frame = (provider(tree).props as unknown as { frame: { actions: Node; tabs: Node; nav: Node } }).frame
+    expect([frame.actions.type, frame.tabs.type]).toEqual([CalendarActions, Segments])
+    const named = (el: Node, name: string) => typeof el.type === 'function' && (el.type as { name?: string }).name === name
+    expect(findDeep(frame.nav, (el) => named(el, 'DayStrip'))).toHaveLength(1)
+    expect(findDeep(frame.nav, (el) => named(el, 'Nav'))).toHaveLength(1)
+    expect(findDeep(tree, (el) => el.type === TodoStrip)).toHaveLength(0)
     const items = (grid(tree).props as unknown as { sources: { items: { title: string; side: string; state: string }[] }[] }).sources[0].items
     const by = (t: string) => items.find((i) => i.title.startsWith(t))!
     expect(by('Confirmed clinic')).toMatchObject({ side: 'teach', state: 'confirmed' })
@@ -203,9 +204,9 @@ describe('the real Day grid with the coach’s three scopes', () => {
     expect(chips('play')).toMatch(/aria-pressed="true"[^>]*>I play</)
     expect(chips('kid0')).toMatch(/aria-pressed="true"[^>]*>All</)
     const m = chips('teach')
-    expect(m).toContain('border-[#9a3412] bg-[#fff2e9] text-[#9a3412]')
-    expect(m).toContain('border-[#d5d5d9] bg-white text-[#19191b]')
-    expect(m.match(/min-h-11/g)).toHaveLength(3)
+    expect(m).toContain('border-emerald-pearl-pure-white bg-emerald-pearl-pure-white text-emerald-pearl-emerald-green')
+    expect(m).toContain('border-transparent bg-white/[0.14] text-white')
+    expect(m.match(/min-h-\[39px\]/g)).toHaveLength(3)
   })
 
   it('the fallback list follows the same scope and a read-only I play list has no add menu', async () => {
@@ -263,7 +264,7 @@ describe('no chips when there is only one scope', () => {
 })
 
 describe('inline status and Retry', () => {
-  it('a failed calendar read shows one status with Retry, never a grid, a list or a false empty, and keeps the header, tabs and date row, and shows To do on Day but not on Week', async () => {
+  it('a failed calendar read shows one status with Retry, never a grid, a list or a false empty, and keeps the header, tabs and date row, and never shows To do', async () => {
     const { alex } = await world()
     fail.days = 'boom'
     const tree = await page(alex.userId, { view: 'week', date: D })
@@ -271,15 +272,15 @@ describe('inline status and Retry', () => {
     expect(status.props.message).toBe('Couldn’t load the calendar.')
     expect(ofType(tree, CalendarGrid)).toHaveLength(0)
     expect(ofType(tree, DayScopeProvider)).toHaveLength(0)
-    expect(ofType(tree, CalendarHeader)).toHaveLength(1)
+    expect(ofType(tree, CalendarActions)).toHaveLength(1)
     expect(ofType(tree, TodoStrip)).toHaveLength(0)
     expect(ofType(tree, Segments)).toHaveLength(1)
     const dayTree = await page(alex.userId, { view: 'day', date: D })
     expect(ofType(dayTree, CalendarStatus)).toHaveLength(1)
-    expect(ofType(dayTree, TodoStrip)).toHaveLength(1)
+    expect(ofType(dayTree, TodoStrip)).toHaveLength(0)
     const text = JSON.stringify(tree)
     for (const word of ['Free', 'Nothing booked', 'Nothing on', 'Available']) expect(text).not.toContain(word)
-    expect(findDeep(tree, (el) => typeof el.type === 'function' && (el.type as { name?: string }).name === 'DateNav')).toHaveLength(1)
+    expect(findDeep(tree, (el) => typeof el.type === 'function' && (el.type as { name?: string }).name === 'Nav')).toHaveLength(1)
   })
 
   it('an authorization denial is never swallowed as a failed read', async () => {
@@ -309,7 +310,7 @@ describe('inline status and Retry', () => {
     const tree = await page(alex.userId, { view: 'day', date: D })
     expect(ofType(tree, CancelDay)).toHaveLength(0)
     expect(ofType(tree, CalendarStatus).map((s) => s.props.message)).toEqual(['Couldn’t load availability.'])
-    const header = ofType(tree, CalendarHeader)[0].props as unknown as { addItems: unknown[]; moreItems: { label: string }[] }
+    const header = ofType(tree, CalendarActions)[0].props as unknown as { addItems: unknown[]; moreItems: { label: string }[] }
     expect(header.addItems.length).toBeGreaterThan(0)
     expect(header.moreItems.map((m) => m.label)).toEqual(['Courts', 'Time between lessons'])
   })

@@ -28,13 +28,14 @@ vi.mock('next/server', async (load) => ({ ...(await load<typeof import('next/ser
 
 const { default: CalendarPage } = await import('@/app/(app)/calendar/page')
 const { default: NewOfferingPage } = await import('@/app/(app)/offerings/new/page')
-const { AddMenu, CalendarHeader } = await import('@/components/calendar-card')
+const { AddMenu, CalendarActions } = await import('@/components/calendar-card')
 
 beforeEach(resetDb)
 
 type Node = ReactElement<Record<string, unknown>>
 function findDeep(node: unknown, match: (el: Node) => boolean, out: Node[] = []): Node[] {
   if (Array.isArray(node)) node.forEach((n) => findDeep(n, match, out))
+  else if (node && typeof node === 'object' && !(node instanceof Date) && !('props' in (node as object))) Object.values(node as object).forEach((v) => findDeep(v, match, out))
   else if (node && typeof node === 'object' && 'props' in (node as object)) {
     const el = node as Node
     if (match(el)) out.push(el)
@@ -52,7 +53,7 @@ async function calendar(userId: string, params: Record<string, string>) {
   const shell = (await CalendarPage({ searchParams: Promise.resolve(params) })) as ReactElement<Record<string, unknown>>
   return (typeof shell.type === 'function' ? await (shell.type as (p: unknown) => Promise<unknown>)(shell.props) : shell) as ReactElement
 }
-const headerProps = (tree: unknown) => findDeep(tree, (el) => el.type === CalendarHeader)[0].props as unknown as { addItems: { key: string; label: string }[]; addOrigin?: string }
+const headerProps = (tree: unknown) => findDeep(tree, (el) => el.type === CalendarActions)[0].props as unknown as { addItems: { key: string; label: string }[]; addOrigin?: string }
 const hrefs = (html: string) => [...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1].replace(/&amp;/g, '&'))
 const TODAY = todayIn('America/Los_Angeles')
 const ITEMS = [{ key: 'lesson', label: 'Add a lesson' }, { key: 'hitting', label: 'Add paid hitting times' }, { key: 'camp', label: 'New camp' }, { key: 'tournament', label: 'New tournament' }] as const
@@ -109,14 +110,14 @@ describe('the Calendar header Add menu carries its Calendar state to Add paid hi
     expect(source.match(/<AddMenu /g)).toHaveLength(1)
     expect(source).toContain('<AddMenu items={nav.add} start={d.addStart} small />')
     expect(source.match(/<AddMenu\b[^>]*\borigin=\{/g)).toBeNull()
-    expect(source.match(/<CalendarHeader /g)).toHaveLength(1)
+    expect(source.match(/<CalendarActions /g)).toHaveLength(1)
   })
 
-  it('CalendarHeader hands the origin to its Add menu and is unchanged without it', () => {
+  it('CalendarActions hands the origin to its Add menu and is unchanged without it', () => {
     const origin = `/calendar?view=day&date=${TODAY}`
-    const withOrigin = renderToStaticMarkup(createElement(CalendarHeader, { today: null, addItems: [...ITEMS], addOrigin: origin, moreItems: [] }))
+    const withOrigin = renderToStaticMarkup(createElement(CalendarActions, { today: null, addItems: [...ITEMS], addOrigin: origin, moreItems: [] }))
     expect(hrefs(withOrigin).filter((h) => h.includes('from='))).toEqual([`/offerings/new?kind=hitting&from=${encodeURIComponent(origin)}`])
-    const without = renderToStaticMarkup(createElement(CalendarHeader, { today: null, addItems: [...ITEMS], moreItems: [] }))
+    const without = renderToStaticMarkup(createElement(CalendarActions, { today: null, addItems: [...ITEMS], moreItems: [] }))
     expect(without).not.toContain('from=')
   })
 
@@ -125,7 +126,7 @@ describe('the Calendar header Add menu carries its Calendar state to Add paid hi
     const tree = await calendar(h.userId, { view: 'week', date: addDays(TODAY, 2) })
     const props = headerProps(tree)
     expect(props.addItems.map((i) => i.key)).toContain('hitting')
-    const html = renderToStaticMarkup(createElement(CalendarHeader, { today: null, addItems: props.addItems as never, addOrigin: props.addOrigin, moreItems: [] }))
+    const html = renderToStaticMarkup(createElement(CalendarActions, { today: null, addItems: props.addItems as never, addOrigin: props.addOrigin, moreItems: [] }))
     expect(hrefs(html).filter((x) => x.startsWith('/offerings/new?kind=hitting'))).toEqual([`/offerings/new?kind=hitting&from=${encodeURIComponent(`/calendar?view=week&date=${addDays(TODAY, 2)}`)}`])
   })
 })

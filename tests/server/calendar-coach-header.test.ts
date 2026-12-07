@@ -26,15 +26,15 @@ vi.mock('next/navigation', () => ({
 vi.mock('next/server', async (load) => ({ ...(await load<typeof import('next/server')>()), after: () => undefined }))
 
 const { default: CalendarPage } = await import('@/app/(app)/calendar/page')
-const { AddMenu, CalendarHeader } = await import('@/components/calendar-card')
+const { AddMenu, CalendarActions } = await import('@/components/calendar-card')
 const { CalendarContent } = await import('@/components/calendar-list/calendar-content')
-const { PageHeader } = await import('@/components/page')
 
 beforeEach(resetDb)
 
 type Node = ReactElement<Record<string, unknown>>
 function findDeep(node: unknown, match: (el: Node) => boolean, out: Node[] = []): Node[] {
   if (Array.isArray(node)) node.forEach((n) => findDeep(n, match, out))
+  else if (node && typeof node === 'object' && !(node instanceof Date) && !('props' in (node as object))) Object.values(node as object).forEach((v) => findDeep(v, match, out))
   else if (node && typeof node === 'object' && 'props' in (node as object)) {
     const el = node as Node
     if (match(el)) out.push(el)
@@ -57,7 +57,7 @@ async function coach() {
 }
 
 const TODAY = todayIn('America/Los_Angeles')
-const headerProps = (tree: unknown) => findDeep(tree, (el) => el.type === CalendarHeader)[0].props as unknown as { today: string | null; addItems: unknown[]; moreItems: { href: string; label: string }[] }
+const headerProps = (tree: unknown) => findDeep(tree, (el) => el.type === CalendarActions)[0].props as unknown as { today: string | null; addItems: unknown[]; moreItems: { href: string; label: string }[] }
 
 describe('when Today is offered', () => {
   const week = (date: string) => Array.from({ length: 7 }, (_, i) => addDays(date, i - new Date(`${date}T12:00:00Z`).getUTCDay()))
@@ -102,27 +102,27 @@ describe('Today at the edges, with fixed dates', () => {
 })
 
 describe('the single-row header', () => {
-  const html = (today: string | null) => renderToStaticMarkup(CalendarHeader({ today, addItems: [{ key: 'lesson', label: 'Lesson' }], moreItems: [{ href: '/calendar/courts?view=day&date=2026-12-05', label: 'Courts' }] }) as ReactElement)
+  const html = (today: string | null) => renderToStaticMarkup(CalendarActions({ today, addItems: [{ key: 'lesson', label: 'Lesson' }], moreItems: [{ href: '/calendar/courts?view=day&date=2026-12-05', label: 'Courts' }] }) as ReactElement)
 
-  it('is one row at every width: the title on the left, Today then ⋯ then + on the right', () => {
+  it('is the header action cluster: Today then ⋯ then + in the Emerald page header, with no title of its own', () => {
     const m = html('/calendar?view=day&date=2026-12-05')
-    expect(m).toContain('mb-6 flex items-center justify-between')
+    expect(m).not.toContain('>Calendar<')
     expect(m).not.toContain('flex-col')
     expect(m).not.toContain('flex-wrap')
-    expect(m.indexOf('>Calendar<')).toBeLessThan(m.indexOf('>Today<'))
     expect(m.indexOf('>Today<')).toBeLessThan(m.indexOf('⋯'))
     expect(m.indexOf('⋯')).toBeLessThan(m.indexOf('>+<'))
     expect(m).toContain('href="/calendar?view=day&amp;date=2026-12-05"')
   })
 
-  it('+ is the 44×44, 8px light-accent square with the dark accent glyph and no border; Today is a direct 44px text action; ⋯ opens only Courts', () => {
+  it('+ is the 44px white primary square on green, ⋯ the 44px outlined square, and Today the outlined 44px action; ⋯ opens only Courts', () => {
     const m = html('/calendar?view=week&date=2026-12-05')
     const add = /<summary class="([^"]*)" aria-label="Add">\+<\/summary>/.exec(m)
     expect(add).not.toBeNull()
     const tokens = add![1].split(' ')
-    for (const token of ['h-11', 'w-11', 'rounded-lg', 'bg-[#fff2e9]', 'text-[#9a3412]']) expect(tokens, token).toContain(token)
-    expect(tokens.some((t) => t.startsWith('border') || t === 'rounded-xl' || t === 'bg-clay-500')).toBe(false)
-    expect(m).toMatch(/<a class="[^"]*min-h-11[^"]*text-\[#9a3412\][^"]*" href="[^"]+">Today<\/a>/)
+    for (const token of ['w-11', 'px-0', 'min-h-11', 'bg-emerald-pearl-pure-white', 'text-emerald-pearl-emerald-green']) expect(tokens, token).toContain(token)
+    expect(tokens.some((t) => t === 'bg-clay-500' || t.includes('#'))).toBe(false)
+    expect(m).toMatch(/<summary aria-label="More" class="[^"]*border-white\/45[^"]*text-white[^"]*w-11[^"]*">⋯<\/summary>/)
+    expect(m).toMatch(/<a class="[^"]*min-h-11[^"]*border-white\/45[^"]*text-white[^"]*" href="[^"]+">Today<\/a>/)
     expect(m).toContain('href="/calendar/courts?view=day&amp;date=2026-12-05"')
     expect(m.match(/<a [^>]*href="\/calendar\/courts[^"]*"/g)).toHaveLength(1)
     expect(m).not.toContain('/me/public-page')
@@ -185,7 +185,7 @@ describe('the coach route', () => {
   it('the date row keeps ‹ date › and no longer carries Today, so Today appears once', async () => {
     const c = await coach()
     const tree = await page(c.userId, { view: 'day', date: addDays(TODAY, 2) })
-    const [nav] = findDeep(tree, (el) => typeof el.type === 'function' && (el.type as { name?: string }).name === 'DateNav')
+    const [nav] = findDeep(tree, (el) => typeof el.type === 'function' && (el.type as { name?: string }).name === 'Nav')
     const m = renderToStaticMarkup((nav.type as (p: unknown) => ReactElement)(nav.props))
     expect(m).toContain('aria-label="Earlier"')
     expect(m).toContain('aria-label="Later"')
@@ -198,13 +198,12 @@ describe('the coach route', () => {
     const coachTree = await page(c.userId, { view: 'month', date: addDays(TODAY, 35) })
     const [content] = findDeep(coachTree, (el) => el.type === CalendarContent)
     expect(content.props).toMatchObject({ mode: 'month', hideToday: true })
-    expect(renderToStaticMarkup(content)).not.toContain('>Today<')
+    expect(renderToStaticMarkup(content).match(/>Today</g)).toHaveLength(1)
     const player = await makeUser('Pat Player')
     const playerTree = await page(player.userId, { view: 'month', date: addDays(TODAY, 35) })
     const [pc] = findDeep(playerTree, (el) => el.type === CalendarContent)
     expect(pc.props.hideToday).toBeUndefined()
-    expect(renderToStaticMarkup(pc)).toContain('>Today<')
-    expect(findDeep(playerTree, (el) => el.type === PageHeader)).toHaveLength(1)
-    expect(findDeep(playerTree, (el) => el.type === CalendarHeader)).toHaveLength(0)
+    expect(renderToStaticMarkup({ ...pc, props: { ...pc.props, after: undefined } } as ReactElement).match(/>Today</g)).toHaveLength(1)
+    expect(findDeep(playerTree, (el) => el.type === CalendarActions)).toHaveLength(0)
   })
 })

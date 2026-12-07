@@ -3,6 +3,8 @@ import Link from 'next/link'
 import { ChevronRight } from 'lucide-react'
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Avatar } from '@/components/avatar'
+import { EpTag } from '@/components/emerald/controls'
+import { EP, epChip } from '@/components/emerald/styles'
 import { Sheet } from '@/components/sheet'
 import { cardHref, cardLines, FIND_R4_COPY as C, playerHref, playerLine, type FindCard, type FindPlayer, type FindSide } from '@/lib/find-r4'
 import { cn } from '@/lib/utils'
@@ -22,11 +24,11 @@ export function FindTabs({ side, onSide }: { side: FindSide; onSide: (side: Find
     else if (e.key === 'End') { e.preventDefault(); move(order[order.length - 1]) }
   }
   return (
-    <div role="tablist" aria-label={C.title} className="flex border-b" onKeyDown={onKey}>
+    <div role="tablist" aria-label={C.title} className="grid grid-cols-2 gap-1 rounded-xl border border-white/30 p-0.5" onKeyDown={onKey}>
       {order.map((key) => (
         <button key={key} ref={(el) => { refs.current[key] = el }} type="button" role="tab" id={TAB_ID(key)} aria-selected={side === key} aria-controls={PANEL_ID}
           tabIndex={side === key ? 0 : -1} onClick={() => onSide(key)}
-          className={cn('flex min-h-11 flex-1 items-center justify-center border-b-2 px-3 text-[0.85rem] font-semibold', side === key ? 'border-clay-500 font-bold text-clay-500' : 'border-transparent text-muted-foreground hover:text-foreground')}>
+          className={cn(epChip({ surface: 'green', selected: side === key }), 'min-h-11 flex-1 rounded-[9px] text-[0.85rem]')}>
           {key === 'sessions' ? C.sessions : C.players}
         </button>
       ))}
@@ -38,14 +40,16 @@ export function tabLabelledBy(side: FindSide): string { return TAB_ID(side) }
 
 const chipClass = (on: boolean) => cn('min-h-11 rounded-lg border px-[9px] py-1.5 text-[12.5px] font-semibold', on ? 'border-clay-500 bg-[#fff2e9] font-bold text-clay-500' : 'border-[#d5d5d9] bg-white text-foreground')
 
-export function Chip({ label, on, onPick }: { label: string; on: boolean; onPick: () => void }) {
-  return <button type="button" aria-pressed={on} onClick={onPick} className={chipClass(on)}>{label}</button>
+const greenChip = (on: boolean) => epChip({ surface: 'green', selected: on })
+
+export function Chip({ label, on, onPick, surface }: { label: string; on: boolean; onPick: () => void; surface?: 'green' }) {
+  return <button type="button" aria-pressed={on} onClick={onPick} className={surface === 'green' ? greenChip(on) : chipClass(on)}>{label}</button>
 }
 
 export function FilterRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div role="group" aria-label={label} className="flex items-center gap-2.5">
-      <div className="w-10 shrink-0 text-[13px] font-semibold text-muted-foreground" aria-hidden>{label}</div>
+      <div className={cn('w-10 shrink-0 text-[13px] font-semibold', EP.text.onGreenSub)} aria-hidden>{label}</div>
       <div className="flex min-w-0 flex-1 flex-wrap gap-1.5">{children}</div>
     </div>
   )
@@ -57,7 +61,7 @@ export function PickChip({ label, title, on, options, onPick }: { label: string;
   const close = () => { setOpen(false); opener.current?.focus() }
   return (
     <>
-      <button ref={opener} type="button" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)} className={chipClass(on)}>{label}</button>
+      <button ref={opener} type="button" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)} className={greenChip(on)}>{label}</button>
       <Sheet title={title} open={open} onClose={close}>
         <div className="flex flex-col" role="group" aria-label={title}>
           {options.map((o) => (
@@ -73,11 +77,11 @@ export function PickChip({ label, title, on, options, onPick }: { label: string;
   )
 }
 
-const rowClass = 'relative flex min-h-[62px] items-start gap-3 px-4 py-2.5 text-left after:pointer-events-none after:absolute after:bottom-0 after:left-4 after:right-0 after:h-px after:bg-border last:after:hidden'
+const rowClass = cn(EP.row, 'flex min-h-[62px] items-start gap-3 py-2.5 text-left')
 
 export function SessionRows({ cards, onLeave }: { cards: readonly FindCard[]; onLeave?: () => void }) {
   return (
-    <ul className="border-y bg-white">
+    <ul>
       {cards.map((card, i) => {
         const lines = cardLines(card)
         const href = cardHref(card)
@@ -85,17 +89,17 @@ export function SessionRows({ cards, onLeave }: { cards: readonly FindCard[]; on
           <>
             <Avatar name={card.providerName} photoUrl={card.providerPhotoUrl} size={42} shape="square" />
             <div className="min-w-0 flex-1">
-              <div className="font-semibold">{lines.title}{lines.kidsOnly && <>{' '}<span className="rounded px-1.5 py-0.5 align-middle text-[11px] font-semibold" style={{ background: '#efe1fb', color: '#581c87' }}>{C.kidsOnly}</span></>}</div>
-              <div className="text-sm font-semibold text-muted-foreground">{lines.type}</div>
-              {lines.facts && <div className="text-sm text-muted-foreground">{lines.facts}</div>}
-              {lines.extra && <div className="text-sm text-muted-foreground">{lines.extra}</div>}
-              {lines.needsOk && <div className="text-sm text-muted-foreground">{lines.needsOk}</div>}
+              <div className={cn('font-bold', EP.text.title)}>{lines.title}{lines.kidsOnly && <>{' '}<EpTag>{C.kidsOnly}</EpTag></>}</div>
+              <div className={cn('text-sm font-semibold', EP.text.secondary)}>{lines.type}</div>
+              {lines.facts && <div className={cn('text-sm', EP.text.secondary)}>{lines.facts}</div>}
+              {lines.extra && <div className={cn('text-sm', EP.text.secondary)}>{lines.extra}</div>}
+              {lines.needsOk && <div className={cn('text-sm', EP.text.secondary)}>{lines.needsOk}</div>}
             </div>
           </>
         )
         return (
           <li key={`${card.target.kind}:${card.target.id}:${i}`}>
-            {href ? <Link href={href} prefetch={false} onClick={onLeave} className={cn(rowClass, 'transition-colors hover:bg-[#fafafa]')}>{body}</Link> : <div className={rowClass}>{body}</div>}
+            {href ? <Link href={href} prefetch={false} onClick={onLeave} className={cn(rowClass, 'transition-colors')}>{body}</Link> : <div className={rowClass}>{body}</div>}
           </li>
         )
       })}
@@ -105,22 +109,22 @@ export function SessionRows({ cards, onLeave }: { cards: readonly FindCard[]; on
 
 export function PlayerRows({ players, onLeave }: { players: readonly FindPlayer[]; onLeave?: () => void }) {
   return (
-    <ul className="border-y bg-white">
+    <ul>
       {players.map((p) => {
         const href = playerHref(p)
         const body = (
           <>
             <Avatar name={p.name} photoUrl={p.photoUrl} size={42} shape="square" />
             <div className="min-w-0 flex-1">
-              <div className="truncate font-semibold">{p.name}</div>
-              <div className="truncate text-sm text-muted-foreground">{playerLine(p)}</div>
+              <div className={cn('truncate font-bold', EP.text.title)}>{p.name}</div>
+              <div className={cn('truncate text-sm', EP.text.secondary)}>{playerLine(p)}</div>
             </div>
-            {href && <ChevronRight className="mt-3 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />}
+            {href && <ChevronRight className={cn('mt-3 h-4 w-4 shrink-0', EP.text.secondary)} aria-hidden />}
           </>
         )
         return (
           <li key={p.userId}>
-            {href ? <Link href={href} prefetch={false} onClick={onLeave} className={cn(rowClass, 'transition-colors hover:bg-[#fafafa]')}>{body}</Link> : <div className={rowClass}>{body}</div>}
+            {href ? <Link href={href} prefetch={false} onClick={onLeave} className={cn(rowClass, 'transition-colors')}>{body}</Link> : <div className={rowClass}>{body}</div>}
           </li>
         )
       })}

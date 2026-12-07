@@ -19,7 +19,9 @@ import { dayToneOf, dismissForScope, scopedModel, writesAllowed } from '@/lib/ca
 import { gridPermissions } from '@/lib/calendar-grid/permissions'
 import { CALENDAR_VIEW_LABELS } from '@/lib/calendar-view'
 import { cn } from '@/lib/utils'
+import { EP } from '@/components/emerald/styles'
 import { DayGrid, type OverlayContext } from './day-grid'
+import { LOOK } from './look'
 import { BlockSheet, EditorSheet, RemoveSheet, SlotMenu, ViewSheet } from './availability-sheet'
 import { useDayScope } from '@/components/calendar-day/day-scope'
 
@@ -312,36 +314,36 @@ export function CalendarGrid({ view, dates, read: initial, sources, today, fallb
 
   return (
     <div ref={container} data-calendar-view={view}>
-      {banner && mode === null && <p ref={bannerEl} tabIndex={-1} role="alert" data-grid-banner className="mb-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 outline-none">{banner}</p>}
+      {banner && mode === null && <p ref={bannerEl} tabIndex={-1} role="alert" data-grid-banner className={cn(EP.pearlStrip, 'mb-3 text-sm outline-none')}>{banner}</p>}
       {!week && days[0] && (
         <DayGrid model={scopedModel(days[0].model, scope)} range={rangeOfDay(days[0])} toneOf={dayToneOf} renderSpan={scope === 'play' ? undefined : renderSpan(days[0])} overlay={scope === 'play' ? undefined : overlayFor(days[0])} />
       )}
       {week && (
-        <div className="overflow-x-auto rounded-[7px] border bg-white focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-court-500" role="region" tabIndex={0} aria-label={`${days[0].title} – ${days[days.length - 1].title}`} data-week>
+        <div className={cn('overflow-x-auto rounded-[7px] border', EP.hairline, LOOK.sheet, LOOK.focus)} role="region" tabIndex={0} aria-label={`${days[0].title} – ${days[days.length - 1].title}`} data-week>
           <div className="flex min-w-max">
             {gutterLines.length > 0 && weekRange && gutterFrame && (
-              <div className="sticky left-0 z-10 shrink-0 bg-white" style={{ width: gutterPx }} aria-hidden="true">
+              <div className={cn('sticky left-0 z-10 shrink-0', LOOK.sheet)} style={{ width: gutterPx }} aria-hidden="true">
                 <div className="h-8" />
                 <div className="relative" style={{ height: lineTop(weekRange.fromMin, weekRange.toMin) }}>
-                  {gutterLines.map((line) => line.label && <div key={line.key} className="absolute left-0 text-xs text-muted-foreground" style={{ top: lineTop(weekRange.fromMin, line.atMin) + 2 }}>{line.label}</div>)}
+                  {gutterLines.map((line) => line.label && <div key={line.key} className={cn('absolute left-0 text-xs', EP.text.secondary)} style={{ top: lineTop(weekRange.fromMin, line.atMin) + 2 }}>{line.label}</div>)}
                 </div>
               </div>
             )}
             {days.map((day) => (
-              <section key={day.date} className={cn('w-40 shrink-0 px-1', day.isToday && 'rounded-2xl bg-clay-50')} aria-label={day.title}>
+              <section key={day.date} className={cn('w-40 shrink-0 px-1', day.isToday && cn('rounded-2xl', EP.block))} aria-label={day.title}>
                 {day.model.frame.lengthMin === 24 * 60 && weekRange
                   ? (
                     <>
-                      <h2 className={cn('mb-1 h-8 truncate text-sm font-semibold', day.isToday ? 'text-clay-700' : 'text-muted-foreground')}>{day.title}</h2>
+                      <h2 className={cn('mb-1 h-8 truncate text-sm font-bold', day.isToday ? EP.text.link : EP.text.secondary)}>{day.title}</h2>
                       <DayGrid model={scopedModel(day.model, scope)} bare range={weekRange} toneOf={dayToneOf} renderSpan={scope === 'play' ? undefined : renderSpan(day)} overlay={scope === 'play' ? undefined : overlayFor(day)} />
                     </>
                   )
                   : (
                     <>
                       <h2 className="mb-1 flex h-8 items-center text-sm font-semibold">
-                        {dayHrefs?.[day.date] ? <Link href={dayHrefs[day.date]} data-day-fallback={day.date} className="truncate text-court-500 underline underline-offset-2">{day.title} · {CALENDAR_VIEW_LABELS.day}</Link> : <span className="truncate">{day.title}</span>}
+                        {dayHrefs?.[day.date] ? <Link href={dayHrefs[day.date]} data-day-fallback={day.date} className={cn('truncate underline underline-offset-2', EP.text.link)}>{day.title} · {CALENDAR_VIEW_LABELS.day}</Link> : <span className="truncate">{day.title}</span>}
                       </h2>
-                      <div aria-hidden="true" data-day-fallback-box={day.date} className="rounded-lg border border-dashed border-gray-300" style={{ height: weekRange ? lineTop(weekRange.fromMin, weekRange.toMin) : 120 }} />
+                      <div aria-hidden="true" data-day-fallback-box={day.date} className="rounded-lg border-[1.5px] border-dashed border-current" style={{ height: weekRange ? lineTop(weekRange.fromMin, weekRange.toMin) : 120 }} />
                     </>
                   )}
               </section>
@@ -387,7 +389,7 @@ function SlotLayer({ day, ctx, today, nowMs, selection, stopKey, onPick, onTab, 
             key={slot.key} type="button" data-slot={slot.key} data-selected={selected || undefined} tabIndex={stopKey === slot.key ? 0 : -1}
             aria-label={slotLabel(dateLabel(frame), clockLabel(frame, slot.startMin))} aria-haspopup="menu" aria-expanded={selected && selection.surface === 'menu'}
             ref={(el) => register(slot.key, el)}
-            className={cn('absolute rounded-lg hover:bg-[#f4f5f7] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-court-500', selected && 'bg-[#e8edf3] shadow-[inset_0_0_0_1px_#737982]')}
+            className={cn('absolute rounded-lg', LOOK.hover, LOOK.focus, selected && LOOK.picked)}
             style={{ top: rect.top, height: rect.height, left: ctx.gutter + 2, right: 2 }}
             onFocus={() => onTab(slot.key)}
             onClick={(event) => onPick(slot, event.currentTarget)}
@@ -415,7 +417,7 @@ function SpanButton({ interactive, day, span, label, fragment, selected, onPick 
       {fragment && interactive && (
         <button
           type="button" data-span-date={day.date} data-span-starts-at={fragment.startsAt} data-selected={selected || undefined} aria-label={label} aria-haspopup="dialog"
-          className={cn('absolute inset-0 rounded-lg text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-court-500', selected && 'bg-[#e8edf3] shadow-[inset_0_0_0_1px_#737982]')}
+          className={cn('absolute inset-0 rounded-lg text-left', LOOK.focus, selected && LOOK.picked)}
           onClick={(event) => onPick(day, span, event.currentTarget)}
         />
       )}

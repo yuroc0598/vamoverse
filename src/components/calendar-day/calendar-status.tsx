@@ -1,16 +1,18 @@
 'use client'
 import { useTransition } from 'react'
 import { useRouter } from 'next/navigation'
+import { EpButton } from '@/components/emerald/controls'
+import { EP } from '@/components/emerald/styles'
 import { CALENDAR_STATUS_COPY as C } from '@/lib/calendar-status'
+import { cn } from '@/lib/utils'
 
 export function CalendarStatus({ message }: { message: string }) {
   const router = useRouter()
   const [pending, start] = useTransition()
   return (
-    <div role="status" aria-live="polite" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#d5d5d9] bg-[#fafafa] px-3 py-2 text-sm">
+    <div role="status" aria-live="polite" className={cn('flex flex-wrap items-center justify-between gap-2', EP.pearlStrip, 'text-sm')}>
       <p>{pending ? C.loading : message}</p>
-      <button type="button" aria-disabled={pending} onClick={() => { if (!pending) start(() => router.refresh()) }}
-        className="min-h-11 rounded-lg border border-[#9a3412] bg-white px-4 text-sm font-semibold text-[#9a3412]">{C.retry}</button>
+      <EpButton surface="sheet" variant="primary" aria-disabled={pending} onClick={() => { if (!pending) start(() => router.refresh()) }}>{C.retry}</EpButton>
     </div>
   )
 }
