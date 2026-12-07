@@ -3,15 +3,6 @@ import { PassThrough } from 'node:stream'
 import Module, { createRequire } from 'node:module'
 import { join } from 'node:path'
 
-/**
- * Runs a rendered Server Component tree through Next's real React Server Components serializer
- * (react-server-dom-webpack, the one `next dev` and `next build` use), so a prop that cannot cross
- * to a Client Component fails here exactly as it does on the route.
- *
- * Server components are called here and resolved to host elements and Client Component elements; each Client
- * Component is swapped for a client reference, and the serializer then checks the props it receives.
- * React's server build is loaded by path for the serializer only, so the rest of the process keeps normal React.
- */
 type Loader = { _load: (request: string, ...rest: unknown[]) => unknown }
 type Serializer = {
   registerClientReference: (fn: () => void, id: string, name: string) => (...a: unknown[]) => unknown
@@ -43,11 +34,9 @@ const FORWARD_REF = Symbol.for('react.forward_ref')
 const FRAGMENT = Symbol.for('react.fragment')
 
 export interface ServerTreeOptions {
-  /** Names of Client Components. */
   client: ReadonlySet<string>
 }
 
-/** Resolves server components to their output; client components become client references with their props untouched. */
 export async function toServerModel(node: ReactNode, opts: ServerTreeOptions, refs: Map<string, ReturnType<Serializer['registerClientReference']>> = new Map()): Promise<{ model: ReactNode; refs: Map<string, ReturnType<Serializer['registerClientReference']>> }> {
   const { registerClientReference } = load()
   const walk = async (n: ReactNode): Promise<ReactNode> => {
@@ -81,7 +70,6 @@ export async function toServerModel(node: ReactNode, opts: ServerTreeOptions, re
   return { model: await walk(node), refs }
 }
 
-/** Serializes the model with the real RSC serializer and returns every error it reports. */
 export async function serializeErrors(node: ReactNode, opts: ServerTreeOptions): Promise<string[]> {
   const { renderToPipeableStream } = load()
   const { model, refs } = await toServerModel(node, opts)

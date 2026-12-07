@@ -33,7 +33,6 @@ const { SignOutButton } = await import('@/app/(app)/me/sign-out-button')
 
 beforeEach(resetDb)
 
-// Client Components are the functions exported from "use client" files; next/link is one too.
 function clientNames(): Set<string> {
   const names = new Set<string>(['Link', 'LinkComponent'])
   const walk = (dir: string) => {
