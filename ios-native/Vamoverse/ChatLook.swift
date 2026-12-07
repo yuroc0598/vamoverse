@@ -193,17 +193,6 @@ struct ChatThreadBackground: ViewModifier {
     }
 }
 
-struct ChatHeaderDivider: View {
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        Rectangle()
-            .fill(scheme == .light ? CalendarPalette.line : Color(.separator))
-            .frame(height: 1)
-            .accessibilityHidden(true)
-    }
-}
-
 struct AnnouncementBubbleLook: ViewModifier {
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: GroupLookSpec.announcementBubbleCorner)

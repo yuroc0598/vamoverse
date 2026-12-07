@@ -29,7 +29,6 @@ struct ChatEmeraldTokenTests {
         #expect(look.contains("if ep { return mine ? EP.green : EP.pearl }"), "own bubbles Emerald, others Pearl")
         #expect(look.contains(".foregroundStyle(mine ? Color.white : (ep ? EP.ink : (scheme == .light ? CalendarPalette.ink : Color.primary)))"))
         #expect(look.contains(".background(ep ? EP.red : (scheme == .light ? ChatLook.unread : Color.accentColor), in: Capsule())"))
-        #expect(look.contains("struct ChatHeaderDivider: View {"), "the legacy divider is kept by the frame and removed with the Group thread slice")
         for name in ["ChatLook.swift", "InboxScreens.swift"] { let text = Self.source(name); #expect(!text.contains("preferredColorScheme") && !text.contains("overrideUserInterfaceStyle"), "no forced color scheme") }
     }
 }

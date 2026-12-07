@@ -695,12 +695,13 @@ struct ConversationScreen: View {
     @AccessibilityFocusState private var focusedAvatar: String?
     @ScaledMetric(relativeTo: .body) private var avatarSize: CGFloat = 32
 
-    var body: some View {
+    var body: some View { chatBody.chatScreen() }
+
+    private var chatBody: some View {
         let visible = ChatRead.visible(loaded: loadedContext, current: currentContext())
         return Group {
             if let conversation, visible {
                 VStack(spacing: 0) {
-                    if DirectChat.isOneToOne(conversation.thread) || GroupChat.isGroup(conversation.thread) { ChatHeaderDivider() }
                     if GroupChat.isGroup(conversation.thread), let pins, pinsFor?.accepts(currentContext()) == true {
                         PinBarView(pins: pins, index: $pinIndex, pinsContext: pinsFor, current: { currentContext() }, stillShown: { pinsFor?.accepts(currentContext()) == true })
                     }

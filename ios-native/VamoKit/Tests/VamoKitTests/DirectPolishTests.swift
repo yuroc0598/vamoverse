@@ -22,23 +22,17 @@ struct DirectPolishTests {
         #expect(CalendarPaletteSpec.line == 0xE3E3E6 && CalendarPaletteSpec.surface == 0xFFFFFF && CalendarPaletteSpec.accent == 0x9A3412)
     }
 
-    @Test(.enabled(if: !DirectPolishTests.source("ChatLook.swift").isEmpty)) func theHeaderDividerIsOneHairlineWithTheLightLineAndTheDarkSeparatorAndIsHiddenFromAccessibility() {
+    @Test(.enabled(if: !DirectPolishTests.source("ChatLook.swift").isEmpty)) func theHeaderDividerIsGoneBecauseTheEmeraldHeaderMeetsTheWhiteSheetDirectly() {
         let look = Self.source("ChatLook.swift")
-        let divider = Self.section(of: look, from: "struct ChatHeaderDivider: View {", to: "struct ChatBubbleLook: ViewModifier {")
-        #expect(divider.contains(".fill(scheme == .light ? CalendarPalette.line : Color(.separator))") && divider.contains(".frame(height: 1)") && divider.contains(".accessibilityHidden(true)"))
-        #expect(!divider.contains("Button") && !divider.contains("onTapGesture"))
-        #expect(look.components(separatedBy: "struct ChatHeaderDivider").count - 1 == 1)
-    }
-
-    @Test(.enabled(if: !DirectPolishTests.source("InboxScreens.swift").isEmpty)) func theDividerSitsFirstUnderTheNavBarForOneToOneAndGroupsAndTheRestOfTheGroupBranchIsUntouched() {
+        #expect(!look.contains("ChatHeaderDivider"))
         let inbox = Self.source("InboxScreens.swift")
-        #expect(inbox.components(separatedBy: "ChatHeaderDivider()").count - 1 == 1)
-        let top = "                VStack(spacing: 0) {\n                    if DirectChat.isOneToOne(conversation.thread) || GroupChat.isGroup(conversation.thread) { ChatHeaderDivider() }\n                    if GroupChat.isGroup(conversation.thread), let pins, pinsFor?.accepts(currentContext()) == true {\n                        PinBarView("
-        #expect(inbox.contains(top))
+        #expect(!inbox.contains("ChatHeaderDivider"))
+        let top = "                VStack(spacing: 0) {\n                    if GroupChat.isGroup(conversation.thread), let pins, pinsFor?.accepts(currentContext()) == true {\n"
+        #expect(inbox.contains(top), "the pinned bar is the first row under the header")
         for other in ["GroupDetailsScreen.swift", "ChatSearchScreen.swift", "ChatThumb.swift", "MainTabs.swift"] { #expect(!Self.source(other).contains("ChatHeaderDivider"), "\(other)") }
         #expect(inbox.components(separatedBy: "GroupContext.live(").count - 1 == 6)
         let group = Self.section(of: inbox, from: "ToolbarItem(placement: .principal) { GroupTitleView(header: header) }", to: "if let identity = DirectChat.identity(conversation.thread) {")
-        #expect(!group.contains("ChatHeaderDivider") && !group.contains("DirectTitleView"))
+        #expect(!group.contains("DirectTitleView"))
     }
 
     @Test(.enabled(if: !DirectPolishTests.source("InboxScreens.swift").isEmpty)) func theMoreTriggerStaysABareAccentGlyphWithTheSameTargetAndNoFilledRestingTile() {

@@ -18,7 +18,9 @@ struct ChatSearchScreen: View {
     @State private var push: ChatSearchPush?
     @FocusState private var focused: Bool
 
-    var body: some View {
+    var body: some View { chatBody.chatScreen() }
+
+    @ViewBuilder private var chatBody: some View {
         List {
             Section {
                 TextField(ChatSearchCopy.placeholder, text: $draft)
@@ -150,7 +152,9 @@ struct SearchHitWindowScreen: View {
     @State private var loadedFor: GroupContext?
     @State private var failed: APIError?
 
-    var body: some View {
+    var body: some View { chatBody.chatScreen() }
+
+    @ViewBuilder private var chatBody: some View {
         Group {
             if let window, loadedFor?.accepts(context()) == true {
                 ScrollViewReader { proxy in

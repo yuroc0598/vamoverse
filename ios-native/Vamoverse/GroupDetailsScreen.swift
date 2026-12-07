@@ -446,6 +446,7 @@ struct PinBarView: View {
     let current: @MainActor () -> GroupContext
     let stillShown: @MainActor () -> Bool
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.epActive) private var ep
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var presented = false
     @State private var openedPinId: String?
@@ -475,7 +476,7 @@ struct PinBarView: View {
                 if count > 1 {
                     Button(GroupDetailsCopy.nextPin(index: shown, count: count)) { index = GroupRecords.nextIndex(after: shown, count: count) }
                         .font(.footnote.weight(.medium))
-                        .foregroundStyle(scheme == .light ? Color(hex: GroupLookSpec.pinStep) : Color.accentColor)
+                        .foregroundStyle(ep ? EP.green : (scheme == .light ? Color(hex: GroupLookSpec.pinStep) : Color.accentColor))
                         .fixedSize()
                         .frame(minWidth: 44, minHeight: 44)
                         .accessibilityLabel(GroupDetailsCopy.nextPinLabel)
@@ -483,9 +484,12 @@ struct PinBarView: View {
                         .accessibilityIdentifier("pinbar.next")
                 }
             }
-            .padding(.horizontal, GroupLookSpec.pinBarHorizontalPadding)
-            .background(scheme == .light ? AnyShapeStyle(Color(hex: GroupLookSpec.pinBarFill)) : AnyShapeStyle(Material.bar))
-            .overlay(alignment: .bottom) { if scheme == .light { Rectangle().fill(Color(hex: GroupLookSpec.pinBarBorder)).frame(height: 1) } }
+            .padding(.horizontal, ep ? 9 : GroupLookSpec.pinBarHorizontalPadding)
+            .background(ep ? AnyShapeStyle(EP.pearl) : (scheme == .light ? AnyShapeStyle(Color(hex: GroupLookSpec.pinBarFill)) : AnyShapeStyle(Material.bar)), in: RoundedRectangle(cornerRadius: ep ? 11 : 0, style: .continuous))
+            .overlay(alignment: .bottom) { if scheme == .light && !ep { Rectangle().fill(Color(hex: GroupLookSpec.pinBarBorder)).frame(height: 1) } }
+            .padding(.horizontal, ep ? EmeraldPearl.Geometry.sheetPadding : 0)
+            .padding(.top, ep ? 12 : 0)
+            .padding(.bottom, ep ? 14 : 0)
             .accessibilityIdentifier("pinbar")
             .navigationDestination(isPresented: $presented) {
                 if let id = openedPinId, let context = openedContext {
