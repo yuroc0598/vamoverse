@@ -70,7 +70,8 @@ describe('a waitlist card whose session vanished between the two To do reads', (
     const fired = vanishAfterWaitlistQuery(sessions[0])
     const me = (await as(coach)('account.me', {})) as unknown as { iconCount: number; tabs: { key: string; badge: number | null }[] }
     expect(fired()).toBe(true)
-    expect(me.tabs.find((t) => t.key === 'calendar')!.badge).toBe(1)
+    expect(me.tabs.find((t) => t.key === 'calendar')!.badge).toBeNull()
+    expect(me.tabs.find((t) => t.key === 'chat')!.badge).toBe(1)
     expect(me.iconCount).toBe(1)
   })
 
