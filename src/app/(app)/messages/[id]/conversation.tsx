@@ -325,7 +325,7 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
           <Button variant="outline" onClick={replyToCoach} data-log="chat.replyPrivately">{C.replyPrivately.replace('{coach}', replyPrivately.coach)}</Button>
         </div>
       ) : (
-        <form className="mt-3 flex gap-2 border-t border-emerald-pearl-jade-mint/30 pb-2 pt-3 md:pb-3" onSubmit={(e) => {
+        <form className="-mx-4 flex gap-2 border-t border-emerald-pearl-jade-mint/30 px-3 pb-2 pt-2 md:pb-3" onSubmit={(e) => {
           e.preventDefault()
           void submit()
         }}>
@@ -393,8 +393,8 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
               }
               if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit() }
             }}
-            className="min-h-11 flex-1 resize-none rounded-xl border border-emerald-pearl-jade-mint bg-emerald-pearl-pure-white px-4 py-2.5 text-base text-emerald-pearl-text-on-white placeholder:text-emerald-pearl-readable sm:text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-pearl-emerald-green" />
-          <EpButton type="submit" surface="sheet" variant="primary" disabled={sending || composing || unverified || !draft.trim()} data-log="chat.send">{C.send}</EpButton>
+            className="min-h-11 min-w-0 flex-1 resize-none rounded-[9px] border border-emerald-pearl-jade-mint bg-emerald-pearl-pure-white px-[14px] py-[9px] text-base text-emerald-pearl-text-on-white placeholder:text-emerald-pearl-readable focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-emerald-pearl-emerald-green" />
+          <EpButton type="submit" surface="sheet" variant="primary" className="min-h-11 rounded-[8px] px-3 py-[7px] text-[13px]" disabled={sending || composing || unverified || !draft.trim()} data-log="chat.send">{C.send}</EpButton>
         </form>
       )}
     </>
