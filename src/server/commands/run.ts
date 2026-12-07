@@ -104,9 +104,9 @@ async function execute(name: string, input: unknown, context: RunContext): Promi
     throw fail.badRequest(issue.message, { ...z.flattenError(parsed.error), field: issue.path.join('.') })
   }
   if (SHOWS_HOLDS.has(name)) await releaseExpiredHolds(db)
-  const watch = await watchCompletion(db, name, actor, parsed.data)
+  const watch = await watchCompletion(name, actor)
   const result = await def.run({ ...context, db } as never, parsed.data)
-  if (watch) await recordCompletion(db, watch, parsed.data, result)
+  if (watch) await recordCompletion(watch, parsed.data, result)
   return { parsed: parsed.data, result }
 }
 

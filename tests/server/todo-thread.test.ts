@@ -5,7 +5,7 @@ import { resetDb } from '../helpers/db'
 import { connectPayouts, makeProvider, makeSeries, makeUser, startSession, verifySafety } from '../helpers/factories'
 import { as } from '../helpers/run'
 import type { Actor } from '@/server/modules/users/accounts'
-import { changedByThisRun, withDeadline, type Watch } from '@/server/modules/calendar/todo-completion'
+import { boundedTx, changedByThisRun, withDeadline } from '@/server/modules/calendar/todo-completion'
 import { CLAIMS_COPY } from '@/lib/format'
 import { readFileSync } from 'node:fs'
 
@@ -236,16 +236,20 @@ describe('payment claims in the To do thread', () => {
 })
 
 describe('Done is stamped only for a genuine completion', () => {
-  const watch = (over: Partial<Watch> = {}): Watch => ({ actor: {} as never, name: 'x', cards: [], sessionId: null, priorStatus: null, ...over })
+  it('does not stamp a replayed Got it or an Everyone came that marked nobody', () => {
+    expect(changedByThisRun('money.claimAnswer', { message: CLAIMS_COPY.alreadyAnswered })).toBe(false)
+    expect(changedByThisRun('money.claimAnswer', { message: 'Recorded.' })).toBe(true)
+    expect(changedByThisRun('attendance.everyoneCame', { marked: 0, message: 'Already marked.' })).toBe(false)
+    expect(changedByThisRun('attendance.everyoneCame', { marked: 3 })).toBe(true)
+  })
 
-  it('does not stamp a replayed Got it, an Everyone came that marked nobody, or an attendance save that changed nothing', () => {
-    expect(changedByThisRun('money.claimAnswer', watch(), { checkId: 'c' }, { message: CLAIMS_COPY.alreadyAnswered })).toBe(false)
-    expect(changedByThisRun('money.claimAnswer', watch(), { checkId: 'c' }, { message: 'Recorded.' })).toBe(true)
-    expect(changedByThisRun('attendance.everyoneCame', watch(), {}, { marked: 0, message: 'Already marked.' })).toBe(false)
-    expect(changedByThisRun('attendance.everyoneCame', watch(), {}, { marked: 3 })).toBe(true)
-    expect(changedByThisRun('bookings.attendance', watch({ priorStatus: 'attended' }), { outcome: 'attended' }, {})).toBe(false)
-    expect(changedByThisRun('bookings.attendance', watch({ priorStatus: 'confirmed' }), { outcome: 'attended' }, {})).toBe(true)
-    expect(changedByThisRun('bookings.attendance', watch(), { outcome: 'attended' }, {})).toBe(false)
+  it('never stamps a per-person attendance save, because its no-op cannot be told from a change outside the command’s lock', async () => {
+    const w = await claimWorldForAttendance()
+    const card = (await thread(w.coach)).open.find((i) => i.kind === 'attendance')!
+    const bookingId = (await db.query<{ id: string }>(`SELECT id FROM bookings WHERE session_id = $1`, [card.id.replace('attendance:', '')]))[0].id
+    await as(w.coach)('bookings.attendance', { bookingId, outcome: 'attended' } as never)
+    await as(w.coach)('bookings.attendance', { bookingId, outcome: 'attended' } as never)
+    expect(await doneRows(w.coach)).toEqual([])
   })
 
   it('records Everyone came through the card’s own button, and a second press records nothing new', async () => {
@@ -259,10 +263,23 @@ describe('Done is stamped only for a genuine completion', () => {
     expect(new Date((await db.query<{ at: Date }>(`SELECT completed_at AS at FROM todo_done WHERE user_id = $1`, [w.coach.userId]))[0].at).getTime()).toBe(new Date(stamp).getTime())
   })
 
-  it('bounds the extra reads: a late or failing read yields nothing instead of delaying the command', async () => {
+  it('bounds the whole watch and record path: the database enforces statement and lock timeouts, a late job returns nothing, and a late job never starts a write', async () => {
     expect(await withDeadline(Promise.resolve(7), 50)).toBe(7)
     expect(await withDeadline(new Promise((resolve) => setTimeout(() => resolve(1), 400)), 30)).toBeNull()
     expect(await withDeadline(Promise.reject(new Error('down')), 50)).toBeNull()
+    const seen = await boundedTx(1000, async (t) => ({
+      statement: (await t.query<{ statement_timeout: string }>(`SHOW statement_timeout`))[0].statement_timeout,
+      lock: (await t.query<{ lock_timeout: string }>(`SHOW lock_timeout`))[0].lock_timeout,
+    }))
+    expect(seen).toEqual({ statement: '750ms', lock: '250ms' })
+    const late = await boundedTx(30, async (t, live) => {
+      await new Promise((resolve) => setTimeout(resolve, 150))
+      if (live()) await t.query(`INSERT INTO todo_done (user_id, item_id, kind, title, context, detail, path, at, outcome, command) SELECT id, 'invite:late', 'invite', 'T', 'C', 'D', '/b/x', now(), 'x', 'x' FROM users LIMIT 1`)
+      return 'finished'
+    })
+    expect(late).toBeNull()
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(await db.query(`SELECT 1 FROM todo_done WHERE item_id = 'invite:late'`)).toEqual([])
   })
 
   it('prunes expired history of any account, including one whose owner was deleted by older code', async () => {
