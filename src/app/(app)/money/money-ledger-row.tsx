@@ -55,7 +55,7 @@ export function MoneyLedgerRowView({ row, isPending, reload }: { row: MoneyRowDa
       </span>
       <span className="justify-self-end text-right text-sm tabular-nums">
         {isPending && <span className="sr-only">{pendingAmountSpeech(row.amountText)}</span>}
-        <span aria-hidden={isPending || undefined} className={cn('inline-block rounded-[5px] border px-1.5 py-0.5 font-semibold leading-tight', EP.text.link, isPending ? 'border-dashed border-emerald-pearl-secondary-text-on-white bg-emerald-pearl-pure-white' : 'border-transparent')}><AmountText text={row.amountText} /></span>
+        <span aria-hidden={isPending || undefined} className={cn('inline-block px-1.5 py-0.5 font-semibold leading-tight', isPending ? EP.pendingBlock : 'rounded-lg border border-transparent', EP.text.link)}><AmountText text={row.amountText} /></span>
       </span>
     </>
   )

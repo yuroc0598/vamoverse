@@ -3,7 +3,6 @@ import { ChevronLeft } from 'lucide-react'
 import { EP } from '@/components/emerald/styles'
 import { PageHeader } from '@/components/page'
 import { MONEY_PAGE_COPY, ME_TABS_COPY } from '@/lib/format'
-import { cn } from '@/lib/utils'
 import { viewerTimeZone } from '@/lib/viewer-time-zone'
 import { requireOnboarded } from '@/server/auth/guards'
 import type { ProviderActor } from '@/server/commands/define'
@@ -29,7 +28,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
     )
   }
   const back = (
-    <Link href="/me" aria-label={ME_TABS_COPY.me} data-log="money.back" className={cn('-ml-2 flex h-11 w-9 shrink-0 items-center justify-center rounded-lg', EP.text.onGreen, EP.focusOnGreen)}>
+    <Link href="/me" aria-label={ME_TABS_COPY.me} data-log="money.back" className={EP.back}>
       <ChevronLeft className="h-6 w-6" aria-hidden />
     </Link>
   )

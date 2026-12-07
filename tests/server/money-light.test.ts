@@ -39,7 +39,7 @@ describe('Money: r6 Emerald header and white sheet', () => {
     const html = renderToStaticMarkup((await MoneyPage({ searchParams: Promise.resolve({}) })) as ReactElement)
     expect(html).toContain('data-ep-page="true"')
     expect(html).toMatch(/<a aria-label="Me"[^>]*href="\/me"/)
-    expect(html).toContain('min-w-0 flex-1 text-[clamp(1.5rem,3.4vw,2.15rem)] font-[760] leading-[1.12] tracking-[-0.045em]')
+    expect(html).toContain('min-w-0 flex-1 text-[2.15rem] font-[760] leading-[1.12] tracking-[-0.045em]')
     expect(html).not.toContain('text-[17px]')
     expect(html).toContain('>Money</h1>')
     expect(html).not.toContain('text-2xl')
@@ -60,12 +60,12 @@ describe('Money: r6 Emerald header and white sheet', () => {
     await signIn(payer.userId)
     const html = renderToStaticMarkup((await MoneyPage({ searchParams: Promise.resolve({}) })) as ReactElement)
     const header = /<header data-ep-header[^>]*>.*?<\/header>/.exec(html)?.[0] ?? ''
-    expect(header).toMatch(/<a aria-label="Me" data-log="money\.back" class="[^"]*text-emerald-pearl-text-on-green[^"]*" href="\/me"/)
+    expect(header).toMatch(/<a aria-label="Me" data-log="money\.back" class="[^"]*text-white[^"]*" href="\/me"/)
     expect(header).toContain('>Money</h1>')
     expect((html.match(/data-log="money\.back"/g) ?? []).length).toBe(1)
     expect((html.match(/<h1/g) ?? []).length).toBe(1)
     expect(html).not.toContain('border-[#e3e3e6]')
-    expect(html).not.toMatch(/max-md:/)
+    expect(html).not.toMatch(/max-md:-mx-4|max-md:border-b|max-md:px-4/)
   })
 
   it('the provider keeps How I get paid and the ledger inside the sheet after the title, and the report view keeps its old header', async () => {
