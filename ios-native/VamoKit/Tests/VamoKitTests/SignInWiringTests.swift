@@ -38,7 +38,7 @@ struct SignInWiringTests {
         for token in ["PasswordField(label: SignInCopy.passwordLabel, identifier: \"signin.password\", contentType: .password", "Button(SignInCopy.forgot) { switchTo(.reset) }", "OutlineButton(title: SignInCopy.textCode, id: \"signin.textCode\") { switchTo(.code) }", "PrimaryButton(title: SignInCopy.signIn, id: \"signin.submit\", disabled: !flow.canLogin(passwordFilled: !password.isEmpty))", "PrimaryButton(title: SignInCopy.sendCode, id: \"signin.continue\", disabled: !flow.canSend)", "Text(SignInCopy.or)"] {
             #expect(phone.contains(token), "\(token)")
         }
-        #expect(view.contains("contentType: flow.intent == .login ? .username : .telephoneNumber") && view.contains("Text(\"+1\")") && view.contains("format: formatPhone"))
+        #expect(view.contains("contentType: flow.intent == .login ? .username : .telephoneNumber") && view.contains("EPFieldPrefix(text: \"+1\")") && view.contains("format: formatPhone"))
         #expect(!view.contains("darkPrimary") && !view.contains("0x111827"), "the auth colors come from the shared Emerald & Pearl foundation, not a local palette")
         let footer = Self.section(of: view, from: "    private var footer: some View {", to: "    private func switchTo(")
         #expect(footer.contains("SignInCopy.newHere") && footer.contains("switchTo(.signUp)") && footer.contains("SignInCopy.haveAccount") && footer.contains("switchTo(.login)"))
@@ -104,9 +104,12 @@ struct SignInWiringTests {
     @Test(.enabled(if: SignInWiringTests.appSources != nil)) func theAuthScreensUseTheSharedEmeraldPearlHeroAndSheetAndNeverSetTheirOwnPaletteOrScheme() {
         let view = Self.source("SignInView.swift")
         let page = Self.section(of: view, from: "private struct SignInPage: View {", to: "struct SetPasswordScreen: View {")
-        #expect(page.contains("EPHero {") && page.contains("EPHeader(title: title)") && page.contains("EPSheet {") && page.contains(".epSheetPadding()"))
+        #expect(page.contains("EPHero {") && page.contains("EPHeader(title: title, size: .auth)") && page.contains("EPSheet {") && page.contains(".epSheetPadding()"))
         let controls = Self.section(of: view, from: "private struct PrimaryButton: View {", to: "private struct PasswordField: View {")
-        #expect(controls.contains(".buttonStyle(EPButtonStyle(role: .primary))") && controls.contains(".buttonStyle(EPButtonStyle(role: .secondary))"))
+        #expect(controls.contains(".buttonStyle(EPButtonStyle(role: .primary))") && controls.contains(".buttonStyle(EPButtonStyle(role: .outlined))") && !controls.contains("role: .secondary"))
+        #expect(page.contains("EPHeader(title: title, size: .auth)"))
+        let box = Self.section(of: view, from: "private struct AuthFieldBox<Content: View>: View {", to: "private struct PrimaryButton: View {")
+        #expect(box.contains("EPFieldBox(size: .auth) {") && !box.contains("strokeBorder") && !box.contains("RoundedRectangle"), "the 52pt Pearl field with the solid Mint rim is the shared EPFieldBox")
         for forbidden in ["preferredColorScheme", "colorScheme", "Color(hex:", "Color.accentColor", ".foregroundStyle(.red)", ".quaternary"] { #expect(!view.contains(forbidden), "\(forbidden)") }
         #expect(view.contains(".epNavigationBar()") && view.contains("EPHairline()"))
         let screen = Self.section(of: view, from: "struct SetPasswordScreen: View {", to: "struct DifferentNumberButton: View {")

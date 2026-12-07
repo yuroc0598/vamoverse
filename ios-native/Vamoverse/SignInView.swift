@@ -56,7 +56,7 @@ func formatPhone(_ raw: String) -> String {
     return "(\(area)) \(middle)-\(last)"
 }
 
-private let authControlHeight: CGFloat = 52
+private let authControlHeight = CGFloat(EmeraldPearl.Geometry.authFieldHeight)
 
 private struct BrandMark: View {
     var body: some View {
@@ -86,12 +86,9 @@ private struct AuthFieldBox<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
             Text(label).font(.footnote.weight(.medium)).epText(.secondary)
-            let shape = RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.controlRadius, style: .continuous)
-            HStack(spacing: 8) { content }
-                .padding(.horizontal, 14)
-                .frame(height: authControlHeight)
-                .background(shape.fill(EP.pearl))
-                .overlay(shape.strokeBorder(EP.mint, lineWidth: 1))
+            EPFieldBox(size: .auth) {
+                HStack(spacing: 8) { content }
+            }
         }
     }
 }
@@ -118,7 +115,7 @@ private struct OutlineButton: View {
 
     var body: some View {
         Button { action() } label: { Text(title).frame(maxWidth: .infinity, minHeight: authControlHeight) }
-            .buttonStyle(EPButtonStyle(role: .secondary))
+            .buttonStyle(EPButtonStyle(role: .outlined))
             .accessibilityIdentifier(id)
     }
 }
@@ -139,7 +136,7 @@ private struct PasswordField: View {
                         focusOnAppear: focus || toggles > 0, capitalization: .none, autocorrect: false, identifier: identifier, secure: !reveal, onSubmit: onSubmit)
                 .id(toggles)
             Button { reveal.toggle(); toggles += 1 } label: {
-                Image(systemName: reveal ? "eye.slash" : "eye").epText(.secondary).frame(width: 44, height: 44)
+                Image(systemName: reveal ? "eye.slash" : "eye").epText(.secondary).frame(width: 48, height: 48)
             }
             .accessibilityLabel(reveal ? SignInCopy.hidePassword : SignInCopy.showPassword)
             .accessibilityIdentifier("\(identifier).reveal")
@@ -205,7 +202,7 @@ private struct SignInPage: View {
                 VStack(alignment: .leading, spacing: 20) {
                     BrandMark()
                     VStack(alignment: .leading, spacing: 6) {
-                        EPHeader(title: title)
+                        EPHeader(title: title, size: .auth)
                         if let subtitle {
                             Text(subtitle).font(.subheadline).epText(.secondary).fixedSize(horizontal: false, vertical: true)
                                 .accessibilityIdentifier("signin.sentTo")
@@ -264,8 +261,7 @@ private struct SignInPage: View {
 
     private var phoneField: some View {
         AuthFieldBox(label: SignInCopy.phoneLabel) {
-            Text("+1").font(.subheadline.weight(.semibold)).epText(.primary).accessibilityHidden(true)
-            Rectangle().fill(EP.mint).frame(width: 1, height: 20).accessibilityHidden(true)
+            EPFieldPrefix(text: "+1").accessibilityHidden(true)
             KeypadField(label: SignInCopy.phoneLabel, placeholder: "(415) 555-0101", text: Binding(get: { flow.phone }, set: { flow.setPhone($0) }), alignment: .natural,
                         keyboard: .phonePad, contentType: flow.intent == .login ? .username : .telephoneNumber, focusOnAppear: flow.focusToken > 0,
                         identifier: "signin.phone", format: formatPhone)
