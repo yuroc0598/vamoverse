@@ -260,11 +260,13 @@ struct SettingsScreen: View {
     @Environment(SessionStore.self) private var session
 
     var body: some View {
-        Group {
-            if let data = store.visible(for: meScope(session)) {
-                SettingsContent(data: data, store: store, reload: { await store.refresh(session) })
-            } else {
-                Color.clear
+        EPScreen {
+            Group {
+                if let data = store.visible(for: meScope(session)) {
+                    SettingsContent(data: data, store: store, reload: { await store.refresh(session) })
+                } else {
+                    Color.clear
+                }
             }
         }
         .task { await store.refresh(session) }
@@ -286,14 +288,14 @@ private struct SettingsContent: View {
             if !topRows.isEmpty {
                 Section { ForEach(topRows) { row in MeRow(row: row) } }
             }
-            Section("Account") {
+            Section(header: SettingsHeading(title: "Account")) {
                 ForEach(settings.account) { entry in SettingsLink(entry: entry) }
                 NavigationLink(value: AppLink.accountPrivacy) { HubLabel(title: "Privacy", symbol: "lock.shield") }
                     .accessibilityIdentifier("me.privacy")
                 NavigationLink(value: AppLink.accountSecurity) { HubLabel(title: "Password", symbol: "key") }
                     .accessibilityIdentifier("me.password")
             }
-            Section("General") {
+            Section(header: SettingsHeading(title: "General")) {
                 ForEach(Array(settings.general.enumerated()), id: \.offset) { _, item in
                     switch item {
                     case .link(let entry): SettingsLink(entry: entry)
@@ -301,7 +303,7 @@ private struct SettingsContent: View {
                     }
                 }
             }
-            Section("Help") {
+            Section(header: SettingsHeading(title: "Help")) {
                 NavigationLink(value: AppLink.help) { HubLabel(title: "Help & support", symbol: "questionmark.circle") }
                     .accessibilityIdentifier("me.help")
                 NavigationLink(value: AppLink.legal) { HubLabel(title: "Terms & privacy", symbol: "lock") }
@@ -314,7 +316,6 @@ private struct SettingsContent: View {
                 Section { MeRow(row: delete, centered: true) }
             }
         }
-        .meListStyle()
         .refreshable { await reload() }
     }
 }
@@ -369,6 +370,18 @@ private struct SettingsLink: View {
     var body: some View {
         NavigationLink(value: AppLink.parse(entry.path)) { HubLabel(title: entry.title, symbol: HubSymbol.symbol(forSettings: entry.id)) }
             .accessibilityIdentifier(entry.id)
+    }
+}
+
+private struct SettingsHeading: View {
+    let title: String
+
+    var body: some View {
+        Text(title)
+            .font(.subheadline.weight(.semibold))
+            .epText(.primary)
+            .textCase(nil)
+            .accessibilityAddTraits(.isHeader)
     }
 }
 

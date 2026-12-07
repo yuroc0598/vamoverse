@@ -28,12 +28,12 @@ struct SettingsLegacyStartCoachingTests {
         #expect(!body.contains("startRow") && !body.contains("hub: true") && !body.contains("Start coaching"))
         #expect(body.contains("private var topRows: [MePage.Row] { settings.top.filter { $0.key != \"addChild\" && $0.key != \"start\" } }"))
         #expect(body.contains("ForEach(topRows) { row in MeRow(row: row) }") && !body.contains("ForEach(settings.top)"))
-        #expect(body.contains("Section(\"General\") {\n                ForEach(Array(settings.general.enumerated()), id: \\.offset) { _, item in"))
+        #expect(body.contains("Section(header: SettingsHeading(title: \"General\")) {\n                ForEach(Array(settings.general.enumerated()), id: \\.offset) { _, item in"))
     }
 
     @Test(.enabled(if: SettingsLegacyStartCoachingTests.appSources != nil)) func theOtherSettingsRowsAndTheMyPageCallToActionAreUntouched() {
         let body = Self.settingsContent()
-        #expect(body.contains("Section(\"Account\") {\n                ForEach(settings.account) { entry in SettingsLink(entry: entry) }\n                NavigationLink(value: AppLink.accountPrivacy) { HubLabel(title: \"Privacy\", symbol: \"lock.shield\") }"))
+        #expect(body.contains("Section(header: SettingsHeading(title: \"Account\")) {\n                ForEach(settings.account) { entry in SettingsLink(entry: entry) }\n                NavigationLink(value: AppLink.accountPrivacy) { HubLabel(title: \"Privacy\", symbol: \"lock.shield\") }"))
         let me = Self.source("MeScreen.swift")
         let privacyPage: String = {
             guard let start = me.range(of: "private struct PrivacyContent: View {"), let end = me.range(of: "private struct SettingsLink: View {") else { return "" }

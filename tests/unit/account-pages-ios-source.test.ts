@@ -61,7 +61,7 @@ describe('Native account pages source contract', () => {
     expect(layout).toContain('general = [\n            entry("calendarSync", id: "me.calendarSync", title: "Calendar sync").map(Item.link),\n        ].compactMap { $0 }')
     expect(layout).not.toContain('id: "me.account"')
     expect(layout).not.toContain('Password & security')
-    order(content, ['Section { ForEach(topRows)', 'Section("Account") {', 'ForEach(settings.account) { entry in SettingsLink(entry: entry) }', 'NavigationLink(value: AppLink.accountPrivacy) { HubLabel(title: "Privacy", symbol: "lock.shield") }', 'NavigationLink(value: AppLink.accountSecurity) { HubLabel(title: "Password", symbol: "key") }', 'Section("General") {', 'Section("Help") {', 'Section { MeRow(row: signOut, centered: true) }', 'Section { MeRow(row: delete, centered: true) }'])
+    order(content, ['Section { ForEach(topRows)', 'Section(header: SettingsHeading(title: "Account")) {', 'ForEach(settings.account) { entry in SettingsLink(entry: entry) }', 'NavigationLink(value: AppLink.accountPrivacy) { HubLabel(title: "Privacy", symbol: "lock.shield") }', 'NavigationLink(value: AppLink.accountSecurity) { HubLabel(title: "Password", symbol: "key") }', 'Section(header: SettingsHeading(title: "General")) {', 'Section(header: SettingsHeading(title: "Help")) {', 'Section { MeRow(row: signOut, centered: true) }', 'Section { MeRow(row: delete, centered: true) }'])
     expect(content).toContain('.accessibilityIdentifier("me.privacy")')
     expect(content).not.toContain('Section("Privacy")')
     expect(content).not.toContain('FindVisibilityRow(current')
