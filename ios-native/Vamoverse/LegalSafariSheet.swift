@@ -20,8 +20,8 @@ struct LegalSafariSheet: UIViewControllerRepresentable {
 
     func updateUIViewController(_ controller: SFSafariViewController, context: Context) {}
 
-    /// Not `@MainActor`-isolated: `SFSafariViewControllerDelegate` is not main-actor isolated in the SDK, and Swift 6 rejects an
-    /// isolated conformance to it. UIKit always calls the delegate on the main thread, so the hop is an assertion, not a dispatch.
+    /// Deliberately not `@MainActor`: Swift 6 rejects an isolated conformance to `SFSafariViewControllerDelegate`. The delegate
+    /// method hands the local `@MainActor` closure to a main-actor task, so `onDone` always runs on the main actor.
     final class Coordinator: NSObject, SFSafariViewControllerDelegate {
         private let onDone: @MainActor () -> Void
 
@@ -29,7 +29,7 @@ struct LegalSafariSheet: UIViewControllerRepresentable {
 
         func safariViewControllerDidFinish(_ controller: SFSafariViewController) {
             let done = onDone
-            MainActor.assumeIsolated { done() }
+            Task { @MainActor in done() }
         }
     }
 }

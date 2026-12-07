@@ -439,7 +439,7 @@ struct LegalScreen: View {
             }
         }
         .sheet(item: $reading) { document in
-            LegalSafariSheet(url: document.url) { reading = nil }
+            LegalSafariSheet(url: document.url) { if reading?.id == document.id { reading = nil } }
                 .ignoresSafeArea()
         }
     }
