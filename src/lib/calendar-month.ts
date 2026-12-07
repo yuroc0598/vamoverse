@@ -6,8 +6,6 @@ interface MonthCell { date: string; day: number; isToday: boolean; marks: number
 export interface MonthModel { title: string; first: string; last: string; weeks: (MonthCell | null)[][] }
 
 const MAX_MARKS = 3
-export const MONTH_DOTS: Record<number, string> = { 0: 'bg-[#14532d]', 1: 'bg-[#1e3a8a]', 2: 'bg-[#581c87]', 3: 'bg-[#7c2d12]' }
-
 export const monthStart = (date: string) => `${date.slice(0, 7)}-01`
 
 export function monthEnd(date: string): string {

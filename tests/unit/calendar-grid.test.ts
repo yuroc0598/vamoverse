@@ -637,7 +637,7 @@ describe('repeated-hour layout: stacked tick, wrap at the dash, never truncate a
   it('normal cards keep the single-line truncating range exactly as before', () => {
     const markup = html({ date: PLAIN, items: [item({ id: 'n', startsAt: '2026-12-04T18:00:00.000Z', endsAt: '2026-12-04T19:00:00.000Z' })] })
     expect(markup).toContain('data-range="inline"')
-    expect(markup).toContain('<span class="block truncate text-muted-foreground">10\u201311 AM</span>')
+    expect(markup).toContain('<span class="block truncate text-emerald-pearl-readable">10\u201311 AM</span>')
   })
 
   it('a passive Busy block in detail mode has no usable full range detail: it is reported as a mounting blocker, never given a new gesture or an AX-only fallback', () => {
@@ -710,7 +710,7 @@ describe('source pins: foundation only, off the real route, no writes, no invent
     walk('src/components')
     expect(files.filter((f) => !f.startsWith('src/components/calendar-grid/') && /calendar-grid/.test(readFileSync(f, 'utf8')))).toEqual(['src/app/(app)/calendar/page.tsx', 'src/components/calendar-list/calendar-content.tsx'])
     const gridImports = (path: string) => [...readFileSync(path, 'utf8').matchAll(/from '(@\/(?:components|lib)\/calendar-grid\/[^']+)'/g)].map((m) => m[1]).sort()
-    expect(gridImports('src/components/calendar-list/calendar-content.tsx')).toEqual(['@/components/calendar-grid/day-grid', '@/lib/calendar-grid/frame', '@/lib/calendar-grid/geometry'])
+    expect(gridImports('src/components/calendar-list/calendar-content.tsx')).toEqual(['@/components/calendar-grid/day-grid', '@/components/calendar-grid/look', '@/lib/calendar-grid/frame', '@/lib/calendar-grid/geometry'])
     expect(gridImports('src/lib/calendar-days.ts')).toEqual(['@/lib/calendar-grid/frame', '@/lib/calendar-grid/model'])
     const page = readFileSync('src/app/(app)/calendar/page.tsx', 'utf8')
     expect(page).toContain("typeof read.revision === 'number'")

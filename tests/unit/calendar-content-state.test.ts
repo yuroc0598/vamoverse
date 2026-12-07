@@ -31,12 +31,12 @@ function buttons(node: unknown, out: Node[] = []): Node[] {
   else if (node && typeof node === 'object' && 'props' in (node as object)) {
     const el = node as Node
     if (el.type === 'button') out.push(el)
-    buttons(el.props?.children, out)
+    Object.values(el.props ?? {}).forEach((v) => { if (v && typeof v === 'object') buttons(v, out) })
   }
   return out
 }
 
-const draw = (scope: CalendarScope) => CalendarContent({ scope, mode: 'list', zone: 'America/New_York', date: '2026-12-04' }) as ReactElement
+const draw = (scope: CalendarScope) => CalendarContent({ frame: { tabs: null }, scope, mode: 'list', zone: 'America/New_York', date: '2026-12-04' }) as ReactElement
 const titlesShown = (scope: CalendarScope) => { const html = renderToStaticMarkup(draw(scope)); return ['Mia Clinic', 'Leo Clinic', 'Own Lesson'].filter((t) => html.includes(t)) }
 const choose = (scope: CalendarScope, label: string) => { const b = buttons(draw(scope)).find((x) => x.props.children === label); b!.props.onClick!() }
 

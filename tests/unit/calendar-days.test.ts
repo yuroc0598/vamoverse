@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { CalendarContent } from '@/components/calendar-list/calendar-content'
-import { dayModelOf, itemLikeOf, toneFor, weekDatesOf, weekRangeOf, weekStartOf } from '@/lib/calendar-days'
+import { CalendarContent, tonedBlock } from '@/components/calendar-list/calendar-content'
+import { dayModelOf, itemLikeOf, weekDatesOf, weekRangeOf, weekStartOf } from '@/lib/calendar-days'
 import type { CalendarScope, ScopeItem } from '@/lib/calendar-scope'
 
 const NY = 'America/New_York'
@@ -15,7 +15,7 @@ const item = (date: string, startsAt: string, endsAt: string, over: Partial<Scop
 })
 
 const scope = (items: ScopeItem[], over: Partial<CalendarScope> = {}): CalendarScope => ({ today: TODAY, signature: 'm|', chips: [], items, empty: null, ...over })
-const html = (s: CalendarScope, mode: 'day' | 'week', date: string, zone = NY) => renderToStaticMarkup(createElement(CalendarContent, { scope: s, mode, zone, date }))
+const html = (s: CalendarScope, mode: 'day' | 'week', date: string, zone = NY) => renderToStaticMarkup(createElement(CalendarContent, { frame: { tabs: null }, scope: s, mode, zone, date }))
 
 describe('week arithmetic', () => {
   it('starts the week on Sunday, across a year end and on a Sunday itself', () => {
@@ -64,13 +64,9 @@ describe('the read-only day model', () => {
     const mine = item('2026-12-06', '2026-12-06T22:00:00Z', '2026-12-06T23:00:00Z')
     const kid = item('2026-12-06', '2026-12-06T23:00:00Z', '2026-12-07T00:00:00Z', { whose: { key: 'kid0', label: 'Mia', color: 2 } })
     const waiting = item('2026-12-06', '2026-12-06T20:00:00Z', '2026-12-06T21:00:00Z', { status: { key: 'waitlisted', label: 'Waitlist' } })
-    const tone = toneFor([mine, kid, waiting])
-    const model = dayModelOf('2026-12-06', NY, [mine, kid, waiting])
-    const by = (id: string) => tone(model.items.find((i) => i.id === id)!)
-    expect(by(mine.id)).toContain('#dbe8fb')
-    expect(by(kid.id)).toContain('#efe1fb')
-    expect(by(waiting.id)).toContain('border-dashed')
-    expect(tone({ ...model.items[0], id: 'unknown' })).toBeNull()
+    expect(tonedBlock(mine)).toBe(tonedBlock(kid))
+    expect(tonedBlock(mine)).toContain('bg-emerald-pearl-pearl-white')
+    expect(tonedBlock(waiting)).toContain('border-dashed')
   })
 
   it('takes the visible hours of a week from its busiest days, or none when nothing is usable', () => {
@@ -100,7 +96,7 @@ describe('day and week rendering', () => {
     expect(out).toContain('data-day="2026-12-06"')
     expect(out).toContain('Adult Clinic')
     expect(out).toContain('href="/b/')
-    expect(out).toContain('bg-[#dbe8fb]')
+    expect(out).toContain('bg-emerald-pearl-pearl-white')
     expect(out).not.toContain('who=')
   })
 
@@ -139,15 +135,15 @@ describe('day and week rendering', () => {
 })
 
 describe('the view tabs and the To do actions', () => {
-  it('stretches the light tabs across the row only when asked, keeping the underline style', async () => {
+  it('stretches the light tabs across the row only when asked, as the segmented control on green', async () => {
     const { Segments } = await import('@/components/calendar-card')
     const options = [{ href: '/calendar?view=list', label: 'List', active: true }, { href: '/calendar?view=day', label: 'Day', active: false }]
     const full = renderToStaticMarkup(createElement(Segments, { options, light: true, full: true }))
     const plain = renderToStaticMarkup(createElement(Segments, { options, light: true }))
-    expect(full).toContain('flex w-full')
-    expect(full.match(/flex-1 justify-center/g)).toHaveLength(2)
-    expect(plain).toContain('inline-flex')
+    expect(full).toContain('grid w-full')
+    expect(full.match(/flex-1/g)).toHaveLength(2)
+    expect(plain).toContain('inline-grid')
     expect(plain).not.toContain('flex-1')
-    expect(full).toContain('border-b-2')
+    expect(full).toContain('rounded-xl border border-white/30')
   })
 })
