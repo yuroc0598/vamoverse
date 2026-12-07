@@ -205,7 +205,7 @@ struct FindScreen: View {
                 FindStateRow.empty("No one found.", identifier: "find.players.empty")
             } else {
                 if let near = PlayersText.nearHeader(result, query: playersQuery, filters: playersFilters) {
-                    Text(near).font(.footnote.weight(.semibold)).epText(.secondary).findStateRow()
+                    FindPlayersNearHeader(text: near).findStateRow()
                 }
                 ForEach(result.results) { player in
                     FindNavigationRow(route: PlayersText.route(player)) { FindPlayerRow(player: player) }
@@ -454,5 +454,6 @@ private struct FindPlayerRow: View {
 
     var body: some View {
         FindRowBody(name: player.name, photoUrl: player.photoUrl, title: player.name, tag: nil, lines: [(PlayersText.subtitle(player), false)], chevron: PlayersText.route(player) != nil)
+            .findPlayersLineLimit()
     }
 }
