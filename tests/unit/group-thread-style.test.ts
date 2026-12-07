@@ -41,14 +41,14 @@ describe('Web group thread strip and announcement bubble wiring', () => {
   })
 })
 
-describe('iOS group thread strip and announcement bubble use the same tokens, in light, with dark and large text kept legible', () => {
-  it('keeps the exact values in one spec and applies them in light only for the strip', () => {
+describe('iOS group thread strip and announcement bubble keep the r6 and legacy paint branches', () => {
+  it('uses the Pearl strip in the r6 sheet and preserves legacy light and dark paints and large-text truncation', () => {
     const strip = details.slice(details.indexOf('struct PinBarView'))
-    expect(strip).toContain('.background(scheme == .light ? AnyShapeStyle(Color(hex: GroupLookSpec.pinBarFill)) : AnyShapeStyle(Material.bar))')
+    expect(strip).toContain('.background(ep ? AnyShapeStyle(EP.pearl) : (scheme == .light ? AnyShapeStyle(Color(hex: GroupLookSpec.pinBarFill)) : AnyShapeStyle(Material.bar)), in: RoundedRectangle(cornerRadius: ep ? 11 : 0, style: .continuous))')
     expect(strip).not.toContain('.overlay(alignment: .top)')
-    expect(strip).toContain('.padding(.horizontal, GroupLookSpec.pinBarHorizontalPadding)')
+    expect(strip).toContain('.padding(.horizontal, ep ? 9 : GroupLookSpec.pinBarHorizontalPadding)')
     expect(strip).toContain('.lineLimit(typeSize.isAccessibilitySize ? 3 : 1).truncationMode(.tail)')
-    expect(strip).toContain('.foregroundStyle(scheme == .light ? Color(hex: GroupLookSpec.pinStep) : Color.accentColor)')
+    expect(strip).toContain('.foregroundStyle(ep ? EP.green : (scheme == .light ? Color(hex: GroupLookSpec.pinStep) : Color.accentColor))')
     expect(strip).toContain('.fixedSize()')
   })
 

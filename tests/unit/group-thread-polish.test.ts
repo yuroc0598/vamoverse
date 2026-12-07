@@ -104,14 +104,20 @@ describe('iOS Group thread wires only the Group gaps', () => {
   })
 })
 
-describe('native Group thread gets the one header divider and does not double the strip border', () => {
-  it('applies the existing divider for 1:1 and Group above the strip or the messages, once, and the strip keeps only its bottom hairline', () => {
-    expect(inbox.match(/ChatHeaderDivider\(\)/g)).toHaveLength(1)
-    expect(inbox).toContain('VStack(spacing: 0) {\n                    if DirectChat.isOneToOne(conversation.thread) || GroupChat.isGroup(conversation.thread) { ChatHeaderDivider() }\n                    if GroupChat.isGroup(conversation.thread), let pins, pinsFor?.accepts(currentContext()) == true {\n                        PinBarView(')
+describe('native Group thread uses the r6 sheet without a doubled strip border', () => {
+  it('places one Group pin above the messages without a separate header divider and keeps the legacy light strip hairline', () => {
+    const thread = inbox.slice(inbox.indexOf('struct ConversationScreen'), inbox.indexOf('struct GroupSettingsScreen'))
+    expect(thread).toContain('var body: some View { chatBody.chatScreen() }')
+    expect(thread).not.toContain('ChatHeaderDivider()')
+    expect(thread.match(/PinBarView\(pins:/g) ?? []).toHaveLength(1)
+    expect(thread).toContain('if GroupChat.isGroup(conversation.thread), let pins, pinsFor?.accepts(currentContext()) == true {\n                        PinBarView(')
     const strip = details.slice(details.indexOf('struct PinBarView'))
     expect(strip).not.toContain('.overlay(alignment: .top)')
-    expect(strip).toContain('.overlay(alignment: .bottom) { if scheme == .light { Rectangle().fill(Color(hex: GroupLookSpec.pinBarBorder)).frame(height: 1) } }')
-    expect(read('ios-native/Vamoverse/ChatLook.swift')).toContain('.fill(scheme == .light ? CalendarPalette.line : Color(.separator))')
+    expect(strip).toContain('.overlay(alignment: .bottom) { if scheme == .light && !ep { Rectangle().fill(Color(hex: GroupLookSpec.pinBarBorder)).frame(height: 1) } }')
+    const look = read('ios-native/Vamoverse/ChatLook.swift')
+    expect(look).toContain('func chatScreen() -> some View { EPScreen { self } }')
+    const composer = look.slice(look.indexOf('struct ChatComposerBarLook'), look.indexOf('struct ChatSendTint'))
+    expect(composer).toContain('.overlay(alignment: .top) { Rectangle().fill(scheme == .light ? (ep ? EP.line : CalendarPalette.line) : Color.clear).frame(height: 1) }')
     for (const other of ['GroupDetailsScreen.swift', 'ChatSearchScreen.swift', 'ChatThumb.swift', 'MainTabs.swift']) expect(read(`ios-native/Vamoverse/${other}`)).not.toContain('ChatHeaderDivider')
   })
 })
