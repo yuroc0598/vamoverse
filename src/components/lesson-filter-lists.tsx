@@ -1,24 +1,34 @@
 'use client'
 import { useRouter } from 'next/navigation'
 import type { ReactNode } from 'react'
-import { Chip } from '@/components/find/find-parts'
+import { EpChip } from '@/components/emerald/controls'
+import { EP } from '@/components/emerald/styles'
 import { filterByType, filterByYear, lessonsHref, LESSON_FILTER_COPY as C, LESSON_TYPE_CHIPS, pastYears, type LessonType, type TypeFilter, type YearFilter } from '@/lib/lesson-filters'
+import { cn } from '@/lib/utils'
 
-const HEADING = 'mb-2 px-1 text-sm font-semibold text-muted-foreground'
-const LIST = 'divide-y overflow-hidden rounded-2xl border bg-white'
+const HEADING = cn('mb-1 text-sm font-semibold', EP.text.secondary)
+const EMPTY = cn('py-3 text-sm', EP.text.secondary)
 
-export function CurrentLessons({ title, rows, type, year }: { title: string; rows: { key: string; lessonType: LessonType | null; node: ReactNode }[]; type: TypeFilter; year: YearFilter }) {
+export function LessonTypeChips({ type, year, surface = 'green' }: { type: TypeFilter; year: YearFilter; surface?: 'green' | 'sheet' }) {
   const router = useRouter()
+  return (
+    <div role="group" aria-label={C.currentGroup} className="flex flex-wrap gap-1.5">
+      {LESSON_TYPE_CHIPS.map((chip) => (
+        <EpChip key={chip.key} surface={surface} selected={type === chip.key} onClick={() => router.replace(lessonsHref({ type: chip.key, year }), { scroll: false })}>{chip.label}</EpChip>
+      ))}
+    </div>
+  )
+}
+
+export function CurrentLessons({ title, rows, type, year, chips = 'sheet' }: { title: string; rows: { key: string; lessonType: LessonType | null; node: ReactNode }[]; type: TypeFilter; year: YearFilter; chips?: 'sheet' | 'none' }) {
   const shown = filterByType(rows, type)
   return (
-    <section aria-label={title}>
+    <section aria-label={title} className="mb-5">
       <h2 className={HEADING}>{title}</h2>
-      <div role="group" aria-label={C.currentGroup} className="mb-2 flex flex-wrap gap-1.5">
-        {LESSON_TYPE_CHIPS.map((chip) => <Chip key={chip.key} label={chip.label} on={type === chip.key} onPick={() => router.replace(lessonsHref({ type: chip.key, year }), { scroll: false })} />)}
-      </div>
+      {chips === 'sheet' && <div className="mb-2"><LessonTypeChips type={type} year={year} surface="sheet" /></div>}
       {shown.length
-        ? <ul className={LIST}>{shown.map((row) => <FragmentRow key={row.key}>{row.node}</FragmentRow>)}</ul>
-        : <p className="px-1 text-sm text-muted-foreground">{C.noCurrent}</p>}
+        ? <ul>{shown.map((row) => <FragmentRow key={row.key}>{row.node}</FragmentRow>)}</ul>
+        : <p className={EMPTY}>{C.noCurrent}</p>}
     </section>
   )
 }
@@ -28,15 +38,15 @@ export function PastLessons({ title, rows, type, year }: { title: string; rows: 
   const shown = filterByYear(rows, year)
   const years = pastYears(rows)
   return (
-    <section aria-label={title}>
+    <section aria-label={title} className="mb-5">
       <h2 className={HEADING}>{title}</h2>
       <div role="group" aria-label={C.pastGroup} className="mb-2 flex flex-wrap gap-1.5">
-        <Chip label={C.allYears} on={year === 'all'} onPick={() => router.replace(lessonsHref({ type, year: 'all' }), { scroll: false })} />
-        {years.map((y) => <Chip key={y} label={String(y)} on={year === y} onPick={() => router.replace(lessonsHref({ type, year: y }), { scroll: false })} />)}
+        <EpChip surface="sheet" selected={year === 'all'} onClick={() => router.replace(lessonsHref({ type, year: 'all' }), { scroll: false })}>{C.allYears}</EpChip>
+        {years.map((y) => <EpChip key={y} surface="sheet" selected={year === y} onClick={() => router.replace(lessonsHref({ type, year: y }), { scroll: false })}>{String(y)}</EpChip>)}
       </div>
       {shown.length
-        ? <ul className={LIST}>{shown.map((row) => <FragmentRow key={row.key}>{row.node}</FragmentRow>)}</ul>
-        : <p className="px-1 text-sm text-muted-foreground">{C.noPast}</p>}
+        ? <ul>{shown.map((row) => <FragmentRow key={row.key}>{row.node}</FragmentRow>)}</ul>
+        : <p className={EMPTY}>{C.noPast}</p>}
     </section>
   )
 }

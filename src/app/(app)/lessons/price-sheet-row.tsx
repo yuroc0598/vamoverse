@@ -4,15 +4,17 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ChevronRight } from 'lucide-react'
 import { toast } from 'sonner'
-import { DetailLines } from '@/components/me-list'
+import { EpButton } from '@/components/emerald/controls'
+import { EP } from '@/components/emerald/styles'
 import { Sheet } from '@/components/sheet'
-import { Button } from '@/components/ui/button'
 import { MoneyField, SelectField } from '@/components/ui/field'
 import { withFrom } from '@/lib/back'
 import { call, callConfirmingOverlap } from '@/lib/client/api'
 import { CANCEL_WINDOW_OPTIONS } from '@/lib/cancel-options'
 import type { DetailLine } from '@/lib/detail-lines'
 import { PRICE_SHEET_COPY as C } from '@/lib/format'
+import { cn } from '@/lib/utils'
+import { EP_ROW_LINK, EpDetailLines } from './ep-rows'
 
 interface Props { offeringId: string; title: string; lines: DetailLine[]; cancelWindowHours: number; origin?: string }
 
@@ -58,13 +60,13 @@ export function PriceSheetRow({ offeringId, title, lines, cancelWindowHours, ori
   }
 
   return (
-    <li>
-      <button type="button" onClick={start} data-log="lessons.openPrice" className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-gray-50">
-        <span className="min-w-0">
-          <span className="block text-sm font-bold">{title}</span>
-          <DetailLines lines={lines} />
+    <li className={EP.row}>
+      <button type="button" onClick={start} data-log="lessons.openPrice" className={EP_ROW_LINK}>
+        <span className="min-w-0 flex-1">
+          <span className={cn('block text-sm font-bold', EP.text.title)}>{title}</span>
+          <EpDetailLines lines={lines} />
         </span>
-        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+        <ChevronRight className={cn('h-4 w-4 shrink-0', EP.text.link)} aria-hidden />
       </button>
       <Sheet title={title} open={open} onClose={close}>
         {loaded ? (
@@ -75,8 +77,8 @@ export function PriceSheetRow({ offeringId, title, lines, cancelWindowHours, ori
               <p className="text-sm text-muted-foreground">{C.minutes.replace('{n}', String(loaded.durationMinutes))}</p>
             </div>
             <SelectField label={C.freeCancel} value={String(hours)} options={CANCEL_WINDOW_OPTIONS} onChange={(e) => setHours(Number(e.target.value))} />
-            <Button className="w-full" disabled={pending} data-log="lessons.savePrice">{pending ? C.saving : C.save}</Button>
-            <Link href={origin ? withFrom(`/offerings/${offeringId}`, origin) : `/offerings/${offeringId}`} className="block text-center text-sm font-medium text-clay-600 hover:underline">{C.allDetails}</Link>
+            <EpButton surface="sheet" variant="primary" type="submit" className="w-full" disabled={pending} data-log="lessons.savePrice">{pending ? C.saving : C.save}</EpButton>
+            <Link href={origin ? withFrom(`/offerings/${offeringId}`, origin) : `/offerings/${offeringId}`} className={cn('block text-center text-sm font-medium hover:underline', EP.text.link)}>{C.allDetails}</Link>
           </form>
         ) : <p className="text-sm text-muted-foreground">…</p>}
       </Sheet>
