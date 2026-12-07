@@ -387,7 +387,7 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
               if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit() }
             }}
             className="min-h-11 flex-1 resize-none rounded-xl border border-emerald-pearl-jade-mint bg-emerald-pearl-pure-white px-4 py-2.5 text-base text-emerald-pearl-text-on-white placeholder:text-emerald-pearl-readable sm:text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-pearl-emerald-green" />
-          <EpButton surface="sheet" variant="primary" disabled={sending || composing || unverified || !draft.trim()} data-log="chat.send">{C.send}</EpButton>
+          <EpButton type="submit" surface="sheet" variant="primary" disabled={sending || composing || unverified || !draft.trim()} data-log="chat.send">{C.send}</EpButton>
         </form>
       )}
     </>

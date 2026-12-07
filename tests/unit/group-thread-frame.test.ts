@@ -362,3 +362,22 @@ describe('the production CSS actually emitted by Tailwind carries both frames', 
     expect(out).not.toContain(escape('-mb-[var(--shell-pad-bottom)]'))
   })
 })
+
+describe('the composer Send is the form’s one real submit control', () => {
+  const source = readFileSync('src/app/(app)/messages/[id]/conversation.tsx', 'utf8')
+
+  it('is a submit button with its eligibility unchanged, so a click runs the form’s submit handler', () => {
+    expect(source).toContain('<EpButton type="submit" surface="sheet" variant="primary" disabled={sending || composing || unverified || !draft.trim()} data-log="chat.send">{C.send}</EpButton>')
+    expect(source.match(/type="submit"/g)).toHaveLength(1)
+    expect(source).toContain('onSubmit={(e) => {')
+    expect(source).toContain("e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit() }")
+  })
+
+  it('the shared button is a plain button unless a submit is asked for, and renders the submit type it is given', async () => {
+    const { createElement } = await import('react')
+    const { renderToStaticMarkup } = await import('react-dom/server')
+    const { EpButton } = await import('@/components/emerald/controls')
+    expect(renderToStaticMarkup(createElement(EpButton, { surface: 'sheet' }, 'Send'))).toContain('type="button"')
+    expect(renderToStaticMarkup(createElement(EpButton, { surface: 'sheet', type: 'submit' }, 'Send'))).toContain('type="submit"')
+  })
+})
