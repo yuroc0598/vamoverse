@@ -1,7 +1,7 @@
 import Foundation
 
 public enum AdultGroupsFeature {
-    public static let newGroupEntry = false
+    public static let newGroupEntry = true
 }
 
 public enum AdultGroupLimits {
