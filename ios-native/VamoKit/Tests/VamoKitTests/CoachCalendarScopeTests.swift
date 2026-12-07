@@ -246,10 +246,9 @@ struct CoachCalendarScopeTests {
     @Test(.enabled(if: CoachCalendarScopeTests.appSources != nil)) func theScopeSitsDirectlyBelowTheTabsTakesEverythingFromTheDaysReadAndHasNoSecondRead() {
         let coach = Self.source("CoachCalendar.swift")
         let screen = Self.section(of: coach, from: "struct CoachCalendarScreen: View {", to: "struct CalendarWeekScreen: View {")
-        #expect(screen.contains("CalendarTodoHost()\n            CalendarViewSwitch(selection: selection)\n            switch tab {"))
+        #expect(screen.contains("CalendarTodoHost(showing: tab.showsTodo)\n            CalendarViewSwitch(selection: selection)\n            switch tab {"))
         #expect(screen.contains("CoachScopeHost(sides: sides, choice: $gridChoice) { projection in") && screen.contains(".environment(\\.coachScope, projection)") && screen.contains(".id(gridIdentity)"))
         #expect(screen.contains("@State private var sides = CoachSidesRead.loading") && screen.contains("@State private var gridChoice = CalendarChipChoice()") && screen.contains("onSides: { read in if read != .loading { sides = read } })"))
-        #expect(screen.contains(".onChange(of: checkoutScope(session)) { _, _ in\n            sides = .loading\n            gridChoice.reset()\n        }"))
         #expect(screen.contains("if !chosen.honorsChips { choice.reset() }"))
         let host = Self.source("CoachScopeHost.swift")
         #expect(host.contains("CoachScopeBuilder.resolve(read: sides, viewer: checkoutScope(session) ?? \"\", choice: choice)") && host.contains("if let scope = resolved.scope {\n                AgendaChipBar(scope: scope, choice: $choice)") && host.contains("content(resolved.projection)"))

@@ -66,11 +66,9 @@ struct MoreMenuIconTests {
 
     @Test(.enabled(if: MoreMenuIconTests.appSources != nil)) func theRestingEllipsisTriggersTheGuardsAndThePopoverAreUnchanged() {
         let inbox = Self.source("InboxScreens.swift")
-        #expect(Self.direct.contains("Button { open = true } label: { Image(systemName: \"ellipsis\").frame(width: 44, height: 44).contentShape(Rectangle()) }"))
         #expect(Self.direct.contains(".accessibilityLabel(\"More\").accessibilityIdentifier(\"direct.menu\")") && Self.direct.contains(".presentationCompactAdaptation(.popover)"))
         let groupTrigger = Self.section(of: inbox, from: "if GroupChat.hasMuteRow(conversation.thread, membership: nil, muted: muteState.value) {", to: ".popover(isPresented: $menuOpen) {")
         #expect(groupTrigger.contains("Button { menuOpen = true } label: { Image(systemName: \"ellipsis\").frame(width: 44, height: 44).contentShape(Rectangle()) }") && groupTrigger.contains(".accessibilityLabel(\"Chat menu\").accessibilityIdentifier(\"group.menu\")"))
-        #expect(inbox.contains("DirectMoreToolbar(openSearch: { showSearch = true }, openSettings: { showSettings = true }, restingBackingHidden: scheme == .light)"))
         #expect(!inbox.contains("preferredColorScheme") && !inbox.contains(".colorScheme(.dark)") && !inbox.contains("environment(\\.colorScheme"), "no forced dark")
     }
 

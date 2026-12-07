@@ -148,8 +148,9 @@ describe('the Time between lessons wiring', () => {
   })
 
   it('keeps Courts first and adds Time between lessons second from the canonical view and date', () => {
-    expect(calendar).toContain("moreItems={[COURTS_ITEM, { href: calendarGapHref(state), label: COACH_CALENDAR_COPY.gap }]}")
-    expect(calendar).toContain("const COURTS_ITEM = { href: '/me/public-page#courts', label: COACH_CALENDAR_COPY.courts }")
+    expect(calendar).toContain("moreItems={[{ href: calendarCourtsHref(state), label: COACH_CALENDAR_COPY.courts }, { href: calendarGapHref(state), label: COACH_CALENDAR_COPY.gap }]}")
+    expect(calendar).not.toContain('COURTS_ITEM')
+    expect(calendar).not.toContain('/me/public-page')
   })
 })
 

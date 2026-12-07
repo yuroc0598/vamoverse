@@ -5,7 +5,7 @@ import { SingleFlight } from '@/lib/group-mode'
 import { confirmedFlag, mayApply, saveNewGroupName, type SaveIo } from '@/lib/new-group-name'
 
 const ROW = 'src/app/(app)/settings/new-group-name-row.tsx'
-const PAGE = 'src/app/(app)/settings/page.tsx'
+const PAGE = 'src/app/(app)/settings/privacy/page.tsx'
 const row = readFileSync(ROW, 'utf8')
 const page = readFileSync(PAGE, 'utf8')
 
@@ -180,7 +180,7 @@ describe('the new-group switch row', () => {
   it('is rendered only for a cookie-session render, keyed to the viewer and the boundary', () => {
     expect(page).toContain("const boundary = auth?.kind === 'web' && auth.via === 'cookie' ? chatBoundaryOf(auth.authSessionKey) : null")
     expect(page).toContain('showNameInNewGroups: boundary ? read.showNameInNewGroups : null')
-    expect(page).toContain("if (item.kind === 'newGroupName') return boundary ? <NewGroupNameRow key={`${actor.userId}:${boundary}`} value={item.value} viewer={actor.userId} chatBoundary={boundary} /> : null")
+    expect(page).toContain("item.kind === 'newGroupName' && boundary ? <NewGroupNameRow key={`${actor.userId}:${boundary}`} value={item.value} viewer={actor.userId} chatBoundary={boundary} /> : null")
     expect(page.match(/NewGroupNameRow/g)).toHaveLength(2)
   })
 })

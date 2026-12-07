@@ -3,6 +3,8 @@ import { command } from '../../commands/define'
 import { fail } from '../../errors'
 import { block, blockUser, unblock, unblockUser } from '../clients/blocks'
 import { groupDetails, groupRecords } from './group-details'
+import { addGroupMembers, leaveAdultGroup, newGroup, newGroupPeople, removeGroupMember, renameGroup, setGroupMode } from './adult-group'
+import { MEMBER_REF_FORMAT } from './adult-group-ref'
 import { updateGroupDetails } from './group-details-edit'
 import { announce, pinMessage, unpin } from './group-actions'
 import { readAround } from './anchored-read'
@@ -86,6 +88,55 @@ export const messagingCommands = {
     mutates: false,
     input: z.object({ q: z.string().trim().min(1).max(80) }),
     run: ({ actor, db }, { q }) => searchChat(db, actor, q),
+  }),
+
+  'messages.newGroupPeople': command({
+    summary: 'The adults you are connected with who can be added to a new group of people you know: their name, username and photo where allowed. Never children or guardians’ children.',
+    access: 'user',
+    mutates: false,
+    chatBoundary: 'web-session',
+    input: z.object({ chatBoundary: boundary }),
+    run: ({ actor, db }) => newGroupPeople(db, actor),
+  }),
+
+  'messages.newGroup': command({
+    summary: 'Create a group of people you know: a name and the adults you pick from your connections. You become its admin. Sending the same requestId again returns the same group; reusing it for something else is refused.',
+    access: 'user',
+    mutates: true,
+    pumpsDelivery: false,
+    chatBoundary: 'web-session',
+    input: z.object({ requestId: z.string().trim().min(1).max(128), name: z.string().trim().min(1).max(60), userIds: z.array(z.string().min(1).max(128)).min(1).max(99), chatBoundary: boundary }),
+    run: ({ actor }, input) => newGroup(actor, input),
+  }),
+
+  'messages.addGroupMembers': command({
+    summary: 'Admin: add adults from your connections to a group of people you know. Replies only with how many people are in the group; anyone who cannot be added fails the whole request.',
+    access: 'user',
+    mutates: true,
+    pumpsDelivery: false,
+    chatBoundary: 'web-session',
+    input: z.object({ threadId: z.string().max(64), userIds: z.array(z.string().min(1).max(128)).min(1).max(99), chatBoundary: boundary }),
+    run: ({ actor }, input) => addGroupMembers(actor, input),
+  }),
+
+  'messages.removeGroupMember': command({
+    summary: 'Admin: remove one person from a group of people you know, using the memberRef from messages.members. A removed person can be added again.',
+    access: 'user',
+    mutates: true,
+    pumpsDelivery: false,
+    chatBoundary: 'web-session',
+    input: z.object({ threadId: z.string().max(64), memberRef: z.string().regex(MEMBER_REF_FORMAT), chatBoundary: boundary }),
+    run: ({ actor }, input) => removeGroupMember(actor, input),
+  }),
+
+  'messages.renameGroup': command({
+    summary: 'Admin: rename a group of people you know (1 to 60 characters).',
+    access: 'user',
+    mutates: true,
+    pumpsDelivery: false,
+    chatBoundary: 'web-session',
+    input: z.object({ threadId: z.string().max(64), name: z.string().trim().min(1).max(60), chatBoundary: boundary }),
+    run: ({ actor }, input) => renameGroup(actor, input),
   }),
 
   'messages.members': command({
@@ -223,21 +274,22 @@ export const messagingCommands = {
     summary: 'Leave a group chat. You come back if you book or sign up again.',
     access: 'user',
     mutates: true,
-    input: threadInput,
-    run: async ({ actor, db }, { threadId }) => {
-      await leaveThread(db, actor, threadId)
+    chatBoundary: 'web-session-if-sent',
+    input: threadInput.extend({ chatBoundary: boundary }),
+    run: async ({ actor, db, authKind, authSessionKey }, { threadId, chatBoundary }) => {
+      if (!(await leaveAdultGroup(actor, threadId, { authKind, authSessionKey, chatBoundary }))) await leaveThread(db, actor, threadId)
       return { left: true }
     },
   }),
 
   'messages.setMode': command({
-    summary: 'Coach: make a group chat an announcement (only you post; replies go to you privately) or a group chat (everyone talks).',
-    access: 'provider',
+    summary: 'Coach: make a group chat an announcement (only you post; replies go to you privately) or a group chat (everyone talks). The admin of a group of people you know can switch it between everyone talking and only the admin posting.',
+    access: 'user',
     mutates: true,
     chatBoundary: 'web-session',
     input: z.object({ threadId: z.string(), mode: z.enum(['chat', 'announcement']), chatBoundary: boundary }),
     run: async ({ actor, db }, { threadId, mode }) => {
-      await setMode(db, actor, threadId, mode)
+      if (!(await setGroupMode(actor, threadId, mode))) await setMode(db, actor, threadId, mode)
       return { mode }
     },
   }),

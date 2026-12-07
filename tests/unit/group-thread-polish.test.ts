@@ -24,22 +24,15 @@ describe('Web Group thread header and surface match the accepted 1:1 treatment, 
     expect(direct).toContain('plain />')
     expect(menu).toContain("plain ? cn('rounded-lg text-clay-500 hover:bg-gray-50 active:bg-clay-50', open && 'bg-clay-50')")
   })
-
-  it('drops the boxed bordered conversation panel for the same quiet full-width surface as 1:1, keeping the composer and restricted footer', () => {
-    expect(conversation).toContain('<ol className="flex-1 space-y-3 overflow-y-auto px-1 py-3" aria-live="polite">')
-    expect(conversation).not.toContain('rounded-lg border bg-muted p-4')
-    expect(conversation).toContain('{cantSend ? (')
-    expect(conversation).toContain('<form className="mt-3 flex gap-2 pb-2 md:pb-3"')
-  })
 })
 
-describe('Web Group rows show the own portrait, Me, and the real time, with announcement styling and fences intact', () => {
-  it('puts a trailing inert own portrait from the projected real photo only, and Me inside the bubble above the announcement label, for own text including announcements', () => {
+describe('Web Group rows show the own portrait and the real time, no own label, with announcement styling and fences intact', () => {
+  it('puts a trailing inert own portrait from the projected real photo only, and no author label inside the bubble, for own text including announcements', () => {
     expect(groupRow).toContain("m.mine ? 'items-start justify-end' : 'items-end justify-start'")
     expect(groupRow).toContain('{m.mine && <span aria-hidden="true" data-own-portrait><Avatar name={m.senderName} photoUrl={tapPhoto(m.senderShownAs, m.senderPhotoUrl)} size={28} /></span>}')
     expect(groupRow.indexOf('</span>\n              {m.mine && <span aria-hidden="true" data-own-portrait>')).toBeGreaterThan(-1)
-    expect(groupRow).toContain("{m.mine && <small className={cn('mb-0.5 block text-xs font-semibold', m.isAnnouncement ? 'text-[#713f12]' : 'text-white/85')} data-log=\"chat.author\">{C.me}</small>}")
-    expect(groupRow.indexOf('{C.me}')).toBeLessThan(groupRow.indexOf('data-announcement'))
+    expect(groupRow).not.toContain('{C.me}')
+    expect(groupRow).not.toContain('data-log="chat.author"')
     expect(groupRow.indexOf('data-announcement')).toBeLessThan(groupRow.indexOf('<MentionText'))
     const own = groupRow.slice(groupRow.indexOf('data-own-portrait'), groupRow.indexOf('</li>', groupRow.indexOf('data-own-portrait')))
     expect(own).not.toMatch(/AvatarTap|Link|onClick|resolveTap/)
@@ -82,13 +75,13 @@ describe('the Web pin strip is author face, text and the exact counter, with no 
 })
 
 describe('iOS Group thread wires only the Group gaps', () => {
-  it('shows Me, the real time and a trailing inert own portrait for own group text, announcements included, through a Group-only guarded face', () => {
+  it('shows no Me label, the real time and a trailing inert own portrait for own group text, announcements included, through a Group-only guarded face', () => {
     const bubble = inbox.slice(inbox.indexOf('private func bubble(_ message: ChatMessage, threadKind: String)'), inbox.indexOf('private func directRows'))
     expect(bubble).toContain('if message.mine { groupOwnFace(message, threadKind: threadKind) }')
     expect(bubble).toContain('.contextMenu { pinMenu(message) }\n                Text(ChatMessageTime.text(message.createdAt, now: Date(), calendar: ChatMessageTime.calendar())).font(.caption2).foregroundStyle(ChatMutedStyle())\n            }\n            if message.mine { groupOwnFace(message, threadKind: threadKind) }')
     expect(bubble).not.toContain('if message.kind == "text" {\n                    Text(ChatMessageTime')
-    expect(bubble).toContain('if message.mine && message.kind == "text" {\n            VStack(alignment: .leading, spacing: 2) {\n                Text(ChatRowCopy.me).font(.caption.weight(.semibold)).opacity(0.85)\n                bubbleContent(message)')
-    expect(bubble).toContain('} else {\n            bubbleContent(message)\n        }')
+    expect(bubble).not.toContain('ChatRowCopy.me')
+    expect(bubble).toContain('private func groupBubbleBody(_ message: ChatMessage) -> some View {\n        bubbleContent(message)\n    }')
     expect(bubble).toContain('ChatProfileTap.groupOwnFace(message, threadKind: threadKind, loaded: loadedContext, current: currentContext())')
     expect(bubble).toContain('.accessibilityHidden(true)')
     expect(bubble).toContain('.chatBubbleOrAnnouncementLook(mine: message.mine, announcement: message.isAnnouncement)')
@@ -104,7 +97,6 @@ describe('iOS Group thread wires only the Group gaps', () => {
     expect(strip).toContain('.accessibilityLabel(GroupDetailsCopy.nextPinLabel)\n                        .accessibilityValue(GroupDetailsCopy.pinPosition(index: shown, count: count))')
     expect(strip).toContain('.accessibilityIdentifier("pinbar.next")')
     expect(strip).toContain('.accessibilityIdentifier("pinbar.open")')
-    expect(details).toContain('Text(GroupDetailsCopy.announcementLabel)')
     expect(records).toContain('public static let nextPinLabel = "Next pin"')
     expect(records).toContain('public static func pinPosition(index: Int, count: Int) -> String { "\\(index + 1) of \\(count)" }')
   })

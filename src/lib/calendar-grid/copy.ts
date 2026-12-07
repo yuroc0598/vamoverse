@@ -13,6 +13,7 @@ export const CALENDAR_DRAFT_COPY = {
   end: 'End',
   court: 'Court',
   save: 'Save',
+  cancel: 'Cancel',
   saved: 'Saved.',
   removed: 'Removed.',
   minimum: 'Pick at least {n} minutes.',

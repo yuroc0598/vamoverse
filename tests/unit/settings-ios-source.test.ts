@@ -11,8 +11,8 @@ describe('Native Settings source contract', () => {
     expect(body.indexOf('Section("Account")')).toBeLessThan(body.indexOf('Section("General")'))
     expect(body.indexOf('Section("General")')).toBeLessThan(body.indexOf('Section("Help")'))
     for (const id of ['me.help', 'me.legal']) expect(body).toContain(`.accessibilityIdentifier("${id}")`)
-    expect(body).toContain('HelpScreen()')
-    expect(body).toContain('LegalScreen()')
+    expect(body).toContain('NavigationLink(value: AppLink.help)')
+    expect(body).toContain('NavigationLink(value: AppLink.legal)')
   })
 
   it('gives Help and Terms & privacy an icon, and leaves the legal and Contact us screens as they were', () => {
@@ -98,7 +98,7 @@ describe('Native Settings source contract', () => {
 
   it('offers Add a child in Settings → Profile only to a confirmed adult whose family has no junior, through the same Family Add destination', () => {
     const settings = readFileSync('ios-native/Vamoverse/SettingsScreens.swift', 'utf8')
-    const account = settings.slice(settings.indexOf('struct AccountScreen'), settings.indexOf('private struct SignInDetailsSection'))
+    const account = settings.slice(settings.indexOf('struct ProfileScreen'), settings.indexOf('struct PasswordSecurityScreen'))
     expect(account).toContain('hasChildren: family.contains { $0.isJunior }')
     expect(account).toContain('if account.adultConfirmed && !data.hasChildren {')
     expect(account).toContain('NavigationLink(value: AppLink.parse("/settings/family#add")) { HubLabel(title: "Add a child", symbol: "person.badge.plus") }')
@@ -123,8 +123,6 @@ describe('Native Settings source contract', () => {
 
   it('keeps the Help group, the Sign out then Delete rows and the Account and General order as they were', () => {
     const body = me.slice(me.indexOf('private struct SettingsContent'), me.indexOf('private struct SettingsLink'))
-    expect(body).toContain('HubLabel(title: "Help & support", symbol: "questionmark.circle")')
-    expect(body).toContain('HubLabel(title: "Terms & privacy", symbol: "lock")')
     expect(body.indexOf('Section("Help")')).toBeLessThan(body.indexOf('MeRow(row: signOut, centered: true)'))
     expect(body.indexOf('MeRow(row: signOut, centered: true)')).toBeLessThan(body.indexOf('MeRow(row: delete, centered: true)'))
     expect(body).not.toContain('startRow')

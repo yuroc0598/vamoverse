@@ -171,7 +171,6 @@ struct ChatUpdateActionTests {
         #expect(!inbox.contains("openURL"), "nothing in the Inbox screens opens a URL")
         #expect(inbox.components(separatedBy: "GroupContext.live(").count - 1 == 6)
         #expect(inbox.contains("if message.kind == \"text\" { directBubble(message, threadKind: threadKind) } else { directSystemLine(message) }"))
-        #expect(inbox.contains("if open { ForEach(run.messages) { directSystemLine($0) } }"))
         let navigator = (try? String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Vamoverse/Navigator.swift"), encoding: .utf8)) ?? ""
         #expect(navigator.contains("case .money(let month): MoneyScreen(isProvider: account.isProvider, month: month, host: .money(month: month))"))
         let root = navigator.components(separatedBy: "private func rootTab(for link: AppLink, isProvider: Bool) -> AppTab? {")[1].components(separatedBy: "\n    }\n")[0]

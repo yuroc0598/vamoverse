@@ -1,10 +1,10 @@
 "use client"
 import { useEffect, useId, useRef, useState } from 'react'
 import Link from 'next/link'
-import { MessageSquare, Plus } from 'lucide-react'
-import { CHAT_LIST_COPY as C } from '@/lib/format'
+import { MessageSquare, Plus, Users } from 'lucide-react'
+import { ADULT_GROUP_COPY as G, CHAT_LIST_COPY as C } from '@/lib/format'
 
-export function NewMenu() {
+export function NewMenu({ groups = false }: { groups?: boolean }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
@@ -37,6 +37,12 @@ export function NewMenu() {
           className="flex min-h-11 items-center gap-3 px-4 text-sm hover:bg-gray-800 focus-visible:bg-gray-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white">
           <MessageSquare className="h-4 w-4" aria-hidden />{C.newMessage}
         </Link>
+        {groups && (
+          <Link href="/messages/new-group" data-log="chat.newGroup" tabIndex={open ? 0 : -1} onClick={() => setOpen(false)}
+            className="flex min-h-11 items-center gap-3 px-4 text-sm hover:bg-gray-800 focus-visible:bg-gray-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white">
+            <Users className="h-4 w-4" aria-hidden />{G.newGroup}
+          </Link>
+        )}
       </div>
     </div>
   )

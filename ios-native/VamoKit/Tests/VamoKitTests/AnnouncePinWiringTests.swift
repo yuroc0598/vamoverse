@@ -93,7 +93,7 @@ struct AnnouncePinWiringTests {
         #expect(inbox.contains("if GroupChat.isGroup(conversation.thread), let pins, pinsFor?.accepts(currentContext()) == true {\n                        PinBarView(pins: pins, index: $pinIndex, pinsContext: pinsFor, current: { currentContext() }, stillShown: { pinsFor?.accepts(currentContext()) == true })"))
         #expect(Self.count(of: "PinBarView(", in: inbox) == 1 && !inbox.contains("PinBarView(pins: pins, index: $pinIndex)"))
         let loadPins = Self.section(of: inbox, from: "private func loadPins() async {", to: "    private func pin(_ messageId: String) async {")
-        #expect(loadPins.contains("guard let conversation, GroupChat.isGroup(conversation.thread) else { return }") && loadPins.contains("let started = currentContext()\n        guard started.userId != nil else { return }"))
+        #expect(loadPins.contains("guard let conversation, GroupChat.hasRecords(conversation.thread) else { return }") && loadPins.contains("let started = currentContext()\n        guard started.userId != nil else { return }"))
         #expect(loadPins.contains("guard !Task.isCancelled, started.accepts(currentContext()) else { return }\n            pins = details.pins\n            pinsFor = started\n            canPin = GroupRecords.canPin(details)"))
         #expect(loadPins.contains("guard !Task.isCancelled, started.accepts(currentContext()) else { return }\n            session.handle(error)\n            if error.status == 403 || error.status == 404 {\n                pins = nil\n                pinsFor = nil\n                canPin = false\n            }"))
         #expect(Self.count(of: "error.status == 403 || error.status == 404", in: loadPins) == 1 && !loadPins.contains("pinIndex"))

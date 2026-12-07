@@ -24,7 +24,7 @@ struct HomeScreen: View {
     var body: some View {
         Loaded(load: load) { data, reload in
             List {
-                if let todo = data.todo { TodoSection(list: todo, reload: reload) }
+                if tab.showsTodo, let todo = data.todo { TodoSection(list: todo, reload: reload) }
                 Section { CalendarViewSwitch(selection: $tab) }
                     .listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Color.clear)
                 if tab != .list {

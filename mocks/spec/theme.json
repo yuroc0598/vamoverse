@@ -1,0 +1,23 @@
+{
+  "name": "Jade & Pearl",
+  "colors": [
+    { "name": "Pearl White", "token": "pearlWhite", "hex": "#F6F4EC", "roles": ["background"] },
+    { "name": "Jade Green", "token": "jadeGreen", "hex": "#176B55", "roles": ["primary buttons", "active navigation", "key interactive elements"] },
+    { "name": "Jade Mint", "token": "jadeMint", "hex": "#479B7A", "roles": ["secondary depth"] },
+    { "name": "Soft Jade", "token": "softJade", "hex": "#A6D0B8", "roles": ["secondary depth"] },
+    { "name": "Ice Jade", "token": "iceJade", "hex": "#D8E7DF", "roles": ["cards", "highlights", "secondary sections"] }
+  ],
+  "principles": [
+    "Premium, fresh, elegant, modern, and vibrant.",
+    "Use subtle green gradients and smooth transitions.",
+    "Use refined rounded corners and generous whitespace.",
+    "Balance green with warm white."
+  ],
+  "avoid": [
+    "Oversaturated greens",
+    "Harsh contrast",
+    "Generic pure-white-and-green styling",
+    "A corporate look",
+    "Lifeless minimalism"
+  ]
+}

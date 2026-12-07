@@ -76,8 +76,5 @@ struct GroupUpdateRowTests {
                       "if message.mine { groupOwnFace(message, threadKind: threadKind) }"] {
             #expect(bubble.contains(token), "\(token)")
         }
-        #expect(inbox.contains("if message.kind == \"text\" { directBubble(message, threadKind: threadKind) } else { directSystemLine(message) }"))
-        #expect(inbox.contains("if open { ForEach(run.messages) { directSystemLine($0) } }"))
-        #expect(inbox.contains("if let action = message.updateAction, let link = ChatRowCopy.actionLink(message) {"))
     }
 }

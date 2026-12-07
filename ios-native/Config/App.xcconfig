@@ -7,6 +7,7 @@ INFOPLIST_KEY_LSApplicationCategoryType = public.app-category.sports
 INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES
 INFOPLIST_KEY_UILaunchScreen_Generation = YES
 INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait
+INFOPLIST_KEY_NSCameraUsageDescription = Take a profile photo.
 INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = Save your coach’s QR code to Photos so your bank app can scan it.
 ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor
 ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon

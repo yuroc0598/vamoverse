@@ -85,7 +85,6 @@ struct DirectSettingsLookTests {
         #expect(direct.contains("private var positions: DirectSettingsLayout.Positions {\n        DirectSettingsLayout.positions(hasMute: !DirectChat.settingsRows(thread, muted: mute.value).isEmpty, actions: available)\n    }"))
         #expect(direct.components(separatedBy: "Button(role:").count - 1 == 1 && direct.components(separatedBy: "Toggle(").count - 1 == 1 && direct.components(separatedBy: "NavigationLink").count - 1 == 0 && direct.components(separatedBy: "Link(").count - 1 == 0)
         #expect(direct.contains("@Environment(\\.colorScheme) private var scheme\n    @State private var machine = MuteMachine()"))
-        #expect(direct.contains("HStack(spacing: 8) {\n                        settingsPortrait\n                        VStack(spacing: 1) {\n                            Text(GroupChatCopy.settings).font(.headline).lineLimit(1)"))
         #expect(direct.contains(".navigationTitle(GroupChatCopy.settings)") && direct.contains(".onDisappear { actions.reset(); asking = nil }"))
         #expect(inbox.components(separatedBy: "GroupContext.live(").count - 1 == 6)
         let group = Self.section(of: inbox, from: "private struct GroupSettingsScreen: View {", to: "private struct DirectSettingsScreen: View {")

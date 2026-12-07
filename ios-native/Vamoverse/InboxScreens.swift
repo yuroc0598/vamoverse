@@ -13,6 +13,7 @@ struct MessagesScreen: View {
     @State private var requests: RequestsModel?
     @State private var handoff = RequestsHandoff()
     @State private var showNewMessage = false
+    @State private var showNewGroup = false
     @Environment(\.colorScheme) private var scheme
 
     struct Data: Sendable {
@@ -82,12 +83,22 @@ struct MessagesScreen: View {
             if !showRequests { handoff.cancel() }
         }
         .navigationDestination(isPresented: $showNewMessage) { NewMessageScreen { threadId in open(threadId, closing: $showNewMessage) } }
+        .navigationDestination(isPresented: $showNewGroup) {
+            NewGroupScreen(scope: NewGroupScope.live(userId: session.account?.userId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration),
+                           opened: { threadId in open(threadId, closing: $showNewGroup) },
+                           cancelled: { showNewGroup = false })
+        }
     }
 
     private var plusMenu: some View {
         Menu {
             ForEach(ChatPlusItem.items(), id: \.label) { item in
-                Button { showNewMessage = true } label: { Label(item.label, systemImage: "bubble.left") }
+                Button {
+                    switch item {
+                    case .newMessage: showNewMessage = true
+                    case .newGroup: showNewGroup = true
+                    }
+                } label: { Label(item.label, systemImage: item.systemImage) }
             }
         } label: {
             Image(systemName: "plus").frame(minWidth: 44, minHeight: 44)
@@ -148,7 +159,7 @@ struct MessagesScreen: View {
         }
     }
 
-    private func threadRow(_ thread: MessageThread) -> some View {
+    private func threadRow(_ thread: MessageThread, showsEventDates: Bool = true) -> some View {
         NavigationLink(value: AppLink.conversation(id: thread.id)) {
             HStack(alignment: .center, spacing: scheme == .light ? ChatLook.rowSpacing : 12) {
                 ZStack(alignment: .topTrailing) {
@@ -165,7 +176,7 @@ struct MessagesScreen: View {
                 }
                 Spacer(minLength: 0)
                 VStack(alignment: .trailing, spacing: 4) {
-                    if let at = thread.lastMessageAt { ChatRowTime(at: at) }
+                    if showsEventDates, let dates = thread.eventDateText { ChatRowEventDates(text: dates, spoken: thread.eventDateSpoken) } else if let at = thread.lastMessageAt { ChatRowTime(at: at) }
                     if thread.muted { Image(systemName: "bell.slash.fill").font(.caption).foregroundStyle(ChatMutedStyle()).accessibilityLabel("Muted") }
                 }
             }
@@ -202,7 +213,7 @@ struct MessagesScreen: View {
                 Text(ChatList.emptyText(searching: true)).foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 24)
                     .listRowSeparator(.hidden).accessibilityIdentifier("chat.searchEmpty")
             }
-            if !result.threads.isEmpty { Section { ForEach(result.threads) { threadRow($0) } } }
+            if !result.threads.isEmpty { Section { ForEach(result.threads) { threadRow($0, showsEventDates: false) } } }
             if !result.people.isEmpty {
                 Section("People") {
                     ForEach(result.people) { person in
@@ -774,7 +785,9 @@ struct ConversationScreen: View {
             }
         }
         .navigationDestination(isPresented: $showDetails) {
-            if let conversation, GroupChat.isGroup(conversation.thread), ChatRead.visible(loaded: loadedContext, current: currentContext()) {
+            if let conversation, GroupChat.isAdultGroup(conversation.thread), ChatRead.visible(loaded: loadedContext, current: currentContext()) {
+                AdultGroupMemberListScreen(threadId: threadId, thread: conversation.thread, context: { currentContext() })
+            } else if let conversation, GroupChat.isGroup(conversation.thread), ChatRead.visible(loaded: loadedContext, current: currentContext()) {
                 GroupDetailsScreen(threadId: threadId, subtitle: GroupChat.header(conversation.thread)?.subtitle, context: { currentContext() }) { page in
                     pins = page
                     pinsFor = currentContext()
@@ -817,7 +830,7 @@ struct ConversationScreen: View {
     }
 
     private func loadPins() async {
-        guard let conversation, GroupChat.isGroup(conversation.thread) else { return }
+        guard let conversation, GroupChat.hasRecords(conversation.thread) else { return }
         let started = currentContext()
         guard started.userId != nil else { return }
         do {
@@ -892,14 +905,7 @@ struct ConversationScreen: View {
 
     @ViewBuilder
     private func groupBubbleBody(_ message: ChatMessage) -> some View {
-        if message.mine && message.kind == "text" {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(ChatRowCopy.me).font(.caption.weight(.semibold)).opacity(0.85)
-                bubbleContent(message)
-            }
-        } else {
-            bubbleContent(message)
-        }
+        bubbleContent(message)
     }
 
     @ViewBuilder
@@ -993,7 +999,7 @@ struct ConversationScreen: View {
                 if !message.mine { avatar(message, threadKind: threadKind) }
                 VStack(alignment: message.mine ? .trailing : .leading, spacing: 2) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(ChatRowCopy.author(message)).chatAuthorLook(mine: message.mine)
+                        if let author = ChatRowCopy.author(message) { Text(author).chatAuthorLook(mine: message.mine) }
                         bubbleContent(message)
                     }
                     .padding(.horizontal, 12).padding(.vertical, 8)
@@ -1201,6 +1207,12 @@ struct ConversationScreen: View {
     }
 }
 
+private enum GroupSettingsPush: Hashable {
+    case notifications
+    case posting
+    case addPeople
+}
+
 private struct GroupSettingsScreen: View {
     let threadId: String
     let thread: Conversation.Thread
@@ -1228,6 +1240,9 @@ private struct GroupSettingsScreen: View {
     @State private var authoritative: String?
     @State private var capable = false
     @State private var epoch = 0
+    @State private var push: GroupSettingsPush?
+    @State private var postingOpened: GroupContext?
+    @State private var adultStore = AdultGroupSettingsStore()
 
     private struct ShowIntent: Equatable {
         let context: GroupContext
@@ -1244,11 +1259,10 @@ private struct GroupSettingsScreen: View {
         let setting = notify.value
         return List {
             if let setting, NotifyOptions.available(oneToOne: false, setting: setting) {
-                NavigationLink {
-                    NotificationsScreen(threadId: threadId, notify: $notify, mute: $mute, context: context, reconcile: reconcile)
-                } label: {
-                    GroupSettingsRowLabel(title: NotifyCopy.title, summary: NotifyOptions.summary(setting))
+                Button { push = .notifications } label: {
+                    LocalPushLabel { GroupSettingsRowLabel(title: NotifyCopy.title, summary: NotifyOptions.summary(setting)) }
                 }
+                .buttonStyle(.plain)
                 .accessibilityIdentifier("group.settings.notifications")
             }
             ForEach(GroupChat.settingsRows(thread, membership: membership, muted: mute.value), id: \.self) { row in
@@ -1261,6 +1275,7 @@ private struct GroupSettingsScreen: View {
             }
             if thread.coach == true, denied { recoveryRows }
             if thread.coach == false { memberRows }
+            if GroupChat.isAdultGroup(thread) { AdultGroupSettingsMount(threadId: threadId, thread: thread, context: context, store: adultStore, openAddPeople: { push = .addPeople }) }
             if PostingGate.capable(canSetMode: GroupChat.canSetMode(thread), accepted: accepted), !denied { postingRow }
         }
         .confirmationDialog(GroupChatCopy.showNameConfirmTitle, isPresented: Binding(get: { showIntent != nil }, set: { if !$0 { showIntent = nil } }), titleVisibility: .visible, presenting: showIntent) { intent in
@@ -1270,13 +1285,14 @@ private struct GroupSettingsScreen: View {
         .confirmationDialog(GroupChatCopy.leaveConfirmTitle, isPresented: Binding(get: { leaveIntent != nil }, set: { if !$0 { leaveIntent = nil } }), titleVisibility: .visible, presenting: leaveIntent) { intended in
             Button(GroupChatCopy.leaveConfirmButton, role: .destructive) { Task { await leave(intended: intended) } }
             Button("Cancel", role: .cancel) {}
-        } message: { _ in Text(GroupChatCopy.leaveConfirmMessage) }
+        } message: { _ in Text(GroupChat.isAdultGroup(thread) ? AdultGroupAdminCopy.leaveMessage(isAdmin: thread.admin == true) : GroupChatCopy.leaveConfirmMessage) }
         .navigationTitle(GroupChatCopy.settings)
         .navigationBarTitleDisplayMode(.inline)
         .modifier(GroupSettingsSubtitleLook(title: thread.title))
+        .navigationDestination(item: $push) { destination($0) }
         .onChange(of: thread.mode, initial: true) { _, new in authoritative = new; mode = nil; modeFor = nil }
         .onChange(of: PostingGate.capable(canSetMode: GroupChat.canSetMode(thread), accepted: accepted), initial: true) { _, able in capable = able }
-        .onChange(of: context()) { _, _ in clearIntents(); mode = nil; modeFor = nil }
+        .onChange(of: context()) { _, _ in clearIntents(); push = nil; postingOpened = nil; mode = nil; modeFor = nil }
         .onChange(of: loadedMembership) { _, _ in clearIntents() }
         .task(id: taskID) { await run(taskID) }
         .task(id: context()) { await loadMembership() }
@@ -1293,7 +1309,7 @@ private struct GroupSettingsScreen: View {
             ForEach(Array(GroupChat.menu(thread, membership: loaded, muted: nil).enumerated()), id: \.offset) { _, item in
                 if case .leave(let enabled, let note) = item {
                     Button(role: .destructive) { leaveIntent = context() } label: {
-                        Text(GroupChatCopy.leave).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        Text(GroupChat.isAdultGroup(thread) ? AdultGroupCopy.leaveGroup : GroupChatCopy.leave).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     }
                     .disabled(!enabled || writesBusy)
                     .accessibilityIdentifier("group.settings.leave")
@@ -1326,15 +1342,26 @@ private struct GroupSettingsScreen: View {
     }
 
     private var postingRow: some View {
-        let opened = context()
-        return NavigationLink {
-            PostingScreen(opened: opened, authoritative: $authoritative, capable: $capable, mode: $mode, modeFor: $modeFor, deniedFor: $deniedFor, working: $working, machine: $machine, live: live, context: context) { value, intended in
-                await setMode(value, intended: intended)
-            }
-        } label: {
-            GroupSettingsRowLabel(title: GroupChatCopy.whoCanSend, summary: shownMode.map { GroupChatCopy.postingValue($0) })
+        Button { postingOpened = context(); push = .posting } label: {
+            LocalPushLabel { GroupSettingsRowLabel(title: GroupChatCopy.whoCanSend, summary: shownMode.map { GroupChatCopy.postingValue($0) }) }
         }
+        .buttonStyle(.plain)
         .accessibilityIdentifier("group.settings.posting")
+    }
+
+    @ViewBuilder private func destination(_ push: GroupSettingsPush) -> some View {
+        switch push {
+        case .notifications:
+            NotificationsScreen(threadId: threadId, notify: $notify, mute: $mute, context: context, reconcile: reconcile)
+        case .posting:
+            if let opened = postingOpened {
+                PostingScreen(opened: opened, authoritative: $authoritative, capable: $capable, mode: $mode, modeFor: $modeFor, deniedFor: $deniedFor, working: $working, machine: $machine, live: live, context: context) { value, intended in
+                    await setMode(value, intended: intended)
+                }
+            }
+        case .addPeople:
+            if let screen = adultStore.addPeopleScreen(session: session, threadId: threadId, thread: thread, context: context) { screen }
+        }
     }
 
     private func clearIntents() {

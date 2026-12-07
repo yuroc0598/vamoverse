@@ -28,10 +28,10 @@ struct MyPageRouteWiringTests {
         #expect(!me.contains("navigationDestination(for:"), "the destination is registered once, on the stack, not by the Me screen")
         let header = me.range(of: "if !account.isProvider {")
         let slug = me.range(of: "} else if let link = providerPublicLink {")
-        let fallback = me.range(of: "Button { editingName = true } label: { nameBlock }")
+        let fallback = me.range(of: "NavigationLink(value: AppLink.account) { nameBlock }")
         #expect(header != nil && slug != nil && fallback != nil && header!.lowerBound < slug!.lowerBound && slug!.lowerBound < fallback!.lowerBound)
         #expect(me.contains("NavigationLink(value: link) { nameBlock }") && me.contains(".accessibilityHint(\"Open My page\")") && me.contains(".accessibilityIdentifier(\"me.name\")"))
-        #expect(me.contains("NavigationLink { SettingsScreen(store: store) } label: { HubLabel(title: \"Settings\", symbol: \"gearshape\") }"), "Settings stays a view push over the shared store")
+        #expect(me.contains("NavigationLink(value: AppLink.settingsHub) { HubLabel(title: \"Settings\", symbol: \"gearshape\") }"), "Settings is the in-app hub value route over the shared store")
     }
 
     @Test(.enabled(if: MyPageRouteWiringTests.appSources != nil)) func theMeSnapshotStoreIsBuiltOnceOnTheNavigatorAndSharedByTheMeScreenAndTheMyPageDestination() {
@@ -41,7 +41,7 @@ struct MyPageRouteWiringTests {
         #expect(!me.contains("MeSnapshotStore()") && !me.contains("@State private var store"))
         #expect(Self.count(of: "MeSnapshotStore()", in: navigator) == 1 && navigator.contains("@ObservationIgnored let meStore = MeSnapshotStore()"))
         let destination = navigator.range(of: "struct LinkDestination: View")
-        let account = navigator.range(of: "case .account: AccountScreen(account: account)")
+        let account = navigator.range(of: "case .account: ProfileScreen(account: account)")
         let myPage = navigator.range(of: "case .myPage: MyPageScreen(store: navigator.meStore)")
         #expect(destination != nil && account != nil && myPage != nil && destination!.lowerBound < account!.lowerBound && account!.upperBound <= myPage!.lowerBound)
         #expect(navigator.contains("let account: Account\n    @Environment(Navigator.self) private var navigator"))

@@ -44,8 +44,8 @@ struct ContactUsPlaceholderTests {
         let source = Self.source()
         let help = Self.section(of: source, from: "struct HelpScreen: View {", to: "struct ContactUsScreen: View {")
         let screen = Self.section(of: source, from: "struct ContactUsScreen: View {", to: "struct LegalScreen: View {")
-        let rowInHelp = help.contains("NavigationLink { ContactUsScreen() } label: { Text(ContactUsPlaceholder.title)") && help.contains(".accessibilityIdentifier(\"help.contactUs\")")
-        let oneRow = help.components(separatedBy: "ContactUsScreen()").count - 1 == 1
+        let rowInHelp = help.contains("NavigationLink(value: AppLink.contactUs) { Text(ContactUsPlaceholder.title)") && help.contains(".accessibilityIdentifier(\"help.contactUs\")")
+        let oneRow = help.components(separatedBy: "AppLink.contactUs").count - 1 == 1
         let titleAndLineFromTheConstants = screen.contains("Text(ContactUsPlaceholder.line)") && screen.contains(".navigationTitle(ContactUsPlaceholder.title)")
         let forbidden = ["TextField", "TextEditor", "SecureField", "Button", "Link(", "ShareLink", "mailto", "MFMailCompose", "openURL", "UIApplication", "sendAction", "perform(", "session.api", "toasts"]
         let found = forbidden.filter { screen.contains($0) }

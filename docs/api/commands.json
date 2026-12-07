@@ -170,7 +170,8 @@
                 "type": "null"
               }
             ]
-          }
+          },
+          "chatBoundary": {}
         },
         "required": [
           "password"
@@ -396,6 +397,56 @@
       }
     },
     {
+      "name": "auth.completeReset",
+      "access": "user",
+      "mutates": true,
+      "summary": "Finish a password reset: send the new password from the reset session. It sets the password, ends the reset session and every other session, and returns a fresh ordinary session and the next step, so you end signed in.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "password"
+        ]
+      }
+    },
+    {
+      "name": "auth.completeSignUp",
+      "access": "public",
+      "mutates": true,
+      "summary": "Finish sign-up after the phone code: send the completionToken with your name and a password (at least 8 characters). This creates the account and signs you in; next is setup.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "completionToken": {
+            "type": "string",
+            "minLength": 20,
+            "maxLength": 600
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "completionToken",
+          "displayName",
+          "password"
+        ]
+      }
+    },
+    {
       "name": "auth.refresh",
       "access": "public",
       "mutates": true,
@@ -440,6 +491,35 @@
         "required": [
           "phone",
           "purpose"
+        ]
+      }
+    },
+    {
+      "name": "auth.sendIntentCode",
+      "access": "public",
+      "mutates": true,
+      "summary": "Text a 6-digit code for one purpose: signUp (create an account), signIn (a one-time sign-in to an existing account) or resetPassword (set a new password). The answer is the same for every number, so it never says whether an account exists; a text is sent only when the purpose fits. The code lasts 10 minutes; ask again after 30 seconds.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          },
+          "intent": {
+            "type": "string",
+            "enum": [
+              "signUp",
+              "signIn",
+              "resetPassword"
+            ]
+          }
+        },
+        "required": [
+          "phone",
+          "intent"
         ]
       }
     },
@@ -587,6 +667,40 @@
         "required": [
           "phone",
           "code"
+        ]
+      }
+    },
+    {
+      "name": "auth.verifyIntentCode",
+      "access": "public",
+      "mutates": true,
+      "summary": "Enter the code for the same purpose it was sent for. signIn returns the session and next step; resetPassword returns the restricted reset session (next setPassword); signUp returns a short-lived completionToken only, with no account or session until auth.completeSignUp. A code sent for another purpose answers no_code.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^\\d{6}$"
+          },
+          "intent": {
+            "type": "string",
+            "enum": [
+              "signUp",
+              "signIn",
+              "resetPassword"
+            ]
+          }
+        },
+        "required": [
+          "phone",
+          "code",
+          "intent"
         ]
       }
     },
@@ -6399,6 +6513,37 @@
       }
     },
     {
+      "name": "messages.addGroupMembers",
+      "access": "user",
+      "mutates": true,
+      "summary": "Admin: add adults from your connections to a group of people you know. Replies only with how many people are in the group; anyone who cannot be added fails the whole request.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "userIds": {
+            "minItems": 1,
+            "maxItems": 99,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          "chatBoundary": {}
+        },
+        "required": [
+          "threadId",
+          "userIds"
+        ]
+      }
+    },
+    {
       "name": "messages.announce",
       "access": "user",
       "mutates": true,
@@ -6559,7 +6704,8 @@
         "properties": {
           "threadId": {
             "type": "string"
-          }
+          },
+          "chatBoundary": {}
         },
         "required": [
           "threadId"
@@ -6631,6 +6777,57 @@
           "threadId",
           "muted"
         ]
+      }
+    },
+    {
+      "name": "messages.newGroup",
+      "access": "user",
+      "mutates": true,
+      "summary": "Create a group of people you know: a name and the adults you pick from your connections. You become its admin. Sending the same requestId again returns the same group; reusing it for something else is refused.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "userIds": {
+            "minItems": 1,
+            "maxItems": 99,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          "chatBoundary": {}
+        },
+        "required": [
+          "requestId",
+          "name",
+          "userIds"
+        ]
+      }
+    },
+    {
+      "name": "messages.newGroupPeople",
+      "access": "user",
+      "mutates": false,
+      "summary": "The adults you are connected with who can be added to a new group of people you know: their name, username and photo where allowed. Never children or guardians’ children.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "chatBoundary": {}
+        }
       }
     },
     {
@@ -6776,6 +6973,57 @@
       }
     },
     {
+      "name": "messages.removeGroupMember",
+      "access": "user",
+      "mutates": true,
+      "summary": "Admin: remove one person from a group of people you know, using the memberRef from messages.members. A removed person can be added again.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "memberRef": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{22}$"
+          },
+          "chatBoundary": {}
+        },
+        "required": [
+          "threadId",
+          "memberRef"
+        ]
+      }
+    },
+    {
+      "name": "messages.renameGroup",
+      "access": "user",
+      "mutates": true,
+      "summary": "Admin: rename a group of people you know (1 to 60 characters).",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "chatBoundary": {}
+        },
+        "required": [
+          "threadId",
+          "name"
+        ]
+      }
+    },
+    {
       "name": "messages.report",
       "access": "user",
       "mutates": true,
@@ -6893,9 +7141,9 @@
     },
     {
       "name": "messages.setMode",
-      "access": "provider",
+      "access": "user",
       "mutates": true,
-      "summary": "Coach: make a group chat an announcement (only you post; replies go to you privately) or a group chat (everyone talks).",
+      "summary": "Coach: make a group chat an announcement (only you post; replies go to you privately) or a group chat (everyone talks). The admin of a group of people you know can switch it between everyone talking and only the admin posting.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -9367,6 +9615,7 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "chatBoundary": {},
           "playerId": {
             "type": "string"
           }
@@ -9382,6 +9631,7 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "chatBoundary": {},
           "playerId": {
             "type": "string"
           },

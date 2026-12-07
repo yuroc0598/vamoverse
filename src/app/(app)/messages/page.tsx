@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { ChevronLeft } from 'lucide-react'
 import { ChatList } from '@/components/chat/chat-list'
 import { NewMenu } from '@/components/chat/new-menu'
+import { adultGroupsCreationEnabled } from '@/lib/adult-groups-ui'
 import { PageTitle } from '@/components/page-title'
 import { CHAT_LIST_COPY, ME_TABS_COPY } from '@/lib/format'
 import { viewerTimeZone } from '@/lib/viewer-time-zone'
@@ -25,7 +26,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
       ) : (
         <div className="flex items-center justify-between gap-3">
           <PageTitle className="px-1">{ME_TABS_COPY.chat}</PageTitle>
-          <NewMenu />
+          <NewMenu groups={adultGroupsCreationEnabled()} />
         </div>
       )}
       <ChatList threads={threads} requests={requests} timeZone={timeZone} view={view === 'requests' ? 'requests' : 'chat'} />

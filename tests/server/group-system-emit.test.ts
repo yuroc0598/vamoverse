@@ -400,6 +400,7 @@ describe('the producer is strict, observable and isolated', () => {
   it('skips visibly for no thread or no member and never creates or reopens a thread', async () => {
     const w = await world()
     const other = await makeSeries(w.coach, { capacity: 2, startTime: '10:00' })
+    await db.query(`DELETE FROM conversations WHERE offering_id = $1`, [other.offering.id])
     const threadsBefore = (await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM conversations`))[0].n
     const session = { id: other.sessionIds[0], offeringId: other.offering.id, title: 'Clinic', providerName: 'Alex Rivera', timezone: w.tz, startsAt: await startOf(other.sessionIds[0]) }
     expect(await tx((t) => postGroupLessonCancelled(t, session, [w.maya.userId]))).toEqual({ status: 'skipped', reason: 'no_thread' })

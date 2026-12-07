@@ -117,4 +117,24 @@ struct AppLinkTests {
         #expect(AppLink.parse(AppLink.myPage.path) == .web(path: "/me/my-page"))
         #expect(AppLink.parse("/settings/account") == .account && AppLink.parse(AppLink.account.path) == .account)
     }
+
+    @Test func theAccountFragmentsOpenTheirOwnDestinationsAndTheProfileStaysTheDefault() {
+        #expect(AppLink.parse("/settings/account#profile") == .account)
+        #expect(AppLink.parse("/settings/account#notifications") == .accountNotifications)
+        #expect(AppLink.parse("/settings/account#privacy") == .accountPrivacy)
+        #expect(AppLink.parse("/settings/account#account") == .accountSecurity)
+        #expect(AppLink.parse("/settings/account#password") == .accountSecurity)
+        #expect(AppLink.parse("/settings/account#delete") == .accountDelete)
+        #expect(AppLink.parse("/settings/account#unknown") == .account)
+        #expect(AppLink.parse("/settings/account") == .account)
+        let all: [AppLink] = [.account, .accountSecurity, .accountNotifications, .accountPrivacy, .accountDelete]
+        #expect(Set(all).count == 5)
+        #expect(AppLink.accountSecurity.path == "/settings/account#account" && AppLink.accountNotifications.path == "/settings/account#notifications" && AppLink.accountPrivacy.path == "/settings/account#privacy" && AppLink.accountDelete.path == "/settings/account#delete")
+        for link in all { #expect(AppLink.parse(link.path) == link) }
+    }
+
+    @Test func theLevelAndVerificationScreensReachAWorkingDestination() {
+        #expect(AppLink.destination(screen: "levelGate", params: [:], query: [:]) == .account)
+        #expect(AppLink.destination(screen: "verifyPhone", params: [:], query: [:]) == .account)
+    }
 }

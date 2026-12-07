@@ -1,7 +1,12 @@
+import { LegalReturn } from '@/components/legal-return'
+
 export const metadata = { title: 'Privacy · Vamoverse' }
 
-export default function PrivacyPage() {
+export default async function PrivacyPage({ searchParams }: { searchParams: Promise<{ from?: string | string[] }> }) {
+  const { from } = await searchParams
   return (
+    <div className="space-y-3">
+    <LegalReturn from={from} />
     <article className="max-w-none space-y-4 text-sm">
       <h1 className="text-2xl font-bold">Privacy Policy</h1>
       <p className="rounded-lg bg-amber-50 p-3">Draft for legal review before launch.</p>
@@ -18,5 +23,6 @@ export default function PrivacyPage() {
       <h2 className="font-semibold">Contact</h2>
       <p>privacy@vamoverse.app</p>
     </article>
+    </div>
   )
 }

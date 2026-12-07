@@ -9,6 +9,7 @@ import { ThreadThumb } from '@/components/chat/thread-thumb'
 import { SwipeRow, type RowAction } from '@/components/chat/swipe-row'
 import { Button } from '@/components/ui/button'
 import { call } from '@/lib/client/api'
+import { chatEventDates } from '@/lib/chat-event-dates'
 import { CHAT_LABELS, CHAT_LIST_COPY as C, CONNECT_COPY } from '@/lib/format'
 import { chatTime } from '@/lib/time'
 import { cn } from '@/lib/utils'
@@ -62,6 +63,7 @@ export function ChatList({ threads, requests, timeZone, view }: { threads: Threa
 
   const threadRow = (t: Thread) => {
     const line = t.lastMessage ? `${t.lastMessageMine ? C.mePrefix : ''}${t.lastMessage}` : null
+    const eventDates = !found && t.kind === 'event' && t.eventDates ? chatEventDates(t.eventDates) : null
     const { left, right } = actionsFor(t)
     return (
       <SwipeRow key={t.id} left={left} right={right}>
@@ -75,7 +77,7 @@ export function ChatList({ threads, requests, timeZone, view }: { threads: Threa
             <span className="block truncate text-[13px] leading-[1.45] text-[#66676c]">{line ?? C.noMessages}</span>
           </span>
           <span className="flex shrink-0 flex-col items-end gap-1 self-stretch text-[11px] tabular-nums text-[#727478]">
-            {t.lastMessageAt && <span>{chatTime(t.lastMessageAt, timeZone)}</span>}
+            {eventDates ? <span className="max-w-[8.5rem] whitespace-normal text-right">{eventDates}</span> : t.lastMessageAt && <span>{chatTime(t.lastMessageAt, timeZone)}</span>}
             {t.muted && <BellOff className="h-[13px] w-[13px]" aria-label={C.mutedLabel} role="img" />}
           </span>
         </Link>

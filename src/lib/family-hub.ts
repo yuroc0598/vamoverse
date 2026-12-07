@@ -22,3 +22,8 @@ export function familyBackTarget(input: { view: FamilyView; pushed: boolean; dir
   if (input.view.kind === 'add' && input.directAdd && input.returnTo) return { kind: 'route', href: input.returnTo }
   return input.pushed ? { kind: 'history' } : { kind: 'index' }
 }
+
+export function familyBackLabel(input: { view: FamilyView; pushed: boolean; directAdd: boolean; returnTo: string | null }, labels: { profile: string; family: string }): string {
+  const target = familyBackTarget(input)
+  return target.kind === 'route' && target.href === FAMILY_RETURN_PROFILE ? labels.profile : labels.family
+}

@@ -20,6 +20,7 @@ import { BOOKING_COPY, ERROR_REASONS, MARK_PAID_COPY, MINE_COPY, PAID_FIX_COPY, 
 import { UNDO_MINUTES } from '../payments/receipts'
 import { listCourts } from '../providers/courts'
 import { requireProvider } from '../providers/profile'
+import { createThreadRowsInTx, settleAliases } from '../messaging/messages'
 import type { Actor } from '../users/accounts'
 import { listFamily } from '../users/players'
 import {
@@ -189,7 +190,13 @@ export const eventCommands = {
       refuseUnfinishedPricing((await requireEventRow(db, id)))
       const future = await maybeOne(db, `SELECT 1 FROM event_days WHERE event_id = $1 AND status = 'scheduled' AND starts_at > now()`, [id])
       if (!future) throw fail.badRequest('Add a day in the future before publishing.', { reason: 'schedule_empty' })
-      await db.query(`UPDATE events SET status = 'published', published_at = now(), updated_at = now() WHERE id = $1 AND status = 'draft'`, [id])
+      const threadId = await tx(async (t) => {
+        const flipped = await t.query<{ title: string; audience: string; providerId: string }>(
+          `UPDATE events SET status = 'published', published_at = now(), updated_at = now() WHERE id = $1 AND status = 'draft' RETURNING title, audience, creator_provider_id AS "providerId"`, [id])
+        if (!flipped.length) return null
+        return createThreadRowsInTx(t, { kind: 'event', providerId: flipped[0].providerId, title: flipped[0].title, audience: flipped[0].audience, column: 'event_id', value: id })
+      })
+      if (threadId) await settleAliases(threadId)
       return detail(db, id, access)
     },
   }),

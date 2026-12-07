@@ -16,9 +16,12 @@ function clock(time: string): string {
 
 export const weeklyText = (weekdays: number[], startTime: string) => `${weekdays.map((d) => WEEKDAY_LABELS[d]).join('/')} ${clock(startTime)}`
 
-export async function groupSubtitles(db: Db, threadIds: string[]): Promise<Map<string, string>> {
-  const out = new Map<string, string>()
-  if (!threadIds.length) return out
+export interface EventDateSpan { startDate: string; endDate: string }
+
+export async function groupThreadPresentation(db: Db, threadIds: string[]): Promise<{ subtitles: Map<string, string>; eventDates: Map<string, EventDateSpan> }> {
+  const subtitles = new Map<string, string>()
+  const eventDates = new Map<string, EventDateSpan>()
+  if (!threadIds.length) return { subtitles, eventDates }
   const rows = await db.query<{ id: string; kind: string; weekdays: number[] | null; startTime: string | null; firstAt: Date | null; timezone: string | null; startDate: string | null; endDate: string | null; juniors: boolean; people: number }>(
     `SELECT c.id, c.kind, o.repeat_weekdays AS weekdays, o.start_time::text AS "startTime", o.timezone,
        (SELECT min(s.starts_at) FROM sessions s WHERE s.offering_id = o.id AND s.status = 'scheduled') AS "firstAt",
@@ -32,13 +35,19 @@ export async function groupSubtitles(db: Db, threadIds: string[]): Promise<Map<s
          WHEN 'event' THEN (SELECT count(DISTINCT r.player_id) FROM event_registrations r WHERE r.event_id = c.event_id AND r.status = 'confirmed')
          ELSE (SELECT count(*) FROM student_group_members gm WHERE gm.group_id = c.group_id) END::int AS people
      FROM conversations c LEFT JOIN offerings o ON o.id = c.offering_id LEFT JOIN events e ON e.id = c.event_id
-     WHERE c.id = ANY($1::text[]) AND c.kind <> 'direct'`, [threadIds])
+     WHERE c.id = ANY($1::text[]) AND c.kind NOT IN ('direct', 'adult_group')`, [threadIds])
   for (const r of rows) {
     const who = count(r.juniors ? MESSAGE_COPY.kids : MESSAGE_COPY.players, r.people)
-    if (r.kind === 'event' && r.startDate && r.endDate) out.set(r.id, eventDateRange(r.startDate, r.endDate))
-    else if (r.kind === 'offering' && r.weekdays?.length && r.startTime) out.set(r.id, `${weeklyText(r.weekdays, r.startTime)} · ${who}`)
-    else if (r.kind === 'offering' && r.firstAt && r.timezone) out.set(r.id, formatDateTime(r.firstAt, r.timezone, { hour: undefined, minute: undefined }).replace(',', ''))
-    else out.set(r.id, who)
+    if (r.kind === 'event' && r.startDate && r.endDate) {
+      eventDates.set(r.id, { startDate: r.startDate, endDate: r.endDate })
+      subtitles.set(r.id, eventDateRange(r.startDate, r.endDate))
+    } else if (r.kind === 'offering' && r.weekdays?.length && r.startTime) subtitles.set(r.id, `${weeklyText(r.weekdays, r.startTime)} · ${who}`)
+    else if (r.kind === 'offering' && r.firstAt && r.timezone) subtitles.set(r.id, formatDateTime(r.firstAt, r.timezone, { hour: undefined, minute: undefined }).replace(',', ''))
+    else subtitles.set(r.id, who)
   }
-  return out
+  return { subtitles, eventDates }
+}
+
+export async function groupSubtitles(db: Db, threadIds: string[]): Promise<Map<string, string>> {
+  return (await groupThreadPresentation(db, threadIds)).subtitles
 }

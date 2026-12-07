@@ -16,13 +16,14 @@ const fill = (text: string, values: Record<string, string | number>) => Object.e
 import { fail } from '../../errors'
 import { lockSession, notifySessionMoved, promoteWaitlist, refreshOfferDeadlines } from '../bookings/engine'
 import { postGroupLessonMoved } from '../messaging/group-events'
+import { createThreadRowsInTx, settleAliases } from '../messaging/messages'
 import { getPlayer } from '../users/players'
 import { requirePublicProvider } from '../providers/profile'
 import { eventCards, myEventStates } from '../events/lists'
 import { archiveOffering, stopPreview } from './stop'
 import { bookedIn, changeText, movePreview } from './move-preview'
 import { cancelDay, dayCancelDoneText } from './day-cancel'
-import { addDateBack, applyOfferingUpdate, createOffering, listOfferings, offeringInput, offeringUpdateInput, requireOwnOffering, seriesGaps, updateOffering } from './offerings'
+import { addDateBack, applyOfferingUpdate, createOffering, listOfferings, type Offering, offeringInput, offeringUpdateInput, requireOwnOffering, seriesGaps, updateOffering } from './offerings'
 import { inviteText, seriesStatuses, emptyInviteDates, sessionWho } from './series-status'
 import { listOfferingSessions, listProviderSessions, listPublicSessions, managedSession, mineChildNames, mySessionStates, sessionUpdateInput, updateSession } from './sessions'
 import { focusView, offeringFocus } from '../progress/progress'
@@ -127,7 +128,7 @@ export const scheduleCommands = {
       const forSomeone = Boolean(player || phone)
       if (forSomeone && (raw.slotsPerDay > 1 || raw.kind === 'group')) throw fail.badRequest('Pick a student only for a private lesson or paid hitting.', { reason: 'student_kind' })
       const input = forSomeone ? { ...raw, visibility: 'invite' as const, audience: player?.guardianUserId ? 'juniors' as const : 'adults' as const, levelSystem: null, levelMin: null, levelMax: null, levelTiers: null } : raw
-      const { extra, ...created } = await createOffering(db, actor.providerId, input, async (t, offering) => {
+      const inCreate = async (t: Db, offering: Offering) => {
         const generated = (await t.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 ORDER BY starts_at`, [offering.id])).map((r) => r.id)
         const holidaySkipped = raw.repeatWeekdays?.length ? await checkHolidays(t, generated, { holidays }) : []
         const all = generated.filter((id) => !holidaySkipped.includes(id))
@@ -141,7 +142,15 @@ export const scheduleCommands = {
         }
         if (!player) return { sessionId, booking: null, booked: 0, textInviteId: null }
         return { sessionId, booking: await inviteToLessons(t, offering, player, ids, oneTime), booked: ids.length, textInviteId: null }
+      }
+      const { extra, ...created } = await createOffering(db, actor.providerId, input, async (t, offering) => {
+        const done = await inCreate(t, offering)
+        const threadId = offering.kind === 'group' || offering.kind === 'semi_private'
+          ? await createThreadRowsInTx(t, { kind: 'offering', providerId: actor.providerId, title: offering.title, audience: offering.audience, column: 'offering_id', value: offering.id })
+          : null
+        return { ...done, threadId }
       })
+      if (extra?.threadId) await settleAliases(extra.threadId)
       if (extra?.textInviteId) await textInvite(db, extra.textInviteId, account?.userId ?? null)
       const base = { ...created, sessionId: extra?.sessionId ?? null, booking: extra?.booking ?? null, booked: extra?.booked ?? 0 }
       if (phone) {

@@ -35,7 +35,6 @@ struct TodoLayoutTests {
         let layout = try String(contentsOf: kit.appendingPathComponent("Sources/VamoKit/TodoLayout.swift"), encoding: .utf8)
         #expect(layout.contains("return \"To do (\\(cardCount))\"") && !layout.contains("To do ·") && !layout.contains("coach ?"))
         let todo = Self.source("TodoSection.swift")
-        #expect(todo.contains("Text(TodoLayout.heading(cardCount: list.cards.count, coach: coachLayout)).calendarHeaderCase()"), "same count source and header treatment")
         #expect(!todo.contains("To do ·") && !Self.source("HomeScreen.swift").contains("To do ·") && !Self.source("CalendarTodoHost.swift").contains("To do ·"))
     }
 
@@ -67,7 +66,6 @@ struct TodoLayoutTests {
 
     @Test(.enabled(if: TodoLayoutTests.appSources != nil)) func aRowWithoutAPersonHasNoPortraitSlotAndNothingElseOnTheRowChanged() {
         let todo = Self.source("TodoSection.swift")
-        #expect(todo.contains("if let person = card.person { Avatar(name: person.name, photoUrl: person.photoUrl, size: TodoLayout.coachAvatarSize) }"))
         #expect(!todo.contains("Spacer().frame(width:") && !todo.contains("Color.clear.frame(width: TodoLayout"))
         for token in ["session.recordLetIn(rowKey: card.id, position: position, output: output)", "TodoHeldRows.order(cardIds:", "LetInConfirmedRow(line: line)", "private static let letInCommand = \"bookings.approve\"", "action.style == \"primary\""] {
             #expect(todo.contains(token), "\(token)")

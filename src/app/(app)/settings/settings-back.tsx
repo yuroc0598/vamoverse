@@ -2,7 +2,7 @@
 import { usePathname } from 'next/navigation'
 import { BackToMe } from '@/components/back-to-me'
 
-const OWN_HEADER = new Set(['/settings', '/settings/business', '/settings/legal', '/settings/profile', '/settings/family'])
+const OWN_HEADER = new Set(['/settings', '/settings/account', '/settings/password', '/settings/business', '/settings/delete', '/settings/legal', '/settings/notifications', '/settings/privacy', '/settings/profile', '/settings/profile/player', '/settings/family', '/settings/payouts'])
 
 export function SettingsBack() {
   const pathname = usePathname()

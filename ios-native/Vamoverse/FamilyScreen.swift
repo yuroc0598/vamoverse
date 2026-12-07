@@ -273,6 +273,7 @@ struct PlayerProfileForm: View {
     let player: Player
     var showName = false
     var hidesRatingPromptWhenLevelSet = false
+    var autosave = false
     let saved: @MainActor () async -> Void
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
@@ -288,24 +289,30 @@ struct PlayerProfileForm: View {
     @State private var tiers: [TierOptions.Option] = []
     @State private var saving = false
     @State private var loaded = false
+    @State private var autosaveState: PlayerProfileAutosave?
+    @State private var suppressEdit = false
 
     var body: some View {
         Group {
-            if showName { FormField("Name", text: $name) }
+            if showName { FormField("Name", text: $name, onEnd: committing(.displayName)) }
             if let level = VamoFormat.levelSummary(ratings: player.ratings, tier: player.tier) {
                 Text(level).font(.subheadline).foregroundStyle(.secondary).accessibilityIdentifier("profile.level")
             }
-            if player.isJunior { DatePicker("Birth date", selection: $birthDate, in: ...Date.now, displayedComponents: .date).frame(minHeight: 44) }
+            if player.isJunior {
+                DatePicker("Birth date", selection: $birthDate, in: ...Date.now, displayedComponents: .date).frame(minHeight: 44)
+                    .onChange(of: birthDate) { _, _ in request(.birthDate) }
+            }
             GenderPicker(selection: $gender)
+                .onChange(of: gender) { _, _ in request(.gender) }
             if !hidesRatingPromptWhenLevelSet || needsLevel {
                 Text(Labels.shared.onboardingCopy("ratingIntro", fallback: "Add at least one rating. No rating yet? Pick a level.")).font(.subheadline)
                     .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("profile.ratingIntro")
             }
-            field("NTRP", prompt: "e.g. 3.5", $ntrp, keyboard: .decimalPad)
-            field("UTR singles", $utrSingles, keyboard: .decimalPad)
-            field("UTR doubles", $utrDoubles, keyboard: .decimalPad)
-            field("WTN", $wtn, keyboard: .decimalPad)
-            field("UTR profile number (optional)", $utrProfileId, keyboard: .numberPad,
+            field("NTRP", prompt: "e.g. 3.5", $ntrp, keyboard: .decimalPad, saves: .ntrp)
+            field("UTR singles", $utrSingles, keyboard: .decimalPad, saves: .utrSingles)
+            field("UTR doubles", $utrDoubles, keyboard: .decimalPad, saves: .utrDoubles)
+            field("WTN", $wtn, keyboard: .decimalPad, saves: .wtn)
+            field("UTR profile number (optional)", $utrProfileId, keyboard: .numberPad, saves: .utrProfileId,
                   hint: "The number at the end of the UTR profile link. Shown as “UTR profile linked”.")
             if !hasRating && !tiers.isEmpty {
                 Picker("No rating? Pick a level", selection: $tier) {
@@ -314,11 +321,21 @@ struct PlayerProfileForm: View {
                 }
                 .frame(minHeight: 44)
                 .accessibilityIdentifier("profile.tier")
+                .onChange(of: tier) { _, _ in request(.tier) }
             }
             Text("Ratings are self-reported. Players need a rating, or a level if they have none. Coaches can always approve players outside a lesson’s level range.").font(.caption).foregroundStyle(.secondary)
-            Button(saving ? "Saving…" : "Save", action: save).disabled(saving).transaction { $0.animation = nil }
+            if autosave {
+                autosaveStatus
+            } else {
+                Button(saving ? "Saving…" : "Save", action: save).disabled(saving).transaction { $0.animation = nil }
+            }
         }
         .onAppear(perform: fill)
+        .onChange(of: currentValues()) { _, _ in
+            if suppressEdit { suppressEdit = false } else { autosaveState?.edited() }
+        }
+        .onChange(of: player) { _, fresh in adopt(fresh) }
+        .onDisappear(perform: flush)
         .task { tiers = (try? await session.api.run(.profileTierOptions, TierOptionsInput(playerId: player.id)).tiers) ?? [] }
     }
 
@@ -328,8 +345,8 @@ struct PlayerProfileForm: View {
 
     private var hasRating: Bool { [ntrp, utrSingles, utrDoubles, wtn].contains { !$0.trimmingCharacters(in: .whitespaces).isEmpty } }
 
-    private func field(_ label: String, prompt: String = "", _ text: Binding<String>, keyboard: UIKeyboardType, hint: String? = nil) -> some View {
-        FormField(label, text: text, prompt: prompt, keyboard: keyboard, hint: hint)
+    private func field(_ label: String, prompt: String = "", _ text: Binding<String>, keyboard: UIKeyboardType, saves: PlayerProfileField, hint: String? = nil) -> some View {
+        FormField(label, text: text, prompt: prompt, keyboard: keyboard, hint: hint, onEnd: committing(saves))
     }
 
     private func fill() {
@@ -344,6 +361,7 @@ struct PlayerProfileForm: View {
         wtn = player.wtn.map(format) ?? ""
         utrProfileId = player.utrProfileId ?? ""
         tier = player.tier
+        if autosave { autosaveState = PlayerProfileAutosave(player: player, showsName: showName, scope: liveScope()) }
     }
 
     private func format(_ value: Double) -> String { value == value.rounded() ? String(Int(value)) : String(value) }
@@ -360,6 +378,110 @@ struct PlayerProfileForm: View {
                 toasts.success("Profile saved")
                 await saved()
             }
+        }
+    }
+
+    private func committing(_ field: PlayerProfileField) -> (@MainActor () -> Void)? {
+        guard autosave else { return nil }
+        let commit: @MainActor () -> Void = { request(field) }
+        return commit
+    }
+
+    private func currentValues() -> PlayerProfileValues {
+        PlayerProfileValues(displayName: name, birthDate: player.isJunior ? calendarDate(birthDate) : "", gender: gender, ntrp: ntrp, utrSingles: utrSingles,
+                            utrDoubles: utrDoubles, wtn: wtn, utrProfileId: utrProfileId, tier: tier ?? "")
+    }
+
+    private func request(_ field: PlayerProfileField) {
+        guard autosave, autosaveState != nil else { return }
+        autosaveState?.request(field, current: liveScope())
+        Task { await drain() }
+    }
+
+    private func flush() {
+        guard autosave, let pending = autosaveState?.unsaved(draft: currentValues(), scope: liveScope()), !pending.isEmpty else { return }
+        for field in pending { autosaveState?.request(field, current: liveScope()) }
+        Task { await drain() }
+    }
+
+    private func apply(_ update: PlayerProfileAutosave.FieldUpdate) {
+        guard currentValues()[update.field] != update.value else { return }
+        suppressEdit = true
+        switch update.field {
+        case .displayName: name = update.value
+        case .birthDate: if let date = dateFromCalendarString(update.value) { birthDate = date }
+        case .gender: gender = update.value
+        case .ntrp: ntrp = update.value
+        case .utrSingles: utrSingles = update.value
+        case .utrDoubles: utrDoubles = update.value
+        case .wtn: wtn = update.value
+        case .utrProfileId: utrProfileId = update.value
+        case .tier: tier = update.value.isEmpty ? nil : update.value
+        }
+    }
+
+    private func adopt(_ fresh: Player) {
+        guard autosave else { return }
+        for update in autosaveState?.adopt(fresh, current: currentValues(), scope: liveScope()) ?? [] { apply(update) }
+    }
+
+    private func liveScope() -> PlayerProfileScope {
+        PlayerProfileScope.live(userId: session.account?.userId, playerId: player.id, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration)
+    }
+
+    private func drain() async {
+        let session = session
+        let playerId = player.id
+        let live: @MainActor () -> PlayerProfileScope = {
+            PlayerProfileScope.live(userId: session.account?.userId, playerId: playerId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration)
+        }
+        guard let started = autosaveState?.scope else { return }
+        let stillCurrent: @Sendable () async -> Bool = { await MainActor.run { started.accepts(live()) } }
+        let api = session.api
+        var changed = false
+        while let write = autosaveState?.begin(draft: currentValues(), current: live()) {
+            do throws(APIError) {
+                let result = try await api.runBound(.playersPatch, write.patch, stillCurrent: stillCurrent)
+                if let update = autosaveState?.succeeded(write, authoritative: PlayerProfileValues(player: result), current: currentValues(), scope: live()) { apply(update) }
+                changed = true
+            } catch {
+                if error.isSuperseded {
+                    autosaveState?.notSent(write, scope: live())
+                    continue
+                }
+                guard started.accepts(live()) else { break }
+                session.handle(error)
+                switch autosaveState?.failed(write, error: error, current: currentValues(), scope: live()) {
+                case .reverted(let update)?:
+                    if let update { apply(update) }
+                    changed = true
+                case .reconcile?:
+                    let fresh = try? await api.runBound(.familyList, NoInput(), stillCurrent: stillCurrent)
+                    let authoritative = fresh?.first { $0.id == playerId }.map { PlayerProfileValues(player: $0) }
+                    let outcome = autosaveState?.reconciled(write, authoritative: authoritative, current: currentValues(), scope: live())
+                    if let update = outcome?.update { apply(update) }
+                    if outcome?.landed != nil { changed = true }
+                case .kept?, .discarded?, nil:
+                    break
+                }
+            }
+        }
+        if changed, autosaveState?.isStale == false, autosaveState?.scope.accepts(live()) == true {
+            session.dataChanged()
+            await saved()
+        }
+    }
+
+    @ViewBuilder private var autosaveStatus: some View {
+        switch autosaveState?.status ?? .idle {
+        case .idle:
+            EmptyView()
+        case .saving:
+            Text("Saving…").font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("profile.autosave.saving")
+        case .saved:
+            Text("Saved").font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("profile.autosave.saved")
+        case .failed(let message):
+            Text(message).font(.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("profile.autosave.error")
         }
     }
 }

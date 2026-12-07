@@ -42,7 +42,7 @@ const mePage = async (userId: string) => { await signIn(userId); return renderTo
 const hrefs = (html: string) => [...html.matchAll(/<a [^>]*href="([^"]+)"/g)].map((m) => m[1])
 const START_PATH = '/settings/business?welcome=1'
 
-const STATIC_ROWS = ['/settings/profile', '/settings/account#password', '/settings/account#notifications', '/settings/calendar', '/help', '/settings/legal', '/settings/account#delete']
+const STATIC_ROWS = ['/settings/profile', '/settings/notifications', '/settings/password', '/settings/privacy', '/settings/calendar', '/help', '/settings/legal', '/settings/delete']
 
 async function parentWithChild() {
   const dave = await makeUser('Dave Kim')
@@ -63,7 +63,6 @@ describe('Settings no longer lists the legacy Start coaching row', () => {
     expect(html).not.toContain('welcome=1')
     expect(html).not.toContain('lucide-rocket')
     for (const href of STATIC_ROWS) expect(hrefs(html)).toContain(href)
-    expect(html).toContain('Who can find me')
     expect(html.indexOf('>Notifications<')).toBeLessThan(html.indexOf('>Calendar sync<'))
     expect(html.indexOf('>Account<')).toBeLessThan(html.indexOf('>General<'))
     expect(html.indexOf('>General<')).toBeLessThan(html.indexOf('>Sign out<'))

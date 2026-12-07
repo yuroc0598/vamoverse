@@ -25,7 +25,8 @@ public enum ChatSwipe: Sendable, Equatable {
 }
 
 public enum ChatList {
-    public static let groupKinds: Set<String> = ["offering", "event", "group"]
+    public static let adultGroupKind = "adult_group"
+    public static let groupKinds: Set<String> = ["offering", "event", "group", adultGroupKind]
     public static let oneToOneKinds: Set<String> = ["direct", "pair"]
 
     public static func isGroup(_ kind: String) -> Bool { groupKinds.contains(kind) }
@@ -242,7 +243,7 @@ extension MessageThread {
     func with(unread: Int? = nil, muted: Bool? = nil, swipeLeft: String? = nil) -> MessageThread {
         MessageThread(id: id, kind: kind, title: title, username: username, photoUrl: photoUrl, subtitle: subtitle, providerId: providerId, mode: mode,
                       muted: muted ?? self.muted, past: past, lastMessageAt: lastMessageAt, lastMessage: lastMessage, unread: unread ?? self.unread,
-                      swipeLeft: swipeLeft ?? self.swipeLeft, lastMessageMine: lastMessageMine, photoTiles: photoTiles)
+                      swipeLeft: swipeLeft ?? self.swipeLeft, lastMessageMine: lastMessageMine, photoTiles: photoTiles, eventDates: eventDates)
     }
 }
 
@@ -271,10 +272,23 @@ public enum NewMessage {
 
 public enum ChatPlusItem: Sendable, Equatable {
     case newMessage
+    case newGroup
 
-    public var label: String { "New message" }
+    public var label: String {
+        switch self {
+        case .newMessage: "New message"
+        case .newGroup: AdultGroupCopy.newGroup
+        }
+    }
 
-    public static func items() -> [ChatPlusItem] { [.newMessage] }
+    public var systemImage: String {
+        switch self {
+        case .newMessage: "bubble.left"
+        case .newGroup: "person.2"
+        }
+    }
+
+    public static func items(newGroup: Bool = AdultGroupsFeature.newGroupEntry) -> [ChatPlusItem] { newGroup ? [.newMessage, .newGroup] : [.newMessage] }
 }
 
 extension Command where Input == NoInput, Output == ChatContacts { public static var messagesContacts: Self { .init("messages.contacts") } }

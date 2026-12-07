@@ -22,11 +22,11 @@ struct MeRootWiringTests {
         #expect(me.contains("NavigationLink(value: link) { nameBlock }") && me.contains(".accessibilityHint(\"Open my public page\")"))
         #expect(me.contains("case .myPublicPage: return .myPublicPage") && me.contains("case .provider(let slug, _): return .provider(slug: slug)"), "the server's /me/public resolves to the owner page, not a provider slug")
         #expect(!me.contains("providerSlug"))
-        #expect(me.contains("Button { editingName = true } label: { nameBlock }") && me.contains("guard account.isProvider,"))
+        #expect(me.contains("NavigationLink(value: AppLink.account) { nameBlock }") && me.contains("guard account.isProvider,"))
         #expect(me.contains("NavigationLink(value: AppLink.myPage) { nameBlock }") && me.contains(".accessibilityHint(\"Open My page\")"))
         let header = me.range(of: "if !account.isProvider {")
         let slug = me.range(of: "} else if let link = providerPublicLink {")
-        let fallback = me.range(of: "Button { editingName = true } label: { nameBlock }")
+        let fallback = me.range(of: "NavigationLink(value: AppLink.account) { nameBlock }")
         #expect(header != nil && slug != nil && fallback != nil && header!.lowerBound < slug!.lowerBound && slug!.lowerBound < fallback!.lowerBound)
     }
 
@@ -43,7 +43,7 @@ struct MeRootWiringTests {
 
     @Test(.enabled(if: MeRootWiringTests.appSources != nil)) func nameAndUsernameStayEditableFromProfile() {
         let settings = Self.source("SettingsScreens.swift")
-        #expect(settings.contains(".accessibilityIdentifier(\"profile.name\")") && settings.contains("NameSheet(details: data.details) { await reload() }"))
+        #expect(settings.contains("identifier: \"profile.name\"") && settings.contains("identifier: \"profile.username\"") && !settings.contains("NameSheet"))
     }
 }
 
@@ -66,7 +66,7 @@ struct MeRootPolishWiringTests {
         let me = Self.source("MeScreen.swift")
         #expect(me.contains("MePortrait(name: data.details.displayName, photoUrl: data.details.photoUrl)"))
         let settings = Self.source("SettingsScreens.swift")
-        #expect(settings.contains("PhotoButton(playerId: nil, name: data.details.displayName, photoUrl: data.details.photoUrl, size: 44, saved: reload)"))
+        #expect(settings.contains("PhotoButton(playerId: nil, name: details.displayName, photoUrl: details.photoUrl, size: 112, saved: reload)"))
     }
 }
 
@@ -122,7 +122,7 @@ struct LessonsDefinitionRowTests {
     @Test(.enabled(if: LessonsDefinitionRowTests.appSources != nil)) func theCurrentListKeepsTheServersOrderSoTheCanonicalPrivateStaysFirst() throws {
         let root = try #require(Self.appSources)
         let lessons = try String(contentsOf: root.appendingPathComponent("LessonsScreen.swift"), encoding: .utf8)
-        #expect(lessons.contains("ForEach(data.current) { row($0) }"))
+        #expect(lessons.contains("let currentRows = hitting ? data.current : LessonFilters.current(data.current, type: typeFilter)") && lessons.contains("ForEach(currentRows) { row($0) }"), "the only transform is the order-preserving type filter, and All and Paid hitting keep the server's rows as they came")
         #expect(!lessons.contains("data.current.sorted") && !lessons.contains("data.current.filter") && !lessons.contains("data.current.reversed"))
     }
 

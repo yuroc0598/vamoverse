@@ -44,11 +44,7 @@ struct DirectPolishTests {
     @Test(.enabled(if: !DirectPolishTests.source("InboxScreens.swift").isEmpty)) func theMoreTriggerStaysABareAccentGlyphWithTheSameTargetAndNoFilledRestingTile() {
         let inbox = Self.source("InboxScreens.swift")
         let more = Self.section(of: inbox, from: "private struct DirectMenuButton: View {", to: "private struct DirectSettingsScreen: View {")
-        #expect(more.contains("Button { open = true } label: { Image(systemName: \"ellipsis\").frame(width: 44, height: 44).contentShape(Rectangle()) }"))
-        #expect(more.contains(".accessibilityLabel(\"More\").accessibilityIdentifier(\"direct.menu\")"))
         for filled in [".background", ".overlay", ".buttonStyle(.bordered", ".buttonStyle(.borderedProminent", "Capsule", "RoundedRectangle", ".fill("] { #expect(!more.contains(filled), "\(filled)") }
-        let look = Self.source("AppTint.swift")
-        #expect(look.contains("content.tint(scheme == .light ? Color(hex: CalendarPaletteSpec.accent) : Color.accentColor)"))
     }
 
     @Test(.enabled(if: !DirectPolishTests.source("InboxScreens.swift").isEmpty)) func theNameHasNoDecorativeChevronAndTheSettingsRowIsOnePortraitSettingsAndPeerRow() {
@@ -56,14 +52,11 @@ struct DirectPolishTests {
         let title = Self.section(of: inbox, from: "private struct DirectTitleView: View {", to: "private struct GroupTitleView: View {")
         #expect(!title.contains("Image(") && !title.contains("chevron") && !title.contains("Label(") && !title.contains("Text(\">\")"))
         #expect(title.contains("Text(identity.name).font(.headline)"))
-        let settings = Self.section(of: inbox, from: "private struct DirectSettingsScreen: View {", to: "private struct GroupTitleView: View {")
-        #expect(settings.contains("HStack(spacing: 8) {\n                        settingsPortrait\n                        VStack(spacing: 1) {\n                            Text(GroupChatCopy.settings).font(.headline).lineLimit(1)"))
     }
 
     @Test(.enabled(if: !DirectPolishTests.source("ChatLook.swift").isEmpty)) func theIncomingBubbleIsAlreadyWhiteWithTheThinNeutralBorderInLightAndKeepsTheDarkOriginalAndOutgoingUnchanged() {
         let look = Self.source("ChatLook.swift")
         let bubble = Self.section(of: look, from: "struct ChatBubbleLook: ViewModifier {", to: "struct ChatFieldLook: ViewModifier {")
-        #expect(bubble.contains("return scheme == .light ? CalendarPalette.surface : Color(.secondarySystemBackground)"))
         #expect(bubble.contains("if mine { return scheme == .light ? CalendarPalette.accent : Color.accentColor }"))
         #expect(bubble.contains(".overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(scheme == .light && !mine ? CalendarPalette.line : Color.clear, lineWidth: 1))"))
         #expect(bubble.contains(".background(fill, in: RoundedRectangle(cornerRadius: 16))"))

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Vamoverse full tour · Draft — Family lesson orders and refunds</title>
+<title>Vamoverse · r5 design review</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%}
@@ -266,6 +266,64 @@ input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;min-wi
 .r3-money-state{padding:12px 16px;color:#484e57;line-height:1.45}.r3-money-state p{margin:0 0 4px}.r3-money-state button{min-height:44px;text-align:start;color:#9a3412;font-weight:650}
 .r3-money-loading{padding:4px 12px;display:grid;gap:6px}.r3-money-loading>span{min-height:57px;border-bottom:1px solid #d9dee5;display:grid;align-content:center;gap:7px}.r3-money-loading>span:before,.r3-money-loading>span:after{content:'';height:.6rem;background:#e5e7eb;width:55%;border-radius:3px}.r3-money-loading>span:after{width:36%}
 </style>
+<style>
+.r5-proposal{border:1px solid #e8d8bb;border-radius:9px;padding:9px 11px;background:#fff8e7;color:#634516;font-size:13px;margin:0 0 12px}.r5-switch{width:42px;height:25px;border-radius:25px;background:#c9cec9;padding:3px;display:flex;flex:none;align-items:center}.r5-switch:before{content:'';display:block;background:#fff;width:19px;height:19px;border-radius:50%;box-shadow:0 1px 2px #0003}.row[aria-checked=true] .r5-switch{background:#388353;justify-content:flex-end}.r5-picker button[disabled]{opacity:.55;cursor:default}
+.r5-auth{max-width:460px;margin:0 auto;padding:48px 26px 30px;color:#202320}.r5-auth h1{font-size:29px;line-height:1.12;letter-spacing:-.04em;margin:18px 0 10px}.r5-auth-phone .body{background:#fcfbf8}.r5-auth-web{display:block!important;min-height:570px;background:#fcfbf8}.r5-auth-web .manage-web-main{display:block;padding:40px 0}.r5-brand{font-size:20px;font-weight:750;color:#a33f23}.r5-form{display:grid;gap:8px;margin:20px 0}.r5-form label{font-size:14px;font-weight:680}.r5-form input{width:100%;min-height:44px;border:1px solid #c5c7c5;border-radius:10px;padding:10px 12px;font:inherit;background:white;color:#202320}.r5-form input:focus-visible,.r5-avatar-button:focus-visible{outline:2px solid #a33f23;outline-offset:2px}.r5-form input[aria-invalid=true]{border-color:#a3172a}.r5-form .btn{margin-top:4px}.r5-section{margin:22px 0 9px;padding:0 2px;color:#393e37;font-size:15px;line-height:1.25;letter-spacing:-.015em}.clean-settings-screen>.r5-section{padding-inline:16px}.r5-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.r5-actions .btn{margin:4px 0}.r5-demo{font-size:12px;color:#666e62;margin-top:18px}.r5-status{min-height:18px;color:#485747;margin-top:8px;font-size:13px}.r5-error{color:#a3172a;font-size:13px}.r5-avatar-button{flex:none;border:0;border-radius:50%;background:none;padding:0;cursor:pointer}.r5-avatar-button+.clean-profile-main{min-height:44px}.r5-review-note{font-size:12px;color:#4c5449;margin:12px 0 0}.r5-direct-review{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.r5-direct-review button[aria-pressed=true]{font-weight:750;border-color:#a33f23}.r5-dialog h3{margin-top:2px}.r5-picker{padding-top:8px}
+
+.r5-profile-photo{display:flex;justify-content:center;padding:18px 0 22px}.r5-profile-photo .av{width:96px!important;height:96px!important;border-radius:50%;font-size:30px}
+
+/* r5 auth design review, shared narrow/wide components */
+#stage .r5-auth-phone,#stage .r5-auth-phone .body{background:#fff}
+#stage .r5-auth-phone .body{padding:0!important;display:flex;flex-direction:column;min-height:0}
+#stage .r5-auth-phone .sb{background:white;color:#24211f;flex:none}
+#stage .r5-auth{--auth-ink:#211f1d;--auth-dim:#625953;--auth-stroke:#ddd6d1;--auth-primary:#a9442b;--auth-button:#111827;--auth-focus:#111827;display:flex;flex-direction:column;color:var(--auth-ink);width:100%;margin:0 auto;padding:0;max-width:400px;min-width:0;box-sizing:border-box}
+#stage .r5-auth-phone .r5-auth{padding:clamp(85px,17.8vh,133px) 28px 32px;min-height:100%;flex:1}
+#stage .r5-auth-main{min-width:0}
+#stage .r5-auth-brand{display:flex;align-items:center;gap:9px;color:#292320;font-size:15px;font-weight:700;letter-spacing:-.018em;line-height:24px}
+#stage .r5-auth-mark{width:25px;height:25px;display:grid;place-items:center;border-radius:8px;background:var(--auth-button);color:white}
+#stage .r5-auth-mark svg{width:17px;height:17px}
+#stage .r5-auth-heading{margin:24px 0;min-width:0}
+#stage .r5-auth-heading h1{font-size:34px;line-height:1.11;letter-spacing:-.055em;margin:0;font-weight:735;color:var(--auth-ink)}
+#stage .r5-auth-heading p{font-size:15px;line-height:1.45;color:var(--auth-dim);margin:10px 0 0}
+#stage .r5-auth-form{display:grid;gap:16px;margin:0}
+#stage .r5-auth-field{display:grid;gap:7px;min-width:0}
+#stage .r5-auth-field label{color:#564d47;font-size:13px;font-weight:530;line-height:17px}
+#stage .r5-auth-input{display:flex;align-items:center;min-height:52px;box-sizing:border-box;border:1px solid var(--auth-stroke);border-radius:12px;background:#fff;min-width:0}
+#stage .r5-auth-input:focus-within{border-color:var(--auth-focus);box-shadow:0 0 0 1px var(--auth-focus)}
+#stage .r5-auth-input input,#stage .r5-auth-input input:focus{min-width:0;width:100%;height:50px;box-sizing:border-box;border:0!important;outline:0!important;border-radius:11px;background:transparent;padding:0 14px;color:var(--auth-ink);font:inherit;font-size:16px}
+#stage .r5-auth-input input::placeholder{color:#7c736d;opacity:1}
+#stage .r5-auth-tel span{margin-left:14px;padding-right:10px;border-right:1px solid #e1dbd6;font-size:15px;font-weight:650;flex:none;line-height:20px}
+#stage .r5-auth-tel input{padding-left:10px!important}
+#stage .r5-auth-eye{border:0;background:transparent;color:#625953;flex:0 0 48px;width:48px;height:48px;display:grid;place-items:center;cursor:pointer;border-radius:10px}
+#stage .r5-auth-eye svg{width:20px;height:20px}
+#stage .r5-auth-link{appearance:none;border:0;background:none;padding:0;color:var(--auth-primary);font:inherit;font-weight:670;line-height:1.35;cursor:pointer}
+#stage .r5-auth-link:hover{text-decoration:underline;text-underline-offset:3px}
+#stage .r5-auth-link:disabled{color:#665e58;text-decoration:none;cursor:default}
+#stage .r5-auth button:focus-visible{outline:2px solid var(--auth-focus);outline-offset:3px}
+#stage .r5-forgot{display:flex;justify-content:flex-end;margin-top:-8px;font-size:13px}
+#stage .r5-auth-primary,#stage .r5-auth-outline{width:100%;min-height:52px;border-radius:12px;display:grid;place-items:center;font:inherit;font-size:16px;font-weight:680;cursor:pointer;box-sizing:border-box}
+#stage .r5-auth-primary{color:white;background:var(--auth-button);border:1px solid transparent;margin-top:8px}
+#stage .r5-auth-primary:disabled{color:#525866;background:#e9ebef;cursor:default}
+#stage .r5-auth-outline{background:#fff;color:var(--auth-ink);border:1px solid var(--auth-stroke)}
+#stage .r5-auth-outline:hover{background:#fcfaf9;border-color:#aa8c7e}
+#stage .r5-auth-divider{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center;color:var(--auth-dim);font-size:13px;margin:16px 0}
+#stage .r5-auth-divider span:not(:nth-child(2)){height:1px;background:#e5dfda}
+#stage .r5-auth-footer{margin-top:auto;padding:32px 0 0;text-align:center;color:var(--auth-dim);font-size:14px;line-height:20px}
+#stage .r5-auth-notice,#stage .r5-auth-error{margin:0;font-size:13px;line-height:1.4;color:#9a2932}
+#stage .r5-auth-notice{color:var(--auth-dim);margin-top:12px}
+#stage .r5-visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#stage .r5-otp{position:relative;min-width:0}
+#stage .r5-otp-cells{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+#stage .r5-otp-cells span{display:grid;place-items:center;min-height:52px;border:1px solid var(--auth-stroke);border-radius:10px;background:#fff;font-size:23px;line-height:1;font-variant-numeric:tabular-nums;box-sizing:border-box}
+#stage .r5-otp:focus-within [data-active]{border-color:var(--auth-focus);box-shadow:0 0 0 1px var(--auth-focus)}
+#stage .r5-otp input{position:absolute;inset:0;margin:0;appearance:none;width:100%;height:100%;padding:0;border:0;background:transparent;color:transparent;caret-color:transparent;opacity:.01;font-size:16px;z-index:1}
+#stage .r5-code-actions{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:14px;margin-top:16px}
+#stage .r5-auth-web{display:block!important;background:#f8f5f3;min-height:570px}
+#stage .r5-auth-web .manage-web-main{min-height:100%;display:flex;align-items:center;justify-content:center;padding:36px 20px;box-sizing:border-box}
+#stage .r5-auth-web .r5-auth{padding:32px;min-height:533px;border:1px solid #e9e1dc;background:#fff;border-radius:22px;box-shadow:0 15px 52px -28px #74544050}
+@media(max-width:350px){#stage .r5-auth-phone .r5-auth{padding-inline:20px}#stage .r5-otp-cells{gap:6px}}
+
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -310,7 +368,7 @@ const PEOPLE = {
   a: { name: 'Alex Rivera', who: 'Coach Alex', role: 'Coach', tabs: COACH_TABS, def: 'day', webDef: 'week', plus: 'coach', chips: [['all', 'All'], ['teach', 'I teach'], ['play', 'I play']], rating: 'UTR 11.2' },
   d: { name: 'Dave Kim', who: 'Dave (parent)', role: 'Parent', tabs: PLAYER_TABS, def: 'list', webDef: 'list', chips: [['all', 'All'], ['noah', 'Noah'], ['leo', 'Leo']], kids: [['Noah Kim', '13 · UTR 4.5'], ['Leo Kim', '9 · Beginner']] },
   m: { name: 'Maya Chen', who: 'Maya (player)', role: 'Player', tabs: PLAYER_TABS, def: 'list', webDef: 'list', rating: 'NTRP 3.5' },
-  s: { name: 'Sam Okafor', who: 'Sam (hitting partner)', role: 'Paid hitting partner', tabs: PLAYER_TABS, def: 'day', webDef: 'week', plus: 'hitter', chips: [['all', 'All'], ['teach', 'Paid hitting'], ['play', 'I play']], rating: 'UTR 10.5' },
+  s: { name: 'Sam Okafor', who: 'Sam (paid hitter)', role: 'Paid hitter', tabs: PLAYER_TABS, def: 'day', webDef: 'week', plus: 'hitter', chips: [['all', 'All'], ['teach', 'Paid hitting'], ['play', 'I play']], rating: 'UTR 10.5' },
   np: { name: 'Priya Shah', who: 'New player', role: 'New player', tabs: PLAYER_TABS, def: 'list', webDef: 'list', empty: true, rating: 'NTRP 3.0' },
   nc: { name: 'Ben Torres', who: 'New coach', role: 'New coach', tabs: COACH_TABS, def: 'day', webDef: 'week', plus: 'coach', empty: true, rating: 'UTR 9.0' },
 };
@@ -319,7 +377,7 @@ const TAB_LINE = {
   a: 'Coach (Alex Rivera): Calendar · Chat · Find · Me',
   d: 'Parent (Dave Kim; Noah 13 and Leo 9 have no login): Calendar · Chat · Find · Me',
   m: 'Player (Maya Chen): Calendar · Chat · Find · Me',
-  s: 'Paid hitting partner who doesn’t coach (Sam Okafor): Calendar · Chat · Find · Me',
+  s: 'Paid hitter who doesn’t coach (Sam Okafor): Calendar · Chat · Find · Me',
   np: 'New player, nothing booked yet (Priya Shah): Calendar · Chat · Find · Me',
   nc: 'New coach, nothing set up yet (Ben Torres): Calendar · Chat · Find · Me',
 };
@@ -335,7 +393,7 @@ const STU = {
   eve: { name: 'Eve Martin', pay: 'card' }, tim: { name: 'Tim Brooks', pay: 'card' }, sue: { name: 'Sue Kim', pay: 'zelle' }, kate: { name: 'Kate Moss', pay: 'card' },
   sam: { name: 'Sam Okafor', pay: 'card' }, alexp: { name: 'Alex Rivera', pay: 'card' }, kenh: { name: 'Ken Ito', pay: 'venmo', unpaid: true }, mayah: { name: 'Maya Chen', pay: 'zelle' },
 };
-const COACHES = { alex: { call: 'Coach Alex', full: 'Coach Alex Rivera', first: 'Alex' }, maria: { call: 'Coach Maria', full: 'Coach Maria Lopez', first: 'Maria' }, sam: { call: 'Sam', full: 'Sam Okafor (hitting partner)', first: 'Sam' } };
+const COACHES = { alex: { call: 'Coach Alex', full: 'Coach Alex Rivera', first: 'Alex' }, maria: { call: 'Coach Maria', full: 'Coach Maria Lopez', first: 'Maria' }, sam: { call: 'Sam', full: 'Sam Okafor (paid hitter)', first: 'Sam' } };
 const FTC = 'Fremont Tennis Center', CPC = 'Central Park Courts', MHP = 'Mission Hills Park';
 const H_ = (h, m = 0) => h * 60 + m;
 
@@ -466,7 +524,7 @@ const ban = (t, ok) => `<div class="ban ${ok ? 'ok' : ''}">${esc(t)}</div>`;
 const initials = (n) => n.replace(/^Coach /, '').split(/\s+/).filter((w) => /^[A-Za-z0-9]/.test(w)).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
 const av = (n, l) => photoAv(n, l);
 function row(title, sub, fn, o = {}) {
-  return `<button class="row" ${on(fn)}>${o.avatar ? av(o.avatar) : ''}<div class="m"><b style="${o.color ? 'color:' + o.color : ''}${o.bold ? ';font-weight:700' : ''}">${esc(title)}</b>${[].concat(sub || []).map((s) => `<small style="${/^Not paid/.test(s) ? 'color:#b91c1c;font-weight:600' : ''}">${esc(s)}</small>`).join('')}</div>${o.right ? `<small style="color:#6b7280;font-size:12px">${esc(o.right)}</small>` : ''}${o.badge ? `<span class="badge">${o.badge}</span>` : ''}<span class="arr">›</span></button>`;
+  return `<button class="row" ${on(fn)}>${o.avatar ? av(o.avatar) : ''}<div class="m"><b style="${o.color ? 'color:' + o.color : ''}${o.bold ? ';font-weight:700' : ''}">${esc(title)}</b>${[].concat(sub || []).map((s) => `<small style="${/^Not paid/.test(s) ? 'color:#b91c1c;font-weight:600' : ''}">${esc(s)}</small>`).join('')}</div>${o.right ? `<small style="color:#6b7280;font-size:12px">${esc(o.right)}</small>` : ''}${o.badge ? `<span class="badge">${o.badge}</span>` : ''}<span class="arr" aria-hidden="true">›</span></button>`;
 }
 const listOf = (rows) => `<div class="list">${rows.join('')}</div>`;
 const kv = (k, v) => `<div class="kv"><span>${esc(k)}</span><b>${esc(v)}</b></div>`;
@@ -775,14 +833,14 @@ SCR.cal = (c) => {
   const right = c.arg !== defArg(c.view) ? [['Today', () => set({ arg: defArg(c.view) })]] : [];
   const notes = {
     list: 'List: upcoming things grouped by day. Players and parents start here.',
-    day: 'Day with a week strip on top. Coaches and hitting partners start here on iPhone; 7 columns are hard to read on a phone.',
+    day: 'Day with a week strip on top. Coaches and paid hitters start here on iPhone; 7 columns are hard to read on a phone.',
     week: 'Week: 7 narrow columns. On the website, coaches start here.',
     month: 'Month: dots show busy days. Tap a day to open it.',
   };
   return { title: 'Calendar', big: true, body, right, fab: p.plus ? () => plusSheet() : null, note: `${notes[c.view]} To do sits on top in every view, and its count is the red badge on Calendar. ${p.chips ? 'Chips show only for people with more than one kind of thing. ' : ''}Colors: green = I teach, blue = my own, each kid has a color. Dashed = not confirmed yet. Red = clash.` };
 };
 
-COACHES.lee = { call: 'Lee', full: 'Lee Park (hitting partner)', first: 'Lee' };
+COACHES.lee = { call: 'Lee', full: 'Lee Park (paid hitter)', first: 'Lee' };
 const coachFirst = (it) => COACHES[it.s.coach].first;
 const coachName = (it) => COACHES[it.s.coach].full.replace(/^Coach /, '').replace(/ \(.*/, '');
 const minsUntil = (it) => (s2d(it.date) - s2d(TODAY)) / 60000 + it.start - NOWMIN;
@@ -1124,7 +1182,7 @@ SCR.chat = () => {
   const qn = threadsOf().filter((t) => t.kind === 'question' && unreadOf(t)).length;
   let b = chipRow(filters.map(([k, l]) => [k === 'questions' && qn ? `${l} (${qn})` : l, () => { S.chatF = k; }, k === f]));
   b += ts.length ? listOf(ts.map((t) => { const all = t.msgs.concat(extraMsgs(t.id)).filter((m) => m[0] !== 'card'), last = all[all.length - 1] || ['', 'No messages yet', '']; const kind = t.kind === 'announce' ? 'Announcements · ' : t.kind === 'question' ? 'Question · ' : ''; return row(t.title, `${kind}${last[0] === 'me' ? 'Me: ' : t.kind === 'direct' || !last[0] ? '' : firstName(last[0]) + ': '}${last[1]}`, () => openThread(t), { avatar: t.title, right: last[2], badge: unreadOf(t), bold: !!unreadOf(t) }); })) : para(P().empty ? 'No chats yet. Chats start when I book or message a coach.' : 'Nothing here.');
-  return { title: 'Chat', big: true, body: b, right: [['New', () => newChatSheet()]], note: 'Chat looks like Messages: newest on top, unread in bold. Filters: All, Unread, Groups, and Questions for coaches and hitting partners. Lesson groups and camps show here too.' };
+  return { title: 'Chat', big: true, body: b, right: [['New', () => newChatSheet()]], note: 'Chat looks like Messages: newest on top, unread in bold. Filters: All, Unread, Groups, and Questions for coaches and paid hitters. Lesson groups and camps show here too.' };
 };
 function newChatSheet() {
   const ppl = threadsOf().filter((t) => t.kind === 'direct');
@@ -1162,8 +1220,8 @@ SCR.thread = (c) => {
 const PROS = [
   { key: 'alex', name: 'Alex Rivera', role: 'Coach', rating: 'UTR 11.2', area: 'Fremont', from: 90, next: 'Tue 6 PM', kinds: ['Private', 'Group', 'Camps & tournaments'], kids: true, adults: true, bio: 'Former college player. I coach juniors and adults who want to compete, from first tournament to high school team.', certs: 'USPTA Elite, PTR', where: 'Fremont Tennis Center, Central Park Courts', prices: [['Private 60 min', '$90'], ['Group · 2 players', '$55 per player'], ['10 lessons', '$800']] },
   { key: 'maria', name: 'Maria Lopez', role: 'Coach', rating: 'UTR 10.1', area: 'Mission Hills', from: 70, next: 'Wed 3 PM', kinds: ['Private', 'Group'], kids: true, adults: true, bio: 'Patient, technique-first coach. Great with beginners and juniors.', certs: 'USPTA', where: 'Mission Hills Park', prices: [['Private 60 min', '$100'], ['Junior private 60 min', '$70'], ['5 lessons', '$470']] },
-  { key: 'sam', name: 'Sam Okafor', role: 'Paid hitting partner', rating: 'UTR 10.5', area: 'Fremont', from: 60, next: 'Sun 8 AM', kinds: ['Paid hitting'], adults: true, bio: 'College hitter. Steady, match-pace rallies and point play.', certs: '', where: 'Fremont Tennis Center', prices: [['Paid hitting 90 min', '$60']] },
-  { key: 'lee', name: 'Lee Park', role: 'Paid hitting partner', rating: 'UTR 9.8', area: 'Central Park', from: 50, next: 'Sat 7 AM', kinds: ['Paid hitting'], adults: true, bio: 'Lefty. Happy to drill or play sets.', certs: '', where: 'Central Park Courts', prices: [['Paid hitting 60 min', '$50']] },
+  { key: 'sam', name: 'Sam Okafor', role: 'Paid hitter', rating: 'UTR 10.5', area: 'Fremont', from: 60, next: 'Sun 8 AM', kinds: ['Paid hitting'], adults: true, bio: 'College hitter. Steady, match-pace rallies and point play.', certs: '', where: 'Fremont Tennis Center', prices: [['Paid hitting 90 min', '$60']] },
+  { key: 'lee', name: 'Lee Park', role: 'Paid hitter', rating: 'UTR 9.8', area: 'Central Park', from: 50, next: 'Sat 7 AM', kinds: ['Paid hitting'], adults: true, bio: 'Lefty. Happy to drill or play sets.', certs: '', where: 'Central Park Courts', prices: [['Paid hitting 60 min', '$50']] },
 ];
 const SESS = [
   { key: 'adv', pro: 'alex', title: 'Adult Advanced Group', when: 'Mondays 7–8:30 PM', level: 'UTR 6–8', kind: 'Group', adults: true, left: '1 spot left', price: 45, day: 'Mon', time: 'Evening' },
@@ -1202,7 +1260,7 @@ SCR.find = () => {
   const pros = PROS.filter((p) => p.key !== self && (!F_.max || p.from <= F_.max) && (!F_.what || p.kinds.includes(F_.what) || (['Camp','Tournament'].includes(F_.what) && p.kinds.includes('Camps & tournaments'))) && (!kidF || p.kids) && (F_.for !== 'adults' || p.adults) && (!q || (p.name + p.area + p.where).toLowerCase().includes(q)));
   const sess = SESS.filter((x) => x.pro !== self && (!F_.max || x.price <= F_.max) && (!F_.what || findFilterKind(x) === F_.what) && (!kidF || (kid ? fitsKid(x, kid) : x.kids)) && (F_.for !== 'adults' || x.adults) && (!F_.day || x.day === F_.day) && (!F_.time || x.time === F_.time) && (!q || (x.title + PROS.find((p) => p.key === x.pro).name).toLowerCase().includes(q)));
   const extra=roundFindExtras(); b+=extra;
-  for (const x of sess) { const inIt = kid && kidIn(x, kid); b += `<button class="row" ${on(() => bookSheet(x.pro, x.title, x.when, x))}>${photoAv(PROS.find(p=>p.key===x.pro).name)}<div class="m"><b>${nb(x.title)}${x.kids ? ' <span class="tag" style="background:#efe1fb;color:#581c87">Kids only</span>' : ''}</b><small class="find-type">${esc(findCardType(x))}</small><small>${esc(x.when)} · ${esc(x.level)}</small><small>${esc(PROS.find((p) => p.key === x.pro).name)} · ${esc(x.left)} · ${money(x.price)}${x.unit ? ' ' + x.unit : ''}</small>${inIt ? `<small style="color:#15803d;font-weight:600">${esc(firstName(STU[kid].name))} is already in this</small>` : ''}</div><span class="arr">›</span></button>`; }
+  for (const x of sess) { const inIt = kid && kidIn(x, kid); b += `<button class="row" ${on(() => bookSheet(x.pro, x.title, x.when, x))}>${photoAv(PROS.find(p=>p.key===x.pro).name)}<div class="m"><b>${nb(x.title)}${x.kids ? ' <span class="tag" style="background:#efe1fb;color:#581c87">Kids only</span>' : ''}</b><small class="find-type">${esc(findCardType(x))}</small><small>${esc(x.when)} · ${esc(x.level)}</small><small>${esc(PROS.find((p) => p.key === x.pro).name)} · ${esc(x.left)} · ${money(x.price)}${x.unit ? ' ' + x.unit : ''}</small>${inIt ? `<small style="color:#15803d;font-weight:600">${esc(firstName(STU[kid].name))} is already in this</small>` : ''}</div><span class="arr" aria-hidden="true">›</span></button>`; }
   if (!sess.length && !extra) b += para('Nothing matches. Try fewer filters.');
   if (q) { const i = b.indexOf('<!--F0-->'), j = b.indexOf('<!--F1-->') + 9; b = b.slice(0, i) + b.slice(j) + b.slice(i, j); } // typing: results right under the search, above the keyboard
   return { title: 'Find', big: true, body: b, note: 'Find: my coaches on top (most bookings are repeats), search, filter chips, then people and sessions, soonest available first. For a parent, “For: Noah” shows only what fits Noah’s age and level.' };
@@ -1214,7 +1272,7 @@ function timeSheet() { sheet(() => `<h3>Time</h3>${['Any time', 'Morning', 'Afte
 const slotTimes = (d) => dow(d) % 2 ? ['7 AM', '3 PM', '6 PM'] : ['9 AM', '1 PM'];
 function nextOpen(key) { const taken = new Set(ITEMS[S.pid].filter((x) => x.booked && x.s.coach === key && !x.cancelled).map((x) => x.date + '|' + x.start)); for (let i = 1; i <= 14; i++) { const d = addD(TODAY, i), t = slotTimes(d).find((t) => !taken.has(d + '|' + (parseInt(t) % 12 + (/PM/.test(t) ? 12 : 0)) * 60)); if (t) return `${WD[dow(d)]} ${t}`; } return 'none soon'; }
 SCR.pro = (c) => {
-  const p = PROS.find((x) => x.key === c.key), hit = p.role === 'Paid hitting partner';
+  const p = PROS.find((x) => x.key === c.key), hit = p.role === 'Paid hitter';
   let b = `<div style="display:flex;gap:14px;align-items:center">${av(p.name, true)}<div><b style="font-size:18px">${esc(p.name)}</b><div class="p">${esc(p.role)} · ${esc(p.rating)} · ${esc(p.area)}</div></div></div>`;
   b += btn(`Message ${firstName(p.name)}`, () => openChatWith(p.key), 's');
   b += para(p.bio, true);
@@ -1228,11 +1286,11 @@ SCR.pro = (c) => {
   b += `<div class="chips">${times.map((t) => { const h = parseInt(t) % 12 + (/PM/.test(t) ? 12 : 0), st = h * 60, en = st + (hit ? 90 : 60); return `<button class="chip" ${on(() => bookSheet(p.key, hit ? 'Paid hitting' : 'Private lesson', dShort(S.form.proDay), null, { d: S.form.proDay, st, en }))}>${t}</button>`; }).join('')}</div>`;
   const ss = SESS.filter((x) => x.pro === p.key);
   if (ss.length) b += sec('Groups and camps') + listOf(ss.map((x) => row(x.title, `${findCardType(x)} · ${x.when} · ${x.left} · ${money(x.price)}${x.unit ? ' ' + x.unit : x.kind==='Group' ? ' per player' : ''}`, () => bookSheet(p.key, x.title, x.when, x))));
-  return { title: '', body: b, note: `Coach or hitting partner page: Ask a question is always there (no booking needed). Tap a time to book. A hitting partner’s page says “Book hitting”.` };
+  return { title: '', body: b, note: `Coach or paid hitter page: Ask a question is always there (no booking needed). Tap a time to book. A paid hitter’s page says “Book hitting”.` };
 };
 
 function bookSheet(pkey, what, when, sess, slot) {
-  const p = PROS.find((x) => x.key === pkey), parent = !!P().kids, full = sess && /Full/.test(sess.left), hit = p.role === 'Paid hitting partner';
+  const p = PROS.find((x) => x.key === pkey), parent = !!P().kids, full = sess && /Full/.test(sess.left), hit = p.role === 'Paid hitter';
   const forKid = parent && (S.findF.for === 'noah' || S.findF.for === 'leo') ? firstName(STU[S.findF.for].name) : null;
   S.form.who = S.form.bookKey === what + when ? S.form.who : (parent ? { [forKid || 'Noah']: true } : { Me: true });
   S.form.bookKey = what + when;
@@ -1296,7 +1354,7 @@ SCR.coaching = () => {
   b += sec('Prices') + `<div class="card">${kv(hit ? 'Paid hitting 90 min' : 'Private 60 min', hit ? '$60' : '$90')}${kv('Free to cancel until', '24 hours before')}${kv('Late cancel', hit ? '$60' : '$90')}${kv('No-show', hit ? '$60' : '$90')}</div>`;
   b += sec('About me') + listOf([['Bio', PROS.find((p) => p.key === (hit ? 'sam' : 'alex')).bio], [hit ? 'Courts' : 'Where I teach', hit ? 'Fremont Tennis Center' : 'Fremont Tennis Center, Central Park Courts'], ['Certifications', hit ? 'None' : 'USPTA Elite, PTR']].map(([k, v]) => row(k, v, () => toast(`Edit ${k.toLowerCase()}.`))));
   if (hit) b += sec('Players') + listOf([['Ken Ito', 'Tuesdays 7 PM'], ['Maya Chen', 'Saturdays 9 AM']].map(([n, s]) => row(n, s, () => sheet(() => `<h3>${esc(n)}</h3>${para(`Hits with me ${s}. ${n === 'Ken Ito' ? 'Not paid for Tue yet.' : 'All paid.'}`, true)}${btns(btn(`Message ${firstName(n)}`, () => openChatWith(n === 'Ken Ito' ? 'kenh' : 'mayah')), btn('Book', () => push({ s: 'form', forName: n }), 's'))}`), { avatar: n })));
-  return { title: 'Coaching', body: b, note: 'One page for coaching: what I offer, prices and cancel rule, bio, where I teach, certifications. Paid hitting partners also see who booked them here.' };
+  return { title: 'Coaching', body: b, note: 'One page for coaching: what I offer, prices and cancel rule, bio, where I teach, certifications. Paid hitters also see who booked them here.' };
 };
 
 function renderWeb() {
@@ -1307,7 +1365,7 @@ function renderWeb() {
   return `<div style="width:${1280 * scale}px;height:${800 * scale}px"><div class="web" style="transform:scale(${scale})"><div class="side"><b style="font-size:20px;margin-bottom:12px">Vamoverse</b>${side}<div style="flex:1"></div><div class="p">Alex Rivera · Coach</div></div><div class="wmain"><div style="display:flex;align-items:center;gap:12px"><div style="flex:1"><b style="font-size:28px">Calendar</b><div class="p">Nov 29 – Dec 5, 2026</div></div><div style="width:300px">${segRow(VIEWS.map(([v, l]) => [l, () => toast('Same views as on iPhone.'), v === 'week']))}</div>${mini('+ New', () => toast('Same menu as on iPhone: Lesson or Camp.'))}</div>${todoStrip()}${chipRow(PEOPLE.a.chips.map(([k, l]) => [l, () => toast('Same chips as on iPhone.'), k === 'all']))}${grid}</div></div></div>`;
 }
 
-// ---- Find: Sessions | Players. Players = coaches, paid hitting partners and other adult players (parents too, for coaches). Kids never. ----
+// ---- Find: Sessions | Players. Players = coaches, paid hitters and other adult players (parents too, for coaches). Kids never. ----
 const FIND_OFF = { 'Kevin Tran': true }; // people who turned "Show me in Find" off (only their coaches and people they already chat with find them)
 const CITY_SET = {}; // persona name -> city typed in Me (optional)
 const lvlNum = (r) => { if (!r) return null; const m = r.match(/(NTRP|UTR)\s*([\d.]+)/); if (!m) return null; const v = Number(m[2]); return m[1] === 'NTRP' ? v : v >= 7 ? 4.5 : v >= 5 ? 3.5 : 3.0; };
@@ -1353,7 +1411,7 @@ SCR.find = () => {
     && (!F_.lvl || (lvlNum(d.r) !== null && (F_.lvl === 'low' ? lvlNum(d.r) <= 3.5 : lvlNum(d.r) >= 4))));
   const list = xs.length ? listOf(xs.map((d) => row(d.n, playerSub(d), () => d.key ? push({ s: 'pro', key: d.key }) : push({ s: 'player', n: d.n }), { avatar: d.n }))) : para('No one found.');
   b += q ? list + filt : filt + list;
-  return { title: 'Find', big: true, body: b, note: 'Find → Players: coaches, paid hitting partners and other adult players, each with photo, city (if they added one), rating and role. Kids never show. People who turned off “Show me in Find” only show to their own coaches and people they already chat with.' };
+  return { title: 'Find', big: true, body: b, note: 'Find → Players: coaches, paid hitters and other adult players, each with photo, city (if they added one), rating and role. Kids never show. People who turned off “Show me in Find” only show to their own coaches and people they already chat with.' };
 };
 // ---- Me: optional City on my profile; "Show me in Find" in Settings ----
 const _meF = SCR.me;
@@ -1820,7 +1878,7 @@ const swSvg = { mute: '<svg width="13" height="13" viewBox="0 0 24 24" fill="non
 function swipeWrap(t, rowHtml) {
   const rd = roundUnread(t) ? 'Read' : 'Unread', la = leftAct(t), open = S.swOpen && S.swOpen.id === t.id ? S.swOpen.side : null;
   const x = open === 'l' ? 88 : open === 'r' ? -88 : 0;
-  const rowH = rowHtml.replace('<span class="arr">›</span>', `${isMuted(t.id) ? swSvg.mute : ''}<span class="arr">›</span>`).replace('<button class="row"', `<button class="row" style="flex:1;min-width:0;border-radius:0"`);
+  const rowH = rowHtml.replace('<span class="arr" aria-hidden="true">›</span>', `${isMuted(t.id) ? swSvg.mute : ''}<span class="arr" aria-hidden="true">›</span>`).replace('<button class="row"', `<button class="row" style="flex:1;min-width:0;border-radius:0"`);
   return `<div class="swp ${open ? 'act' : ''}" data-id="${esc(t.id)}"><button class="swA l" ${on(() => swipeDo(t.id, rd))}>${rd}</button><button class="swA r ${la === 'Delete' ? 'del' : ''}" ${on(() => swipeDo(t.id, la))}>${la}</button><div class="swR" style="transform:translateX(${x}px)">${rowH}<button class="swM" aria-label="More" ${on(() => rowMenu(t.id))}>…</button></div></div>`;
 }
 (function () {
@@ -1950,12 +2008,12 @@ SCR.player = (c) => {
   b += conn ? btns(btn('Message', () => openT((DM[S.pid] || []).find((t) => t.title === d.n)), 's'), coach ? btn('Book', () => push({ s: 'form', forName: d.n }), 's') : '') : addBtn(d.n);
   return { title: '', body: b, note: 'A player’s page from Find → Players. Not connected yet: Add sends a request with an optional note. Once they accept, my chat opens and I can message and book.' };
 };
-// coach / hitting partner page: Add when not connected (booking an available lesson is open to anyone and connects me)
+// coach / paid hitter page: Add when not connected (booking an available lesson is open to anyone and connects me)
 const _proC = SCR.pro;
 SCR.pro = (c) => {
   const sp = _proC(c), p = PROS.find((x) => x.key === c.key);
   if (!isConn(p.name)) sp.body = sp.body.replace(/<button class="btn s"[^>]*>Message [^<]*<\/button>/, addBtn(p.name));
-  sp.note = 'Coach or hitting partner page: anyone can book an available lesson or session, and booking connects me. To ask something first, Add sends a request with a note.';
+  sp.note = 'Coach or paid hitter page: anyone can book an available lesson or session, and booking connects me. To ask something first, Add sends a request with a note.';
   return sp;
 };
 // Chat: Requests filter and a Requests block at the top of All
@@ -2159,7 +2217,7 @@ SCR.me = () => {
   if (famAt >= 0) head = head.slice(0, famAt);
   let add = '';
   if (me && lessonsOf(me)) add += listOf([row('Progress', `${lessonsOf(me)} lessons since Sep 1`, () => push({ s: 'progress', k: me })).replace('<div class="m">', radar(me, 40, false) + '<div class="m">')]);
-  if (p.kids) add += sec('Family') + listOf(p.kids.map(([n, st]) => { const k = Object.keys(STU).find((x) => STU[x].name === n && STU[x].parent === p.name); return row(n, st, () => push({ s: 'kid', k }), { avatar: n }).replace('<span class="arr">›</span>', radar(k, 40, false)); }).concat([row('Add child', null, () => toast('Add a child: name, birth year, rating or level.'))]));
+  if (p.kids) add += sec('Family') + listOf(p.kids.map(([n, st]) => { const k = Object.keys(STU).find((x) => STU[x].name === n && STU[x].parent === p.name); return row(n, st, () => push({ s: 'kid', k }), { avatar: n }).replace('<span class="arr" aria-hidden="true">›</span>', radar(k, 40, false)); }).concat([row('Add child', null, () => toast('Add a child: name, birth year, rating or level.'))]));
   sp.body = head + add + tail;
   sp.note = 'Me: Progress sits right under my name (the small shape is my radar). Parents see each kid’s shape in Family; tap a kid for the full page.';
   return sp;
@@ -2525,7 +2583,7 @@ const coachKey = () => (S.pid === 's' ? 'sam' : S.pid === 'a' ? 'alex' : null);
 
 // buying: the one Pay sheet. Credits work right away; Venmo / Zelle / cash leave a "Got it / Remind" on the coach's Money.
 function packSheet(key) {
-  const p = PROS.find((x) => x.key === key), k = PACKS[key], first = firstName(p.name), hit = p.role === 'Paid hitting partner';
+  const p = PROS.find((x) => x.key === key), k = PACKS[key], first = firstName(p.name), hit = p.role === 'Paid hitter';
   paySheet({
     what: `${packLine(k)} with ${first}`, amount: k.price, coach: key,
     note: (m) => `For ${hit ? `${k.mins}-min paid hitting` : `1:1 private lessons (${k.mins} min)`} with ${first}.${P().kids ? ' Anyone in my family can use them.' : ''}${k.expires ? ` Use by ${byDate(k.months)}.` : ''}${m === 'Cash at court' ? ` Pay ${first} at my next lesson.` : ''}`,
@@ -2689,7 +2747,7 @@ const paidToast = (m, first, amt) => m === 'Card' ? `Paid. ${first} is told.` : 
 // Booking: steps 1–2 (time, who's playing), then Next opens the Pay sheet.
 // A second declaration replaces m5's base before any wrapper runs, so s1-progress's Plan card still wraps this one.
 function bookSheet(pkey, what, when, sess, slot) {
-  const p = PROS.find((x) => x.key === pkey), parent = !!P().kids, full = sess && /Full/.test(sess.left), hit = p.role === 'Paid hitting partner';
+  const p = PROS.find((x) => x.key === pkey), parent = !!P().kids, full = sess && /Full/.test(sess.left), hit = p.role === 'Paid hitter';
   const forKid = parent && (S.findF.for === 'noah' || S.findF.for === 'leo') ? firstName(STU[S.findF.for].name) : null;
   S.form.who = S.form.bookKey === what + when ? S.form.who : (parent ? { [forKid || 'Noah']: true } : { Me: true });
   S.form.bookKey = what + when;
@@ -2895,7 +2953,7 @@ function openSlots(key, d) {
 nextOpen = function (key) { for (let i = 1; i <= 14; i++) { const d = addD(TODAY, i), s = openSlots(key, d)[0]; if (s) return `${WD[dow(d)]} ${tm(s.st)}`; } return 'none soon'; };
 const _pro8 = SCR.pro;
 SCR.pro = (c) => {
-  const sp = _pro8(c), p = PROS.find((x) => x.key === c.key), hit = p.role === 'Paid hitting partner';
+  const sp = _pro8(c), p = PROS.find((x) => x.key === c.key), hit = p.role === 'Paid hitter';
   const a = sp.body.indexOf('<div class="sec">Available</div>');
   if (a < 0) return sp;
   const z0 = sp.body.indexOf('<div class="sec">', a + 10), z = z0 < 0 ? sp.body.length : z0;
@@ -3041,9 +3099,9 @@ function suFinish(share) {
   const u = suOf(S.pid), k = suKey(), hit = u.kind === 'hitter', price = parseInt(u.price, 10) || (hit ? 60 : 90);
   u.done = true; LEN[k] = u.len;
   if (S.pid === 'nc') {
-    COACHES.nina = { call: hit ? 'Nina' : 'Coach Nina', full: hit ? 'Nina Alvarez (hitting partner)' : 'Coach Nina Alvarez', first: 'Nina' };
+    COACHES.nina = { call: hit ? 'Nina' : 'Coach Nina', full: hit ? 'Nina Alvarez (paid hitter)' : 'Coach Nina Alvarez', first: 'Nina' };
     PAY_TO.nina = { Venmo: u.pay.Venmo || undefined, Zelle: u.pay.Zelle || undefined };
-    const p = { key: 'nina', name: 'Nina Alvarez', role: hit ? 'Paid hitting partner' : 'Coach', rating: PEOPLE.nc.rating, area: 'Fremont', from: price, next: '', kinds: hit ? ['Paid hitting'] : ['Private'].concat(u.groups ? ['Group'] : []), kids: !hit, adults: true, bio: u.bio || 'New on Vamo.', certs: u.certs, where: COURTS.nina.join(', '), prices: [[`${hit ? 'Paid hitting' : 'Private'} ${u.len} min`, money(price)]].concat(!hit && u.groups ? [[`Group lesson ${u.len} min`, `${money(parseInt(u.groupPrice, 10) || 55)} per player`]] : []) };
+    const p = { key: 'nina', name: 'Nina Alvarez', role: hit ? 'Paid hitter' : 'Coach', rating: PEOPLE.nc.rating, area: 'Fremont', from: price, next: '', kinds: hit ? ['Paid hitting'] : ['Private'].concat(u.groups ? ['Group'] : []), kids: !hit, adults: true, bio: u.bio || 'New on Vamo.', certs: u.certs, where: COURTS.nina.join(', '), prices: [[`${hit ? 'Paid hitting' : 'Private'} ${u.len} min`, money(price)]].concat(!hit && u.groups ? [[`Group lesson ${u.len} min`, `${money(parseInt(u.groupPrice, 10) || 55)} per player`]] : []) };
     const i = PROS.findIndex((x) => x.key === 'nina'); if (i >= 0) PROS[i] = p; else PROS.push(p);
   }
   S.stack = [rootOf('cal')];
@@ -3667,7 +3725,7 @@ TOUR_STEPS=[['Alex: Me → Money (receive and pay)',()=>{setPerson('a');goTab('m
 const manageGo=(s,props={})=>push({s,...props});
 const meAccount={};
 const contactSeed={a:['(415) 555-0101','alex'], d:['(415) 555-0105','dave'], m:['(415) 555-0103','maya'],s:['(415) 555-0102','sam'],nc:['(415) 555-0108','nina'],np:['(415) 555-0109','priya']};
-function accountOf(){const [phone,email]=contactSeed[S.pid];return meAccount[S.pid]??={phone,email:`${email}@example.test`,city:CITY_SET[P().name]||'Fremont',password:''};}
+function accountOf(){const [phone,email]=contactSeed[S.pid];return meAccount[S.pid]??={phone,email:`${email}@example.test`,city:CITY_SET[P().name]||'Fremont'};}
 function manageAsk(title,message,label,fn){dialog(()=>`<h3>${esc(title)}</h3>${para(message)}${btn(label,()=>{S.ov=null;fn();},'d')}${btn('Back',()=>{S.ov=null;},'s')}`);}
 SCR.me=()=>{
  const p=P(), pro=!!p.plus, paid=S.pid==='s'||S.pid==='nc'&&suOf('nc').kind==='hitter', n=ledgerEntries().filter(r=>ledgerState(r)!=='paid').length;
@@ -3688,15 +3746,14 @@ SCR.manageRating=()=>({title:'Rating',body:fld('Rating',S.form.manageRating??P()
 SCR.manageFamily=()=>({title:'Family',body:listOf(P().kids.map(([n,v])=>row(n,v,()=>{const k=Object.keys(STU).find(x=>STU[x].name===n);if(k)manageGo('kid',{k});else photoSheet(n);},{avatar:n})))+row('Add child',null,()=>manageGo('manageAddChild'))});
 SCR.manageAddChild=()=>({title:'Add child',body:fld('Name',S.form.manageKid||'','','manageKid')+fld('Birth year',S.form.manageBirth||'','2016','manageBirth','num')+btn('Save',()=>{const n=(S.form.manageKid||'').trim(), y=Number(S.form.manageBirth);if(!n||y<2008||y>2026)return toast('Add a name and birth year.');P().kids.push([n,`${2026-y}`]);delete S.form.manageKid;delete S.form.manageBirth;back();toast('Saved.');})});
 SCR.manageVisibility=()=>({title:'Who can find me',body:listOf(['everyone','connections','none'].map(k=>opt(LVL_LABEL[k],findLvl(P().name)===k,()=>{FIND_LVL[P().name]=k;toast('Saved.');}))),note:'This only changes discovery, not existing chats or bookings.'});
-const accountFields=[['Name','name'],['@username','username'],['Phone','phone'],['Email','email'],['Password','password'],['City','city']];
-function accountValue(key){const a=accountOf();return key==='name'?S.myName[S.pid]||P().name:key==='username'?handleOf(P().name):key==='password'?'••••••••':a[key];}
-SCR.manageAccount=()=>({title:'Account',body:listOf(accountFields.map(([label,key])=>row(label,key==='username'?'@'+accountValue(key):accountValue(key),()=>{S.form.accountEdit=key==='password'?'':accountValue(key);manageGo('manageAccountField',{key});})))+btn('Sign out',()=>manageAsk('Sign out?','I can sign back in from this tour.', 'Sign out',()=>manageGo('manageSignedOut')),'s')+btn('Delete account',()=>manageAsk('Delete my account?','Deleting my account is permanent.', 'Delete',()=>{meAccount[S.pid].deleted=true;manageGo('manageDeleted');}),'d')});
-SCR.manageAccountField=({key})=>({title:accountFields.find(x=>x[1]===key)[0],body:`<div class="fld"><label for="account-edit">${esc(key==='username'?'@username':accountFields.find(x=>x[1]===key)[0])}</label><input id="account-edit" type="${key==='password'?'password':key==='email'?'email':key==='phone'?'tel':'text'}" value="${esc(S.form.accountEdit||'')}" oninput="S.form.accountEdit=this.value"></div>`+btn('Save',()=>{
+const accountFields=[['Name','name'],['@username','username'],['Phone','phone'],['Email','email'],['City','city']];
+function accountValue(key){const a=accountOf();return key==='name'?S.myName[S.pid]||P().name:key==='username'?handleOf(P().name):a[key];}
+SCR.manageAccount=()=>({title:'Account',body:listOf(accountFields.map(([label,key])=>row(label,key==='username'?'@'+accountValue(key):accountValue(key),()=>{S.form.accountEdit=accountValue(key);manageGo('manageAccountField',{key});})))+btn('Sign out',()=>manageAsk('Sign out?','I can sign back in from this tour.', 'Sign out',()=>manageGo('manageSignedOut')),'s')+btn('Delete account',()=>manageAsk('Delete my account?','Deleting my account is permanent.', 'Delete',()=>{meAccount[S.pid].deleted=true;manageGo('manageDeleted');}),'d')});
+SCR.manageAccountField=({key})=>({title:accountFields.find(x=>x[1]===key)[0],body:`<div class="fld"><label for="account-edit">${esc(key==='username'?'@username':accountFields.find(x=>x[1]===key)[0])}</label><input id="account-edit" type="${key==='email'?'email':key==='phone'?'tel':'text'}" value="${esc(S.form.accountEdit||'')}" oninput="S.form.accountEdit=this.value"></div>`+btn('Save',()=>{
  const v=(S.form.accountEdit||'').trim(), a=accountOf();if(!v)return toast('Add a value.');
  if(key==='username'){const h=v.replace(/^@/,'').toLowerCase();if(!/^[a-z0-9._]{3,20}$/.test(h)||(h!==handleOf(P().name)&&unameTaken(h)))return toast('Use an available username.');UNAME[P().name]=h;}
  else if(key==='name')S.myName[S.pid]=v;
  else if(key==='city'){CITY_SET[P().name]=v;a.city=v;}
- else if(key==='password'){if(v.length<8)return toast('Use at least 8 characters.');a.password='set';}
  else if(key==='email'&&!/^\S+@\S+\.\S+$/.test(v))return toast('Add a valid email.');
  else if(key==='phone'&&v.replace(/\D/g,'').length<10)return toast('Add a valid phone number.');
  else a[key]=v;
@@ -3994,9 +4051,9 @@ function roundFindExtras(){
  const F=S.findF,q=S.search.toLowerCase(),self=SELF[S.pid],date=addD(TODAY,2);
  const slotOK=(date,st,title,type,pro,price)=> (!q||`${title} ${type} ${pro.name} ${pro.area}`.toLowerCase().includes(q))&&(!F.day||F.day===WD[dow(date)])&&(!F.time||F.time===(st<720?'Morning':st<1020?'Afternoon':'Evening'))&&(!F.max||price<=F.max);
  let b='';
- const slotCard=(pro,title,type,slot,price,fn)=>`<button class="row" ${on(fn)}>${photoAv(pro.name)}<div class="m"><b>${esc(title)}</b><small class="find-type">${esc(type)}</small><small>${esc('Available · '+dShort(slot.d)+' '+tmr(slot.st,slot.en)+' · '+money(price))}</small></div><span class="arr">›</span></button>`;
- if(!F.what||['Private','Paid hitting'].includes(F.what))for(const pro of PROS.filter(p=>p.key!==self&&(!F.for||!['kids','noah','leo'].includes(F.for)||p.kids)&&(!F.what||F.what===(p.role==='Paid hitting partner'?'Paid hitting':'Private')))){
-  const hit=pro.role==='Paid hitting partner',kind=hit?'hitting':'private',product=hit?'Paid hitting':'Private lesson',type=roundLessonType({kind});
+ const slotCard=(pro,title,type,slot,price,fn)=>`<button class="row" ${on(fn)}>${photoAv(pro.name)}<div class="m"><b>${esc(title)}</b><small class="find-type">${esc(type)}</small><small>${esc('Available · '+dShort(slot.d)+' '+tmr(slot.st,slot.en)+' · '+money(price))}</small></div><span class="arr" aria-hidden="true">›</span></button>`;
+ if(!F.what||['Private','Paid hitting'].includes(F.what))for(const pro of PROS.filter(p=>p.key!==self&&(!F.for||!['kids','noah','leo'].includes(F.for)||p.kids)&&(!F.what||F.what===(p.role==='Paid hitter'?'Paid hitting':'Private')))){
+  const hit=pro.role==='Paid hitter',kind=hit?'hitting':'private',product=hit?'Paid hitting':'Private lesson',type=roundLessonType({kind});
   const days=Array.from({length:7},(_,j)=>addD(date,j));
   const items=(ITEMS[PID_OF[pro.key]]||[]).filter(x=>isOneOff(x)&&x.s.kind===kind);
   const slot=days.flatMap(d=>openSlots(pro.key,d)).find(o=>!o.one&&!items.some(x=>x.date===o.d&&x.start===o.st)&&slotOK(o.d,o.st,pro.name,type,pro,pro.from));
@@ -4007,7 +4064,7 @@ function roundFindExtras(){
   }
  }
  const tournament=groupOf('open');
- if(self!=='alex'&&(!F.what||F.what==='Tournament')&&F.for!=='adults'&&(!F.day||F.day==='Sat')&&(!F.time||F.time==='Morning')&&(!F.max||F.max>=30)&&(!q||'holiday junior open tournament alex rivera'.includes(q)))b+=`<button class="row" ${on(()=>manageGo('roundTournament'))}>${photoAv('Alex Rivera')}<div class="m"><b>${esc(tournament.title)}</b><small class="find-type">Tournament</small><small>Sat, Dec 12 · Alex Rivera · $30</small></div><span class="arr">›</span></button>`;
+ if(self!=='alex'&&(!F.what||F.what==='Tournament')&&F.for!=='adults'&&(!F.day||F.day==='Sat')&&(!F.time||F.time==='Morning')&&(!F.max||F.max>=30)&&(!q||'holiday junior open tournament alex rivera'.includes(q)))b+=`<button class="row" ${on(()=>manageGo('roundTournament'))}>${photoAv('Alex Rivera')}<div class="m"><b>${esc(tournament.title)}</b><small class="find-type">Tournament</small><small>Sat, Dec 12 · Alex Rivera · $30</small></div><span class="arr" aria-hidden="true">›</span></button>`;
  return b;
 }
 SCR.roundTournament=()=>({title:'Holiday Junior Open',body:`<div class="card">${kv('Type','Tournament')}${kv('Time','Sat, Dec 12 · 8:30 AM')}${mapsFact('Place',FTC)}${kv('Coach','Alex Rivera')}${kv('Price','$30 per player')}</div>`+btn('Sign up',()=>{if(!P().kids)return toast('This tournament is for kids.');manageGo('roundTournamentSign');})});
@@ -4277,14 +4334,14 @@ function cleanSignOut(){manageAsk('Sign out?','I can sign back in from this tour
 const newGroupShow={};
 const cleanNewGroupName=()=>sw('Show my name and photo in new groups',!!newGroupShow[S.pid],()=>{newGroupShow[S.pid]=!newGroupShow[S.pid];}).replace('class="row"','class="clean-setting-link direct-mute-link"');
 SCR.cleanSettings=()=>({title:'Settings',body:`<div class="clean-settings-screen">${sec('Account')}${cleanBlock(
- cleanLink('Profile','person',()=>manageGo('cleanProfile')),cleanLink('Password & security','security',()=>manageGo('cleanSecurity')))}
+ cleanLink('Profile','person',()=>manageGo('cleanProfile')),cleanLink('Account security','security',()=>manageGo('cleanSecurity')))}
  ${sec('Privacy')}${cleanBlock(cleanLink('Who can find me','privacy',()=>manageGo('manageVisibility')),cleanNewGroupName())}
  ${sec('General')}${cleanBlock(cleanLink('Notifications','settings',()=>manageGo('manageNotifications')),cleanLink('Calendar sync','cal',()=>manageGo('manageSync')))}
  ${sec('Help')}${cleanHelpRows()}
  <button class="clean-signout" ${on(cleanSignOut)}>Sign out</button><button class="clean-signout clean-delete-account" ${on(cleanDelete)}>Delete account</button></div>`});
-const cleanEditField=key=>{S.form.accountEdit=key==='password'?'':accountValue(key);manageGo('manageAccountField',{key});};
-SCR.cleanProfile=()=>({title:'Profile',body:listOf(accountFields.filter(([,k])=>k!=='password').map(([label,key])=>row(label,key==='username'?'@'+accountValue(key):accountValue(key),()=>cleanEditField(key))).concat([row('Photo',null,()=>photoSheet(P().name)),row(P().rating||'Add rating',null,()=>manageGo('manageRating'))]))});
-SCR.cleanSecurity=()=>({title:'Password & security',body:listOf([row('Password',null,()=>cleanEditField('password'))])});
+const cleanEditField=key=>{S.form.accountEdit=accountValue(key);manageGo('manageAccountField',{key});};
+SCR.cleanProfile=()=>({title:'Profile',body:listOf(accountFields.map(([label,key])=>row(label,key==='username'?'@'+accountValue(key):accountValue(key),()=>cleanEditField(key))).concat([row('Photo',null,()=>photoSheet(P().name)),row(P().rating||'Add rating',null,()=>manageGo('manageRating'))]))});
+/* Settings Security is supplied by the r5 preview. */
 SCR.manageAccount=SCR.cleanProfile;
 const cleanOldPublic=SCR.public;
 SCR.public=function(){const s=cleanOldPublic();if(!P().plus&&!P().kids)s.body+=btn('Start coaching',startCoachingSheet,'s');return s;};
@@ -5086,7 +5143,7 @@ TOUR_STEPS.unshift(
  ['Camp draft: Dave → family cancellation after camp starts',campDayAfterStart]
 );
 
-TOUR_TITLE='Vamoverse approved spec · Dec 3 · r4';
+TOUR_TITLE='Vamoverse · r5 design review';
 // Approved r3 interactions only. All preview data is local to this tour.
 function r3FieldError(field,text){const f=S.form.calDraft;f.r3Issue={field,text};}
 function r3ClearTimeError(){const f=S.form.calDraft;if(f)f.r3Issue=null;document.getElementById('r3-time-error')?.remove();for(const e of document.querySelectorAll('.r3-time[aria-invalid]')){e.removeAttribute('aria-invalid');e.removeAttribute('aria-describedby');}}
@@ -5358,10 +5415,10 @@ html[data-pb-look=after] body{background:#f4f4f5}
   const names = {cal:'Calendar', chat:'Chat list', thread:'Chat thread', money:'Money', find:'Find', me:'Me', settings:'Settings'};
   const review = document.createElement('aside');
   review.id = 'vv-partb';
-  review.setAttribute('aria-label','Approved spec walkthrough');
+  review.setAttribute('aria-label','r5 design walkthrough');
   review.innerHTML = `
     <div class="pb-toolbar">
-      <div class="pb-heading"><div><h1>Vamoverse approved spec · Dec 3 · r4</h1></div></div>
+      <div class="pb-heading"><div><h1>Vamoverse · r5 design review</h1></div></div>
       <div class="pb-controls">
         <div class="pb-choice" role="group" aria-label="Preview layout"><button type="button" data-pb-layout="phone">Phone</button><button type="button" data-pb-layout="web">Website</button></div>
       </div>
@@ -5412,5 +5469,186 @@ html[data-pb-look=after] body{background:#f4f4f5}
 
 </script>
 <!-- VAMOVERSE PART B: END -->
+<script>
+/* r5 proposal. Prototype-only state; no requests, SMS, camera permissions or uploads. */
+const r5 = {auth:null, groups:{}, filters:{}, prefs:{}, history:[], serial:0, failNext:false};
+const r5Role=()=>r5.prefs[S.pid]??={status:{}};
+// A dismissed toast must not rebuild the next page while someone is editing.
+toast=function(msg){const route=curScr(), pid=S.pid;S.ov=null;S.toast=msg;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{if(S.pid===pid&&curScr()===route&&S.toast===msg){S.toast=null;document.querySelector('#stage .toast')?.remove();}},2800);};
+const r5Heading=(s)=>`<h2 class="r5-section">${esc(s)}</h2>`;
+const r5Actions=(...buttons)=>`<div class="r5-actions">${buttons.join('')}</div>`;
+const r5Button=(text, fn, kind='')=>`<button type="button" class="btn ${kind}" ${on(fn)}>${esc(text)}</button>`;
+const r5Dialog=(title,body,actions)=>dialog(()=>`<div class="r5-dialog" role="alertdialog" aria-modal="true" aria-label="${esc(title)}"><h3>${esc(title)}</h3>${para(body)}${actions()}</div>`);
+const r5Focus=(id)=>requestAnimationFrame(()=>document.getElementById(id)?.focus({preventScroll:true}));
+// Synthetic credentials only, scoped to this preview tab; no API, persistence or SMS.
+const r5Code='042731',r5DemoPass='demo-tennis-26';
+const r5MockPasswords=new Map(),r5MockAccounts=new Map();
+const r5Digits=(s)=>String(s).replace(/\D/g,'');
+function r5Phone(value){const raw=String(value||'').trim(),d=r5Digits(raw);if(!/^\+?[\d ().-]+$/.test(raw))return null;if(raw.startsWith('+'))return /^[1-9]\d{7,14}$/.test(d)?`+${d}`:null;return d.length===10?`+1${d}`:d.length===11&&d[0]==='1'?`+${d}`:null;}
+function r5PhoneLabel(p){return p.length===12&&p.startsWith('+1')?`+1 (${p.slice(2,5)}) ${p.slice(5,8)}-${p.slice(8)}`:p;}
+const r5LocalPhone=v=>{const e=r5Phone(v);return e?.startsWith('+1')?r5PhoneLabel(e).slice(3):String(v||'');};
+const r5AuthState=(intent='login',phone='',notice='')=>({intent,step:'phone',phone:r5LocalPhone(phone),code:'',name:'',error:'',notice,readyAt:0});
+const r5AccountFor=n=>{if(r5MockAccounts.has(n))return r5MockAccounts.get(n);const pid=PIDS.find(x=>r5Phone(meAccount[x]?.phone||contactSeed[x][0])===n);return pid?{pid}:null;};
+function r5AuthOpen(prefill=false){r5.auth=r5AuthState('login',prefill?accountOf().phone:'');S.ov=null;S.toast=null;closeTopDrop();}
+function r5AuthGo(intent,phone=r5.auth?.phone||'',notice=''){r5.auth=r5AuthState(intent,phone,notice);r5Focus('r5-phone');}
+function r5Issue(st,dest){st.step='code';st.number=dest;st.error='';st.notice='';st.code='';st.readyAt=Date.now()+30000;st.expires=Date.now()+300000;r5Focus('r5-code');}
+function r5FinishLogin(account,number){const mode=S.mode;setPerson(account.pid,mode);if(account.name){accountOf().phone=number;S.myName[S.pid]=account.name;}r5.history.push('signed-in');}
+function r5AuthError(st,message,focus){st.error=message;st.notice='';render();r5Focus(focus);}
+function r5AuthField(id,name,label,type,auto,value='',attrs=''){return `<label for="${id}">${label}</label><input id="${id}" name="${name}" type="${type}" autocomplete="${auto}"${value?` value="${esc(value)}"`:''} ${attrs}>`;}
+function r5AuthEdit(){const s=r5.auth;r5AuthGo(s.intent,s.phone);}
+function r5AuthResend(){const s=r5.auth;if(Date.now()<s.readyAt)return;r5Issue(s,s.number);s.notice='Code sent.';}
+function r5Submit(e){e.preventDefault();const st=r5.auth;if(!st)return;const fd=new FormData(e.target);
+ if(st.step==='phone'){st.phone=String(fd.get('phone')||'');const n=r5Phone(st.phone);if(!n||!n.startsWith('+1')||n.length!==12)return r5AuthError(st,'Enter a valid mobile number.','r5-phone');if(st.intent==='login'){const found=r5AccountFor(n);if(!found||fd.get('password')!==(r5MockPasswords.get(n)||r5DemoPass))return r5AuthError(st,'That number and password don’t match.','r5-login-password');r5FinishLogin(found,n);}else r5Issue(st,n);}
+ else if(st.step==='code'){st.code=r5Digits(fd.get('code')||'').slice(0,6);if(Date.now()>st.expires)return r5AuthError(st,'That code expired. Request a new code.','r5-code');if(st.code!==r5Code)return r5AuthError(st,'That code didn’t match. Check it and try again.','r5-code');const found=r5AccountFor(st.number);
+  if(st.intent==='alternate'){if(!found)return r5AuthError(st,'I couldn’t sign in with this number.','r5-code');r5FinishLogin(found,st.number);}
+  else if(st.intent==='signup'&&found){r5AuthGo('login',st.phone,'I can sign in with this number instead.');}
+  else if(st.intent==='recover'&&!found)return r5AuthError(st,'I couldn’t continue with this number.','r5-code');
+  else{st.step='details';st.error='';st.notice='';st.code='';r5Focus(st.intent==='signup'?'r5-name':'r5-new-password');}}
+ else if(st.step==='details'){if(st.intent==='signup'){st.name=String(fd.get('name')||'').trim();if(!st.name)return r5AuthError(st,'Enter a name.','r5-name');}const next=String(fd.get('newPassword')||'');if(next.length<8)return r5AuthError(st,'Use at least 8 characters.','r5-new-password');r5MockPasswords.set(st.number,next);if(st.intent==='recover'){r5FinishLogin(r5AccountFor(st.number),st.number);toast('Password updated.');}else{const account={pid:'np',name:st.name};r5MockAccounts.set(st.number,account);r5FinishLogin(account,st.number);}}
+ render();}
+const r5Eye=hide=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/>${hide?'<path d="m3 3 18 18"/>':''}</svg>`;
+function r5ToggleEye(button){const input=button.previousElementSibling,show=input.type==='password';input.type=show?'text':'password';button.setAttribute('aria-label',show?'Hide password':'Show password');button.innerHTML=r5Eye(show);}
+function r5AuthPassword(id,name,label,auto){return `<div class="r5-auth-field"><label for="${id}">${label}</label><div class="r5-auth-input r5-auth-pw"><input id="${id}" name="${name}" type="password" autocomplete="${auto}" oninput="r5AuthSyncForm(this.form)" required><button type="button" class="r5-auth-eye" aria-label="Show password" aria-controls="${id}" onclick="r5ToggleEye(this)">${r5Eye(false)}</button></div></div>`;}
+function r5AuthPhoneInput(input){
+ const raw=input.value,pos=input.selectionStart??raw.length,all=r5Digits(raw),country=all.length===11&&all[0]==='1';
+ // Tolerate domestic autofill/paste with or without the separate +1 prefix.
+ if((/^[\d+ ().-]*$/.test(raw))&&(!raw.trim().startsWith('+')||country)&&all.length<=(country?11:10)){
+  const d=country?all.slice(1):all,n=Math.max(0,r5Digits(raw.slice(0,pos)).length-(country?1:0));
+  const next=d.length<=3?d:d.length<=6?`(${d.slice(0,3)}) ${d.slice(3)}`:`(${d.slice(0,3)}) ${d.slice(3,6)}-${d.slice(6)}`;
+  if(next!==raw){input.value=next;let cursor=0,seen=0;while(cursor<next.length&&seen<n){if(/\d/.test(next[cursor++]))seen++;}input.setSelectionRange(cursor,cursor);}
+ }
+ r5.auth.phone=input.value;r5AuthSyncForm(input.form);
+}
+function r5AuthPhone(s){return `<div class="r5-auth-field"><label for="r5-phone">Phone number</label><div class="r5-auth-input r5-auth-tel"><span aria-hidden="true">+1</span><input id="r5-phone" name="phone" type="tel" autocomplete="tel-national" inputmode="tel" value="${esc(s.phone)}" placeholder="(415) 555-0101" oninput="r5AuthPhoneInput(this)" required></div></div>`;}
+function r5AuthCode(s){return `<div class="r5-otp"><label class="r5-visually-hidden" for="r5-code">Verification code</label><div class="r5-otp-cells" aria-hidden="true">${Array.from({length:6},(_,i)=>`<span${i===Math.min(5,s.code.length)?' data-active':''}>${esc(s.code[i]||'')}</span>`).join('')}</div><input id="r5-code" name="code" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" pattern="[0-9]{6}" value="${esc(s.code)}" oninput="r5OtpInput(this)" onkeyup="r5OtpPaint(this)" onclick="r5OtpPaint(this)" required></div>`;}
+function r5OtpPaint(input){const pos=Math.min(5,input.selectionStart??input.value.length);input.parentElement.querySelectorAll('.r5-otp-cells span').forEach((cell,i)=>{cell.textContent=input.value[i]||'';cell.toggleAttribute('data-active',i===pos);});}
+function r5OtpInput(input){input.value=r5Digits(input.value).slice(0,6);r5.auth.code=input.value;r5OtpPaint(input);r5AuthSyncForm(input.form);}
+function r5AuthSyncForm(form){if(!form)return;const btn=form.querySelector('.r5-auth-primary');if(btn)btn.disabled=[...form.querySelectorAll('input[required]')].some(i=>!i.value.trim())||(form.elements.code&&form.elements.code.value.length!==6);}
+function r5AuthSeconds(s){return Math.max(0,Math.ceil((s.readyAt-Date.now())/1000));}
+function r5ResendLabel(n){return n?`Resend in ${Math.floor(n/60)}:${String(n%60).padStart(2,'0')}`:'Resend code';}
+function r5TickResend(){const button=document.querySelector('#r5-resend'),s=r5.auth;if(!button||s?.step!=='code')return;const n=r5AuthSeconds(s),txt=r5ResendLabel(n);if(button.textContent!==txt)button.textContent=txt;button.disabled=!!n;}
+setInterval(r5TickResend,200);
+const r5AuthLink=(text,fn,more='')=>`<button type="button" class="r5-auth-link${more?' '+more:''}" ${on(fn)}>${esc(text)}</button>`;
+const r5AuthBrand=`<div class="r5-auth-brand"><span class="r5-auth-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="m5.5 6 6.5 12L18.5 6" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Vamoverse</span></div>`;
+function r5AuthBody(){const s=r5.auth,login=s.intent==='login',signUp=s.intent==='signup',recover=s.intent==='recover',phoneStep=s.step==='phone',codeStep=s.step==='code';let title=login?'Sign in':signUp?'Sign up':recover?'Reset password':'Sign in with a code',subtitle='',fields='',action='',extras='',foot='',needed=true;
+ if(phoneStep){fields=r5AuthPhone(s);needed=!(s.phone.trim())||login;if(login){fields+=r5AuthPassword('r5-login-password','password','Password','current-password')+`<div class="r5-forgot">${r5AuthLink('Forgot password?',()=>r5AuthGo('recover'))}</div>`;action='Sign in';extras=`<div class="r5-auth-divider"><span></span><span>or</span><span></span></div><button type="button" class="r5-auth-outline" ${on(()=>r5AuthGo('alternate'))}>Text me a sign-in code</button>`;foot=`New to Vamoverse? ${r5AuthLink('Sign up',()=>r5AuthGo('signup',''))}`;}else{action='Send code';}}
+ else if(codeStep){title='Enter the code';subtitle=`We texted a code to ${r5LocalPhone(s.number)}`;fields=r5AuthCode(s);action='Verify and continue';needed=s.code.length!==6;const n=r5AuthSeconds(s);extras=`<div class="r5-code-actions"><button type="button" id="r5-resend" class="r5-auth-link" ${n?'disabled':''} ${on(r5AuthResend)}>${r5ResendLabel(n)}</button>${r5AuthLink('Change number',r5AuthEdit)}</div>`;}
+ else{if(recover)title='New password';fields=(signUp?`<div class="r5-auth-field"><label for="r5-name">Name</label><div class="r5-auth-input"><input id="r5-name" name="name" autocomplete="name" value="${esc(s.name)}" oninput="r5AuthSyncForm(this.form)" required></div></div>`:'')+r5AuthPassword('r5-new-password','newPassword',signUp?'Password':'New password','new-password');action=signUp?'Create account':'Set new password';}
+ if(!login)foot=signUp?`Have an account? ${r5AuthLink('Sign in',()=>r5AuthGo('login'))}`:r5AuthLink('Back to sign in',()=>r5AuthGo('login'));
+ return `<section class="r5-auth r5-auth-${codeStep?'code':s.intent}-${s.step}"><div class="r5-auth-main">${r5AuthBrand}<header class="r5-auth-heading"><h1>${title}</h1>${subtitle?`<p>${esc(subtitle)}</p>`:''}</header><form class="r5-auth-form" onsubmit="r5Submit(event)" novalidate>${fields}${s.error?`<p class="r5-auth-error" role="alert">${esc(s.error)}</p>`:''}<button type="submit" class="r5-auth-primary" ${needed?'disabled':''}>${action}</button></form>${extras}${s.notice?`<p class="r5-auth-notice" role="status">${esc(s.notice)}</p>`:''}</div><footer class="r5-auth-footer">${foot}</footer></section>`;}
+const r5PhoneBase=renderPhone,r5WebBase=renderWeb;
+renderPhone=function(){return r5.auth?`<div class="phone r5-auth-phone"><div class="sb"><span>9:41</span><span>100%</span></div><div class="body" id="scroller">${r5AuthBody()}</div></div>`:r5PhoneBase();};
+renderWeb=function(){return r5.auth?`<div class="manage-web r5-auth-web"><main class="manage-web-main">${r5AuthBody()}</main></div>`:r5WebBase();};
+const r5PersonBase=setPerson;
+setPerson=function(...args){r5.auth=null;return r5PersonBase(...args);};
+
+// Day rendering uses the baseline badge calculation, independently of the To do strip.
+const r5TodoStrip=todoStrip;
+todoStrip=function(){const c=curScr();return c?.s==='cal'&&c.view!=='day'?'':r5TodoStrip();};
+
+// Contacts come from the role's existing direct connections, never from a child roster.
+function r5AdultConnections(){const seen=new Set();return reviewConnectionKey().filter(t=>t.title!==P().name&&!kidParentOf(t.title)&&!chatBlocks[`${S.pid}:${t.title}`]&&!seen.has(t.title)&&seen.add(t.title));}
+const r5GroupDraft=()=>r5.groups[S.pid]??={people:[],name:'',error:''};
+const r5GroupIntro=()=>para('I can add eligible adults from My connections. I’ll be the admin of this group.');
+const r5GroupCancel=()=>{delete r5.groups[S.pid];goTab('chat');};
+function r5GroupOpen(){r5.groups[S.pid]={people:[],name:'',error:''};push({s:'r5GroupPick'});}
+function r5GroupEligible(){return r5AdultConnections().filter(t=>{const pid=PIDS.find(x=>PEOPLE[x].name===t.title);return !pid||!chatBlocks[`${pid}:${P().name}`];});}
+const r5TopBase=topOptions;
+topOptions=function(c,label,fn){if(c.s==='chat'&&label==='+')return [['New message',()=>push({s:'topNewMessage'})],['New group',r5GroupOpen]];return r5TopBase(c,label,fn);};
+SCR.topNewMessage=()=>{const ts=r5AdultConnections();return {title:'New message',body:ts.length?listOf(ts.map(t=>row(t.title,null,()=>openT({...t,kind:'dm'}),{avatar:t.title}))):para('No eligible connections yet.')};};
+const r5ManagedPeople=managedPeople;
+managedPeople=function(g){const all=r5ManagedPeople(g);return g.r5Members?[...new Set([...all,...g.r5Members])]:all;};
+const r5AddPeopleBase=SCR.manageGroupAdd,r5RemovePeopleBase=SCR.settingsRemovePeople;
+SCR.manageGroupAdd=function(c){const g=groupOf(c.id);if(!g?.r5Standalone)return r5AddPeopleBase(c);if(!groupOwner(g))return r5GroupUnavailable();const picked=S.form.groupPick??={},eligible=r5GroupEligible().filter(t=>!g.r5Members.includes(t.title));return {title:'Add people',body:(eligible.length?listOf(eligible.map(t=>opt(t.title,!!picked[t.title],()=>{picked[t.title]=!picked[t.title];},true))):para('No more eligible people.'))+r5Button('Add',()=>{const added=eligible.filter(t=>picked[t.title]);if(!added.length)return toast('Choose at least one person.');added.forEach(t=>g.r5Members.push(t.title));S.form.groupPick={};back();toast('People added in the demo.');})};};
+SCR.settingsRemovePeople=function(c){const g=groupOf(c.id);if(!g?.r5Standalone)return r5RemovePeopleBase(c);if(!groupOwner(g))return r5GroupUnavailable();return {title:'Remove people',body:g.r5Members.length?listOf(g.r5Members.map(n=>row(n,null,()=>r5Dialog('Remove member?','This only removes the member from this group.',()=>r5Actions(r5Button('Cancel',()=>{S.ov=null;},'s'),r5Button('Remove',()=>{g.r5Members=g.r5Members.filter(p=>p!==n);toast('Member removed.');},'d')))))):para('No members to remove.')};};
+function r5PickedPeople(){const d=r5GroupDraft();return r5GroupEligible().filter(t=>d.people.includes(t.title));}
+function r5ContinueGroup(){const d=r5GroupDraft();if(!d.people.length){d.error='I need to choose at least one person.';return;}d.error='';push({s:'r5GroupName'});r5Focus('r5-group-name');}
+function r5CreateGroup(){const d=r5GroupDraft(),name=d.name.trim(),selected=r5PickedPeople();if(!selected.length||selected.length!==d.people.length){d.error='One of my selections is no longer available. I can go back to choose again.';return;}if(!name){d.error='I need to enter a group name.';r5Focus('r5-group-name');return;}if(r5.failNext){r5.failNext=false;d.error='Couldn’t create the group. My draft is still here.';return;}const t={id:`r5-made-${++r5.serial}`,title:name,r5Members:selected.map(t=>t.title),made:[],ann:false,msgs:[],kind:'group',ownerPid:S.pid,r5Standalone:true};GRP.unshift(t);delete r5.groups[S.pid];openT(t);}
+SCR.r5GroupPick=()=>{const d=r5GroupDraft(),ts=r5GroupEligible();return {title:'New group',sub:'1 of 2 · People',body:r5Heading('My connections')+r5GroupIntro()+para(`${d.people.length} selected`)+(ts.length?listOf(ts.map(t=>opt(t.title,d.people.includes(t.title),()=>{d.people=d.people.includes(t.title)?d.people.filter(n=>n!==t.title):[...d.people,t.title];d.error='';},true))):para('No eligible connections yet.'))+`<div class="r5-error" role="status">${esc(d.error)}</div>`+r5Actions(r5Button('Continue',r5ContinueGroup),r5Button('Cancel',r5GroupCancel,'s'))};};
+SCR.r5GroupName=()=>{const d=r5GroupDraft();return {title:'New group',sub:'2 of 2 · Name',body:r5Heading('Name the group')+`<form class="r5-form" onsubmit="event.preventDefault();r5CreateGroup();render()"><label for="r5-group-name">Group name</label><input id="r5-group-name" maxlength="60" value="${esc(d.name)}" placeholder="For example, Saturday hitting" oninput="r5GroupDraft().name=this.value"><p class="r5-error" role="status">${esc(d.error)}</p><button class="btn" type="submit">Create group</button></form>`+para(d.people.join(', '))+r5Button('Cancel',r5GroupCancel,'s')};};
+// Standalone membership and admin actions do not reuse event details or event editing.
+const r5DetailsBase=SCR.manageGroupInfo,r5GroupSettingsBase=SCR.groupSettings,r5PostingBase=SCR.settingsPosting,r5LeaveBase=roundLeave;
+const r5GroupUnavailable=()=>({title:'Group unavailable',body:para('This group is no longer available to me.')});
+const r5GroupMember=g=>groupOwner(g)||g.r5Members.includes(P().name);
+function r5LeaveStandalone(g){if(!r5GroupMember(g)||groupOwner(g))return;r5Dialog('Leave group?','This group will be removed from my Chat list.',()=>r5Actions(r5Button('Cancel',()=>{S.ov=null;},'s'),r5Button('Leave group',()=>{g.r5Members=g.r5Members.filter(n=>n!==P().name);goTab('chat');toast('I left the group.');},'d')));}
+roundLeave=function(g){return g.r5Standalone?r5LeaveStandalone(g):r5LeaveBase(g);};
+SCR.manageGroupInfo=function(c){const g=groupOf(c.id);if(!g?.r5Standalone)return r5DetailsBase(c);if(!r5GroupMember(g))return r5GroupUnavailable();const admin=PEOPLE[g.ownerPid].name;const member=(n,detail)=>`<div class="row detail-person">${groupPhotoButton(g,n)}<div class="m" data-name-decorated><b>${esc(groupPhotoIdentity(g,n).label)}</b>${detail?`<small>${detail}</small>`:''}</div></div>`;return {title:'Details',sub:g.title,body:r5Heading('Members')+listOf([member(admin,'Admin'),...g.r5Members.map(n=>member(n,''))])+(groupOwner(g)?r5Button('Rename group',()=>{S.form.r5Rename=g.title;manageGo('r5RenameGroup',{id:g.id});},'s'):'')};};
+SCR.members=SCR.manageGroupInfo;
+SCR.r5RenameGroup=function({id}){const g=groupOf(id);if(!g?.r5Standalone||!groupOwner(g))return r5GroupUnavailable();return {title:'Rename group',body:`<div class="r5-form"><label for="r5-new-name">Group name</label><input id="r5-new-name" value="${esc(S.form.r5Rename||'')}" maxlength="60" oninput="S.form.r5Rename=this.value"></div>`+r5Actions(r5Button('Rename',()=>{const n=(S.form.r5Rename||'').trim();if(!n)return toast('I need to enter a group name.');g.title=n;back();toast('Group renamed.');}),r5Button('Cancel',back,'s'))};};
+SCR.groupSettings=function(c){const g=groupOf(c.id);if(!g?.r5Standalone)return r5GroupSettingsBase(c);if(!r5GroupMember(g))return r5GroupUnavailable();const spec=r5GroupSettingsBase(c);if(!groupOwner(g))spec.body+=r5Button('Leave group',()=>r5LeaveStandalone(g),'d');return spec;};
+SCR.settingsPosting=function(c){const g=groupOf(c.id);if(!g?.r5Standalone)return r5PostingBase(c);if(!groupOwner(g))return r5GroupUnavailable();return {title:'Who can send messages',body:listOf([opt('Everyone',!g.ann,()=>{g.ann=false;toast('Updated.');}),opt('Only me',g.ann,()=>{g.ann=true;toast('Updated.');})])};};
+const r5BubbleBase=avatarChatBubble;
+avatarChatBubble=function(t,g,m,i){const html=r5BubbleBase(t,g,m,i);return !m._announce&&senderIdentity(t,g,m).mine?html.replace(/<small class="message-author" data-name-decorated>Me<\/small>/,''):html;};
+const r5EventDates={open:['2026-12-12'],summer:['2026-06-15','2026-08-14'],draftJuniorCamp:['2026-12-28','2026-12-30']};
+function r5Range(ds){if(!ds?.length)return '';const [a,b]=[ds[0],ds.at(-1)];const start=`${MO[mon(a)]} ${dd(a)}`;return a===b?start:`${start}–${mon(a)===mon(b)&&a.slice(0,4)===b.slice(0,4)?'':MO[mon(b)]+' '}${dd(b)}`;}
+const r5ChatRowBase=cleanChatRow;
+cleanChatRow=function(t){const g=t.kind==='group'?groupOf(t.id):null,s=g?.series&&SERKEY[g.series];const ds=g&&(r5EventDates[g.id]||(s&&['camp','tournament','event'].includes(s.kind)?s.dates:g.eventDates));const date=r5Range(ds);const html=r5ChatRowBase(t);return date?html.replace(/(<span class="clean-chat-meta"><small>)[^<]*(<\/small>)/,(_,a,b)=>`${a}${esc(date)}${b}`):html;};
+
+// Settings: index rows lead to real standalone screens. Only reversible fields autosave.
+const r5SetStatusInline=(message,failed=false)=>{const el=document.querySelector('#r5-settings-status');if(el){el.textContent=message;el.classList.toggle('r5-error',failed);}};
+const r5StatusKey=(r=curScr())=>r.s+(r.k?':'+r.k:'');
+const r5Status=()=>`<div id="r5-settings-status" class="r5-status" role="status" aria-live="polite">${esc(r5Role().status[r5StatusKey()]||'')}</div>`;
+function r5SettingsSwitch(label,obj,key,sub=''){return `<button type="button" class="row" role="switch" aria-checked="${!!obj[key]}" ${on(()=>{const page=curScr().s, state=r5Role();if(state.saving)return false;state.saving=true;r5SetStatusInline('Updating…');const failed=r5.failNext;r5.failNext=false;setTimeout(()=>{state.saving=false;if(!failed)obj[key]=!obj[key];state.status[page]=failed?'Couldn’t update. My previous setting is unchanged.':'Updated.';if(curScr().s===page&&r5Role()===state){render();r5SetStatusInline(state.status[page],failed);}},140);return false;})}><span class="m"><b>${esc(label)}</b>${sub?`<small>${esc(sub)}</small>`:''}</span><span class="r5-switch" aria-hidden="true"></span></button>`;}
+const r5Fields={name:['Name','text'],username:['Username','text'],email:['Email','email'],city:['City','text'],rating:['Rating','text']};
+function r5FieldValue(k){return k==='rating'?P().rating||'':accountValue(k)||'';}
+function r5Autofield(k){const [label,type]=r5Fields[k];return `<div class="r5-form"><label for="r5-profile-field">${label}</label><input id="r5-profile-field" type="${type}" maxlength="70" value="${esc(r5FieldValue(k))}" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}" onchange="r5CommitField(this,'${k}')">${r5Status()}</div>`;}
+function r5CommitField(el,k){let value=el.value.trim();const before=r5FieldValue(k), pid=S.pid,p=P(),state=r5Role(),route=curScr(),account=accountOf();if(state.saving){el.value=before;r5SetStatusInline('Wait for the current update.',true);return;}if(k==='username')value=value.replace(/^@/,'').toLowerCase();const valid=k==='username'?/^[a-z0-9._]{3,20}$/.test(value)&&(value===before||!unameTaken(value)):k==='name'?!!value:k==='email'?(!value||/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)):value.length<=70;if(!valid){el.setAttribute('aria-invalid','true');r5SetStatusInline(k==='username'?'Enter an available username.':k==='email'?'Enter a valid email.':'Enter a name.',true);return;}el.removeAttribute('aria-invalid');if(value===before)return;state.saving=true;r5SetStatusInline('Updating…');const failed=r5.failNext;r5.failNext=false;
+setTimeout(()=>{state.saving=false;if(!failed){if(k==='name')S.myName[pid]=value;else if(k==='username'){for(const id of Object.keys(UNAME)){if(id===p.name||(id.startsWith(p.name+'|')&&UNAME[id]===before))UNAME[id]=value;}}else if(k==='rating')p.rating=value;else if(k==='email')account.email=value;else{account.city=value;CITY_SET[p.name]=value;}}state.status[r5StatusKey(route)]=failed?'Couldn’t update. My previous value is unchanged.':'Updated.';if(S.pid===pid&&curScr()===route){if(failed)el.value=before;else el.value=value;r5SetStatusInline(state.status[r5StatusKey(route)],failed);}},140);}
+const r5SettingsLink=(label,icon,screen)=>cleanLink(label,icon,()=>manageGo(screen));
+SCR.cleanSettings=()=>({title:'Settings',body:`<div class="clean-settings-screen">${r5Heading('Account')}${cleanBlock(r5SettingsLink('Profile','person','cleanProfile'),r5SettingsLink('Notifications','settings','manageNotifications'),r5SettingsLink('Privacy','privacy','r5Privacy'),r5SettingsLink('Password','security','r5Password'))}${r5Heading('General')}${cleanBlock(r5SettingsLink('Calendar sync','cal','manageSync'))}${r5Heading('Help')}${cleanHelpRows()}${cleanBlock(r5SettingsLink('Sign out','exit','r5SignOut'),r5SettingsLink('Delete account','security','r5Delete'))}</div>`});
+function r5ProfileRow(k){const html=row(r5Fields[k][0],r5FieldValue(k)||'Not set',()=>manageGo('r5EditProfile',{k}));return k==='name'?html.replace('<div class="m">','<div class="m" data-name-decorated>'):html;}
+SCR.r5Password=()=>({title:'Password',body:r5Heading('Change password')+`<form class="r5-form" novalidate onsubmit="r5ChangePassword(event)">${r5AuthField('r5-current-pwd','currentPassword','Current password','password','current-password')}${r5AuthField('r5-next-pwd','newPassword','New password','password','new-password')}${r5AuthField('r5-confirm-pwd','confirmPassword','Confirm new password','password','new-password')}<button type="submit" class="btn">Change password</button><p id="r5-password-status" class="r5-status" role="status"></p></form>`});
+SCR.cleanSecurity=SCR.r5Password;
+function r5ChangePassword(e){e.preventDefault();const form=e.target,fd=new FormData(form),n=r5Phone(accountOf().phone),status=form.querySelector('#r5-password-status'),next=String(fd.get('newPassword')||'');const show=(text,id)=>{status.textContent=text;status.classList.toggle('r5-error',!!id);if(id)r5Focus(id);};if(fd.get('currentPassword')!==(r5MockPasswords.get(n)||r5DemoPass))return show('That current password didn’t match.','r5-current-pwd');if(next.length<8)return show('Use at least 8 characters.','r5-next-pwd');if(next!==fd.get('confirmPassword'))return show('The passwords don’t match.','r5-confirm-pwd');r5MockPasswords.set(n,next);form.reset();show('Password updated.');}
+function r5MobileOpen(){const state=r5Role();state.mobile={number:'',code:'',error:'',readyAt:0,expires:0};manageGo('r5Mobile');r5Focus('r5-new-mobile');}
+SCR.cleanProfile=()=>{const n=P().name;return {title:'Profile',body:`<div class="r5-profile-photo"><button type="button" class="r5-avatar-button" aria-label="Profile photo" ${on(()=>r5PhotoSources(n))}>${photoAv(n,true)}</button></div>`+listOf(['name','username','city','rating'].map(r5ProfileRow).concat([row('Mobile',r5PhoneLabel(r5Phone(accountOf().phone)||accountOf().phone),r5MobileOpen),r5ProfileRow('email')]))+(P().kids?listOf([row('Add a child',null,()=>manageGo('r5AddChild'))]):'')};};
+SCR.r5EditProfile=({k})=>({title:r5Fields[k][0],body:r5Autofield(k)});
+SCR.manageAccount=SCR.cleanProfile;
+function r5MobileSend(e){e.preventDefault();const m=r5Role().mobile,n=r5Phone(m.number);if(!n){m.error='My new number needs a valid area code or country code.';r5Focus('r5-new-mobile');}else if(n===r5Phone(accountOf().phone)){m.error='That’s already my mobile number.';r5Focus('r5-new-mobile');}else{m.e164=n;m.code='';m.error='';m.readyAt=Date.now()+20000;m.expires=Date.now()+300000;push({s:'r5MobileCode'});r5Focus('r5-mobile-code');}render();}
+function r5MobileVerify(e){e.preventDefault();const m=r5Role().mobile;if(Date.now()>m.expires){m.error='My code expired. I can request a new one.';}else if(m.code!==r5Code){m.error='That code didn’t match. I can try again.';}else if(Object.keys(PEOPLE).some(pid=>pid!==S.pid&&r5Phone(meAccount[pid]?.phone||contactSeed[pid][0])===m.e164)){m.error='This number can’t be used here. I can enter a different one.';}else{const previous=r5Phone(accountOf().phone);if(r5MockPasswords.has(previous)){r5MockPasswords.set(m.e164,r5MockPasswords.get(previous));r5MockPasswords.delete(previous);}if(r5MockAccounts.has(previous)){r5MockAccounts.set(m.e164,r5MockAccounts.get(previous));r5MockAccounts.delete(previous);}accountOf().phone=m.e164;delete r5Role().mobile;back();back();toast('My mobile number was updated.');render();return;}render();r5Focus('r5-mobile-code');}
+SCR.r5Mobile=()=>{const m=r5Role().mobile;return {title:'Change mobile number',body:kv('Current mobile',r5PhoneLabel(r5Phone(accountOf().phone)||accountOf().phone))+para('I’ll verify my new number before it replaces my current one.')+`<form class="r5-form" novalidate onsubmit="r5MobileSend(event)"><label for="r5-new-mobile">New mobile number</label><input id="r5-new-mobile" type="tel" inputmode="tel" autocomplete="tel" value="${esc(m.number)}" oninput="r5Role().mobile.number=this.value"><p class="r5-error" role="status">${esc(m.error)}</p><button type="submit" class="btn">Send code</button></form>`+r5Button('Cancel',()=>{delete r5Role().mobile;back();},'s')};};
+SCR.r5MobileCode=()=>{const m=r5Role().mobile;return {title:'Verify mobile number',body:para(`I’ll enter the code sent to ${r5PhoneLabel(m.e164)}.`)+`<form class="r5-form" novalidate onsubmit="r5MobileVerify(event)"><label for="r5-mobile-code">Verification code</label><input id="r5-mobile-code" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" value="${esc(m.code)}" oninput="this.value=r5Digits(this.value).slice(0,6);r5Role().mobile.code=this.value"><p class="r5-error" role="status">${esc(m.error)}</p><button type="submit" class="btn">Verify number</button></form>`+r5Actions(r5Button('Edit number',()=>{m.error='';back();r5Focus('r5-new-mobile');},'s'),r5Button('Resend code',()=>{if(Date.now()<m.readyAt){m.error=`I can resend in ${Math.ceil((m.readyAt-Date.now())/1000)} seconds.`;return;}m.code='';m.readyAt=Date.now()+20000;m.expires=Date.now()+300000;m.error='New demo code ready.';r5Focus('r5-mobile-code');},'s'),r5Button('Cancel',()=>{delete r5Role().mobile;back();back();},'s'))+para(`Prototype only · demo code ${r5Code}`)};};
+SCR.r5AddChild=()=>({title:'Add a child',body:`<form class="r5-form" onsubmit="event.preventDefault();r5AddChildSubmit(event.target);render()"><label for="r5-child-name">Name</label><input id="r5-child-name" name="name" maxlength="40" value="${esc(S.form.r5KidName||'')}" oninput="S.form.r5KidName=this.value"><label for="r5-child-year">Birth year</label><input id="r5-child-year" name="year" inputmode="numeric" maxlength="4" value="${esc(S.form.r5KidYear||'')}" oninput="S.form.r5KidYear=this.value"><p class="r5-error" role="status">${esc(S.form.r5KidError||'')}</p><button type="submit" class="btn">Continue</button></form>`});
+function r5AddChildSubmit(){const name=(S.form.r5KidName||'').trim(),year=Number(S.form.r5KidYear);if(!name||year<2008||year>2026){S.form.r5KidError='Enter a name and valid birth year.';return;}if(P().kids.some(([n])=>n===name)){S.form.r5KidError='That child is already listed.';return;}P().kids.push([name,String(2026-year)]);S.form.r5KidName=S.form.r5KidYear=S.form.r5KidError='';back();toast('Child added to Family.');}
+SCR.manageNotifications=()=>{const n=notifyOf();return {title:'Notifications',body:r5Heading('Delivery')+listOf([r5SettingsSwitch('Email',n.channels,2),r5SettingsSwitch('Text message',n.channels,1),r5SettingsSwitch('Push',n.channels,0)])+r5Heading('Activity')+listOf(notifyKinds.map((label,i)=>r5SettingsSwitch(label,n.topics,i)).concat([row('Reminders',null,()=>manageGo('manageReminders')),row('Quiet hours',n.quiet?'On':'Off',()=>manageGo('manageQuiet'))]))+r5Status()};};
+SCR.manageReminders=()=>({title:'Reminders',body:listOf(['24 hours before','2 hours before'].map((l,i)=>r5SettingsSwitch(l,notifyOf().reminders,i)))+r5Status()});
+SCR.manageQuiet=()=>{const n=notifyOf();return{title:'Quiet hours',body:listOf([r5SettingsSwitch('Quiet hours',n,'quiet')])+(n.quiet?`<div class="r5-form"><label for="q-start">Starts</label><input id="q-start" type="time" value="${esc(n.start)}" onchange="r5QuietTime(this,'start')"><label for="q-end">Ends</label><input id="q-end" type="time" value="${esc(n.end)}" onchange="r5QuietTime(this,'end')"></div>`:'')+r5Status()};};
+function r5QuietTime(el,k){if(!el.value||el.value===notifyOf()[k==='start'?'end':'start']){el.value=notifyOf()[k];r5SetStatusInline('Start and end must be different.',true);return;}if(r5.failNext){r5.failNext=false;el.value=notifyOf()[k];r5SetStatusInline('Couldn’t update. My previous value is unchanged.',true);return;}notifyOf()[k]=el.value;r5SetStatusInline('Updated.');}
+SCR.r5Privacy=()=>({title:'Privacy',body:listOf([row('Who can find me',LVL_LABEL[findLvl(P().name)],()=>manageGo('manageVisibility')),r5SettingsSwitch('Show my name and photo in new groups',newGroupShow,S.pid)])+r5Status()});
+SCR.manageVisibility=()=>{const n=P().name,current=findLvl(n);return {title:'Who can find me',body:listOf(Object.entries(LVL_LABEL).map(([k,label])=>`<button type="button" role="radio" aria-label="${label}" aria-checked="${current===k}" class="opt${current===k?' on':''}" ${on(()=>{const state=r5Role();if(state.saving||k===current)return false;state.saving=true;r5SetStatusInline('Updating…');const failed=r5.failNext;r5.failNext=false;setTimeout(()=>{state.saving=false;if(!failed)FIND_LVL[n]=k;state.status.manageVisibility=failed?'Couldn’t update. My previous value is unchanged.':'Updated.';if(curScr().s==='manageVisibility'&&r5Role()===state){render();r5SetStatusInline(state.status.manageVisibility,failed);}},140);return false;})}><i></i><span>${label}</span></button>`))+r5Status(),note:'This only changes discovery, not existing chats or bookings.'};};
+SCR.r5SignOut=()=>({title:'Sign out',body:para('End this session on this device.')+r5Button('Sign out',()=>r5Dialog('Sign out?','I can sign back in.',()=>r5Actions(r5Button('Cancel',()=>{S.ov=null;},'s'),r5Button('Sign out',()=>r5AuthOpen(true),'d'))),'d')});
+SCR.r5Delete=()=>({title:'Delete account',body:para('This action is permanent in the live service. This preview cannot delete a real account.')+r5Button('Delete account',()=>{r5Role().deleteText='';r5Role().deleteError='';dialog(()=>`<form class="r5-form" role="alertdialog" aria-modal="true" aria-label="Delete my account?" onsubmit="event.preventDefault();r5DeleteConfirm();render()"><h3>Delete my account?</h3><p>This is a simulation. No real account will be deleted.</p><label for="r5-delete">Type DELETE to continue</label><input id="r5-delete" value="${esc(r5Role().deleteText)}" oninput="r5Role().deleteText=this.value" autocomplete="off"><span class="r5-error" role="status">${esc(r5Role().deleteError)}</span>${r5Actions(r5Button('Cancel',()=>{S.ov=null;},'s'),'<button type="submit" class="btn d">Delete</button>')}</form>`);},'d')});
+function r5DeleteConfirm(){if(r5Role().deleteText!=='DELETE'){r5Role().deleteError='Type DELETE exactly to continue.';return;}accountOf().deleted=true;manageGo('manageDeleted');}
+
+// Choosing a camera/library item previews a synthetic asset; no permission is requested.
+const r5PhotoBase=photoSheet;
+function r5PhotoSources(n){sheet(()=>{const state=r5.camera||'available', camera=state==='unavailable'?'<button type="button" class="row" disabled>Camera unavailable</button>':row('Take photo',null,()=>{if(state==='denied'){r5.photoNotice='Camera access is off.';r5PhotoSources(n);}else r5PhotoPreview(n,'Camera');});return `<div class="r5-picker" aria-label="Photo source">${r5.photoNotice?`<p role="status" class="r5-error">${esc(r5.photoNotice)}</p>`:''}${listOf([camera,row('Choose from library',null,()=>r5PhotoPreview(n,'Photo library')),...(hasPhoto(n)?[row('Remove',null,()=>r5Dialog('Remove photo?','My initials will appear in place of my photo.',()=>r5Actions(r5Button('Cancel',()=>{S.ov=null;},'s'),r5Button('Remove',()=>{PHOTO_STATE[n]='none';toast('Photo removed.');},'d'))))]:[])])}</div>`;});}
+function r5PhotoPreview(n,src){sheet(()=>`<h3>${esc(src)}</h3>${para('Prototype · uses a sample image only.')}${r5Actions(r5Button(src==='Camera'?'Use photo':'Choose sample photo',()=>{if(r5.failNext){r5.failNext=false;toast('Couldn’t update photo. My previous photo is unchanged.');return;}PHOTO_STATE[n]=(typeof PHOTO_STATE[n]==='number'?PHOTO_STATE[n]:0)+1;toast('Photo updated.');}),r5Button('Cancel',()=>{S.ov=null;},'s'))}`);}
+photoSheet=function(n){return n===P().name?r5PhotoSources(n):r5PhotoBase(n);};
+const r5MeBase=SCR.me;
+SCR.me=function(){const sp=r5MeBase();const name=P().name,old=photoAv(name,true);if(sp.body.includes(old)){const a=sp.body.indexOf('<div class="clean-profile"><button');if(a>=0){const b=sp.body.indexOf(old,a);if(b>=0){const repl=`<div class="clean-profile"><button class="r5-avatar-button" aria-label="Change photo" ${on(()=>r5PhotoSources(name))}>${old}</button><button class="clean-profile-main" ${on(()=>manageGo('public'))}>`;sp.body=sp.body.slice(0,a)+repl+sp.body.slice(b+old.length);}}}if(!P().plus){const i=sp.body.lastIndexOf('<div class="clean-setting-block">');sp.body=sp.body.slice(0,i)+cleanBlock(cleanLink('Lessons','lessons',()=>manageGo('lessons')))+sp.body.slice(i);}else if(P().plus==='hitter'){sp.body=sp.body.replace('>Paid hitting</span>','>Lessons</span>');}return sp;};
+
+// Type facets for current items, year facets for past items. Existing rows retain their routes.
+const r5Type=[['all','All'],['private','Private'],['group','Group'],['event','Camps & events']];
+const r5Years=['all','2026','2025'];
+const r5LessonsBase=SCR.lessons;
+function r5Facet(kind){return ['camp','event','tournament'].includes(kind)?'event':kind==='group'?'group':kind==='private'?'private':'other';}
+function r5LessonFilters(){return r5.filters[S.pid]??={type:'all',year:'all'};}
+function r5ChipLine(items,field,group){const s=r5LessonFilters();return `<div class="chips" role="group" aria-label="${group}">${items.map(([k,label])=>`<button type="button" class="chip ${k===s[field]?'on':''}" aria-pressed="${k===s[field]}" ${on(()=>{s[field]=k;})}>${esc(label)}</button>`).join('')}</div>`;}
+const r5History={a:[['Summer Camp 2026','Jun 15–Aug 14, 2026','2026'],['Fall Junior Clinic','Sep 8–Oct 27, 2026','2026'],['Winter skills clinic','Dec 13, 2025','2025']],d:[['Junior Development','Nov 18, 2026','2026'],['Holiday junior clinic','Dec 13, 2025','2025']],m:[['Private lesson','Nov 26, 2026','2026'],['Saturday match practice','Dec 13, 2025','2025']],s:[['Practice hitting','Nov 21, 2026','2026'],['Winter hitting','Dec 13, 2025','2025']]};
+SCR.r5PastLesson=({i})=>{const a=(r5History[S.pid]||[])[i];return {title:a[0],body:kv('Date',a[1])+para('Ended. Past lessons are read-only in this preview.')};};
+function r5FilteredLegacy(legacy,filter){const tag='<div class="sec">Current</div>', start=legacy.indexOf(tag);if(start<0)return {before:'',cur:'',extras:legacy};const a=start+tag.length;const next=['<div class="sec">Packs</div>','<div class="sec">Past</div>','<button class="btn s"'].map(s=>legacy.indexOf(s,a)).filter(p=>p>=0);const end=next.length?Math.min(...next):legacy.length;const before=legacy.slice(0,start);let extras=legacy.slice(end);const past=extras.indexOf('<div class="sec">Past</div>');if(past>=0){const next=extras.lastIndexOf('<button class="btn s"');extras=extras.slice(0,past)+(next>past?extras.slice(next):'');}if(filter==='all')return {before,cur:legacy.slice(a,end),extras};const parsed=document.createElement('template');parsed.innerHTML=legacy.slice(a,end);for(const btn of parsed.content.querySelectorAll('button.row')){const name=btn.querySelector('.m>b')?.textContent;const s=SER.find(x=>x.what===name&&x.coach===(PKEY[S.pid]||S.pid));const type=s?r5Facet(s.kind):/group/i.test(name||'')?'group':/camp|tournament/i.test(name||'')?'event':'private';if(type!==filter)btn.remove();}return {before,extras,cur:parsed.content.querySelector('button.row')?parsed.innerHTML:''};}
+SCR.lessons=function(){const st=r5LessonFilters();let before='',cur='',extras='';if(P().plus){const data=r5FilteredLegacy(r5LessonsBase().body,st.type);({before,cur,extras}=data);}else{const its=(ITEMS[S.pid]||[]).filter(x=>!x.cancelled&&x.date>=TODAY);const unique=[...new Map(its.map(x=>[x.s.key,x])).values()].filter(x=>st.type==='all'||r5Facet(x.s.kind)===st.type);cur=unique.length?listOf(unique.map(x=>row(entryTitle(x),dShort(x.date)+' · '+tm(x.start),()=>push({s:'entry',id:x.id})))):'';}const past=(r5History[S.pid]||[]).map((x,i)=>[x,i]).filter(([x])=>st.year==='all'||x[2]===st.year);return {title:'Lessons',body:before+r5Heading('Current')+r5ChipLine(r5Type,'type','Current lesson type')+(cur||para('No current lessons in this filter.'))+extras+r5Heading('Past')+r5ChipLine(r5Years.map(y=>[y,y==='all'?'All':y]),'year','Past lesson year')+(past.length?listOf(past.map(([p,i])=>row(p[0],p[1],()=>manageGo('r5PastLesson',{i})))):para('No past lessons in this year.'))};};
+SCR.coaching=SCR.lessons;
+
+const r5PanelBase=renderPanel;
+renderPanel=function(){return r5PanelBase()+`<section aria-label="r5 review tools">${r5Heading('r5 review tools')}${r5Actions(r5Button('Preview sign-in and sign-up',()=>r5AuthOpen(true),'s'),r5Button(r5.failNext?'Next change will fail':'Simulate next change failing',()=>{r5.failNext=!r5.failNext;},'s'))}<p class="r5-review-note">Demo only · No messages leave this preview.<br>Example code <b>${r5Code}</b> · example password <b>${r5DemoPass}</b></p></section>`;};
+TOUR_TITLE='Vamoverse · r5 design review';
+TOUR_STEPS.unshift(['Sign in, sign up and reset password',()=>r5AuthOpen(true)],['Chat → New group',()=>{goTab('chat');r5GroupOpen();}],['Settings destinations',()=>{goTab('me');manageGo('cleanSettings');}],['Me → Lessons filters',()=>{goTab('me');manageGo('lessons');}]);
+const r5Review=document.getElementById('vv-partb');
+if(r5Review){const title=r5Review.querySelector('h1,h2');if(title)title.textContent='Vamoverse · r5 design review';r5Review.insertAdjacentHTML('beforeend',`<nav class="r5-direct-review" aria-label="Preview role">${[['a','Alex · Coach'],['d','Dave · Parent'],['m','Maya · Player'],['s','Sam · Paid hitter']].map(([id,label])=>`<button type="button" data-r5-role="${id}">${label}</button>`).join('')}<button type="button" data-r5-auth>Sign-in demo</button></nav><p class="r5-review-note">Clickable r5 review · synthetic fixtures only. Standalone groups are separate from automatic event chats.</p>`);r5Review.addEventListener('click',e=>{const id=e.target.closest('[data-r5-role]')?.dataset.r5Role;if(id){setPerson(id,S.mode);render();}else if(e.target.closest('[data-r5-auth]')){r5AuthOpen(true);render();r5Focus('r5-phone');}});const r5SyncRole=()=>r5Review.querySelectorAll('[data-r5-role]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.r5Role===S.pid)));new MutationObserver(r5SyncRole).observe(document.getElementById('stage'),{childList:true});r5SyncRole();}
+setPerson('a','phone');render();
+
+</script>
 </body>
 </html>

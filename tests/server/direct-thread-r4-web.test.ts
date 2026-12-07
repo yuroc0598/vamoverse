@@ -88,14 +88,15 @@ describe('1:1 header', () => {
 })
 
 describe('1:1 messages', () => {
-  it('shows each real message with its face, Me or the name, and the real time under the bubble, on an unboxed surface', async () => {
+  it('shows each real message with its face, the sender name only on incoming rows, and the real time under the bubble, on an unboxed surface', async () => {
     const w = await world()
     const html = await thread(w.maya.userId, w.direct)
     const list = rows(html)
     expect(list).toHaveLength(2)
     const [mine, theirs] = list
     expect(mine).toContain('See you Saturday')
-    expect(mine).toMatch(/data-log="chat\.author"[^>]*>Me</)
+    expect(mine).not.toContain('data-log="chat.author"')
+    expect(mine).not.toMatch(/>Me</)
     expect(mine).toContain(MAYA)
     expect(mine).not.toMatch(/<a [^>]*href=/)
     expect(theirs).toContain('Great, bring water')
@@ -140,6 +141,30 @@ describe('1:1 messages', () => {
     const direct = await thread(w.maya.userId, w.direct)
     expect(direct).toContain('<ol class="flex-1 space-y-3 overflow-y-auto px-1 py-3"')
     expect(rows(direct).some((r) => r.includes('data-log="chat.author"'))).toBe(true)
+  })
+})
+
+describe('own messages carry no author label', () => {
+  it('drops Me above own 1:1 and group bubbles while keeping the time, the own face and other authors', async () => {
+    const w = await world()
+    await as(w.maya)('messages.send', { threadId: w.group, body: 'Count me in' })
+    const direct = rows(await thread(w.maya.userId, w.direct))
+    const ownDirect = direct.find((r) => r.includes('See you Saturday'))!
+    expect(ownDirect).not.toMatch(/>Me</)
+    expect(ownDirect).not.toContain('data-log="chat.author"')
+    expect(ownDirect).toMatch(/<time /)
+    expect(ownDirect).toContain(MAYA)
+    const incoming = direct.find((r) => r.includes('Great, bring water'))!
+    expect(incoming).toMatch(/data-log="chat\.author"[^>]*>Alex Rivera</)
+    const group = rows(await thread(w.maya.userId, w.group))
+    const ownGroup = group.find((r) => r.includes('Count me in'))!
+    expect(ownGroup).toContain('data-own-portrait')
+    expect(ownGroup).toMatch(/<time /)
+    expect(ownGroup).not.toMatch(/>Me</)
+    expect(ownGroup).not.toContain('data-log="chat.author"')
+    const theirs = group.find((r) => r.includes('Welcome to the clinic'))!
+    expect(theirs).toContain('Alex Rivera')
+    for (const row of group) expect(row).toMatch(/<time /)
   })
 })
 

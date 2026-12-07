@@ -132,7 +132,7 @@ struct ChatRowsTests {
         #expect(ChatProfileTap.ownFace(theirs, threadKind: "direct") == .none)
         let system = ChatMessage(id: "m", senderName: "", body: "b", createdAt: Date(), mine: true, kind: "system")
         #expect(ChatProfileTap.ownFace(system, threadKind: "direct") == .none)
-        #expect(ChatRowCopy.author(mine) == "Me" && ChatRowCopy.author(theirs) == "Alex")
+        #expect(ChatRowCopy.author(mine) == nil && ChatRowCopy.author(theirs) == "Alex")
     }
 
     @Test func theSettingsFaceIsTheAuthorizedPeerPortraitOrInitialsAndNeverForGroups() {
@@ -175,7 +175,7 @@ struct ChatRowsTests {
                       "UpdateRuns.Cut(older: conversation.messages.count >= UpdateRuns.windowRows, newer: false)",
                       ".accessibilityIdentifier(\"conversation.updates\")", ".accessibilityValue(open ? \"Expanded\" : \"Collapsed\")", ".frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)",
                       "private func toggleRun(_ key: String) {\n        if openRuns.contains(key) { openRuns.remove(key) } else { openRuns.insert(key) }\n    }",
-                      "Text(ChatRowCopy.author(message)).chatAuthorLook(mine: message.mine)", "ChatMessageTime.text(message.createdAt, now: Date(), calendar: ChatMessageTime.calendar())",
+                      "if let author = ChatRowCopy.author(message) { Text(author).chatAuthorLook(mine: message.mine) }", "ChatMessageTime.text(message.createdAt, now: Date(), calendar: ChatMessageTime.calendar())",
                       "if message.mine { ownFace(message, threadKind: threadKind) }", ".accessibilityHidden(true)"] {
             #expect(inbox.contains(token), "\(token)")
         }

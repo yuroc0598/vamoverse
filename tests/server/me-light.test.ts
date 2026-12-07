@@ -67,7 +67,7 @@ describe('Me: r4 light profile band and flat groups', () => {
     request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
     const { default: ProfilePage } = await import('@/app/(app)/settings/profile/page')
     const profile = renderToStaticMarkup((await ProfilePage({ searchParams: Promise.resolve({}) })) as ReactElement)
-    expect(profile).toContain('>Photo<')
+    expect(profile).toContain('type="file"')
     expect(profile).toContain('data-log="me.photo"')
     expect(profile).toContain('lucide-camera')
   })
@@ -111,21 +111,21 @@ describe('Me: r4 light profile band and flat groups', () => {
     const hitter = await makeProvider('Sam Okafor', { coaching: false, hitting: true })
     const { default: LessonsPage } = await import('@/app/(app)/lessons/page')
     const { default: HittingPage } = await import('@/app/(app)/hitting/page')
-    const render = async (userId: string, Page: () => Promise<ReactElement>) => {
+    const render = async (userId: string, Page: (props: unknown) => Promise<ReactElement>) => {
       const s = await createSession(db, userId, 'web')
       request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
-      const element = (await Page()) as ReactElement<Record<string, unknown>>
+      const element = (await Page({ searchParams: Promise.resolve({}) })) as ReactElement<Record<string, unknown>>
       return plain(renderToStaticMarkup(await (element.type as (props: unknown) => Promise<ReactElement>)(element.props)))
     }
-    for (const [userId, Page, title] of [[coach.userId, LessonsPage, 'Lessons'], [hitter.userId, HittingPage, 'Paid hitting']] as const) {
-      const m = await render(userId, Page as () => Promise<ReactElement>)
+    for (const [userId, Page, title, origin] of [[coach.userId, LessonsPage, 'Lessons', '%2Flessons'], [hitter.userId, HittingPage, 'Paid hitting', '%2Fhitting']] as const) {
+      const m = await render(userId, Page as (props: unknown) => Promise<ReactElement>)
       expect(m).toContain(`>${title}</h1>`)
       expect(m.indexOf('>When and where<')).toBeGreaterThan(-1)
       expect(m.indexOf('>When and where<')).toBeLessThan(m.indexOf('>Current<'))
       expect(m).toContain('href="/calendar"')
       expect(m).toContain('>Set when I’m available<')
-      for (const href of ['/settings/payouts', '/me/prices', '/me/cancel-rules']) expect(m).toContain(`href="${href}"`)
-      expect(m.indexOf('href="/me/prices"')).toBeGreaterThan(m.indexOf('>Current<'))
+      for (const href of ['/settings/payouts', '/me/prices', '/me/cancel-rules']) expect(m).toContain(`href="${href}?from=${origin}"`)
+      expect(m.indexOf(`href="/me/prices?from=${origin}"`)).toBeGreaterThan(m.indexOf('>Current<'))
     }
   })
 
@@ -165,7 +165,7 @@ describe('Me: r4 light profile band and flat groups', () => {
     const { default: LessonsPage } = await import('@/app/(app)/lessons/page')
     const s = await createSession(db, coach.userId, 'web')
     request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
-    const element = (await LessonsPage()) as ReactElement<Record<string, unknown>>
+    const element = (await LessonsPage({ searchParams: Promise.resolve({}) })) as ReactElement<Record<string, unknown>>
     const m = plain(renderToStaticMarkup(await (element.type as (props: unknown) => Promise<ReactElement>)(element.props)))
     expect(m).toContain('>60 min · $90<')
     expect(m).not.toMatch(/Tue|Thu/)
@@ -181,10 +181,11 @@ describe('Me: r4 light profile band and flat groups', () => {
     const { default: LessonsPage } = await import('@/app/(app)/lessons/page')
     const s = await createSession(db, coach.userId, 'web')
     request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
-    const element = (await LessonsPage()) as ReactElement<Record<string, unknown>>
+    const element = (await LessonsPage({ searchParams: Promise.resolve({}) })) as ReactElement<Record<string, unknown>>
     const raw = renderToStaticMarkup(await (element.type as (props: unknown) => Promise<ReactElement>)(element.props))
     const m = plain(raw)
-    for (const title of ['3.5 Doubles Clinic', 'Private', 'Junior Development']) expect(m.split(`>${title}<`).length - 1, title).toBe(1)
+    const rows = m.replace(/<button type="button" aria-pressed="[a-z]+"[^>]*>[^<]*<\/button>/g, '')
+    for (const title of ['3.5 Doubles Clinic', 'Private', 'Junior Development']) expect(rows.split(`>${title}<`).length - 1, title).toBe(1)
     expect(m).not.toContain('>Private lesson<')
     expect(m).toContain('>Leo’s private lesson<')
     expect(m).toContain('Group lesson · weekly · up to 8 players · Tue 6–7:30 PM · $40 per player')

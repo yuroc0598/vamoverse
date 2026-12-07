@@ -4,16 +4,18 @@ import { PageHeader, Section } from '@/components/page'
 import { buttonVariants } from '@/components/ui/button'
 import { ShareButton } from '@/components/share-button'
 import { DIVISION_FORMAT_LABELS, DIVISION_GENDER_LABELS, EVENT_KIND_LABELS, EVENT_NOUNS, EVENT_OPTION_NOUNS, EVENT_STATUS_LABELS, ageRangeLabel, eventDateRange, shortDate } from '@/lib/events-format'
-import { EVENT_COPY, ME_COPY, PAY_METHOD_LABELS, formatMoney, levelLimitLabel } from '@/lib/format'
+import { EVENT_COPY, PAY_METHOD_LABELS, formatMoney, levelLimitLabel } from '@/lib/format'
 import { BackLink } from '@/components/back-to-me'
+import { lessonsBack } from '@/lib/lesson-filters'
 import { formatSessionRange } from '@/lib/time'
 import { orNotFound, requireOnboarded } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
 import { CancelControls, Signups } from './signups'
 import { DeleteEventButton, PublishButton, WaiverEditor } from '../event-actions'
 
-export default async function ManageEventPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params
+export default async function ManageEventPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ from?: string }> }) {
+  const [{ id }, { from }] = await Promise.all([params, searchParams])
+  const back = lessonsBack(from)
   const actor = await requireOnboarded()
   const run = runAs(actor)
   const d = await orNotFound(run('events.get', { eventId: id }))
@@ -25,7 +27,7 @@ export default async function ManageEventPage({ params }: { params: Promise<{ id
   if (d.myRole === 'invited') notFound()
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <BackLink href="/lessons" label={ME_COPY.lessons} />
+      <BackLink href={back.href} label={back.label} />
       <PageHeader title={e.title}
         description={`${EVENT_KIND_LABELS[e.kind]} · ${EVENT_STATUS_LABELS[e.status]}${e.startDate && e.endDate ? ` · ${eventDateRange(e.startDate, e.endDate)}` : ''}`}
         actions={

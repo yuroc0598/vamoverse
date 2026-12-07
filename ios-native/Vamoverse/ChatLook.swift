@@ -17,6 +17,7 @@ enum ChatLook {
     static let titleSize: CGFloat = 15
     static let previewSize: CGFloat = 13
     static let timeSize: CGFloat = 11
+    static let eventDateWidth: CGFloat = 132
     static let unread = Color(hex: CalendarPaletteSpec.unread)
     static let composerIdleBorder = Color(hex: CalendarPaletteSpec.composerIdleBorder)
     static let composerFieldIdentifier = "conversation.composer"
@@ -108,6 +109,26 @@ struct ChatRowTime: View {
         } else {
             Text(VamoFormat.dateTime(at, timeZone: defaultTimeZone)).font(.caption).foregroundStyle(ChatMutedStyle())
         }
+    }
+}
+
+struct ChatRowEventDates: View {
+    let text: String
+    let spoken: String?
+    @Environment(\.colorScheme) private var scheme
+    @ScaledMetric(relativeTo: .caption) private var size: CGFloat = ChatLook.timeSize
+    @ScaledMetric(relativeTo: .caption) private var width: CGFloat = ChatLook.eventDateWidth
+
+    var body: some View {
+        Text(text)
+            .font(scheme == .light ? Font.system(size: size) : Font.caption)
+            .foregroundStyle(ChatMutedStyle())
+            .multilineTextAlignment(.trailing)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: width, alignment: .trailing)
+            .layoutPriority(1)
+            .accessibilityLabel(spoken ?? text)
+            .accessibilityIdentifier("chat.row.eventDates")
     }
 }
 

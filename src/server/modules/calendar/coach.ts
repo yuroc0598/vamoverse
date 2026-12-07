@@ -384,7 +384,8 @@ async function offeringCards(db: Db, rows: OfferingRow[], timeZone: string, prov
   })
 }
 
-type LessonItem = (OfferingCard & { type: 'offering' }) | (EventItem & { type: 'event' })
+interface LessonFacets { lessonType: 'private' | 'group' | 'camps' | null; startYear: number | null }
+type LessonItem = ((OfferingCard & { type: 'offering' }) | (EventItem & { type: 'event' })) & LessonFacets
 interface EventItem { id: string; kind: 'camp' | 'match'; kindLabel: string; title: string; summary: string; priceText: string; cancelText: string; cancelLine: string; statusLabel: string | null }
 
 async function hostedEvents(db: Db, userId: string): Promise<{ item: EventItem; past: boolean; at: string }[]> {
@@ -418,6 +419,9 @@ async function hostedEvents(db: Db, userId: string): Promise<{ item: EventItem; 
   return out
 }
 
+const startYearOf = (civilStart: string): number | null => (/^\d{4}-\d{2}-\d{2}/.test(civilStart) ? Number(civilStart.slice(0, 4)) : null)
+const lessonTypeOf = (kind: OfferingKind): 'private' | 'group' | null => (kind === 'private' ? 'private' : kind === 'semi_private' || kind === 'group' ? 'group' : null)
+
 export async function allOfferings(db: Db, providerId: string, userId: string, tab: 'lessons' | 'hitting'): Promise<{ current: LessonItem[]; past: LessonItem[] }> {
   const timeZone = await providerTimeZone(db, providerId)
   const rows = await db.query<OfferingRow & { past: boolean; visibility: 'public' | 'clients' | 'invite' }>(
@@ -425,8 +429,8 @@ export async function allOfferings(db: Db, providerId: string, userId: string, t
      FROM offerings o WHERE o.provider_id = $1 AND o.kind = ANY($2)`, [providerId, TAB_KINDS[tab], todayIn(timeZone)])
   const cards = await offeringCards(db, rows, timeZone, providerId)
   const all = [
-    ...rows.map((r, i) => ({ past: r.past, at: `${r.startDate} ${r.startTime}`, lead: r.kind === 'private' && r.title.trim() === KIND_LABELS.private && r.visibility !== 'invite' && r.audience !== 'juniors', item: { ...cards[i], type: 'offering' as const } })),
-    ...(tab === 'lessons' ? (await hostedEvents(db, userId)).map((e) => ({ ...e, lead: false, item: { ...e.item, type: 'event' as const } })) : []),
+    ...rows.map((r, i) => ({ past: r.past, at: `${r.startDate} ${r.startTime}`, lead: r.kind === 'private' && r.title.trim() === KIND_LABELS.private && r.visibility !== 'invite' && r.audience !== 'juniors', item: { ...cards[i], type: 'offering' as const, lessonType: lessonTypeOf(r.kind), startYear: startYearOf(r.startDate) } })),
+    ...(tab === 'lessons' ? (await hostedEvents(db, userId)).map((e) => ({ ...e, lead: false, item: { ...e.item, type: 'event' as const, lessonType: 'camps' as const, startYear: startYearOf(e.at) } })) : []),
   ].sort((a, b) => a.at.localeCompare(b.at) || a.item.id.localeCompare(b.item.id))
   const open = all.filter((x) => !x.past)
   return { current: [...open.filter((x) => x.lead), ...open.filter((x) => !x.lead)].map((x) => x.item), past: all.filter((x) => x.past).reverse().map((x) => x.item) }

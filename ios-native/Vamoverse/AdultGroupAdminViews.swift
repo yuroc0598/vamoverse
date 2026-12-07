@@ -1,0 +1,352 @@
+import SwiftUI
+import VamoKit
+
+private struct AdultGroupMemberRow: View {
+    let member: AdultGroupMember
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Avatar(name: member.label, photoUrl: member.photoUrl, size: 40)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(member.label).font(.body)
+                if let username = member.username, !username.isEmpty {
+                    Text("@\(username)").font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            Spacer(minLength: 8)
+            if member.admin {
+                Text(AdultGroupCopy.admin).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    .padding(.horizontal, 8).padding(.vertical, 3)
+                    .background(Capsule().fill(.quaternary))
+                    .accessibilityIdentifier("group.member.admin")
+            }
+        }
+        .frame(minHeight: 44)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct AdultGroupBannerRow: View {
+    let banner: AdultGroupAdminFlow.Banner
+
+    var body: some View {
+        Text(banner.text)
+            .font(.subheadline)
+            .foregroundStyle({ if case .error = banner { return Color.red } else { return Color.secondary } }())
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("group.admin.banner")
+    }
+}
+
+struct AdultGroupDetailsBody: View {
+    let state: AdultGroupAdminState
+    let actions: AdultGroupAdminActions
+    let refresh: @MainActor () async -> Void
+    @State private var flow = AdultGroupAdminFlow()
+    @State private var renaming = false
+    @State private var draft = ""
+
+    var body: some View {
+        Section {
+            if state.canRename {
+                Button { draft = state.title; renaming = true } label: { Text(AdultGroupAdminCopy.renameRow).frame(minHeight: 44, alignment: .leading) }
+                    .disabled(flow.isBusy)
+                    .accessibilityIdentifier("group.rename")
+                    .id(state.threadId)
+                    .sheet(isPresented: $renaming) {
+                        AdultGroupRenameSheet(draft: $draft, error: flow.banner, busy: flow.isBusy) {
+                            Task { await rename() }
+                        } cancel: { renaming = false }
+                    }
+            }
+            ForEach(state.members) { member in
+                AdultGroupMemberRow(member: member)
+            }
+        } header: {
+            Text("\(AdultGroupAdminCopy.members) (\(state.memberCount))").accessibilityIdentifier("group.members")
+        } footer: {
+            if let banner = flow.banner { AdultGroupBannerRow(banner: banner) }
+        }
+    }
+
+    private func rename() async {
+        guard let ticket = flow.beginRename(draft, state: state) else {
+            if flow.banner == nil { renaming = false }
+            return
+        }
+        let outcome = await actions.rename(ticket.action.renameName ?? "")
+        switch flow.finish(ticket, outcome, current: state.threadId) {
+        case .refresh:
+            if case .done = outcome { renaming = false }
+            await refresh()
+        case .left, .none: break
+        }
+    }
+}
+
+private extension AdultGroupAdminFlow.Action {
+    var renameName: String? {
+        if case .rename(let name) = self { return name }
+        return nil
+    }
+}
+
+private struct AdultGroupRenameSheet: View {
+    @Binding var draft: String
+    let error: AdultGroupAdminFlow.Banner?
+    let busy: Bool
+    let save: @MainActor () -> Void
+    let cancel: @MainActor () -> Void
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField(AdultGroupAdminCopy.renameField, text: $draft)
+                        .textInputAutocapitalization(.words)
+                        .submitLabel(.done)
+                        .onSubmit { save() }
+                        .accessibilityIdentifier("group.rename.field")
+                } footer: {
+                    if let error { AdultGroupBannerRow(banner: error) }
+                }
+            }
+            .navigationTitle(AdultGroupAdminCopy.renameTitle)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(AdultGroupAdminCopy.cancel) { cancel() }.accessibilityIdentifier("group.rename.cancel")
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(AdultGroupAdminCopy.save) { save() }
+                        .disabled(busy || !AdultGroupName.isValid(draft))
+                        .accessibilityIdentifier("group.rename.save")
+                }
+            }
+        }
+        .presentationDetents([.medium])
+        .interactiveDismissDisabled(busy)
+    }
+}
+
+struct AdultGroupSettingsAdminSection: View {
+    let state: AdultGroupAdminState
+    let actions: AdultGroupAdminActions
+    let refresh: @MainActor () async -> Void
+    let openAddPeople: () -> Void
+    @State private var flow = AdultGroupAdminFlow()
+    @State private var removing: AdultGroupMember?
+
+    var body: some View {
+        Group {
+            if state.isAdmin {
+                Section {
+                    Button { openAddPeople() } label: {
+                        LocalPushLabel { Text(AdultGroupAdminCopy.addPeople).frame(minHeight: 44, alignment: .leading) }
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!state.canAdd || flow.isBusy)
+                    .accessibilityIdentifier("group.add")
+                } header: {
+                    Text(AdultGroupAdminCopy.adminHeader)
+                } footer: {
+                    VStack(alignment: .leading, spacing: 6) {
+                        if state.admissionsAvailable == false { Text(AdultGroupCopy.addUnavailable).accessibilityIdentifier("group.add.unavailable") }
+                        else if state.members.count >= AdultGroupLimits.membersMax { Text(AdultGroupCopy.full).accessibilityIdentifier("group.add.full") }
+                        if let banner = flow.banner { AdultGroupBannerRow(banner: banner) }
+                    }
+                }
+                let removable = state.members.filter { state.canRemove($0) }
+                if !removable.isEmpty {
+                    Section {
+                        ForEach(removable) { member in
+                            HStack(spacing: 12) {
+                                AdultGroupMemberRow(member: member)
+                                Button(AdultGroupAdminCopy.remove, role: .destructive) { removing = member }
+                                    .buttonStyle(.borderless)
+                                    .frame(minWidth: 44, minHeight: 44)
+                                    .accessibilityLabel("\(AdultGroupAdminCopy.remove) \(member.label)")
+                                    .accessibilityIdentifier("group.remove")
+                            }
+                        }
+                    } header: {
+                        Text(AdultGroupAdminCopy.removeHeader)
+                    }
+                }
+            }
+        }
+        .disabled(flow.isBusy)
+        .id(state.threadId)
+        .confirmationDialog(removing.map { "\(AdultGroupAdminCopy.remove) \($0.label)?" } ?? "", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible, presenting: removing) { member in
+            Button(AdultGroupAdminCopy.remove, role: .destructive) { Task { await remove(member) } }
+                .accessibilityIdentifier("group.remove.confirm")
+            Button(AdultGroupAdminCopy.cancel, role: .cancel) {}
+                .accessibilityIdentifier("group.remove.cancel")
+        }
+    }
+
+    private func remove(_ member: AdultGroupMember) async {
+        removing = nil
+        guard let ticket = flow.beginRemove(member, state: state) else { return }
+        let outcome = await actions.remove(member.ref)
+        if flow.finish(ticket, outcome, current: state.threadId) == .refresh { await refresh() }
+    }
+}
+
+struct AdultGroupPostingSection: View {
+    let state: AdultGroupAdminState
+    let actions: AdultGroupAdminActions
+    let refresh: @MainActor () async -> Void
+    @State private var flow = AdultGroupAdminFlow()
+
+    var body: some View {
+        Section {
+            Picker(AdultGroupAdminCopy.posting, selection: Binding(get: { state.posting }, set: { choice in Task { await setPosting(choice) } })) {
+                ForEach(AdultGroupPosting.allCases, id: \.self) { Text($0.label).tag($0) }
+            }
+            .disabled(!state.canSetPosting || flow.isBusy)
+            .accessibilityIdentifier("group.posting")
+        } footer: {
+            if let banner = flow.banner { AdultGroupBannerRow(banner: banner) }
+        }
+        .id(state.threadId)
+    }
+
+    private func setPosting(_ choice: AdultGroupPosting) async {
+        guard let ticket = flow.beginPosting(choice, state: state) else { return }
+        let outcome = await actions.setPosting(choice)
+        if flow.finish(ticket, outcome, current: state.threadId) == .refresh { await refresh() }
+    }
+}
+
+struct AdultGroupLeaveSection: View {
+    let state: AdultGroupAdminState
+    let actions: AdultGroupAdminActions
+    let refresh: @MainActor () async -> Void
+    let onLeft: @MainActor () -> Void
+    @State private var flow = AdultGroupAdminFlow()
+    @State private var confirmingLeave = false
+
+    var body: some View {
+        Group {
+            if state.showsLeave {
+                Section {
+                    Button(role: .destructive) { confirmingLeave = true } label: { Text(AdultGroupCopy.leaveGroup).frame(minHeight: 44, alignment: .leading) }
+                        .disabled(flow.isBusy)
+                        .accessibilityIdentifier("group.leave")
+                } footer: {
+                    if let banner = flow.banner { AdultGroupBannerRow(banner: banner) }
+                }
+            }
+        }
+        .disabled(flow.isBusy)
+        .id(state.threadId)
+        .confirmationDialog(AdultGroupAdminCopy.leaveTitle, isPresented: $confirmingLeave, titleVisibility: .visible) {
+            Button(AdultGroupCopy.leaveGroup, role: .destructive) { Task { await leave() } }
+                .accessibilityIdentifier("group.leave.confirm")
+            Button(AdultGroupAdminCopy.cancel, role: .cancel) {}
+                .accessibilityIdentifier("group.leave.cancel")
+        } message: {
+            Text(AdultGroupAdminCopy.leaveMessage(isAdmin: state.isAdmin))
+        }
+    }
+
+    private func leave() async {
+        guard let ticket = flow.beginLeave(state: state) else { return }
+        let outcome = await actions.leave()
+        switch flow.finish(ticket, outcome, current: state.threadId) {
+        case .left: onLeft()
+        case .refresh: await refresh()
+        case .none: break
+        }
+    }
+}
+
+struct AdultGroupAddPeopleScreen: View {
+    let state: AdultGroupAdminState
+    let actions: AdultGroupAdminActions
+    let refresh: @MainActor () async -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var content: AdultGroupPickerContent?
+    @State private var selection: AdultGroupPickerSelection
+    @State private var flow = AdultGroupAdminFlow()
+
+    init(state: AdultGroupAdminState, actions: AdultGroupAdminActions, refresh: @escaping @MainActor () async -> Void) {
+        self.state = state
+        self.actions = actions
+        self.refresh = refresh
+        _selection = State(initialValue: AdultGroupPickerSelection(limit: state.admissionsSlots))
+    }
+
+    var body: some View {
+        Group {
+            switch content {
+            case nil:
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            case .empty?:
+                ContentUnavailableView(AdultGroupCopy.empty, systemImage: "person.2")
+                    .accessibilityIdentifier("group.add.empty")
+            case .failed(let message)?:
+                ContentUnavailableView {
+                    Text(message)
+                } actions: {
+                    Button(AdultGroupCopy.retry) { Task { await load() } }.accessibilityIdentifier("group.add.retry")
+                }
+            case .people(let people)?:
+                List {
+                    Section {
+                        ForEach(people) { person in
+                            Button { selection.toggle(person.userId) } label: {
+                                HStack(spacing: 12) {
+                                    Avatar(name: person.name, photoUrl: person.photoUrl, size: 40)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(person.name).foregroundStyle(.primary)
+                                        if let username = person.username, !username.isEmpty { Text("@\(username)").font(.footnote).foregroundStyle(.secondary) }
+                                    }
+                                    Spacer(minLength: 8)
+                                    Image(systemName: selection.contains(person.userId) ? "checkmark.circle.fill" : "circle")
+                                        .foregroundStyle(selection.contains(person.userId) ? Color.accentColor : Color.secondary)
+                                }
+                                .frame(minHeight: 44)
+                            }
+                            .disabled(flow.isBusy || (!selection.contains(person.userId) && selection.isFull))
+                            .accessibilityAddTraits(selection.contains(person.userId) ? .isSelected : [])
+                        }
+                    } header: {
+                        Text(AdultGroupCopy.selected(selection.count)).accessibilityIdentifier("group.add.count")
+                    } footer: {
+                        if let banner = flow.banner { AdultGroupBannerRow(banner: banner) }
+                    }
+                }
+            }
+        }
+        .navigationTitle(AdultGroupAdminCopy.addPeople)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button(AdultGroupAdminCopy.addConfirm) { Task { await add() } }
+                    .disabled(selection.isEmpty || flow.isBusy)
+                    .accessibilityIdentifier("group.add.confirm")
+            }
+        }
+        .task { await load() }
+    }
+
+    private func load() async {
+        content = nil
+        let fresh = AdultGroupPickerContent.from(await actions.candidates())
+        if case .people(let people) = fresh { selection.keep(only: people) }
+        content = fresh
+    }
+
+    private func add() async {
+        guard let ticket = flow.beginAdd(selection.ids, state: state) else { return }
+        let outcome = await actions.add(selection.ids)
+        switch flow.finish(ticket, outcome, current: state.threadId) {
+        case .refresh:
+            await refresh()
+            if case .done = outcome { dismiss() }
+        case .left, .none: break
+        }
+    }
+}

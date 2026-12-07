@@ -1,4 +1,5 @@
 import PhotosUI
+import AVFoundation
 import SwiftUI
 import VamoKit
 
@@ -99,7 +100,6 @@ private struct MeList: View {
     let store: MeSnapshotStore
     let reload: @MainActor () async -> Void
     @Environment(SessionStore.self) private var session
-    @State private var editingName = false
     @State private var showingShare = false
     @State private var showingAdultQR = false
 
@@ -136,15 +136,12 @@ private struct MeList: View {
                 }
             }
             Section {
-                NavigationLink { SettingsScreen(store: store) } label: { HubLabel(title: "Settings", symbol: "gearshape") }
+                NavigationLink(value: AppLink.settingsHub) { HubLabel(title: "Settings", symbol: "gearshape") }
                     .accessibilityIdentifier("me.settings")
             }
         }
         .meListStyle()
         .refreshable { await reload() }
-        .sheet(isPresented: $editingName) {
-            NameSheet(details: data.details) { await reload() }
-        }
         .navigationDestination(isPresented: $showingShare) {
             if let share = layout.share { MeShareScreen(share: share) }
         }
@@ -170,10 +167,10 @@ private struct MeList: View {
                         .accessibilityHint("Open my public page")
                         .accessibilityIdentifier("me.name")
                 } else {
-                    Button { editingName = true } label: { nameBlock }
+                    NavigationLink(value: AppLink.account) { nameBlock }
                         .buttonStyle(.plain)
                         .accessibilityElement(children: .combine)
-                        .accessibilityHint("Edit name and username")
+                        .accessibilityHint("Open Profile")
                         .accessibilityIdentifier("me.name")
                 }
             }
@@ -280,10 +277,67 @@ private struct SettingsContent: View {
             if !topRows.isEmpty {
                 Section { ForEach(topRows) { row in MeRow(row: row) } }
             }
-            if !settings.account.isEmpty {
-                Section("Account") { ForEach(settings.account) { entry in SettingsLink(entry: entry) } }
+            Section("Account") {
+                ForEach(settings.account) { entry in SettingsLink(entry: entry) }
+                NavigationLink(value: AppLink.accountPrivacy) { HubLabel(title: "Privacy", symbol: "lock.shield") }
+                    .accessibilityIdentifier("me.privacy")
+                NavigationLink(value: AppLink.accountSecurity) { HubLabel(title: "Password", symbol: "key") }
+                    .accessibilityIdentifier("me.password")
             }
-            Section("Privacy") {
+            Section("General") {
+                ForEach(Array(settings.general.enumerated()), id: \.offset) { _, item in
+                    switch item {
+                    case .link(let entry): SettingsLink(entry: entry)
+                    case .visibility: EmptyView()
+                    }
+                }
+            }
+            Section("Help") {
+                NavigationLink(value: AppLink.help) { HubLabel(title: "Help & support", symbol: "questionmark.circle") }
+                    .accessibilityIdentifier("me.help")
+                NavigationLink(value: AppLink.legal) { HubLabel(title: "Terms & privacy", symbol: "lock") }
+                    .accessibilityIdentifier("me.legal")
+            }
+            if let signOut = settings.signOut {
+                Section { MeRow(row: signOut, centered: true) }
+            }
+            if let delete = settings.delete {
+                Section { MeRow(row: delete, centered: true) }
+            }
+        }
+        .meListStyle()
+        .refreshable { await reload() }
+    }
+}
+
+struct PrivacyScreen: View {
+    let store: MeSnapshotStore
+    @Environment(SessionStore.self) private var session
+
+    var body: some View {
+        Group {
+            if let data = store.visible(for: meScope(session)) {
+                PrivacyContent(data: data, store: store, reload: { await store.refresh(session) })
+            } else {
+                Color.clear
+            }
+        }
+        .task { await store.refresh(session) }
+        .navigationTitle("Privacy")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct PrivacyContent: View {
+    let data: MeScreen.Data
+    let store: MeSnapshotStore
+    let reload: @MainActor () async -> Void
+
+    private var settings: SettingsLayout { MeLayout(data.page).settings }
+
+    var body: some View {
+        List {
+            Section {
                 ForEach(Array(settings.privacy.enumerated()), id: \.offset) { _, item in
                     switch item {
                     case .link(let entry): SettingsLink(entry: entry)
@@ -293,26 +347,6 @@ private struct SettingsContent: View {
                 if let showName = data.details.showNameInNewGroups {
                     ShowNameInNewGroupsRow(current: showName, store: store)
                 }
-            }
-            Section("General") {
-                ForEach(Array(settings.general.enumerated()), id: \.offset) { _, item in
-                    switch item {
-                    case .link(let entry): SettingsLink(entry: entry)
-                    case .visibility: FindVisibilityRow(current: data.details.findVisibility) { value, savedFor in store.confirmFindVisibility(value, viewer: savedFor) }
-                    }
-                }
-            }
-            Section("Help") {
-                NavigationLink { HelpScreen() } label: { HubLabel(title: "Help & support", symbol: "questionmark.circle") }
-                    .accessibilityIdentifier("me.help")
-                NavigationLink { LegalScreen() } label: { HubLabel(title: "Terms & privacy", symbol: "lock") }
-                    .accessibilityIdentifier("me.legal")
-            }
-            if let signOut = settings.signOut {
-                Section { MeRow(row: signOut, centered: true) }
-            }
-            if let delete = settings.delete {
-                Section { MeRow(row: delete, centered: true) }
             }
         }
         .meListStyle()
@@ -336,7 +370,7 @@ struct HelpScreen: View {
                 Section(entry.title) { Text(entry.text).font(.subheadline) }
             }
             Section {
-                NavigationLink { ContactUsScreen() } label: { Text(ContactUsPlaceholder.title).frame(minHeight: 44, alignment: .leading) }
+                NavigationLink(value: AppLink.contactUs) { Text(ContactUsPlaceholder.title).frame(minHeight: 44, alignment: .leading) }
                     .accessibilityIdentifier("help.contactUs")
             }
         }
@@ -585,87 +619,6 @@ private struct ShowNameInNewGroupsRow: View {
     }
 }
 
-struct NameSheet: View {
-    let details: AccountDetails
-    let saved: @MainActor () async -> Void
-    @Environment(SessionStore.self) private var session
-    @Environment(Toasts.self) private var toasts
-    @Environment(\.dismiss) private var dismiss
-    @State private var name = ""
-    @State private var username = ""
-    @State private var filled = false
-    @State private var error: FieldError?
-    @State private var busy = false
-
-    private var cleanName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var cleanUsername: String {
-        let trimmed = username.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.hasPrefix("@") ? String(trimmed.dropFirst()) : trimmed
-    }
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    FormField("Name", text: $name, contentType: .name, capitalization: .words, identifier: "name.name")
-                    FieldErrorText(error: error, field: "displayName")
-                    HStack(spacing: 4) {
-                        Text("@").foregroundStyle(.secondary)
-                        KeypadField(label: "Username", placeholder: details.username, text: $username, alignment: .natural, keyboard: .asciiCapable,
-                                    capitalization: .none, autocorrect: false, identifier: "name.username", format: { $0.lowercased() })
-                            .frame(minHeight: 44)
-                    }
-                    FieldErrorText(error: error, field: "username")
-                } footer: {
-                    Text("3 to 20 letters, numbers, dots or underscores.")
-                }
-            }
-            .navigationTitle("Edit")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.accessibilityIdentifier("name.cancel") }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(busy ? "Saving…" : "Save") { Task { await save() } }
-                        .disabled(busy || cleanName.isEmpty || cleanUsername.isEmpty)
-                        .transaction { $0.animation = nil }
-                        .accessibilityIdentifier("name.save")
-                }
-            }
-            .onChange(of: name) { _, _ in if error?.field == "displayName" { error = nil } }
-            .onChange(of: username) { _, _ in if error?.field == "username" { error = nil } }
-        }
-        .presentationDetents([.medium, .large])
-        .toastLayer(toasts)
-        .onAppear {
-            guard !filled else { return }
-            filled = true
-            name = details.displayName
-            username = details.username
-        }
-    }
-
-    private func save() async {
-        let newName = cleanName == details.displayName ? nil : cleanName
-        let newUsername = cleanUsername == details.username ? nil : cleanUsername
-        guard newName != nil || newUsername != nil else { dismiss(); return }
-        busy = true
-        error = nil
-        defer { busy = false }
-        do throws(APIError) {
-            _ = try await session.api.run(.accountPatch, AccountPatchInput(displayName: newName, username: newUsername))
-            session.dataChanged()
-            dismiss()
-            try? await Task.sleep(for: .milliseconds(400))
-            toasts.success("Saved.")
-            await session.refreshAccount()
-            await saved()
-        } catch {
-            session.handle(error)
-            if let field = FieldError(error) { self.error = field } else { toasts.error(error) }
-        }
-    }
-}
-
 struct PhotoButton: View {
     let playerId: String?
     let name: String
@@ -678,6 +631,8 @@ struct PhotoButton: View {
     @Environment(Toasts.self) private var toasts
     @State private var choosing = false
     @State private var picking = false
+    @State private var camera = false
+    @State private var cameraOff = false
     @State private var confirmRemove = false
     @State private var picked: PhotosPickerItem?
     @State private var busy = false
@@ -686,7 +641,7 @@ struct PhotoButton: View {
     private var first: String { String(name.split(separator: " ").first ?? Substring(name)) }
 
     var body: some View {
-        Button { choosing = true } label: {
+        Button { cameraOff = mine && Self.cameraDenied; choosing = true } label: {
             Avatar(name: name, photoUrl: photoUrl, size: size, corner: corner)
                 .overlay { if let outline { AvatarClipShape(corner: corner).stroke(outline, lineWidth: 1) } }
                 .overlay { if busy { ProgressView() } }
@@ -704,14 +659,36 @@ struct PhotoButton: View {
         }
         .buttonStyle(.plain)
         .disabled(busy)
-        .accessibilityLabel(mine ? "Your photo" : "\(first)’s photo")
+        .accessibilityLabel(mine ? "Profile photo" : "\(first)’s photo")
         .accessibilityIdentifier(mine ? "photo.mine" : "photo.kid")
-        .confirmationDialog(mine ? "Your photo" : "\(first)’s photo", isPresented: $choosing, titleVisibility: .visible) {
-            Button(photoUrl == nil ? Labels.shared.photoCopy("add", fallback: "Add photo") : Labels.shared.photoCopy("change", fallback: "Change photo")) { picking = true }
+        .confirmationDialog(mine ? "" : "\(first)’s photo", isPresented: $choosing, titleVisibility: mine ? .hidden : .visible) {
+            if mine {
+                if Self.cameraAvailable {
+                    Button("Take photo") { takePhoto() }
+                        .disabled(cameraOff)
+                } else {
+                    Button("Camera unavailable") {}
+                        .disabled(true)
+                }
+                Button("Photo library") { picking = true }
+            } else {
+                Button(photoUrl == nil ? Labels.shared.photoCopy("add", fallback: "Add photo") : Labels.shared.photoCopy("change", fallback: "Change photo")) { picking = true }
+            }
             if photoUrl != nil { Button(Labels.shared.photoCopy("remove", fallback: "Remove photo"), role: .destructive) { confirmRemove = true } }
             Button("Cancel", role: .cancel) {}
         } message: {
-            if !mine { Text("Only \(first)’s coaches see it.") }
+            if mine {
+                if cameraOff { Text("Camera access is off.") }
+            } else {
+                Text("Only \(first)’s coaches see it.")
+            }
+        }
+        .fullScreenCover(isPresented: $camera) {
+            CameraPicker(onImage: { image in
+                camera = false
+                Task { await upload(image) }
+            }, onCancel: { camera = false })
+            .ignoresSafeArea()
         }
         .photosPicker(isPresented: $picking, selection: $picked, matching: .images)
         .onChange(of: picked) { _, item in
@@ -725,10 +702,58 @@ struct PhotoButton: View {
         }
     }
 
+    private static var cameraAvailable: Bool { UIImagePickerController.isSourceTypeAvailable(.camera) }
+
+    private static var cameraDenied: Bool {
+        let status = AVCaptureDevice.authorizationStatus(for: .video)
+        return status == .denied || status == .restricted
+    }
+
+    private func takePhoto() {
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .authorized:
+            camera = true
+        case .notDetermined:
+            Task {
+                if await AVCaptureDevice.requestAccess(for: .video) { camera = true } else { await chooseAgain() }
+            }
+        default:
+            Task { await chooseAgain() }
+        }
+    }
+
+    private func chooseAgain() async {
+        cameraOff = true
+        try? await Task.sleep(for: .milliseconds(400))
+        choosing = true
+    }
+
+    private func upload(_ image: UIImage) async {
+        guard let data = image.jpegData(compressionQuality: 0.9) else {
+            toasts.error(APIError(code: "bad_request", message: "That photo couldn’t be read. Try another.", status: 400))
+            return
+        }
+        await upload(data: data)
+    }
+
     private func upload(_ item: PhotosPickerItem) async {
         busy = true
         defer { busy = false }
-        guard let data = try? await item.loadTransferable(type: Data.self), let base64 = QRUpload.jpegBase64(data, maxSide: 1024) else {
+        guard let data = try? await item.loadTransferable(type: Data.self) else {
+            toasts.error(APIError(code: "bad_request", message: "That photo couldn’t be read. Try another.", status: 400))
+            return
+        }
+        await send(data)
+    }
+
+    private func upload(data: Data) async {
+        busy = true
+        defer { busy = false }
+        await send(data)
+    }
+
+    private func send(_ data: Data) async {
+        guard let base64 = QRUpload.jpegBase64(data, maxSide: 1024) else {
             toasts.error(APIError(code: "bad_request", message: "That photo couldn’t be read. Try another.", status: 400))
             return
         }

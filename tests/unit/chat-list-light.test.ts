@@ -105,6 +105,28 @@ describe('Chat list: r4 light rows', () => {
     expect(html([thread({ lastMessageAt: null })])).not.toMatch(/<span>[^<]*(AM|PM)<\/span>/)
   })
 
+  it('puts the scheduled civil range in the trailing cell of dated current and past event rows, even without a message', () => {
+    const eventDates = { startDate: '2026-12-30', endDate: '2027-01-02' }
+    const dated = thread({ id: 'cnv_event', kind: 'event', title: 'Open', eventDates, muted: true, unread: 4 })
+    const current = html([dated, thread({ id: 'cnv_direct', eventDates })])
+    const eventRow = current.slice(current.indexOf('href="/messages/cnv_event"'), current.indexOf('href="/messages/cnv_direct"'))
+    expect(eventRow).toMatch(/tabular-nums[^>]*><span class="[^"]*whitespace-normal[^"]*">Dec 30, 2026–Jan 2, 2027<\/span>/)
+    expect(eventRow).toContain('Leo can bring his own racquet')
+    expect(eventRow).toContain('>4</span>')
+    expect(eventRow).toContain('aria-label="Muted"')
+    expect(eventRow).not.toMatch(/<span>[^<]*PM<\/span>/)
+    expect(current.slice(current.indexOf('href="/messages/cnv_direct"'))).toMatch(/<span>[^<]*PM<\/span>/)
+    expect(html([{ ...dated, past: true, lastMessageAt: null }])).toContain('Dec 30, 2026–Jan 2, 2027')
+  })
+
+  it('keeps existing message time when an event has no valid scheduled dates', () => {
+    for (const eventDates of [undefined, { startDate: '2026-02-29', endDate: '2026-03-02' }]) {
+      const event = html([thread({ kind: 'event', eventDates })])
+      expect(event).toMatch(/tabular-nums[^>]*><span>[^<]*PM<\/span>/)
+      expect(event).not.toContain('whitespace-normal text-right')
+    }
+  })
+
   it('swipe and menu actions are unchanged: left read/unread, right mute, same labels', () => {
     const unread = html([thread({ unread: 2 })])
     expect(unread).toContain('Read')
@@ -146,7 +168,7 @@ describe('Chat list: r4 light rows', () => {
     const page = readFileSync('src/app/(app)/messages/page.tsx', 'utf8')
     expect(page).toMatch(/view === 'requests' \? \(\s*<div className="flex items-center gap-2">\s*<Link href="\/messages" aria-label=\{CHAT_LIST_COPY\.back\} data-log="chat\.requestsBack"/)
     expect(page).toContain('{CHAT_LIST_COPY.requests}</h1>')
-    expect(page).toMatch(/\) : \(\s*<div className="flex items-center justify-between gap-3">\s*<PageTitle className="px-1">\{ME_TABS_COPY\.chat\}<\/PageTitle>\s*<NewMenu \/>/)
+    expect(page).toMatch(/\) : \(\s*<div className="flex items-center justify-between gap-3">\s*<PageTitle className="px-1">\{ME_TABS_COPY\.chat\}<\/PageTitle>\s*<NewMenu groups=\{adultGroupsCreationEnabled\(\)\} \/>/)
   })
 
   it('section labels are grey bands: People, Requests, Sent and the past list', () => {
@@ -185,6 +207,6 @@ describe('Avatar shapes', () => {
       }
     }
     walk('src')
-    expect(files.filter((f) => /shape="square"/.test(readFileSync(f, 'utf8'))).sort()).toEqual(['src/app/(app)/me/me-profile.tsx', 'src/app/(app)/players/[userId]/page.tsx', 'src/app/(app)/settings/family/family-hub.tsx', 'src/app/(app)/settings/profile/profile-rows.tsx', 'src/components/chat/chat-list.tsx', 'src/components/chat/thread-thumb.tsx', 'src/components/find/find-parts.tsx'])
+    expect(files.filter((f) => /shape="square"/.test(readFileSync(f, 'utf8'))).sort()).toEqual(['src/app/(app)/me/me-profile.tsx', 'src/app/(app)/players/[userId]/page.tsx', 'src/app/(app)/settings/family/family-hub.tsx', 'src/components/chat/chat-list.tsx', 'src/components/chat/thread-thumb.tsx', 'src/components/find/find-parts.tsx', 'src/components/photo-sheet.tsx'])
   })
 })
