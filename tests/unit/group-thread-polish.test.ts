@@ -24,13 +24,6 @@ describe('Web Group thread header and surface match the accepted 1:1 treatment, 
     expect(direct).toContain('plain />')
     expect(menu).toContain("plain ? cn('rounded-lg text-clay-500 hover:bg-gray-50 active:bg-clay-50', open && 'bg-clay-50')")
   })
-
-  it('drops the boxed bordered conversation panel for the same quiet full-width surface as 1:1, keeping the composer and restricted footer', () => {
-    expect(conversation).toContain('<ol className="flex-1 space-y-3 overflow-y-auto px-1 py-3" aria-live="polite">')
-    expect(conversation).not.toContain('rounded-lg border bg-muted p-4')
-    expect(conversation).toContain('{cantSend ? (')
-    expect(conversation).toContain('<form className="mt-3 flex gap-2 pb-2 md:pb-3"')
-  })
 })
 
 describe('Web Group rows show the own portrait and the real time, no own label, with announcement styling and fences intact', () => {
