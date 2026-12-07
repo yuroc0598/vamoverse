@@ -5,7 +5,7 @@ import { ShareButton } from '@/components/share-button'
 import { StartThreadButton } from '@/components/start-thread-button'
 import { COACH_LESSON_COPY, ME_TABS_COPY, OFFERING_NOUNS, SERIES_GAP_COPY, SESSION_PLAYERS_TITLE } from '@/lib/format'
 import { BackLink } from '@/components/back-to-me'
-import { backTo } from '@/lib/back'
+import { originBack } from '@/lib/return-origin'
 import { zonedParts } from '@/lib/time'
 import { orNotFound, requireProviderPage } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
@@ -16,7 +16,7 @@ import { studentOptions } from '@/lib/student-label'
 
 export default async function ManageSessionPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ from?: string }> }) {
   const { from } = await searchParams
-  const back = backTo(from, { href: '/calendar', label: ME_TABS_COPY.calendar })
+  const back = originBack(from, { href: '/calendar', label: ME_TABS_COPY.calendar })
   const actor = await requireProviderPage()
   const { id } = await params
   const run = runAs(actor)

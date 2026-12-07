@@ -6,7 +6,8 @@ import { ShareButton } from '@/components/share-button'
 import { DIVISION_FORMAT_LABELS, DIVISION_GENDER_LABELS, EVENT_KIND_LABELS, EVENT_NOUNS, EVENT_OPTION_NOUNS, EVENT_STATUS_LABELS, ageRangeLabel, eventDateRange, shortDate } from '@/lib/events-format'
 import { EVENT_COPY, PAY_METHOD_LABELS, formatMoney, levelLimitLabel } from '@/lib/format'
 import { BackLink } from '@/components/back-to-me'
-import { lessonsBack } from '@/lib/lesson-filters'
+import { lessonsBack, validLessonsOrigin } from '@/lib/lesson-filters'
+import { knownOriginBack } from '@/lib/return-origin'
 import { formatSessionRange } from '@/lib/time'
 import { orNotFound, requireOnboarded } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
@@ -15,7 +16,7 @@ import { DeleteEventButton, PublishButton, WaiverEditor } from '../event-actions
 
 export default async function ManageEventPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ from?: string }> }) {
   const [{ id }, { from }] = await Promise.all([params, searchParams])
-  const back = lessonsBack(from)
+  const back = validLessonsOrigin(from) ? lessonsBack(from) : knownOriginBack(from) ?? lessonsBack(undefined)
   const actor = await requireOnboarded()
   const run = runAs(actor)
   const d = await orNotFound(run('events.get', { eventId: id }))

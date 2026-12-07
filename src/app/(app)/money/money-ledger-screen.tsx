@@ -7,6 +7,7 @@ import { EP } from '@/components/emerald/styles'
 import { call } from '@/lib/client/api'
 import { MONEY_PAGE_COPY } from '@/lib/format'
 import { moneyTotalsView } from '@/lib/money-totals'
+import { moneyOrigin, type MoneyView } from '@/lib/return-origin'
 import { cn } from '@/lib/utils'
 import { beginMoneyLedgerRead, finishMoneyLedgerRead, initialMoneyLedgerRead, moneyLedgerStatus, MONEY_LEDGER_READ_COPY as copy, type MoneyLedgerRead, type MoneyLedgerSegment } from '@/lib/money-ledger-read'
 import { MoneyClaimChecks, type MoneyClaimChecksData } from './money-claim-checks'
@@ -14,13 +15,13 @@ import { MoneyLedgerRowView } from './money-ledger-row'
 
 const segments = ['completed', 'pending'] as const
 
-export function MoneyLedgerScreen({ timeZone, isProvider, back, howIGetPaid }: { timeZone: string; isProvider: boolean; back: React.ReactNode; howIGetPaid?: React.ReactNode }) {
-  const [segment, setSegment] = useState<MoneyLedgerSegment>('pending')
+export function MoneyLedgerScreen({ timeZone, isProvider, back, howIGetPaid, initialView = null }: { timeZone: string; isProvider: boolean; back: React.ReactNode; howIGetPaid?: React.ReactNode; initialView?: MoneyView | null }) {
+  const [segment, setSegment] = useState<MoneyLedgerSegment>(initialView ?? 'pending')
   const [ledger, setLedger] = useState(initialMoneyLedgerRead)
   const [checks, setChecks] = useState<MoneyClaimChecksData | null>(null)
   const claimsRequest = useRef(0)
   const current = useRef(initialMoneyLedgerRead)
-  const segmentChosen = useRef(false)
+  const segmentChosen = useRef(initialView !== null)
   const tail = useRef<HTMLDivElement>(null)
 
   const update = useCallback((next: MoneyLedgerRead) => {
@@ -137,11 +138,11 @@ export function MoneyLedgerScreen({ timeZone, isProvider, back, howIGetPaid }: {
           </div>
         )}
         {pending
-          ? rows.length > 0 && <ul>{rows.map((row) => <MoneyLedgerRowView key={row.id} row={row} isPending reload={reload} />)}</ul>
+          ? rows.length > 0 && <ul>{rows.map((row) => <MoneyLedgerRowView key={row.id} row={row} isPending reload={reload} origin={moneyOrigin('pending')} />)}</ul>
           : completed.map((month) => (
             <Fragment key={month.month}>
               <h2 className="sr-only">{month.monthText}</h2>
-              <ul>{month.rows.map((row) => <MoneyLedgerRowView key={row.id} row={row} isPending={false} reload={reload} />)}</ul>
+              <ul>{month.rows.map((row) => <MoneyLedgerRowView key={row.id} row={row} isPending={false} reload={reload} origin={moneyOrigin('completed')} />)}</ul>
             </Fragment>
           ))}
         {canLoadOlder && <div ref={tail} className="h-px" aria-hidden="true" />}

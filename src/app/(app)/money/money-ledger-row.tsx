@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { EpButton } from '@/components/emerald/controls'
 import { EP } from '@/components/emerald/styles'
 import { call } from '@/lib/client/api'
+import { withFrom } from '@/lib/back'
 import { cn } from '@/lib/utils'
 import { compactLedgerLabel, ledgerActionIsPrimary, ledgerActionLabel, ledgerActionRequest, moneyMethodLabel, pendingAmountSpeech, type MoneyRowData } from './money-ledger-row-data'
 
@@ -38,7 +39,7 @@ function AmountText({ text }: { text: string }) {
   )
 }
 
-export function MoneyLedgerRowView({ row, isPending, reload }: { row: MoneyRowData; isPending: boolean; reload: () => Promise<void> }) {
+export function MoneyLedgerRowView({ row, isPending, reload, origin }: { row: MoneyRowData; isPending: boolean; reload: () => Promise<void>; origin?: string }) {
   const inFlight = useRef(false)
   const opener = useRef<HTMLButtonElement | null>(null)
   const [busy, setBusy] = useState(false)
@@ -88,7 +89,7 @@ export function MoneyLedgerRowView({ row, isPending, reload }: { row: MoneyRowDa
 
   return (
     <li className={cn(EP.row, 'relative py-1')}>
-      {row.destination ? <Link href={row.destination.path} className={primary}>{copy}</Link> : <div className={primary}>{copy}</div>}
+      {row.destination ? <Link href={origin ? withFrom(row.destination.path, origin) : row.destination.path} className={primary}>{copy}</Link> : <div className={primary}>{copy}</div>}
       {offered.length > 0 && (
         <div className="flex flex-wrap gap-x-2 pl-[38px]">
           {offered.map((action) => (
