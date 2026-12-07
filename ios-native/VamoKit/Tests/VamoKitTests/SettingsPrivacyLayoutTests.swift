@@ -53,8 +53,8 @@ struct SettingsPrivacyLayoutTests {
         let me = Self.source("MeScreen.swift")
         let content = Self.section(of: me, from: "private struct SettingsContent: View {", to: "struct PrivacyScreen: View {")
         for token in ["private var topRows: [MePage.Row] { settings.top.filter { $0.key != \"addChild\" && $0.key != \"start\" } }",
-                      "NavigationLink { HelpScreen() } label: { HubLabel(title: \"Help & support\", symbol: \"questionmark.circle\") }", ".accessibilityIdentifier(\"me.help\")",
-                      "NavigationLink { LegalScreen() } label: { HubLabel(title: \"Terms & privacy\", symbol: \"lock\") }", ".accessibilityIdentifier(\"me.legal\")",
+                      "NavigationLink(value: AppLink.help) { HubLabel(title: \"Help & support\", symbol: \"questionmark.circle\") }", ".accessibilityIdentifier(\"me.help\")",
+                      "NavigationLink(value: AppLink.legal) { HubLabel(title: \"Terms & privacy\", symbol: \"lock\") }", ".accessibilityIdentifier(\"me.legal\")",
                       "if let signOut = settings.signOut {", "if let delete = settings.delete {", ".meListStyle()", ".refreshable { await reload() }"] {
             #expect(content.contains(token), "\(token)")
         }

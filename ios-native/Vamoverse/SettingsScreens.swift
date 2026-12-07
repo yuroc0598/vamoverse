@@ -66,6 +66,25 @@ struct ProfileScreen: View {
     }
 }
 
+struct RatingRoute: View {
+    let account: Account
+    @Environment(SessionStore.self) private var session
+
+    var body: some View {
+        Loaded(load: { () async throws(APIError) in
+            try await session.api.run(.familyList).first { $0.id == account.playerId }
+        }, reloadsOnDataChange: false) { me, reload in
+            if let me {
+                RatingScreen(player: me, reload: reload)
+            } else {
+                ContentUnavailableView("Something went wrong", systemImage: "exclamationmark.triangle")
+            }
+        }
+        .navigationTitle("Rating")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
 struct RatingScreen: View {
     let player: Player
     let reload: @MainActor () async -> Void
@@ -139,7 +158,7 @@ private struct ProfileForm: View {
                     SaveLineText(line: line(.city), identifier: "profile.city")
                 }
                 if let me = data.me {
-                    NavigationLink { RatingScreen(player: me, reload: reload) } label: {
+                    NavigationLink(value: AppLink.rating) {
                         HStack {
                             Text("Rating")
                             Spacer()

@@ -136,7 +136,7 @@ private struct MeList: View {
                 }
             }
             Section {
-                NavigationLink { SettingsScreen(store: store) } label: { HubLabel(title: "Settings", symbol: "gearshape") }
+                NavigationLink(value: AppLink.settingsHub) { HubLabel(title: "Settings", symbol: "gearshape") }
                     .accessibilityIdentifier("me.settings")
             }
         }
@@ -293,9 +293,9 @@ private struct SettingsContent: View {
                 }
             }
             Section("Help") {
-                NavigationLink { HelpScreen() } label: { HubLabel(title: "Help & support", symbol: "questionmark.circle") }
+                NavigationLink(value: AppLink.help) { HubLabel(title: "Help & support", symbol: "questionmark.circle") }
                     .accessibilityIdentifier("me.help")
-                NavigationLink { LegalScreen() } label: { HubLabel(title: "Terms & privacy", symbol: "lock") }
+                NavigationLink(value: AppLink.legal) { HubLabel(title: "Terms & privacy", symbol: "lock") }
                     .accessibilityIdentifier("me.legal")
             }
             if let signOut = settings.signOut {
@@ -370,7 +370,7 @@ struct HelpScreen: View {
                 Section(entry.title) { Text(entry.text).font(.subheadline) }
             }
             Section {
-                NavigationLink { ContactUsScreen() } label: { Text(ContactUsPlaceholder.title).frame(minHeight: 44, alignment: .leading) }
+                NavigationLink(value: AppLink.contactUs) { Text(ContactUsPlaceholder.title).frame(minHeight: 44, alignment: .leading) }
                     .accessibilityIdentifier("help.contactUs")
             }
         }

@@ -11,8 +11,8 @@ describe('Native Settings source contract', () => {
     expect(body.indexOf('Section("Account")')).toBeLessThan(body.indexOf('Section("General")'))
     expect(body.indexOf('Section("General")')).toBeLessThan(body.indexOf('Section("Help")'))
     for (const id of ['me.help', 'me.legal']) expect(body).toContain(`.accessibilityIdentifier("${id}")`)
-    expect(body).toContain('HelpScreen()')
-    expect(body).toContain('LegalScreen()')
+    expect(body).toContain('NavigationLink(value: AppLink.help)')
+    expect(body).toContain('NavigationLink(value: AppLink.legal)')
   })
 
   it('gives Help and Terms & privacy an icon, and leaves the legal and Contact us screens as they were', () => {
