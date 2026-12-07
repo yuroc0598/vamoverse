@@ -13,6 +13,7 @@ struct MessagesScreen: View {
     @State private var requests: RequestsModel?
     @State private var handoff = RequestsHandoff()
     @State private var showNewMessage = false
+    @State private var showNewGroup = false
     @Environment(\.colorScheme) private var scheme
 
     struct Data: Sendable {
@@ -82,12 +83,22 @@ struct MessagesScreen: View {
             if !showRequests { handoff.cancel() }
         }
         .navigationDestination(isPresented: $showNewMessage) { NewMessageScreen { threadId in open(threadId, closing: $showNewMessage) } }
+        .navigationDestination(isPresented: $showNewGroup) {
+            NewGroupScreen(scope: NewGroupScope.live(userId: session.account?.userId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration),
+                           opened: { threadId in open(threadId, closing: $showNewGroup) },
+                           cancelled: { showNewGroup = false })
+        }
     }
 
     private var plusMenu: some View {
         Menu {
             ForEach(ChatPlusItem.items(), id: \.label) { item in
-                Button { showNewMessage = true } label: { Label(item.label, systemImage: "bubble.left") }
+                Button {
+                    switch item {
+                    case .newMessage: showNewMessage = true
+                    case .newGroup: showNewGroup = true
+                    }
+                } label: { Label(item.label, systemImage: item.systemImage) }
             }
         } label: {
             Image(systemName: "plus").frame(minWidth: 44, minHeight: 44)
@@ -774,7 +785,9 @@ struct ConversationScreen: View {
             }
         }
         .navigationDestination(isPresented: $showDetails) {
-            if let conversation, GroupChat.isGroup(conversation.thread), ChatRead.visible(loaded: loadedContext, current: currentContext()) {
+            if let conversation, GroupChat.isAdultGroup(conversation.thread), ChatRead.visible(loaded: loadedContext, current: currentContext()) {
+                AdultGroupMemberListScreen(threadId: threadId, thread: conversation.thread, context: { currentContext() })
+            } else if let conversation, GroupChat.isGroup(conversation.thread), ChatRead.visible(loaded: loadedContext, current: currentContext()) {
                 GroupDetailsScreen(threadId: threadId, subtitle: GroupChat.header(conversation.thread)?.subtitle, context: { currentContext() }) { page in
                     pins = page
                     pinsFor = currentContext()
@@ -817,7 +830,7 @@ struct ConversationScreen: View {
     }
 
     private func loadPins() async {
-        guard let conversation, GroupChat.isGroup(conversation.thread) else { return }
+        guard let conversation, GroupChat.hasRecords(conversation.thread) else { return }
         let started = currentContext()
         guard started.userId != nil else { return }
         do {
@@ -1254,6 +1267,7 @@ private struct GroupSettingsScreen: View {
             }
             if thread.coach == true, denied { recoveryRows }
             if thread.coach == false { memberRows }
+            if GroupChat.isAdultGroup(thread) { AdultGroupSettingsMount(threadId: threadId, thread: thread, context: context) }
             if PostingGate.capable(canSetMode: GroupChat.canSetMode(thread), accepted: accepted), !denied { postingRow }
         }
         .confirmationDialog(GroupChatCopy.showNameConfirmTitle, isPresented: Binding(get: { showIntent != nil }, set: { if !$0 { showIntent = nil } }), titleVisibility: .visible, presenting: showIntent) { intent in
@@ -1263,7 +1277,7 @@ private struct GroupSettingsScreen: View {
         .confirmationDialog(GroupChatCopy.leaveConfirmTitle, isPresented: Binding(get: { leaveIntent != nil }, set: { if !$0 { leaveIntent = nil } }), titleVisibility: .visible, presenting: leaveIntent) { intended in
             Button(GroupChatCopy.leaveConfirmButton, role: .destructive) { Task { await leave(intended: intended) } }
             Button("Cancel", role: .cancel) {}
-        } message: { _ in Text(GroupChatCopy.leaveConfirmMessage) }
+        } message: { _ in Text(GroupChat.isAdultGroup(thread) ? AdultGroupAdminCopy.leaveMessage(isAdmin: thread.admin == true) : GroupChatCopy.leaveConfirmMessage) }
         .navigationTitle(GroupChatCopy.settings)
         .navigationBarTitleDisplayMode(.inline)
         .modifier(GroupSettingsSubtitleLook(title: thread.title))
@@ -1286,7 +1300,7 @@ private struct GroupSettingsScreen: View {
             ForEach(Array(GroupChat.menu(thread, membership: loaded, muted: nil).enumerated()), id: \.offset) { _, item in
                 if case .leave(let enabled, let note) = item {
                     Button(role: .destructive) { leaveIntent = context() } label: {
-                        Text(GroupChatCopy.leave).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        Text(GroupChat.isAdultGroup(thread) ? AdultGroupCopy.leaveGroup : GroupChatCopy.leave).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     }
                     .disabled(!enabled || writesBusy)
                     .accessibilityIdentifier("group.settings.leave")
