@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { isoDate } from '../../schemas'
 import { FIND_PROVIDER_SQL, LISTED_SESSION_SQL } from '../providers/setup'
 import { maybeOne, type Db } from '../../db'
 import type { Actor } from '../users/accounts'
@@ -17,8 +18,15 @@ import { FIND_CARD_COPY, formatMoney, levelLimitLabel } from '@/lib/format'
 import { eventDateRange } from '@/lib/events-format'
 import { formatDateTime, formatOccurrence, formatSessionRange, formatTime, zonedParts } from '@/lib/time'
 
+export const FIND_DEFAULT_DAYS = 14
+export const FIND_MAX_WINDOW_DAYS = 90
+const FIND_MAX_RANGE_DAYS = 90
+
 const WHAT = ['private', 'semi_private', 'group', 'hitting', 'camp', 'tournament'] as const
 type What = typeof WHAT[number]
+
+// PostgreSQL date parameters do not accept year zero.
+const findDate = isoDate.refine((date) => !date.startsWith('0000-'), 'Use a date in year 0001 or later.')
 
 export const findSearchInput = z.object({
   what: z.array(z.enum(WHAT)).max(6).optional(),
@@ -30,6 +38,21 @@ export const findSearchInput = z.object({
   q: z.string().trim().max(80).optional(),
   area: z.string().trim().max(80).optional(),
   maxPriceCents: z.number().int().min(0).max(1_000_000).optional(),
+  minPriceCents: z.number().int().min(0).max(1_000_000).optional(),
+  dateFrom: findDate.optional(),
+  dateTo: findDate.optional(),
+  timeFromMinutes: z.number().int().min(0).max(1439).optional(),
+  timeToMinutes: z.number().int().min(0).max(1439).optional(),
+}).superRefine((v, ctx) => {
+  const bad = (path: string, message: string) => ctx.addIssue({ code: 'custom', path: [path], message, params: { reason: 'invalid_range' } })
+  if ((v.dateFrom === undefined) !== (v.dateTo === undefined)) bad('dateFrom', 'Send both dates or neither.')
+  else if (v.dateFrom !== undefined && v.dateTo !== undefined) {
+    if (v.dateTo < v.dateFrom) bad('dateTo', 'The end date is before the start date.')
+    else if ((Date.parse(`${v.dateTo}T00:00:00Z`) - Date.parse(`${v.dateFrom}T00:00:00Z`)) / 86_400_000 > FIND_MAX_RANGE_DAYS) bad('dateTo', `Pick up to ${FIND_MAX_RANGE_DAYS} days.`)
+  }
+  if ((v.timeFromMinutes === undefined) !== (v.timeToMinutes === undefined)) bad('timeFromMinutes', 'Send both times or neither.')
+  else if (v.timeFromMinutes !== undefined && v.timeToMinutes !== undefined && v.timeToMinutes < v.timeFromMinutes) bad('timeToMinutes', 'The end time is before the start time.')
+  if (v.minPriceCents !== undefined && v.maxPriceCents !== undefined && v.minPriceCents > v.maxPriceCents) bad('minPriceCents', 'The lowest price is above the highest.')
 })
 
 interface CoachChip { providerId: string; slug: string; name: string; photoUrl: string | null }
@@ -190,14 +213,18 @@ const KIND_OF: Record<string, What> = { private: 'private', semi_private: 'semi_
 export async function findSearch(db: Db, actor: Actor | null, input: z.output<typeof findSearchInput>) {
   const player = await searchPlayer(db, actor, input.forPlayerId)
   const what = new Set<What>(input.what?.length ? input.what : WHAT)
-  const narrowed = Boolean(input.what?.length || input.days?.length || input.times?.length || input.maxPriceCents !== undefined)
-  const affordable = (cents: number) => input.maxPriceCents === undefined || cents <= input.maxPriceCents
+  const ranged = input.dateFrom !== undefined || input.timeFromMinutes !== undefined || input.minPriceCents !== undefined
+  const narrowed = Boolean(input.what?.length || input.days?.length || input.times?.length || input.maxPriceCents !== undefined || ranged)
+  const affordable = (cents: number) => (input.maxPriceCents === undefined || cents <= input.maxPriceCents) && (input.minPriceCents === undefined || cents >= input.minPriceCents)
   const text = input.q || null
   const viewer = actor?.userId ?? null
   const kinds = SESSION_KINDS.filter((k) => what.has(k))
   const sessions = kinds.length ? await db.query<SessionView>(
     `${SESSION_SELECT}
-     WHERE ${LISTED_SESSION_SQL('pr', 's')} AND s.status = 'scheduled' AND s.starts_at > now() AND s.starts_at < now() + interval '14 days'
+     WHERE ${LISTED_SESSION_SQL('pr', 's')} AND s.status = 'scheduled' AND s.starts_at > now()
+       AND s.starts_at < now() + make_interval(days => CASE WHEN $12::date IS NULL THEN $9::int ELSE $15::int END)
+       AND ($12::date IS NULL OR s.starts_at < GREATEST(now() + make_interval(days => $9::int),
+         ($12::date + 1)::timestamp AT TIME ZONE o.timezone))
        AND o.status = 'active' AND o.visibility = 'public' AND ${COACH_FREE_SQL}
        AND u.deleted_at IS NULL
        AND ($1::text IS NULL OR (pr.user_id <> $1
@@ -208,12 +235,17 @@ export async function findSearch(db: Db, actor: Actor | null, input: z.output<ty
        AND ($3::text IS NULL OR pr.home_area ILIKE '%' || $3 || '%' OR c.name ILIKE '%' || $3 || '%' OR c.address ILIKE '%' || $3 || '%' OR o.location_name ILIKE '%' || $3 || '%')
        AND o.kind = ANY($4::text[])
        AND ($5::int IS NULL OR s.price_cents <= $5)
+       AND ($10::int IS NULL OR s.price_cents >= $10)
+       AND ($11::date IS NULL OR (s.starts_at AT TIME ZONE o.timezone)::date BETWEEN $11::date AND $12::date)
+       AND ($13::int IS NULL OR (extract(hour FROM s.starts_at AT TIME ZONE o.timezone) * 60 + extract(minute FROM s.starts_at AT TIME ZONE o.timezone))::int BETWEEN $13::int AND $14::int)
        AND ($6::int[] IS NULL OR extract(dow FROM s.starts_at AT TIME ZONE o.timezone)::int = ANY($6::int[]))
        AND ($7::text[] IS NULL OR (CASE WHEN extract(hour FROM s.starts_at AT TIME ZONE o.timezone) < 12 THEN 'morning'
               WHEN extract(hour FROM s.starts_at AT TIME ZONE o.timezone) < 17 THEN 'afternoon' ELSE 'evening' END) = ANY($7::text[]))
        AND ($8::text IS NULL OR (CASE WHEN $8 = 'adults' THEN o.audience IN ('adults', 'all') ELSE o.audience IN ('juniors', 'all') END))
      ORDER BY s.starts_at LIMIT 400`,
-    [viewer, text, input.area || null, kinds, input.maxPriceCents ?? null, input.days?.length ? input.days : null, input.times?.length ? input.times : null, input.audience ?? null]) : []
+    [viewer, text, input.area || null, kinds, input.maxPriceCents ?? null, input.days?.length ? input.days : null, input.times?.length ? input.times : null, input.audience ?? null,
+     FIND_DEFAULT_DAYS, input.minPriceCents ?? null, input.dateFrom ?? null, input.dateTo ?? null, input.timeFromMinutes ?? null, input.timeToMinutes ?? null,
+     FIND_MAX_WINDOW_DAYS]) : []
   const usable: { s: SessionView; needsOk: boolean }[] = []
   for (const s of sessions) {
     if (!what.has(KIND_OF[s.kind]) || !affordable(s.priceCents) || !fitsWhen(s.startsAt, s.timezone, input.days, input.times)) continue
@@ -235,7 +267,10 @@ export async function findSearch(db: Db, actor: Actor | null, input: z.output<ty
   const ownSlug = actor?.providerId ? (await maybeOne<{ slug: string }>(db, `SELECT slug FROM providers WHERE id = $1`, [actor.providerId]))?.slug ?? null : null
   const eventPool: EventCard[] = []
   for (const kind of eventKinds) {
-    for (const e of await findEvents(db, { kind: kind === 'camp' ? 'camp' : 'match', area: input.area, query: input.q })) {
+    for (const e of await findEvents(db, {
+      kind: kind === 'camp' ? 'camp' : 'match', area: input.area, query: input.q,
+      dateFrom: input.dateFrom, dateTo: input.dateTo, timeFromMinutes: input.timeFromMinutes, timeToMinutes: input.timeToMinutes,
+    })) {
       if (ownSlug && e.hosts.some((h) => h.slug === ownSlug)) continue
       if (input.audience && !(input.audience === 'adults' ? ['adults', 'all'] : ['juniors', 'all']).includes(e.audience)) continue
       if (e.full && !e.waitlistOpen) continue

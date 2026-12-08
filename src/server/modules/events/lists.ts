@@ -76,17 +76,25 @@ export async function eventSchedule(db: Db, actor: Actor, from: Date, to: Date):
     .then((rows) => rows.sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime()))
 }
 
-export async function findEvents(db: Db, input: { kind?: EventKind; area?: string; query?: string }): Promise<EventCard[]> {
+export async function findEvents(db: Db, input: {
+  kind?: EventKind; area?: string; query?: string
+  dateFrom?: string; dateTo?: string; timeFromMinutes?: number; timeToMinutes?: number
+}): Promise<EventCard[]> {
   const rows = await db.query<{ id: string }>(
     `SELECT e.id FROM events e JOIN providers pr ON pr.id = e.creator_provider_id JOIN users u ON u.id = pr.user_id LEFT JOIN courts c ON c.id = e.court_id
+     CROSS JOIN LATERAL (SELECT min(d.starts_at) AS starts_at FROM event_days d WHERE d.event_id = e.id AND d.status = 'scheduled') first_day
      WHERE e.status = 'published' AND e.listed AND ${BOOKABLE_LISTED_SQL('pr')}
        AND (e.signup_deadline IS NULL OR e.signup_deadline > now())
-       AND (SELECT min(starts_at) FROM event_days d WHERE d.event_id = e.id AND d.status = 'scheduled') > now()
+       AND first_day.starts_at > now()
        AND ($1::text IS NULL OR e.kind = $1)
        AND ($2::text IS NULL OR pr.home_area ILIKE '%' || $2 || '%' OR c.name ILIKE '%' || $2 || '%' OR c.address ILIKE '%' || $2 || '%' OR e.location_name ILIKE '%' || $2 || '%')
        AND ($3::text IS NULL OR e.title ILIKE '%' || $3 || '%' OR u.display_name ILIKE '%' || $3 || '%' OR e.description ILIKE '%' || $3 || '%')
+       AND ($4::date IS NULL OR EXISTS (SELECT 1 FROM event_days d WHERE d.event_id = e.id AND d.status = 'scheduled' AND d.date BETWEEN $4::date AND $5::date))
+       AND ($6::int IS NULL OR (extract(hour FROM first_day.starts_at AT TIME ZONE e.timezone) * 60
+         + extract(minute FROM first_day.starts_at AT TIME ZONE e.timezone))::int BETWEEN $6::int AND $7::int)
      ORDER BY (SELECT min(starts_at) FROM event_days d WHERE d.event_id = e.id) LIMIT 30`,
-    [input.kind ?? null, input.area || null, input.query || null])
+    [input.kind ?? null, input.area || null, input.query || null, input.dateFrom ?? null, input.dateTo ?? null,
+      input.timeFromMinutes ?? null, input.timeToMinutes ?? null])
   return cards(db, rows.map((r) => r.id))
 }
 
