@@ -6134,7 +6134,7 @@
       "name": "find.search",
       "access": "public",
       "mutates": false,
-      "summary": "Find: your coaches, people (coaches and paid hitting partners) and sessions or camps, filtered by what (private, group, paid hitting, camp, tournament; a legacy two-to-four player lesson counts as group), who it’s for (you or a kid), level (on by default: only what fits that player’s rating; off: everything, marked when the coach will need to OK it), day, time of day, a maximum price and a search box (name, club or area). Soonest open time first. Every card carries its type (lessonKind, typeText), exact start and end with the slot’s own timezone, capacity and spots left, availability (open, or waitlist only when that target takes a waitlist), weekly and recurrence, camp dayCount, the price as a number, the coach’s photo (or none) and its target. An empty what includes real published private and paid-hitting sessions. audience (adults or kids) filters independently of forPlayerId, which is one of your managed players, null for no selected player, or absent for your own fit. Hard eligibility is never bypassed; closed, cancelled, blocked and deleted-account items are left out.",
+      "summary": "Find: your coaches, people (coaches and paid hitting partners) and sessions or camps, filtered by what (private, group, paid hitting, camp, tournament; a legacy two-to-four player lesson counts as group), who it’s for (you or a kid), level (on by default: only what fits that player’s rating; off: everything, marked when the coach will need to OK it), day, time of day, a maximum price and a search box (name, club or area). Soonest open time first. Every card carries its type (lessonKind, typeText), exact start and end with the slot’s own timezone, capacity and spots left, availability (open, or waitlist only when that target takes a waitlist), weekly and recurrence, camp dayCount, the price as a number, the coach’s photo (or none) and its target. An empty what includes real published private and paid-hitting sessions. audience (adults or kids) filters independently of forPlayerId, which is one of your managed players, null for no selected player, or absent for your own fit. Hard eligibility is never bypassed; closed, cancelled, blocked and deleted-account items are left out. Optional inclusive local date and start-minute ranges require both bounds and are ANDed with the legacy filters. A camp or tournament matches on any scheduled local date, but only its first scheduled day’s start minute. Price bounds are inclusive; events use their from-price. The session window is 14 days by default, extends through the requested local end date, and never goes beyond 90 days.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -6204,6 +6204,31 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 1000000
+          },
+          "minPriceCents": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "dateFrom": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "dateTo": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "timeFromMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1439
+          },
+          "timeToMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1439
           }
         }
       }
