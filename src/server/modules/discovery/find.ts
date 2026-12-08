@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { isoDate } from '../../schemas'
+import { businessNow, fixtureBusinessNow } from '../../business-clock'
 import { FIND_PROVIDER_SQL, LISTED_SESSION_SQL } from '../providers/setup'
 import { maybeOne, type Db } from '../../db'
 import type { Actor } from '../users/accounts'
@@ -159,11 +160,11 @@ async function fit(db: Db, session: SessionView, player: Player | null): Promise
   return !result.ok ? 'no' : result.needsApproval ? 'needsOk' : 'fits'
 }
 
-async function eventFit(db: Db, card: EventCard, player: Player | null): Promise<Fit> {
+async function eventFit(db: Db, card: EventCard, player: Player | null, at?: Date): Promise<Fit> {
   if (!player) return 'fits'
   const row = await getEventRow(db, card.id)
   if (!row) return 'no'
-  const options = await listOptions(db, row)
+  const options = await listOptions(db, row, undefined, undefined, at)
   const ageOnDate = row.kind === 'match' && card.startDate ? `${card.startDate.slice(0, 4)}-12-31` : card.startDate
   const what = row.kind === 'match' ? 'division' as const : 'camp' as const
   const fits = options.some((o) => eligibilityFor(limitsFor(row, o), player, { ageOnDate, seatsLeft: Math.max(1, o.seatsLeft), open: true, alreadyRegistered: false, what }).eligible)
@@ -218,11 +219,13 @@ export async function findSearch(db: Db, actor: Actor | null, input: z.output<ty
   const text = input.q || null
   const viewer = actor?.userId ?? null
   const kinds = SESSION_KINDS.filter((k) => what.has(k))
+  const fixtureTime = fixtureBusinessNow()
+  const at = businessNow()
   const sessions = kinds.length ? await db.query<SessionView>(
     `${SESSION_SELECT}
-     WHERE ${LISTED_SESSION_SQL('pr', 's')} AND s.status = 'scheduled' AND s.starts_at > now()
-       AND s.starts_at < now() + make_interval(days => CASE WHEN $12::date IS NULL THEN $9::int ELSE $15::int END)
-       AND ($12::date IS NULL OR s.starts_at < GREATEST(now() + make_interval(days => $9::int),
+     WHERE ${LISTED_SESSION_SQL('pr', 's')} AND s.status = 'scheduled' AND s.starts_at > COALESCE($16::timestamptz, now())
+       AND s.starts_at < COALESCE($16::timestamptz, now()) + make_interval(days => CASE WHEN $12::date IS NULL THEN $9::int ELSE $15::int END)
+       AND ($12::date IS NULL OR s.starts_at < GREATEST(COALESCE($16::timestamptz, now()) + make_interval(days => $9::int),
          ($12::date + 1)::timestamp AT TIME ZONE o.timezone))
        AND o.status = 'active' AND o.visibility = 'public' AND ${COACH_FREE_SQL}
        AND u.deleted_at IS NULL
@@ -244,7 +247,7 @@ export async function findSearch(db: Db, actor: Actor | null, input: z.output<ty
      ORDER BY s.starts_at LIMIT 400`,
     [viewer, text, input.area || null, kinds, input.maxPriceCents ?? null, input.days?.length ? input.days : null, input.times?.length ? input.times : null, input.audience ?? null,
      FIND_DEFAULT_DAYS, input.minPriceCents ?? null, input.dateFrom ?? null, input.dateTo ?? null, input.timeFromMinutes ?? null, input.timeToMinutes ?? null,
-     FIND_MAX_WINDOW_DAYS]) : []
+     FIND_MAX_WINDOW_DAYS, fixtureTime]) : []
   const usable: { s: SessionView; needsOk: boolean }[] = []
   for (const s of sessions) {
     if (!what.has(KIND_OF[s.kind]) || !affordable(s.priceCents) || !fitsWhen(s.startsAt, s.timezone, input.days, input.times)) continue
@@ -271,7 +274,7 @@ export async function findSearch(db: Db, actor: Actor | null, input: z.output<ty
       dateFrom: input.dateFrom, dateTo: input.dateTo, timeFromMinutes: input.timeFromMinutes, timeToMinutes: input.timeToMinutes,
       priceRange: input.minPriceCents === undefined && input.maxPriceCents === undefined
         ? undefined : { min: input.minPriceCents, max: input.maxPriceCents },
-    })) {
+    }, { at, instant: fixtureTime })) {
       if (ownSlug && e.hosts.some((h) => h.slug === ownSlug)) continue
       if (input.audience && !(input.audience === 'adults' ? ['adults', 'all'] : ['juniors', 'all']).includes(e.audience)) continue
       if (e.full && !e.waitlistOpen) continue
@@ -288,7 +291,7 @@ export async function findSearch(db: Db, actor: Actor | null, input: z.output<ty
   const hostInfo = new Map(hosts.map((h) => [h.slug, h]))
   for (const e of eventPool) {
     if (e.hosts.some((h) => h.slug && hostInfo.get(h.slug)?.hidden)) continue
-    const f = await eventFit(db, e, player)
+    const f = await eventFit(db, e, player, at)
     if (f === 'no' || (f === 'needsOk' && input.matchLevel)) continue
     const kind = e.kind === 'camp' ? 'camp' as const : 'tournament' as const
     const card = eventCard(e, f === 'needsOk')
@@ -325,12 +328,12 @@ export async function findSearch(db: Db, actor: Actor | null, input: z.output<ty
        pr.home_area AS area, ARRAY[pr.rate_private_cents, pr.rate_semi_private_cents, pr.rate_group_cents, pr.rate_hitting_cents] AS rates,
        pl.utr_singles AS "utrSingles", pl.utr_doubles AS "utrDoubles", pl.ntrp, pl.wtn, pl.utr_profile_id AS "utrProfileId", pl.tier
      FROM providers pr JOIN users u ON u.id = pr.user_id LEFT JOIN players pl ON pl.user_id = pr.user_id
-     WHERE ${FIND_PROVIDER_SQL('pr')} AND ($1::text IS NULL OR pr.user_id <> $1)
+     WHERE ${FIND_PROVIDER_SQL('pr', 'COALESCE($4::timestamptz, now())')} AND ($1::text IS NULL OR pr.user_id <> $1)
        AND ($2::text IS NULL OR u.display_name ILIKE '%' || $2 || '%' OR pr.headline ILIKE '%' || $2 || '%' OR pr.home_area ILIKE '%' || $2 || '%'
             OR EXISTS (SELECT 1 FROM courts c WHERE c.provider_id = pr.id AND (c.name ILIKE '%' || $2 || '%' OR c.address ILIKE '%' || $2 || '%')))
        AND ($3::text IS NULL OR pr.home_area ILIKE '%' || $3 || '%'
             OR EXISTS (SELECT 1 FROM courts c WHERE c.provider_id = pr.id AND (c.name ILIKE '%' || $3 || '%' OR c.address ILIKE '%' || $3 || '%')))
-     LIMIT 200`, [actor?.userId ?? null, text, input.area || null])
+     LIMIT 200`, [actor?.userId ?? null, text, input.area || null, fixtureTime])
   const wantsCoaching = ['private', 'semi_private', 'group'].some((k) => what.has(k as What))
   const cards: PersonCard[] = []
   for (const p of people) {

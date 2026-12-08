@@ -133,19 +133,19 @@ type OptionPriceDay = Pick<EventDayView, 'id' | 'status' | 'seatsTaken'>
 const OPTION_PRICE_SQL = `o.price_cents AS "priceCents", o.early_price_cents AS "earlyPriceCents", o.early_until::text AS "earlyUntil",
   o.capacity, o.day_ids AS "dayIds", ${OPTION_SEATS_SQL} AS taken`
 
-function optionTerms(o: OptionPriceRow, days: OptionPriceDay[], event: Pick<EventRow, 'capacity' | 'timezone'>, freedDayIds?: ReadonlySet<string>) {
+function optionTerms(o: OptionPriceRow, days: OptionPriceDay[], event: Pick<EventRow, 'capacity' | 'timezone'>, freedDayIds?: ReadonlySet<string>, now?: Date) {
   const eventCap = event.capacity ?? Number.MAX_SAFE_INTEGER
   const covered = days.filter((d) => o.dayIds.includes(d.id) && d.status === 'scheduled')
   const dayRoom = covered.length ? Math.min(...covered.map((d) => eventCap - d.seatsTaken + (freedDayIds?.has(d.id) ? 1 : 0))) : 0
   const optionRoom = o.capacity !== null ? o.capacity - o.taken : Number.MAX_SAFE_INTEGER
   const seatsLeft = Math.max(0, Math.min(dayRoom, optionRoom))
-  const base = currentPrice(o, event.timezone)
+  const base = currentPrice(o, event.timezone, now)
   const cancelled = days.filter((d) => o.dayIds.includes(d.id) && d.status === 'cancelled').length
   const afterCancelled = (cents: number) => Math.max(0, cents - Math.round(cents / Math.max(1, o.dayIds.length)) * cancelled)
   return { seatsLeft, full: seatsLeft <= 0, currentPriceCents: afterCancelled(base), base, afterCancelled }
 }
 
-export async function listOptions(db: Db, event: Pick<EventRow, 'id' | 'capacity' | 'timezone'>, days?: EventDayView[], freedDayIds: ReadonlySet<string> = new Set()): Promise<EventOptionView[]> {
+export async function listOptions(db: Db, event: Pick<EventRow, 'id' | 'capacity' | 'timezone'>, days?: EventDayView[], freedDayIds: ReadonlySet<string> = new Set(), now?: Date): Promise<EventOptionView[]> {
   const dayList = days ?? await listDays(db, event.id)
   const rows = await db.query<{ id: string; label: string; waiting: number } & OptionPriceRow & DivisionRow>(
     `SELECT o.id, o.label, ${OPTION_PRICE_SQL},
@@ -153,7 +153,7 @@ export async function listOptions(db: Db, event: Pick<EventRow, 'id' | 'capacity
        ${DIVISION_COLUMNS}
      FROM event_options o WHERE o.event_id = $1 ORDER BY o.position, o.id`, [event.id])
   return rows.map((o) => {
-    const { seatsLeft, base, afterCancelled, currentPriceCents: current } = optionTerms(o, dayList, event, freedDayIds)
+    const { seatsLeft, base, afterCancelled, currentPriceCents: current } = optionTerms(o, dayList, event, freedDayIds, now)
     const early = o.earlyPriceCents !== null && base === o.earlyPriceCents && base !== o.priceCents
     const priceText = current <= 0 ? 'Free' : early ? `${formatMoney(current)} early bird until ${shortDate(o.earlyUntil!)} (then ${formatMoney(afterCancelled(o.priceCents))})` : formatMoney(current)
     const daysText = optionDaysText(dayList.filter((d) => o.dayIds.includes(d.id) && d.status === 'scheduled').map((d) => d.date), o.label)
@@ -238,7 +238,7 @@ function priceFrom(options: { currentPriceCents: number; full: boolean }[]): num
   return pool.length ? Math.min(...pool.map((o) => o.currentPriceCents)) : 0
 }
 
-export async function eventFromPrices(db: Db, events: Pick<EventRow, 'id' | 'capacity' | 'timezone'>[]): Promise<Map<string, number>> {
+export async function eventFromPrices(db: Db, events: Pick<EventRow, 'id' | 'capacity' | 'timezone'>[], now?: Date): Promise<Map<string, number>> {
   if (!events.length) return new Map()
   const ids = events.map((event) => event.id)
   const [days, options] = await Promise.all([
@@ -251,13 +251,13 @@ export async function eventFromPrices(db: Db, events: Pick<EventRow, 'id' | 'cap
   const byEvent = new Map(events.map((event) => [event.id, { event, days: [] as OptionPriceDay[], options: [] as OptionPriceRow[] }]))
   for (const day of days) byEvent.get(day.eventId)?.days.push(day)
   for (const option of options) byEvent.get(option.eventId)?.options.push(option)
-  return new Map(Array.from(byEvent, ([id, group]) => [id, priceFrom(group.options.map((o) => optionTerms(o, group.days, group.event)))]))
+  return new Map(Array.from(byEvent, ([id, group]) => [id, priceFrom(group.options.map((o) => optionTerms(o, group.days, group.event, undefined, now)))]))
 }
 
-export async function toEventCard(db: Db, e: EventRow): Promise<EventCard> {
+export async function toEventCard(db: Db, e: EventRow, now?: Date): Promise<EventCard> {
   const [span, days] = [await eventSpan(db, e.id), await listDays(db, e.id)]
-  const options = await listOptions(db, e, days)
-  const state = signupState(e, span?.firstStartsAt ?? null)
+  const options = await listOptions(db, e, days, undefined, now)
+  const state = signupState(e, span?.firstStartsAt ?? null, now?.getTime())
   const spotsLeft = options.length ? Math.max(...options.map((o) => o.seatsLeft)) : 0
   const level = levelOf(e)
   const divisionLevels = options.map((o) => o.division?.level).filter((l): l is EventLevelLimit => Boolean(l))

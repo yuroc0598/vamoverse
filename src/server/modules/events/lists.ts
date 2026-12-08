@@ -19,11 +19,11 @@ export const range = z.object({
   return { from: start, to: new Date(start.getTime() + days * DAY_MS) }
 }).refine((r) => r.to > r.from && r.to.getTime() - r.from.getTime() <= 62 * DAY_MS, 'Range must be 1–62 days')
 
-async function cards(db: Db, ids: string[]): Promise<EventCard[]> {
+async function cards(db: Db, ids: string[], now?: Date): Promise<EventCard[]> {
   const out: EventCard[] = []
   for (const id of ids) {
     const row = await getEventRow(db, id)
-    if (row) out.push(await toEventCard(db, row))
+    if (row) out.push(await toEventCard(db, row, now))
   }
   return out
 }
@@ -83,14 +83,14 @@ export async function findEvents(db: Db, input: {
   kind?: EventKind; area?: string; query?: string
   dateFrom?: string; dateTo?: string; timeFromMinutes?: number; timeToMinutes?: number
   priceRange?: { min?: number; max?: number }
-}): Promise<EventCard[]> {
+}, bound?: { at: Date; instant: Date | null }): Promise<EventCard[]> {
   const { priceRange } = input
   const rows = await db.query<{ id: string; capacity: number | null; timezone: string }>(
     `SELECT e.id, e.capacity, e.timezone FROM events e JOIN providers pr ON pr.id = e.creator_provider_id JOIN users u ON u.id = pr.user_id LEFT JOIN courts c ON c.id = e.court_id
      CROSS JOIN LATERAL (SELECT min(d.starts_at) AS starts_at FROM event_days d WHERE d.event_id = e.id AND d.status = 'scheduled') first_day
      WHERE e.status = 'published' AND e.listed AND ${BOOKABLE_LISTED_SQL('pr')}
-       AND (e.signup_deadline IS NULL OR e.signup_deadline > now())
-       AND first_day.starts_at > now()
+       AND (e.signup_deadline IS NULL OR e.signup_deadline > COALESCE($9::timestamptz, now()))
+       AND first_day.starts_at > COALESCE($9::timestamptz, now())
        AND ($1::text IS NULL OR e.kind = $1)
        AND ($2::text IS NULL OR pr.home_area ILIKE '%' || $2 || '%' OR c.name ILIKE '%' || $2 || '%' OR c.address ILIKE '%' || $2 || '%' OR e.location_name ILIKE '%' || $2 || '%')
        AND ($3::text IS NULL OR e.title ILIKE '%' || $3 || '%' OR u.display_name ILIKE '%' || $3 || '%' OR e.description ILIKE '%' || $3 || '%')
@@ -99,15 +99,15 @@ export async function findEvents(db: Db, input: {
          + extract(minute FROM first_day.starts_at AT TIME ZONE e.timezone))::int BETWEEN $6::int AND $7::int)
      ORDER BY ${priceRange ? 'first_day.starts_at, e.id' : '(SELECT min(starts_at) FROM event_days d WHERE d.event_id = e.id)'} LIMIT $8::int`,
     [input.kind ?? null, input.area || null, input.query || null, input.dateFrom ?? null, input.dateTo ?? null,
-      input.timeFromMinutes ?? null, input.timeToMinutes ?? null, priceRange ? FIND_EVENT_PRICE_CANDIDATES : FIND_EVENT_LIMIT])
-  if (!priceRange) return cards(db, rows.map((r) => r.id))
-  const prices = await eventFromPrices(db, rows)
+      input.timeFromMinutes ?? null, input.timeToMinutes ?? null, priceRange ? FIND_EVENT_PRICE_CANDIDATES : FIND_EVENT_LIMIT, bound?.instant ?? null])
+  if (!priceRange) return cards(db, rows.map((r) => r.id), bound?.at)
+  const prices = await eventFromPrices(db, rows, bound?.at)
   const { min, max } = priceRange
   const matching = rows.filter(({ id }) => {
     const cents = prices.get(id)!
     return (min === undefined || cents >= min) && (max === undefined || cents <= max)
   })
-  return cards(db, matching.slice(0, FIND_EVENT_LIMIT).map((r) => r.id))
+  return cards(db, matching.slice(0, FIND_EVENT_LIMIT).map((r) => r.id), bound?.at)
 }
 
 export type MyEventState = 'signedUp' | 'waitlisted' | 'invited'
