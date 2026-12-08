@@ -33,8 +33,11 @@ struct PasswordPageWiringTests {
         #expect(page.contains("identifier: \"password.new\"") && page.contains("identifier: \"password.confirm\"") && page.contains("Button(\"Save\") { Task { await save() } }") && page.contains(".disabled(!engine.canSave)") && page.contains(".accessibilityIdentifier(\"password.save\")"))
         #expect(page.contains("PasswordStepUp.passwordHint") && page.contains("PasswordStepUp.staySignedIn") && page.contains(".navigationTitle(PasswordStepUp.newPasswordTitle)"))
         #expect(!flow.contains("onSubmit") && !flow.contains("onEnd"), "no password or code is submitted by a keyboard action or on blur")
+        let boxes = Self.section(of: flow, from: "private struct PasswordCodeBoxes: View {", to: "private struct RevealButton: View {")
+        #expect(boxes.contains("ForEach(0..<PasswordStepUp.codeLength, id: \\.self)") && boxes.contains("identifier: \"password.code\"") && boxes.contains("contentType: .oneTimeCode") && boxes.contains(".accessibilityHidden(true)"), "six boxes over one accessible numeric field, as in the signed-out code step")
+        #expect(page.contains("RevealButton(revealed: $revealed, identifier: \"password.new.reveal\")") && page.contains("RevealButton(revealed: $revealedConfirm, identifier: \"password.confirm.reveal\")"), "each password field has its own reveal control")
         let code = Self.section(of: flow, from: "private struct PasswordCodePage: View {", to: "private struct PasswordNewPage: View {")
-        #expect(code.contains("identifier: \"password.code\"") && code.contains(".disabled(!engine.canVerifyCode)") && code.contains("Button(engine.resendLabel) { Task { await run { await engine.sendCode() } } }") && code.contains(".disabled(!engine.canSendCode)") && code.contains("TimelineView(.periodic(from: .now, by: 1))") && code.contains(".accessibilityIdentifier(\"password.resend\")"))
+        #expect(code.contains("PasswordCodeBoxes(text: Binding(get: { engine.code }, set: { engine.code = String($0.filter(\\.isNumber).prefix(PasswordStepUp.codeLength)) }))") && code.contains(".disabled(!engine.canVerifyCode)") && code.contains("Button(engine.resendLabel) { Task { await run { await engine.sendCode() } } }") && code.contains(".disabled(!engine.canSendCode)") && code.contains("TimelineView(.periodic(from: .now, by: 1))") && code.contains(".accessibilityIdentifier(\"password.resend\")"))
     }
 
     @Test(.enabled(if: PasswordPageWiringTests.appSources != nil)) func everyRequestGoesThroughTheEngineAndTheOnlyWriteSendsAProofNotACurrentPassword() throws {

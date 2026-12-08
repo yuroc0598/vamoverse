@@ -161,9 +161,7 @@ private struct PasswordCodePage: View {
                 } else {
                     Text("Enter the code we texted you").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
                 }
-                KeypadField(label: "Code", placeholder: "6-digit code", text: Binding(get: { engine.code }, set: { engine.code = String($0.filter(\.isNumber).prefix(6)) }),
-                            alignment: .natural, keyboard: .numberPad, contentType: .oneTimeCode, focusOnAppear: true, capitalization: .none, autocorrect: false,
-                            identifier: "password.code")
+                PasswordCodeBoxes(text: Binding(get: { engine.code }, set: { engine.code = String($0.filter(\.isNumber).prefix(PasswordStepUp.codeLength)) }))
                 PasswordStepUpLines(engine: engine, identifier: "password.code.error")
             }
             Section {
@@ -196,6 +194,7 @@ private struct PasswordNewPage: View {
     let finish: () async -> Void
     @Environment(SessionStore.self) private var session
     @State private var revealed = false
+    @State private var revealedConfirm = false
 
     private var engine: PasswordStepUpEngine { model.engine }
 
@@ -210,7 +209,8 @@ private struct PasswordNewPage: View {
                 Text(PasswordStepUp.passwordHint).font(.footnote).foregroundStyle(SagePaint.secondaryText)
                 KeypadField(label: "Confirm", placeholder: "Confirm", text: Binding(get: { engine.confirmPassword }, set: { engine.confirmPassword = $0 }),
                             alignment: .natural, keyboard: .default, contentType: .newPassword, capitalization: .none, autocorrect: false,
-                            identifier: "password.confirm", secure: !revealed)
+                            identifier: "password.confirm", secure: !revealedConfirm)
+                    .overlay(alignment: .trailing) { RevealButton(revealed: $revealedConfirm, identifier: "password.confirm.reveal") }
                 PasswordStepUpLines(engine: engine, identifier: "password.new.error")
             }
             Section {
@@ -238,6 +238,31 @@ private struct PasswordNewPage: View {
         case nil:
             break
         }
+    }
+}
+
+private struct PasswordCodeBoxes: View {
+    @Binding var text: String
+
+    var body: some View {
+        let height = CGFloat(EmeraldPearl.Geometry.authFieldHeight)
+        ZStack {
+            HStack(spacing: 8) {
+                ForEach(0..<PasswordStepUp.codeLength, id: \.self) { index in
+                    let digit = index < text.count ? String(Array(text)[index]) : ""
+                    let active = index == min(text.count, PasswordStepUp.codeLength - 1)
+                    let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    Text(digit).font(.title3.weight(.semibold)).monospacedDigit().frame(maxWidth: .infinity, minHeight: height)
+                        .background(shape.fill(EP.white))
+                        .overlay(shape.strokeBorder(active ? EP.green : EP.mint, lineWidth: active ? 2 : 1))
+                }
+            }
+            .accessibilityHidden(true)
+            KeypadField(label: "Code", placeholder: "", text: $text, alignment: .natural, keyboard: .numberPad, contentType: .oneTimeCode,
+                        focusOnAppear: true, identifier: "password.code")
+                .opacity(0.011)
+        }
+        .frame(height: height)
     }
 }
 

@@ -92,6 +92,7 @@ public enum PasswordStepUp {
         case superseded
     }
 
+    public static let codeLength = 6
     public static let verifyTitle = "Verify it’s you"
     public static let codeTitle = "Enter the code"
     public static let newPasswordTitle = "New password"
@@ -243,7 +244,7 @@ public final class PasswordStepUpEngine {
 
     public var canVerifyPassword: Bool { active && step == .verify && hasPassword && !currentPassword.isEmpty && failureWait == 0 }
     public var canSendCode: Bool { active && (step == .verify || step == .code) && resendWait == 0 }
-    public var canVerifyCode: Bool { active && step == .code && code.count == 6 && sent != nil && failureWait == 0 }
+    public var canVerifyCode: Bool { active && step == .code && code.count == PasswordStepUp.codeLength && sent != nil && failureWait == 0 }
     public var canSave: Bool { active && step == .newPassword && !newPassword.isEmpty && !confirmPassword.isEmpty }
 
     private var active: Bool { !isBusy && !departed && !finished }
