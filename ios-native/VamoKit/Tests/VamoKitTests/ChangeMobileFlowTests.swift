@@ -1,0 +1,237 @@
+import Foundation
+import Testing
+@testable import VamoKit
+
+struct ChangeMobileFlowTests {
+    typealias T = ChangeMobileTests
+    static let later = T.now.addingTimeInterval(31)
+
+    private func atCode(allowResend: Bool = false, retry: Bool = false) -> ChangeMobileFlow {
+        var flow = ChangeMobileFlow(allowResend: allowResend, allowRetryAfterReadback: retry)
+        flow.setDraft("415 555 0100")
+        let ticket = flow.beginStart(current: T.oldPhone, hasPassword: true, passwordFilled: true, now: T.now)!
+        let applied = flow.finishStart(ticket, .success(T.sent()))
+        #expect(applied)
+        return flow
+    }
+
+    @Test func startNeedsANumberAndForAPasswordAccountAFilledPasswordAndNeverRunsTwice() {
+        var flow = ChangeMobileFlow()
+        #expect(!flow.canStart(hasPassword: false, passwordFilled: false, now: T.now))
+        flow.setDraft("415 555 0100")
+        #expect(!flow.canStart(hasPassword: true, passwordFilled: false, now: T.now))
+        #expect(flow.canStart(hasPassword: false, passwordFilled: false, now: T.now) && flow.canStart(hasPassword: true, passwordFilled: true, now: T.now))
+        let first = flow.beginStart(current: T.oldPhone, hasPassword: true, passwordFilled: true, now: T.now)
+        #expect(first?.work == .start && flow.isBusy)
+        let second = flow.beginStart(current: T.oldPhone, hasPassword: true, passwordFilled: true, now: T.now)
+        #expect(second == nil)
+    }
+
+    @Test func theFlowHoldsNoCredentialAndNoCodeText() {
+        let labels = Mirror(reflecting: ChangeMobileFlow()).children.compactMap(\.label)
+        #expect(!labels.contains { $0.lowercased().contains("password") || $0 == "code" })
+        #expect(Set(labels) == ["step", "draft", "failure", "holdUntil", "working", "unconfirmed", "startedFrom", "retryLeft", "allowResend", "allowRetryAfterReadback", "issued"])
+    }
+
+    @Test func aSuccessfulStartMovesToTheCodeStepKeepingTheDraftAndTheServerTimes() {
+        let flow = atCode()
+        #expect(flow.step == .code(T.sent()) && flow.draft == "415 555 0100" && flow.failure == nil && !flow.isBusy)
+        #expect(flow.resendWait(now: T.now) == 30 && flow.resendWait(now: Self.later) == 0, "eligibility follows the server resendAt, no fixed client timer")
+    }
+
+    @Test func aStartFailureStaysOnTheNumberEntryWithTheTypedFailureAndKeepsTheDraft() {
+        for failure in [ChangeMobileFailure.invalidPhone, .phoneNotSupported, .currentPasswordRequired, .wrongPassword(attemptsLeft: 2), .unavailable, .unknown, .reauthRequired, .unauthorized] {
+            var flow = ChangeMobileFlow()
+            flow.setDraft("415")
+            let ticket = flow.beginStart(current: T.oldPhone, hasPassword: false, passwordFilled: false, now: T.now)!
+            let applied = flow.finishStart(ticket, .failed(failure))
+            #expect(applied)
+            #expect(flow.step == .number && flow.failure == failure && flow.draft == "415" && !flow.isBusy, "\(failure)")
+        }
+    }
+
+    @Test func rateLimitedAndResendTooSoonHoldTheStartUntilTheServerTime() {
+        var flow = ChangeMobileFlow()
+        flow.setDraft("415")
+        let at = T.now.addingTimeInterval(120)
+        let ticket = flow.beginStart(current: nil, hasPassword: false, passwordFilled: false, now: T.now)!
+        flow.finishStart(ticket, .failed(.rateLimited(retryAt: at)))
+        #expect(!flow.canStart(hasPassword: false, passwordFilled: false, now: T.now) && flow.holdWait(now: T.now) == 120)
+        #expect(flow.canStart(hasPassword: false, passwordFilled: false, now: at))
+    }
+
+    @Test func aStaleStartAnswerIsIgnoredAfterEditOrCancel() {
+        var flow = ChangeMobileFlow()
+        flow.setDraft("415")
+        let ticket = flow.beginStart(current: nil, hasPassword: false, passwordFilled: false, now: T.now)!
+        flow.reset()
+        let applied = flow.finishStart(ticket, .success(T.sent()))
+        #expect(!applied && flow.step == .number && flow.draft.isEmpty)
+        var second = ChangeMobileFlow()
+        second.setDraft("415")
+        let late = second.beginStart(current: nil, hasPassword: false, passwordFilled: false, now: T.now)!
+        second.edit()
+        let appliedLate = second.finishStart(late, .success(T.sent()))
+        #expect(!appliedLate && second.step == .number && second.draft == "415")
+    }
+
+    @Test func aSupersededAnswerChangesNothing() {
+        var flow = ChangeMobileFlow()
+        flow.setDraft("415")
+        let ticket = flow.beginStart(current: nil, hasPassword: false, passwordFilled: false, now: T.now)!
+        let applied = flow.finishStart(ticket, .failed(.superseded))
+        #expect(!applied)
+        #expect(flow.isBusy && flow.failure == nil, "the live ticket decides; a superseded answer is never rendered")
+    }
+
+    @Test func editNumberKeepsOnlyTheDraftAndDropsTheChallenge() {
+        var flow = atCode()
+        flow.edit()
+        #expect(flow.step == .number && flow.draft == "415 555 0100" && flow.failure == nil && !flow.unconfirmed && flow.sent == nil)
+    }
+
+    @Test func cancelClearsEverythingIncludingTheDraft() {
+        var flow = atCode()
+        flow.reset()
+        #expect(flow.step == .number && flow.draft.isEmpty && flow.failure == nil && flow.holdUntil == nil && flow.working == nil && !flow.unconfirmed && flow.startedFrom == nil && flow.retryLeft == 0, "the ticket counter is deliberately kept so no old answer can settle a new step")
+    }
+
+    @Test func verifyNeedsSixDigitsAndTheCodeIsNormalised() {
+        let flow = atCode()
+        #expect(ChangeMobileFlow.normalizeCode("12 34-56 78") == "123456")
+        #expect(!flow.canVerify(code: "12345", now: T.now) && flow.canVerify(code: "123 456", now: T.now))
+        #expect(!ChangeMobileFlow().canVerify(code: "123456", now: T.now))
+    }
+
+    @Test func aSuccessfulVerifyIsDoneAndNothingElseClaimsIt() {
+        var flow = atCode()
+        let ticket = flow.beginVerify(code: "123456", now: T.now)!
+        let applied = flow.finishVerify(ticket, .success(T.verified()))
+        #expect(applied)
+        #expect(flow.step == .done(T.verified()) && flow.isDone && flow.failure == nil)
+        flow.edit()
+        #expect(flow.isDone, "a confirmed change cannot be edited away")
+    }
+
+    @Test func aWrongCodeStaysOnTheCodeStepWithTheServerAttemptsLeft() {
+        var flow = atCode()
+        let ticket = flow.beginVerify(code: "123456", now: T.now)!
+        flow.finishVerify(ticket, .failed(.codeWrong(attemptsLeft: 3)))
+        #expect(flow.sent?.attemptsLeft == 3 && flow.failure == .codeWrong(attemptsLeft: 3) && !flow.unconfirmed && flow.sent?.phone == T.newPhone)
+        #expect(flow.canVerify(code: "654321", now: T.now))
+    }
+
+    @Test func theNewCodeAndRestartFailuresReturnToTheNumberEntryKeepingOnlyTheDraft() {
+        for failure in [ChangeMobileFailure.tooManyAttempts, .codeExpired, .noCode, .reauthRequired, .phoneChanged, .invalidPhone] {
+            var flow = atCode()
+            let ticket = flow.beginVerify(code: "123456", now: T.now)!
+            flow.finishVerify(ticket, .failed(failure))
+            #expect(flow.step == .number && flow.failure == failure && flow.draft == "415 555 0100" && flow.sent == nil, "\(failure)")
+        }
+    }
+
+    @Test func aLockedVerifyHoldsUntilTheServerRetryAt() {
+        var flow = atCode()
+        let at = T.now.addingTimeInterval(3_600)
+        let ticket = flow.beginVerify(code: "123456", now: T.now)!
+        flow.finishVerify(ticket, .failed(.locked(retryAt: at)))
+        #expect(flow.step != .number && !flow.canVerify(code: "123456", now: T.now) && flow.canVerify(code: "123456", now: at))
+    }
+
+    @Test func anUnknownVerifyNeverClaimsSuccessOrRetriesAndOnlyAllowsTheReadBack() {
+        var flow = atCode()
+        let ticket = flow.beginVerify(code: "123456", now: T.now)!
+        flow.finishVerify(ticket, .failed(.unknown))
+        #expect(flow.unconfirmed && flow.failure == .unknown && !flow.isDone)
+        #expect(!flow.canVerify(code: "123456", now: T.now), "no blind retry of a possibly applied change")
+        let check = flow.beginCheck()
+        #expect(!flow.canResend(now: Self.later) && check?.work == .check)
+    }
+
+    @Test func theReadBackClaimsSuccessOnlyWhenTheAccountNowHoldsThePendingNumber() {
+        var flow = atCode()
+        flow.finishVerify(flow.beginVerify(code: "123456", now: T.now)!, .failed(.unknown))
+        let check = flow.beginCheck()!
+        let applied = flow.finishCheck(check, refreshed: T.account(phone: T.newPhone))
+        #expect(applied)
+        guard case .done(let verified) = flow.step else { Issue.record("expected done"); return }
+        #expect(verified.phone == T.newPhone && verified.actor.phone == T.newPhone && !flow.unconfirmed)
+    }
+
+    @Test func aFailedReadBackKeepsTheUnconfirmedStateAndCanBeRepeated() {
+        var flow = atCode()
+        flow.finishVerify(flow.beginVerify(code: "123456", now: T.now)!, .failed(.unknown))
+        let check = flow.beginCheck()!
+        flow.finishCheck(check, refreshed: nil)
+        let again = flow.beginCheck()
+        #expect(flow.unconfirmed && flow.failure == .unknown && !flow.isDone && again != nil)
+    }
+
+    @Test func aReadBackThatShowsTheOldNumberStaysProvisionalAndNeverRetriesUnlessEnabled() {
+        var off = atCode()
+        off.finishVerify(off.beginVerify(code: "123456", now: T.now)!, .failed(.unknown))
+        off.finishCheck(off.beginCheck()!, refreshed: T.account(phone: T.oldPhone))
+        #expect(off.step == .number && off.failure == .notChanged && !off.unconfirmed && off.draft == "415 555 0100", "default: start again, no same-code retry")
+
+        var on = atCode(retry: true)
+        on.finishVerify(on.beginVerify(code: "123456", now: T.now)!, .failed(.unknown))
+        on.finishCheck(on.beginCheck()!, refreshed: T.account(phone: T.oldPhone))
+        #expect(on.sent != nil && on.failure == .notChanged && on.retryLeft == 1)
+        #expect(on.canVerify(code: "123456", now: T.now))
+        let retry = on.beginVerify(code: "123456", now: T.now)!
+        #expect(on.retryLeft == 0)
+        on.finishVerify(retry, .failed(.unknown))
+        #expect(on.unconfirmed && !on.canVerify(code: "123456", now: T.now), "at most one retry per uncertain episode")
+    }
+
+    @Test func aReadBackShowingAThirdNumberIsAnAccountChangeThatRestarts() {
+        var flow = atCode()
+        flow.finishVerify(flow.beginVerify(code: "123456", now: T.now)!, .failed(.unknown))
+        flow.finishCheck(flow.beginCheck()!, refreshed: T.account(phone: "+14155550999"))
+        #expect(flow.step == .number && flow.failure == .phoneChanged && !flow.isDone)
+    }
+
+    @Test func resendIsOffByDefaultAndWhenEnabledIsGatedByTheServerTimeAndReplacesThePendingChallenge() {
+        var off = ChangeMobileFlow()
+        off.setDraft("415 555 0100")
+        let startTicket = off.beginStart(current: T.oldPhone, hasPassword: true, passwordFilled: true, now: T.now)!
+        off.finishStart(startTicket, .success(T.sent()))
+        #expect(!off.allowResend && !off.allowRetryAfterReadback && !off.canResend(now: Self.later))
+        var on = atCode(allowResend: true)
+        #expect(!on.canResend(now: T.now) && on.canResend(now: Self.later))
+        let early = on.beginResend(now: T.now)
+        #expect(early == nil)
+        let ticket = on.beginResend(now: Self.later)!
+        let fresh = PhoneCodeSent(phone: T.newPhone, phoneText: nil, expiresAt: Self.later.addingTimeInterval(600), resendAt: Self.later.addingTimeInterval(30), attemptsLeft: 5)
+        let applied = on.finishResend(ticket, .success(fresh))
+        #expect(applied && on.step == .code(fresh) && on.failure == nil)
+    }
+
+    @Test func resendFailuresFollowTheContract() {
+        var tooSoon = atCode(allowResend: true)
+        let at = Self.later.addingTimeInterval(10)
+        tooSoon.finishResend(tooSoon.beginResend(now: Self.later)!, .failed(.resendTooSoon(resendAt: at)))
+        #expect(tooSoon.sent?.resendAt == at && !tooSoon.canResend(now: Self.later) && tooSoon.canResend(now: at))
+        for failure in [ChangeMobileFailure.codeExpired, .noCode, .reauthRequired] {
+            var flow = atCode(allowResend: true)
+            flow.finishResend(flow.beginResend(now: Self.later)!, .failed(failure))
+            #expect(flow.step == .number && flow.failure == failure && flow.draft == "415 555 0100", "\(failure)")
+        }
+        var limited = atCode(allowResend: true)
+        let until = Self.later.addingTimeInterval(300)
+        limited.finishResend(limited.beginResend(now: Self.later)!, .failed(.rateLimited(retryAt: until)))
+        #expect(limited.sent != nil && limited.holdWait(now: Self.later) == 300 && !limited.canResend(now: Self.later) && limited.canResend(now: until))
+    }
+
+    @Test func aStaleVerifyOrCheckAnswerIsIgnored() {
+        var flow = atCode()
+        let ticket = flow.beginVerify(code: "123456", now: T.now)!
+        flow.reset()
+        let staleApplied = flow.finishVerify(ticket, .success(T.verified()))
+        #expect(!staleApplied && !flow.isDone)
+        var other = atCode()
+        let verify = other.beginVerify(code: "123456", now: T.now)!
+        let wrongKind = other.finishCheck(verify, refreshed: T.account(phone: T.newPhone))
+        #expect(!wrongKind, "a ticket only settles its own kind of work")
+    }
+}
