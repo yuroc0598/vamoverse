@@ -28,7 +28,7 @@ struct MeVisualWiringTests {
     }
 
     @Test func theMeTokensAreTheFrozenR4ValuesAndTheQRGlyphMeetsAAOnItsTint() {
-        #expect(S.qrBorder == 0xEADBD4)
+        #expect(S.qrBorder == EmeraldPearl.hairline)
         #expect(S.contrast(S.accent, S.tint) >= 4.5)
         #expect(S.contrast(S.ink, S.surface) >= 4.5 && S.contrast(S.muted, S.surface) >= 4.5 && S.contrast(S.muted, S.quiet) >= 4.5)
         #expect(S.contrast(S.line, S.surface) < 1.5)

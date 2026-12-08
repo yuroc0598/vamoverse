@@ -14,8 +14,8 @@ public enum GroupDetailsLook {
     }
 
     public static let factGap = 16.0
-    public static let announceFill = 0x111827
-    public static let announceInk = 0xFFFFFF
+    public static let announceFill = EmeraldPearl.green
+    public static let announceInk = EmeraldPearl.white
     public static let announceMinHeight = 44.0
     public static let announceMinWidth = 44.0
     public static let announceHorizontalPadding = 16.0

@@ -2,12 +2,12 @@ import Testing
 @testable import VamoKit
 
 struct GroupLookSpecTests {
-    @Test func theFrozenLightAfterTokensAreExact() {
-        #expect(GroupLookSpec.pinBarFill == 0xFFF8F1 && GroupLookSpec.pinBarBorder == 0xEEEEEE && GroupLookSpec.pinStep == 0x9A3412)
+    @Test func theLightTokensAreTheSharedPalette1bRoles() {
+        #expect(GroupLookSpec.pinBarFill == EmeraldPearl.tintMint && GroupLookSpec.pinBarBorder == EmeraldPearl.hairline && GroupLookSpec.pinStep == EmeraldPearl.green)
         #expect(GroupLookSpec.pinAvatarSize == 22 && GroupLookSpec.pinBarMinHeight == 44 && GroupLookSpec.pinBarHorizontalPadding == 12)
-        #expect(GroupLookSpec.announcementFill == 0xFFF3DF && GroupLookSpec.announcementInk == 0x422006 && GroupLookSpec.announcementBorder == 0xE2B579)
-        #expect(GroupLookSpec.announcementBar == 0xA65013 && GroupLookSpec.announcementBarWidth == 4 && GroupLookSpec.announcementBubbleCorner == 16)
-        #expect(GroupLookSpec.announcementLabel == 0x713F12 && GroupLookSpec.announcementDivider == 0xEBCFA7)
+        #expect(GroupLookSpec.announcementFill == EmeraldPearl.tintMint && GroupLookSpec.announcementInk == EmeraldPearl.ink && GroupLookSpec.announcementBorder == EmeraldPearl.sage)
+        #expect(GroupLookSpec.announcementBar == EmeraldPearl.green && GroupLookSpec.announcementBarWidth == 4 && GroupLookSpec.announcementBubbleCorner == 16)
+        #expect(GroupLookSpec.announcementLabel == EmeraldPearl.readable && GroupLookSpec.announcementDivider == EmeraldPearl.sage)
         #expect(GroupLookSpec.announcementLabelGap == 5 && GroupLookSpec.announcementLabelPaddingBottom == 4)
     }
 

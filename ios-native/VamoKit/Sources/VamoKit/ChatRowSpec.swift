@@ -1,16 +1,16 @@
 import Foundation
 
 public enum ChatRowSpec {
-    public static let stripFill = 0xF2F4F6
-    public static let stripInk = 0x475569
-    public static let stripStrong = 0x1F2937
+    public static let stripFill = EmeraldPearl.hairline
+    public static let stripInk = EmeraldPearl.readable
+    public static let stripStrong = EmeraldPearl.ink
     public static let stripRadius = 10.0
     public static let stripPaddingHorizontal = 12.0
     public static let stripPaddingVertical = 8.0
     public static let stripFraction = 0.92
     public static let rowFraction = 0.94
-    public static let authorIncoming = 0x6B7280
-    public static let authorMine = 0xFFEDDC
+    public static let authorIncoming = EmeraldPearl.readable
+    public static let authorMine = EmeraldPearl.white
 }
 
 public enum ChatRowGeometry {

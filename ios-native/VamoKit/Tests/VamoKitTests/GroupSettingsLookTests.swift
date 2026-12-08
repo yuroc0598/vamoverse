@@ -62,9 +62,9 @@ struct GroupSettingsLookTests {
         #expect(GroupSettingsLook.subtitle(title: "", light: true) == nil && GroupSettingsLook.subtitle(title: " \n ", light: true) == nil)
     }
 
-    @Test func theTokensAreTheFrozenWarmSelectionAndEveryMarkAndTextIsReadable() {
-        #expect(GroupSettingsLook.selectedFill == 0xFFF1E8 && GroupSettingsLook.selectedBorder == 0xC2410C && GroupSettingsLook.selectedBorderWidth == 1.5)
-        #expect(GroupSettingsLook.markSize == 20 && GroupSettingsLook.markStroke == 1.5 && GroupSettingsLook.markEmptyStroke == 0x9CA3AF && GroupSettingsLook.markSelectedFill == 0xC2410C && GroupSettingsLook.markInk == 0xFFFFFF)
+    @Test func theTokensAreTheMintTintSelectionAndEveryMarkAndTextIsReadable() {
+        #expect(GroupSettingsLook.selectedFill == EmeraldPearl.tintMint && GroupSettingsLook.selectedBorder == EmeraldPearl.green && GroupSettingsLook.selectedBorderWidth == 1.5)
+        #expect(GroupSettingsLook.markSize == 20 && GroupSettingsLook.markStroke == 1.5 && GroupSettingsLook.markEmptyStroke == EmeraldPearl.sage && GroupSettingsLook.markSelectedFill == EmeraldPearl.green && GroupSettingsLook.markInk == 0xFFFFFF)
         #expect(GroupSettingsLook.rowMinHeight >= 44 && GroupSettingsLook.rowGap == 12 && GroupSettingsLook.summaryGap == 2 && GroupSettingsLook.subtitleHorizontalPadding == 20)
         #expect(GroupLookSpec.contrast(GroupSettingsLook.markInk, GroupSettingsLook.markSelectedFill) >= 4.5)
         #expect(GroupLookSpec.contrast(0x000000, GroupSettingsLook.selectedFill) >= 7)

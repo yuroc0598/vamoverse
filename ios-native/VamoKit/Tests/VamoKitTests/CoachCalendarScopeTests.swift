@@ -240,7 +240,7 @@ struct CoachCalendarScopeTests {
         for state in ["pending", "unbooked", "cancelled", "unknown", ""] { #expect(!CoachScopeProjection.isConfirmedTeaching(kind: .occupied, item: Self.item("s", side: "teach", state: state)), "\(state)") }
         for side in ["play", "family", "other", ""] { #expect(!CoachScopeProjection.isConfirmedTeaching(kind: .occupied, item: Self.item("s", side: side, state: "confirmed")), "\(side)") }
         #expect(!CoachScopeProjection.isConfirmedTeaching(kind: .booked, item: nil))
-        #expect(CoachCalendarChrome.teachFill == 0xDCEFE3 && CoachCalendarChrome.teachInk == 0x14532D)
+        #expect(CoachCalendarChrome.teachFill == EmeraldPearl.tintMint && CoachCalendarChrome.teachInk == EmeraldPearl.green)
     }
 
     @Test(.enabled(if: CoachCalendarScopeTests.appSources != nil)) func theScopeSitsDirectlyBelowTheTabsTakesEverythingFromTheDaysReadAndHasNoSecondRead() {

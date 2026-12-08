@@ -1,30 +1,30 @@
 import Foundation
 
 public enum CalendarPaletteSpec {
-    public static let ink = 0x19191B
-    public static let muted = 0x565960
-    public static let line = 0xE3E3E6
-    public static let quiet = 0xF4F4F5
-    public static let paper = 0xFAFAFA
-    public static let surface = 0xFFFFFF
-    public static let tint = 0xFFF2E9
-    public static let accent = 0x9A3412
-    public static let nativeAccent = 0xD95D39
-    public static let unread = 0xD52836
-    public static let fieldBorder = 0xD4D4D8
-    public static let composerIdleBorder = 0x8F8F96
+    public static let ink = EmeraldPearl.ink
+    public static let muted = EmeraldPearl.readable
+    public static let line = EmeraldPearl.hairline
+    public static let quiet = EmeraldPearl.tintMint
+    public static let paper = EmeraldPearl.white
+    public static let surface = EmeraldPearl.white
+    public static let tint = EmeraldPearl.tintMint
+    public static let accent = EmeraldPearl.green
+    public static let nativeAccent = EmeraldPearl.sage
+    public static let unread = EmeraldPearl.red
+    public static let fieldBorder = EmeraldPearl.hairline
+    public static let composerIdleBorder = EmeraldPearl.sage
     public static let composerPlaceholder = 0x5A6B62
-    public static let findFieldBorder = 0xD5D5D9
-    public static let findIdleBorder = 0x8F8F96
-    public static let findChipBorder = 0xD5D5D9
-    public static let findKidsTagFill = 0xEFE1FB
-    public static let findKidsTagInk = 0x581C87
-    public static let qrBorder = 0xEADBD4
-    public static let agendaFills = [0xDCEFE3, 0xDBE8FB, 0xEFE1FB, 0xFDECC8]
-    public static let agendaInks = [0x14532D, 0x1E3A8A, 0x581C87, 0x7C2D12]
-    public static let agendaClash = 0xB91C1C
-    public static let agendaNotPaidFill = 0xFEE2E2
-    public static let agendaChipBorder = 0xD5D5D9
+    public static let findFieldBorder = EmeraldPearl.hairline
+    public static let findIdleBorder = EmeraldPearl.sage
+    public static let findChipBorder = EmeraldPearl.hairline
+    public static let findKidsTagFill = EmeraldPearl.tintMint
+    public static let findKidsTagInk = EmeraldPearl.green
+    public static let qrBorder = EmeraldPearl.hairline
+    public static let agendaFills = [EmeraldPearl.tintMint, EmeraldPearl.tintMint, EmeraldPearl.tintMint, EmeraldPearl.tintMint]
+    public static let agendaInks = [EmeraldPearl.green, EmeraldPearl.ink, EmeraldPearl.ink, EmeraldPearl.readable]
+    public static let agendaClash = EmeraldPearl.red
+    public static let agendaNotPaidFill = EmeraldPearl.tintMint
+    public static let agendaChipBorder = EmeraldPearl.hairline
 
     private static func linear(_ channel: Double) -> Double {
         let value = channel / 255

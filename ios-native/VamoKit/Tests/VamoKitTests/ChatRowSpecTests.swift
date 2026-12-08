@@ -3,11 +3,11 @@ import Testing
 @testable import VamoKit
 
 struct ChatRowSpecTests {
-    @Test func theFrozenR4TokensAreExact() {
-        #expect(ChatRowSpec.stripFill == 0xF2F4F6 && ChatRowSpec.stripInk == 0x475569 && ChatRowSpec.stripStrong == 0x1F2937)
+    @Test func theTokensAreTheSharedPalette1bRoles() {
+        #expect(ChatRowSpec.stripFill == EmeraldPearl.hairline && ChatRowSpec.stripInk == EmeraldPearl.readable && ChatRowSpec.stripStrong == EmeraldPearl.ink)
         #expect(ChatRowSpec.stripRadius == 10 && ChatRowSpec.stripPaddingHorizontal == 12 && ChatRowSpec.stripPaddingVertical == 8)
         #expect(ChatRowSpec.stripFraction == 0.92 && ChatRowSpec.rowFraction == 0.94)
-        #expect(ChatRowSpec.authorIncoming == 0x6B7280 && ChatRowSpec.authorMine == 0xFFEDDC)
+        #expect(ChatRowSpec.authorIncoming == EmeraldPearl.readable && ChatRowSpec.authorMine == EmeraldPearl.white)
         #expect(ChatRowSpec.stripFill != CalendarPaletteSpec.quiet, "the strip fill is the frozen token, not the thread background")
     }
 

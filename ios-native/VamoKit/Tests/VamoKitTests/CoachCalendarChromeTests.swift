@@ -36,8 +36,8 @@ struct CoachCalendarChromeTests {
         #expect(!shows(.month, "2026-12-04", nil) && !shows(.month, "2026-12-04", "2026-12-25") && shows(.month, "2026-12-04", "2027-01-01") && shows(.month, "2026-12-04", "2026-11-30"))
     }
 
-    @Test func thePlusKeepsTheFrozenCreamFaceAndTheFortyFourPointTarget() {
-        #expect(CoachCalendarChrome.plusFill == 0xFFF2E9 && CoachCalendarChrome.plusGlyph == 0x9A3412 && CoachCalendarChrome.plusRadius == 8 && CoachCalendarChrome.target == 44)
+    @Test func thePlusKeepsTheMintTintFaceAndTheFortyFourPointTarget() {
+        #expect(CoachCalendarChrome.plusFill == EmeraldPearl.tintMint && CoachCalendarChrome.plusGlyph == EmeraldPearl.green && CoachCalendarChrome.plusRadius == 8 && CoachCalendarChrome.target == 44)
     }
 
     @Test(.enabled(if: CoachCalendarChromeTests.appSources != nil)) func theCoachHeaderIsOneLeadingHeadingWithTodayAndThePlusAndNoCentredTitleAndNoMoreMenu() {

@@ -19,7 +19,7 @@ struct DirectPolishTests {
     }
 
     @Test func theFrozenNeutralLineAndWhiteSurfaceAreTheExactTokens() {
-        #expect(CalendarPaletteSpec.line == 0xE3E3E6 && CalendarPaletteSpec.surface == 0xFFFFFF && CalendarPaletteSpec.accent == 0x9A3412)
+        #expect(CalendarPaletteSpec.line == EmeraldPearl.hairline && CalendarPaletteSpec.surface == EmeraldPearl.white && CalendarPaletteSpec.accent == EmeraldPearl.green)
     }
 
     @Test(.enabled(if: !DirectPolishTests.source("ChatLook.swift").isEmpty)) func theHeaderDividerIsGoneBecauseTheEmeraldHeaderMeetsTheWhiteSheetDirectly() {

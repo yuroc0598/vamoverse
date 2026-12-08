@@ -54,10 +54,10 @@ struct CoachCalendarAnchorTests {
         #expect(CoachCalendarAnchor.target(from: .month, to: .day, current: "2026-12-09", today: "2026-12-04") == "2026-12-09")
     }
 
-    @Test func theAvailableLookIsTheFrozenNearWhiteFillDashedNeutralLineAndGreyInk() {
-        #expect(CalendarAvailableLook.fill == 0xFAFAFA)
-        #expect(CalendarAvailableLook.line == 0x737982)
-        #expect(CalendarAvailableLook.ink == 0x565960)
+    @Test func theAvailableLookIsTheWhiteFillDashedSageLineAndSecondaryInk() {
+        #expect(CalendarAvailableLook.fill == EmeraldPearl.white)
+        #expect(CalendarAvailableLook.line == EmeraldPearl.sage)
+        #expect(CalendarAvailableLook.ink == EmeraldPearl.readable)
         #expect(CalendarAvailableLook.lineWidth == 1.0)
         #expect(CalendarAvailableLook.dash == [5.0, 3.0])
     }

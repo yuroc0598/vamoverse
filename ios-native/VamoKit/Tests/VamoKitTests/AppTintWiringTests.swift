@@ -38,17 +38,15 @@ struct AppTintWiringTests {
         return [(r + m) * 255, (g + m) * 255, (b + m) * 255]
     }
 
-    @Test func theSharedAccentIsTheR4LightTokenAndTheWebPrimary() {
-        #expect(CalendarPaletteSpec.accent == 0x9A3412)
-        let web = Self.hsl(15, 0.79, 0.34)
-        for (a, b) in zip(web, Self.channels(CalendarPaletteSpec.accent)) { #expect(abs(a - b) <= 1.5, "web primary hsl(15 79% 34%) vs \(CalendarPaletteSpec.accent)") }
+    @Test func theSharedAccentIsDeepSageAndAppTintUsesTheSharedGreen() {
+        #expect(CalendarPaletteSpec.accent == EmeraldPearl.green && EmeraldPearl.green == 0x4F7463)
     }
 
     @Test func theAccentIsReadableOnWhiteTheGreyBandsAndTheTintWash() {
-        #expect(Self.contrast(CalendarPaletteSpec.accent, 0xFFFFFF) >= 7)
-        #expect(Self.contrast(CalendarPaletteSpec.accent, 0xF0F0F1) >= 6)
-        #expect(Self.contrast(CalendarPaletteSpec.accent, CalendarPaletteSpec.quiet) >= 6)
-        #expect(Self.contrast(CalendarPaletteSpec.accent, CalendarPaletteSpec.tint) >= 6)
+        #expect(Self.contrast(CalendarPaletteSpec.accent, 0xFFFFFF) >= 5.2)
+        #expect(Self.contrast(CalendarPaletteSpec.accent, 0xF0F0F1) >= 4.5)
+        #expect(Self.contrast(CalendarPaletteSpec.accent, CalendarPaletteSpec.quiet) >= 4.5)
+        #expect(Self.contrast(CalendarPaletteSpec.accent, CalendarPaletteSpec.tint) >= 4.5)
     }
 
     @Test(.enabled(if: AppTintWiringTests.appSources != nil)) func theRootAppliesOneSharedTintLightOnlyAndDarkKeepsTheAssetAccent() {

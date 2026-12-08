@@ -12,9 +12,9 @@ public enum CoachCalendarAnchor {
 }
 
 public enum CalendarAvailableLook {
-    public static let fill = 0xFAFAFA
-    public static let line = 0x737982
-    public static let ink = 0x565960
+    public static let fill = EmeraldPearl.white
+    public static let line = EmeraldPearl.sage
+    public static let ink = EmeraldPearl.readable
     public static let lineWidth = 1.0
     public static let dash = [5.0, 3.0]
 }
