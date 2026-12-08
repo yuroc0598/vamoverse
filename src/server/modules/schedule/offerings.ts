@@ -297,7 +297,7 @@ export async function busyBetween(db: Db, providerId: string, from: Date, to: Da
     [providerId, from, to])
 }
 
-export async function createOffering<T = null>(db: Db, providerId: string, raw: z.output<typeof offeringInput>, inSameTx?: (t: Db, offering: Offering) => Promise<T>): Promise<{ offering: Offering; sessionsCreated: number; eventOverlaps: EventOverlap[]; extra: T | null }> {
+export async function createOffering<T = null>(db: Db, providerId: string, raw: z.output<typeof offeringInput>, inSameTx?: (t: Db, offering: Offering) => Promise<T>, beforeInsert?: (t: Db) => Promise<void>): Promise<{ offering: Offering; sessionsCreated: number; eventOverlaps: EventOverlap[]; extra: T | null }> {
   const provider = await requireProvider(db, providerId)
   const input = { ...raw, ...(await checkMethods(db, providerId, raw.priceCents, raw.methods, raw.cardTiming)) }
   await validate(db, provider, input)
@@ -306,6 +306,7 @@ export async function createOffering<T = null>(db: Db, providerId: string, raw: 
   }
   const id = newId('off')
   return tx(async (t) => {
+    if (beforeInsert) await beforeInsert(t)
     await t.query(
       `INSERT INTO offerings (id, provider_id, kind, title, description, discipline, audience, capacity, price_cents,
          pay_methods, accepts_credits, level_system, level_min, level_max, visibility, court_id, location_name,
