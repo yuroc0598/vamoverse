@@ -51,9 +51,9 @@ private struct CalendarGapContent: View {
                     .accessibilityAddTraits(machine.selection == choice ? .isSelected : [])
                     .accessibilityIdentifier("calendar.gap.\(choice)")
                 }
-            } footer: {
+            } footer: { SageCopy {
                 if let message = machine.message { Text(message).accessibilityIdentifier("calendar.gap.message") }
-            }
+            } }
         }
         .overlay { if machine.phase == .loading { ProgressView() } }
         .refreshable { if machine.requestReread(current: live()) { await read() } }

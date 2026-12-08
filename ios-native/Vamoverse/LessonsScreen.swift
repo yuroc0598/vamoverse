@@ -61,9 +61,9 @@ struct LessonsScreen: View {
                 .buttonStyle(.plain)
                 .epRow()
                 .accessibilityIdentifier("lessons.calendar")
-            } header: {
+            } header: { SageCopy {
                 Text("When and where").font(.subheadline.weight(.bold)).epText(.primary).textCase(nil)
-            }
+            } }
             Section {
                 if data.current.isEmpty { Text("Nothing yet.").epText(.secondary).epRow().accessibilityIdentifier("lessons.empty") }
                 let currentRows = hitting ? data.current : LessonFilters.current(data.current, type: typeFilter)
@@ -71,9 +71,9 @@ struct LessonsScreen: View {
                     Text(LessonFilters.noCurrent).epText(.secondary).epRow().accessibilityIdentifier("lessons.current.empty")
                 }
                 ForEach(currentRows) { row($0).epRow() }
-            } header: {
+            } header: { SageCopy {
                 Text("Current").font(.subheadline.weight(.bold)).epText(.primary).textCase(nil)
-            }
+            } }
             Section {
                 NavigationLink(value: AppLink.parse("/settings/payouts")) { Text("Packages").epText(.primary).frame(minHeight: 44, alignment: .leading) }
                     .epRow()
@@ -104,9 +104,9 @@ struct LessonsScreen: View {
                         Text(LessonFilters.noPast).epText(.secondary).epRow().accessibilityIdentifier("lessons.past.empty")
                     }
                     ForEach(pastRows) { row($0).epRow() }
-                } header: {
+                } header: { SageCopy {
                     Text("Past").font(.subheadline.weight(.bold)).epText(.primary).textCase(nil)
-                }
+                } }
             }
         }
         .refreshable { await reload() }
@@ -245,9 +245,9 @@ private struct LessonPriceForm: View {
                     ForEach(Self.windows, id: \.self) { Text($0 == 0 ? "Any time before start" : "\($0) hours before").tag($0) }
                 }
                 .accessibilityIdentifier("price.window")
-            } footer: {
+            } footer: { SageCopy {
                 Text("Free to cancel until applies to all your lessons.")
-            }
+            } }
             Section {
                 Button(busy ? "Saving…" : "Save") { endEditingThen { Task { await save() } } }
                     .buttonStyle(EPButtonStyle(role: .primary))

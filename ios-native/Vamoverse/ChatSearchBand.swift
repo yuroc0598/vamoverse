@@ -10,7 +10,7 @@ struct ChatSearchBand: View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").font(.system(size: 16)).foregroundStyle(EP.readable).accessibilityHidden(true)
             HStack(spacing: 0) {
-                TextField("Search", text: $text)
+                TextField("Search", text: $text, prompt: Text("Search").foregroundStyle(SagePaint.secondaryText))
                     .font(.system(size: fontSize))
                     .focused($focused)
                     .submitLabel(.search)

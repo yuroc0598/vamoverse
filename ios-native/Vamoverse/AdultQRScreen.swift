@@ -35,7 +35,7 @@ struct AdultQRShareScreen: View {
                     Section {
                         VStack(spacing: 14) {
                             QRCodeView(text: url.absoluteString, label: "QR code to connect with me").frame(width: 200, height: 200)
-                            Text(url.absoluteString).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                            Text(url.absoluteString).font(.footnote).foregroundStyle(SagePaint.secondaryText).multilineTextAlignment(.center)
                                 .textSelection(.enabled).accessibilityLabel("Connect link")
                         }
                         .frame(maxWidth: .infinity)
@@ -122,10 +122,10 @@ struct AdultQRConnectScreen: View {
                     case .connected:
                         Text("We’re already connected.")
                     }
-                } header: {
+                } header: { SageCopy {
                     Text("Connect with \(adult.name)").font(.title2.bold()).textCase(nil).foregroundStyle(.primary)
                         .accessibilityAddTraits(.isHeader)
-                }
+                } }
             } else {
                 ProgressView()
             }

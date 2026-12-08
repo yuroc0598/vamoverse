@@ -41,7 +41,7 @@ private struct ManageSessionContent: View {
                     Text(s.title).font(.title2.bold())
                     if s.isCancelled { StatusBadge(text: "Cancelled", variant: "error").accessibilityIdentifier("manage.cancelled") }
                     if let who = s.whoText { Text(who).font(.subheadline) }
-                    if let invite = s.inviteText { Text(invite).font(.subheadline).foregroundStyle(.secondary) }
+                    if let invite = s.inviteText { Text(invite).font(.subheadline).foregroundStyle(SagePaint.secondaryText) }
                     if s.actions?.editSeries != false && !s.isCancelled {
                         NavigationLink(value: AppLink.offering(id: s.offeringId)) { Text(s.oneTime == true ? "Edit details" : "All lessons in this series").font(.subheadline).tapTarget() }
                     }
@@ -55,18 +55,18 @@ private struct ManageSessionContent: View {
                 }
                 .buttonStyle(.borderless)
             }
-            Section("Details") { SessionDetails(session: s, coach: true) }
+            Section(header: SageHeader("Details")) { SessionDetails(session: s, coach: true) }
             Section {
                 RosterList(entries: data.roster, timeZone: s.timezone, reload: reload)
                 if scheduled && (s.actions?.addStudent ?? !(s.oneTime == true && s.seatsTaken >= s.capacity)) {
                     let booked = Set(data.roster.filter { !["cancelled", "late_cancelled", "declined"].contains($0.status) }.compactMap(\.playerId))
                     AddStudent(sessionId: s.id, oneTime: !(s.actions?.addEveryWeek ?? (s.oneTime != true)), clients: data.clients.filter { !booked.contains($0.playerId) }, reload: reload) { alert = $0 }
                 }
-            } header: {
+            } header: { SageCopy {
                 Text(s.seatsTaken > s.capacity ? "Players (\(s.seatsTaken) booked · limit \(s.capacity))" : "Players (\(s.seatsTaken)/\(s.capacity))")
-            } footer: {
+            } } footer: { SageCopy {
                 if s.waitlistCount > 0 || (s.requestedCount ?? 0) > 0 { Text("\(s.waitlistCount) waiting · \(s.requestedCount ?? 0) asking to join") }
-            }
+            } }
             if scheduled {
                 if s.actions?.change ?? true { EditSessionSection(session: s, reload: reload) { alert = $0 } }
                 if s.actions.map({ $0.cancel || $0.rainOut }) ?? true { CancelSessionSection(session: s, reload: reload) { alert = $0 } }
@@ -93,7 +93,7 @@ private struct RosterList: View {
 
     var body: some View {
         if entries.isEmpty {
-            Text("No one yet. Share the link or add a student below.").font(.subheadline).foregroundStyle(.secondary)
+            Text("No one yet. Share the link or add a student below.").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
         }
         ForEach(entries) { e in
             VStack(alignment: .leading, spacing: 8) {
@@ -103,7 +103,7 @@ private struct RosterList: View {
                         if let who = e.whoText {
                             Text(who).fontWeight(.medium)
                         } else {
-                            Text(e.playerName).fontWeight(.medium) + Text(e.junior ? " · parent \(e.contactName ?? "")" : "").foregroundStyle(.secondary)
+                            Text(e.playerName).fontWeight(.medium) + Text(e.junior ? " · parent \(e.contactName ?? "")" : "").foregroundStyle(SagePaint.secondaryText)
                         }
                     }
                     .foregroundStyle(e.playerId == nil ? Color.primary : Color.accentColor)
@@ -112,13 +112,13 @@ private struct RosterList: View {
                 .onTapGesture { if let id = e.playerId { navigator.open(.student(id: id), isProvider: true) } }
                 .accessibilityAddTraits(e.playerId == nil ? [] : .isLink)
                 if let level = VamoFormat.levelSummary(ratings: e.ratings, tier: e.tier) {
-                    Text(level).font(.caption).foregroundStyle(.secondary)
+                    Text(level).font(.caption).foregroundStyle(SagePaint.secondaryText)
                 }
                 HStack(spacing: 8) {
                     let status = Labels.shared.rosterStatus(e.status)
                     StatusBadge(text: status.label, variant: status.variant)
                     if let text = e.paymentText {
-                        Text(text).font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("roster.paymentText")
+                        Text(text).font(.caption).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("roster.paymentText")
                     }
                 }
                 SentClaimLine(claim: e.sentClaim, timeZone: timeZone, id: "roster.sentClaim")
@@ -246,7 +246,7 @@ private struct AddStudent: View {
 
     var body: some View {
         if clients.isEmpty {
-            Text("Add students in Students to book them here.").font(.subheadline).foregroundStyle(.secondary)
+            Text("Add students in Students to book them here.").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
         } else {
             Picker("Add a student", selection: $playerId) {
                 Text("Choose").tag("")
@@ -314,11 +314,11 @@ private struct EditSessionSection: View {
             }
             FormField("Note for players", text: $note, prompt: "Bring water; we’re on court 4 today")
             Button(saving ? "Saving…" : "Save", action: save).disabled(saving).transaction { $0.animation = nil }.accessibilityIdentifier("manage.save")
-        } header: {
+        } header: { SageCopy {
             Text("Change this \(Labels.shared.offeringNoun(session.kind))")
-        } footer: {
+        } } footer: { SageCopy {
             Text("Booked players are notified automatically if the time changes." + (session.courtBookingNote.map { " Booking opens: \($0)" } ?? ""))
-        }
+        } }
         .environment(\.timeZone, TimeZone(identifier: session.timezone) ?? .current)
         .environment(\.calendar, Zoned.calendar(session.timezone))
         .onAppear(perform: fill)
@@ -444,7 +444,7 @@ private struct CancelSessionSection: View {
 
     var body: some View {
         Section {
-            if canCancel { Button(role: .destructive) { confirm = .one } label: { Text("Cancel this \(Labels.shared.offeringNoun(session.kind))").frame(minHeight: 44) }.disabled(busy) }
+            if canCancel { Button(role: .destructive) { confirm = .one } label: { Text("Cancel this \(Labels.shared.offeringNoun(session.kind))").foregroundStyle(SagePaint.destructive).frame(minHeight: 44) }.disabled(busy) }
             if canRainOut {
                 if restOfDay {
                     Button { confirm = .day } label: { Text(rainOutLabel).frame(minHeight: 44) }.disabled(busy).accessibilityIdentifier("manage.cancelDay")
@@ -453,7 +453,7 @@ private struct CancelSessionSection: View {
                         .disabled(busy).accessibilityIdentifier("manage.cancelDay")
                 }
             }
-        } header: {
+        } header: { SageCopy {
             Text("Cancel")
                 .sheet(isPresented: Binding { confirm != nil } set: { if !$0 { confirm = nil } }) {
                     ReasonSheet(title: confirm == .day ? (session.rainOutConfirm ?? (restOfDay ? "Cancel your lessons later on \(day)?" : "Cancel ALL your lessons on \(day)?")) : session.cancelConfirm ?? "Cancel this \(Labels.shared.offeringNoun(session.kind)) and tell everyone?",
@@ -464,7 +464,7 @@ private struct CancelSessionSection: View {
                         Task { await cancel(which) }
                     }
                 }
-        }
+        } }
     }
 
     private func cancel(_ which: Confirm?) async {

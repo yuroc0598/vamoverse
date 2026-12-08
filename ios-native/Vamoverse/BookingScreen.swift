@@ -112,14 +112,14 @@ private struct BookingContent: View {
                     if let price = detail.priceText, booking.paymentStatus != "credit" { Text(price).font(.subheadline.weight(.medium)).accessibilityIdentifier("booking.price") }
                     let lines = BookingPaymentLines.make(detail)
                     if let paid = lines.paid {
-                        Text(paid).font(.subheadline).foregroundStyle(.secondary).accessibilityIdentifier("booking.payment")
+                        Text(paid).font(.subheadline).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("booking.payment")
                     }
                     if let external = lines.external {
-                        Text(external).font(.subheadline).foregroundStyle(.secondary)
+                        Text(external).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
                             .accessibilityIdentifier("booking.payment")
                     }
                     if let credit = lines.credit {
-                        Text(credit).font(.subheadline).foregroundStyle(.secondary)
+                        Text(credit).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
                     }
                     RefundNotes(direct: detail.refundDirect, sent: detail.refundSent, id: "booking")
                 }
@@ -239,13 +239,13 @@ private struct BookingContent: View {
                     PayOptionPicker(options: invitePay, selection: Binding { method ?? "" } set: { method = $0 })
                 }
             } else if status == "invited", let only = invitePay.first {
-                Text(PayText.fee(only.processingFeeCents)).font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                Text(PayText.fee(only.processingFeeCents)).font(.caption).foregroundStyle(SagePaint.secondaryText).frame(maxWidth: .infinity, alignment: .leading)
             }
             if status == "invited", let card = cardOneAtATime {
                 Button { Task { await accept(allInSeries: false) } } label: { Text(card.label).frame(maxWidth: .infinity) }
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("booking.confirmCard")
-                if let note = card.note { Text(note).font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading) }
+                if let note = card.note { Text(note).font(.caption).foregroundStyle(SagePaint.secondaryText).frame(maxWidth: .infinity, alignment: .leading) }
             } else if status == "invited" {
                 let saveCard = chosen?.method == "card" && chosen?.cardTiming != "at_booking" ? detail.invite?.saveCard : nil
                 if let all = detail.confirmAll {
@@ -263,7 +263,7 @@ private struct BookingContent: View {
             }
             if booking.paymentStatus == "charging" {
                 Text("Charging your card…")
-                    .font(.subheadline).foregroundStyle(.secondary).frame(maxWidth: .infinity).accessibilityIdentifier("booking.charging")
+                    .font(.subheadline).foregroundStyle(SagePaint.secondaryText).frame(maxWidth: .infinity).accessibilityIdentifier("booking.charging")
             }
             if needsPayment && status != "invited" && booking.paymentStatus != "charging" {
                 Button { Task { await pay() } } label: { Text(booking.payMethod == "card" && booking.cardTiming != "after_session" ? "Pay to confirm" : "Save a card to confirm").frame(maxWidth: .infinity) }
@@ -287,7 +287,7 @@ private struct BookingContent: View {
                     PayByCardButton(quote: quote) { Task { await payBalance() } }
                 } else {
                     Text("\(VamoFormat.money(balance)) left to pay \(detail.session.providerName). Please pay them by cash, Venmo or Zelle.")
-                        .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: .infinity)
+                        .font(.subheadline).foregroundStyle(SagePaint.secondaryText).multilineTextAlignment(.center).frame(maxWidth: .infinity)
                 }
             }
             if status == "invited" {
@@ -306,7 +306,7 @@ private struct BookingContent: View {
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("booking.cancelRule")
                         HStack {
-                            Button(role: .destructive) { Task { await cancel() } } label: { Text(detail.cancelLabel ?? shortCancelLabel).frame(maxWidth: .infinity) }
+                            Button(role: .destructive) { Task { await cancel() } } label: { Text(detail.cancelLabel ?? shortCancelLabel).foregroundStyle(SagePaint.destructive).frame(maxWidth: .infinity) }
                                 .buttonStyle(.borderedProminent)
                                 .accessibilityIdentifier("booking.cancelConfirm")
                             Button { confirmCancel = false } label: { Text("Back").frame(maxWidth: .infinity) }
@@ -314,12 +314,12 @@ private struct BookingContent: View {
                                 .accessibilityIdentifier("booking.cancelBack")
                         }
                     } else {
-                        Button(role: .destructive) { confirmCancel = true } label: { Text(detail.cancelLabel ?? shortCancelLabel).frame(maxWidth: .infinity) }
+                        Button(role: .destructive) { confirmCancel = true } label: { Text(detail.cancelLabel ?? shortCancelLabel).foregroundStyle(SagePaint.destructive).frame(maxWidth: .infinity) }
                             .buttonStyle(.bordered)
                             .accessibilityIdentifier("booking.cancel")
                     }
                     if !confirmCancel, let all = detail.cancelAll {
-                        Button(role: .destructive) { confirmCancelAll = true } label: { Text(all.label).frame(maxWidth: .infinity) }
+                        Button(role: .destructive) { confirmCancelAll = true } label: { Text(all.label).foregroundStyle(SagePaint.destructive).frame(maxWidth: .infinity) }
                             .buttonStyle(.bordered)
                             .accessibilityIdentifier("booking.cancelAll")
                             .alert(all.confirm, isPresented: $confirmCancelAll) {

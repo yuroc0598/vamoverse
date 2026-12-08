@@ -118,7 +118,7 @@ struct CalendarAgendaWiringTests {
                       "StatusBadge(text: action, variant: \"warning\")", "\"home.inviteGroup\"", "\"home.signup\"", "\"home.booking\""] {
             #expect(home.contains(token), "\(token)")
         }
-        #expect(home.components(separatedBy: "Section(\"Your bookings\")").count - 1 == 1 && home.components(separatedBy: "Section(\"Camps and tournaments\")").count - 1 == 1)
+        #expect(home.components(separatedBy: "Section(header: SageHeader(\"Your bookings\"))").count - 1 == 1 && home.components(separatedBy: "Section(header: SageHeader(\"Camps and tournaments\"))").count - 1 == 1)
         #expect(home.contains("async let bookings = session.api.run(.bookingsMine, BookingsMineInput())") && home.contains("let signups = (try? await session.api.run(.eventsMine, MineInput())) ?? []"))
     }
 

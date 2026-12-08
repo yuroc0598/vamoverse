@@ -64,17 +64,17 @@ struct NewGroupScreen: View {
                 ProgressView().frame(maxWidth: .infinity).padding(.vertical, 24).listRowSeparator(.hidden)
                     .accessibilityIdentifier("newgroup.loading")
             case .unavailable:
-                Text(AdultGroupCopy.unavailable).foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 24)
+                Text(AdultGroupCopy.unavailable).foregroundStyle(SagePaint.secondaryText).frame(maxWidth: .infinity).padding(.vertical, 24)
                     .listRowSeparator(.hidden).accessibilityIdentifier("newgroup.unavailable")
             case .failed:
                 VStack(spacing: 12) {
-                    Text(AdultGroupCopy.loadFailed).foregroundStyle(.secondary)
+                    Text(AdultGroupCopy.loadFailed).foregroundStyle(SagePaint.secondaryText)
                     Button(AdultGroupCopy.retry) { Task { await loadPeople() } }.accessibilityIdentifier("newgroup.loadRetry")
                 }
                 .frame(maxWidth: .infinity).padding(.vertical, 24).listRowSeparator(.hidden)
             case .ready:
                 if draft.isEmptyList {
-                    Text(AdultGroupCopy.empty).foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 24)
+                    Text(AdultGroupCopy.empty).foregroundStyle(SagePaint.secondaryText).frame(maxWidth: .infinity).padding(.vertical, 24)
                         .listRowSeparator(.hidden).accessibilityIdentifier("newgroup.empty")
                 }
                 ForEach(draft.people) { person in personRow(person) }
@@ -91,7 +91,7 @@ struct NewGroupScreen: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(person.name).fontWeight(.medium).foregroundStyle(.primary).lineLimit(2)
                     if let username = person.username, !username.isEmpty {
-                        Text("@\(username)").font(.subheadline).foregroundStyle(.secondary)
+                        Text("@\(username)").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
                     }
                 }
                 Spacer(minLength: 0)
@@ -112,7 +112,7 @@ struct NewGroupScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(AdultGroupCopy.selected(draft.selectedCount)).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                    Text(AdultGroupCopy.selected(draft.selectedCount)).font(.subheadline.weight(.semibold)).foregroundStyle(SagePaint.secondaryText)
                         .accessibilityIdentifier("newgroup.count")
                     ForEach(draft.selectedPeople) { person in
                         HStack(spacing: 12) {

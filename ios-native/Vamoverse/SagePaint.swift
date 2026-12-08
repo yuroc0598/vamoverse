@@ -26,6 +26,23 @@ enum SagePaint {
     static let bubble = Color.epRole(EP.tintMint, dark: Color(.secondarySystemBackground))
     static let destructive = Color.epRole(EP.red, dark: .red)
     static let neutralAction = Color.epRole(EP.readable, dark: .gray)
+    static let secondaryText = Color.epRole(EP.readable, dark: .secondary)
+}
+
+struct SageHeader: View {
+    private let title: String
+
+    init(_ title: String) { self.title = title }
+
+    var body: some View { Text(title).foregroundStyle(SagePaint.secondaryText) }
+}
+
+struct SageCopy<Content: View>: View {
+    @ViewBuilder private let content: Content
+
+    init(@ViewBuilder content: () -> Content) { self.content = content() }
+
+    var body: some View { content.foregroundStyle(SagePaint.secondaryText) }
 }
 
 /// Palette 1b chrome for a pushed screen that is not wrapped in `EPScreen`: a flat Header Mint navigation bar (the foundation's

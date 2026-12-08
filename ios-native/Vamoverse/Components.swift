@@ -27,7 +27,7 @@ struct Loaded<T: Sendable, Content: View>: View {
                 } actions: {
                     Button("Try again") { Task { await reload() } }.buttonStyle(.borderedProminent)
                     if error.reason == "booking_other_account" {
-                        Button("Sign out", role: .destructive) { session.signOut() }
+                        Button(role: .destructive) { session.signOut() } label: { Text("Sign out").foregroundStyle(SagePaint.destructive) }
                     }
                 }
             } else {
@@ -99,9 +99,9 @@ struct ReasonSheet: View {
             Form {
                 Section {
                     Text(title).font(.headline).accessibilityIdentifier("reason.title")
-                    if !message.isEmpty { Text(message).font(.subheadline).foregroundStyle(.secondary).accessibilityIdentifier("reason.message") }
+                    if !message.isEmpty { Text(message).font(.subheadline).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("reason.message") }
                 }
-                Section(fieldLabel) {
+                Section(header: SageHeader(fieldLabel)) {
                     KeypadField(label: fieldLabel, placeholder: placeholder, text: $text, alignment: .natural, keyboard: .default, focusOnAppear: true,
                                 capitalization: capitalization, identifier: "reason.field")
                 }
@@ -113,7 +113,7 @@ struct ReasonSheet: View {
                         try? await Task.sleep(for: .milliseconds(350))
                         confirm()
                     }
-                } label: { Text(confirmLabel).frame(maxWidth: .infinity) }
+                } label: { Text(confirmLabel).foregroundStyle(SagePaint.destructive).frame(maxWidth: .infinity) }
                     .buttonStyle(.borderedProminent)
                     .tint(SagePaint.destructive)
                     .controlSize(.large)
@@ -199,12 +199,12 @@ struct SessionRow<Aside: View>: View {
         AdaptiveStack {
             VStack(alignment: .leading, spacing: 3) {
                 Text(VamoFormat.sessionRange(start: session.startsAt, end: session.endsAt, timeZone: session.timezone))
-                    .font(.subheadline).foregroundStyle(.secondary)
+                    .font(.subheadline).foregroundStyle(SagePaint.secondaryText)
                 Text(session.title).font(.headline).strikethrough(session.isCancelled)
                 if let typeLine {
-                    Text(typeLine).font(.caption.weight(.semibold)).foregroundStyle(.secondary).accessibilityIdentifier("find.typeLine")
+                    Text(typeLine).font(.caption.weight(.semibold)).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("find.typeLine")
                 }
-                Text(details).font(.caption).foregroundStyle(.secondary)
+                Text(details).font(.caption).foregroundStyle(SagePaint.secondaryText)
                 if let who = session.whoText { Text(who).font(.caption) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -259,18 +259,18 @@ struct SessionDetails: View {
                         if MapsLink.visible(session.locationName) != nil || MapsLink.visible(session.locationAddress) != nil {
                             PlaceLink(name: session.locationName, address: session.locationAddress)
                         }
-                        if let note = session.locationNote, !note.isEmpty { Text(note).foregroundStyle(.secondary) }
+                        if let note = session.locationNote, !note.isEmpty { Text(note).foregroundStyle(SagePaint.secondaryText) }
                         if session.courtStatus == "booked" {
                             Text("Court booked" + (session.courtConfirmation.map { " · #\($0)" } ?? "")).foregroundStyle(SagePaint.positive)
                         }
-                        if session.courtStatus == "walk_up" { Text("First-come courts: arrive a few minutes early.").foregroundStyle(.secondary) }
+                        if session.courtStatus == "walk_up" { Text("First-come courts: arrive a few minutes early.").foregroundStyle(SagePaint.secondaryText) }
                     }
                 }
             }
             row("dollarsign.circle") {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(VamoFormat.priceLabel(cents: session.priceCents, methods: session.methods))
-                    if !priceNotes.isEmpty { Text(priceNotes).foregroundStyle(.secondary) }
+                    if !priceNotes.isEmpty { Text(priceNotes).foregroundStyle(SagePaint.secondaryText) }
                 }
             }
             row("person.2") {
@@ -278,18 +278,18 @@ struct SessionDetails: View {
                     Text(kindLine)
                     if showSeats && (coach || session.capacity > 1) {
                         Text(coach ? session.seatsText ?? VamoFormat.coachSeatsLabel(taken: session.seatsTaken, capacity: session.capacity, waitlist: session.waitlistCount, invited: session.invitedCount ?? 0)
-                                   : VamoFormat.seatsLabel(taken: session.seatsTaken, capacity: session.capacity, waitlist: session.waitlistCount)).foregroundStyle(.secondary)
-                        if coach, let queue = session.queueText { Text(queue).foregroundStyle(.secondary).accessibilityIdentifier("session.queue") }
+                                   : VamoFormat.seatsLabel(taken: session.seatsTaken, capacity: session.capacity, waitlist: session.waitlistCount)).foregroundStyle(SagePaint.secondaryText)
+                        if coach, let queue = session.queueText { Text(queue).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("session.queue") }
                     }
                 }
             }
             if let note = session.note, !note.isEmpty {
                 Text(note).padding(10).frame(maxWidth: .infinity, alignment: .leading).background(SagePaint.noteFill, in: RoundedRectangle(cornerRadius: 8))
             }
-            if let description = session.description, !description.isEmpty { Text(description).foregroundStyle(.secondary) }
+            if let description = session.description, !description.isEmpty { Text(description).foregroundStyle(SagePaint.secondaryText) }
             if session.priceCents > 0 {
                 Text(VamoFormat.policyLabel(windowHours: session.cancelWindowHours, lateFeePct: session.lateCancelFeePct, noShowPct: session.noShowFeePct))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(SagePaint.secondaryText)
             }
         }
         .font(.subheadline)
@@ -310,7 +310,7 @@ struct SessionDetails: View {
 
     private func row(_ icon: String, @ViewBuilder content: () -> some View) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Image(systemName: icon).frame(width: 18).foregroundStyle(.secondary).accessibilityHidden(true)
+            Image(systemName: icon).frame(width: 18).foregroundStyle(SagePaint.secondaryText).accessibilityHidden(true)
             content()
         }
     }
@@ -772,7 +772,9 @@ struct KeypadField: UIViewRepresentable {
             }
         }
         if !field.isFirstResponder && field.text != text { field.text = text }
-        if context.environment.epActive { field.applyEmeraldPearl(surface: context.environment.epSurface, placeholder: placeholder) }
+        if context.environment.epActive { field.applyEmeraldPearl(surface: context.environment.epSurface, placeholder: placeholder) } else {
+            field.attributedPlaceholder = NSAttributedString(string: placeholder, attributes: [.foregroundColor: UIColor { $0.userInterfaceStyle == .dark ? .placeholderText : UIColor(EP.readable) }])
+        }
     }
 
     @MainActor final class Coordinator: NSObject {
@@ -841,7 +843,7 @@ struct MultilineField: UIViewRepresentable {
         hint.text = placeholder
         hint.font = view.font
         hint.adjustsFontForContentSizeCategory = true
-        hint.textColor = placeholderColor ?? .placeholderText
+        hint.textColor = placeholderColor ?? UIColor { $0.userInterfaceStyle == .dark ? .placeholderText : UIColor(EP.readable) }
         hint.numberOfLines = 0
         hint.isAccessibilityElement = false
         hint.translatesAutoresizingMaskIntoConstraints = false
@@ -990,7 +992,7 @@ struct FormField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.subheadline).foregroundStyle(.secondary)
+            Text(label).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
             Group {
                 if multiline {
                     MultilineField(label: label, placeholder: prompt, text: $text, identifier: identifier)
@@ -1001,7 +1003,7 @@ struct FormField: View {
             }
             .keyboardType(keyboard)
             .accessibilityLabel(label)
-            if let hint { Text(hint).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+            if let hint { Text(hint).font(.caption).foregroundStyle(SagePaint.secondaryText).fixedSize(horizontal: false, vertical: true) }
         }
     }
 }
@@ -1046,7 +1048,7 @@ struct PlaceLink: View {
         let shownAddress = MapsLink.visible(address)
         let content = VStack(alignment: .leading, spacing: 2) {
             if let shownName { Text(shownName).underline(MapsLink.url(name: name, address: address) != nil) }
-            if let shownAddress { Text(shownAddress).foregroundStyle(.secondary) }
+            if let shownAddress { Text(shownAddress).foregroundStyle(SagePaint.secondaryText) }
         }
         .fixedSize(horizontal: false, vertical: true)
         if let url = MapsLink.url(name: name, address: address) {

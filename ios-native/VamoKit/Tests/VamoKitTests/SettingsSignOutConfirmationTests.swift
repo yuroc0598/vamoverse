@@ -30,7 +30,7 @@ struct SettingsSignOutConfirmationTests {
         let branch = Self.signOutBranch()
         #expect(!branch.isEmpty)
         #expect(branch.contains("Button(role: .destructive) { confirmingSignOut = true } label: {"))
-        #expect(branch.contains("Text(row.title).frame(maxWidth: .infinity, minHeight: 44, alignment: centered ? .center : .leading)"))
+        #expect(branch.contains("Text(row.title).foregroundStyle(SagePaint.destructive).frame(maxWidth: .infinity, minHeight: 44, alignment: centered ? .center : .leading)"))
         #expect(branch.contains(".accessibilityIdentifier(\"settings.signOut\")"))
         #expect(Self.source("MeScreen.swift").contains("@State private var confirmingSignOut = false"))
     }
@@ -69,7 +69,7 @@ struct SettingsSignOutConfirmationTests {
         let store = Self.source("SessionStore.swift")
         #expect(store.contains("    func signOut() {\n        signInGeneration += 1\n        let generation = signInGeneration"))
         #expect(!store.contains("func signOut() async") && !store.contains("confirmingSignOut"))
-        #expect(Self.source("Components.swift").contains("Button(\"Sign out\", role: .destructive) { session.signOut() }"))
+        #expect(Self.source("Components.swift").contains("Button(role: .destructive) { session.signOut() } label: { Text(\"Sign out\").foregroundStyle(SagePaint.destructive) }"))
         #expect(Self.source("SettingsScreens.swift").contains("            session.signOut()\n"))
         #expect(Self.source("VamoverseApp.swift").contains("{ session.signOut() }"))
         let me = Self.source("MeScreen.swift")

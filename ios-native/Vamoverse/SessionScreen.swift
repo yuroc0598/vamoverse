@@ -43,9 +43,9 @@ struct SessionScreen: View {
                                 .id(page.listedBookings.map(\.id))
                         } else if page.listedBookings.isEmpty {
                             if let busy = page.busyText {
-                                Text(busy).font(.subheadline).foregroundStyle(.secondary).frame(maxWidth: .infinity).accessibilityIdentifier("session.busy")
+                                Text(busy).font(.subheadline).foregroundStyle(SagePaint.secondaryText).frame(maxWidth: .infinity).accessibilityIdentifier("session.busy")
                             } else {
-                                Text("This \(Labels.shared.offeringNoun(page.session.kind)) is no longer open for booking.").font(.subheadline).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+                                Text("This \(Labels.shared.offeringNoun(page.session.kind)) is no longer open for booking.").font(.subheadline).foregroundStyle(SagePaint.secondaryText).frame(maxWidth: .infinity)
                             }
                         }
                     }
@@ -111,7 +111,7 @@ private struct BookPanel: View {
             Text(full ? "This \(Labels.shared.offeringNoun(page.session.kind)) is full" : "Book your spot").font(.headline)
             if full {
                 Text("Join the waitlist. If a spot opens we’ll text and email you right away; nothing is charged until then.")
-                    .font(.subheadline).foregroundStyle(.secondary)
+                    .font(.subheadline).foregroundStyle(SagePaint.secondaryText)
             }
             if family.count > 1 {
                 Text("Who’s playing?").font(.subheadline.weight(.medium))
@@ -119,7 +119,7 @@ private struct BookPanel: View {
             }
             if !visitor && (family.count > 1 || page.session.audience != "adults") {
                 HStack {
-                    Text("Adding a child?").font(.subheadline).foregroundStyle(.secondary)
+                    Text("Adding a child?").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
                     Button("Add them in Family") {
                         navigator.resume = Resume(link: .session(id: page.session.id), playerIds: playerIds, method: method, backAfterAddingChild: true)
                         navigator.open(.family(welcome: false), isProvider: session.account?.isProvider ?? false)
@@ -133,7 +133,7 @@ private struct BookPanel: View {
                     Text(Labels.shared.levelGate("addForPlayer", ["name": player.displayName])).font(.subheadline)
                     Button("Add it") { addingLevel = player }.buttonStyle(.bordered).accessibilityIdentifier("book.addLevel")
                 } else if let message = player.eligibility?.message {
-                    Text(message).font(.subheadline).foregroundStyle(.secondary)
+                    Text(message).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
                 }
             }
             if prepaidAvailable || (!creditPays && payOptions.count > 1) {
@@ -150,7 +150,7 @@ private struct BookPanel: View {
             }
             if !creditPays && !full { QuoteLines(quote: quote) }
             if visitor, let note = page.signedOutNote {
-                Text(note).font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("book.signedOutNote")
+                Text(note).font(.caption).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("book.signedOutNote")
             }
             Button(action: book) {
                 Text(pending ? "Booking…" : label).frame(maxWidth: .infinity)

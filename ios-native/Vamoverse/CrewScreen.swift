@@ -17,15 +17,15 @@ struct StudentsScreen: View {
 
     private var searchField: some View {
         HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
-            TextField("Search", text: $search)
+            Image(systemName: "magnifyingglass").foregroundStyle(SagePaint.secondaryText).accessibilityHidden(true)
+            TextField("Search", text: $search, prompt: Text("Search").foregroundStyle(SagePaint.secondaryText))
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .submitLabel(.search)
                 .accessibilityLabel(isHitterOnly ? "Search players" : "Search students")
                 .accessibilityIdentifier("students.search")
             if !search.isEmpty {
-                Button { search = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary).frame(minWidth: 44, minHeight: 44) }
+                Button { search = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(SagePaint.secondaryText).frame(minWidth: 44, minHeight: 44) }
                     .accessibilityLabel("Clear search")
                     .accessibilityIdentifier("students.search.clear")
             }
@@ -48,7 +48,7 @@ struct StudentsScreen: View {
             let shown = StudentSearch.filter(data.clients, query: search)
             List {
                 if shown.isEmpty {
-                    Text(data.clients.isEmpty ? (isHitterOnly ? "No players yet." : "No students yet.") : "No matches.").foregroundStyle(.secondary).accessibilityIdentifier("students.empty")
+                    Text(data.clients.isEmpty ? (isHitterOnly ? "No players yet." : "No students yet.") : "No matches.").foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("students.empty")
                 }
                 ForEach(StudentOrder.sorted(shown)) { ClientRow(client: $0, timeZone: data.timeZone) }
             }
@@ -131,9 +131,9 @@ private struct InviteContent: View {
                         Spacer()
                     }
                 }
-            } footer: {
+            } footer: { SageCopy {
                 Text("Anyone who joins with this link or QR is added to your client list.")
-            }
+            } }
 
             Section {
                 FormField("Phone number", text: $phone, keyboard: .phonePad, contentType: .telephoneNumber, identifier: "invite.phone.number")
@@ -144,18 +144,18 @@ private struct InviteContent: View {
                     .disabled(sendingPhone || phone.filter(\.isNumber).count < 10)
                     .transaction { $0.animation = nil }
                     .accessibilityIdentifier("invite.phone.send")
-            } header: {
+            } header: { SageCopy {
                 Text("Invite by phone")
-            } footer: {
+            } } footer: { SageCopy {
                 Text("They get a text with your invite link and show under Not joined yet.")
-            }
+            } }
 
             if !data.page.pending.isEmpty {
                 Section {
                     ForEach(data.page.pending) { invite in inviteRow(invite) }
-                } header: {
+                } header: { SageCopy {
                     Text("Not joined yet")
-                }
+                } }
             }
 
             Section {
@@ -163,18 +163,18 @@ private struct InviteContent: View {
                                identifier: "crew.import.text", capitalization: .none, autocorrect: false)
                 if let preview, !pasted.isEmpty {
                     Text("\(preview.rows.count) ready to add\(preview.skipped.isEmpty ? "" : " · \(preview.skipped.count) line(s) need an email or phone")")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(SagePaint.secondaryText)
                         .accessibilityIdentifier("crew.import.preview")
                 }
                 Button(importing ? "Saving…" : saveLabel) { endEditingThen { Task { await importText() } } }.transaction { $0.animation = nil }
                     .disabled(importing || (preview?.rows.isEmpty ?? true))
                     .accessibilityIdentifier("crew.import.save")
                 Button { pickingContacts = true } label: { Label("Choose from Contacts", systemImage: "person.crop.circle.badge.plus") }
-            } header: {
+            } header: { SageCopy {
                 Text("Invite several people")
-            } footer: {
+            } } footer: { SageCopy {
                 Text("Paste from a spreadsheet or your contacts: one person per line with a name and an email or mobile number.")
-            }
+            } }
         }
         .refreshable { await reload() }
         .onChange(of: phone) { _, _ in phoneError = nil }
@@ -205,7 +205,7 @@ private struct InviteContent: View {
         let facts = [invite.name.isEmpty ? nil : number, invite.phone == nil ? invite.email : nil, invitedText(invite)].compactMap { $0 }
         return VStack(alignment: .leading, spacing: 6) {
             Text(title).fontWeight(.medium)
-            if !facts.isEmpty { Text(facts.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary) }
+            if !facts.isEmpty { Text(facts.joined(separator: " · ")).font(.caption).foregroundStyle(SagePaint.secondaryText) }
             HStack {
                 if let phone = invite.phone {
                     Button { Task { await resend(invite, phone: phone) } } label: { Text("Resend").frame(minWidth: 44, minHeight: 44) }
@@ -218,7 +218,7 @@ private struct InviteContent: View {
                         .accessibilityIdentifier("invite.email")
                 }
                 Spacer(minLength: 24)
-                Button(role: .destructive) { Task { await remove(invite) } } label: { Text("Remove").frame(minWidth: 44, minHeight: 44) }
+                Button(role: .destructive) { Task { await remove(invite) } } label: { Text("Remove").foregroundStyle(SagePaint.destructive).frame(minWidth: 44, minHeight: 44) }
                     .buttonStyle(.borderless)
                     .accessibilityIdentifier("invite.remove")
             }
@@ -346,7 +346,7 @@ private struct ClientRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(client.playerName).font(.subheadline.weight(.semibold)).lineLimit(1)
                     if let fact = StudentFact.text(client, timeZone: timeZone) {
-                        Text(fact).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        Text(fact).font(.caption).foregroundStyle(SagePaint.secondaryText).lineLimit(1)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

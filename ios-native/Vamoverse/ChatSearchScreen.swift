@@ -23,7 +23,7 @@ struct ChatSearchScreen: View {
     @ViewBuilder private var chatBody: some View {
         List {
             Section {
-                TextField(ChatSearchCopy.placeholder, text: $draft)
+                TextField(ChatSearchCopy.placeholder, text: $draft, prompt: Text(ChatSearchCopy.placeholder).foregroundStyle(SagePaint.secondaryText))
                     .focused($focused)
                     .submitLabel(.search)
                     .textInputAutocapitalization(.never)
@@ -53,9 +53,9 @@ struct ChatSearchScreen: View {
     private var content: some View {
         switch phase {
         case .idle:
-            Section { Text(ChatSearchCopy.idle).foregroundStyle(.secondary).accessibilityIdentifier("chatsearch.idle") }
+            Section { Text(ChatSearchCopy.idle).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("chatsearch.idle") }
         case .loading:
-            Section { HStack(spacing: 8) { ProgressView(); Text(ChatSearchCopy.searching).foregroundStyle(.secondary) }.accessibilityIdentifier("chatsearch.loading") }
+            Section { HStack(spacing: 8) { ProgressView(); Text(ChatSearchCopy.searching).foregroundStyle(SagePaint.secondaryText) }.accessibilityIdentifier("chatsearch.loading") }
         case .failed:
             Section {
                 Text(ChatSearchCopy.failed).accessibilityIdentifier("chatsearch.failed")
@@ -68,7 +68,7 @@ struct ChatSearchScreen: View {
             }
         case .results(let hits, let next, let more):
             if hits.isEmpty {
-                Section { Text(ChatSearchCopy.none).foregroundStyle(.secondary).accessibilityIdentifier("chatsearch.none") }
+                Section { Text(ChatSearchCopy.none).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("chatsearch.none") }
             } else {
                 Section {
                     ForEach(hits) { hit in
@@ -76,7 +76,7 @@ struct ChatSearchScreen: View {
                             LocalPushLabel {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(hit.displayText).fixedSize(horizontal: false, vertical: true)
-                                    Text(ChatSearchCopy.line(for: hit, when: VamoFormat.dateTime(hit.sentAt, timeZone: defaultTimeZone))).font(.caption).foregroundStyle(.secondary)
+                                    Text(ChatSearchCopy.line(for: hit, when: VamoFormat.dateTime(hit.sentAt, timeZone: defaultTimeZone))).font(.caption).foregroundStyle(SagePaint.secondaryText)
                                 }
                                 .frame(minHeight: 44, alignment: .leading)
                                 .accessibilityElement(children: .combine)
@@ -85,7 +85,7 @@ struct ChatSearchScreen: View {
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("chatsearch.hit")
                     }
-                    if more == .failed { Text(ChatSearchCopy.moreFailed).foregroundStyle(.secondary).accessibilityIdentifier("chatsearch.moreFailed") }
+                    if more == .failed { Text(ChatSearchCopy.moreFailed).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("chatsearch.moreFailed") }
                     if next != nil {
                         Button(more == .failed ? ChatSearchCopy.tryAgain : ChatSearchCopy.more) { Task { await loadMore() } }
                             .frame(minHeight: 44)
@@ -190,7 +190,7 @@ struct SearchHitWindowScreen: View {
 
     private func bubble(_ message: ChatMessage, anchor: Bool) -> some View {
         VStack(alignment: message.mine ? .trailing : .leading, spacing: 2) {
-            if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(.secondary) }
+            if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(SagePaint.secondaryText) }
             Text(message.displayText)
                 .padding(.horizontal, 12).padding(.vertical, 8)
                 .background(message.mine ? Color.accentColor.opacity(0.18) : SagePaint.bubble, in: RoundedRectangle(cornerRadius: 16))

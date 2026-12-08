@@ -121,10 +121,10 @@ private struct FamilyHub: View {
             Avatar(name: junior.displayName, photoUrl: junior.photoUrl, size: 36)
             VStack(alignment: .leading, spacing: 2) {
                 Text(junior.displayName).foregroundStyle(.primary)
-                if let line = levelLine(junior) { Text(line).font(.caption).foregroundStyle(.secondary) }
+                if let line = levelLine(junior) { Text(line).font(.caption).foregroundStyle(SagePaint.secondaryText) }
             }
             Spacer()
-            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+            Image(systemName: "chevron.right").font(.caption).foregroundStyle(SagePaint.secondaryText)
         }
         .frame(minHeight: 44)
         .contentShape(Rectangle())
@@ -159,10 +159,10 @@ private struct JuniorSection: View {
         Section {
             HStack(spacing: 12) {
                 PhotoButton(playerId: junior.id, name: junior.displayName, photoUrl: junior.photoUrl, size: 56, saved: reload)
-                Text("Only \(first)’s coaches see this photo.").font(.caption).foregroundStyle(.secondary)
+                Text("Only \(first)’s coaches see this photo.").font(.caption).foregroundStyle(SagePaint.secondaryText)
             }
             PlayerProfileForm(player: junior, showName: true, hidesRatingPromptWhenLevelSet: true, saved: reload)
-        } header: {
+        } header: { SageCopy {
             HStack {
                 Text(junior.displayName)
                 Spacer()
@@ -183,7 +183,7 @@ private struct JuniorSection: View {
                     .font(.subheadline).textCase(nil).disabled(removing)
                     .accessibilityIdentifier("family.remove")
             }
-        }
+        } }
         .alert("Remove \(first)?", isPresented: $confirmRemove) {
             Button("Back", role: .cancel) {}
             Button("Remove", role: .destructive) { Task { await remove() } }
@@ -239,11 +239,11 @@ private struct AddJuniorSection: View {
                                                 fallback: "I’m \(childName.isEmpty ? "this child" : childName)’s parent or legal guardian"), isOn: $consent)
                 .accessibilityIdentifier("family.consent")
             Button(adding ? "Adding…" : "Add junior", action: add).disabled(adding || !level.invalidFields.isEmpty)
-        } header: {
+        } header: { SageCopy {
             Text("Add a junior")
-        } footer: {
+        } } footer: { SageCopy {
             Text("Juniors don’t get their own login. You book, pay, and receive every message for them.")
-        }
+        } }
         .task { tiers = (try? await session.api.run(.profileTierOptions, TierOptionsInput(junior: true)).tiers) ?? [] }
     }
 
@@ -296,7 +296,7 @@ struct PlayerProfileForm: View {
         Group {
             if showName { FormField("Name", text: $name, onEnd: committing(.displayName)) }
             if let level = VamoFormat.levelSummary(ratings: player.ratings, tier: player.tier) {
-                Text(level).font(.subheadline).foregroundStyle(.secondary).accessibilityIdentifier("profile.level")
+                Text(level).font(.subheadline).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("profile.level")
             }
             if player.isJunior {
                 DatePicker("Birth date", selection: $birthDate, in: ...Date.now, displayedComponents: .date).frame(minHeight: 44)
@@ -306,7 +306,7 @@ struct PlayerProfileForm: View {
                 .onChange(of: gender) { _, _ in request(.gender) }
             if !hidesRatingPromptWhenLevelSet || needsLevel {
                 Text(Labels.shared.onboardingCopy("ratingIntro", fallback: "Add at least one rating. No rating yet? Pick a level.")).font(.subheadline)
-                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("profile.ratingIntro")
+                    .foregroundStyle(SagePaint.secondaryText).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("profile.ratingIntro")
             }
             field("NTRP", prompt: "e.g. 3.5", $ntrp, keyboard: .decimalPad, saves: .ntrp)
             field("UTR singles", $utrSingles, keyboard: .decimalPad, saves: .utrSingles)
@@ -323,7 +323,7 @@ struct PlayerProfileForm: View {
                 .accessibilityIdentifier("profile.tier")
                 .onChange(of: tier) { _, _ in request(.tier) }
             }
-            Text("Ratings are self-reported. Players need a rating, or a level if they have none. Coaches can always approve players outside a lesson’s level range.").font(.caption).foregroundStyle(.secondary)
+            Text("Ratings are self-reported. Players need a rating, or a level if they have none. Coaches can always approve players outside a lesson’s level range.").font(.caption).foregroundStyle(SagePaint.secondaryText)
             if autosave {
                 autosaveStatus
             } else {
@@ -477,9 +477,9 @@ struct PlayerProfileForm: View {
         case .idle:
             EmptyView()
         case .saving:
-            Text("Saving…").font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("profile.autosave.saving")
+            Text("Saving…").font(.caption).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("profile.autosave.saving")
         case .saved:
-            Text("Saved").font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("profile.autosave.saved")
+            Text("Saved").font(.caption).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("profile.autosave.saved")
         case .failed(let message):
             Text(message).font(.caption).foregroundStyle(SagePaint.error).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("profile.autosave.error")
         }
@@ -498,7 +498,7 @@ struct GenderPicker: View {
         } label: {
             VStack(alignment: .leading) {
                 Text("Gender")
-                Text("Only used for men’s, women’s, and mixed lessons.").font(.caption).foregroundStyle(.secondary)
+                Text("Only used for men’s, women’s, and mixed lessons.").font(.caption).foregroundStyle(SagePaint.secondaryText)
             }
         }
     }

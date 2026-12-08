@@ -1,0 +1,96 @@
+import Foundation
+import Testing
+@testable import VamoKit
+
+/// UX6 text-colour audit: every light-appearance secondary or destructive text draws the shared Secondary Text (#61686B), Ink or Badge Red role,
+/// and every dark branch keeps the previous system value. Source pins plus colour arithmetic over the real foreground/background pairs.
+struct SecondaryTextAuditTests {
+    private static let directory: URL = {
+        var url = URL(fileURLWithPath: #filePath)
+        for _ in 0..<4 { url.deleteLastPathComponent() }
+        return url.appendingPathComponent("Vamoverse", isDirectory: true)
+    }()
+
+    private static func source(_ name: String) -> String { (try? String(contentsOf: directory.appendingPathComponent(name), encoding: .utf8)) ?? "" }
+    private static var present: Bool { !source("SagePaint.swift").isEmpty }
+    private static var files: [String] {
+        ((try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []).filter { $0.hasSuffix(".swift") && $0 != "SagePaint.swift" }.sorted()
+    }
+
+    @Test func theSecondaryAndDestructiveRolesClearFourPointFiveOnTheirRealSurfacesByArithmetic() {
+        let text = EPColor(EmeraldPearl.readable)
+        for (surface, name) in [(EmeraldPearl.white, "white page"), (EmeraldPearl.tintMint, "Mint Tint card"), (EmeraldPearl.headerMint, "Header Mint")] {
+            #expect(EmeraldPearl.contrast(text, over: surface) >= 4.5, "Secondary Text over \(name)")
+        }
+        #expect(EmeraldPearl.contrast(EPColor(EmeraldPearl.red), over: EmeraldPearl.white) >= 4.5 && EmeraldPearl.contrast(EPColor(EmeraldPearl.red), over: EmeraldPearl.tintMint) >= 4.5, "Badge Red destructive label")
+        #expect(EmeraldPearl.contrast(EPColor(EmeraldPearl.ink), over: EmeraldPearl.white) >= 4.5)
+        #expect(EmeraldPearl.readable == 0x61686B && EmeraldPearl.red == 0xA7202D, "colour arithmetic only; not a mounted measurement")
+    }
+
+    @Test(.enabled(if: SecondaryTextAuditTests.present)) func theRolesAreSharedInLightAndTheSystemValueInDark() {
+        let paint = Self.source("SagePaint.swift")
+        for token in ["static let secondaryText = Color.epRole(EP.readable, dark: .secondary)", "static let destructive = Color.epRole(EP.red, dark: .red)",
+                      "var body: some View { Text(title).foregroundStyle(SagePaint.secondaryText) }", "var body: some View { content.foregroundStyle(SagePaint.secondaryText) }"] {
+            #expect(paint.contains(token), "\(token)")
+        }
+    }
+
+    @Test(.enabled(if: SecondaryTextAuditTests.present)) func noCallerDrawsSystemSecondaryTextOrASystemGrayHeaderOrFooter() {
+        var offenders: [String] = []
+        for name in Self.files {
+            let text = Self.source(name)
+            if text.contains(".foregroundStyle(.secondary)") { offenders.append("\(name): .foregroundStyle(.secondary)") }
+            for marker in ["} header: {", "} footer: {"] {
+                var rest = Substring(text)
+                while let r = rest.range(of: marker) {
+                    let after = rest[r.upperBound...]
+                    if !after.hasPrefix(" SageCopy {") { offenders.append("\(name): \(marker) not wrapped in SageCopy") }
+                    rest = after
+                }
+            }
+            var scan = Substring(text)
+            while let r = scan.range(of: "Section(") {
+                let before = scan[..<r.lowerBound]
+                let isMember = before.last.map { $0.isLetter || $0.isNumber || $0 == "_" } ?? false
+                let after = scan[r.upperBound...]
+                if !isMember, !after.hasPrefix("header:"), !after.hasPrefix("footer:"), !after.hasPrefix("isExpanded"), !after.hasPrefix(")"), let close = after.firstIndex(of: "\n") {
+                    let line = after[..<close]
+                    if line.hasSuffix(") {") { offenders.append("\(name): Section(...) string header: \(line.prefix(60))") }
+                }
+                scan = after
+            }
+        }
+        #expect(offenders.isEmpty, "\(offenders.joined(separator: "; "))")
+    }
+
+    @Test(.enabled(if: SecondaryTextAuditTests.present)) func theNamedSettingsSurfacesDrawTheApprovedRoles() {
+        let me = Self.source("MeScreen.swift")
+        #expect(me.contains("Text(ContactUsPlaceholder.line)\n                    .font(.subheadline)\n                    .foregroundStyle(SagePaint.secondaryText)"), "Contact us body")
+        #expect(me.contains("Section(header: SageHeader(entry.title)) { Text(entry.text).font(.subheadline) }"), "Help headings")
+        let settings = Self.source("SettingsScreens.swift")
+        #expect(settings.contains("Button(role: .destructive) { typed = \"\"; asking = true } label: { Text(\"Delete my account\").foregroundStyle(SagePaint.destructive) }"), "outer Delete destructive label")
+        #expect(settings.contains("} header: { SageCopy {\n            Text(\"Delete account\")\n        } } footer: { SageCopy {\n            Text(\"Cancel upcoming bookings first."), "Delete heading and footer")
+        let calendar = Self.source("CalendarScreen.swift")
+        #expect(calendar.contains("Text(Labels.shared.calendar(\"why\")).font(.subheadline).foregroundStyle(SagePaint.secondaryText)"), "Calendar sync intro")
+        #expect(calendar.contains("Section(header: SageHeader(CalendarSyncCopy.appleHeading)) {") && calendar.contains("Text(Labels.shared.calendar(\"googleDelay\"))") && calendar.contains("Text(Labels.shared.calendar(\"private\"))"), "Calendar sync headings and footers")
+        #expect(calendar.contains("label: { Text(Labels.shared.calendar(\"reset\")).foregroundStyle(SagePaint.destructive) }"), "Reset feed destructive row")
+    }
+
+    @Test(.enabled(if: SecondaryTextAuditTests.present)) func theSystemRenderedAlertAndDialogButtonsAreLeftToTheSystem() {
+        let me = Self.source("MeScreen.swift")
+        #expect(me.contains("Button(\"Sign out\", role: .destructive) { session.signOut() }"), "alert button is system chrome")
+        #expect(Self.source("CalendarScreen.swift").contains("Button(\"Keep it\", role: .cancel) {}"))
+    }
+
+    @Test(.enabled(if: SecondaryTextAuditTests.present)) func placeholdersUseTheSecondaryRoleInLightAndTheSystemPlaceholderInDark() {
+        let components = Self.source("Components.swift")
+        #expect(components.contains("UIColor { $0.userInterfaceStyle == .dark ? .placeholderText : UIColor(EP.readable) }"))
+        #expect(components.components(separatedBy: "UIColor(EP.readable) }").count - 1 == 2, "field and multiline hint")
+        for (file, token) in [("ChatSearchBand.swift", "prompt: Text(\"Search\").foregroundStyle(SagePaint.secondaryText)"), ("CrewScreen.swift", "prompt: Text(\"Search\").foregroundStyle(SagePaint.secondaryText)"),
+                              ("ChatSearchScreen.swift", "prompt: Text(ChatSearchCopy.placeholder).foregroundStyle(SagePaint.secondaryText)"), ("AssistantSheet.swift", "prompt: Text(\"e.g. Move Tuesday’s group lesson to 7pm\").foregroundStyle(SagePaint.secondaryText)"),
+                              ("CalendarAvailabilitySheet.swift", "prompt: Text(BlockCopy.notePlaceholder).foregroundStyle(SagePaint.secondaryText), axis: .vertical"), ("GroupDetailsEditScreen.swift", "prompt: Text(GroupDetailsEditCopy.time).foregroundStyle(SagePaint.secondaryText)"),
+                              ("AdultGroupAdminViews.swift", "prompt: Text(AdultGroupAdminCopy.renameField).foregroundStyle(SagePaint.secondaryText)")] {
+            #expect(Self.source(file).contains(token), "\(file)")
+        }
+    }
+}

@@ -86,7 +86,7 @@ struct GroupDetailsScreen: View {
                     row(record)
                         .onAppear { if record.id == announcements.items.last?.id, announcements.next != nil { Task { await more() } } }
                 }
-            } header: {
+            } header: { SageCopy {
                 HStack {
                     Text(GroupDetailsCopy.announcements).font(.subheadline.weight(.semibold)).epText(.primary)
                     Spacer()
@@ -99,7 +99,7 @@ struct GroupDetailsScreen: View {
                             .accessibilityIdentifier("details.announce")
                     }
                 }
-            }
+            } }
             Section {
                 ForEach(Array(details.members.enumerated()), id: \.offset) { _, member in
                     HStack(spacing: 12) {
@@ -111,11 +111,11 @@ struct GroupDetailsScreen: View {
                     .accessibilityIdentifier("details.member")
                     .epRow()
                 }
-            } header: {
+            } header: { SageCopy {
                 Text(GroupMembers.heading(details)).accessibilityIdentifier("details.members.heading").font(.subheadline.weight(.semibold)).epText(.primary)
-            } footer: {
+            } } footer: { SageCopy {
                 if let footer = GroupMembers.footer(details) { Text(footer).epText(.secondary).accessibilityIdentifier("details.members.footer") }
-            }
+            } }
         }
         .refreshable { await load() }
     }
@@ -227,9 +227,9 @@ struct AnnounceScreen: View {
         Form {
             Section {
                 MultilineField(label: GroupDetailsCopy.messageLabel, placeholder: GroupDetailsCopy.announcementPlaceholder, text: $draft, lines: 3...8, identifier: "announce.message")
-            } header: {
+            } header: { SageCopy {
                 Text(GroupDetailsCopy.messageLabel).epText(.secondary)
-            }
+            } }
             Section {
                 Text(GroupAnnounceCopy.helper).font(.footnote).epText(.secondary).accessibilityIdentifier("announce.helper")
             }
@@ -377,7 +377,7 @@ struct PinnedMessageScreen: View {
                         Text(record.author.label).font(.subheadline.weight(.semibold))
                     }
                     Text(record.displayText).fixedSize(horizontal: false, vertical: true)
-                    Text(VamoFormat.dateTime(record.sentAt, timeZone: defaultTimeZone)).font(.caption).foregroundStyle(.secondary)
+                    Text(VamoFormat.dateTime(record.sentAt, timeZone: defaultTimeZone)).font(.caption).foregroundStyle(SagePaint.secondaryText)
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("pinned.record")
@@ -429,7 +429,7 @@ struct AnchoredMessagesScreen: View {
 
     private func bubble(_ message: ChatMessage, anchor: Bool) -> some View {
         VStack(alignment: message.mine ? .trailing : .leading, spacing: 2) {
-            if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(.secondary) }
+            if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(SagePaint.secondaryText) }
             Group {
                 if message.isAnnouncement {
                     VStack(alignment: .leading, spacing: GroupLookSpec.announcementLabelGap) {

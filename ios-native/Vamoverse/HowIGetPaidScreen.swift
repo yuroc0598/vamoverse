@@ -72,7 +72,7 @@ struct HowIGetPaidEntry: View {
                         if embedded {
                             Text(subtitle).font(.caption).epText(.secondary)
                         } else {
-                            Text(subtitle).font(.caption).foregroundStyle(.secondary)
+                            Text(subtitle).font(.caption).foregroundStyle(SagePaint.secondaryText)
                         }
                     }
                 }
@@ -146,7 +146,7 @@ private struct HowIGetPaidRowView: View {
     private var content: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(row.title).fontWeight(.medium)
-            Text(row.summary).font(.subheadline).foregroundStyle(.secondary)
+            Text(row.summary).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
             if let qr = row.qr {
                 QRCodeView(text: qr, label: "\(row.title) QR code").frame(width: 108, height: 108)
             }

@@ -62,7 +62,7 @@ struct AvailabilityFormView: View {
         Form {
             if let frame {
                 Section {
-                    Text(VamoFormat.date(frame.start, timeZone: layout.timezone)).font(.subheadline).foregroundStyle(.secondary)
+                    Text(VamoFormat.date(frame.start, timeZone: layout.timezone)).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
                     AvailabilityInstantField(title: "Start", value: form.start, frame: frame, zoneId: layout.timezone, includesDayEnd: false,
                                              error: form.errors[.start]?.message, identifier: "calendar.form.start") { form.setStart($0) }
                     AvailabilityInstantField(title: "End", value: form.end, frame: frame, zoneId: layout.timezone, includesDayEnd: true,
@@ -140,7 +140,7 @@ struct BlockFormView: View {
     var body: some View {
         Form {
             if let subtitle = BlockCopy.subtitle(date: form.date) {
-                Section { Text(subtitle).font(.subheadline).foregroundStyle(.secondary).accessibilityIdentifier("calendar.block.subtitle") }
+                Section { Text(subtitle).font(.subheadline).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("calendar.block.subtitle") }
             }
             if let frame {
                 Section {
@@ -163,7 +163,7 @@ struct BlockFormView: View {
                         }
                     }
                     Text(form.repeatChoice == .everyWeek ? (BlockCopy.repeatSummary(date: form.date, until: form.until) ?? "") : BlockCopy.justThisDay)
-                        .font(.subheadline).foregroundStyle(.secondary).accessibilityIdentifier("calendar.block.repeatLine")
+                        .font(.subheadline).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("calendar.block.repeatLine")
                     if form.repeatChoice == .everyWeek {
                         VStack(alignment: .leading, spacing: 4) {
                             if form.until == nil {
@@ -182,7 +182,7 @@ struct BlockFormView: View {
                             }
                         }
                     }
-                    TextField(BlockCopy.notePlaceholder, text: $noteText, axis: .vertical)
+                    TextField(BlockCopy.notePlaceholder, text: $noteText, prompt: Text(BlockCopy.notePlaceholder).foregroundStyle(SagePaint.secondaryText), axis: .vertical)
                         .lineLimit(2...4)
                         .accessibilityIdentifier("calendar.block.note")
                         .onChange(of: noteText) { _, value in
@@ -267,8 +267,8 @@ struct AvailabilitySheet: View {
         VStack(alignment: .leading, spacing: 12) {
             if let entry {
                 Text(GridTimeText.range(of: entry, timeZoneId: layout.timezone)).font(.headline)
-                if entry.fragment?.recurrence == .weekly { Text("Every week").foregroundStyle(.secondary) }
-                if let court = entry.fragment?.courtName { Text(court).foregroundStyle(.secondary) }
+                if entry.fragment?.recurrence == .weekly { Text("Every week").foregroundStyle(SagePaint.secondaryText) }
+                if let court = entry.fragment?.courtName { Text(court).foregroundStyle(SagePaint.secondaryText) }
             }
             if let message = form?.formError {
                 Text(message).foregroundStyle(SagePaint.error).accessibilityIdentifier("calendar.form.formError")
@@ -277,9 +277,9 @@ struct AvailabilitySheet: View {
                 Button("Edit time", action: edit).buttonStyle(.bordered).frame(maxWidth: .infinity).accessibilityIdentifier("calendar.availableEdit")
             }
             if layout.controls.remove == .enabled {
-                Button("Remove", role: .destructive) {
+                Button(role: .destructive) {
                     if removeReady || entry?.fragment?.recurrence != .weekly { remove(nil) } else { confirmingRemove = true }
-                }
+                } label: { Text("Remove").foregroundStyle(SagePaint.destructive) }
                 .buttonStyle(.bordered).frame(maxWidth: .infinity).accessibilityIdentifier("calendar.availableRemove")
             }
             Spacer()

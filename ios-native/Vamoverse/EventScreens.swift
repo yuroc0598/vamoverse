@@ -36,18 +36,18 @@ struct EventRow: View {
                 if event.status != "published" { StatusBadge(text: EventText.status(event.status), variant: event.status == "cancelled" ? "error" : "muted") }
             }
             if let typeLine {
-                Text(typeLine).font(.caption.weight(.semibold)).foregroundStyle(.secondary).accessibilityIdentifier("find.typeLine")
+                Text(typeLine).font(.caption.weight(.semibold)).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("find.typeLine")
             }
             Text([FindTypeLine.eventKindLabelText(kind: event.kind, label: EventText.kind(event.kind), typeLine: typeLine), EventText.dateRange(event.startDate, event.endDate),
                   FindTypeLine.eventDayCountText(kind: event.kind, dayCount: event.dayCount, typeLine: typeLine), event.locationName]
                     .compactMap { $0 }.joined(separator: " · "))
-                .font(.subheadline).foregroundStyle(.secondary)
+                .font(.subheadline).foregroundStyle(SagePaint.secondaryText)
             let levels = event.levels.compactMap(\.label)
             let limits = ([EventText.ages(event.ageMin, event.ageMax)] + levels.map { Optional($0) }).compactMap { $0 }
             if !limits.isEmpty { Text(limits.joined(separator: " · ")).font(.caption) }
             Text(VamoFormat.priceFromLabel(cents: event.priceFromCents, methods: event.methods)
                  + (event.spotsText.map { " · \($0)" } ?? (event.full ? (event.waitlistOpen ? " · full, waitlist open" : " · full") : "")))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(SagePaint.secondaryText)
         }
         .padding(.vertical, 2)
     }
@@ -70,7 +70,7 @@ struct EventScreen: View {
             List {
                 Section {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(EventText.kind(e.kind)).font(.subheadline).foregroundStyle(.secondary)
+                        Text(EventText.kind(e.kind)).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
                         Text(e.title).font(.title2.bold())
                         HStack(spacing: 6) {
                             ForEach(page.hosts, id: \.self) { host in
@@ -91,7 +91,7 @@ struct EventScreen: View {
                     if MapsLink.visible(e.locationName) != nil || MapsLink.visible(e.locationAddress) != nil {
                         Label { PlaceLink(name: e.locationName, address: e.locationAddress) } icon: { Image(systemName: "mappin.and.ellipse") }.font(.subheadline)
                     }
-                    if let note = e.locationNote { Text(note).font(.caption).foregroundStyle(.secondary) }
+                    if let note = e.locationNote { Text(note).font(.caption).foregroundStyle(SagePaint.secondaryText) }
                 }
                 if page.viewer.isHost {
                     Section { NavigationLink(value: AppLink.manageEvent(id: e.id)) { Text("Manage this \(Labels.shared.eventNoun(e.kind))").fontWeight(.medium) } }
@@ -102,7 +102,7 @@ struct EventScreen: View {
                             .font(.subheadline)
                     }
                 }
-                Section(VamoFormat.upperFirst(Labels.shared.eventOptionNoun(e.kind)) + "s") {
+                Section(header: SageHeader(VamoFormat.upperFirst(Labels.shared.eventOptionNoun(e.kind)) + "s")) {
                     ForEach(page.options) { option in
                         VStack(alignment: .leading, spacing: 2) {
                             Text(option.label).fontWeight(.medium)
@@ -113,7 +113,7 @@ struct EventScreen: View {
                                 Text(line).font(.subheadline)
                             } else {
                                 Text(option.priceText).font(.subheadline)
-                                Text(option.seatsText ?? EventText.seats(option)).font(.caption).foregroundStyle(.secondary)
+                                Text(option.seatsText ?? EventText.seats(option)).font(.caption).foregroundStyle(SagePaint.secondaryText)
                             }
                             if Features.draws, let label = option.division?.drawLinkLabel {
                                 NavigationLink(value: AppLink.draw(eventId: e.id, optionId: option.id)) { Text(label).font(.subheadline) }
@@ -135,15 +135,15 @@ struct EventScreen: View {
                             visitorSignUp.start(Resume(link: .event(id: eventId, partner: partnerCode), openSignUp: true))
                         } label: { Text(page.waitlistOpen && !page.open ? "Join the waitlist" : Labels.shared.eventCopy("register", fallback: "Register")).fontWeight(.semibold) }
                             .accessibilityIdentifier("event.signup")
-                        if let note = page.signedOutNote { Text(note).font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("event.signedOutNote") }
+                        if let note = page.signedOutNote { Text(note).font(.caption).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("event.signedOutNote") }
                     } else if page.viewer.eligible {
                         Button { signingUp = SignUpRequest(page: page) } label: { Text(page.waitlistOpen && !page.open ? "Join the waitlist" : Labels.shared.eventCopy("register", fallback: "Register")).fontWeight(.semibold) }
                             .accessibilityIdentifier("event.signup")
                     } else if let message = page.viewer.message ?? page.closedReason {
-                        Text(message).font(.subheadline).foregroundStyle(.secondary).accessibilityIdentifier("event.closed")
+                        Text(message).font(.subheadline).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("event.closed")
                     }
                 }
-                Section("Days") {
+                Section(header: SageHeader("Days")) {
                     ForEach(page.days) { day in
                         HStack {
                             Text(VamoFormat.sessionRange(start: day.startsAt, end: day.endsAt, timeZone: e.timezone))
@@ -153,8 +153,8 @@ struct EventScreen: View {
                         .font(.subheadline)
                     }
                 }
-                Section("Cancellations and refunds") { Text(e.refundSummary).font(.subheadline) }
-                if let description = e.description { Section("About") { Text(description).font(.subheadline) } }
+                Section(header: SageHeader("Cancellations and refunds")) { Text(e.refundSummary).font(.subheadline) }
+                if let description = e.description { Section(header: SageHeader("About")) { Text(description).font(.subheadline) } }
             }
             .refreshable { await reload() }
             .onAppear { resumeSignUp(page) }
@@ -224,7 +224,7 @@ struct HostingScreen: View {
                     .accessibilityIdentifier("hosting.kind")
                 }
                 if Features.coHosts, !data.list.invites.isEmpty {
-                    Section("Invitations to co-host") {
+                    Section(header: SageHeader("Invitations to co-host")) {
                         ForEach(data.list.invites) { invite in
                             VStack(alignment: .leading, spacing: 8) {
                                 EventRow(event: invite)
@@ -244,17 +244,17 @@ struct HostingScreen: View {
                         Text("Past").tag("past")
                     }
                     .pickerStyle(.segmented)
-                    if data.list.events.isEmpty { Text("Nothing here yet").font(.subheadline).foregroundStyle(.secondary) }
+                    if data.list.events.isEmpty { Text("Nothing here yet").font(.subheadline).foregroundStyle(SagePaint.secondaryText) }
                     ForEach(data.list.events) { event in
                         NavigationLink(value: AppLink.manageEvent(id: event.id)) { EventRow(event: event) }
                     }
                 }
                 if !data.defaults.canCreate, let message = data.defaults.message {
-                    Section { Text(message).font(.footnote).foregroundStyle(.secondary) }
+                    Section { Text(message).font(.footnote).foregroundStyle(SagePaint.secondaryText) }
                 }
             }
             .safeAreaInset(edge: .top) {
-                Text("Your camps and tournaments.").font(.footnote).foregroundStyle(.secondary).padding(.horizontal).frame(maxWidth: .infinity, alignment: .leading)
+                Text("Your camps and tournaments.").font(.footnote).foregroundStyle(SagePaint.secondaryText).padding(.horizontal).frame(maxWidth: .infinity, alignment: .leading)
             }
             .refreshable { await reload() }
             .toolbar {
@@ -317,7 +317,7 @@ private struct EventManageContent: View {
             Section {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(e.title).font(.title2.bold())
-                    Text([EventText.kind(e.kind), EventText.dateRange(e.startDate, e.endDate)].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary)
+                    Text([EventText.kind(e.kind), EventText.dateRange(e.startDate, e.endDate)].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
                     StatusBadge(text: EventText.status(e.status), variant: e.status == "published" ? "success" : e.status == "cancelled" ? "error" : "muted")
                 }
                 if Features.coHosts, detail.myRole == "invited" {
@@ -352,14 +352,14 @@ private struct EventManageContent: View {
                         .accessibilityIdentifier("event.signups")
                 }
             }
-            Section(VamoFormat.upperFirst(Labels.shared.eventOptionNoun(e.kind)) + "s") {
+            Section(header: SageHeader(VamoFormat.upperFirst(Labels.shared.eventOptionNoun(e.kind)) + "s")) {
                 ForEach(detail.options) { option in
                     VStack(alignment: .leading, spacing: 2) {
                         Text(option.line ?? option.label).fontWeight(.medium)
                         if let division = option.division {
                             Text(EventText.division(division) + " · \(division.entries) entries" + (division.unpaired > 0 ? ", \(division.unpaired) unpaired" : "")).font(.caption)
                         }
-                        if option.line == nil { Text(option.summary ?? "\(option.priceText) · \(EventText.seats(option))").font(.caption).foregroundStyle(.secondary) }
+                        if option.line == nil { Text(option.summary ?? "\(option.priceText) · \(EventText.seats(option))").font(.caption).foregroundStyle(SagePaint.secondaryText) }
                         if Features.draws, let label = option.division?.drawLinkLabel {
                             NavigationLink(value: AppLink.draw(eventId: e.id, optionId: option.id)) { Text(label).font(.subheadline) }
                                 .accessibilityIdentifier("manage.draw.\(option.label)")
@@ -367,7 +367,7 @@ private struct EventManageContent: View {
                     }
                 }
             }
-            Section("Days") {
+            Section(header: SageHeader("Days")) {
                 ForEach(detail.days) { day in
                     HStack {
                         if can.canAttendance && day.status != "cancelled" {
@@ -381,7 +381,7 @@ private struct EventManageContent: View {
                         if day.status == "cancelled" {
                             StatusBadge(text: "Cancelled", variant: "error")
                         } else {
-                            Text("\(day.seatsTaken)").font(.caption).foregroundStyle(.secondary)
+                            Text("\(day.seatsTaken)").font(.caption).foregroundStyle(SagePaint.secondaryText)
                             if can.canCancel && e.status == "published" && day.canCancel {
                                 Button("Cancel day") { Task { await previewDay(day) } }.buttonStyle(.borderless).font(.caption)
                             }
@@ -393,14 +393,14 @@ private struct EventManageContent: View {
             waiverSection
             if can.canCancel && e.status == "published" {
                 Section {
-                    Button("Cancel the \(Labels.shared.eventNoun(e.kind))", role: .destructive) { Task { await previewEvent() } }
+                    Button(role: .destructive) { Task { await previewEvent() } } label: { Text("Cancel the \(Labels.shared.eventNoun(e.kind))").foregroundStyle(SagePaint.destructive) }
                 }
             }
             if can.canDelete {
-                Section { Button("Delete \(Labels.shared.eventNoun(e.kind))", role: .destructive) { confirmDelete = true } }
+                Section { Button(role: .destructive) { confirmDelete = true } label: { Text("Delete \(Labels.shared.eventNoun(e.kind))").foregroundStyle(SagePaint.destructive) } }
             }
             if detail.myRole == "cohost" {
-                Section { Button("Stop co-hosting", role: .destructive) { Task { await leave() } } }
+                Section { Button(role: .destructive) { Task { await leave() } } label: { Text("Stop co-hosting").foregroundStyle(SagePaint.destructive) } }
             }
         }
         .disabled(busy)
@@ -432,7 +432,7 @@ private struct EventManageContent: View {
                 HStack {
                     VStack(alignment: .leading) {
                         Text(host.name)
-                        Text(Labels.shared.hostRole(host.status == "invited" ? "invited" : host.role)).font(.caption).foregroundStyle(.secondary)
+                        Text(Labels.shared.hostRole(host.status == "invited" ? "invited" : host.role)).font(.caption).foregroundStyle(SagePaint.secondaryText)
                     }
                     Spacer()
                     if can.canManageHosts && host.role != "creator" {
@@ -444,11 +444,11 @@ private struct EventManageContent: View {
                 FormField("Invite a co-host by email or mobile", text: $inviteContact, prompt: "name@example.com or (415) 555-0100", keyboard: .emailAddress, capitalization: .none, autocorrect: false)
                 Button("Invite co-host") { Task { await invite() } }.disabled(inviteContact.trimmingCharacters(in: .whitespaces).isEmpty)
             }
-        } header: {
+        } header: { SageCopy {
             Text("Hosts")
-        } footer: {
+        } } footer: { SageCopy {
             Text("Co-hosts help run sign-ups and the \(Labels.shared.eventNoun(e.kind)) days; money and changes stay with the organizer. Message families in the app; phone numbers and emails aren’t shown.")
-        }
+        } }
     }
 
     @ViewBuilder
@@ -464,11 +464,11 @@ private struct EventManageContent: View {
                 } else if can.canEditWaiver {
                     Button("Add a waiver") { waiver = ""; editingWaiver = true }
                 }
-            } header: {
+            } header: { SageCopy {
                 Text("Waiver" + (detail.waiver.map { " (version \($0.version))" } ?? ""))
-            } footer: {
+            } } footer: { SageCopy {
                 Text("Editing makes a new version; people already signed up keep the one they agreed to.")
-            }
+            } }
         }
     }
 

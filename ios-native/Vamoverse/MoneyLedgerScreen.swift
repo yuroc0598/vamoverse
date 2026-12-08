@@ -30,9 +30,9 @@ struct MoneyLedgerScreen: View {
                     if !standalone.isEmpty {
                         Section {
                             ForEach(standalone) { row in ClaimCheckRow(row: row, reload: refresh).epRow() }
-                        } header: {
+                        } header: { SageCopy {
                             Text(checks.title).epText(.secondary)
-                        }
+                        } }
                     }
                 }
                 if status != .loaded {

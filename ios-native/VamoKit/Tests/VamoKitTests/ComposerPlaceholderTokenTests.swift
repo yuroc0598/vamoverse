@@ -16,7 +16,7 @@ struct ComposerPlaceholderTokenTests {
 
     @Test(.enabled(if: !ComposerPlaceholderTokenTests.source("Components.swift").isEmpty)) func onlyTheChatComposerPassesAPlaceholderColorAndOtherFieldsKeepTheSystemPlaceholder() {
         let components = Self.source("Components.swift")
-        #expect(components.contains("    var placeholderColor: UIColor? = nil\n") && components.contains("hint.textColor = placeholderColor ?? .placeholderText"))
+        #expect(components.contains("    var placeholderColor: UIColor? = nil\n") && components.contains("hint.textColor = placeholderColor ?? UIColor { $0.userInterfaceStyle == .dark ? .placeholderText : UIColor(EP.readable) }"))
         #expect(components.components(separatedBy: "placeholderColor").count - 1 == 2)
         let inbox = Self.source("InboxScreens.swift")
         #expect(inbox.contains("onSelection: selectionHandler, placeholderColor: UIColor(EP.readable))"))

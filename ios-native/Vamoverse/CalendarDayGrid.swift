@@ -102,7 +102,7 @@ struct GridEntryCard: View {
         VStack(alignment: .leading, spacing: 1) {
             Text(entry.visibleLabel).font(.caption.weight(.semibold)).strikethrough(entry.cancelled).lineLimit(1)
                 .foregroundStyle(isAvailable ? availableInk : (isTeaching ? teachInk : Color.primary))
-            Text(GridTimeText.range(of: entry, timeZoneId: timeZoneId)).font(.caption2).foregroundStyle(isAvailable ? availableInk : (isTeaching ? teachInk : Color.secondary)).lineLimit(1)
+            Text(GridTimeText.range(of: entry, timeZoneId: timeZoneId)).font(.caption2).foregroundStyle(isAvailable ? availableInk : (isTeaching ? teachInk : SagePaint.secondaryText)).lineLimit(1)
         }
         .padding(.horizontal, 6).padding(.vertical, 3)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -684,7 +684,7 @@ struct CalendarDayGridScreen: View {
     private var weekFallbackList: some View {
         List {
             ForEach(model.calendar.displayValue?.days ?? []) { day in
-                Section(day.title) {
+                Section(header: SageHeader(day.title)) {
                     ForEach(day.items.filter { coachScope.keepsItem($0) }) { item in CalendarItemRow(item: item) }
                 }
             }

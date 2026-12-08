@@ -49,15 +49,15 @@ private struct GettingPaidForm<Extra: View>: View {
         Form {
             extra()
             Section {
-                Text(Labels.shared.payHow("intro")).font(.subheadline).foregroundStyle(.secondary)
+                Text(Labels.shared.payHow("intro")).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
             }
-            Section(Labels.shared.payHow("venmoTitle")) {
+            Section(header: SageHeader(Labels.shared.payHow("venmoTitle"))) {
                 FormField(Labels.shared.payHow("venmoHandleLabel"), text: $venmoHandle, prompt: Labels.shared.payHow("venmoHandlePlaceholder"),
                           capitalization: .none, autocorrect: false, identifier: "payHow.venmoHandle")
                 QRRow(kind: "venmo", title: Labels.shared.payHow("venmoQrLabel"), help: Labels.shared.payHow("venmoQrHelp"), qr: payHow.venmoQr,
                       uploading: uploading == "venmo", upload: { await upload("venmo", $0) }, remove: { await remove("venmo") })
             }
-            Section(Labels.shared.payHow("zelleTitle")) {
+            Section(header: SageHeader(Labels.shared.payHow("zelleTitle"))) {
                 QRRow(kind: "zelle", title: Labels.shared.payHow("zelleQrLabel"), help: Labels.shared.payHow("zelleQrHelp"), qr: payHow.zelleQr,
                       uploading: uploading == "zelle", upload: { await upload("zelle", $0) }, remove: { await remove("zelle") })
                 FormField(Labels.shared.payHow("zelleContactLabel"), text: $zelleContact, keyboard: .emailAddress,
@@ -68,13 +68,13 @@ private struct GettingPaidForm<Extra: View>: View {
                     .disabled(!changed || saving)
                     .accessibilityIdentifier("payHow.save")
             }
-            Section(Labels.shared.payHow("cardTitle")) {
+            Section(header: SageHeader(Labels.shared.payHow("cardTitle"))) {
                 if chargesEnabled {
                     Text(Labels.shared.payHow("cardConnected")).font(.subheadline)
                 } else {
                     NavigationLink(value: AppLink.payouts(returned: false)) { Text(Labels.shared.payHow("cardNotConnected")).font(.subheadline) }
                 }
-                Text(Labels.shared.payHow("cashNote")).font(.subheadline).foregroundStyle(.secondary)
+                Text(Labels.shared.payHow("cashNote")).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
             }
         }
     }
@@ -134,7 +134,7 @@ private struct QRRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(title).font(.subheadline.weight(.medium))
-            Text(help).font(.caption).foregroundStyle(.secondary)
+            Text(help).font(.caption).foregroundStyle(SagePaint.secondaryText)
             if let qr {
                 QRCodeView(text: qr, label: title).frame(width: 140, height: 140).accessibilityIdentifier("payHow.\(kind).qr")
             }
@@ -146,7 +146,7 @@ private struct QRRow: View {
                 .accessibilityIdentifier("payHow.\(kind).pick")
                 if qr != nil {
                     Spacer()
-                    Button(role: .destructive) { Task { await remove() } } label: { Text(Labels.shared.payHow("removeQr")).frame(minHeight: 44) }
+                    Button(role: .destructive) { Task { await remove() } } label: { Text(Labels.shared.payHow("removeQr")).foregroundStyle(SagePaint.destructive).frame(minHeight: 44) }
                         .accessibilityIdentifier("payHow.\(kind).remove")
                 }
             }

@@ -35,9 +35,9 @@ struct TodoSection: View {
                         if let line = session.letIn.confirmation(for: id) { LetInConfirmedRow(line: line) }
                     }
                 }
-            } header: {
+            } header: { SageCopy {
                 Text(TodoLayout.heading(cardCount: list.cards.count, coach: coachLayout)).calendarHeaderCase()
-            }
+            } }
             .calendarRowBackground()
             .onChange(of: navigationSignature) { _, _ in session.clearLetIn() }
         }

@@ -41,7 +41,7 @@ struct QRCodeView: View {
             Image(uiImage: image).interpolation(.none).resizable().scaledToFit()
                 .accessibilityLabel(label)
         } else {
-            Text(fallback).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            Text(fallback).font(.subheadline).foregroundStyle(SagePaint.secondaryText).multilineTextAlignment(.center)
         }
     }
 }
@@ -93,7 +93,7 @@ struct PayOptionPicker: View {
                             Text(Labels.shared.payMethod(option.method)).foregroundStyle(.primary)
                             let timing = option.timingText ?? option.cardTiming.flatMap { $0 == "at_booking" ? nil : Labels.shared.cardTiming($0) }
                             let detail = showsFee ? (timing.map { "\($0) · " } ?? "") + PayText.fee(option.processingFeeCents) : timing
-                            if let detail, !detail.isEmpty { Text(detail).font(.caption).foregroundStyle(.secondary) }
+                            if let detail, !detail.isEmpty { Text(detail).font(.caption).foregroundStyle(SagePaint.secondaryText) }
                         }
                         Spacer()
                     }
@@ -127,7 +127,7 @@ struct PayMethodsFields: View {
                 .disabled(!choice.allowed && !on)
                 .accessibilityIdentifier("methods.\(choice.value)")
                 if !choice.allowed, let message = choice.message {
-                    Text(message).font(.caption).foregroundStyle(.secondary)
+                    Text(message).font(.caption).foregroundStyle(SagePaint.secondaryText)
                 }
             }
         }
@@ -157,7 +157,7 @@ struct PayByCardButton: View {
                 .accessibilityIdentifier(id)
             if quote.processingFeeCents > 0 {
                 Text("\(VamoFormat.money(quote.amountCents)) \(Labels.shared.feeLine(quote.processingFeeCents))")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(SagePaint.secondaryText)
                     .accessibilityIdentifier("\(id).fee")
             }
         }
@@ -191,7 +191,7 @@ struct HowToPayCard: View {
     private func noticeLine(below id: String) -> some View {
         if let inlineNotice, ClaimNoticeAnchor.resolve(sentFrom: sentFrom, expanded: othersExpanded) == id {
             Text(inlineNotice)
-                .font(.subheadline).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                .font(.subheadline).foregroundStyle(SagePaint.secondaryText).frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("howToPay.cardPending")
         }
     }
@@ -298,7 +298,7 @@ struct HowToPayCard: View {
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
                 .accessibilityIdentifier("howToPay.venmo")
-            Text("@\(venmo.handle)").font(.subheadline).foregroundStyle(.secondary)
+            Text("@\(venmo.handle)").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
             if venmo.qr != nil {
                 Button { showingVenmoQr = true } label: { Text(Labels.shared.pay("showQr")).tapTarget() }.accessibilityIdentifier("howToPay.showQr")
             }
@@ -317,7 +317,7 @@ struct HowToPayCard: View {
             if let contact = zelle.contact { CopyRow(label: "Zelle", value: contact, id: "contact") }
             CopyRow(label: "Amount", value: how.amountText, display: amount, id: "amount")
             CopyRow(label: "Note", value: how.note, id: "note")
-            Text(Labels.shared.pay("zelleHelp")).font(.caption).foregroundStyle(.secondary)
+            Text(Labels.shared.pay("zelleHelp")).font(.caption).foregroundStyle(SagePaint.secondaryText)
         }
     }
 
@@ -381,7 +381,7 @@ struct CopyRow: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(label).font(.caption).foregroundStyle(.secondary)
+                Text(label).font(.caption).foregroundStyle(SagePaint.secondaryText)
                 Text(display ?? value).font(.subheadline).textSelection(.enabled)
             }
             Spacer()
@@ -457,7 +457,7 @@ struct QuoteLines: View {
                     .font(.subheadline)
                 }
                 if let fee = quote.feeText {
-                    Text(fee).font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("quote.fee")
+                    Text(fee).font(.caption).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("quote.fee")
                 }
                 HStack {
                     Text(Labels.shared.payCopy("total", fallback: "Total"))

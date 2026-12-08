@@ -12,20 +12,20 @@ struct CalendarScreen: View {
             let links = CalendarSyncLinks(feed: feed)
             Form {
                 Section {
-                    Text(Labels.shared.calendar("why")).font(.subheadline).foregroundStyle(.secondary)
+                    Text(Labels.shared.calendar("why")).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
                 }
-                Section(CalendarSyncCopy.appleHeading) {
+                Section(header: SageHeader(CalendarSyncCopy.appleHeading)) {
                     Button { openURL(links.apple) } label: { Label(Labels.shared.calendar("apple"), systemImage: "calendar.badge.plus").frame(minHeight: 44, alignment: .leading) }
                         .accessibilityIdentifier("calendar.apple")
                 }
                 Section {
                     Button { openURL(links.google) } label: { Label(Labels.shared.calendar("google"), systemImage: "globe").frame(minHeight: 44, alignment: .leading) }
                         .accessibilityIdentifier("calendar.google")
-                } header: {
+                } header: { SageCopy {
                     Text(CalendarSyncCopy.googleHeading)
-                } footer: {
+                } } footer: { SageCopy {
                     Text(Labels.shared.calendar("googleDelay"))
-                }
+                } }
                 Section {
                     Text(CalendarSyncCopy.outlookInstruction).font(.subheadline).fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("calendar.outlook.instruction")
@@ -34,13 +34,13 @@ struct CalendarScreen: View {
                         toasts.success(Labels.shared.calendar("copied"))
                     } label: { Label(Labels.shared.calendar("copy"), systemImage: "doc.on.doc").frame(minHeight: 44, alignment: .leading) }
                         .accessibilityIdentifier("calendar.copy")
-                } header: {
+                } header: { SageCopy {
                     Text(CalendarSyncCopy.outlookHeading)
-                } footer: {
+                } } footer: { SageCopy {
                     Text(Labels.shared.calendar("private"))
-                }
+                } }
                 Section {
-                    Button(Labels.shared.calendar("reset"), role: .destructive) { confirmReset = true }
+                    Button(role: .destructive) { confirmReset = true } label: { Text(Labels.shared.calendar("reset")).foregroundStyle(SagePaint.destructive) }
                         .frame(minHeight: 44, alignment: .leading)
                         .accessibilityIdentifier("calendar.reset")
                 }

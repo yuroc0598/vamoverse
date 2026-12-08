@@ -88,7 +88,7 @@ struct GroupSettingsRowLabel: View {
             HStack {
                 Text(title)
                 Spacer()
-                if let summary { Text(summary).foregroundStyle(.secondary) }
+                if let summary { Text(summary).foregroundStyle(SagePaint.secondaryText) }
             }
             .frame(minHeight: 44)
         }

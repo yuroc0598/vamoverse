@@ -33,7 +33,7 @@ struct CoachSetupCard: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(item.title).font(.subheadline.weight(.medium)).strikethrough(item.done)
-                if let text = item.text { Text(text).font(.caption).foregroundStyle(.secondary) }
+                if let text = item.text { Text(text).font(.caption).foregroundStyle(SagePaint.secondaryText) }
                 if let options = item.options, !options.isEmpty {
                     HStack(spacing: 6) {
                         ForEach(options, id: \.self) { option in

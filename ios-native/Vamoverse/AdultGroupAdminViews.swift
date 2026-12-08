@@ -64,11 +64,11 @@ struct AdultGroupDetailsBody: View {
             ForEach(state.members) { member in
                 AdultGroupMemberRow(member: member)
             }
-        } header: {
+        } header: { SageCopy {
             Text("\(AdultGroupAdminCopy.members) (\(state.memberCount))").accessibilityIdentifier("group.members").font(.subheadline.weight(.semibold)).epText(.primary)
-        } footer: {
+        } } footer: { SageCopy {
             if let banner = flow.banner { AdultGroupBannerRow(banner: banner) }
-        }
+        } }
     }
 
     private func rename() async {
@@ -104,14 +104,14 @@ private struct AdultGroupRenameSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField(AdultGroupAdminCopy.renameField, text: $draft)
+                    TextField(AdultGroupAdminCopy.renameField, text: $draft, prompt: Text(AdultGroupAdminCopy.renameField).foregroundStyle(SagePaint.secondaryText))
                         .textInputAutocapitalization(.words)
                         .submitLabel(.done)
                         .onSubmit { save() }
                         .accessibilityIdentifier("group.rename.field")
-                } footer: {
+                } footer: { SageCopy {
                     if let error { AdultGroupBannerRow(banner: error) }
-                }
+                } }
             }
             .scrollContentBackground(.hidden)
             .navigationTitle(AdultGroupAdminCopy.renameTitle)
@@ -152,22 +152,22 @@ struct AdultGroupSettingsAdminSection: View {
                     .epRow()
                     .disabled(!state.canAdd || flow.isBusy)
                     .accessibilityIdentifier("group.add")
-                } header: {
+                } header: { SageCopy {
                     Text(AdultGroupAdminCopy.adminHeader).epText(.secondary)
-                } footer: {
+                } } footer: { SageCopy {
                     VStack(alignment: .leading, spacing: 6) {
                         if state.admissionsAvailable == false { Text(AdultGroupCopy.addUnavailable).epText(.secondary).accessibilityIdentifier("group.add.unavailable") }
                         else if state.members.count >= AdultGroupLimits.membersMax { Text(AdultGroupCopy.full).epText(.secondary).accessibilityIdentifier("group.add.full") }
                         if let banner = flow.banner { AdultGroupBannerRow(banner: banner) }
                     }
-                }
+                } }
                 let removable = state.members.filter { state.canRemove($0) }
                 if !removable.isEmpty {
                     Section {
                         ForEach(removable) { member in
                             HStack(spacing: 12) {
                                 AdultGroupMemberRow(member: member)
-                                Button(AdultGroupAdminCopy.remove, role: .destructive) { removing = member }
+                                Button(role: .destructive) { removing = member } label: { Text(AdultGroupAdminCopy.remove).foregroundStyle(SagePaint.destructive) }
                                     .buttonStyle(.borderless)
                                     .frame(minWidth: 44, minHeight: 44)
                                     .accessibilityLabel("\(AdultGroupAdminCopy.remove) \(member.label)")
@@ -175,9 +175,9 @@ struct AdultGroupSettingsAdminSection: View {
                             }
                             .epRow()
                         }
-                    } header: {
+                    } header: { SageCopy {
                         Text(AdultGroupAdminCopy.removeHeader).epText(.secondary)
-                    }
+                    } }
                 }
             }
         }
@@ -212,9 +212,9 @@ struct AdultGroupPostingSection: View {
             }
             .disabled(!state.canSetPosting || flow.isBusy)
             .accessibilityIdentifier("group.posting")
-        } footer: {
+        } footer: { SageCopy {
             if let banner = flow.banner { AdultGroupBannerRow(banner: banner) }
-        }
+        } }
         .id(state.threadId)
     }
 
@@ -237,12 +237,12 @@ struct AdultGroupLeaveSection: View {
         Group {
             if state.showsLeave {
                 Section {
-                    Button(role: .destructive) { confirmingLeave = true } label: { Text(AdultGroupCopy.leaveGroup).frame(minHeight: 44, alignment: .leading) }
+                    Button(role: .destructive) { confirmingLeave = true } label: { Text(AdultGroupCopy.leaveGroup).foregroundStyle(SagePaint.destructive).frame(minHeight: 44, alignment: .leading) }
                         .disabled(flow.isBusy)
                         .accessibilityIdentifier("group.leave")
-                } footer: {
+                } footer: { SageCopy {
                     if let banner = flow.banner { AdultGroupBannerRow(banner: banner) }
-                }
+                } }
             }
         }
         .disabled(flow.isBusy)
@@ -307,7 +307,7 @@ struct AdultGroupAddPeopleScreen: View {
                                     Avatar(name: person.name, photoUrl: person.photoUrl, size: 40)
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(person.name).foregroundStyle(.primary)
-                                        if let username = person.username, !username.isEmpty { Text("@\(username)").font(.footnote).foregroundStyle(.secondary) }
+                                        if let username = person.username, !username.isEmpty { Text("@\(username)").font(.footnote).foregroundStyle(SagePaint.secondaryText) }
                                     }
                                     Spacer(minLength: 8)
                                     Image(systemName: selection.contains(person.userId) ? "checkmark.circle.fill" : "circle")
@@ -318,11 +318,11 @@ struct AdultGroupAddPeopleScreen: View {
                             .disabled(flow.isBusy || (!selection.contains(person.userId) && selection.isFull))
                             .accessibilityAddTraits(selection.contains(person.userId) ? .isSelected : [])
                         }
-                    } header: {
+                    } header: { SageCopy {
                         Text(AdultGroupCopy.selected(selection.count)).accessibilityIdentifier("group.add.count")
-                    } footer: {
+                    } } footer: { SageCopy {
                         if let banner = flow.banner { AdultGroupBannerRow(banner: banner) }
-                    }
+                    } }
                 }
             }
         }

@@ -42,7 +42,7 @@ struct DrawScreen: View {
         List {
             Section {
                 Text(option?.label ?? "").font(.title3.bold())
-                Text(Labels.shared.drawStatus("none") + (option?.division.map { " · \($0.entries) entries" } ?? "")).font(.subheadline).foregroundStyle(.secondary)
+                Text(Labels.shared.drawStatus("none") + (option?.division.map { " · \($0.entries) entries" } ?? "")).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
                 if let unpaired = option?.division?.unpaired, unpaired > 0 { Text(Labels.shared.draw("unpaired")).font(.subheadline).foregroundStyle(SagePaint.attention) }
             }
             if detail.permissions.canRunDraw == true { controls(hasRounds: false, status: "none", reload) }
@@ -73,11 +73,11 @@ struct DrawScreen: View {
                 .buttonStyle(.borderedProminent)
                 .accessibilityIdentifier("draw.publish")
             }
-        } header: {
+        } header: { SageCopy {
             Text("Run the draw")
-        } footer: {
+        } } footer: { SageCopy {
             Text("Players are told when the draw is published and when their match time changes. Adjust seeds by hand on the website.")
-        }
+        } }
     }
 
     @ViewBuilder
@@ -86,25 +86,25 @@ struct DrawScreen: View {
                 Section {
                     Text(draw.divisionLabel).font(.title3.bold())
                     Text("\(Labels.shared.drawFormat(draw.format)) · \(Labels.shared.drawStatus(draw.status))")
-                        .font(.subheadline).foregroundStyle(.secondary)
+                        .font(.subheadline).foregroundStyle(SagePaint.secondaryText)
                 }
                 if draw.permissions.canRunDraw && draw.status != "published" {
                     controls(hasRounds: !draw.rounds.isEmpty, status: draw.status, reload)
                 }
                 if let standings = draw.standings, !standings.isEmpty {
-                    Section("Standings") {
+                    Section(header: SageHeader("Standings")) {
                         ForEach(standings) { s in
                             HStack {
                                 Text("\(s.rank). \(s.entry.label)")
                                 Spacer()
-                                Text("\(s.wins)–\(s.losses) · sets \(s.setsWon)–\(s.setsLost) · Games \(s.gamesWon)–\(s.gamesLost)").font(.caption).foregroundStyle(.secondary)
+                                Text("\(s.wins)–\(s.losses) · sets \(s.setsWon)–\(s.setsLost) · Games \(s.gamesWon)–\(s.gamesLost)").font(.caption).foregroundStyle(SagePaint.secondaryText)
                             }
                             .font(.subheadline)
                         }
                     }
                 }
                 ForEach(draw.rounds) { round in
-                    Section(round.label) {
+                    Section(header: SageHeader(round.label)) {
                         ForEach(round.matches) { match in
                             MatchRow(match: match, timeZone: draw.timezone, canScore: draw.permissions.canScore,
                                      schedule: { scheduling = match }, score: { scoring = match })
@@ -112,8 +112,8 @@ struct DrawScreen: View {
                     }
                 }
                 if draw.rounds.isEmpty {
-                    Section("Entries") {
-                        if draw.entries.isEmpty { Text("No entries yet.").font(.subheadline).foregroundStyle(.secondary) }
+                    Section(header: SageHeader("Entries")) {
+                        if draw.entries.isEmpty { Text("No entries yet.").font(.subheadline).foregroundStyle(SagePaint.secondaryText) }
                         ForEach(draw.entries) { entry in Text(entry.label).font(.subheadline) }
                     }
                 }
@@ -147,8 +147,8 @@ private struct MatchRow: View {
             side(match.b, won: match.winner == "b")
             HStack(spacing: 8) {
                 if let label = match.scoreLabel { Text(label).font(.caption.weight(.medium)) }
-                if let when = match.startsAt { Text(VamoFormat.dateTime(when, timeZone: timeZone)).font(.caption).foregroundStyle(.secondary) }
-                if let court = match.courtLabel { Text(court).font(.caption).foregroundStyle(.secondary) }
+                if let when = match.startsAt { Text(VamoFormat.dateTime(when, timeZone: timeZone)).font(.caption).foregroundStyle(SagePaint.secondaryText) }
+                if let court = match.courtLabel { Text(court).font(.caption).foregroundStyle(SagePaint.secondaryText) }
             }
             if canScore && match.a?.isBye != true && match.b?.isBye != true && match.a != nil && match.b != nil {
                 HStack {
@@ -165,7 +165,7 @@ private struct MatchRow: View {
 
     private func side(_ entry: DrawEntry?, won: Bool) -> some View {
         HStack(spacing: 6) {
-            if let seed = entry?.seed { Text("[\(seed)]").font(.caption).foregroundStyle(.secondary) }
+            if let seed = entry?.seed { Text("[\(seed)]").font(.caption).foregroundStyle(SagePaint.secondaryText) }
             Text(entry?.label ?? Labels.shared.draw("tbd")).fontWeight(won ? .semibold : .regular).foregroundStyle(entry == nil ? .secondary : .primary)
             if entry?.noPhotos?.contains(true) == true { StatusBadge(text: Labels.shared.photoNo, variant: "warning") }
         }
@@ -240,13 +240,13 @@ private struct ResultSheet: View {
                     }
                 }
                 if match.status == "completed" {
-                    Section { Button("Clear result", role: .destructive) { Task { await clear() } } }
+                    Section { Button(role: .destructive) { Task { await clear() } } label: { Text("Clear result").foregroundStyle(SagePaint.destructive) } }
                 }
                 if outcome != "walkover" {
                     Section {
-                        Text("For example 6-4 3-6 [10-8]").font(.caption).foregroundStyle(.secondary)
+                        Text("For example 6-4 3-6 [10-8]").font(.caption).foregroundStyle(SagePaint.secondaryText)
                     }
-                    Section("Sets (\(match.a?.label ?? "A") – \(match.b?.label ?? "B"))") {
+                    Section(header: SageHeader("Sets (\(match.a?.label ?? "A") – \(match.b?.label ?? "B"))")) {
                         ForEach(sets.indices, id: \.self) { i in
                             HStack {
                                 KeypadField(label: "A", placeholder: "A", text: $sets[i].a, alignment: .natural, keyboard: .numberPad)

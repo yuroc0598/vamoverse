@@ -30,9 +30,9 @@ struct SaveLineText: View {
         case .idle:
             EmptyView()
         case .saving:
-            Text("Saving…").font(.caption).foregroundStyle(.secondary).accessibilityIdentifier(identifier + ".saving")
+            Text("Saving…").font(.caption).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier(identifier + ".saving")
         case .saved:
-            Text("Saved").font(.caption).foregroundStyle(.secondary).accessibilityIdentifier(identifier + ".saved")
+            Text("Saved").font(.caption).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier(identifier + ".saved")
         case .unconfirmed(let message):
             Text(message).font(.caption).foregroundStyle(SagePaint.attention).accessibilityIdentifier(identifier + ".unconfirmed")
         case .failed(let message):
@@ -587,7 +587,7 @@ private struct NotificationSwitches: View {
                     Toggle(isOn: binding(.sms)) {
                         VStack(alignment: .leading) {
                             Text("Text message")
-                            if details.phone == nil { Text("Sign in with your phone number to get texts.").font(.caption).foregroundStyle(.secondary) }
+                            if details.phone == nil { Text("Sign in with your phone number to get texts.").font(.caption).foregroundStyle(SagePaint.secondaryText) }
                         }
                     }
                     .disabled(details.phone == nil || saving(.sms))
@@ -599,7 +599,7 @@ private struct NotificationSwitches: View {
                         VStack(alignment: .leading) {
                             Text("Push notifications")
                             if shown(.push) && pushCenter.status == .denied {
-                                Text("Notifications are off for Vamoverse in iOS Settings.").font(.caption).foregroundStyle(.secondary)
+                                Text("Notifications are off for Vamoverse in iOS Settings.").font(.caption).foregroundStyle(SagePaint.secondaryText)
                                 Button("Open iOS Settings") {
                                     if let url = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(url) }
                                 }
@@ -611,11 +611,11 @@ private struct NotificationSwitches: View {
                     .accessibilityIdentifier("account.notifyPush")
                     SaveLineText(line: line(.push), identifier: "account.notifyPush")
                 }
-            } header: {
+            } header: { SageCopy {
                 Text("How I’m notified")
-            } footer: {
+            } } footer: { SageCopy {
                 Text("Reminders and updates: choose how you want to hear from Vamoverse.")
-            }
+            } }
         }
         .onAppear { visible = true }
         .onDisappear { visible = false }
@@ -759,11 +759,11 @@ struct ChangePasswordScreen: View {
                 KeypadField(label: "Confirm new password", placeholder: "Confirm new password", text: $confirm, alignment: .natural,
                             keyboard: .default, contentType: .newPassword, capitalization: .none, autocorrect: false, identifier: "password.confirm", secure: true)
                 errorLine(for: "confirm")
-            } header: {
+            } header: { SageCopy {
                 Text("Change password")
-            } footer: {
+            } } footer: { SageCopy {
                 Text(Labels.shared.authCopy("passwordRule", fallback: "At least 8 characters."))
-            }
+            } }
             Section {
                 Button(busy ? "Saving…" : "Change password") { Task { await save() } }
                     .disabled(!PasswordChange.canSubmit(current: current, new: new, confirm: confirm, hasPassword: hasPassword, busy: busy))
@@ -817,7 +817,7 @@ private struct DeleteAccountSection: View {
 
     var body: some View {
         Section {
-            Button("Delete my account", role: .destructive) { typed = ""; asking = true }
+            Button(role: .destructive) { typed = ""; asking = true } label: { Text("Delete my account").foregroundStyle(SagePaint.destructive) }
                 .accessibilityIdentifier("account.delete")
                 .sheet(isPresented: $asking) {
                     ReasonSheet(title: "This permanently deletes your account and your juniors’ data. Type DELETE to confirm.", fieldLabel: "Type DELETE", placeholder: "DELETE",
@@ -826,11 +826,11 @@ private struct DeleteAccountSection: View {
                         Task { await delete() }
                     }
                 }
-        } header: {
+        } header: { SageCopy {
             Text("Delete account")
-        } footer: {
+        } } footer: { SageCopy {
             Text("Cancel upcoming bookings first. Payment records are kept for accounting, without your details.")
-        }
+        } }
     }
 
     private func delete() async {
@@ -903,9 +903,9 @@ private struct BioSection: View {
                     .transaction { $0.animation = nil }
                     .accessibilityIdentifier("public.saveBio")
             }
-        } header: {
+        } header: { SageCopy {
             Text("Bio")
-        }
+        } }
         .onAppear {
             guard !filled else { return }
             filled = true
@@ -948,11 +948,11 @@ struct BusinessScreen: View {
                             let url = session.api.baseURL.appending(path: "p/\(data.0.slug)")
                             Link(url.absoluteString, destination: url).font(.subheadline)
                             ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up") }
-                        } header: {
+                        } header: { SageCopy {
                             Text("Your public page")
-                        } footer: {
+                        } } footer: { SageCopy {
                             Text("Share this link anywhere: players can book and pay without downloading anything.")
-                        }
+                        } }
                         BusinessForm(settings: data.0, reload: reload, onSaved: welcome ? { @MainActor in saved() } : nil)
                         SafetySection(status: data.0.safetyStatus, reload: reload)
                     }
@@ -993,11 +993,11 @@ private struct ProviderSetupForm: View {
                     }
                 }
                 .disabled(saving || (!coaching && !hitting))
-            } header: {
+            } header: { SageCopy {
                 Text("Coach or offer paid hitting")
-            } footer: {
+            } } footer: { SageCopy {
                 Text("Run lessons and paid hitting sessions; get paid automatically.")
-            }
+            } }
         }
     }
 }
@@ -1054,11 +1054,11 @@ private struct BusinessForm: View {
                 Picker("Time zone", selection: binding.timezone) {
                     ForEach(Labels.shared.timeZones, id: \.value) { Text($0.label).tag($0.value) }
                 }
-            } header: {
+            } header: { SageCopy {
                 Text("Business settings")
-            } footer: {
+            } } footer: { SageCopy {
                 Text("Rates fill in automatically when you add lessons. Policies are shown to players before they book.")
-            }
+            } }
             }
             if part != .cancelRules {
             Section {
@@ -1069,11 +1069,11 @@ private struct BusinessForm: View {
                 }
                 if binding.wrappedValue.offersHitting { rate(Labels.shared.offeringRate("hitting"), "hitting") }
                 if part == .prices { saveButton }
-            } header: {
+            } header: { SageCopy {
                 Text("Rates (per player, per lesson)")
-            } footer: {
+            } } footer: { SageCopy {
                 if part == .prices { Text("New bookings use these prices.") }
-            }
+            } }
             }
             if part != .prices {
             Section {
@@ -1088,11 +1088,11 @@ private struct BusinessForm: View {
                 }
                 if part == .all { Toggle("Show me in Find (players searching for coaches and hitters)", isOn: binding.listed) }
                 saveButton
-            } header: {
+            } header: { SageCopy {
                 Text("Cancellation policy")
-            } footer: {
+            } } footer: { SageCopy {
                 Text("Late cancels use one from their package, or charge the card on file. You can drop any fee with one tap.")
-            }
+            } }
             }
         } else {
             Section { ProgressView() }.onAppear(perform: fill)
@@ -1165,8 +1165,8 @@ private struct CourtsSection: View {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(court.name).fontWeight(.medium)
-                        if let address = court.address { Text(address).font(.subheadline).foregroundStyle(.secondary) }
-                        if let note = court.bookingNote { Text("Booking opens: \(note)").font(.caption).foregroundStyle(.secondary) }
+                        if let address = court.address { Text(address).font(.subheadline).foregroundStyle(SagePaint.secondaryText) }
+                        if let note = court.bookingNote { Text("Booking opens: \(note)").font(.caption).foregroundStyle(SagePaint.secondaryText) }
                     }
                     Spacer()
                     Button("Remove") { Task { await remove(court) } }.buttonStyle(.borderless).font(.subheadline)
@@ -1178,11 +1178,11 @@ private struct CourtsSection: View {
             FormField("Court booking link (optional)", text: $bookingUrl, prompt: "https://", keyboard: .URL, capitalization: .none, autocorrect: false)
             FormField("When booking opens (optional)", text: $bookingNote, prompt: "7 days ahead at 8 AM")
             Button("Add court", action: add).disabled(saving || name.trimmingCharacters(in: .whitespaces).isEmpty)
-        } header: {
+        } header: { SageCopy {
             Text("Your courts")
-        } footer: {
+        } } footer: { SageCopy {
             Text("Save the courts you use so lessons, reminders, and directions are one tap.")
-        }
+        } }
     }
 
     private func add() {
@@ -1228,11 +1228,11 @@ private struct SafetySection: View {
                 FormField(method == "usta_safe_play" ? "USTA member number" : "Screening provider and reference", text: $reference)
                 Button("Submit for review", action: submit).disabled(saving || reference.isEmpty)
             }
-        } header: {
+        } header: { SageCopy {
             Text("Safety check for junior lessons")
-        } footer: {
+        } } footer: { SageCopy {
             Text("Required before you can offer lessons for players under 18. Parents see a verified badge on your page.")
-        }
+        } }
     }
 
     private func submit() {
@@ -1256,15 +1256,15 @@ struct YouPayList: View {
                 Section {
                     Text(data.card.map { "\($0.brand ?? "Card") •••• \($0.last4)" } ?? "No card saved yet. You’ll add one the first time you book a lesson that’s paid after it happens.")
                         .font(.subheadline)
-                } header: {
+                } header: { SageCopy {
                     Text(Labels.shared.payCopy("cardOnFileTitle", fallback: "Card on file"))
-                } footer: {
+                } } footer: { SageCopy {
                     Text(Labels.shared.payCopy("cardOnFileHelp", fallback: "Used for lessons charged after they happen and for any fees, per each coach’s policy."))
-                }
-                Section("Receipts") {
+                } }
+                Section(header: SageHeader("Receipts")) {
                     if let receipts = data.receipts {
                         if receipts.isEmpty {
-                            Text("No payments yet.").font(.subheadline).foregroundStyle(.secondary)
+                            Text("No payments yet.").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
                         }
                         ForEach(receipts) { ReceiptRow(receipt: $0) }
                     } else {
@@ -1286,8 +1286,8 @@ private struct ReceiptRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(receipt.title).font(.subheadline)
                     Text([VamoFormat.date(receipt.paidAt, timeZone: defaultTimeZone), receipt.providerName, receipt.how].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
-                        .font(.caption).foregroundStyle(.secondary)
-                    if let refunded = receipt.refundedText { Text(refunded).font(.caption).foregroundStyle(.secondary) }
+                        .font(.caption).foregroundStyle(SagePaint.secondaryText)
+                    if let refunded = receipt.refundedText { Text(refunded).font(.caption).foregroundStyle(SagePaint.secondaryText) }
                 }
                 Spacer()
                 Text(receipt.amountText).font(.subheadline.weight(.medium))
@@ -1320,11 +1320,11 @@ struct PayoutsScreen: View {
                                 variant: s.chargesEnabled ? "success" : "warning")
                     Button(s.chargesEnabled && s.payoutsEnabled ? "Update bank details" : "Set up card payments") { Task { await connect() } }
                         .disabled(connecting)
-                } header: {
+                } header: { SageCopy {
                     Text("Payouts")
-                } footer: {
+                } } footer: { SageCopy {
                     Text("Card payments go straight to your bank through Stripe. Players pay the card fee on top of your price.")
-                }
+                } }
                 if Features.proPlan {
                 Section {
                     ForEach([("free", data.plan.plans.free), ("pro", data.plan.plans.pro)], id: \.0) { id, plan in
@@ -1333,12 +1333,12 @@ struct PayoutsScreen: View {
                                 Text(plan.label).fontWeight(.semibold)
                                 if data.plan.current == id { StatusBadge(text: "Current", variant: "success") }
                             }
-                            Text(plan.summary).font(.subheadline).foregroundStyle(.secondary)
+                            Text(plan.summary).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
                         }
                     }
-                } header: {
+                } header: { SageCopy {
                     Text("Plan")
-                }
+                } }
                 }
                 PackagesSection(packages: data.packages, canSell: data.settings.chargesEnabled, reload: reload)
             }
@@ -1391,11 +1391,11 @@ private struct PackagesSection: View {
                     if let minutes = p.durationMinutes, p.kinds == ["private"] {
                         Button(p.active ? "Stop selling" : "Sell again") { Task { await toggle(p, durationMinutes: minutes) } }.buttonStyle(.borderless).font(.subheadline)
                     } else {
-                        Text("Not for sale").font(.subheadline).foregroundStyle(.secondary)
+                        Text("Not for sale").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
                     }
                 }
             }
-            if !canSell { Text("Set up card payments to sell packages.").font(.subheadline).foregroundStyle(.secondary) }
+            if !canSell { Text("Set up card payments to sell packages.").font(.subheadline).foregroundStyle(SagePaint.secondaryText) }
             FormField("Name", text: $name, prompt: "10 private lessons")
             Stepper("Lessons: \(credits)", value: $credits, in: 1...100)
             LabeledContent("Price") { KeypadField(label: "Price", text: $price) }
@@ -1409,11 +1409,11 @@ private struct PackagesSection: View {
                 Text("Never").tag(Int?.none)
             }
             Button("Add package", action: add).disabled(!canSell || saving || durationMinutes == nil || name.isEmpty)
-        } header: {
+        } header: { SageCopy {
             Text("Packages")
-        } footer: {
+        } } footer: { SageCopy {
             Text("Sell prepaid packs for private lessons of one length.")
-        }
+        } }
     }
 
     private func toggle(_ p: OwnPackage, durationMinutes: Int) async {

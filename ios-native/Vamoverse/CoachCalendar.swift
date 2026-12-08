@@ -93,8 +93,8 @@ struct CalendarItemCard: View {
                 }
                 Text(item.title).font(.headline).strikethrough(item.cancelled)
                 if let status = item.statusLabel { StatusBadge(text: status, variant: item.cancelled ? "error" : "muted") }
-                if let dayText = item.dayText { Text(dayText).font(.caption).foregroundStyle(.secondary) }
-                if let place = item.place { Text(place).font(.subheadline).foregroundStyle(.secondary) }
+                if let dayText = item.dayText { Text(dayText).font(.caption).foregroundStyle(SagePaint.secondaryText) }
+                if let place = item.place { Text(place).font(.subheadline).foregroundStyle(SagePaint.secondaryText) }
                 if let who = item.who { Text(who).font(.subheadline) }
                 if let notPaid = item.notPaid {
                     Text(notPaid).font(.caption.weight(.medium)).foregroundStyle(SagePaint.attention).accessibilityIdentifier("calendar.notPaid")
@@ -361,14 +361,14 @@ struct CalendarWeekScreen: View {
                                 Text(Labels.shared.coachCalendar("free")).epText(.secondary).epRow()
                             }
                             ForEach(day.items) { item in CalendarItemRow(item: item).epRow() }
-                        } header: {
+                        } header: { SageCopy {
                             HStack {
                                 Text(day.title).fontWeight(day.isToday ? .bold : .regular).epText(day.isToday ? .accent : .secondary)
                                 Spacer()
                                 if !day.items.isEmpty, day.date >= data.today { CancelDayLink(date: day.date) }
                                 if day.canAdd == true, let start = day.addStart { CoachAddMenu(date: start.date, time: start.time).textCase(nil) }
                             }
-                        }
+                        } }
                     }
                 }
                 .refreshable { await reload() }
