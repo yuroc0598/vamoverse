@@ -5,6 +5,7 @@ import { devicesFor, forgetDevice } from '../devices/devices'
 import { loadActor } from '../users/accounts'
 import { iconCounts } from '../users/tabs'
 import { sendEmail, sendPush, sendSms } from './channels'
+import { deliverPhoneChangeNotices } from './phone-change-notices'
 
 const SMS_KINDS = new Set([
   'session.cancelled', 'session.moved', 'waitlist.offered', 'waitlist.confirmed', 'booking.invited',
@@ -102,6 +103,11 @@ export async function deliverPending(db: Db, limit = 50): Promise<number> {
       [n.id, email, sms, push, errors.join(' | ').slice(0, 500) || null, 2 ** Math.min(n.attempts, 6)])
   }
   await deliverInviteTexts(db, limit)
+  try {
+    await deliverPhoneChangeNotices(db)
+  } catch (error) {
+    logger.warn('notify.phone_change_notices_failed', { error })
+  }
   return due.length
 }
 

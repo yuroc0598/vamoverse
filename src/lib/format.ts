@@ -1601,6 +1601,8 @@ export const ERROR_REASONS: Record<string, string> = {
   setup_required: 'Finish setting up your account to continue.',
   session_expired: 'You were signed out. Please sign in again.',
   auth_unavailable: 'We can’t send text messages right now. Try again in a moment.',
+  reauth_required: 'For your security, sign in again, then change your mobile number.',
+  phone_changed: 'Your mobile number changed. Start again.',
   cannot_skip_level: 'You’ve booked as a player before, so add your rating or level.',
   not_provider: 'Set up your coaching profile first.',
   not_coach: 'Only coaches can create camps and tournaments.',

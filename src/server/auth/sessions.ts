@@ -27,22 +27,23 @@ function splitRefresh(refreshToken: string): { id: string; secret: string } | nu
   return dot > 0 ? { id: refreshToken.slice(0, dot), secret: refreshToken.slice(dot + 1) } : null
 }
 
-export async function createSession(db: Db, userId: string, kind: SessionKind, opts: { ttlSeconds?: number; userAgent?: string | null; passwordResetUntil?: Date } = {}): Promise<AuthSession> {
+export async function createSession(db: Db, userId: string, kind: SessionKind, opts: { ttlSeconds?: number; userAgent?: string | null; passwordResetUntil?: Date; primaryProof?: true } = {}): Promise<AuthSession> {
   const id = newId('aus')
   const token = newSecret()
   const userAgent = opts.userAgent?.slice(0, 300) ?? null
+  const proofAt = opts.primaryProof ? new Date() : null
   if (kind === 'web') {
     const expiresAt = secondsFromNow(opts.ttlSeconds ?? WEB_SECONDS)
-    await db.query(`INSERT INTO auth_sessions (id, user_id, kind, access_hash, access_expires_at, user_agent, password_reset_until) VALUES ($1, $2, 'web', $3, $4, $5, $6)`,
-      [id, userId, tokenHash(token), expiresAt, userAgent, opts.passwordResetUntil ?? null])
+    await db.query(`INSERT INTO auth_sessions (id, user_id, kind, access_hash, access_expires_at, user_agent, password_reset_until, primary_proof_at) VALUES ($1, $2, 'web', $3, $4, $5, $6, $7)`,
+      [id, userId, tokenHash(token), expiresAt, userAgent, opts.passwordResetUntil ?? null, proofAt])
     return { token, refreshToken: '', expiresAt: expiresAt.toISOString() }
   }
   const refreshSecret = newSecret()
   const expiresAt = secondsFromNow(opts.ttlSeconds ?? ACCESS_SECONDS)
   await db.query(
-    `INSERT INTO auth_sessions (id, user_id, kind, access_hash, access_expires_at, refresh_hash, refresh_expires_at, user_agent, password_reset_until)
-     VALUES ($1, $2, 'app', $3, $4, $5, $6, $7, $8)`,
-    [id, userId, tokenHash(token), expiresAt, tokenHash(refreshSecret), secondsFromNow(REFRESH_SECONDS), userAgent, opts.passwordResetUntil ?? null])
+    `INSERT INTO auth_sessions (id, user_id, kind, access_hash, access_expires_at, refresh_hash, refresh_expires_at, user_agent, password_reset_until, primary_proof_at)
+     VALUES ($1, $2, 'app', $3, $4, $5, $6, $7, $8, $9)`,
+    [id, userId, tokenHash(token), expiresAt, tokenHash(refreshSecret), secondsFromNow(REFRESH_SECONDS), userAgent, opts.passwordResetUntil ?? null, proofAt])
   return { token, refreshToken: `${id}.${refreshSecret}`, expiresAt: expiresAt.toISOString() }
 }
 
