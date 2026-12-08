@@ -1,0 +1,10 @@
+{
+  "error": {
+    "code": "bad_request",
+    "message": "Enter a valid mobile number.",
+    "details": {
+      "reason": "invalid_phone",
+      "field": "phone"
+    }
+  }
+}

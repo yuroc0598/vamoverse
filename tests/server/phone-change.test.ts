@@ -478,3 +478,31 @@ describe('Change mobile: every timed refusal carries the authoritative retry tim
     expectAt(errs.unavailable, 'retryAt', 'auth_unavailable', 86_400_000)
   })
 })
+
+describe('Change mobile: lock order', () => {
+  it.each(['account.changePhoneStart', 'account.changePhoneResend', 'account.changePhoneVerify'])('%s locks the user row before it touches the challenge row', async (name) => {
+    const pat = await withPassword()
+    const a = await sessionFor(pat.userId)
+    await call(pat, a, 'account.changePhoneStart', { phone: NEW, currentPassword: PASS })
+    await db.query(`DELETE FROM rate_limits WHERE key LIKE 'phone-change:resend:%'`)
+    await db.query(`UPDATE phone_change_challenges SET resend_at = now() - interval '1 second'`)
+    const input = name === 'account.changePhoneStart' ? { phone: NEW, currentPassword: PASS } : name === 'account.changePhoneResend' ? { phone: NEW } : { phone: NEW, code: '111111' }
+    const log: string[] = []
+    const original = Client.prototype.query
+    Client.prototype.query = function (this: Client, ...args: any[]) {
+      log.push(typeof args[0] === 'string' ? args[0] : args[0]?.text ?? '')
+      return (original as any).apply(this, args)
+    } as never
+    try {
+      await call(pat, a, name, input).catch(() => undefined)
+    } finally {
+      Client.prototype.query = original
+    }
+    const userLock = log.findIndex((q) => /FROM users WHERE id = \$1 FOR (SHARE|UPDATE)/.test(q))
+    const challengeTouch = log.findIndex((q) => /phone_change_challenges/.test(q))
+    expect(userLock).toBeGreaterThanOrEqual(0)
+    expect(challengeTouch).toBeGreaterThan(userLock)
+    const needsUpdate = name === 'account.changePhoneVerify'
+    expect(log[userLock]).toMatch(needsUpdate ? /FOR UPDATE/ : /FOR SHARE/)
+  })
+})

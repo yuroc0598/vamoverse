@@ -1,0 +1,11 @@
+{
+  "error": {
+    "code": "bad_request",
+    "message": "That code isn’t right.",
+    "details": {
+      "reason": "code_wrong",
+      "attemptsLeft": 4,
+      "field": "code"
+    }
+  }
+}

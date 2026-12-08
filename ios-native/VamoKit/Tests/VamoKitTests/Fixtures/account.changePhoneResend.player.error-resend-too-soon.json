@@ -1,0 +1,10 @@
+{
+  "error": {
+    "code": "rate_limited",
+    "message": "Wait a few seconds before asking for another code.",
+    "details": {
+      "reason": "resend_too_soon",
+      "resendAt": "2026-12-08T01:57:33.771Z"
+    }
+  }
+}

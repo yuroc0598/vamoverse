@@ -1,5 +1,5 @@
 import { logger } from '@/lib/logger'
-import { devToolsEnabled, smsMode } from '../../config'
+import { devCodes, smsMode } from '../../config'
 import type { Db } from '../../db'
 import { tx } from '../../db'
 import { withinTextBudget } from '../users/auth'
@@ -42,13 +42,14 @@ export async function deliverPhoneChangeNotices(db: Db, limit = 20): Promise<num
     const errors: string[] = []
     const giveUp = n.attempts >= MAX_ATTEMPTS
     if (sms === 'pending') {
-      if (smsMode() === 'off' && devToolsEnabled()) {
-        sms = 'skipped'
-        await db.query(`UPDATE phone_change_notices SET sms_status = 'skipped', sms_reason = 'delivery_off' WHERE id = $1`, [n.id])
+      if (smsMode() === 'off') {
+        sms = 'failed'
+        await db.query(`UPDATE phone_change_notices SET sms_status = 'failed', sms_reason = 'delivery_off' WHERE id = $1`, [n.id])
+        logger.error('phone_change.notice_sms_not_sent', { noticeId: n.id, userId: n.userId })
       } else {
         let allowed = true
         if (!n.smsCharged) {
-          allowed = await withinTextBudget(db)
+          allowed = devCodes() ? true : await withinTextBudget(db)
           await db.query(`UPDATE phone_change_notices SET sms_charged = true${allowed ? '' : `, sms_status = 'skipped', sms_reason = 'budget'`} WHERE id = $1`, [n.id])
           if (!allowed) {
             sms = 'skipped'

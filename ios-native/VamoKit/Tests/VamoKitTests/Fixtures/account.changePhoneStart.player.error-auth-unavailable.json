@@ -1,0 +1,10 @@
+{
+  "error": {
+    "code": "unavailable",
+    "message": "We can’t send text messages right now. Try again in a moment.",
+    "details": {
+      "reason": "auth_unavailable",
+      "retryAt": "2026-12-09T01:57:04.659Z"
+    }
+  }
+}

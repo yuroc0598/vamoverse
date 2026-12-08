@@ -1,0 +1,10 @@
+{
+  "error": {
+    "code": "rate_limited",
+    "message": "Too many wrong codes for this number. Try again tomorrow.",
+    "details": {
+      "reason": "code_locked",
+      "retryAt": "2026-12-09T01:57:04.654Z"
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "error": {
+    "code": "bad_request",
+    "message": "Too many wrong codes. Send a new one.",
+    "details": {
+      "reason": "too_many_attempts",
+      "attemptsLeft": 0,
+      "field": "code"
+    }
+  }
+}

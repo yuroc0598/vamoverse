@@ -1,0 +1,9 @@
+{
+  "error": {
+    "code": "forbidden",
+    "message": "For your security, sign in again, then change your mobile number.",
+    "details": {
+      "reason": "reauth_required"
+    }
+  }
+}
