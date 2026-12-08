@@ -7902,6 +7902,62 @@
       }
     },
     {
+      "name": "notifications.preferences",
+      "access": "user",
+      "mutates": false,
+      "summary": "Your notification categories, reminders and quiet hours. A new account has everything on and quiet hours off.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "notifications.setPreferences",
+      "access": "user",
+      "mutates": true,
+      "summary": "Change any of your notification categories, the 24-hour and 2-hour reminders, or quiet hours (HH:MM in your time zone). Quiet hours hold push only; other channels are unchanged.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "messages": {
+            "type": "boolean"
+          },
+          "groupUpdates": {
+            "type": "boolean"
+          },
+          "bookings": {
+            "type": "boolean"
+          },
+          "payments": {
+            "type": "boolean"
+          },
+          "invites": {
+            "type": "boolean"
+          },
+          "reminder24h": {
+            "type": "boolean"
+          },
+          "reminder2h": {
+            "type": "boolean"
+          },
+          "quietHours": {
+            "type": "boolean"
+          },
+          "quietFrom": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+          },
+          "quietTo": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "offerings.addDate",
       "access": "provider",
       "mutates": true,
@@ -11049,6 +11105,27 @@
         "required": [
           "sessionId"
         ]
+      }
+    },
+    {
+      "name": "support.send",
+      "access": "user",
+      "mutates": true,
+      "summary": "Send a message to Vamoverse support from your own account. It is saved for support to read; nothing is emailed or texted from here.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "additionalProperties": false
       }
     },
     {
