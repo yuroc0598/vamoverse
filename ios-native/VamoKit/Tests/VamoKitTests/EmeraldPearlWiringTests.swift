@@ -103,6 +103,8 @@ struct EmeraldPearlWiringTests {
         #expect(segmented.contains("RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.segmentRadius, style: .continuous).fill(EP.white)"))
         let search = Self.section(of: file, from: "struct EPSearchField: View {", to: "struct EPCheck: View {")
         #expect(search.contains(".background(shape.fill(EP.white))") && search.contains("EmeraldPearl.fieldBoundary(on: .green)"))
+        let prefix = Self.section(of: file, from: "struct EPFieldPrefix: View {", to: "struct EPField: View {")
+        #expect(prefix.contains("Rectangle().fill(EP.hairline).frame(width: EmeraldPearl.Geometry.hairline)") && !prefix.contains("fieldBoundary"), "the prefix divider is decorative, so it is a Hairline and not a functional boundary")
         let pinned = Self.section(of: file, from: "private struct EPPinnedBar: ViewModifier {", to: "private struct EPComposerBar: ViewModifier {")
         #expect(pinned.contains("EP.tintMint"))
         let tabs = String(file[file.range(of: "struct EPTabBar: View {")!.lowerBound...])

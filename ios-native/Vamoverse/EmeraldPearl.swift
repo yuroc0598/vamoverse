@@ -456,7 +456,7 @@ struct EPFieldPrefix: View {
     var body: some View {
         HStack(spacing: 10) {
             Text(text).foregroundStyle(EP.text(.secondary, on: surface))
-            Rectangle().fill(Color(ep: EmeraldPearl.fieldBoundary(on: surface))).frame(width: EmeraldPearl.Geometry.hairline).padding(.vertical, 10).accessibilityHidden(true)
+            Rectangle().fill(EP.hairline).frame(width: EmeraldPearl.Geometry.hairline).padding(.vertical, 10).accessibilityHidden(true)
         }
         .fixedSize()
     }
