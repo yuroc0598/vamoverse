@@ -1,7 +1,7 @@
 import { CALENDAR_LIST_COPY as C, CALENDAR_NOUNS, type CalendarKind } from '@/lib/calendar-format'
 import { addDays, formatTime, todayIn, zonedParts, zonedToUtc } from '@/lib/time'
 import { maybeOne, type Db } from '../../db'
-import { businessNow } from '../../business-clock'
+import { businessNow, fixtureBusinessNow } from '../../business-clock'
 import { fail } from '../../errors'
 import type { Actor } from '../users/accounts'
 import { shownMethodSql } from '../payments/direct'
@@ -194,7 +194,7 @@ export async function fallbackZone(db: Db, actor: Actor): Promise<string | null>
           UNION ALL
           SELECT e.timezone, d.starts_at FROM event_registrations r JOIN events e ON e.id = r.event_id JOIN event_days d ON d.event_id = e.id LEFT JOIN players p ON p.id = r.player_id
           WHERE r.booked_by_user_id = $1 OR p.user_id = $1 OR p.guardian_user_id = $1
-        ) x ORDER BY abs(extract(epoch FROM at - now())) LIMIT 1) AS nearest`, [actor.userId, actor.providerId])
+        ) x ORDER BY abs(extract(epoch FROM at - COALESCE($3::timestamptz, now()))) LIMIT 1) AS nearest`, [actor.userId, actor.providerId, fixtureBusinessNow()])
   return validTimeZone(row?.saved) ?? validTimeZone(row?.coach) ?? validTimeZone(row?.nearest)
 }
 

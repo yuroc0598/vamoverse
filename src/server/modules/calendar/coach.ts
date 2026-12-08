@@ -9,7 +9,7 @@ import { CANCEL_RULE_COPY, FIND_CARD_COPY, formatMoney, KIND_LABELS, OFFERING_FA
 import { addDays, formatDateTime, formatTime, todayIn, weekdayOf, zonedParts, zonedToUtc } from '@/lib/time'
 import { CALENDAR_KIND_LABELS, COACH_ADD_LABELS, COACH_CALENDAR_COPY, COACH_MENU_LABELS, COACH_TAB_LABELS, MONEY_NOTICE, type CalendarKind } from '@/lib/calendar-format'
 import { maybeOne, type Db } from '../../db'
-import { businessNow } from '../../business-clock'
+import { businessNow, fixtureBusinessNow } from '../../business-clock'
 import { fail } from '../../errors'
 import { listOwed } from '../bookings/owed'
 import { SEAT_SQL } from '../bookings/status'
@@ -347,13 +347,13 @@ interface OfferingCard { id: string; title: string; displayTitle: string; kind: 
 
 type OfferingRow = { id: string; title: string; kind: OfferingKind; capacity: number; slotsPerDay: number; audience: 'adults' | 'juniors' | 'all'; startDate: string; startTime: string; durationMinutes: number; repeatWeekdays: number[] | null; priceCents: number; methods: string[]; everyWeeks: number; weeksLeft: number; endDate: string | null; students: string | null }
 
-const OFFERING_CARD_SQL = (today: string) => `o.id, o.title, o.kind, o.capacity, o.slots_per_day AS "slotsPerDay", o.audience, o.start_date::text AS "startDate", o.start_time::text AS "startTime", o.duration_minutes AS "durationMinutes",
+const OFFERING_CARD_SQL = (today: string, fixtureTime: string) => `o.id, o.title, o.kind, o.capacity, o.slots_per_day AS "slotsPerDay", o.audience, o.start_date::text AS "startDate", o.start_time::text AS "startTime", o.duration_minutes AS "durationMinutes",
        o.repeat_weekdays AS "repeatWeekdays", o.price_cents AS "priceCents", o.pay_methods AS methods, o.repeat_every_weeks AS "everyWeeks",
        CASE WHEN o.end_date IS NULL OR o.end_date < ${today}::date THEN 0
          ELSE ceil((((o.end_date - GREATEST(${today}::date, o.start_date)) / 7) + 1)::numeric / GREATEST(o.repeat_every_weeks, 1))::int END AS "weeksLeft",
        o.end_date::text AS "endDate",
        CASE WHEN o.visibility = 'invite' THEN (SELECT string_agg(DISTINCT b.player_name, ', ') FROM bookings b JOIN sessions s ON s.id = b.session_id
-         WHERE s.offering_id = o.id AND s.status = 'scheduled' AND s.starts_at > now() AND b.status IN ('held','invited','confirmed','offered')) END AS students`
+         WHERE s.offering_id = o.id AND s.status = 'scheduled' AND s.starts_at > COALESCE(${fixtureTime}::timestamptz, now()) AND b.status IN ('held','invited','confirmed','offered')) END AS students`
 
 const freeUntilHours = (hours: number) => (hours > 0 ? CANCEL_RULE_COPY.freeUntil.replace('{when}', `${hours} ${hours === 1 ? 'hour' : 'hours'} before`) : CANCEL_RULE_COPY.free)
 
@@ -392,11 +392,12 @@ type LessonItem = ((OfferingCard & { type: 'offering' }) | (EventItem & { type: 
 interface EventItem { id: string; kind: 'camp' | 'match'; kindLabel: string; title: string; summary: string; priceText: string; cancelText: string; cancelLine: string; statusLabel: string | null }
 
 async function hostedEvents(db: Db, userId: string): Promise<{ item: EventItem; past: boolean; at: string }[]> {
+  const fixtureTime = fixtureBusinessNow()
   const rows = await db.query<{ id: string; past: boolean; first: string | null; last: string | null }>(
     `SELECT e.id, (SELECT min(d.date)::text FROM event_days d WHERE d.event_id = e.id) AS first, (SELECT max(d.date)::text FROM event_days d WHERE d.event_id = e.id) AS last,
-       (e.status IN ('cancelled','completed') OR NOT EXISTS (SELECT 1 FROM event_days d WHERE d.event_id = e.id AND d.status = 'scheduled' AND d.ends_at > now())) AS past
+       (e.status IN ('cancelled','completed') OR NOT EXISTS (SELECT 1 FROM event_days d WHERE d.event_id = e.id AND d.status = 'scheduled' AND d.ends_at > COALESCE($2::timestamptz, now()))) AS past
      FROM events e JOIN event_hosts h ON h.event_id = e.id AND h.user_id = $1 AND h.status = 'accepted'
-     WHERE e.status IN ('draft','published','cancelled','completed')`, [userId])
+     WHERE e.status IN ('draft','published','cancelled','completed')`, [userId, fixtureTime])
   const out = []
   for (const r of rows) {
     const e = (await getEventRow(db, r.id))!
@@ -408,7 +409,7 @@ async function hostedEvents(db: Db, userId: string): Promise<{ item: EventItem; 
     const when = r.first && r.last ? eventDateRange(r.first, r.last) : null
     const deadline = card.firstStartsAt ? new Date(new Date(card.firstStartsAt).getTime() - e.refundFullDaysBefore * 86_400_000) : null
     const cancelText = free ? CANCEL_RULE_COPY.free
-      : deadline && deadline.getTime() > Date.now() ? CANCEL_RULE_COPY.freeUntil.replace('{when}', formatDateTime(deadline, e.timezone, { hour: undefined, minute: undefined }))
+      : deadline && deadline.getTime() > (fixtureTime?.getTime() ?? Date.now()) ? CANCEL_RULE_COPY.freeUntil.replace('{when}', formatDateTime(deadline, e.timezone, { hour: undefined, minute: undefined }))
         : refundRuleLabel(e.refundFullDaysBefore, e.lateRefundPct)
     out.push({
       past: r.past, at: r.first ?? '',
@@ -428,8 +429,8 @@ const lessonTypeOf = (kind: OfferingKind): 'private' | 'group' | null => (kind =
 export async function allOfferings(db: Db, providerId: string, userId: string, tab: 'lessons' | 'hitting'): Promise<{ current: LessonItem[]; past: LessonItem[] }> {
   const timeZone = await providerTimeZone(db, providerId)
   const rows = await db.query<OfferingRow & { past: boolean; visibility: 'public' | 'clients' | 'invite' }>(
-    `SELECT ${OFFERING_CARD_SQL('$3')}, o.visibility, (o.status = 'archived' OR NOT EXISTS (SELECT 1 FROM sessions s WHERE s.offering_id = o.id AND s.status = 'scheduled' AND s.ends_at > now())) AS past
-     FROM offerings o WHERE o.provider_id = $1 AND o.kind = ANY($2)`, [providerId, TAB_KINDS[tab], todayIn(timeZone)])
+    `SELECT ${OFFERING_CARD_SQL('$3', '$4')}, o.visibility, (o.status = 'archived' OR NOT EXISTS (SELECT 1 FROM sessions s WHERE s.offering_id = o.id AND s.status = 'scheduled' AND s.ends_at > COALESCE($4::timestamptz, now()))) AS past
+     FROM offerings o WHERE o.provider_id = $1 AND o.kind = ANY($2)`, [providerId, TAB_KINDS[tab], todayIn(timeZone, businessNow()), fixtureBusinessNow()])
   const cards = await offeringCards(db, rows, timeZone, providerId)
   const all = [
     ...rows.map((r, i) => ({ past: r.past, at: `${r.startDate} ${r.startTime}`, lead: r.kind === 'private' && r.title.trim() === KIND_LABELS.private && r.visibility !== 'invite' && r.audience !== 'juniors', item: { ...cards[i], type: 'offering' as const, lessonType: lessonTypeOf(r.kind), startYear: startYearOf(r.startDate) } })),
@@ -441,7 +442,8 @@ export async function allOfferings(db: Db, providerId: string, userId: string, t
 
 export async function offeringsTab(db: Db, providerId: string, userId: string, tab: 'lessons' | 'hitting', schedule: 'weekly' | 'once') {
   const timeZone = await providerTimeZone(db, providerId)
-  const today = todayIn(timeZone)
+  const fixtureTime = fixtureBusinessNow()
+  const today = todayIn(timeZone, fixtureTime ?? new Date())
   const kinds = TAB_KINDS[tab] as readonly string[]
   const weekly = schedule === 'weekly'
   const entries = (await loadEntries(db, providerId, userId, today, addDays(today, 13), timeZone))
@@ -453,10 +455,10 @@ export async function offeringsTab(db: Db, providerId: string, userId: string, t
     else upcoming.push({ date: e.date, title: dayTitle(e.date, today, timeZone), items: [e.item] })
   }
   const rows = await db.query<OfferingRow>(
-    `SELECT ${OFFERING_CARD_SQL('$4')}
+    `SELECT ${OFFERING_CARD_SQL('$4', '$5')}
      FROM offerings o WHERE o.provider_id = $1 AND o.status = 'active' AND o.kind = ANY($2) AND (o.repeat_weekdays IS NOT NULL) = $3
        AND (o.repeat_weekdays IS NOT NULL OR o.start_date >= $4::date)
-     ORDER BY o.start_date, o.start_time`, [providerId, kinds, weekly, today])
+     ORDER BY o.start_date, o.start_time`, [providerId, kinds, weekly, today, fixtureTime])
   const shown = new Set(weekly ? [] : entries.map((e) => e.offeringId))
   const offerings = await offeringCards(db, rows.filter((o) => !shown.has(o.id)), timeZone, providerId)
   const noun = tab === 'hitting' ? 'paid hitting times' : 'lessons'
