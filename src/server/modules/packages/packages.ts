@@ -91,6 +91,11 @@ export async function getPackage(db: Db, packageId: string): Promise<Package | n
   return row && withFee(row)
 }
 
+export async function lockPackageForSale(t: Db, packageId: string): Promise<Package | null> {
+  const row = await maybeOne<PackageRow>(t, `SELECT ${PACKAGE_COLUMNS} FROM packages k WHERE k.id = $1 FOR SHARE`, [packageId])
+  return row && withFee(row)
+}
+
 export async function savePackage(db: Db, providerId: string, input: z.output<typeof packageInput>): Promise<Package> {
   const values = [input.name, input.credits, input.priceCents, input.validDays, input.kinds, input.active, input.durationMinutes]
   const rows = input.id && !CLIENT_PACKAGE_ID.test(input.id)

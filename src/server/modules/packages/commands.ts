@@ -6,7 +6,7 @@ import { tx } from '../../db'
 import { fail } from '../../errors'
 import { createCheckoutPayment, openCheckout } from '../payments/core'
 import { requirePublicProvider } from '../providers/profile'
-import { createPurchase, getPackage, listPackages, listPurchases, packageInput, savePackage } from './packages'
+import { createPurchase, listPackages, listPurchases, lockPackageForSale, packageInput, savePackage } from './packages'
 
 export const packageCommands = {
   'packages.list': command({
@@ -40,14 +40,15 @@ export const packageCommands = {
     assistant: false,
     input: z.object({ packageId: z.string() }),
     run: async ({ actor, db }, { packageId }) => {
-      const pkg = await getPackage(db, packageId)
-      if (!pkg || !pkg.active) throw fail.notFound('Package')
-      const paymentId = await tx(async (t) => {
+      const sold = await tx(async (t) => {
+        const pkg = await lockPackageForSale(t, packageId)
+        if (!pkg || !pkg.active) throw fail.notFound('Package')
         const purchaseId = await createPurchase(t, pkg, actor.userId)
-        return createCheckoutPayment(t, { providerId: pkg.providerId, payerUserId: actor.userId, purpose: 'package', amountCents: pkg.priceCents, packagePurchaseId: purchaseId })
+        const paymentId = await createCheckoutPayment(t, { providerId: pkg.providerId, payerUserId: actor.userId, purpose: 'package', amountCents: pkg.priceCents, packagePurchaseId: purchaseId })
+        return { pkg, paymentId }
       })
-      const url = await openCheckout(db, paymentId, {
-        description: `${pkg.name} (${pkg.credits} credits)`, successUrl: returnUrl('/today?package=1', 'paid'), cancelUrl: returnUrl('/today', 'cancelled'),
+      const url = await openCheckout(db, sold.paymentId, {
+        description: `${sold.pkg.name} (${sold.pkg.credits} credits)`, successUrl: returnUrl('/today?package=1', 'paid'), cancelUrl: returnUrl('/today', 'cancelled'),
         expiresAt: new Date(Date.now() + 60 * 60_000),
       })
       return { checkoutUrl: url }
