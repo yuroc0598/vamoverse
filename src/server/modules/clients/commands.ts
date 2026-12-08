@@ -3,6 +3,7 @@ import { command } from '../../commands/define'
 import { clientUpdateInput, contactRow, getStudent, importInviteText, importInvites, previewInviteText, joinCrew, leaveCrew, listClients, listInvites, listMyCoaches, removeInvite, updateClient } from './clients'
 import { addToGroup, createGroup, deleteGroup, invitePage, personPage, removeFromGroup, renameGroup } from './people'
 import { inviteTo } from './invites'
+import { inviteTargets, inviteTargetsInput } from './invite-targets'
 import { textInvites, textInvitesInput } from './text-invites'
 import { tx } from '../../db'
 import { deliverWaitingLessons } from '../schedule/phone-invites'
@@ -97,6 +98,14 @@ export const clientCommands = {
     input: z.object({ playerIds, offeringId: z.string().optional(), eventId: z.string().optional() })
       .refine((v) => Boolean(v.offeringId) !== Boolean(v.eventId), 'Pick a camp or a lesson group'),
     run: ({ actor, db }, input) => inviteTo(db, actor.providerId, input.playerIds, input.offeringId ? { offeringId: input.offeringId } : { eventId: input.eventId! }),
+  }),
+
+  'invites.targets': command({
+    summary: 'What you can invite one of your clients (or their child) to: a private time, your lesson groups with a free seat, and your open camps and tournaments. Only choices that person is eligible for are listed; a camp or group invite sends the sign-up link.',
+    access: 'provider',
+    mutates: false,
+    input: inviteTargetsInput,
+    run: ({ actor, db }, input) => inviteTargets(db, { providerId: actor.providerId, userId: actor.userId }, input),
   }),
 
   'clients.list': command({

@@ -6503,6 +6503,24 @@
       }
     },
     {
+      "name": "invites.targets",
+      "access": "provider",
+      "mutates": false,
+      "summary": "What you can invite one of your clients (or their child) to: a private time, your lesson groups with a free seat, and your open camps and tournaments. Only choices that person is eligible for are listed; a camp or group invite sends the sign-up link.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "playerId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "playerId"
+        ]
+      }
+    },
+    {
       "name": "invites.text",
       "access": "provider",
       "mutates": true,
