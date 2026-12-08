@@ -2,7 +2,7 @@ import { EpBack, EpButton } from '@/components/emerald/controls'
 import { EmeraldPage } from '@/components/emerald/page'
 import { EP } from '@/components/emerald/styles'
 import { MOBILE_CHANGE_COPY as C } from '@/lib/format'
-import type { MobileChangeProblem, MobileChangeState } from '@/lib/mobile-change'
+import { gateFor, type MobileChangeProblem, type MobileChangeState } from '@/lib/mobile-change'
 import { phoneForServer } from '@/lib/phone-input'
 import { PROFILE_FIELD_COPY } from '@/lib/profile-fields'
 import { cn } from '@/lib/utils'
@@ -57,9 +57,8 @@ export function noticeFor(state: MobileChangeState, now: number): Notice | null 
 }
 
 export function waitSeconds(state: MobileChangeState, now: number): number {
-  const same = state.resendFor !== null && state.resendFor === phoneForServer(state.draft)
-  const deadlines = state.step === 'code' ? [state.lockAt, state.holdAt, state.resendAt] : [state.holdAt, state.lockAt, same ? state.resendAt : null]
-  return Math.max(0, ...deadlines.map((at) => left(at, now)))
+  const cooldown = gateFor(state, state.step === 'code' ? state.phone : phoneForServer(state.draft))
+  return Math.max(0, ...[state.lockAt, state.holdAt, cooldown].map((at) => left(at, now)))
 }
 
 export function isExpired(state: MobileChangeState, now: number): boolean {
@@ -71,13 +70,13 @@ export function gates(state: MobileChangeState, now: number): { number: boolean;
   const waiting = (at: number | null): boolean => left(at, now) > 0
   const locked = waiting(state.lockAt)
   const held = waiting(state.holdAt)
-  const sameNumber = waiting(state.resendAt) && state.resendFor !== null && state.resendFor === phoneForServer(state.draft)
+  const sameNumber = waiting(gateFor(state, phoneForServer(state.draft)))
   const expired = isExpired(state, now)
   const settled = state.uncertain === 'verify' || state.done !== null
   return {
     number: busy || held || locked || sameNumber,
     verify: busy || locked || settled || expired,
-    resend: busy || held || locked || waiting(state.resendAt) || settled || expired,
+    resend: busy || held || locked || waiting(gateFor(state, state.phone)) || settled || expired,
   }
 }
 
@@ -111,7 +110,7 @@ export function MobileChangeView(props: MobileChangeViewProps) {
   const g = gates(state, now)
   const notice = noticeFor(state, now)
   const wait = waitSeconds(state, now)
-  const ack = state.acknowledged && state.step === 'code' && !notice && wait === 0
+  const ack = state.acknowledged && state.step === 'code' && !notice
   const invalid = (field: 'phone' | 'currentPassword' | 'code') => notice?.kind === 'text' && notice.field === field
   const describe = (field: 'phone' | 'currentPassword' | 'code') => (invalid(field) ? FIELD_IDS.notice : undefined)
   const sendLabel = state.busy === 'start' ? C.requesting : state.problem?.kind === 'code_gone' ? C.sendNew : state.uncertain === 'start' ? C.tryAgain : C.send

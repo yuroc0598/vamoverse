@@ -33,7 +33,7 @@ describe.skipIf(!have)('the recorded Change mobile fixtures drive the real parse
   it('Verify success returns the number, its text and the actor id the flow checks', async () => {
     const out = await createMobileChangeIo(replies('Verify.coach')).verify({ phone: '+14155550143', code: '000000' })
     const actor = load('Verify.coach').data?.actor as { userId: string; phone: string }
-    expect(out).toEqual({ phone: actor.phone, phoneText: '(415) 555-0143', userId: actor.userId })
+    expect(out).toEqual({ phone: actor.phone, phoneText: '(415) 555-0143', userId: actor.userId, actorPhone: actor.phone })
   })
 
   it('a recorded Verify success finishes the flow for the same number and account, and not for another account', async () => {

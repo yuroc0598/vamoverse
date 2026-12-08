@@ -23,7 +23,7 @@ export function MobileChangeScreen({ hasPassword, currentPhoneText, profileHref,
     return () => gate.advance()
   }, [gate, pathname, boundary])
   useEffect(() => () => flow.cancel(), [flow])
-  const until = Math.max(state.holdAt ?? 0, state.lockAt ?? 0, state.resendAt ?? 0)
+  const until = Math.max(state.holdAt ?? 0, state.lockAt ?? 0, ...Object.values(state.resendGates))
   useEffect(() => {
     setNow(Date.now())
     if (until <= Date.now()) return
@@ -65,10 +65,12 @@ export function MobileChangeScreen({ hasPassword, currentPhoneText, profileHref,
       onSignIn={async () => {
         if (signing.current) return
         signing.current = true
+        const current = gate.capture()
         try {
-          const out = await fetch(apiUrl('/api/auth/signout'), { method: 'POST' })
+          const out = await fetch(apiUrl('/api/auth/signout'), { method: 'POST', headers: { 'x-vamo-session-boundary': boundary } })
           if (!out.ok) { signing.current = false; return }
         } catch { signing.current = false; return }
+        if (!current()) return
         router.replace(`/login?next=${encodeURIComponent(profileHref)}`)
         router.refresh()
       }} />

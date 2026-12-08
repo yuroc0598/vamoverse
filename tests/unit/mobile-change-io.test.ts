@@ -30,9 +30,9 @@ describe('the Change mobile transport sends exactly the contract’s commands an
   })
 
   it('verify sends the number and the six digits; resend sends only the number', async () => {
-    const post = posted((name) => (name === 'account.changePhoneVerify' ? { actor: { userId: 'usr_1' }, phone: '+14155550100', phoneText: '(415) 555-0100' } : SENT))
+    const post = posted((name) => (name === 'account.changePhoneVerify' ? { actor: { userId: 'usr_1', phone: '+14155550100' }, phone: '+14155550100', phoneText: '(415) 555-0100' } : SENT))
     const io = createMobileChangeIo(post)
-    expect(await io.verify({ phone: '+14155550100', code: '000000' })).toEqual({ phone: '+14155550100', phoneText: '(415) 555-0100', userId: 'usr_1' })
+    expect(await io.verify({ phone: '+14155550100', code: '000000' })).toEqual({ phone: '+14155550100', phoneText: '(415) 555-0100', userId: 'usr_1', actorPhone: '+14155550100' })
     await io.resend?.({ phone: '+14155550100' })
     expect(post.mock.calls).toEqual([
       ['account.changePhoneVerify', { phone: '+14155550100', code: '000000' }],
@@ -62,7 +62,7 @@ describe('the Change mobile transport sends exactly the contract’s commands an
 
   it('returns only the number, its text and the actor’s id, and drops the rest of the actor and any token-like field', async () => {
     const out = await createMobileChangeIo(posted(() => ({ actor: { userId: 'u1', email: 'a@b.c' }, session: { token: 'secret' }, phone: '+14155550100', phoneText: '(415) 555-0100' }))).verify({ phone: '+14155550100', code: '123456' })
-    expect(Object.keys(out).sort()).toEqual(['phone', 'phoneText', 'userId'])
+    expect(Object.keys(out).sort()).toEqual(['actorPhone', 'phone', 'phoneText', 'userId'])
     expect(JSON.stringify(out)).not.toContain('secret')
     expect(JSON.stringify(out)).not.toContain('a@b.c')
   })

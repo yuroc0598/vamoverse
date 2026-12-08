@@ -24,8 +24,8 @@ function sentOf(out: unknown): CodeSent {
 function changedOf(out: unknown): Changed {
   const o = (out ?? {}) as Record<string, unknown>
   if (!text(o.phone) || !text(o.phoneText)) throw new Error('Unexpected response.')
-  const actor = (o.actor ?? null) as { userId?: unknown } | null
-  return { phone: o.phone, phoneText: o.phoneText, userId: actor && text(actor.userId) ? actor.userId : null }
+  const actor = (o.actor ?? null) as { userId?: unknown; phone?: unknown } | null
+  return { phone: o.phone, phoneText: o.phoneText, userId: actor && text(actor.userId) ? actor.userId : null, actorPhone: actor && text(actor.phone) ? actor.phone : null }
 }
 
 export function createMobileChangeIo(post: Post = live, boundary: string | null = null): MobileChangeIo {

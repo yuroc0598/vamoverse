@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, type Mock } from 'vitest'
 import { CommandError } from '@/lib/client/api'
-import { canRetryVerify, classifyFailure, codeDigits, createMobileChangeFlow, eligibleAt, initialMobileChangeState, mobileChangeReducer, toMs, type AccountRead, type Changed, type CodeSent, type MobileChangeIo } from '@/lib/mobile-change'
+import { classifyFailure, codeDigits, createMobileChangeFlow, eligibleAt, initialMobileChangeState, mobileChangeReducer, toMs, type AccountRead, type Changed, type CodeSent, type MobileChangeIo } from '@/lib/mobile-change'
 
 const SENT: CodeSent = { phone: '+14155550100', phoneText: '(415) 555-0100', expiresAt: '2026-12-08T10:10:00.000Z', resendAt: '2026-12-08T10:00:30.000Z', attemptsLeft: 5 }
 const CHANGED: Changed = { phone: '+14155550100', phoneText: '(415) 555-0100' }
@@ -77,7 +77,7 @@ describe('starting a change', () => {
     const { flow } = await atCode()
     expect(flow.state()).toMatchObject({ step: 'code', phone: '+14155550100', phoneText: '(415) 555-0100', attemptsLeft: 5, busy: null, problem: null, code: '123456' })
     expect(flow.state().expiresAt).toBe(Date.parse(SENT.expiresAt as string))
-    expect(flow.state().resendAt).toBe(Date.parse(SENT.resendAt as string))
+    expect(flow.state().resendGates).toEqual({ '+14155550100': Date.parse(SENT.resendAt as string) })
   })
 
   it('never keeps the password: it is neither in the state nor in anything retained by the flow', async () => {
@@ -249,7 +249,7 @@ describe('an uncertain verify is resolved by reading the account, never by guess
     expect(x.readAccount).toHaveBeenCalledTimes(1)
   })
 
-  it('when the account still shows another number, nothing is claimed, nothing is re-sent, and one explicit retry of the same code is offered', async () => {
+  it('when the account still shows another number, nothing is claimed and nothing is re-sent or replayed', async () => {
     let calls = 0
     const x = io({ verify: vi.fn(async () => { calls += 1; if (calls === 1) return lost(); return CHANGED }), readAccount: vi.fn(async () => acct('+14155550199')) })
     const { flow } = await atCode(x)
@@ -257,53 +257,16 @@ describe('an uncertain verify is resolved by reading the account, never by guess
     expect(flow.state()).toMatchObject({ uncertain: 'verify', readback: 'different', done: null, busy: null })
     expect(x.verify).toHaveBeenCalledTimes(1)
     expect(x.start).toHaveBeenCalledTimes(1)
-    expect(canRetryVerify(flow.state())).toBe(true)
     expect(await flow.verify()).toBe(false)
     expect(x.verify).toHaveBeenCalledTimes(1)
   })
 
-  it('the single explicit retry sends the same code once and it can succeed', async () => {
-    let calls = 0
-    const x = io({ verify: vi.fn(async () => { calls += 1; if (calls === 1) return lost(); return CHANGED }), readAccount: vi.fn(async () => acct('+14155550199')) })
-    const { flow } = await atCode(x)
-    await flow.verify()
-    expect(await flow.retryVerify()).toBe(true)
-    expect(x.verify).toHaveBeenCalledTimes(2)
-    expect(x.verify.mock.calls[1][0]).toEqual({ phone: '+14155550100', code: '123456' })
-    expect(flow.state().done).toEqual(CHANGED)
-  })
-
-  it('a repeat that answers no_code after a read-back is the confirmation path: it returns to entry, and no second retry is ever offered', async () => {
-    let calls = 0
-    const x = io({ verify: vi.fn(async () => { calls += 1; if (calls === 1) return lost(); throw refusal(400, 'no_code') }), readAccount: vi.fn(async () => acct('+14155550199')) })
-    const { flow } = await atCode(x)
-    await flow.verify()
-    await flow.retryVerify()
-    expect(flow.state()).toMatchObject({ step: 'number', problem: { kind: 'code_gone' } })
-    expect(canRetryVerify(flow.state())).toBe(false)
-    expect(await flow.retryVerify()).toBe(false)
-    expect(x.verify).toHaveBeenCalledTimes(2)
-  })
-
-  it('a second uncertain result after the retry offers no further retry', async () => {
-    const x = io({ verify: flaky(2), readAccount: vi.fn(async () => acct('+14155550199')) })
-    const { flow } = await atCode(x)
-    await flow.verify()
-    await flow.retryVerify()
-    expect(flow.state()).toMatchObject({ uncertain: 'verify', readback: 'different', retryUsed: true })
-    expect(canRetryVerify(flow.state())).toBe(false)
-    expect(await flow.retryVerify()).toBe(false)
-    expect(x.verify).toHaveBeenCalledTimes(2)
-  })
-
-  it('an unreadable account offers no retry, and an explicit recheck can confirm success later', async () => {
+  it('an unreadable account claims nothing, and an explicit recheck can confirm success later', async () => {
     let reads = 0
     const x = io({ verify: flaky(1), readAccount: vi.fn(async () => { reads += 1; if (reads === 1) throw new Error('offline'); return acct('+14155550100') }) })
     const { flow } = await atCode(x)
     await flow.verify()
     expect(flow.state()).toMatchObject({ uncertain: 'verify', readback: 'unreadable' })
-    expect(canRetryVerify(flow.state())).toBe(false)
-    expect(await flow.retryVerify()).toBe(false)
     expect(await flow.recheck()).toBe(true)
     expect(flow.state().done).toEqual(CHANGED)
     expect(x.verify).toHaveBeenCalledTimes(1)
@@ -339,7 +302,7 @@ describe('resend is in place behind one switch', () => {
     clock = Date.parse('2026-12-08T10:00:31.000Z')
     expect(await flow.resend()).toBe(true)
     expect(x.resend).toHaveBeenCalledWith({ phone: '+14155550100' })
-    expect(flow.state()).toMatchObject({ step: 'code', code: '', resendAt: Date.parse('2026-12-08T10:01:00.000Z') })
+    expect(flow.state()).toMatchObject({ step: 'code', code: '', resendGates: { '+14155550100': Date.parse('2026-12-08T10:01:00.000Z') } })
     expect(x.start).toHaveBeenCalledTimes(1)
   })
 
@@ -347,7 +310,7 @@ describe('resend is in place behind one switch', () => {
     const { IN_PLACE_RESEND } = await import('@/lib/mobile-change')
     expect(IN_PLACE_RESEND).toBe(true)
     const x = io({ resend: vi.fn(async () => SENT) })
-    const flow = createMobileChangeFlow(x, { now: () => Date.parse('2026-12-08T11:00:00.000Z') })
+    const flow = createMobileChangeFlow(x, { now: () => Date.parse('2026-12-08T10:00:31.000Z') })
     await typed(flow)
     expect(await flow.resend()).toBe(true)
     expect(x.resend).toHaveBeenCalledTimes(1)
@@ -467,7 +430,6 @@ describe('readback proves a real change: right number, different from the origin
     const { flow, x } = await run(async () => acct('+14155550100'), { originalPhone: '+14155550100', accountId: 'usr_1' })
     expect(flow.state().done).toBeNull()
     expect(flow.state()).toMatchObject({ uncertain: 'verify', readback: 'unreadable' })
-    expect(canRetryVerify(flow.state())).toBe(false)
     expect(x.verify).toHaveBeenCalledTimes(1)
   })
 
@@ -480,7 +442,6 @@ describe('readback proves a real change: right number, different from the origin
     const { flow } = await run(async () => ({ userId: 'usr_2', phone: '+14155550100' }), { originalPhone: '+14155550199', accountId: 'usr_1' })
     expect(flow.state().done).toBeNull()
     expect(flow.state()).toMatchObject({ uncertain: 'verify', readback: 'unreadable' })
-    expect(canRetryVerify(flow.state())).toBe(false)
   })
 
   it('a signed-out read proves nothing', async () => {
@@ -488,10 +449,9 @@ describe('readback proves a real change: right number, different from the origin
     expect(flow.state()).toMatchObject({ done: null, readback: 'unreadable' })
   })
 
-  it('an account that still shows the original number, with a different number intended, allows the single explicit retry', async () => {
+  it('an account that still shows the original number, with a different number intended, reads back as different', async () => {
     const { flow } = await run(async () => acct('+14155550199'), { originalPhone: '+14155550199', accountId: 'usr_1' })
     expect(flow.state()).toMatchObject({ uncertain: 'verify', readback: 'different' })
-    expect(canRetryVerify(flow.state())).toBe(true)
   })
 })
 
@@ -504,7 +464,7 @@ describe('holds gate only what they cover', () => {
     const flow = createMobileChangeFlow(x, { now: () => T0 })
     await typed(flow)
     flow.setCode('123456')
-    expect(flow.state().resendAt).toBeGreaterThan(T0)
+    expect(flow.state().resendGates['+14155550100']).toBeGreaterThan(T0)
     expect(await flow.verify()).toBe(true)
     expect(x.verify).toHaveBeenCalledTimes(1)
   })
@@ -529,7 +489,7 @@ describe('holds gate only what they cover', () => {
     const flow = createMobileChangeFlow(x, { now: () => T0 })
     flow.setDraft('(415) 555-0100')
     await flow.start(null)
-    expect(flow.state()).toMatchObject({ resendFor: '+14155550100', resendAt: Date.parse('2026-12-08T10:00:30.000Z') })
+    expect(flow.state()).toMatchObject({ resendGates: { '+14155550100': Date.parse('2026-12-08T10:00:30.000Z') } })
     expect(await flow.start(null)).toBe(false)
     flow.setDraft('(415) 555-0123')
     await flow.start(null)
@@ -657,7 +617,7 @@ describe('the code’s own expiry stops Verify and Resend and returns to an elig
     await typed(flow)
     clock = EXPIRES
     expect(flow.expire()).toBe(true)
-    expect(flow.state()).toMatchObject({ resendFor: '+14155550100', resendAt: Date.parse('2026-12-08T10:10:20.000Z') })
+    expect(flow.state()).toMatchObject({ resendGates: { '+14155550100': Date.parse('2026-12-08T10:10:20.000Z') } })
     expect(await flow.start(null)).toBe(false)
     clock = Date.parse('2026-12-08T10:10:20.000Z')
     expect(await flow.start(null)).toBe(true)
@@ -685,33 +645,53 @@ describe('re-authentication follows the account type', () => {
   })
 })
 
-describe('direct Verify success is checked against the pending number and the account', () => {
+describe('direct Verify success is checked against the pending number, the original and the account', () => {
+  const GOOD = { ...CHANGED, userId: 'usr_1', actorPhone: '+14155550100' }
+  const run = async (verified: Partial<Changed>, options: { originalPhone?: string | null; read?: string | null } = {}) => {
+    const x = io({ verify: vi.fn(async () => ({ ...GOOD, ...verified })), readAccount: vi.fn(async () => acct(options.read ?? null)) })
+    const flow = createMobileChangeFlow(x, { accountId: 'usr_1', originalPhone: options.originalPhone ?? '+14155550199' })
+    await typed(flow)
+    flow.setCode('123456')
+    return { ok: await flow.verify(), flow, x }
+  }
+
+  it('the pending number, this account, and an actor on that number is the success, with no extra read', async () => {
+    const { ok, x } = await run({})
+    expect(ok).toBe(true)
+    expect(x.readAccount).not.toHaveBeenCalled()
+  })
   it('a 200 for a different number than the pending one is not a success: the account is read instead', async () => {
-    const x = io({ verify: vi.fn(async () => ({ phone: '+14155550123', phoneText: '(415) 555-0123' })), readAccount: vi.fn(async () => acct('+14155550199')) })
-    const { flow } = await atCode(x)
-    expect(await flow.verify()).toBe(false)
+    const { ok, flow, x } = await run({ phone: '+14155550123', actorPhone: '+14155550123' }, { read: '+14155550199' })
+    expect(ok).toBe(false)
     expect(flow.state().done).toBeNull()
     expect(x.readAccount).toHaveBeenCalledTimes(1)
     expect(flow.state()).toMatchObject({ uncertain: 'verify', readback: 'different' })
   })
-
-  it('a 200 whose actor is another account is not a success', async () => {
-    const x = io({ verify: vi.fn(async () => ({ ...CHANGED, userId: 'usr_2' })), readAccount: vi.fn(async () => acct(null)) })
-    const flow = createMobileChangeFlow(x, { accountId: 'usr_1' })
-    await typed(flow)
-    flow.setCode('123456')
-    expect(await flow.verify()).toBe(false)
-    expect(flow.state().done).toBeNull()
+  it('a 200 that equals the original number is not a change: the account is read instead', async () => {
+    const { ok, flow, x } = await run({}, { originalPhone: '+14155550100', read: '+14155550100' })
+    expect(ok).toBe(false)
+    expect(flow.state()).toMatchObject({ done: null, uncertain: 'verify', readback: 'unreadable' })
     expect(x.readAccount).toHaveBeenCalledTimes(1)
   })
-
-  it('a 200 for the pending number and the same account is the success', async () => {
-    const x = io({ verify: vi.fn(async () => ({ ...CHANGED, userId: 'usr_1' })) })
-    const flow = createMobileChangeFlow(x, { accountId: 'usr_1' })
-    await typed(flow)
-    flow.setCode('123456')
-    expect(await flow.verify()).toBe(true)
-    expect(x.readAccount).not.toHaveBeenCalled()
+  it('a 200 whose actor is another account, or has no id, is not a success', async () => {
+    for (const userId of ['usr_2', null, undefined]) {
+      const { ok, flow, x } = await run({ userId })
+      expect(ok, String(userId)).toBe(false)
+      expect(flow.state().done).toBeNull()
+      expect(x.readAccount).toHaveBeenCalledTimes(1)
+    }
+  })
+  it('a 200 whose actor number differs from the pending number, or is missing, is not a success', async () => {
+    for (const actorPhone of ['+14155550123', null, undefined]) {
+      const { ok, flow } = await run({ actorPhone })
+      expect(ok, String(actorPhone)).toBe(false)
+      expect(flow.state().done).toBeNull()
+    }
+  })
+  it('when the read then proves the change on this session, that is the success', async () => {
+    const { ok, flow } = await run({ userId: null }, { read: '+14155550100' })
+    expect(ok).toBe(true)
+    expect(flow.state().done).toEqual({ phone: '+14155550100', phoneText: '(415) 555-0100' })
   })
 })
 
@@ -763,8 +743,11 @@ describe('in-place resend, once switched on, stays on the live challenge', () =>
     flow.setCode('123456')
     clock = Date.parse('2026-12-08T10:00:31.000Z')
     expect(await flow.resend()).toBe(true)
-    expect(flow.state()).toMatchObject({ step: 'code', code: '', acknowledged: true, expiresAt: Date.parse('2026-12-08T10:25:00.000Z'), resendAt: Date.parse('2026-12-08T10:15:30.000Z'), problem: null })
+    expect(flow.state()).toMatchObject({ step: 'code', code: '', acknowledged: true, expiresAt: Date.parse('2026-12-08T10:25:00.000Z'), resendGates: { '+14155550100': Date.parse('2026-12-08T10:15:30.000Z') }, problem: null })
     flow.setCode('1')
+    expect(flow.state().acknowledged).toBe(true)
+    flow.setCode('123456')
+    await flow.verify()
     expect(flow.state().acknowledged).toBe(false)
   })
   it('a plain Start is not an acknowledged resend', async () => {
@@ -788,7 +771,7 @@ describe('in-place resend, once switched on, stays on the live challenge', () =>
     await typed(flow)
     clock = Date.parse('2026-12-08T10:00:31.000Z')
     await flow.resend()
-    expect(flow.state()).toMatchObject({ resendFor: '+14155550100', resendAt: Date.parse('2026-12-08T10:01:00.000Z') })
+    expect(flow.state()).toMatchObject({ resendGates: { '+14155550100': Date.parse('2026-12-08T10:01:00.000Z') } })
     flow.editNumber()
     flow.setDraft('(415) 555-0123')
     expect(await flow.start(null)).toBe(true)
@@ -884,3 +867,35 @@ describe('a code lock is recognized from every command', () => {
   })
 })
 
+describe('cooldowns are kept for each number', () => {
+  const T0 = Date.parse('2026-12-08T10:00:00.000Z')
+  it('A then B then A: B’s send does not erase A’s active cooldown', async () => {
+    let clock = T0
+    const x = io({ start: vi.fn(async (input: { phone: string }) => ({ ...SENT, phone: input.phone, phoneText: input.phone, resendAt: input.phone === '+14155550100' ? '2026-12-08T10:00:30.000Z' : '2026-12-08T10:00:45.000Z' })) })
+    const flow = createMobileChangeFlow(x, { now: () => clock })
+    flow.setDraft('(415) 555-0100')
+    await flow.start(null)
+    flow.editNumber()
+    flow.setDraft('(415) 555-0123')
+    expect(await flow.start(null)).toBe(true)
+    flow.editNumber()
+    expect(flow.state().resendGates).toEqual({ '+14155550100': Date.parse('2026-12-08T10:00:30.000Z'), '+14155550123': Date.parse('2026-12-08T10:00:45.000Z') })
+    flow.setDraft('(415) 555-0100')
+    clock = Date.parse('2026-12-08T10:00:20.000Z')
+    expect(await flow.start(null)).toBe(false)
+    expect(x.start).toHaveBeenCalledTimes(2)
+    clock = Date.parse('2026-12-08T10:00:30.000Z')
+    expect(await flow.start(null)).toBe(true)
+    expect(x.start).toHaveBeenCalledTimes(3)
+  })
+  it('Resend on the code step is gated by the cooldown of the number it was sent to', async () => {
+    let clock = T0
+    const x = io({ resend: vi.fn(async () => SENT) })
+    const flow = createMobileChangeFlow(x, { now: () => clock, inPlaceResend: true })
+    await typed(flow)
+    clock = Date.parse('2026-12-08T10:00:29.000Z')
+    expect(await flow.resend()).toBe(false)
+    clock = Date.parse('2026-12-08T10:00:30.000Z')
+    expect(await flow.resend()).toBe(true)
+  })
+})

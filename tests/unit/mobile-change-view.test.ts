@@ -167,7 +167,7 @@ describe('waits follow the server time and nothing else', () => {
     expect(button(render(state, { now: NOW + 30_001 }), 'Send code')).not.toMatch(/disabled=""/)
   })
   it('the resend cooldown after a successful send shows its own countdown and disables Resend code only', () => {
-    const state = atCode({ resendAt: NOW + 30_000, resendFor: '+14155550199' })
+    const state = atCode({ resendGates: { '+14155550199': NOW + 30_000 } })
     const html = render(state)
     expect(text(html)).toContain('Try again later · 0:30')
     expect(button(html, 'Resend code')).toMatch(/disabled=""/)
@@ -208,12 +208,12 @@ describe('waits follow the server time and nothing else', () => {
 
 describe('gates split by what each wait covers', () => {
   it('the resend cooldown never disables Verify, and Resend waits for it', () => {
-    const state = atCode({ resendAt: NOW + 30_000, resendFor: '+14155550199', code: '123456' })
+    const state = atCode({ resendGates: { '+14155550199': NOW + 30_000 }, code: '123456' })
     expect(gates(state, NOW)).toMatchObject({ verify: false, resend: true })
     expect(gates(state, NOW + 30_000)).toMatchObject({ verify: false, resend: false })
   })
   it('on number entry the resend cooldown gates only the same normalized number', () => {
-    const state = numberStep({ draft: '(415) 555-0123', resendAt: NOW + 30_000, resendFor: '+14155550100' })
+    const state = numberStep({ draft: '(415) 555-0123', resendGates: { '+14155550100': NOW + 30_000 } })
     expect(gates(state, NOW).number).toBe(false)
     expect(gates({ ...state, draft: '415 555 0100' }, NOW).number).toBe(true)
     expect(gates({ ...state, draft: '415 555 0100' }, NOW + 30_000).number).toBe(false)
@@ -288,15 +288,21 @@ describe('visible waits are derived from the deadline that applies to what the p
     expect(text(render(typing))).toContain('Try again later · 1:00')
   })
   it('a cooldown for another number is not shown when the typed number is eligible', () => {
-    const state = numberStep({ draft: '(415) 555-0123', resendAt: NOW + 30_000, resendFor: '+14155550100' })
+    const state = numberStep({ draft: '(415) 555-0123', resendGates: { '+14155550100': NOW + 30_000 } })
     expect(text(render(state))).not.toContain('Try again later')
     expect(text(render({ ...state, draft: '4155550100' } as MobileChangeState))).toContain('Try again later · 0:30')
   })
+  it('on the verify step the cooldown is the one for the number the code was sent to, whatever the draft says', () => {
+    const state = atCode({ draft: '(415) 555-0123', resendGates: { '+14155550199': NOW + 30_000 } })
+    expect(waitSeconds(state, NOW)).toBe(30)
+    expect(gates(state, NOW).resend).toBe(true)
+    expect(waitSeconds(atCode({ draft: '(415) 555-0199', resendGates: { '+14155550123': NOW + 30_000 } }), NOW)).toBe(0)
+  })
   it('shows the latest applicable deadline and nothing once all have passed', () => {
-    const state = atCode({ lockAt: NOW + 20_000, holdAt: NOW + 50_000, resendAt: NOW + 30_000 })
+    const state = atCode({ lockAt: NOW + 20_000, holdAt: NOW + 50_000, resendGates: { '+14155550199': NOW + 30_000 } })
     expect(waitSeconds(state, NOW)).toBe(50)
     expect(waitSeconds(state, NOW + 50_000)).toBe(0)
-    expect(waitSeconds(numberStep({ resendAt: NOW + 30_000, resendFor: null }), NOW)).toBe(0)
+    expect(waitSeconds(numberStep({ resendGates: { '+14155550100': NOW + 30_000 } }), NOW)).toBe(0)
   })
   it('the countdown is not an assertive announcement and the clock is a timer role', () => {
     const html = render(atCode({ lockAt: NOW + 60_000 }))
@@ -309,6 +315,9 @@ describe('visible waits are derived from the deadline that applies to what the p
     expect(text(html)).toContain('Code requested.')
     expect(text(html).toLowerCase()).not.toContain('sent')
     expect(text(render(atCode({ acknowledged: false })))).not.toContain('Code requested.')
+    const waiting = render(atCode({ acknowledged: true, resendGates: { '+14155550199': NOW + 30_000 } }))
+    expect(text(waiting)).toContain('Code requested.')
+    expect(text(waiting)).toContain('Try again later · 0:30')
   })
 })
 
@@ -350,6 +359,9 @@ describe('session binding and unresolved results in the container', () => {
   it('signs out once, only after checking the response, and a password account never reaches it', () => {
     expect(screen).toMatch(/if \(signing\.current\) return\s*signing\.current = true/)
     expect(screen).toContain('if (!out.ok) { signing.current = false; return }')
+    expect(screen).toContain("headers: { 'x-vamo-session-boundary': boundary }")
+    expect(screen).toMatch(/const current = gate\.capture\(\)\s*try \{\s*const out = await fetch/)
+    expect(screen).toMatch(/\} catch \{ signing\.current = false; return \}\s*if \(!current\(\)\) return\s*router\.replace/)
     expect(screen.match(/api\/auth\/signout/g)?.length).toBe(1)
   })
 })

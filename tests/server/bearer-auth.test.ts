@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NextRequest } from 'next/server'
 import * as auth from '@/server/modules/users/auth'
 import { bearerToken } from '@/server/auth/session'
+import { chatBoundaryOf } from '@/server/auth/chat-boundary'
 import { createSession } from '@/server/auth/sessions'
+import { authForToken } from '@/server/auth/token-actor'
 import { webCookieName } from '@/server/auth/web-session'
 import { db } from '@/server/db'
 import { ensureActor } from '@/server/modules/users/accounts'
@@ -277,4 +279,60 @@ describe('dev sign-in', () => {
     }
   })
 
+})
+
+describe('web sign-out bound to a session', () => {
+  const signOut = async (headers: Record<string, string>) => {
+    const all = { host: 'localhost:3000', origin: 'http://localhost:3000', ...headers }
+    request.headers = new Headers(all)
+    const { POST } = await import('@/app/api/auth/signout/route')
+    return POST(new NextRequest('http://localhost:3000/api/auth/signout', { method: 'POST', headers: all }))
+  }
+  const sessionFor = async (userId: string) => {
+    const { token } = await createSession(db, userId, 'web')
+    const found = await authForToken(db, token)
+    return { token, cookie: `${webCookieName()}=${token}`, boundary: chatBoundaryOf(found!.authSessionKey) }
+  }
+  const signedIn = async (cookie: string) => (await call('account.me', { cookie, origin: 'http://localhost:3000' })).body.data?.userId ?? null
+
+  it('revokes the session whose boundary it carries', async () => {
+    const maya = await makeUser('Maya')
+    const a = await sessionFor(maya.userId)
+    expect((await signOut({ cookie: a.cookie, 'x-vamo-session-boundary': a.boundary })).status).toBe(200)
+    expect(await signedIn(a.cookie)).toBeNull()
+  })
+
+  it('refuses another session’s boundary and leaves the signed-in session alone', async () => {
+    const maya = await makeUser('Maya')
+    const a = await sessionFor(maya.userId)
+    const b = await sessionFor(maya.userId)
+    const res = await signOut({ cookie: a.cookie, 'x-vamo-session-boundary': b.boundary })
+    expect(res.status).toBe(401)
+    expect((await res.json()).error.details).toMatchObject({ reason: 'session_changed' })
+    expect(await signedIn(a.cookie)).toBe(maya.userId)
+    expect(await signedIn(b.cookie)).toBe(maya.userId)
+  })
+
+  it('refuses a boundary from another account’s session', async () => {
+    const maya = await makeUser('Maya')
+    const lee = await makeUser('Lee')
+    const a = await sessionFor(maya.userId)
+    const l = await sessionFor(lee.userId)
+    expect((await signOut({ cookie: l.cookie, 'x-vamo-session-boundary': a.boundary })).status).toBe(401)
+    expect(await signedIn(l.cookie)).toBe(lee.userId)
+  })
+
+  it('without a boundary it signs out as before', async () => {
+    const maya = await makeUser('Maya')
+    const a = await sessionFor(maya.userId)
+    expect((await signOut({ cookie: a.cookie })).status).toBe(200)
+    expect(await signedIn(a.cookie)).toBeNull()
+  })
+
+  it('a session that already lapsed signs out nothing and still succeeds with a boundary', async () => {
+    const maya = await makeUser('Maya')
+    const a = await sessionFor(maya.userId)
+    await expire(a.cookie.split('=')[1])
+    expect((await signOut({ cookie: a.cookie, 'x-vamo-session-boundary': a.boundary })).status).toBe(200)
+  })
 })
