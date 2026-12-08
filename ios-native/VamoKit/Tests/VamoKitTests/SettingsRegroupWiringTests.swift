@@ -86,4 +86,20 @@ struct SettingsRegroupWiringTests {
         let nav = Self.section(of: me, from: "private struct SettingsNavRow: View {", to: "private struct SettingsLink: View {")
         #expect(nav.contains("iconStyle: .plain, emphasis: true, minHeight: EmeraldPearl.Geometry.cardRowHeight) { EPChevron() }") && nav.contains(".buttonStyle(.plain)"))
     }
+
+    @Test(.enabled(if: SettingsRegroupWiringTests.appSources != nil)) func theAddAChildFormIsOneGroupedCardWithAPrimaryPillAndTheSameFieldsAndSubmit() {
+        let family = Self.source("FamilyScreen.swift")
+        let section = Self.section(of: family, from: "private struct AddJuniorSection: View {", to: "struct PlayerProfileForm: View {")
+        #expect(family.contains("case .add: \"Add a child\""))
+        #expect(section.contains("EPGroupedCard {") && section.contains("EPCardDivider()") && section.contains("EPFormRow {"))
+        for field in ["FormField(\"Junior’s name\", text: $name, contentType: .name, capitalization: .words)", "DatePicker(\"Birth date\", selection: $birthDate, in: ...Date.now, displayedComponents: .date)", "GenderPicker(selection: $gender)", "LevelFields(draft: $level, tiers: tiers)", ".accessibilityIdentifier(\"family.consent\")"] {
+            #expect(section.contains(field), "\(field)")
+        }
+        #expect(section.contains("EPPrimaryButton(title: adding ? \"Adding…\" : \"Add junior\", identifier: \"family.addJunior\", enabled: !adding && level.invalidFields.isEmpty, action: add)"))
+        #expect(section.contains("AddJuniorInput(displayName: name, birthDate: calendarDate(birthDate), gender: gender.isEmpty ? nil : gender,") && section.contains("guardianConsent: consent)") && section.contains(".familyAddJunior"))
+        #expect(section.contains("Juniors don’t get their own login. You book, pay, and receive every message for them."))
+        let control = Self.source("EPControls.swift")
+        let button = Self.section(of: control, from: "struct EPPrimaryButton: View {", to: "struct EPCardDivider: View {")
+        #expect(button.contains(".fill(EP.green)") && button.contains("EP.text(.primary, on: .green)") && button.contains(".disabled(!enabled)") && button.contains("EmeraldPearl.Geometry.cardRowHeight"))
+    }
 }

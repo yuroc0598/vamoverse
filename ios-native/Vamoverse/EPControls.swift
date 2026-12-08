@@ -134,6 +134,38 @@ struct EPCardHeading: View {
     }
 }
 
+struct EPFormRow<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) { content }
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+struct EPPrimaryButton: View {
+    let title: String
+    var identifier: String? = nil
+    var enabled = true
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(EP.text(.primary, on: .green))
+                .frame(maxWidth: .infinity, minHeight: EmeraldPearl.Geometry.cardRowHeight)
+                .background(RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.cardRadius, style: .continuous).fill(EP.green))
+                .opacity(enabled ? 1 : 0.4)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .accessibilityIdentifier(identifier ?? "")
+    }
+}
+
 struct EPCardDivider: View {
     var body: some View {
         Rectangle().fill(EP.hairline).frame(height: EmeraldPearl.Geometry.hairline).accessibilityHidden(true)
