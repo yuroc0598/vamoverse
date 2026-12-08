@@ -64,7 +64,7 @@ function scrypt(password: string, salt: Buffer, options: ScryptOptions): Promise
   return new Promise((resolve, reject) => scryptCb(password, salt, 32, options, (error, key) => (error ? reject(error) : resolve(key))))
 }
 
-async function hashPassword(password: string): Promise<string> {
+export async function hashPassword(password: string): Promise<string> {
   const salt = randomBytes(16)
   const hash = await scrypt(password, salt, SCRYPT)
   return ['scrypt', SCRYPT.N, SCRYPT.r, SCRYPT.p, salt.toString('base64'), hash.toString('base64')].join('$')
@@ -79,7 +79,7 @@ async function passwordMatches(password: string, stored: string): Promise<boolea
 
 let noAccountHash: Promise<string> | null = null
 
-function checkPassword(password: string): void {
+export function checkPassword(password: string): void {
   if (password.length < MIN_PASSWORD) throw fail.badRequest(ERROR_REASONS.weak_password, { reason: 'weak_password', field: 'password' })
   if (COMMON_PASSWORDS.has(password.toLowerCase()) || /^(.)\1+$/.test(password)) throw fail.badRequest(ERROR_REASONS.common_password, { reason: 'common_password', field: 'password' })
 }

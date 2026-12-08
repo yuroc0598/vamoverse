@@ -246,6 +246,7 @@ async function deleteAccountTx(actor: Actor): Promise<void> {
       await t.query(`DELETE FROM ${table} WHERE user_id = $1`, [actor.userId])
     }
     await t.query(`DELETE FROM phone_change_challenges WHERE user_id = $1`, [actor.userId])
+    await t.query(`DELETE FROM password_change_proofs WHERE user_id = $1`, [actor.userId])
     await t.query(`DELETE FROM phone_change_notices WHERE user_id = $1`, [actor.userId])
     await t.query(`UPDATE offerings o SET status = 'archived' FROM providers pr WHERE pr.user_id = $1 AND o.provider_id = pr.id`, [actor.userId])
     await t.query(`UPDATE sessions s SET status = 'cancelled', cancel_reason = 'No longer offered' FROM providers pr
