@@ -41,10 +41,10 @@ describe('Web group thread strip and announcement bubble wiring', () => {
   })
 })
 
-describe('iOS group thread strip and announcement bubble keep the r6 and legacy paint branches', () => {
-  it('uses the Pearl strip in the r6 sheet and preserves legacy light and dark paints and large-text truncation', () => {
+describe('iOS group thread strip and announcement bubble keep the Sage & Mint and fallback paint branches', () => {
+  it('uses the Mint Tint strip and preserves fallback light and dark branches and large-text truncation', () => {
     const strip = details.slice(details.indexOf('struct PinBarView'))
-    expect(strip).toContain('.background(ep ? AnyShapeStyle(EP.pearl) : (scheme == .light ? AnyShapeStyle(Color(hex: GroupLookSpec.pinBarFill)) : AnyShapeStyle(Material.bar)), in: RoundedRectangle(cornerRadius: ep ? 11 : 0, style: .continuous))')
+    expect(strip).toContain('.background(ep ? AnyShapeStyle(EP.tintMint) : (scheme == .light ? AnyShapeStyle(Color(hex: GroupLookSpec.pinBarFill)) : AnyShapeStyle(Material.bar)), in: RoundedRectangle(cornerRadius: ep ? 11 : 0, style: .continuous))')
     expect(strip).not.toContain('.overlay(alignment: .top)')
     expect(strip).toContain('.padding(.horizontal, ep ? 9 : GroupLookSpec.pinBarHorizontalPadding)')
     expect(strip).toContain('.lineLimit(typeSize.isAccessibilitySize ? 3 : 1).truncationMode(.tail)')
@@ -52,15 +52,18 @@ describe('iOS group thread strip and announcement bubble keep the r6 and legacy 
     expect(strip).toContain('.fixedSize()')
   })
 
-  it('draws the announced bubble with fixed readable colors and a left bar in the thread and the anchored window, and leaves other bubbles unchanged', () => {
+  it('draws the Mint Tint announcement with readable Ink and a Deep Sage left bar in the thread and anchored window', () => {
     expect(look).toContain('.chatBubbleOrAnnouncementLook(mine: Bool, announcement: Bool)'.replace('.chat', 'func chat'))
-    expect(look).toContain('.foregroundStyle(Color(hex: GroupLookSpec.announcementInk))')
-    expect(look).toContain('.overlay(alignment: .leading) { Rectangle().fill(Color(hex: GroupLookSpec.announcementBar)).frame(width: GroupLookSpec.announcementBarWidth) }')
+    const bubble = look.slice(look.indexOf('struct AnnouncementBubbleLook: ViewModifier'))
+    expect(bubble).toContain('.foregroundStyle(EP.ink)\n            .background(EP.tintMint, in: shape)')
+    expect(bubble).toContain('.overlay(alignment: .leading) { Rectangle().fill(EP.green).frame(width: GroupLookSpec.announcementBarWidth) }')
     expect(details).toContain('.modifier(AnchoredBubbleFill(mine: message.mine, announcement: message.isAnnouncement))')
-    expect(details).toContain('content.background(mine ? Color.accentColor.opacity(0.18) : Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))')
+    const anchored = details.slice(details.indexOf('struct AnchoredBubbleFill'), details.indexOf('private struct GroupAnnounceLabelLook'))
+    expect(anchored).toContain('if announcement {\n            content.modifier(AnnouncementBubbleLook())')
+    expect(anchored).toContain('content.background(mine ? Color.accentColor.opacity(0.18) : SagePaint.bubble, in: RoundedRectangle(cornerRadius: 16))')
     const label = details.slice(details.indexOf('struct AnnouncementLabel'), details.indexOf('struct AnchoredBubbleFill'))
     expect(label).toContain('.font(.caption2.weight(.bold))')
-    expect(label).toContain('.foregroundStyle(Color(hex: GroupLookSpec.announcementLabel))')
-    expect(label).toContain('.overlay(alignment: .bottom) { Rectangle().fill(Color(hex: GroupLookSpec.announcementDivider)).frame(height: 1) }')
+    expect(label).toContain('.foregroundStyle(EP.readable)')
+    expect(label).toMatch(/\.overlay\(alignment: \.bottom\) \{ Rectangle\(\)\.fill\((?:EP\.hairline|Color\(hex: GroupLookSpec\.announcementDivider\))\)\.frame\(height: 1\) \}/)
   })
 })

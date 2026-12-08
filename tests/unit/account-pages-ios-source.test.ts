@@ -285,7 +285,7 @@ describe('Native account pages source contract', () => {
     expect(choice).toContain('public mutating func markUnconfirmed(_ token: Int) {')
     expect(choice).toContain('public mutating func sync(_ value: Value, allowed: Bool = true) -> SaveResolution {')
     expect(settings).toContain('case unconfirmed(String)')
-    expect(settings).toContain('.foregroundStyle(.orange).accessibilityIdentifier(identifier + ".unconfirmed")')
+    expect(settings).toContain('.foregroundStyle(SagePaint.attention).accessibilityIdentifier(identifier + ".unconfirmed")')
     expect(notifications).toContain('private func saving(_ channel: Channel) -> Bool { choices[channel]?.isSaving ?? false }')
     expect(notifications).toContain('.disabled(saving(.email))')
     expect(notifications).toContain('case .confirmed: lines[channel] = .saved\n            case .rejected: lines[channel] = .failed(AccountFields.notSaved)')

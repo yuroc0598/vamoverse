@@ -136,8 +136,8 @@ describe('Money iOS app action style source contract', () => {
     expect(style).toContain('.contentShape(shape)')
   })
 
-  it('uses white on navy #111827 for the primary and a 1 pt accent outline on a clear background for the secondary', () => {
-    expect(style).toContain('static let navy = Color(hex: 0x111827)')
+  it('uses white on Deep Sage for the light primary and a 1 pt accent outline on a white face for the light secondary', () => {
+    expect(style).toContain('static let navy = EP.green')
     expect(style).toContain('light ? Self.navy : Color.primary')
     expect(style).toContain('light ? Color.white : Color(.systemBackground)')
     expect(style).toContain('let face: Color = light ? Color.white : Color.clear')
@@ -216,10 +216,10 @@ describe('Money r6 native shell and totals', () => {
     expect(entry).toContain('.accessibilityIdentifier("money.howIGetPaid")')
   })
 
-  it('draws pending amounts as a dashed outline on white and every amount in Emerald, keeping the signed text and speech', () => {
+  it('draws pending amounts with a dashed Secondary outline on white and uses the shared number role, keeping the signed text and speech', () => {
     expect(rowView).toContain('.epText(.number)')
     expect(rowView).toContain('RoundedRectangle(cornerRadius: 5).fill(EP.white)')
-    expect(rowView).toContain('strokeBorder(Color(hex: EmeraldPearl.muted), style: StrokeStyle(lineWidth: 1, dash: [3, 2]))')
+    expect(rowView).toContain('strokeBorder(EP.readable, style: StrokeStyle(lineWidth: 1, dash: [3, 2]))')
     expect(rowView).toContain('pendingAmountSpeech')
     expect(rowView).not.toContain('listRowSeparatorLeading')
   })

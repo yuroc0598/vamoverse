@@ -20,14 +20,24 @@ const route = part(coach, 'struct CalendarWeekScreen: View {', 'struct CancelDay
 const readOnlyWeekAt = readOnly.indexOf('struct ReadOnlyWeekView: View {')
 const readOnlyWeek = readOnly.slice(readOnlyWeekAt)
 
-describe('r6 Calendar Week: coach grid (WeekGridCanvas)', () => {
-  it('paints Mint hairlines, a Pearl gutter with a Mint rim and a Pearl today header only inside the foundation, and keeps legacy colors otherwise', () => {
+describe('Calendar Week: shared Sage & Mint grid ink', () => {
+  it('uses Hairline for ordinary hour dividers without changing the current-time ring', () => {
+    const ink = part(grid, 'enum GridInk {', 'struct DayGridMenuAction')
+    expect(ink).toContain('static func line(_ ep: Bool) -> Color { ep ? EP.hairline : Color.secondary.opacity(0.25) }')
+    expect(ink).toContain('static func ring(_ ep: Bool) -> Color { ep ? EP.green : Color.accentColor }')
+    expect(count(grid, 'Rectangle().fill(GridInk.line(epActive))')).toBe(2)
+    expect(count(readOnly, 'Rectangle().fill(GridInk.line(epActive))')).toBe(2)
+  })
+})
+
+describe('Calendar Week: coach grid (WeekGridCanvas)', () => {
+  it('paints Hairline dividers, a white gutter and a Mint Tint Today header only inside the foundation, and keeps fallback colors otherwise', () => {
     expect(week).toContain('@Environment(\\.epActive) private var epActive')
     expect(week).toContain('.foregroundStyle(GridInk.gutter(epActive))')
     expect(week).toContain('Rectangle().fill(GridInk.line(epActive)).frame(width: GridConstants.weekColumn, height: 1)')
-    expect(week).toContain('.background(epActive ? EP.pearl : Color.clear)')
-    expect(week).toContain('if epActive { Rectangle().fill(EP.mint).frame(width: 1).accessibilityHidden(true) }')
-    expect(week).toContain('private func headerFill(_ column: WeekColumn) -> Color { epActive && isToday(column) ? EP.pearl : Color.clear }')
+    expect(week).toContain('.background(epActive ? EP.white : Color.clear)')
+    expect(week).toContain('if epActive { Rectangle().fill(EP.hairline).frame(width: 1).accessibilityHidden(true) }')
+    expect(week).toContain('private func headerFill(_ column: WeekColumn) -> Color { epActive && isToday(column) ? EP.tintMint : Color.clear }')
     expect(week).toContain('return isToday(column) ? EP.green : EP.ink')
     expect(week).toContain('.background(headerFill(column), in: RoundedRectangle(cornerRadius: 8))')
     expect(week).toContain('private func isToday(_ column: WeekColumn) -> Bool { column.day.day.frame.start <= now && now < column.day.day.frame.end }')
@@ -78,15 +88,16 @@ describe('r6 Calendar Week: pushed route (CalendarWeekScreen)', () => {
   })
 })
 
-describe('r6 Calendar Week: read-only roles (ReadOnlyWeekView)', () => {
-  it('draws Mint hour hairlines, a Pearl gutter with readable labels and a Pearl today header inside the foundation only', () => {
+describe('Calendar Week: read-only roles (ReadOnlyWeekView)', () => {
+  it('draws Hairline hour dividers and gutter edge, a white gutter with readable labels and a Mint Tint Today header inside the foundation only', () => {
     expect(readOnlyWeek).toContain('@Environment(\\.epActive) private var epActive')
     expect(readOnlyWeek).toContain('if epActive { hourLines(model) }')
     expect(readOnlyWeek).toContain('Rectangle().fill(GridInk.line(epActive)).frame(height: 1).frame(height: ReadOnlyGrid.hourHeight, alignment: .top)')
     expect(readOnlyWeek).toContain('.font(.system(size: epActive ? 10 : 9)).foregroundStyle(GridInk.gutter(epActive))')
     expect(readOnlyWeek).toContain('.background(headerFill(day.isToday), in: RoundedRectangle(cornerRadius: 8))')
-    expect(readOnlyWeek).toContain('.background(epActive ? EP.pearl : Color.clear)')
-    expect(readOnlyWeek).toContain('private func headerFill(_ isToday: Bool) -> Color { epActive && isToday ? EP.pearl : Color.clear }')
+    expect(readOnlyWeek).toContain('.background(epActive ? EP.white : Color.clear)')
+    expect(readOnlyWeek).toContain('if epActive { Rectangle().fill(EP.hairline).frame(width: 1) }')
+    expect(readOnlyWeek).toContain('private func headerFill(_ isToday: Bool) -> Color { epActive && isToday ? EP.tintMint : Color.clear }')
     expect(readOnlyWeek).toContain('if epActive { return isToday ? EP.green : EP.ink }')
     expect(readOnlyWeek).toContain('if epActive { return Color.clear }')
   })
