@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { Client } from 'pg'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/server/db'
 import { daysFromToday, zonedToUtc } from '@/lib/time'
 import { resetDb } from '../helpers/db'
@@ -13,7 +14,9 @@ type Slot = Read['days'][number]['slots'][number]
 type Fail = { status: number; details?: { reason?: string; nextAvailableDate?: string | null } }
 
 const real = Boolean(process.env.TEST_DATABASE_URL)
+const held: Client[] = []
 beforeEach(async () => { if (real) await resetDb() })
+afterEach(async () => { for (const c of held.splice(0)) { await c.query('ROLLBACK').catch(() => undefined); await c.end().catch(() => undefined) } })
 
 const LA = 'America/Los_Angeles'
 const D = daysFromToday(3)
@@ -110,5 +113,38 @@ describe.skipIf(!real)('bookings.bookTime on real PostgreSQL', () => {
       const liveBookings = await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM bookings b JOIN sessions s ON s.id = b.session_id WHERE s.status = 'scheduled' AND b.status IN ('confirmed','held')`)
       expect(liveBookings[0].n).toBe(1)
     }
+  })
+
+  it('the court chosen for the token must still be the eligible court when the lock is taken: a court change between the pre-lock resolution and the lock-held re-derive is a neutral 409 with no effect', async () => {
+    const { slug, c } = await coach()
+    const maya = await makeUser('Maya')
+    const acorn = (await db.query<{ id: string }>(`SELECT id FROM courts WHERE name = 'Acorn Park'`))[0].id
+    const t = await token(slug, '10:00')
+    const holder = new Client({ connectionString: process.env.DATABASE_URL })
+    await holder.connect()
+    held.push(holder)
+    await holder.query('BEGIN')
+    await holder.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [c.providerId])
+    const attempt = settle(book(maya, t))
+    for (let i = 0; i < 200; i++) {
+      const waiting = await db.query(`SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND wait_event = 'advisory' AND pid <> pg_backend_pid()`)
+      if (waiting.length) break
+      if (i === 199) throw new Error('bookTime never waited for the provider lock')
+      await new Promise((resolve) => setTimeout(resolve, 25))
+    }
+    await as(c)('courts.save', { name: 'Aardvark Court' })
+    const firstNow = (await db.query<{ id: string; name: string }>(`SELECT id, name FROM courts ORDER BY name LIMIT 1`))[0]
+    expect(firstNow.name).toBe('Aardvark Court')
+    expect(firstNow.id).not.toBe(acorn)
+    await holder.query('COMMIT')
+    const result = await attempt
+    expect('err' in result && result.err).toMatchObject({ status: 409, details: { reason: 'time_unavailable' } })
+    for (const table of ['bookings', 'payments', 'package_purchases']) expect((await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM ${table}`))[0].n).toBe(0)
+    expect((await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM offerings WHERE booked_from_availability`))[0].n).toBe(0)
+    expect(await live('10:00')).toHaveLength(0)
+    const again = await token(slug, '10:00')
+    const ok = await book(maya, again)
+    expect(ok.booking.status).toBe('confirmed')
+    expect((await db.query<{ court_id: string }>(`SELECT court_id FROM offerings WHERE booked_from_availability`))[0].court_id).toBe(firstNow.id)
   })
 })
