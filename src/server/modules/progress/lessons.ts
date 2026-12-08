@@ -190,28 +190,61 @@ export async function lessonSetLevel(_db: Db, viewer: Viewer & { providerId: str
   })
 }
 
-export interface HistoryRow { sessionId: string; playerId: string; title: string; kind: string; dateText: string; timeText: string; paymentText: string; hasRecap: boolean }
+export interface HistoryRow {
+  sessionId: string; playerId: string; title: string; kind: string; dateText: string; timeText: string; paymentText: string; hasRecap: boolean
+  workedOnText: string | null; recapPreview: string | null
+}
 
 const HISTORY_LIMIT = 50
+export const RECAP_PREVIEW_MAX = 80
+const RECAP_SCAN = 600
+
+const CONTINUES = /[\u200d\ufe0e\ufe0f\u{1F3FB}-\u{1F3FF}\u{E0020}-\u{E007F}]|\p{M}/u
+const REGIONAL = /\p{Regional_Indicator}/u
+
+export function recapPreview(note: string | null): string | null {
+  const line = (note ?? '').split(/\r\n?|\n/).map((l) => l.replace(/\s+/g, ' ').trim()).find((l) => l.length > 0)
+  if (!line) return null
+  const chars = [...line]
+  if (chars.length <= RECAP_PREVIEW_MAX) return line
+  let cut = RECAP_PREVIEW_MAX - 1
+  const splits = (at: number) => {
+    if (CONTINUES.test(chars[at]) || chars[at - 1] === '\u200d') return true
+    if (!REGIONAL.test(chars[at]) || !REGIONAL.test(chars[at - 1])) return false
+    let run = 0
+    while (at - 1 - run >= 0 && REGIONAL.test(chars[at - 1 - run])) run++
+    return run % 2 === 1
+  }
+  while (cut > 1 && splits(cut)) cut--
+  return `${chars.slice(0, cut).join('').trimEnd()}…`
+}
 
 const HISTORY_SQL = (filter: string) => `
   SELECT s.id AS "sessionId", b.player_id AS "playerId", o.title, o.kind, s.starts_at AS "startsAt", s.ends_at AS "endsAt", o.timezone,
     b.payment_status AS "paymentStatus", b.pay_method AS "payMethod",
-    EXISTS (SELECT 1 FROM lesson_notes n WHERE n.session_id = s.id AND n.player_id = b.player_id) AS "hasRecap"
-  FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = s.offering_id JOIN players p ON p.id = b.player_id JOIN providers pr ON pr.id = s.provider_id
+    EXISTS (SELECT 1 FROM lesson_notes n WHERE n.session_id = s.id AND n.player_id = b.player_id) AS "hasRecap",
+    (SELECT left(n.note, ${RECAP_SCAN}) FROM lesson_notes n WHERE n.session_id = s.id AND n.player_id = b.player_id) AS "recapNote"  FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = s.offering_id JOIN players p ON p.id = b.player_id JOIN providers pr ON pr.id = s.provider_id
   WHERE b.player_id = $1 AND b.status IN ${PARTICIPANT_SQL} AND s.status <> 'cancelled' AND s.ends_at <= $2 AND p.removed_at IS NULL
     AND NOT ${PERSON_BLOCK_SQL('pr.user_id', 'COALESCE(p.guardian_user_id, p.user_id)')} AND ${filter}
   ORDER BY s.starts_at DESC, s.id LIMIT ${HISTORY_LIMIT}`
 
-type HistoryQueryRow = { sessionId: string; playerId: string; title: string; kind: string; startsAt: Date; endsAt: Date; timezone: string; paymentStatus: string; payMethod: string | null; hasRecap: boolean }
+type HistoryQueryRow = { sessionId: string; playerId: string; title: string; kind: string; startsAt: Date; endsAt: Date; timezone: string; paymentStatus: string; payMethod: string | null; hasRecap: boolean; recapNote: string | null }
 
-const historyRows = (rows: HistoryQueryRow[]): HistoryRow[] => rows.map((r) => ({
-  sessionId: r.sessionId, playerId: r.playerId, title: r.title, kind: r.kind, ...whenTexts(r.startsAt, r.endsAt, r.timezone),
-  paymentText: paymentLabel(r.paymentStatus, r.payMethod), hasRecap: r.kind !== 'hitting' && r.hasRecap,
-}))
+async function historyRows(db: Db, rows: HistoryQueryRow[]): Promise<HistoryRow[]> {
+  const focus = await sessionFocus(db, rows.filter((r) => r.kind !== 'hitting').map((r) => r.sessionId))
+  return rows.map((r) => {
+    const teaches = r.kind !== 'hitting'
+    return {
+      sessionId: r.sessionId, playerId: r.playerId, title: r.title, kind: r.kind, ...whenTexts(r.startsAt, r.endsAt, r.timezone),
+      paymentText: paymentLabel(r.paymentStatus, r.payMethod), hasRecap: teaches && r.hasRecap,
+      workedOnText: teaches ? focusView(focus.get(r.sessionId) ?? []).text : null,
+      recapPreview: teaches ? recapPreview(r.recapNote) : null,
+    }
+  })
+}
 
 export async function coachLessonHistory(db: Db, providerId: string, playerId: string, now: Date = lessonNow()): Promise<HistoryRow[]> {
-  return historyRows(await db.query<HistoryQueryRow>(HISTORY_SQL('s.provider_id = $3'), [playerId, now, providerId]))
+  return historyRows(db, await db.query<HistoryQueryRow>(HISTORY_SQL('s.provider_id = $3'), [playerId, now, providerId]))
 }
 
 export async function learnerLessonHistory(db: Db, viewer: Viewer, playerId: string, now: Date = lessonNow()): Promise<HistoryRow[]> {
@@ -219,6 +252,6 @@ export async function learnerLessonHistory(db: Db, viewer: Viewer, playerId: str
     `SELECT user_id AS "userId", guardian_user_id AS "guardianUserId", removed_at IS NOT NULL AS removed FROM players WHERE id = $1`, [playerId])
   if (!player || player.removed || (viewer.userId !== player.userId && viewer.userId !== player.guardianUserId)) throw notFound()
   const ids = [viewer.userId, player.userId, player.guardianUserId].filter((id): id is string => Boolean(id))
-  return historyRows(await db.query<HistoryQueryRow>(
+  return historyRows(db, await db.query<HistoryQueryRow>(
     HISTORY_SQL('NOT EXISTS (SELECT 1 FROM provider_blocks pb WHERE pb.provider_id = s.provider_id AND pb.user_id = ANY($3::text[]))'), [playerId, now, ids]))
 }

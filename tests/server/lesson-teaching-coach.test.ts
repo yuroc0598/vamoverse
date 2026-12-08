@@ -265,7 +265,7 @@ describe('paid hitting has no progress', () => {
 })
 
 describe('student history', () => {
-  const ROW_KEYS = ['dateText', 'hasRecap', 'kind', 'paymentText', 'playerId', 'sessionId', 'timeText', 'title']
+  const ROW_KEYS = ['dateText', 'hasRecap', 'kind', 'paymentText', 'playerId', 'recapPreview', 'sessionId', 'timeText', 'title', 'workedOnText']
   const ids = (rows: { sessionId: string }[]) => rows.map((r) => r.sessionId)
 
   async function withOtherCoachLesson(w: Awaited<ReturnType<typeof world>>) {
@@ -290,7 +290,11 @@ describe('student history', () => {
     await as(w.coach)('lessons.saveNote', { sessionId: w.priv, playerId: w.maya.playerId, note: 'recap-body-7731' })
     const withRecap = await as(w.coach)('clients.get', { playerId: w.maya.playerId })
     expect(withRecap.history[0].hasRecap).toBe(true)
-    expect(JSON.stringify(withRecap)).not.toContain('recap-body-7731')
+    expect(withRecap.history[0].recapPreview).toBe('recap-body-7731')
+    await as(w.coach)('lessons.saveNote', { sessionId: w.priv, playerId: w.maya.playerId, note: 'recap-first-line\nrecap-second-line-7731' })
+    const multi = await as(w.coach)('clients.get', { playerId: w.maya.playerId })
+    expect(multi.history[0].recapPreview).toBe('recap-first-line')
+    expect(JSON.stringify(multi)).not.toContain('recap-second-line-7731')
     await db.query(`UPDATE sessions SET status = 'cancelled' WHERE id = $1`, [w.group])
     expect(ids((await as(w.coach)('clients.get', { playerId: w.maya.playerId })).history)).toEqual([w.priv])
   })
