@@ -10,6 +10,8 @@ struct ToastSuccessStyleTests {
         return (try? String(contentsOf: url, encoding: .utf8)) ?? ""
     }
 
+    private static func count(of needle: String, in text: String) -> Int { text.components(separatedBy: needle).count - 1 }
+
     private static func section(of text: String, from start: String, to end: String) -> String {
         guard let from = text.range(of: start), let to = text.range(of: end, range: from.upperBound..<text.endIndex) else { return "" }
         return String(text[from.lowerBound..<to.lowerBound])
@@ -47,9 +49,20 @@ struct ToastSuccessStyleTests {
         #expect(!action.contains("underline") && !action.contains("buttonStyle(.plain)") && !action.contains("buttonStyle(.bordered"))
     }
 
+    @Test(.enabled(if: !ToastSuccessStyleTests.view.isEmpty)) func theErrorToastKeepsTheSameSurfaceAndAddsOnlyANoncolorCue() {
+        let view = Self.view
+        let cue = Self.section(of: view, from: "if toast.kind == .error {", to: "Text(toast.message)")
+        #expect(cue.contains("Image(systemName: \"exclamationmark.circle\").accessibilityHidden(true)"), "a white glyph, hidden from VoiceOver, that is shown for errors only")
+        #expect(Self.count(of: "exclamationmark.circle", in: view) == 1 && !view.contains("checkmark"), "the success toast has no glyph and is unchanged")
+        #expect(view.contains(".fill(EP.green)") && view.contains(".foregroundStyle(EP.white)"), "errors share the Deep Sage surface and white text")
+        let toasts = Self.source("Toasts.swift")
+        #expect(toasts.contains("func error(_ error: APIError) { show(.init(kind: .error, message: error.plainMessage)) }"), "the original actionable copy is untouched")
+        #expect(toasts.contains("try? await Task.sleep(for: .seconds(seconds ?? (toast.kind == .error ? 6 : 3)))"), "timing is untouched")
+    }
+
     @Test(.enabled(if: !ToastSuccessStyleTests.source("Toasts.swift").isEmpty)) func timingAnnouncementDismissHitGateHostsAndProducersAreUnchanged() {
         let toasts = Self.source("Toasts.swift")
-        #expect(toasts.contains("AccessibilityNotification.Announcement(toast.message).post()"))
+        #expect(toasts.contains("AccessibilityNotification.Announcement(toast.kind == .error ? \"Error: \\(toast.message)\" : toast.message).post()") && Self.count(of: "AccessibilityNotification.Announcement(", in: toasts) == 1, "exactly one announcement, prefixed for errors")
         #expect(toasts.contains("try? await Task.sleep(for: .seconds(seconds ?? (toast.kind == .error ? 6 : 3)))"))
         #expect(toasts.contains("show(.init(kind: .success, message: message, actionLabel: actionLabel), action: action, seconds: 8)"))
         #expect(toasts.contains("func success(_ message: String) { show(.init(kind: .success, message: message)) }") && toasts.contains("func error(_ error: APIError) { show(.init(kind: .error, message: error.plainMessage)) }"))

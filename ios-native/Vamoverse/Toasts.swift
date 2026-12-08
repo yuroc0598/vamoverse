@@ -52,7 +52,7 @@ final class Toasts {
     private func show(_ toast: Toast, action: (@MainActor () async -> Void)? = nil, seconds: Int? = nil) {
         current = toast
         self.action = action
-        AccessibilityNotification.Announcement(toast.message).post()
+        AccessibilityNotification.Announcement(toast.kind == .error ? "Error: \(toast.message)" : toast.message).post()
         dismissal?.cancel()
         dismissal = Task { [weak self] in
             try? await Task.sleep(for: .seconds(seconds ?? (toast.kind == .error ? 6 : 3)))
@@ -101,10 +101,15 @@ private struct ToastView: View {
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
             Button(action: dismiss) {
-                Text(toast.message)
-                    .font(.system(size: 14, weight: .semibold))
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity)
+                HStack(spacing: 8) {
+                    if toast.kind == .error {
+                        Image(systemName: "exclamationmark.circle").accessibilityHidden(true)
+                    }
+                    Text(toast.message)
+                        .font(.system(size: 14, weight: .semibold))
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
+                }
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("toast")
