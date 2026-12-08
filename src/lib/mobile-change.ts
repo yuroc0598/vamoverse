@@ -4,7 +4,7 @@ import { phoneForServer } from '@/lib/phone-input'
 export type MobileChangeStep = 'number' | 'code'
 export type MobileChangeBusy = 'start' | 'verify' | 'check' | null
 export type MobileChangeField = 'phone' | 'currentPassword' | 'code'
-export type MobileChangeProblemKind = 'number' | 'password' | 'reauth' | 'limited' | 'unavailable' | 'session' | 'code' | 'code_gone' | 'locked' | 'changed' | 'refused' | 'unconfirmed'
+export type MobileChangeProblemKind = 'number' | 'password' | 'reauth' | 'restart' | 'limited' | 'unavailable' | 'session' | 'code' | 'code_gone' | 'locked' | 'changed' | 'refused' | 'unconfirmed'
 
 export interface MobileChangeProblem {
   kind: MobileChangeProblemKind
@@ -18,16 +18,21 @@ export interface MobileChangeProblem {
 export interface CodeSent { phone: string; phoneText: string; expiresAt: string | Date; resendAt: string | Date; attemptsLeft: number }
 export interface Changed { phone: string; phoneText: string }
 
+export interface AccountRead { userId: string; phone: string | null }
+
 export interface MobileChangeIo {
   start: (input: { phone: string; currentPassword?: string }) => Promise<CodeSent>
   verify: (input: { phone: string; code: string }) => Promise<Changed>
-  readPhone: () => Promise<string | null>
+  readAccount: () => Promise<AccountRead | null>
   resend?: (input: { phone: string }) => Promise<CodeSent>
 }
 
 export interface MobileChangeOptions {
   inPlaceResend?: boolean
   now?: () => number
+  hasPassword?: boolean
+  originalPhone?: string | null
+  accountId?: string | null
 }
 
 export const IN_PLACE_RESEND = false
@@ -40,7 +45,9 @@ export interface MobileChangeState {
   phoneText: string | null
   expiresAt: number | null
   resendAt: number | null
-  retryAt: number | null
+  resendFor: string | null
+  holdAt: number | null
+  lockAt: number | null
   attemptsLeft: number | null
   busy: MobileChangeBusy
   problem: MobileChangeProblem | null
@@ -55,7 +62,8 @@ export type MobileChangeAction =
   | { type: 'code'; value: string }
   | { type: 'begin'; op: 'start' | 'verify' | 'check' }
   | { type: 'started'; sent: CodeSent }
-  | { type: 'failed'; problem: MobileChangeProblem }
+  | { type: 'failed'; problem: MobileChangeProblem; forPhone?: string | null }
+  | { type: 'expired' }
   | { type: 'unconfirmed'; op: 'start' | 'verify' }
   | { type: 'readback'; result: 'matched' | 'different' | 'unreadable'; changed: Changed | null }
   | { type: 'verified'; changed: Changed }
@@ -63,7 +71,7 @@ export type MobileChangeAction =
   | { type: 'cancel' }
 
 export const initialMobileChangeState = (): MobileChangeState => ({
-  step: 'number', draft: '', code: '', phone: null, phoneText: null, expiresAt: null, resendAt: null, retryAt: null, attemptsLeft: null,
+  step: 'number', draft: '', code: '', phone: null, phoneText: null, expiresAt: null, resendAt: null, resendFor: null, holdAt: null, lockAt: null, attemptsLeft: null,
   busy: null, problem: null, uncertain: null, readback: null, retryUsed: false, done: null,
 })
 
@@ -76,7 +84,7 @@ export const codeDigits = (text: string): string => text.replace(/\D/g, '').slic
 
 const problem = (kind: MobileChangeProblemKind, extra: Partial<MobileChangeProblem> = {}): MobileChangeProblem => ({ kind, reason: null, field: null, attemptsLeft: null, retryAt: null, resendAt: null, ...extra })
 
-export function classifyFailure(error: unknown): MobileChangeProblem {
+export function classifyFailure(error: unknown, hasPassword = false): MobileChangeProblem {
   if (!(error instanceof CommandError)) return problem('unconfirmed')
   const reason = typeof error.reason === 'string' ? error.reason : null
   const details = error.details ?? {}
@@ -89,7 +97,7 @@ export function classifyFailure(error: unknown): MobileChangeProblem {
     case 'phone_not_supported': return problem('number', { reason, field: 'phone' })
     case 'current_password_required':
     case 'wrong_password': return problem('password', { reason, field: 'currentPassword', attemptsLeft })
-    case 'reauth_required': return problem('reauth', { reason })
+    case 'reauth_required': return hasPassword ? problem('restart', { reason, field: 'currentPassword' }) : problem('reauth', { reason })
     case 'rate_limited': return problem('limited', { reason, retryAt })
     case 'resend_too_soon': return problem('limited', { reason, resendAt })
     case 'code_locked': return problem('locked', { reason, retryAt })
@@ -105,28 +113,33 @@ export function classifyFailure(error: unknown): MobileChangeProblem {
 
 export function mobileChangeReducer(state: MobileChangeState, action: MobileChangeAction): MobileChangeState {
   switch (action.type) {
-    case 'draft': return { ...state, draft: action.value, problem: state.problem && state.problem.kind !== 'limited' ? null : state.problem, uncertain: null }
+    case 'draft': return { ...state, draft: action.value, problem: state.problem && state.problem.kind !== 'limited' && state.problem.kind !== 'unavailable' ? null : state.problem, uncertain: null }
     case 'code': return { ...state, code: codeDigits(action.value), problem: state.problem && state.problem.kind !== 'locked' ? null : state.problem }
     case 'begin': return { ...state, busy: action.op, problem: null }
     case 'started': return {
-      ...state, step: 'code', phone: action.sent.phone, phoneText: action.sent.phoneText, expiresAt: toMs(action.sent.expiresAt), resendAt: toMs(action.sent.resendAt), retryAt: null,
+      ...state, step: 'code', phone: action.sent.phone, phoneText: action.sent.phoneText, expiresAt: toMs(action.sent.expiresAt), resendAt: toMs(action.sent.resendAt), resendFor: action.sent.phone, holdAt: null,
       attemptsLeft: action.sent.attemptsLeft, code: '', busy: null, problem: null, uncertain: null, readback: null, retryUsed: false,
     }
     case 'failed': {
       const p = action.problem
-      const retryAt = p.retryAt ?? state.retryAt
-      const resendAt = p.resendAt ?? state.resendAt
-      const base = { ...state, busy: null, problem: p, uncertain: null, readback: null, retryAt: p.kind === 'limited' || p.kind === 'locked' || p.kind === 'unavailable' ? retryAt : state.retryAt, resendAt: p.kind === 'limited' ? resendAt : state.resendAt }
+      const base = {
+        ...state, busy: null, problem: p, uncertain: null, readback: null,
+        holdAt: p.kind === 'unavailable' || (p.kind === 'limited' && p.reason !== 'resend_too_soon') ? p.retryAt ?? state.holdAt : state.holdAt,
+        lockAt: p.kind === 'locked' ? p.retryAt ?? state.lockAt : state.lockAt,
+        resendAt: p.kind === 'limited' && p.reason === 'resend_too_soon' ? p.resendAt ?? state.resendAt : state.resendAt,
+        resendFor: p.kind === 'limited' && p.reason === 'resend_too_soon' ? action.forPhone ?? state.resendFor : state.resendFor,
+      }
       if (p.kind === 'code') return { ...base, code: '', attemptsLeft: p.attemptsLeft ?? state.attemptsLeft }
-      if (p.kind === 'code_gone' || p.kind === 'changed') return { ...base, step: 'number', code: '', phone: null, phoneText: null, expiresAt: null, resendAt: null, attemptsLeft: null }
+      if (p.kind === 'code_gone' || p.kind === 'changed' || p.kind === 'restart') return { ...base, step: 'number', code: '', phone: null, phoneText: null, expiresAt: null, attemptsLeft: null }
       return base
     }
+    case 'expired': return { ...state, step: 'number', code: '', phone: null, phoneText: null, expiresAt: null, attemptsLeft: null, busy: null, uncertain: null, readback: null, problem: problem('code_gone', { reason: 'code_expired' }) }
     case 'unconfirmed': return { ...state, busy: null, problem: problem('unconfirmed'), uncertain: action.op, readback: null }
     case 'readback':
       if (action.result === 'matched' && action.changed) return { ...state, busy: null, problem: null, uncertain: null, readback: null, done: action.changed, code: '' }
       return { ...state, busy: null, uncertain: 'verify', readback: action.result === 'matched' ? 'unreadable' : action.result, problem: problem('unconfirmed') }
     case 'verified': return { ...state, busy: null, problem: null, uncertain: null, readback: null, done: action.changed, code: '' }
-    case 'editNumber': return { ...initialMobileChangeState(), draft: state.draft }
+    case 'editNumber': return { ...initialMobileChangeState(), draft: state.draft, resendAt: state.resendAt, resendFor: state.resendFor, holdAt: state.holdAt, lockAt: state.lockAt }
     case 'cancel': return initialMobileChangeState()
   }
 }
@@ -142,6 +155,7 @@ export interface MobileChangeFlow {
   retryVerify: () => Promise<boolean>
   resend: () => Promise<boolean>
   editNumber: () => void
+  expire: () => boolean
   cancel: () => void
   dispose: () => void
 }
@@ -151,13 +165,16 @@ export function canRetryVerify(state: MobileChangeState): boolean {
 }
 
 export function eligibleAt(state: MobileChangeState): number | null {
-  const times = [state.retryAt, state.resendAt].filter((t): t is number => t !== null)
+  const times = [state.holdAt, state.lockAt, state.resendAt].filter((t): t is number => t !== null)
   return times.length ? Math.max(...times) : null
 }
 
 export function createMobileChangeFlow(io: MobileChangeIo, options: MobileChangeOptions = {}): MobileChangeFlow {
   const inPlace = options.inPlaceResend ?? IN_PLACE_RESEND
   const now = options.now ?? (() => Date.now())
+  const hasPassword = options.hasPassword ?? false
+  const originalPhone = options.originalPhone ?? null
+  const accountId = options.accountId ?? null
   let current = initialMobileChangeState()
   let epoch = 0
   let disposed = false
@@ -166,9 +183,18 @@ export function createMobileChangeFlow(io: MobileChangeIo, options: MobileChange
     current = mobileChangeReducer(current, action)
     for (const listener of listeners) listener()
   }
-  const waiting = (): boolean => current.retryAt !== null && current.retryAt > now()
+  const left = (at: number | null): boolean => at !== null && at > now()
 
-  async function send(call: () => Promise<CodeSent>): Promise<boolean> {
+  const sendBlocked = (phone: string): boolean => left(current.holdAt) || left(current.lockAt) || (left(current.resendAt) && current.resendFor === phone)
+
+  const expire = (): boolean => {
+    if (current.step !== 'code' || current.expiresAt === null || now() < current.expiresAt || current.busy !== null || current.done !== null) return false
+    epoch += 1
+    dispatch({ type: 'expired' })
+    return true
+  }
+
+  async function send(phone: string, call: () => Promise<CodeSent>): Promise<boolean> {
     const mine = ++epoch
     dispatch({ type: 'begin', op: 'start' })
     try {
@@ -178,8 +204,8 @@ export function createMobileChangeFlow(io: MobileChangeIo, options: MobileChange
       return true
     } catch (failure) {
       if (mine !== epoch || disposed) return false
-      const outcome = classifyFailure(failure)
-      dispatch(outcome.kind === 'unconfirmed' ? { type: 'unconfirmed', op: 'start' } : { type: 'failed', problem: outcome })
+      const outcome = classifyFailure(failure, hasPassword)
+      dispatch(outcome.kind === 'unconfirmed' ? { type: 'unconfirmed', op: 'start' } : { type: 'failed', problem: outcome, forPhone: phone })
       return false
     }
   }
@@ -190,8 +216,11 @@ export function createMobileChangeFlow(io: MobileChangeIo, options: MobileChange
     let result: 'matched' | 'different' | 'unreadable'
     let changed: Changed | null = null
     try {
-      const phone = await io.readPhone()
-      result = expected !== null && phone === expected ? 'matched' : phone === null ? 'unreadable' : 'different'
+      const account = await io.readAccount()
+      if (account === null || account.phone === null || (accountId !== null && account.userId !== accountId)) result = 'unreadable'
+      else if (account.phone === expected && expected !== originalPhone) result = 'matched'
+      else if (account.phone === expected) result = 'unreadable'
+      else result = 'different'
       if (result === 'matched') changed = { phone: expected as string, phoneText: current.phoneText ?? '' }
     } catch {
       result = 'unreadable'
@@ -216,7 +245,7 @@ export function createMobileChangeFlow(io: MobileChangeIo, options: MobileChange
       return true
     } catch (failure) {
       if (mine !== epoch || disposed) return false
-      const outcome = classifyFailure(failure)
+      const outcome = classifyFailure(failure, hasPassword)
       if (outcome.kind !== 'unconfirmed') {
         dispatch({ type: 'failed', problem: outcome })
         return false
@@ -231,16 +260,18 @@ export function createMobileChangeFlow(io: MobileChangeIo, options: MobileChange
     setDraft: (value) => { if (current.busy === null) dispatch({ type: 'draft', value }) },
     setCode: (value) => { if (current.busy === null && current.step === 'code' && current.done === null) dispatch({ type: 'code', value }) },
     start: async (password) => {
-      if (current.busy !== null || current.step !== 'number' || waiting()) return false
+      if (current.busy !== null || current.step !== 'number') return false
       if (!current.draft.trim()) {
         dispatch({ type: 'failed', problem: problem('number', { reason: 'invalid_phone', field: 'phone' }) })
         return false
       }
       const phone = phoneForServer(current.draft)
-      return send(() => io.start(password ? { phone, currentPassword: password } : { phone }))
+      if (sendBlocked(phone)) return false
+      return send(phone, () => io.start(password ? { phone, currentPassword: password } : { phone }))
     },
     verify: async () => {
-      if (current.busy !== null || current.step !== 'code' || current.done !== null || current.uncertain === 'verify' || waiting()) return false
+      if (expire()) return false
+      if (current.busy !== null || current.step !== 'code' || current.done !== null || current.uncertain === 'verify' || left(current.lockAt)) return false
       return sendVerify()
     },
     recheck: async () => {
@@ -248,20 +279,23 @@ export function createMobileChangeFlow(io: MobileChangeIo, options: MobileChange
       return check(++epoch)
     },
     retryVerify: async () => {
-      if (!canRetryVerify(current)) return false
+      if (expire()) return false
+      if (!canRetryVerify(current) || left(current.lockAt)) return false
       current = { ...current, retryUsed: true, uncertain: null, readback: null, problem: null }
       return sendVerify()
     },
     resend: async () => {
+      if (expire()) return false
       if (current.busy !== null || current.step !== 'code' || current.phone === null || current.done !== null || current.uncertain === 'verify') return false
-      if (current.resendAt !== null && current.resendAt > now()) return false
+      if (left(current.holdAt) || left(current.lockAt) || left(current.resendAt)) return false
       const phone = current.phone
-      if (inPlace && io.resend) return send(() => (io.resend as NonNullable<MobileChangeIo['resend']>)({ phone }))
+      if (inPlace && io.resend) return send(phone, () => (io.resend as NonNullable<MobileChangeIo['resend']>)({ phone }))
       epoch += 1
       dispatch({ type: 'editNumber' })
       return false
     },
     editNumber: () => { if (current.busy === null) { epoch += 1; dispatch({ type: 'editNumber' }) } },
+    expire,
     cancel: () => { epoch += 1; dispatch({ type: 'cancel' }) },
     dispose: () => { disposed = true; epoch += 1; listeners.clear() },
   }

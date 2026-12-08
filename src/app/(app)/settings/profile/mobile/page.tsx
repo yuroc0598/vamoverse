@@ -11,5 +11,5 @@ export default async function MobileChangePage({ searchParams }: { searchParams:
   const profileHref = from === MY_PAGE_ORIGIN ? `${PROFILE_PATH}?from=${MY_PAGE_ORIGIN}` : PROFILE_PATH
   const phoneText = formatPhone(actor.phone)
   if (!phoneText) redirect(profileHref)
-  return <MobileChangeScreen hasPassword={actor.hasPassword} currentPhoneText={phoneText} profileHref={profileHref} />
+  return <MobileChangeScreen hasPassword={actor.hasPassword} currentPhoneText={phoneText} profileHref={profileHref} originalPhone={actor.phone} accountId={actor.userId} />
 }

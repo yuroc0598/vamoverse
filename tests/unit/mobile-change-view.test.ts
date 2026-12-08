@@ -2,7 +2,7 @@ import { readFileSync } from 'fs'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
-import { MobileChangeView, clock, gates, noticeFor, type MobileChangeViewProps } from '@/app/(app)/settings/profile/mobile/mobile-change-view'
+import { MobileChangeView, clock, gates, isExpired, noticeFor, type MobileChangeViewProps } from '@/app/(app)/settings/profile/mobile/mobile-change-view'
 import { MOBILE_CHANGE_COPY as C } from '@/lib/format'
 import { initialMobileChangeState, mobileChangeReducer, type MobileChangeProblem, type MobileChangeState } from '@/lib/mobile-change'
 import { MOBILE_PATH, mobileHref } from '@/lib/profile-leaves'
@@ -138,7 +138,7 @@ describe('inline outcomes use the approved copy exactly', () => {
 describe('waits follow the server time and nothing else', () => {
   const lock = (at: number | null) => problem('locked', { reason: 'code_locked', retryAt: at })
   it('shows Try again later with a live m:ss countdown from the server retry time and disables Verify and Resend, but not Edit number', () => {
-    const state = atCode({ retryAt: NOW + 45_000, problem: lock(NOW + 45_000) })
+    const state = atCode({ lockAt: NOW + 45_000, problem: lock(NOW + 45_000) })
     const html = render(state)
     expect(text(html)).toContain('Try again later · 0:45')
     expect(html).toMatch(/<span role="timer"[^>]*>0:45<\/span>/)
@@ -149,10 +149,10 @@ describe('waits follow the server time and nothing else', () => {
   it('formats minutes and seconds', () => {
     expect([clock(0), clock(5), clock(45), clock(60), clock(125), clock(3599)]).toEqual(['0:00', '0:05', '0:45', '1:00', '2:05', '59:59'])
     expect([clock(3600), clock(3661), clock(7325), clock(86399)]).toEqual(['1:00:00', '1:01:01', '2:02:05', '23:59:59'])
-    expect(text(render(atCode({ retryAt: NOW + 125_000, problem: lock(NOW + 125_000) })))).toContain('Try again later · 2:05')
+    expect(text(render(atCode({ lockAt: NOW + 125_000, problem: lock(NOW + 125_000) })))).toContain('Try again later · 2:05')
   })
   it('re-enables everything at zero and drops the message, without sending anything', () => {
-    const state = atCode({ retryAt: NOW + 45_000, problem: lock(NOW + 45_000), code: '123456' })
+    const state = atCode({ lockAt: NOW + 45_000, problem: lock(NOW + 45_000), code: '123456' })
     const html = render(state, { now: NOW + 45_000 })
     expect(text(html)).not.toContain('Try again later')
     expect(button(html, 'Verify number')).not.toMatch(/disabled=""/)
@@ -161,7 +161,7 @@ describe('waits follow the server time and nothing else', () => {
     expect(gates(state, NOW + 45_000).verify).toBe(false)
   })
   it('a rate limit on sending disables Send code on number entry until the server time', () => {
-    const state = numberStep({ retryAt: NOW + 30_000, problem: problem('limited', { reason: 'rate_limited', retryAt: NOW + 30_000 }) })
+    const state = numberStep({ holdAt: NOW + 30_000, problem: problem('limited', { reason: 'rate_limited', retryAt: NOW + 30_000 }) })
     expect(text(render(state))).toContain('Try again later · 0:30')
     expect(button(render(state), 'Send code')).toMatch(/disabled=""/)
     expect(button(render(state, { now: NOW + 30_001 }), 'Send code')).not.toMatch(/disabled=""/)
@@ -183,18 +183,58 @@ describe('waits follow the server time and nothing else', () => {
     }
   })
   it('a request unavailable with a server time counts down and disables Send code, then re-enables at zero', () => {
-    const state = numberStep({ retryAt: NOW + 90_000, problem: problem('unavailable', { reason: 'auth_unavailable', retryAt: NOW + 90_000 }) })
+    const state = numberStep({ holdAt: NOW + 90_000, problem: problem('unavailable', { reason: 'auth_unavailable', retryAt: NOW + 90_000 }) })
     expect(text(render(state))).toContain('Try again later · 1:30')
     expect(button(render(state), 'Send code')).toMatch(/disabled=""/)
     expect(text(render(state, { now: NOW + 90_000 }))).not.toContain('Try again later')
     expect(button(render(state, { now: NOW + 90_000 }), 'Send code')).not.toMatch(/disabled=""/)
-    const long = numberStep({ retryAt: NOW + 7_325_000, problem: problem('unavailable', { reason: 'auth_unavailable', retryAt: NOW + 7_325_000 }) })
+    const long = numberStep({ holdAt: NOW + 7_325_000, problem: problem('unavailable', { reason: 'auth_unavailable', retryAt: NOW + 7_325_000 }) })
     expect(text(render(long))).toContain('Try again later · 2:02:05')
   })
 
-  it('a request unavailable and an uncertain start are the same wait message without a clock', () => {
+  it('a request unavailable without a server time is a wait message without a clock', () => {
     expect(noticeFor(numberStep({ problem: problem('unavailable') }), NOW)).toEqual({ kind: 'wait', seconds: null })
-    expect(noticeFor(numberStep({ problem: problem('unconfirmed'), uncertain: 'start' }), NOW)).toEqual({ kind: 'wait', seconds: null })
+  })
+
+  it('an uncertain start says We couldn\'t confirm that. Try again. and the primary button reads Try again', () => {
+    const state = numberStep({ problem: problem('unconfirmed'), uncertain: 'start' })
+    expect(noticeFor(state, NOW)).toEqual({ kind: 'text', text: 'We couldn\'t confirm that. Try again.', field: null })
+    const html = render(state)
+    expect(text(html)).toContain('We couldn\'t confirm that. Try again.')
+    expect(button(html, 'Try again')).toContain('type="submit"')
+    expect(html).not.toContain('>Send code<')
+  })
+})
+
+describe('gates split by what each wait covers', () => {
+  it('the resend cooldown never disables Verify, and Resend waits for it', () => {
+    const state = atCode({ resendAt: NOW + 30_000, resendFor: '+14155550199', code: '123456' })
+    expect(gates(state, NOW)).toMatchObject({ verify: false, resend: true })
+    expect(gates(state, NOW + 30_000)).toMatchObject({ verify: false, resend: false })
+  })
+  it('on number entry the resend cooldown gates only the same normalized number', () => {
+    const state = numberStep({ draft: '(415) 555-0123', resendAt: NOW + 30_000, resendFor: '+14155550100' })
+    expect(gates(state, NOW).number).toBe(false)
+    expect(gates({ ...state, draft: '415 555 0100' }, NOW).number).toBe(true)
+    expect(gates({ ...state, draft: '415 555 0100' }, NOW + 30_000).number).toBe(false)
+  })
+  it('a rate limit or unavailable hold gates Send and Resend but not Verify, and a code lock gates all three', () => {
+    const held = atCode({ holdAt: NOW + 60_000, code: '123456' })
+    expect(gates(held, NOW)).toEqual({ number: true, verify: false, resend: true })
+    const locked = atCode({ lockAt: NOW + 60_000, code: '123456' })
+    expect(gates(locked, NOW)).toEqual({ number: true, verify: true, resend: true })
+  })
+  it('after the server expiresAt Verify and Resend are disabled whatever else has ended', () => {
+    const state = atCode({ expiresAt: NOW + 600_000, code: '123456' })
+    expect(gates(state, NOW + 599_999)).toEqual({ number: false, verify: false, resend: false })
+    expect(gates(state, NOW + 600_000)).toEqual({ number: false, verify: true, resend: true })
+    expect(isExpired(state, NOW + 600_000)).toBe(true)
+    expect(isExpired(numberStep({ expiresAt: NOW }), NOW + 1)).toBe(false)
+  })
+  it('a password account\'s restart shows no message and no sign-in action', () => {
+    const state = numberStep({ problem: problem('restart', { reason: 'reauth_required', field: 'currentPassword' }) })
+    expect(noticeFor(state, NOW)).toBeNull()
+    expect(text(render(state))).not.toContain('Sign in again')
   })
 })
 
@@ -234,8 +274,8 @@ describe('wiring pins', () => {
     expect(screen).toMatch(/const sent = password; setPassword\(''\); await flow\.start\(hasPassword \? sent : null\)/)
   })
   it('never retries or resends by itself: no timers call into the flow and sign-in is an explicit action', () => {
-    expect(screen).not.toMatch(/setInterval\([^)]*flow\./)
-    expect(screen).not.toMatch(/setTimeout\([^)]*flow\./)
+    expect(screen).not.toMatch(/set(Interval|Timeout)\([\s\S]{0,120}flow\.(start|verify|resend|retryVerify|recheck)/)
+    expect(screen).toContain('flow.expire()')
     expect(screen).toContain("fetch(apiUrl('/api/auth/signout')")
   })
 })

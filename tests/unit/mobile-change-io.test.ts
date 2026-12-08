@@ -8,7 +8,7 @@ const posted = (reply: (name: string, input: unknown) => unknown = () => SENT) =
 
 describe('the Change mobile transport sends exactly the contract’s commands and bodies', () => {
   it('names the three contract commands and the account read, and nothing else', () => {
-    expect(MOBILE_CHANGE_COMMANDS).toEqual({ start: 'account.changePhoneStart', verify: 'account.changePhoneVerify', resend: 'account.changePhoneResend', read: 'account.get' })
+    expect(MOBILE_CHANGE_COMMANDS).toEqual({ start: 'account.changePhoneStart', verify: 'account.changePhoneVerify', resend: 'account.changePhoneResend', read: 'account.me' })
   })
 
   it('start sends only the number, or the number and current password; never a boundary or a flag', async () => {
@@ -40,12 +40,14 @@ describe('the Change mobile transport sends exactly the contract’s commands an
     ])
   })
 
-  it('reads the number back from the account for an uncertain verify, and treats a missing number as unreadable', async () => {
-    const post = posted(() => ({ phone: '+14155550100', phoneText: '(415) 555-0100', displayName: 'x' }))
-    expect(await createMobileChangeIo(post).readPhone()).toBe('+14155550100')
-    expect(post.mock.calls[0]).toEqual(['account.get', {}])
-    expect(await createMobileChangeIo(posted(() => ({ phone: null }))).readPhone()).toBeNull()
-    expect(await createMobileChangeIo(posted(() => null)).readPhone()).toBeNull()
+  it('reads the signed-in account with account.me for an uncertain verify and returns only its id and number', async () => {
+    const post = posted(() => ({ userId: 'usr_1', phone: '+14155550100', phoneText: '(415) 555-0100', displayName: 'x', tabs: [] }))
+    expect(await createMobileChangeIo(post).readAccount()).toEqual({ userId: 'usr_1', phone: '+14155550100' })
+    expect(post.mock.calls[0]).toEqual(['account.me', {}])
+    expect(await createMobileChangeIo(posted(() => ({ userId: 'usr_1', phone: null }))).readAccount()).toEqual({ userId: 'usr_1', phone: null })
+    expect(await createMobileChangeIo(posted(() => null)).readAccount()).toBeNull()
+    expect(await createMobileChangeIo(posted(() => undefined)).readAccount()).toBeNull()
+    expect(await createMobileChangeIo(posted(() => ({ phone: '+14155550100' }))).readAccount()).toBeNull()
   })
 
   it('returns only the fields the flow needs and drops the actor and any token-like field', async () => {
@@ -94,7 +96,7 @@ describe('the flow driven through the transport against a fake server', () => {
   it('an uncertain verify reads the account once and, when it shows the new number, finishes without sending the code again', async () => {
     const post = posted((name) => {
       if (name === 'account.changePhoneVerify') throw new TypeError('Failed to fetch')
-      if (name === 'account.get') return { phone: '+14155550100', phoneText: '(415) 555-0100' }
+      if (name === 'account.me') return { userId: 'usr_1', phone: '+14155550100', phoneText: '(415) 555-0100' }
       return SENT
     })
     const flow = createMobileChangeFlow(createMobileChangeIo(post))
@@ -102,6 +104,6 @@ describe('the flow driven through the transport against a fake server', () => {
     await flow.start(null)
     flow.setCode('000000')
     expect(await flow.verify()).toBe(true)
-    expect(post.mock.calls.map(([name]) => name)).toEqual(['account.changePhoneStart', 'account.changePhoneVerify', 'account.get'])
+    expect(post.mock.calls.map(([name]) => name)).toEqual(['account.changePhoneStart', 'account.changePhoneVerify', 'account.me'])
   })
 })

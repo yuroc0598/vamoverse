@@ -3,6 +3,7 @@ import { EmeraldPage } from '@/components/emerald/page'
 import { EP } from '@/components/emerald/styles'
 import { MOBILE_CHANGE_COPY as C } from '@/lib/format'
 import type { MobileChangeProblem, MobileChangeState } from '@/lib/mobile-change'
+import { phoneForServer } from '@/lib/phone-input'
 import { PROFILE_FIELD_COPY } from '@/lib/profile-fields'
 import { cn } from '@/lib/utils'
 
@@ -43,10 +44,11 @@ export function noticeFor(state: MobileChangeState, now: number): Notice | null 
     case 'password': return { kind: 'text', text: C.wrongPassword, field: 'currentPassword' }
     case 'code': return { kind: 'text', text: C.wrongCode, field: 'code' }
     case 'code_gone': return { kind: 'text', text: C.expired, field: null }
+    case 'restart': return null
     case 'reauth': return { kind: 'action', text: C.signInAgain, action: 'signIn' }
     case 'changed': return { kind: 'action', text: C.changed, action: 'check' }
     case 'session': return { kind: 'text', text: PROFILE_FIELD_COPY.session, field: null }
-    case 'unconfirmed': return state.uncertain === 'verify' ? { kind: 'action', text: C.unknown, action: 'check' } : { kind: 'wait', seconds: null }
+    case 'unconfirmed': return state.uncertain === 'verify' ? { kind: 'action', text: C.unknown, action: 'check' } : state.uncertain === 'start' ? { kind: 'text', text: C.unknownStart, field: null } : { kind: 'wait', seconds: null }
     case 'limited':
     case 'locked':
     case 'unavailable': {
@@ -59,11 +61,23 @@ export function noticeFor(state: MobileChangeState, now: number): Notice | null 
   }
 }
 
+export function isExpired(state: MobileChangeState, now: number): boolean {
+  return state.step === 'code' && state.expiresAt !== null && now >= state.expiresAt
+}
+
 export function gates(state: MobileChangeState, now: number): { number: boolean; verify: boolean; resend: boolean } {
   const busy = state.busy !== null
-  const hold = left(state.retryAt, now) > 0
-  const resendHold = left(Math.max(state.retryAt ?? 0, state.resendAt ?? 0) || null, now) > 0
-  return { number: busy || resendHold, verify: busy || hold || state.uncertain === 'verify' || state.done !== null, resend: busy || resendHold || state.uncertain === 'verify' || state.done !== null }
+  const waiting = (at: number | null): boolean => left(at, now) > 0
+  const locked = waiting(state.lockAt)
+  const held = waiting(state.holdAt)
+  const sameNumber = waiting(state.resendAt) && state.resendFor !== null && state.resendFor === phoneForServer(state.draft)
+  const expired = isExpired(state, now)
+  const settled = state.uncertain === 'verify' || state.done !== null
+  return {
+    number: busy || held || locked || sameNumber,
+    verify: busy || locked || settled || expired,
+    resend: busy || held || locked || waiting(state.resendAt) || settled || expired,
+  }
 }
 
 function Notice({ notice, onCheck, onSignIn }: { notice: Notice; onCheck: () => void; onSignIn: () => void }) {
@@ -95,7 +109,7 @@ export function MobileChangeView(props: MobileChangeViewProps) {
   const notice = noticeFor(state, now)
   const invalid = (field: 'phone' | 'currentPassword' | 'code') => notice?.kind === 'text' && notice.field === field
   const describe = (field: 'phone' | 'currentPassword' | 'code') => (invalid(field) ? FIELD_IDS.notice : undefined)
-  const sendLabel = state.busy === 'start' ? C.requesting : state.problem?.kind === 'code_gone' ? C.sendNew : C.send
+  const sendLabel = state.busy === 'start' ? C.requesting : state.problem?.kind === 'code_gone' ? C.sendNew : state.uncertain === 'start' ? C.tryAgain : C.send
   const back = onCode
     ? <button type="button" aria-label={C.title} data-log="mobileChange.back" onClick={props.onEdit} disabled={state.busy !== null} className={EP.back}><span aria-hidden className="text-[22px] leading-none">‹</span></button>
     : <EpBack href={props.profileHref} label={C.backProfile} data-log="mobileChange.backProfile" />

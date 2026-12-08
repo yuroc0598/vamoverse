@@ -5,7 +5,7 @@ export const MOBILE_CHANGE_COMMANDS = {
   start: 'account.changePhoneStart',
   verify: 'account.changePhoneVerify',
   resend: 'account.changePhoneResend',
-  read: 'account.get',
+  read: 'account.me',
 } as const
 
 export type Post = (name: string, input: unknown) => Promise<unknown>
@@ -32,9 +32,9 @@ export function createMobileChangeIo(post: Post = live): MobileChangeIo {
     start: async ({ phone, currentPassword }) => sentOf(await post(MOBILE_CHANGE_COMMANDS.start, currentPassword ? { phone, currentPassword } : { phone })),
     verify: async ({ phone, code }) => changedOf(await post(MOBILE_CHANGE_COMMANDS.verify, { phone, code })),
     resend: async ({ phone }) => sentOf(await post(MOBILE_CHANGE_COMMANDS.resend, { phone })),
-    readPhone: async () => {
-      const out = (await post(MOBILE_CHANGE_COMMANDS.read, {})) as { phone?: unknown } | null
-      return out && text(out.phone) ? out.phone : null
+    readAccount: async () => {
+      const out = (await post(MOBILE_CHANGE_COMMANDS.read, {})) as { userId?: unknown; phone?: unknown } | null
+      return out && text(out.userId) ? { userId: out.userId, phone: text(out.phone) ? out.phone : null } : null
     },
   }
 }
