@@ -55,7 +55,7 @@ struct MeNameFont: ViewModifier {
 struct MeQRLook: ViewModifier {
     func body(content: Content) -> some View {
         content
-            .background(EP.pearl, in: RoundedRectangle(cornerRadius: MeLook.qrCorner))
+            .background(EP.white, in: RoundedRectangle(cornerRadius: MeLook.qrCorner))
             .overlay(RoundedRectangle(cornerRadius: MeLook.qrCorner).strokeBorder(MeLook.qrBorder, lineWidth: 1))
             .tint(EP.green)
     }

@@ -23,10 +23,10 @@ struct FindVisualWiringTests {
     }
 
     @Test func theFrozenFindBorderIsUnchangedAndTheFindFieldExceptionIsASeparateTokenMeetingTheBoundaryContrast() {
-        #expect(S.findFieldBorder == 0xD5D5D9 && S.findIdleBorder == 0x8F8F96 && S.findIdleBorder != S.findFieldBorder)
+        #expect(S.findFieldBorder == EmeraldPearl.hairline && S.findIdleBorder == EmeraldPearl.sage && S.findIdleBorder != S.findFieldBorder)
         #expect(S.contrast(S.findFieldBorder, S.paper) < 3.0 && S.contrast(S.findFieldBorder, S.surface) < 3.0)
         #expect(S.contrast(S.findIdleBorder, S.paper) >= 3.0 && S.contrast(S.findIdleBorder, S.surface) >= 3.0)
-        #expect(S.contrast(S.accent, S.paper) >= 7 && S.contrast(S.accent, S.surface) >= 7)
+        #expect(S.contrast(S.accent, S.paper) >= 5.2 && S.contrast(S.accent, S.surface) >= 5.2)
         #expect(S.contrast(S.ink, S.paper) >= 4.5 && S.contrast(S.muted, S.paper) >= 4.5)
         #expect(S.luminance(S.paper) > S.luminance(S.findIdleBorder))
     }

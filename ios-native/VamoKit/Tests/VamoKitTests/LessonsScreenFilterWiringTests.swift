@@ -44,7 +44,7 @@ struct LessonsScreenFilterWiringTests {
         let screen = Self.source("LessonsScreen.swift")
         #expect(screen.contains("if !hitting && !data.current.isEmpty {\n                    EPScreen(controls: {\n                        LessonChips(label: LessonFilters.currentGroup"), "type chips are the green header controls, Lessons only")
         #expect(screen.contains("} else {\n                    EPScreen { lessonList(data, reload) }"), "Paid hitting and an empty Current keep a plain header with no chips")
-        #expect(screen.contains(".epNavigationBar()\n        .tint(.white)\n        .navigationTitle(title)"), "loading and error states keep the green bar and a white Back")
+        #expect(screen.contains(".epNavigationBar()\n        .tint(EP.ink)\n        .navigationTitle(title)"), "loading and error states keep the header bar and an Ink Back")
         #expect(screen.contains(".navigationBarBackButtonHidden(true)") && screen.contains("Button { dismiss() } label: {") && screen.contains("Text(title).font(.headline)") && screen.contains(".accessibilityIdentifier(\"lessons.back\")"))
         #expect(screen.contains("private var title: String { hitting ? \"Paid hitting\" : \"Lessons\" }") && screen.contains("private var addLink: AppLink { hitting ? .newOffering(kind: \"hitting\") : .newOffering() }"))
         #expect(screen.contains("Text(addLabel).frame(maxWidth: .infinity, minHeight: 44)") && screen.contains(".buttonStyle(EPButtonStyle(role: .secondary))"))

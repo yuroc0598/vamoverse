@@ -32,11 +32,11 @@ struct GroupDetailsLookTests {
         #expect(GroupDetailsLook.FactLayout.of(light: false, accessibilitySize: true) == .stacked)
     }
 
-    @Test func theAnnounceButtonTokensAreTheFrozenDarkFillWithReadableInkAndAtLeastAFortyFourPointTarget() {
-        #expect(GroupDetailsLook.announceFill == 0x111827 && GroupDetailsLook.announceInk == 0xFFFFFF)
+    @Test func theAnnounceButtonTokensAreTheDeepSageFillWithWhiteInkAndAtLeastAFortyFourPointTarget() {
+        #expect(GroupDetailsLook.announceFill == EmeraldPearl.green && GroupDetailsLook.announceInk == EmeraldPearl.white)
         #expect(GroupDetailsLook.announceMinHeight >= 44 && GroupDetailsLook.announceMinWidth >= 44)
         #expect(GroupDetailsLook.announceHorizontalPadding == 16 && GroupDetailsLook.announceCorner == 10 && GroupDetailsLook.factGap == 16)
-        #expect(GroupLookSpec.contrast(GroupDetailsLook.announceInk, GroupDetailsLook.announceFill) >= 7)
+        #expect(GroupLookSpec.contrast(GroupDetailsLook.announceInk, GroupDetailsLook.announceFill) >= 5.2)
     }
 
     @Test(.enabled(if: GroupDetailsLookTests.appSources != nil)) func theFactRowsKeepTheirExistingGatingAndGainOnlyTheLightSideBySideLayout() {
@@ -68,9 +68,9 @@ struct GroupDetailsLookTests {
         #expect(link.contains(".textCase(nil)") && link.contains(".frame(minHeight: 44)") && link.contains(".accessibilityIdentifier(\"details.announce\")"))
         let look = Self.section(of: details, from: "private struct GroupAnnounceLabelLook: ViewModifier {", to: "struct FaceAvatar: View {")
         #expect(look.contains("if scheme == .light {") && look.contains("} else {\n            content\n        }"))
-        for token in [".font(.subheadline.weight(.semibold))", ".foregroundStyle(Color(hex: GroupDetailsLook.announceInk))", ".padding(.horizontal, GroupDetailsLook.announceHorizontalPadding)",
+        for token in [".font(.subheadline.weight(.semibold))", ".foregroundStyle(EP.white)", ".padding(.horizontal, GroupDetailsLook.announceHorizontalPadding)",
                       ".frame(minWidth: GroupDetailsLook.announceMinWidth, minHeight: GroupDetailsLook.announceMinHeight)",
-                      ".background(Color(hex: GroupDetailsLook.announceFill), in: RoundedRectangle(cornerRadius: GroupDetailsLook.announceCorner))",
+                      ".background(EP.green, in: RoundedRectangle(cornerRadius: GroupDetailsLook.announceCorner))",
                       ".contentShape(RoundedRectangle(cornerRadius: GroupDetailsLook.announceCorner))"] {
             #expect(look.contains(token), "\(token)")
         }

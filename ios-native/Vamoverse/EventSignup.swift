@@ -59,10 +59,10 @@ struct EventSignUpSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Who’s attending?") {
+                Section(header: SageHeader("Who’s attending?")) {
                     ForEach(family.filter { $0.attend != "hidden" }) { m in memberRow(m) }
                     HStack {
-                        Text("Adding a child?").font(.subheadline).foregroundStyle(.secondary)
+                        Text("Adding a child?").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
                         Button("Add them in Family") {
                             navigator.resume = Resume(link: .event(id: page.event.id, partner: partnerCode.isEmpty ? nil : partnerCode), playerIds: playerIds, openSignUp: true, backAfterAddingChild: true)
                             dismiss()
@@ -75,7 +75,7 @@ struct EventSignUpSheet: View {
                 ForEach(members) { member in optionSection(member) }
                 if !members.isEmpty {
                     if anyWaitlist {
-                        Text("This \(Labels.shared.eventOptionNoun(page.event.kind)) is full: you’ll join the waitlist and we’ll tell you when a spot opens.").font(.subheadline).foregroundStyle(.orange)
+                        Text("This \(Labels.shared.eventOptionNoun(page.event.kind)) is full: you’ll join the waitlist and we’ll tell you when a spot opens.").font(.subheadline).foregroundStyle(SagePaint.attention)
                     }
                     if members.count == 1, let optionId = firstOptionId, isDoubles(optionId) {
                         Section {
@@ -86,14 +86,14 @@ struct EventSignUpSheet: View {
                             }
                             .pickerStyle(.inline).labelsHidden()
                             if partnerMode == "code" { FormField("Partner code", text: $partnerCode, capitalization: .none, autocorrect: false) }
-                        } header: {
+                        } header: { SageCopy {
                             Text("Doubles partner")
-                        } footer: {
+                        } } footer: { SageCopy {
                             Text("Each player signs up and pays. After signing up you get a link to send your partner; the organizers pair anyone still looking before the draw.")
-                        }
+                        } }
                     }
                     if !free && !payOptions.isEmpty {
-                        Section("How I’ll pay") {
+                        Section(header: SageHeader("How I’ll pay")) {
                             if payOptions.count > 1 {
                                 PayOptionPicker(options: payOptions, selection: Binding { method ?? "" } set: { method = $0 }, showsFee: false)
                             }
@@ -108,13 +108,13 @@ struct EventSignUpSheet: View {
                         .pickerStyle(.inline)
                         .labelsHidden()
                         .accessibilityIdentifier("signup.photos")
-                    } header: {
+                    } header: { SageCopy {
                         Text("Photo consent: may the organizers photograph \(members.count > 1 ? "these players" : "this player")?")
-                    } footer: {
+                    } } footer: { SageCopy {
                         Text("Organizers may take photos at the \(Labels.shared.eventNoun(page.event.kind)). If you say no, they’re told and \(whoText) won’t be photographed.")
-                    }
+                    } }
                     if let waiver = page.waiver {
-                        Section("Waiver (version \(waiver.version))") {
+                        Section(header: SageHeader("Waiver (version \(waiver.version))")) {
                             ScrollView { Text(waiver.body).font(.subheadline).frame(maxWidth: .infinity, alignment: .leading) }.frame(maxHeight: 220)
                             Toggle("I agree to the waiver", isOn: $agree).accessibilityIdentifier("signup.agree")
                             FormField("Type your full name to sign", text: $signature, contentType: .name, capitalization: .words)
@@ -128,12 +128,14 @@ struct EventSignUpSheet: View {
                         .accessibilityIdentifier("signup.submit")
                 }
             }
+            .sagePush()
             .navigationTitle(page.event.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
             .sheet(item: $addingLevel) { player in
                 NavigationStack {
                     Form { PlayerProfileForm(player: player) { addingLevel = nil; await refresh() } }
+                        .sagePush()
                         .navigationTitle(player.displayName)
                         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { addingLevel = nil } } }
                 }
@@ -195,8 +197,8 @@ struct EventSignUpSheet: View {
                             .foregroundStyle(picked ? Color.accentColor : open ? Color.secondary : Color.secondary.opacity(0.4))
                         VStack(alignment: .leading, spacing: 2) {
                             Text(option.publicLine ?? option.line ?? option.label).foregroundStyle(.primary)
-                            if option.publicLine == nil && option.line == nil { Text(option.priceText + " · " + EventText.seats(option)).font(.caption).foregroundStyle(.secondary) }
-                            if let e, !e.eligible, let message = e.message { Text(message).font(.caption).foregroundStyle(.orange) }
+                            if option.publicLine == nil && option.line == nil { Text(option.priceText + " · " + EventText.seats(option)).font(.caption).foregroundStyle(SagePaint.secondaryText) }
+                            if let e, !e.eligible, let message = e.message { Text(message).font(.caption).foregroundStyle(SagePaint.attention) }
                         }
                         Spacer()
                     }
@@ -206,9 +208,9 @@ struct EventSignUpSheet: View {
                 .accessibilityAddTraits(picked ? .isSelected : [])
                 .accessibilityIdentifier(members.count > 1 ? "signup.option.\(member.displayName).\(option.label)" : "signup.option.\(option.label)")
             }
-        } header: {
+        } header: { SageCopy {
             Text(members.count > 1 ? "\(member.displayName): \(Labels.shared.eventOptionNoun(page.event.kind))" : VamoFormat.upperFirst(Labels.shared.eventOptionNoun(page.event.kind)))
-        }
+        } }
     }
 
     private func pickDefault(_ member: EventPublic.FamilyMember) {
@@ -280,7 +282,7 @@ struct RegistrationScreen: View {
             ScrollViewReader { proxy in
             List {
                 if let notice = d.notice {
-                    Text(notice).font(.subheadline).listRowBackground(Color.green.opacity(0.12)).accessibilityIdentifier("registration.notice").id("registration.notice")
+                    Text(notice).font(.subheadline).listRowBackground(SagePaint.successFill).accessibilityIdentifier("registration.notice").id("registration.notice")
                 }
                 if let claim = d.claimState {
                     Section {
@@ -300,20 +302,20 @@ struct RegistrationScreen: View {
                     }
                     Text("\(d.registration.playerName) · \(d.groupLine ?? d.registration.optionLabel)").font(.subheadline)
                     if d.registration.paymentStatus == "paid_external" {
-                        Text(Labels.shared.paymentLabel(d.registration.paymentStatus, method: d.registration.payMethod)).font(.subheadline).foregroundStyle(.secondary)
+                        Text(Labels.shared.paymentLabel(d.registration.paymentStatus, method: d.registration.payMethod)).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
                             .accessibilityIdentifier("registration.payment")
                     }
                     NavigationLink(value: AppLink.event(id: d.event.id)) {
                         VStack(alignment: .leading) {
                             Text(d.event.title).fontWeight(.medium)
-                            Text([EventText.dateRange(d.event.startDate, d.event.endDate), d.event.locationName].compactMap { $0 }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
+                            Text([EventText.dateRange(d.event.startDate, d.event.endDate), d.event.locationName].compactMap { $0 }.joined(separator: " · ")).font(.caption).foregroundStyle(SagePaint.secondaryText)
                         }
                     }
                     if !d.photoConsent { StatusBadge(text: Labels.shared.photoNo, variant: "warning") }
                 }
                 Section {
                     if d.registration.paymentStatus == "charging" {
-                        Text("Charging your card…").font(.subheadline).foregroundStyle(.secondary).accessibilityIdentifier("registration.charging")
+                        Text("Charging your card…").font(.subheadline).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("registration.charging")
                     } else if d.access == "owner" && ["held", "offered"].contains(d.registration.status) {
                         Button(d.registration.status == "offered" ? "Take the spot and pay" : "Pay to confirm") { Task { await pay(.eventsCheckout) } }
                             .buttonStyle(.borderedProminent).accessibilityIdentifier("registration.pay")
@@ -334,17 +336,17 @@ struct RegistrationScreen: View {
                         if let quote = d.payByCard {
                             PayByCardButton(quote: quote, id: "registration.payBalance") { Task { await pay(.eventsPayBalance) } }
                         } else {
-                            Text("\(VamoFormat.money(d.balanceDueCents)) left to pay. Please pay by cash, Venmo or Zelle.").font(.subheadline).foregroundStyle(.secondary)
+                            Text("\(VamoFormat.money(d.balanceDueCents)) left to pay. Please pay by cash, Venmo or Zelle.").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
                         }
                     }
                     if let paid = VamoFormat.paidLine(paidCents: d.paidCents, refundedCents: d.refundedCents) {
-                        Text(paid).font(.subheadline).foregroundStyle(.secondary).accessibilityIdentifier("registration.paid")
+                        Text(paid).font(.subheadline).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("registration.paid")
                     }
                     RefundNotes(direct: d.refundDirect, sent: d.refundSent, id: "registration")
                     if let link = d.partnerLink.flatMap(URL.init(string:)) {
                         Text("Partner link").font(.subheadline.weight(.semibold))
                         ShareLink(item: link) { Label("Send your partner the link", systemImage: "person.2") }
-                        Text(Labels.shared.draw("partnerLinkHint")).font(.caption).foregroundStyle(.secondary)
+                        Text(Labels.shared.draw("partnerLinkHint")).font(.caption).foregroundStyle(SagePaint.secondaryText)
                     }
                     if d.access == "owner" {
                         Button("Sign up another child") { Task { await signUpAnother(eventId: d.event.id) } }
@@ -352,7 +354,7 @@ struct RegistrationScreen: View {
                             .accessibilityIdentifier("registration.another")
                     }
                 }
-                Section("Days") {
+                Section(header: SageHeader("Days")) {
                     ForEach(d.days) { day in
                         HStack {
                             Text(VamoFormat.sessionRange(start: day.startsAt, end: day.endsAt, timeZone: d.event.timezone)).font(.subheadline)
@@ -363,8 +365,8 @@ struct RegistrationScreen: View {
                 }
                 if let terms = d.cancelTerms, d.access == "owner" {
                     Section {
-                        Text("Cancel: \(terms.summary)").font(.subheadline).foregroundStyle(.secondary)
-                        Button("Cancel this sign-up", role: .destructive) { confirmCancel = true }.accessibilityIdentifier("registration.cancel")
+                        Text("Cancel: \(terms.summary)").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                        Button(role: .destructive) { confirmCancel = true } label: { Text("Cancel this sign-up").foregroundStyle(SagePaint.destructive) }.accessibilityIdentifier("registration.cancel")
                     }
                     .alert("Cancel this sign-up?", isPresented: $confirmCancel) {
                         Button("Keep it", role: .cancel) {}
@@ -470,7 +472,7 @@ struct EventSignupsScreen: View {
         }) { data, reload in
             let closed = data.rows.filter(\.closed)
             List {
-                if data.rows.isEmpty { Text("No sign-ups yet.").font(.subheadline).foregroundStyle(.secondary) }
+                if data.rows.isEmpty { Text("No sign-ups yet.").font(.subheadline).foregroundStyle(SagePaint.secondaryText) }
                 ForEach(data.rows.filter { !$0.closed }) { row in
                     SignupRow(row: row, timeZone: data.detail.event.timezone, reload: reload, move: { moving = row }, remove: { removing = row })
                     if row.actions.pair == true {
@@ -486,7 +488,7 @@ struct EventSignupsScreen: View {
                     }
                 }
                 if !closed.isEmpty {
-                    Section("Cancelled") {
+                    Section(header: SageHeader("Cancelled")) {
                         ForEach(closed) { row in
                             SignupRow(row: row, timeZone: data.detail.event.timezone, reload: reload, move: { moving = row }, remove: { removing = row })
                         }
@@ -557,9 +559,9 @@ private struct SignupRow: View {
             }
             Text([row.whoText == nil && row.junior ? "parent \(row.bookerName)" : nil, row.age.map { "age \($0)" },
                   VamoFormat.levelSummary(ratings: row.ratings, tier: row.tier)].compactMap { $0 }.joined(separator: " · "))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(SagePaint.secondaryText)
             if row.paymentStatus == "paid_external" {
-                Text(Labels.shared.paymentLabel(row.paymentStatus, method: row.payMethod)).font(.caption).foregroundStyle(.green).accessibilityIdentifier("signup.payment")
+                Text(Labels.shared.paymentLabel(row.paymentStatus, method: row.payMethod)).font(.caption).foregroundStyle(SagePaint.positive).accessibilityIdentifier("signup.payment")
             }
             Text("\(row.optionLabel) · \(row.statusLabel ?? row.status)" + (row.paymentText.map { " · \($0)" } ?? (row.owedCents > 0 ? " · \(VamoFormat.notPaid(row.owedCents))" : ""))
                  + (row.waiver != nil ? " · \(Labels.shared.event("waiverSigned"))" : "")
@@ -567,7 +569,7 @@ private struct SignupRow: View {
                 .font(.caption)
             SentClaimLine(claim: row.sentClaim, timeZone: timeZone, id: "signup.sentClaim")
             if let refund = row.refundDirect {
-                Text(VamoFormat.refundDirect(refund)).font(.caption.weight(.medium)).foregroundStyle(.orange).accessibilityIdentifier("signup.refundDirect")
+                Text(VamoFormat.refundDirect(refund)).font(.caption.weight(.medium)).foregroundStyle(SagePaint.attention).accessibilityIdentifier("signup.refundDirect")
             }
             RefundSentLine(sent: row.refundSent, id: "signup")
             RowActionBar(actions: rowActions)
@@ -658,8 +660,8 @@ private struct MoveSheet: View {
                     Button { choosing = target } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(target.label).foregroundStyle(target.allowed ? .primary : .secondary)
-                            Text("\(VamoFormat.money(target.priceCents)) · \(target.seatsText ?? "")").font(.caption).foregroundStyle(.secondary)
-                            if let message = target.message { Text(message).font(.caption).foregroundStyle(.orange) }
+                            Text("\(VamoFormat.money(target.priceCents)) · \(target.seatsText ?? "")").font(.caption).foregroundStyle(SagePaint.secondaryText)
+                            if let message = target.message { Text(message).font(.caption).foregroundStyle(SagePaint.attention) }
                         }
                     }
                     .disabled(!target.allowed || moving)
@@ -678,6 +680,7 @@ private struct MoveSheet: View {
                     }
                 }
             }
+            .sagePush()
             .navigationTitle("Move \(row.playerName)")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: done).disabled(moving) } }
@@ -709,8 +712,8 @@ struct EventAttendanceScreen: View {
     var body: some View {
         Loaded(load: { () async throws(APIError) in try await session.api.run(.eventsAttendance, AttendanceDayInput(eventId: eventId, dayId: dayId)) }) { data, reload in
             List {
-                Section(VamoFormat.dayHeading(data.day.startsAt, timeZone: data.timezone)) {
-                    if data.rows.isEmpty { Text("No one is signed up for this day.").font(.subheadline).foregroundStyle(.secondary) }
+                Section(header: SageHeader(VamoFormat.dayHeading(data.day.startsAt, timeZone: data.timezone))) {
+                    if data.rows.isEmpty { Text("No one is signed up for this day.").font(.subheadline).foregroundStyle(SagePaint.secondaryText) }
                     ForEach(data.rows) { row in
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {

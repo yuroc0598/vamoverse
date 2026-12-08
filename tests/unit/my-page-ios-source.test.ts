@@ -49,7 +49,7 @@ describe('Native player My page source contract', () => {
     expect(screen).not.toMatch(/HubLabel|chevron|Image\(systemName|\.meListStyle/)
     expect(screen.match(/NavigationLink/g)).toHaveLength(1)
     expect(screen).toContain('.navigationDestination(item: $openingSetup) { intended in')
-    expect(screen).toContain('if intended == currentKey, verdict?.key == intended, verdict?.startCoaching == true, let account = session.account {\n                BusinessScreen(account: account, welcome: true)\n            } else {\n                Color.clear.onAppear { if openingSetup == intended { openingSetup = nil } }')
+    expect(screen).toContain('if intended == currentKey, verdict?.key == intended, verdict?.startCoaching == true, let account = session.account {\n                BusinessScreen(account: account, welcome: true).sagePush()\n            } else {\n                Color.clear.onAppear { if openingSetup == intended { openingSetup = nil } }')
     expect(screen).not.toContain('.navigationDestination(isPresented: $openingSetup)')
     expect(screen).not.toMatch(/providerSetup|\.run\(\.provider|\.accountPatch/)
     expect(screen.match(/BusinessScreen\(/g)).toHaveLength(1)

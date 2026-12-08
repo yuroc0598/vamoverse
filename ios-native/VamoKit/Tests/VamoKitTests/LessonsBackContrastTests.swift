@@ -29,12 +29,12 @@ struct LessonsBackContrastTests {
 
     @Test(.enabled(if: !LessonsBackContrastTests.source("LessonsScreen.swift").isEmpty)) func theScreenKeepsItsBarTintHiddenSystemBackAndEmptyPrincipalAndOnlyUsesTheToolbarContent() {
         let screen = Self.source("LessonsScreen.swift")
-        #expect(screen.contains(".epNavigationBar()\n        .tint(.white)\n        .navigationTitle(title)\n        .navigationBarTitleDisplayMode(.inline)\n        .navigationBarBackButtonHidden(true)\n        .toolbar {\n            LessonsBackToolbar(title: title)\n            ToolbarItem(placement: .principal) { Text(\"\") }\n        }"))
+        #expect(screen.contains(".epNavigationBar()\n        .tint(EP.ink)\n        .navigationTitle(title)\n        .navigationBarTitleDisplayMode(.inline)\n        .navigationBarBackButtonHidden(true)\n        .toolbar {\n            LessonsBackToolbar(title: title)\n            ToolbarItem(placement: .principal) { Text(\"\") }\n        }"))
         #expect(screen.components(separatedBy: "Button { dismiss() } label: {").count - 1 == 1)
     }
 
     @Test func theTokenPairsAreTheReviewedOnes() {
-        #expect(EmeraldPearl.text(.primary, on: .green).hex == 0xFFFFFF && EmeraldPearl.text(.primary, on: .white).hex == 0x183B30)
-        #expect(EmeraldPearl.contrast(EmeraldPearl.text(.primary, on: .green), over: EmeraldPearl.green) >= 6.0, "white on the hero green (about 6.4:1), not the measured 2.47:1 white on the liquid-glass pill")
+        #expect(EmeraldPearl.text(.primary, on: .green).hex == 0x1D2124 && EmeraldPearl.text(.primary, on: .white).hex == 0x1D2124)
+        #expect(EmeraldPearl.contrast(EmeraldPearl.text(.primary, on: .green), over: EmeraldPearl.headerMint) >= 12.9, "Ink on the Header Mint (about 12.9:1) by colour arithmetic only; this is not a mounted measurement")
     }
 }

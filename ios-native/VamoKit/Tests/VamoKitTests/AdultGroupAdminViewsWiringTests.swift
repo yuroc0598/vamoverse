@@ -66,7 +66,7 @@ struct AdultGroupAdminViewsWiringTests {
         #expect(!settings.isEmpty && settings.contains("if state.isAdmin {"))
         #expect(settings.contains(".disabled(!state.canAdd || flow.isBusy)") && settings.contains("if state.admissionsAvailable == false { Text(AdultGroupCopy.addUnavailable)"))
         #expect(settings.contains("let removable = state.members.filter { state.canRemove($0) }") && settings.contains("ForEach(removable) { member in"))
-        #expect(settings.contains("Button(AdultGroupAdminCopy.remove, role: .destructive) { removing = member }"), "the row button only asks")
+        #expect(settings.contains("Button(role: .destructive) { removing = member } label: { Text(AdultGroupAdminCopy.remove).foregroundStyle(SagePaint.destructive) }"), "the row button only asks")
         #expect(settings.components(separatedBy: "actions.remove(member.ref)").count - 1 == 1 && settings.contains("Button(AdultGroupAdminCopy.remove, role: .destructive) { Task { await remove(member) } }"))
         #expect(settings.contains("Button(AdultGroupAdminCopy.cancel, role: .cancel) {}"), "Cancel removes nobody")
         #expect(!settings.contains("canLeave") && !settings.contains("showsLeave") && !settings.contains("actions.leave") && !settings.contains("actions.setPosting"))

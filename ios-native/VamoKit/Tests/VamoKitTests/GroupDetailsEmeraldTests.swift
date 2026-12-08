@@ -23,11 +23,10 @@ struct GroupDetailsEmeraldTests {
     private static func count(of needle: String, in text: String) -> Int { text.components(separatedBy: needle).count - 1 }
 
     @Test func theTextRolesGroupDetailsUsesClearTheirRenderedBackgroundsAtTheOrdinaryTextRatio() {
-        let stops = EmeraldPearl.greenBackdropStops()
-        #expect(stops.count == 3)
+        let stops = [EmeraldPearl.headerMint]
         for stop in stops {
-            #expect(EmeraldPearl.contrast(EmeraldPearl.text(.primary, on: .green), over: stop) >= 4.5, "title and Edit label on the header gradient \(stop)")
-            #expect(EmeraldPearl.contrast(EmeraldPearl.text(.secondary, on: .green), over: stop) >= 4.5, "subtitle on the header gradient \(stop)")
+            #expect(EmeraldPearl.contrast(EmeraldPearl.text(.primary, on: .green), over: stop) >= 4.5, "title and Edit label on the header \(stop)")
+            #expect(EmeraldPearl.contrast(EmeraldPearl.text(.secondary, on: .green), over: stop) >= 4.5, "subtitle on the header \(stop)")
         }
         for role in [EPTextRole.primary, .secondary, .accent, .destructive] {
             #expect(EmeraldPearl.contrast(EmeraldPearl.text(role, on: .white), over: EmeraldPearl.white) >= 4.5, "\(role) on the white sheet")

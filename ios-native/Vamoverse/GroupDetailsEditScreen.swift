@@ -29,29 +29,29 @@ struct GroupDetailsEditScreen: View {
     @ViewBuilder private var chatBody: some View {
         Form {
             Section {
-                TextField(GroupDetailsEditCopy.time, text: $draft.time).accessibilityIdentifier("edit.time")
+                TextField(GroupDetailsEditCopy.time, text: $draft.time, prompt: Text(GroupDetailsEditCopy.time).foregroundStyle(SagePaint.secondaryText)).accessibilityIdentifier("edit.time")
                 problemLine(.time)
-            } header: {
+            } header: { SageCopy {
                 Text(GroupDetailsEditCopy.time).epText(.secondary)
-            }
+            } }
             Section {
-                TextField(GroupDetailsEditCopy.place, text: $draft.place).accessibilityIdentifier("edit.place")
+                TextField(GroupDetailsEditCopy.place, text: $draft.place, prompt: Text(GroupDetailsEditCopy.place).foregroundStyle(SagePaint.secondaryText)).accessibilityIdentifier("edit.place")
                 problemLine(.place)
-            } header: {
+            } header: { SageCopy {
                 Text(GroupDetailsEditCopy.place).epText(.secondary)
-            }
+            } }
             Section {
                 MultilineField(label: GroupDetailsEditCopy.description, text: $draft.description, lines: 2...6, identifier: "edit.description")
                 problemLine(.description)
-            } header: {
+            } header: { SageCopy {
                 Text(GroupDetailsEditCopy.description).epText(.secondary)
-            }
+            } }
             Section {
                 MultilineField(label: GroupDetailsEditCopy.plan, text: $draft.plan, lines: 2...6, identifier: "edit.plan")
                 problemLine(.plan)
-            } header: {
+            } header: { SageCopy {
                 Text(GroupDetailsEditCopy.plan).epText(.secondary)
-            }
+            } }
             if let notice {
                 Section {
                     Text(notice == .refreshFailed ? GroupDetailsEditCopy.savedRefreshFailed : GroupDetailsEditCopy.saveUnconfirmed)

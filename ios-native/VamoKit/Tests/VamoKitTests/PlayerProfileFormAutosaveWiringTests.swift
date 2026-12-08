@@ -114,9 +114,9 @@ struct PlayerProfileFormAutosaveWiringTests {
         #expect(form.contains(".onChange(of: currentValues()) { _, _ in\n            if suppressEdit { suppressEdit = false } else { autosaveState?.edited() }\n        }"))
         #expect(form.contains("guard currentValues()[update.field] != update.value else { return }\n        suppressEdit = true"))
         for (state, identifier) in [("Saving…", "profile.autosave.saving"), ("Saved", "profile.autosave.saved")] {
-            #expect(form.contains("Text(\"\(state)\").font(.caption).foregroundStyle(.secondary).accessibilityIdentifier(\"\(identifier)\")"), "\(state)")
+            #expect(form.contains("Text(\"\(state)\").font(.caption).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier(\"\(identifier)\")"), "\(state)")
         }
-        #expect(form.contains("Text(message).font(.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier(\"profile.autosave.error\")"))
+        #expect(form.contains("Text(message).font(.caption).foregroundStyle(SagePaint.error).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier(\"profile.autosave.error\")"))
         #expect(Self.count(of: "Saved\"", in: form) == 1)
     }
 

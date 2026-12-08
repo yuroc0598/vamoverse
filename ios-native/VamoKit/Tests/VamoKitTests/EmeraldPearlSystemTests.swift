@@ -20,90 +20,89 @@ struct EmeraldPearlSystemTests {
             let hex = try #require(color["hex"] as? String)
             byToken[token] = try #require(Int(hex.dropFirst(), radix: 16))
         }
-        #expect(byToken["emeraldGreen"] == EmeraldPearl.green && byToken["deepEmerald"] == EmeraldPearl.deep && byToken["jadeMint"] == EmeraldPearl.mint)
-        #expect(byToken["freshLime"] == EmeraldPearl.lime && byToken["pureWhite"] == EmeraldPearl.white && byToken["pearlWhite"] == EmeraldPearl.pearl)
-        #expect(byToken["textOnWhite"] == EmeraldPearl.ink && byToken["secondaryTextOnWhite"] == EmeraldPearl.muted && byToken["textOnGreen"] == EmeraldPearl.white)
+        #expect(Set(byToken.keys) == ["primaryGreen", "sageLine", "headerMint", "tintMint", "pureWhite", "textOnPrimary", "textInk", "secondaryText", "hairline", "badgeRed"])
+        #expect(byToken["primaryGreen"] == EmeraldPearl.green && byToken["sageLine"] == EmeraldPearl.sage && byToken["sageLine"] == EmeraldPearl.mint)
+        #expect(byToken["headerMint"] == EmeraldPearl.headerMint && byToken["tintMint"] == EmeraldPearl.tintMint && byToken["hairline"] == EmeraldPearl.hairline)
+        #expect(byToken["pureWhite"] == EmeraldPearl.white && byToken["pureWhite"] == EmeraldPearl.pearl && byToken["textOnPrimary"] == EmeraldPearl.white)
+        #expect(byToken["textInk"] == EmeraldPearl.ink && byToken["secondaryText"] == EmeraldPearl.muted && byToken["secondaryText"] == EmeraldPearl.readable && byToken["badgeRed"] == EmeraldPearl.red)
+        #expect(EmeraldPearlTheme.primaryGreen == 0x4F7463 && EmeraldPearlTheme.sageLine == 0x6F9986 && EmeraldPearlTheme.headerMint == 0xCDEDDE && EmeraldPearlTheme.tintMint == 0xE8F6EF)
+        #expect(EmeraldPearlTheme.textInk == 0x1D2124 && EmeraldPearlTheme.secondaryText == 0x61686B && EmeraldPearlTheme.hairline == 0xE4E8E6 && EmeraldPearlTheme.badgeRed == 0xA7202D)
     }
 
-    @Test func theDerivedColorsAreTheFinalR6Blends() {
-        #expect(EmeraldPearl.readable == 0x516A5F)
-        #expect(EmeraldPearl.heroEnd == 0x1A6E57)
-        #expect(EmeraldPearl.softWhiteOnGreen == 0xD8E6E2)
-        #expect(EmeraldPearl.red == 0xA7202D)
-        #expect(EmeraldPearl.line == EPColor(0x479B7A, alpha: 0.30))
-        #expect(EmeraldPearl.heroStops.map(\.hex) == [0x124B3D, 0x176B55, 0x1A6E57] && EmeraldPearl.heroStops.map(\.location) == [0, 0.58, 1] && EmeraldPearl.heroAngleDegrees == 110)
-        #expect(EmeraldPearl.red != EmeraldPearl.green && EmeraldPearl.tabBar.background == EmeraldPearl.deep && EmeraldPearl.tabBar.indicator == EmeraldPearl.lime && EmeraldPearl.tabBar.foreground == EmeraldPearl.white)
+    @Test func theTokensAreTheFinalPalette1bValues() {
+        #expect(EmeraldPearl.readable == 0x61686B && EmeraldPearl.muted == 0x61686B)
+        #expect(EmeraldPearl.red == 0xA7202D && EmeraldPearl.red != EmeraldPearl.green)
+        #expect(EmeraldPearl.line == EPColor(0xE4E8E6))
+        #expect(EmeraldPearl.tabBar.background == EmeraldPearl.white && EmeraldPearl.tabBar.indicator == EmeraldPearl.sage && EmeraldPearl.tabBar.foreground == EmeraldPearl.green)
+        #expect(EmeraldPearl.tabBar.border == EPColor(EmeraldPearl.hairline) && EmeraldPearl.tabBarUnselected == EPColor(EmeraldPearl.readable))
     }
 
-    @Test func theTabBarHasReadableSelectedAndUnselectedItemsOnDeepEmerald() {
-        #expect(EmeraldPearl.tabBarUnselected == EPColor(EmeraldPearl.white, alpha: 0.70))
+    @Test func theTabBarHasReadableSelectedAndUnselectedItemsAndABadgeOnTheWhiteBar() {
         #expect(EmeraldPearl.contrast(EPColor(EmeraldPearl.tabBar.foreground), over: EmeraldPearl.tabBar.background) >= 4.5)
         #expect(EmeraldPearl.contrast(EmeraldPearl.tabBarUnselected, over: EmeraldPearl.tabBar.background) >= 4.5)
         #expect(EmeraldPearl.contrast(EPColor(EmeraldPearl.tabBar.indicator), over: EmeraldPearl.tabBar.background) >= 3)
+        #expect(EmeraldPearl.contrast(EPColor(EmeraldPearl.white), over: EmeraldPearl.red) >= 4.5, "badge count text on Badge Red")
     }
 
     @Test func theSheetAndControlGeometryIsTheApprovedOne() {
         typealias G = EmeraldPearl.Geometry
         #expect(G.sheetTopRadius == 20 && G.sheetPadding == 16 && G.headerPadding == 16 && G.modalRadius == 20)
         #expect(G.chipRadius == 10 && G.buttonRadius == 10 && G.controlRadius == 12 && G.segmentRadius == 13 && G.segmentButtonRadius == 9 && G.segmentInset == 3)
-        #expect(G.checkSize == 22 && G.checkBorder == 2 && G.hairline == 1 && G.tabIndicatorWidth == 18 && G.tabIndicatorHeight == 3)
+        #expect(G.checkSize == 22 && G.checkBorder == 2 && G.hairline == 1 && G.tabIndicatorWidth == 18 && G.tabIndicatorHeight == 3 && G.buttonBorder == 1.5)
         #expect(G.buttonHeight >= 44 && G.fieldHeight >= 44 && G.segmentButtonHeight >= 39 && G.chipHeight >= 34)
     }
 
-    @Test func buttonsFollowTheirSurface() {
-        let white = EPColor(EmeraldPearl.white), green = EPColor(EmeraldPearl.green), pearl = EPColor(EmeraldPearl.pearl)
-        #expect(EmeraldPearl.button(.primary, on: .green) == EPControlSpec(fill: white, foreground: green, border: white))
-        #expect(EmeraldPearl.button(.secondary, on: .green) == EPControlSpec(fill: nil, foreground: white, border: EmeraldPearl.greenOutline))
-        #expect(EmeraldPearl.button(.primary, on: .white) == EPControlSpec(fill: green, foreground: white, border: nil))
-        #expect(EmeraldPearl.button(.secondary, on: .white) == EPControlSpec(fill: pearl, foreground: EPColor(EmeraldPearl.ink), border: nil))
-        #expect(EmeraldPearl.button(.destructive, on: .white) == EPControlSpec(fill: nil, foreground: EPColor(EmeraldPearl.red), border: nil))
-        #expect(EmeraldPearl.button(.primary, on: .white, enabled: false) == EPControlSpec(fill: pearl, foreground: EPColor(EmeraldPearl.readable), border: nil))
-        #expect(EmeraldPearl.button(.primary, on: .green, enabled: false).fill == EmeraldPearl.greenFill)
+    @Test func buttonsFollowTheirRoleOnBothSurfaces() {
+        let white = EPColor(EmeraldPearl.white), green = EPColor(EmeraldPearl.green), tint = EPColor(EmeraldPearl.tintMint)
+        for surface in [EPSurface.green, .white] {
+            #expect(EmeraldPearl.button(.primary, on: surface) == EPControlSpec(fill: green, foreground: white, border: nil))
+            #expect(EmeraldPearl.button(.secondary, on: surface) == EPControlSpec(fill: white, foreground: green, border: green))
+            #expect(EmeraldPearl.button(.outlined, on: surface) == EmeraldPearl.button(.secondary, on: surface))
+            #expect(EmeraldPearl.button(.destructive, on: surface) == EPControlSpec(fill: nil, foreground: EPColor(EmeraldPearl.red), border: nil))
+            #expect(EmeraldPearl.button(.primary, on: surface, enabled: false) == EPControlSpec(fill: tint, foreground: EPColor(EmeraldPearl.readable), border: nil))
+        }
     }
 
     @Test func chipsFollowTheirSurfaceAndSelection() {
         let white = EPColor(EmeraldPearl.white), green = EPColor(EmeraldPearl.green)
-        #expect(EmeraldPearl.chip(selected: true, on: .green) == EPControlSpec(fill: white, foreground: green, border: nil))
-        #expect(EmeraldPearl.chip(selected: false, on: .green) == EPControlSpec(fill: EmeraldPearl.greenFill, foreground: white, border: nil))
-        #expect(EmeraldPearl.chip(selected: true, on: .white) == EPControlSpec(fill: green, foreground: white, border: nil))
-        #expect(EmeraldPearl.chip(selected: false, on: .white) == EPControlSpec(fill: EPColor(EmeraldPearl.pearl), foreground: EPColor(EmeraldPearl.ink), border: nil))
-        #expect(EmeraldPearl.greenFill == EPColor(0xFFFFFF, alpha: 0.14))
+        for surface in [EPSurface.green, .white] { #expect(EmeraldPearl.chip(selected: true, on: surface) == EPControlSpec(fill: green, foreground: white, border: nil)) }
+        #expect(EmeraldPearl.chip(selected: false, on: .green) == EPControlSpec(fill: white, foreground: EPColor(EmeraldPearl.readable), border: nil))
+        #expect(EmeraldPearl.chip(selected: false, on: .white) == EPControlSpec(fill: EPColor(EmeraldPearl.tintMint), foreground: EPColor(EmeraldPearl.ink), border: nil))
     }
 
     @Test func textRolesFollowTheirSurface() {
-        #expect(EmeraldPearl.text(.primary, on: .white) == EPColor(0x183B30) && EmeraldPearl.text(.accent, on: .white) == EPColor(0x176B55) && EmeraldPearl.text(.secondary, on: .white) == EPColor(0x516A5F))
-        #expect(EmeraldPearl.text(.primary, on: .green) == EPColor(0xFFFFFF) && EmeraldPearl.text(.number, on: .green) == EPColor(0xB7D987) && EmeraldPearl.text(.destructive, on: .white) == EPColor(0xA7202D))
+        #expect(EmeraldPearl.text(.primary, on: .white) == EPColor(0x1D2124) && EmeraldPearl.text(.accent, on: .white) == EPColor(0x4F7463) && EmeraldPearl.text(.secondary, on: .white) == EPColor(0x61686B))
+        #expect(EmeraldPearl.text(.primary, on: .green) == EPColor(0x1D2124) && EmeraldPearl.text(.secondary, on: .green) == EPColor(0x61686B))
+        #expect(EmeraldPearl.text(.accent, on: .green) == EPColor(0x1D2124) && EmeraldPearl.text(.number, on: .green) == EPColor(0x1D2124), "no small green text on Header Mint")
+        #expect(EmeraldPearl.text(.destructive, on: .white) == EPColor(0xA7202D) && EmeraldPearl.text(.destructive, on: .green) == EPColor(0xA7202D))
     }
 
     @Test func everyTextAndControlPairClearsItsContrastOnTheRenderedBackground() {
-        let greenBackdrops = EmeraldPearl.heroStops.map(\.hex)
-        for backdrop in greenBackdrops {
-            for role in [EPTextRole.primary, .secondary, .accent] { #expect(EmeraldPearl.contrast(EmeraldPearl.text(role, on: .green), over: backdrop) >= 4.5, "\(role) over \(String(backdrop, radix: 16))") }
+        let headerBackdrop = EmeraldPearl.headerMint
+        for role in [EPTextRole.primary, .secondary, .accent, .number, .destructive] {
+            #expect(EmeraldPearl.contrast(EmeraldPearl.text(role, on: .green), over: headerBackdrop) >= 4.5, "\(role) over the Header Mint")
+            #expect(EmeraldPearl.contrast(EmeraldPearl.text(role, on: .white), over: EmeraldPearl.white) >= 4.5, "\(role) on white")
         }
-        #expect(greenBackdrops.map { EmeraldPearl.contrast(EmeraldPearl.text(.number, on: .green), over: $0) }.min()! >= 3.0, "Lime numbers are large text")
-        for role in [EPTextRole.primary, .secondary, .accent, .destructive, .number] { #expect(EmeraldPearl.contrast(EmeraldPearl.text(role, on: .white), over: EmeraldPearl.white) >= 4.5, "\(role) on white") }
-        #expect(EmeraldPearl.contrast(EmeraldPearl.text(.secondary, on: .white), over: EmeraldPearl.pearl) >= 4.5)
-        #expect(EmeraldPearl.contrast(EPColor(EmeraldPearl.muted), over: EmeraldPearl.white) < 4.5, "the raw muted token fails on white, which is why the blend exists")
+        #expect(EmeraldPearl.contrast(EmeraldPearl.text(.secondary, on: .white), over: EmeraldPearl.tintMint) >= 4.5)
+        #expect(EmeraldPearl.contrast(EmeraldPearl.text(.accent, on: .white), over: EmeraldPearl.tintMint) >= 4.5)
+        #expect(EmeraldPearl.contrast(EmeraldPearl.text(.primary, on: .white), over: EmeraldPearl.tintMint) >= 4.5)
+        #expect(EmeraldPearl.contrast(EPColor(EmeraldPearl.green), over: EmeraldPearl.headerMint) < 4.5, "small green text is not allowed on Header Mint, which is why the header accent text is Ink")
+        #expect(EmeraldPearl.contrast(EPColor(EmeraldPearl.sage), over: EmeraldPearl.white) < 4.5, "Sage is for lines, never text")
         for surface in [EPSurface.green, .white] {
+            let backdrop = surface == .green ? headerBackdrop : EmeraldPearl.white
             for selected in [true, false] {
                 let spec = EmeraldPearl.chip(selected: selected, on: surface)
-                let backdrops = surface == .green ? greenBackdrops : [EmeraldPearl.white]
-                for backdrop in backdrops {
-                    let fill = spec.fill.map { $0.flattened(over: backdrop) } ?? backdrop
-                    #expect(EmeraldPearl.contrast(spec.foreground, over: fill) >= 4.5, "chip \(surface) \(selected) over \(String(backdrop, radix: 16))")
-                }
+                let fill = spec.fill.map { $0.flattened(over: backdrop) } ?? backdrop
+                #expect(EmeraldPearl.contrast(spec.foreground, over: fill) >= 4.5, "chip \(surface) \(selected)")
             }
             for role in [EPButtonRole.primary, .secondary, .outlined, .destructive] {
                 let spec = EmeraldPearl.button(role, on: surface)
-                let backdrops = surface == .green ? greenBackdrops : [EmeraldPearl.white]
-                for backdrop in backdrops {
-                    let fill = spec.fill.map { $0.flattened(over: backdrop) } ?? backdrop
-                    #expect(EmeraldPearl.contrast(spec.foreground, over: fill) >= 4.5, "button \(role) \(surface) over \(String(backdrop, radix: 16))")
-                }
+                let fill = spec.fill.map { $0.flattened(over: backdrop) } ?? backdrop
+                #expect(EmeraldPearl.contrast(spec.foreground, over: fill) >= 4.5, "button \(role) \(surface)")
             }
+            let disabled = EmeraldPearl.button(.primary, on: surface, enabled: false)
+            #expect(EmeraldPearl.contrast(disabled.foreground, over: disabled.fill!.flattened(over: backdrop)) >= 4.5, "disabled button \(surface)")
         }
-        #expect(EmeraldPearl.contrast(EPColor(EmeraldPearl.lime), over: EmeraldPearl.deep) >= 3.0, "the active tab indicator against the Deep Emerald bar")
-        #expect(EmeraldPearl.contrast(EPColor(EmeraldPearl.white), over: EmeraldPearl.deep) >= 4.5, "tab bar labels")
     }
 
     @Test func flatteningAndMixingRound() {
@@ -113,40 +112,32 @@ struct EmeraldPearlSystemTests {
     }
 
     @Test func functionalBoundariesClearThreeToOneAgainstTheirNeighborsWhileDecorativeHairlinesStayFaint() {
-        let stops = EmeraldPearl.heroStops.map(\.hex)
-        #expect(EmeraldPearl.contrast(EmeraldPearl.fieldBoundary(on: .white), over: EmeraldPearl.white) >= 3.0, "white field rim over the sheet")
-        #expect(EmeraldPearl.contrast(EmeraldPearl.fieldBoundary(on: .white), over: EmeraldPearl.pearl) >= 3.0, "white field rim over a Pearl fill")
-        for stop in stops {
-            #expect(EmeraldPearl.contrast(EmeraldPearl.fieldBoundary(on: .green), over: stop) >= 3.0, "green field rim over \(String(stop, radix: 16))")
-            #expect(EmeraldPearl.contrast(EmeraldPearl.button(.secondary, on: .green).border!, over: stop) >= 3.0, "outlined secondary over \(String(stop, radix: 16))")
-            #expect(EmeraldPearl.contrast(EmeraldPearl.greenSearchBorder, over: EmeraldPearl.searchFill.flattened(over: stop)) >= 3.0, "search rim over its fill \(String(stop, radix: 16))")
-        }
-        #expect(EmeraldPearl.contrast(EmeraldPearl.line, over: EmeraldPearl.white) < 3.0, "the Jade 30% hairline is decorative only")
-        #expect(EmeraldPearl.fieldBoundary(on: .white) != EmeraldPearl.line && EmeraldPearl.greenFieldBorder == EmeraldPearl.greenControlBorder)
+        #expect(EmeraldPearl.contrast(EmeraldPearl.fieldBoundary(on: .white), over: EmeraldPearl.white) >= 3.0, "field rim over the white page")
+        #expect(EmeraldPearl.contrast(EmeraldPearl.fieldBoundary(on: .green), over: EmeraldPearl.headerMint) >= 3.0, "field rim over the Header Mint")
+        #expect(EmeraldPearl.contrast(EmeraldPearl.fieldBoundary(on: .green), over: EmeraldPearl.white) >= 3.0, "field rim against its own white fill")
+        #expect(EmeraldPearl.contrast(EmeraldPearl.button(.secondary, on: .green).border!, over: EmeraldPearl.headerMint) >= 3.0, "secondary button border over the Header Mint")
+        #expect(EmeraldPearl.contrast(EmeraldPearl.button(.secondary, on: .white).border!, over: EmeraldPearl.white) >= 3.0, "secondary button border over white")
+        #expect(EmeraldPearl.contrast(EmeraldPearl.line, over: EmeraldPearl.white) < 3.0, "the Hairline is decorative only")
+        #expect(EmeraldPearl.fieldBoundary(on: .white) != EmeraldPearl.line && EmeraldPearl.rowSeparator(on: .white) == EmeraldPearl.line && EmeraldPearl.rowSeparator(on: .green) == EmeraldPearl.line)
     }
 
     @Test func placeholdersClearReadableContrastOnTheirActualFill() {
-        let stops = EmeraldPearl.heroStops.map(\.hex)
-        for stop in stops {
-            #expect(EmeraldPearl.contrast(EmeraldPearl.placeholder(on: .green), over: stop) >= 4.5, "placeholder on the hero \(String(stop, radix: 16))")
-            #expect(EmeraldPearl.contrast(EmeraldPearl.placeholder(on: .green), over: EmeraldPearl.searchFill.flattened(over: stop)) >= 4.5, "placeholder in the search fill \(String(stop, radix: 16))")
+        for surface in [EPSurface.green, .white] {
+            #expect(EmeraldPearl.contrast(EmeraldPearl.placeholder(on: surface), over: EmeraldPearl.white) >= 4.5, "placeholder in a white field on \(surface)")
+            #expect(EmeraldPearl.contrast(EmeraldPearl.placeholder(on: surface), over: EmeraldPearl.tintMint) >= 4.5)
         }
-        #expect(EmeraldPearl.contrast(EmeraldPearl.placeholder(on: .white), over: EmeraldPearl.white) >= 4.5)
-        #expect(EmeraldPearl.contrast(EmeraldPearl.placeholder(on: .white), over: EmeraldPearl.pearl) >= 4.5, "placeholder on a Pearl field")
     }
 
     @Test func pressedControlsKeepTheirTextAtFullContrast() {
-        let stops = EmeraldPearl.heroStops.map(\.hex)
         for surface in [EPSurface.green, .white] {
             var specs: [EPControlSpec] = [true, false].map { EmeraldPearl.chip(selected: $0, on: surface) }
             specs += [EPButtonRole.primary, .secondary, .outlined, .destructive].map { EmeraldPearl.button($0, on: surface) }
             for base in specs {
                 let pressed = EmeraldPearl.pressed(base, on: surface)
                 #expect(pressed.foreground == base.foreground && pressed.border == base.border && pressed.fill != base.fill)
-                for backdrop in surface == .green ? stops : [EmeraldPearl.white] {
-                    let fill = pressed.fill.map { $0.flattened(over: backdrop) } ?? backdrop
-                    #expect(EmeraldPearl.contrast(pressed.foreground, over: fill) >= 4.5, "pressed \(surface) \(base) over \(String(backdrop, radix: 16))")
-                }
+                let backdrop = surface == .green ? EmeraldPearl.headerMint : EmeraldPearl.white
+                let fill = pressed.fill.map { $0.flattened(over: backdrop) } ?? backdrop
+                #expect(EmeraldPearl.contrast(pressed.foreground, over: fill) >= 4.5, "pressed \(surface) \(base)")
             }
         }
     }
@@ -155,31 +146,28 @@ struct EmeraldPearlSystemTests {
         #expect(EmeraldPearl.fieldMetrics(.standard, on: .white) == (height: 44, radius: 10))
         #expect(EmeraldPearl.fieldMetrics(.standard, on: .green) == (height: 44, radius: 12))
         #expect(EmeraldPearl.fieldMetrics(.auth, on: .white) == (height: 52, radius: 12))
-        #expect(EmeraldPearl.fieldBorder == EPColor(0x479B7A) && EmeraldPearl.fieldBoundary(on: .white) == EmeraldPearl.fieldBorder, "solid Mint is the functional rim on white")
+        #expect(EmeraldPearl.fieldBorder == EPColor(0x6F9986) && EmeraldPearl.fieldBoundary(on: .white) == EmeraldPearl.fieldBorder, "solid Sage is the functional rim on white")
+        #expect(EmeraldPearl.fieldBoundary(on: .green) == EPColor(EmeraldPearl.green), "Deep Sage is the functional rim on the Header Mint")
     }
 
-    @Test func theOutlinedRoleIsAPearlButtonWithAFunctionalMintBoundaryOnWhite() {
+    @Test func theOutlinedRoleIsAWhiteButtonWithADeepSageBorderOnWhite() {
         let spec = EmeraldPearl.button(.outlined, on: .white)
-        #expect(spec == EPControlSpec(fill: EPColor(EmeraldPearl.pearl), foreground: EPColor(EmeraldPearl.ink), border: EmeraldPearl.fieldBorder))
+        #expect(spec == EPControlSpec(fill: EPColor(EmeraldPearl.white), foreground: EPColor(EmeraldPearl.green), border: EPColor(EmeraldPearl.green)))
         #expect(EmeraldPearl.contrast(spec.border!, over: EmeraldPearl.white) >= 3.0)
-        #expect(EmeraldPearl.button(.outlined, on: .green) == EmeraldPearl.button(.secondary, on: .green))
         #expect(EmeraldPearl.Geometry.authTitleSize == 34 && EmeraldPearl.Geometry.pageTitleSize == 28 && EmeraldPearl.Geometry.focusRing == 2)
     }
 
-    @Test func boundariesClearThreeToOneOnBothEdgesIncludingTheSearchRimOutsideItsFillAndThePressedOutlinedButton() {
-        for stop in EmeraldPearl.heroStops.map(\.hex) {
-            #expect(EmeraldPearl.contrast(EmeraldPearl.greenSearchBorder, over: stop) >= 3.0, "search rim against the hero outside its fill \(String(stop, radix: 16))")
-        }
+    @Test func boundariesClearThreeToOneOnBothEdgesIncludingThePressedOutlinedButton() {
         let base = EmeraldPearl.button(.outlined, on: .white)
         let pressed = EmeraldPearl.pressed(base, on: .white)
         let border = base.border!
         #expect(EmeraldPearl.contrast(border, over: EmeraldPearl.white) >= 3.0, "outlined rim against the surrounding sheet")
         #expect(EmeraldPearl.contrast(border, over: pressed.fill!.flattened(over: EmeraldPearl.white)) >= 3.0, "outlined rim against its own pressed fill")
-        #expect(EmeraldPearl.contrast(border, over: base.fill!.flattened(over: EmeraldPearl.white)) >= 3.0, "outlined rim against its resting Pearl fill")
+        #expect(EmeraldPearl.contrast(border, over: base.fill!.flattened(over: EmeraldPearl.white)) >= 3.0, "outlined rim against its resting white fill")
         #expect(pressed.fill != base.fill && pressed.border == base.border)
     }
 
-    @Test func chipsAre44ptOnTheSheetAnd34ptOnTheHero() {
+    @Test func chipsAre44ptOnTheSheetAnd34ptOnTheHeader() {
         #expect(EmeraldPearl.chipHeight(on: .white) == 44 && EmeraldPearl.chipHeight(on: .green) == 34)
     }
 }

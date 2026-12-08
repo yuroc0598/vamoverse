@@ -54,7 +54,7 @@ struct ReadOnlyEntryCard: View {
         .foregroundStyle(entry.cancelled ? EP.readable : EP.ink)
         .padding(.horizontal, compact ? 3 : 6).padding(.vertical, 3)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(EP.pearl, in: shape)
+        .background(EP.tintMint, in: shape)
         .overlay {
             if dashed {
                 shape.strokeBorder(entry.cancelled ? EP.readable : EP.ink, style: StrokeStyle(lineWidth: 1.5, dash: AgendaLook.dash))
@@ -269,9 +269,9 @@ struct ReadOnlyWeekView: View {
                 .frame(width: 40, height: height, alignment: .topTrailing)
             }
             .frame(width: 40)
-            .background(epActive ? EP.pearl : Color.clear)
+            .background(epActive ? EP.white : Color.clear)
             .overlay(alignment: .trailing) {
-                if epActive { Rectangle().fill(EP.mint).frame(width: 1) }
+                if epActive { Rectangle().fill(EP.hairline).frame(width: 1) }
             }
             .accessibilityHidden(true)
             HStack(alignment: .top, spacing: epActive ? 0 : 1) {
@@ -336,7 +336,7 @@ struct ReadOnlyWeekView: View {
         .accessibilityHidden(true)
     }
 
-    private func headerFill(_ isToday: Bool) -> Color { epActive && isToday ? EP.pearl : Color.clear }
+    private func headerFill(_ isToday: Bool) -> Color { epActive && isToday ? EP.tintMint : Color.clear }
 
     private func todayInk(_ isToday: Bool) -> Color {
         if epActive { return isToday ? EP.green : EP.ink }

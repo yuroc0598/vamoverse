@@ -1,7 +1,7 @@
 import Foundation
 
 public enum CoachCalendarChrome {
-    public static let plusFill = CalendarPaletteSpec.tint
+    public static let plusFill = EmeraldPearl.white
     public static let plusGlyph = CalendarPaletteSpec.accent
     public static let plusRadius = 8.0
     public static let target = 44.0

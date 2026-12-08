@@ -151,10 +151,10 @@ private struct MeList: View {
         }
         .refreshable { await reload() }
         .navigationDestination(isPresented: $showingShare) {
-            if let share = layout.share { MeShareScreen(share: share) }
+            if let share = layout.share { MeShareScreen(share: share).sagePush() }
         }
         .navigationDestination(isPresented: $showingAdultQR) {
-            if canShareAdultQR { AdultQRShareScreen() }
+            if canShareAdultQR { AdultQRShareScreen().sagePush() }
         }
     }
 
@@ -219,7 +219,7 @@ private struct MeList: View {
 
     @ViewBuilder
     private func sectioned<Content: View>(_ heading: String?, @ViewBuilder content: () -> Content) -> some View {
-        if let heading { Section(heading) { content() } } else { Section { content() } }
+        if let heading { Section(header: SageHeader(heading)) { content() } } else { Section { content() } }
     }
 }
 
@@ -232,7 +232,7 @@ struct MeShareScreen: View {
             Section {
                 VStack(spacing: 14) {
                     QRCodeView(text: share.url, label: "QR code for my page").frame(width: 200, height: 200)
-                    Text(share.url).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center).textSelection(.enabled)
+                    Text(share.url).font(.footnote).foregroundStyle(SagePaint.secondaryText).multilineTextAlignment(.center).textSelection(.enabled)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 8)
@@ -389,7 +389,7 @@ struct HelpScreen: View {
     var body: some View {
         List {
             ForEach(MeLayout.helpCenter, id: \.title) { entry in
-                Section(entry.title) { Text(entry.text).font(.subheadline) }
+                Section(header: SageHeader(entry.title)) { Text(entry.text).font(.subheadline) }
             }
             Section {
                 NavigationLink(value: AppLink.contactUs) { Text(ContactUsPlaceholder.title).frame(minHeight: 44, alignment: .leading) }
@@ -407,7 +407,7 @@ struct ContactUsScreen: View {
             Section {
                 Text(ContactUsPlaceholder.line)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(SagePaint.secondaryText)
                     .accessibilityIdentifier("contactUs.line")
             }
         }
@@ -457,7 +457,7 @@ private struct MeRow: View {
     var body: some View {
         if row.action == "signOut" {
             Button(role: .destructive) { confirmingSignOut = true } label: {
-                Text(row.title).frame(maxWidth: .infinity, minHeight: 44, alignment: centered ? .center : .leading)
+                Text(row.title).foregroundStyle(SagePaint.destructive).frame(maxWidth: .infinity, minHeight: 44, alignment: centered ? .center : .leading)
             }
             .accessibilityIdentifier("settings.signOut")
             .alert("Sign out?", isPresented: $confirmingSignOut) {
@@ -474,7 +474,7 @@ private struct MeRow: View {
                 .accessibilityIdentifier("me.\(row.key)")
         } else if row.key == "delete", let path = row.path {
             Button(role: .destructive) { navigator.open(AppLink.parse(path), isProvider: session.account?.isProvider ?? false) } label: {
-                Text(row.title).frame(maxWidth: .infinity, minHeight: 44, alignment: .center)
+                Text(row.title).foregroundStyle(SagePaint.destructive).frame(maxWidth: .infinity, minHeight: 44, alignment: .center)
             }
             .accessibilityIdentifier("me.delete")
         } else if let path = row.path {
@@ -499,7 +499,7 @@ private struct MeRow: View {
             if let kidPhoto { Avatar(name: row.title, photoUrl: kidPhoto.isEmpty ? nil : kidPhoto, size: 36) }
             VStack(alignment: .leading, spacing: 2) {
                 Text(row.title)
-                if let detail = row.detail { Text(detail).font(.caption).foregroundStyle(.secondary) }
+                if let detail = row.detail { Text(detail).font(.caption).foregroundStyle(SagePaint.secondaryText) }
             }
         }
         .frame(maxWidth: centered ? .infinity : nil, minHeight: 44, alignment: centered ? .center : .leading)

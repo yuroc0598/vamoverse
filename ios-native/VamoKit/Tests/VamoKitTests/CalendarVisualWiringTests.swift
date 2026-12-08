@@ -29,7 +29,7 @@ struct CalendarVisualWiringTests {
 
     @Test(.enabled(if: CalendarVisualWiringTests.appSources != nil)) func theStylingAppliesInLightOnlyAndEveryDarkBranchResolvesToTheOriginalValue() {
         let palette = Self.source("CalendarPalette.swift")
-        for token in ["Color(hex: CalendarPaletteSpec.ink)", "Color(hex: CalendarPaletteSpec.muted)", "Color(hex: CalendarPaletteSpec.line)", "Color(hex: CalendarPaletteSpec.quiet)", "Color(hex: CalendarPaletteSpec.surface)", "Color(hex: CalendarPaletteSpec.accent)", "Color(hex: CalendarPaletteSpec.tint)"] {
+        for token in ["EP.ink", "EP.readable", "EP.hairline", "EP.white", "EP.white", "EP.green", "EP.tintMint"] {
             #expect(palette.contains(token), "\(token)")
         }
         #expect(!palette.contains("UIColor") && !palette.contains("trait") && !palette.contains("AccentColor\"") && !palette.contains("systemGroupedBackground"))
@@ -100,7 +100,8 @@ struct CalendarVisualWiringTests {
         let framedPlus = Self.section(of: coach, from: "struct CoachAddMenu: View {", to: "    private func link(_ key: String) -> AppLink? {")
         let moreMenu = Self.section(of: coach, from: "struct CoachCalendarMoreMenu: View {", to: "struct CoachCalendarScreen: View {")
         #expect(coach.components(separatedBy: "Color.accentColor").count - 1 == 3 && framedPlus.components(separatedBy: "Color.accentColor").count - 1 == 2 && moreMenu.components(separatedBy: "Color.accentColor").count - 1 == 1 && !coach.contains(".opacity(0.08)"))
-        #expect(moreMenu.contains(".foregroundStyle(epActive ? EP.white : (scheme == .light ? Color(hex: CoachCalendarChrome.plusGlyph) : Color.accentColor))") && moreMenu.components(separatedBy: "Color.accentColor").count - 1 == 1 && !moreMenu.contains("opacity(") && !moreMenu.contains(".background"), "More has only the glyph's dark fallback and no fill")
+        #expect(moreMenu.contains(".foregroundStyle(epActive || scheme == .light ? EP.green : Color.accentColor)") && moreMenu.components(separatedBy: "Color.accentColor").count - 1 == 1 && !moreMenu.contains("opacity(") && !moreMenu.contains("strokeBorder"), "More has the Deep Sage glyph, no rim and no opacity")
+        #expect(moreMenu.contains(".background(epActive || scheme == .light ? EP.white : Color.clear, in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.controlRadius, style: .continuous))"), "the white round tile is light or epActive; the dark legacy path keeps no fill")
         #expect(coach.components(separatedBy: "opacity(").count - 1 == 3 && framedPlus.components(separatedBy: "opacity(").count - 1 == 1 && framedPlus.contains("Color.accentColor.opacity(0.15)"), "the More menu adds no opacity; the file keeps its three existing uses, one of them the Add dark fill")
         #expect(framedPlus.contains(".foregroundStyle(light ? Color(hex: CoachCalendarChrome.plusGlyph) : Color.accentColor)") && framedPlus.contains(".background(light ? Color(hex: CoachCalendarChrome.plusFill) : Color.accentColor.opacity(0.15), in: RoundedRectangle(cornerRadius: CoachCalendarChrome.plusRadius))"))
         #expect(framedPlus.contains("if framed {\n            let light = scheme == .light"))

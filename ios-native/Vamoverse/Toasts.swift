@@ -103,7 +103,7 @@ private struct ToastView: View {
 
     @ViewBuilder private var toastSurface: some View {
         if isSuccess {
-            RoundedRectangle(cornerRadius: 14).fill(EP.deep)
+            RoundedRectangle(cornerRadius: 14).fill(EP.tintMint)
         } else {
             RoundedRectangle(cornerRadius: 14).fill(.regularMaterial)
         }
@@ -114,10 +114,10 @@ private struct ToastView: View {
             Button(action: dismiss) {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Image(systemName: toast.kind == .error ? "exclamationmark.circle.fill" : "checkmark.circle.fill")
-                        .foregroundStyle(isSuccess ? EP.white : Color.red)
+                        .foregroundStyle(isSuccess ? EP.green : Color.red)
                     Text(toast.message)
                         .font(.subheadline)
-                        .foregroundStyle(isSuccess ? AnyShapeStyle(EP.white) : AnyShapeStyle(.primary))
+                        .foregroundStyle(isSuccess ? AnyShapeStyle(EP.ink) : AnyShapeStyle(.primary))
                         .multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -129,8 +129,8 @@ private struct ToastView: View {
                 Button(label, action: act)
                     .font(.subheadline.weight(.semibold))
                     .buttonStyle(.borderless)
-                    .foregroundStyle(EP.white)
-                    .overlay { RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(EP.white, lineWidth: 1).padding(.horizontal, -8).padding(.vertical, -4).allowsHitTesting(false) }
+                    .foregroundStyle(EP.green)
+                    .overlay { RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(EP.green, lineWidth: 1).padding(.horizontal, -8).padding(.vertical, -4).allowsHitTesting(false) }
                     .accessibilityIdentifier("toast.action")
             }
         }

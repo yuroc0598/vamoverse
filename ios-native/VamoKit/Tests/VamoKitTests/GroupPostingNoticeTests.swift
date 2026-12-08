@@ -98,7 +98,7 @@ struct GroupPostingNoticeTests {
         #expect(footer.contains("case .composer:") && footer.contains("MessageComposer(threadId: threadId, group: GroupChat.isGroup(conversation.thread), liveContext: { currentContext() }) { await refresh() }.equatable()"))
         let restricted = Self.section(of: footer, from: "case .restricted(let text):", to: "\u{1}")
         let branch = restricted.isEmpty ? (footer.components(separatedBy: "case .restricted(let text):").last ?? "") : restricted
-        for token in ["Text(text)", ".font(.subheadline).foregroundStyle(.secondary)", ".multilineTextAlignment(.center)", ".frame(maxWidth: .infinity, minHeight: 44)", ".accessibilityIdentifier(\"conversation.restricted\")"] {
+        for token in ["Text(text)", ".font(.subheadline).foregroundStyle(SagePaint.secondaryText)", ".multilineTextAlignment(.center)", ".frame(maxWidth: .infinity, minHeight: 44)", ".accessibilityIdentifier(\"conversation.restricted\")"] {
             #expect(branch.contains(token), "\(token)")
         }
         for token in ["Button", "NavigationLink", "onTapGesture", "MessageComposer", "TextField", "navigator.open"] { #expect(!branch.contains(token), "\(token)") }

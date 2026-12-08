@@ -86,7 +86,7 @@ struct GroupDetailsScreen: View {
                     row(record)
                         .onAppear { if record.id == announcements.items.last?.id, announcements.next != nil { Task { await more() } } }
                 }
-            } header: {
+            } header: { SageCopy {
                 HStack {
                     Text(GroupDetailsCopy.announcements).font(.subheadline.weight(.semibold)).epText(.primary)
                     Spacer()
@@ -99,7 +99,7 @@ struct GroupDetailsScreen: View {
                             .accessibilityIdentifier("details.announce")
                     }
                 }
-            }
+            } }
             Section {
                 ForEach(Array(details.members.enumerated()), id: \.offset) { _, member in
                     HStack(spacing: 12) {
@@ -111,11 +111,11 @@ struct GroupDetailsScreen: View {
                     .accessibilityIdentifier("details.member")
                     .epRow()
                 }
-            } header: {
+            } header: { SageCopy {
                 Text(GroupMembers.heading(details)).accessibilityIdentifier("details.members.heading").font(.subheadline.weight(.semibold)).epText(.primary)
-            } footer: {
+            } } footer: { SageCopy {
                 if let footer = GroupMembers.footer(details) { Text(footer).epText(.secondary).accessibilityIdentifier("details.members.footer") }
-            }
+            } }
         }
         .refreshable { await load() }
     }
@@ -227,9 +227,9 @@ struct AnnounceScreen: View {
         Form {
             Section {
                 MultilineField(label: GroupDetailsCopy.messageLabel, placeholder: GroupDetailsCopy.announcementPlaceholder, text: $draft, lines: 3...8, identifier: "announce.message")
-            } header: {
+            } header: { SageCopy {
                 Text(GroupDetailsCopy.messageLabel).epText(.secondary)
-            }
+            } }
             Section {
                 Text(GroupAnnounceCopy.helper).font(.footnote).epText(.secondary).accessibilityIdentifier("announce.helper")
             }
@@ -282,7 +282,7 @@ struct AnnouncementLabel: View {
             Text(GroupDetailsCopy.announcementLabel)
         }
         .font(.caption2.weight(.bold))
-        .foregroundStyle(Color(hex: GroupLookSpec.announcementLabel))
+        .foregroundStyle(EP.readable)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.bottom, GroupLookSpec.announcementLabelPaddingBottom)
         .overlay(alignment: .bottom) { Rectangle().fill(Color(hex: GroupLookSpec.announcementDivider)).frame(height: 1) }
@@ -298,7 +298,7 @@ struct AnchoredBubbleFill: ViewModifier {
         if announcement {
             content.modifier(AnnouncementBubbleLook())
         } else {
-            content.background(mine ? Color.accentColor.opacity(0.18) : Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
+            content.background(mine ? Color.accentColor.opacity(0.18) : SagePaint.bubble, in: RoundedRectangle(cornerRadius: 16))
         }
     }
 }
@@ -326,10 +326,10 @@ private struct GroupAnnounceLabelLook: ViewModifier {
         } else if scheme == .light {
             content
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Color(hex: GroupDetailsLook.announceInk))
+                .foregroundStyle(EP.white)
                 .padding(.horizontal, GroupDetailsLook.announceHorizontalPadding)
                 .frame(minWidth: GroupDetailsLook.announceMinWidth, minHeight: GroupDetailsLook.announceMinHeight)
-                .background(Color(hex: GroupDetailsLook.announceFill), in: RoundedRectangle(cornerRadius: GroupDetailsLook.announceCorner))
+                .background(EP.green, in: RoundedRectangle(cornerRadius: GroupDetailsLook.announceCorner))
                 .contentShape(RoundedRectangle(cornerRadius: GroupDetailsLook.announceCorner))
         } else {
             content
@@ -377,7 +377,7 @@ struct PinnedMessageScreen: View {
                         Text(record.author.label).font(.subheadline.weight(.semibold))
                     }
                     Text(record.displayText).fixedSize(horizontal: false, vertical: true)
-                    Text(VamoFormat.dateTime(record.sentAt, timeZone: defaultTimeZone)).font(.caption).foregroundStyle(.secondary)
+                    Text(VamoFormat.dateTime(record.sentAt, timeZone: defaultTimeZone)).font(.caption).foregroundStyle(SagePaint.secondaryText)
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("pinned.record")
@@ -429,7 +429,7 @@ struct AnchoredMessagesScreen: View {
 
     private func bubble(_ message: ChatMessage, anchor: Bool) -> some View {
         VStack(alignment: message.mine ? .trailing : .leading, spacing: 2) {
-            if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(.secondary) }
+            if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(SagePaint.secondaryText) }
             Group {
                 if message.isAnnouncement {
                     VStack(alignment: .leading, spacing: GroupLookSpec.announcementLabelGap) {
@@ -512,7 +512,7 @@ struct PinBarView: View {
                 }
             }
             .padding(.horizontal, ep ? 9 : GroupLookSpec.pinBarHorizontalPadding)
-            .background(ep ? AnyShapeStyle(EP.pearl) : (scheme == .light ? AnyShapeStyle(Color(hex: GroupLookSpec.pinBarFill)) : AnyShapeStyle(Material.bar)), in: RoundedRectangle(cornerRadius: ep ? 11 : 0, style: .continuous))
+            .background(ep ? AnyShapeStyle(EP.tintMint) : (scheme == .light ? AnyShapeStyle(Color(hex: GroupLookSpec.pinBarFill)) : AnyShapeStyle(Material.bar)), in: RoundedRectangle(cornerRadius: ep ? 11 : 0, style: .continuous))
             .overlay(alignment: .bottom) { if scheme == .light && !ep { Rectangle().fill(Color(hex: GroupLookSpec.pinBarBorder)).frame(height: 1) } }
             .padding(.horizontal, ep ? EmeraldPearl.Geometry.sheetPadding : 0)
             .padding(.top, ep ? 12 : 0)

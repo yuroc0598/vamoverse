@@ -10,7 +10,7 @@ struct NewOfferingScreen: View {
     var body: some View {
         Loaded(load: { () async throws(APIError) in (try await session.api.run(.providerSettings), try await session.api.run(.courtsList)) }, reloadsOnDataChange: false) { data, _ in
             OfferingForm(settings: data.0, courts: data.1, offering: nil, initialKind: kind, initialDate: date, initialTime: time, saved: { _ in }) {
-                Section { } footer: { Text("Weekly group lessons, open times for private lessons, or a one-off.") }
+                Section { } footer: { SageCopy { Text("Weekly group lessons, open times for private lessons, or a one-off.") } }
             }
         }
         .navigationTitle(kind == "hitting" ? "Add hitting times" : "Add a lesson")
@@ -66,22 +66,22 @@ struct OfferingScreen: View {
             }) {
                 Section {
                     if let status = data.offering.statusText { Text(status).font(.subheadline.weight(.medium)) }
-                    if let invite = data.offering.inviteText { Text(invite).font(.subheadline).foregroundStyle(.secondary) }
+                    if let invite = data.offering.inviteText { Text(invite).font(.subheadline).foregroundStyle(SagePaint.secondaryText) }
                     if let empty = data.offering.emptyDates, empty.count > 0 {
-                        Button(empty.label, role: .destructive) { confirmEmpty = true }
+                        Button(role: .destructive) { confirmEmpty = true } label: { Text(empty.label).foregroundStyle(SagePaint.destructive) }
                             .accessibilityIdentifier("offering.removeEmpty")
                             .alert(empty.confirm, isPresented: $confirmEmpty) {
                                 Button("Keep them", role: .cancel) {}
                                 Button(empty.label, role: .destructive) { Task { await removeEmpty(reload) } }
                             }
                     }
-                    if data.upcoming.isEmpty { Text("Nothing coming up.").font(.subheadline).foregroundStyle(.secondary) }
+                    if data.upcoming.isEmpty { Text("Nothing coming up.").font(.subheadline).foregroundStyle(SagePaint.secondaryText) }
                     ForEach(SeriesLine.merge(data.upcoming, data.offering.gaps ?? [])) { line in
                         switch line {
                         case .session(let s): NavigationLink(value: AppLink.manageSession(id: s.id)) { SessionRow(session: s, showPrice: false) }
                         case .gap(let gap):
                             HStack {
-                                Text(gap.text).font(.subheadline).foregroundStyle(.secondary)
+                                Text(gap.text).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
                                 Spacer()
                                 if let label = gap.addBackLabel, let date = gap.date {
                                     Button(label) { Task { await addBack(date, reload) } }.buttonStyle(.bordered).controlSize(.small)
@@ -90,18 +90,18 @@ struct OfferingScreen: View {
                             .accessibilityIdentifier("offering.gap")
                         }
                     }
-                } header: {
+                } header: { SageCopy {
                     Text(data.offering.upcomingTitle ?? "Upcoming").accessibilityIdentifier("offering.upcoming")
-                } footer: {
+                } } footer: { SageCopy {
                     if !once { Text(data.offering.status == "archived" ? "This series is stopped." : "Changes apply from now on.") }
-                }
+                } }
             }
             .navigationTitle(data.offering.title)
             .toolbar {
                 if data.offering.status == "active" && !once {
                     ToolbarItem(placement: .topBarTrailing) {
                         Menu {
-                            Button("Stop series", role: .destructive) { Task { await previewStop() } }
+                            Button(role: .destructive) { Task { await previewStop() } } label: { Text("Stop series").foregroundStyle(SagePaint.destructive) }
                         } label: { Image(systemName: "ellipsis.circle") }
                             .accessibilityLabel("Series options")
                             .accessibilityIdentifier("offering.menu")
@@ -268,14 +268,14 @@ struct OfferingForm<Header: View>: View {
                     }
                 }
                 FormField("Title", text: $form.title)
-            } header: {
+            } header: { SageCopy {
                 if offering != nil { Text(isOnce ? "Edit details" : "Edit series") }
-            }
+            } }
             whenSection
             priceSection
             whoSection
             whereSection
-            Section("Description (optional)") { MultilineField(label: "Description (optional)", text: $form.description) }
+            Section(header: SageHeader("Description (optional)")) { MultilineField(label: "Description (optional)", text: $form.description) }
             Section {
                 Button(offering == nil ? (saving ? "Publishing…" : "Publish") : (saving ? "Saving…" : "Save changes")) { guard !saving else { return }; endEditingThen { submit() } }
                     .frame(maxWidth: .infinity).disabled(saving).transaction { $0.animation = nil }
@@ -346,7 +346,7 @@ struct OfferingForm<Header: View>: View {
     }
 
     private var whenSection: some View {
-        Section("When") {
+        Section(header: SageHeader("When")) {
             if form.repeatMode != "slots" {
             Picker("How often", selection: howOften) {
                 Text(Labels.shared.offeringRepeat("once")).tag("once")
@@ -363,11 +363,11 @@ struct OfferingForm<Header: View>: View {
                 })
                 .accessibilityIdentifier("offering.slots")
             }
-            if form.repeatMode == "slots" { Text("Players pick a time inside your window").font(.caption).foregroundStyle(.secondary) }
+            if form.repeatMode == "slots" { Text("Players pick a time inside your window").font(.caption).foregroundStyle(SagePaint.secondaryText) }
             DatePicker(form.repeatMode == "once" ? "Date" : "Starting", selection: $form.startDate, displayedComponents: .date)
             DatePicker(form.repeatMode == "slots" ? "First slot starts" : "Start time", selection: $form.startTime, displayedComponents: .hourAndMinute)
             if pastStart && form.repeatMode == "once" {
-                Text("Pick a time that hasn’t passed yet.").font(.caption).foregroundStyle(.red).accessibilityIdentifier("offering.pastStart")
+                Text("Pick a time that hasn’t passed yet.").font(.caption).foregroundStyle(SagePaint.error).accessibilityIdentifier("offering.pastStart")
             }
             Picker(form.repeatMode == "slots" ? "Each slot" : "Length", selection: $form.durationMinutes) {
                 ForEach([30, 45, 60, 75, 90, 120, 180], id: \.self) { Text("\($0) minutes").tag($0) }
@@ -385,7 +385,7 @@ struct OfferingForm<Header: View>: View {
                         .font(.caption.weight(.medium))
                         .frame(maxWidth: .infinity, minHeight: 34)
                         .foregroundStyle(on ? Color.white : Color.primary)
-                        .background(on ? Color.accentColor : Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 8))
+                        .background(on ? Color.accentColor : SagePaint.fill, in: RoundedRectangle(cornerRadius: 8))
                         .buttonStyle(.plain)
                         .accessibilityAddTraits(on ? .isSelected : [])
                     }
@@ -408,9 +408,9 @@ struct OfferingForm<Header: View>: View {
                 PayMethodsFields(choices: settings.payHow.methodChoices, methods: $form.methods, cardTiming: $form.cardTiming,
                                  atBookingLabel: form.repeatMode == "weekly" && forStudent ? settings.weeklyCardText : nil)
             }
-        } header: {
+        } header: { SageCopy {
             Text("Price")
-        }
+        } }
     }
 
     private var whoSection: some View {
@@ -423,7 +423,7 @@ struct OfferingForm<Header: View>: View {
                 .accessibilityIdentifier("offering.student")
             }
             if forStudent, let name = students.first(where: { $0.playerId == form.playerId })?.playerName {
-                Text(Labels.shared.offeringCopy("onlyForStudent", ["name": name])).font(.subheadline).foregroundStyle(.secondary).accessibilityIdentifier("offering.onlyFor")
+                Text(Labels.shared.offeringCopy("onlyForStudent", ["name": name])).font(.subheadline).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("offering.onlyFor")
             }
             if !oneOnOne && form.repeatMode != "slots" {
                 Stepper("Players per \(Labels.shared.offeringNoun(form.kind)): \(form.capacity)", value: $form.capacity, in: (form.kind == "semi_private" ? 2 : 1)...(form.kind == "semi_private" ? 4 : 40))
@@ -459,7 +459,7 @@ struct OfferingForm<Header: View>: View {
                         })
                     }
                     Text("Players with a matching rating or one of these levels book straight away; others ask and you approve.")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(SagePaint.secondaryText)
                 }
                 .accessibilityIdentifier("offering.levelTiers")
             }
@@ -474,18 +474,18 @@ struct OfferingForm<Header: View>: View {
                 Text("Only players I add").tag("invite")
             }
             }
-        } header: {
+        } header: { SageCopy {
             Text("Who")
-        } footer: {
+        } } footer: { SageCopy {
             if !forStudent {
                 Text("Players outside the range can request to join; you approve."
                      + (settings.safetyStatus != "verified" ? " Junior lessons unlock after your safety check." : ""))
             }
-        }
+        } }
     }
 
     private var whereSection: some View {
-        Section("Where") {
+        Section(header: SageHeader("Where")) {
             Picker("Where", selection: $form.courtId) {
                 ForEach(courts) { Text($0.name).tag($0.id) }
                 Text("Somewhere else").tag("")

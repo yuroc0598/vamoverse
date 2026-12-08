@@ -18,24 +18,24 @@ struct CancelDayScreen: View {
                     ForEach(Array(preview.items.enumerated()), id: \.offset) { _, item in
                         VStack(alignment: .leading, spacing: 2) {
                             Text("\(item.title) \(item.timeText)").font(.subheadline.weight(.medium))
-                            if !item.namesText.isEmpty { Text(item.namesText).font(.caption).foregroundStyle(.secondary) }
+                            if !item.namesText.isEmpty { Text(item.namesText).font(.caption).foregroundStyle(SagePaint.secondaryText) }
                         }
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("cancelDay.item")
                     }
                     Text(preview.text).font(.subheadline).accessibilityIdentifier("cancelDay.text")
                     ForEach(Array(preview.directRefunds.enumerated()), id: \.offset) { _, refund in
-                        Text("\(refund.name) · \(refund.amountText) · \(Labels.shared.payMethod(refund.method))").font(.caption).foregroundStyle(.secondary)
+                        Text("\(refund.name) · \(refund.amountText) · \(Labels.shared.payMethod(refund.method))").font(.caption).foregroundStyle(SagePaint.secondaryText)
                     }
-                } header: {
+                } header: { SageCopy {
                     Text(preview.dayText).textCase(nil)
-                }
+                } }
                 Section {
                     FormField(Self.copy("reason", "Reason (shared with everyone)"), text: $reason, prompt: Self.copy("reasonPlaceholder", "e.g. Rain"))
                 }
                 Section {
                     Button(role: .destructive) { Task { await cancel() } } label: {
-                        Text(Self.copy("cancelDay", "Cancel day")).frame(maxWidth: .infinity, minHeight: 44)
+                        Text(Self.copy("cancelDay", "Cancel day")).foregroundStyle(SagePaint.destructive).frame(maxWidth: .infinity, minHeight: 44)
                     }
                     .disabled(busy || preview.lessons + preview.campDays == 0)
                     .accessibilityIdentifier("cancelDay.confirm")

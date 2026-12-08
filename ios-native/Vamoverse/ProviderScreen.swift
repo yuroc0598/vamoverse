@@ -26,24 +26,24 @@ struct ProviderScreen: View {
             List {
                 Section { header(provider, joined: data.joined || isSelf, isSelf: isSelf, reload: reload) }
                 if !packs.isEmpty && provider.acceptsPayments {
-                    Section("Packages") {
+                    Section(header: SageHeader("Packages")) {
                         ForEach(packs) { pack in
                             if let minutes = pack.durationMinutes { packageRow(pack, durationMinutes: minutes) }
                         }
                     }
                 }
                 if let events = data.schedule.events, !events.isEmpty {
-                    Section("Camps and tournaments") {
+                    Section(header: SageHeader("Camps and tournaments")) {
                         ForEach(events) { event in NavigationLink(value: AppLink.event(id: event.id)) { EventRow(event: event) } }
                     }
                 }
-                Section("Book a lesson") {
+                Section(header: SageHeader("Book a lesson")) {
                     if data.schedule.sessions.isEmpty {
                         ContentUnavailableView("No open lessons right now", systemImage: "calendar", description: Text("Check back soon, or message the coach after signing in."))
                     }
                 }
                 ForEach(VamoFormat.groupByDay(data.schedule.sessions), id: \.day) { group in
-                    Section(group.day) {
+                    Section(header: SageHeader(group.day)) {
                         ForEach(group.sessions) { s in NavigationLink(value: AppLink.session(id: s.id)) { SessionRow(session: s, guardianBooked: s.guardianPillText) }.accessibilityIdentifier("session.row.\(s.id)") }
                     }
                 }
@@ -73,13 +73,13 @@ struct ProviderScreen: View {
             }
             Text(([provider.offersCoaching ? "Tennis coach" : nil, provider.offersHitting ? "Hitting partner" : nil].compactMap { $0 }.joined(separator: " · "))
                  + (provider.homeArea.map { " · \($0)" } ?? ""))
-                .font(.subheadline).foregroundStyle(.secondary)
+                .font(.subheadline).foregroundStyle(SagePaint.secondaryText)
             if let headline = provider.headline { Text(headline) }
             if provider.offersHitting, let level = VamoFormat.levelSummary(ratings: provider.ratings, tier: provider.tier) {
-                Text("Plays \(level)").font(.subheadline).foregroundStyle(.secondary)
+                Text("Plays \(level)").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
             }
             if provider.safetyVerified {
-                Label("Safety check completed", systemImage: "checkmark.shield").font(.subheadline).foregroundStyle(.green)
+                Label("Safety check completed", systemImage: "checkmark.shield").font(.subheadline).foregroundStyle(SagePaint.positive)
             }
             if let bio = provider.bio { Text(bio).font(.subheadline) }
             if let certifications = provider.certifications, !certifications.isEmpty {
@@ -90,7 +90,7 @@ struct ProviderScreen: View {
                 if let rate = provider.rateHittingCents { chip("Hitting \(VamoFormat.money(rate))") }
             }
             Text(VamoFormat.policyLabel(windowHours: provider.cancelWindowHours, lateFeePct: provider.lateCancelFeePct, noShowPct: provider.noShowFeePct))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(SagePaint.secondaryText)
             HStack(spacing: 10) {
                 ShareLink(item: session.api.baseURL.appending(path: "p/\(provider.slug)")) { Image(systemName: "square.and.arrow.up").tapTarget(alignment: .center) }
                     .accessibilityLabel("Share")
@@ -120,7 +120,7 @@ struct ProviderScreen: View {
     }
 
     private func chip(_ text: String) -> some View {
-        Text(text).font(.subheadline).padding(.horizontal, 10).padding(.vertical, 4).background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 8))
+        Text(text).font(.subheadline).padding(.horizontal, 10).padding(.vertical, 4).background(SagePaint.fill, in: RoundedRectangle(cornerRadius: 8))
     }
 
     private func packageRow(_ package: CreditPackage, durationMinutes: Int) -> some View {
@@ -129,9 +129,9 @@ struct ProviderScreen: View {
                 Text(package.name).fontWeight(.medium)
                 Text("\(package.credits) lessons · \(durationMinutes) min each"
                      + (package.validDays.map { " · use within \($0) days" } ?? ""))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(SagePaint.secondaryText)
                 Text("\(VamoFormat.money(package.priceCents)) \(Labels.shared.feeLine(package.processingFeeCents))")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(SagePaint.secondaryText)
             }
             Spacer()
             Button("Buy \(VamoFormat.money(package.totalCents))") {

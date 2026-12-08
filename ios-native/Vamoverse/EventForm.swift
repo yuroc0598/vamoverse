@@ -125,12 +125,12 @@ private struct EventForm: View {
                 FormField("Title", text: $d.title, prompt: d.kind == "match" ? "Fremont Junior Open" : "Junior Camp", capitalization: .words, identifier: "eventForm.title")
                 FormField("Description (optional)", text: $d.description, multiline: true)
             }
-            Section("Who can sign up") {
+            Section(header: SageHeader("Who can sign up")) {
                 Picker("For", selection: $d.audience) {
                     ForEach(defaults.audiences) { choice in Text(audienceLabel(choice.value)).tag(choice.value).selectionDisabled(!choice.allowed) }
                 }
                 ForEach(defaults.audiences.filter { !$0.allowed }) { choice in
-                    if let message = choice.message { Text("\(audienceLabel(choice.value)): \(message)").font(.caption).foregroundStyle(.secondary) }
+                    if let message = choice.message { Text("\(audienceLabel(choice.value)): \(message)").font(.caption).foregroundStyle(SagePaint.secondaryText) }
                 }
                 HStack(spacing: 16) {
                     FormField("Min age (optional)", text: $d.ageMin, keyboard: .numberPad)
@@ -156,7 +156,7 @@ private struct EventForm: View {
                     }
                 }
             }
-            Section("Where") {
+            Section(header: SageHeader("Where")) {
                 Picker("Court", selection: $d.courtId) {
                     Text("Somewhere else").tag("")
                     ForEach(defaults.courts) { Text($0.name).tag($0.id) }
@@ -177,21 +177,21 @@ private struct EventForm: View {
                     }
                     DatePicker("Starts", selection: $d.startTime, displayedComponents: .hourAndMinute)
                     DatePicker("Ends", selection: $d.endTime, displayedComponents: .hourAndMinute)
-                } header: {
+                } header: { SageCopy {
                     Text("Days and times")
-                } footer: {
+                } } footer: { SageCopy {
                     Text("\(campDates.count) days, \(tz) time.")
-                }
+                } }
             }
             Section {
                 Toggle("Free", isOn: $d.free)
                 if !d.free { PayMethodsFields(choices: defaults.methodChoices, methods: $d.methods) }
                 Stepper("Spots (per day): \(d.capacity)", value: $d.capacity, in: 1...defaults.limits.maxCapacity)
-            } header: {
+            } header: { SageCopy {
                 Text("Price and spots")
-            } footer: {
+            } } footer: { SageCopy {
                 Text("Spots count per day: a whole-camp sign-up uses a spot every day.")
-            }
+            } }
             ForEach($d.options) { $option in
                 Section {
                     FormField("\(VamoFormat.upperFirst(Labels.shared.eventOptionNoun(d.kind))) name", text: $option.label, prompt: d.kind == "match" ? "Open singles" : "Whole camp, Week 1…")
@@ -244,11 +244,11 @@ private struct EventForm: View {
                         }
                     }
                     if d.options.count > 1 {
-                        Button("Remove \(Labels.shared.eventOptionNoun(d.kind))", role: .destructive) { d.options.removeAll { $0.id == option.id } }
+                        Button(role: .destructive) { d.options.removeAll { $0.id == option.id } } label: { Text("Remove \(Labels.shared.eventOptionNoun(d.kind))").foregroundStyle(SagePaint.destructive) }
                     }
-                } header: {
+                } header: { SageCopy {
                     Text(VamoFormat.upperFirst(Labels.shared.eventOptionNoun(d.kind)))
-                }
+                } }
             }
             if d.options.count < defaults.limits.maxOptions {
                 Section {
@@ -263,17 +263,17 @@ private struct EventForm: View {
                 Stepper("Full refund until (days before the first day): \(d.fullRefundDaysBefore)", value: $d.fullRefundDaysBefore, in: 0...60)
                 Stepper("Money back after that (%): \(d.lateRefundPct)", value: $d.lateRefundPct, in: 0...100, step: 5)
                 Toggle("Show in Find", isOn: $d.listed)
-            } header: {
+            } header: { SageCopy {
                 Text("Sign-ups and money back")
-            } footer: {
+            } } footer: { SageCopy {
                 Text("No money goes back once the \(Labels.shared.eventNoun(d.kind)) starts. If it isn’t shown in Find, anyone with the link can still sign up.")
-            }
+            } }
             if isNew {
                 Section {
                     MultilineField(label: "Waiver", placeholder: "The waiver parents (or adult players) agree to at sign-up", text: $d.waiver, lines: 4...16)
-                } header: {
+                } header: { SageCopy {
                     Text("Waiver (each parent or adult agrees when signing up)")
-                }
+                } }
             }
             Section {
                 if isNew {

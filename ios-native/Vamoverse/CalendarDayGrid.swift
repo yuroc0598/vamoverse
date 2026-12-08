@@ -32,7 +32,7 @@ private enum GridConstants {
 
 enum GridInk {
     static func gutter(_ ep: Bool) -> Color { ep ? EP.readable : Color.secondary }
-    static func line(_ ep: Bool) -> Color { ep ? EP.mint : Color.secondary.opacity(0.25) }
+    static func line(_ ep: Bool) -> Color { ep ? EP.hairline : Color.secondary.opacity(0.25) }
     static func ring(_ ep: Bool) -> Color { ep ? EP.green : Color.accentColor }
 }
 
@@ -87,7 +87,7 @@ struct GridEntryCard: View {
         }
         .padding(.horizontal, 6).padding(.vertical, 3)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(isAvailable ? EP.white : EP.pearl, in: shape)
+        .background(isAvailable ? EP.white : EP.tintMint, in: shape)
         .overlay {
             if isAvailable {
                 shape.strokeBorder(EP.green, style: StrokeStyle(lineWidth: CalendarAvailableLook.lineWidth, dash: CalendarAvailableLook.dash.map { CGFloat($0) }))
@@ -102,7 +102,7 @@ struct GridEntryCard: View {
         VStack(alignment: .leading, spacing: 1) {
             Text(entry.visibleLabel).font(.caption.weight(.semibold)).strikethrough(entry.cancelled).lineLimit(1)
                 .foregroundStyle(isAvailable ? availableInk : (isTeaching ? teachInk : Color.primary))
-            Text(GridTimeText.range(of: entry, timeZoneId: timeZoneId)).font(.caption2).foregroundStyle(isAvailable ? availableInk : (isTeaching ? teachInk : Color.secondary)).lineLimit(1)
+            Text(GridTimeText.range(of: entry, timeZoneId: timeZoneId)).font(.caption2).foregroundStyle(isAvailable ? availableInk : (isTeaching ? teachInk : SagePaint.secondaryText)).lineLimit(1)
         }
         .padding(.horizontal, 6).padding(.vertical, 3)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -354,7 +354,7 @@ struct WeekGridCanvas: View {
         return isToday(column) ? EP.green : EP.ink
     }
 
-    private func headerFill(_ column: WeekColumn) -> Color { epActive && isToday(column) ? EP.pearl : Color.clear }
+    private func headerFill(_ column: WeekColumn) -> Color { epActive && isToday(column) ? EP.tintMint : Color.clear }
 
     var body: some View {
         GeometryReader { outer in
@@ -408,9 +408,9 @@ struct WeekGridCanvas: View {
             }
         }
         .frame(width: GridConstants.gutter + 6)
-        .background(epActive ? EP.pearl : Color.clear)
+        .background(epActive ? EP.white : Color.clear)
         .overlay(alignment: .trailing) {
-            if epActive { Rectangle().fill(EP.mint).frame(width: 1).accessibilityHidden(true) }
+            if epActive { Rectangle().fill(EP.hairline).frame(width: 1).accessibilityHidden(true) }
         }
     }
 
@@ -684,7 +684,7 @@ struct CalendarDayGridScreen: View {
     private var weekFallbackList: some View {
         List {
             ForEach(model.calendar.displayValue?.days ?? []) { day in
-                Section(day.title) {
+                Section(header: SageHeader(day.title)) {
                     ForEach(day.items.filter { coachScope.keepsItem($0) }) { item in CalendarItemRow(item: item) }
                 }
             }

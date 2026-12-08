@@ -18,9 +18,9 @@ struct StatusBadgeLabelInkTests {
     private static var badge: String { section(of: source("Components.swift"), from: "struct StatusBadge: View {", to: "struct SessionRow<Aside: View>: View {") }
 
     @Test func theInkTokenAndTheMeasuredChipArithmeticClearFourPointFive() {
-        #expect(EmeraldPearl.ink == 0x183B30)
+        #expect(EmeraldPearl.ink == 0x1D2124)
         let ink = EPColor(EmeraldPearl.ink)
-        #expect(EmeraldPearl.contrast(ink, over: 0xE3F7E8) >= 10.9 && EmeraldPearl.contrast(ink, over: 0xEFEFEF) >= 10.6, "colour arithmetic over the measured light chips (about 10.98 and 10.70), not a mounted result")
+        #expect(EmeraldPearl.contrast(ink, over: 0xE3F7E8) >= 14.4 && EmeraldPearl.contrast(ink, over: 0xEFEFEF) >= 14.0, "colour arithmetic over the measured light chips (about 14.46 and 14.10), not a mounted result")
     }
 
     @Test(.enabled(if: !StatusBadgeLabelInkTests.badge.isEmpty)) func theBadgeItselfDrawsInkForLightSuccessAndMutedWithNoCallSiteParameterAndKeepsTheFillFromTheOriginalForeground() {
@@ -30,7 +30,7 @@ struct StatusBadgeLabelInkTests {
         #expect(!badge.contains("labelInk"))
         #expect(badge.contains(".foregroundStyle(labelColor)\n            .background(background, in: Capsule())"))
         #expect(badge.contains("private var background: Color { foreground.opacity(0.14) }"))
-        #expect(badge.contains("case \"success\": .green\n        case \"warning\": .orange\n        case \"error\": .red\n        default: .secondary"))
+        #expect(badge.contains("case \"success\": Color.epRole(EP.green, dark: .green)\n        case \"warning\": Color.epRole(EP.red, dark: .orange)\n        case \"error\": Color.epRole(EP.red, dark: .red)\n        default: Color.epRole(EP.readable, dark: .secondary)"))
         #expect(!badge.contains("labelColor.opacity") && !badge.contains("EP.ink.opacity"))
     }
 

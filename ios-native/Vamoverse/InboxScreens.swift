@@ -38,7 +38,7 @@ struct MessagesScreen: View {
         .onAppear { openRequestsFromQR() }
         .onChange(of: navigator.requestsFromQR) { _, _ in openRequestsFromQR() }
         .navigationDestination(isPresented: $showRequests) {
-            if let requests { RequestsListScreen(model: requests) }
+            if let requests { RequestsListScreen(model: requests).sagePush() }
         }
         .onChange(of: showRequests) { _, shown in
             requests?.setShown(shown)
@@ -53,11 +53,12 @@ struct MessagesScreen: View {
             requests?.checkPresence(session)
             if !showRequests { handoff.cancel() }
         }
-        .navigationDestination(isPresented: $showNewMessage) { NewMessageScreen { threadId in open(threadId, closing: $showNewMessage) } }
+        .navigationDestination(isPresented: $showNewMessage) { NewMessageScreen { threadId in open(threadId, closing: $showNewMessage) }.sagePush() }
         .navigationDestination(isPresented: $showNewGroup) {
             NewGroupScreen(scope: NewGroupScope.live(userId: session.account?.userId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration),
                            opened: { threadId in open(threadId, closing: $showNewGroup) },
                            cancelled: { showNewGroup = false })
+                .sagePush()
         }
     }
 
@@ -138,7 +139,7 @@ struct MessagesScreen: View {
 
     @ViewBuilder private func threadSections(_ sections: ChatSections) -> some View {
         if sections.isEmpty {
-            Text(ChatList.emptyText(searching: false)).foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 24)
+            Text(ChatList.emptyText(searching: false)).foregroundStyle(SagePaint.secondaryText).frame(maxWidth: .infinity).padding(.vertical, 24)
                 .listRowSeparator(.hidden).accessibilityIdentifier("chat.empty")
         }
         if !sections.threads.isEmpty {
@@ -148,13 +149,13 @@ struct MessagesScreen: View {
 
     @ViewBuilder private func requestedSection(_ rows: [ChatList.RequestedRow]) -> some View {
         if !rows.isEmpty {
-            Section(ChatList.requestedHeader) {
+            Section(header: SageHeader(ChatList.requestedHeader)) {
                 ForEach(rows) { row in
                     HStack(spacing: 12) {
                         Avatar(name: row.name, photoUrl: row.photoUrl, size: 44, corner: scheme == .light ? ChatLook.requestCorner : nil)
                         Text(row.name).fontWeight(.medium).lineLimit(1)
                         Spacer(minLength: 0)
-                        Text(ChatList.waiting).font(.subheadline).foregroundStyle(.secondary)
+                        Text(ChatList.waiting).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
                     }
                     .frame(minHeight: 44)
                     .accessibilityElement(children: .combine)
@@ -192,13 +193,13 @@ struct MessagesScreen: View {
         .chatRowMetrics()
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
             if let right = ChatList.rightSwipe(thread) {
-                Button(right.label) { Task { await apply(right, to: thread) } }.tint(.blue).accessibilityIdentifier("chat.swipe.\(right.label.lowercased())")
+                Button(right.label) { Task { await apply(right, to: thread) } }.tint(SagePaint.link).accessibilityIdentifier("chat.swipe.\(right.label.lowercased())")
             }
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             if let left = ChatList.leftSwipe(thread) {
                 Button(left.label, role: left == .delete ? .destructive : nil) { Task { await apply(left, to: thread) } }
-                    .tint(left == .delete ? .red : .gray).accessibilityIdentifier("chat.swipe.\(left.label.lowercased())")
+                    .tint(left == .delete ? SagePaint.destructive : SagePaint.neutralAction).accessibilityIdentifier("chat.swipe.\(left.label.lowercased())")
             }
         }
     }
@@ -206,7 +207,7 @@ struct MessagesScreen: View {
     @ViewBuilder private var searchSections: some View {
         switch search {
         case .idle, .loading:
-            HStack(spacing: 8) { ProgressView(); Text("Searching…").foregroundStyle(.secondary) }.frame(maxWidth: .infinity).accessibilityIdentifier("chat.searching")
+            HStack(spacing: 8) { ProgressView(); Text("Searching…").foregroundStyle(SagePaint.secondaryText) }.frame(maxWidth: .infinity).accessibilityIdentifier("chat.searching")
         case .failed:
             VStack(alignment: .leading, spacing: 6) {
                 Text("Couldn’t search. Try again.").font(.subheadline.weight(.medium))
@@ -215,19 +216,19 @@ struct MessagesScreen: View {
             .accessibilityIdentifier("chat.searchFailed")
         case .done(let result):
             if result.threads.isEmpty && result.people.isEmpty {
-                Text(ChatList.emptyText(searching: true)).foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 24)
+                Text(ChatList.emptyText(searching: true)).foregroundStyle(SagePaint.secondaryText).frame(maxWidth: .infinity).padding(.vertical, 24)
                     .listRowSeparator(.hidden).accessibilityIdentifier("chat.searchEmpty")
             }
             if !result.threads.isEmpty { Section { ForEach(result.threads) { threadRow($0, showsEventDates: false) } } }
             if !result.people.isEmpty {
-                Section("People") {
+                Section(header: SageHeader("People")) {
                     ForEach(result.people) { person in
                         Button { Task { await start(person) } } label: {
                             HStack(spacing: 12) {
                                 Avatar(name: person.name, photoUrl: nil, size: 44)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(person.name).fontWeight(.medium).foregroundStyle(.primary)
-                                    Text("@\(person.username)").font(.subheadline).foregroundStyle(.secondary)
+                                    Text("@\(person.username)").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
                                 }
                                 Spacer(minLength: 0)
                             }
@@ -487,7 +488,7 @@ struct RequestsListScreen: View {
         }
         .navigationTitle("Requests")
         .navigationBarTitleDisplayMode(.inline)
-        .navigationDestination(item: $selected) { id in RequestDetailScreen(model: model, requestId: id) }
+        .navigationDestination(item: $selected) { id in RequestDetailScreen(model: model, requestId: id).sagePush() }
         .onChange(of: model.board.incoming.map(\.requestId)) { _, ids in
             if let id = selected, !ids.contains(id), !model.board.wasAnsweredHere(id) { selected = nil }
         }
@@ -498,7 +499,7 @@ struct RequestsListScreen: View {
     private var list: some View {
         List {
             if model.board.incoming.isEmpty {
-                Text(RequestsCopy.empty).foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 24)
+                Text(RequestsCopy.empty).foregroundStyle(SagePaint.secondaryText).frame(maxWidth: .infinity).padding(.vertical, 24)
                     .listRowSeparator(.hidden).accessibilityIdentifier("requests.empty")
             }
             ForEach(model.board.incoming) { request in
@@ -508,8 +509,8 @@ struct RequestsListScreen: View {
                             Avatar(name: request.person.name, photoUrl: request.person.photoUrl, size: 44, corner: scheme == .light ? ChatLook.requestCorner : nil)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(request.person.name).fontWeight(.medium).foregroundStyle(.primary)
-                                if let note = request.note, !note.isEmpty { Text(note).font(.subheadline).foregroundStyle(.secondary).lineLimit(2) }
-                                else { Text(RequestsList.detail(request.person)).font(.subheadline).foregroundStyle(.secondary) }
+                                if let note = request.note, !note.isEmpty { Text(note).font(.subheadline).foregroundStyle(SagePaint.secondaryText).lineLimit(2) }
+                                else { Text(RequestsList.detail(request.person)).font(.subheadline).foregroundStyle(SagePaint.secondaryText) }
                             }
                             Spacer(minLength: 0)
                         }
@@ -552,12 +553,12 @@ struct RequestDetailScreen: View {
                         Avatar(name: request.person.name, photoUrl: request.person.photoUrl, size: 64)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(request.person.name).font(.title3.bold())
-                            Text(RequestsList.detail(request.person)).font(.subheadline).foregroundStyle(.secondary)
+                            Text(RequestsList.detail(request.person)).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
                         }
                     }
                     if let note = request.note, !note.isEmpty {
                         Text(note).padding(12).frame(maxWidth: .infinity, alignment: .leading)
-                            .background(Color(.secondarySystemFill), in: RoundedRectangle(cornerRadius: 14)).accessibilityIdentifier("request.note")
+                            .background(SagePaint.quietFill, in: RoundedRectangle(cornerRadius: 14)).accessibilityIdentifier("request.note")
                     }
                     let busy = model.board.isBusy(requestId) || model.board.wasAnsweredHere(requestId)
                     HStack(spacing: 12) {
@@ -568,7 +569,7 @@ struct RequestDetailScreen: View {
                     }
                     .controlSize(.large)
                 } else {
-                    Text(RequestsCopy.gone).foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.top, 40).accessibilityIdentifier("request.gone")
+                    Text(RequestsCopy.gone).foregroundStyle(SagePaint.secondaryText).frame(maxWidth: .infinity).padding(.top, 40).accessibilityIdentifier("request.gone")
                 }
             }
             .padding()
@@ -589,7 +590,7 @@ struct NewMessageScreen: View {
         Loaded(load: { () async throws(APIError) in NewMessage.entries(try await session.api.run(.messagesContacts)) }) { entries, reload in
             List {
                 if entries.isEmpty {
-                    Text(NewMessage.emptyText).foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 24)
+                    Text(NewMessage.emptyText).foregroundStyle(SagePaint.secondaryText).frame(maxWidth: .infinity).padding(.vertical, 24)
                         .listRowSeparator(.hidden).accessibilityIdentifier("newmessage.empty")
                 }
                 ForEach(entries) { contact in
@@ -598,7 +599,7 @@ struct NewMessageScreen: View {
                             Avatar(name: contact.label, photoUrl: nil, size: 44)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(contact.label).fontWeight(.medium).foregroundStyle(.primary).lineLimit(2)
-                                Text("@\(contact.username)").font(.subheadline).foregroundStyle(.secondary)
+                                Text("@\(contact.username)").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
                             }
                             Spacer(minLength: 0)
                         }
@@ -661,6 +662,7 @@ private struct AliasCardSheet: View {
             }
             .padding()
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .sagePush()
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.accessibilityIdentifier("conversation.aliasCard.done") } }
             .navigationBarTitleDisplayMode(.inline)
         }
@@ -708,7 +710,7 @@ struct ConversationScreen: View {
                     ScrollViewReader { proxy in
                         ScrollView {
                             LazyVStack(spacing: 8) {
-                                if conversation.messages.isEmpty { Text("Say hello 👋").foregroundStyle(.secondary).padding(.top, 40) }
+                                if conversation.messages.isEmpty { Text("Say hello 👋").foregroundStyle(SagePaint.secondaryText).padding(.top, 40) }
                                 if DirectChat.isOneToOne(conversation.thread) {
                                     ForEach(directRows(conversation)) { directRow($0, threadKind: conversation.thread.kind) }
                                 } else {
@@ -727,7 +729,7 @@ struct ConversationScreen: View {
                         MessageComposer(threadId: threadId, group: GroupChat.isGroup(conversation.thread), liveContext: { currentContext() }) { await refresh() }.equatable()
                     case .restricted(let text):
                         Text(text)
-                            .font(.subheadline).foregroundStyle(.secondary)
+                            .font(.subheadline).foregroundStyle(SagePaint.secondaryText)
                             .multilineTextAlignment(.center)
                             .frame(maxWidth: .infinity, minHeight: 44)
                             .padding(.horizontal).padding(.vertical, 8)
@@ -1324,7 +1326,7 @@ private struct GroupSettingsScreen: View {
             ForEach(Array(GroupChat.menu(thread, membership: loaded, muted: nil).enumerated()), id: \.offset) { _, item in
                 if case .leave(let enabled, let note) = item {
                     Button(role: .destructive) { leaveIntent = context() } label: {
-                        Text(GroupChat.isAdultGroup(thread) ? AdultGroupCopy.leaveGroup : GroupChatCopy.leave).epText(.destructive).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        Text(GroupChat.isAdultGroup(thread) ? AdultGroupCopy.leaveGroup : GroupChatCopy.leave).foregroundStyle(SagePaint.destructive).epText(.destructive).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     }
                     .epRow()
                     .disabled(!enabled || writesBusy)
@@ -1596,9 +1598,9 @@ private struct NotificationsScreen: View {
                         ForEach(NotifyOptions.muteRows(setting)) { option in
                             optionRow(option)
                         }
-                    } header: {
+                    } header: { SageCopy {
                         Text(NotifyCopy.mute).epText(.secondary)
-                    }
+                    } }
                 }
             }
         }
@@ -1686,10 +1688,9 @@ private struct DirectMenuButton: View {
         Button { open = true } label: {
             Image(systemName: "ellipsis")
                 .font(.body.weight(.semibold))
-                .foregroundStyle(EP.text(.primary, on: .green))
+                .foregroundStyle(EP.green)
                 .frame(width: 44, height: 44)
-                .background(Color(ep: EmeraldPearl.greenFill), in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.controlRadius, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.controlRadius, style: .continuous).strokeBorder(EP.white.opacity(0.6), lineWidth: EmeraldPearl.Geometry.hairline))
+                .background(EP.white, in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.controlRadius, style: .continuous))
                 .contentShape(Rectangle())
         }
             .buttonStyle(.plain)
@@ -1944,7 +1945,7 @@ private struct MessageComposer: View, Equatable {
             if let active { picker(active) }
             if mentionInvalid || draft.unverified {
                 Text(draft.unverified ? "Replace the draft to remove unverified mentions." : "That person can’t be mentioned.")
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.footnote).foregroundStyle(SagePaint.secondaryText)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal).padding(.top, 6)
                     .accessibilityIdentifier("conversation.mentionInvalid")
@@ -1952,7 +1953,7 @@ private struct MessageComposer: View, Equatable {
             HStack(alignment: .bottom, spacing: 8) {
                 MultilineField(label: "Message", placeholder: "Message", text: textBinding, lines: 1...5, doneBar: false, identifier: "conversation.composer", focusRequest: focusRequest,
                 requestedSelection: requestedSelection, onTextEdit: editHandler,
-                onSelection: selectionHandler, placeholderColor: UIColor(Color(hex: CalendarPaletteSpec.composerPlaceholder)))
+                onSelection: selectionHandler, placeholderColor: UIColor(EP.readable))
                     .padding(.horizontal, 12).padding(.vertical, 8)
                     .chatFieldLook()
                 Button {
@@ -1977,7 +1978,7 @@ private struct MessageComposer: View, Equatable {
         if rosterContext?.accepts(context) == true, let roster {
             let members = roster.filter { MentionDraft.matches(label: $0.label, query: active.text) }
             if members.isEmpty {
-                Text("No matching members.").foregroundStyle(.secondary)
+                Text("No matching members.").foregroundStyle(SagePaint.secondaryText)
                     .frame(maxWidth: .infinity, alignment: .leading).padding()
             } else {
                 ScrollView {

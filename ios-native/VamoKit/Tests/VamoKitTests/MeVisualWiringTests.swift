@@ -28,7 +28,7 @@ struct MeVisualWiringTests {
     }
 
     @Test func theMeTokensAreTheFrozenR4ValuesAndTheQRGlyphMeetsAAOnItsTint() {
-        #expect(S.qrBorder == 0xEADBD4)
+        #expect(S.qrBorder == EmeraldPearl.hairline)
         #expect(S.contrast(S.accent, S.tint) >= 4.5)
         #expect(S.contrast(S.ink, S.surface) >= 4.5 && S.contrast(S.muted, S.surface) >= 4.5 && S.contrast(S.muted, S.quiet) >= 4.5)
         #expect(S.contrast(S.line, S.surface) < 1.5)
@@ -60,7 +60,7 @@ struct MeVisualWiringTests {
         #expect(look.components(separatedBy: ".tint(").count - 1 == 1)
         #expect(look.contains("content.font(scheme == .light ? Font.title2.weight(.bold) : Font.title3.weight(.semibold))"))
         let qr = Self.section(of: look, from: "struct MeQRLook: ViewModifier {", to: "struct MeBlockSeparators")
-        #expect(qr.contains(".background(EP.pearl, in: RoundedRectangle(cornerRadius: MeLook.qrCorner))") && qr.contains(".strokeBorder(MeLook.qrBorder, lineWidth: 1)") && qr.contains(".tint(EP.green)"))
+        #expect(qr.contains(".background(EP.white, in: RoundedRectangle(cornerRadius: MeLook.qrCorner))") && qr.contains(".strokeBorder(MeLook.qrBorder, lineWidth: 1)") && qr.contains(".tint(EP.green)"))
         #expect(!qr.contains("CalendarPalette") && !qr.contains("scheme"), "the r6 Me QR control is Pearl with a Mint rim and Emerald glyph on the white sheet, never a scheme branch")
         #expect(!look.contains("photoUrl: data") && !look.contains("URL(") && !look.contains("session.") && !look.contains("AsyncImage"))
         for (name, text) in Self.allSources() {

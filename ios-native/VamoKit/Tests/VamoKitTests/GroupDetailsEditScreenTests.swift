@@ -30,7 +30,7 @@ struct GroupDetailsEditScreenTests {
         for token in ["placeNote", "\"note\"", ".note", "Note", "Map", "Link(", "openURL", "DatePicker", "Picker(", "Toggle(", "navigationBarBackButtonHidden", "interactiveDismissDisabled", "alert(", "confirmationDialog"] {
             #expect(!screen.contains(token), "\(token)")
         }
-        #expect(screen.contains("TextField(GroupDetailsEditCopy.time, text: $draft.time)") && screen.contains("TextField(GroupDetailsEditCopy.place, text: $draft.place)"))
+        #expect(screen.contains("TextField(GroupDetailsEditCopy.time, text: $draft.time, prompt: Text(GroupDetailsEditCopy.time).foregroundStyle(SagePaint.secondaryText))") && screen.contains("TextField(GroupDetailsEditCopy.place, text: $draft.place, prompt: Text(GroupDetailsEditCopy.place).foregroundStyle(SagePaint.secondaryText))"))
         #expect(screen.contains("text: $draft.description") && screen.contains("text: $draft.plan"))
     }
 

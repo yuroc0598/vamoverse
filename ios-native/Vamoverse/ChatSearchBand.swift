@@ -8,9 +8,9 @@ struct ChatSearchBand: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass").font(.system(size: 16)).foregroundStyle(Color(hex: 0x67686D)).accessibilityHidden(true)
+            Image(systemName: "magnifyingglass").font(.system(size: 16)).foregroundStyle(EP.readable).accessibilityHidden(true)
             HStack(spacing: 0) {
-                TextField("Search", text: $text)
+                TextField("Search", text: $text, prompt: Text("Search").foregroundStyle(SagePaint.secondaryText))
                     .font(.system(size: fontSize))
                     .focused($focused)
                     .submitLabel(.search)
@@ -22,7 +22,7 @@ struct ChatSearchBand: View {
                     .accessibilityIdentifier("chat.search")
                 if !text.isEmpty {
                     Button { text = "" } label: {
-                        Image(systemName: "xmark.circle.fill").foregroundStyle(Color(hex: 0x67686D)).frame(width: 44, height: 44).contentShape(Rectangle())
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(EP.readable).frame(width: 44, height: 44).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Clear")
@@ -30,13 +30,13 @@ struct ChatSearchBand: View {
                 }
             }
             .frame(minHeight: 44)
-            .background(Color.white, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color(hex: 0xD9D9DD), lineWidth: 1))
+            .background(EP.white, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(EP.green, lineWidth: 1))
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 5)
         .frame(maxWidth: .infinity)
-        .background(Color(hex: 0xF0F0F1))
+        .background(EP.headerMint)
     }
 }
 

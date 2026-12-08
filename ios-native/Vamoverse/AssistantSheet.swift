@@ -33,7 +33,7 @@ struct AssistantSheet: View {
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 10) {
                             if lines.isEmpty {
-                                Text("Ask in plain words. I’ll show you any change before it happens.").font(.subheadline).foregroundStyle(.secondary)
+                                Text("Ask in plain words. I’ll show you any change before it happens.").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
                                 ForEach(suggestions, id: \.self) { s in
                                     Button { send(s) } label: {
                                         Text(s).font(.subheadline).frame(maxWidth: .infinity, alignment: .leading).padding(12)
@@ -44,7 +44,7 @@ struct AssistantSheet: View {
                             }
                             ForEach(Array(lines.enumerated()), id: \.offset) { _, line in bubble(line) }
                             if let pending { confirmCard(pending) }
-                            if busy { Text("Working…").font(.subheadline).foregroundStyle(.secondary) }
+                            if busy { Text("Working…").font(.subheadline).foregroundStyle(SagePaint.secondaryText) }
                             Color.clear.frame(height: 1).id("bottom")
                         }
                         .padding()
@@ -54,6 +54,7 @@ struct AssistantSheet: View {
                 }
                 composer
             }
+            .sagePush()
             .navigationTitle("Assistant")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -72,8 +73,8 @@ struct AssistantSheet: View {
         return Text(line.text)
             .font(.subheadline)
             .padding(.horizontal, 12).padding(.vertical, 8)
-            .foregroundStyle(user ? Color.white : result ? Color.green : Color.primary)
-            .background(user ? Color.accentColor : result ? Color.green.opacity(0.1) : Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
+            .foregroundStyle(user ? Color.white : result ? SagePaint.positive : Color.primary)
+            .background(user ? Color.accentColor : result ? SagePaint.successFill : SagePaint.bubble, in: RoundedRectangle(cornerRadius: 16))
             .frame(maxWidth: .infinity, alignment: user ? .trailing : .leading)
     }
 
@@ -83,7 +84,7 @@ struct AssistantSheet: View {
             ForEach(Array(action.actions.enumerated()), id: \.offset) { _, item in
                 VStack(alignment: .leading, spacing: 2) {
                     Text("• \(item.description)").font(.subheadline.weight(.medium))
-                    if !item.note.isEmpty { Text(item.note).font(.caption).foregroundStyle(.secondary).padding(.leading, 12) }
+                    if !item.note.isEmpty { Text(item.note).font(.caption).foregroundStyle(SagePaint.secondaryText).padding(.leading, 12) }
                 }
             }
             HStack {
@@ -99,7 +100,7 @@ struct AssistantSheet: View {
 
     private var composer: some View {
         HStack(spacing: 8) {
-            TextField("e.g. Move Tuesday’s group lesson to 7pm", text: $draft)
+            TextField("e.g. Move Tuesday’s group lesson to 7pm", text: $draft, prompt: Text("e.g. Move Tuesday’s group lesson to 7pm").foregroundStyle(SagePaint.secondaryText))
                 .padding(.horizontal, 12).padding(.vertical, 10)
                 .background(RoundedRectangle(cornerRadius: 12).strokeBorder(.quaternary))
                 .submitLabel(.send)

@@ -10,22 +10,18 @@ extension Color {
 
 enum EP {
     static let green = Color(hex: EmeraldPearl.green)
-    static let deep = Color(hex: EmeraldPearl.deep)
+    static let sage = Color(hex: EmeraldPearl.sage)
     static let mint = Color(hex: EmeraldPearl.mint)
-    static let lime = Color(hex: EmeraldPearl.lime)
+    static let headerMint = Color(hex: EmeraldPearl.headerMint)
+    static let tintMint = Color(hex: EmeraldPearl.tintMint)
     static let white = Color(hex: EmeraldPearl.white)
     static let pearl = Color(hex: EmeraldPearl.pearl)
     static let ink = Color(hex: EmeraldPearl.ink)
     static let red = Color(hex: EmeraldPearl.red)
     static let readable = Color(hex: EmeraldPearl.readable)
+    static let hairline = Color(hex: EmeraldPearl.hairline)
     static let line = Color(ep: EmeraldPearl.line)
-
-    static var hero: LinearGradient {
-        let angle = EmeraldPearl.heroAngleDegrees * .pi / 180
-        let dx = sin(angle) / 2, dy = -cos(angle) / 2
-        return LinearGradient(stops: EmeraldPearl.heroStops.map { Gradient.Stop(color: Color(hex: $0.hex), location: $0.location) },
-                              startPoint: UnitPoint(x: 0.5 - dx, y: 0.5 - dy), endPoint: UnitPoint(x: 0.5 + dx, y: 0.5 + dy))
-    }
+    static let hero = headerMint
 
     static var sheetShape: UnevenRoundedRectangle {
         UnevenRoundedRectangle(topLeadingRadius: EmeraldPearl.Geometry.sheetTopRadius, bottomLeadingRadius: 0, bottomTrailingRadius: 0,
@@ -74,7 +70,7 @@ struct EPNavigationBar: ViewModifier {
         content
             .toolbarBackground(EP.hero, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
-            .toolbarColorScheme(.dark, for: .navigationBar)
+            .toolbarColorScheme(.light, for: .navigationBar)
     }
 }
 
@@ -138,13 +134,15 @@ struct EPScreen<Controls: View, Trailing: View, Content: View>: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .environment(\.epSurface, .green)
                     .environment(\.epActive, true)
-                    .environment(\.colorScheme, .dark)
+                    .environment(\.colorScheme, .light)
                     .foregroundStyle(EP.text(.primary, on: .green))
-                    .tint(.white)
+                    .tint(EP.ink)
+                    .background(EP.hero)
+                    .overlay(alignment: .bottom) { Rectangle().fill(EP.hairline).frame(height: EmeraldPearl.Geometry.hairline).accessibilityHidden(true) }
             }
             EPSheet { content }
         }
-        .tint(.white)
+        .tint(EP.ink)
         .background(EP.hero.ignoresSafeArea())
         .modifier(EPNavigationBar())
         .modifier(EPTitle(title: title))
@@ -233,9 +231,9 @@ struct EPGreenRegion<Content: View>: View {
         content
             .environment(\.epSurface, .green)
             .environment(\.epActive, true)
-            .environment(\.colorScheme, .dark)
+            .environment(\.colorScheme, .light)
             .foregroundStyle(EP.text(.primary, on: .green))
-            .tint(.white)
+            .tint(EP.ink)
             .padding(.horizontal, EmeraldPearl.Geometry.headerPadding)
             .padding(.bottom, EmeraldPearl.Geometry.controlsBottom)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -249,9 +247,9 @@ struct EPHero<Content: View>: View {
         content
             .environment(\.epSurface, .green)
             .environment(\.epActive, true)
-            .environment(\.colorScheme, .dark)
+            .environment(\.colorScheme, .light)
             .foregroundStyle(EP.text(.primary, on: .green))
-            .tint(.white)
+            .tint(EP.ink)
             .padding(.horizontal, EmeraldPearl.Geometry.headerPadding)
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity, minHeight: EmeraldPearl.Geometry.headerMinHeight, alignment: .leading)
@@ -278,7 +276,7 @@ private struct EPButtonBody: View {
             .frame(maxWidth: fillsWidth ? .infinity : nil, minHeight: EmeraldPearl.Geometry.buttonHeight)
             .padding(.horizontal, 16)
             .background(shape.fill(spec.fill.map { Color(ep: $0) } ?? Color.clear))
-            .overlay(shape.strokeBorder(spec.border.map { Color(ep: $0) } ?? Color.clear, lineWidth: 1))
+            .overlay(shape.strokeBorder(spec.border.map { Color(ep: $0) } ?? Color.clear, lineWidth: EmeraldPearl.Geometry.buttonBorder))
             .contentShape(shape)
     }
 }
@@ -396,10 +394,15 @@ struct EPSegmented<Value: Hashable>: View {
             }
         }
         .padding(EmeraldPearl.Geometry.segmentInset)
+        .background {
+            if surface == .green {
+                RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.segmentRadius, style: .continuous).fill(EP.white)
+            }
+        }
         .overlay {
             if surface == .green {
                 RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.segmentRadius, style: .continuous)
-                    .strokeBorder(Color(ep: EmeraldPearl.greenSegmentBorder), lineWidth: 1)
+                    .strokeBorder(EP.hairline, lineWidth: EmeraldPearl.Geometry.hairline)
             }
         }
         .accessibilityElement(children: .contain)
@@ -441,7 +444,7 @@ struct EPFieldBox<Content: View>: View {
         content
             .padding(.horizontal, 12)
             .frame(minHeight: metrics.height)
-            .background(shape.fill(resolved == .white ? EP.pearl : Color.clear))
+            .background(shape.fill(EP.white))
             .overlay(shape.strokeBorder(ring, lineWidth: focused ? EmeraldPearl.Geometry.focusRing : 1))
     }
 }
@@ -453,7 +456,7 @@ struct EPFieldPrefix: View {
     var body: some View {
         HStack(spacing: 10) {
             Text(text).foregroundStyle(EP.text(.secondary, on: surface))
-            Rectangle().fill(Color(ep: EmeraldPearl.fieldBoundary(on: surface))).frame(width: EmeraldPearl.Geometry.hairline).padding(.vertical, 10).accessibilityHidden(true)
+            Rectangle().fill(EP.hairline).frame(width: EmeraldPearl.Geometry.hairline).padding(.vertical, 10).accessibilityHidden(true)
         }
         .fixedSize()
     }
@@ -509,8 +512,8 @@ struct EPSearchField: View {
         }
         .padding(.horizontal, 12)
         .frame(minHeight: EmeraldPearl.Geometry.fieldHeight)
-        .background(shape.fill(Color(ep: EmeraldPearl.searchFill)))
-        .overlay(shape.strokeBorder(Color(ep: EmeraldPearl.greenSearchBorder), lineWidth: 1))
+        .background(shape.fill(EP.white))
+        .overlay(shape.strokeBorder(Color(ep: EmeraldPearl.fieldBoundary(on: .green)), lineWidth: EmeraldPearl.Geometry.hairline))
     }
 
     @ViewBuilder private var field: some View {
@@ -563,7 +566,7 @@ private struct EPPinnedBar: ViewModifier {
         content
             .padding(.horizontal, EmeraldPearl.Geometry.pinnedPadding)
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .background(EP.pearl, in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.pinnedRadius, style: .continuous))
+            .background(EP.tintMint, in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.pinnedRadius, style: .continuous))
     }
 }
 
@@ -639,7 +642,7 @@ struct EPTabBar: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .background(EP.deep.ignoresSafeArea(edges: .bottom))
+        .background(EP.white.ignoresSafeArea(edges: .bottom))
         .overlay(alignment: .top) { Rectangle().fill(Color(ep: EmeraldPearl.tabBar.border)).frame(height: 1) }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("tab.bar")

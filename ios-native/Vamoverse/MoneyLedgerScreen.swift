@@ -30,9 +30,9 @@ struct MoneyLedgerScreen: View {
                     if !standalone.isEmpty {
                         Section {
                             ForEach(standalone) { row in ClaimCheckRow(row: row, reload: refresh).epRow() }
-                        } header: {
+                        } header: { SageCopy {
                             Text(checks.title).epText(.secondary)
-                        }
+                        } }
                     }
                 }
                 if status != .loaded {
@@ -168,7 +168,7 @@ struct MoneyTotalsStrip: View {
         let labels = segment.totalLabels
         HStack(alignment: .top, spacing: 12) {
             cell(labels.receive, totals.receiveCents)
-            Rectangle().fill(Color.white.opacity(0.28)).frame(width: 1).accessibilityHidden(true)
+            Rectangle().fill(EP.sage).frame(width: 1).accessibilityHidden(true)
             cell(labels.pay, totals.payCents)
         }
         .accessibilityElement(children: .contain)

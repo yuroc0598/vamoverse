@@ -55,7 +55,7 @@ struct GroupChoiceRowLook: ViewModifier {
             content.epRow().listRowBackground(
                 selected
                     ? AnyView(RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.controlRadius, style: .continuous)
-                        .fill(EP.pearl)
+                        .fill(EP.tintMint)
                         .overlay(RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.controlRadius, style: .continuous).strokeBorder(EP.green, lineWidth: EmeraldPearl.Geometry.hairline))
                         .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding / 2))
                     : AnyView(Color.clear)
@@ -88,7 +88,7 @@ struct GroupSettingsRowLabel: View {
             HStack {
                 Text(title)
                 Spacer()
-                if let summary { Text(summary).foregroundStyle(.secondary) }
+                if let summary { Text(summary).foregroundStyle(SagePaint.secondaryText) }
             }
             .frame(minHeight: 44)
         }

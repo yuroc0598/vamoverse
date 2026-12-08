@@ -31,7 +31,7 @@ struct AvailabilityInstantField: View {
             .accessibilityHint(error ?? "")
             .accessibilityIdentifier(identifier)
             if let error {
-                Text(error).font(.caption).foregroundStyle(.red).accessibilityHidden(true)
+                Text(error).font(.caption).foregroundStyle(SagePaint.error).accessibilityHidden(true)
                     .accessibilityIdentifier("\(identifier).error")
             }
         }
@@ -62,7 +62,7 @@ struct AvailabilityFormView: View {
         Form {
             if let frame {
                 Section {
-                    Text(VamoFormat.date(frame.start, timeZone: layout.timezone)).font(.subheadline).foregroundStyle(.secondary)
+                    Text(VamoFormat.date(frame.start, timeZone: layout.timezone)).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
                     AvailabilityInstantField(title: "Start", value: form.start, frame: frame, zoneId: layout.timezone, includesDayEnd: false,
                                              error: form.errors[.start]?.message, identifier: "calendar.form.start") { form.setStart($0) }
                     AvailabilityInstantField(title: "End", value: form.end, frame: frame, zoneId: layout.timezone, includesDayEnd: true,
@@ -77,9 +77,9 @@ struct AvailabilityFormView: View {
                         .accessibilityHint(form.errors[.court]?.message ?? form.courtPrompt(layout: layout) ?? "")
                         .accessibilityIdentifier("calendar.form.court")
                         if let message = form.errors[.court]?.message {
-                            Text(message).font(.caption).foregroundStyle(.red).accessibilityHidden(true).accessibilityIdentifier("calendar.form.court.error")
+                            Text(message).font(.caption).foregroundStyle(SagePaint.error).accessibilityHidden(true).accessibilityIdentifier("calendar.form.court.error")
                         } else if let prompt = form.courtPrompt(layout: layout) {
-                            Text(prompt).font(.caption).foregroundStyle(.red).accessibilityIdentifier("calendar.form.court.prompt")
+                            Text(prompt).font(.caption).foregroundStyle(SagePaint.error).accessibilityIdentifier("calendar.form.court.prompt")
                         }
                     }
                     VStack(alignment: .leading, spacing: 4) {
@@ -93,14 +93,14 @@ struct AvailabilityFormView: View {
                         .accessibilityHint(form.errors[.recurrence]?.message ?? "")
                         .accessibilityIdentifier("calendar.form.repeat")
                         if let message = form.errors[.recurrence]?.message {
-                            Text(message).font(.caption).foregroundStyle(.red).accessibilityHidden(true).accessibilityIdentifier("calendar.form.repeat.error")
+                            Text(message).font(.caption).foregroundStyle(SagePaint.error).accessibilityHidden(true).accessibilityIdentifier("calendar.form.repeat.error")
                         }
                     }
                 }
             }
             if let message = form.formError {
                 Section {
-                    Text(message).foregroundStyle(.red).accessibilityIdentifier("calendar.form.formError")
+                    Text(message).foregroundStyle(SagePaint.error).accessibilityIdentifier("calendar.form.formError")
                     if form.routeToOffer {
                         Button("What I offer", action: routeToOffer).accessibilityIdentifier("calendar.form.routeToOffer")
                     }
@@ -140,7 +140,7 @@ struct BlockFormView: View {
     var body: some View {
         Form {
             if let subtitle = BlockCopy.subtitle(date: form.date) {
-                Section { Text(subtitle).font(.subheadline).foregroundStyle(.secondary).accessibilityIdentifier("calendar.block.subtitle") }
+                Section { Text(subtitle).font(.subheadline).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("calendar.block.subtitle") }
             }
             if let frame {
                 Section {
@@ -159,11 +159,11 @@ struct BlockFormView: View {
                         .accessibilityHint(form.errors[.recurrence]?.message ?? "")
                         .accessibilityIdentifier("calendar.form.repeat")
                         if let message = form.errors[.recurrence]?.message {
-                            Text(message).font(.caption).foregroundStyle(.red).accessibilityHidden(true).accessibilityIdentifier("calendar.form.repeat.error")
+                            Text(message).font(.caption).foregroundStyle(SagePaint.error).accessibilityHidden(true).accessibilityIdentifier("calendar.form.repeat.error")
                         }
                     }
                     Text(form.repeatChoice == .everyWeek ? (BlockCopy.repeatSummary(date: form.date, until: form.until) ?? "") : BlockCopy.justThisDay)
-                        .font(.subheadline).foregroundStyle(.secondary).accessibilityIdentifier("calendar.block.repeatLine")
+                        .font(.subheadline).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("calendar.block.repeatLine")
                     if form.repeatChoice == .everyWeek {
                         VStack(alignment: .leading, spacing: 4) {
                             if form.until == nil {
@@ -178,11 +178,11 @@ struct BlockFormView: View {
                                     .accessibilityIdentifier("calendar.block.untilClear")
                             }
                             if let message = form.errors[.until]?.message {
-                                Text(message).font(.caption).foregroundStyle(.red).accessibilityHidden(true).accessibilityIdentifier("calendar.block.until.error")
+                                Text(message).font(.caption).foregroundStyle(SagePaint.error).accessibilityHidden(true).accessibilityIdentifier("calendar.block.until.error")
                             }
                         }
                     }
-                    TextField(BlockCopy.notePlaceholder, text: $noteText, axis: .vertical)
+                    TextField(BlockCopy.notePlaceholder, text: $noteText, prompt: Text(BlockCopy.notePlaceholder).foregroundStyle(SagePaint.secondaryText), axis: .vertical)
                         .lineLimit(2...4)
                         .accessibilityIdentifier("calendar.block.note")
                         .onChange(of: noteText) { _, value in
@@ -194,7 +194,7 @@ struct BlockFormView: View {
             }
             if let message = form.formError {
                 Section {
-                    Text(message).foregroundStyle(.red).accessibilityIdentifier("calendar.form.formError")
+                    Text(message).foregroundStyle(SagePaint.error).accessibilityIdentifier("calendar.form.formError")
                 }
             }
             Section {
@@ -249,6 +249,7 @@ struct AvailabilitySheet: View {
                     ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
+            .sagePush()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
@@ -266,19 +267,19 @@ struct AvailabilitySheet: View {
         VStack(alignment: .leading, spacing: 12) {
             if let entry {
                 Text(GridTimeText.range(of: entry, timeZoneId: layout.timezone)).font(.headline)
-                if entry.fragment?.recurrence == .weekly { Text("Every week").foregroundStyle(.secondary) }
-                if let court = entry.fragment?.courtName { Text(court).foregroundStyle(.secondary) }
+                if entry.fragment?.recurrence == .weekly { Text("Every week").foregroundStyle(SagePaint.secondaryText) }
+                if let court = entry.fragment?.courtName { Text(court).foregroundStyle(SagePaint.secondaryText) }
             }
             if let message = form?.formError {
-                Text(message).foregroundStyle(.red).accessibilityIdentifier("calendar.form.formError")
+                Text(message).foregroundStyle(SagePaint.error).accessibilityIdentifier("calendar.form.formError")
             }
             if layout.controls.edit == .enabled {
                 Button("Edit time", action: edit).buttonStyle(.bordered).frame(maxWidth: .infinity).accessibilityIdentifier("calendar.availableEdit")
             }
             if layout.controls.remove == .enabled {
-                Button("Remove", role: .destructive) {
+                Button(role: .destructive) {
                     if removeReady || entry?.fragment?.recurrence != .weekly { remove(nil) } else { confirmingRemove = true }
-                }
+                } label: { Text("Remove").foregroundStyle(SagePaint.destructive) }
                 .buttonStyle(.bordered).frame(maxWidth: .infinity).accessibilityIdentifier("calendar.availableRemove")
             }
             Spacer()

@@ -5,8 +5,8 @@ import Testing
 struct CalendarPaletteSpecTests {
     private typealias S = CalendarPaletteSpec
 
-    @Test func theValuesAreExactlyTheFrozenR4AfterLookTokens() {
-        #expect(S.ink == 0x19191B && S.muted == 0x565960 && S.line == 0xE3E3E6 && S.quiet == 0xF4F4F5 && S.paper == 0xFAFAFA && S.surface == 0xFFFFFF && S.tint == 0xFFF2E9 && S.accent == 0x9A3412)
+    @Test func theValuesAreTheSharedPalette1bRoles() {
+        #expect(S.ink == EmeraldPearl.ink && S.muted == EmeraldPearl.readable && S.line == EmeraldPearl.hairline && S.quiet == EmeraldPearl.white && S.paper == EmeraldPearl.white && S.surface == EmeraldPearl.white && S.tint == EmeraldPearl.tintMint && S.accent == EmeraldPearl.green)
     }
 
     @Test func theContrastMathMatchesKnownWebAimReferenceValues() {
@@ -24,18 +24,19 @@ struct CalendarPaletteSpecTests {
             ("white on accent", S.surface, S.accent),
         ]
         for (name, foreground, background) in pairs { #expect(S.contrast(foreground, background) >= 4.5, "\(name) \(S.contrast(foreground, background))") }
-        #expect(S.contrast(S.ink, S.surface) > 15 && S.contrast(S.accent, S.surface) > 7)
+        #expect(S.contrast(S.ink, S.surface) > 15 && S.contrast(S.accent, S.surface) >= 5.2)
     }
 
-    @Test func theNativeAccentFailsAATextContrastOnWhiteWhichIsWhyTheCalendarListsUseTheR4Accent() {
+    @Test func theNativeAccentIsTheSageLineColorWhichFailsAATextContrastOnWhiteWhichIsWhyTextUsesDeepSage() {
         #expect(S.contrast(S.nativeAccent, S.surface) < 4.5)
-        #expect(S.contrast(S.nativeAccent, S.surface) > 3.5)
-        #expect(S.contrast(S.accent, S.surface) > S.contrast(S.nativeAccent, S.surface) + 3)
+        #expect(S.contrast(S.nativeAccent, S.surface) >= 3.0)
+        #expect(S.contrast(S.accent, S.surface) > S.contrast(S.nativeAccent, S.surface) + 2)
         #expect(S.contrast(S.surface, S.nativeAccent) < 4.5)
     }
 
-    @Test func theDividerIsAQuietHairlineAndNotATextColor() {
-        #expect(S.contrast(S.line, S.surface) < 1.5 && S.contrast(S.quiet, S.surface) < 1.2)
-        #expect(S.luminance(S.surface) > S.luminance(S.quiet) && S.luminance(S.quiet) > S.luminance(S.line))
+    @Test func theDividerIsAQuietHairlineAndNotATextColorAndTheCanvasIsWhite() {
+        #expect(S.contrast(S.line, S.surface) < 1.5)
+        #expect(S.quiet == S.surface && S.paper == S.surface && S.tint != S.surface)
+        #expect(S.luminance(S.surface) > S.luminance(S.tint) && S.luminance(S.tint) > S.luminance(S.line))
     }
 }

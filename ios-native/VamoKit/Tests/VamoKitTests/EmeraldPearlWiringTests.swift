@@ -29,7 +29,7 @@ struct EmeraldPearlWiringTests {
         #expect(screen.contains(".environment(\\.epSurface, .green)") && screen.contains("EPSheet { content }") && screen.contains(".background(EP.hero.ignoresSafeArea())") && screen.contains(".modifier(EPNavigationBar())"))
         #expect(screen.contains(".padding(.horizontal, EmeraldPearl.Geometry.headerPadding)") && screen.contains("ToolbarItem(placement: .topBarTrailing)"))
         let bar = Self.section(of: file, from: "struct EPNavigationBar: ViewModifier {", to: "struct EPSheet<")
-        #expect(bar.contains(".toolbarBackground(EP.hero, for: .navigationBar)") && bar.contains(".toolbarBackground(.visible, for: .navigationBar)") && bar.contains(".toolbarColorScheme(.dark, for: .navigationBar)"))
+        #expect(bar.contains(".toolbarBackground(EP.hero, for: .navigationBar)") && bar.contains(".toolbarBackground(.visible, for: .navigationBar)") && bar.contains(".toolbarColorScheme(.light, for: .navigationBar)"))
     }
 
     @Test(.enabled(if: EmeraldPearlWiringTests.appSources != nil)) func controlStylesResolveTheirColorsFromTheSurfaceThroughTheSpec() {
@@ -38,15 +38,15 @@ struct EmeraldPearlWiringTests {
         #expect(file.contains("EP.text(role, on: surface ?? inherited)") && file.contains("@Environment(\\.epSurface) private var inherited") && file.contains("@Environment(\\.isEnabled) private var enabled"))
         #expect(file.contains("EmeraldPearl.Geometry.checkSize") && file.contains("EmeraldPearl.Geometry.checkBorder") && file.contains("frame(width: 44, height: 44)"))
         let box = Self.section(of: file, from: "struct EPFieldBox<Content: View>: View {", to: "struct EPField: View {")
-        #expect(box.contains("EmeraldPearl.fieldBoundary(on: resolved)") && box.contains("resolved == .white ? EP.pearl : Color.clear") && !box.contains("EP.line") && file.contains("EPFieldBox(surface: resolved, size: size)"))
+        #expect(box.contains("EmeraldPearl.fieldBoundary(on: resolved)") && box.contains("shape.fill(EP.white)") && !box.contains("EP.line") && file.contains("EPFieldBox(surface: resolved, size: size)"))
         for forbidden in ["NavigationLink", "NavigationStack", "navigationDestination", "AppLink", "Navigator"] { #expect(!file.contains(forbidden), "\(forbidden)") }
     }
 
-    @Test(.enabled(if: EmeraldPearlWiringTests.appSources != nil)) func theTabBarIsACustomDeepEmeraldBarWithWhiteItemsALimeUnderlineAndNoNavigationChange() {
+    @Test(.enabled(if: EmeraldPearlWiringTests.appSources != nil)) func theTabBarIsACustomWhiteBarWithDeepSageSelectionASageUnderlineAndNoNavigationChange() {
         let file = Self.source("EmeraldPearl.swift")
         let section = Self.section(of: file, from: "struct EPTabBar: View {", to: "\u{0}")
         let body = section.isEmpty ? String(file[file.range(of: "struct EPTabBar: View {")!.lowerBound...]) : section
-        #expect(body.contains(".background(EP.deep.ignoresSafeArea(edges: .bottom))") && body.contains("EmeraldPearl.tabBar.border") && body.contains("EmeraldPearl.tabBar.indicator") && body.contains("EmeraldPearl.tabBar.foreground") && body.contains("EmeraldPearl.tabBarUnselected"))
+        #expect(body.contains(".background(EP.white.ignoresSafeArea(edges: .bottom))") && body.contains("EmeraldPearl.tabBar.border") && body.contains("EmeraldPearl.tabBar.indicator") && body.contains("EmeraldPearl.tabBar.foreground") && body.contains("EmeraldPearl.tabBarUnselected"))
         #expect(body.contains("EmeraldPearl.Geometry.tabIndicatorWidth") && body.contains("EmeraldPearl.Geometry.tabIndicatorHeight") && body.contains("minHeight: 49") && body.contains(".contentShape(Rectangle())"))
         #expect(body.contains(".accessibilityIdentifier(\"tab.bar\")") && body.contains(".accessibilityIdentifier(\"tab.\\(item.tab.rawValue)\")") && body.contains(".accessibilityLabel(item.label)") && body.contains(".accessibilityValue(unread)") && body.contains("AccessibilityTraits.isSelected") && body.contains("\\(item.badge) unread") && body.contains("more than 99 unread"))
         #expect(!file.contains("EPTabBarAppearance") && !file.contains("UITabBarAppearance") && !file.contains("UITabBar.appearance"))
@@ -59,7 +59,7 @@ struct EmeraldPearlWiringTests {
 
     @Test(.enabled(if: EmeraldPearlWiringTests.appSources != nil)) func theAppearanceIsOwnedByTheFoundationAndKeypadFieldReadsItFromTheEnvironment() {
         let file = Self.source("EmeraldPearl.swift")
-        #expect(file.components(separatedBy: ".environment(\\.colorScheme, .light)").count - 1 == 2 && file.components(separatedBy: ".environment(\\.colorScheme, .dark)").count - 1 == 3)
+        #expect(file.components(separatedBy: ".environment(\\.colorScheme, .light)").count - 1 == 5 && !file.contains(".environment(\\.colorScheme, .dark)"))
         #expect(!file.contains("preferredColorScheme") && file.components(separatedBy: ".environment(\\.epActive, true)").count - 1 == 6)
         #expect(file.contains("func applyEmeraldPearl(surface: EPSurface, placeholder: String?)") && file.contains("EmeraldPearl.text(.primary, on: surface)") && file.contains("EmeraldPearl.placeholder(on: surface)"))
         let components = Self.source("Components.swift")
@@ -91,5 +91,23 @@ struct EmeraldPearlWiringTests {
         let search = Self.section(of: file, from: "struct EPSearchField: View {", to: "struct EPCheck: View {")
         #expect(search.contains("var clearIdentifier: String? = nil") && search.contains("var clearLabel = \"Clear search\"") && search.contains("if let clearIdentifier, !text.isEmpty {") && search.contains("Button { text = \"\" } label: {"))
         #expect(search.contains(".frame(width: 44, height: 44)") && search.contains(".accessibilityLabel(clearLabel)") && search.contains(".accessibilityIdentifier(clearIdentifier)") && search.contains(".accessibilityIdentifier(identifier ?? \"\")"))
+    }
+
+    @Test(.enabled(if: EmeraldPearlWiringTests.appSources != nil)) func theHeaderIsAFlatHeaderMintWithInkTextAWhiteTrackAndNoGradientOrWhiteTint() {
+        let file = Self.source("EmeraldPearl.swift")
+        #expect(file.contains("static let hero = headerMint") && file.contains("static let headerMint = Color(hex: EmeraldPearl.headerMint)") && file.contains("static let tintMint = Color(hex: EmeraldPearl.tintMint)") && file.contains("static let hairline = Color(hex: EmeraldPearl.hairline)") && file.contains("static let sage = Color(hex: EmeraldPearl.sage)"))
+        for forbidden in ["LinearGradient", "heroStops", "heroAngleDegrees", "EP.deep", "EP.lime", "EP.pearl", ".tint(.white)", "searchFill", "softWhiteOnGreen"] { #expect(!file.contains(forbidden), "\(forbidden)") }
+        let screen = Self.section(of: file, from: "struct EPScreen<", to: "private struct EPTitle: ViewModifier {")
+        #expect(screen.contains(".tint(EP.ink)") && screen.contains(".background(EP.hero)") && screen.contains(".overlay(alignment: .bottom) { Rectangle().fill(EP.hairline)"))
+        let segmented = Self.section(of: file, from: "struct EPSegmented<Value: Hashable>: View {", to: "struct EPSegmentStyle: ButtonStyle {")
+        #expect(segmented.contains("RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.segmentRadius, style: .continuous).fill(EP.white)"))
+        let search = Self.section(of: file, from: "struct EPSearchField: View {", to: "struct EPCheck: View {")
+        #expect(search.contains(".background(shape.fill(EP.white))") && search.contains("EmeraldPearl.fieldBoundary(on: .green)"))
+        let prefix = Self.section(of: file, from: "struct EPFieldPrefix: View {", to: "struct EPField: View {")
+        #expect(prefix.contains("Rectangle().fill(EP.hairline).frame(width: EmeraldPearl.Geometry.hairline)") && !prefix.contains("fieldBoundary"), "the prefix divider is decorative, so it is a Hairline and not a functional boundary")
+        let pinned = Self.section(of: file, from: "private struct EPPinnedBar: ViewModifier {", to: "private struct EPComposerBar: ViewModifier {")
+        #expect(pinned.contains("EP.tintMint"))
+        let tabs = String(file[file.range(of: "struct EPTabBar: View {")!.lowerBound...])
+        #expect(tabs.contains("EP.red") && tabs.contains("EP.white") && !tabs.contains("EP.deep"))
     }
 }

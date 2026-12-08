@@ -143,7 +143,7 @@ struct AgendaPayTagLook: ViewModifier {
                 .foregroundStyle(EP.ink)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)
-                .background(EP.pearl, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .background(EP.tintMint, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         } else {
             legacy(content)
         }

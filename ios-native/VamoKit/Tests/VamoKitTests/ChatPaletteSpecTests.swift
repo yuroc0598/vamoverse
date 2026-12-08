@@ -5,9 +5,9 @@ import Testing
 struct ChatPaletteSpecTests {
     private typealias S = CalendarPaletteSpec
 
-    @Test func theChatTokensAreExactlyTheFrozenR4ValuesAndTheComposerExceptionIsASeparateToken() {
-        #expect(S.unread == 0xD52836 && S.fieldBorder == 0xD4D4D8)
-        #expect(S.composerIdleBorder == 0x8F8F96 && S.composerIdleBorder != S.fieldBorder)
+    @Test func theChatTokensAreTheSharedPalette1bRolesAndTheComposerExceptionIsASeparateToken() {
+        #expect(S.unread == EmeraldPearl.red && S.fieldBorder == EmeraldPearl.hairline)
+        #expect(S.composerIdleBorder == EmeraldPearl.sage && S.composerIdleBorder != S.fieldBorder)
     }
 
     @Test func theComposerIdleOutlineMeetsTheNonTextBoundaryContrastAgainstTheActualFillAndTheBar() {
@@ -17,7 +17,7 @@ struct ChatPaletteSpecTests {
     }
 
     @Test func theComposerFocusedOutlineIsTheAccentAndFarAboveTheBoundaryMinimum() {
-        #expect(S.contrast(S.accent, S.paper) >= 7 && S.contrast(S.accent, S.surface) >= 7)
+        #expect(S.contrast(S.accent, S.paper) >= 5.2 && S.contrast(S.accent, S.surface) >= 5.2)
         #expect(S.contrast(S.accent, S.paper) > S.contrast(S.composerIdleBorder, S.paper))
     }
 

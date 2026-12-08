@@ -56,24 +56,24 @@ struct OnboardingScreen: View {
                     KeypadField(label: copy("nameLabel", "Your name"), placeholder: copy("nameLabel", "Your name"), text: $name, alignment: .natural,
                                 keyboard: .default, contentType: .name, capitalization: .words, identifier: "setup.name")
                     fieldError("displayName")
-                } header: {
+                } header: { SageCopy {
                     Text(copy("nameLabel", "Your name"))
-                }
+                } }
                 .id("displayName")
                 Section {
                     HStack(spacing: 4) {
-                        Text("@").foregroundStyle(.secondary)
+                        Text("@").foregroundStyle(SagePaint.secondaryText)
                         KeypadField(label: "Username", placeholder: "Username", text: Binding { username } set: { if $0 != username { username = $0; usernameEdited = true } },
                                     alignment: .natural, keyboard: .asciiCapable, capitalization: .none, autocorrect: false, identifier: "setup.username",
                                     format: { $0.lowercased() })
                             .frame(minHeight: 44)
                     }
                     fieldError("username")
-                } header: {
+                } header: { SageCopy {
                     Text("Username")
-                } footer: {
+                } } footer: { SageCopy {
                     Text("People can find you by it. You can change it later in Me.")
-                }
+                } }
                 .id("username")
                 Section {
                     box(copy("adult", "I’m 18 or older"), copy("adultHint", "Players under 18 are added by a parent or guardian."), $adult, id: "setup.adult")
@@ -86,11 +86,11 @@ struct OnboardingScreen: View {
                     box(copy("kids", "I book for my kids"), copy("kidsHint", "Add each child now. You can add more later."), $parent, id: "setup.kids")
                     box(copy("coach", "I coach"), copy("coachHint", "Run lessons, get paid, manage your students"), $coaching, id: "setup.coach")
                     box(copy("hitting", "I offer paid hitting"), copy("hittingHint", "Offer hitting sessions by the hour"), $hitting, id: "setup.hitting")
-                } header: {
+                } header: { SageCopy {
                     Text(copy("useTitle", "How you’ll use Vamoverse (pick at least one)"))
-                } footer: {
+                } } footer: { SageCopy {
                     fieldError("picks")
-                }
+                } }
                 if parent {
                     ForEach($kids) { $kid in
                         let index = kids.firstIndex { $0.id == kid.id } ?? 0
@@ -102,7 +102,7 @@ struct OnboardingScreen: View {
                     }
                 }
                 if let error, error.detail("field") == nil {
-                    Text(error.message).font(.subheadline).foregroundStyle(.red).accessibilityIdentifier("setup.error")
+                    Text(error.message).font(.subheadline).foregroundStyle(SagePaint.error).accessibilityIdentifier("setup.error")
                 }
                 Section {
                     Button(saving ? copy("saving", "Saving…") : copy("continue", "Continue"), action: submit)
@@ -117,6 +117,7 @@ struct OnboardingScreen: View {
                 withAnimation { proxy.scrollTo(field, anchor: .top) }
             }
             }
+            .sagePush()
             .navigationTitle(copy("title", "Set up your account"))
         }
         .onAppear { if name.isEmpty { name = account.displayName } }
@@ -165,11 +166,11 @@ struct OnboardingScreen: View {
                 .accessibilityIdentifier("setup.kid.\(index).consent")
             fieldError("kids.\(index).guardianConsent")
             if kids.count > 1 {
-                Button(copy("removeKid", "Remove"), role: .destructive) { kids.removeAll { $0.id == kid.wrappedValue.id } }
+                Button(role: .destructive) { kids.removeAll { $0.id == kid.wrappedValue.id } } label: { Text(copy("removeKid", "Remove")).foregroundStyle(SagePaint.destructive) }
             }
-        } header: {
+        } header: { SageCopy {
             Text(childName(kid.wrappedValue, index: index))
-        }
+        } }
     }
 
     private func childName(_ kid: KidDraft, index: Int) -> String {
@@ -180,7 +181,7 @@ struct OnboardingScreen: View {
     @ViewBuilder
     private func fieldError(_ field: String) -> some View {
         if let error, error.detail("field") == field {
-            Text(error.message).font(.caption).foregroundStyle(.red).accessibilityIdentifier("setup.fieldError")
+            Text(error.message).font(.caption).foregroundStyle(SagePaint.error).accessibilityIdentifier("setup.fieldError")
         }
     }
 
@@ -188,7 +189,7 @@ struct OnboardingScreen: View {
         Toggle(isOn: isOn) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                Text(hint).font(.caption).foregroundStyle(.secondary)
+                Text(hint).font(.caption).foregroundStyle(SagePaint.secondaryText)
             }
         }
         .accessibilityIdentifier(id)

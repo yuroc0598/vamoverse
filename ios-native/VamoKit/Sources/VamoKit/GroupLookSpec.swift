@@ -1,19 +1,19 @@
 import Foundation
 
 public enum GroupLookSpec {
-    public static let pinBarFill = 0xFFF8F1
-    public static let pinBarBorder = 0xEEEEEE
-    public static let pinStep = 0x9A3412
+    public static let pinBarFill = EmeraldPearl.tintMint
+    public static let pinBarBorder = EmeraldPearl.hairline
+    public static let pinStep = EmeraldPearl.green
     public static let pinAvatarSize = 22.0
     public static let pinBarMinHeight = 44.0
     public static let pinBarHorizontalPadding = 12.0
-    public static let announcementFill = 0xFFF3DF
-    public static let announcementInk = 0x422006
-    public static let announcementBorder = 0xE2B579
-    public static let announcementBar = 0xA65013
+    public static let announcementFill = EmeraldPearl.tintMint
+    public static let announcementInk = EmeraldPearl.ink
+    public static let announcementBorder = EmeraldPearl.sage
+    public static let announcementBar = EmeraldPearl.green
     public static let announcementBarWidth = 4.0
-    public static let announcementLabel = 0x713F12
-    public static let announcementDivider = 0xEBCFA7
+    public static let announcementLabel = EmeraldPearl.readable
+    public static let announcementDivider = EmeraldPearl.hairline
     public static let announcementLabelGap = 5.0
     public static let announcementLabelPaddingBottom = 4.0
     public static let announcementBubbleCorner = 16.0

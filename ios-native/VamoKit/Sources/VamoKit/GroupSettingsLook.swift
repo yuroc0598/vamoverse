@@ -7,14 +7,14 @@ public enum GroupSettingsLook {
         case selected
     }
 
-    public static let selectedFill = 0xFFF1E8
-    public static let selectedBorder = 0xC2410C
+    public static let selectedFill = EmeraldPearl.tintMint
+    public static let selectedBorder = EmeraldPearl.green
     public static let selectedBorderWidth = 1.5
     public static let markSize = 20.0
     public static let markStroke = 1.5
-    public static let markEmptyStroke = 0x9CA3AF
-    public static let markSelectedFill = 0xC2410C
-    public static let markInk = 0xFFFFFF
+    public static let markEmptyStroke = EmeraldPearl.sage
+    public static let markSelectedFill = EmeraldPearl.green
+    public static let markInk = EmeraldPearl.white
     public static let rowMinHeight = 48.0
     public static let rowGap = 12.0
     public static let summaryGap = 2.0

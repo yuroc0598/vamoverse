@@ -62,13 +62,13 @@ struct GroupSettingsLookTests {
         #expect(GroupSettingsLook.subtitle(title: "", light: true) == nil && GroupSettingsLook.subtitle(title: " \n ", light: true) == nil)
     }
 
-    @Test func theTokensAreTheFrozenWarmSelectionAndEveryMarkAndTextIsReadable() {
-        #expect(GroupSettingsLook.selectedFill == 0xFFF1E8 && GroupSettingsLook.selectedBorder == 0xC2410C && GroupSettingsLook.selectedBorderWidth == 1.5)
-        #expect(GroupSettingsLook.markSize == 20 && GroupSettingsLook.markStroke == 1.5 && GroupSettingsLook.markEmptyStroke == 0x9CA3AF && GroupSettingsLook.markSelectedFill == 0xC2410C && GroupSettingsLook.markInk == 0xFFFFFF)
+    @Test func theTokensAreTheMintTintSelectionAndEveryMarkAndTextIsReadable() {
+        #expect(GroupSettingsLook.selectedFill == EmeraldPearl.tintMint && GroupSettingsLook.selectedBorder == EmeraldPearl.green && GroupSettingsLook.selectedBorderWidth == 1.5)
+        #expect(GroupSettingsLook.markSize == 20 && GroupSettingsLook.markStroke == 1.5 && GroupSettingsLook.markEmptyStroke == EmeraldPearl.sage && GroupSettingsLook.markSelectedFill == EmeraldPearl.green && GroupSettingsLook.markInk == 0xFFFFFF)
         #expect(GroupSettingsLook.rowMinHeight >= 44 && GroupSettingsLook.rowGap == 12 && GroupSettingsLook.summaryGap == 2 && GroupSettingsLook.subtitleHorizontalPadding == 20)
         #expect(GroupLookSpec.contrast(GroupSettingsLook.markInk, GroupSettingsLook.markSelectedFill) >= 4.5)
-        #expect(GroupLookSpec.contrast(0x000000, GroupSettingsLook.selectedFill) >= 7)
-        #expect(GroupLookSpec.contrast(GroupSettingsLook.markEmptyStroke, 0xFFFFFF) >= 2.5)
+        #expect(GroupLookSpec.contrast(EmeraldPearl.ink, GroupSettingsLook.selectedFill) >= 7)
+        #expect(GroupLookSpec.contrast(GroupSettingsLook.markEmptyStroke, EmeraldPearl.white) >= 3.0, "the empty mark is Sage and is only valid against the white row")
     }
 
     @Test(.enabled(if: GroupSettingsLookTests.appSources != nil)) func postingKeepsItsChoicesOrderTraitIdentifierDisabledStateAndHandlerAndOnlyGainsTheLightLook() {
@@ -137,7 +137,7 @@ struct GroupSettingsLookTests {
             #expect(screens.contains("\"group.settings.\(id)\"") , "group.settings.\(id)")
         }
         let rowLook = Self.section(of: views, from: "struct GroupChoiceRowLook: ViewModifier {", to: "struct GroupSettingsRowLabel: View {")
-        #expect(rowLook.contains("content.epRow().listRowBackground(") && rowLook.contains(".fill(EP.pearl)") && rowLook.contains(".strokeBorder(EP.green"), "the chosen option is a Pearl row with an Emerald rim; the other rows are hairline rows")
+        #expect(rowLook.contains("content.epRow().listRowBackground(") && rowLook.contains(".fill(EP.tintMint)") && rowLook.contains(".strokeBorder(EP.green"), "the chosen option is a Mint Tint row with a Deep Sage rim; the other rows are hairline rows")
         let chevron = Self.source("LocalPushLabel.swift")
         #expect(chevron.contains("@Environment(\\.epActive) private var epActive") && chevron.contains("(epActive && epSurface == .white) ? AnyShapeStyle(EP.mint)"), "the disclosure chevron keeps 3:1 on the white sheet and is unchanged elsewhere")
     }

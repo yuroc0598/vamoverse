@@ -71,7 +71,7 @@ struct YouGetPaidList: View {
                 Section {
                     if let notice = navigator.coachNav?.moneyNotice {
                         NavigationLink(value: AppLink.payouts(returned: false)) { Text(notice).font(.subheadline) }
-                            .listRowBackground(Color.yellow.opacity(0.12))
+                            .listRowBackground(SagePaint.highlightFill)
                             .accessibilityIdentifier("money.notice")
                     }
                     Picker("Period", selection: $month) {
@@ -96,22 +96,22 @@ struct YouGetPaidList: View {
                         }
                     }
                     .padding(.vertical, 4)
-                } footer: {
+                } footer: { SageCopy {
                     Text("\(month.map(VamoFormat.monthLabel) ?? Self.line("last30Days")). \(Labels.shared.moneyCopy("cardProcessing"))")
-                }
+                } }
                 if let month { monthSection(month, r) }
                 if month == nil {
                     if let rows = m.rows {
-                        Section(Self.line("last30Days")) {
-                            if rows.isEmpty { Text("No money moved in the last 30 days.").font(.subheadline).foregroundStyle(.secondary) }
+                        Section(header: SageHeader(Self.line("last30Days"))) {
+                            if rows.isEmpty { Text("No money moved in the last 30 days.").font(.subheadline).foregroundStyle(SagePaint.secondaryText) }
                             ForEach(rows) { row in MoneyRowLine(row: row, timeZone: tz) }
                         }
                     } else {
-                        Section("Recent payments") { PaymentRows(payments: m.recent, timeZone: tz, side: .coach) { $0.payerName ?? "" } }
+                        Section(header: SageHeader("Recent payments")) { PaymentRows(payments: m.recent, timeZone: tz, side: .coach) { $0.payerName ?? "" } }
                     }
                 }
                 if !data.sold.isEmpty {
-                    Section("Packages sold") {
+                    Section(header: SageHeader("Packages sold")) {
                         ForEach(data.sold) { p in Text("\(p.name) · \(p.creditsTotal - p.creditsUsed) of \(p.creditsTotal) credits left").font(.subheadline) }
                     }
                 }
@@ -124,9 +124,9 @@ struct YouGetPaidList: View {
 
     private func monthSection(_ month: String, _ r: MoneyMonth) -> some View {
         Section {
-            if r.rows.isEmpty { Text("No money moved this month.").font(.subheadline).foregroundStyle(.secondary) }
+            if r.rows.isEmpty { Text("No money moved this month.").font(.subheadline).foregroundStyle(SagePaint.secondaryText) }
             ForEach(r.rows) { row in MoneyRowLine(row: row, timeZone: r.timezone) }
-        } header: {
+        } header: { SageCopy {
             HStack {
                 Text(VamoFormat.monthLabel(month))
                 Spacer()
@@ -134,14 +134,14 @@ struct YouGetPaidList: View {
                     .textCase(nil).disabled(exporting)
                     .accessibilityIdentifier("money.export")
             }
-        } footer: {
+        } } footer: { SageCopy {
             Text(r.monthText ?? "\(r.sessionsCount) \(Self.line("sessions").lowercased())"
                  + (r.eventDaysCount > 0 ? " · \(r.eventDaysCount) \(Self.line("eventDays").lowercased())" : "")
                  + (r.disputedCents != 0 ? " · \(Self.line("disputed")) \(VamoFormat.money(r.disputedCents))" : "")
                  + (r.paidOutsideCents != 0 ? " · \(Self.line("paidOutside")) \(VamoFormat.money(r.paidOutsideCents))" : "")
                  + (r.processingFeesCents != 0 ? " · \(Labels.shared.fee("paidByPlayers")) \(VamoFormat.money(r.processingFeesCents))" : ""))
                 .accessibilityIdentifier("money.monthSummary")
-        }
+        } }
     }
 
     static func typeSuffix(_ type: String) -> String {
@@ -182,12 +182,12 @@ struct MoneyTile: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.caption).foregroundStyle(.secondary)
+            Text(label).font(.caption).foregroundStyle(SagePaint.secondaryText)
             Text(VamoFormat.money(cents)).font(.title3.bold()).lineLimit(1).minimumScaleFactor(0.6)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
-        .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12))
+        .background(SagePaint.fill, in: RoundedRectangle(cornerRadius: 12))
         .accessibilityElement(children: .combine)
     }
 }
@@ -230,7 +230,7 @@ struct PaymentRows: View {
     let who: (PaymentRecord) -> String
 
     var body: some View {
-        if payments.isEmpty { Text("No payments yet.").font(.subheadline).foregroundStyle(.secondary) }
+        if payments.isEmpty { Text("No payments yet.").font(.subheadline).foregroundStyle(SagePaint.secondaryText) }
         ForEach(payments) { p in
             let refunded = p.refundedCents + p.processingFeeRefundedCents
             HStack(alignment: .top) {
@@ -242,7 +242,7 @@ struct PaymentRows: View {
                         Text(side == .player
                              ? "\(Labels.shared.fee("price")) \(VamoFormat.money(p.amountCents)) + \(Labels.shared.fee("processingFee").lowercased()) \(VamoFormat.money(p.processingFeeCents))"
                              : Labels.shared.feeLine(p.processingFeeCents) + " (paid by the player)")
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.caption).foregroundStyle(SagePaint.secondaryText)
                     }
                 }
                 Spacer()

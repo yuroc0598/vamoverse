@@ -84,11 +84,11 @@ struct CertificationsSection: View {
                     Button("Cancel") { draft = Draft() }.buttonStyle(.borderless)
                 }
             }
-        } header: {
+        } header: { SageCopy {
             Text(Self.copy("sectionTitle"))
-        } footer: {
+        } } footer: { SageCopy {
             Text("USPTA, PTR, USTA High Performance… Shown on your public page as self-reported. We’ll remind you 30 days before one expires.")
-        }
+        } }
     }
 
     private func save() {
@@ -126,7 +126,7 @@ struct PublicCertificationsList: View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 4) {
                 Text(Labels.shared.certificationCopy("sectionTitle")).fontWeight(.semibold)
-                Text("· \(Labels.shared.certificationCopy("selfReported"))").foregroundStyle(.secondary)
+                Text("· \(Labels.shared.certificationCopy("selfReported"))").foregroundStyle(SagePaint.secondaryText)
             }
             .font(.subheadline)
             ForEach(certifications, id: \.self) { c in

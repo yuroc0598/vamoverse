@@ -87,7 +87,7 @@ struct MoneyLedgerRowView: View {
             .overlay {
                 if isPending {
                     RoundedRectangle(cornerRadius: 5)
-                        .strokeBorder(Color(hex: EmeraldPearl.muted), style: StrokeStyle(lineWidth: 1, dash: [3, 2]))
+                        .strokeBorder(EP.readable, style: StrokeStyle(lineWidth: 1, dash: [3, 2]))
                         .accessibilityHidden(true)
                 }
             }

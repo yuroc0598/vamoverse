@@ -58,15 +58,18 @@ public struct EPControlSpec: Equatable, Sendable {
 }
 
 public enum EmeraldPearl {
-    public static let green = EmeraldPearlTheme.emeraldGreen
-    public static let deep = EmeraldPearlTheme.deepEmerald
-    public static let mint = EmeraldPearlTheme.jadeMint
-    public static let lime = EmeraldPearlTheme.freshLime
+    public static let green = EmeraldPearlTheme.primaryGreen
+    public static let sage = EmeraldPearlTheme.sageLine
+    public static let mint = sage
+    public static let headerMint = EmeraldPearlTheme.headerMint
+    public static let tintMint = EmeraldPearlTheme.tintMint
     public static let white = EmeraldPearlTheme.pureWhite
-    public static let pearl = EmeraldPearlTheme.pearlWhite
-    public static let ink = EmeraldPearlTheme.textOnWhite
-    public static let muted = EmeraldPearlTheme.secondaryTextOnWhite
-    public static let red = 0xA7202D
+    public static let pearl = white
+    public static let ink = EmeraldPearlTheme.textInk
+    public static let muted = EmeraldPearlTheme.secondaryText
+    public static let readable = muted
+    public static let hairline = EmeraldPearlTheme.hairline
+    public static let red = EmeraldPearlTheme.badgeRed
 
     public static func mix(_ first: Int, percent: Int, _ second: Int) -> Int {
         let a = EPColor(first), b = EPColor(second)
@@ -74,29 +77,11 @@ public enum EmeraldPearl {
         return channel(a.red, b.red) << 16 | channel(a.green, b.green) << 8 | channel(a.blue, b.blue)
     }
 
-    public static let readable = mix(muted, percent: 64, ink)
-    public static let heroEnd = mix(green, percent: 94, mint)
-    public static let softWhiteOnGreen = mix(white, percent: 83, green)
-    public static let line = EPColor(mint, alpha: 0.30)
-    public static let quiet = EPColor(white, alpha: 0.75)
-    public static let greenFill = EPColor(white, alpha: 0.14)
-    public static let greenControlBorder = EPColor(white, alpha: 0.60)
-    public static let greenOutline = greenControlBorder
-    public static let greenFieldBorder = greenControlBorder
-    public static let fieldBorder = EPColor(mint)
-    public static let greenSegmentBorder = EPColor(white, alpha: 0.42)
-    public static let tabBarBorder = EPColor(white, alpha: 0.20)
-    public static let tabBarUnselected = EPColor(white, alpha: 0.70)
-    public static let searchFill = EPColor(0x124B3D, alpha: 0.30)
-    public static let greenSearchBorder = greenControlBorder
-
-    public struct HeroStop: Equatable, Sendable {
-        public let location: Double
-        public let hex: Int
-    }
-
-    public static let heroStops = [HeroStop(location: 0, hex: deep), HeroStop(location: 0.58, hex: green), HeroStop(location: 1, hex: heroEnd)]
-    public static let heroAngleDegrees = 110.0
+    public static let line = EPColor(hairline)
+    public static let fieldBorder = EPColor(sage)
+    public static let headerFieldBorder = EPColor(green)
+    public static let tabBarBorder = EPColor(hairline)
+    public static let tabBarUnselected = EPColor(muted)
 
     public enum Geometry {
         public static let sheetTopRadius = 20.0
@@ -115,6 +100,7 @@ public enum EmeraldPearl {
         public static let chipHeight = 34.0
         public static let sheetChipHeight = 44.0
         public static let buttonHeight = 44.0
+        public static let buttonBorder = 1.5
         public static let fieldHeight = 44.0
         public static let authFieldHeight = 52.0
         public static let fieldRadius = 10.0
@@ -133,42 +119,29 @@ public enum EmeraldPearl {
 
     public static func text(_ role: EPTextRole, on surface: EPSurface) -> EPColor {
         switch (surface, role) {
-        case (.green, .primary), (.green, .accent), (.green, .destructive): EPColor(white)
-        case (.green, .secondary): EPColor(softWhiteOnGreen)
-        case (.green, .number): EPColor(lime)
+        case (.green, .primary), (.green, .accent), (.green, .number): EPColor(ink)
+        case (.green, .secondary): EPColor(readable)
+        case (.green, .destructive), (.white, .destructive): EPColor(red)
         case (.white, .primary): EPColor(ink)
         case (.white, .secondary): EPColor(readable)
         case (.white, .accent), (.white, .number): EPColor(green)
-        case (.white, .destructive): EPColor(red)
         }
     }
 
     public static func button(_ role: EPButtonRole, on surface: EPSurface, enabled: Bool = true) -> EPControlSpec {
-        switch surface {
-        case .green:
-            guard enabled else { return EPControlSpec(fill: greenFill, foreground: EPColor(softWhiteOnGreen), border: nil) }
-            switch role {
-            case .primary: return EPControlSpec(fill: EPColor(white), foreground: EPColor(green), border: EPColor(white))
-            case .secondary, .outlined: return EPControlSpec(fill: nil, foreground: EPColor(white), border: greenOutline)
-            case .destructive: return EPControlSpec(fill: greenFill, foreground: EPColor(white), border: nil)
-            }
-        case .white:
-            guard enabled else { return EPControlSpec(fill: EPColor(pearl), foreground: EPColor(readable), border: nil) }
-            switch role {
-            case .primary: return EPControlSpec(fill: EPColor(green), foreground: EPColor(white), border: nil)
-            case .secondary: return EPControlSpec(fill: EPColor(pearl), foreground: EPColor(ink), border: nil)
-            case .outlined: return EPControlSpec(fill: EPColor(pearl), foreground: EPColor(ink), border: fieldBorder)
-            case .destructive: return EPControlSpec(fill: nil, foreground: EPColor(red), border: nil)
-            }
+        guard enabled else { return EPControlSpec(fill: EPColor(tintMint), foreground: EPColor(readable), border: nil) }
+        switch role {
+        case .primary: return EPControlSpec(fill: EPColor(green), foreground: EPColor(EmeraldPearlTheme.textOnPrimary), border: nil)
+        case .secondary, .outlined: return EPControlSpec(fill: EPColor(white), foreground: EPColor(green), border: EPColor(green))
+        case .destructive: return EPControlSpec(fill: nil, foreground: EPColor(red), border: nil)
         }
     }
 
     public static func chip(selected: Bool, on surface: EPSurface) -> EPControlSpec {
         switch (surface, selected) {
-        case (.green, true): EPControlSpec(fill: EPColor(white), foreground: EPColor(green), border: nil)
-        case (.green, false): EPControlSpec(fill: greenFill, foreground: EPColor(white), border: nil)
-        case (.white, true): EPControlSpec(fill: EPColor(green), foreground: EPColor(white), border: nil)
-        case (.white, false): EPControlSpec(fill: EPColor(pearl), foreground: EPColor(ink), border: nil)
+        case (_, true): EPControlSpec(fill: EPColor(green), foreground: EPColor(EmeraldPearlTheme.textOnPrimary), border: nil)
+        case (.green, false): EPControlSpec(fill: EPColor(white), foreground: EPColor(readable), border: nil)
+        case (.white, false): EPControlSpec(fill: EPColor(tintMint), foreground: EPColor(ink), border: nil)
         }
     }
 
@@ -183,34 +156,26 @@ public enum EmeraldPearl {
         surface == .white ? Geometry.sheetChipHeight : Geometry.chipHeight
     }
 
-    public static func placeholder(on surface: EPSurface) -> EPColor {
-        surface == .green ? EPColor(softWhiteOnGreen) : EPColor(readable)
-    }
+    public static func placeholder(on surface: EPSurface) -> EPColor { EPColor(readable) }
 
     public static func fieldBoundary(on surface: EPSurface) -> EPColor {
-        surface == .green ? greenControlBorder : fieldBorder
+        surface == .green ? headerFieldBorder : fieldBorder
     }
 
     public static func pressed(_ spec: EPControlSpec, on surface: EPSurface) -> EPControlSpec {
         let fill: EPColor?
-        switch (surface, spec.fill) {
-        case (.green, nil): fill = EPColor(deep, alpha: 0.35)
-        case (.green, let base?) where base.alpha < 1: fill = EPColor(deep, alpha: 0.35)
-        case (.green, _): fill = EPColor(pearl)
-        case (.white, nil): fill = EPColor(pearl)
-        case (.white, let base?) where base.hex == pearl && spec.border != nil: fill = EPColor(white)
-        case (.white, let base?): fill = EPColor(mix(base.hex, percent: 88, base.hex == green ? deep : ink))
+        switch spec.fill {
+        case nil: fill = EPColor(tintMint)
+        case let base? where base.hex == green: fill = EPColor(mix(green, percent: 88, ink))
+        case let base? where base.hex == white: fill = EPColor(tintMint)
+        case let base?: fill = EPColor(mix(base.hex, percent: 88, ink))
         }
         return EPControlSpec(fill: fill, foreground: spec.foreground, border: spec.border)
     }
 
-    public static func rowSeparator(on surface: EPSurface) -> EPColor {
-        surface == .white ? line : EPColor(white, alpha: 0.28)
-    }
+    public static func rowSeparator(on surface: EPSurface) -> EPColor { line }
 
-    public static let tabBar = (background: deep, foreground: white, indicator: lime, border: tabBarBorder)
-
-    public static func greenBackdropStops() -> [Int] { heroStops.map(\.hex) }
+    public static let tabBar = (background: white, foreground: green, indicator: sage, border: tabBarBorder)
 
     public static func linear(_ channel: Int) -> Double {
         let value = Double(channel) / 255

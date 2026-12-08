@@ -205,7 +205,7 @@ struct CalendarMountedWiringTests {
         let serverTextOnly = block.contains("form.errors[.start]?.message") && block.contains("form.errors[.end]?.message") && block.contains("form.errors[.recurrence]?.message") && block.contains("form.errors[.until]?.message") && block.contains("if let message = form.formError {")
         let untilFromTheModel = block.contains("if form.repeatChoice == .everyWeek {") && block.contains("form.setUntil(form.firstEligibleUntil)") && block.contains("form.setUntil(nil)") && block.contains("in: untilRange")
         let saveFromTheModel = block.contains(".disabled(form.saveBlock(layout: layout) != nil)")
-        let noteOnlyInALocalFieldAndTheModelSetter = block.contains("@State private var noteText = \"\"") && block.contains("TextField(BlockCopy.notePlaceholder, text: $noteText, axis: .vertical)") && block.contains("form.setNote(capped)")
+        let noteOnlyInALocalFieldAndTheModelSetter = block.contains("@State private var noteText = \"\"") && block.contains("TextField(BlockCopy.notePlaceholder, text: $noteText, prompt: Text(BlockCopy.notePlaceholder).foregroundStyle(SagePaint.secondaryText), axis: .vertical)") && block.contains("form.setNote(capped)")
         let noteLines = block.components(separatedBy: "\n").filter { $0.contains("noteText") }
         let noteNeverInALabelOrAnnouncement = noteLines.filter { $0.contains("accessibility") || $0.contains("toasts") || $0.contains("Text(noteText") || $0.contains("\\(noteText") || $0.contains("print") }.isEmpty
         let formNeverReadsTheNote = !sheet.contains("form.note") && !screen.contains("form.note") && !screen.contains("form?.note") && !sheet.contains(".note.text")

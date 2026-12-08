@@ -22,7 +22,7 @@ describe('Native Students and Players source contract', () => {
     expect(crew).not.toContain('.searchable(')
     expect(crew).toContain('.safeAreaInset(edge: .top, spacing: 0) { searchField }')
     expect(crew).toContain('Image(systemName: "magnifyingglass")')
-    expect(crew).toContain('TextField("Search", text: $search)')
+    expect(crew).toContain('TextField("Search", text: $search, prompt: Text("Search").foregroundStyle(SagePaint.secondaryText))')
     expect(crew).toContain('.accessibilityLabel(isHitterOnly ? "Search players" : "Search students")')
     expect(crew).toContain('.accessibilityIdentifier("students.search")')
     expect(crew).toContain('.accessibilityLabel("Clear search")')

@@ -38,17 +38,29 @@ struct AppTintWiringTests {
         return [(r + m) * 255, (g + m) * 255, (b + m) * 255]
     }
 
-    @Test func theSharedAccentIsTheR4LightTokenAndTheWebPrimary() {
-        #expect(CalendarPaletteSpec.accent == 0x9A3412)
+    private static let repoRoot: URL? = {
+        var directory = URL(fileURLWithPath: #filePath)
+        for _ in 0..<5 { directory.deleteLastPathComponent() }
+        return FileManager.default.fileExists(atPath: directory.appendingPathComponent("src/app/globals.css").path) ? directory : nil
+    }()
+
+    @Test func theSharedAccentIsDeepSageAndAppTintUsesTheSharedGreen() {
+        #expect(CalendarPaletteSpec.accent == EmeraldPearl.green && EmeraldPearl.green == 0x4F7463)
+    }
+
+    @Test(.enabled(if: AppTintWiringTests.repoRoot != nil)) func theWebPrimaryStaysTheRustTokenSoNativeAndWebDivergeDeliberately() throws {
+        let root = try #require(Self.repoRoot)
+        let css = try String(contentsOf: root.appendingPathComponent("src/app/globals.css"), encoding: .utf8)
+        #expect(css.contains("--primary: 15 79% 34%;") && css.contains("--ring: 15 79% 34%;"), "the Web primary is unchanged by the native palette")
         let web = Self.hsl(15, 0.79, 0.34)
-        for (a, b) in zip(web, Self.channels(CalendarPaletteSpec.accent)) { #expect(abs(a - b) <= 1.5, "web primary hsl(15 79% 34%) vs \(CalendarPaletteSpec.accent)") }
+        #expect(zip(web, Self.channels(CalendarPaletteSpec.accent)).contains { abs($0 - $1) > 20 }, "native Deep Sage is not the Web rust primary")
     }
 
     @Test func theAccentIsReadableOnWhiteTheGreyBandsAndTheTintWash() {
-        #expect(Self.contrast(CalendarPaletteSpec.accent, 0xFFFFFF) >= 7)
-        #expect(Self.contrast(CalendarPaletteSpec.accent, 0xF0F0F1) >= 6)
-        #expect(Self.contrast(CalendarPaletteSpec.accent, CalendarPaletteSpec.quiet) >= 6)
-        #expect(Self.contrast(CalendarPaletteSpec.accent, CalendarPaletteSpec.tint) >= 6)
+        #expect(Self.contrast(CalendarPaletteSpec.accent, 0xFFFFFF) >= 5.2)
+        #expect(Self.contrast(CalendarPaletteSpec.accent, 0xF0F0F1) >= 4.5)
+        #expect(Self.contrast(CalendarPaletteSpec.accent, CalendarPaletteSpec.quiet) >= 4.5)
+        #expect(Self.contrast(CalendarPaletteSpec.accent, CalendarPaletteSpec.tint) >= 4.5)
     }
 
     @Test(.enabled(if: AppTintWiringTests.appSources != nil)) func theRootAppliesOneSharedTintLightOnlyAndDarkKeepsTheAssetAccent() {
@@ -59,7 +71,7 @@ struct AppTintWiringTests {
         let tint = Self.source("AppTint.swift")
         #expect(tint.contains("struct AppTint: ViewModifier {"))
         #expect(tint.contains("@Environment(\\.colorScheme) private var scheme"))
-        #expect(tint.contains("content.tint(scheme == .light ? Color(hex: CalendarPaletteSpec.accent) : Color.accentColor)"))
+        #expect(tint.contains("content.tint(scheme == .light ? EP.green : Color.accentColor)"))
         #expect(!tint.contains("Color.blue") && !tint.contains("hex: 0x"))
     }
 

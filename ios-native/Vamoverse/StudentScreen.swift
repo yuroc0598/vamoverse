@@ -26,8 +26,8 @@ struct StudentScreen: View {
                         Avatar(name: student.playerName, photoUrl: student.photoUrl, size: 56)
                         VStack(alignment: .leading, spacing: 4) {
                             Text(student.playerName).font(.title2.bold())
-                            if student.junior { Text("Junior · parent \(student.contactName)").font(.subheadline).foregroundStyle(.secondary) }
-                            if let notPaid = student.notPaid { Text(notPaid.text).font(.subheadline.weight(.medium)).foregroundStyle(.orange) }
+                            if student.junior { Text("Junior · parent \(student.contactName)").font(.subheadline).foregroundStyle(SagePaint.secondaryText) }
+                            if let notPaid = student.notPaid { Text(notPaid.text).font(.subheadline.weight(.medium)).foregroundStyle(SagePaint.attention) }
                         }
                     }
                     .accessibilityElement(children: .contain)
@@ -39,7 +39,7 @@ struct StudentScreen: View {
                 }
                 Section { StudentNotesEditor(playerId: student.playerId, notes: student.notes, reload: reload) }
                 if let rows = student.notPaid?.rows, !rows.isEmpty {
-                    Section(student.notPaid?.text ?? "") {
+                    Section(header: SageHeader(student.notPaid?.text ?? "")) {
                         ForEach(rows) { row in
                             VStack(alignment: .leading, spacing: 6) {
                                 Text("\(row.title) · \(row.whenText)").font(.subheadline)
@@ -52,14 +52,14 @@ struct StudentScreen: View {
                     }
                 }
                 if let coming = student.comingUp {
-                    Section(coming.title) {
+                    Section(header: SageHeader(coming.title)) {
                         ForEach(coming.rows) { row in
                             VStack(alignment: .leading, spacing: 6) {
                                 NavigationLink(value: AppLink.manageSession(id: row.sessionId)) {
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text("\(row.title) · \(row.whenText)").font(.subheadline).accessibilityIdentifier("student.comingUp")
                                         let detail = [row.statusLabel, row.paymentText, row.methodText].compactMap { $0 }.joined(separator: " · ")
-                                        if !detail.isEmpty { Text(detail).font(.caption).foregroundStyle(.secondary) }
+                                        if !detail.isEmpty { Text(detail).font(.caption).foregroundStyle(SagePaint.secondaryText) }
                                     }
                                 }
                                 if let confirm = row.markPaidConfirm, let bookingId = row.bookingId {
@@ -73,8 +73,8 @@ struct StudentScreen: View {
                     }
                 }
                 if student.comingUp == nil {
-                Section("Lessons") {
-                    if student.lessons.isEmpty { Text(StudentFact.noUpcoming).foregroundStyle(.secondary).accessibilityIdentifier("student.noUpcoming") }
+                Section(header: SageHeader("Lessons")) {
+                    if student.lessons.isEmpty { Text(StudentFact.noUpcoming).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("student.noUpcoming") }
                     ForEach(student.lessons) { lesson in
                         if let sessionId = lesson.sessionId {
                             NavigationLink(value: AppLink.manageSession(id: sessionId)) { LessonLine(lesson: lesson) }
@@ -90,23 +90,23 @@ struct StudentScreen: View {
                     }
                 }
                 if let paid = student.paid, !paid.rows.isEmpty {
-                    Section(paid.title) {
+                    Section(header: SageHeader(paid.title)) {
                         ForEach(paid.rows) { row in
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("\(row.title) · \(row.whenText)").font(.subheadline)
-                                Text(row.text ?? VamoFormat.money(row.amountCents)).font(.caption).foregroundStyle(.secondary)
+                                Text(row.text ?? VamoFormat.money(row.amountCents)).font(.caption).foregroundStyle(SagePaint.secondaryText)
                                 if let fix = row.fix { RowActionBar(actions: paidFixActions(fix, session: session, toasts: toasts, reload: reload)) }
                             }
                         }
                     }
                 }
                 if !student.camps.isEmpty {
-                    Section(student.campsTitle ?? Labels.shared.find("events")) {
+                    Section(header: SageHeader(student.campsTitle ?? Labels.shared.find("events"))) {
                         ForEach(student.camps) { camp in
                             NavigationLink(value: AppLink.manageEvent(id: camp.eventId, tab: "signups")) {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(camp.title).fontWeight(.medium)
-                                    Text([camp.dateText, camp.statusLabel].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary)
+                                    Text([camp.dateText, camp.statusLabel].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
                                 }
                             }
                         }
@@ -154,7 +154,7 @@ private struct LessonLine: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(lesson.title).fontWeight(.medium)
-            Text([lesson.whenText, lesson.statusLabel].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary)
+            Text([lesson.whenText, lesson.statusLabel].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
         }
     }
 }
@@ -176,7 +176,7 @@ private struct StudentNotesEditor: View {
             }
         } else {
             Button(notes.map { "Notes: \($0)" } ?? "+ Private notes") { draft = notes ?? ""; editing = true }
-                .font(.subheadline).foregroundStyle(.secondary).buttonStyle(.borderless)
+                .font(.subheadline).foregroundStyle(SagePaint.secondaryText).buttonStyle(.borderless)
                 .accessibilityIdentifier("student.notes")
         }
     }

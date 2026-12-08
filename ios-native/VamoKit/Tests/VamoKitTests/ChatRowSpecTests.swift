@@ -3,12 +3,14 @@ import Testing
 @testable import VamoKit
 
 struct ChatRowSpecTests {
-    @Test func theFrozenR4TokensAreExact() {
-        #expect(ChatRowSpec.stripFill == 0xF2F4F6 && ChatRowSpec.stripInk == 0x475569 && ChatRowSpec.stripStrong == 0x1F2937)
+    @Test func theTokensAreTheSharedPalette1bRoles() {
+        #expect(ChatRowSpec.stripFill == EmeraldPearl.tintMint && ChatRowSpec.stripInk == EmeraldPearl.readable && ChatRowSpec.stripStrong == EmeraldPearl.ink)
         #expect(ChatRowSpec.stripRadius == 10 && ChatRowSpec.stripPaddingHorizontal == 12 && ChatRowSpec.stripPaddingVertical == 8)
         #expect(ChatRowSpec.stripFraction == 0.92 && ChatRowSpec.rowFraction == 0.94)
-        #expect(ChatRowSpec.authorIncoming == 0x6B7280 && ChatRowSpec.authorMine == 0xFFEDDC)
-        #expect(ChatRowSpec.stripFill != CalendarPaletteSpec.quiet, "the strip fill is the frozen token, not the thread background")
+        #expect(ChatRowSpec.authorIncoming == EmeraldPearl.readable && ChatRowSpec.authorMine == EmeraldPearl.white)
+        #expect(ChatRowSpec.stripFill != CalendarPaletteSpec.quiet, "the strip fill is Mint Tint, not the white thread canvas")
+        #expect(CalendarPaletteSpec.contrast(ChatRowSpec.stripStrong, ChatRowSpec.stripFill) >= 4.5, "Ink on the Mint Tint strip")
+        #expect(CalendarPaletteSpec.contrast(ChatRowSpec.stripInk, ChatRowSpec.stripFill) >= 4.5, "Secondary Text on the Mint Tint strip")
     }
 
     @Test func widthsAreFractionsOfTheActualContainerAndNeverExceedIt() {
@@ -53,7 +55,7 @@ struct ChatRowSpecTests {
     @Test(.enabled(if: !ChatRowSpecTests.source("ChatLook.swift").isEmpty)) func theLooksAreLightOnlyKeepDarkAndLiveOnlyInChatLook() {
         let look = Self.source("ChatLook.swift")
         let strip = Self.section(of: look, from: "struct ChatUpdateStripLook: ViewModifier {", to: "struct ChatAuthorLook: ViewModifier {")
-        #expect(strip.contains("if scheme == .light {\n            content\n                .padding(.horizontal, ChatRowSpec.stripPaddingHorizontal)\n                .padding(.vertical, ChatRowSpec.stripPaddingVertical)\n                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)\n                .foregroundStyle(ep ? EP.ink : Color(hex: ChatRowSpec.stripInk))\n                .background(ep ? EP.pearl : Color(hex: ChatRowSpec.stripFill), in: RoundedRectangle(cornerRadius: ChatRowSpec.stripRadius))\n        } else {\n            content\n                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)\n                .padding(.horizontal, 12)\n        }"))
+        #expect(strip.contains("if scheme == .light {\n            content\n                .padding(.horizontal, ChatRowSpec.stripPaddingHorizontal)\n                .padding(.vertical, ChatRowSpec.stripPaddingVertical)\n                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)\n                .foregroundStyle(ep ? EP.ink : Color(hex: ChatRowSpec.stripInk))\n                .background(ep ? EP.tintMint : Color(hex: ChatRowSpec.stripFill), in: RoundedRectangle(cornerRadius: ChatRowSpec.stripRadius))\n        } else {\n            content\n                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)\n                .padding(.horizontal, 12)\n        }"))
         #expect(strip.components(separatedBy: "} else {")[1].contains("ChatRowSpec") == false, "the dark strip path uses none of the new metrics and keeps the previous frame-then-12pt-padding order")
         let author = Self.section(of: look, from: "struct ChatAuthorLook: ViewModifier {", to: "struct ChatBubbleLook: ViewModifier {")
         #expect(author.contains("content.font(.caption2.weight(.semibold)).foregroundStyle(ep ? (mine ? EP.white : EP.readable) : Color(hex: mine ? ChatRowSpec.authorMine : ChatRowSpec.authorIncoming))"))

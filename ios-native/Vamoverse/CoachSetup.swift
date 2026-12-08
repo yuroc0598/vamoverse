@@ -21,7 +21,7 @@ struct CoachSetupCard: View {
             ForEach(setup.items) { item in row(item) }
         }
         .padding(14)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
+        .background(SagePaint.card, in: RoundedRectangle(cornerRadius: 14))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("coachSetup")
     }
@@ -29,11 +29,11 @@ struct CoachSetupCard: View {
     private func row(_ item: CoachSetup.Item) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Image(systemName: item.done ? "checkmark.circle.fill" : "circle")
-                .foregroundStyle(item.done ? Color.green : Color.secondary)
+                .foregroundStyle(item.done ? SagePaint.positive : Color.secondary)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(item.title).font(.subheadline.weight(.medium)).strikethrough(item.done)
-                if let text = item.text { Text(text).font(.caption).foregroundStyle(.secondary) }
+                if let text = item.text { Text(text).font(.caption).foregroundStyle(SagePaint.secondaryText) }
                 if let options = item.options, !options.isEmpty {
                     HStack(spacing: 6) {
                         ForEach(options, id: \.self) { option in

@@ -50,7 +50,7 @@ struct LevelFields: View {
     var body: some View {
         Group {
             Text(Labels.shared.onboardingCopy("ratingIntro", fallback: "Add at least one rating. No rating yet? Pick a level.")).font(.subheadline)
-                .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier(idPrefix + "level.intro")
+                .foregroundStyle(SagePaint.secondaryText).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier(idPrefix + "level.intro")
             row("NTRP", prompt: "e.g. 3.5", $draft.ntrp, id: idPrefix + "level.ntrp")
             row("UTR singles", prompt: "", $draft.utrSingles, id: idPrefix + "level.utrSingles")
             row("UTR doubles", prompt: "", $draft.utrDoubles, id: idPrefix + "level.utrDoubles")
@@ -65,7 +65,7 @@ struct LevelFields: View {
                 .accessibilityIdentifier(idPrefix + "level.tier")
             }
             if !draft.invalidFields.isEmpty {
-                Text("Enter a number for \(draft.invalidFields.joined(separator: ", ")).").font(.caption).foregroundStyle(.red)
+                Text("Enter a number for \(draft.invalidFields.joined(separator: ", ")).").font(.caption).foregroundStyle(SagePaint.error)
             }
         }
     }
@@ -90,11 +90,11 @@ struct LevelGateScreen: View {
                 Form {
                     Section {
                         LevelFields(draft: $draft, tiers: tiers)
-                    } header: {
+                    } header: { SageCopy {
                         Text(Labels.shared.levelGate("title"))
-                    } footer: {
+                    } } footer: { SageCopy {
                         Text(Labels.shared.levelGate("why"))
-                    }
+                    } }
                     Section {
                         Button(saving ? "Saving…" : Labels.shared.levelGate("save")) { Task { await save(playsTennis: true) } }.transaction { $0.animation = nil }
                             .disabled(saving || draft.input.isEmpty || !draft.invalidFields.isEmpty)
@@ -103,14 +103,15 @@ struct LevelGateScreen: View {
                             Button(Labels.shared.levelGate("dontPlay")) { Task { await save(playsTennis: false) } }.disabled(saving)
                                 .accessibilityIdentifier("level.skip")
                         }
-                    } footer: {
+                    } footer: { SageCopy {
                         if account.canSkipLevel == true {
                             Text("You can still book for your juniors and coach. Add your level before booking for yourself.")
                         }
-                    }
+                    } }
                     Section { DifferentNumberButton() }.listRowBackground(Color.clear)
                 }
             }
+            .sagePush()
             .navigationTitle(Labels.shared.levelGate("title"))
         }
     }

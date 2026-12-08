@@ -40,7 +40,7 @@ struct HomeScreen: View {
                 let shown = CalendarAgenda.shownLinks(items: scope.items, today: scope.today)
                 let outsideInvites = data.bookings.filter { $0.inviteGroup != nil && !shown.bookings.contains($0.booking.id) }
                 if !outsideInvites.isEmpty {
-                    Section("Your bookings") {
+                    Section(header: SageHeader("Your bookings")) {
                         ForEach(outsideInvites) { item in
                             NavigationLink(value: AppLink.booking(id: item.booking.id, token: nil)) {
                                 if let group = item.inviteGroup {
@@ -58,7 +58,7 @@ struct HomeScreen: View {
                 }
                 let outsideSignups = data.signups.filter { $0.nextMatch != nil && !shown.registrations.contains($0.registration.id) }
                 if !outsideSignups.isEmpty {
-                    Section("Camps and tournaments") {
+                    Section(header: SageHeader("Camps and tournaments")) {
                         ForEach(outsideSignups) { item in
                             NavigationLink(value: AppLink.registration(id: item.registration.id, token: nil)) {
                                 VStack(alignment: .leading, spacing: 2) {
@@ -75,7 +75,7 @@ struct HomeScreen: View {
                 }
                 let usable = data.credits.filter(\.isUsable)
                 if !usable.isEmpty {
-                    Section("Packages") {
+                    Section(header: SageHeader("Packages")) {
                         ForEach(usable) { credit in
                             Text("\(credit.creditsLeft) left · \(credit.name) with \(credit.providerName)"
                                  + (credit.expiresAt.map { " · until \(VamoFormat.date($0, timeZone: defaultTimeZone))" } ?? ""))
@@ -89,15 +89,15 @@ struct HomeScreen: View {
                         NavigationLink(value: AppLink.hosting()) {
                             Text(hosting.invites.isEmpty || !Features.coHosts ? "Your camps and tournaments" : "\(hosting.invites.count) invitation\(hosting.invites.count == 1 ? "" : "s") to co-host").font(.subheadline)
                         }
-                    } header: {
+                    } header: { SageCopy {
                         Text("Camps & tournaments")
-                    }
+                    } }
                 }
                 if !data.coaches.isEmpty {
-                    Section("Your coaches") {
+                    Section(header: SageHeader("Your coaches")) {
                         ForEach(data.coaches) { coach in
                             NavigationLink(value: AppLink.provider(slug: coach.slug)) {
-                                Text(coach.name).fontWeight(.medium) + Text(coach.headline.map { " · \($0)" } ?? "").foregroundStyle(.secondary)
+                                Text(coach.name).fontWeight(.medium) + Text(coach.headline.map { " · \($0)" } ?? "").foregroundStyle(SagePaint.secondaryText)
                             }
                         }
                     }

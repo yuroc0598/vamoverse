@@ -22,7 +22,7 @@ struct CalendarWeekStrip: View {
                         Text("\(CivilDate.parse(day)?.day ?? 0)").font(.subheadline.weight(.bold))
                         Text(hasMarks(day) ? "•" : " ").font(.caption2).accessibilityHidden(true)
                     }
-                    .foregroundStyle(chosen ? EP.green : (day == today ? EP.lime : EP.white))
+                    .foregroundStyle(chosen ? EP.green : EP.ink)
                     .frame(maxWidth: .infinity, minHeight: AgendaLook.target)
                     .background(chosen ? EP.white : Color.clear, in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.chipRadius, style: .continuous))
                     .contentShape(Rectangle())
