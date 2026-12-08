@@ -1,0 +1,9 @@
+{
+  "error": {
+    "code": "bad_request",
+    "message": "Send a code to this number first.",
+    "details": {
+      "reason": "no_code"
+    }
+  }
+}

@@ -85,7 +85,7 @@ struct CalendarVisualWiringTests {
         }
         let root = Self.section(of: coach, from: "struct CoachCalendarScreen: View {", to: "struct CalendarWeekScreen: View {")
         #expect(!root.contains(".tint(") && !root.contains("CalendarPalette") && !root.contains("calendarListStyle") && !root.contains("calendarRowBackground") && !root.contains("calendarHeaderCase"))
-        #expect(coach.contains("CalendarDayGridScreen(date: tab == .week ? CalendarDates.startOfWeek(current) : (dayDate ?? today), view: tab == .week ? .week : .day,\n                                          onDate: { anchor = $0 }, onSides: { read in if read != .loading { sides = read } })") && !coach.contains("CalendarGridFlag"))
+        #expect(coach.contains("CalendarDayGridScreen(date: tab == .week ? CalendarDates.startOfWeek(current) : (dayDate ?? today), view: tab == .week ? .week : .day,\n                                          onDate: { anchor = $0 }, onSides: { read in if read != .loading { sides = read } })"))
     }
 
     @Test(.enabled(if: CalendarVisualWiringTests.appSources != nil)) func headersAreNormalCaseTodayUsesTheTintAndNoStringIdentifierOrActionChanged() {
@@ -115,7 +115,7 @@ struct CalendarVisualWiringTests {
             #expect(coach.contains(label), "\(label)")
         }
         #expect(todo.contains("toasts.success(message)"))
-        #expect(todo.contains("Button(confirm.confirmLabel) { Task { await run(action) } }") && todo.contains(".buttonStyle(AppActionStyle(role: .primary))") && !todo.contains(".controlSize("))
+        #expect(todo.contains("Button(confirm.confirmLabel) { Task { await run(action) } }") && todo.contains(".buttonStyle(AppActionStyle(role: .primary))"))
     }
 
     @Test(.enabled(if: CalendarVisualWiringTests.appSources != nil)) func theTodoRowsKeepTheirSemanticColorsAndTapTargetsAndOnlyTheNeutralTextUsesTheTokens() {

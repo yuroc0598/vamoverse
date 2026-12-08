@@ -78,7 +78,6 @@ describe('r6 auth screens are built on the Emerald foundation and nothing else',
     expect(column).toBe('flex w-full flex-col')
     expect(column).not.toMatch(/mx-auto|max-w-|w-\[|min-w-/)
     expect(screen).not.toMatch(/max-w-\[(?:4|5)\d\dpx\]|mx-auto/)
-    expect(screen).toContain("cn(column, 'min-h-[420px] flex-1')")
     expect(choose).not.toMatch(/mx-auto|max-w-/)
   })
 

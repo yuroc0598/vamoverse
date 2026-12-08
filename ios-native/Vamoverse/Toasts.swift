@@ -99,15 +99,25 @@ private struct ToastView: View {
     let act: () -> Void
     @State private var settled = false
 
+    private var isSuccess: Bool { toast.kind == .success }
+
+    @ViewBuilder private var toastSurface: some View {
+        if isSuccess {
+            RoundedRectangle(cornerRadius: 14).fill(EP.deep)
+        } else {
+            RoundedRectangle(cornerRadius: 14).fill(.regularMaterial)
+        }
+    }
+
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
             Button(action: dismiss) {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Image(systemName: toast.kind == .error ? "exclamationmark.circle.fill" : "checkmark.circle.fill")
-                        .foregroundStyle(toast.kind == .error ? Color.red : Color.green)
+                        .foregroundStyle(isSuccess ? EP.white : Color.red)
                     Text(toast.message)
                         .font(.subheadline)
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(isSuccess ? AnyShapeStyle(EP.white) : AnyShapeStyle(.primary))
                         .multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -119,11 +129,13 @@ private struct ToastView: View {
                 Button(label, action: act)
                     .font(.subheadline.weight(.semibold))
                     .buttonStyle(.borderless)
+                    .foregroundStyle(EP.white)
+                    .overlay { RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(EP.white, lineWidth: 1).padding(.horizontal, -8).padding(.vertical, -4).allowsHitTesting(false) }
                     .accessibilityIdentifier("toast.action")
             }
         }
         .padding(14)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
+        .background { toastSurface }
         .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
         .allowsHitTesting(settled)
         .task {

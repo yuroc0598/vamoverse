@@ -1,0 +1,23 @@
+{
+  "data": {
+    "actor": {
+      "userId": "usr_b13c7f35c2134bdb8f4e78b06eabbf4a",
+      "email": "sam3@example.com",
+      "phone": "+14155550143",
+      "displayName": "Sam",
+      "username": "sam",
+      "isAdmin": false,
+      "adultConfirmed": true,
+      "onboarded": true,
+      "playerId": "ply_da0b6066bcea4a249498cca32534a0bf",
+      "providerId": null,
+      "phoneVerified": true,
+      "next": "done",
+      "hasPassword": true,
+      "needsRatingOrTier": false,
+      "canSkipLevel": true
+    },
+    "phone": "+14155550143",
+    "phoneText": "(415) 555-0143"
+  }
+}

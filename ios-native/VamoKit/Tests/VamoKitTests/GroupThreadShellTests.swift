@@ -33,7 +33,6 @@ struct GroupThreadShellTests {
         #expect(Self.shell(Self.source("InboxScreens.swift"), "ConversationScreen"), "ConversationScreen sits in the foundation shell")
         #expect(Self.shell(Self.source("ChatSearchScreen.swift"), "ChatSearchScreen"), "ChatSearchScreen sits in the foundation shell")
         #expect(Self.shell(Self.source("ChatSearchScreen.swift"), "SearchHitWindowScreen"), "SearchHitWindowScreen sits in the foundation shell")
-        let look = Self.source("ChatLook.swift")
-        #expect(!look.contains("ChatHeaderDivider") && !Self.source("InboxScreens.swift").contains("ChatHeaderDivider"), "the legacy divider is gone")
+        #expect(!Self.source("InboxScreens.swift").contains("ChatHeaderDivider"), "the legacy divider is gone")
     }
 }

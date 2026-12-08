@@ -233,6 +233,8 @@ async function deleteAccountTx(actor: Actor): Promise<void> {
     for (const table of ['assistant_messages', 'assistant_pending_actions', 'notifications', 'payment_methods', 'devices', 'calendar_feeds', 'todo_done']) {
       await t.query(`DELETE FROM ${table} WHERE user_id = $1`, [actor.userId])
     }
+    await t.query(`DELETE FROM phone_change_challenges WHERE user_id = $1`, [actor.userId])
+    await t.query(`DELETE FROM phone_change_notices WHERE user_id = $1`, [actor.userId])
     await t.query(`UPDATE offerings o SET status = 'archived' FROM providers pr WHERE pr.user_id = $1 AND o.provider_id = pr.id`, [actor.userId])
     await t.query(`UPDATE sessions s SET status = 'cancelled', cancel_reason = 'No longer offered' FROM providers pr
                    WHERE pr.user_id = $1 AND s.provider_id = pr.id AND s.status = 'scheduled' AND s.starts_at > now()`, [actor.userId])

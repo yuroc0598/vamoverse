@@ -21,9 +21,11 @@ import { availabilityCommands } from '../modules/availability/commands'
 import { providerCommands } from '../modules/providers/commands'
 import { scheduleCommands } from '../modules/schedule/commands'
 import { userCommands } from '../modules/users/commands'
+import { phoneChangeCommands } from '../modules/users/phone-change'
 
 export const commands = {
   ...userCommands,
+  ...phoneChangeCommands,
   ...providerCommands,
   ...availabilityCommands,
   ...scheduleCommands,

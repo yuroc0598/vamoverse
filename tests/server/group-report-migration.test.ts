@@ -47,7 +47,7 @@ describe('0074 on a database that already holds person reports', () => {
       const preShape = await shape(async (sql) => (await pre.query(sql)).rows as Record<string, unknown>[])
       const postShape = await shape(async (sql) => (await post.query(sql)).rows as Record<string, unknown>[])
       expect(preShape).not.toEqual(postShape)
-      expect(files.indexOf(THIS)).toBe(files.length - 1)
+      expect(files.slice(files.indexOf(THIS) + 1)).toEqual(['0075_phone_change_challenges.sql'])
 
       const coach = await makeProvider('Alex Rivera')
       const [maya, sam] = [await makeUser('Maya Chen'), await makeUser('Sam Okafor')]

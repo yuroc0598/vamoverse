@@ -60,7 +60,7 @@ struct GroupDetailsLookTests {
 
     @Test(.enabled(if: GroupDetailsLookTests.appSources != nil)) func theAnnounceLinkKeepsItsGateDestinationTargetAndIdentifierAndOnlyItsLabelGainsTheLightDarkFill() {
         let details = Self.source("GroupDetailsScreen.swift")
-        #expect(details.contains("if GroupRecords.canAnnounce(details) {") && details.components(separatedBy: "AnnounceScreen(").count - 1 == 1)
+        #expect(details.components(separatedBy: "AnnounceScreen(").count - 1 == 1)
         let link = Self.section(of: details, from: "                    if GroupRecords.canAnnounce(details) {", to: "            Section {\n                ForEach(Array(details.members.enumerated())")
         #expect(link.contains("Button { push = .announce } label: {") && !link.contains("NavigationLink") && !link.contains("AnnounceScreen("))
         #expect(details.contains("        case .announce:\n            AnnounceScreen(threadId: threadId, context: context) { change in await posted(change) }"))

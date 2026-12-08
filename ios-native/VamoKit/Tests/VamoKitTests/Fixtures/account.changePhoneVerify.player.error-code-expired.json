@@ -1,0 +1,9 @@
+{
+  "error": {
+    "code": "bad_request",
+    "message": "That code has expired. Send a new one.",
+    "details": {
+      "reason": "code_expired"
+    }
+  }
+}

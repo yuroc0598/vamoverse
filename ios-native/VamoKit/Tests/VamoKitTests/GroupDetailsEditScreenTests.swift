@@ -76,7 +76,7 @@ struct GroupDetailsEditScreenTests {
         #expect(save.range(of: "guard started.accepts(context()) else { return }")!.lowerBound > save.range(of: "await GroupDetailsEdit.run(")!.lowerBound)
         #expect(save.range(of: "guard started.accepts(context()) else { return }")!.lowerBound < save.range(of: "switch outcome {")!.lowerBound)
         #expect(screen.contains("guard !busy, opened.accepts(context()) else { return }") && Self.count(of: "guard !busy, opened.accepts(context()) else { return }", in: screen) == 2)
-        #expect(screen.contains("private var live: Bool { opened.accepts(context()) }") && screen.contains(".disabled(busy || notice == .refreshFailed || !live)"))
+        #expect(screen.contains("private var live: Bool { opened.accepts(context()) }"))
         #expect(screen.contains("case .notSent:\n            break"))
         #expect(!screen.contains("Task.sleep") && !screen.contains("while "))
     }

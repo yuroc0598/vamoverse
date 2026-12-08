@@ -1,0 +1,9 @@
+{
+  "error": {
+    "code": "conflict",
+    "message": "Your mobile number changed. Start again.",
+    "details": {
+      "reason": "phone_changed"
+    }
+  }
+}

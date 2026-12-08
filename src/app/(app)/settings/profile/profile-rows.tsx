@@ -1,8 +1,8 @@
 import { UserPlus } from 'lucide-react'
-import { EpList, EpRow, EpStaticRow } from '@/components/me-settings/ep-parts'
+import { EpList, EpRow } from '@/components/me-settings/ep-parts'
 import { AccountPhoto } from '@/components/photo-sheet'
 import { PROFILE_COPY as C } from '@/lib/format'
-import { profileLeafHref } from '@/lib/profile-leaves'
+import { mobileHref, profileLeafHref } from '@/lib/profile-leaves'
 
 export const PLAYER_PROFILE_PATH = '/settings/profile/player'
 
@@ -20,7 +20,7 @@ export function ProfileRows({ boundary, name, username, city, photoUrl, phone, e
         <li><EpRow href={profileLeafHref('username', from)} title={C.usernameLabel} value={username || C.none} chevron dataLog="profile.username" /></li>
         <li><EpRow href={profileLeafHref('city', from)} title={C.city} value={city || C.none} chevron dataLog="profile.city" /></li>
         <li><EpRow href={ratingHref} title={C.rating} value={rating ?? C.none} chevron dataLog="profile.rating" /></li>
-        {phone && <li><EpStaticRow title={C.phone} value={phone} dataLog="profile.mobile" /></li>}
+        {phone && <li><EpRow href={mobileHref(from)} title={C.phone} value={phone} chevron dataLog="profile.mobile" /></li>}
         <li><EpRow href={profileLeafHref('email', from)} title={C.email} value={email || C.none} chevron dataLog="profile.email" /></li>
         {addChildHref && <li><EpRow href={addChildHref} icon={UserPlus} title={C.addChild} chevron dataLog="profile.addChild" /></li>}
       </EpList>

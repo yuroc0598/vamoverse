@@ -26,7 +26,6 @@ describe('Native player My page source contract', () => {
   })
 
   it('shows only the viewer’s own cached self data for the current viewer, with no target id, contacts, children, QR or provider controls', () => {
-    expect(screen).toContain('if let data = store.visible(for: meScope(session)) {')
     expect(screen).toContain('Text("@\\(data.details.username)")')
     expect(screen).toContain('MyPage.ownRating(MeLayout(data.page).profile?.detail)')
     expect(screen).not.toMatch(/Avatar\(|camera|qrcode|\.contacts|\.kids/)

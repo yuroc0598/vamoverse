@@ -159,6 +159,7 @@ struct FieldErrorText: View {
 struct StatusBadge: View {
     let text: String
     var variant: String = "muted"
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         Text(text)
@@ -166,8 +167,13 @@ struct StatusBadge: View {
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
-            .foregroundStyle(foreground)
+            .foregroundStyle(labelColor)
             .background(background, in: Capsule())
+    }
+
+    private var labelColor: Color {
+        guard scheme == .light, variant == "success" || variant == "muted" else { return foreground }
+        return EP.ink
     }
 
     private var foreground: Color {

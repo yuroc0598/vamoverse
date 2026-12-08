@@ -388,6 +388,7 @@
     "/settings/legal",
     "/settings/profile",
     "/settings/profile/:field",
+    "/settings/profile/mobile",
     "/settings/profile/player",
     "/settings/notifications",
     "/settings/privacy",

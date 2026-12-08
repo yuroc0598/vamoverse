@@ -1,0 +1,10 @@
+{
+  "error": {
+    "code": "rate_limited",
+    "message": "Too many tries. Try again in 1 hour.",
+    "details": {
+      "reason": "rate_limited",
+      "retryAt": "2026-12-08T02:57:04.286Z"
+    }
+  }
+}

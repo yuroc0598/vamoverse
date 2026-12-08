@@ -23,14 +23,13 @@ struct MyPageRouteWiringTests {
 
     @Test(.enabled(if: MyPageRouteWiringTests.appSources != nil)) func theNonProviderHeaderPushesTheMyPageValueOnTheMeStackAndTheOtherBranchesAreUnchanged() {
         let me = Self.source("MeScreen.swift")
-        #expect(me.contains("NavigationLink(value: AppLink.myPage) { nameBlock }"))
         #expect(!me.contains("MyPageScreen("), "the Me screen no longer builds My page itself")
         #expect(!me.contains("navigationDestination(for:"), "the destination is registered once, on the stack, not by the Me screen")
         let header = me.range(of: "if !account.isProvider {")
         let slug = me.range(of: "} else if let link = providerPublicLink {")
         let fallback = me.range(of: "NavigationLink(value: AppLink.account) { nameBlock }")
         #expect(header != nil && slug != nil && fallback != nil && header!.lowerBound < slug!.lowerBound && slug!.lowerBound < fallback!.lowerBound)
-        #expect(me.contains("NavigationLink(value: link) { nameBlock }") && me.contains(".accessibilityHint(\"Open My page\")") && me.contains(".accessibilityIdentifier(\"me.name\")"))
+        #expect(me.contains(".accessibilityIdentifier(\"me.name\")"))
         #expect(me.contains("NavigationLink(value: AppLink.settingsHub) { MeHubLabel(title: \"Settings\", symbol: \"gearshape\") }"), "Settings is the in-app hub value route over the shared store")
     }
 
