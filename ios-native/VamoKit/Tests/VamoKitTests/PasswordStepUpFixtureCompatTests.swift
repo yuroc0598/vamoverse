@@ -36,6 +36,9 @@ struct PasswordStepUpFixtureCompatTests {
         #expect(try Self.failure("account.changePassword.player.error-weak-password.json", status: 400) == .weakPassword)
         #expect(try Self.failure("account.changePassword.player.error-proof-expired.json", status: 403) == .proofExpired)
         #expect(try Self.failure("account.changePassword.player.error-proof-invalid.json", status: 403) == .proofInvalid)
+        #expect(try Self.failure("account.passwordProof.player.error-setup-required.json", status: 403) == .setupRequired)
+        #expect(try Self.failure("account.passwordCodeSend.player.error-setup-required.json", status: 403) == .setupRequired)
+        #expect(try Self.failure("account.passwordProof.player.error-reset-session.json", status: 403) == .setupRequired)
         let expected = try #require(VamoJSON.parseDate("2026-12-08T22:05:18.050Z"))
         #expect(try Self.failure("account.passwordCodeSend.player.error-resend-too-soon.json", status: 429) == .resendTooSoon(resendAt: expected))
     }

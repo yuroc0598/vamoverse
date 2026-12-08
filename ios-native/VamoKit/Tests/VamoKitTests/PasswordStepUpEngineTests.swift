@@ -154,6 +154,43 @@ extension APIClientTests {
         #expect(StubProtocol.requests.count == count, "no replay after an uncertain save: the proof is gone")
     }
 
+    @Test @MainActor func anAmbiguousSaveSubmitsExactlyOnceEvenWhenASecondSubmitWouldSucceed() async throws {
+        let lock = NSLock()
+        nonisolated(unsafe) var saves = 0
+        StubProtocol.reset { request in
+            let name = request.url?.lastPathComponent ?? ""
+            if name == "account.changePassword" {
+                let n = lock.withLock { saves += 1; return saves }
+                return n == 1 ? (500, Data(#"{"error":{"code":"internal","message":"m"}}"#.utf8)) : (200, Data(Self.changedJSON.utf8))
+            }
+            return (200, Data(Self.proofJSON.utf8))
+        }
+        let (engine, _) = stepEngine(client())
+        engine.currentPassword = "old"
+        _ = await engine.verifyPassword()
+        engine.newPassword = "longenough"
+        engine.confirmPassword = "longenough"
+        let event = await engine.save()
+        #expect(event == nil && engine.step == .verify && engine.failure == .unconfirmed && !engine.finished)
+        #expect(StubProtocol.requests.map { $0.url?.lastPathComponent ?? "" } == ["account.passwordProof", "account.changePassword"], "one proof and exactly one submit")
+        _ = await engine.save()
+        #expect(StubProtocol.requests.count == 2 && !engine.canSave, "the proof is discarded and nothing is resent")
+    }
+
+    @Test @MainActor func theSetupGateIsATypedRefusalOnAllFourCommandsAndNeverOpensAnotherStep() async throws {
+        let gate = Self.refusal(403, "forbidden", "setup_required")
+        StubProtocol.reset(Self.routeStep(["account.passwordProof": gate, "account.passwordCodeSend": gate]))
+        let (engine, _) = stepEngine(client())
+        engine.currentPassword = "old"
+        _ = await engine.verifyPassword()
+        #expect(engine.step == .verify && engine.failure == .setupRequired && engine.failureLine == "server words")
+        _ = await engine.sendCode()
+        #expect(engine.step == .verify && engine.failure == .setupRequired && engine.sent == nil)
+        #expect(PasswordStepUp.line(for: .setupRequired, message: nil, now: Self.t0) == "Finish setting up your account to continue.")
+        #expect(PasswordStepUp.failure(of: APIError(code: "forbidden", message: "m", status: 403, details: .object(["reason": .string("setup_required")]))) == .setupRequired)
+        #expect(PasswordStepUp.failure(of: APIError(code: "bad_request", message: "m", status: 400, details: .object(["reason": .string("setup_required")]))) == .unknown)
+    }
+
     @Test @MainActor func aProofThatExpiredOnTheClockIsNeverSent() async throws {
         StubProtocol.reset(Self.routeStep(["account.passwordProof": (200, Self.proofJSON), "account.changePassword": (200, Self.changedJSON)]))
         let clock = StepClock(Self.t0)

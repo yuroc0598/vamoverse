@@ -83,6 +83,7 @@ public enum PasswordStepUp {
         case unavailable(retryAt: Date?)
         case proofExpired
         case proofInvalid
+        case setupRequired
         case weakPassword
         case commonPassword
         case mismatch
@@ -118,6 +119,7 @@ public enum PasswordStepUp {
         "auth_unavailable": Row(status: 503, code: "unavailable"),
         "proof_expired": Row(status: 403, code: "forbidden"),
         "proof_invalid": Row(status: 403, code: "forbidden"),
+        "setup_required": Row(status: 403, code: "forbidden"),
         "weak_password": Row(status: 400, code: "bad_request"),
         "common_password": Row(status: 400, code: "bad_request"),
     ]
@@ -140,6 +142,7 @@ public enum PasswordStepUp {
         case "auth_unavailable": return .unavailable(retryAt: ChangeMobile.date(error, "retryAt"))
         case "proof_expired": return .proofExpired
         case "proof_invalid": return .proofInvalid
+        case "setup_required": return .setupRequired
         case "weak_password": return .weakPassword
         case "common_password": return .commonPassword
         default: return .unknown
@@ -178,6 +181,7 @@ public enum PasswordStepUp {
         case .proofExpired, .proofInvalid: "Verify it’s you again to continue."
         case .unconfirmed: "We couldn’t confirm the change. Verify again to be sure."
         case .noPassword: "This account has no password yet. Text me a code instead."
+        case .setupRequired: message ?? "Finish setting up your account to continue."
         case .locked(let date), .rateLimited(let date), .unavailable(let date): waitLine(date: date, message: message, now: now)
         case .resendTooSoon: nil
         case .unauthorized, .superseded: nil
@@ -433,7 +437,7 @@ public final class PasswordStepUpEngine {
                 lastError = error
                 expireToVerify(mapped)
                 return nil
-            case .weakPassword, .commonPassword, .rateLimited, .unavailable, .locked:
+            case .weakPassword, .commonPassword, .rateLimited, .unavailable, .locked, .setupRequired:
                 return record(error)
             case .unauthorized:
                 return record(error)
