@@ -223,4 +223,37 @@ extension APIClientTests {
         #expect(PasswordStepUp.failure(of: error(400, "bad_request", "common_password")) == .commonPassword && PasswordStepUp.failure(of: error(400, "bad_request", "made_up")) == .unknown)
         #expect(PasswordStepUp.waitSeconds(until: nil, now: Self.t0) == 0 && PasswordStepUp.clock(75) == "1:15" && PasswordStepUp.clock(9) == "0:09")
     }
+
+    private static let recordedFixtureDirectory: URL = {
+        if let override = ProcessInfo.processInfo.environment["VAMO_FIXTURES_DIR"] { return URL(fileURLWithPath: override, isDirectory: true) }
+        return URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures", isDirectory: true)
+    }()
+
+    static func recordedPasswordFixture(_ name: String) -> Data? { try? Data(contentsOf: recordedFixtureDirectory.appendingPathComponent(name)) }
+    static var recordedPasswordFixturesPresent: Bool { recordedPasswordFixture("account.passwordProof.player.json") != nil && recordedPasswordFixture("account.changePassword.player.json") != nil }
+
+    @Test(.enabled(if: APIClientTests.recordedPasswordFixturesPresent)) @MainActor func theEngineHandlesTheRecordedAnswersEndToEnd() async throws {
+        let table: [String: (Int, String)] = [
+            "account.passwordProof": (200, String(decoding: try #require(APIClientTests.recordedPasswordFixture("account.passwordProof.player.json")), as: UTF8.self)),
+            "account.changePassword": (200, String(decoding: try #require(APIClientTests.recordedPasswordFixture("account.changePassword.player.json")), as: UTF8.self)),
+        ]
+        StubProtocol.reset { request in
+            let name = request.url?.lastPathComponent ?? ""
+            if let (status, body) = table[name] { return (status, Data(body.utf8)) }
+            return (500, Data(#"{"error":{"code":"internal","message":"m"}}"#.utf8))
+        }
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubProtocol.self]
+        let api = APIClient(baseURL: URL(string: "http://localhost:3100")!, session: APIClient.makeSession(configuration: configuration), token: { "tok_123" })
+        let proof: PasswordProof = try APIClient.decode(try #require(APIClientTests.recordedPasswordFixture("account.passwordProof.player.json")), status: 200, label: "proof")
+        let expires = proof.expiresAt
+        let engine = PasswordStepUpEngine(api: api, hasPassword: true, clock: { expires.addingTimeInterval(-60) })
+        engine.currentPassword = "old-password"
+        _ = await engine.verifyPassword()
+        #expect(engine.step == .newPassword)
+        engine.newPassword = "a-long-password"
+        engine.confirmPassword = "a-long-password"
+        let event = await engine.save()
+        #expect(event == .completed(PasswordChanged(changed: true, signedOutOtherDevices: 0)))
+    }
 }
