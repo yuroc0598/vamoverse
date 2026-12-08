@@ -90,7 +90,7 @@ describe('Native account pages source contract', () => {
   })
 
   it('draws Profile as a large centered photo, then an index of Name, Username, City, Rating, Mobile and Email rows, then Add a child, with no Save control and no password row', () => {
-    order(profile, ['PhotoButton(playerId: nil', 'fieldRow(.name)', 'fieldRow(.username)', 'fieldRow(.city)', 'profile.rating', 'staticRow("Mobile"', 'fieldRow(.email)', 'profile.addChild'])
+    order(profile, ['PhotoButton(playerId: nil', 'fieldRow(.name)', 'fieldRow(.username)', 'fieldRow(.city)', 'profile.rating', '                mobileRow\n', 'fieldRow(.email)', 'profile.addChild'])
     expect(profile).toContain('PhotoButton(playerId: nil, name: details.displayName, photoUrl: details.photoUrl, size: 96, saved: reload)')
     expect(profile.match(/KeypadField\(label: "Name"/g)).toHaveLength(1)
     expect(profile).not.toContain('Profile details')
@@ -98,7 +98,9 @@ describe('Native account pages source contract', () => {
     expect(profile).toContain('identifier: "profile.username", onEnd: { commit(.username) }, format: { $0.lowercased() }, isFocused: focus(.username))')
     expect(profile).toContain('capitalization: .words, identifier: "profile.city", onEnd: { commit(.city) }, isFocused: focus(.city))')
     expect(profile).toContain('identifier: "profile.email", onEnd: { commit(.email) }, isFocused: focus(.email))')
-    expect(profile).toContain('staticRow("Mobile", details.phoneText ?? details.phone ?? "")')
+    expect(profile).toContain('    @ViewBuilder private var mobileRow: some View {\n        let value = details.phoneText ?? details.phone ?? ""\n        if let phone = details.phone, !phone.isEmpty {\n            Button { openMobile(phone: phone, text: value) } label: {')
+    expect(profile).toContain('staticRow(ChangeMobileCopy.profileRow, value)\n                .accessibilityIdentifier("account.phone")')
+    expect(profile).not.toContain('staticRow("Mobile"')
     expect(profile).toContain('NavigationLink(value: AppLink.rating) {')
     expect(profile).toContain('VamoFormat.levelSummary(ratings: me.ratings, tier: me.tier) ?? "Not set"')
     expect(profile).not.toContain('ChangePasswordScreen()')
