@@ -577,3 +577,22 @@ describe('Change mobile: a locked account is refused at Start and Resend too', (
     expect(await count(`SELECT count(*)::int AS n FROM phone_change_challenges`)).toBe(0)
   })
 })
+
+describe('Change mobile: code delivery failures never log the destination', () => {
+  it('a provider failure after the response logs only the user id and a status class', async () => {
+    const sms = realSms()
+    sms.mockRejectedValue(new Error(`Twilio 400: {"to":"+14155550142","message":"The number +14155550142 is unreachable"}`))
+    const lines: string[] = []
+    const { logger } = await import('@/lib/logger')
+    for (const level of ['info', 'warn', 'error'] as const) vi.spyOn(logger, level).mockImplementation(((event: string, context?: unknown) => { lines.push(JSON.stringify({ event, context })) }) as never)
+    const pat = await withPassword()
+    const a = await sessionFor(pat.userId)
+    await call(pat, a, 'account.changePhoneStart', { phone: NEW, currentPassword: PASS })
+    await flush()
+    const text = lines.join('\n')
+    expect(text).toContain('phone_change.sms_failed')
+    expect(text).toContain('twilio_400')
+    expect(text).not.toContain('+14155550142')
+    expect(text).not.toContain('unreachable')
+  })
+})

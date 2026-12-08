@@ -29,6 +29,14 @@ function noticeHtml(last4: string): string {
 
 const terminal = (status: string) => status !== 'pending'
 
+export function safeProviderError(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error)
+  const status = /^(Twilio|Resend)\s+(\d{3})/i.exec(message)
+  if (status) return `${status[1].toLowerCase()}_${status[2]}`
+  const name = error instanceof Error && /^[A-Za-z]+$/.test(error.name) ? error.name : 'Error'
+  return `provider_error_${name}`.replace(/\d{6,}/g, '')
+}
+
 export async function deliverPhoneChangeNotices(db: Db, limit = 20): Promise<number> {
   const due = await tx((t) => t.query<Due>(
     `UPDATE phone_change_notices n SET attempts = n.attempts + 1, next_attempt_at = now() + interval '10 minutes'
@@ -65,7 +73,7 @@ export async function deliverPhoneChangeNotices(db: Db, limit = 20): Promise<num
             }
             await db.query(`UPDATE phone_change_notices SET sms_status = $2 WHERE id = $1`, [n.id, sms])
           } catch (error) {
-            errors.push(String(error).slice(0, 200))
+            errors.push(safeProviderError(error))
           }
         }
       }
@@ -80,7 +88,7 @@ export async function deliverPhoneChangeNotices(db: Db, limit = 20): Promise<num
           email = 'sent'
           await db.query(`UPDATE phone_change_notices SET email_status = 'sent' WHERE id = $1`, [n.id])
         } catch (error) {
-          errors.push(String(error).slice(0, 200))
+          errors.push(safeProviderError(error))
         }
       }
     }
@@ -93,7 +101,7 @@ export async function deliverPhoneChangeNotices(db: Db, limit = 20): Promise<num
       `UPDATE phone_change_notices SET sms_status = $2, email_status = $3, last_error = $4, next_attempt_at = now() + make_interval(mins => $5) WHERE id = $1`,
       [n.id, sms, email, errors.join(' | ').slice(0, 300) || null, 2 ** Math.min(n.attempts, 6)])
     if (terminal(sms) && terminal(email)) {
-      await db.query(`UPDATE phone_change_notices SET prev_email = NULL, prev_phone = $2 WHERE id = $1`, [n.id, REDACTED])
+      await db.query(`UPDATE phone_change_notices SET prev_email = NULL, prev_phone = $2, last_error = NULL WHERE id = $1`, [n.id, REDACTED])
     }
   }
   await db.query(`DELETE FROM phone_change_notices WHERE created_at < now() - interval '30 days' AND sms_status <> 'pending' AND email_status <> 'pending'`)

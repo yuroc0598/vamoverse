@@ -213,6 +213,34 @@ describe('security notice delivery', () => {
   })
 })
 
+describe('provider errors never carry a destination', () => {
+  it('a provider error quoting the number or address leaves only a status class in last_error and the logs, and nothing at all on a terminal row', async () => {
+    const { sms, email } = real()
+    sms.mockRejectedValue(new Error(`Twilio 400: {"to":"${OLD}","message":"The number ${OLD} is unreachable"}`))
+    email.mockRejectedValue(new Error('Resend 422: prev@example.com is not a valid address'))
+    const lines = logs()
+    await notice()
+    await deliverPhoneChangeNotices(db)
+    const first = await row()
+    expect(first.last_error).toBe('twilio_400 | resend_422')
+    for (const secret of [OLD, 'prev@example.com']) expect(String(first.last_error)).not.toContain(secret)
+    for (let i = 0; i < 4; i++) { await due(); await deliverPhoneChangeNotices(db) }
+    const last = await row()
+    expect(last).toMatchObject({ sms_status: 'failed', email_status: 'failed', last_error: null, prev_phone: 'redacted', prev_email: null })
+    const text = lines.join('\n')
+    for (const secret of [OLD, 'prev@example.com', '+14155550142']) expect(text).not.toContain(secret)
+    expect(text).not.toMatch(/\d{6,}/)
+  })
+
+  it('an unknown error shape is reduced to its class name with digit runs stripped', async () => {
+    const { sms } = real()
+    sms.mockRejectedValue(Object.assign(new Error(`socket hang up to ${OLD}`), { name: 'FetchError' }))
+    await notice({ email: null })
+    await deliverPhoneChangeNotices(db)
+    expect((await row()).last_error).toBe('provider_error_FetchError')
+  })
+})
+
 describe('retention and deletion', () => {
   it('purges terminal notices older than thirty days and expired challenges older than a day, never pending rows or recent ones', async () => {
     real()

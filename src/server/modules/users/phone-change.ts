@@ -11,6 +11,7 @@ import { fail, isUniqueViolation } from '../../errors'
 import { newId } from '../../ids'
 import { bump, clearLimit, consume, isLimited, tryConsume } from '../../ratelimit'
 import { sendSms } from '../notifications/channels'
+import { safeProviderError } from '../notifications/phone-change-notices'
 import { loadActor } from './accounts'
 import { CODE_TTL_MS, DAY, DEV_PHONE_CODE, HOUR, MAX_ATTEMPTS, RESEND_MS, codeLocked, countsIp, limit, requirePhone, retryAt, same, tooMany, tryPassword, wrongPassword } from './auth'
 
@@ -133,13 +134,13 @@ async function dispatch(db: Db, userId: string, phone: string, sendCode: string 
     try {
       if (!(await sendSms(phone, SMS_TEXT(sendCode)))) logger.error('phone_change.sms_not_sent', { userId })
     } catch (error) {
-      logger.error('phone_change.sms_failed', { userId, error })
+      logger.error('phone_change.sms_failed', { userId, reason: safeProviderError(error) })
     }
   }
   try {
     after(deliver)
   } catch (error) {
-    logger.error('phone_change.after_unavailable', { userId, error })
+    logger.error('phone_change.after_unavailable', { userId, reason: safeProviderError(error) })
     await db.query(`DELETE FROM phone_change_challenges WHERE user_id = $1`, [userId])
     throw unavailable(await retryAt(db, `phone-change:resend:${phone}`, RESEND_MS / 1000))
   }
