@@ -208,7 +208,7 @@ describe('verifying the code', () => {
     expect(changed.flow.state()).toMatchObject({ step: 'number', problem: { kind: 'changed' } })
     const reauth = await atCode(io({ verify: vi.fn(async () => { throw refusal(403, 'reauth_required') }) }))
     await reauth.flow.verify()
-    expect(reauth.flow.state()).toMatchObject({ step: 'code', problem: { kind: 'reauth' }, uncertain: null })
+    expect(reauth.flow.state()).toMatchObject({ step: 'number', code: '', phone: null, problem: { kind: 'reauth' }, uncertain: null })
     const locked = await atCode(io({ verify: vi.fn(async () => { throw refusal(429, 'code_locked', { retryAt: '2026-12-09T00:00:00.000Z' }) }) }))
     await locked.flow.verify()
     expect(locked.flow.state()).toMatchObject({ problem: { kind: 'locked' }, lockAt: Date.parse('2026-12-09T00:00:00.000Z') })
@@ -678,3 +678,142 @@ describe('re-authentication follows the account type', () => {
     expect(classifyFailure(refusal(403, 'reauth_required'), false)).toMatchObject({ kind: 'reauth' })
   })
 })
+
+describe('direct Verify success is checked against the pending number and the account', () => {
+  it('a 200 for a different number than the pending one is not a success: the account is read instead', async () => {
+    const x = io({ verify: vi.fn(async () => ({ phone: '+14155550123', phoneText: '(415) 555-0123' })), readAccount: vi.fn(async () => acct('+14155550199')) })
+    const { flow } = await atCode(x)
+    expect(await flow.verify()).toBe(false)
+    expect(flow.state().done).toBeNull()
+    expect(x.readAccount).toHaveBeenCalledTimes(1)
+    expect(flow.state()).toMatchObject({ uncertain: 'verify', readback: 'different' })
+  })
+
+  it('a 200 whose actor is another account is not a success', async () => {
+    const x = io({ verify: vi.fn(async () => ({ ...CHANGED, userId: 'usr_2' })), readAccount: vi.fn(async () => acct(null)) })
+    const flow = createMobileChangeFlow(x, { accountId: 'usr_1' })
+    await typed(flow)
+    flow.setCode('123456')
+    expect(await flow.verify()).toBe(false)
+    expect(flow.state().done).toBeNull()
+    expect(x.readAccount).toHaveBeenCalledTimes(1)
+  })
+
+  it('a 200 for the pending number and the same account is the success', async () => {
+    const x = io({ verify: vi.fn(async () => ({ ...CHANGED, userId: 'usr_1' })) })
+    const flow = createMobileChangeFlow(x, { accountId: 'usr_1' })
+    await typed(flow)
+    flow.setCode('123456')
+    expect(await flow.verify()).toBe(true)
+    expect(x.readAccount).not.toHaveBeenCalled()
+  })
+})
+
+describe('expiry never clears an unresolved verify', () => {
+  const T0 = Date.parse('2026-12-08T10:00:00.000Z')
+  it('after an unknown Verify the code stays on the verify step past expiresAt: expire is refused and Check Profile is still the only way forward', async () => {
+    let clock = T0
+    const x = io({ verify: vi.fn(async () => { throw new TypeError('Failed to fetch') }), readAccount: vi.fn(async () => acct('+14155550199')) })
+    const flow = createMobileChangeFlow(x, { now: () => clock, originalPhone: '+14155550199' })
+    await typed(flow)
+    flow.setCode('123456')
+    await flow.verify()
+    expect(flow.state()).toMatchObject({ uncertain: 'verify', readback: 'different' })
+    clock = Date.parse('2026-12-08T10:20:00.000Z')
+    expect(flow.expire()).toBe(false)
+    expect(flow.state()).toMatchObject({ step: 'code', uncertain: 'verify', problem: { kind: 'unconfirmed' } })
+    expect(await flow.verify()).toBe(false)
+    expect(await flow.resend()).toBe(false)
+    expect(x.verify).toHaveBeenCalledTimes(1)
+  })
+  it('a recheck after expiry can still confirm the change', async () => {
+    let clock = T0
+    let reads = 0
+    const x = io({ verify: vi.fn(async () => { throw new TypeError('Failed to fetch') }), readAccount: vi.fn(async () => { reads += 1; return acct(reads === 1 ? '+14155550199' : '+14155550100') }) })
+    const flow = createMobileChangeFlow(x, { now: () => clock, originalPhone: '+14155550199' })
+    await typed(flow)
+    flow.setCode('123456')
+    await flow.verify()
+    clock = Date.parse('2026-12-08T10:20:00.000Z')
+    expect(await flow.recheck()).toBe(true)
+    expect(flow.state().done).toEqual({ phone: '+14155550100', phoneText: '(415) 555-0100' })
+  })
+  it('expire is allowed again once the unknown result is resolved by leaving the step', async () => {
+    let clock = T0
+    const flow = createMobileChangeFlow(io(), { now: () => clock })
+    await typed(flow)
+    clock = Date.parse('2026-12-08T10:20:00.000Z')
+    expect(flow.expire()).toBe(true)
+  })
+})
+
+describe('in-place resend, once switched on, stays on the live challenge', () => {
+  const T0 = Date.parse('2026-12-08T10:00:00.000Z')
+  it('acknowledges a confirmed resend, replaces the code state and the timers, and never claims delivery', async () => {
+    let clock = T0
+    const x = io({ resend: vi.fn(async () => ({ ...SENT, expiresAt: '2026-12-08T10:25:00.000Z', resendAt: '2026-12-08T10:15:30.000Z' })) })
+    const flow = createMobileChangeFlow(x, { now: () => clock, inPlaceResend: true })
+    await typed(flow)
+    flow.setCode('123456')
+    clock = Date.parse('2026-12-08T10:00:31.000Z')
+    expect(await flow.resend()).toBe(true)
+    expect(flow.state()).toMatchObject({ step: 'code', code: '', acknowledged: true, expiresAt: Date.parse('2026-12-08T10:25:00.000Z'), resendAt: Date.parse('2026-12-08T10:15:30.000Z'), problem: null })
+    flow.setCode('1')
+    expect(flow.state().acknowledged).toBe(false)
+  })
+  it('a plain Start is not an acknowledged resend', async () => {
+    const { flow } = await atCode()
+    expect(flow.state().acknowledged).toBe(false)
+  })
+  it('an ambiguous resend goes back to number entry and explicit Start; it is never left on the code step', async () => {
+    let clock = T0
+    const x = io({ resend: vi.fn(async () => { throw new TypeError('Failed to fetch') }) })
+    const flow = createMobileChangeFlow(x, { now: () => clock, inPlaceResend: true })
+    await typed(flow)
+    clock = Date.parse('2026-12-08T10:00:31.000Z')
+    expect(await flow.resend()).toBe(false)
+    expect(flow.state()).toMatchObject({ step: 'number', code: '', phone: null, uncertain: 'start', draft: '(415) 555-0100', problem: { kind: 'unconfirmed' } })
+    expect(x.resend).toHaveBeenCalledTimes(1)
+  })
+  it('a resend that is too soon gates the number it was sent for, not the mutable draft', async () => {
+    let clock = T0
+    const x = io({ resend: vi.fn(async () => { throw refusal(429, 'resend_too_soon', { resendAt: '2026-12-08T10:01:00.000Z' }) }) })
+    const flow = createMobileChangeFlow(x, { now: () => clock, inPlaceResend: true })
+    await typed(flow)
+    clock = Date.parse('2026-12-08T10:00:31.000Z')
+    await flow.resend()
+    expect(flow.state()).toMatchObject({ resendFor: '+14155550100', resendAt: Date.parse('2026-12-08T10:01:00.000Z') })
+    flow.editNumber()
+    flow.setDraft('(415) 555-0123')
+    expect(await flow.start(null)).toBe(true)
+  })
+})
+
+describe('a code lock is recognized from every command', () => {
+  const T0 = Date.parse('2026-12-08T10:00:00.000Z')
+  const lock = () => refusal(429, 'code_locked', { retryAt: '2026-12-08T10:30:00.000Z' })
+  it('from Start: it holds Start, and after a later send it holds Verify and Resend too', async () => {
+    const x = io({ start: vi.fn(async () => { throw lock() }) })
+    const flow = createMobileChangeFlow(x, { now: () => T0 })
+    flow.setDraft('(415) 555-0100')
+    await flow.start(null)
+    expect(flow.state()).toMatchObject({ problem: { kind: 'locked' }, lockAt: Date.parse('2026-12-08T10:30:00.000Z') })
+    expect(await flow.start(null)).toBe(false)
+    expect(x.start).toHaveBeenCalledTimes(1)
+  })
+  it('from Resend: it holds Verify, Resend and every send', async () => {
+    let clock = T0
+    const x = io({ resend: vi.fn(async () => { throw lock() }) })
+    const flow = createMobileChangeFlow(x, { now: () => clock, inPlaceResend: true })
+    await typed(flow)
+    flow.setCode('123456')
+    clock = Date.parse('2026-12-08T10:00:31.000Z')
+    await flow.resend()
+    expect(flow.state().lockAt).toBe(Date.parse('2026-12-08T10:30:00.000Z'))
+    flow.setCode('123456')
+    expect(await flow.verify()).toBe(false)
+    expect(await flow.resend()).toBe(false)
+    expect(x.verify).not.toHaveBeenCalled()
+  })
+})
+

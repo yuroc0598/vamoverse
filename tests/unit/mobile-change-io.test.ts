@@ -8,7 +8,7 @@ const posted = (reply: (name: string, input: unknown) => unknown = () => SENT) =
 
 describe('the Change mobile transport sends exactly the contract’s commands and bodies', () => {
   it('names the three contract commands and the account read, and nothing else', () => {
-    expect(MOBILE_CHANGE_COMMANDS).toEqual({ start: 'account.changePhoneStart', verify: 'account.changePhoneVerify', resend: 'account.changePhoneResend', read: 'account.me' })
+    expect(MOBILE_CHANGE_COMMANDS).toEqual({ start: 'account.changePhoneStart', verify: 'account.changePhoneVerify', resend: 'account.changePhoneResend', read: 'account.get' })
   })
 
   it('start sends only the number, or the number and current password; never a boundary or a flag', async () => {
@@ -30,9 +30,9 @@ describe('the Change mobile transport sends exactly the contract’s commands an
   })
 
   it('verify sends the number and the six digits; resend sends only the number', async () => {
-    const post = posted((name) => (name === 'account.changePhoneVerify' ? { actor: { id: 'x' }, phone: '+14155550100', phoneText: '(415) 555-0100' } : SENT))
+    const post = posted((name) => (name === 'account.changePhoneVerify' ? { actor: { userId: 'usr_1' }, phone: '+14155550100', phoneText: '(415) 555-0100' } : SENT))
     const io = createMobileChangeIo(post)
-    expect(await io.verify({ phone: '+14155550100', code: '000000' })).toEqual({ phone: '+14155550100', phoneText: '(415) 555-0100' })
+    expect(await io.verify({ phone: '+14155550100', code: '000000' })).toEqual({ phone: '+14155550100', phoneText: '(415) 555-0100', userId: 'usr_1' })
     await io.resend?.({ phone: '+14155550100' })
     expect(post.mock.calls).toEqual([
       ['account.changePhoneVerify', { phone: '+14155550100', code: '000000' }],
@@ -40,19 +40,31 @@ describe('the Change mobile transport sends exactly the contract’s commands an
     ])
   })
 
-  it('reads the signed-in account with account.me for an uncertain verify and returns only its id and number', async () => {
-    const post = posted(() => ({ userId: 'usr_1', phone: '+14155550100', phoneText: '(415) 555-0100', displayName: 'x', tabs: [] }))
-    expect(await createMobileChangeIo(post).readAccount()).toEqual({ userId: 'usr_1', phone: '+14155550100' })
-    expect(post.mock.calls[0]).toEqual(['account.me', {}])
-    expect(await createMobileChangeIo(posted(() => ({ userId: 'usr_1', phone: null }))).readAccount()).toEqual({ userId: 'usr_1', phone: null })
-    expect(await createMobileChangeIo(posted(() => null)).readAccount()).toBeNull()
-    expect(await createMobileChangeIo(posted(() => undefined)).readAccount()).toBeNull()
-    expect(await createMobileChangeIo(posted(() => ({ phone: '+14155550100' }))).readAccount()).toBeNull()
+  it('reads the account with the page’s session boundary and returns only the number', async () => {
+    const post = posted(() => ({ phone: '+14155550100', phoneText: '(415) 555-0100', displayName: 'x', email: 'a@b.c' }))
+    expect(await createMobileChangeIo(post, 'boundary-22-characters').readAccount()).toEqual({ userId: null, phone: '+14155550100' })
+    expect(post.mock.calls[0]).toEqual(['account.get', { chatBoundary: 'boundary-22-characters' }])
+    expect(await createMobileChangeIo(posted(() => ({ phone: null })), 'b').readAccount()).toEqual({ userId: null, phone: null })
+    expect(await createMobileChangeIo(posted(() => null), 'b').readAccount()).toBeNull()
   })
 
-  it('returns only the fields the flow needs and drops the actor and any token-like field', async () => {
-    const out = await createMobileChangeIo(posted(() => ({ actor: { id: 'u1' }, session: { token: 'secret' }, phone: '+14155550100', phoneText: '(415) 555-0100' }))).verify({ phone: '+14155550100', code: '123456' })
-    expect(Object.keys(out).sort()).toEqual(['phone', 'phoneText'])
+  it('without a session boundary nothing is read and nothing is requested', async () => {
+    const post = posted(() => ({ phone: '+14155550100' }))
+    expect(await createMobileChangeIo(post, null).readAccount()).toBeNull()
+    expect(await createMobileChangeIo(post).readAccount()).toBeNull()
+    expect(post).not.toHaveBeenCalled()
+  })
+
+  it('a read from another session fails, so it can never prove a change', async () => {
+    const changed = new CommandError('x', 'unauthorized', 401, { reason: 'session_changed' })
+    await expect(createMobileChangeIo(posted(() => { throw changed }), 'boundary-22-characters').readAccount()).rejects.toBe(changed)
+  })
+
+  it('returns only the number, its text and the actor’s id, and drops the rest of the actor and any token-like field', async () => {
+    const out = await createMobileChangeIo(posted(() => ({ actor: { userId: 'u1', email: 'a@b.c' }, session: { token: 'secret' }, phone: '+14155550100', phoneText: '(415) 555-0100' }))).verify({ phone: '+14155550100', code: '123456' })
+    expect(Object.keys(out).sort()).toEqual(['phone', 'phoneText', 'userId'])
+    expect(JSON.stringify(out)).not.toContain('secret')
+    expect(JSON.stringify(out)).not.toContain('a@b.c')
   })
 
   it('a malformed success is an error, never a code step or a confirmed change', async () => {
@@ -96,14 +108,15 @@ describe('the flow driven through the transport against a fake server', () => {
   it('an uncertain verify reads the account once and, when it shows the new number, finishes without sending the code again', async () => {
     const post = posted((name) => {
       if (name === 'account.changePhoneVerify') throw new TypeError('Failed to fetch')
-      if (name === 'account.me') return { userId: 'usr_1', phone: '+14155550100', phoneText: '(415) 555-0100' }
+      if (name === 'account.get') return { phone: '+14155550100', phoneText: '(415) 555-0100' }
       return SENT
     })
-    const flow = createMobileChangeFlow(createMobileChangeIo(post))
+    const flow = createMobileChangeFlow(createMobileChangeIo(post, 'boundary-22-characters'), { originalPhone: '+14155550199' })
     flow.setDraft('4155550100')
     await flow.start(null)
     flow.setCode('000000')
     expect(await flow.verify()).toBe(true)
-    expect(post.mock.calls.map(([name]) => name)).toEqual(['account.changePhoneStart', 'account.changePhoneVerify', 'account.me'])
+    expect(post.mock.calls.map(([name]) => name)).toEqual(['account.changePhoneStart', 'account.changePhoneVerify', 'account.get'])
+    expect(post.mock.calls[2][1]).toEqual({ chatBoundary: 'boundary-22-characters' })
   })
 })

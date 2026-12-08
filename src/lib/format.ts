@@ -808,6 +808,7 @@ export const MOBILE_CHANGE_COPY = {
   wrongCode: 'That code didn\'t match.',
   expired: 'Code expired.',
   wait: 'Try again later',
+  requested: 'Code requested.',
   unknownStart: 'We couldn\'t confirm that. Try again.',
   tryAgain: 'Try again',
   signInAgain: 'Sign in again to continue.',

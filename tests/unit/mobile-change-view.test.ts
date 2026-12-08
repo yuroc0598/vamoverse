@@ -2,7 +2,7 @@ import { readFileSync } from 'fs'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
-import { MobileChangeView, clock, gates, isExpired, noticeFor, type MobileChangeViewProps } from '@/app/(app)/settings/profile/mobile/mobile-change-view'
+import { MobileChangeView, clock, gates, isExpired, noticeFor, waitSeconds, type MobileChangeViewProps } from '@/app/(app)/settings/profile/mobile/mobile-change-view'
 import { MOBILE_CHANGE_COPY as C } from '@/lib/format'
 import { initialMobileChangeState, mobileChangeReducer, type MobileChangeProblem, type MobileChangeState } from '@/lib/mobile-change'
 import { MOBILE_PATH, mobileHref } from '@/lib/profile-leaves'
@@ -166,10 +166,10 @@ describe('waits follow the server time and nothing else', () => {
     expect(button(render(state), 'Send code')).toMatch(/disabled=""/)
     expect(button(render(state, { now: NOW + 30_001 }), 'Send code')).not.toMatch(/disabled=""/)
   })
-  it('the resend gate from a successful send disables Resend code only, with no message', () => {
-    const state = atCode({ resendAt: NOW + 30_000 })
+  it('the resend cooldown after a successful send shows its own countdown and disables Resend code only', () => {
+    const state = atCode({ resendAt: NOW + 30_000, resendFor: '+14155550199' })
     const html = render(state)
-    expect(text(html)).not.toContain('Try again later')
+    expect(text(html)).toContain('Try again later · 0:30')
     expect(button(html, 'Resend code')).toMatch(/disabled=""/)
     expect(button(html, 'Verify number')).not.toMatch(/disabled=""/)
   })
@@ -266,7 +266,7 @@ describe('wiring pins', () => {
   })
   it('settles every request into the view that sent it: a layout-effect view gate, cancel on unmount, and success applied only while current', () => {
     expect(screen).toContain('createViewGate')
-    expect(screen).toMatch(/useLayoutEffect\(\(\) => \{\s*gate\.advance\(\)\s*return \(\) => gate\.advance\(\)\s*\}, \[gate, pathname\]\)/)
+    expect(screen).toMatch(/useLayoutEffect\(\(\) => \{\s*gate\.advance\(\)\s*return \(\) => gate\.advance\(\)\s*\}, \[gate, pathname, boundary\]\)/)
     expect(screen).toContain('useEffect(() => () => flow.cancel(), [flow])')
     expect(screen).toMatch(/const current = gate\.capture\(\)\s*if \(\(await flow\.verify\(\)\) && current\(\)\)/)
   })
@@ -277,5 +277,59 @@ describe('wiring pins', () => {
     expect(screen).not.toMatch(/set(Interval|Timeout)\([\s\S]{0,120}flow\.(start|verify|resend|retryVerify|recheck)/)
     expect(screen).toContain('flow.expire()')
     expect(screen).toContain("fetch(apiUrl('/api/auth/signout')")
+  })
+})
+
+describe('visible waits are derived from the deadline that applies to what the person can do now', () => {
+  it('a live hold stays visible after Edit number, after typing a code, and after the problem is gone', () => {
+    const held = numberStep({ holdAt: NOW + 60_000, problem: null })
+    expect(text(render(held))).toContain('Try again later · 1:00')
+    const typing = atCode({ lockAt: NOW + 60_000, code: '12', problem: null })
+    expect(text(render(typing))).toContain('Try again later · 1:00')
+  })
+  it('a cooldown for another number is not shown when the typed number is eligible', () => {
+    const state = numberStep({ draft: '(415) 555-0123', resendAt: NOW + 30_000, resendFor: '+14155550100' })
+    expect(text(render(state))).not.toContain('Try again later')
+    expect(text(render({ ...state, draft: '4155550100' } as MobileChangeState))).toContain('Try again later · 0:30')
+  })
+  it('shows the latest applicable deadline and nothing once all have passed', () => {
+    const state = atCode({ lockAt: NOW + 20_000, holdAt: NOW + 50_000, resendAt: NOW + 30_000 })
+    expect(waitSeconds(state, NOW)).toBe(50)
+    expect(waitSeconds(state, NOW + 50_000)).toBe(0)
+    expect(waitSeconds(numberStep({ resendAt: NOW + 30_000, resendFor: null }), NOW)).toBe(0)
+  })
+  it('the countdown is not an assertive announcement and the clock is a timer role', () => {
+    const html = render(atCode({ lockAt: NOW + 60_000 }))
+    expect(html).toMatch(/<p id="mobile-change-wait"(?![^>]*role=)/)
+    expect(html).toMatch(/<span role="timer"/)
+    expect(html).not.toMatch(/<p[^>]*role="alert"[^>]*>[^<]*Try again later/)
+  })
+  it('a confirmed in-place resend says Code requested. and nothing about delivery', () => {
+    const html = render(atCode({ acknowledged: true }))
+    expect(text(html)).toContain('Code requested.')
+    expect(text(html).toLowerCase()).not.toContain('sent')
+    expect(text(render(atCode({ acknowledged: false })))).not.toContain('Code requested.')
+  })
+})
+
+describe('session binding and unresolved results in the container', () => {
+  const screen = read('src/app/(app)/settings/profile/mobile/mobile-change-screen.tsx')
+  it('builds the flow and its readback on the page’s session boundary, without adding it to the change commands', () => {
+    expect(screen).toContain('createMobileChangeIo(undefined, boundary)')
+    expect(read('src/lib/client/mobile-change-io.ts')).not.toMatch(/chatBoundary[^\n]*account\.changePhone/)
+    expect(read('src/app/(app)/settings/profile/mobile/page.tsx')).toContain('key={`${actor.userId}:${boundary}`}')
+  })
+  it('an unresolved verify is resolved by a gated readback, not by navigating away', () => {
+    expect(screen).toMatch(/if \(state\.uncertain !== 'verify'\) \{ toProfile\(\); return \}\s*const current = gate\.capture\(\)\s*const confirmed = await flow\.recheck\(\)\s*if \(!current\(\)\) return/)
+    expect(screen).toContain("flow.state().readback === 'different'")
+  })
+  it('the expiry timer is rescheduled when the attempt stops being busy or unresolved', () => {
+    expect(screen).toContain('state.busy !== null || state.uncertain !== null || state.done !== null) return')
+    expect(screen).toContain('}, [state.step, state.expiresAt, state.busy, state.uncertain, state.done, flow])')
+  })
+  it('signs out once, only after checking the response, and a password account never reaches it', () => {
+    expect(screen).toMatch(/if \(signing\.current\) return\s*signing\.current = true/)
+    expect(screen).toContain('if (!out.ok) { signing.current = false; return }')
+    expect(screen.match(/api\/auth\/signout/g)?.length).toBe(1)
   })
 })

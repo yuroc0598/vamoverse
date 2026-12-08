@@ -1,5 +1,5 @@
 "use client"
-import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { apiUrl } from '@/lib/client/api'
@@ -9,18 +9,19 @@ import { createViewGate } from '@/lib/group-report'
 import { createMobileChangeFlow, type MobileChangeFlow } from '@/lib/mobile-change'
 import { FIELD_IDS, MobileChangeView } from './mobile-change-view'
 
-export function MobileChangeScreen({ hasPassword, currentPhoneText, profileHref, originalPhone, accountId }: { hasPassword: boolean; currentPhoneText: string; profileHref: string; originalPhone: string | null; accountId: string }) {
+export function MobileChangeScreen({ hasPassword, currentPhoneText, profileHref, originalPhone, accountId, boundary }: { hasPassword: boolean; currentPhoneText: string; profileHref: string; originalPhone: string | null; accountId: string; boundary: string }) {
   const router = useRouter()
   const pathname = usePathname()
   const [gate] = useState(createViewGate)
-  const [flow] = useState<MobileChangeFlow>(() => createMobileChangeFlow(createMobileChangeIo(), { hasPassword, originalPhone, accountId }))
+  const [flow] = useState<MobileChangeFlow>(() => createMobileChangeFlow(createMobileChangeIo(undefined, boundary), { hasPassword, originalPhone, accountId }))
   const state = useSyncExternalStore(flow.subscribe, flow.state, flow.state)
   const [password, setPassword] = useState('')
   const [now, setNow] = useState(() => Date.now())
+  const signing = useRef(false)
   useLayoutEffect(() => {
     gate.advance()
     return () => gate.advance()
-  }, [gate, pathname])
+  }, [gate, pathname, boundary])
   useEffect(() => () => flow.cancel(), [flow])
   const until = Math.max(state.holdAt ?? 0, state.lockAt ?? 0, state.resendAt ?? 0)
   useEffect(() => {
@@ -33,10 +34,10 @@ export function MobileChangeScreen({ hasPassword, currentPhoneText, profileHref,
     return () => clearInterval(timer)
   }, [until, state.problem])
   useEffect(() => {
-    if (state.step !== 'code' || state.expiresAt === null) return
+    if (state.step !== 'code' || state.expiresAt === null || state.busy !== null || state.uncertain !== null || state.done !== null) return
     const timer = setTimeout(() => { flow.expire() }, Math.max(0, state.expiresAt - Date.now()))
     return () => clearTimeout(timer)
-  }, [state.step, state.expiresAt, flow])
+  }, [state.step, state.expiresAt, state.busy, state.uncertain, state.done, flow])
   useEffect(() => {
     const field = state.problem?.field
     const id = field === 'phone' ? FIELD_IDS.number : field === 'currentPassword' ? FIELD_IDS.password : field === 'code' ? FIELD_IDS.code : state.step === 'code' ? FIELD_IDS.code : null
@@ -53,9 +54,21 @@ export function MobileChangeScreen({ hasPassword, currentPhoneText, profileHref,
       }}
       onResend={() => { void flow.resend() }}
       onEdit={flow.editNumber}
-      onCheckProfile={toProfile}
+      onCheckProfile={async () => {
+        if (state.uncertain !== 'verify') { toProfile(); return }
+        const current = gate.capture()
+        const confirmed = await flow.recheck()
+        if (!current()) return
+        if (confirmed) { toast.success(C.success); toProfile() }
+        else if (flow.state().readback === 'different') toProfile()
+      }}
       onSignIn={async () => {
-        await fetch(apiUrl('/api/auth/signout'), { method: 'POST' })
+        if (signing.current) return
+        signing.current = true
+        try {
+          const out = await fetch(apiUrl('/api/auth/signout'), { method: 'POST' })
+          if (!out.ok) { signing.current = false; return }
+        } catch { signing.current = false; return }
         router.replace(`/login?next=${encodeURIComponent(profileHref)}`)
         router.refresh()
       }} />

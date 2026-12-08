@@ -51,14 +51,15 @@ export function noticeFor(state: MobileChangeState, now: number): Notice | null 
     case 'unconfirmed': return state.uncertain === 'verify' ? { kind: 'action', text: C.unknown, action: 'check' } : state.uncertain === 'start' ? { kind: 'text', text: C.unknownStart, field: null } : { kind: 'wait', seconds: null }
     case 'limited':
     case 'locked':
-    case 'unavailable': {
-      const at = p.retryAt ?? p.resendAt
-      if (at === null) return { kind: 'wait', seconds: null }
-      const seconds = left(at, now)
-      return seconds > 0 ? { kind: 'wait', seconds } : null
-    }
+    case 'unavailable': return (p.retryAt ?? p.resendAt) === null && waitSeconds(state, now) === 0 ? { kind: 'wait', seconds: null } : null
     default: return { kind: 'wait', seconds: null }
   }
+}
+
+export function waitSeconds(state: MobileChangeState, now: number): number {
+  const same = state.resendFor !== null && state.resendFor === phoneForServer(state.draft)
+  const deadlines = state.step === 'code' ? [state.lockAt, state.holdAt, state.resendAt] : [state.holdAt, state.lockAt, same ? state.resendAt : null]
+  return Math.max(0, ...deadlines.map((at) => left(at, now)))
 }
 
 export function isExpired(state: MobileChangeState, now: number): boolean {
@@ -80,15 +81,17 @@ export function gates(state: MobileChangeState, now: number): { number: boolean;
   }
 }
 
+function WaitNotice({ seconds }: { seconds: number }) {
+  return (
+    <p id="mobile-change-wait" className={cn('border-l-[3px] border-emerald-pearl-deep-emerald bg-emerald-pearl-pearl-white px-[9px] py-2 text-sm font-semibold', EP.text.title)}>
+      {C.wait} · <span role="timer" data-testid="retry-clock">{clock(seconds)}</span>
+    </p>
+  )
+}
+
 function Notice({ notice, onCheck, onSignIn }: { notice: Notice; onCheck: () => void; onSignIn: () => void }) {
   const box = cn('border-l-[3px] border-emerald-pearl-deep-emerald bg-emerald-pearl-pearl-white px-[9px] py-2 text-sm font-semibold', EP.text.title)
-  if (notice.kind === 'wait') {
-    return (
-      <p id={FIELD_IDS.notice} role="alert" className={box}>
-        {C.wait}{notice.seconds !== null && <> · <span role="timer" data-testid="retry-clock">{clock(notice.seconds)}</span></>}
-      </p>
-    )
-  }
+  if (notice.kind === 'wait') return <p id={FIELD_IDS.notice} role="alert" className={box}>{C.wait}</p>
   if (notice.kind === 'action') {
     return (
       <div className="space-y-2">
@@ -107,6 +110,8 @@ export function MobileChangeView(props: MobileChangeViewProps) {
   const onCode = state.step === 'code'
   const g = gates(state, now)
   const notice = noticeFor(state, now)
+  const wait = waitSeconds(state, now)
+  const ack = state.acknowledged && state.step === 'code' && !notice && wait === 0
   const invalid = (field: 'phone' | 'currentPassword' | 'code') => notice?.kind === 'text' && notice.field === field
   const describe = (field: 'phone' | 'currentPassword' | 'code') => (invalid(field) ? FIELD_IDS.notice : undefined)
   const sendLabel = state.busy === 'start' ? C.requesting : state.problem?.kind === 'code_gone' ? C.sendNew : state.uncertain === 'start' ? C.tryAgain : C.send
@@ -123,6 +128,8 @@ export function MobileChangeView(props: MobileChangeViewProps) {
             <input id={FIELD_IDS.code} type="text" inputMode="numeric" maxLength={6} autoComplete="one-time-code" placeholder={C.codePlaceholder} value={state.code} readOnly={state.busy !== null}
               aria-invalid={invalid('code') || undefined} aria-describedby={describe('code')} data-log="mobileChange.code" onChange={(e) => props.onCode(e.target.value)} className={cn(EP.inputSheet, 'text-base')} />
           </div>
+          {wait > 0 && <WaitNotice seconds={wait} />}
+          {ack && <p role="status" className={cn('text-sm', EP.text.secondary)}>{C.requested}</p>}
           {notice && <Notice notice={notice} onCheck={props.onCheckProfile} onSignIn={props.onSignIn} />}
           <EpButton type="submit" surface="sheet" variant="primary" disabled={g.verify} aria-busy={state.busy === 'verify' || undefined} data-log="mobileChange.verify" className="w-full">{C.verify}</EpButton>
           <div className="flex gap-2">
@@ -150,6 +157,7 @@ export function MobileChangeView(props: MobileChangeViewProps) {
             </div>
           )}
           {state.busy === 'start' && <p role="status" className={cn('text-sm', EP.text.secondary)}>{C.requesting}</p>}
+          {state.busy !== 'start' && wait > 0 && <WaitNotice seconds={wait} />}
           {state.busy !== 'start' && notice && <Notice notice={notice} onCheck={props.onCheckProfile} onSignIn={props.onSignIn} />}
           <EpButton type="submit" surface="sheet" variant="primary" disabled={g.number} aria-busy={state.busy === 'start' || undefined} data-log="mobileChange.send" className="w-full">{state.busy === 'start' ? C.requesting : sendLabel}</EpButton>
         </form>
