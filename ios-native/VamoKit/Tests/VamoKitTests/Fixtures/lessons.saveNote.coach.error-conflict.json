@@ -1,0 +1,9 @@
+{
+  "error": {
+    "code": "conflict",
+    "message": "You can edit this once the lesson is over.",
+    "details": {
+      "reason": "lesson_not_completed"
+    }
+  }
+}

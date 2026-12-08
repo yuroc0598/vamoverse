@@ -1,0 +1,30 @@
+{
+  "data": {
+    "role": "coach",
+    "mayEdit": false,
+    "progressAvailable": false,
+    "session": {
+      "id": "ses_54b2c5608a8845d79866ced34923ffdc",
+      "kind": "hitting",
+      "title": "Paid hitting",
+      "startsAt": "2026-12-08T17:12:56.442Z",
+      "endsAt": "2026-12-08T18:12:56.442Z",
+      "timeZone": "America/Los_Angeles",
+      "dateText": "Tuesday, December 8",
+      "timeText": "9:12 AM – 10:12 AM",
+      "court": {
+        "name": null,
+        "status": "unknown"
+      }
+    },
+    "participant": {
+      "playerId": "ply_b59fbf67d0ba44ac86a14fc6375e1a9a",
+      "name": "Maya Chen",
+      "attendance": "attended",
+      "payment": {
+        "status": "none",
+        "text": ""
+      }
+    }
+  }
+}

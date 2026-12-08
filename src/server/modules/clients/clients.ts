@@ -23,6 +23,7 @@ import { formatMoney, INVITE_COPY, MESSAGE_COPY, lessonWhat, studentComingUpTitl
 import { whoText } from '../bookings/owed'
 import { ratingText, type Level } from './people'
 import { regDaysSql } from '../events/coverage'
+import { coachLessonHistory, type HistoryRow } from '../progress/lessons'
 
 export interface Client {
   playerId: string
@@ -100,6 +101,7 @@ export interface StudentPage extends Client {
   comingUp: { title: string; amountCents: number; rows: ({ sessionId: string; bookingId: string; title: string; whenText: string; statusLabel: string; paymentText: string | null; amountCents: number; markPaidConfirm: string | null } & MarkPaidWays)[] } | null
   paid: { title: string; rows: { bookingId: string | null; registrationId: string | null; title: string; whenText: string; amountCents: number; text: string; fix: PaidFix | null }[] } | null
   threadTarget: { playerId: string }
+  history: HistoryRow[]
   prepaid: { title: string; rows: PrepaidRow[] } | null
 }
 
@@ -247,6 +249,7 @@ export async function getStudent(db: Db, providerId: string, playerId: string): 
     notPaid: client.owedCents > 0 ? { amountCents: client.owedCents, text: notPaidAmount(client.owedCents), rows: rows.map((r) => ({ ...r, ...waysFor(r) })) } : null,
     comingUp: lessons.length ? { title: studentComingUpTitle(lessons.length, upcomingCents), amountCents: upcomingCents, rows: comingRows.map((r) => ({ ...r, ...waysFor(r) })) } : null,
     threadTarget: { playerId },
+    history: await coachLessonHistory(db, providerId, playerId),
     prepaid: await studentPrepaid(db, providerId, client),
   }
 }

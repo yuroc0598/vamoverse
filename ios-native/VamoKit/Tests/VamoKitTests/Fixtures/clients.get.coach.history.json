@@ -1,0 +1,77 @@
+{
+  "data": {
+    "playerId": "ply_b59fbf67d0ba44ac86a14fc6375e1a9a",
+    "playerName": "Maya Chen",
+    "junior": false,
+    "photoUrl": null,
+    "age": null,
+    "contactUserId": "usr_6722ca00b0264b349f2ee89807ea1249",
+    "contactName": "Maya Chen",
+    "contactUsername": "mayachen",
+    "status": "active",
+    "source": "join",
+    "notes": null,
+    "lastSessionAt": "2026-12-08T19:12:56.381Z",
+    "nextSessionAt": "2026-12-10T16:00:00.000Z",
+    "owedCents": 0,
+    "ratingText": "Intermediate",
+    "whoText": "Maya Chen",
+    "upcoming": 1,
+    "upcomingText": "1 lesson",
+    "paid": null,
+    "lessons": [
+      {
+        "sessionId": "ses_886a77bee8e4485494563bbbe264fbd8",
+        "title": "Next private",
+        "whenText": "Thu, Dec 10 · 8:00 AM – 9:00 AM",
+        "statusLabel": "Booked"
+      }
+    ],
+    "camps": [],
+    "campsTitle": "Camps & tournaments",
+    "notPaid": null,
+    "comingUp": {
+      "title": "Coming up · 1 lesson",
+      "amountCents": 0,
+      "rows": [
+        {
+          "sessionId": "ses_886a77bee8e4485494563bbbe264fbd8",
+          "bookingId": "bkg_1f78098936104e63bf661cde7bd363b7",
+          "title": "Next private",
+          "whenText": "Thu, Dec 10 · 8:00 AM – 9:00 AM",
+          "statusLabel": "Booked",
+          "amountCents": 0,
+          "paymentText": null,
+          "markPaidConfirm": null,
+          "markPaidMethods": [],
+          "markPaidMethod": null
+        }
+      ]
+    },
+    "threadTarget": {
+      "playerId": "ply_b59fbf67d0ba44ac86a14fc6375e1a9a"
+    },
+    "history": [
+      {
+        "sessionId": "ses_d0364d08ebe946388f5f07814057b5c4",
+        "playerId": "ply_b59fbf67d0ba44ac86a14fc6375e1a9a",
+        "title": "Private",
+        "kind": "private",
+        "dateText": "Tuesday, December 8",
+        "timeText": "11:12 AM – 12:12 PM",
+        "paymentText": "",
+        "hasRecap": true
+      },
+      {
+        "sessionId": "ses_a48cf0e4dd9242c6b21440cb30eb5673",
+        "playerId": "ply_b59fbf67d0ba44ac86a14fc6375e1a9a",
+        "title": "Little Aces",
+        "kind": "group",
+        "dateText": "Tuesday, December 8",
+        "timeText": "10:12 AM – 11:12 AM",
+        "paymentText": "",
+        "hasRecap": false
+      }
+    ]
+  }
+}

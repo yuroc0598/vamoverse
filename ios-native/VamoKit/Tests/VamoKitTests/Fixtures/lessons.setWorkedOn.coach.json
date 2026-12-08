@@ -1,0 +1,206 @@
+{
+  "data": {
+    "role": "coach",
+    "mayEdit": true,
+    "progressAvailable": true,
+    "session": {
+      "id": "ses_d0364d08ebe946388f5f07814057b5c4",
+      "kind": "private",
+      "title": "Private",
+      "startsAt": "2026-12-08T19:12:56.381Z",
+      "endsAt": "2026-12-08T20:12:56.381Z",
+      "timeZone": "America/Los_Angeles",
+      "dateText": "Tuesday, December 8",
+      "timeText": "11:12 AM – 12:12 PM",
+      "court": {
+        "name": null,
+        "status": "unknown"
+      }
+    },
+    "participant": {
+      "playerId": "ply_b59fbf67d0ba44ac86a14fc6375e1a9a",
+      "name": "Maya Chen",
+      "attendance": "attended",
+      "payment": {
+        "status": "none",
+        "text": ""
+      }
+    },
+    "workedOn": {
+      "skills": [
+        "serve",
+        "footwork"
+      ],
+      "text": "Serve, Footwork"
+    },
+    "radar": [
+      {
+        "skill": "forehand",
+        "label": "Forehand",
+        "tier": null,
+        "tierLabel": "No level yet"
+      },
+      {
+        "skill": "backhand",
+        "label": "Backhand",
+        "tier": null,
+        "tierLabel": "No level yet"
+      },
+      {
+        "skill": "serve",
+        "label": "Serve",
+        "tier": null,
+        "tierLabel": "No level yet"
+      },
+      {
+        "skill": "return",
+        "label": "Return",
+        "tier": null,
+        "tierLabel": "No level yet"
+      },
+      {
+        "skill": "volley",
+        "label": "Volley",
+        "tier": null,
+        "tierLabel": "No level yet"
+      },
+      {
+        "skill": "footwork",
+        "label": "Footwork",
+        "tier": null,
+        "tierLabel": "No level yet"
+      },
+      {
+        "skill": "strategy",
+        "label": "Strategy",
+        "tier": null,
+        "tierLabel": "No level yet"
+      },
+      {
+        "skill": "mental",
+        "label": "Mental",
+        "tier": null,
+        "tierLabel": "No level yet"
+      }
+    ],
+    "note": null,
+    "noteMax": 2000,
+    "levels": {
+      "title": "Progress",
+      "axes": [
+        {
+          "skill": "forehand",
+          "label": "Forehand",
+          "tier": null,
+          "tierLabel": "No level yet",
+          "setBy": null,
+          "setAt": null,
+          "setByText": null,
+          "lessons": 0,
+          "lessonsText": "Not worked on yet"
+        },
+        {
+          "skill": "backhand",
+          "label": "Backhand",
+          "tier": null,
+          "tierLabel": "No level yet",
+          "setBy": null,
+          "setAt": null,
+          "setByText": null,
+          "lessons": 0,
+          "lessonsText": "Not worked on yet"
+        },
+        {
+          "skill": "serve",
+          "label": "Serve",
+          "tier": null,
+          "tierLabel": "No level yet",
+          "setBy": null,
+          "setAt": null,
+          "setByText": null,
+          "lessons": 1,
+          "lessonsText": "Worked on once"
+        },
+        {
+          "skill": "return",
+          "label": "Return",
+          "tier": null,
+          "tierLabel": "No level yet",
+          "setBy": null,
+          "setAt": null,
+          "setByText": null,
+          "lessons": 0,
+          "lessonsText": "Not worked on yet"
+        },
+        {
+          "skill": "volley",
+          "label": "Volley",
+          "tier": null,
+          "tierLabel": "No level yet",
+          "setBy": null,
+          "setAt": null,
+          "setByText": null,
+          "lessons": 0,
+          "lessonsText": "Not worked on yet"
+        },
+        {
+          "skill": "footwork",
+          "label": "Footwork",
+          "tier": null,
+          "tierLabel": "No level yet",
+          "setBy": null,
+          "setAt": null,
+          "setByText": null,
+          "lessons": 1,
+          "lessonsText": "Worked on once"
+        },
+        {
+          "skill": "strategy",
+          "label": "Strategy",
+          "tier": null,
+          "tierLabel": "No level yet",
+          "setBy": null,
+          "setAt": null,
+          "setByText": null,
+          "lessons": 0,
+          "lessonsText": "Not worked on yet"
+        },
+        {
+          "skill": "mental",
+          "label": "Mental",
+          "tier": null,
+          "tierLabel": "No level yet",
+          "setBy": null,
+          "setAt": null,
+          "setByText": null,
+          "lessons": 0,
+          "lessonsText": "Not worked on yet"
+        }
+      ],
+      "tiers": [
+        {
+          "tier": 1,
+          "label": "New"
+        },
+        {
+          "tier": 2,
+          "label": "Learning"
+        },
+        {
+          "tier": 3,
+          "label": "Solid"
+        },
+        {
+          "tier": 4,
+          "label": "Strong"
+        },
+        {
+          "tier": 5,
+          "label": "Excellent"
+        }
+      ],
+      "canSetLevel": true
+    },
+    "playerTags": []
+  }
+}
