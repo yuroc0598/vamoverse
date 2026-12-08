@@ -20,52 +20,50 @@ struct StatusBadgeLabelInkTests {
     @Test func theInkTokenAndTheMeasuredChipArithmeticClearFourPointFive() {
         #expect(EmeraldPearl.ink == 0x183B30)
         let ink = EPColor(EmeraldPearl.ink)
-        let success = EmeraldPearl.contrast(ink, over: 0xE3F7E8)
-        let muted = EmeraldPearl.contrast(ink, over: 0xEFEFEF)
-        #expect(success >= 10.9 && muted >= 10.6, "colour arithmetic over the measured light chips (about 10.98 and 10.70), not a mounted result")
+        #expect(EmeraldPearl.contrast(ink, over: 0xE3F7E8) >= 10.9 && EmeraldPearl.contrast(ink, over: 0xEFEFEF) >= 10.6, "colour arithmetic over the measured light chips (about 10.98 and 10.70), not a mounted result")
     }
 
-    @Test(.enabled(if: !StatusBadgeLabelInkTests.badge.isEmpty)) func theBadgeAppliesTheInkOnlyForSuccessAndMutedInLightAndKeepsTheFillFromTheOriginalForeground() {
+    @Test(.enabled(if: !StatusBadgeLabelInkTests.badge.isEmpty)) func theBadgeItselfDrawsInkForLightSuccessAndMutedWithNoCallSiteParameterAndKeepsTheFillFromTheOriginalForeground() {
         let badge = Self.badge
-        #expect(badge.contains("var labelInk: Color? = nil") && badge.contains("@Environment(\\.colorScheme) private var scheme"))
-        #expect(badge.contains("guard let labelInk, scheme == .light, variant == \"success\" || variant == \"muted\" else { return foreground }\n        return labelInk"))
+        #expect(badge.contains("@Environment(\\.colorScheme) private var scheme"))
+        #expect(badge.contains("guard scheme == .light, variant == \"success\" || variant == \"muted\" else { return foreground }\n        return EP.ink"))
+        #expect(!badge.contains("labelInk"))
         #expect(badge.contains(".foregroundStyle(labelColor)\n            .background(background, in: Capsule())"))
         #expect(badge.contains("private var background: Color { foreground.opacity(0.14) }"))
         #expect(badge.contains("case \"success\": .green\n        case \"warning\": .orange\n        case \"error\": .red\n        default: .secondary"))
-        #expect(!badge.contains("labelInk.opacity") && !badge.contains("labelColor.opacity"))
+        #expect(!badge.contains("labelColor.opacity") && !badge.contains("EP.ink.opacity"))
     }
 
-    @Test(.enabled(if: !StatusBadgeLabelInkTests.source("Components.swift").isEmpty)) func theSessionRowOnlyForwardsTheInkToSuccessBadgesAndDefaultsToNone() {
+    @Test(.enabled(if: !StatusBadgeLabelInkTests.source("Components.swift").isEmpty)) func theFullSlotMutedBranchOfSessionRowIsReachedByConstructionWithTheOriginalSignature() {
         let components = Self.source("Components.swift")
-        #expect(components.contains("guardianBooked: String? = nil, labelInk: Color? = nil) {"))
-        #expect(components.contains("let variant = mine?.variant ?? (invitedOnly ? tag.variant : session.isFull ? \"muted\" : \"success\")"))
-        #expect(components.contains("variant: variant, labelInk: variant == \"success\" ? labelInk : nil)"))
+        #expect(components.contains("init(session: SessionView, showPrice: Bool = true, typeLine: String? = nil, guardianBooked: String? = nil) {"))
+        #expect(components.contains("variant: mine?.variant ?? (invitedOnly ? tag.variant : session.isFull ? \"muted\" : \"success\"))"))
+        #expect(components.contains("return StatusBadge(text: guardianBooked ?? mine?.text ?? session.statusLabel ??"))
+        #expect(!components.contains("labelInk"))
     }
 
-    @Test(.enabled(if: !StatusBadgeLabelInkTests.source("EventScreens.swift").isEmpty)) func theManagedEventBadgeOptsInOnlyForPublishedAndCompletedByStatusValue() {
-        let events = Self.source("EventScreens.swift")
-        #expect(events.contains("StatusBadge(text: EventText.status(e.status), variant: e.status == \"published\" ? \"success\" : e.status == \"cancelled\" ? \"error\" : \"muted\", labelInk: e.status == \"published\" || e.status == \"completed\" ? EP.ink : nil)"))
-        #expect(events.components(separatedBy: "labelInk").count - 1 == 1)
-        #expect(events.contains("StatusBadge(text: EventText.status(event.status), variant: event.status == \"cancelled\" ? \"error\" : \"muted\")"))
+    @Test(.enabled(if: !StatusBadgeLabelInkTests.source("LessonsScreen.swift").isEmpty)) func theLessonsHubRowMutedFinishedBadgeIsTheCommonBadgeWithNoOverride() {
+        let lessons = Self.source("LessonsScreen.swift")
+        #expect(lessons.contains("if let status = item.statusLabel { StatusBadge(text: status, variant: \"muted\") }"))
+        #expect(!lessons.contains("labelInk"))
     }
 
-    @Test(.enabled(if: !StatusBadgeLabelInkTests.source("OfferingScreens.swift").isEmpty)) func theOfferingDetailRowIsTheOnlySessionRowCallerThatOptsIn() {
-        #expect(Self.source("OfferingScreens.swift").contains("SessionRow(session: s, showPrice: false, labelInk: EP.ink)"))
-        var optIns = 0
-        let names = ["Components.swift", "OfferingScreens.swift", "EventScreens.swift", "EventSignup.swift", "ProviderScreen.swift", "LessonsScreen.swift", "CoachCalendar.swift", "ManageSessionScreen.swift", "SettingsScreens.swift", "SessionScreen.swift", "HomeScreen.swift", "DrawScreen.swift", "CertificationViews.swift", "FindScreen.swift"]
-        for name in names where name != "Components.swift" { optIns += Self.source(name).components(separatedBy: "labelInk").count - 1 }
-        #expect(optIns == 2, "exactly the offering-detail SessionRow and the managed-event badge pass labelInk")
-        for name in ["ProviderScreen.swift", "LessonsScreen.swift", "CoachCalendar.swift", "ManageSessionScreen.swift", "SettingsScreens.swift", "SessionScreen.swift", "HomeScreen.swift", "DrawScreen.swift", "CertificationViews.swift", "EventSignup.swift"] {
+    @Test(.enabled(if: !StatusBadgeLabelInkTests.source("EventScreens.swift").isEmpty)) func noCallSiteOverridesTheBadgeInkAnymoreAndExcludedVariantsKeepTheirPaint() {
+        for name in ["EventScreens.swift", "OfferingScreens.swift", "LessonsScreen.swift", "CoachCalendar.swift", "ProviderScreen.swift", "ManageSessionScreen.swift", "SettingsScreens.swift", "EventSignup.swift", "SessionScreen.swift", "HomeScreen.swift", "DrawScreen.swift", "CertificationViews.swift"] {
             #expect(!Self.source(name).contains("labelInk"), "\(name)")
         }
-        #expect(Self.source("ProviderScreen.swift").contains("SessionRow(session: s"))
+        let events = Self.source("EventScreens.swift")
+        #expect(events.contains("StatusBadge(text: EventText.status(e.status), variant: e.status == \"published\" ? \"success\" : e.status == \"cancelled\" ? \"error\" : \"muted\")"))
+        #expect(Self.source("OfferingScreens.swift").contains("SessionRow(session: s, showPrice: false)"))
+        let badge = Self.badge
+        #expect(badge.contains("return foreground"), "warning, error and dark appearance still use the unchanged foreground")
     }
 
-    @Test(.enabled(if: !StatusBadgeLabelInkTests.source("Components.swift").isEmpty)) func theCopyGeometryAndOtherBadgeCallSitesKeepTheirCurrentShape() {
+    @Test(.enabled(if: !StatusBadgeLabelInkTests.source("Components.swift").isEmpty)) func theCopyGeometryAndTheNamedUnfixedPairingsKeepTheirCurrentShape() {
         let badge = Self.badge
         #expect(badge.contains(".font(.caption.weight(.medium))") && badge.contains(".padding(.horizontal, 8)") && badge.contains(".padding(.vertical, 3)") && badge.contains(".fixedSize(horizontal: false, vertical: true)"))
-        #expect(Self.source("LessonsScreen.swift").contains("StatusBadge(text: status, variant: \"muted\")"))
-        #expect(Self.source("CoachCalendar.swift").contains("StatusBadge(text: status, variant: item.cancelled ? \"error\" : \"muted\")"))
-        #expect(Self.source("SettingsScreens.swift").contains("StatusBadge(text: \"Current\", variant: \"success\")"))
+        let calendar = Self.source("CoachCalendar.swift")
+        #expect(calendar.contains(".foregroundStyle(style.color)") && calendar.contains(".background(style.color.opacity(0.14), in: Capsule())"), "KindTag is a named unverified gap and is not changed here")
+        #expect(Self.source("CalendarAgendaLook.swift").contains(".foregroundStyle(EP.ink)"), "the agenda pay tag already uses Ink on pearl in the EP branch")
     }
 }

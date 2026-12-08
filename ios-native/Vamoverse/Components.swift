@@ -159,7 +159,6 @@ struct FieldErrorText: View {
 struct StatusBadge: View {
     let text: String
     var variant: String = "muted"
-    var labelInk: Color? = nil
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -173,8 +172,8 @@ struct StatusBadge: View {
     }
 
     private var labelColor: Color {
-        guard let labelInk, scheme == .light, variant == "success" || variant == "muted" else { return foreground }
-        return labelInk
+        guard scheme == .light, variant == "success" || variant == "muted" else { return foreground }
+        return EP.ink
     }
 
     private var foreground: Color {
@@ -224,14 +223,13 @@ struct SessionRow<Aside: View>: View {
 }
 
 extension SessionRow where Aside == StatusBadge {
-    init(session: SessionView, showPrice: Bool = true, typeLine: String? = nil, guardianBooked: String? = nil, labelInk: Color? = nil) {
+    init(session: SessionView, showPrice: Bool = true, typeLine: String? = nil, guardianBooked: String? = nil) {
         self.init(session: session, showPrice: showPrice, typeLine: typeLine) {
             let invitedOnly = (session.invitedCount ?? 0) > 0 && (session.invitedCount ?? 0) >= session.seatsTaken
             let tag = Labels.shared.rosterStatus("invited")
             let mine = session.mine.flatMap(SessionRow.mineBadge)
-            let variant = mine?.variant ?? (invitedOnly ? tag.variant : session.isFull ? "muted" : "success")
             return StatusBadge(text: guardianBooked ?? mine?.text ?? session.statusLabel ?? (invitedOnly ? tag.label : VamoFormat.seatsLabel(taken: session.seatsTaken, capacity: session.capacity, waitlist: session.waitlistCount)),
-                               variant: variant, labelInk: variant == "success" ? labelInk : nil)
+                               variant: mine?.variant ?? (invitedOnly ? tag.variant : session.isFull ? "muted" : "success"))
         }
     }
 

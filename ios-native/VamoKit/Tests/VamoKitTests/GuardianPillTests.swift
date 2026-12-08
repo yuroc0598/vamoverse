@@ -125,10 +125,10 @@ struct GuardianPillTests {
         #expect(provider.contains("SessionRow(session: s, guardianBooked: s.guardianPillText)"))
         #expect(provider.components(separatedBy: "SessionRow(").count - 1 == 1)
         let components = Self.appSource("Components.swift")
-        #expect(components.contains("init(session: SessionView, showPrice: Bool = true, typeLine: String? = nil, guardianBooked: String? = nil, labelInk: Color? = nil) {"))
+        #expect(components.contains("init(session: SessionView, showPrice: Bool = true, typeLine: String? = nil, guardianBooked: String? = nil) {"))
         #expect(components.contains("StatusBadge(text: guardianBooked ?? mine?.text ?? session.statusLabel ??"))
         #expect(components.contains("let mine = session.mine.flatMap(SessionRow.mineBadge)"))
-        #expect(components.contains("let variant = mine?.variant ?? (invitedOnly ? tag.variant : session.isFull ? \"muted\" : \"success\")"))
+        #expect(components.contains("variant: mine?.variant ?? (invitedOnly ? tag.variant : session.isFull ? \"muted\" : \"success\"))"))
         for token in ["Labels.shared.sessionMineCopy(state, fallback: \"You’re booked\"), \"success\"", "Labels.shared.sessionMineCopy(state, fallback: \"You’re invited\"), \"warning\"", "Labels.shared.sessionMineCopy(state, fallback: \"You’re on the waitlist\"), \"muted\"", "Labels.shared.sessionMineCopy(state, fallback: \"Waiting for the coach’s OK\"), \"muted\""] {
             #expect(components.contains(token), "\(token)")
         }

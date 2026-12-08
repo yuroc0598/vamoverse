@@ -318,7 +318,7 @@ private struct EventManageContent: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(e.title).font(.title2.bold())
                     Text([EventText.kind(e.kind), EventText.dateRange(e.startDate, e.endDate)].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary)
-                    StatusBadge(text: EventText.status(e.status), variant: e.status == "published" ? "success" : e.status == "cancelled" ? "error" : "muted", labelInk: e.status == "published" || e.status == "completed" ? EP.ink : nil)
+                    StatusBadge(text: EventText.status(e.status), variant: e.status == "published" ? "success" : e.status == "cancelled" ? "error" : "muted")
                 }
                 if Features.coHosts, detail.myRole == "invited" {
                     Text("You’re invited to co-host this \(Labels.shared.eventNoun(e.kind)).").font(.subheadline)
