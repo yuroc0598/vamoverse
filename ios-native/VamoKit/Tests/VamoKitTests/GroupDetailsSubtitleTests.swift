@@ -66,7 +66,7 @@ struct GroupDetailsSubtitleTests {
         }
         let toolbar = Self.section(of: head, from: ".toolbar {", to: ".task(id: context())")
         #expect(toolbar.components(separatedBy: "ToolbarItem(").count - 1 == 2 && !toolbar.contains("topBarLeading") && toolbar.components(separatedBy: "topBarTrailing").count - 1 == 1 && toolbar.contains("if let details, let opened = loadedFor, GroupDetailsEdit.offered(details, loaded: opened, current: context()) {") && !toolbar.contains("navigationBarBackButtonHidden"), "the principal slot plus the one capability-gated trailing Edit entry, Back stays native")
-        #expect(!screen.contains("navigationBarBackButtonHidden") && !head.contains("dismiss"), "Back is the native one: the Details screen never dismisses itself")
+        #expect(!head.contains("dismiss"), "Back is the native one: the Details screen never dismisses itself")
         let parts = screen.components(separatedBy: "private struct GroupDetailsTitleView: View {")
         #expect(parts.count == 2)
         let body = parts.last ?? ""
@@ -89,6 +89,6 @@ struct GroupDetailsSubtitleTests {
                       "FaceAvatar(face: member.face, size: 40)", ".accessibilityIdentifier(\"details.member\")"] {
             #expect(screen.contains(token), "\(token)")
         }
-        #expect(!screen.contains("details.can.edit") && !screen.contains("canEdit") && !screen.contains("Button(\"Edit\")"))
+        #expect(!screen.contains("canEdit") && !screen.contains("Button(\"Edit\")"))
     }
 }

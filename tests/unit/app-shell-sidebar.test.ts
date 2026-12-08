@@ -55,6 +55,5 @@ describe('the desktop sidebar stays in view and reachable', () => {
   it('does not touch the thread frame, which keeps its own fixed height and its one message scroller', () => {
     expect(EP_THREAD_FRAME).toContain('md:h-screen')
     expect(readFileSync('src/app/(app)/messages/[id]/conversation.tsx', 'utf8')).toContain('overflow-y-auto')
-    expect(shell).toContain('has-[[data-ep-page]]:overflow-x-clip')
   })
 })

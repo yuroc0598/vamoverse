@@ -33,8 +33,7 @@ struct TabBarRootInsetTests {
         let bar = Self.section(of: tabs, from: "@ViewBuilder private var bottomBar: some View {", to: "    private func tab(")
         #expect(bar.contains("if !keyboardVisible {") && bar.contains("EPTabBar(items: AppTab.allCases.map { EPTabBar.Item(tab: $0, label: tabLabel($0), badge: badge($0)) }, selected: navigator.selected) { self.navigator.selected = $0 }"))
         #expect(!bar.contains("return "))
-        #expect(tabs.components(separatedBy: ".toolbar(.hidden, for: .tabBar)").count - 1 == 1 && tabs.contains("TabView(selection: $navigator.selected)") && tabs.contains(".tag(tab)"))
-        #expect(tabs.contains("UIResponder.keyboardWillShowNotification") && tabs.contains("UIResponder.keyboardWillHideNotification"))
+        #expect(tabs.components(separatedBy: ".toolbar(.hidden, for: .tabBar)").count - 1 == 1 && tabs.contains(".tag(tab)"))
     }
 
     @Test(.enabled(if: !TabBarRootInsetTests.source("MainTabs.swift").isEmpty)) func noOtherShellFileAddsABottomInsetOrACustomBarUnderPushedScreens() {

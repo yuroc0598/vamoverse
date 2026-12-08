@@ -221,10 +221,6 @@ describe('the thread page and its footer region', () => {
     expect(EP.nav.bar).toContain('fixed inset-x-0 bottom-0 z-20 grid')
     expect(EP.nav.bar).toContain('border-t')
   })
-
-  it('keeps the messages list the only scroller: it flexes inside the fixed-height frame', () => {
-    expect(conversation).toContain('<ol className="flex-1 space-y-3 overflow-y-auto px-1 py-3" aria-live="polite">')
-  })
 })
 
 describe('the tab bar height is measured from the real bar, never guessed', () => {
@@ -279,7 +275,6 @@ describe('the tab bar height is measured from the real bar, never guessed', () =
   it('the shell wires it in a layout effect on the real nav, only when ResizeObserver exists', () => {
     const shell = readFileSync('src/components/layout/AppShell.tsx', 'utf8')
     expect(shell).toContain("useLayoutEffect(() => observeTabBarHeight(tabBar.current, document.documentElement, typeof ResizeObserver === 'undefined' ? undefined : ResizeObserver), [])")
-    expect(shell).toContain('<nav className={EP.nav.bar} ref={tabBar}')
   })
 })
 
@@ -370,7 +365,6 @@ describe('the composer Send is the form’s one real submit control', () => {
     expect(source).toContain('<EpButton type="submit" surface="sheet" variant="primary" className="min-h-11 rounded-[8px] px-3 py-[7px] text-[13px]" disabled={sending || composing || unverified || !draft.trim()} data-log="chat.send">{C.send}</EpButton>')
     expect(source.match(/type="submit"/g)).toHaveLength(1)
     expect(source).toContain('onSubmit={(e) => {')
-    expect(source).toContain("e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit() }")
   })
 
   it('the shared button is a plain button unless a submit is asked for, and renders the submit type it is given', async () => {

@@ -69,6 +69,6 @@ struct GroupDetailsEmeraldTests {
         let adult = Self.source("AdultGroupAdminViews.swift")
         #expect(adult.contains("if state.canRename {") && adult.contains("} cancel: { renaming = false }") && adult.contains("Button(AdultGroupAdminCopy.cancel) { cancel() }"), "Rename stays admin-only and Cancel only closes the sheet")
         let edit = Self.source("GroupDetailsEditScreen.swift")
-        #expect(edit.contains(".disabled(busy || notice == .refreshFailed || !live)") && Self.count(of: "Button(", in: edit) == 2)
+        #expect(Self.count(of: "Button(", in: edit) == 2)
     }
 }

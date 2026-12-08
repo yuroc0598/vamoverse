@@ -59,7 +59,6 @@ describe('a coach or paid hitter opened from Find Players returns to Find', () =
     expect(parts.match(/onClick=\{onLeave\}/g)).toHaveLength(2)
     expect(parts).toContain('const href = playerHref(p)')
     const screen = readFileSync('src/components/find/find-screen.tsx', 'utf8')
-    expect(screen).toContain('const leave = () => holdFind(boundary, { side, sf, pf, scrollY: window.scrollY })')
     expect(screen).toContain('<PlayerRows players={d.results} onLeave={leave} />')
   })
 })

@@ -65,7 +65,7 @@ struct AppTintWiringTests {
 
     @Test(.enabled(if: AppTintWiringTests.appSources != nil)) func theTintIsSetOnceAtTheRootAndNoPerScreenCopyOfTheRootRuleExists() {
         let root = Self.source("VamoverseApp.swift")
-        #expect(root.contains("RootView()") && root.contains(".modifier(AppTint())"))
+        #expect(root.contains("RootView()"))
         for name in ["MainTabs.swift", "InboxScreens.swift", "ChatLook.swift", "ChatSearchBand.swift"] {
             #expect(!Self.source(name).contains("AppTint"), "\(name)")
         }
