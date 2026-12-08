@@ -101,12 +101,19 @@ export async function activatePurchase(db: Db, purchaseId: string): Promise<void
      FROM packages k WHERE pp.id = $1 AND k.id = pp.package_id AND pp.status = 'pending'`, [purchaseId])
 }
 
-export async function lockUsableCredit(db: Db, ownerUserId: string, providerId: string, durationMinutes: number): Promise<string | null> {
+export interface CreditTarget {
+  kind: OfferingKind
+  durationMinutes: number | null
+}
+
+const ELIGIBLE_CREDITS = `owner_user_id = $1 AND provider_id = $2 AND status = 'active' AND credits_used < credits_total
+  AND $3::text = ANY(kinds) AND ($3 NOT IN ('private', 'hitting') OR duration_minutes = $4)
+  AND (expires_at IS NULL OR expires_at > now())`
+
+export async function lockUsableCredit(db: Db, ownerUserId: string, providerId: string, target: CreditTarget): Promise<string | null> {
   const row = await maybeOne<{ id: string }>(db,
-    `SELECT id FROM package_purchases
-     WHERE owner_user_id = $1 AND provider_id = $2 AND status = 'active' AND credits_used < credits_total
-       AND kinds = ARRAY['private']::text[] AND duration_minutes = $3 AND (expires_at IS NULL OR expires_at > now())
-     ORDER BY expires_at NULLS LAST, created_at, id LIMIT 1 FOR UPDATE`, [ownerUserId, providerId, durationMinutes])
+    `SELECT id FROM package_purchases WHERE ${ELIGIBLE_CREDITS}
+     ORDER BY expires_at NULLS LAST, created_at, id LIMIT 1 FOR UPDATE`, [ownerUserId, providerId, target.kind, target.durationMinutes])
   return row?.id ?? null
 }
 
@@ -118,12 +125,10 @@ export async function returnCredit(db: Db, purchaseId: string): Promise<void> {
   await db.query(`UPDATE package_purchases SET credits_used = GREATEST(0, credits_used - 1) WHERE id = $1`, [purchaseId])
 }
 
-export async function creditBalance(db: Db, ownerUserId: string, providerId: string, durationMinutes: number): Promise<number> {
+export async function creditBalance(db: Db, ownerUserId: string, providerId: string, target: CreditTarget): Promise<number> {
   const row = await maybeOne<{ left: number }>(db,
-    `SELECT COALESCE(sum(credits_total - credits_used), 0)::int AS left FROM package_purchases
-     WHERE owner_user_id = $1 AND provider_id = $2 AND status = 'active' AND kinds = ARRAY['private']::text[]
-       AND duration_minutes = $3 AND (expires_at IS NULL OR expires_at > now())`,
-    [ownerUserId, providerId, durationMinutes])
+    `SELECT COALESCE(sum(credits_total - credits_used), 0)::int AS left FROM package_purchases WHERE ${ELIGIBLE_CREDITS}`,
+    [ownerUserId, providerId, target.kind, target.durationMinutes])
   return row?.left ?? 0
 }
 

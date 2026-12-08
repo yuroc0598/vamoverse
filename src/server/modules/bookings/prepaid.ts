@@ -1,29 +1,31 @@
 import { maybeOne, type Db } from '../../db'
 import { fail } from '../../errors'
 import type { SessionView } from '../schedule/sessions'
-import { creditBalance, lockUsableCredit, spendCredit } from '../packages/packages'
+import { creditBalance, lockUsableCredit, spendCredit, type CreditTarget } from '../packages/packages'
 import type { Booking } from './engine'
 
-function prepaidDuration(session: SessionView): number | null {
-  if (session.kind !== 'private' || session.capacity !== 1) return null
+function prepaidTarget(session: SessionView): CreditTarget | null {
+  if (session.kind === 'private' && session.capacity !== 1) return null
+  if (session.kind !== 'private' && session.kind !== 'hitting') return { kind: session.kind, durationMinutes: null }
   const minutes = (new Date(session.endsAt).getTime() - new Date(session.startsAt).getTime()) / 60_000
-  return Number.isInteger(minutes) ? minutes : null
+  return Number.isInteger(minutes) ? { kind: session.kind, durationMinutes: minutes } : null
 }
 
-export function requirePrepaidChoice(session: SessionView, method: string | null | undefined, single: boolean): void {
+export function requirePrepaidChoice(session: SessionView, method: string | null | undefined, single: boolean): CreditTarget {
   if (method) throw fail.badRequest('Choose either a prepaid lesson or another way to pay.', { reason: 'prepaid_with_method' })
-  if (!single || !session.acceptsCredits || session.priceCents <= 0 || prepaidDuration(session) === null) throw fail.badRequest('Prepaid can only be used for one eligible private lesson.', { reason: 'prepaid_not_eligible' })
+  const target = prepaidTarget(session)
+  if (!single || !session.acceptsCredits || session.priceCents <= 0 || !target) throw fail.badRequest('Prepaid can only be used for one eligible lesson.', { reason: 'prepaid_not_eligible' })
+  return target
 }
 
 export async function prepaidBalance(db: Db, userId: string, session: SessionView): Promise<number> {
-  const duration = prepaidDuration(session)
-  return session.acceptsCredits && session.priceCents > 0 && duration !== null ? creditBalance(db, userId, session.providerId, duration) : 0
+  const target = prepaidTarget(session)
+  return session.acceptsCredits && session.priceCents > 0 && target ? creditBalance(db, userId, session.providerId, target) : 0
 }
 
 export async function takePrepaidLesson(t: Db, userId: string, session: SessionView): Promise<string> {
-  requirePrepaidChoice(session, null, true)
-  const duration = prepaidDuration(session)
-  const credit = duration === null ? null : await lockUsableCredit(t, userId, session.providerId, duration)
+  const target = requirePrepaidChoice(session, null, true)
+  const credit = await lockUsableCredit(t, userId, session.providerId, target)
   if (!credit) throw fail.conflict('No eligible prepaid lessons left. Choose another way to pay.', { reason: 'prepaid_unavailable' })
   await spendCredit(t, credit)
   return credit
@@ -32,7 +34,7 @@ export async function takePrepaidLesson(t: Db, userId: string, session: SessionV
 export function canUsePrepaidForBooking(booking: Booking, session: SessionView): boolean {
   return booking.orderId === null && booking.priceCents > 0 && booking.paymentStatus === 'due'
     && (booking.status === 'confirmed' || booking.status === 'attended') && session.status === 'scheduled'
-    && session.acceptsCredits && prepaidDuration(session) !== null
+    && session.acceptsCredits && prepaidTarget(session) !== null
 }
 
 export async function prepaidPaymentBlock(db: Db, bookingId: string): Promise<'claim_pending' | 'card_checkout_pending' | 'payment_in_progress' | null> {

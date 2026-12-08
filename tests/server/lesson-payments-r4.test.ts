@@ -53,7 +53,7 @@ describe('one matching prepaid lesson', () => {
     expect((await as(payer)('sessions.view', { sessionId: group })).credits).toBe(0)
     await expect(as(payer)('bookings.create', { ...input, method: 'venmo' })).rejects.toMatchObject({ details: { reason: 'prepaid_with_method' } })
     await expect(as(payer)('bookings.create', { ...input, sessionId: mismatch })).rejects.toMatchObject({ details: { reason: 'prepaid_unavailable' } })
-    await expect(as(payer)('bookings.create', { ...input, sessionId: group })).rejects.toMatchObject({ details: { reason: 'prepaid_not_eligible' } })
+    await expect(as(payer)('bookings.create', { ...input, sessionId: group })).rejects.toMatchObject({ details: { reason: 'prepaid_unavailable' } })
     await expect(as(payer)('bookings.create', { ...input, playerIds: [noah.id, leo.id] })).rejects.toMatchObject({ details: { reason: 'prepaid_not_eligible' } })
     const booked = await as(payer)('bookings.create', input)
     expect(booked).toMatchObject({ booking: { status: 'confirmed', paymentStatus: 'credit', payMethod: null }, checkoutUrl: null })
