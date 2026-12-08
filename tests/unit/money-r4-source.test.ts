@@ -28,7 +28,7 @@ describe('Money iOS selector source contract', () => {
 })
 
 describe('Money action emphasis is Money-only and matches Web', () => {
-  const swiftKeys = /let emphasis: RowAction\.Emphasis = \[([^\]]+)\]\.contains\(action\.key\) \? \.primary : \.secondary/.exec(rowView)?.[1]
+  const swiftKeys = /let emphasis: RowAction\.Emphasis = \[([^\]]+)\]\.contains\(action\.key\) \? \.primary : \.secondary/.exec(swift('MoneyRowActions.swift'))?.[1]
     .split(',').map((key) => key.trim().replace(/"/g, '')) ?? []
 
   it('iOS and Web call the same four action keys primary and nothing else', () => {
@@ -45,8 +45,8 @@ describe('Money action emphasis is Money-only and matches Web', () => {
     expect(components).toContain('var emphasis = Emphasis.standard')
     expect(components).toContain('case .primary: barButton(action).buttonStyle(AppActionStyle(role: .primary))')
     expect(components).toContain('case .secondary: barButton(action).buttonStyle(AppActionStyle(role: .secondary))')
-    const users = ['MoneyLedgerRowView.swift', 'HowIGetPaidScreen.swift', 'CalendarTodoHost.swift', 'TodoSection.swift', 'InboxScreens.swift', 'PaymentViews.swift'].filter((file) => swift(file).includes('emphasis:'))
-    expect(users).toEqual(['MoneyLedgerRowView.swift'])
+    const users = ['MoneyLedgerRowView.swift', 'MoneyRowActions.swift', 'HowIGetPaidScreen.swift', 'CalendarTodoHost.swift', 'TodoSection.swift', 'InboxScreens.swift', 'PaymentViews.swift'].filter((file) => swift(file).includes('emphasis:'))
+    expect(users).toEqual(['MoneyRowActions.swift'])
   })
 })
 
@@ -204,8 +204,8 @@ describe('Money r6 native shell and totals', () => {
     expect(screen).toContain('MoneyTotalsStrip(segment: selection, totals: totals)')
     expect(screen).toContain('Text(VamoFormat.money(cents)).font(.system(size: amountSize, weight: .bold).monospacedDigit()).epText(.number)')
     expect(screen).toContain('.refreshable { await refresh() }')
-    expect(screen).toContain('MoneyLedgerRowView(row: row, isPending: true, reload: refresh).epRow()')
-    expect(screen).toContain('MoneyLedgerRowView(row: row, isPending: false, reload: refresh).epRow()')
+    expect(screen).toContain('MoneyLedgerRowView(row: row, isPending: true, reload: refresh, open: { detail = MoneyPaymentDetailID(id: $0) }).epRow()')
+    expect(screen).toContain('MoneyLedgerRowView(row: row, isPending: false, reload: refresh, open: { detail = MoneyPaymentDetailID(id: $0) }).epRow()')
   })
 
   it('puts How I get paid at the top of the white sheet for the ledger and keeps the old strip above the report and receipts views', () => {

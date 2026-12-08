@@ -44,7 +44,7 @@ struct MoneyPaymentDetailTests {
         let camp = MoneyPaymentDetail(row: try row(destination: #"{"kind":"event","path":"/events/evt_1"}"#), methodLabel: label)
         #expect(camp.viewLabel == "View camp")
         #expect(camp.viewPath == "/events/evt_1")
-        for path in ["//evil.example", "https://evil.example", "javascript:alert(1)", "sessions/abc"] {
+        for path in ["//evil.example", "https://evil.example", "javascript:alert(1)", "sessions/abc", "/\\\\evil.example", "/sessions/a\\\\b"] {
             let unsafe = MoneyPaymentDetail(row: try row(destination: #"{"kind":"lesson","path":"\#(path)"}"#), methodLabel: label)
             #expect(unsafe.viewLabel == nil, "\(path)")
             #expect(unsafe.viewPath == nil, "\(path)")

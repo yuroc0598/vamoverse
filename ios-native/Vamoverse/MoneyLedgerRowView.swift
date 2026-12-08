@@ -24,7 +24,6 @@ struct MoneyLedgerRowView: View {
             if let open {
                 Button { open(row.id) } label: { summary }
                     .buttonStyle(.plain)
-                    .accessibilityAddTraits(.isLink)
                     .accessibilityIdentifier("money.row.\(row.id)")
             } else if let destination = row.destination {
                 Button {

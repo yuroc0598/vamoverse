@@ -24,7 +24,7 @@ public struct MoneyPaymentDetail: Equatable, Sendable {
         let date = row.dateText.flatMap { $0.isEmpty ? nil : $0 } ?? row.whenText
         facts = [Fact(label: "Amount", value: row.amountText), Fact(label: "Method", value: method), Fact(label: "Date", value: date)]
         status = row.label
-        if let destination = row.destination, destination.path.hasPrefix("/"), !destination.path.hasPrefix("//") {
+        if let destination = row.destination, destination.path.hasPrefix("/"), !destination.path.hasPrefix("//"), !destination.path.contains("\\") {
             viewLabel = destination.kind == "event" ? "View camp" : "View lesson"
             viewPath = destination.path
         } else {
