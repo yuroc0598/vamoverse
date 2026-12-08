@@ -24,7 +24,8 @@ const part = (text: string, from: string, to: string) => {
 const profile = part(settings, 'private struct ProfileForm', 'struct NotificationsSettingsScreen')
 const rating = part(settings, 'struct RatingScreen', 'private struct ProfileForm')
 const notifications = part(settings, 'struct NotificationsSettingsScreen', 'struct DeleteAccountScreen')
-const del = part(settings, 'struct DeleteAccountScreen', 'struct ChangePasswordScreen')
+const flow = read('ChangePasswordFlow.swift')
+const del = part(settings, 'struct DeleteAccountScreen', 'private struct DeleteAccountSection')
 const section = part(settings, 'private struct DeleteAccountSection', 'struct PublicPageEditScreen')
 const content = part(me, 'private struct SettingsContent', 'struct PrivacyScreen')
 const privacy = part(me, 'struct PrivacyScreen', 'private struct SettingsLink')
@@ -53,7 +54,8 @@ describe('Native account pages source contract', () => {
     expect(appLink).toContain('case "settingsAccount": return .account')
     expect(appLink).toContain('case "verifyPhone": return .account')
     expect(appLink).toContain('case "levelGate": return .account')
-    expect(settings).toContain('struct ChangePasswordScreen: View {')
+    expect(flow).toContain('struct ChangePasswordScreen: View {')
+    expect(settings).not.toContain('struct ChangePasswordScreen')
   })
 
   it('lists Profile, Add a child, Password and Privacy under Account and Notifications then Calendar sync under General, with Help, then Sign out and Delete account in one separate group and no Account or security row', () => {
@@ -211,9 +213,13 @@ describe('Native account pages source contract', () => {
   })
 
   it('keeps the explicit password screen and the type-DELETE flow unchanged and never autosaves them', () => {
-    expect(settings).toContain('Button(busy ? "Saving…" : "Change password") { Task { await save() } }')
-    expect(settings).toContain('.accessibilityIdentifier("password.save")')
-    expect(settings).toContain('_ = try await session.api.run(.accountSetPassword, PasswordChange.input(current: current, new: new, hasPassword: hasPassword))')
+    expect(flow).toContain('Button("Save") { Task { await save() } }')
+    expect(flow).toContain('.accessibilityIdentifier("password.save")')
+    expect(flow).toContain('.disabled(!engine.canSave)')
+    expect(flow).not.toContain('.accountSetPassword')
+    expect(flow).not.toMatch(/onSubmit|onEnd/)
+    expect(kit('PasswordStepUp.swift')).toContain('PasswordChangeInput(proof: held.proof, password: password)')
+    expect(kit('PasswordStepUp.swift').match(/\.accountChangePassword,/g)).toHaveLength(1)
     expect(del).toContain('DeleteAccountSection()')
     expect(del).toContain('.navigationTitle("Delete account")')
     expect(section).toContain('Button(role: .destructive) { typed = ""; asking = true } label: { Text("Delete my account").foregroundStyle(SagePaint.destructive) }')

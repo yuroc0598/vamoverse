@@ -20,26 +20,32 @@ struct PasswordPageWiringTests {
         return String(text[from.lowerBound..<to.lowerBound])
     }
 
-    @Test(.enabled(if: PasswordPageWiringTests.appSources != nil)) func theDedicatedPageHasCurrentWhereApplicableNewConfirmAndAnExplicitSubmit() {
-        let screen = Self.section(of: Self.source("SettingsScreens.swift"), from: "struct ChangePasswordScreen: View {", to: "private struct DeleteAccountSection: View {")
-        #expect(!screen.isEmpty)
-        #expect(screen.contains("if hasPassword {\n                    KeypadField(label: \"Current password\"") && screen.contains("identifier: \"password.current\""))
-        #expect(screen.contains("identifier: \"password.new\"") && screen.contains("KeypadField(label: \"Confirm new password\"") && screen.contains("identifier: \"password.confirm\""))
-        #expect(screen.contains("Button(busy ? \"Saving…\" : \"Change password\") { Task { await save() } }") && screen.contains("PasswordChange.canSubmit(current: current, new: new, confirm: confirm, hasPassword: hasPassword, busy: busy)"))
-        #expect(screen.contains(".navigationTitle(\"Password\")") && screen.contains("Text(\"Change password\")"))
-        #expect(!screen.contains("onSubmit") && !screen.contains("onEnd"), "the password is never saved by a keyboard action or on blur")
+    @Test(.enabled(if: PasswordPageWiringTests.appSources != nil)) func theStepUpStartsWithVerifyItsYouAndOnlyAVerifiedProofOpensNewPassword() {
+        let flow = Self.source("ChangePasswordFlow.swift")
+        #expect(!flow.isEmpty && !Self.source("SettingsScreens.swift").contains("struct ChangePasswordScreen"))
+        let verify = Self.section(of: flow, from: "private struct PasswordVerifyPage: View {", to: "private struct PasswordNextPage: View {")
+        #expect(verify.contains("identifier: \"password.current\"") && verify.contains("Button(\"Continue\") { Task { await run { await engine.verifyPassword() } } }") && verify.contains(".disabled(!engine.canVerifyPassword)") && verify.contains(".accessibilityIdentifier(\"password.verify\")"))
+        #expect(verify.contains("PasswordStepUp.fallbackLink") && verify.contains(".accessibilityIdentifier(\"password.fallback\")") && verify.contains(".navigationTitle(PasswordStepUp.verifyTitle)"))
+        #expect(verify.contains("Binding { engine.step != .verify } set: { if !$0 { engine.back() } }") && verify.contains(".onDisappear { if engine.step == .verify { engine.depart() } }"))
+        let next = Self.section(of: flow, from: "private struct PasswordNextPage: View {", to: "private struct PasswordCodePage: View {")
+        #expect(next.contains("case .code: PasswordCodePage(model: model)") && next.contains("case .newPassword: PasswordNewPage(model: model, finish: finish)") && next.contains("case .verify: Color.clear"))
+        let page = Self.section(of: flow, from: "private struct PasswordNewPage: View {", to: "private struct RevealButton: View {")
+        #expect(page.contains("identifier: \"password.new\"") && page.contains("identifier: \"password.confirm\"") && page.contains("Button(\"Save\") { Task { await save() } }") && page.contains(".disabled(!engine.canSave)") && page.contains(".accessibilityIdentifier(\"password.save\")"))
+        #expect(page.contains("PasswordStepUp.passwordHint") && page.contains("PasswordStepUp.staySignedIn") && page.contains(".navigationTitle(PasswordStepUp.newPasswordTitle)"))
+        #expect(!flow.contains("onSubmit") && !flow.contains("onEnd"), "no password or code is submitted by a keyboard action or on blur")
+        let code = Self.section(of: flow, from: "private struct PasswordCodePage: View {", to: "private struct PasswordNewPage: View {")
+        #expect(code.contains("identifier: \"password.code\"") && code.contains(".disabled(!engine.canVerifyCode)") && code.contains("Button(engine.resendLabel) { Task { await run { await engine.sendCode() } } }") && code.contains(".disabled(!engine.canSendCode)") && code.contains("TimelineView(.periodic(from: .now, by: 1))") && code.contains(".accessibilityIdentifier(\"password.resend\")"))
     }
 
-    @Test(.enabled(if: PasswordPageWiringTests.appSources != nil)) func aFailedValidationSendsNothingAndTheExistingWriteIsTheOnlyRequest() {
-        let screen = Self.section(of: Self.source("SettingsScreens.swift"), from: "struct ChangePasswordScreen: View {", to: "private struct DeleteAccountSection: View {")
-        let save = Self.section(of: screen, from: "    private func save() async {", to: "\u{7F}")
-        let validation = Self.section(of: screen, from: "        if let failure = PasswordChange.failure(", to: "        busy = true")
-        #expect(validation.contains("return\n        }") && !validation.contains("session.api"), "validation returns before busy and before any request")
-        #expect(screen.components(separatedBy: "session.api.run(").count - 1 == 1)
-        #expect(screen.contains("_ = try await session.api.run(.accountSetPassword, PasswordChange.input(current: current, new: new, hasPassword: hasPassword))"))
-        #expect(screen.contains("toasts.success(Labels.shared.authCopy(\"passwordChanged\", fallback: \"Password changed\"))\n            dismiss()\n            await session.reload()"), "session behavior is as it was")
-        #expect(screen.contains("case .mismatch: error = FieldError(field: \"confirm\", message: PasswordChange.mismatchMessage)"))
-        _ = save
+    @Test(.enabled(if: PasswordPageWiringTests.appSources != nil)) func everyRequestGoesThroughTheEngineAndTheOnlyWriteSendsAProofNotACurrentPassword() throws {
+        let flow = Self.source("ChangePasswordFlow.swift")
+        #expect(!flow.contains("session.api.run(") && !flow.contains("runBound(") && !flow.contains(".accountSetPassword") && !flow.contains(".accountChangePassword"), "the views never call the API themselves")
+        #expect(flow.contains("PasswordStepUpEngine(api: api, hasPassword: hasPassword, sameViewer: sameViewer)") && flow.contains("sameViewer: { [weak store] in store.flatMap { meScope($0) } == viewer }"))
+        #expect(flow.contains("toasts.success(PasswordStepUp.changed)\n        dismiss()\n        await session.reload()"), "session behavior: the success toast, then back to Settings, then a reload")
+        let kit = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Sources/VamoKit/PasswordStepUp.swift"), encoding: .utf8)
+        #expect(kit.components(separatedBy: ".accountChangePassword,").count - 1 == 1 && kit.contains("PasswordChangeInput(proof: held.proof, password: password)"))
+        #expect(!kit.contains("currentPassword: currentPassword") || kit.contains("PasswordProofInput(currentPassword: currentPassword)"))
+        #expect(!kit.contains("SetPasswordInput") && !kit.contains(".accountSetPassword"), "the legacy single-step command is not used by the new flow")
     }
 
     @Test(.enabled(if: PasswordPageWiringTests.appSources != nil)) func theSettingsAccountSectionOpensItThroughTheExistingRouteBeforePrivacy() {
@@ -52,7 +58,7 @@ struct PasswordPageWiringTests {
 
     @Test(.enabled(if: PasswordPageWiringTests.appSources != nil)) func theProfilePageNoLongerOffersTheInterimChangePasswordRow() {
         let settings = Self.source("SettingsScreens.swift")
-        let profile = Self.section(of: settings, from: "struct ProfileScreen: View {", to: "struct ChangePasswordScreen: View {")
+        let profile = Self.section(of: settings, from: "struct ProfileScreen: View {", to: "struct RatingRoute: View {")
         #expect(!profile.isEmpty && !profile.contains("ChangePasswordScreen()") && !profile.contains("account.changePassword") && !profile.contains("Change password"))
         #expect(settings.components(separatedBy: "ChangePasswordScreen()").count - 1 == 0)
     }
@@ -61,5 +67,14 @@ struct PasswordPageWiringTests {
         for name in ["SignInView.swift", "SessionStore.swift", "VamoverseApp.swift"] { #expect(!Self.source(name).contains("PasswordChange"), "\(name)") }
         let setPassword = Self.section(of: Self.source("SignInView.swift"), from: "struct SetPasswordScreen: View {", to: "struct DifferentNumberButton: View {")
         #expect(setPassword.contains("CodeFlowGateway.finishReset(session.api, password: password)"))
+    }
+
+    @Test func theResendCountdownUsesTheSharedWordingAndSignInKeepsItsDisabledCountdown() {
+        #expect(SignInCopy.resendIn(30) == "Resend in 0:30" && SignInCopy.resendIn(9) == "Resend in 0:09" && SignInCopy.resendIn(75) == "Resend in 1:15" && SignInCopy.resendCode == "Resend code")
+    }
+
+    @Test(.enabled(if: PasswordPageWiringTests.appSources != nil)) func signInShowsTheDisabledResendCountdownThenEnablesResendCode() {
+        let view = Self.source("SignInView.swift")
+        #expect(view.contains("Text(wait > 0 ? SignInCopy.resendIn(wait) : SignInCopy.resendCode)") && view.contains(".disabled(flow.isBusy || wait > 0)") && view.contains("TimelineView(.periodic(from: .now, by: 1))") && view.contains(".accessibilityIdentifier(\"signin.resend\")"))
     }
 }

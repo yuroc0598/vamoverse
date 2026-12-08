@@ -1,0 +1,259 @@
+import SwiftUI
+import VamoKit
+
+@MainActor @Observable
+final class PasswordStepUpModel {
+    let engine: PasswordStepUpEngine
+    private(set) var tick = 0
+
+    init(api: APIClient, hasPassword: Bool, sameViewer: @escaping @MainActor @Sendable () -> Bool) {
+        engine = PasswordStepUpEngine(api: api, hasPassword: hasPassword, sameViewer: sameViewer)
+        engine.didChange = { [weak self] in self?.tick += 1 }
+    }
+}
+
+struct ChangePasswordScreen: View {
+    @Environment(SessionStore.self) private var session
+    @Environment(Toasts.self) private var toasts
+    @Environment(\.dismiss) private var dismiss
+    @State private var model: PasswordStepUpModel?
+
+    var body: some View {
+        Group {
+            if let model {
+                PasswordVerifyPage(model: model, finish: finish)
+            } else {
+                Color.clear
+            }
+        }
+        .task {
+            guard model == nil, let viewer = meScope(session) else { return }
+            let store = session
+            model = PasswordStepUpModel(api: session.api, hasPassword: session.account?.hasPassword ?? true,
+                                        sameViewer: { [weak store] in store.flatMap { meScope($0) } == viewer })
+        }
+    }
+
+    private func finish() async {
+        toasts.success(PasswordStepUp.changed)
+        dismiss()
+        await session.reload()
+    }
+}
+
+private struct PasswordStepUpLines: View {
+    let engine: PasswordStepUpEngine
+    let identifier: String
+
+    var body: some View {
+        if let line = engine.failureLine {
+            Text(line)
+                .font(.subheadline)
+                .foregroundStyle(engine.failure.map { PasswordStepUp.waitDate(of: $0) != nil } == true ? SagePaint.secondaryText : SagePaint.error)
+                .accessibilityIdentifier(identifier)
+        }
+    }
+}
+
+private func announceFailure(_ line: String?) {
+    guard let line else { return }
+    AccessibilityNotification.Announcement(line).post()
+}
+
+private struct PasswordVerifyPage: View {
+    let model: PasswordStepUpModel
+    let finish: () async -> Void
+    @Environment(SessionStore.self) private var session
+    @State private var revealed = false
+
+    private var engine: PasswordStepUpEngine { model.engine }
+
+    private var shown: Binding<Bool> {
+        Binding { engine.step != .verify } set: { if !$0 { engine.back() } }
+    }
+
+    var body: some View {
+        let _ = model.tick
+        Form {
+            if engine.hasPassword {
+                Section {
+                    KeypadField(label: "Current password", placeholder: "Current password", text: Binding(get: { engine.currentPassword }, set: { engine.currentPassword = $0 }),
+                                alignment: .natural, keyboard: .default, contentType: .password, focusOnAppear: true, capitalization: .none, autocorrect: false,
+                                identifier: "password.current", secure: !revealed)
+                        .overlay(alignment: .trailing) { RevealButton(revealed: $revealed, identifier: "password.current.reveal") }
+                    PasswordStepUpLines(engine: engine, identifier: "password.error")
+                }
+                Section {
+                    Button("Continue") { Task { await run { await engine.verifyPassword() } } }
+                        .buttonStyle(EPButtonStyle(role: .primary))
+                        .disabled(!engine.canVerifyPassword)
+                        .listRowBackground(Color.clear)
+                        .accessibilityIdentifier("password.verify")
+                    TimelineView(.periodic(from: .now, by: 1)) { _ in
+                        let waiting = engine.resendWait > 0
+                        Button(waiting ? engine.resendLabel : PasswordStepUp.fallbackLink) { Task { await run { await engine.sendCode() } } }
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(waiting || engine.isBusy ? SagePaint.secondaryText : EP.green)
+                            .disabled(!engine.canSendCode)
+                            .frame(minHeight: 44)
+                            .accessibilityIdentifier("password.fallback")
+                    }
+                    .listRowBackground(Color.clear)
+                }
+            } else {
+                Section {
+                    Text("We’ll text a code to the number on your account.")
+                        .font(.subheadline)
+                        .foregroundStyle(SagePaint.secondaryText)
+                    PasswordStepUpLines(engine: engine, identifier: "password.error")
+                }
+                Section {
+                    TimelineView(.periodic(from: .now, by: 1)) { _ in
+                        Button(engine.resendWait > 0 ? engine.resendLabel : PasswordStepUp.textMeACode) { Task { await run { await engine.sendCode() } } }
+                            .buttonStyle(EPButtonStyle(role: .primary))
+                            .disabled(!engine.canSendCode)
+                            .accessibilityIdentifier("password.sendCode")
+                    }
+                    .listRowBackground(Color.clear)
+                }
+            }
+        }
+        .navigationTitle(PasswordStepUp.verifyTitle)
+        .navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(isPresented: shown) { PasswordNextPage(model: model, finish: finish) }
+        .onChange(of: engine.failureLine) { _, line in announceFailure(line) }
+        .onDisappear { if engine.step == .verify { engine.depart() } }
+    }
+
+    private func run(_ work: () async -> PasswordStepUpEvent?) async {
+        if case .unauthorized(let error)? = await work() { session.handle(error) }
+    }
+}
+
+private struct PasswordNextPage: View {
+    let model: PasswordStepUpModel
+    let finish: () async -> Void
+
+    private var engine: PasswordStepUpEngine { model.engine }
+
+    var body: some View {
+        let _ = model.tick
+        switch engine.step {
+        case .code: PasswordCodePage(model: model)
+        case .newPassword: PasswordNewPage(model: model, finish: finish)
+        case .verify: Color.clear
+        }
+    }
+}
+
+private struct PasswordCodePage: View {
+    let model: PasswordStepUpModel
+    @Environment(SessionStore.self) private var session
+
+    private var engine: PasswordStepUpEngine { model.engine }
+
+    var body: some View {
+        let _ = model.tick
+        Form {
+            Section {
+                if let phone = engine.phoneText {
+                    Text("Enter the code for \(phone)").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                } else {
+                    Text("Enter the code we texted you").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                }
+                KeypadField(label: "Code", placeholder: "6-digit code", text: Binding(get: { engine.code }, set: { engine.code = String($0.filter(\.isNumber).prefix(6)) }),
+                            alignment: .natural, keyboard: .numberPad, contentType: .oneTimeCode, focusOnAppear: true, capitalization: .none, autocorrect: false,
+                            identifier: "password.code")
+                PasswordStepUpLines(engine: engine, identifier: "password.code.error")
+            }
+            Section {
+                Button("Continue") { Task { await run { await engine.verifyCode() } } }
+                    .buttonStyle(EPButtonStyle(role: .primary))
+                    .disabled(!engine.canVerifyCode)
+                    .listRowBackground(Color.clear)
+                    .accessibilityIdentifier("password.codeContinue")
+                TimelineView(.periodic(from: .now, by: 1)) { _ in
+                    Button(engine.resendLabel) { Task { await run { await engine.sendCode() } } }
+                        .buttonStyle(EPButtonStyle(role: .secondary))
+                        .disabled(!engine.canSendCode)
+                        .accessibilityIdentifier("password.resend")
+                }
+                .listRowBackground(Color.clear)
+            }
+        }
+        .navigationTitle(PasswordStepUp.codeTitle)
+        .navigationBarTitleDisplayMode(.inline)
+        .onChange(of: engine.failureLine) { _, line in announceFailure(line) }
+    }
+
+    private func run(_ work: () async -> PasswordStepUpEvent?) async {
+        if case .unauthorized(let error)? = await work() { session.handle(error) }
+    }
+}
+
+private struct PasswordNewPage: View {
+    let model: PasswordStepUpModel
+    let finish: () async -> Void
+    @Environment(SessionStore.self) private var session
+    @State private var revealed = false
+
+    private var engine: PasswordStepUpEngine { model.engine }
+
+    var body: some View {
+        let _ = model.tick
+        Form {
+            Section {
+                KeypadField(label: "New password", placeholder: "New password", text: Binding(get: { engine.newPassword }, set: { engine.newPassword = $0 }),
+                            alignment: .natural, keyboard: .default, contentType: .newPassword, focusOnAppear: true, capitalization: .none, autocorrect: false,
+                            identifier: "password.new", secure: !revealed)
+                    .overlay(alignment: .trailing) { RevealButton(revealed: $revealed, identifier: "password.new.reveal") }
+                Text(PasswordStepUp.passwordHint).font(.footnote).foregroundStyle(SagePaint.secondaryText)
+                KeypadField(label: "Confirm", placeholder: "Confirm", text: Binding(get: { engine.confirmPassword }, set: { engine.confirmPassword = $0 }),
+                            alignment: .natural, keyboard: .default, contentType: .newPassword, capitalization: .none, autocorrect: false,
+                            identifier: "password.confirm", secure: !revealed)
+                PasswordStepUpLines(engine: engine, identifier: "password.new.error")
+            }
+            Section {
+                Button("Save") { Task { await save() } }
+                    .buttonStyle(EPButtonStyle(role: .primary))
+                    .disabled(!engine.canSave)
+                    .listRowBackground(Color.clear)
+                    .accessibilityIdentifier("password.save")
+            } footer: { SageCopy {
+                Text(PasswordStepUp.staySignedIn)
+            } }
+        }
+        .navigationTitle(PasswordStepUp.newPasswordTitle)
+        .navigationBarTitleDisplayMode(.inline)
+        .onChange(of: engine.failureLine) { _, line in announceFailure(line) }
+    }
+
+    private func save() async {
+        switch await engine.save() {
+        case .completed?:
+            guard engine.viewerIsCurrent else { return }
+            await finish()
+        case .unauthorized(let error)?:
+            session.handle(error)
+        case nil:
+            break
+        }
+    }
+}
+
+private struct RevealButton: View {
+    @Binding var revealed: Bool
+    let identifier: String
+
+    var body: some View {
+        Button { revealed.toggle() } label: {
+            Image(systemName: revealed ? "eye.slash" : "eye")
+                .foregroundStyle(EP.text(.secondary, on: .white))
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(revealed ? "Hide password" : "Show password")
+        .accessibilityIdentifier(identifier)
+    }
+}

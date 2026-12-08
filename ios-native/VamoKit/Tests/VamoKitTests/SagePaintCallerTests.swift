@@ -94,7 +94,7 @@ struct SagePaintCallerTests {
             ("MoneyScreen.swift", [".listRowBackground(SagePaint.highlightFill)", ".background(SagePaint.fill, in: RoundedRectangle(cornerRadius: 12))"]),
             ("MoneyLedgerRowView.swift", ["strokeBorder(EP.readable, style: StrokeStyle(lineWidth: 1, dash: [3, 2]))"]),
             ("MoneyLedgerScreen.swift", ["Rectangle().fill(EP.sage).frame(width: 1)"]),
-            ("SettingsScreens.swift", ["foregroundStyle(SagePaint.attention).accessibilityIdentifier(identifier + \".unconfirmed\")", "foregroundStyle(SagePaint.error).accessibilityIdentifier(identifier + \".error\")", "foregroundStyle(SagePaint.error).accessibilityIdentifier(\"password.error\")", "foregroundStyle(SagePaint.positive)"]),
+            ("SettingsScreens.swift", ["foregroundStyle(SagePaint.attention).accessibilityIdentifier(identifier + \".unconfirmed\")", "foregroundStyle(SagePaint.error).accessibilityIdentifier(identifier + \".error\")", "foregroundStyle(SagePaint.positive)"]),
             ("FamilyScreen.swift", ["foregroundStyle(SagePaint.positive)", "foregroundStyle(SagePaint.destructive)"]),
             ("ProviderScreen.swift", ["foregroundStyle(SagePaint.positive)", ".background(SagePaint.fill, in: RoundedRectangle(cornerRadius: 8))"]),
             ("CrewScreen.swift", [".background(SagePaint.quietFill, in: RoundedRectangle(cornerRadius: 8))", "foregroundStyle(SagePaint.error)"]),
@@ -106,6 +106,12 @@ struct SagePaintCallerTests {
             let text = Self.source(file)
             for token in tokens { #expect(text.contains(token), "\(file): \(token)") }
         }
+    }
+
+    @Test(.enabled(if: SagePaintCallerTests.present)) func thePasswordStepUpDrawsItsMessagesThroughSagePaint() {
+        let flow = Self.source("ChangePasswordFlow.swift")
+        #expect(flow.contains("foregroundStyle(engine.failure.map { PasswordStepUp.waitDate(of: $0) != nil } == true ? SagePaint.secondaryText : SagePaint.error)") && flow.contains(".accessibilityIdentifier(identifier)"))
+        #expect(flow.contains(".foregroundStyle(SagePaint.secondaryText)") && !flow.contains("Color.red") && !flow.contains("foregroundStyle(.secondary)"))
     }
 
     @Test(.enabled(if: SagePaintCallerTests.present)) func theHeaderResidentCallersUseTheLightHeaderRoles() {
