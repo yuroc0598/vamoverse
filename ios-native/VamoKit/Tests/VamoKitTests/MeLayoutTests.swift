@@ -58,10 +58,11 @@ struct MeLayoutTests {
 
     @Test func settingsFollowTheTourSectionsAndOrder() throws {
         let settings = try make([group("you", "You", [row("profile", "Dave", path: "/settings/account#profile")]), serverSettings()]).settings
-        #expect(settings.account.map(\.title) == ["Profile", "Notifications"])
-        #expect(settings.account.map(\.path) == ["/settings/account#profile", "/settings/account#notifications"])
+        #expect(settings.account.map(\.title) == ["Profile"])
+        #expect(settings.account.map(\.path) == ["/settings/account#profile"])
         #expect(settings.privacy == [.visibility])
         #expect(settings.general == [
+            .link(SettingsEntry(id: "me.notifications", title: "Notifications", path: "/settings/account#notifications")),
             .link(SettingsEntry(id: "me.calendarSync", title: "Calendar sync", path: "/settings/calendar")),
         ])
         #expect(settings.signOut?.action == "signOut")
@@ -76,12 +77,9 @@ struct MeLayoutTests {
         ]).settings
         #expect(player.top.map(\.key) == ["start", "addChild"])
         #expect(player.top.map(\.path) == ["/settings/business?welcome=1", "/settings/family#add"])
-        let accountTitles = player.account.map(\.title)
-        let accountIds = player.account.map(\.id)
-        let accountPaths = player.account.map(\.path)
-        #expect(accountTitles == ["Notifications"])
-        #expect(accountIds == ["me.notifications"])
-        #expect(accountPaths == ["/settings/account#notifications"])
+        #expect(player.account.isEmpty)
+        #expect(player.addChild == SettingsEntry(id: "me.addChild", title: "Add a child", path: "/settings/family#add"))
+        #expect(player.general.map { item -> String in if case .link(let entry) = item { return entry.id } else { return "visibility" } } == ["me.notifications", "me.calendarSync"])
     }
 
     @Test func parentsKeepAddChildInFamilyAndNotInSettings() throws {
@@ -179,7 +177,7 @@ struct MeLayoutTests {
             serverSettings(),
         ])
         #expect(layout.blocks.flatMap { $0.rows.map(\.key) } == ["lessons"])
-        #expect(layout.settings.account.contains(SettingsEntry(id: "me.notifications", title: "Notifications", path: "/n")) && !layout.settings.general.contains(.link(SettingsEntry(id: "me.notifications", title: "Notifications", path: "/n"))))
+        #expect(layout.settings.general.contains(.link(SettingsEntry(id: "me.notifications", title: "Notifications", path: "/n"))) && !layout.settings.account.contains(SettingsEntry(id: "me.notifications", title: "Notifications", path: "/n")))
     }
 
     @Test func duplicateRowsRenderOnceAcrossBlocksAndSettings() throws {
@@ -228,5 +226,17 @@ struct MeLayoutTests {
             #expect(settings.privacy == [.visibility])
             #expect(!settings.general.contains(.visibility))
         }
+    }
+
+    @Test func addChildIsOfferedInSettingsOnlyWhenTheServerListsItThereAndNeverForParents() throws {
+        let player = try make([group("you", "You", [row("profile", "Dave", path: "/settings/account#profile")]), serverSettings(extra: [row("addChild", "Add child", path: "/settings/family#add")])]).settings
+        #expect(player.addChild == SettingsEntry(id: "me.addChild", title: "Add a child", path: "/settings/family#add"))
+        #expect(player.account.map(\.title) == ["Profile"])
+        let parent = try make([
+            group("you", "You", [row("profile", "Dave", path: "/settings/account#profile")]),
+            group("family", "Family", heading: "Family", [row("kid:ply_1", "Mia", path: "/settings/family#ply_1"), row("addChild", "Add child", path: "/settings/family#add")]),
+            serverSettings(),
+        ]).settings
+        #expect(parent.addChild == nil)
     }
 }

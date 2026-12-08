@@ -40,7 +40,7 @@ struct SettingsSignOutConfirmationTests {
         #expect(branch.contains(".alert(\"Sign out?\", isPresented: $confirmingSignOut) {"))
         #expect(branch.contains("Button(\"Cancel\", role: .cancel) {}"))
         #expect(branch.contains("Button(\"Sign out\", role: .destructive) { session.signOut() }"))
-        #expect(branch.contains("} message: {\n                Text(\"I can sign back in.\")\n            }"))
+        #expect(branch.contains("} message: {\n                Text(\"End this session on this device.\")\n            }"))
         #expect(Self.count(of: "session.signOut()", in: branch) == 1)
         #expect(Self.count(of: ".alert(", in: branch) == 1 && Self.count(of: "Button(", in: branch) == 3)
         #expect(Self.count(of: "Button(\"Cancel\"", in: branch) == 1 && Self.count(of: "Button(\"Sign out\"", in: branch) == 1)
@@ -73,7 +73,7 @@ struct SettingsSignOutConfirmationTests {
         #expect(Self.source("SettingsScreens.swift").contains("            session.signOut()\n"))
         #expect(Self.source("VamoverseApp.swift").contains("{ session.signOut() }"))
         let me = Self.source("MeScreen.swift")
-        #expect(me.contains("Section { MeRow(row: signOut, centered: true) }") && me.contains("Section { MeRow(row: delete, centered: true) }"))
+        #expect(me.contains("if let signOut = settings.signOut { MeRow(row: signOut, iconed: true).epRow() }") && me.contains("if let delete = settings.delete { MeRow(row: delete, iconed: true).epRow() }"))
         #expect(me.contains("Button(role: .destructive) { navigator.open(AppLink.parse(path), isProvider: session.account?.isProvider ?? false) } label: {"))
     }
 }

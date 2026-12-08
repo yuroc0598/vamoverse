@@ -45,21 +45,19 @@ struct MeR6WiringTests {
     @Test(.enabled(if: MeR6WiringTests.appSources != nil)) func theMeRowLabelReadsInkAndEmeraldFromTheFoundationAndKeepsA44ptTarget() {
         let look = Self.source("MeLook.swift")
         let label = Self.section(of: look, from: "struct MeHubLabel: View {", to: "extension View {")
-        #expect(label.contains("Image(systemName: symbol).foregroundStyle(EP.text(.accent, on: .white)).frame(width: 24)"))
-        #expect(label.contains("Text(title).foregroundStyle(EP.text(.primary, on: .white))"))
-        #expect(label.contains(".frame(minHeight: MeLook.rowMinHeight, alignment: .leading)"))
+        #expect(label.contains("EPRowLabel(title: title, symbol: symbol, leadingColumn: EmeraldPearl.Geometry.avatarColumn)"))
         #expect(look.contains("static let rowMinHeight: CGFloat = 52"))
         let hub = Self.section(of: look, from: "struct HubLabel: View {", to: "enum HubSymbol")
         #expect(hub.contains("Image(systemName: symbol).foregroundStyle(Color.accentColor).frame(width: 24)"), "the shared HubLabel used by Settings, Family and Add a child is unchanged")
         let me = Self.source("MeScreen.swift")
         let row = Self.section(of: me, from: "private struct MeRow: View {", to: "extension FindVisibility")
-        #expect(row.contains("MeHubLabel(title: row.title, symbol: symbol)") && row.contains("NavigationLink(value: AppLink.parse(path)) { label.foregroundStyle(Color.primary) }"))
+        #expect(row.contains("MeHubLabel(title: row.key == \"hitting\" ? \"Lessons\" : row.title, symbol: symbol)") && row.contains("NavigationLink(value: AppLink.parse(path)) { label.foregroundStyle(Color.primary) }"))
     }
 
     @Test(.enabled(if: MeR6WiringTests.appSources != nil)) func theHeaderKeepsEveryDestinationIdentifierAndHintAndTheQRIsMaskedByNothingNewlyRendered() {
         let me = Self.source("MeScreen.swift")
         let header = Self.section(of: me, from: "private var header: some View {", to: "@ViewBuilder\n    private func sectioned")
-        for token in ["MePortrait(name: data.details.displayName, photoUrl: data.details.photoUrl)", "NavigationLink(value: AppLink.myPage) { nameBlock }", "NavigationLink(value: link) { nameBlock }", "NavigationLink(value: AppLink.account) { nameBlock }", ".accessibilityIdentifier(\"me.name\")", ".accessibilityIdentifier(\"me.share\")", ".accessibilityIdentifier(\"me.adultQR\")", ".accessibilityLabel(\"Share my page\")", ".accessibilityLabel(\"Share my QR\")", ".accessibilityIdentifier(\"me.header\")", ".meQRLook()", ".padding(.vertical, 14)"] {
+        for token in ["MePortrait(name: data.details.displayName, photoUrl: data.details.photoUrl, size: EmeraldPearl.Geometry.avatarColumn)", "NavigationLink(value: AppLink.myPage) { nameBlock }", "NavigationLink(value: link) { nameBlock }", "NavigationLink(value: AppLink.account) { nameBlock }", ".accessibilityIdentifier(\"me.name\")", ".accessibilityIdentifier(\"me.share\")", ".accessibilityIdentifier(\"me.adultQR\")", ".accessibilityLabel(\"Share my page\")", ".accessibilityLabel(\"Share my QR\")", ".accessibilityIdentifier(\"me.header\")", ".meQRLook()", ".padding(.vertical, 14)"] {
             #expect(header.contains(token), "\(token)")
         }
         #expect(me.contains("Image(systemName: \"qrcode\").font(.title3).frame(width: 44, height: 44).contentShape(Rectangle())"))

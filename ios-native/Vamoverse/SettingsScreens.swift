@@ -817,19 +817,24 @@ private struct DeleteAccountSection: View {
 
     var body: some View {
         Section {
+            Text("Deleting your account permanently removes your profile and your juniors’ data. Cancel upcoming bookings first.")
+                .font(.subheadline)
+                .foregroundStyle(EP.text(.secondary, on: .white))
             Button(role: .destructive) { typed = ""; asking = true } label: { Text("Delete my account").foregroundStyle(SagePaint.destructive) }
                 .accessibilityIdentifier("account.delete")
-                .sheet(isPresented: $asking) {
-                    ReasonSheet(title: "This permanently deletes your account and your juniors’ data. Type DELETE to confirm.", fieldLabel: "Type DELETE", placeholder: "DELETE",
-                                confirmLabel: "Delete", keepLabel: "Cancel", capitalization: .allCharacters, canConfirm: { $0 == "DELETE" }, text: $typed) {
-                        asking = false
-                        Task { await delete() }
-                    }
+                .alert("Delete my account?", isPresented: $asking) {
+                    TextField("Type DELETE to continue", text: $typed)
+                        .textInputAutocapitalization(.characters)
+                        .autocorrectionDisabled()
+                        .accessibilityIdentifier("account.delete.confirmField")
+                    Button("Cancel", role: .cancel) { typed = "" }
+                    Button("Delete account", role: .destructive) { Task { await delete() } }
+                        .disabled(typed != "DELETE")
+                } message: {
+                    Text("This permanently deletes your profile and your juniors’ data.")
                 }
-        } header: { SageCopy {
-            Text("Delete account")
-        } } footer: { SageCopy {
-            Text("Cancel upcoming bookings first. Payment records are kept for accounting, without your details.")
+        } footer: { SageCopy {
+            Text("Payment records are kept for accounting, without your details.")
         } }
     }
 

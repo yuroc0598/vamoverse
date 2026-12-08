@@ -33,7 +33,7 @@ struct SettingsLegacyStartCoachingTests {
 
     @Test(.enabled(if: SettingsLegacyStartCoachingTests.appSources != nil)) func theOtherSettingsRowsAndTheMyPageCallToActionAreUntouched() {
         let body = Self.settingsContent()
-        #expect(body.contains("Section(header: SettingsHeading(title: \"Account\")) {\n                ForEach(settings.account) { entry in SettingsLink(entry: entry) }\n                NavigationLink(value: AppLink.accountPrivacy) { HubLabel(title: \"Privacy\", symbol: \"lock.shield\") }"))
+        #expect(body.contains("Section(header: SettingsHeading(title: \"Account\")) {\n                ForEach(settings.account) { entry in SettingsLink(entry: entry) }\n                if let addChild = settings.addChild, session.account?.adultConfirmed == true { SettingsLink(entry: addChild) }\n                NavigationLink(value: AppLink.accountSecurity) { EPRowLabel(title: \"Password\", symbol: HubSymbol.password) }\n                    .accessibilityIdentifier(\"me.password\")\n                    .epRow()\n                NavigationLink(value: AppLink.accountPrivacy) { EPRowLabel(title: \"Privacy\", symbol: HubSymbol.privacy) }"))
         let me = Self.source("MeScreen.swift")
         let privacyPage: String = {
             guard let start = me.range(of: "private struct PrivacyContent: View {"), let end = me.range(of: "private struct SettingsLink: View {") else { return "" }
@@ -41,8 +41,8 @@ struct SettingsLegacyStartCoachingTests {
         }()
         #expect(!body.contains("FindVisibilityRow("), "the Settings list no longer draws the Who can find me row")
         #expect(privacyPage.contains("case .visibility: FindVisibilityRow(current: data.details.findVisibility)"), "it lives on the dedicated Privacy page")
-        #expect(body.contains("HubLabel(title: \"Help & support\", symbol: \"questionmark.circle\")") && body.contains("HubLabel(title: \"Terms & privacy\", symbol: \"lock\")"))
-        #expect(body.contains("MeRow(row: signOut, centered: true)") && body.contains("MeRow(row: delete, centered: true)"))
+        #expect(body.contains("EPRowLabel(title: \"Help & support\", symbol: HubSymbol.help)") && body.contains("EPRowLabel(title: \"Terms & privacy\", symbol: HubSymbol.legal)"))
+        #expect(body.contains("MeRow(row: signOut, iconed: true)") && body.contains("MeRow(row: delete, iconed: true)"))
     }
 
     @Test func theServerStillSendsTheStartRowAndTheLayoutStillCarriesItFirstSoOnlyTheScreenDropsIt() throws {

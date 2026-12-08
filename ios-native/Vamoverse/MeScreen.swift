@@ -128,7 +128,7 @@ private struct MeList: View {
                 if block.key == "family" || !rows.isEmpty {
                     Section {
                         if block.key == "family" {
-                            NavigationLink(value: AppLink.family(welcome: false)) { MeHubLabel(title: "Family", symbol: "person.3") }
+                            NavigationLink(value: AppLink.family(welcome: false)) { MeHubLabel(title: "Family", symbol: HubSymbol.family) }
                                 .accessibilityIdentifier("me.family")
                                 .epRow()
                                 .meBlockSeparators(first: true, last: true)
@@ -143,7 +143,7 @@ private struct MeList: View {
                 }
             }
             Section {
-                NavigationLink(value: AppLink.settingsHub) { MeHubLabel(title: "Settings", symbol: "gearshape") }
+                NavigationLink(value: AppLink.settingsHub) { MeHubLabel(title: "Settings", symbol: HubSymbol.settings) }
                     .accessibilityIdentifier("me.settings")
                     .epRow()
                     .meBlockSeparators(first: true, last: true)
@@ -159,8 +159,8 @@ private struct MeList: View {
     }
 
     private var header: some View {
-        HStack(spacing: 14) {
-            MePortrait(name: data.details.displayName, photoUrl: data.details.photoUrl)
+        HStack(spacing: EmeraldPearl.Geometry.avatarColumnGap) {
+            MePortrait(name: data.details.displayName, photoUrl: data.details.photoUrl, size: EmeraldPearl.Geometry.avatarColumn)
             VStack(alignment: .leading, spacing: 4) {
                 if !account.isProvider {
                     NavigationLink(value: AppLink.myPage) { nameBlock }
@@ -279,6 +279,7 @@ private struct SettingsContent: View {
     let data: MeScreen.Data
     let store: MeSnapshotStore
     let reload: @MainActor () async -> Void
+    @Environment(SessionStore.self) private var session
 
     private var settings: SettingsLayout { MeLayout(data.page).settings }
     private var topRows: [MePage.Row] { settings.top.filter { $0.key != "addChild" && $0.key != "start" } }
@@ -290,10 +291,13 @@ private struct SettingsContent: View {
             }
             Section(header: SettingsHeading(title: "Account")) {
                 ForEach(settings.account) { entry in SettingsLink(entry: entry) }
-                NavigationLink(value: AppLink.accountPrivacy) { HubLabel(title: "Privacy", symbol: "lock.shield") }
-                    .accessibilityIdentifier("me.privacy")
-                NavigationLink(value: AppLink.accountSecurity) { HubLabel(title: "Password", symbol: "key") }
+                if let addChild = settings.addChild, session.account?.adultConfirmed == true { SettingsLink(entry: addChild) }
+                NavigationLink(value: AppLink.accountSecurity) { EPRowLabel(title: "Password", symbol: HubSymbol.password) }
                     .accessibilityIdentifier("me.password")
+                    .epRow()
+                NavigationLink(value: AppLink.accountPrivacy) { EPRowLabel(title: "Privacy", symbol: HubSymbol.privacy) }
+                    .accessibilityIdentifier("me.privacy")
+                    .epRow()
             }
             Section(header: SettingsHeading(title: "General")) {
                 ForEach(Array(settings.general.enumerated()), id: \.offset) { _, item in
@@ -304,16 +308,18 @@ private struct SettingsContent: View {
                 }
             }
             Section(header: SettingsHeading(title: "Help")) {
-                NavigationLink(value: AppLink.help) { HubLabel(title: "Help & support", symbol: "questionmark.circle") }
+                NavigationLink(value: AppLink.help) { EPRowLabel(title: "Help & support", symbol: HubSymbol.help) }
                     .accessibilityIdentifier("me.help")
-                NavigationLink(value: AppLink.legal) { HubLabel(title: "Terms & privacy", symbol: "lock") }
+                    .epRow()
+                NavigationLink(value: AppLink.legal) { EPRowLabel(title: "Terms & privacy", symbol: HubSymbol.legal) }
                     .accessibilityIdentifier("me.legal")
+                    .epRow()
             }
-            if let signOut = settings.signOut {
-                Section { MeRow(row: signOut, centered: true) }
-            }
-            if let delete = settings.delete {
-                Section { MeRow(row: delete, centered: true) }
+            if settings.signOut != nil || settings.delete != nil {
+                Section {
+                    if let signOut = settings.signOut { MeRow(row: signOut, iconed: true).epRow() }
+                    if let delete = settings.delete { MeRow(row: delete, iconed: true).epRow() }
+                }
             }
         }
         .refreshable { await reload() }
@@ -368,8 +374,9 @@ private struct SettingsLink: View {
     let entry: SettingsEntry
 
     var body: some View {
-        NavigationLink(value: AppLink.parse(entry.path)) { HubLabel(title: entry.title, symbol: HubSymbol.symbol(forSettings: entry.id)) }
+        NavigationLink(value: AppLink.parse(entry.path)) { EPRowLabel(title: entry.title, symbol: HubSymbol.symbol(forSettings: entry.id)) }
             .accessibilityIdentifier(entry.id)
+            .epRow()
     }
 }
 
@@ -450,6 +457,7 @@ private struct MeRow: View {
     var kidPhoto: String? = nil
     var centered = false
     var hub = false
+    var iconed = false
     @Environment(SessionStore.self) private var session
     @Environment(Navigator.self) private var navigator
     @State private var confirmingSignOut = false
@@ -457,14 +465,19 @@ private struct MeRow: View {
     var body: some View {
         if row.action == "signOut" {
             Button(role: .destructive) { confirmingSignOut = true } label: {
-                Text(row.title).foregroundStyle(SagePaint.destructive).frame(maxWidth: .infinity, minHeight: 44, alignment: centered ? .center : .leading)
+                if iconed {
+                    EPRowLabel(title: row.title, symbol: HubSymbol.signOut)
+                } else {
+                    Text(row.title).foregroundStyle(SagePaint.destructive).frame(maxWidth: .infinity, minHeight: 44, alignment: centered ? .center : .leading)
+                }
             }
+            .buttonStyle(.plain)
             .accessibilityIdentifier("settings.signOut")
             .alert("Sign out?", isPresented: $confirmingSignOut) {
                 Button("Cancel", role: .cancel) {}
                 Button("Sign out", role: .destructive) { session.signOut() }
             } message: {
-                Text("I can sign back in.")
+                Text("End this session on this device.")
             }
         } else if row.action == "share", let share = row.share, let url = URL(string: share.url) {
             ShareLink(item: url, message: Text(share.text)) { label }
@@ -474,8 +487,13 @@ private struct MeRow: View {
                 .accessibilityIdentifier("me.\(row.key)")
         } else if row.key == "delete", let path = row.path {
             Button(role: .destructive) { navigator.open(AppLink.parse(path), isProvider: session.account?.isProvider ?? false) } label: {
-                Text(row.title).foregroundStyle(SagePaint.destructive).frame(maxWidth: .infinity, minHeight: 44, alignment: .center)
+                if iconed {
+                    EPRowLabel(title: row.title, symbol: HubSymbol.delete, role: .destructive)
+                } else {
+                    Text(row.title).foregroundStyle(SagePaint.destructive).frame(maxWidth: .infinity, minHeight: 44, alignment: .center)
+                }
             }
+            .buttonStyle(.plain)
             .accessibilityIdentifier("me.delete")
         } else if let path = row.path {
             NavigationLink(value: AppLink.parse(path)) { label.foregroundStyle(Color.primary) }
@@ -488,7 +506,7 @@ private struct MeRow: View {
     @ViewBuilder
     private var label: some View {
         if hub, let symbol = HubSymbol.symbol(forRow: row.key) {
-            MeHubLabel(title: row.title, symbol: symbol)
+            MeHubLabel(title: row.key == "hitting" ? "Lessons" : row.title, symbol: symbol)
         } else {
             plainLabel
         }

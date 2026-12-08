@@ -30,7 +30,7 @@ struct MyPageRouteWiringTests {
         let fallback = me.range(of: "NavigationLink(value: AppLink.account) { nameBlock }")
         #expect(header != nil && slug != nil && fallback != nil && header!.lowerBound < slug!.lowerBound && slug!.lowerBound < fallback!.lowerBound)
         #expect(me.contains(".accessibilityIdentifier(\"me.name\")"))
-        #expect(me.contains("NavigationLink(value: AppLink.settingsHub) { MeHubLabel(title: \"Settings\", symbol: \"gearshape\") }"), "Settings is the in-app hub value route over the shared store")
+        #expect(me.contains("NavigationLink(value: AppLink.settingsHub) { MeHubLabel(title: \"Settings\", symbol: HubSymbol.settings) }"), "Settings is the in-app hub value route over the shared store")
     }
 
     @Test(.enabled(if: MyPageRouteWiringTests.appSources != nil)) func theMeSnapshotStoreIsBuiltOnceOnTheNavigatorAndSharedByTheMeScreenAndTheMyPageDestination() {

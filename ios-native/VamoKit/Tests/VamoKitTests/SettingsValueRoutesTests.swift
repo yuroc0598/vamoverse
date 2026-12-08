@@ -55,9 +55,9 @@ struct SettingsValueRoutesTests {
 
     @Test(.enabled(if: SettingsValueRoutesTests.appSources != nil)) func theMeAndSettingsRowsAreValueLinksWithTheirIdentifiersAndTitles() {
         let me = Self.source("MeScreen.swift")
-        for line in ["NavigationLink(value: AppLink.settingsHub) { MeHubLabel(title: \"Settings\", symbol: \"gearshape\") }\n                    .accessibilityIdentifier(\"me.settings\")",
-                     "NavigationLink(value: AppLink.help) { HubLabel(title: \"Help & support\", symbol: \"questionmark.circle\") }\n                    .accessibilityIdentifier(\"me.help\")",
-                     "NavigationLink(value: AppLink.legal) { HubLabel(title: \"Terms & privacy\", symbol: \"lock\") }\n                    .accessibilityIdentifier(\"me.legal\")",
+        for line in ["NavigationLink(value: AppLink.settingsHub) { MeHubLabel(title: \"Settings\", symbol: HubSymbol.settings) }\n                    .accessibilityIdentifier(\"me.settings\")",
+                     "NavigationLink(value: AppLink.help) { EPRowLabel(title: \"Help & support\", symbol: HubSymbol.help) }\n                    .accessibilityIdentifier(\"me.help\")",
+                     "NavigationLink(value: AppLink.legal) { EPRowLabel(title: \"Terms & privacy\", symbol: HubSymbol.legal) }\n                    .accessibilityIdentifier(\"me.legal\")",
                      "NavigationLink(value: AppLink.contactUs) { Text(ContactUsPlaceholder.title)"] {
             #expect(me.contains(line), "\(line)")
         }

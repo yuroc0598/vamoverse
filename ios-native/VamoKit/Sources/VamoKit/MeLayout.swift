@@ -20,6 +20,7 @@ public struct SettingsLayout: Sendable, Equatable {
 
     public let top: [MePage.Row]
     public let account: [SettingsEntry]
+    public let addChild: SettingsEntry?
     public let privacy: [Item]
     public let general: [Item]
     public let signOut: MePage.Row?
@@ -36,13 +37,14 @@ public struct SettingsLayout: Sendable, Equatable {
         }
         account = [
             entry("profile", id: "settings.profile", title: "Profile"),
-            entry("notifications", id: "me.notifications", title: "Notifications"),
         ].compactMap { $0 }
         privacy = [Item.visibility]
         general = [
+            entry("notifications", id: "me.notifications", title: "Notifications").map(Item.link),
             entry("calendarSync", id: "me.calendarSync", title: "Calendar sync").map(Item.link),
         ].compactMap { $0 }
         let settingsRows = page.groups.first { $0.key == "settings" }?.rows ?? []
+        addChild = settingsRows.first { $0.key == "addChild" && $0.path != nil }.flatMap { row in row.path.map { SettingsEntry(id: "me.addChild", title: "Add a child", path: $0) } }
         let start = all.first { $0.key == "start" && !placed.contains("start") }
         var seen = placed.union(["start"])
         var rest: [MePage.Row] = []
