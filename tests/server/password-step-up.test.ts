@@ -254,6 +254,53 @@ describe('Change password: the proof', () => {
     expect(await passwordWorks(pat.userId, NEXT)).toBe(true)
   })
 
+  it('keeps no fast verifier of the new password: the table has no such column, and a retry is checked against the account’s own password hash within the window only', async () => {
+    const { pat, mine, proof } = await prove()
+    expect((await db.query<{ column_name: string }>(`SELECT column_name FROM information_schema.columns WHERE table_name = 'password_change_proofs'`)).map((c) => c.column_name)).not.toContain('new_password_stamp')
+    await call(pat, mine, 'account.changePassword', { proof, password: NEXT })
+    const row = JSON.stringify(await rowOf(pat.userId))
+    expect(row).not.toContain(NEXT)
+    expect(await call(pat, mine, 'account.changePassword', { proof, password: NEXT })).toMatchObject({ changed: true })
+    expect(await reason(call(pat, mine, 'account.changePassword', { proof, password: PASS }))).toBe('403:proof_invalid')
+    const { hashPassword } = await import('@/server/modules/users/auth')
+    await db.query(`UPDATE users SET password_hash = $2 WHERE id = $1`, [pat.userId, await hashPassword(NEXT)])
+    expect(await reason(call(pat, mine, 'account.changePassword', { proof, password: NEXT }))).toBe('403:proof_invalid')
+    await db.query(`UPDATE users SET password_hash = password_hash || 'x' WHERE id = $1`, [pat.userId])
+    expect(await reason(call(pat, mine, 'account.changePassword', { proof, password: NEXT }))).toBe('403:proof_invalid')
+  })
+
+  it('re-checks the result stamp under the lock: a retry whose password is re-set to the same text after the first read is refused', async () => {
+    const { pat, mine, proof } = await prove()
+    await call(pat, mine, 'account.changePassword', { proof, password: NEXT })
+    const { hashPassword } = await import('@/server/modules/users/auth')
+    const fresh = await hashPassword(NEXT)
+    let moved = false
+    const racing: Db = {
+      query: async (text, params) => {
+        const rows = await db.query(text, params)
+        if (!moved && /FROM password_change_proofs p JOIN users u ON u.id = p.user_id/.test(text)) {
+          moved = true
+          await db.query(`UPDATE users SET password_hash = $2 WHERE id = $1`, [pat.userId, fresh])
+        }
+        return rows as never
+      },
+    }
+    expect(await reason(changePassword({ actor: pat, db: racing, ip: null, authSessionKey: mine.id }, { proof, password: NEXT }))).toBe('403:proof_invalid')
+    expect(moved).toBe(true)
+  })
+
+  it('does no slow password work for a retry that is stale, from another session or past the window', async () => {
+    const { pat, mine, proof } = await prove()
+    await call(pat, mine, 'account.changePassword', { proof, password: NEXT })
+    const auth = await import('@/server/modules/users/auth')
+    const slow = vi.spyOn(auth, 'passwordMatches')
+    await db.query(`UPDATE password_change_proofs SET used_at = now() - interval '3 minutes'`)
+    expect(await reason(call(pat, mine, 'account.changePassword', { proof, password: NEXT }))).toBe('403:proof_invalid')
+    const elsewhere = await sessionFor(pat.userId)
+    expect(await reason(call(pat, elsewhere, 'account.changePassword', { proof, password: NEXT }))).toBe('403:proof_invalid')
+    expect(slow).not.toHaveBeenCalled()
+  })
+
   it('is bound to the session: another session of the same account, another account and a malformed value are all proof_invalid', async () => {
     const { pat, mine, proof } = await prove()
     const elsewhere = await sessionFor(pat.userId)
@@ -272,7 +319,7 @@ describe('Change password: the proof', () => {
     const racing: Db = {
       query: async (text, params) => {
         const rows = await db.query(text, params)
-        if (!moved && /SELECT proof_hash AS "proofHash", session_id AS "sessionId", state FROM password_change_proofs/.test(text)) {
+        if (!moved && /FROM password_change_proofs p JOIN users u ON u.id = p.user_id/.test(text)) {
           moved = true
           await db.query(`UPDATE password_change_proofs SET session_id = $1 WHERE user_id = $2`, [other.id, pat.userId])
         }

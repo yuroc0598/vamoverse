@@ -12,13 +12,12 @@ CREATE TABLE password_change_proofs (
   expires_at         timestamptz NOT NULL,
   resend_at          timestamptz,
   used_at            timestamptz,
-  new_password_stamp text,
   result_stamp       text,
   signed_out         int,
   created_at         timestamptz NOT NULL DEFAULT now(),
   CHECK (state = 'pending' OR proof_hash IS NOT NULL),
   CHECK (state <> 'pending' OR (method = 'sms' AND code_hash IS NOT NULL AND phone IS NOT NULL)),
-  CHECK (state <> 'used' OR (used_at IS NOT NULL AND new_password_stamp IS NOT NULL AND result_stamp IS NOT NULL AND signed_out IS NOT NULL)),
+  CHECK (state <> 'used' OR (used_at IS NOT NULL AND result_stamp IS NOT NULL AND signed_out IS NOT NULL)),
   CHECK (method <> 'sms' OR phone IS NOT NULL)
 );
 

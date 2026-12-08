@@ -11,7 +11,7 @@ import { fail } from '../../errors'
 import { bump, clearLimit, consume, isLimited, tryConsume } from '../../ratelimit'
 import { sendSms } from '../notifications/channels'
 import { safeProviderError } from '../notifications/phone-change-notices'
-import { CODE_TTL_MS, DAY, DEV_PHONE_CODE, HOUR, MAX_ATTEMPTS, RESEND_MS, checkPassword, countsIp, hashPassword, limit, retryAt, same, tooMany, tryPassword, wrongPassword } from './auth'
+import { CODE_TTL_MS, DAY, DEV_PHONE_CODE, HOUR, MAX_ATTEMPTS, RESEND_MS, checkPassword, countsIp, hashPassword, limit, passwordMatches, retryAt, same, tooMany, tryPassword, wrongPassword } from './auth'
 
 const PROOF_MS = 10 * 60_000
 const REPLAY_MS = 2 * 60_000
@@ -28,7 +28,6 @@ const keyed = (label: string, ...parts: string[]) => createHmac('sha256', key())
 const stampOf = (hash: string | null) => (hash ? keyed('credential', hash) : 'none')
 const proofHashOf = (userId: string, proof: string) => keyed('proof', userId, proof)
 const codeHashOf = (userId: string, phone: string, code: string) => keyed('code', userId, phone, code)
-const passwordStampOf = (userId: string, password: string) => keyed('new-password', userId, password)
 const mintProof = () => `pwp_${randomBytes(32).toString('base64url')}`
 
 const proofInvalid = () => fail.forbidden(ERROR_REASONS.proof_invalid, { reason: 'proof_invalid' })
@@ -66,10 +65,10 @@ async function writeProven(db: Db, userId: string, sessionId: string, method: 'p
   const proof = mintProof()
   const expiresAt = new Date(Date.now() + PROOF_MS)
   await db.query(
-    `INSERT INTO password_change_proofs (user_id, session_id, method, state, credential_stamp, phone, code_hash, proof_hash, attempts, weak_attempts, expires_at, resend_at, used_at, new_password_stamp, result_stamp, signed_out)
-     VALUES ($1, $2, $3, 'proven', $4, $5, NULL, $6, 0, 0, $7, NULL, NULL, NULL, NULL, NULL)
+    `INSERT INTO password_change_proofs (user_id, session_id, method, state, credential_stamp, phone, code_hash, proof_hash, attempts, weak_attempts, expires_at, resend_at, used_at, result_stamp, signed_out)
+     VALUES ($1, $2, $3, 'proven', $4, $5, NULL, $6, 0, 0, $7, NULL, NULL, NULL, NULL)
      ON CONFLICT (user_id) DO UPDATE SET session_id = $2, method = $3, state = 'proven', credential_stamp = $4, phone = $5, code_hash = NULL, proof_hash = $6, attempts = 0, weak_attempts = 0,
-       expires_at = $7, resend_at = NULL, used_at = NULL, new_password_stamp = NULL, result_stamp = NULL, signed_out = NULL, created_at = now()`,
+       expires_at = $7, resend_at = NULL, used_at = NULL, result_stamp = NULL, signed_out = NULL, created_at = now()`,
     [userId, sessionId, method, stamp, phone, proofHashOf(userId, proof), expiresAt])
   return { proof, expiresAt }
 }
@@ -156,7 +155,7 @@ export async function passwordCodeSend(ctx: Ctx): Promise<{ phoneText: string; e
       `INSERT INTO password_change_proofs (user_id, session_id, method, state, credential_stamp, phone, code_hash, proof_hash, attempts, weak_attempts, expires_at, resend_at)
        VALUES ($1, $2, 'sms', 'pending', $3, $4, $5, NULL, 0, 0, $6, $7)
        ON CONFLICT (user_id) DO UPDATE SET session_id = $2, method = 'sms', state = 'pending', credential_stamp = $3, phone = $4, code_hash = $5, proof_hash = NULL, attempts = 0, weak_attempts = 0,
-         expires_at = $6, resend_at = $7, used_at = NULL, new_password_stamp = NULL, result_stamp = NULL, signed_out = NULL, created_at = now()`,
+         expires_at = $6, resend_at = $7, used_at = NULL, result_stamp = NULL, signed_out = NULL, created_at = now()`,
       [actor.userId, sessionId, stampOf(user.hash), phone, codeHashOf(actor.userId, phone, code), expiresAt, resendAt])
     return { expiresAt, resendAt, sendCode: realSend ? code : null }
   })
@@ -175,14 +174,13 @@ interface ProofRow {
   attempts: number
   expiresAt: Date
   usedAt: Date | null
-  newStamp: string | null
   resultStamp: string | null
   signedOut: number | null
 }
 
 const loadProof = (t: Db, userId: string) => maybeOne<ProofRow>(t,
   `SELECT state, method, session_id AS "sessionId", phone, credential_stamp AS stamp, code_hash AS "codeHash", proof_hash AS "proofHash", attempts, expires_at AS "expiresAt",
-     used_at AS "usedAt", new_password_stamp AS "newStamp", result_stamp AS "resultStamp", signed_out AS "signedOut"
+     used_at AS "usedAt", result_stamp AS "resultStamp", signed_out AS "signedOut"
    FROM password_change_proofs WHERE user_id = $1 FOR UPDATE`, [userId])
 
 export async function passwordCodeVerify(ctx: Ctx, input: { code: string }): Promise<{ proof: string; expiresAt: Date }> {
@@ -221,9 +219,16 @@ export async function changePassword(ctx: Ctx, input: { proof: string; password:
   const sessionId = sessionOf(ctx)
   if (!PROOF_SHAPE.test(input.proof)) throw proofInvalid()
   const given = proofHashOf(actor.userId, input.proof)
-  const pre = await maybeOne<{ proofHash: string | null; sessionId: string; state: string }>(db,
-    `SELECT proof_hash AS "proofHash", session_id AS "sessionId", state FROM password_change_proofs WHERE user_id = $1`, [actor.userId])
+  const pre = await maybeOne<{ proofHash: string | null; sessionId: string; state: string; usedAt: Date | null; resultStamp: string | null; hash: string | null }>(db,
+    `SELECT p.proof_hash AS "proofHash", p.session_id AS "sessionId", p.state, p.used_at AS "usedAt", p.result_stamp AS "resultStamp", u.password_hash AS hash
+     FROM password_change_proofs p JOIN users u ON u.id = p.user_id WHERE p.user_id = $1`, [actor.userId])
   if (!pre || !pre.proofHash || !same(pre.proofHash, given) || pre.sessionId !== sessionId) throw proofInvalid()
+  let hashed: string | null = null
+  let replayMatches: boolean | null = null
+  if (pre.state === 'used') {
+    const eligible = pre.usedAt !== null && Date.now() - new Date(pre.usedAt).getTime() <= REPLAY_MS && pre.resultStamp === stampOf(pre.hash)
+    replayMatches = eligible && pre.hash !== null ? await passwordMatches(input.password, pre.hash) : false
+  }
   if (pre.state === 'proven') {
     try {
       checkPassword(input.password)
@@ -233,19 +238,19 @@ export async function changePassword(ctx: Ctx, input: { proof: string; password:
       if (left && left.weak >= WEAK_CAP) await db.query(`DELETE FROM password_change_proofs WHERE user_id = $1 AND proof_hash = $2`, [actor.userId, given])
       throw error
     }
+    hashed = await hashPassword(input.password)
   }
-  const hashed = await hashPassword(input.password)
-  const newStamp = passwordStampOf(actor.userId, input.password)
   const outcome = await tx<Failure | { changed: true; signedOutOtherDevices: number }>(async (t) => {
     const user = await loadUser(t, actor.userId, 'UPDATE')
     const row = await loadProof(t, actor.userId)
     if (!row || !row.proofHash || !same(row.proofHash, given) || row.sessionId !== sessionId || !(await liveSession(t, sessionId))) return { error: proofInvalid() }
     if (row.state === 'used') {
       const fresh = row.usedAt !== null && Date.now() - new Date(row.usedAt).getTime() <= REPLAY_MS
-      if (fresh && row.newStamp && same(row.newStamp, newStamp) && row.resultStamp === stampOf(user.hash)) return { changed: true, signedOutOtherDevices: row.signedOut ?? 0 }
-      return { error: proofInvalid() }
+      if (!fresh || row.resultStamp !== stampOf(user.hash) || !user.hash) return { error: proofInvalid() }
+      const samePassword = replayMatches !== null && stampOf(pre.hash) === stampOf(user.hash) ? replayMatches : await passwordMatches(input.password, user.hash)
+      return samePassword ? { changed: true, signedOutOtherDevices: row.signedOut ?? 0 } : { error: proofInvalid() }
     }
-    if (row.state !== 'proven') return { error: proofInvalid() }
+    if (row.state !== 'proven' || hashed === null) return { error: proofInvalid() }
     if (new Date(row.expiresAt).getTime() <= Date.now()) return { error: proofExpired() }
     if (stampOf(user.hash) !== row.stamp || (row.method === 'sms' && ((user.phone ?? null) !== row.phone || !user.verified))) {
       await t.query(`DELETE FROM password_change_proofs WHERE user_id = $1`, [actor.userId])
@@ -256,8 +261,8 @@ export async function changePassword(ctx: Ctx, input: { proof: string; password:
     await t.query(`DELETE FROM devices WHERE user_id = $1 AND registration_session IS DISTINCT FROM $2`, [actor.userId, sessionId])
     if (user.phone) await t.query(`DELETE FROM auth_codes WHERE phone = $1 AND purpose = 'resetPassword'`, [user.phone])
     await t.query(
-      `UPDATE password_change_proofs SET state = 'used', used_at = now(), new_password_stamp = $2, result_stamp = $3, signed_out = $4, code_hash = NULL WHERE user_id = $1`,
-      [actor.userId, newStamp, stampOf(hashed), revoked.length])
+      `UPDATE password_change_proofs SET state = 'used', used_at = now(), result_stamp = $2, signed_out = $3, code_hash = NULL WHERE user_id = $1`,
+      [actor.userId, stampOf(hashed), revoked.length])
     return { changed: true, signedOutOtherDevices: revoked.length }
   })
   if ('error' in outcome) throw outcome.error
