@@ -32,6 +32,7 @@ import { outsideMethods, checkOutsideMethod } from '../payments/paid-fix'
 import { addRefundDue, paidYouText } from '../payments/refunds-due'
 import { OPEN_STATUSES, SEAT_SQL, SEAT_STATUSES, type BookingStatus } from './status'
 import { releaseEmptyVirtual } from '../schedule/virtual'
+import { businessNow } from '../../business-clock'
 
 type PaymentStatus = 'none' | 'due' | 'charging' | 'paid' | 'paid_external' | 'credit' | 'refunded' | 'waived' | 'failed' | 'disputed'
 
@@ -282,7 +283,7 @@ export async function placeBooking(t: Db, input: {
   }
   if (session.status !== 'scheduled') throw fail.conflict('This session was cancelled.')
   if (session.offeringStatus !== 'active') throw fail.conflict('This session is no longer offered.')
-  if (new Date(session.startsAt).getTime() <= Date.now()) throw fail.conflict('This session has already started.')
+  if (new Date(session.startsAt).getTime() <= businessNow().getTime()) throw fail.conflict('This session has already started.')
   if (!input.byProvider && bookedByUserId === session.providerUserId) throw fail.forbidden(ERROR_REASONS.own_session, { reason: 'own_session' })
   await assertJuniorBookable(t, player)
 

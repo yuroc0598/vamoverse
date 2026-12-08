@@ -20,6 +20,7 @@ import { getPlayer } from '../users/players'
 import { enqueue } from '../notifications/outbox'
 import { bookingPath } from '../bookings/links'
 import { clockText, daysText, familiesOf, lessonsNoun, moneyBackLine, namesOf, notifyFamilies, notifySeries, seriesFrom, whose } from './series-notice'
+import { businessNow } from '../../business-clock'
 
 const LEVEL_RANGES: Record<LevelSystem, [number, number]> = { utr: [1, 16.5], ntrp: [1, 7], wtn: [1, 40] }
 
@@ -141,7 +142,7 @@ async function cancelledDays(db: Db, offering: Pick<Offering, 'id' | 'timezone'>
 }
 
 async function generateSessions(db: Db, offering: Offering, from: string, through: string, skipDays?: Set<string>): Promise<number> {
-  const now = Date.now()
+  const now = businessNow().getTime()
   const skip = skipDays ?? await cancelledDays(db, offering)
   const keptDays = new Set((await db.query<{ startsAt: Date }>(
     `SELECT starts_at AS "startsAt" FROM sessions WHERE offering_id = $1 AND detached AND status = 'scheduled' AND starts_at > now()`, [offering.id]))
@@ -303,7 +304,7 @@ export async function createOffering<T = null>(db: Db, providerId: string, raw: 
   const provider = await requireProvider(db, providerId)
   const input = { ...raw, ...(await checkMethods(db, providerId, raw.priceCents, raw.methods, raw.cardTiming)) }
   await validate(db, provider, input)
-  if (!input.repeatWeekdays && lastSlotStart(input, provider.timezone) <= Date.now()) {
+  if (!input.repeatWeekdays && lastSlotStart(input, provider.timezone) <= businessNow().getTime()) {
     throw fail.badRequest(ERROR_REASONS.start_passed, { reason: 'start_passed' })
   }
   const id = newId('off')
@@ -320,7 +321,7 @@ export async function createOffering<T = null>(db: Db, providerId: string, raw: 
         input.visibility, input.courtId, input.locationName, input.locationNote, provider.timezone, input.startDate,
         input.startTime, input.durationMinutes, input.slotsPerDay, input.repeatWeekdays, input.repeatEveryWeeks, input.endDate, input.levelTiers, input.cardTiming])
     const offering = (await getOffering(t, id))!
-    const today = todayIn(provider.timezone)
+    const today = todayIn(provider.timezone, businessNow())
     const sessionsCreated = await generateSessions(t, offering, today, addDays(today, GENERATION_HORIZON_DAYS))
     if (sessionsCreated === 0) throw fail.badRequest('That schedule has no upcoming dates. Check the start date, days, and end date.')
     const extra = inSameTx ? await inSameTx(t, offering) : null

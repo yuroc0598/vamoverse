@@ -88,7 +88,7 @@ export async function openAvailability(db: Db, actor: Actor | null, input: z.out
             if (slots.some((x) => x.startsAt === startsAt)) continue
             const endsAt = new Date(start + length).toISOString()
             slots.push({
-              slotToken: signSlot({ p: provider.id, r: role, s: startsAt, e: endsAt, c: occurrence.court.id, $: price, m: minutes }, now.getTime()),
+              slotToken: signSlot({ p: provider.id, r: role, s: startsAt, e: endsAt, c: occurrence.court.id, $: price, m: minutes }, Date.now()),
               startsAt, endsAt, courtName: occurrence.court.name, priceCents: price, priceText: formatMoney(price),
             })
           }

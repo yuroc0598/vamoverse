@@ -1,6 +1,7 @@
 import { command } from '../../commands/define'
 import { availabilityDaysInput, readAvailabilitySnapshot } from './derive'
 import { availabilityOpenInput, openAvailability } from './open'
+import { businessNow } from '../../business-clock'
 import { addAvailability, availabilityAddInput, availabilityBlockInput, availabilityEditInput, availabilityGapInput, availabilityRemoveInput, blockAvailability, editAvailability, removeAvailability, setAvailabilityGap } from './write'
 
 export const availabilityCommands = {
@@ -9,7 +10,7 @@ export const availabilityCommands = {
     access: 'public',
     mutates: false,
     input: availabilityOpenInput,
-    run: ({ actor, db }, input) => openAvailability(db, actor, input),
+    run: ({ actor, db }, input) => openAvailability(db, actor, input, businessNow()),
   }),
 
   'availability.days': command({

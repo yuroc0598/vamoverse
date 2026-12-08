@@ -39,6 +39,7 @@ import { bookingRefundSent, markBookingSent } from './sent'
 import { moveTargets, moveToTime } from './move-time'
 import { focusView, sessionFocus } from '../progress/progress'
 import { bookTime, bookTimeInput } from './book-time'
+import { businessNow } from '../../business-clock'
 
 async function withEffects<T>(db: Db, fn: (t: Db) => Promise<{ result: T; effects: Effects }>): Promise<T> {
   const { result, effects } = await tx(fn)
@@ -91,7 +92,7 @@ export const bookingCommands = {
     input: bookTimeInput,
     run: async ({ actor, db }, input) => {
       if (!actor) throw fail.unauthorized('Sign in to book. It takes a minute with your mobile number.', { reason: 'sign_in_required' })
-      return bookTime(db, actor, input, { requireLevel })
+      return bookTime(db, actor, input, { requireLevel }, businessNow())
     },
   }),
 
