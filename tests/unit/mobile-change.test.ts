@@ -1,6 +1,9 @@
 import { describe, expect, it, vi, type Mock } from 'vitest'
 import { CommandError } from '@/lib/client/api'
-import { classifyFailure, codeDigits, createMobileChangeFlow, eligibleAt, initialMobileChangeState, mobileChangeReducer, toMs, type AccountRead, type Changed, type CodeSent, type MobileChangeIo } from '@/lib/mobile-change'
+import { classifyFailure, codeDigits, createMobileChangeFlow as createFlow, eligibleAt, initialMobileChangeState, mobileChangeReducer, toMs, type AccountRead, type Changed, type CodeSent, type MobileChangeIo, type MobileChangeOptions } from '@/lib/mobile-change'
+
+const FIXTURE_NOW = Date.parse('2026-12-08T10:00:00.000Z')
+const createMobileChangeFlow = (io: MobileChangeIo, options: MobileChangeOptions = {}) => createFlow(io, { now: () => FIXTURE_NOW, ...options })
 
 const SENT: CodeSent = { phone: '+14155550100', phoneText: '(415) 555-0100', expiresAt: '2026-12-08T10:10:00.000Z', resendAt: '2026-12-08T10:00:30.000Z', attemptsLeft: 5 }
 const CHANGED: Changed = { phone: '+14155550100', phoneText: '(415) 555-0100' }

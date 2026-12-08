@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 import { CommandError } from '@/lib/client/api'
 import { MOBILE_CHANGE_COMMANDS, createMobileChangeIo, type Post } from '@/lib/client/mobile-change-io'
-import { createMobileChangeFlow } from '@/lib/mobile-change'
+import { createMobileChangeFlow as createFlow, type MobileChangeIo, type MobileChangeOptions } from '@/lib/mobile-change'
+
+const FIXTURE_NOW = Date.parse('2026-12-08T10:00:00.000Z')
+const createMobileChangeFlow = (io: MobileChangeIo, options: MobileChangeOptions = {}) => createFlow(io, { now: () => FIXTURE_NOW, ...options })
 
 const SENT = { phone: '+14155550100', phoneText: '(415) 555-0100', expiresAt: '2026-12-08T10:10:00.000Z', resendAt: '2026-12-08T10:00:30.000Z', attemptsLeft: 5 }
 const posted = (reply: (name: string, input: unknown) => unknown = () => SENT) => vi.fn(async (name: string, input: unknown) => reply(name, input)) satisfies Post
