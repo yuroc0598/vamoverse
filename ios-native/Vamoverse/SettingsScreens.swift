@@ -140,6 +140,8 @@ private struct ProfileForm: View {
     @State private var leafShown = false
     @State private var filled = false
     @State private var open: Field?
+    @State private var mobile: ChangeMobileModel?
+    @State private var mobileShown = false
     @State private var scope: String?
     @State private var focused: Field?
 
@@ -183,8 +185,7 @@ private struct ProfileForm: View {
                     .epRow()
                     .accessibilityIdentifier("profile.rating")
                 }
-                staticRow("Mobile", details.phoneText ?? details.phone ?? "")
-                    .accessibilityIdentifier("account.phone")
+                mobileRow
                 fieldRow(.email)
                 if account.adultConfirmed && !data.hasChildren {
                     NavigationLink(value: AppLink.parse("/settings/family#add")) { HubLabel(title: "Add a child", symbol: "person.badge.plus") }
@@ -209,9 +210,13 @@ private struct ProfileForm: View {
         .onChange(of: data.serial) { _, serial in resync(data.details, serial) }
         .onChange(of: meScope(session)) { _, current in
             open = nil
+            closeMobile()
             if current != scope { scope = nil }
         }
         .navigationDestination(item: $open) { fieldLeaf($0) }
+        .navigationDestination(isPresented: Binding(get: { mobileShown }, set: { shown in if !shown { closeMobile() } })) {
+            if let mobile { ChangeMobileEntryScreen(model: mobile, complete: { finishMobile() }, leaveToProfile: { finishMobile() }) }
+        }
         .onDisappear {
             indexShown = false
             for field in Field.allCases { commit(field) }
@@ -232,6 +237,53 @@ private struct ProfileForm: View {
         .frame(minHeight: 44)
         .epRow()
         .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private var mobileRow: some View {
+        let value = details.phoneText ?? details.phone ?? ""
+        if let phone = details.phone, !phone.isEmpty {
+            Button { openMobile(phone: phone, text: value) } label: {
+                HStack(spacing: 8) {
+                    Text(ChangeMobileCopy.profileRow).epText(.primary)
+                    Spacer()
+                    Text(value).epText(.secondary).lineLimit(1)
+                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).epText(.secondary).accessibilityHidden(true)
+                }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .epRow()
+            .accessibilityIdentifier("account.phone")
+        } else {
+            staticRow(ChangeMobileCopy.profileRow, value)
+                .accessibilityIdentifier("account.phone")
+        }
+    }
+
+    private func openMobile(phone: String, text: String) {
+        // Opens only on a live, non-nil scope that is the one this Profile was built for.
+        guard let viewer = meScope(session), viewer == scope else { return }
+        let userId = account.userId
+        let store = session
+        mobile = ChangeMobileModel(api: session.api, currentPhone: phone, currentUserId: userId, currentText: text, hasPassword: account.hasPassword ?? true,
+                                   sameViewer: { [weak store] in store.flatMap { meScope($0) } == viewer })
+        mobileShown = true
+    }
+
+    private func closeMobile() {
+        mobileShown = false
+        mobile?.engine.depart()
+        mobile = nil
+    }
+
+    /// A confirmed change (or Check Profile after "changed elsewhere"): back to the same Profile, then re-read the account and the page.
+    private func finishMobile() {
+        closeMobile()
+        Task {
+            await session.reload()
+            await reload()
+        }
     }
 
     private func fieldRow(_ field: Field) -> some View {
