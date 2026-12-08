@@ -132,6 +132,7 @@ export interface PlayerProfile {
   role: PlayerRole
   roleLabel: string
   city: string | null
+  aboutMe: string | null
   ratingText: string | null
   connection: ConnectionState
   target: PlayerTarget
@@ -140,10 +141,10 @@ export interface PlayerProfile {
 export async function playerProfile(db: Db, actor: Actor, userId: string): Promise<PlayerProfile> {
   await enforceRateLimit(db, `players.profile:${actor.userId}`, 120, 60)
   const row = userId === actor.userId ? null : await maybeOne<Level & { userId: string; providerId: string | null; slug: string | null; name: string; username: string; photoUrl: string | null;
-    offersCoaching: boolean | null; offersHitting: boolean | null; city: string | null }>(db,
+    offersCoaching: boolean | null; offersHitting: boolean | null; city: string | null; aboutMe: string | null }>(db,
     `SELECT u.id AS "userId", pr.id AS "providerId", pr.slug, u.display_name AS name, u.username, u.avatar_url AS "photoUrl",
        pr.offers_coaching AS "offersCoaching", pr.offers_hitting AS "offersHitting",
-       CASE WHEN pr.id IS NOT NULL THEN COALESCE(pr.home_area, u.city) ELSE u.city END AS city,
+       CASE WHEN pr.id IS NOT NULL THEN COALESCE(pr.home_area, u.city) ELSE u.city END AS city, u.about_me AS "aboutMe",
        pl.utr_singles AS "utrSingles", pl.utr_doubles AS "utrDoubles", pl.ntrp, pl.wtn, pl.utr_profile_id AS "utrProfileId", pl.tier
      FROM users u LEFT JOIN providers pr ON pr.user_id = u.id LEFT JOIN players pl ON pl.user_id = u.id AND pl.guardian_user_id IS NULL AND pl.removed_at IS NULL
      WHERE u.id = $2 AND u.id <> $1 AND u.onboarded_at IS NOT NULL AND u.deleted_at IS NULL AND u.adult_confirmed_at IS NOT NULL
@@ -153,7 +154,7 @@ export async function playerProfile(db: Db, actor: Actor, userId: string): Promi
   const connection = (await connectionStates(db, actor.userId, [row.userId])).get(row.userId) ?? null
   const role = roleOf(row)
   return {
-    userId: row.userId, name: row.name, username: row.username, photoUrl: row.photoUrl, role, roleLabel: PLAYERS_COPY.roles[role], city: row.city,
+    userId: row.userId, name: row.name, username: row.username, photoUrl: row.photoUrl, role, roleLabel: PLAYERS_COPY.roles[role], city: row.city, aboutMe: row.aboutMe,
     ratingText: ratingText(row), connection, target: playerTarget(row),
   }
 }

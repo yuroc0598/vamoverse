@@ -4,7 +4,7 @@ import { maybeOne, tx, updateRow, type Db } from '../../db'
 import { AppError, fail } from '../../errors'
 import { personName } from '../../schemas'
 import { createProvider } from '../providers/profile'
-import { deleteAccount, getAccount, loadActor, setEmail, setShowNameInNewGroups, type Actor } from './accounts'
+import { deleteAccount, getAccount, loadActor, normalizeAboutMe, setEmail, setShowNameInNewGroups, type Actor } from './accounts'
 import { addJunior, addJuniorInput, insertJunior, removeJunior } from './guardians'
 import { ERROR_REASONS, JUNIOR_TIERS, ME_TABS_COPY, TIERS, TIER_LABELS } from '@/lib/format'
 import { requireManagedPlayer, getPlayer, levelInput, listFamily, playerUpdateInput, renamePlayer, resolveLevel, updatePlayer, type LevelInput } from './players'
@@ -49,7 +49,7 @@ export const userCommands = {
   }),
 
   'account.get': command({
-    summary: 'Get your account details and notification preferences.',
+    summary: 'Get your account details and notification preferences, including your About me intro (aboutMe, null when empty).',
     access: 'user',
     verifiedPhone: 'exempt',
     mutates: false,
@@ -59,7 +59,7 @@ export const userCommands = {
   }),
 
   'account.update': command({
-    summary: 'Update your name, your @username (unique, any letter case), your optional email (never a way to sign in), notification preferences, your optional city, whether new group chats you join start by showing your name and photo (off by default; groups you are already in and groups you join through your kids are never changed), or who can find you in Find → Players: everyone, connections (only people you’re connected to) or none (nobody; your connections, chats and bookings keep working). Everyone starts at everyone.',
+    summary: 'Update your name, your @username (unique, any letter case), your optional email (never a way to sign in), notification preferences, your optional city, your optional About me intro (aboutMe: up to 500 characters, line breaks kept, empty or null clears it; shown on your own public profile; refused with about_me_too_long or about_me_invalid), whether new group chats you join start by showing your name and photo (off by default; groups you are already in and groups you join through your kids are never changed), or who can find you in Find → Players: everyone, connections (only people you’re connected to) or none (nobody; your connections, chats and bookings keep working). Everyone starts at everyone.',
     access: 'user',
     mutates: true,
     chatBoundary: 'web-session-if-sent',
@@ -75,8 +75,10 @@ export const userCommands = {
       findVisibility: z.enum(['everyone', 'connections', 'none']).optional(),
       showNameInNewGroups: z.boolean().optional(),
       city: z.string().trim().max(80).transform((v) => v || null).nullable().optional(),
+      aboutMe: z.string().max(10_000).nullable().optional(),
     }),
     run: async ({ actor, db, authKind, authSessionKey }, input) => {
+      const aboutMe = input.aboutMe === undefined ? undefined : normalizeAboutMe(input.aboutMe)
       if (input.showNameInNewGroups !== undefined && authKind === 'web' && !(authSessionKey && chatBoundaryMatches(authSessionKey, input.chatBoundary))) {
         throw fail.unauthorized(ERROR_REASONS.session_expired, { reason: 'session_changed' })
       }
@@ -85,7 +87,7 @@ export const userCommands = {
         if (input.notifyEmail && !(await maybeOne<{ email: string | null }>(t, `SELECT email FROM users WHERE id = $1`, [actor.userId]))?.email) {
           throw fail.badRequest(ME_TABS_COPY.emailRequired, { reason: 'email_required', field: 'email' })
         }
-        await updateRow(t, 'users', actor.userId, { notify_email: input.notifyEmail, notify_sms: input.notifySms, notify_push: input.notifyPush, timezone: input.timezone, find_visibility: input.findVisibility, city: input.city })
+        await updateRow(t, 'users', actor.userId, { notify_email: input.notifyEmail, notify_sms: input.notifySms, notify_push: input.notifyPush, timezone: input.timezone, find_visibility: input.findVisibility, city: input.city, about_me: aboutMe })
         if (input.showNameInNewGroups !== undefined) await setShowNameInNewGroups(t, actor, input.showNameInNewGroups)
         if (input.username) await setUsername(t, actor.userId, input.username)
         if (input.displayName) await renamePlayer(t, actor.playerId, input.displayName)

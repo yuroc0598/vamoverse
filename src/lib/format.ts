@@ -1621,6 +1621,8 @@ export const ERROR_REASONS: Record<string, string> = {
   too_many_attempts: 'Too many wrong codes. Send a new one.',
   code_locked: 'Too many wrong codes for this number. Try again tomorrow.',
   no_code: 'Send a code to this number first.',
+  about_me_too_long: 'Keep your intro to 500 characters or fewer.',
+  about_me_invalid: 'Your intro has a character we can’t save. Remove it and try again.',
   identity_conflict: 'This email or phone is already used by another account. Sign in with your mobile number instead.',
   sign_in_required: 'Sign in to book. It takes a minute with your mobile number.',
   booking_other_account: 'This booking belongs to another account. Sign in with the mobile number or email it was booked with.',

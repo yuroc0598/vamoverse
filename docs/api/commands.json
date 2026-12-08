@@ -97,7 +97,7 @@
       "name": "account.get",
       "access": "user",
       "mutates": false,
-      "summary": "Get your account details and notification preferences.",
+      "summary": "Get your account details and notification preferences, including your About me intro (aboutMe, null when empty).",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -275,7 +275,7 @@
       "name": "account.update",
       "access": "user",
       "mutates": true,
-      "summary": "Update your name, your @username (unique, any letter case), your optional email (never a way to sign in), notification preferences, your optional city, whether new group chats you join start by showing your name and photo (off by default; groups you are already in and groups you join through your kids are never changed), or who can find you in Find → Players: everyone, connections (only people you’re connected to) or none (nobody; your connections, chats and bookings keep working). Everyone starts at everyone.",
+      "summary": "Update your name, your @username (unique, any letter case), your optional email (never a way to sign in), notification preferences, your optional city, your optional About me intro (aboutMe: up to 500 characters, line breaks kept, empty or null clears it; shown on your own public profile; refused with about_me_too_long or about_me_invalid), whether new group chats you join start by showing your name and photo (off by default; groups you are already in and groups you join through your kids are never changed), or who can find you in Find → Players: everyone, connections (only people you’re connected to) or none (nobody; your connections, chats and bookings keep working). Everyone starts at everyone.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -338,6 +338,17 @@
               {
                 "type": "string",
                 "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "aboutMe": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10000
               },
               {
                 "type": "null"
@@ -9878,7 +9889,7 @@
       "name": "players.profile",
       "access": "user",
       "mutates": false,
-      "summary": "The adult profile a Find → Players row opens (the target kind adult; providers keep their own /p page): name, @username, photo, role, city, rating text, your connection state (connected, sent, received or none) and your connection state. Display fields only: no player id, kids, family, contact details or notes. Rechecked on every open: the person must still be an adult you can see (not deleted, not blocked either way, their Who can find me setting, and the same adults a non-coach can find), otherwise it is not found. Reads only; 120 a minute.",
+      "summary": "The adult profile a Find → Players row opens (the target kind adult; providers keep their own /p page): name, @username, photo, role, city, their About me intro (aboutMe, null when empty), rating text, your connection state (connected, sent, received or none) and your connection state. Display fields only: no player id, kids, family, contact details or notes. Rechecked on every open: the person must still be an adult you can see (not deleted, not blocked either way, their Who can find me setting, and the same adults a non-coach can find), otherwise it is not found. Reads only; 120 a minute.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
