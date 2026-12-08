@@ -166,13 +166,14 @@ describe('Settings → Profile is one page with no Save', () => {
     expect(await leaf(maya.userId, 'name')).toContain('value="Maya Chen"')
   })
 
-  it('makes Mobile a read-only value, not a field', async () => {
+  it('makes Mobile a link to the change screen that shows the current number, not an inline field', async () => {
     const maya = await makeUser('Maya Chen')
     const html = await page(maya.userId, ProfilePage)
-    const mobile = /<div[^>]*data-log="profile\.mobile"[^>]*>(.*?)<\/div>/s.exec(html)?.[1] ?? ''
-    expect(mobile).toContain('Mobile')
-    expect(mobile).toMatch(/\(\d{3}\) \d{3}-\d{4}|\+1/)
-    expect(mobile).not.toContain('<input')
+    const mobile = /<a[^>]*data-log="profile\.mobile"[^>]*>(.*?)<\/a>/s.exec(html)
+    expect(mobile?.[0]).toContain('href="/settings/profile/mobile"')
+    expect(mobile?.[1]).toContain('Mobile')
+    expect(mobile?.[1]).toMatch(/\(\d{3}\) \d{3}-\d{4}|\+1/)
+    expect(mobile?.[1]).not.toContain('<input')
     expect(inputs(html).filter((i) => /type="(tel|text)"/.test(i) && i.includes('profile.mobile'))).toEqual([])
   })
 
