@@ -36,7 +36,7 @@ struct GroupDetailsLookTests {
         #expect(GroupDetailsLook.announceFill == EmeraldPearl.green && GroupDetailsLook.announceInk == EmeraldPearl.white)
         #expect(GroupDetailsLook.announceMinHeight >= 44 && GroupDetailsLook.announceMinWidth >= 44)
         #expect(GroupDetailsLook.announceHorizontalPadding == 16 && GroupDetailsLook.announceCorner == 10 && GroupDetailsLook.factGap == 16)
-        #expect(GroupLookSpec.contrast(GroupDetailsLook.announceInk, GroupDetailsLook.announceFill) >= 4.5)
+        #expect(GroupLookSpec.contrast(GroupDetailsLook.announceInk, GroupDetailsLook.announceFill) >= 5.2)
     }
 
     @Test(.enabled(if: GroupDetailsLookTests.appSources != nil)) func theFactRowsKeepTheirExistingGatingAndGainOnlyTheLightSideBySideLayout() {

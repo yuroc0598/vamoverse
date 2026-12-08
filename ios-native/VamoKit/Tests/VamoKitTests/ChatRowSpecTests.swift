@@ -4,11 +4,13 @@ import Testing
 
 struct ChatRowSpecTests {
     @Test func theTokensAreTheSharedPalette1bRoles() {
-        #expect(ChatRowSpec.stripFill == EmeraldPearl.hairline && ChatRowSpec.stripInk == EmeraldPearl.readable && ChatRowSpec.stripStrong == EmeraldPearl.ink)
+        #expect(ChatRowSpec.stripFill == EmeraldPearl.tintMint && ChatRowSpec.stripInk == EmeraldPearl.readable && ChatRowSpec.stripStrong == EmeraldPearl.ink)
         #expect(ChatRowSpec.stripRadius == 10 && ChatRowSpec.stripPaddingHorizontal == 12 && ChatRowSpec.stripPaddingVertical == 8)
         #expect(ChatRowSpec.stripFraction == 0.92 && ChatRowSpec.rowFraction == 0.94)
         #expect(ChatRowSpec.authorIncoming == EmeraldPearl.readable && ChatRowSpec.authorMine == EmeraldPearl.white)
-        #expect(ChatRowSpec.stripFill != CalendarPaletteSpec.quiet, "the strip fill is the frozen token, not the thread background")
+        #expect(ChatRowSpec.stripFill != CalendarPaletteSpec.quiet, "the strip fill is Mint Tint, not the white thread canvas")
+        #expect(CalendarPaletteSpec.contrast(ChatRowSpec.stripStrong, ChatRowSpec.stripFill) >= 4.5, "Ink on the Mint Tint strip")
+        #expect(CalendarPaletteSpec.contrast(ChatRowSpec.stripInk, ChatRowSpec.stripFill) >= 4.5, "Secondary Text on the Mint Tint strip")
     }
 
     @Test func widthsAreFractionsOfTheActualContainerAndNeverExceedIt() {

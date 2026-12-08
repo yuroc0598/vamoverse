@@ -1,7 +1,7 @@
 import Foundation
 
 public enum ChatRowSpec {
-    public static let stripFill = EmeraldPearl.hairline
+    public static let stripFill = EmeraldPearl.tintMint
     public static let stripInk = EmeraldPearl.readable
     public static let stripStrong = EmeraldPearl.ink
     public static let stripRadius = 10.0

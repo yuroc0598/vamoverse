@@ -38,8 +38,22 @@ struct AppTintWiringTests {
         return [(r + m) * 255, (g + m) * 255, (b + m) * 255]
     }
 
+    private static let repoRoot: URL? = {
+        var directory = URL(fileURLWithPath: #filePath)
+        for _ in 0..<5 { directory.deleteLastPathComponent() }
+        return FileManager.default.fileExists(atPath: directory.appendingPathComponent("src/app/globals.css").path) ? directory : nil
+    }()
+
     @Test func theSharedAccentIsDeepSageAndAppTintUsesTheSharedGreen() {
         #expect(CalendarPaletteSpec.accent == EmeraldPearl.green && EmeraldPearl.green == 0x4F7463)
+    }
+
+    @Test(.enabled(if: AppTintWiringTests.repoRoot != nil)) func theWebPrimaryStaysTheRustTokenSoNativeAndWebDivergeDeliberately() throws {
+        let root = try #require(Self.repoRoot)
+        let css = try String(contentsOf: root.appendingPathComponent("src/app/globals.css"), encoding: .utf8)
+        #expect(css.contains("--primary: 15 79% 34%;") && css.contains("--ring: 15 79% 34%;"), "the Web primary is unchanged by the native palette")
+        let web = Self.hsl(15, 0.79, 0.34)
+        #expect(zip(web, Self.channels(CalendarPaletteSpec.accent)).contains { abs($0 - $1) > 20 }, "native Deep Sage is not the Web rust primary")
     }
 
     @Test func theAccentIsReadableOnWhiteTheGreyBandsAndTheTintWash() {

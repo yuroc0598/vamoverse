@@ -13,7 +13,7 @@ public enum GroupLookSpec {
     public static let announcementBar = EmeraldPearl.green
     public static let announcementBarWidth = 4.0
     public static let announcementLabel = EmeraldPearl.readable
-    public static let announcementDivider = EmeraldPearl.sage
+    public static let announcementDivider = EmeraldPearl.hairline
     public static let announcementLabelGap = 5.0
     public static let announcementLabelPaddingBottom = 4.0
     public static let announcementBubbleCorner = 16.0

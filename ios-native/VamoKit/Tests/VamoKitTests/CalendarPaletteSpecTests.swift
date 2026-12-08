@@ -6,7 +6,7 @@ struct CalendarPaletteSpecTests {
     private typealias S = CalendarPaletteSpec
 
     @Test func theValuesAreTheSharedPalette1bRoles() {
-        #expect(S.ink == EmeraldPearl.ink && S.muted == EmeraldPearl.readable && S.line == EmeraldPearl.hairline && S.quiet == EmeraldPearl.tintMint && S.paper == EmeraldPearl.white && S.surface == EmeraldPearl.white && S.tint == EmeraldPearl.tintMint && S.accent == EmeraldPearl.green)
+        #expect(S.ink == EmeraldPearl.ink && S.muted == EmeraldPearl.readable && S.line == EmeraldPearl.hairline && S.quiet == EmeraldPearl.white && S.paper == EmeraldPearl.white && S.surface == EmeraldPearl.white && S.tint == EmeraldPearl.tintMint && S.accent == EmeraldPearl.green)
     }
 
     @Test func theContrastMathMatchesKnownWebAimReferenceValues() {
@@ -34,8 +34,9 @@ struct CalendarPaletteSpecTests {
         #expect(S.contrast(S.surface, S.nativeAccent) < 4.5)
     }
 
-    @Test func theDividerIsAQuietHairlineAndNotATextColor() {
-        #expect(S.contrast(S.line, S.surface) < 1.5 && S.contrast(S.quiet, S.surface) < 1.2)
-        #expect(S.luminance(S.surface) > S.luminance(S.quiet) && S.luminance(S.quiet) > S.luminance(S.line))
+    @Test func theDividerIsAQuietHairlineAndNotATextColorAndTheCanvasIsWhite() {
+        #expect(S.contrast(S.line, S.surface) < 1.5)
+        #expect(S.quiet == S.surface && S.paper == S.surface && S.tint != S.surface)
+        #expect(S.luminance(S.surface) > S.luminance(S.tint) && S.luminance(S.tint) > S.luminance(S.line))
     }
 }

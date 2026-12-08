@@ -67,8 +67,8 @@ struct GroupSettingsLookTests {
         #expect(GroupSettingsLook.markSize == 20 && GroupSettingsLook.markStroke == 1.5 && GroupSettingsLook.markEmptyStroke == EmeraldPearl.sage && GroupSettingsLook.markSelectedFill == EmeraldPearl.green && GroupSettingsLook.markInk == 0xFFFFFF)
         #expect(GroupSettingsLook.rowMinHeight >= 44 && GroupSettingsLook.rowGap == 12 && GroupSettingsLook.summaryGap == 2 && GroupSettingsLook.subtitleHorizontalPadding == 20)
         #expect(GroupLookSpec.contrast(GroupSettingsLook.markInk, GroupSettingsLook.markSelectedFill) >= 4.5)
-        #expect(GroupLookSpec.contrast(0x000000, GroupSettingsLook.selectedFill) >= 7)
-        #expect(GroupLookSpec.contrast(GroupSettingsLook.markEmptyStroke, 0xFFFFFF) >= 2.5)
+        #expect(GroupLookSpec.contrast(EmeraldPearl.ink, GroupSettingsLook.selectedFill) >= 7)
+        #expect(GroupLookSpec.contrast(GroupSettingsLook.markEmptyStroke, EmeraldPearl.white) >= 3.0, "the empty mark is Sage and is only valid against the white row")
     }
 
     @Test(.enabled(if: GroupSettingsLookTests.appSources != nil)) func postingKeepsItsChoicesOrderTraitIdentifierDisabledStateAndHandlerAndOnlyGainsTheLightLook() {

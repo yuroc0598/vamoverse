@@ -4,7 +4,7 @@ public enum CalendarPaletteSpec {
     public static let ink = EmeraldPearl.ink
     public static let muted = EmeraldPearl.readable
     public static let line = EmeraldPearl.hairline
-    public static let quiet = EmeraldPearl.tintMint
+    public static let quiet = EmeraldPearl.white
     public static let paper = EmeraldPearl.white
     public static let surface = EmeraldPearl.white
     public static let tint = EmeraldPearl.tintMint
