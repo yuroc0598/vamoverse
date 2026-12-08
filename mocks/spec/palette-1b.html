@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vamoverse · Palette 1b with the light-green header</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; background: #ECEEED; color: #1c1c1e; }
+  header.top { padding: 28px 32px 8px; max-width: 1280px; margin: 0 auto; }
+  header.top h1 { margin: 0 0 6px; font-size: 26px; }
+  header.top p { margin: 0 0 6px; color: #55595f; max-width: 920px; }
+  nav.jump { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 32px 4px; max-width: 1280px; margin: 0 auto; }
+  nav.jump a { text-decoration: none; color: #1c1c1e; background: #fff; border-radius: 999px; padding: 6px 12px 6px 6px; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  nav.jump a i { width: 18px; height: 18px; border-radius: 50%; display: inline-block; border: 1px solid rgba(0,0,0,.08); }
+  section.opt { max-width: 1280px; margin: 22px auto; padding: 22px 32px; background: #fff; border-radius: 18px; box-shadow: 0 1px 3px rgba(0,0,0,.06); display: grid; grid-template-columns: 340px 1fr; gap: 28px; }
+  section.opt.rec { box-shadow: 0 0 0 3px #4F7463, 0 1px 3px rgba(0,0,0,.06); }
+  @media (max-width: 1000px) { section.opt { grid-template-columns: 1fr; } }
+  .meta h2 { margin: 0; font-size: 21px; }
+  .meta .tag { display: inline-block; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; padding: 3px 8px; border-radius: 6px; background: #eee; color: #444; margin: 6px 6px 8px 0; }
+  .meta .tag.rec { background: #4F7463; color: #fff; }
+  .meta a.src { color: #2a5bd7; word-break: break-all; font-size: 13px; }
+  .meta p.why { color: #55595f; font-size: 13.5px; margin: 8px 0 12px; }
+  ul.changes { margin: 0 0 14px; padding-left: 18px; font-size: 13px; color: #33363a; }
+  ul.changes li { margin: 3px 0; }
+  .sw { display: grid; grid-template-columns: 40px 1fr; gap: 7px 10px; align-items: center; margin-bottom: 14px; }
+  .sw .chip { width: 40px; height: 40px; border-radius: 10px; border: 1px solid rgba(0,0,0,.08); }
+  .sw .lab { font-size: 13px; }
+  .sw .lab b { display: block; font-weight: 600; }
+  .sw .lab code { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: #444; }
+  .sw .lab em { font-style: normal; color: #6b6f75; font-size: 11.5px; }
+  .ratios { font-size: 12.5px; color: #444; border-top: 1px solid #eee; padding-top: 10px; }
+  .ratios div { display: flex; justify-content: space-between; gap: 10px; padding: 2px 0; }
+  .ratios .ok { color: #1d7a3a; font-weight: 600; white-space: nowrap; }
+  .ratios .bad { color: #b3261e; font-weight: 600; white-space: nowrap; }
+  .phones { display: flex; gap: 22px; flex-wrap: wrap; }
+
+  .phone { width: 300px; height: 620px; border-radius: 40px; background: #111; padding: 10px; flex: 0 0 auto; }
+  .screen { width: 100%; height: 100%; border-radius: 31px; overflow: hidden; position: relative; background: #FFFFFF; color: var(--ink); display: flex; flex-direction: column; font-size: 13px; }
+  .status { height: 34px; display: flex; justify-content: space-between; align-items: center; padding: 0 6px; font-size: 12px; font-weight: 600; color: var(--heroInk); }
+  .hero { background: var(--heroBg); color: var(--heroInk); padding: 0 16px 14px; border-bottom: var(--heroBorder); }
+  .hero .row { display: flex; justify-content: space-between; align-items: center; }
+  .hero h3 { margin: 4px 0 10px; font-size: 26px; letter-spacing: -.01em; }
+  .hero .icons { display: flex; gap: 8px; }
+  .hero .icons span { width: 30px; height: 30px; border-radius: 50%; background: var(--chipBg); color: var(--chipInk); display: grid; place-items: center; font-size: 16px; line-height: 1; }
+  .seg { display: grid; grid-template-columns: repeat(4,1fr); background: var(--segBg); border-radius: 10px; padding: 3px; font-size: 12px; text-align: center; }
+  .seg span { padding: 5px 0; border-radius: 8px; color: var(--heroSub); }
+  .seg span.on { background: var(--segOn); color: var(--segOnInk); font-weight: 600; }
+  .dateline { margin-top: 10px; display: flex; justify-content: space-between; align-items: center; font-weight: 600; }
+  .dateline .arrows { color: var(--chipInk); letter-spacing: 8px; }
+  .sheet { flex: 1; background: #FFFFFF; border-radius: var(--sheetRadius); margin-top: var(--sheetLift); padding: 12px 14px 0; overflow: hidden; position: relative; }
+  .grid { position: relative; }
+  .hr { display: flex; align-items: flex-start; height: 46px; border-top: 1px solid var(--hair); }
+  .hr span { width: 42px; font-size: 10.5px; color: var(--muted); transform: translateY(-7px); background: #FFFFFF; padding-right: 4px; }
+  .hr:first-child { border-top-color: transparent; }
+  .lesson { position: absolute; left: 46px; right: 4px; top: 104px; height: 82px; border-radius: 10px; background: var(--tint); border-left: 4px solid var(--accent); padding: 7px 10px; }
+  .lesson b { display: block; color: var(--ink); font-size: 13px; }
+  .lesson .t { color: var(--green); font-weight: 600; font-size: 12px; }
+  .lesson .w { color: var(--muted); font-size: 11.5px; }
+  .lesson .pill { position: absolute; right: 8px; top: 8px; font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 999px; background: var(--primary); color: var(--onPrimary); }
+  .now { position: absolute; left: 42px; right: 0; top: 70px; height: 2px; background: var(--now); }
+  .now::before { content: ""; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--now); }
+  .h2 { font-weight: 700; font-size: 20px; margin: 4px 0 10px; }
+  .search { background: var(--searchBg); border-radius: 10px; padding: 7px 10px; color: var(--heroSub); font-size: 12.5px; }
+  .chat { display: flex; gap: 10px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--hair); }
+  .av { width: 38px; height: 38px; border-radius: 50%; flex: 0 0 auto; display: grid; place-items: center; font-weight: 700; font-size: 13px; }
+  .chat .mid { flex: 1; min-width: 0; }
+  .chat .mid b { display: block; font-size: 13px; color: var(--ink); }
+  .chat .mid span { display: block; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chat .rt { text-align: right; font-size: 11px; color: var(--muted); }
+  .chat .rt i { font-style: normal; display: inline-block; min-width: 18px; padding: 1px 5px; border-radius: 999px; background: var(--primary); color: var(--onPrimary); font-weight: 700; font-size: 10.5px; margin-top: 3px; }
+  .todo { background: var(--tint); border-radius: 12px; padding: 10px 11px; margin: 4px 0 10px; }
+  .todo .k { font-size: 11px; font-weight: 700; color: var(--green); text-transform: uppercase; letter-spacing: .04em; }
+  .pay { margin-top: 8px; border: 1px solid var(--hair); border-radius: 14px; padding: 11px; background: #FFFFFF; }
+  .pay p { margin: 0 0 9px; color: var(--ink); }
+  .pay .btns { display: flex; gap: 8px; }
+  .btn { flex: 1; text-align: center; border-radius: 12px; padding: 10px 0; font-weight: 600; font-size: 13.5px; }
+  .btn.pri { background: var(--primary); color: var(--onPrimary); }
+  .btn.sec { background: #FFFFFF; color: var(--green); border: 1.5px solid var(--secBorder); }
+  .tabs { height: 66px; background: var(--tabBg); display: grid; grid-template-columns: repeat(4,1fr); padding-bottom: 14px; flex: 0 0 auto; border-top: var(--tabBorder); }
+  .tab { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: var(--tabInk); font-size: 10.5px; z-index: 0; }
+  .tab .ic { font-size: 17px; line-height: 1; }
+  .tab.on { color: var(--tabOn); font-weight: 600; }
+  .tab.on::after { content: ""; position: absolute; bottom: 4px; width: 22px; height: 3px; border-radius: 2px; background: var(--tabLine); }
+  .tab.on::before { content: ""; position: absolute; inset: 6px 10px 2px; border-radius: 12px; background: var(--tabPill); z-index: -1; }
+  .tab .bd { position: absolute; top: 6px; left: calc(50% + 6px); min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: #A7202D; color: #fff; font-size: 10px; font-weight: 700; display: grid; place-items: center; }
+  .cap { text-align: center; font-size: 12px; color: #6b6f75; margin-top: 6px; }
+  header.top p.pick { font-size: 18px; font-weight: 700; color: #1D2124; margin: 4px 0 10px; }
+  h2.part { max-width: 1280px; margin: 34px auto 4px; padding: 0 32px; font-size: 24px; }
+  p.partnote { max-width: 1280px; margin: 0 auto 6px; padding: 0 32px; color: #55595f; }
+  section.styles { max-width: 1280px; margin: 16px auto; padding: 22px 32px; background: #fff; border-radius: 18px; box-shadow: 0 1px 3px rgba(0,0,0,.06); display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+  @media (max-width: 1000px) { section.styles { grid-template-columns: 1fr; } }
+  .style h3 { margin: 0 0 4px; font-size: 18px; }
+  .style p.why { color: #55595f; font-size: 13px; margin: 0 0 10px; min-height: 36px; }
+  .style .stack { display: flex; flex-direction: column; gap: 14px; align-items: flex-start; margin-bottom: 12px; }
+  footer { max-width: 1280px; margin: 10px auto 40px; padding: 0 32px; color: #55595f; font-size: 13px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Palette 1b · Sage &amp; Mint</h1>
+  <p class="pick">Chosen by the owner: light-green header (header style 2) with palette 1b.</p>
+  <p>Visual reference for mocks/spec/theme.json. White is the surface. The Header Mint header, Deep Sage buttons and selected states carry the green, and thin Sage lines mark accents.</p>
+  <p>Contrast rule: button and body text need 4.5:1 (AA). Lines and underlines need 3:1.</p>
+</header>
+<nav class="jump" id="jump"></nav>
+<main id="opts"></main>
+<footer>Owner colors #6F9986 and #CDEDDE. Buttons and green text use #4F7463, the same sage slightly deeper, so white text reads at 5.2:1.</footer>
+
+<script>
+const INK = '#1D2124', GREY = '#61686B', HAIR = '#E4E8E6';
+const OPTIONS = [
+  {
+    id: 'p1b', name: 'Palette 1b · Sage & Mint', tag: 'Chosen', rec: true, mode: 'tint',
+    src: 'Tokens as in mocks/spec/theme.json', url: '',
+    why: 'Deep Sage #4F7463 for buttons, Day selected, the selected tab and green text (white text 5.2:1). Sage #6F9986 for lines, the tab underline and the now line. Header Mint #CDEDDE for the header, Mint Tint #E8F6EF for the lesson block and To do, and Pure White for everything else.',
+    c: { primary: '#4F7463', onPrimary: '#FFFFFF', green: '#4F7463', accent: '#6F9986', now: '#6F9986', tint: '#E8F6EF', ink: INK, muted: GREY, header: '#CDEDDE', tabLine: '#6F9986', segOn: '#4F7463', segOnInk: '#FFFFFF' },
+    roles: { primary: ['Deep Sage · primaryGreen: buttons, selected, green text'], accent: ['Sage · sageLine: lines, underline, now line'], header: ['Header Mint · headerMint: header'], tint: ['Mint Tint · tintMint: lesson, To do, selected rows'], ink: ['Ink · textInk'], muted: ['Secondary Text · secondaryText'] },
+  },
+];
+
+
+
+const hex2rgb = (h) => { h = h.replace('#', ''); return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)); };
+const rgb2hex = (r) => '#' + r.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('').toUpperCase();
+const mix = (a, b, t) => { const x = hex2rgb(a), y = hex2rgb(b); return rgb2hex(x.map((v, i) => v * (1 - t) + y[i] * t)); };
+const lum = (h) => { const [r, g, b] = hex2rgb(h).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+
+function vars(o) {
+  const c = o.c;
+  const common = { primary: c.primary, onPrimary: c.onPrimary, green: c.green, accent: c.accent, now: c.now, tint: c.tint, ink: c.ink, muted: c.muted, hair: HAIR, secBorder: c.secBorder || c.green, tabLine: c.tabLine, tabPill: c.pill || 'transparent' };
+  if (o.mode === 'dark') return { ...common, heroBg: c.header, heroInk: '#FFFFFF', heroSub: 'rgba(255,255,255,.82)', heroBorder: 'none', segBg: 'rgba(255,255,255,.14)', segOn: '#FFFFFF', segOnInk: c.primary, chipBg: 'rgba(255,255,255,.16)', chipInk: '#FFFFFF', searchBg: 'rgba(255,255,255,.16)', tabBg: c.header, tabInk: 'rgba(255,255,255,.72)', tabOn: '#FFFFFF', tabBorder: 'none', sheetRadius: '18px 18px 0 0', sheetLift: '-6px' };
+  const tint = o.mode === 'tint';
+  return { ...common, heroBg: tint ? c.header : '#FFFFFF', heroInk: c.ink, heroSub: c.muted, heroBorder: `1px solid ${HAIR}`, segBg: tint ? '#FFFFFF' : '#F1F4F3', segOn: c.segOn, segOnInk: c.segOnInk, chipBg: tint ? '#FFFFFF' : '#EEF6F2', chipInk: c.green, searchBg: tint ? '#FFFFFF' : '#F1F4F3', tabBg: '#FFFFFF', tabInk: c.muted, tabOn: c.green, tabBorder: `1px solid ${HAIR}`, sheetRadius: '0', sheetLift: '0' };
+}
+
+function swatches(o) {
+  const c = o.c;
+  return Object.entries(o.roles).map(([k, [name, note]]) => `<div class="chip" style="background:${c[k]}"></div><div class="lab"><b>${name}</b><code>${c[k]}</code>${note ? `<br><em>${note}</em>` : ''}</div>`).join('');
+}
+
+function ratios(o) {
+  const c = o.c, v = vars(o);
+  const rows = [
+    ['Button text on button', ratio(c.onPrimary, c.primary), 4.5],
+    ['Green text on white', ratio(c.green, '#FFFFFF'), 4.5],
+    ['Green text on tint (To do)', ratio(c.green, c.tint), 4.5],
+    ['Ink on white', ratio(c.ink, '#FFFFFF'), 4.5],
+    ['Grey on white', ratio(c.muted, '#FFFFFF'), 4.5],
+    o.mode === 'dark' ? ['White on emerald bars', ratio('#FFFFFF', c.header), 4.5] : ['Selected tab text on white bar', ratio(c.green, o.pills ? c.pill : '#FFFFFF'), 4.5],
+    ['Day selected text', ratio(v.segOnInk, v.segOn), 4.5],
+  ];
+  if (o.mode === 'tint') rows.push(['Title on tint header', ratio(c.ink, c.header), 4.5]);
+  if (c.tabLine !== 'transparent') rows.push(['Tab underline', ratio(c.tabLine, o.mode === 'dark' ? c.header : '#FFFFFF'), 3]);
+  rows.push(['Now line on white', ratio(c.now, '#FFFFFF'), 3]);
+  return rows.map(([l, r, need]) => `<div><span>${l}</span><span class="${r >= need ? 'ok' : 'bad'}">${r.toFixed(1)}:1 ${r >= need ? (need === 3 ? 'OK for lines' : 'AA') : 'too low'}</span></div>`).join('');
+}
+
+const cssVars = (v) => Object.entries(v).map(([k, x]) => `--${k}:${x}`).join(';');
+function tabs(active) {
+  const t = [['Calendar', '▦'], ['Chat', '✉︎'], ['Find', '⌕'], ['Me', '◉']];
+  return `<div class="tabs">${t.map(([l, ic]) => `<div class="tab ${l === active ? 'on' : ''}"><span class="ic">${ic}</span>${l}${l === 'Chat' ? '<span class="bd">6</span>' : ''}</div>`).join('')}</div>`;
+}
+function calendarPhone(v) {
+  const hours = ['3 PM', '4 PM', '5 PM', '6 PM', '7 PM', '8 PM', '9 PM', '10 PM'];
+  return `<div><div class="phone"><div class="screen" style="${cssVars(v)}">
+    <div class="hero"><div class="status"><span>9:41</span><span>●●● ▮</span></div>
+      <div class="row"><h3>Calendar</h3><div class="icons"><span>…</span><span>+</span></div></div>
+      <div class="seg"><span>List</span><span class="on">Day</span><span>Week</span><span>Month</span></div>
+      <div class="dateline"><span>Today · Mon, Dec 7</span><span class="arrows">‹ ›</span></div>
+    </div>
+    <div class="sheet"><div class="grid">
+      ${hours.map((h) => `<div class="hr"><span>${h}</span></div>`).join('')}
+      <div class="now"></div>
+      <div class="lesson"><span class="pill">Paid</span><b>Maya’s private lesson</b><span class="t">5:00 – 6:00 PM</span><div class="w">Fremont Tennis Center · Court 3</div></div>
+    </div></div>
+    ${tabs('Calendar')}
+  </div></div><div class="cap">Calendar · Day</div></div>`;
+}
+function chatPhone(v) {
+  const av = (i, t) => i === 2 ? `<div class="av" style="background:${v.primary};color:${v.onPrimary}">${t}</div>` : `<div class="av" style="background:${i ? mix(v.accent, '#FFFFFF', 0.78) : v.tint};color:${v.green}">${t}</div>`;
+  return `<div><div class="phone"><div class="screen" style="${cssVars(v)}">
+    <div class="hero"><div class="status"><span>9:41</span><span>●●● ▮</span></div>
+      <div class="h2">Chat</div><div class="search">⌕ Search</div>
+    </div>
+    <div class="sheet">
+      <div class="todo"><div class="k">To do (3)</div>
+        <div class="pay"><p>I need to pay Alex $90 for a private lesson on Fri, Dec 4.</p>
+          <div class="btns"><div class="btn sec">Message</div><div class="btn pri">Pay $90</div></div></div>
+      </div>
+      <div class="chat">${av(2, 'AR')}<div class="mid"><b>Alex Rivera</b><span>See you at 5! Bring the new grips.</span></div><div class="rt">4:12 PM<br><i>2</i></div></div>
+      <div class="chat">${av(1, '3.5')}<div class="mid"><b>3.5 Doubles Clinic</b><span>Sarah: Are you coming to clinic?</span></div><div class="rt">Sun</div></div>
+      <div class="chat">${av(0, 'SO')}<div class="mid"><b>Sam Okafor</b><span>Thanks for the hit today</span></div><div class="rt">Sat</div></div>
+    </div>
+    ${tabs('Chat')}
+  </div></div><div class="cap">Chat · To do and a pay row</div></div>`;
+}
+
+document.getElementById('jump').innerHTML = OPTIONS.map((o) => `<a href="#${o.id}"><i style="background:${o.c.primary}"></i><i style="background:${o.c.header}"></i>${o.name}</a>`).join('');
+document.getElementById('opts').innerHTML = OPTIONS.map((o) => {
+  const v = vars(o);
+  return `<section class="opt ${o.rec ? 'rec' : ''}" id="${o.id}">
+    <div class="meta">
+      <h2>${o.name}</h2>
+      <span class="tag rec">${o.tag}</span><br>
+      <span style="font-size:13px;color:#444">${o.src}</span>
+      <p class="why">${o.why}</p>
+      ${o.changes ? `<ul class="changes">${o.changes.map((x) => `<li>${x}</li>`).join('')}</ul>` : ''}
+      <div class="sw">${swatches(o)}</div>
+      <div class="ratios">${ratios(o)}</div>
+    </div>
+    <div class="phones" id="${o.id}-p">${calendarPhone(v)}<div id="${o.id}-c">${chatPhone(v)}</div></div>
+  </section>`;
+}).join('');
+</script>
+</body>
+</html>

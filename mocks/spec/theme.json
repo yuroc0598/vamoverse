@@ -1,47 +1,75 @@
 {
-  "name": "Emerald & Pearl",
+  "name": "Sage & Mint (1b)",
   "colors": [
-    { "name": "Emerald Green", "token": "emeraldGreen", "hex": "#176B55", "roles": ["dominant primary background", "primary button text on green", "button background on white cards"] },
-    { "name": "Deep Emerald", "token": "deepEmerald", "hex": "#124B3D", "roles": ["navigation bars", "darker sections", "depth"] },
-    { "name": "Jade Mint", "token": "jadeMint", "hex": "#479B7A", "roles": ["secondary green sections", "subtle gradients"] },
-    { "name": "Fresh Lime", "token": "freshLime", "hex": "#B7D987", "roles": ["vibrant accent", "important numbers on green", "active navigation indicator"] },
-    { "name": "Pure White", "token": "pureWhite", "hex": "#FFFFFF", "roles": ["primary surface for cards, panels, and modals", "primary button background on green", "secondary button border on green"] },
-    { "name": "Pearl White", "token": "pearlWhite", "hex": "#F6F4EC", "roles": ["selective secondary and softer surfaces"] },
-    { "name": "Text on green", "token": "textOnGreen", "hex": "#FFFFFF", "roles": ["text on green surfaces", "white button and navigation labels"] },
-    { "name": "Text on white", "token": "textOnWhite", "hex": "#183B30", "roles": ["primary text on white surfaces"] },
-    { "name": "Secondary text on white", "token": "secondaryTextOnWhite", "hex": "#71847A", "roles": ["secondary text on white surfaces"] }
+    { "name": "Deep Sage", "token": "primaryGreen", "hex": "#4F7463", "roles": ["primary button background, with white text (5.2:1)", "selected Day segment, with white text (5.2:1)", "selected tab icon and label on the white tab bar (5.2:1)", "green text and links on white (5.2:1) and on Mint Tint (4.7:1)", "icons on the white chips in the header"] },
+    { "name": "Sage", "token": "sageLine", "hex": "#6F9986", "roles": ["lines and accents only, never text (3.2:1 on white)", "lesson block left edge", "now line and its dot", "selected tab underline"] },
+    { "name": "Header Mint", "token": "headerMint", "hex": "#CDEDDE", "roles": ["light-green header behind the screen title, segments, search and date line", "title and header text in Ink (12.9:1)", "secondary text in Secondary Text (4.5:1)"] },
+    { "name": "Mint Tint", "token": "tintMint", "hex": "#E8F6EF", "roles": ["lesson block background", "To do card background", "selected rows", "soft avatar background"] },
+    { "name": "Pure White", "token": "pureWhite", "hex": "#FFFFFF", "roles": ["page, sheet and card background", "tab bar background", "segment track, search field and round buttons inside the header", "secondary button background"] },
+    { "name": "Text on Primary", "token": "textOnPrimary", "hex": "#FFFFFF", "roles": ["text and icons on Deep Sage buttons, selected Day and badges (5.2:1)"] },
+    { "name": "Ink", "token": "textInk", "hex": "#1D2124", "roles": ["primary text on white (16.2:1), on Header Mint (12.9:1) and on Mint Tint (14.6:1)"] },
+    { "name": "Secondary Text", "token": "secondaryText", "hex": "#61686B", "roles": ["secondary text and times on white (5.7:1) and on Mint Tint (5.1:1)", "unselected tab icons and labels (5.7:1)", "unselected segment labels"] },
+    { "name": "Hairline", "token": "hairline", "hex": "#E4E8E6", "roles": ["line under the header", "line above the tab bar", "row dividers, card borders and hour lines"] },
+    { "name": "Badge Red", "token": "badgeRed", "hex": "#A7202D", "roles": ["unread and To do count badges, with white text (7.3:1)", "destructive text"] }
   ],
+  "replaces": {
+    "emeraldGreen": "primaryGreen",
+    "deepEmerald": "none",
+    "jadeMint": "sageLine",
+    "freshLime": "none",
+    "pureWhite": "pureWhite",
+    "pearlWhite": "pureWhite",
+    "textOnGreen": "textOnPrimary",
+    "textOnWhite": "textInk",
+    "secondaryTextOnWhite": "secondaryText"
+  },
+  "replaceNotes": {
+    "deepEmerald": "No dark navigation or header. The header becomes headerMint and the tab bar becomes pureWhite with a hairline.",
+    "freshLime": "No lime. The active tab indicator becomes sageLine and important numbers use textInk or primaryGreen.",
+    "pearlWhite": "Secondary and soft surfaces become pureWhite. Selected and soft fills become tintMint.",
+    "heroGradient": "No gradient. The header is flat headerMint."
+  },
   "surfaceRules": [
-    "Use Emerald Green as the dominant background, not just an accent.",
-    "Layer Pure White cards, panels, and modals over green.",
-    "Use Pearl White selectively for softer secondary surfaces.",
-    "Use Deep Emerald for depth and Jade Mint for variation in secondary green sections."
+    "Pure White is the main surface: page, sheets, cards and the tab bar.",
+    "Every screen has a flat Header Mint header with an Ink title, and a Hairline under it.",
+    "Use Mint Tint for the lesson block, To do, selected rows and soft fills. Never use it as a page background.",
+    "Inside the header, the segment track, search field and round buttons are Pure White.",
+    "No gradients and no dark surfaces."
   ],
   "typographyRules": [
-    "Use white text on green surfaces, with Fresh Lime for important numbers.",
-    "Use #183B30 for primary text and #71847A for secondary text on white."
+    "Use Ink #1D2124 for primary text on every surface.",
+    "Use Secondary Text #61686B for secondary text, times and unselected labels.",
+    "Use Deep Sage #4F7463 for green text and links on white or Mint Tint. Don't put small green text on Header Mint (4.2:1). Use Ink there.",
+    "Never use Sage #6F9986 for text. It is 3.2:1 on white, so it's for lines only.",
+    "Use white text only on Deep Sage or Badge Red."
   ],
   "buttonRules": [
-    "On green, use a white background and Emerald Green text for primary buttons.",
-    "On green, use a transparent background with a white border and white text for secondary buttons.",
-    "On white cards, use Emerald Green buttons with white text."
+    "Primary button: Deep Sage #4F7463 background, white text (5.2:1).",
+    "Secondary button: Pure White background, a 1.5px Deep Sage border and Deep Sage text.",
+    "Selected segment (Day): Deep Sage background, white text. Unselected segments use Secondary Text on the white track.",
+    "Destructive action: Badge Red text with no fill.",
+    "Disabled button: Mint Tint background with Secondary Text."
   ],
   "navigationRules": [
-    "Use Deep Emerald for bottom navigation, with white icons and labels and a Fresh Lime active indicator."
+    "Tab bar: Pure White background with a Hairline on top.",
+    "Selected tab: Deep Sage icon and label (5.2:1), with a 3px Sage underline (3.2:1).",
+    "Unselected tabs: Secondary Text icons and labels (5.7:1).",
+    "Count badges: Badge Red with white text."
   ],
   "use": [
-    "Green as the visual identity.",
-    "White cards layered over green to create contrast.",
-    "Jade Mint for depth and subtle gradients where they add depth.",
-    "Fresh Lime sparingly for important numbers and active navigation."
+    "White as the main surface.",
+    "Green as the identity, through the Header Mint header, Deep Sage buttons and selected states.",
+    "Mint Tint to group and highlight content.",
+    "Sage for thin lines and indicators."
   ],
   "avoid": [
-    "Predominantly white backgrounds",
-    "Generic white dashboards with green icons",
-    "Too many dark blocks without variation",
-    "Neon green",
-    "Heavy shadows",
-    "Decorative gradients"
+    "Ivory, cream, beige or any warm white",
+    "Gold or yellow accents",
+    "Dark green blocks, headers or navigation bars",
+    "Neon or saturated bright green",
+    "White text on Sage #6F9986 (3.2:1)",
+    "Gradients",
+    "Heavy shadows"
   ],
-  "finalGoal": "Green is the identity. White creates contrast. Jade adds depth. Lime adds energy."
+  "finalGoal": "White is the surface. A light mint header and deep sage buttons carry the green. Thin sage lines guide the eye."
 }
