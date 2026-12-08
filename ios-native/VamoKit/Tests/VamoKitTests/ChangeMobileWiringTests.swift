@@ -17,7 +17,7 @@ struct ChangeMobileWiringTests {
         #expect(settings.contains("if let phone = details.phone, !phone.isEmpty {\n            Button { openMobile(phone: phone, text: value) } label: {"))
         #expect(settings.contains("staticRow(ChangeMobileCopy.profileRow, value)"))
         #expect(settings.contains(".accessibilityIdentifier(\"account.phone\")"))
-        #expect(settings.contains("ChangeMobileModel(api: session.api, currentPhone: phone, currentUserId: account.userId, currentText: text, hasPassword: account.hasPassword ?? true)"))
+        #expect(settings.contains("ChangeMobileModel(api: session.api, currentPhone: phone, currentUserId: userId, currentText: text, hasPassword: account.hasPassword ?? true,\n                                   sameViewer: { [weak store] in store.flatMap { meScope($0) } == viewer })"))
         #expect(settings.contains("ChangeMobileEntryScreen(model: mobile, complete: { finishMobile() }, leaveToProfile: { finishMobile() })"))
         #expect(settings.contains("set: { shown in if !shown { closeMobile() } }"))
         #expect(settings.contains("mobile?.engine.depart()"))
@@ -44,7 +44,8 @@ struct ChangeMobileWiringTests {
         }
         #expect(!screens.contains("session.signOut()") && Self.count("session.settleSignedOut(", in: screens) == 1)
         #expect(screens.contains("if engine.offersSignIn {\n                    Button(ChangeMobileCopy.signInAgain) { session.settleSignedOut(notice: ChangeMobileCopy.reauth, phone: engine.currentPhone) }"))
-        #expect(screens.contains("case .unauthorized(let error):\n            session.handle(error)"))
+        #expect(screens.contains("case .unauthorized(let error):\n            guard engine.viewerIsCurrent else { return }\n            session.handle(error)"))
+        #expect(Self.count("guard engine.viewerIsCurrent else { return }", in: screens) == 4, "both screens re-check the viewer before a toast, navigation and a 401 hand-off")
     }
 
     @Test(.enabled(if: !ChangeMobileWiringTests.source("ChangeMobileScreens.swift").isEmpty)) func theButtonsAreDisabledFromTheEnginesServerDrivenEligibilityAndTheSuccessLineIsTheExistingToast() {

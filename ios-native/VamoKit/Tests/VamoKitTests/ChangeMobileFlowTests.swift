@@ -30,7 +30,7 @@ struct ChangeMobileFlowTests {
     @Test func theFlowHoldsNoCredentialAndNoCodeText() {
         let labels = Mirror(reflecting: ChangeMobileFlow()).children.compactMap(\.label)
         #expect(!labels.contains { $0.lowercased().contains("password") || $0 == "code" })
-        #expect(Set(labels) == ["step", "draft", "failure", "hold", "working", "unconfirmed", "startedFrom", "startedUser", "retryLeft", "allowResend", "allowRetryAfterReadback", "issued"])
+        #expect(Set(labels) == ["step", "draft", "failure", "holds", "working", "unconfirmed", "startedFrom", "startedUser", "submitted", "retryLeft", "allowResend", "allowRetryAfterReadback", "issued"])
     }
 
     @Test func aSuccessfulStartMovesToTheCodeStepKeepingTheDraftAndTheServerTimes() {
@@ -332,5 +332,40 @@ extension ChangeMobileFlowTests {
         var resend = atCodeFor()
         resend.finishResend(resend.beginResend(now: Self.later)!, .failed(.unknown))
         #expect(resend.step == .number && resend.failure == .unknown && resend.draft == "415 555 0100" && !resend.unconfirmed)
+    }
+
+    @Test func aResendTooSoonRefusalIsBoundToTheSubmittedNumberEvenIfTheDraftChangedDuringTheRequest() {
+        var flow = ChangeMobileFlow(allowResend: true)
+        flow.setDraft("415 555 0100")
+        let ticket = flow.beginStart(current: T.oldPhone, hasPassword: false, passwordFilled: false, now: T.now)!
+        flow.setDraft("415 555 0199")
+        let until = T.now.addingTimeInterval(30)
+        flow.finishStart(ticket, .failed(.resendTooSoon(resendAt: until)))
+        #expect(flow.canStart(hasPassword: false, passwordFilled: false, now: T.now), "the edited number was never refused")
+        flow.setDraft("(415) 555-0100")
+        #expect(!flow.canStart(hasPassword: false, passwordFilled: false, now: T.now), "the submitted number stays gated")
+    }
+
+    @Test func backingOutOfTheCodeStepKeepsTheResendCooldownOfThatNumberOnly() {
+        var flow = atCodeFor()
+        flow.edit()
+        #expect(!flow.canStart(hasPassword: false, passwordFilled: false, now: T.now), "the same number is still gated by the sent resendAt")
+        #expect(flow.canStart(hasPassword: false, passwordFilled: false, now: Self.later))
+        flow.setDraft("415 555 0199")
+        #expect(flow.canStart(hasPassword: false, passwordFilled: false, now: T.now), "a different number is eligible")
+        var expired = atCodeFor(expiresIn: 10)
+        expired.expireIfDue(now: T.now.addingTimeInterval(10))
+        #expect(expired.holdWait(for: .start, now: T.now.addingTimeInterval(10)) == 20, "expiry keeps the remaining resend cooldown of that number")
+    }
+
+    @Test func aCodeLockFromStartOrResendBlocksTheWholeFlowUntilTheSameRetryAt() {
+        var start = ChangeMobileFlow(allowResend: true)
+        start.setDraft("415 555 0100")
+        let until = T.now.addingTimeInterval(7_200)
+        start.finishStart(start.beginStart(current: nil, hasPassword: false, passwordFilled: false, now: T.now)!, .failed(.locked(retryAt: until)))
+        #expect(start.holdWait(for: .start, now: T.now) == 7_200 && !start.canStart(hasPassword: false, passwordFilled: false, now: T.now))
+        var resend = atCodeFor()
+        resend.finishResend(resend.beginResend(now: Self.later)!, .failed(.locked(retryAt: until)))
+        #expect(resend.holdWait(for: .resend, now: Self.later) > 0 && resend.holdWait(for: .verify, now: Self.later) > 0 && resend.holdWait(for: .start, now: Self.later) > 0)
     }
 }

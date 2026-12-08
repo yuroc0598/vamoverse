@@ -26,9 +26,13 @@ public final class ChangeMobileEngine {
     private let api: APIClient
     private let live = ChangeMobileLive()
     private let clock: @Sendable () -> Date
+    private let sameViewer: (@MainActor @Sendable () -> Bool)?
 
-    public init(api: APIClient, currentPhone: String?, currentUserId: String? = nil, currentText: String, hasPassword: Bool, allowResend: Bool = true, clock: @escaping @Sendable () -> Date = { Date() }) {
+    /// `sameViewer` answers whether the signed-in account is still the one the attempt started under; every request, read-back and
+    /// late answer is bound to it (and to the live attempt), so a re-sign-in as another account can never send, verify or claim.
+    public init(api: APIClient, currentPhone: String?, currentUserId: String? = nil, currentText: String, hasPassword: Bool, allowResend: Bool = true, sameViewer: (@MainActor @Sendable () -> Bool)? = nil, clock: @escaping @Sendable () -> Date = { Date() }) {
         self.api = api
+        self.sameViewer = sameViewer
         self.currentPhone = currentPhone
         self.currentUserId = currentUserId
         self.currentText = currentText
@@ -38,6 +42,31 @@ public final class ChangeMobileEngine {
     }
 
     private func changed() { didChange?() }
+
+    /// Whether the signed-in viewer (account and sign-in generation) is still the one the attempt started under; the screens check it
+    /// immediately before a toast, navigation or sign-out hand-off.
+    public var viewerIsCurrent: Bool { sameViewer?() ?? true }
+
+    /// Re-checked right after every answer, before any state or event is produced.
+    private func viewerChanged(_ id: Int) -> Bool {
+        guard !viewerIsCurrent else { return false }
+        if live.isLive(id) { depart() }
+        return true
+    }
+
+    private func current(_ id: Int) -> @Sendable () async -> Bool {
+        { [live, sameViewer] in
+            guard live.isLive(id) else { return false }
+            return await MainActor.run { sameViewer?() ?? true }
+        }
+    }
+
+    /// A request that was refused before sending because the viewer changed: the flow is abandoned (a late answer never lands).
+    private func abandonedByViewer(_ id: Int, _ failure: ChangeMobileFailure?) -> Bool {
+        guard failure == .superseded else { return false }
+        if live.isLive(id) { depart() }
+        return true
+    }
 
     public var now: Date { clock() }
 
@@ -127,8 +156,9 @@ public final class ChangeMobileEngine {
         changed()
         let phone = flow.draft
         let credential = hasPassword ? password : nil
-        let answer = await ChangeMobile.start(api, phone: phone, currentPassword: credential, stillCurrent: { [live] in live.isLive(ticket.id) })
-        guard live.isLive(ticket.id) else { return nil }
+        let answer = await ChangeMobile.start(api, phone: phone, currentPassword: credential, stillCurrent: current(ticket.id))
+        if abandonedByViewer(ticket.id, answer.failure) { return nil }
+        guard live.isLive(ticket.id), !viewerChanged(ticket.id) else { return nil }
         live.end()
         let applied = flow.finishStart(ticket, answer)
         if applied {
@@ -148,8 +178,9 @@ public final class ChangeMobileEngine {
         notice = nil
         live.start(ticket.id)
         changed()
-        let answer = await ChangeMobile.resend(api, phone: sent.phone, stillCurrent: { [live] in live.isLive(ticket.id) })
-        guard live.isLive(ticket.id) else { return nil }
+        let answer = await ChangeMobile.resend(api, phone: sent.phone, stillCurrent: current(ticket.id))
+        if abandonedByViewer(ticket.id, answer.failure) { return nil }
+        guard live.isLive(ticket.id), !viewerChanged(ticket.id) else { return nil }
         live.end()
         let applied = flow.finishResend(ticket, answer)
         if applied, answer.value != nil { code = ""; notice = .codeRequested }
@@ -164,8 +195,9 @@ public final class ChangeMobileEngine {
         let typed = ChangeMobileFlow.normalizeCode(code)
         live.start(ticket.id)
         changed()
-        let answer = await ChangeMobile.verify(api, phone: sent.phone, code: typed, stillCurrent: { [live] in live.isLive(ticket.id) })
-        guard live.isLive(ticket.id) else { return nil }
+        let answer = await ChangeMobile.verify(api, phone: sent.phone, code: typed, expectingUser: flow.startedUser, originalPhone: flow.startedFrom, stillCurrent: current(ticket.id))
+        if abandonedByViewer(ticket.id, answer.failure) { return nil }
+        guard live.isLive(ticket.id), !viewerChanged(ticket.id) else { return nil }
         live.end()
         let applied = flow.finishVerify(ticket, answer)
         if applied, flow.sent == nil { code = ""; password = "" }
@@ -182,8 +214,9 @@ public final class ChangeMobileEngine {
         changed()
         var refreshed: Account?
         var failure: APIError?
-        do throws(APIError) { refreshed = try await api.run(.accountMe) } catch { failure = error }
-        guard live.isLive(ticket.id) else { return nil }
+        do throws(APIError) { refreshed = try await api.runBound(.accountMe, NoInput(), stillCurrent: current(ticket.id)) } catch { failure = error }
+        if abandonedByViewer(ticket.id, failure.map { ChangeMobile.failure(of: $0, for: .verify) }) { return nil }
+        guard live.isLive(ticket.id), !viewerChanged(ticket.id) else { return nil }
         live.end()
         let applied = flow.finishCheck(ticket, refreshed: refreshed)
         if applied, flow.sent == nil { code = ""; password = "" }

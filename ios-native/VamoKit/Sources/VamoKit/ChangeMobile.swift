@@ -114,7 +114,7 @@ public enum ChangeMobile {
         "reauth_required": Row(status: 403, code: "forbidden", commands: [.start, .resend, .verify]),
         "rate_limited": Row(status: 429, code: "rate_limited", commands: [.start, .resend]),
         "resend_too_soon": Row(status: 429, code: "rate_limited", commands: [.start, .resend]),
-        "code_locked": Row(status: 429, code: "rate_limited", commands: [.verify]),
+        "code_locked": Row(status: 429, code: "rate_limited", commands: [.start, .resend, .verify]),
         "auth_unavailable": Row(status: 503, code: "unavailable", commands: [.start, .resend]),
         "code_wrong": Row(status: 400, code: "bad_request", commands: [.verify]),
         "too_many_attempts": Row(status: 400, code: "bad_request", commands: [.verify]),
@@ -176,11 +176,15 @@ public enum ChangeMobile {
         }
     }
 
-    /// Success is claimed only when the answer decodes strictly AND names the number that was verified.
-    public static func verify(_ api: APIClient, phone: String, code: String, stillCurrent: @Sendable () async -> Bool) async -> ChangeMobileAnswer<ChangeMobileVerified> {
+    /// Success is claimed only when the answer decodes strictly, names the number that was verified, and (when known) belongs to the
+    /// same account the attempt started under.
+    public static func verify(_ api: APIClient, phone: String, code: String, expectingUser: String? = nil, originalPhone: String? = nil, stillCurrent: @Sendable () async -> Bool) async -> ChangeMobileAnswer<ChangeMobileVerified> {
         do throws(APIError) {
             let verified = try await api.runBound(.accountChangePhoneVerify, ChangeMobileVerifyInput(phone: phone, code: code), stillCurrent: stillCurrent)
-            return verified.phone == phone && verified.actor.phone == phone ? .success(verified) : .failed(.unknown)
+            let sameAccount = expectingUser.map { $0 == verified.actor.userId } ?? true
+            // A real change: the target differs from the number the attempt started from (a neutral same-number 200 proves nothing).
+            let changed = originalPhone.map { ChangeMobileFlow.normalizedNumber($0) != ChangeMobileFlow.normalizedNumber(phone) } ?? true
+            return verified.phone == phone && verified.actor.phone == phone && sameAccount && changed ? .success(verified) : .failed(.unknown)
         } catch {
             return .failed(failure(of: error, for: .verify), error)
         }
@@ -216,11 +220,12 @@ public struct ChangeMobileFlow: Equatable, Sendable {
     public private(set) var step: Step = .number
     public private(set) var draft = ""
     public private(set) var failure: ChangeMobileFailure?
-    public private(set) var hold: Hold?
+    public private(set) var holds: [Hold] = []
     public private(set) var working: Ticket?
     public private(set) var unconfirmed = false
     public private(set) var startedFrom: String?
     public private(set) var startedUser: String?
+    private var submitted = ""
     public private(set) var retryLeft = 0
     public let allowResend: Bool
     public let allowRetryAfterReadback: Bool
@@ -245,16 +250,16 @@ public struct ChangeMobileFlow: Equatable, Sendable {
     public var isBusy: Bool { working != nil }
     public var sent: PhoneCodeSent? { if case .code(let sent) = step { sent } else { nil } }
     public var isDone: Bool { if case .done = step { true } else { false } }
-    public var holdUntil: Date? { hold?.until }
+    public var holdUntil: Date? { holds.map(\.until).max() }
 
     /// Seconds left of the server wait that applies to this action (0 when none applies or it has passed).
     public func holdWait(for action: Action, now: Date) -> Int {
-        guard let hold, applies(hold, to: action) else { return 0 }
-        return max(0, Int(hold.until.timeIntervalSince(now).rounded(.up)))
+        let until = holds.filter { applies($0, to: action) }.map(\.until).max() ?? .distantPast
+        return max(0, Int(until.timeIntervalSince(now).rounded(.up)))
     }
 
     /// Seconds left of the current wait whatever it blocks (the line beside the failure that set it).
-    public func holdRemaining(now: Date) -> Int { max(0, Int((hold?.until ?? .distantPast).timeIntervalSince(now).rounded(.up))) }
+    public func holdRemaining(now: Date) -> Int { max(0, Int((holdUntil ?? .distantPast).timeIntervalSince(now).rounded(.up))) }
 
     private func applies(_ hold: Hold, to action: Action) -> Bool {
         switch hold.scope {
@@ -302,6 +307,7 @@ public struct ChangeMobileFlow: Equatable, Sendable {
         guard canStart(hasPassword: hasPassword, passwordFilled: passwordFilled, now: now) else { return nil }
         startedFrom = current
         startedUser = user
+        submitted = draft
         failure = nil
         return issue(.start)
     }
@@ -337,7 +343,19 @@ public struct ChangeMobileFlow: Equatable, Sendable {
         return true
     }
 
+    /// Leaving the code step keeps the resend cooldown of that number: backing out and sending to it again stays gated by the server's
+    /// `resendAt` (a different number is not).
+    private mutating func retainCooldown() {
+        if case .code(let sent) = step { addHold(Hold(until: sent.resendAt, scope: .sameNumber(Self.normalizedNumber(sent.phone)))) }
+    }
+
+    private mutating func addHold(_ hold: Hold) {
+        holds.removeAll { $0.scope == hold.scope }
+        holds.append(hold)
+    }
+
     private mutating func toNumber(_ failure: ChangeMobileFailure) {
+        retainCooldown()
         step = .number
         self.failure = failure
         unconfirmed = false
@@ -346,9 +364,9 @@ public struct ChangeMobileFlow: Equatable, Sendable {
 
     private mutating func holdFor(_ failure: ChangeMobileFailure, number: String?) {
         switch failure {
-        case .rateLimited(let at), .unavailable(let at): if let at { hold = Hold(until: at, scope: .sends) }
-        case .locked(let at): if let at { hold = Hold(until: at, scope: .flow) }
-        case .resendTooSoon(let at): if let at, let number { hold = Hold(until: at, scope: .sameNumber(Self.normalizedNumber(number))) }
+        case .rateLimited(let at), .unavailable(let at): if let at { addHold(Hold(until: at, scope: .sends)) }
+        case .locked(let at): if let at { addHold(Hold(until: at, scope: .flow)) }
+        case .resendTooSoon(let at): if let at, let number { addHold(Hold(until: at, scope: .sameNumber(Self.normalizedNumber(number)))) }
         default: break
         }
     }
@@ -358,12 +376,12 @@ public struct ChangeMobileFlow: Equatable, Sendable {
         if let sent = answer.value {
             step = .code(sent)
             failure = nil
-            hold = nil
+            holds = []
             unconfirmed = false
             retryLeft = 0
         } else {
             let failed = answer.failure ?? .unknown
-            holdFor(failed, number: draft)
+            holdFor(failed, number: submitted)
             failure = failed
         }
         return true
@@ -374,7 +392,7 @@ public struct ChangeMobileFlow: Equatable, Sendable {
         if let sent = answer.value {
             step = .code(sent)
             failure = nil
-            hold = nil
+            holds = []
             return true
         }
         let failed = answer.failure ?? .unknown
@@ -469,6 +487,7 @@ public struct ChangeMobileFlow: Equatable, Sendable {
     /// answer for it is ignored. An applicable server wait is kept.
     public mutating func edit() {
         guard !isDone else { return }
+        retainCooldown()
         step = .number
         failure = nil
         unconfirmed = false
@@ -481,9 +500,10 @@ public struct ChangeMobileFlow: Equatable, Sendable {
         step = .number
         draft = ""
         failure = nil
-        hold = nil
+        holds = []
         working = nil
         unconfirmed = false
+        submitted = ""
         startedFrom = nil
         startedUser = nil
         retryLeft = 0

@@ -7,8 +7,8 @@ final class ChangeMobileModel {
     let engine: ChangeMobileEngine
     private(set) var tick = 0
 
-    init(api: APIClient, currentPhone: String?, currentUserId: String, currentText: String, hasPassword: Bool) {
-        engine = ChangeMobileEngine(api: api, currentPhone: currentPhone, currentUserId: currentUserId, currentText: currentText, hasPassword: hasPassword)
+    init(api: APIClient, currentPhone: String?, currentUserId: String, currentText: String, hasPassword: Bool, sameViewer: @escaping @MainActor @Sendable () -> Bool) {
+        engine = ChangeMobileEngine(api: api, currentPhone: currentPhone, currentUserId: currentUserId, currentText: currentText, hasPassword: hasPassword, sameViewer: sameViewer)
         engine.didChange = { [weak self] in self?.tick += 1 }
     }
 }
@@ -154,9 +154,11 @@ struct ChangeMobileEntryScreen: View {
     private func act(_ event: ChangeMobileEvent?) async {
         switch event {
         case .completed:
+            guard engine.viewerIsCurrent else { return }
             toasts.success(ChangeMobileCopy.updated)
             complete()
         case .unauthorized(let error):
+            guard engine.viewerIsCurrent else { return }
             session.handle(error)
         case nil:
             break
@@ -263,9 +265,11 @@ struct ChangeMobileVerifyScreen: View {
     private func act(_ event: ChangeMobileEvent?) async {
         switch event {
         case .completed:
+            guard engine.viewerIsCurrent else { return }
             toasts.success(ChangeMobileCopy.updated)
             complete()
         case .unauthorized(let error):
+            guard engine.viewerIsCurrent else { return }
             session.handle(error)
         case nil:
             break

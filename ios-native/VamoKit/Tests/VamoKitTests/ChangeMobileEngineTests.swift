@@ -39,9 +39,19 @@ extension APIClientTests {
     private static let t0 = ChangeMobileTests.fixedDate("2027-01-15T08:00:00.000Z")
     private static let t1 = ChangeMobileTests.fixedDate("2027-01-15T08:01:00.000Z")
 
-    @MainActor private func engine(_ api: APIClient, hasPassword: Bool = true, at: Date = APIClientTests.t0, allowResend: Bool = true, clock: Clock? = nil, phone: String = "+14155550111", user: String? = "u1") -> (ChangeMobileEngine, Clock) {
+    private final class Viewer: @unchecked Sendable {
+        private let lock = NSLock()
+        private var scope = "u1#1"
+        var current: String { lock.withLock { scope } }
+        func signInAgain() { lock.withLock { scope = "u1#2" } }
+    }
+
+    @MainActor private func engine(_ api: APIClient, hasPassword: Bool = true, at: Date = APIClientTests.t0, allowResend: Bool = true, clock: Clock? = nil, phone: String = "+14155550111", user: String? = "u1", viewer: Viewer? = nil) -> (ChangeMobileEngine, Clock) {
         let clock = clock ?? Clock(at)
-        let engine = ChangeMobileEngine(api: api, currentPhone: phone, currentUserId: user, currentText: "(415) 555-0111", hasPassword: hasPassword, allowResend: allowResend, clock: { clock.date })
+        var same: (@MainActor @Sendable () -> Bool)?
+        if let viewer { same = { viewer.current == "u1#1" } }
+        let engine = ChangeMobileEngine(api: api, currentPhone: phone, currentUserId: user, currentText: "(415) 555-0111", hasPassword: hasPassword, allowResend: allowResend,
+                                        sameViewer: same, clock: { clock.date })
         return (engine, clock)
     }
 
@@ -137,7 +147,8 @@ extension APIClientTests {
         await toCode(engine)
         engine.code = "123456"
         _ = await engine.verify()
-        #expect(engine.flow.step == .number && engine.flow.holdUntil == nil && engine.failureLine(context: .start) == "Code expired." && engine.startLabel == "Send new code")
+        #expect(engine.flow.step == .number && engine.failureLine(context: .start) == "Code expired." && engine.startLabel == "Send new code")
+        #expect(engine.flow.holdUntil == Self.t0.addingTimeInterval(30), "only the retained server resend cooldown of that number remains, never an invented countdown for the exhausted code")
     }
 
     @Test @MainActor func aMissingServerTimeShowsPlainTryAgainLaterAndGatesNothing() async throws {
@@ -458,5 +469,130 @@ extension APIClientTests {
         #expect(engine.notice == .codeRequested && engine.resendWaitLine == "Try again later · 0:30" && !engine.canResend)
         clock.set(Self.t1.addingTimeInterval(30))
         #expect(engine.notice == .codeRequested && engine.resendWaitLine == nil && engine.canResend)
+    }
+
+    @Test @MainActor func aSameUserReSignInBeforeDispatchSendsNothingAndAbandonsTheAttempt() async throws {
+        StubProtocol.reset(Self.route(["account.changePhoneStart": (200, Self.sentJSON)]))
+        let viewer = Viewer()
+        let (engine, _) = engine(client(), viewer: viewer)
+        engine.setDraft("415 555 0100")
+        engine.password = "pw"
+        viewer.signInAgain()
+        let event = await engine.start()
+        #expect(event == nil && StubProtocol.requests.isEmpty && engine.departed && engine.flow.draft.isEmpty && engine.password.isEmpty)
+    }
+
+    @Test @MainActor func aSameUserReSignInDuringTheTokenReadSendsNothing() async throws {
+        StubProtocol.reset(Self.route(["account.changePhoneStart": (200, Self.sentJSON)]))
+        let gate = Gate()
+        let viewer = Viewer()
+        let engine = ChangeMobileEngine(api: gated(gate), currentPhone: "+14155550111", currentUserId: "u1", currentText: "x", hasPassword: true, sameViewer: { viewer.current == "u1#1" })
+        engine.setDraft("415 555 0100")
+        engine.password = "pw"
+        let pending = Task { await engine.start() }
+        await gate.waitStarted()
+        viewer.signInAgain()
+        await gate.open()
+        let event = await pending.value
+        #expect(event == nil && StubProtocol.requests.isEmpty && engine.departed, "the bound transport refuses to post for another sign-in generation")
+    }
+
+    @Test @MainActor func aSameUserReSignInWhileTheAnswerIsInFlightNeverLandsOrClaims() async throws {
+        let viewer = Viewer()
+        StubProtocol.reset { request in
+            viewer.signInAgain()
+            return (200, Data(Self.verifiedJSON.utf8))
+        }
+        let (engine, _) = engine(client(), viewer: viewer)
+        // reach the code step under the original viewer first
+        StubProtocol.reset { request in (200, Data(Self.sentJSON.utf8)) }
+        engine.setDraft("415 555 0100")
+        engine.password = "pw"
+        _ = await engine.start()
+        #expect(engine.flow.sent != nil)
+        engine.code = "123456"
+        StubProtocol.reset { _ in
+            viewer.signInAgain()
+            return (200, Data(Self.verifiedJSON.utf8))
+        }
+        let event = await engine.verify()
+        #expect(event == nil && !engine.flow.isDone && engine.departed, "a Verify answered after a re-sign-in is never applied, toasted or navigated")
+    }
+
+    @Test @MainActor func aReadBackBoundToAReSignedInGenerationClaimsNothing() async throws {
+        let viewer = Viewer()
+        StubProtocol.reset(Self.route(["account.changePhoneStart": (200, Self.sentJSON), "account.changePhoneVerify": (500, #"{"error":{"code":"internal","message":"m"}}"#)]))
+        let (engine, _) = engine(client(), viewer: viewer)
+        await toCode(engine)
+        engine.code = "123456"
+        _ = await engine.verify()
+        #expect(engine.flow.unconfirmed)
+        viewer.signInAgain()
+        StubProtocol.reset(Self.route(["account.me": (200, Self.meJSON("+14155550100"))]))
+        let event = await engine.checkProfile()
+        #expect(event == nil && !engine.flow.isDone && StubProtocol.requests.isEmpty)
+    }
+
+    @Test @MainActor func aDirectVerifyThatIsASameNumberOrWrongActorSuccessStaysUnconfirmed() async throws {
+        let sameNumber = #"{"data":{"actor":{"userId":"u1","phone":"+14155550100","phoneText":"(415) 555-0100","displayName":"Dave Kim","isAdmin":false,"adultConfirmed":true,"onboarded":true,"playerId":"p1"},"phone":"+14155550100","phoneText":"(415) 555-0100"}}"#
+        StubProtocol.reset(Self.route(["account.changePhoneStart": (200, Self.sentJSON), "account.changePhoneVerify": (200, sameNumber)]))
+        let (original, _) = engine(client(), phone: "+14155550100")
+        await toCode(original)
+        original.code = "123456"
+        let none = await original.verify()
+        #expect(none == nil && !original.flow.isDone && original.flow.unconfirmed, "target equals the captured original: no success claim")
+        let wrongActor = #"{"data":{"actor":{"userId":"u9","phone":"+14155550100","phoneText":"x","displayName":"Eve","isAdmin":false,"adultConfirmed":true,"onboarded":true,"playerId":"p9"},"phone":"+14155550100","phoneText":"x"}}"#
+        StubProtocol.reset(Self.route(["account.changePhoneStart": (200, Self.sentJSON), "account.changePhoneVerify": (200, wrongActor)]))
+        let (other, _) = engine(client())
+        await toCode(other)
+        other.code = "123456"
+        let wrong = await other.verify()
+        #expect(wrong == nil && !other.flow.isDone && other.flow.unconfirmed && other.canCheck)
+    }
+
+    @Test @MainActor func aCodeLockAnsweredAtStartHoldsTheWholeFlowWithAVisibleCountdown() async throws {
+        let lock = "2027-01-16T08:00:00.000Z"
+        StubProtocol.reset(Self.route(["account.changePhoneStart": (429, Self.failure("rate_limited", "code_locked", #","retryAt":"\#(lock)""#))]))
+        let (engine, _) = engine(client())
+        engine.setDraft("415 555 0100")
+        engine.password = "pw"
+        _ = await engine.start()
+        #expect(engine.flow.holdWait(for: .start, now: engine.now) == 86_400 && !engine.canStart)
+        #expect(engine.failureLine(context: .start) == "Try again later · 24:00:00")
+    }
+
+    @Test @MainActor func aCodeLockAnsweredAtResendHoldsVerifyResendAndStartUntilTheServerRetryAtThenReEnablesWithoutSending() async throws {
+        let lock = "2027-01-15T08:05:00.000Z"
+        StubProtocol.reset(Self.route(["account.changePhoneStart": (200, Self.sentJSON), "account.changePhoneResend": (429, Self.failure("rate_limited", "code_locked", #","retryAt":"\#(lock)""#))]))
+        let (engine, clock) = engine(client())
+        await toCode(engine)
+        clock.set(Self.t1)
+        engine.code = "123456"
+        _ = await engine.resend()
+        #expect(engine.failureLine(context: .verify) == "Try again later · 4:00" && !engine.canVerify && !engine.canResend, "the whole flow is locked, Verify included")
+        engine.edit()
+        engine.setDraft("415 555 0199")
+        engine.password = "pw"
+        #expect(!engine.canStart && engine.waitLine(for: .start) == "Try again later · 4:00", "Start is locked too, for any number")
+        let count = StubProtocol.requests.count
+        clock.set(Self.t0.addingTimeInterval(299))
+        #expect(!engine.canStart && engine.waitLine(for: .start) == "Try again later · 0:01")
+        clock.set(Self.t0.addingTimeInterval(300))
+        #expect(engine.canStart && engine.waitLine(for: .start) == nil && StubProtocol.requests.count == count, "eligible at zero; nothing is sent automatically")
+    }
+
+    @Test @MainActor func aCodeLockAnsweredAtStartKeepsStartLockedForEveryNumberUntilRetryAtThenEligible() async throws {
+        let lock = "2027-01-15T08:05:00.000Z"
+        StubProtocol.reset(Self.route(["account.changePhoneStart": (429, Self.failure("rate_limited", "code_locked", #","retryAt":"\#(lock)""#))]))
+        let (engine, clock) = engine(client())
+        engine.setDraft("415 555 0100")
+        engine.password = "pw"
+        _ = await engine.start()
+        #expect(!engine.canStart && engine.failureLine(context: .start) == "Try again later · 5:00")
+        engine.setDraft("415 555 0199")
+        engine.password = "pw"
+        #expect(!engine.canStart && engine.waitLine(for: .start) == "Try again later · 5:00", "a different number does not escape an account-wide lock")
+        clock.set(Self.t0.addingTimeInterval(300))
+        #expect(engine.canStart && StubProtocol.requests.count == 1)
     }
 }
