@@ -520,7 +520,7 @@ struct CalendarDayGridScreen: View {
         if view == .day {
             return CalendarDayTitle.resolve(date: date, loadedTitle: model.calendar.displayValue?.days.first { $0.date == date }?.title,
                                             loadedToday: model.calendar.displayValue?.today, navToday: navigator.coachNav?.today,
-                                            zone: model.providerTimezone, deviceZone: TimeZone.current.identifier, now: Date())
+                                            zone: model.providerTimezone, deviceZone: Business.timeZone.identifier, now: Business.now())
         }
         guard let zone = model.providerTimezone, let first = model.dates.first, let last = model.dates.last,
               let a = DayFrame.make(date: first, timeZoneId: zone), let b = DayFrame.make(date: last, timeZoneId: zone) else { return date }
@@ -664,7 +664,7 @@ struct CalendarDayGridScreen: View {
     private var weekContent: some View {
         switch model.renderWeek() {
         case .grid(let week):
-            WeekGridCanvas(week: week, item: { model.item(id: $0) }, now: Date(), highlighted: selection.highlighted,
+            WeekGridCanvas(week: week, item: { model.item(id: $0) }, now: Business.now(), highlighted: selection.highlighted,
                            menuTarget: selection.stage == .menu ? selection.target : nil, menuActions: selectionMenuActions(),
                            focusedTarget: $focusedTarget, menuFocused: $menuFocused,
                            onSlotTap: { slotTapped($0) }, onAvailableTap: { availableTapped($0) },

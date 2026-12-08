@@ -323,7 +323,7 @@ public enum CalendarAgenda {
         return String(format: "%04d-%02d-%02d", year, month, day)
     }
 
-    public static func today(zone: String, now: Date = Date()) -> String? { civilDate(now, zone: zone) }
+    public static func today(zone: String, now: Date = Business.now()) -> String? { civilDate(now, zone: zone) }
 
     public static func agendaInput(today: String, zone: String) -> CalendarListInput? {
         guard let end = CivilDate.add(today, days: span - 1) else { return nil }

@@ -24,7 +24,7 @@ enum CalendarDates {
     }
 
     static var phoneToday: String {
-        let parts = Calendar.current.dateComponents([.year, .month, .day], from: Date())
+        let parts = Business.calendar.dateComponents([.year, .month, .day], from: Business.now())
         return String(format: "%04d-%02d-%02d", parts.year ?? 2000, parts.month ?? 1, parts.day ?? 1)
     }
 
