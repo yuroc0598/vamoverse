@@ -285,7 +285,7 @@ struct AnnouncementLabel: View {
         .foregroundStyle(EP.readable)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.bottom, GroupLookSpec.announcementLabelPaddingBottom)
-        .overlay(alignment: .bottom) { Rectangle().fill(EP.sage).frame(height: 1) }
+        .overlay(alignment: .bottom) { Rectangle().fill(Color(hex: GroupLookSpec.announcementDivider)).frame(height: 1) }
         .accessibilityIdentifier("message.announcementLabel")
     }
 }

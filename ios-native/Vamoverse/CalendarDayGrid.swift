@@ -32,7 +32,7 @@ private enum GridConstants {
 
 enum GridInk {
     static func gutter(_ ep: Bool) -> Color { ep ? EP.readable : Color.secondary }
-    static func line(_ ep: Bool) -> Color { ep ? EP.mint : Color.secondary.opacity(0.25) }
+    static func line(_ ep: Bool) -> Color { ep ? EP.hairline : Color.secondary.opacity(0.25) }
     static func ring(_ ep: Bool) -> Color { ep ? EP.green : Color.accentColor }
 }
 
@@ -408,9 +408,9 @@ struct WeekGridCanvas: View {
             }
         }
         .frame(width: GridConstants.gutter + 6)
-        .background(epActive ? EP.tintMint : Color.clear)
+        .background(epActive ? EP.white : Color.clear)
         .overlay(alignment: .trailing) {
-            if epActive { Rectangle().fill(EP.mint).frame(width: 1).accessibilityHidden(true) }
+            if epActive { Rectangle().fill(EP.hairline).frame(width: 1).accessibilityHidden(true) }
         }
     }
 

@@ -269,9 +269,9 @@ struct ReadOnlyWeekView: View {
                 .frame(width: 40, height: height, alignment: .topTrailing)
             }
             .frame(width: 40)
-            .background(epActive ? EP.tintMint : Color.clear)
+            .background(epActive ? EP.white : Color.clear)
             .overlay(alignment: .trailing) {
-                if epActive { Rectangle().fill(EP.mint).frame(width: 1) }
+                if epActive { Rectangle().fill(EP.hairline).frame(width: 1) }
             }
             .accessibilityHidden(true)
             HStack(alignment: .top, spacing: epActive ? 0 : 1) {

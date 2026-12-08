@@ -128,7 +128,7 @@ struct SagePaintCallerTests {
         for token in [".foregroundStyle(EP.ink)", ".background(EP.tintMint, in: shape)", "Rectangle().fill(EP.green)", ".overlay(shape.strokeBorder(EP.sage, lineWidth: 1))"] { #expect(bubble.contains(token), "\(token)") }
         #expect(!bubble.contains("Color(hex:") && !bubble.contains("GroupLookSpec.announcementFill"))
         let details = Self.source("GroupDetailsScreen.swift")
-        #expect(details.contains(".foregroundStyle(EP.readable)") && details.contains("Rectangle().fill(EP.sage).frame(height: 1)") && !details.contains("announcementDivider") && !details.contains("announcementLabel))"))
+        #expect(details.contains(".foregroundStyle(EP.readable)") && details.contains("Rectangle().fill(Color(hex: GroupLookSpec.announcementDivider)).frame(height: 1)") && !details.contains("Rectangle().fill(EP.sage)") && !details.contains("announcementLabel))"))
         let thumb = Self.source("ChatThumb.swift")
         #expect(thumb.contains(".background(EP.tintMint,") && thumb.contains(".fill(EP.hairline)"))
     }
@@ -173,5 +173,25 @@ struct SagePaintCallerTests {
                       "case \"camp\": color = Color.epRole(EP.green, dark: .orange); icon = \"tent.fill\"",
                       "case \"tournament\": color = Color.epRole(EP.green, dark: .purple); icon = \"trophy.fill\"",
                       "default: color = Color.epRole(EP.readable, dark: .gray); icon = \"person.crop.circle\""] { #expect(coach.contains(token), "\(token)") }
+    }
+
+    @Test(.enabled(if: SagePaintCallerTests.present)) func theFixedHourGuttersAreWhiteCanvasWhileTodayAndLessonBlocksKeepMintTint() {
+        let grid = Self.source("CalendarDayGrid.swift")
+        #expect(grid.contains("        .frame(width: GridConstants.gutter + 6)\n        .background(epActive ? EP.white : Color.clear)"))
+        #expect(grid.contains(".background(isAvailable ? EP.white : EP.tintMint, in: shape)") && grid.contains("epActive && isToday(column) ? EP.tintMint : Color.clear"))
+        let readOnly = Self.source("CalendarReadOnlyViews.swift")
+        #expect(readOnly.contains("            .frame(width: 40)\n            .background(epActive ? EP.white : Color.clear)"))
+        #expect(readOnly.contains(".background(EP.tintMint, in: shape)") && readOnly.contains("epActive && isToday ? EP.tintMint : Color.clear"))
+        #expect(!grid.contains("EP.pearl") && !readOnly.contains("EP.pearl"))
+    }
+
+    @Test(.enabled(if: SagePaintCallerTests.present)) func ordinaryCalendarGridLinesAreHairlineWhileRingsAndLessonStrokesKeepTheirAccents() {
+        let grid = Self.source("CalendarDayGrid.swift")
+        let readOnly = Self.source("CalendarReadOnlyViews.swift")
+        #expect(grid.contains("static func line(_ ep: Bool) -> Color { ep ? EP.hairline : Color.secondary.opacity(0.25) }"))
+        #expect(grid.components(separatedBy: "GridInk.line(epActive)").count - 1 + readOnly.components(separatedBy: "GridInk.line(epActive)").count - 1 == 4, "the helper has exactly four ordinary horizontal hour-rule call sites")
+        #expect(grid.contains("if epActive { Rectangle().fill(EP.hairline).frame(width: 1).accessibilityHidden(true) }") && readOnly.contains("if epActive { Rectangle().fill(EP.hairline).frame(width: 1) }"), "decorative vertical gutter rules are Hairline")
+        #expect(!grid.contains("EP.mint") && !readOnly.contains("EP.mint"), "no Sage is left on an ordinary grid line")
+        #expect(grid.contains("static func ring(_ ep: Bool) -> Color { ep ? EP.green : Color.accentColor }") && grid.contains("shape.strokeBorder(EP.green, style: StrokeStyle(lineWidth: CalendarAvailableLook.lineWidth") && grid.contains("if highlighted { shape.stroke(EP.green, lineWidth: 2) }"), "ring, availability dash and highlight keep Deep Sage")
     }
 }
