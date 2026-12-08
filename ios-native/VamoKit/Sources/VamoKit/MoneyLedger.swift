@@ -43,6 +43,7 @@ public struct MoneyLedgerRow: Decodable, Identifiable, Sendable {
     public let method: String?
     public let actions: [MoneyLedgerAction]
     public let destination: MoneyLedgerDestination?
+    public let group: Bool?
 }
 
 public struct MoneyLedger: Decodable, Sendable {

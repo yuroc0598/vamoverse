@@ -51,6 +51,20 @@ struct MoneyPaymentDetailTests {
         }
     }
 
+    @Test func theOptionalGroupHintDecodesAsPresentTrueOrAbsentAndNothingElseChangesTheRow() throws {
+        let base = try row()
+        #expect(base.group == nil)
+        let json = """
+        {"id":"p:1","kind":"booking","ref":"1","side":"receive","amountCents":3500,"amountText":"+$35","person":"Dave","what":"Clinic","dateText":"Thu, Dec 3","photoUrl":null,
+         "title":"Clinic","whenText":"Thu","at":"2026-12-03T22:00:00.000Z","state":"sent","label":"Waiting","method":"venmo","actions":[],"destination":null,"group":true}
+        """
+        let grouped = try VamoJSON.decoder().decode(MoneyLedgerRow.self, from: Data(json.utf8))
+        #expect(grouped.group == true)
+        #expect(grouped.person == "Dave" && grouped.photoUrl == nil)
+        let absent = try VamoJSON.decoder().decode(MoneyLedgerRow.self, from: Data(json.replacingOccurrences(of: ",\"group\":true", with: "").utf8))
+        #expect(absent.group == nil)
+    }
+
     @Test func spellsCashAtCourt() throws {
         #expect(MoneyPaymentDetail(row: try row(method: "cash"), methodLabel: label).facts[1].value == "Cash at court")
     }

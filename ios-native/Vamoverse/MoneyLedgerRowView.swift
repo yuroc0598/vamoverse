@@ -105,13 +105,13 @@ struct MoneyIdentity: View {
     let row: MoneyLedgerRow
     var size: CGFloat = 32
 
-    private var groupGlyph: Bool { row.kind == "registration" || row.destination?.kind == "event" }
-
     var body: some View {
-        if let photo = row.photoUrl, !photo.isEmpty {
+        if row.group == true {
+            EPIconSlot(symbol: "person.2", style: .circle, size: size)
+        } else if let photo = row.photoUrl, !photo.isEmpty {
             Avatar(name: row.person, photoUrl: photo, size: size)
         } else {
-            EPIconSlot(symbol: groupGlyph ? "person.2" : "person", style: .circle, size: size)
+            EPIconSlot(symbol: "person", style: .circle, size: size)
         }
     }
 }
