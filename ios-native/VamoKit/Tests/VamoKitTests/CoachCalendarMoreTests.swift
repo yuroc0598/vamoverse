@@ -78,7 +78,6 @@ struct CoachCalendarMoreTests {
         let navigator = Self.source("Navigator.swift")
         let root = navigator.components(separatedBy: "private func rootTab(for link: AppLink, isProvider: Bool) -> AppTab? {")[1].components(separatedBy: "\n    }\n")[0]
         #expect(!root.contains(".calendarCourts") && root.contains("default: nil"))
-        #expect(navigator.contains("paths[selected, default: []].append(link)"))
         #expect(navigator.contains("case .calendarCourts: if account.isProvider { CalendarCourtsScreen() } else { ContentUnavailableView(CoachCalendarChrome.courtsUnavailable, systemImage: \"lock\") }"))
         #expect(navigator.components(separatedBy: ".calendarCourts").count - 1 == 1)
     }

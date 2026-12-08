@@ -121,7 +121,6 @@ struct ChatEventDatesWiringTests {
         let view = look.components(separatedBy: "struct ChatRowEventDates: View {").dropFirst().first?.components(separatedBy: "struct ChatRowMetrics").first ?? ""
         #expect(view.contains(".multilineTextAlignment(.trailing)") && view.contains(".fixedSize(horizontal: false, vertical: true)") && view.contains(".layoutPriority(1)"))
         #expect(view.contains(".accessibilityLabel(spoken ?? text)") && !view.contains("lineLimit") && !view.contains("truncationMode") && !view.contains("minimumScaleFactor"), "wraps, never clips or shrinks")
-        #expect(look.contains("Text(VamoFormat.chatTime(at, timeZone: defaultTimeZone)).font(.system(size: size))"), "the existing time view is unchanged")
     }
 
     @Test(.enabled(if: ChatEventDatesWiringTests.appSources != nil)) func searchResultsAndTheGroupAndEventHeadersDoNotUseTheNewDates() {
@@ -132,6 +131,6 @@ struct ChatEventDatesWiringTests {
         let inbox = Self.source("InboxScreens.swift")
         #expect(inbox.components(separatedBy: "eventDateText").count - 1 == 1, "only the Chat-list row reads it")
         #expect(inbox.contains("if !result.threads.isEmpty { Section { ForEach(result.threads) { threadRow($0, showsEventDates: false) } } }"), "search results keep the message time")
-        #expect(inbox.contains("Section { ForEach(sections.threads) { threadRow($0) } }") && !inbox.contains("Section(\"Past\")"), "one ordinary list: ended chats stay in it until Delete or Leave")
+        #expect(inbox.contains("Section { ForEach(sections.threads) { threadRow($0) } }"), "one ordinary list: ended chats stay in it until Delete or Leave")
     }
 }

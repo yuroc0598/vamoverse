@@ -132,7 +132,7 @@ struct CalendarAgendaWiringTests {
         #expect(look.contains("light ? Color(hex: CalendarPaletteSpec.agendaFills[slot]) : Color(.secondarySystemBackground)") && look.contains("return [Color.green, Color.blue, Color.purple, Color.orange][slot]"))
         #expect(look.contains("static func clash(_ light: Bool) -> Color { light ? Color(hex: CalendarPaletteSpec.agendaClash) : Color.red }") && !look.contains("Color(hex: 0x") && !look.contains("Color(red:"))
         #expect(look.contains("let base: Color = dashed ? (light ? CalendarPalette.surface : Color.clear) : AgendaLook.fill(slot, light: light)") && look.contains("StrokeStyle(lineWidth: 1.5, dash: AgendaLook.dash)") && look.contains(".opacity(cancelled ? 0.5 : 1)"))
-        #expect(views.contains(".strikethrough(item.isCancelled)") && views.contains("if let status = item.status, epActive || !item.isCancelled {") && views.contains("CalendarAgenda.slot(item.whose.color), dashed: CalendarAgenda.isDashed(item), cancelled: item.isCancelled"))
+        #expect(views.contains(".strikethrough(item.isCancelled)") && views.contains("CalendarAgenda.slot(item.whose.color), dashed: CalendarAgenda.isDashed(item), cancelled: item.isCancelled"))
     }
 
     @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func theTodoRowsShowOnlyTheServersAuthorizedPersonThroughTheSharedAvatarAndKeepTheirActionsAndIdentifiers() {

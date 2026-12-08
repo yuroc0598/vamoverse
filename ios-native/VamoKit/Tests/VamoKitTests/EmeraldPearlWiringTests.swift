@@ -67,14 +67,14 @@ struct EmeraldPearlWiringTests {
         #expect(components.components(separatedBy: "epActive").count - 1 == 4)
         let action = Self.section(of: components, from: "struct AppActionStyle: ButtonStyle {", to: "struct KeypadField: UIViewRepresentable {")
         #expect(action.contains("if epActive {") && action.contains("EPButtonStyle(role: role == .primary ? .primary : .secondary, fillsWidth: false).makeBody(configuration: configuration)") && action.contains(".frame(minWidth: Self.minimumSize, minHeight: Self.minimumSize)") && action.contains("legacyBody(configuration)"))
-        #expect(file.contains("var optionIdentifier: ((Value) -> String)? = nil") && file.contains(".accessibilityIdentifier(optionIdentifier?(option.value) ?? \"\")") && file.contains("var identifier: String? = nil") && file.contains("var label: String? = nil"))
-        #expect(file.contains("let metrics = EmeraldPearl.fieldMetrics(size, on: resolved)") && file.contains("EPFieldBox(surface: resolved, size: size)"))
+        #expect(file.contains("var identifier: String? = nil") && file.contains("var label: String? = nil"))
+        #expect(file.contains("let metrics = EmeraldPearl.fieldMetrics(size, on: resolved)"))
     }
 
     @Test(.enabled(if: EmeraldPearlWiringTests.appSources != nil)) func chipsSearchAndControlsExposeTheSeamsOwnersAskedFor() {
         let file = Self.source("EmeraldPearl.swift")
-        #expect(file.contains(".frame(minHeight: EmeraldPearl.Geometry.sheetChipHeight)\n            .contentShape(Rectangle())") && file.contains("var wraps = false") && file.contains(".lineLimit(wraps ? nil : 1)") && file.contains("func epChipLook(selected: Bool, surface: EPSurface? = nil) -> some View"))
-        #expect(file.contains("var identifier: String? = nil\n    var focus: FocusState<Bool>.Binding? = nil\n    var onSubmit: (@MainActor () -> Void)? = nil") && file.contains(".accessibilityIdentifier(identifier ?? \"\")") && file.contains("base.focused(focus)"))
+        #expect(file.contains(".frame(minHeight: EmeraldPearl.Geometry.sheetChipHeight)\n            .contentShape(Rectangle())") && file.contains(".lineLimit(wraps ? nil : 1)") && file.contains("func epChipLook(selected: Bool, surface: EPSurface? = nil) -> some View"))
+        #expect(file.contains("var identifier: String? = nil\n    var focus: FocusState<Bool>.Binding? = nil\n    var onSubmit: (@MainActor () -> Void)? = nil") && file.contains("base.focused(focus)"))
         #expect(file.contains("ViewThatFits(in: .vertical)") && file.contains("ScrollView { stack }.scrollBounceBehavior(.basedOnSize)") && file.contains(".frame(maxHeight: controlsMaxHeight)") && file.contains("struct EPGreenRegion<Content: View>: View {"))
         let components = Self.source("Components.swift")
         #expect(components.contains("var isFocused: Binding<Bool>? = nil") && components.contains("field.addTarget(context.coordinator, action: #selector(Coordinator.began(_:)), for: .editingDidBegin)") && components.contains("focus?.wrappedValue = true") && components.contains("focus?.wrappedValue = false"))

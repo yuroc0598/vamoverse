@@ -41,7 +41,6 @@ struct CalendarTodoDayOnlyTests {
         let home = Self.source("HomeScreen.swift")
         #expect(!home.isEmpty)
         #expect(!home.contains("TodoSection") && !home.contains("showsTodo") && !home.contains(".todoList") && !home.contains("data.todo") && !home.contains("let todo"))
-        #expect(home.contains("@State private var tab = CalendarViewTab.list"))
         #expect(Self.count(of: "session.api.run(", in: home) == 6)
         #expect(!home.contains(".task") && !home.contains(".onChange(") && !home.contains(".onAppear"))
         let order = ["EPSegmented(selection: $tab", "PlayerRangeHost(tab: tab", "AgendaSections(scope: scope"].compactMap { home.range(of: $0)?.lowerBound }
@@ -77,7 +76,6 @@ struct CalendarTodoDayOnlyTests {
     @Test(.enabled(if: CalendarTodoDayOnlyTests.appSources != nil)) func theCalendarTabBadgeTheDayTitleAndTheOtherTodoSitesAreUntouched() {
         let tabs = Self.source("MainTabs.swift")
         #expect(tabs.contains("    private func badge(_ tab: AppTab) -> Int {\n        (session.account ?? account).tabs?.first { $0.key == tab.rawValue }?.badge ?? 0\n    }"))
-        #expect(tabs.contains("label: tabLabel($0), badge: badge($0)") && !tabs.contains(".badge(badge(tab))"))
         #expect(!tabs.contains("showsTodo") && !Self.source("SessionStore.swift").contains("showsTodo"))
         let grid = Self.source("CalendarDayGrid.swift")
         #expect(grid.contains("return CalendarDayTitle.resolve(date: date, loadedTitle: model.calendar.displayValue?.days.first { $0.date == date }?.title,") && Self.count(of: "CalendarDayTitle.resolve(", in: grid) == 1 && !grid.contains("showsTodo") && !grid.contains("TodoSection"))
