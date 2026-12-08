@@ -24,6 +24,10 @@ public enum ChangeMobileCopy {
     public static let signInAgain = "Sign in again"
     public static let updated = "My mobile number was updated."
     public static let codeRequested = "Code requested."
+    public static let tryAgain = "Try again"
+    public static let couldntConfirmRequest = "We couldn't confirm that. Try again."
+    /// The committed approved spec these strings and states follow (mocks/spec/change-mobile.html).
+    public static let specCommit = "7b23c887"
 
     public static let invalidNumber = "Enter a valid mobile number with area code."
     public static let unsupportedNumber = invalidNumber
@@ -70,7 +74,7 @@ public enum ChangeMobileCopy {
         case .codeExpired, .noCode, .tooManyAttempts: return expired
         case .phoneChanged: return changedElsewhere
         case .notChanged: return unconfirmed
-        case .unknown: return context == .verify ? unconfirmed : tryAgainLater(seconds: nil)
+        case .unknown: return context == .verify ? unconfirmed : couldntConfirmRequest
         case .unauthorized, .superseded: return nil
         }
     }

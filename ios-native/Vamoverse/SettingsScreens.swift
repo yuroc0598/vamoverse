@@ -210,6 +210,7 @@ private struct ProfileForm: View {
         .onChange(of: data.serial) { _, serial in resync(data.details, serial) }
         .onChange(of: meScope(session)) { _, current in
             open = nil
+            closeMobile()
             if current != scope { scope = nil }
         }
         .navigationDestination(item: $open) { fieldLeaf($0) }
@@ -261,7 +262,7 @@ private struct ProfileForm: View {
     }
 
     private func openMobile(phone: String, text: String) {
-        mobile = ChangeMobileModel(api: session.api, currentPhone: phone, currentText: text, hasPassword: account.hasPassword ?? true)
+        mobile = ChangeMobileModel(api: session.api, currentPhone: phone, currentUserId: account.userId, currentText: text, hasPassword: account.hasPassword ?? true)
         mobileShown = true
     }
 

@@ -195,10 +195,20 @@ public struct ChangeMobileFlow: Equatable, Sendable {
     }
 
     public enum Work: Equatable, Sendable { case start, resend, verify, check }
+    public enum Action: Equatable, Sendable { case start, resend, verify }
 
     public struct Ticket: Equatable, Sendable {
         public let id: Int
         public let work: Work
+    }
+
+    /// A server-supplied wait and what it blocks (Dev's pinned scopes): `resend_too_soon.resendAt` blocks Start and Resend only for the
+    /// same normalized number; `rate_limited` / `auth_unavailable` `retryAt` block Start and Resend for every number but never a valid
+    /// Verify; `code_locked.retryAt` blocks the whole change flow (Start, Resend and Verify).
+    public struct Hold: Equatable, Sendable {
+        public enum Scope: Equatable, Sendable { case sameNumber(String), sends, flow }
+        public let until: Date
+        public let scope: Scope
     }
 
     public static let codeLength = 6
@@ -206,10 +216,11 @@ public struct ChangeMobileFlow: Equatable, Sendable {
     public private(set) var step: Step = .number
     public private(set) var draft = ""
     public private(set) var failure: ChangeMobileFailure?
-    public private(set) var holdUntil: Date?
+    public private(set) var hold: Hold?
     public private(set) var working: Ticket?
     public private(set) var unconfirmed = false
     public private(set) var startedFrom: String?
+    public private(set) var startedUser: String?
     public private(set) var retryLeft = 0
     public let allowResend: Bool
     public let allowRetryAfterReadback: Bool
@@ -224,26 +235,60 @@ public struct ChangeMobileFlow: Equatable, Sendable {
 
     public static func normalizeCode(_ text: String) -> String { String(text.filter { ("0"..."9").contains($0) }.prefix(codeLength)) }
 
+    /// US/Canada numbers compare by their ten national digits, whatever the typed or server format.
+    public static func normalizedNumber(_ text: String) -> String {
+        var digits = text.filter { ("0"..."9").contains($0) }
+        if digits.count == 11, digits.hasPrefix("1") { digits.removeFirst() }
+        return digits
+    }
+
     public var isBusy: Bool { working != nil }
     public var sent: PhoneCodeSent? { if case .code(let sent) = step { sent } else { nil } }
     public var isDone: Bool { if case .done = step { true } else { false } }
+    public var holdUntil: Date? { hold?.until }
 
-    public func holdWait(now: Date) -> Int { max(0, Int((holdUntil ?? .distantPast).timeIntervalSince(now).rounded(.up))) }
+    /// Seconds left of the server wait that applies to this action (0 when none applies or it has passed).
+    public func holdWait(for action: Action, now: Date) -> Int {
+        guard let hold, applies(hold, to: action) else { return 0 }
+        return max(0, Int(hold.until.timeIntervalSince(now).rounded(.up)))
+    }
+
+    /// Seconds left of the current wait whatever it blocks (the line beside the failure that set it).
+    public func holdRemaining(now: Date) -> Int { max(0, Int((hold?.until ?? .distantPast).timeIntervalSince(now).rounded(.up))) }
+
+    private func applies(_ hold: Hold, to action: Action) -> Bool {
+        switch hold.scope {
+        case .flow: true
+        case .sends: action != .verify
+        case .sameNumber(let number):
+            switch action {
+            case .verify: false
+            case .resend: true
+            case .start: Self.normalizedNumber(draft) == number
+            }
+        }
+    }
 
     public func resendWait(now: Date) -> Int {
         guard let sent else { return 0 }
-        return max(0, Int(max(sent.resendAt, holdUntil ?? .distantPast).timeIntervalSince(now).rounded(.up)))
+        let gate = max(0, Int(sent.resendAt.timeIntervalSince(now).rounded(.up)))
+        return max(gate, holdWait(for: .resend, now: now))
     }
 
     public func canStart(hasPassword: Bool, passwordFilled: Bool, now: Date) -> Bool {
-        guard case .number = step, working == nil, !draft.isEmpty, holdWait(now: now) == 0 else { return false }
+        guard case .number = step, working == nil, !draft.isEmpty, holdWait(for: .start, now: now) == 0 else { return false }
         return !hasPassword || passwordFilled
     }
 
-    public func canResend(now: Date) -> Bool { allowResend && sent != nil && working == nil && !unconfirmed && resendWait(now: now) == 0 }
+    /// True once the pending challenge is past the server's `expiresAt`. An expired challenge can no longer be verified or resent,
+    /// even when a wait outlasts it; only a fresh Start (with reauthentication where needed) is allowed, and every applicable wait
+    /// keeps gating it.
+    public func isExpired(now: Date) -> Bool { sent.map { now >= $0.expiresAt } ?? false }
+
+    public func canResend(now: Date) -> Bool { allowResend && sent != nil && working == nil && !unconfirmed && !isExpired(now: now) && resendWait(now: now) == 0 }
 
     public func canVerify(code: String, now: Date) -> Bool {
-        guard sent != nil, working == nil, holdWait(now: now) == 0, Self.normalizeCode(code).count == Self.codeLength else { return false }
+        guard sent != nil, working == nil, !isExpired(now: now), holdWait(for: .verify, now: now) == 0, Self.normalizeCode(code).count == Self.codeLength else { return false }
         return !unconfirmed || retryLeft > 0
     }
 
@@ -253,9 +298,10 @@ public struct ChangeMobileFlow: Equatable, Sendable {
         failure = nil
     }
 
-    public mutating func beginStart(current: String?, hasPassword: Bool, passwordFilled: Bool, now: Date) -> Ticket? {
+    public mutating func beginStart(current: String?, user: String? = nil, hasPassword: Bool, passwordFilled: Bool, now: Date) -> Ticket? {
         guard canStart(hasPassword: hasPassword, passwordFilled: passwordFilled, now: now) else { return nil }
         startedFrom = current
+        startedUser = user
         failure = nil
         return issue(.start)
     }
@@ -298,10 +344,11 @@ public struct ChangeMobileFlow: Equatable, Sendable {
         retryLeft = 0
     }
 
-    private mutating func hold(_ failure: ChangeMobileFailure) {
+    private mutating func holdFor(_ failure: ChangeMobileFailure, number: String?) {
         switch failure {
-        case .rateLimited(let at), .locked(let at), .unavailable(let at): if let at { holdUntil = at }
-        case .resendTooSoon(let at): if let at { holdUntil = at }
+        case .rateLimited(let at), .unavailable(let at): if let at { hold = Hold(until: at, scope: .sends) }
+        case .locked(let at): if let at { hold = Hold(until: at, scope: .flow) }
+        case .resendTooSoon(let at): if let at, let number { hold = Hold(until: at, scope: .sameNumber(Self.normalizedNumber(number))) }
         default: break
         }
     }
@@ -311,12 +358,12 @@ public struct ChangeMobileFlow: Equatable, Sendable {
         if let sent = answer.value {
             step = .code(sent)
             failure = nil
-            holdUntil = nil
+            hold = nil
             unconfirmed = false
             retryLeft = 0
         } else {
             let failed = answer.failure ?? .unknown
-            hold(failed)
+            holdFor(failed, number: draft)
             failure = failed
         }
         return true
@@ -327,17 +374,18 @@ public struct ChangeMobileFlow: Equatable, Sendable {
         if let sent = answer.value {
             step = .code(sent)
             failure = nil
-            holdUntil = nil
+            hold = nil
             return true
         }
         let failed = answer.failure ?? .unknown
         switch failed {
-        case .codeExpired, .noCode, .reauthRequired, .invalidPhone, .phoneNotSupported: toNumber(failed)
+        case .codeExpired, .noCode, .reauthRequired, .invalidPhone, .phoneNotSupported, .unknown: toNumber(failed)
         case .resendTooSoon(let at):
             if let at, case .code(let sent) = step { step = .code(PhoneCodeSent(phone: sent.phone, phoneText: sent.phoneText, expiresAt: sent.expiresAt, resendAt: at, attemptsLeft: sent.attemptsLeft)) }
+            holdFor(failed, number: sent?.phone)
             failure = failed
         default:
-            hold(failed)
+            holdFor(failed, number: sent?.phone)
             failure = failed
         }
         return true
@@ -361,7 +409,7 @@ public struct ChangeMobileFlow: Equatable, Sendable {
         case .tooManyAttempts, .codeExpired, .noCode, .reauthRequired, .phoneChanged, .invalidPhone, .phoneNotSupported:
             toNumber(failed)
         case .locked:
-            hold(failed)
+            holdFor(failed, number: nil)
             failure = failed
             unconfirmed = false
         case .unknown:
@@ -374,21 +422,30 @@ public struct ChangeMobileFlow: Equatable, Sendable {
         return true
     }
 
-    /// Applies the authoritative re-read of the signed-in account after an unknown Verify. `refreshed == nil` means the read
-    /// itself failed. Success is claimed only when the account's number equals the number that was being verified.
+    /// Applies the authoritative re-read of the signed-in account after an unknown Verify. `refreshed == nil` means the read itself
+    /// failed. Success is claimed only when the SAME account's authoritative number equals the number that was being verified AND
+    /// differs from the number captured when the attempt started (a neutral same-number attempt can never look like a change).
     @discardableResult public mutating func finishCheck(_ ticket: Ticket, refreshed: Account?) -> Bool {
         guard settle(ticket, as: .check), let sent else { return false }
         guard let refreshed, let phone = refreshed.phone else {
             failure = .unknown
             return true
         }
-        if phone == sent.phone {
+        // Another account (a different viewer) answering the read proves nothing about this change.
+        if let startedUser, refreshed.userId != startedUser {
+            failure = .unknown
+            return true
+        }
+        let original = startedFrom.map(Self.normalizedNumber)
+        let now = Self.normalizedNumber(phone)
+        let pending = Self.normalizedNumber(sent.phone)
+        if now == pending, pending != original {
             step = .done(ChangeMobileVerified(actor: refreshed, phone: phone, phoneText: refreshed.phoneText))
             failure = nil
             unconfirmed = false
             retryLeft = 0
-        } else if phone == startedFrom {
-            if allowRetryAfterReadback {
+        } else if now == original {
+            if allowRetryAfterReadback, pending != original {
                 failure = .notChanged
                 retryLeft = 1
             } else {
@@ -400,8 +457,16 @@ public struct ChangeMobileFlow: Equatable, Sendable {
         return true
     }
 
+    /// Leaves an expired code step for the number entry (existing Start path), without sending anything and without touching a
+    /// still-applicable server wait. A Verify whose answer is unknown is never expired: only the read-back can settle it.
+    @discardableResult public mutating func expireIfDue(now: Date) -> Bool {
+        guard case .code = step, working == nil, !unconfirmed, isExpired(now: now) else { return false }
+        toNumber(.codeExpired)
+        return true
+    }
+
     /// Edit number: back to the number entry with only the typed number kept; the pending challenge is dropped and any late
-    /// answer for it is ignored.
+    /// answer for it is ignored. An applicable server wait is kept.
     public mutating func edit() {
         guard !isDone else { return }
         step = .number
@@ -416,10 +481,11 @@ public struct ChangeMobileFlow: Equatable, Sendable {
         step = .number
         draft = ""
         failure = nil
-        holdUntil = nil
+        hold = nil
         working = nil
         unconfirmed = false
         startedFrom = nil
+        startedUser = nil
         retryLeft = 0
     }
 }

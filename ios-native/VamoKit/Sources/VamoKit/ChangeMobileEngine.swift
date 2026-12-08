@@ -20,15 +20,17 @@ public final class ChangeMobileEngine {
     public var didChange: (@MainActor () -> Void)?
 
     public let currentPhone: String?
+    public let currentUserId: String?
     public let currentText: String
     public let hasPassword: Bool
     private let api: APIClient
     private let live = ChangeMobileLive()
     private let clock: @Sendable () -> Date
 
-    public init(api: APIClient, currentPhone: String?, currentText: String, hasPassword: Bool, allowResend: Bool = true, clock: @escaping @Sendable () -> Date = { Date() }) {
+    public init(api: APIClient, currentPhone: String?, currentUserId: String? = nil, currentText: String, hasPassword: Bool, allowResend: Bool = true, clock: @escaping @Sendable () -> Date = { Date() }) {
         self.api = api
         self.currentPhone = currentPhone
+        self.currentUserId = currentUserId
         self.currentText = currentText
         self.hasPassword = hasPassword
         self.clock = clock
@@ -54,7 +56,8 @@ public final class ChangeMobileEngine {
     /// The Send button reads "Send new code" while the last failure told the user their code is gone.
     public var startLabel: String {
         if isStarting { return ChangeMobileCopy.requesting }
-        return ChangeMobileCopy.offersNewCode(flow.failure) ? ChangeMobileCopy.sendNew : ChangeMobileCopy.send
+        if ChangeMobileCopy.offersNewCode(flow.failure) { return ChangeMobileCopy.sendNew }
+        return flow.failure == .unknown ? ChangeMobileCopy.tryAgain : ChangeMobileCopy.send
     }
 
     public var verifyLabel: String { isVerifying ? ChangeMobileCopy.verifying : ChangeMobileCopy.verify }
@@ -62,19 +65,46 @@ public final class ChangeMobileEngine {
 
     public func failureLine(context: ChangeMobileCopy.Context) -> String? {
         guard let failure = flow.failure else { return nil }
-        let wait: Int
-        switch failure {
-        case .resendTooSoon: wait = flow.resendWait(now: now)
-        default: wait = flow.holdWait(now: now)
-        }
-        return ChangeMobileCopy.message(for: failure, context: context, wait: wait)
+        // A password account whose attempt needs restarting just re-enters the number and password: no sign-in message for it.
+        if failure == .reauthRequired, hasPassword { return nil }
+        // An unknown Start/Resend is an ambiguous request; only an unknown Verify is the "couldn't confirm the change" outcome.
+        let shown: ChangeMobileCopy.Context = failure == .unknown ? (flow.unconfirmed ? .verify : .start) : context
+        var wait = flow.holdRemaining(now: now)
+        if case .resendTooSoon = failure { wait = max(wait, flow.resendWait(now: now)) }
+        return ChangeMobileCopy.message(for: failure, context: shown, wait: wait)
     }
 
-    /// The Resend wait shown without a failure (the server's `resendAt` gate), in the same approved wording.
+    /// The Sign in again action exists only for a passwordless account that needs a fresh sign-in.
+    public var offersSignIn: Bool { flow.failure == .reauthRequired && !hasPassword }
+
+    private func isWaitFailure(_ failure: ChangeMobileFailure?) -> Bool {
+        guard let failure else { return false }
+        return ChangeMobileCopy.isWait(failure, context: .verify)
+    }
+
+    /// The Resend wait (the server's `resendAt` gate and any wait that blocks Resend), in the approved wording, kept visible
+    /// beside "Code requested." and while it blocks; the failure line carries it instead when a timed failure is showing.
     public var resendWaitLine: String? {
-        guard flow.sent != nil, flow.failure == nil, flow.allowResend, !flow.unconfirmed else { return nil }
+        guard flow.sent != nil, flow.allowResend, !flow.unconfirmed, !flow.isExpired(now: now), !isWaitFailure(flow.failure) else { return nil }
         let wait = flow.resendWait(now: now)
         return wait > 0 ? ChangeMobileCopy.tryAgainLater(seconds: wait) : nil
+    }
+
+    /// The server wait that blocks this action, kept visible whatever else is on screen (typing a new number, or "Code expired." while a
+    /// lock outlasts the challenge); a timed failure line already carries it.
+    public func waitLine(for action: ChangeMobileFlow.Action) -> String? {
+        let wait = flow.holdWait(for: action, now: now)
+        guard wait > 0, !isWaitFailure(flow.failure) else { return nil }
+        return ChangeMobileCopy.tryAgainLater(seconds: wait)
+    }
+
+    /// Called once per second by the screens: an expired challenge leaves the code step for the existing Start path.
+    public func expireIfNeeded() {
+        guard !departed, flow.expireIfDue(now: now) else { return }
+        code = ""
+        password = ""
+        notice = nil
+        changed()
     }
 
     public func setDraft(_ text: String) {
@@ -91,7 +121,7 @@ public final class ChangeMobileEngine {
     }
 
     public func start() async -> ChangeMobileEvent? {
-        guard !departed, let ticket = flow.beginStart(current: currentPhone, hasPassword: hasPassword, passwordFilled: !password.isEmpty, now: now) else { return nil }
+        guard !departed, let ticket = flow.beginStart(current: currentPhone, user: currentUserId, hasPassword: hasPassword, passwordFilled: !password.isEmpty, now: now) else { return nil }
         notice = nil
         live.start(ticket.id)
         changed()
@@ -103,7 +133,11 @@ public final class ChangeMobileEngine {
         let applied = flow.finishStart(ticket, answer)
         if applied {
             if answer.value != nil { password = ""; code = "" }
-            if case .wrongPassword? = answer.failure { password = "" }
+            // A password is never kept after it was wrong, after the attempt needs restarting, or after an ambiguous request (re-enter it).
+            switch answer.failure {
+            case .wrongPassword?, .reauthRequired?, .unknown?: password = ""
+            default: break
+            }
         }
         changed()
         return applied ? event(answer) : nil

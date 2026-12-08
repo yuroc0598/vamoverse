@@ -7,8 +7,8 @@ final class ChangeMobileModel {
     let engine: ChangeMobileEngine
     private(set) var tick = 0
 
-    init(api: APIClient, currentPhone: String?, currentText: String, hasPassword: Bool) {
-        engine = ChangeMobileEngine(api: api, currentPhone: currentPhone, currentText: currentText, hasPassword: hasPassword)
+    init(api: APIClient, currentPhone: String?, currentUserId: String, currentText: String, hasPassword: Bool) {
+        engine = ChangeMobileEngine(api: api, currentPhone: currentPhone, currentUserId: currentUserId, currentText: currentText, hasPassword: hasPassword)
         engine.didChange = { [weak self] in self?.tick += 1 }
     }
 }
@@ -16,13 +16,14 @@ final class ChangeMobileModel {
 private struct ChangeMobileLines: View {
     let engine: ChangeMobileEngine
     let context: ChangeMobileCopy.Context
+    let action: ChangeMobileFlow.Action
     let identifier: String
 
     var body: some View {
         if let line = engine.failureLine(context: context), let failure = engine.flow.failure {
             Text(line)
                 .font(.footnote)
-                .epText(ChangeMobileCopy.isWait(failure, context: context) ? .secondary : .destructive)
+                .epText(ChangeMobileCopy.isWait(failure, context: engine.flow.unconfirmed ? .verify : context) ? .secondary : .destructive)
                 .epRow()
                 .listRowSeparator(.hidden)
                 .accessibilityIdentifier(identifier)
@@ -33,6 +34,14 @@ private struct ChangeMobileLines: View {
                 .epRow()
                 .listRowSeparator(.hidden)
                 .accessibilityIdentifier("\(identifier).notice")
+        }
+        if let wait = engine.waitLine(for: action) {
+            Text(wait)
+                .font(.footnote)
+                .epText(.secondary)
+                .epRow()
+                .listRowSeparator(.hidden)
+                .accessibilityIdentifier("\(identifier).wait")
         }
     }
 }
@@ -57,7 +66,7 @@ struct ChangeMobileEntryScreen: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let _ = (model.tick, context.date)
-            screen
+            screen.onChange(of: context.date) { _, _ in engine.expireIfNeeded() }
         }
         .navigationDestination(isPresented: Binding(get: { engine.flow.sent != nil }, set: { shown in if !shown { engine.edit() } })) {
             ChangeMobileVerifyScreen(model: model, complete: complete)
@@ -103,9 +112,9 @@ struct ChangeMobileEntryScreen: View {
                         }
                     }
                 }
-                ChangeMobileLines(engine: engine, context: .start, identifier: "mobile.error")
-                if engine.flow.failure == .reauthRequired {
-                    Button(ChangeMobileCopy.signInAgain) { session.signOut() }
+                ChangeMobileLines(engine: engine, context: .start, action: .start, identifier: "mobile.error")
+                if engine.offersSignIn {
+                    Button(ChangeMobileCopy.signInAgain) { session.settleSignedOut(notice: ChangeMobileCopy.reauth, phone: engine.currentPhone) }
                         .buttonStyle(EPButtonStyle(role: .secondary))
                         .frame(minHeight: 44)
                         .epRow()
@@ -162,20 +171,26 @@ struct ChangeMobileVerifyScreen: View {
     @Environment(Toasts.self) private var toasts
     @State private var codeFocused = false
     @State private var announced: ChangeMobileFailure?
+    @State private var announcedNotice: ChangeMobileNotice?
 
     private var engine: ChangeMobileEngine { model.engine }
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let _ = (model.tick, context.date)
-            screen
+            screen.onChange(of: context.date) { _, _ in engine.expireIfNeeded() }
         }
         .onChange(of: model.tick) { _, _ in
             let failure = engine.flow.failure
-            guard failure != announced else { return }
-            announced = failure
-            if engine.flow.sent != nil { announce(failure, context: .verify) }
-            if engine.notice == .codeRequested { AccessibilityNotification.Announcement(ChangeMobileCopy.codeRequested).post() }
+            if failure != announced {
+                announced = failure
+                if engine.flow.sent != nil { announce(failure, context: .verify) }
+            }
+            let notice = engine.notice
+            if notice != announcedNotice {
+                announcedNotice = notice
+                if notice == .codeRequested { AccessibilityNotification.Announcement(ChangeMobileCopy.codeRequested).post() }
+            }
         }
     }
 
@@ -199,7 +214,7 @@ struct ChangeMobileVerifyScreen: View {
                     .padding(.vertical, 12)
                     .epRow()
                     .listRowSeparator(.hidden)
-                    ChangeMobileLines(engine: engine, context: .verify, identifier: "mobile.verify.error")
+                    ChangeMobileLines(engine: engine, context: .verify, action: .verify, identifier: "mobile.verify.error")
                     if engine.flow.unconfirmed {
                         Button(ChangeMobileCopy.checkProfile) { Task { await act(await engine.checkProfile()) } }
                             .buttonStyle(EPButtonStyle(role: .primary))

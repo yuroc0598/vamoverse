@@ -53,7 +53,8 @@ struct ChangeMobileCopyTests {
         #expect(C.message(for: .phoneChanged, context: .start, wait: 0) == C.changedElsewhere)
         #expect(C.message(for: .notChanged, context: .start, wait: 0) == C.unconfirmed)
         #expect(C.message(for: .unknown, context: .verify, wait: 0) == C.unconfirmed)
-        #expect(C.message(for: .unknown, context: .start, wait: 0) == "Try again later.", "a Start with no answer claims neither that a code was sent nor that the change happened")
+        #expect(C.message(for: .unknown, context: .start, wait: 0) == "We couldn't confirm that. Try again.", "a Start/Resend with no answer claims neither that a code was sent nor that the change happened")
+        #expect(C.tryAgain == "Try again" && C.specCommit == "7b23c887")
         #expect(C.message(for: .unauthorized, context: .start, wait: 0) == nil && C.message(for: .superseded, context: .verify, wait: 0) == nil)
     }
 

@@ -17,7 +17,7 @@ struct ChangeMobileWiringTests {
         #expect(settings.contains("if let phone = details.phone, !phone.isEmpty {\n            Button { openMobile(phone: phone, text: value) } label: {"))
         #expect(settings.contains("staticRow(ChangeMobileCopy.profileRow, value)"))
         #expect(settings.contains(".accessibilityIdentifier(\"account.phone\")"))
-        #expect(settings.contains("ChangeMobileModel(api: session.api, currentPhone: phone, currentText: text, hasPassword: account.hasPassword ?? true)"))
+        #expect(settings.contains("ChangeMobileModel(api: session.api, currentPhone: phone, currentUserId: account.userId, currentText: text, hasPassword: account.hasPassword ?? true)"))
         #expect(settings.contains("ChangeMobileEntryScreen(model: mobile, complete: { finishMobile() }, leaveToProfile: { finishMobile() })"))
         #expect(settings.contains("set: { shown in if !shown { closeMobile() } }"))
         #expect(settings.contains("mobile?.engine.depart()"))
@@ -42,8 +42,8 @@ struct ChangeMobileWiringTests {
         for call in ["engine.start()", "engine.verify()", "engine.resend()", "engine.checkProfile()"] {
             #expect(screens.contains("{ Task { await act(await \(call)) } }"), "\(call) runs only from a button action")
         }
-        #expect(Self.count("session.signOut()", in: screens) == 1)
-        #expect(screens.contains("Button(ChangeMobileCopy.signInAgain) { session.signOut() }"))
+        #expect(!screens.contains("session.signOut()") && Self.count("session.settleSignedOut(", in: screens) == 1)
+        #expect(screens.contains("if engine.offersSignIn {\n                    Button(ChangeMobileCopy.signInAgain) { session.settleSignedOut(notice: ChangeMobileCopy.reauth, phone: engine.currentPhone) }"))
         #expect(screens.contains("case .unauthorized(let error):\n            session.handle(error)"))
     }
 
