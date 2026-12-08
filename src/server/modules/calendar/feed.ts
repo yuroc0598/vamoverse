@@ -40,8 +40,13 @@ async function feedOwner(db: Db, token: string): Promise<string | null> {
 const FEED_FETCHES_PER_HOUR = 120
 const FEED_MISSES_PER_HOUR = 20
 
-export async function resolveFeedRequest(db: Db, token: string, ip: string | null): Promise<{ status: 'ok'; userId: string } | { status: 'limited' } | { status: 'missing' }> {
-  const userId = await feedOwner(db, token)
+type FeedResolution = { status: 'ok'; userId: string } | { status: 'limited' } | { status: 'missing' }
+
+export async function resolveFeedRequest(db: Db, token: string, ip: string | null): Promise<FeedResolution> {
+  return limitFeedRequest(db, await feedOwner(db, token), ip)
+}
+
+export async function limitFeedRequest(db: Db, userId: string | null, ip: string | null): Promise<FeedResolution> {
   if (userId) return (await consume(db, `calendar:${userId}`, FEED_FETCHES_PER_HOUR, 3600)) ? { status: 'ok', userId } : { status: 'limited' }
   return (await consume(db, `calendar-miss:${ip ?? 'unknown'}`, FEED_MISSES_PER_HOUR, 3600)) ? { status: 'missing' } : { status: 'limited' }
 }

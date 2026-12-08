@@ -5,6 +5,8 @@ import { ERROR_REASONS } from '@/lib/format'
 import { getCommand, runCommand } from '@/server/commands/run'
 import { deliverPending } from '@/server/modules/notifications/dispatcher'
 import { isAdultQrCommand } from '@/server/modules/connections/qr-commands'
+import { isCalendarProviderFeedCommand } from '@/server/modules/calendar/provider-feed-commands'
+import { logger } from '@/lib/logger'
 import { db } from '@/server/db'
 import { AppError, fail } from '@/server/errors'
 import { errorResponse, isSameOrigin, markPrivate, requestMeta, requireSameSite } from '@/server/http'
@@ -22,11 +24,13 @@ const SIGN_IN_COMMANDS = new Set(['auth.start', 'auth.sendCode', 'auth.verifyCod
 export async function POST(req: NextRequest, { params }: { params: Promise<{ name: string }> }) {
   const name = (await params).name
   const qr = isAdultQrCommand(name)
+  const providerFeed = isCalendarProviderFeedCommand(name)
+  const quiet = qr || providerFeed
   const meta = requestMeta(req)
-  const trace = qr ? {} : activityTrace(req)
+  const trace = quiet ? {} : activityTrace(req)
   const started = performance.now()
   let ran = false
-  if (!qr) afterActivity()
+  if (!quiet) afterActivity()
   try {
     if (!isSameOrigin(req)) throw fail.forbidden('Cross-site request blocked.')
     const bearer = bearerToken(req.headers.get('authorization'))
@@ -37,7 +41,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ nam
     if (qr && auth?.via === 'cookie' && !chatBoundaryMatches(auth.authSessionKey, req.headers.get('x-vamo-qr-session'))) {
       throw fail.unauthorized(ERROR_REASONS.session_expired, { reason: 'session_changed' })
     }
-    if (actor && !qr) noteDevRequest(actor.userId)
+    if (actor && !quiet) noteDevRequest(actor.userId)
     if (!actor && bearer && !SIGN_IN_COMMANDS.has(name)) throw fail.unauthorized(ERROR_REASONS.session_expired, { reason: 'session_expired' })
     await enforceRateLimit(db, `cmd:${actor?.userId ?? meta.ip ?? 'anon'}`, 240, 60)
     const body = await req.json().catch(() => {
@@ -55,15 +59,18 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ nam
       return response
     }
     const response = NextResponse.json({ data: result ?? null })
-    if (qr || (actor && PRIVATE_WHEN_SIGNED_IN.has(name))) markPrivate(response.headers, ['Authorization', 'Cookie'])
+    if (quiet || (actor && PRIVATE_WHEN_SIGNED_IN.has(name))) markPrivate(response.headers, ['Authorization', 'Cookie'])
+    if (providerFeed) response.headers.set('Referrer-Policy', 'no-referrer')
     if (name === 'auth.signOut' && browser) dropWebSession(response)
     return response
   } catch (error) {
-    if (!ran && !qr) recordCommandFailed(name, { actor: null, client: isBrowser(req) ? 'web' : 'app', requestId: meta.requestId, ...trace }, performance.now() - started, error)
-    const response = qr && !(error instanceof AppError)
+    if (!ran && !quiet) recordCommandFailed(name, { actor: null, client: isBrowser(req) ? 'web' : 'app', requestId: meta.requestId, ...trace }, performance.now() - started, error)
+    if (providerFeed && !(error instanceof AppError)) logger.error('calendar.provider_feed_command_failed')
+    const response = quiet && !(error instanceof AppError)
       ? NextResponse.json({ error: { code: 'internal', message: 'Something went wrong. Please try again.' } }, { status: 500 })
       : errorResponse(error, meta.requestId, 'commands.failed')
-    if (qr) markPrivate(response.headers, ['Authorization', 'Cookie'])
+    if (quiet) markPrivate(response.headers, ['Authorization', 'Cookie'])
+    if (providerFeed) response.headers.set('Referrer-Policy', 'no-referrer')
     return response
   }
 }

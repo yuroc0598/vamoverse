@@ -11,8 +11,9 @@ export async function proxy(request: NextRequest) {
   const { pathname, search, searchParams } = request.nextUrl
   const qr = isQrPath(pathname)
   const code = qr ? qrCodeAt(pathname) : null
-  const privateNavigation = qr || isQrContinuation(pathname, searchParams.get('next'))
-  headers.set('x-pathname', qr ? (code ? `/q/${code}` : '/q') : pathname + search)
+  const providerFeed = pathname === '/api/calendar/provider' || pathname.startsWith('/api/calendar/provider/')
+  const privateNavigation = providerFeed || qr || isQrContinuation(pathname, searchParams.get('next'))
+  headers.set('x-pathname', qr ? (code ? `/q/${code}` : '/q') : providerFeed ? '/api/calendar/provider' : pathname + search)
   const invalid = qr && !code
   const destination = request.nextUrl.clone()
   destination.pathname = '/q/invalid'

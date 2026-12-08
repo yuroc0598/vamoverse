@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { command } from '../../commands/define'
 import { calendarFeed, resetCalendarFeed } from './feed'
+import { calendarProviderFeedCommands } from './provider-feed-commands'
 import { allOfferings, calendarDays, calendarWeeks, coachNav, offeringsTab } from './coach'
 import { calendarList } from './list'
 import { todoList } from './todo-list'
@@ -13,6 +14,7 @@ import { fail } from '../../errors'
 import { isoDate } from '../../schemas'
 
 export const calendarCommands = {
+  ...calendarProviderFeedCommands,
   'calendar.feed': command({
     summary: 'Your private calendar link (Google Calendar or Apple Calendar) that keeps your whole schedule in sync. Created on first use.',
     access: 'user',
