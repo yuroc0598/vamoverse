@@ -18,9 +18,9 @@ struct StatusBadgeLabelInkTests {
     private static var badge: String { section(of: source("Components.swift"), from: "struct StatusBadge: View {", to: "struct SessionRow<Aside: View>: View {") }
 
     @Test func theInkTokenAndTheMeasuredChipArithmeticClearFourPointFive() {
-        #expect(EmeraldPearl.ink == 0x183B30)
+        #expect(EmeraldPearl.ink == 0x1D2124)
         let ink = EPColor(EmeraldPearl.ink)
-        #expect(EmeraldPearl.contrast(ink, over: 0xE3F7E8) >= 10.9 && EmeraldPearl.contrast(ink, over: 0xEFEFEF) >= 10.6, "colour arithmetic over the measured light chips (about 10.98 and 10.70), not a mounted result")
+        #expect(EmeraldPearl.contrast(ink, over: 0xE3F7E8) >= 14.4 && EmeraldPearl.contrast(ink, over: 0xEFEFEF) >= 14.0, "colour arithmetic over the measured light chips (about 14.46 and 14.10), not a mounted result")
     }
 
     @Test(.enabled(if: !StatusBadgeLabelInkTests.badge.isEmpty)) func theBadgeItselfDrawsInkForLightSuccessAndMutedWithNoCallSiteParameterAndKeepsTheFillFromTheOriginalForeground() {

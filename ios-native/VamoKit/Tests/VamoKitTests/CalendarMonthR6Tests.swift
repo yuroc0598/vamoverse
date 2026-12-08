@@ -48,10 +48,8 @@ struct CalendarMonthR6Tests {
         }
     }
 
-    @Test func theMonthTitleAndArrowsOnTheGreenControlsClearAAOverEveryHeroStop() {
-        for stop in EmeraldPearl.heroStops {
-            #expect(EmeraldPearl.contrast(EmeraldPearl.text(.primary, on: .green), over: stop.hex) >= 4.5, "title on \(stop.hex)")
-        }
+    @Test func theMonthTitleAndArrowsOnTheHeaderClearAAOverTheHeaderMint() {
+        #expect(EmeraldPearl.contrast(EmeraldPearl.text(.primary, on: .green), over: EmeraldPearl.headerMint) >= 4.5, "title on the Header Mint")
     }
 
     @Test(.enabled(if: CalendarMonthR6Tests.appSources != nil)) func theMonthDeltasOverTheInheritedPartSplitAreEpActiveOnlyAndTheLegacyLookIsUnchanged() {

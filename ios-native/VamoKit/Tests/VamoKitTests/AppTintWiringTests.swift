@@ -59,7 +59,7 @@ struct AppTintWiringTests {
         let tint = Self.source("AppTint.swift")
         #expect(tint.contains("struct AppTint: ViewModifier {"))
         #expect(tint.contains("@Environment(\\.colorScheme) private var scheme"))
-        #expect(tint.contains("content.tint(scheme == .light ? Color(hex: CalendarPaletteSpec.accent) : Color.accentColor)"))
+        #expect(tint.contains("content.tint(scheme == .light ? EP.green : Color.accentColor)"))
         #expect(!tint.contains("Color.blue") && !tint.contains("hex: 0x"))
     }
 

@@ -13,7 +13,7 @@ struct ComposerPlaceholderTokenTests {
     @Test func theComposerPlaceholderTokenIsTheApprovedColorAndNotTheSharedMutedToken() {
         #expect(CalendarPaletteSpec.composerPlaceholder == 0x5A6B62)
         #expect(CalendarPaletteSpec.composerPlaceholder != EmeraldPearl.muted)
-        #expect(EmeraldPearl.muted == 0x71847A)
+        #expect(EmeraldPearl.muted == 0x61686B)
         #expect(EmeraldPearl.contrast(EPColor(CalendarPaletteSpec.composerPlaceholder), over: 0xFFFFFF) >= 4.5, "token arithmetic only (about 5.65:1 on white); not a mounted measurement")
     }
 

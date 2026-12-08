@@ -34,7 +34,7 @@ struct LessonsBackContrastTests {
     }
 
     @Test func theTokenPairsAreTheReviewedOnes() {
-        #expect(EmeraldPearl.text(.primary, on: .green).hex == 0xFFFFFF && EmeraldPearl.text(.primary, on: .white).hex == 0x183B30)
-        #expect(EmeraldPearl.contrast(EmeraldPearl.text(.primary, on: .green), over: EmeraldPearl.green) >= 6.0, "white on the hero green (about 6.4:1), not the measured 2.47:1 white on the liquid-glass pill")
+        #expect(EmeraldPearl.text(.primary, on: .green).hex == 0x1D2124 && EmeraldPearl.text(.primary, on: .white).hex == 0x1D2124)
+        #expect(EmeraldPearl.contrast(EmeraldPearl.text(.primary, on: .green), over: EmeraldPearl.headerMint) >= 12.9, "Ink on the Header Mint (about 12.9:1) by colour arithmetic only; this is not a mounted measurement")
     }
 }
