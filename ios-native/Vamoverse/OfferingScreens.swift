@@ -78,7 +78,7 @@ struct OfferingScreen: View {
                     if data.upcoming.isEmpty { Text("Nothing coming up.").font(.subheadline).foregroundStyle(.secondary) }
                     ForEach(SeriesLine.merge(data.upcoming, data.offering.gaps ?? [])) { line in
                         switch line {
-                        case .session(let s): NavigationLink(value: AppLink.manageSession(id: s.id)) { SessionRow(session: s, showPrice: false) }
+                        case .session(let s): NavigationLink(value: AppLink.manageSession(id: s.id)) { SessionRow(session: s, showPrice: false, labelInk: EP.ink) }
                         case .gap(let gap):
                             HStack {
                                 Text(gap.text).font(.subheadline).foregroundStyle(.secondary)
