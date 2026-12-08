@@ -73,9 +73,17 @@ const withFee = (k: PackageRow): Package => {
   return { ...k, processingFeeCents: fee, totalCents: k.priceCents + fee }
 }
 
+const SOLD_BY_LENGTH: readonly OfferingKind[] = ['private', 'hitting']
+
+export function packUsable(pack: Pick<Package, 'active' | 'kinds' | 'durationMinutes'>): boolean {
+  return pack.active && pack.kinds.length > 0 && (!pack.kinds.some((k) => SOLD_BY_LENGTH.includes(k)) || pack.durationMinutes !== null)
+}
+
+const USABLE_PACK_SQL = `k.active AND cardinality(k.kinds) > 0 AND (NOT (k.kinds && ARRAY['private','hitting']::text[]) OR k.duration_minutes IS NOT NULL)`
+
 export async function listPackages(db: Db, providerId: string, opts: { activeOnly?: boolean } = {}): Promise<Package[]> {
   return (await db.query<PackageRow>(
-    `SELECT ${PACKAGE_COLUMNS} FROM packages k WHERE k.provider_id = $1 ${opts.activeOnly ? "AND k.active AND k.duration_minutes IS NOT NULL AND k.kinds = ARRAY['private']::text[]" : ''} ORDER BY k.price_cents`, [providerId])).map(withFee)
+    `SELECT ${PACKAGE_COLUMNS} FROM packages k WHERE k.provider_id = $1 ${opts.activeOnly ? `AND ${USABLE_PACK_SQL}` : ''} ORDER BY k.price_cents`, [providerId])).map(withFee)
 }
 
 export async function getPackage(db: Db, packageId: string): Promise<Package | null> {
@@ -100,7 +108,7 @@ export async function savePackage(db: Db, providerId: string, input: z.output<ty
 }
 
 export async function createPurchase(db: Db, pkg: Package, ownerUserId: string): Promise<string> {
-  if (!pkg.active || pkg.durationMinutes === null || pkg.kinds.length !== 1 || pkg.kinds[0] !== 'private') throw fail.conflict('This prepaid pack is no longer offered.')
+  if (!packUsable(pkg)) throw fail.conflict('This prepaid pack is no longer offered.')
   const id = newId('pkp')
   await db.query(
     `INSERT INTO package_purchases (id, package_id, provider_id, owner_user_id, kinds, credits_total, duration_minutes)
