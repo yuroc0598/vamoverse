@@ -93,7 +93,7 @@ export function classifyFailure(error: unknown): MobileChangeProblem {
     case 'rate_limited': return problem('limited', { reason, retryAt })
     case 'resend_too_soon': return problem('limited', { reason, resendAt })
     case 'code_locked': return problem('locked', { reason, retryAt })
-    case 'auth_unavailable': return problem('unavailable', { reason })
+    case 'auth_unavailable': return problem('unavailable', { reason, retryAt })
     case 'code_wrong': return problem('code', { reason, field: 'code', attemptsLeft })
     case 'too_many_attempts': return problem('code_gone', { reason, field: 'code', attemptsLeft: 0 })
     case 'code_expired':
@@ -116,7 +116,7 @@ export function mobileChangeReducer(state: MobileChangeState, action: MobileChan
       const p = action.problem
       const retryAt = p.retryAt ?? state.retryAt
       const resendAt = p.resendAt ?? state.resendAt
-      const base = { ...state, busy: null, problem: p, uncertain: null, readback: null, retryAt: p.kind === 'limited' || p.kind === 'locked' ? retryAt : state.retryAt, resendAt: p.kind === 'limited' ? resendAt : state.resendAt }
+      const base = { ...state, busy: null, problem: p, uncertain: null, readback: null, retryAt: p.kind === 'limited' || p.kind === 'locked' || p.kind === 'unavailable' ? retryAt : state.retryAt, resendAt: p.kind === 'limited' ? resendAt : state.resendAt }
       if (p.kind === 'code') return { ...base, code: '', attemptsLeft: p.attemptsLeft ?? state.attemptsLeft }
       if (p.kind === 'code_gone' || p.kind === 'changed') return { ...base, step: 'number', code: '', phone: null, phoneText: null, expiresAt: null, resendAt: null, attemptsLeft: null }
       return base
