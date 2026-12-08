@@ -368,4 +368,49 @@ extension ChangeMobileFlowTests {
         resend.finishResend(resend.beginResend(now: Self.later)!, .failed(.locked(retryAt: until)))
         #expect(resend.holdWait(for: .resend, now: Self.later) > 0 && resend.holdWait(for: .verify, now: Self.later) > 0 && resend.holdWait(for: .start, now: Self.later) > 0)
     }
+
+    private func sentFor(_ phone: String, resendIn: TimeInterval = 30) -> PhoneCodeSent {
+        PhoneCodeSent(phone: phone, phoneText: nil, expiresAt: T.now.addingTimeInterval(600), resendAt: T.now.addingTimeInterval(resendIn), attemptsLeft: 5)
+    }
+
+    @Test func aSuccessfulStartForBKeepsAGatedAndBackingOutKeepsBothCooldownsEachOnlyForItsOwnNumber() {
+        var flow = ChangeMobileFlow(allowResend: true)
+        flow.setDraft("415 555 0100")
+        let untilA = T.now.addingTimeInterval(120)
+        flow.finishStart(flow.beginStart(current: T.oldPhone, hasPassword: false, passwordFilled: false, now: T.now)!, .failed(.resendTooSoon(resendAt: untilA)))
+        #expect(!flow.canStart(hasPassword: false, passwordFilled: false, now: T.now), "A is gated")
+        flow.setDraft("415 555 0199")
+        #expect(flow.canStart(hasPassword: false, passwordFilled: false, now: T.now), "B is allowed")
+        flow.finishStart(flow.beginStart(current: T.oldPhone, hasPassword: false, passwordFilled: false, now: T.now)!, .success(sentFor("+14155550199", resendIn: 5)))
+        #expect(flow.step == .code(sentFor("+14155550199", resendIn: 5)))
+        #expect(flow.resendWait(now: T.now) == 5, "B's Resend is gated only by B's own resendAt, never by A's cooldown")
+        flow.edit()
+        flow.setDraft("415 555 0100")
+        #expect(!flow.canStart(hasPassword: false, passwordFilled: false, now: T.now) && flow.holdWait(for: .start, now: T.now) == 120, "A is still gated after B succeeded and the user backed out")
+        flow.setDraft("415 555 0199")
+        #expect(!flow.canStart(hasPassword: false, passwordFilled: false, now: T.now) && flow.holdWait(for: .start, now: T.now) == 5, "B carries its own retained cooldown only")
+        #expect(flow.canStart(hasPassword: false, passwordFilled: false, now: T.now.addingTimeInterval(5)))
+    }
+
+    @Test func aLateRefusalForANumberTheUserHasMovedOffNeverShowsItsTimerBesideTheEligibleOne() {
+        var flow = ChangeMobileFlow(allowResend: true)
+        flow.setDraft("415 555 0100")
+        let ticket = flow.beginStart(current: T.oldPhone, hasPassword: false, passwordFilled: false, now: T.now)!
+        flow.setDraft("415 555 0199")
+        flow.finishStart(ticket, .failed(.resendTooSoon(resendAt: T.now.addingTimeInterval(30))))
+        #expect(flow.failure == nil, "A's refusal is not displayed while B is the draft")
+        #expect(flow.canStart(hasPassword: false, passwordFilled: false, now: T.now) && flow.holdWait(for: .start, now: T.now) == 0)
+        flow.setDraft("415 555 0100")
+        #expect(!flow.canStart(hasPassword: false, passwordFilled: false, now: T.now), "the hold is still recorded for A")
+    }
+
+    @Test func aResendCooldownIsMatchedAgainstThePendingNumberNotAnyHold() {
+        var flow = atCodeFor()
+        flow.finishResend(flow.beginResend(now: Self.later)!, .failed(.resendTooSoon(resendAt: Self.later.addingTimeInterval(10))))
+        #expect(flow.holdWait(for: .resend, now: Self.later) == 10)
+        flow.edit()
+        flow.setDraft("415 555 0199")
+        flow.finishStart(flow.beginStart(current: T.oldPhone, hasPassword: false, passwordFilled: false, now: Self.later.addingTimeInterval(11))!, .success(sentFor("+14155550199", resendIn: 60)))
+        #expect(flow.holdWait(for: .resend, now: Self.later.addingTimeInterval(11)) == 0, "a cooldown recorded for the first number does not gate the pending second number")
+    }
 }

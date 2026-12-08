@@ -262,9 +262,10 @@ private struct ProfileForm: View {
     }
 
     private func openMobile(phone: String, text: String) {
+        // Opens only on a live, non-nil scope that is the one this Profile was built for.
+        guard let viewer = meScope(session), viewer == scope else { return }
         let userId = account.userId
         let store = session
-        let viewer = meScope(session)
         mobile = ChangeMobileModel(api: session.api, currentPhone: phone, currentUserId: userId, currentText: text, hasPassword: account.hasPassword ?? true,
                                    sameViewer: { [weak store] in store.flatMap { meScope($0) } == viewer })
         mobileShown = true

@@ -595,4 +595,79 @@ extension APIClientTests {
         clock.set(Self.t0.addingTimeInterval(300))
         #expect(engine.canStart && StubProtocol.requests.count == 1)
     }
+
+    private actor ReadGate {
+        private var armed = false
+        private var isStarted = false
+        private var release: CheckedContinuation<Void, Never>?
+        private var started: CheckedContinuation<Void, Never>?
+        func arm() { armed = true; isStarted = false }
+        func token() async -> String? {
+            if armed {
+                armed = false
+                isStarted = true
+                started?.resume(); started = nil
+                await withCheckedContinuation { release = $0 }
+            }
+            return "tok_123"
+        }
+        func waitStarted() async { if isStarted { return }; await withCheckedContinuation { started = $0 } }
+        func open() { release?.resume(); release = nil }
+    }
+
+    @Test @MainActor func aSameUserReSignInWhileTheBoundAccountReadIsDelayedPostsNothingAndClaimsNothing() async throws {
+        let gate = ReadGate()
+        let viewer = Viewer()
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubProtocol.self]
+        let api = APIClient(baseURL: URL(string: "http://localhost:3100")!, session: APIClient.makeSession(configuration: configuration), token: { await gate.token() })
+        StubProtocol.reset(Self.route(["account.changePhoneStart": (200, Self.sentJSON), "account.changePhoneVerify": (500, #"{"error":{"code":"internal","message":"m"}}"#), "account.me": (200, Self.meJSON("+14155550100"))]))
+        var same: (@MainActor @Sendable () -> Bool)?
+        same = { viewer.current == "u1#1" }
+        let engine = ChangeMobileEngine(api: api, currentPhone: "+14155550111", currentUserId: "u1", currentText: "x", hasPassword: true, sameViewer: same)
+        await toCode(engine)
+        engine.code = "123456"
+        _ = await engine.verify()
+        #expect(engine.flow.unconfirmed)
+        let before = StubProtocol.requests.count
+        await gate.arm()
+        let pending = Task { await engine.checkProfile() }
+        await gate.waitStarted()
+        viewer.signInAgain()
+        await gate.open()
+        let event = await pending.value
+        #expect(event == nil && !engine.flow.isDone && engine.departed && StubProtocol.requests.count == before, "the delayed read never posts for the new sign-in generation")
+    }
+
+    @Test @MainActor func theLineCountsDownToItsOwnServerTimeNotAnotherHoldsDeadline() async throws {
+        let sends = "2027-01-15T08:00:45.000Z"
+        StubProtocol.reset { request in
+            let draft = String(decoding: request.httpBody ?? Data(), as: UTF8.self)
+            if draft.contains("0100") { return (429, Data(Self.failure("rate_limited", "resend_too_soon", #","resendAt":"2027-01-15T08:02:00.000Z""#).utf8)) }
+            return (429, Data(Self.failure("rate_limited", "rate_limited", #","retryAt":"\#(sends)""#).utf8))
+        }
+        let (engine, _) = engine(client())
+        engine.setDraft("415 555 0100")
+        engine.password = "pw"
+        _ = await engine.start()
+        engine.setDraft("415 555 0199")
+        engine.password = "pw"
+        _ = await engine.start()
+        #expect(engine.failureLine(context: .start) == "Try again later · 0:45", "not A's 2:00 deadline")
+    }
+
+    @Test @MainActor func aLateRefusalForTheNumberThatWasReplacedNeverShowsItsTimerBesideTheEligibleOne() async throws {
+        let gate = Gate()
+        StubProtocol.reset(Self.route(["account.changePhoneStart": (429, Self.failure("rate_limited", "resend_too_soon", #","resendAt":"2027-01-15T08:00:30.000Z""#))]))
+        let engine = ChangeMobileEngine(api: gated(gate), currentPhone: "+14155550111", currentUserId: "u1", currentText: "x", hasPassword: false, clock: { Self.t0 })
+        engine.setDraft("415 555 0100")
+        let pending = Task { await engine.start() }
+        await gate.waitStarted()
+        engine.setDraft("415 555 0199")
+        await gate.open()
+        _ = await pending.value
+        #expect(engine.failureLine(context: .start) == nil && engine.waitLine(for: .start) == nil && engine.canStart, "B is eligible and shows no timer")
+        engine.setDraft("415 555 0100")
+        #expect(!engine.canStart && engine.waitLine(for: .start) == "Try again later · 0:30", "A is still gated and its timer shows beside A only")
+    }
 }

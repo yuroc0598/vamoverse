@@ -114,7 +114,10 @@ struct ChangeMobileEntryScreen: View {
                 }
                 ChangeMobileLines(engine: engine, context: .start, action: .start, identifier: "mobile.error")
                 if engine.offersSignIn {
-                    Button(ChangeMobileCopy.signInAgain) { session.settleSignedOut(notice: ChangeMobileCopy.reauth, phone: engine.currentPhone) }
+                    Button(ChangeMobileCopy.signInAgain) {
+                        guard engine.viewerIsCurrent else { return }
+                        session.settleSignedOut(notice: ChangeMobileCopy.reauth, phone: engine.currentPhone)
+                    }
                         .buttonStyle(EPButtonStyle(role: .secondary))
                         .frame(minHeight: 44)
                         .epRow()
@@ -122,7 +125,10 @@ struct ChangeMobileEntryScreen: View {
                         .accessibilityIdentifier("mobile.signInAgain")
                 }
                 if engine.flow.failure == .phoneChanged {
-                    Button(ChangeMobileCopy.checkProfile) { leaveToProfile() }
+                    Button(ChangeMobileCopy.checkProfile) {
+                        guard engine.viewerIsCurrent else { return }
+                        leaveToProfile()
+                    }
                         .buttonStyle(EPButtonStyle(role: .primary))
                         .frame(minHeight: 44)
                         .epRow()

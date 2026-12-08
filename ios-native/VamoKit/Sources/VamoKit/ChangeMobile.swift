@@ -268,7 +268,7 @@ public struct ChangeMobileFlow: Equatable, Sendable {
         case .sameNumber(let number):
             switch action {
             case .verify: false
-            case .resend: true
+            case .resend: sent.map { Self.normalizedNumber($0.phone) } == number
             case .start: Self.normalizedNumber(draft) == number
             }
         }
@@ -349,6 +349,20 @@ public struct ChangeMobileFlow: Equatable, Sendable {
         if case .code(let sent) = step { addHold(Hold(until: sent.resendAt, scope: .sameNumber(Self.normalizedNumber(sent.phone)))) }
     }
 
+    /// A successful send replaces only the cooldown of the number it went to (its new `resendAt` now carries it); every other number's
+    /// and every account-wide wait stays in force until its own server time.
+    private mutating func consumeCooldown(of sent: PhoneCodeSent) {
+        let scope = Hold.Scope.sameNumber(Self.normalizedNumber(sent.phone))
+        holds.removeAll { $0.scope == scope }
+    }
+
+    private func isAboutSubmittedNumber(_ failure: ChangeMobileFailure) -> Bool {
+        switch failure {
+        case .invalidPhone, .phoneNotSupported, .resendTooSoon: true
+        default: false
+        }
+    }
+
     private mutating func addHold(_ hold: Hold) {
         holds.removeAll { $0.scope == hold.scope }
         holds.append(hold)
@@ -376,13 +390,15 @@ public struct ChangeMobileFlow: Equatable, Sendable {
         if let sent = answer.value {
             step = .code(sent)
             failure = nil
-            holds = []
+            consumeCooldown(of: sent)
             unconfirmed = false
             retryLeft = 0
         } else {
             let failed = answer.failure ?? .unknown
             holdFor(failed, number: submitted)
-            failure = failed
+            // A refusal that is about the submitted number is shown only while that number is still the draft: a late answer for A
+            // never puts A's message or timer beside an eligible B (its hold is still recorded for A).
+            if !isAboutSubmittedNumber(failed) || Self.normalizedNumber(draft) == Self.normalizedNumber(submitted) { failure = failed }
         }
         return true
     }
@@ -392,7 +408,7 @@ public struct ChangeMobileFlow: Equatable, Sendable {
         if let sent = answer.value {
             step = .code(sent)
             failure = nil
-            holds = []
+            consumeCooldown(of: sent)
             return true
         }
         let failed = answer.failure ?? .unknown

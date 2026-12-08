@@ -98,8 +98,13 @@ public final class ChangeMobileEngine {
         if failure == .reauthRequired, hasPassword { return nil }
         // An unknown Start/Resend is an ambiguous request; only an unknown Verify is the "couldn't confirm the change" outcome.
         let shown: ChangeMobileCopy.Context = failure == .unknown ? (flow.unconfirmed ? .verify : .start) : context
-        var wait = flow.holdRemaining(now: now)
-        if case .resendTooSoon = failure { wait = max(wait, flow.resendWait(now: now)) }
+        // The line counts down to the failure's OWN server time, never to another hold's deadline.
+        let own: Date?
+        switch failure {
+        case .rateLimited(let at), .locked(let at), .unavailable(let at), .resendTooSoon(let at): own = at
+        default: own = nil
+        }
+        let wait = own.map { max(0, Int($0.timeIntervalSince(now).rounded(.up))) } ?? 0
         return ChangeMobileCopy.message(for: failure, context: shown, wait: wait)
     }
 
