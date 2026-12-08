@@ -1,0 +1,71 @@
+import Foundation
+import Testing
+@testable import VamoKit
+
+struct ChangeMobileWiringTests {
+    private static func source(_ name: String) -> String {
+        var directory = URL(fileURLWithPath: #filePath)
+        for _ in 0..<4 { directory.deleteLastPathComponent() }
+        let url = directory.appendingPathComponent("Vamoverse", isDirectory: true).appendingPathComponent(name)
+        return (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+    }
+
+    private static func count(_ needle: String, in text: String) -> Int { text.components(separatedBy: needle).count - 1 }
+
+    @Test(.enabled(if: !ChangeMobileWiringTests.source("SettingsScreens.swift").isEmpty)) func theProfileMobileRowOpensTheFlowOnlyWhenThereIsANumberAndOtherwiseStaysStatic() {
+        let settings = Self.source("SettingsScreens.swift")
+        #expect(settings.contains("if let phone = details.phone, !phone.isEmpty {\n            Button { openMobile(phone: phone, text: value) } label: {"))
+        #expect(settings.contains("staticRow(ChangeMobileCopy.profileRow, value)"))
+        #expect(settings.contains(".accessibilityIdentifier(\"account.phone\")"))
+        #expect(settings.contains("ChangeMobileModel(api: session.api, currentPhone: phone, currentText: text, hasPassword: account.hasPassword ?? true)"))
+        #expect(settings.contains("ChangeMobileEntryScreen(model: mobile, complete: { finishMobile() }, leaveToProfile: { finishMobile() })"))
+        #expect(settings.contains("set: { shown in if !shown { closeMobile() } }"))
+        #expect(settings.contains("mobile?.engine.depart()"))
+    }
+
+    @Test(.enabled(if: !ChangeMobileWiringTests.source("SettingsScreens.swift").isEmpty)) func aConfirmedChangeReturnsToTheSameProfileAndReReadsTheAccountAndThePage() {
+        let settings = Self.source("SettingsScreens.swift")
+        #expect(settings.contains("closeMobile()\n        Task {\n            await session.reload()\n            await reload()\n        }"))
+    }
+
+    @Test(.enabled(if: !ChangeMobileWiringTests.source("ChangeMobileScreens.swift").isEmpty)) func theScreensUseTheTypedEngineAndNeverTheSignedOutIntentsOrTimers() {
+        let screens = Self.source("ChangeMobileScreens.swift")
+        #expect(!screens.contains("authSendIntentCode") && !screens.contains("authVerifyIntentCode") && !screens.contains(".authSendCode") && !screens.contains(".authVerifyCode"))
+        #expect(!screens.contains("Task.sleep") && !screens.contains("Timer") && !screens.contains("asyncAfter") && !screens.contains("onAppear { Task"))
+        #expect(screens.contains("TimelineView(.periodic(from: .now, by: 1))"))
+        #expect(!screens.contains("hasPassword ?") || screens.contains("engine.hasPassword"))
+    }
+
+    @Test(.enabled(if: !ChangeMobileWiringTests.source("ChangeMobileScreens.swift").isEmpty)) func nothingSendsOrVerifiesWithoutAUserTapAndSignOutIsOnlyTheExplicitSignInAgainButton() {
+        let screens = Self.source("ChangeMobileScreens.swift")
+        #expect(Self.count("engine.start()", in: screens) == 1 && Self.count("engine.verify()", in: screens) == 1 && Self.count("engine.resend()", in: screens) == 1 && Self.count("engine.checkProfile()", in: screens) == 1)
+        for call in ["engine.start()", "engine.verify()", "engine.resend()", "engine.checkProfile()"] {
+            #expect(screens.contains("{ Task { await act(await \(call)) } }"), "\(call) runs only from a button action")
+        }
+        #expect(Self.count("session.signOut()", in: screens) == 1)
+        #expect(screens.contains("Button(ChangeMobileCopy.signInAgain) { session.signOut() }"))
+        #expect(screens.contains("case .unauthorized(let error):\n            session.handle(error)"))
+    }
+
+    @Test(.enabled(if: !ChangeMobileWiringTests.source("ChangeMobileScreens.swift").isEmpty)) func theButtonsAreDisabledFromTheEnginesServerDrivenEligibilityAndTheSuccessLineIsTheExistingToast() {
+        let screens = Self.source("ChangeMobileScreens.swift")
+        #expect(screens.contains(".disabled(!engine.canStart)") && screens.contains(".disabled(!engine.canVerify)") && screens.contains(".disabled(!engine.canResend)") && screens.contains(".disabled(!engine.canEdit)") && screens.contains(".disabled(!engine.canCheck)"))
+        #expect(Self.count("toasts.success(ChangeMobileCopy.updated)", in: screens) == 2)
+        #expect(screens.contains("Button(engine.startLabel)") && screens.contains("Button(engine.verifyLabel)") && screens.contains("Button(engine.resendLabel)") && screens.contains("Button(ChangeMobileCopy.edit) { engine.edit() }"))
+    }
+
+    @Test(.enabled(if: !ChangeMobileWiringTests.source("ChangeMobileScreens.swift").isEmpty)) func everyVisibleStringComesFromTheApprovedCopyEnum() {
+        let screens = Self.source("ChangeMobileScreens.swift")
+        for literal in ["\"Send code\"", "\"Verify number\"", "\"Resend code\"", "\"Edit number\"", "\"Check Profile\"", "\"Try again later", "\"Code expired", "\"My mobile number", "\"Verification code\"", "\"New mobile number\"", "\"Current password\"", "\"Change mobile number\"", "\"Verify mobile number\""] {
+            #expect(!screens.contains(literal), "\(literal)")
+        }
+        #expect(screens.contains("ChangeMobileCopy.enter(sent.phoneText ?? formatPhone(sent.phone))") && screens.contains("ChangeMobileCopy.helper") && screens.contains("EPScreen(title: ChangeMobileCopy.verifyTitle)"))
+    }
+
+    @Test(.enabled(if: !ChangeMobileWiringTests.source("ChangeMobileScreens.swift").isEmpty)) func theCodeFieldIsOneNumericOneTimeCodeInputAndPasswordIsSecureAndNeverPersisted() {
+        let screens = Self.source("ChangeMobileScreens.swift")
+        #expect(screens.contains("keyboard: .numberPad, contentType: .oneTimeCode") && screens.contains("format: ChangeMobileFlow.normalizeCode"))
+        #expect(screens.contains("contentType: .password") && screens.contains("secure: true"))
+        #expect(!screens.contains("UserDefaults") && !screens.contains("@AppStorage") && !screens.contains("Keychain"))
+    }
+}

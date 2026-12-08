@@ -60,7 +60,7 @@ public enum ChangeMobileFailure: Sendable, Equatable {
     case rateLimited(retryAt: Date?)
     case resendTooSoon(resendAt: Date?)
     case locked(retryAt: Date?)
-    case unavailable
+    case unavailable(retryAt: Date?)
     case codeWrong(attemptsLeft: Int?)
     case tooManyAttempts
     case codeExpired
@@ -146,7 +146,7 @@ public enum ChangeMobile {
         case "rate_limited": return .rateLimited(retryAt: date(error, "retryAt"))
         case "resend_too_soon": return .resendTooSoon(resendAt: date(error, "resendAt"))
         case "code_locked": return .locked(retryAt: date(error, "retryAt"))
-        case "auth_unavailable": return .unavailable
+        case "auth_unavailable": return .unavailable(retryAt: date(error, "retryAt"))
         case "code_wrong": return .codeWrong(attemptsLeft: count(error, "attemptsLeft"))
         case "too_many_attempts": return .tooManyAttempts
         case "code_expired": return .codeExpired
@@ -300,7 +300,7 @@ public struct ChangeMobileFlow: Equatable, Sendable {
 
     private mutating func hold(_ failure: ChangeMobileFailure) {
         switch failure {
-        case .rateLimited(let at), .locked(let at): if let at { holdUntil = at }
+        case .rateLimited(let at), .locked(let at), .unavailable(let at): if let at { holdUntil = at }
         case .resendTooSoon(let at): if let at { holdUntil = at }
         default: break
         }

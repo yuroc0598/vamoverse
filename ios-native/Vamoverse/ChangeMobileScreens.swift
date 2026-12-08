@@ -1,0 +1,259 @@
+import SwiftUI
+import VamoKit
+
+/// Observation bridge for the plain-class engine: the engine bumps `tick` on every state change so SwiftUI re-reads it.
+@MainActor @Observable
+final class ChangeMobileModel {
+    let engine: ChangeMobileEngine
+    private(set) var tick = 0
+
+    init(api: APIClient, currentPhone: String?, currentText: String, hasPassword: Bool) {
+        engine = ChangeMobileEngine(api: api, currentPhone: currentPhone, currentText: currentText, hasPassword: hasPassword)
+        engine.didChange = { [weak self] in self?.tick += 1 }
+    }
+}
+
+private struct ChangeMobileLines: View {
+    let engine: ChangeMobileEngine
+    let context: ChangeMobileCopy.Context
+    let identifier: String
+
+    var body: some View {
+        if let line = engine.failureLine(context: context), let failure = engine.flow.failure {
+            Text(line)
+                .font(.footnote)
+                .epText(ChangeMobileCopy.isWait(failure, context: context) ? .secondary : .destructive)
+                .epRow()
+                .listRowSeparator(.hidden)
+                .accessibilityIdentifier(identifier)
+        } else if engine.notice == .codeRequested {
+            Text(ChangeMobileCopy.codeRequested)
+                .font(.footnote)
+                .epText(.secondary)
+                .epRow()
+                .listRowSeparator(.hidden)
+                .accessibilityIdentifier("\(identifier).notice")
+        }
+    }
+}
+
+private func announce(_ failure: ChangeMobileFailure?, context: ChangeMobileCopy.Context) {
+    guard let failure, let text = ChangeMobileCopy.announcement(for: failure, context: context) else { return }
+    AccessibilityNotification.Announcement(text).post()
+}
+
+struct ChangeMobileEntryScreen: View {
+    let model: ChangeMobileModel
+    let complete: @MainActor () -> Void
+    let leaveToProfile: @MainActor () -> Void
+    @Environment(SessionStore.self) private var session
+    @Environment(Toasts.self) private var toasts
+    @State private var numberFocused = false
+    @State private var passwordFocused = false
+    @State private var announced: ChangeMobileFailure?
+
+    private var engine: ChangeMobileEngine { model.engine }
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let _ = (model.tick, context.date)
+            screen
+        }
+        .navigationDestination(isPresented: Binding(get: { engine.flow.sent != nil }, set: { shown in if !shown { engine.edit() } })) {
+            ChangeMobileVerifyScreen(model: model, complete: complete)
+        }
+        .onChange(of: model.tick) { _, _ in
+            let failure = engine.flow.failure
+            guard failure != announced else { return }
+            announced = failure
+            if engine.flow.sent == nil { announce(failure, context: .start) }
+        }
+    }
+
+    private var screen: some View {
+        EPScreen(title: ChangeMobileCopy.title) {
+            List {
+                HStack(spacing: 8) {
+                    Text(ChangeMobileCopy.currentLabel).epText(.primary)
+                    Spacer()
+                    Text(engine.currentText).epText(.secondary).lineLimit(1)
+                }
+                .frame(minHeight: 44)
+                .epRow()
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("mobile.current")
+                Text(ChangeMobileCopy.helper)
+                    .font(.subheadline)
+                    .epText(.secondary)
+                    .epRow()
+                    .listRowSeparator(.hidden)
+                labelled(ChangeMobileCopy.numberLabel) {
+                    EPFieldBox(focused: numberFocused) {
+                        KeypadField(label: ChangeMobileCopy.numberLabel, placeholder: "", text: Binding(get: { engine.flow.draft }, set: { engine.setDraft($0) }),
+                                    alignment: .natural, keyboard: .phonePad, contentType: .telephoneNumber, focusOnAppear: true, capitalization: .none, autocorrect: false,
+                                    identifier: "mobile.new", format: formatPhone, isFocused: $numberFocused)
+                    }
+                }
+                if engine.hasPassword {
+                    labelled(ChangeMobileCopy.passwordLabel) {
+                        EPFieldBox(focused: passwordFocused) {
+                            KeypadField(label: ChangeMobileCopy.passwordLabel, placeholder: ChangeMobileCopy.passwordLabel, text: Binding(get: { engine.password }, set: { engine.password = $0 }),
+                                        alignment: .natural, keyboard: .default, contentType: .password, capitalization: .none, autocorrect: false,
+                                        identifier: "mobile.password", secure: true, isFocused: $passwordFocused)
+                        }
+                    }
+                }
+                ChangeMobileLines(engine: engine, context: .start, identifier: "mobile.error")
+                if engine.flow.failure == .reauthRequired {
+                    Button(ChangeMobileCopy.signInAgain) { session.signOut() }
+                        .buttonStyle(EPButtonStyle(role: .secondary))
+                        .frame(minHeight: 44)
+                        .epRow()
+                        .listRowSeparator(.hidden)
+                        .accessibilityIdentifier("mobile.signInAgain")
+                }
+                if engine.flow.failure == .phoneChanged {
+                    Button(ChangeMobileCopy.checkProfile) { leaveToProfile() }
+                        .buttonStyle(EPButtonStyle(role: .primary))
+                        .frame(minHeight: 44)
+                        .epRow()
+                        .listRowSeparator(.hidden)
+                        .accessibilityIdentifier("mobile.checkProfile")
+                } else {
+                    Button(engine.startLabel) { Task { await act(await engine.start()) } }
+                        .buttonStyle(EPButtonStyle(role: .primary))
+                        .frame(minHeight: 44)
+                        .disabled(!engine.canStart)
+                        .epRow()
+                        .listRowSeparator(.hidden)
+                        .accessibilityIdentifier("mobile.send")
+                }
+            }
+        }
+    }
+
+    private func labelled<Field: View>(_ label: String, @ViewBuilder _ field: () -> Field) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(label).font(.subheadline.weight(.semibold)).epText(.primary).accessibilityHidden(true)
+            field()
+        }
+        .padding(.vertical, 12)
+        .epRow()
+        .listRowSeparator(.hidden)
+    }
+
+    private func act(_ event: ChangeMobileEvent?) async {
+        switch event {
+        case .completed:
+            toasts.success(ChangeMobileCopy.updated)
+            complete()
+        case .unauthorized(let error):
+            session.handle(error)
+        case nil:
+            break
+        }
+    }
+}
+
+struct ChangeMobileVerifyScreen: View {
+    let model: ChangeMobileModel
+    let complete: @MainActor () -> Void
+    @Environment(SessionStore.self) private var session
+    @Environment(Toasts.self) private var toasts
+    @State private var codeFocused = false
+    @State private var announced: ChangeMobileFailure?
+
+    private var engine: ChangeMobileEngine { model.engine }
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let _ = (model.tick, context.date)
+            screen
+        }
+        .onChange(of: model.tick) { _, _ in
+            let failure = engine.flow.failure
+            guard failure != announced else { return }
+            announced = failure
+            if engine.flow.sent != nil { announce(failure, context: .verify) }
+            if engine.notice == .codeRequested { AccessibilityNotification.Announcement(ChangeMobileCopy.codeRequested).post() }
+        }
+    }
+
+    @ViewBuilder private var screen: some View {
+        if let sent = engine.flow.sent {
+            EPScreen(title: ChangeMobileCopy.verifyTitle) {
+                List {
+                    Text(ChangeMobileCopy.enter(sent.phoneText ?? formatPhone(sent.phone)))
+                        .epText(.primary)
+                        .epRow()
+                        .listRowSeparator(.hidden)
+                        .accessibilityIdentifier("mobile.enter")
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(ChangeMobileCopy.codeLabel).font(.subheadline.weight(.semibold)).epText(.primary).accessibilityHidden(true)
+                        EPFieldBox(focused: codeFocused) {
+                            KeypadField(label: ChangeMobileCopy.codeLabel, placeholder: ChangeMobileCopy.codePlaceholder, text: Binding(get: { engine.code }, set: { engine.code = $0 }),
+                                        alignment: .natural, keyboard: .numberPad, contentType: .oneTimeCode, focusOnAppear: true, capitalization: .none, autocorrect: false,
+                                        identifier: "mobile.code", format: ChangeMobileFlow.normalizeCode, isFocused: $codeFocused)
+                        }
+                    }
+                    .padding(.vertical, 12)
+                    .epRow()
+                    .listRowSeparator(.hidden)
+                    ChangeMobileLines(engine: engine, context: .verify, identifier: "mobile.verify.error")
+                    if engine.flow.unconfirmed {
+                        Button(ChangeMobileCopy.checkProfile) { Task { await act(await engine.checkProfile()) } }
+                            .buttonStyle(EPButtonStyle(role: .primary))
+                            .frame(minHeight: 44)
+                            .disabled(!engine.canCheck)
+                            .epRow()
+                            .listRowSeparator(.hidden)
+                            .accessibilityIdentifier("mobile.checkProfile")
+                    } else {
+                        Button(engine.verifyLabel) { Task { await act(await engine.verify()) } }
+                            .buttonStyle(EPButtonStyle(role: .primary))
+                            .frame(minHeight: 44)
+                            .disabled(!engine.canVerify)
+                            .epRow()
+                            .listRowSeparator(.hidden)
+                            .accessibilityIdentifier("mobile.verify")
+                    }
+                    HStack(spacing: 12) {
+                        Button(engine.resendLabel) { Task { await act(await engine.resend()) } }
+                            .buttonStyle(EPButtonStyle(role: .secondary))
+                            .disabled(!engine.canResend)
+                            .accessibilityIdentifier("mobile.resend")
+                        Button(ChangeMobileCopy.edit) { engine.edit() }
+                            .buttonStyle(EPButtonStyle(role: .secondary))
+                            .disabled(!engine.canEdit)
+                            .accessibilityIdentifier("mobile.edit")
+                    }
+                    .frame(minHeight: 44)
+                    .epRow()
+                    .listRowSeparator(.hidden)
+                    if let wait = engine.resendWaitLine {
+                        Text(wait)
+                            .font(.footnote)
+                            .epText(.secondary)
+                            .epRow()
+                            .listRowSeparator(.hidden)
+                            .accessibilityIdentifier("mobile.resend.wait")
+                    }
+                }
+            }
+        } else {
+            Color.clear
+        }
+    }
+
+    private func act(_ event: ChangeMobileEvent?) async {
+        switch event {
+        case .completed:
+            toasts.success(ChangeMobileCopy.updated)
+            complete()
+        case .unauthorized(let error):
+            session.handle(error)
+        case nil:
+            break
+        }
+    }
+}

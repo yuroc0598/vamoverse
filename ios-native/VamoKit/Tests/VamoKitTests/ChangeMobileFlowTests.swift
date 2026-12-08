@@ -40,7 +40,7 @@ struct ChangeMobileFlowTests {
     }
 
     @Test func aStartFailureStaysOnTheNumberEntryWithTheTypedFailureAndKeepsTheDraft() {
-        for failure in [ChangeMobileFailure.invalidPhone, .phoneNotSupported, .currentPasswordRequired, .wrongPassword(attemptsLeft: 2), .unavailable, .unknown, .reauthRequired, .unauthorized] {
+        for failure in [ChangeMobileFailure.invalidPhone, .phoneNotSupported, .currentPasswordRequired, .wrongPassword(attemptsLeft: 2), .unavailable(retryAt: nil), .unknown, .reauthRequired, .unauthorized] {
             var flow = ChangeMobileFlow()
             flow.setDraft("415")
             let ticket = flow.beginStart(current: T.oldPhone, hasPassword: false, passwordFilled: false, now: T.now)!

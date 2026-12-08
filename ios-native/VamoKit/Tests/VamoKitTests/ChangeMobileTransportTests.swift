@@ -68,7 +68,7 @@ extension APIClientTests {
             (400, #"{"error":{"code":"bad_request","message":"Enter a valid number.","details":{"reason":"invalid_phone","field":"phone"}}}"#, .invalidPhone),
             (400, #"{"error":{"code":"bad_request","message":"That password is incorrect.","details":{"reason":"wrong_password","attemptsLeft":4,"field":"currentPassword"}}}"#, .wrongPassword(attemptsLeft: 4)),
             (403, #"{"error":{"code":"forbidden","message":"Sign in again first.","details":{"reason":"reauth_required"}}}"#, .reauthRequired),
-            (503, #"{"error":{"code":"unavailable","message":"Texting is unavailable.","details":{"reason":"auth_unavailable"}}}"#, .unavailable),
+            (503, #"{"error":{"code":"unavailable","message":"Texting is unavailable.","details":{"reason":"auth_unavailable"}}}"#, .unavailable(retryAt: nil)),
             (500, #"{"error":{"code":"internal","message":"Something went wrong."}}"#, .unknown),
         ]
         for (status, body, expected) in cases {

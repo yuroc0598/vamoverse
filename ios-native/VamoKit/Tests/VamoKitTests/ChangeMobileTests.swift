@@ -7,6 +7,8 @@ struct ChangeMobileTests {
     static let newPhone = "+14155550100"
     static let oldPhone = "+14155550111"
 
+    static func fixedDate(_ text: String) -> Date { VamoJSON.parseDate(text)! }
+
     static func sent(phone: String = newPhone, resendIn: TimeInterval = 30, left: Int = 5) -> PhoneCodeSent {
         PhoneCodeSent(phone: phone, phoneText: "(415) 555-0100", expiresAt: now.addingTimeInterval(600), resendAt: now.addingTimeInterval(resendIn), attemptsLeft: left)
     }
@@ -68,7 +70,8 @@ struct ChangeMobileTests {
         (429, "rate_limited", #"{"reason":"rate_limited","retryAt":"2027-01-15T08:00:00.000Z"}"#, "rate_limited", .start, .rateLimited(retryAt: VamoJSON.parseDate("2027-01-15T08:00:00.000Z"))),
         (429, "rate_limited", #"{"reason":"resend_too_soon","resendAt":"2027-01-15T08:00:30.000Z"}"#, "resend_too_soon", .resend, .resendTooSoon(resendAt: VamoJSON.parseDate("2027-01-15T08:00:30.000Z"))),
         (429, "rate_limited", #"{"reason":"code_locked","retryAt":"2027-01-16T08:00:00.000Z"}"#, "code_locked", .verify, .locked(retryAt: VamoJSON.parseDate("2027-01-16T08:00:00.000Z"))),
-        (503, "unavailable", #"{"reason":"auth_unavailable"}"#, "auth_unavailable", .start, .unavailable),
+        (503, "unavailable", #"{"reason":"auth_unavailable"}"#, "auth_unavailable", .start, .unavailable(retryAt: nil)),
+        (503, "unavailable", #"{"reason":"auth_unavailable","retryAt":"2027-01-15T09:00:00.000Z"}"#, "auth_unavailable", .resend, .unavailable(retryAt: VamoJSON.parseDate("2027-01-15T09:00:00.000Z"))),
         (400, "bad_request", #"{"reason":"code_wrong","attemptsLeft":4,"field":"code"}"#, "code_wrong", .verify, .codeWrong(attemptsLeft: 4)),
         (400, "bad_request", #"{"reason":"too_many_attempts"}"#, "too_many_attempts", .verify, .tooManyAttempts),
         (400, "bad_request", #"{"reason":"too_many_attempts","attemptsLeft":0,"field":"code"}"#, "too_many_attempts", .verify, .tooManyAttempts),
@@ -79,7 +82,7 @@ struct ChangeMobileTests {
         (409, "conflict", #"{"reason":"phone_changed"}"#, "phone_changed", .verify, .phoneChanged),
     ]
 
-    @Test(arguments: 0..<20) func everyContractRowIsClassifiedExactly(_ index: Int) {
+    @Test(arguments: 0..<21) func everyContractRowIsClassifiedExactly(_ index: Int) {
         let row = Self.table[index]
         let failure = ChangeMobile.failure(of: Self.error(row.0, row.1, row.2), for: row.4)
         #expect(failure == row.5, "\(row.3)")
