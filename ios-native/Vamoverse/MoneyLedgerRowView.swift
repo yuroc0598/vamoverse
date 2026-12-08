@@ -61,7 +61,7 @@ struct MoneyLedgerRowView: View {
 
     private var identity: some View {
         HStack(spacing: 10) {
-            Avatar(name: row.person, photoUrl: row.photoUrl, size: 28)
+            MoneyIdentity(row: row, size: 32)
             VStack(alignment: .leading, spacing: 2) {
                 Text(heading).font(.subheadline.weight(.semibold)).epText(.primary).lineLimit(2)
                 ForEach(Array(detailLines.enumerated()), id: \.offset) { _, line in
@@ -84,20 +84,6 @@ struct MoneyLedgerRowView: View {
         Text(row.amountText)
             .font(.subheadline.weight(.semibold).monospacedDigit())
             .epText(.number)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 2)
-            .background {
-                if isPending {
-                    RoundedRectangle(cornerRadius: 5).fill(EP.white)
-                }
-            }
-            .overlay {
-                if isPending {
-                    RoundedRectangle(cornerRadius: 5)
-                        .strokeBorder(EP.readable, style: StrokeStyle(lineWidth: 1, dash: [3, 2]))
-                        .accessibilityHidden(true)
-                }
-            }
             .accessibilityLabel(Text(verbatim: isPending ? pendingAmountSpeech : row.amountText))
     }
 
@@ -112,5 +98,20 @@ struct MoneyLedgerRowView: View {
     private func compactLabel(_ label: String) -> String {
         if label == "Waiting for payment" { return "Waiting" }
         return label.hasPrefix("Refunded to ") ? "Refunded" : label
+    }
+}
+
+struct MoneyIdentity: View {
+    let row: MoneyLedgerRow
+    var size: CGFloat = 32
+
+    private var groupGlyph: Bool { row.kind == "registration" || row.destination?.kind == "event" }
+
+    var body: some View {
+        if let photo = row.photoUrl, !photo.isEmpty {
+            Avatar(name: row.person, photoUrl: photo, size: size)
+        } else {
+            EPIconSlot(symbol: groupGlyph ? "person.2" : "person", style: .circle, size: size)
+        }
     }
 }

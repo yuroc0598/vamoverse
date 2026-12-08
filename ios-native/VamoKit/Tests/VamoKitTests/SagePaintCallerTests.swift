@@ -92,7 +92,7 @@ struct SagePaintCallerTests {
             ("BookingScreen.swift", ["case \"good\": (\"checkmark.circle.fill\", SagePaint.positive)", "case \"wait\": (\"clock.fill\", SagePaint.attention)", ".background(SagePaint.page.ignoresSafeArea())", ".background(SagePaint.infoFill, in: RoundedRectangle(cornerRadius: 12))"]),
             ("StudentScreen.swift", [".foregroundStyle(SagePaint.attention)"]),
             ("MoneyScreen.swift", [".listRowBackground(SagePaint.highlightFill)", ".background(SagePaint.fill, in: RoundedRectangle(cornerRadius: 12))"]),
-            ("MoneyLedgerRowView.swift", ["strokeBorder(EP.readable, style: StrokeStyle(lineWidth: 1, dash: [3, 2]))"]),
+            ("MoneyLedgerRowView.swift", ["EPIconSlot(symbol: groupGlyph ? \"person.2\" : \"person\", style: .circle, size: size)"]),
             ("MoneyLedgerScreen.swift", [".background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(EP.white))"]),
             ("SettingsScreens.swift", ["foregroundStyle(SagePaint.attention).accessibilityIdentifier(identifier + \".unconfirmed\")", "foregroundStyle(SagePaint.error).accessibilityIdentifier(identifier + \".error\")", "foregroundStyle(SagePaint.positive)"]),
             ("FamilyScreen.swift", ["foregroundStyle(SagePaint.positive)", "foregroundStyle(SagePaint.destructive)"]),

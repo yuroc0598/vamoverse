@@ -16,7 +16,7 @@ struct MoneyPaymentDetailScreen: View {
             let detail = MoneyPaymentDetail(row: row, methodLabel: moneyMethodLabel)
             EPScreen(controls: {
                 HStack(alignment: .center, spacing: 10) {
-                    Avatar(name: row.person, photoUrl: row.photoUrl, size: 28).accessibilityHidden(true)
+                    MoneyIdentity(row: row, size: 26).accessibilityHidden(true)
                     EPHeader(title: MoneyPaymentDetail.title, subtitle: detail.subtitle)
                 }
             }, content: {

@@ -56,7 +56,9 @@ describe('Money iOS row and footer source contract', () => {
   it('reads the activity and the counterparty photo from the server row, never from a name', () => {
     expect(model).toContain('public let what: String?')
     expect(model).toContain('public let photoUrl: String?')
-    expect(rowView).toContain('Avatar(name: row.person, photoUrl: row.photoUrl, size: 28)')
+    expect(rowView).toContain('MoneyIdentity(row: row, size: 32)')
+    expect(rowView).toContain('Avatar(name: row.person, photoUrl: photo, size: size)')
+    expect(rowView).toContain('EPIconSlot(symbol: groupGlyph ? "person.2" : "person", style: .circle, size: size)')
     expect(rowView).toContain('row.what.flatMap { $0.isEmpty ? nil : $0 } ?? row.title')
     expect(rowView).not.toContain('photoUrl: nil')
     expect(rowView).not.toMatch(/components\(separatedBy: " · "\)/)
@@ -218,10 +220,10 @@ describe('Money r6 native shell and totals', () => {
     expect(entry).toContain('.accessibilityIdentifier("money.howIGetPaid")')
   })
 
-  it('draws pending amounts with a dashed Secondary outline on white and uses the shared number role, keeping the signed text and speech', () => {
+  it('draws pending amounts borderless with the shared number role, keeping the signed text and the spoken Pending label (locked r7 pixels)', () => {
     expect(rowView).toContain('.epText(.number)')
-    expect(rowView).toContain('RoundedRectangle(cornerRadius: 5).fill(EP.white)')
-    expect(rowView).toContain('strokeBorder(EP.readable, style: StrokeStyle(lineWidth: 1, dash: [3, 2]))')
+    expect(rowView).not.toContain('StrokeStyle(lineWidth: 1, dash:')
+    expect(rowView).not.toContain('RoundedRectangle(cornerRadius: 5)')
     expect(rowView).toContain('pendingAmountSpeech')
     expect(rowView).not.toContain('listRowSeparatorLeading')
   })
