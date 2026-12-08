@@ -1,0 +1,59 @@
+{
+  "data": {
+    "order": null,
+    "booking": {
+      "id": "bkg_f7fe3c00b6c34c77ae55faa3ee8c73fa",
+      "sessionId": "ses_35abc3c836f14fe6a174e652cbde04fd",
+      "offeringId": "off_e243a783ff57455b89e6a3b240158104",
+      "providerId": "pro_c99ba154ab5945119cb2d9ae3fdc31af",
+      "playerId": "ply_a1aa803ca5b24be991b980621bb36509",
+      "playerName": "Maya",
+      "bookedByUserId": "usr_004897de3fcc4d73bacacd35f9860824",
+      "status": "confirmed",
+      "payMethod": "venmo",
+      "cardTiming": null,
+      "priceCents": 9000,
+      "processingFeeCents": 0,
+      "paymentStatus": "due",
+      "packagePurchaseId": null,
+      "holdExpiresAt": null,
+      "offerExpiresAt": null,
+      "waitlistedAt": null,
+      "createdAt": "2026-12-08T21:43:10.546Z",
+      "movedByCoach": false,
+      "orderId": null,
+      "feeShareCents": null
+    },
+    "bookings": [
+      {
+        "id": "bkg_f7fe3c00b6c34c77ae55faa3ee8c73fa",
+        "sessionId": "ses_35abc3c836f14fe6a174e652cbde04fd",
+        "offeringId": "off_e243a783ff57455b89e6a3b240158104",
+        "providerId": "pro_c99ba154ab5945119cb2d9ae3fdc31af",
+        "playerId": "ply_a1aa803ca5b24be991b980621bb36509",
+        "playerName": "Maya",
+        "bookedByUserId": "usr_004897de3fcc4d73bacacd35f9860824",
+        "status": "confirmed",
+        "payMethod": "venmo",
+        "cardTiming": null,
+        "priceCents": 9000,
+        "processingFeeCents": 0,
+        "paymentStatus": "due",
+        "packagePurchaseId": null,
+        "holdExpiresAt": null,
+        "offerExpiresAt": null,
+        "waitlistedAt": null,
+        "createdAt": "2026-12-08T21:43:10.546Z",
+        "movedByCoach": false,
+        "orderId": null,
+        "feeShareCents": null
+      }
+    ],
+    "checkoutBookingIds": [],
+    "waitlisted": [],
+    "requested": [],
+    "message": "You’re booked for Private lesson.",
+    "checkoutUrl": null,
+    "manageUrl": "/b/bkg_f7fe3c00b6c34c77ae55faa3ee8c73fa?t=Oq0zN8lKlz0JQo5nSQxY2bgv3i-4zmxy"
+  }
+}

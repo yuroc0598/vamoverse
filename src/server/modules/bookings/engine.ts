@@ -31,6 +31,7 @@ import { allCancelledText, cancelledManyText, confirmedManyText, payingText, spa
 import { outsideMethods, checkOutsideMethod } from '../payments/paid-fix'
 import { addRefundDue, paidYouText } from '../payments/refunds-due'
 import { OPEN_STATUSES, SEAT_SQL, SEAT_STATUSES, type BookingStatus } from './status'
+import { releaseEmptyVirtual } from '../schedule/virtual'
 
 type PaymentStatus = 'none' | 'due' | 'charging' | 'paid' | 'paid_external' | 'credit' | 'refunded' | 'waived' | 'failed' | 'disputed'
 
@@ -342,6 +343,7 @@ export async function placeBooking(t: Db, input: {
 }
 
 export async function promoteWaitlist(t: Db, session: SessionView): Promise<void> {
+  if (await releaseEmptyVirtual(t, session.providerId, session.id)) return
   if (session.status !== 'scheduled' || new Date(session.startsAt).getTime() <= Date.now()) return
   if (await oneOnOneClash(t, session)) return
   const waiting = await t.query<Booking>(

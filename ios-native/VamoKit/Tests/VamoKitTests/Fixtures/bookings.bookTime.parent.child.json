@@ -1,0 +1,59 @@
+{
+  "data": {
+    "order": null,
+    "booking": {
+      "id": "bkg_7cf697bf14a940a1a676a4582d32bd4b",
+      "sessionId": "ses_845a67caf1bf4b269131c3ca0075774a",
+      "offeringId": "off_6aad98559ac1458cbf7c097eec353061",
+      "providerId": "pro_c99ba154ab5945119cb2d9ae3fdc31af",
+      "playerId": "ply_fa815aa19ebe4161b71da22ce78c4140",
+      "playerName": "Mia Kim",
+      "bookedByUserId": "usr_547f175ed42a4aacb54fdd355573a02c",
+      "status": "confirmed",
+      "payMethod": "venmo",
+      "cardTiming": null,
+      "priceCents": 9000,
+      "processingFeeCents": 0,
+      "paymentStatus": "due",
+      "packagePurchaseId": null,
+      "holdExpiresAt": null,
+      "offerExpiresAt": null,
+      "waitlistedAt": null,
+      "createdAt": "2026-12-08T21:43:10.644Z",
+      "movedByCoach": false,
+      "orderId": null,
+      "feeShareCents": null
+    },
+    "bookings": [
+      {
+        "id": "bkg_7cf697bf14a940a1a676a4582d32bd4b",
+        "sessionId": "ses_845a67caf1bf4b269131c3ca0075774a",
+        "offeringId": "off_6aad98559ac1458cbf7c097eec353061",
+        "providerId": "pro_c99ba154ab5945119cb2d9ae3fdc31af",
+        "playerId": "ply_fa815aa19ebe4161b71da22ce78c4140",
+        "playerName": "Mia Kim",
+        "bookedByUserId": "usr_547f175ed42a4aacb54fdd355573a02c",
+        "status": "confirmed",
+        "payMethod": "venmo",
+        "cardTiming": null,
+        "priceCents": 9000,
+        "processingFeeCents": 0,
+        "paymentStatus": "due",
+        "packagePurchaseId": null,
+        "holdExpiresAt": null,
+        "offerExpiresAt": null,
+        "waitlistedAt": null,
+        "createdAt": "2026-12-08T21:43:10.644Z",
+        "movedByCoach": false,
+        "orderId": null,
+        "feeShareCents": null
+      }
+    ],
+    "checkoutBookingIds": [],
+    "waitlisted": [],
+    "requested": [],
+    "message": "You’re booked for Private lesson.",
+    "checkoutUrl": null,
+    "manageUrl": "/b/bkg_7cf697bf14a940a1a676a4582d32bd4b?t=2uE5DOxcRGaJiE2CKBTjtx_-zJdHtpB0"
+  }
+}

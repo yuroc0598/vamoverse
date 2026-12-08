@@ -1,0 +1,61 @@
+{
+  "data": {
+    "order": null,
+    "booking": {
+      "id": "bkg_79aa025f214d460d993a870e53687a1b",
+      "sessionId": "ses_cbad29802c824b59a8a0bce501367dec",
+      "offeringId": "off_afc124772a2b440d9695550613640164",
+      "providerId": "pro_c99ba154ab5945119cb2d9ae3fdc31af",
+      "playerId": "ply_a1aa803ca5b24be991b980621bb36509",
+      "playerName": "Maya",
+      "bookedByUserId": "usr_004897de3fcc4d73bacacd35f9860824",
+      "status": "held",
+      "payMethod": "card",
+      "cardTiming": "at_booking",
+      "priceCents": 9000,
+      "processingFeeCents": 300,
+      "paymentStatus": "due",
+      "packagePurchaseId": null,
+      "holdExpiresAt": "2026-12-08T22:13:10.620Z",
+      "offerExpiresAt": null,
+      "waitlistedAt": null,
+      "createdAt": "2026-12-08T21:43:10.596Z",
+      "movedByCoach": false,
+      "orderId": null,
+      "feeShareCents": null
+    },
+    "bookings": [
+      {
+        "id": "bkg_79aa025f214d460d993a870e53687a1b",
+        "sessionId": "ses_cbad29802c824b59a8a0bce501367dec",
+        "offeringId": "off_afc124772a2b440d9695550613640164",
+        "providerId": "pro_c99ba154ab5945119cb2d9ae3fdc31af",
+        "playerId": "ply_a1aa803ca5b24be991b980621bb36509",
+        "playerName": "Maya",
+        "bookedByUserId": "usr_004897de3fcc4d73bacacd35f9860824",
+        "status": "held",
+        "payMethod": "card",
+        "cardTiming": "at_booking",
+        "priceCents": 9000,
+        "processingFeeCents": 300,
+        "paymentStatus": "due",
+        "packagePurchaseId": null,
+        "holdExpiresAt": "2026-12-08T22:13:10.620Z",
+        "offerExpiresAt": null,
+        "waitlistedAt": null,
+        "createdAt": "2026-12-08T21:43:10.596Z",
+        "movedByCoach": false,
+        "orderId": null,
+        "feeShareCents": null
+      }
+    ],
+    "checkoutBookingIds": [
+      "bkg_79aa025f214d460d993a870e53687a1b"
+    ],
+    "waitlisted": [],
+    "requested": [],
+    "message": "Complete payment to confirm your spot.",
+    "checkoutUrl": "http://localhost:3000/dev/simulate?action=checkout&id=pay_f84794618f9c49698c3319d6d6c88193",
+    "manageUrl": "/b/bkg_79aa025f214d460d993a870e53687a1b?t=02h8AD3ZaGeQAiUDkJKp64mCr-P0hy00"
+  }
+}

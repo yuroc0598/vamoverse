@@ -1,0 +1,34 @@
+{
+  "data": {
+    "provider": {
+      "slug": "coach-alex",
+      "name": "Coach Alex",
+      "photoUrl": null
+    },
+    "role": "private",
+    "timezone": "America/Los_Angeles",
+    "today": "2026-12-08",
+    "lengthMinutes": null,
+    "priceCents": null,
+    "priceText": null,
+    "canBook": {
+      "ok": false,
+      "reason": "unavailable"
+    },
+    "days": [
+      {
+        "date": "2026-12-11",
+        "slots": []
+      },
+      {
+        "date": "2026-12-12",
+        "slots": []
+      },
+      {
+        "date": "2026-12-13",
+        "slots": []
+      }
+    ],
+    "nextAvailableDate": null
+  }
+}

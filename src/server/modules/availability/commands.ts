@@ -1,8 +1,17 @@
 import { command } from '../../commands/define'
 import { availabilityDaysInput, readAvailabilitySnapshot } from './derive'
+import { availabilityOpenInput, openAvailability } from './open'
 import { addAvailability, availabilityAddInput, availabilityBlockInput, availabilityEditInput, availabilityGapInput, availabilityRemoveInput, blockAvailability, editAvailability, removeAvailability, setAvailabilityGap } from './write'
 
 export const availabilityCommands = {
+  'availability.open': command({
+    summary: 'A coach or paid hitter’s open times for booking, day by day (hourly starts in their time zone, up to 42 days) with price, length and court, plus the next date with an open time. Each slot has a slotToken to pass to bookings.bookTime. Same neutral answer when nothing can be booked. forPlayerId is one of your juniors.',
+    access: 'public',
+    mutates: false,
+    input: availabilityOpenInput,
+    run: ({ actor, db }, input) => openAvailability(db, actor, input),
+  }),
+
   'availability.days': command({
     summary: 'When you are available, day by day (YYYY-MM-DD, your time zone, up to 42 days): your weekly hours and one-time times minus everything already on your calendar, with the court each time uses and the revision to send back when you change it. Pass role when you offer both private lessons and paid hitting. Read-only.',
     access: 'provider',

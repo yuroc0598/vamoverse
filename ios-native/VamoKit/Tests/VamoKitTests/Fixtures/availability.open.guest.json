@@ -1,0 +1,67 @@
+{
+  "data": {
+    "provider": {
+      "slug": "coach-alex",
+      "name": "Coach Alex",
+      "photoUrl": null
+    },
+    "role": "private",
+    "timezone": "America/Los_Angeles",
+    "today": "2026-12-08",
+    "lengthMinutes": 60,
+    "priceCents": 9000,
+    "priceText": "$90",
+    "canBook": {
+      "ok": true,
+      "reason": null
+    },
+    "days": [
+      {
+        "date": "2026-12-11",
+        "slots": [
+          {
+            "slotToken": "eyJwIjoicHJvX2M5OWJhMTU0YWI1OTQ1MTE5Y2IyZDlhZTNmZGMzMWFmIiwiciI6InByaXZhdGUiLCJzIjoiMjAyNi0xMi0xMVQxNzowMDowMC4wMDBaIiwiZSI6IjIwMjYtMTItMTFUMTg6MDA6MDAuMDAwWiIsImMiOiJjcnRfNTNkZTM0M2JiOGU4NGM5NGJlNTkwNTM5ZGE5MTEyNzQiLCIkIjo5MDAwLCJtIjo2MCwieCI6MTc5Njc2Njc5MDQ1M30.4E1YoSHpu-tSMG_u8HqD4z40W5cDBhSoxLsgC_F6G6g",
+            "startsAt": "2026-12-11T17:00:00.000Z",
+            "endsAt": "2026-12-11T18:00:00.000Z",
+            "courtName": "Acorn Park",
+            "priceCents": 9000,
+            "priceText": "$90"
+          },
+          {
+            "slotToken": "eyJwIjoicHJvX2M5OWJhMTU0YWI1OTQ1MTE5Y2IyZDlhZTNmZGMzMWFmIiwiciI6InByaXZhdGUiLCJzIjoiMjAyNi0xMi0xMVQxODowMDowMC4wMDBaIiwiZSI6IjIwMjYtMTItMTFUMTk6MDA6MDAuMDAwWiIsImMiOiJjcnRfNTNkZTM0M2JiOGU4NGM5NGJlNTkwNTM5ZGE5MTEyNzQiLCIkIjo5MDAwLCJtIjo2MCwieCI6MTc5Njc2Njc5MDQ1M30.lOmRlyx_7mf4PR135CdHYdW9Yv-qtmdEklL0wdmgvfM",
+            "startsAt": "2026-12-11T18:00:00.000Z",
+            "endsAt": "2026-12-11T19:00:00.000Z",
+            "courtName": "Acorn Park",
+            "priceCents": 9000,
+            "priceText": "$90"
+          },
+          {
+            "slotToken": "eyJwIjoicHJvX2M5OWJhMTU0YWI1OTQ1MTE5Y2IyZDlhZTNmZGMzMWFmIiwiciI6InByaXZhdGUiLCJzIjoiMjAyNi0xMi0xMVQxOTowMDowMC4wMDBaIiwiZSI6IjIwMjYtMTItMTFUMjA6MDA6MDAuMDAwWiIsImMiOiJjcnRfNTNkZTM0M2JiOGU4NGM5NGJlNTkwNTM5ZGE5MTEyNzQiLCIkIjo5MDAwLCJtIjo2MCwieCI6MTc5Njc2Njc5MDQ1M30.OpYkCSiEkwP-ft1e8seoq3ZxHq1VtHPNgfbfhNEJDd8",
+            "startsAt": "2026-12-11T19:00:00.000Z",
+            "endsAt": "2026-12-11T20:00:00.000Z",
+            "courtName": "Acorn Park",
+            "priceCents": 9000,
+            "priceText": "$90"
+          },
+          {
+            "slotToken": "eyJwIjoicHJvX2M5OWJhMTU0YWI1OTQ1MTE5Y2IyZDlhZTNmZGMzMWFmIiwiciI6InByaXZhdGUiLCJzIjoiMjAyNi0xMi0xMVQyMDowMDowMC4wMDBaIiwiZSI6IjIwMjYtMTItMTFUMjE6MDA6MDAuMDAwWiIsImMiOiJjcnRfNTNkZTM0M2JiOGU4NGM5NGJlNTkwNTM5ZGE5MTEyNzQiLCIkIjo5MDAwLCJtIjo2MCwieCI6MTc5Njc2Njc5MDQ1M30.r7crfu_9OKnnKfSpBypdQd42hQ_ZxdEeDcvyhWyepmM",
+            "startsAt": "2026-12-11T20:00:00.000Z",
+            "endsAt": "2026-12-11T21:00:00.000Z",
+            "courtName": "Acorn Park",
+            "priceCents": 9000,
+            "priceText": "$90"
+          }
+        ]
+      },
+      {
+        "date": "2026-12-12",
+        "slots": []
+      },
+      {
+        "date": "2026-12-13",
+        "slots": []
+      }
+    ],
+    "nextAvailableDate": "2026-12-11"
+  }
+}

@@ -287,14 +287,16 @@ export async function usualStart(db: Db, providerId: string): Promise<string> {
   return row?.time ?? DEFAULT_START_TIME
 }
 
-export async function busyBetween(db: Db, providerId: string, from: Date, to: Date): Promise<Busy[]> {
+export async function busyBetween(db: Db, providerId: string, from: Date, to: Date, opts: { skipEmptyVirtual?: boolean } = {}): Promise<Busy[]> {
   return db.query<Busy>(
-    `SELECT s.starts_at AS "startsAt", s.ends_at AS "endsAt" FROM sessions s WHERE s.provider_id = $1 AND s.status = 'scheduled' AND s.starts_at < $3 AND s.ends_at > $2
+    `SELECT s.starts_at AS "startsAt", s.ends_at AS "endsAt" FROM sessions s JOIN offerings so ON so.id = s.offering_id
+     WHERE s.provider_id = $1 AND s.status = 'scheduled' AND s.starts_at < $3 AND s.ends_at > $2
+       AND NOT ($4::boolean AND so.booked_from_availability AND NOT EXISTS (SELECT 1 FROM bookings sb WHERE sb.session_id = s.id AND sb.status NOT IN ('cancelled','late_cancelled','expired','declined')))
      UNION ALL
      SELECT d.starts_at, d.ends_at FROM event_days d JOIN events e ON e.id = d.event_id
      WHERE d.status = 'scheduled' AND e.status IN ('draft','published') AND d.starts_at < $3 AND d.ends_at > $2
        AND EXISTS (SELECT 1 FROM event_hosts h JOIN providers pr ON pr.user_id = h.user_id WHERE h.event_id = e.id AND h.status = 'accepted' AND pr.id = $1)`,
-    [providerId, from, to])
+    [providerId, from, to, Boolean(opts.skipEmptyVirtual)])
 }
 
 export async function createOffering<T = null>(db: Db, providerId: string, raw: z.output<typeof offeringInput>, inSameTx?: (t: Db, offering: Offering) => Promise<T>, beforeInsert?: (t: Db) => Promise<void>): Promise<{ offering: Offering; sessionsCreated: number; eventOverlaps: EventOverlap[]; extra: T | null }> {

@@ -1141,6 +1141,50 @@
       }
     },
     {
+      "name": "availability.open",
+      "access": "public",
+      "mutates": false,
+      "summary": "A coach or paid hitter’s open times for booking, day by day (hourly starts in their time zone, up to 42 days) with price, length and court, plus the next date with an open time. Each slot has a slotToken to pass to bookings.bookTime. Same neutral answer when nothing can be booked. forPlayerId is one of your juniors.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "private",
+              "hitting"
+            ]
+          },
+          "from": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "days": {
+            "default": 42,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 42
+          },
+          "forPlayerId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "slug"
+        ]
+      }
+    },
+    {
       "name": "availability.remove",
       "access": "provider",
       "mutates": true,
@@ -1421,6 +1465,57 @@
         "required": [
           "bookingId",
           "outcome"
+        ]
+      }
+    },
+    {
+      "name": "bookings.bookTime",
+      "access": "public",
+      "mutates": true,
+      "summary": "Book an open time from availability.open: send its slotToken (and playerId for one of your juniors). Creates the one-person lesson and your booking together, and answers exactly like bookings.create (checkout link, confirmation). 409 time_unavailable if the time was just taken or changed; read availability.open again.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "slotToken": {
+            "type": "string",
+            "minLength": 20,
+            "maxLength": 1200
+          },
+          "playerId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "useCredit": {
+            "default": false,
+            "type": "boolean"
+          },
+          "method": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "card",
+                  "venmo",
+                  "zelle",
+                  "cash"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "requestId": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "slotToken"
         ]
       }
     },

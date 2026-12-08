@@ -127,7 +127,7 @@ export async function personalSpans(db: Db, userId: string, from: Date, to: Date
   return [...lessons, ...days]
 }
 
-export async function readAvailability(db: Db, providerId: string, input: z.output<typeof availabilityDaysInput>, now = new Date()): Promise<AvailabilityRead> {
+export async function readAvailability(db: Db, providerId: string, input: z.output<typeof availabilityDaysInput>, now = new Date(), opts: { projectEmptyVirtual?: boolean } = {}): Promise<AvailabilityRead> {
   const span = Math.round((Date.parse(`${input.to}T00:00:00Z`) - Date.parse(`${input.from}T00:00:00Z`)) / 86_400_000) + 1
   if (span < 1 || span > MAX_DAYS) throw fail.badRequest(`Choose 1 to ${MAX_DAYS} days.`, { reason: 'range_invalid' })
   const zone = await providerTimeZone(db, providerId)
@@ -158,7 +158,7 @@ export async function readAvailability(db: Db, providerId: string, input: z.outp
   const searchFrom = new Date(rangeStart.getTime() - gap)
   const searchTo = new Date(rangeEnd.getTime() + gap)
   const own = await personalSpans(db, provider.userId, searchFrom, searchTo)
-  const booked = [...(await busyBetween(db, providerId, searchFrom, searchTo)), ...own]
+  const booked = [...(await busyBetween(db, providerId, searchFrom, searchTo, { skipEmptyVirtual: opts.projectEmptyVirtual })), ...own]
     .map((b) => ({ start: new Date(b.startsAt).getTime(), end: new Date(b.endsAt).getTime() }))
     .filter((b, i, all) => all.findIndex((x) => x.start === b.start && x.end === b.end) === i)
   const weeklyWall = new Map((await db.query<{ id: string; startsAt: Date; endsAt: Date }>(
