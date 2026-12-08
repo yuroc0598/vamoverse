@@ -306,7 +306,7 @@ private struct BookingContent: View {
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("booking.cancelRule")
                         HStack {
-                            Button(role: .destructive) { Task { await cancel() } } label: { Text(detail.cancelLabel ?? shortCancelLabel).foregroundStyle(SagePaint.destructive).frame(maxWidth: .infinity) }
+                            Button(role: .destructive) { Task { await cancel() } } label: { Text(detail.cancelLabel ?? shortCancelLabel).frame(maxWidth: .infinity) }
                                 .buttonStyle(.borderedProminent)
                                 .accessibilityIdentifier("booking.cancelConfirm")
                             Button { confirmCancel = false } label: { Text("Back").frame(maxWidth: .infinity) }

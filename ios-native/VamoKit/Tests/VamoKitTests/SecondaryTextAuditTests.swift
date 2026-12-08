@@ -93,4 +93,27 @@ struct SecondaryTextAuditTests {
             #expect(Self.source(file).contains(token), "\(file)")
         }
     }
+
+    @Test(.enabled(if: SecondaryTextAuditTests.present)) func noProminentTintedButtonGetsARedLabelOnItsRedFill() {
+        #expect(EmeraldPearl.contrast(EPColor(EmeraldPearl.white), over: EmeraldPearl.red) >= 4.5, "the system on-fill label stays white on the Badge Red fill by arithmetic")
+        var offenders: [String] = []
+        for name in Self.files {
+            let lines = Self.source(name).components(separatedBy: "\n")
+            for (index, line) in lines.enumerated() where line.contains(".buttonStyle(.borderedProminent)") {
+                var span: [String] = []
+                var back = index
+                while back >= max(0, index - 14) {
+                    span.append(lines[back])
+                    if lines[back].contains("Button(") { break }
+                    back -= 1
+                }
+                if span.contains(where: { $0.contains("SagePaint.destructive)") && !$0.contains(".tint(SagePaint.destructive)") }) { offenders.append("\(name):\(index + 1)") }
+            }
+        }
+        #expect(offenders.isEmpty, "red label on a prominent fill: \(offenders.joined(separator: ", "))")
+        let components = Self.source("Components.swift")
+        #expect(components.contains("} label: { Text(confirmLabel).frame(maxWidth: .infinity) }\n                    .buttonStyle(.borderedProminent)\n                    .tint(SagePaint.destructive)"), "ReasonSheet confirmation keeps the system on-fill label on the Badge Red fill")
+        #expect(!components.contains("Text(confirmLabel).foregroundStyle"))
+        #expect(Self.source("BookingScreen.swift").contains("Button(role: .destructive) { Task { await cancel() } } label: { Text(detail.cancelLabel ?? shortCancelLabel).frame(maxWidth: .infinity) }\n                                .buttonStyle(.borderedProminent)"), "immediate cancel keeps the system on-fill label")
+    }
 }

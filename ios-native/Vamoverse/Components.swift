@@ -113,7 +113,7 @@ struct ReasonSheet: View {
                         try? await Task.sleep(for: .milliseconds(350))
                         confirm()
                     }
-                } label: { Text(confirmLabel).foregroundStyle(SagePaint.destructive).frame(maxWidth: .infinity) }
+                } label: { Text(confirmLabel).frame(maxWidth: .infinity) }
                     .buttonStyle(.borderedProminent)
                     .tint(SagePaint.destructive)
                     .controlSize(.large)
