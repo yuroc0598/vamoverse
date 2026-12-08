@@ -506,3 +506,57 @@ describe('Change mobile: lock order', () => {
     expect(log[userLock]).toMatch(needsUpdate ? /FOR UPDATE/ : /FOR SHARE/)
   })
 })
+
+describe('Change mobile: session enforcement after the swap', () => {
+  it('every other session (app, web, reset-code, proven) fails its next request and cannot refresh, while this session keeps working and can refresh', async () => {
+    const pat = await withPassword()
+    const mineRaw = await createSession(db, pat.userId, 'app', { primaryProof: true })
+    const [mineRow] = await db.query<{ id: string }>(`SELECT id FROM auth_sessions WHERE access_hash = $1`, [sha256(mineRaw.token)])
+    const mine = { token: mineRaw.token, id: mineRow.id }
+    const others = [
+      await createSession(db, pat.userId, 'app'),
+      await createSession(db, pat.userId, 'web'),
+      await createSession(db, pat.userId, 'app', { passwordResetUntil: new Date(Date.now() + 600_000) }),
+      await createSession(db, pat.userId, 'app', { primaryProof: true }),
+    ]
+    await call(pat, mine, 'account.changePhoneStart', { phone: NEW, currentPassword: PASS })
+    await call(pat, mine, 'account.changePhoneVerify', { phone: NEW, code: DEV_PHONE_CODE })
+    for (const o of others) {
+      expect(await alive(o.token)).toBe(false)
+      if (o.refreshToken) await expect(as(null)('auth.refresh', { refreshToken: o.refreshToken })).rejects.toMatchObject({ status: 401 })
+    }
+    expect(await alive(mine.token)).toBe(true)
+    const refreshed = await as(null)('auth.refresh', { refreshToken: mineRaw.refreshToken! })
+    expect(await alive(refreshed.session!.token)).toBe(true)
+    expect(await alive(mine.token)).toBe(false)
+  })
+
+  it('the swap leaves no challenge behind', async () => {
+    const pat = await withPassword()
+    const a = await sessionFor(pat.userId)
+    await call(pat, a, 'account.changePhoneStart', { phone: NEW, currentPassword: PASS })
+    await call(pat, a, 'account.changePhoneVerify', { phone: NEW, code: DEV_PHONE_CODE })
+    expect(await count(`SELECT count(*)::int AS n FROM phone_change_challenges`)).toBe(0)
+  })
+})
+
+describe('Change mobile: Verify does the same work for a deliverable and an undeliverable challenge', () => {
+  it('a wrong code runs the same number of statements whether or not the challenge can be delivered', async () => {
+    realSms()
+    const pat = await withPassword()
+    const mine = await sessionFor(pat.userId)
+    const [, held] = await states(pat)
+    const measure = async (phone: string) => {
+      await db.query(`DELETE FROM rate_limits`)
+      await db.query(`DELETE FROM phone_change_challenges`)
+      await call(pat, mine, 'account.changePhoneStart', { phone, currentPassword: PASS })
+      hook.tasks = []
+      const log: string[] = []
+      const original = Client.prototype.query
+      Client.prototype.query = function (this: Client, ...args: any[]) { log.push(String(typeof args[0] === 'string' ? args[0] : args[0]?.text)); return (original as any).apply(this, args) } as never
+      try { await call(pat, mine, 'account.changePhoneVerify', { phone, code: '123456' }).catch(() => undefined) } finally { Client.prototype.query = original }
+      return log.length
+    }
+    expect(await measure(held.phone)).toBe(await measure('+14155550142'))
+  })
+})
