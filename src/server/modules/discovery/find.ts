@@ -270,6 +270,8 @@ export async function findSearch(db: Db, actor: Actor | null, input: z.output<ty
     for (const e of await findEvents(db, {
       kind: kind === 'camp' ? 'camp' : 'match', area: input.area, query: input.q,
       dateFrom: input.dateFrom, dateTo: input.dateTo, timeFromMinutes: input.timeFromMinutes, timeToMinutes: input.timeToMinutes,
+      priceRange: input.minPriceCents === undefined && input.maxPriceCents === undefined
+        ? undefined : { min: input.minPriceCents, max: input.maxPriceCents },
     })) {
       if (ownSlug && e.hosts.some((h) => h.slug === ownSlug)) continue
       if (input.audience && !(input.audience === 'adults' ? ['adults', 'all'] : ['juniors', 'all']).includes(e.audience)) continue

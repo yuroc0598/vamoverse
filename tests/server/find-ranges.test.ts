@@ -52,6 +52,22 @@ async function event(provider: ProviderActor, title: string, input: Partial<Comm
   return result.event.id
 }
 
+// Seed a deterministic ranking cheaply; use real registration/card paths for the dynamic-price cases below.
+async function rankedCamps(provider: ProviderActor, prices: number[]) {
+  await db.query(`INSERT INTO events (id, creator_provider_id, kind, status, title, timezone, pay_methods, capacity)
+    SELECT 'evt_rank_' || lpad(n::text, 3, '0'), $1, 'camp', 'published', 'Ranked camp', $3, ARRAY['cash'], 15
+    FROM unnest($2::int[]) WITH ORDINALITY AS prices(cents, n)`, [provider.providerId, prices, ZONE])
+  await db.query(`INSERT INTO event_days (id, event_id, date, starts_at, ends_at)
+    SELECT 'evd_' || e.id, e.id, $2::date, $3::timestamptz + make_interval(mins => CASE WHEN right(e.id, 3) = '033' THEN 32 ELSE right(e.id, 3)::int END),
+      $3::timestamptz + interval '4 hours' FROM events e WHERE e.creator_provider_id = $1`, [provider.providerId, day(3), zonedToUtc(day(3), '10:00', ZONE)])
+  await db.query(`INSERT INTO event_options (id, event_id, label, price_cents, day_ids)
+    SELECT 'eop_' || e.id, e.id, 'Whole camp', cents, ARRAY['evd_' || e.id]
+    FROM unnest($2::int[]) WITH ORDINALITY AS prices(cents, n)
+    JOIN events e ON e.id = 'evt_rank_' || lpad(n::text, 3, '0') WHERE e.creator_provider_id = $1`, [provider.providerId, prices])
+  await db.query(`INSERT INTO event_hosts (id, event_id, user_id, role, status)
+    SELECT 'eho_' || id, id, $2, 'creator', 'accepted' FROM events WHERE creator_provider_id = $1`, [provider.providerId, provider.userId])
+}
+
 describe('Find additive ranges', () => {
   it('ANDs inclusive local dates, minutes, and prices with legacy weekday/time filters on concrete occurrences', async () => {
     const provider = await coach()
@@ -154,6 +170,85 @@ describe('Find additive ranges', () => {
       expect(guest.yourCoaches).toEqual([])
       expect(guest.sessions).toEqual(expect.arrayContaining([expect.objectContaining({ sessionId: hidden }), expect.objectContaining({ eventId: hiddenEvent })]))
     }
+  })
+
+  it.each([
+    ['minimum', 1000, { minPriceCents: 4900 }],
+    ['maximum', 9000, { maxPriceCents: 4900 }],
+  ] as const)('finds ranked camps beyond 30 for a %s price without hydrating rejected cards', async (_bound, rejected, filter) => {
+    const provider = await coach()
+    await rankedCamps(provider, [...Array<number>(31).fill(rejected), 4900, 4900, ...Array<number>(89).fill(rejected), 4900])
+    const input = { what: ['camp' as const] }
+    const calls = vi.mocked(db.query).mock.calls
+    const start = calls.length
+    const ranged = await search('find.search', { ...input, ...filter })
+    expect(ranged.sessions.map((s) => [s.eventId, s.amountCents])).toEqual([['evt_rank_032', 4900], ['evt_rank_033', 4900]])
+    expect(ranged.sessions[0].startsAt).toEqual(ranged.sessions[1].startsAt)
+    const reads = calls.slice(start)
+    const batches = reads.filter(([sql]) => /FROM event_(days d|options o) WHERE [do]\.event_id = ANY/.test(sql))
+    expect(batches).toHaveLength(2)
+    expect(batches.map(([, params]) => (params?.[0] as string[]).length)).toEqual([120, 120])
+    expect(reads).toHaveLength(15) // candidate + 2 price reads + 2 * 5 card reads + host and people lookups
+
+    const denseStart = calls.length
+    expect((await search('find.search', { ...input, minPriceCents: 1 })).sessions.map((s) => s.eventId))
+      .toEqual(Array.from({ length: 30 }, (_, i) => `evt_rank_${String(i + 1).padStart(3, '0')}`))
+    expect(calls.length - denseStart).toBe(155) // never hydrate more than 30 full cards for one kind
+    const legacyStart = calls.length
+    const legacy = (await search('find.search', input)).sessions.map((s) => s.eventId)
+    expect(calls.length - legacyStart).toBe(153) // no batched price reads when no price input was sent
+    expect((await search('find.events', { kind: 'camp' })).map((e) => e.id)).toEqual(legacy)
+    expect(legacy).toHaveLength(30)
+  })
+
+  it('uses the same from-price as event cards after a full option, early bird pricing, cancellation and withdrawal', async () => {
+    const provider = await coach()
+    const player = await makeUser('Signup Player')
+    const id = await event(provider, 'Dynamic from price', {
+      methods: ['cash'],
+      schedule: { startDate: day(3), endDate: day(4), startTime: '17:00', endTime: '19:00' },
+      options: [
+        { label: 'Limited', priceCents: 1000, capacity: 1 },
+        { label: 'Standard', priceCents: 9000, earlyPriceCents: 8000, earlyUntil: day(0) },
+      ],
+    })
+    await db.query(`INSERT INTO event_registrations
+      (id, event_id, option_id, provider_id, player_id, player_name, booked_by_user_id, status, price_cents, photo_consent, pay_method)
+      SELECT 'erg_range_full', event_id, id, $2, $3, 'Signup Player', $4, 'confirmed', price_cents, false, 'cash'
+      FROM event_options WHERE event_id = $1 AND label = 'Limited'`, [id, provider.providerId, player.playerId, player.userId])
+    const input = { what: ['camp' as const] }
+    const check = async (cents: number) => {
+      const list = await search('find.events', { kind: 'camp' })
+      expect(list.map((e) => [e.id, e.priceFromCents])).toEqual([[id, cents]])
+      expect((await search('find.search', { ...input, ...price(cents) })).sessions.map((s) => [s.eventId, s.amountCents])).toEqual([[id, cents]])
+      expect((await search('find.search', { ...input, minPriceCents: cents + 1 })).sessions).toEqual([])
+      expect((await search('find.search', { ...input, maxPriceCents: cents - 1 })).sessions).toEqual([])
+    }
+    await check(8000)
+    vi.setSystemTime(new Date('2026-03-02T20:00:00.000Z'))
+    await check(9000)
+    vi.setSystemTime(new Date(NOW))
+    await db.query(`UPDATE event_days SET status = 'cancelled' WHERE event_id = $1 AND date = $2`, [id, day(4)])
+    await check(4000)
+    await db.query(`UPDATE event_registrations SET status = 'withdrawn' WHERE id = 'erg_range_full'`)
+    await check(500)
+  })
+
+  it('keeps price-filtered event audience, guardian, host ownership and block checks', async () => {
+    const provider = await coach()
+    const blocked = await coach('Other Coach')
+    await verifySafety(provider)
+    const parent = await makeUser('Range Guardian')
+    const child = await as(parent)('family.addJunior', { displayName: 'Range Junior', birthDate: '2016-08-01', guardianConsent: true, level: { tier: 'green_ball' } })
+    const options = [{ label: 'Whole camp', priceCents: 1000 }]
+    const youth = await event(provider, 'Eligible camp', { audience: 'juniors', ageMax: 10, methods: ['cash'], options })
+    const adult = await event(provider, 'Adult camp', { audience: 'adults', methods: ['cash'], options })
+    const hidden = await event(blocked, 'Blocked host camp', { audience: 'adults', methods: ['cash'], options })
+    await db.query(`INSERT INTO user_blocks (blocker_user_id, blocked_user_id) VALUES ($1, $2)`, [blocked.userId, parent.userId])
+    const input = { what: ['camp' as const], ...price(1000) }
+    expect((await as(parent)('find.search', { ...input, audience: 'kids', forPlayerId: child.id })).sessions.map((s) => s.eventId)).toEqual([youth])
+    expect((await as(parent)('find.search', input)).sessions.map((s) => s.eventId)).toEqual([adult])
+    expect((await as(provider)('find.search', input)).sessions.map((s) => s.eventId)).toEqual([hidden])
   })
 
   it.each([

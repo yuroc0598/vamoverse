@@ -3,7 +3,7 @@ import { BOOKABLE_LISTED_SQL } from '../providers/setup'
 import type { Db } from '../../db'
 import type { Actor } from '../users/accounts'
 import { getEventRow, REG_OPEN_SQL, type EventKind, type HostRole } from './events'
-import { listOptions, toEventCard, type EventCard } from './views'
+import { eventFromPrices, listOptions, toEventCard, type EventCard } from './views'
 import { regDaysSql } from './coverage'
 
 const DAY_MS = 86_400_000
@@ -76,12 +76,18 @@ export async function eventSchedule(db: Db, actor: Actor, from: Date, to: Date):
     .then((rows) => rows.sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime()))
 }
 
+const FIND_EVENT_LIMIT = 30
+// Bound pricing work without hydrating any of the rejected candidates.
+const FIND_EVENT_PRICE_CANDIDATES = 120
+
 export async function findEvents(db: Db, input: {
   kind?: EventKind; area?: string; query?: string
   dateFrom?: string; dateTo?: string; timeFromMinutes?: number; timeToMinutes?: number
+  priceRange?: { min?: number; max?: number }
 }): Promise<EventCard[]> {
-  const rows = await db.query<{ id: string }>(
-    `SELECT e.id FROM events e JOIN providers pr ON pr.id = e.creator_provider_id JOIN users u ON u.id = pr.user_id LEFT JOIN courts c ON c.id = e.court_id
+  const { priceRange } = input
+  const rows = await db.query<{ id: string; capacity: number | null; timezone: string }>(
+    `SELECT e.id, e.capacity, e.timezone FROM events e JOIN providers pr ON pr.id = e.creator_provider_id JOIN users u ON u.id = pr.user_id LEFT JOIN courts c ON c.id = e.court_id
      CROSS JOIN LATERAL (SELECT min(d.starts_at) AS starts_at FROM event_days d WHERE d.event_id = e.id AND d.status = 'scheduled') first_day
      WHERE e.status = 'published' AND e.listed AND ${BOOKABLE_LISTED_SQL('pr')}
        AND (e.signup_deadline IS NULL OR e.signup_deadline > now())
@@ -92,10 +98,17 @@ export async function findEvents(db: Db, input: {
        AND ($4::date IS NULL OR EXISTS (SELECT 1 FROM event_days d WHERE d.event_id = e.id AND d.status = 'scheduled' AND d.date BETWEEN $4::date AND $5::date))
        AND ($6::int IS NULL OR (extract(hour FROM first_day.starts_at AT TIME ZONE e.timezone) * 60
          + extract(minute FROM first_day.starts_at AT TIME ZONE e.timezone))::int BETWEEN $6::int AND $7::int)
-     ORDER BY (SELECT min(starts_at) FROM event_days d WHERE d.event_id = e.id) LIMIT 30`,
+     ORDER BY ${priceRange ? 'first_day.starts_at, e.id' : '(SELECT min(starts_at) FROM event_days d WHERE d.event_id = e.id)'} LIMIT $8::int`,
     [input.kind ?? null, input.area || null, input.query || null, input.dateFrom ?? null, input.dateTo ?? null,
-      input.timeFromMinutes ?? null, input.timeToMinutes ?? null])
-  return cards(db, rows.map((r) => r.id))
+      input.timeFromMinutes ?? null, input.timeToMinutes ?? null, priceRange ? FIND_EVENT_PRICE_CANDIDATES : FIND_EVENT_LIMIT])
+  if (!priceRange) return cards(db, rows.map((r) => r.id))
+  const prices = await eventFromPrices(db, rows)
+  const { min, max } = priceRange
+  const matching = rows.filter(({ id }) => {
+    const cents = prices.get(id)!
+    return (min === undefined || cents >= min) && (max === undefined || cents <= max)
+  })
+  return cards(db, matching.slice(0, FIND_EVENT_LIMIT).map((r) => r.id))
 }
 
 export type MyEventState = 'signedUp' | 'waitlisted' | 'invited'

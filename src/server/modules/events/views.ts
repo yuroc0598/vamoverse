@@ -94,13 +94,16 @@ export async function toEventView(db: Db, e: EventRow): Promise<EventView> {
 
 export interface EventDayView { id: string; date: string; startsAt: Date; endsAt: Date; status: 'scheduled' | 'cancelled'; cancelReason: string | null; seatsTaken: number; canCancel: boolean; skills: Skill[] }
 
+const DAY_SEATS_SQL = `(SELECT count(*) FROM event_registrations r JOIN event_options o ON o.id = r.option_id
+  WHERE o.event_id = d.event_id AND d.id = ANY(${regDaysSql('r', 'o')}) AND r.status IN ${REG_SEAT_SQL})::int`
+const OPTION_SEATS_SQL = `(SELECT count(*) FROM event_registrations r WHERE r.option_id = o.id AND r.status IN ${REG_SEAT_SQL})::int`
+
 export async function listDays(db: Db, eventId: string): Promise<EventDayView[]> {
   return db.query<EventDayView>(
     `SELECT d.id, d.date::text AS date, d.starts_at AS "startsAt", d.ends_at AS "endsAt", d.status, d.cancel_reason AS "cancelReason",
        (d.status = 'scheduled' AND d.starts_at > now()) AS "canCancel",
        ARRAY(SELECT skill FROM event_day_focus f WHERE f.event_day_id = d.id ORDER BY ${SKILL_ORDER_SQL}) AS skills,
-       (SELECT count(*) FROM event_registrations r JOIN event_options o ON o.id = r.option_id
-         WHERE o.event_id = d.event_id AND d.id = ANY(${regDaysSql('r', 'o')}) AND r.status IN ${REG_SEAT_SQL})::int AS "seatsTaken"
+       ${DAY_SEATS_SQL} AS "seatsTaken"
      FROM event_days d WHERE d.event_id = $1 ORDER BY d.date`, [eventId])
 }
 
@@ -124,25 +127,33 @@ export interface EventOptionView {
 const currentPrice = (o: { priceCents: number; earlyPriceCents: number | null; earlyUntil: string | null }, timezone: string, now = new Date()) =>
   o.earlyPriceCents !== null && o.earlyUntil !== null && todayIn(timezone, now) <= o.earlyUntil ? o.earlyPriceCents : o.priceCents
 
+type OptionPriceRow = { priceCents: number; earlyPriceCents: number | null; earlyUntil: string | null; capacity: number | null; dayIds: string[]; taken: number }
+type OptionPriceDay = Pick<EventDayView, 'id' | 'status' | 'seatsTaken'>
+
+const OPTION_PRICE_SQL = `o.price_cents AS "priceCents", o.early_price_cents AS "earlyPriceCents", o.early_until::text AS "earlyUntil",
+  o.capacity, o.day_ids AS "dayIds", ${OPTION_SEATS_SQL} AS taken`
+
+function optionTerms(o: OptionPriceRow, days: OptionPriceDay[], event: Pick<EventRow, 'capacity' | 'timezone'>, freedDayIds?: ReadonlySet<string>) {
+  const eventCap = event.capacity ?? Number.MAX_SAFE_INTEGER
+  const covered = days.filter((d) => o.dayIds.includes(d.id) && d.status === 'scheduled')
+  const dayRoom = covered.length ? Math.min(...covered.map((d) => eventCap - d.seatsTaken + (freedDayIds?.has(d.id) ? 1 : 0))) : 0
+  const optionRoom = o.capacity !== null ? o.capacity - o.taken : Number.MAX_SAFE_INTEGER
+  const seatsLeft = Math.max(0, Math.min(dayRoom, optionRoom))
+  const base = currentPrice(o, event.timezone)
+  const cancelled = days.filter((d) => o.dayIds.includes(d.id) && d.status === 'cancelled').length
+  const afterCancelled = (cents: number) => Math.max(0, cents - Math.round(cents / Math.max(1, o.dayIds.length)) * cancelled)
+  return { seatsLeft, full: seatsLeft <= 0, currentPriceCents: afterCancelled(base), base, afterCancelled }
+}
+
 export async function listOptions(db: Db, event: Pick<EventRow, 'id' | 'capacity' | 'timezone'>, days?: EventDayView[], freedDayIds: ReadonlySet<string> = new Set()): Promise<EventOptionView[]> {
   const dayList = days ?? await listDays(db, event.id)
-  const rows = await db.query<{ id: string; label: string; priceCents: number; earlyPriceCents: number | null; earlyUntil: string | null; capacity: number | null; dayIds: string[]; taken: number; waiting: number } & DivisionRow>(
-    `SELECT o.id, o.label, o.price_cents AS "priceCents", o.early_price_cents AS "earlyPriceCents", o.early_until::text AS "earlyUntil", o.capacity,
-       o.day_ids AS "dayIds",
-       (SELECT count(*) FROM event_registrations r WHERE r.option_id = o.id AND r.status IN ${REG_SEAT_SQL})::int AS taken,
+  const rows = await db.query<{ id: string; label: string; waiting: number } & OptionPriceRow & DivisionRow>(
+    `SELECT o.id, o.label, ${OPTION_PRICE_SQL},
        (SELECT count(*) FROM event_registrations r WHERE r.option_id = o.id AND r.status = 'waitlisted')::int AS waiting,
        ${DIVISION_COLUMNS}
      FROM event_options o WHERE o.event_id = $1 ORDER BY o.position, o.id`, [event.id])
-  const eventCap = event.capacity ?? Number.MAX_SAFE_INTEGER
   return rows.map((o) => {
-    const covered = dayList.filter((d) => o.dayIds.includes(d.id) && d.status === 'scheduled')
-    const dayRoom = covered.length ? Math.min(...covered.map((d) => eventCap - d.seatsTaken + (freedDayIds.has(d.id) ? 1 : 0))) : 0
-    const optionRoom = o.capacity !== null ? o.capacity - o.taken : Number.MAX_SAFE_INTEGER
-    const seatsLeft = Math.max(0, Math.min(dayRoom, optionRoom))
-    const base = currentPrice(o, event.timezone)
-    const cancelled = dayList.filter((d) => o.dayIds.includes(d.id) && d.status === 'cancelled').length
-    const afterCancelled = (cents: number) => Math.max(0, cents - Math.round(cents / Math.max(1, o.dayIds.length)) * cancelled)
-    const current = afterCancelled(base)
+    const { seatsLeft, base, afterCancelled, currentPriceCents: current } = optionTerms(o, dayList, event, freedDayIds)
     const early = o.earlyPriceCents !== null && base === o.earlyPriceCents && base !== o.priceCents
     const priceText = current <= 0 ? 'Free' : early ? `${formatMoney(current)} early bird until ${shortDate(o.earlyUntil!)} (then ${formatMoney(afterCancelled(o.priceCents))})` : formatMoney(current)
     const daysText = optionDaysText(dayList.filter((d) => o.dayIds.includes(d.id) && d.status === 'scheduled').map((d) => d.date), o.label)
@@ -225,6 +236,23 @@ function priceFrom(options: { currentPriceCents: number; full: boolean }[]): num
   const open = options.filter((o) => !o.full)
   const pool = open.length ? open : options
   return pool.length ? Math.min(...pool.map((o) => o.currentPriceCents)) : 0
+}
+
+// Read just the availability and pricing inputs for the bounded Find candidate batch.
+export async function eventFromPrices(db: Db, events: Pick<EventRow, 'id' | 'capacity' | 'timezone'>[]): Promise<Map<string, number>> {
+  if (!events.length) return new Map()
+  const ids = events.map((event) => event.id)
+  const [days, options] = await Promise.all([
+    db.query<OptionPriceDay & { eventId: string }>(
+      `SELECT d.event_id AS "eventId", d.id, d.status, ${DAY_SEATS_SQL} AS "seatsTaken"
+       FROM event_days d WHERE d.event_id = ANY($1::text[])`, [ids]),
+    db.query<OptionPriceRow & { eventId: string }>(
+      `SELECT o.event_id AS "eventId", ${OPTION_PRICE_SQL} FROM event_options o WHERE o.event_id = ANY($1::text[])`, [ids]),
+  ])
+  const byEvent = new Map(events.map((event) => [event.id, { event, days: [] as OptionPriceDay[], options: [] as OptionPriceRow[] }]))
+  for (const day of days) byEvent.get(day.eventId)?.days.push(day)
+  for (const option of options) byEvent.get(option.eventId)?.options.push(option)
+  return new Map(Array.from(byEvent, ([id, group]) => [id, priceFrom(group.options.map((o) => optionTerms(o, group.days, group.event)))]))
 }
 
 export async function toEventCard(db: Db, e: EventRow): Promise<EventCard> {
