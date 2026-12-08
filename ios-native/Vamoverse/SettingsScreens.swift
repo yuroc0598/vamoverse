@@ -725,9 +725,12 @@ private struct NotificationSwitches: View {
 
 struct DeleteAccountScreen: View {
     var body: some View {
-        Form {
+        ScrollView {
             DeleteAccountSection()
+                .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
+                .padding(.top, 13)
         }
+        .background(EP.white)
         .navigationTitle("Delete account")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -740,10 +743,10 @@ private struct DeleteAccountSection: View {
     @State private var typed = ""
 
     var body: some View {
-        Section {
+        VStack(alignment: .leading, spacing: 14) {
             Text("Deleting your account permanently removes your profile and your juniors’ data. Cancel upcoming bookings first.")
                 .font(.subheadline)
-                .foregroundStyle(EP.text(.secondary, on: .white))
+                .foregroundStyle(EP.text(.primary, on: .white))
             Button(role: .destructive) { typed = ""; asking = true } label: {
                 Text("Delete my account")
                     .font(.subheadline.weight(.semibold))
@@ -753,7 +756,6 @@ private struct DeleteAccountSection: View {
                     .contentShape(Rectangle())
             }
                 .buttonStyle(.plain)
-                .listRowSeparator(.hidden)
                 .accessibilityIdentifier("account.delete")
                 .alert("Delete my account?", isPresented: $asking) {
                     TextField("Type DELETE to continue", text: $typed)
@@ -766,9 +768,11 @@ private struct DeleteAccountSection: View {
                 } message: {
                     Text("This permanently deletes your profile and your juniors’ data.")
                 }
-        } footer: { SageCopy {
-            Text("Payment records are kept for accounting, without your details.")
-        } }
+            SageCopy {
+                Text("Payment records are kept for accounting, without your details.")
+                    .font(.footnote)
+            }
+        }
     }
 
     private func delete() async {

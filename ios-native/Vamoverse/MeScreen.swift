@@ -167,15 +167,18 @@ private struct MeList: View {
     }
 
     var body: some View {
-        List {
-            Section { header.epRow().meBlockSeparators(first: true, last: true) }
-            Section {
+        ScrollView {
+            VStack(spacing: 0) {
+                header
+                    .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
+                    .padding(.top, 13)
                 ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
+                    if index > 0 { EPCardDivider().padding(.horizontal, EmeraldPearl.Geometry.sheetPadding) }
                     entryRow(entry)
-                        .epRow()
-                        .meBlockSeparators(first: index == 0, last: index == entries.count - 1)
+                        .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
                 }
             }
+            .buttonStyle(.plain)
         }
         .refreshable { await reload() }
         .navigationDestination(isPresented: $showingShare) {
@@ -417,7 +420,7 @@ private struct SettingsNavRow: View {
 
     var body: some View {
         NavigationLink(value: link) {
-            EPRowLabel(title: title, symbol: symbol, iconStyle: .plain, emphasis: true, minHeight: EmeraldPearl.Geometry.cardRowHeight) { EPChevron() }
+            EPRowLabel(title: title, symbol: symbol, iconStyle: .plain, leadingColumn: EmeraldPearl.Geometry.cardIconColumn, emphasis: true, minHeight: EmeraldPearl.Geometry.cardRowHeight, iconGlyph: EmeraldPearl.Geometry.cardGlyphSize, iconAlignment: .leading) { EPChevron() }
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(identifier)
@@ -507,7 +510,7 @@ private struct MeRow: View {
         if row.action == "signOut" {
             Button(role: .destructive) { confirmingSignOut = true } label: {
                 if iconed {
-                    EPRowLabel(title: row.title, symbol: HubSymbol.signOut, iconStyle: .plain, emphasis: true, minHeight: EmeraldPearl.Geometry.cardRowHeight) { EPChevron() }
+                    EPRowLabel(title: row.title, symbol: HubSymbol.signOut, iconStyle: .plain, leadingColumn: EmeraldPearl.Geometry.cardIconColumn, emphasis: true, minHeight: EmeraldPearl.Geometry.cardRowHeight, iconGlyph: EmeraldPearl.Geometry.cardGlyphSize, iconAlignment: .leading) { EPChevron() }
                 } else {
                     Text(row.title).foregroundStyle(SagePaint.destructive).frame(maxWidth: .infinity, minHeight: 44, alignment: centered ? .center : .leading)
                 }
@@ -529,7 +532,7 @@ private struct MeRow: View {
         } else if row.key == "delete", let path = row.path {
             Button(role: .destructive) { navigator.open(AppLink.parse(path), isProvider: session.account?.isProvider ?? false) } label: {
                 if iconed {
-                    EPRowLabel(title: row.title, symbol: HubSymbol.delete, iconStyle: .plain, role: .destructive, emphasis: true, minHeight: EmeraldPearl.Geometry.cardRowHeight) { EPChevron() }
+                    EPRowLabel(title: row.title, symbol: HubSymbol.delete, iconStyle: .plain, leadingColumn: EmeraldPearl.Geometry.cardIconColumn, role: .destructive, emphasis: true, minHeight: EmeraldPearl.Geometry.cardRowHeight, iconGlyph: EmeraldPearl.Geometry.cardGlyphSize, iconAlignment: .leading) { EPChevron() }
                 } else {
                     Text(row.title).foregroundStyle(SagePaint.destructive).frame(maxWidth: .infinity, minHeight: 44, alignment: .center)
                 }

@@ -46,7 +46,7 @@ struct SettingsRegroupWiringTests {
         #expect(!symbols.contains("\"gearshape\"\n") || symbols.contains("static let settings = \"gearshape\""), "Notifications no longer shares the Settings glyph")
         let me = Self.source("MeScreen.swift")
         let row = Self.section(of: me, from: "private struct MeRow: View {", to: "extension FindVisibility")
-        #expect(row.contains("EPRowLabel(title: row.title, symbol: HubSymbol.signOut, iconStyle: .plain, emphasis: true, minHeight: EmeraldPearl.Geometry.cardRowHeight) { EPChevron() }") && row.contains("EPRowLabel(title: row.title, symbol: HubSymbol.delete, iconStyle: .plain, role: .destructive, emphasis: true, minHeight: EmeraldPearl.Geometry.cardRowHeight) { EPChevron() }"))
+        #expect(row.contains("EPRowLabel(title: row.title, symbol: HubSymbol.signOut, iconStyle: .plain, leadingColumn: EmeraldPearl.Geometry.cardIconColumn, emphasis: true, minHeight: EmeraldPearl.Geometry.cardRowHeight, iconGlyph: EmeraldPearl.Geometry.cardGlyphSize, iconAlignment: .leading) { EPChevron() }") && row.contains("EPRowLabel(title: row.title, symbol: HubSymbol.delete, iconStyle: .plain, leadingColumn: EmeraldPearl.Geometry.cardIconColumn, role: .destructive, emphasis: true, minHeight: EmeraldPearl.Geometry.cardRowHeight, iconGlyph: EmeraldPearl.Geometry.cardGlyphSize, iconAlignment: .leading) { EPChevron() }"))
         #expect(row.contains(".alert(\"Sign out?\", isPresented: $confirmingSignOut) {") && row.contains("Text(\"End this session on this device.\")") && row.contains("Button(\"Sign out\", role: .destructive) { session.signOut() }"))
     }
 
@@ -79,12 +79,12 @@ struct SettingsRegroupWiringTests {
     @Test(.enabled(if: SettingsRegroupWiringTests.appSources != nil)) func theMeRootIsOneHairlineSeparatedListOfPlainIconRowsAndTheSettingsIndexIsBoxedCards() {
         let me = Self.source("MeScreen.swift")
         let list = Self.section(of: me, from: "private struct MeList: View {", to: "struct MeShareScreen: View {")
-        #expect(list.contains("private var entries: [Entry] {") && list.contains("out.append(.settings)") && !list.contains("ForEach(layout.rootBlocks)"))
+        #expect(list.contains("private var entries: [Entry] {") && list.contains("out.append(.settings)") && !list.contains("ForEach(layout.rootBlocks)") && list.contains("ScrollView {"))
         let control = Self.source("EPControls.swift")
         let cards = Self.section(of: control, from: "struct EPCardRows: View {", to: "struct EPCardDivider: View {")
-        #expect(cards.contains("EPGroupedCard {") && cards.contains("if index > 0 { EPCardDivider() }") && cards.contains("EPSectionHeading(title)") && cards.contains(".padding(.leading, EmeraldPearl.Geometry.cardHeadingInset)"))
+        #expect(cards.contains("row.padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)") && cards.contains("if index > 0 { EPCardDivider() }") && cards.contains("EPSectionHeading(title)") && cards.contains(".padding(.leading, EmeraldPearl.Geometry.cardHeadingInset)") && cards.contains("strokeBorder(EP.hairline"), "the card rows are padded but the hairlines run to the card edges")
         let nav = Self.section(of: me, from: "private struct SettingsNavRow: View {", to: "private struct SettingsLink: View {")
-        #expect(nav.contains("iconStyle: .plain, emphasis: true, minHeight: EmeraldPearl.Geometry.cardRowHeight) { EPChevron() }") && nav.contains(".buttonStyle(.plain)"))
+        #expect(nav.contains("iconStyle: .plain, leadingColumn: EmeraldPearl.Geometry.cardIconColumn, emphasis: true, minHeight: EmeraldPearl.Geometry.cardRowHeight, iconGlyph: EmeraldPearl.Geometry.cardGlyphSize, iconAlignment: .leading) { EPChevron() }") && nav.contains(".buttonStyle(.plain)"))
     }
 
     @Test(.enabled(if: SettingsRegroupWiringTests.appSources != nil)) func theAddAChildFormIsOneGroupedCardWithAPrimaryPillAndTheSameFieldsAndSubmit() {
@@ -101,5 +101,13 @@ struct SettingsRegroupWiringTests {
         let control = Self.source("EPControls.swift")
         let button = Self.section(of: control, from: "struct EPPrimaryButton: View {", to: "struct EPCardDivider: View {")
         #expect(button.contains(".fill(EP.green)") && button.contains("EP.text(.primary, on: .green)") && button.contains(".disabled(!enabled)") && button.contains("EmeraldPearl.Geometry.cardRowHeight"))
+    }
+
+    @Test(.enabled(if: SettingsRegroupWiringTests.appSources != nil)) func theDeletePageUsesTheSameGuttersAsTheSettingsCardsAndATightBodyToActionGap() {
+        let settings = Self.source("SettingsScreens.swift")
+        let screen = Self.section(of: settings, from: "struct DeleteAccountScreen: View {", to: "private struct DeleteAccountSection: View {")
+        #expect(screen.contains("ScrollView {") && screen.contains(".padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)") && screen.contains(".padding(.top, 13)") && !screen.contains("Form {"))
+        let section = Self.section(of: settings, from: "private struct DeleteAccountSection: View {", to: "struct PublicPageEditScreen: View {")
+        #expect(section.contains("VStack(alignment: .leading, spacing: 14) {") && section.contains(".foregroundStyle(EP.text(.primary, on: .white))"))
     }
 }

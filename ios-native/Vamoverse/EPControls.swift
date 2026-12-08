@@ -8,6 +8,8 @@ struct EPIconSlot: View {
     var style: EPIconStyle = .circle
     var size: CGFloat = EmeraldPearl.Geometry.iconSlotSize
     var tint: Color = EP.green
+    var glyphSize: CGFloat? = nil
+    var alignment: Alignment = .center
 
     var body: some View {
         switch style {
@@ -25,9 +27,9 @@ struct EPIconSlot: View {
             Image(systemName: symbol)
                 .resizable()
                 .scaledToFit()
-                .frame(width: EmeraldPearl.Geometry.plainIconSize, height: EmeraldPearl.Geometry.plainIconSize)
+                .frame(width: glyphSize ?? EmeraldPearl.Geometry.plainIconSize, height: glyphSize ?? EmeraldPearl.Geometry.plainIconSize)
                 .foregroundStyle(tint)
-                .frame(width: size, height: size)
+                .frame(width: size, height: size, alignment: alignment)
                 .accessibilityHidden(true)
         }
     }
@@ -42,12 +44,14 @@ struct EPRowLabel<Trailing: View>: View {
     var role: EPTextRole = .primary
     var emphasis = false
     var minHeight = EmeraldPearl.Geometry.rowHeight
+    var iconGlyph: CGFloat? = nil
+    var iconAlignment: Alignment = .center
     @ViewBuilder var trailing: Trailing
 
     var body: some View {
         HStack(spacing: leadingColumn == nil ? 12 : EmeraldPearl.Geometry.avatarColumnGap) {
             if let symbol {
-                EPIconSlot(symbol: symbol, style: iconStyle, tint: role == .destructive ? EP.red : EP.green).frame(width: leadingColumn ?? EmeraldPearl.Geometry.iconSlotSize)
+                EPIconSlot(symbol: symbol, style: iconStyle, size: leadingColumn ?? EmeraldPearl.Geometry.iconSlotSize, tint: role == .destructive ? EP.red : EP.green, glyphSize: iconGlyph, alignment: iconAlignment)
             } else if let leadingColumn {
                 Color.clear.frame(width: leadingColumn, height: 1).accessibilityHidden(true)
             }
@@ -64,8 +68,8 @@ struct EPRowLabel<Trailing: View>: View {
 }
 
 extension EPRowLabel where Trailing == EmptyView {
-    init(title: String, subtitle: String? = nil, symbol: String? = nil, iconStyle: EPIconStyle = .circle, leadingColumn: CGFloat? = nil, role: EPTextRole = .primary, emphasis: Bool = false, minHeight: CGFloat = EmeraldPearl.Geometry.rowHeight) {
-        self.init(title: title, subtitle: subtitle, symbol: symbol, iconStyle: iconStyle, leadingColumn: leadingColumn, role: role, emphasis: emphasis, minHeight: minHeight) { EmptyView() }
+    init(title: String, subtitle: String? = nil, symbol: String? = nil, iconStyle: EPIconStyle = .circle, leadingColumn: CGFloat? = nil, role: EPTextRole = .primary, emphasis: Bool = false, minHeight: CGFloat = EmeraldPearl.Geometry.rowHeight, iconGlyph: CGFloat? = nil, iconAlignment: Alignment = .center) {
+        self.init(title: title, subtitle: subtitle, symbol: symbol, iconStyle: iconStyle, leadingColumn: leadingColumn, role: role, emphasis: emphasis, minHeight: minHeight, iconGlyph: iconGlyph, iconAlignment: iconAlignment) { EmptyView() }
     }
 }
 
@@ -113,12 +117,16 @@ struct EPCardRows: View {
     let rows: [AnyView]
 
     var body: some View {
-        EPGroupedCard {
+        let shape = RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.cardRadius, style: .continuous)
+        VStack(spacing: 0) {
             ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
                 if index > 0 { EPCardDivider() }
-                row
+                row.padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
             }
         }
+        .background(shape.fill(EP.white))
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(EP.hairline, lineWidth: EmeraldPearl.Geometry.hairline))
         .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
     }
 }

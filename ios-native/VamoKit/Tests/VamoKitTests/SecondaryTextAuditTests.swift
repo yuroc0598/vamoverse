@@ -69,7 +69,7 @@ struct SecondaryTextAuditTests {
         #expect(me.contains("Section(header: SageHeader(entry.title)) { Text(entry.text).font(.subheadline) }"), "Help headings")
         let settings = Self.source("SettingsScreens.swift")
         #expect(settings.contains("Button(role: .destructive) { typed = \"\"; asking = true } label: {\n                Text(\"Delete my account\")\n                    .font(.subheadline.weight(.semibold))\n                    .foregroundStyle(SagePaint.destructive)"), "outer Delete destructive label")
-        #expect(settings.contains("} footer: { SageCopy {\n            Text(\"Payment records are kept for accounting, without your details.\")") && settings.contains(".font(.subheadline)\n                .foregroundStyle(EP.text(.secondary, on: .white))"), "Delete description and footer")
+        #expect(settings.contains("SageCopy {\n                Text(\"Payment records are kept for accounting, without your details.\")\n                    .font(.footnote)") && settings.contains(".font(.subheadline)\n                .foregroundStyle(EP.text(.primary, on: .white))"), "Delete description (Ink, as in frame 89) and footer")
         let calendar = Self.source("CalendarScreen.swift")
         #expect(calendar.contains("Text(Labels.shared.calendar(\"why\")).font(.subheadline).foregroundStyle(SagePaint.secondaryText)"), "Calendar sync intro")
         #expect(calendar.contains("Section(header: SageHeader(CalendarSyncCopy.appleHeading)) {") && calendar.contains("Text(Labels.shared.calendar(\"googleDelay\"))") && calendar.contains("Text(Labels.shared.calendar(\"private\"))"), "Calendar sync headings and footers")

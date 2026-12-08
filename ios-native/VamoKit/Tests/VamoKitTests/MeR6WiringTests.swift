@@ -30,13 +30,13 @@ struct MeR6WiringTests {
         #expect(!list.replacingOccurrences(of: "MeHubLabel(", with: "").contains("HubLabel("), "the Me root rows use the Me-only label, not the shared HubLabel")
     }
 
-    @Test(.enabled(if: MeR6WiringTests.appSources != nil)) func everyMeRootRowIsHairlineSeparatedWithNoRuleAtTheListEdges() {
+    @Test(.enabled(if: MeR6WiringTests.appSources != nil)) func everyMeRootRowIsSeparatedByAFullWidthHairlineWithNoChevronAndNoRuleAtTheEdges() {
         let me = Self.source("MeScreen.swift")
         let list = Self.section(of: me, from: "private struct MeList: View {", to: "struct MeShareScreen: View {")
-        #expect(list.contains("Section { header.epRow().meBlockSeparators(first: true, last: true) }"))
-        #expect(list.contains("MeRow(row: row, hub: true, hittingAlone: hittingAlone)") && list.contains("Section {\n                ForEach(Array(entries.enumerated()), id: \\.element.id) { index, entry in\n                    entryRow(entry)\n                        .epRow()\n                        .meBlockSeparators(first: index == 0, last: index == entries.count - 1)"))
-        #expect(list.components(separatedBy: ".epRow()").count - 1 == 2)
-        #expect(list.components(separatedBy: ".meBlockSeparators(").count - 1 == 2)
+        #expect(list.contains("ScrollView {\n            VStack(spacing: 0) {\n                header\n                    .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)\n                    .padding(.top, 13)"))
+        #expect(list.contains("MeRow(row: row, hub: true, hittingAlone: hittingAlone)") && list.contains("ForEach(Array(entries.enumerated()), id: \\.element.id) { index, entry in\n                    if index > 0 { EPCardDivider().padding(.horizontal, EmeraldPearl.Geometry.sheetPadding) }\n                    entryRow(entry)\n                        .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)\n                }\n            }\n            .buttonStyle(.plain)"))
+        #expect(!list.contains(".epRow()") && !list.contains("List {") && !list.contains("EPChevron()"), "no system disclosure indicator and no list insets: dividers run the full row width")
+        #expect(!list.contains(".meBlockSeparators("))
         let look = Self.source("MeLook.swift")
         let separators = Self.section(of: look, from: "struct MeBlockSeparators: ViewModifier {", to: "struct MeHubLabel")
         #expect(separators.contains(".listRowSeparator(first ? .hidden : .automatic, edges: .top)") && separators.contains(".listRowSeparator(last ? .hidden : .automatic, edges: .bottom)"))
