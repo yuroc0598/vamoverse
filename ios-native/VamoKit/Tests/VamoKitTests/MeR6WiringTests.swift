@@ -34,7 +34,7 @@ struct MeR6WiringTests {
         let me = Self.source("MeScreen.swift")
         let list = Self.section(of: me, from: "private struct MeList: View {", to: "struct MeShareScreen: View {")
         #expect(list.contains("Section { header.epRow().meBlockSeparators(first: true, last: true) }"))
-        #expect(list.contains("MeRow(row: row, hub: true)") && list.contains(".meBlockSeparators(first: index == 0, last: index == rows.count - 1)"))
+        #expect(list.contains("MeRow(row: row, hub: true, hittingAlone: hittingAlone)") && list.contains(".meBlockSeparators(first: index == 0, last: index == rows.count - 1)"))
         #expect(list.components(separatedBy: ".epRow()").count - 1 == 4)
         #expect(list.components(separatedBy: ".meBlockSeparators(").count - 1 == 4)
         let look = Self.source("MeLook.swift")
@@ -51,7 +51,7 @@ struct MeR6WiringTests {
         #expect(hub.contains("Image(systemName: symbol).foregroundStyle(Color.accentColor).frame(width: 24)"), "the shared HubLabel used by Settings, Family and Add a child is unchanged")
         let me = Self.source("MeScreen.swift")
         let row = Self.section(of: me, from: "private struct MeRow: View {", to: "extension FindVisibility")
-        #expect(row.contains("MeHubLabel(title: row.key == \"hitting\" ? \"Lessons\" : row.title, symbol: symbol)") && row.contains("NavigationLink(value: AppLink.parse(path)) { label.foregroundStyle(Color.primary) }"))
+        #expect(row.contains("MeHubLabel(title: row.title, symbol: symbol)") && row.contains("MeHubLabel(title: \"Lessons\", symbol: HubSymbol.lessons)") && row.contains("NavigationLink(value: AppLink.parse(path)) { label.foregroundStyle(Color.primary) }"))
     }
 
     @Test(.enabled(if: MeR6WiringTests.appSources != nil)) func theHeaderKeepsEveryDestinationIdentifierAndHintAndTheQRIsMaskedByNothingNewlyRendered() {

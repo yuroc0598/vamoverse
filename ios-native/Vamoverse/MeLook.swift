@@ -112,7 +112,7 @@ enum HubSymbol {
         switch key {
         case "money": "creditcard"
         case "lessons": "tennis.racket"
-        case "hitting": "tennis.racket"
+        case "hitting": "figure.tennis"
         case "students": "person.2"
         case "publicPage": "globe"
         case "packages": "shippingbox"
@@ -133,6 +133,7 @@ enum HubSymbol {
         }
     }
 
+    static let lessons = "tennis.racket"
     static let password = "key"
     static let privacy = "eye"
     static let help = "questionmark.circle"

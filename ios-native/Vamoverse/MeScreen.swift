@@ -108,6 +108,10 @@ private struct MeList: View {
 
     private var layout: MeLayout { MeLayout(data.page) }
 
+    private var hittingAlone: Bool {
+        MeLayout.hittingStandsAlone(visibleKeys: layout.rootBlocks.flatMap(\.rows).map(\.key).filter { !Self.leftOffRoot.contains($0) })
+    }
+
     private static let leftOffRoot: Set<String> = ["publicPage", "packages", "prices", "cancelRules"]
 
     private var providerPublicLink: AppLink? {
@@ -134,7 +138,7 @@ private struct MeList: View {
                                 .meBlockSeparators(first: true, last: true)
                         } else {
                             ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                                MeRow(row: row, hub: true)
+                                MeRow(row: row, hub: true, hittingAlone: hittingAlone)
                                     .epRow()
                                     .meBlockSeparators(first: index == 0, last: index == rows.count - 1)
                             }
@@ -458,6 +462,7 @@ private struct MeRow: View {
     var centered = false
     var hub = false
     var iconed = false
+    var hittingAlone = false
     @Environment(SessionStore.self) private var session
     @Environment(Navigator.self) private var navigator
     @State private var confirmingSignOut = false
@@ -506,7 +511,11 @@ private struct MeRow: View {
     @ViewBuilder
     private var label: some View {
         if hub, let symbol = HubSymbol.symbol(forRow: row.key) {
-            MeHubLabel(title: row.key == "hitting" ? "Lessons" : row.title, symbol: symbol)
+            if row.key == "hitting" && hittingAlone {
+                MeHubLabel(title: "Lessons", symbol: HubSymbol.lessons)
+            } else {
+                MeHubLabel(title: row.title, symbol: symbol)
+            }
         } else {
             plainLabel
         }

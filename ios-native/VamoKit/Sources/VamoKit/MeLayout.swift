@@ -68,6 +68,10 @@ public struct MeLayout: Sendable, Equatable {
     public let blocks: [Block]
     public let settings: SettingsLayout
 
+    public static func hittingStandsAlone(visibleKeys: [String]) -> Bool {
+        visibleKeys.contains("hitting") && !visibleKeys.contains("lessons")
+    }
+
     public static func isSignOut(_ row: MePage.Row) -> Bool { row.action == "signOut" }
     public static func isDelete(_ row: MePage.Row) -> Bool { row.key == "delete" }
 

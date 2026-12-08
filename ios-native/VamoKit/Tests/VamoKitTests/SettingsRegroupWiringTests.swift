@@ -38,7 +38,7 @@ struct SettingsRegroupWiringTests {
         let symbols = Self.section(of: look, from: "enum HubSymbol {", to: "\n}\n")
         for token in ["case \"settings.profile\": \"person\"", "case \"me.addChild\": \"person.badge.plus\"", "case \"me.notifications\": \"bell\"", "case \"me.calendarSync\": \"calendar\"",
                       "static let password = \"key\"", "static let privacy = \"eye\"", "static let help = \"questionmark.circle\"", "static let legal = \"doc.text\"",
-                      "static let signOut = \"rectangle.portrait.and.arrow.right\"", "static let delete = \"trash\"", "static let settings = \"gearshape\"", "case \"lessons\": \"tennis.racket\"", "case \"hitting\": \"tennis.racket\""] {
+                      "static let signOut = \"rectangle.portrait.and.arrow.right\"", "static let delete = \"trash\"", "static let settings = \"gearshape\"", "case \"lessons\": \"tennis.racket\"", "case \"hitting\": \"figure.tennis\"", "static let lessons = \"tennis.racket\""] {
             #expect(symbols.contains(token), "\(token)")
         }
         #expect(!symbols.contains("\"gearshape\"\n") || symbols.contains("static let settings = \"gearshape\""), "Notifications no longer shares the Settings glyph")

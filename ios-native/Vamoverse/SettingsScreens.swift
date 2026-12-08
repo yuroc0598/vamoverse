@@ -834,7 +834,7 @@ private struct DeleteAccountSection: View {
                     Text("This permanently deletes your profile and your juniors’ data.")
                 }
         } footer: { SageCopy {
-            Text("Payment records are kept for accounting, without your details.")
+            Text("Cancel upcoming bookings first. Payment records are kept for accounting, without your details.")
         } }
     }
 
