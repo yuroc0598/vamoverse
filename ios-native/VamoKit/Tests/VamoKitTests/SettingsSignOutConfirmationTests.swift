@@ -73,7 +73,7 @@ struct SettingsSignOutConfirmationTests {
         #expect(Self.source("SettingsScreens.swift").contains("            session.signOut()\n"))
         #expect(Self.source("VamoverseApp.swift").contains("{ session.signOut() }"))
         let me = Self.source("MeScreen.swift")
-        #expect(me.contains("if let signOut = settings.signOut { MeRow(row: signOut, iconed: true).epRow() }") && me.contains("if let delete = settings.delete { MeRow(row: delete, iconed: true).epRow() }"))
+        #expect(me.contains("if let signOut = settings.signOut { rows.append(AnyView(MeRow(row: signOut, iconed: true))) }") && me.contains("if let delete = settings.delete { rows.append(AnyView(MeRow(row: delete, iconed: true))) }"))
         #expect(me.contains("Button(role: .destructive) { navigator.open(AppLink.parse(path), isProvider: session.account?.isProvider ?? false) } label: {"))
     }
 }

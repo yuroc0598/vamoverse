@@ -744,7 +744,16 @@ private struct DeleteAccountSection: View {
             Text("Deleting your account permanently removes your profile and your juniors’ data. Cancel upcoming bookings first.")
                 .font(.subheadline)
                 .foregroundStyle(EP.text(.secondary, on: .white))
-            Button(role: .destructive) { typed = ""; asking = true } label: { Text("Delete my account").foregroundStyle(SagePaint.destructive) }
+            Button(role: .destructive) { typed = ""; asking = true } label: {
+                Text("Delete my account")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(SagePaint.destructive)
+                    .frame(maxWidth: .infinity, minHeight: EmeraldPearl.Geometry.cardRowHeight)
+                    .overlay(RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.cardRadius, style: .continuous).strokeBorder(EP.green, lineWidth: EmeraldPearl.Geometry.hairline))
+                    .contentShape(Rectangle())
+            }
+                .buttonStyle(.plain)
+                .listRowSeparator(.hidden)
                 .accessibilityIdentifier("account.delete")
                 .alert("Delete my account?", isPresented: $asking) {
                     TextField("Type DELETE to continue", text: $typed)

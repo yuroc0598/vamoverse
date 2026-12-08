@@ -126,7 +126,9 @@ public enum EmeraldPearl {
         public static let rowHeight = 52.0
         public static let iconSlotSize = 32.0
         public static let iconGlyphFraction = 0.625
-        public static let plainIconSize = 22.0
+        public static let plainIconSize = 19.0
+        public static let cardRowHeight = 48.0
+        public static let cardHeadingInset = 14.0
         public static let cardRadius = 12.0
         public static let avatarColumn = 60.0
         public static let avatarColumnGap = 8.0

@@ -24,10 +24,11 @@ struct SettingsPrivacyLayoutTests {
         let me = Self.source("MeScreen.swift")
         let content = Self.section(of: me, from: "private struct SettingsContent: View {", to: "struct PrivacyScreen: View {")
         #expect(!content.isEmpty)
-        let marks = ["Section { ForEach(topRows)", "Section(header: SettingsHeading(title: \"Account\"))", "NavigationLink(value: AppLink.accountSecurity)", "NavigationLink(value: AppLink.accountPrivacy)", "Section(header: SettingsHeading(title: \"General\"))", "Section(header: SettingsHeading(title: \"Help\"))", "MeRow(row: signOut, iconed: true)", "MeRow(row: delete, iconed: true)"]
+        let marks = ["EPCardRows(rows: topRows.map", "EPCardHeading(title: \"Account\")", "EPCardRows(rows: accountRows)", "EPCardHeading(title: \"General\")", "EPCardRows(rows: generalRows)", "EPCardHeading(title: \"Help\")", "EPCardRows(rows: helpRows)", "EPCardRows(rows: actionRows)"]
         var positions: [String.Index] = []
         for mark in marks { positions.append(try #require(content.range(of: mark), "\(mark)").lowerBound) }
         #expect(positions == positions.sorted())
+        #expect(try #require(content.range(of: "SettingsNavRow(link: .accountSecurity")).lowerBound < (try #require(content.range(of: "SettingsNavRow(link: .accountPrivacy")).lowerBound), "Password opens before Privacy")
         #expect(!content.contains("Section(\"Privacy\")"), "Privacy is a link to its own page now")
         #expect(content.contains("if !topRows.isEmpty {"))
     }
@@ -36,11 +37,11 @@ struct SettingsPrivacyLayoutTests {
         let me = Self.source("MeScreen.swift")
         let content = Self.section(of: me, from: "private struct SettingsContent: View {", to: "struct PrivacyScreen: View {")
         let privacy = Self.section(of: me, from: "private struct PrivacyContent: View {", to: "private struct SettingsLink: View {")
-        let general = Self.section(of: content, from: "Section(header: SettingsHeading(title: \"General\")) {", to: "Section(header: SettingsHeading(title: \"Help\")) {")
+        let general = Self.section(of: content, from: "private var generalRows: [AnyView] {", to: "private var helpRows: [AnyView] {")
         let find = "case .visibility: FindVisibilityRow(current: data.details.findVisibility) { value, savedFor in store.confirmFindVisibility(value, viewer: savedFor) }"
         #expect(privacy.contains("ForEach(Array(settings.privacy.enumerated()), id: \\.offset)") && privacy.contains(find))
         #expect(me.components(separatedBy: "FindVisibilityRow(").count - 1 == 1 && !content.contains("FindVisibilityRow("), "one use, on the Privacy page (the unreachable general case no longer draws it)")
-        #expect(!general.contains("startRow") && general.contains("ForEach(Array(settings.general.enumerated()), id: \\.offset)") && general.contains("case .link(let entry): SettingsLink(entry: entry)"))
+        #expect(!general.contains("startRow") && general.contains("settings.general.compactMap { item in") && general.contains("case .link(let entry): AnyView(SettingsLink(entry: entry))"))
         let row = Self.section(of: me, from: "private struct FindVisibilityRow: View {", to: "struct PhotoButton: View {")
         for token in ["Menu {", "ForEach(FindVisibility.allCases, id: \\.self)", "HubLabel(title: \"Who can find me\", symbol: \"eye\", neutralTitle: true)", ".accessibilityLabel(\"Who can find me\")", ".accessibilityValue(shown.label)",
                       ".accessibilityIdentifier(\"me.findVisibility\")", ".disabled(choice.isSaving)", "session.api.run(.accountPatch, AccountPatchInput(findVisibility: value))", "SaveEffects.maySend(startedFor: viewer, current: meScope(session))",
@@ -53,9 +54,9 @@ struct SettingsPrivacyLayoutTests {
         let me = Self.source("MeScreen.swift")
         let content = Self.section(of: me, from: "private struct SettingsContent: View {", to: "struct PrivacyScreen: View {")
         for token in ["private var topRows: [MePage.Row] { settings.top.filter { $0.key != \"addChild\" && $0.key != \"start\" } }",
-                      "NavigationLink(value: AppLink.help) { EPRowLabel(title: \"Help & support\", symbol: HubSymbol.help) }", ".accessibilityIdentifier(\"me.help\")",
-                      "NavigationLink(value: AppLink.legal) { EPRowLabel(title: \"Terms & privacy\", symbol: HubSymbol.legal) }", ".accessibilityIdentifier(\"me.legal\")",
-                      "if let signOut = settings.signOut { MeRow(row: signOut, iconed: true).epRow() }", "if let delete = settings.delete { MeRow(row: delete, iconed: true).epRow() }", ".refreshable { await reload() }"] {
+                      "SettingsNavRow(link: .help, title: \"Help & support\", symbol: HubSymbol.help, identifier: \"me.help\")",
+                      "SettingsNavRow(link: .legal, title: \"Terms & privacy\", symbol: HubSymbol.legal, identifier: \"me.legal\")",
+                      "if let signOut = settings.signOut { rows.append(AnyView(MeRow(row: signOut, iconed: true))) }", "if let delete = settings.delete { rows.append(AnyView(MeRow(row: delete, iconed: true))) }", ".refreshable { await reload() }"] {
             #expect(content.contains(token), "\(token)")
         }
         #expect(!content.contains("Toggle("), "the switch lives in its own row view, never inline in the list")

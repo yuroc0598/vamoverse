@@ -124,33 +124,57 @@ private struct MeList: View {
         }
     }
 
+    private enum Entry: Identifiable {
+        case family
+        case row(MePage.Row)
+        case settings
+
+        var id: String {
+            switch self {
+            case .family: "family"
+            case .row(let row): row.id
+            case .settings: "settings"
+            }
+        }
+    }
+
+    private var entries: [Entry] {
+        var out: [Entry] = []
+        for block in layout.rootBlocks {
+            let rows = block.rows.filter { !Self.leftOffRoot.contains($0.key) }
+            if block.key == "family" {
+                out.append(.family)
+            } else {
+                out.append(contentsOf: rows.map { Entry.row($0) })
+            }
+        }
+        out.append(.settings)
+        return out
+    }
+
+    @ViewBuilder
+    private func entryRow(_ entry: Entry) -> some View {
+        switch entry {
+        case .family:
+            NavigationLink(value: AppLink.family(welcome: false)) { MeHubLabel(title: "Family", symbol: HubSymbol.family) }
+                .accessibilityIdentifier("me.family")
+        case .row(let row):
+            MeRow(row: row, hub: true, hittingAlone: hittingAlone)
+        case .settings:
+            NavigationLink(value: AppLink.settingsHub) { MeHubLabel(title: "Settings", symbol: HubSymbol.settings) }
+                .accessibilityIdentifier("me.settings")
+        }
+    }
+
     var body: some View {
         List {
             Section { header.epRow().meBlockSeparators(first: true, last: true) }
-            ForEach(layout.rootBlocks) { block in
-                let rows = block.rows.filter { !Self.leftOffRoot.contains($0.key) }
-                if block.key == "family" || !rows.isEmpty {
-                    Section {
-                        if block.key == "family" {
-                            NavigationLink(value: AppLink.family(welcome: false)) { MeHubLabel(title: "Family", symbol: HubSymbol.family) }
-                                .accessibilityIdentifier("me.family")
-                                .epRow()
-                                .meBlockSeparators(first: true, last: true)
-                        } else {
-                            ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                                MeRow(row: row, hub: true, hittingAlone: hittingAlone)
-                                    .epRow()
-                                    .meBlockSeparators(first: index == 0, last: index == rows.count - 1)
-                            }
-                        }
-                    }
-                }
-            }
             Section {
-                NavigationLink(value: AppLink.settingsHub) { MeHubLabel(title: "Settings", symbol: HubSymbol.settings) }
-                    .accessibilityIdentifier("me.settings")
-                    .epRow()
-                    .meBlockSeparators(first: true, last: true)
+                ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
+                    entryRow(entry)
+                        .epRow()
+                        .meBlockSeparators(first: index == 0, last: index == entries.count - 1)
+                }
             }
         }
         .refreshable { await reload() }
@@ -288,43 +312,54 @@ private struct SettingsContent: View {
     private var settings: SettingsLayout { MeLayout(data.page).settings }
     private var topRows: [MePage.Row] { settings.top.filter { $0.key != "addChild" && $0.key != "start" } }
 
+    private var accountRows: [AnyView] {
+        var rows = settings.account.map { AnyView(SettingsLink(entry: $0)) }
+        if let addChild = settings.addChild, session.account?.adultConfirmed == true { rows.append(AnyView(SettingsLink(entry: addChild))) }
+        rows.append(AnyView(SettingsNavRow(link: .accountSecurity, title: "Password", symbol: HubSymbol.password, identifier: "me.password")))
+        rows.append(AnyView(SettingsNavRow(link: .accountPrivacy, title: "Privacy", symbol: HubSymbol.privacy, identifier: "me.privacy")))
+        return rows
+    }
+
+    private var generalRows: [AnyView] {
+        settings.general.compactMap { item in
+            switch item {
+            case .link(let entry): AnyView(SettingsLink(entry: entry))
+            case .visibility: nil
+            }
+        }
+    }
+
+    private var helpRows: [AnyView] {
+        [AnyView(SettingsNavRow(link: .help, title: "Help & support", symbol: HubSymbol.help, identifier: "me.help")),
+         AnyView(SettingsNavRow(link: .legal, title: "Terms & privacy", symbol: HubSymbol.legal, identifier: "me.legal"))]
+    }
+
+    private var actionRows: [AnyView] {
+        var rows: [AnyView] = []
+        if let signOut = settings.signOut { rows.append(AnyView(MeRow(row: signOut, iconed: true))) }
+        if let delete = settings.delete { rows.append(AnyView(MeRow(row: delete, iconed: true))) }
+        return rows
+    }
+
     var body: some View {
-        List {
-            if !topRows.isEmpty {
-                Section { ForEach(topRows) { row in MeRow(row: row) } }
-            }
-            Section(header: SettingsHeading(title: "Account")) {
-                ForEach(settings.account) { entry in SettingsLink(entry: entry) }
-                if let addChild = settings.addChild, session.account?.adultConfirmed == true { SettingsLink(entry: addChild) }
-                NavigationLink(value: AppLink.accountSecurity) { EPRowLabel(title: "Password", symbol: HubSymbol.password) }
-                    .accessibilityIdentifier("me.password")
-                    .epRow()
-                NavigationLink(value: AppLink.accountPrivacy) { EPRowLabel(title: "Privacy", symbol: HubSymbol.privacy) }
-                    .accessibilityIdentifier("me.privacy")
-                    .epRow()
-            }
-            Section(header: SettingsHeading(title: "General")) {
-                ForEach(Array(settings.general.enumerated()), id: \.offset) { _, item in
-                    switch item {
-                    case .link(let entry): SettingsLink(entry: entry)
-                    case .visibility: EmptyView()
-                    }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                if !topRows.isEmpty {
+                    EPCardRows(rows: topRows.map { AnyView(MeRow(row: $0)) }).padding(.top, 8)
+                }
+                EPCardHeading(title: "Account")
+                EPCardRows(rows: accountRows)
+                if !generalRows.isEmpty {
+                    EPCardHeading(title: "General")
+                    EPCardRows(rows: generalRows)
+                }
+                EPCardHeading(title: "Help")
+                EPCardRows(rows: helpRows)
+                if !actionRows.isEmpty {
+                    EPCardRows(rows: actionRows).padding(.top, 20)
                 }
             }
-            Section(header: SettingsHeading(title: "Help")) {
-                NavigationLink(value: AppLink.help) { EPRowLabel(title: "Help & support", symbol: HubSymbol.help) }
-                    .accessibilityIdentifier("me.help")
-                    .epRow()
-                NavigationLink(value: AppLink.legal) { EPRowLabel(title: "Terms & privacy", symbol: HubSymbol.legal) }
-                    .accessibilityIdentifier("me.legal")
-                    .epRow()
-            }
-            if settings.signOut != nil || settings.delete != nil {
-                Section {
-                    if let signOut = settings.signOut { MeRow(row: signOut, iconed: true).epRow() }
-                    if let delete = settings.delete { MeRow(row: delete, iconed: true).epRow() }
-                }
-            }
+            .padding(.bottom, 24)
         }
         .refreshable { await reload() }
     }
@@ -374,25 +409,26 @@ private struct PrivacyContent: View {
     }
 }
 
+private struct SettingsNavRow: View {
+    let link: AppLink
+    let title: String
+    let symbol: String
+    let identifier: String
+
+    var body: some View {
+        NavigationLink(value: link) {
+            EPRowLabel(title: title, symbol: symbol, iconStyle: .plain, emphasis: true, minHeight: EmeraldPearl.Geometry.cardRowHeight) { EPChevron() }
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(identifier)
+    }
+}
+
 private struct SettingsLink: View {
     let entry: SettingsEntry
 
     var body: some View {
-        NavigationLink(value: AppLink.parse(entry.path)) { EPRowLabel(title: entry.title, symbol: HubSymbol.symbol(forSettings: entry.id)) }
-            .accessibilityIdentifier(entry.id)
-            .epRow()
-    }
-}
-
-private struct SettingsHeading: View {
-    let title: String
-
-    var body: some View {
-        Text(title)
-            .font(.subheadline.weight(.semibold))
-            .epText(.primary)
-            .textCase(nil)
-            .accessibilityAddTraits(.isHeader)
+        SettingsNavRow(link: AppLink.parse(entry.path), title: entry.title, symbol: HubSymbol.symbol(forSettings: entry.id), identifier: entry.id)
     }
 }
 
@@ -471,7 +507,7 @@ private struct MeRow: View {
         if row.action == "signOut" {
             Button(role: .destructive) { confirmingSignOut = true } label: {
                 if iconed {
-                    EPRowLabel(title: row.title, symbol: HubSymbol.signOut)
+                    EPRowLabel(title: row.title, symbol: HubSymbol.signOut, iconStyle: .plain, emphasis: true, minHeight: EmeraldPearl.Geometry.cardRowHeight) { EPChevron() }
                 } else {
                     Text(row.title).foregroundStyle(SagePaint.destructive).frame(maxWidth: .infinity, minHeight: 44, alignment: centered ? .center : .leading)
                 }
@@ -493,7 +529,7 @@ private struct MeRow: View {
         } else if row.key == "delete", let path = row.path {
             Button(role: .destructive) { navigator.open(AppLink.parse(path), isProvider: session.account?.isProvider ?? false) } label: {
                 if iconed {
-                    EPRowLabel(title: row.title, symbol: HubSymbol.delete, role: .destructive)
+                    EPRowLabel(title: row.title, symbol: HubSymbol.delete, iconStyle: .plain, role: .destructive, emphasis: true, minHeight: EmeraldPearl.Geometry.cardRowHeight) { EPChevron() }
                 } else {
                     Text(row.title).foregroundStyle(SagePaint.destructive).frame(maxWidth: .infinity, minHeight: 44, alignment: .center)
                 }

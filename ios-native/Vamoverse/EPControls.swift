@@ -7,6 +7,7 @@ struct EPIconSlot: View {
     let symbol: String
     var style: EPIconStyle = .circle
     var size: CGFloat = EmeraldPearl.Geometry.iconSlotSize
+    var tint: Color = EP.green
 
     var body: some View {
         switch style {
@@ -16,7 +17,7 @@ struct EPIconSlot: View {
                 .resizable()
                 .scaledToFit()
                 .frame(width: glyph, height: glyph)
-                .foregroundStyle(EP.green)
+                .foregroundStyle(tint)
                 .frame(width: size, height: size)
                 .background(Circle().fill(EP.tintMint))
                 .accessibilityHidden(true)
@@ -25,7 +26,7 @@ struct EPIconSlot: View {
                 .resizable()
                 .scaledToFit()
                 .frame(width: EmeraldPearl.Geometry.plainIconSize, height: EmeraldPearl.Geometry.plainIconSize)
-                .foregroundStyle(EP.green)
+                .foregroundStyle(tint)
                 .frame(width: size, height: size)
                 .accessibilityHidden(true)
         }
@@ -39,37 +40,39 @@ struct EPRowLabel<Trailing: View>: View {
     var iconStyle: EPIconStyle = .circle
     var leadingColumn: CGFloat? = nil
     var role: EPTextRole = .primary
+    var emphasis = false
+    var minHeight = EmeraldPearl.Geometry.rowHeight
     @ViewBuilder var trailing: Trailing
 
     var body: some View {
         HStack(spacing: leadingColumn == nil ? 12 : EmeraldPearl.Geometry.avatarColumnGap) {
             if let symbol {
-                EPIconSlot(symbol: symbol, style: iconStyle).frame(width: leadingColumn ?? EmeraldPearl.Geometry.iconSlotSize)
+                EPIconSlot(symbol: symbol, style: iconStyle, tint: role == .destructive ? EP.red : EP.green).frame(width: leadingColumn ?? EmeraldPearl.Geometry.iconSlotSize)
             } else if let leadingColumn {
                 Color.clear.frame(width: leadingColumn, height: 1).accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).foregroundStyle(EP.text(role, on: .white))
+                Text(title).font(emphasis ? .subheadline.weight(.semibold) : .body).foregroundStyle(EP.text(role, on: .white))
                 if let subtitle { Text(subtitle).font(.subheadline).foregroundStyle(EP.text(.secondary, on: .white)) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             trailing
         }
-        .frame(minHeight: EmeraldPearl.Geometry.rowHeight, alignment: .leading)
+        .frame(minHeight: minHeight, alignment: .leading)
         .contentShape(Rectangle())
     }
 }
 
 extension EPRowLabel where Trailing == EmptyView {
-    init(title: String, subtitle: String? = nil, symbol: String? = nil, iconStyle: EPIconStyle = .circle, leadingColumn: CGFloat? = nil, role: EPTextRole = .primary) {
-        self.init(title: title, subtitle: subtitle, symbol: symbol, iconStyle: iconStyle, leadingColumn: leadingColumn, role: role) { EmptyView() }
+    init(title: String, subtitle: String? = nil, symbol: String? = nil, iconStyle: EPIconStyle = .circle, leadingColumn: CGFloat? = nil, role: EPTextRole = .primary, emphasis: Bool = false, minHeight: CGFloat = EmeraldPearl.Geometry.rowHeight) {
+        self.init(title: title, subtitle: subtitle, symbol: symbol, iconStyle: iconStyle, leadingColumn: leadingColumn, role: role, emphasis: emphasis, minHeight: minHeight) { EmptyView() }
     }
 }
 
 struct EPChevron: View {
     var body: some View {
         Image(systemName: "chevron.right")
-            .font(.footnote.weight(.semibold))
+            .font(.footnote.weight(.bold))
             .foregroundStyle(EP.text(.secondary, on: .white))
             .accessibilityHidden(true)
     }
@@ -103,6 +106,31 @@ struct EPSectionHeading: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
             .accessibilityAddTraits(.isHeader)
+    }
+}
+
+struct EPCardRows: View {
+    let rows: [AnyView]
+
+    var body: some View {
+        EPGroupedCard {
+            ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
+                if index > 0 { EPCardDivider() }
+                row
+            }
+        }
+        .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
+    }
+}
+
+struct EPCardHeading: View {
+    let title: String
+
+    var body: some View {
+        EPSectionHeading(title)
+            .padding(.leading, EmeraldPearl.Geometry.cardHeadingInset)
+            .padding(.top, 16)
+            .padding(.bottom, 6)
     }
 }
 

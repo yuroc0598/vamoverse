@@ -23,14 +23,16 @@ struct SettingsRegroupWiringTests {
     @Test(.enabled(if: SettingsRegroupWiringTests.appSources != nil)) func theSettingsIndexIsAccountGeneralHelpThenOneSeparateSignOutAndDeleteGroup() throws {
         let me = Self.source("MeScreen.swift")
         let content = Self.section(of: me, from: "private struct SettingsContent: View {", to: "struct PrivacyScreen: View {")
-        let marks = ["Section(header: SettingsHeading(title: \"Account\"))", "ForEach(settings.account)", "if let addChild = settings.addChild, session.account?.adultConfirmed == true { SettingsLink(entry: addChild) }",
-                     "EPRowLabel(title: \"Password\", symbol: HubSymbol.password)", "EPRowLabel(title: \"Privacy\", symbol: HubSymbol.privacy)", "Section(header: SettingsHeading(title: \"General\"))",
-                     "Section(header: SettingsHeading(title: \"Help\"))", "EPRowLabel(title: \"Help & support\", symbol: HubSymbol.help)", "EPRowLabel(title: \"Terms & privacy\", symbol: HubSymbol.legal)",
-                     "if settings.signOut != nil || settings.delete != nil {", "MeRow(row: signOut, iconed: true).epRow()", "MeRow(row: delete, iconed: true).epRow()"]
+        let marks = ["private var accountRows: [AnyView] {", "settings.account.map { AnyView(SettingsLink(entry: $0)) }", "if let addChild = settings.addChild, session.account?.adultConfirmed == true { rows.append(AnyView(SettingsLink(entry: addChild))) }",
+                     "title: \"Password\", symbol: HubSymbol.password", "title: \"Privacy\", symbol: HubSymbol.privacy", "private var generalRows: [AnyView] {",
+                     "private var helpRows: [AnyView] {", "title: \"Help & support\", symbol: HubSymbol.help", "title: \"Terms & privacy\", symbol: HubSymbol.legal",
+                     "private var actionRows: [AnyView] {", "MeRow(row: signOut, iconed: true)", "MeRow(row: delete, iconed: true)",
+                     "EPCardHeading(title: \"Account\")", "EPCardRows(rows: accountRows)", "EPCardHeading(title: \"General\")", "EPCardHeading(title: \"Help\")", "EPCardRows(rows: helpRows)", "if !actionRows.isEmpty {"]
         var positions: [String.Index] = []
         for mark in marks { positions.append(try #require(content.range(of: mark), "\(mark)").lowerBound) }
         #expect(positions == positions.sorted())
-        #expect(Self.section(of: content, from: "if settings.signOut != nil || settings.delete != nil {", to: "        }\n        .refreshable").components(separatedBy: "Section {").count - 1 == 1, "Sign out and Delete account share exactly one separate group")
+        #expect(Self.section(of: content, from: "if !actionRows.isEmpty {", to: "            }\n            .padding(.bottom, 24)").components(separatedBy: "EPCardRows(").count - 1 == 1, "Sign out and Delete account share exactly one separate card")
+        #expect(content.contains("EPCardRows(rows: actionRows).padding(.top, 20)") && content.contains("ScrollView {") && !content.contains("List {"), "the Settings index is boxed cards with a gap before the account actions")
     }
 
     @Test(.enabled(if: SettingsRegroupWiringTests.appSources != nil)) func everyDestinationHasItsOwnGlyphAndSignOutAndDeleteCarryTheirIconsAndAlerts() {
@@ -44,7 +46,7 @@ struct SettingsRegroupWiringTests {
         #expect(!symbols.contains("\"gearshape\"\n") || symbols.contains("static let settings = \"gearshape\""), "Notifications no longer shares the Settings glyph")
         let me = Self.source("MeScreen.swift")
         let row = Self.section(of: me, from: "private struct MeRow: View {", to: "extension FindVisibility")
-        #expect(row.contains("EPRowLabel(title: row.title, symbol: HubSymbol.signOut)") && row.contains("EPRowLabel(title: row.title, symbol: HubSymbol.delete, role: .destructive)"))
+        #expect(row.contains("EPRowLabel(title: row.title, symbol: HubSymbol.signOut, iconStyle: .plain, emphasis: true, minHeight: EmeraldPearl.Geometry.cardRowHeight) { EPChevron() }") && row.contains("EPRowLabel(title: row.title, symbol: HubSymbol.delete, iconStyle: .plain, role: .destructive, emphasis: true, minHeight: EmeraldPearl.Geometry.cardRowHeight) { EPChevron() }"))
         #expect(row.contains(".alert(\"Sign out?\", isPresented: $confirmingSignOut) {") && row.contains("Text(\"End this session on this device.\")") && row.contains("Button(\"Sign out\", role: .destructive) { session.signOut() }"))
     }
 
@@ -62,7 +64,26 @@ struct SettingsRegroupWiringTests {
         let me = Self.source("MeScreen.swift")
         let header = Self.section(of: me, from: "private var header: some View {", to: "@ViewBuilder\n    private func sectioned")
         #expect(header.contains("HStack(spacing: EmeraldPearl.Geometry.avatarColumnGap) {") && header.contains("size: EmeraldPearl.Geometry.avatarColumn"))
-        #expect(Self.source("MeLook.swift").contains("EPRowLabel(title: title, symbol: symbol, leadingColumn: EmeraldPearl.Geometry.avatarColumn)"))
-        #expect(Self.source("EPControls.swift").contains(".frame(minHeight: EmeraldPearl.Geometry.rowHeight, alignment: .leading)"))
+        #expect(Self.source("MeLook.swift").contains("EPRowLabel(title: title, symbol: symbol, iconStyle: .plain, leadingColumn: EmeraldPearl.Geometry.avatarColumn, emphasis: true)"))
+        #expect(Self.source("EPControls.swift").contains(".frame(minHeight: minHeight, alignment: .leading)") && Self.source("EPControls.swift").contains("var minHeight = EmeraldPearl.Geometry.rowHeight"))
+    }
+
+    @Test(.enabled(if: SettingsRegroupWiringTests.appSources != nil)) func theDeleteAccountPageActionIsAFullWidthOutlinedRedButtonBelowTheDescription() {
+        let settings = Self.source("SettingsScreens.swift")
+        let section = Self.section(of: settings, from: "private struct DeleteAccountSection: View {", to: "struct PublicPageEditScreen: View {")
+        #expect(section.contains(".frame(maxWidth: .infinity, minHeight: EmeraldPearl.Geometry.cardRowHeight)") && section.contains("RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.cardRadius, style: .continuous).strokeBorder(EP.green, lineWidth: EmeraldPearl.Geometry.hairline)"))
+        #expect(section.contains(".foregroundStyle(SagePaint.destructive)") && section.contains(".buttonStyle(.plain)") && section.contains(".accessibilityIdentifier(\"account.delete\")"))
+        #expect(section.contains("Payment records are kept for accounting, without your details."))
+    }
+
+    @Test(.enabled(if: SettingsRegroupWiringTests.appSources != nil)) func theMeRootIsOneHairlineSeparatedListOfPlainIconRowsAndTheSettingsIndexIsBoxedCards() {
+        let me = Self.source("MeScreen.swift")
+        let list = Self.section(of: me, from: "private struct MeList: View {", to: "struct MeShareScreen: View {")
+        #expect(list.contains("private var entries: [Entry] {") && list.contains("out.append(.settings)") && !list.contains("ForEach(layout.rootBlocks)"))
+        let control = Self.source("EPControls.swift")
+        let cards = Self.section(of: control, from: "struct EPCardRows: View {", to: "struct EPCardDivider: View {")
+        #expect(cards.contains("EPGroupedCard {") && cards.contains("if index > 0 { EPCardDivider() }") && cards.contains("EPSectionHeading(title)") && cards.contains(".padding(.leading, EmeraldPearl.Geometry.cardHeadingInset)"))
+        let nav = Self.section(of: me, from: "private struct SettingsNavRow: View {", to: "private struct SettingsLink: View {")
+        #expect(nav.contains("iconStyle: .plain, emphasis: true, minHeight: EmeraldPearl.Geometry.cardRowHeight) { EPChevron() }") && nav.contains(".buttonStyle(.plain)"))
     }
 }

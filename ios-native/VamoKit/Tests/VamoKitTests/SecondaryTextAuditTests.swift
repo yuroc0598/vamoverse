@@ -68,7 +68,7 @@ struct SecondaryTextAuditTests {
         #expect(me.contains("Text(ContactUsPlaceholder.line)\n                    .font(.subheadline)\n                    .foregroundStyle(SagePaint.secondaryText)"), "Contact us body")
         #expect(me.contains("Section(header: SageHeader(entry.title)) { Text(entry.text).font(.subheadline) }"), "Help headings")
         let settings = Self.source("SettingsScreens.swift")
-        #expect(settings.contains("Button(role: .destructive) { typed = \"\"; asking = true } label: { Text(\"Delete my account\").foregroundStyle(SagePaint.destructive) }"), "outer Delete destructive label")
+        #expect(settings.contains("Button(role: .destructive) { typed = \"\"; asking = true } label: {\n                Text(\"Delete my account\")\n                    .font(.subheadline.weight(.semibold))\n                    .foregroundStyle(SagePaint.destructive)"), "outer Delete destructive label")
         #expect(settings.contains("} footer: { SageCopy {\n            Text(\"Payment records are kept for accounting, without your details.\")") && settings.contains(".font(.subheadline)\n                .foregroundStyle(EP.text(.secondary, on: .white))"), "Delete description and footer")
         let calendar = Self.source("CalendarScreen.swift")
         #expect(calendar.contains("Text(Labels.shared.calendar(\"why\")).font(.subheadline).foregroundStyle(SagePaint.secondaryText)"), "Calendar sync intro")

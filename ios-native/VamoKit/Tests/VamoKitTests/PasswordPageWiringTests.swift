@@ -53,8 +53,8 @@ struct PasswordPageWiringTests {
 
     @Test(.enabled(if: PasswordPageWiringTests.appSources != nil)) func theSettingsAccountSectionOpensItThroughTheExistingRouteBeforePrivacy() {
         let me = Self.source("MeScreen.swift")
-        let account = Self.section(of: me, from: "            Section(header: SettingsHeading(title: \"Account\")) {", to: "            Section(header: SettingsHeading(title: \"General\")) {")
-        #expect(account.contains("ForEach(settings.account) { entry in SettingsLink(entry: entry) }\n                if let addChild = settings.addChild, session.account?.adultConfirmed == true { SettingsLink(entry: addChild) }\n                NavigationLink(value: AppLink.accountSecurity) { EPRowLabel(title: \"Password\", symbol: HubSymbol.password) }\n                    .accessibilityIdentifier(\"me.password\")\n                    .epRow()\n                NavigationLink(value: AppLink.accountPrivacy) { EPRowLabel(title: \"Privacy\", symbol: HubSymbol.privacy) }\n                    .accessibilityIdentifier(\"me.privacy\")"))
+        let account = Self.section(of: me, from: "    private var accountRows: [AnyView] {", to: "    private var generalRows: [AnyView] {")
+        #expect(account.contains("var rows = settings.account.map { AnyView(SettingsLink(entry: $0)) }\n        if let addChild = settings.addChild, session.account?.adultConfirmed == true { rows.append(AnyView(SettingsLink(entry: addChild))) }\n        rows.append(AnyView(SettingsNavRow(link: .accountSecurity, title: \"Password\", symbol: HubSymbol.password, identifier: \"me.password\")))\n        rows.append(AnyView(SettingsNavRow(link: .accountPrivacy, title: \"Privacy\", symbol: HubSymbol.privacy, identifier: \"me.privacy\")))"))
         let navigator = Self.source("Navigator.swift")
         #expect(navigator.contains("case .accountSecurity: ChangePasswordScreen()"))
     }

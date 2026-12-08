@@ -78,7 +78,7 @@ struct MeHubLabel: View {
     let symbol: String
 
     var body: some View {
-        EPRowLabel(title: title, symbol: symbol, leadingColumn: EmeraldPearl.Geometry.avatarColumn)
+        EPRowLabel(title: title, symbol: symbol, iconStyle: .plain, leadingColumn: EmeraldPearl.Geometry.avatarColumn, emphasis: true)
     }
 }
 
