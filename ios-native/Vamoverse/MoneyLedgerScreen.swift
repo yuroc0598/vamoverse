@@ -10,6 +10,7 @@ struct MoneyLedgerScreen: View {
     @State private var ledger = MoneyLedgerRead()
     @State private var checks: MoneySummary.ClaimChecks?
     @State private var claimsRequest = 0
+    @State private var detail: MoneyPaymentDetailID?
 
     var body: some View {
         let status = ledger.status(selection)
@@ -46,13 +47,13 @@ struct MoneyLedgerScreen: View {
                 if let snapshot {
                     if selection == .pending {
                         ForEach(snapshot.pending) { row in
-                            MoneyLedgerRowView(row: row, isPending: true, reload: refresh).epRow()
+                            MoneyLedgerRowView(row: row, isPending: true, reload: refresh, open: { detail = MoneyPaymentDetailID(id: $0) }).epRow()
                         }
                     } else {
                         ForEach(snapshot.completed) { month in
                             Section {
                                 ForEach(month.rows) { row in
-                                    MoneyLedgerRowView(row: row, isPending: false, reload: refresh).epRow()
+                                    MoneyLedgerRowView(row: row, isPending: false, reload: refresh, open: { detail = MoneyPaymentDetailID(id: $0) }).epRow()
                                 }
                             }
                         }
@@ -66,10 +67,18 @@ struct MoneyLedgerScreen: View {
             }
             .refreshable { await refresh() }
         })
+        .navigationDestination(item: $detail) { selected in
+            MoneyPaymentDetailScreen(row: ledgerRow(selected.id), reload: refresh)
+        }
         .task { await refresh() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active, ledger.snapshot != nil { Task { await refresh() } }
         }
+    }
+
+    private func ledgerRow(_ id: String) -> MoneyLedgerRow? {
+        guard let snapshot = ledger.snapshot else { return nil }
+        return snapshot.pending.first { $0.id == id } ?? snapshot.completed.lazy.flatMap(\.rows).first { $0.id == id }
     }
 
     private func statusRow(_ status: MoneyLedgerRead.Status) -> some View {
