@@ -1,0 +1,20 @@
+{
+  "data": {
+    "userId": "usr_3f6165149cac46bea7fa31af194b3f43",
+    "name": "Pat Player",
+    "username": "patplayer",
+    "photoUrl": null,
+    "role": "player",
+    "roleLabel": "Player",
+    "city": null,
+    "aboutMe": "Left-handed.\nLove doubles and early mornings.",
+    "ratingText": "Intermediate",
+    "connection": null,
+    "target": {
+      "kind": "adult",
+      "slug": null,
+      "userId": "usr_3f6165149cac46bea7fa31af194b3f43",
+      "href": "/players/usr_3f6165149cac46bea7fa31af194b3f43"
+    }
+  }
+}
