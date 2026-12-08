@@ -1,0 +1,29 @@
+{
+  "data": {
+    "thread": {
+      "id": "cnv_55a264ddbcf64333950fb5c678ff0024",
+      "kind": "offering",
+      "mode": "chat",
+      "muted": false,
+      "notifyTier": "all",
+      "muteUntil": null,
+      "muteChoice": null,
+      "blocked": false,
+      "coach": true,
+      "past": false,
+      "title": "Clinic",
+      "username": null,
+      "subtitle": "Wed 6 PM · 2 players",
+      "cantSend": null,
+      "replyPrivately": null,
+      "people": [],
+      "bookThemIn": null,
+      "canBlock": false,
+      "iBlocked": false,
+      "canReportGroup": false,
+      "peer": null
+    },
+    "messages": [],
+    "chatBoundary": null
+  }
+}

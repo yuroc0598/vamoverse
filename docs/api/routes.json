@@ -398,6 +398,7 @@
     "/calendar/courts",
     "/messages/new-group",
     "/messages/:id/settings",
+    "/messages/:id/settings/report",
     "/messages/:id/search",
     "/messages/:id/info/announce",
     "/messages/:id/info/notifications",

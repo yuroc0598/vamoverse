@@ -85,7 +85,8 @@ struct CalendarAgendaWiringTests {
         #expect(views.contains("if let route = item.route {") && views.contains("Button { navigator.open(route, isProvider: session.account?.isProvider ?? false) } label: { content }"))
         for token in ["NavigationLink", "AppLink.parse(item", "item.link.", "UIApplication", "openURL", "Link(destination"] { #expect(!views.contains(token), "\(token)") }
         #expect(views.contains("let link = AppLink.parse(empty.action.path)") && views.contains("if case .web = link {\n                EmptyView()"))
-        #expect(views.components(separatedBy: "navigator.open(").count - 1 == 3)
+        #expect(views.components(separatedBy: "navigator.open(").count - 1 == 2, "the item route and the one shared empty-state action closure")
+        #expect(views.contains("let open = { navigator.open(link, isProvider: session.account?.isProvider ?? false) }") && views.components(separatedBy: "Button(action: open)").count - 1 == 2, "both empty-state button styles call that one closure")
     }
 
     @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func monthDatesOpenTheExactDayAndTheArrowsStayInsideTheServersWindow() {

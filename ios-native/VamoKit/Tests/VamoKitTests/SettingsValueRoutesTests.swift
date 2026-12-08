@@ -55,7 +55,7 @@ struct SettingsValueRoutesTests {
 
     @Test(.enabled(if: SettingsValueRoutesTests.appSources != nil)) func theMeAndSettingsRowsAreValueLinksWithTheirIdentifiersAndTitles() {
         let me = Self.source("MeScreen.swift")
-        for line in ["NavigationLink(value: AppLink.settingsHub) { HubLabel(title: \"Settings\", symbol: \"gearshape\") }\n                    .accessibilityIdentifier(\"me.settings\")",
+        for line in ["NavigationLink(value: AppLink.settingsHub) { MeHubLabel(title: \"Settings\", symbol: \"gearshape\") }\n                    .accessibilityIdentifier(\"me.settings\")",
                      "NavigationLink(value: AppLink.help) { HubLabel(title: \"Help & support\", symbol: \"questionmark.circle\") }\n                    .accessibilityIdentifier(\"me.help\")",
                      "NavigationLink(value: AppLink.legal) { HubLabel(title: \"Terms & privacy\", symbol: \"lock\") }\n                    .accessibilityIdentifier(\"me.legal\")",
                      "NavigationLink(value: AppLink.contactUs) { Text(ContactUsPlaceholder.title)"] {

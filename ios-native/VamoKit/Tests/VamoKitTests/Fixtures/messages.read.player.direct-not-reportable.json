@@ -1,0 +1,37 @@
+{
+  "data": {
+    "thread": {
+      "id": "cnv_2cd61938d1e942e199e5c0144a2d44f6",
+      "kind": "direct",
+      "mode": null,
+      "muted": false,
+      "notifyTier": "all",
+      "muteUntil": null,
+      "muteChoice": null,
+      "blocked": false,
+      "coach": false,
+      "past": false,
+      "title": "Alex Rivera",
+      "username": "alexrivera",
+      "subtitle": null,
+      "cantSend": null,
+      "replyPrivately": null,
+      "people": [],
+      "bookThemIn": null,
+      "canBlock": true,
+      "iBlocked": false,
+      "canReportGroup": false,
+      "peer": {
+        "label": "Alex Rivera",
+        "photoUrl": null,
+        "shownAs": "real",
+        "profile": {
+          "type": "provider",
+          "slug": "alex-rivera"
+        }
+      }
+    },
+    "messages": [],
+    "chatBoundary": null
+  }
+}

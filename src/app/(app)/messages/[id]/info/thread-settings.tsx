@@ -7,7 +7,7 @@ import { toast } from 'sonner'
 import { EP, epButton } from '@/components/emerald/styles'
 import { call } from '@/lib/client/api'
 import { ask } from '@/lib/client/ask'
-import { CHAT_LABELS as L, CHAT_LIST_COPY, GROUP_NOTIFY_COPY as N, THREAD_INFO_COPY as C } from '@/lib/format'
+import { CHAT_LABELS as L, CHAT_LIST_COPY, GROUP_NOTIFY_COPY as N, GROUP_REPORT_COPY as R, THREAD_INFO_COPY as C } from '@/lib/format'
 import { isGroupMode } from '@/lib/group-mode'
 import { stateLabel, type MuteChoice, type NotifyState } from '@/lib/group-notify'
 import { cn } from '@/lib/utils'
@@ -20,6 +20,7 @@ const summaryLabel = 'col-start-1 row-start-1'
 const summaryValue = cn('col-start-1 row-start-2 text-[13px] font-normal', EP.text.secondary)
 const summaryChevron = cn('col-start-2 row-span-2 row-start-1 self-center', EP.text.secondary)
 const destructive = cn(epButton({ surface: 'sheet', variant: 'destructive' }), 'w-full')
+const reportOutline = cn(epButton({ surface: 'sheet', variant: 'outline' }), 'w-full text-emerald-pearl-alert-red')
 
 function Switch({ label, on, onChange, disabled, log, icon }: { label: string; on: boolean; onChange: (v: boolean) => void; disabled?: boolean; log: string; icon?: React.ReactNode }) {
   return (
@@ -35,9 +36,9 @@ function Switch({ label, on, onChange, disabled, log, icon }: { label: string; o
 
 export interface AdultSettings { scope: AdultScope; controls: AdultControls; members: { ref: string; label: string }[] }
 
-export function ThreadSettings({ threadId, name, group, coach, muted, notify, muteChoice, showName, mode, canLeave, leaveReason, canBlock, iBlocked, adult = null }: {
+export function ThreadSettings({ threadId, name, group, coach, muted, notify, muteChoice, showName, mode, canLeave, leaveReason, canBlock, iBlocked, canReport = false, adult = null }: {
   threadId: string; name: string; group: boolean; coach: boolean; muted: boolean; notify: NotifyState; muteChoice: MuteChoice | null; showName: boolean; mode: 'chat' | 'announcement' | null
-  canLeave: boolean; leaveReason: string | null; canBlock: boolean; iBlocked: boolean; adult?: AdultSettings | null
+  canLeave: boolean; leaveReason: string | null; canBlock: boolean; iBlocked: boolean; canReport?: boolean; adult?: AdultSettings | null
 }) {
   const router = useRouter()
   const [pending, setPending] = useState(false)
@@ -56,6 +57,7 @@ export function ThreadSettings({ threadId, name, group, coach, muted, notify, mu
   }
   const item = EP.row
   const actions: React.ReactNode[] = []
+  if (group && canReport) actions.push(<li key="report-group"><Link href={`/messages/${threadId}/settings/report`} prefetch={false} data-log="chatInfo.reportGroup" className={reportOutline}>{R.row}</Link></li>)
   if (adult) {
     if (adult.controls.leave) actions.push(<li key="leave"><AdultLeave scope={adult.scope} /></li>)
   } else if (group && canLeave) actions.push(<li key="leave"><button type="button" className={destructive} disabled={pending} data-log="chatInfo.leave"

@@ -25,6 +25,8 @@ struct MoreMenuIconTests {
     private static let detailsLabel = "Text(GroupDetailsCopy.details).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)"
 
     private static var direct: String { section(of: source("InboxScreens.swift"), from: "private struct DirectMenuButton: View {", to: "private struct DirectSettingsScreen") }
+    private static func rows(of menu: String) -> String { section(of: menu, from: "VStack(spacing: 0) {", to: ".padding(.horizontal, 16).frame(minWidth: 220)") }
+
     private static var group: String { section(of: source("InboxScreens.swift"), from: ".popover(isPresented: $menuOpen) {", to: ".presentationCompactAdaptation(.popover)") }
 
     @Test(.enabled(if: MoreMenuIconTests.appSources != nil)) func theDirectMenuRowsAreSearchThenSettingsEachWithItsLeadingIconAndTheExistingTitle() throws {
@@ -56,9 +58,11 @@ struct MoreMenuIconTests {
 
     @Test(.enabled(if: MoreMenuIconTests.appSources != nil)) func onlyTheTwoSymbolsAreUsedAndNoCustomStylingOrLayoutIsAddedToTheRows() {
         let both = Self.direct + Self.group
+        let rows = Self.rows(of: Self.direct) + Self.rows(of: Self.group)
+        #expect(!rows.isEmpty && rows.components(separatedBy: " Label(").count - 1 + rows.components(separatedBy: "Text(GroupDetailsCopy.details)").count - 1 == 5, "the rows region holds exactly the five menu rows")
         for symbol in ["magnifyingglass", "gearshape"] { #expect(both.components(separatedBy: "systemImage: \"\(symbol)\"").count - 1 == 2, "\(symbol)") }
         for forbidden in [".labelStyle", ".foregroundStyle", ".symbolRenderingMode", ".imageScale", "Image(systemName: \"magnifyingglass\")", "Image(systemName: \"gearshape\")", ".font(", ".tint(", "HStack", "accessibilityHidden", ".accessibilityLabel(\"Search", ".accessibilityLabel(\"Settings"] {
-            #expect(!both.contains(forbidden), "\(forbidden)")
+            #expect(!rows.contains(forbidden), "\(forbidden)")
         }
         #expect(both.components(separatedBy: ".frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)").count - 1 == 5, "every row (two direct, three group) keeps its 44 pt frame")
         #expect(Self.direct.contains(".padding(.horizontal, 16).frame(minWidth: 220)") && Self.group.contains(".padding(.horizontal, 16).frame(minWidth: 220)"))
@@ -69,7 +73,8 @@ struct MoreMenuIconTests {
         #expect(Self.direct.contains(".accessibilityLabel(\"More\").accessibilityIdentifier(\"direct.menu\")") && Self.direct.contains(".presentationCompactAdaptation(.popover)"))
         let groupTrigger = Self.section(of: inbox, from: "if GroupChat.hasMuteRow(conversation.thread, membership: nil, muted: muteState.value) {", to: ".popover(isPresented: $menuOpen) {")
         #expect(groupTrigger.contains("Button { menuOpen = true } label: { Image(systemName: \"ellipsis\").foregroundStyle(EP.text(.primary, on: .green)).frame(width: 44, height: 44).contentShape(Rectangle()) }") && groupTrigger.contains(".accessibilityLabel(\"Chat menu\").accessibilityIdentifier(\"group.menu\")"))
-        #expect(!inbox.contains("preferredColorScheme") && !inbox.contains(".colorScheme(.dark)") && !inbox.contains("environment(\\.colorScheme"), "no forced dark")
+        #expect(!inbox.contains("preferredColorScheme") && !inbox.contains(".colorScheme(.dark)") && !inbox.contains("environment(\\.colorScheme, .dark)"), "no forced dark")
+        #expect(inbox.components(separatedBy: "environment(\\.colorScheme,").count - 1 == 1 && Self.direct.contains(".environment(\\.colorScheme, .light)"), "the only scheme override in the inbox is the Direct menu popover's white surface, forced light")
     }
 
     @Test func theTitlesComeFromTheExistingCopyConstants() {

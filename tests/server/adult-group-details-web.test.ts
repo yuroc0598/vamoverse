@@ -148,7 +148,8 @@ describe('standalone group Settings', () => {
     expect(html).not.toContain(`>${ADULT_GROUP_COPY.addPeople}<`)
     expect(html).not.toContain(`>${ADULT_GROUP_COPY.removeMember}<`)
     expect(html).not.toContain('Block')
-    expect(html).not.toContain('Report')
+    expect(html).not.toContain('data-log="chatInfo.report"')
+    expect(html).toMatch(/data-log="chatInfo\.reportGroup"[^>]*>Report<\/a>/)
   })
 
   it('gives the admin posting, Add people, remove for others only and Leave group', async () => {
@@ -161,6 +162,7 @@ describe('standalone group Settings', () => {
     expect(occurrences(off, `>${ADULT_GROUP_COPY.removeMember}<`)).toBe(2)
     expect(off).toContain(`>${ADULT_GROUP_COPY.leaveGroup}<`)
     expect(off).toContain(`>${ADULT_GROUP_COPY.addPeople}<`)
+    expect(off).not.toContain('chatInfo.reportGroup')
   })
 
   it('the admin can Leave too, and nobody sees Leave when the server says they cannot', async () => {

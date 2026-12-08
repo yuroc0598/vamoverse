@@ -1,0 +1,66 @@
+{
+  "data": {
+    "members": [
+      {
+        "mention": null,
+        "label": "Alex Rivera",
+        "username": "alexrivera",
+        "photoUrl": null,
+        "me": true,
+        "coach": true,
+        "shownAs": "real",
+        "profile": {
+          "type": "provider",
+          "slug": "alex-rivera"
+        }
+      },
+      {
+        "mention": "z6vDlTSTnAbhHCY_DAm7DI",
+        "label": "Maya Chen",
+        "username": "mayachen",
+        "photoUrl": null,
+        "me": false,
+        "coach": false,
+        "shownAs": "real",
+        "profile": {
+          "type": "person",
+          "playerId": "ply_cf130338a9de4e20b5edb6b3790f196e"
+        },
+        "players": [
+          {
+            "playerId": "ply_cf130338a9de4e20b5edb6b3790f196e",
+            "name": "Maya Chen"
+          }
+        ]
+      },
+      {
+        "mention": "cNs_BXIH_f1cJP7mq9k4QJ",
+        "label": "Sam Okafor",
+        "username": "samokafor",
+        "photoUrl": null,
+        "me": false,
+        "coach": false,
+        "shownAs": "real",
+        "profile": {
+          "type": "person",
+          "playerId": "ply_f2304a0985c0484cb34d2f87062d15f9"
+        },
+        "players": [
+          {
+            "playerId": "ply_f2304a0985c0484cb34d2f87062d15f9",
+            "name": "Sam Okafor"
+          }
+        ]
+      }
+    ],
+    "muted": false,
+    "notifyTier": "all",
+    "muteUntil": null,
+    "muteChoice": null,
+    "showName": false,
+    "showNameParentWarning": false,
+    "canLeave": false,
+    "leaveReason": null,
+    "canReportGroup": false
+  }
+}

@@ -78,6 +78,7 @@ export interface ThreadView {
   bookThemIn: { players: Person[] } | null
   canBlock: boolean
   iBlocked: boolean
+  canReportGroup: boolean
   peer: ThreadPeer | null
 }
 
@@ -199,6 +200,26 @@ async function memberAfterSync(sync: typeof syncMembers, db: Db, actor: Actor, c
      FROM conversation_members cm WHERE cm.conversation_id = $1 AND cm.user_id = $2 AND cm.left_at IS NULL`, [conversationId, actor.userId])
   if (!member) throw fail.notFound('Conversation')
   return { ...convo, muted: member.muted, notifyTier: member.notifyTier, muteUntil: member.muteUntil, muteChoice: member.muteChoice }
+}
+
+export type GroupReportAccess = 'ok' | 'not_found' | 'not_group' | 'group_admin'
+
+export function memberCurrentSql(kind: ThreadKind): string {
+  const active = `EXISTS (SELECT 1 FROM conversation_members cm WHERE cm.conversation_id = $1 AND cm.user_id = $2 AND cm.left_at IS NULL)`
+  const sql = qualifyingSql(kind)
+  if (!sql) return active
+  const q = `SELECT pr.user_id AS u, '-infinity'::timestamptz AS since FROM conversations c JOIN providers pr ON pr.id = c.provider_id WHERE c.id = $1
+    UNION ALL ${sql}`
+  return `${active} AND EXISTS (SELECT 1 FROM (${q}) q WHERE q.u = $2 AND ${NOT_BLOCKED})`
+}
+
+export async function groupReportAccess(db: Db, actor: Actor, convo: Convo | null): Promise<GroupReportAccess> {
+  if (!convo || convo.archivedAt) return 'not_found'
+  const row = await maybeOne<{ ok: boolean }>(db, `SELECT ${memberCurrentSql(convo.kind)} AS ok`, [convo.id, actor.userId])
+  if (!row?.ok) return 'not_found'
+  if (oneToOne(convo.kind)) return 'not_group'
+  if ((await isHost(db, convo, actor.userId)) || (convo.kind === 'adult_group' && convo.ownerUserId === actor.userId)) return 'group_admin'
+  return 'ok'
 }
 
 export async function isHost(db: Db, convo: Convo, userId: string): Promise<boolean> {
@@ -505,6 +526,7 @@ export async function threadViewOf(db: Db, actor: Actor, convo: Awaited<ReturnTy
     bookThemIn: coach && !blocked ? await bookThemIn(db, convo) : null,
     canBlock: Boolean(blocks && (coach || !blocks.theirs)),
     iBlocked: Boolean(blocks?.mine),
+    canReportGroup: !direct && (await groupReportAccess(db, actor, convo)) === 'ok',
     peer: other && other.id !== actor.userId ? { label: other.name, photoUrl: peerShown ? other.photoUrl : null, shownAs: 'real', profile: peerProfile } : null,
   }
 }
@@ -729,7 +751,7 @@ async function parentNameWarning(db: Db, convo: Convo, viewerHost: boolean, user
   return Boolean(await maybeOne(db, `SELECT 1 FROM (${sql}) q WHERE q.u = $2 AND ${NOT_BLOCKED} LIMIT 1`, [convo.id, userId]))
 }
 
-export async function listMembers(db: Db, actor: Actor, conversationId: string, mentionPicker = false): Promise<{ members: Member[]; muted: boolean; notifyTier: NotifyTier | 'mute'; muteUntil: Date | null; muteChoice: MuteChoice; showName: boolean; showNameParentWarning: boolean; canLeave: boolean; leaveReason: string | null }> {
+export async function listMembers(db: Db, actor: Actor, conversationId: string, mentionPicker = false): Promise<{ members: Member[]; muted: boolean; notifyTier: NotifyTier | 'mute'; muteUntil: Date | null; muteChoice: MuteChoice; showName: boolean; showNameParentWarning: boolean; canLeave: boolean; leaveReason: string | null; canReportGroup: boolean }> {
   const convo = await requireMember(db, actor, conversationId)
   const viewerHost = await isHost(db, convo, actor.userId)
   const rows = await db.query<{ userId: string; name: string; username: string; host: boolean; showName: boolean; alias: string | null; photoUrl: string | null }>(
@@ -744,7 +766,7 @@ export async function listMembers(db: Db, actor: Actor, conversationId: string, 
       return { mention: mentionRef(conversationId, actor.userId, r.userId), label: memberLabel(viewerHost, shown),
         photoUrl: memberPhoto(viewerHost, shown), username: null, me: false, coach: r.host, shownAs: memberShownAs(r), profile: null }
     })
-    return { members, muted: convo.muted, notifyTier: convo.notifyTier, muteUntil: convo.muteUntil, muteChoice: convo.muteChoice, showName: false, showNameParentWarning: false, canLeave: false, leaveReason: null }
+    return { members, muted: convo.muted, notifyTier: convo.notifyTier, muteUntil: convo.muteUntil, muteChoice: convo.muteChoice, showName: false, showNameParentWarning: false, canLeave: false, leaveReason: null, canReportGroup: false }
   }
   const targets = await profileTargets(db, actor.userId, rows.map((r) => ({ userId: r.userId, shownAs: memberShownAs(r) })))
   const members: Member[] = []
@@ -767,7 +789,8 @@ export async function listMembers(db: Db, actor: Actor, conversationId: string, 
   const leaveReason = oneToOne(convo.kind) || viewerHost ? null : await leaveBlocker(db, convo, actor.userId)
   const showName = rows.find((r) => r.userId === actor.userId)?.showName ?? false
   const showNameParentWarning = await parentNameWarning(db, convo, viewerHost, actor.userId)
-  return { members, muted: convo.muted, notifyTier: convo.notifyTier, muteUntil: convo.muteUntil, muteChoice: convo.muteChoice, showName, showNameParentWarning, canLeave: !oneToOne(convo.kind) && !viewerHost && !leaveReason, leaveReason }
+  return { members, muted: convo.muted, notifyTier: convo.notifyTier, muteUntil: convo.muteUntil, muteChoice: convo.muteChoice, showName, showNameParentWarning, canLeave: !oneToOne(convo.kind) && !viewerHost && !leaveReason, leaveReason,
+    canReportGroup: !oneToOne(convo.kind) && (await groupReportAccess(db, actor, convo)) === 'ok' }
 }
 
 export async function setShowName(db: Db, actor: Actor, conversationId: string, show: boolean): Promise<void> {

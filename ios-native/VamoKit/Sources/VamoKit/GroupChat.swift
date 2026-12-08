@@ -14,14 +14,16 @@ public struct GroupMembership: Decodable, Sendable, Equatable {
     public let leaveReason: String?
     public let showNameParentWarning: Bool?
     public let notify: NotifySetting?
+    public let canReportGroup: Bool?
 
-    public init(muted: Bool? = nil, showName: Bool? = nil, canLeave: Bool? = nil, leaveReason: String? = nil, showNameParentWarning: Bool? = nil, notify: NotifySetting? = nil) {
+    public init(muted: Bool? = nil, showName: Bool? = nil, canLeave: Bool? = nil, leaveReason: String? = nil, showNameParentWarning: Bool? = nil, notify: NotifySetting? = nil, canReportGroup: Bool? = nil) {
         self.members = []
         self.muted = muted; self.showName = showName; self.canLeave = canLeave; self.leaveReason = leaveReason
         self.showNameParentWarning = showNameParentWarning; self.notify = notify
+        self.canReportGroup = canReportGroup
     }
 
-    private enum Keys: String, CodingKey { case members, muted, showName, canLeave, leaveReason, showNameParentWarning }
+    private enum Keys: String, CodingKey { case members, muted, showName, canLeave, leaveReason, showNameParentWarning, canReportGroup }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
@@ -32,6 +34,7 @@ public struct GroupMembership: Decodable, Sendable, Equatable {
         leaveReason = (try? c.decodeIfPresent(String.self, forKey: .leaveReason)) ?? nil
         showNameParentWarning = (try? c.decodeIfPresent(Bool.self, forKey: .showNameParentWarning)) ?? nil
         notify = try? NotifySetting(from: decoder)
+        canReportGroup = (try? c.decodeIfPresent(Bool.self, forKey: .canReportGroup)) ?? nil
     }
 }
 
