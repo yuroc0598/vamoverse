@@ -2268,6 +2268,29 @@
       }
     },
     {
+      "name": "calendar.connectProviderFeed",
+      "access": "user",
+      "mutates": true,
+      "summary": "Create or retrieve your private calendar subscription link for Google or Outlook. This does not sign in to that provider.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "google",
+              "outlook"
+            ]
+          }
+        },
+        "required": [
+          "provider"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "calendar.days",
       "access": "provider",
       "mutates": false,
@@ -2291,6 +2314,29 @@
           "from",
           "to"
         ]
+      }
+    },
+    {
+      "name": "calendar.disconnectProviderFeed",
+      "access": "user",
+      "mutates": true,
+      "summary": "Revoke your Google or Outlook calendar feed link without changing your other calendar links.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "google",
+              "outlook"
+            ]
+          }
+        },
+        "required": [
+          "provider"
+        ],
+        "additionalProperties": false
       }
     },
     {
@@ -2339,6 +2385,18 @@
           "from",
           "to"
         ]
+      }
+    },
+    {
+      "name": "calendar.providerFeedStatus",
+      "access": "user",
+      "mutates": false,
+      "summary": "Check the Google and Outlook calendar feed states for your account, without returning private links.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
       }
     },
     {
