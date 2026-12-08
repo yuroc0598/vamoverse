@@ -167,6 +167,7 @@ export const OVERLAP_COPY = {
 } as const
 
 export const STUDENT_COPY = {
+  prepaidTitle: 'Prepaid', prepaidLeft: '{left} of {of} left', prepaidUseBy: 'Use by {date}',
   cancelledBy: 'Cancelled by {name}',
   cancelledByYou: 'Cancelled by you',
   paidWithFee: '{amount} (+ {fee} card fee)',
