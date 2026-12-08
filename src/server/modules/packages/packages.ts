@@ -44,16 +44,28 @@ const PURCHASE_SELECT = `SELECT pp.id, pp.package_id AS "packageId", pp.provider
   FROM package_purchases pp JOIN packages k ON k.id = pp.package_id
   JOIN providers pr ON pr.id = pp.provider_id JOIN users u ON u.id = pr.user_id`
 
+const CLIENT_PACKAGE_ID = /^pkg_[0-9a-f]{32}$/
+
+const soldByLength = (kinds: readonly OfferingKind[]): boolean => kinds.includes('private') || kinds.includes('hitting')
+
 export const packageInput = z.object({
   id: z.string().optional(),
   name: z.string().trim().min(1).max(80),
   credits: z.number().int().min(1).max(100),
   priceCents: positivePrice,
   validDays: z.number().int().min(7).max(730).nullish().transform((v) => v ?? null),
-  durationMinutes: z.number().int().min(15).max(480).nullish().refine((n) => n != null, 'Enter the private lesson length.'),
-  kinds: z.array(z.enum(OFFERING_KINDS)).refine((kinds) => kinds.length === 1 && kinds[0] === 'private', 'Prepaid packs are for private lessons.'),
+  durationMinutes: z.number().int().min(15).max(480).nullish(),
+  kinds: z.array(z.enum(OFFERING_KINDS)).min(1, 'Select at least one lesson type.').refine((kinds) => new Set(kinds).size === kinds.length, 'Pick each lesson type once.'),
   active: z.boolean().default(true),
-})
+}).superRefine((input, ctx) => {
+  if (soldByLength(input.kinds) && input.durationMinutes == null) {
+    ctx.addIssue({ code: 'custom', path: ['durationMinutes'], message: input.kinds.every((k) => k === 'private') ? 'Enter the private lesson length.' : 'Enter the lesson length.' })
+  }
+}).transform((input) => ({
+  ...input,
+  kinds: OFFERING_KINDS.filter((kind) => input.kinds.includes(kind)),
+  durationMinutes: soldByLength(input.kinds) ? input.durationMinutes! : null,
+}))
 
 type PackageRow = Omit<Package, 'processingFeeCents' | 'totalCents'>
 const withFee = (k: PackageRow): Package => {
@@ -73,13 +85,16 @@ export async function getPackage(db: Db, packageId: string): Promise<Package | n
 
 export async function savePackage(db: Db, providerId: string, input: z.output<typeof packageInput>): Promise<Package> {
   const values = [input.name, input.credits, input.priceCents, input.validDays, input.kinds, input.active, input.durationMinutes]
-  const rows = input.id
+  const rows = input.id && !CLIENT_PACKAGE_ID.test(input.id)
     ? await db.query<PackageRow>(
       `UPDATE packages k SET name = $3, credits = $4, price_cents = $5, valid_days = $6, kinds = $7, active = $8, duration_minutes = $9
        WHERE k.id = $1 AND k.provider_id = $2 RETURNING ${PACKAGE_COLUMNS}`, [input.id, providerId, ...values])
     : await db.query<PackageRow>(
       `INSERT INTO packages AS k (id, provider_id, name, credits, price_cents, valid_days, kinds, active, duration_minutes)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING ${PACKAGE_COLUMNS}`, [newId('pkg'), providerId, ...values])
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, credits = EXCLUDED.credits, price_cents = EXCLUDED.price_cents, valid_days = EXCLUDED.valid_days,
+         kinds = EXCLUDED.kinds, active = EXCLUDED.active, duration_minutes = EXCLUDED.duration_minutes
+       WHERE k.provider_id = EXCLUDED.provider_id RETURNING ${PACKAGE_COLUMNS}`, [input.id ?? newId('pkg'), providerId, ...values])
   if (!rows[0]) throw fail.notFound('Package')
   return withFee(rows[0])
 }
