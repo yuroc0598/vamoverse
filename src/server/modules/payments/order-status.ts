@@ -54,13 +54,14 @@ export interface PendingMember {
   accepted: string[]
   playerOwes: boolean
   lastRemindedAt: Date | null
+  isGroup: boolean | null
 }
 
 interface PendingRaw {
   id: string; orderId: string | null; asPayer: boolean; asProvider: boolean; status: string; paymentStatus: string; payMethod: string | null; cardTiming: string | null
   base: number; price: number; feeShare: number | null; sentAt: Date | null; sentCents: number | null; sentMethod: string | null; heldCents: number
   providerName: string; payerName: string; providerUserId: string; payerUserId: string; isKid: boolean; player: string; title: string; startsAt: Date | null; timezone: string; firstDay: string | null; lastDay: string | null
-  sessionId: string | null; eventId: string | null; endsAt: Date | null; cancelWindowHours: number | null; providerZone: string; eventTitle: string | null; orderPayer: boolean; bookedByViewer: boolean; asEarly: boolean; cardOk: boolean; sentWays: string[]; accepted: string[]; playerOwes: boolean; lastRemindedAt: Date | null
+  sessionId: string | null; eventId: string | null; endsAt: Date | null; cancelWindowHours: number | null; providerZone: string; eventTitle: string | null; orderPayer: boolean; bookedByViewer: boolean; asEarly: boolean; cardOk: boolean; sentWays: string[]; accepted: string[]; playerOwes: boolean; lastRemindedAt: Date | null; isGroup: boolean | null
 }
 
 export const PAYER_SQL = (row: string, player: string, viewer: string) => `(${row}.booked_by_user_id = ${viewer} OR COALESCE(${player}.guardian_user_id = ${viewer}, false))`
@@ -86,7 +87,8 @@ async function pendingMembers(db: Db, actor: StatusViewer, scope?: StatusScope, 
        (pr.charges_enabled AND pr.stripe_account_id IS NOT NULL AND 'card' = ANY(o.pay_methods)) AS "cardOk",
        ARRAY_REMOVE(ARRAY[CASE WHEN 'venmo' = ANY(o.pay_methods) AND pr.venmo_handle IS NOT NULL THEN 'venmo' END, CASE WHEN 'zelle' = ANY(o.pay_methods) AND (pr.zelle_contact IS NOT NULL OR pr.zelle_qr IS NOT NULL) THEN 'zelle' END], NULL) AS "sentWays",
        o.pay_methods AS accepted, (${PLAYER_OWES_SQL}) AS "playerOwes", (b.booked_by_user_id = $1) AS "bookedByViewer",
-       (SELECT max(x.sent_at) FROM payment_reminders x WHERE x.booking_id = b.id AND NOT x.skipped) AS "lastRemindedAt"
+       (SELECT max(x.sent_at) FROM payment_reminders x WHERE x.booking_id = b.id AND NOT x.skipped) AS "lastRemindedAt",
+       (o.kind IN ('group', 'semi_private')) AS "isGroup"
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id
        JOIN providers pr ON pr.id = b.provider_id JOIN users pu ON pu.id = pr.user_id JOIN users ub ON ub.id = b.booked_by_user_id LEFT JOIN players pl ON pl.id = b.player_id
      WHERE (${PAYER_SQL('b', 'pl', '$1')} OR b.provider_id = $2)
@@ -108,7 +110,8 @@ async function pendingMembers(db: Db, actor: StatusViewer, scope?: StatusScope, 
        (pr.charges_enabled AND pr.stripe_account_id IS NOT NULL AND 'card' = ANY(e.pay_methods)) AS "cardOk",
        ARRAY_REMOVE(ARRAY[CASE WHEN 'venmo' = ANY(e.pay_methods) AND ep.venmo_handle IS NOT NULL THEN 'venmo' END, CASE WHEN 'zelle' = ANY(e.pay_methods) AND (ep.zelle_contact IS NOT NULL OR ep.zelle_qr IS NOT NULL) THEN 'zelle' END], NULL) AS "sentWays",
        e.pay_methods AS accepted, true AS "playerOwes", (r.booked_by_user_id = $1) AS "bookedByViewer",
-       (SELECT max(x.sent_at) FROM payment_reminders x WHERE x.registration_id = r.id AND NOT x.skipped) AS "lastRemindedAt"
+       (SELECT max(x.sent_at) FROM payment_reminders x WHERE x.registration_id = r.id AND NOT x.skipped) AS "lastRemindedAt",
+       (e.kind IN ('camp', 'match')) AS "isGroup"
      FROM event_registrations r JOIN events e ON e.id = r.event_id JOIN event_options o ON o.id = r.option_id
        JOIN providers pr ON pr.id = r.provider_id JOIN providers ep ON ep.id = e.creator_provider_id JOIN users pu ON pu.id = pr.user_id JOIN users ub ON ub.id = r.booked_by_user_id LEFT JOIN players pl ON pl.id = r.player_id
      WHERE (${PAYER_SQL('r', 'pl', '$1')} OR r.provider_id = $2)
@@ -120,7 +123,7 @@ async function pendingMembers(db: Db, actor: StatusViewer, scope?: StatusScope, 
     const state: PendingMember['state'] = held ? 'held' : raw.sentAt ? 'sent' : raw.paymentStatus === 'failed' ? 'failed' : 'due'
     const at = raw.startsAt ?? new Date(`${raw.firstDay ?? '1970-01-01'}T00:00:00Z`)
     const whenText = raw.startsAt ? formatDateTime(raw.startsAt, raw.timezone, { hour: undefined, minute: undefined }) : raw.firstDay && raw.lastDay ? eventDateRange(raw.firstDay, raw.lastDay) : ''
-    const common = { kind, id: raw.id, orderId: raw.orderId, state, method: raw.payMethod, cardTiming: raw.cardTiming, baseCents: raw.base, priceCents: raw.price, feeShareCents: raw.feeShare, sentCents: raw.sentCents, sentMethod: raw.sentMethod, heldCents: raw.heldCents, player: raw.player, title: raw.title, whenText, firstDay: raw.firstDay, at, paymentStatus: raw.paymentStatus, bookingStatus: raw.status, startsAt: raw.startsAt, endsAt: raw.endsAt, cancelWindowHours: raw.cancelWindowHours, providerZone: raw.providerZone, eventTitle: raw.eventTitle, timezone: raw.timezone, sessionId: raw.sessionId, eventId: raw.eventId, orderPayer: raw.orderPayer, bookedByViewer: raw.bookedByViewer, early: false, cardOk: raw.cardOk, sentWays: raw.sentWays, accepted: raw.accepted, playerOwes: raw.playerOwes, lastRemindedAt: raw.lastRemindedAt }
+    const common = { kind, id: raw.id, orderId: raw.orderId, state, method: raw.payMethod, cardTiming: raw.cardTiming, baseCents: raw.base, priceCents: raw.price, feeShareCents: raw.feeShare, sentCents: raw.sentCents, sentMethod: raw.sentMethod, heldCents: raw.heldCents, player: raw.player, title: raw.title, whenText, firstDay: raw.firstDay, at, paymentStatus: raw.paymentStatus, bookingStatus: raw.status, startsAt: raw.startsAt, endsAt: raw.endsAt, cancelWindowHours: raw.cancelWindowHours, providerZone: raw.providerZone, eventTitle: raw.eventTitle, timezone: raw.timezone, sessionId: raw.sessionId, eventId: raw.eventId, orderPayer: raw.orderPayer, bookedByViewer: raw.bookedByViewer, early: false, cardOk: raw.cardOk, sentWays: raw.sentWays, accepted: raw.accepted, playerOwes: raw.playerOwes, lastRemindedAt: raw.lastRemindedAt, isGroup: raw.isGroup }
     if (raw.asPayer) members.push({ ...common, role: 'pay', person: first(raw.providerName), counterpartUserId: raw.providerUserId })
     if (raw.asProvider && !held) members.push({ ...common, role: 'receive', person: first(raw.payerName), counterpartUserId: raw.payerUserId })
     else if (raw.asEarly && !held) members.push({ ...common, early: true, role: 'receive', person: first(raw.payerName), counterpartUserId: raw.payerUserId })

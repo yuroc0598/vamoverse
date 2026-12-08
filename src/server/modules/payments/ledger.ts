@@ -34,6 +34,7 @@ export interface LedgerRow {
   remindedText: string | null
   actions: StatusAction[]
   destination: StatusDestination | null
+  group?: true
 }
 
 export interface MoneyLedger {
@@ -117,6 +118,7 @@ function pendingRow(group: StatusGroup): LedgerRow {
     remindedText: null,
     actions: group.actions, destination: group.destination,
   }
+  if (allGroup(members)) row.group = true
   counterpart.set(row, lead.counterpartUserId)
   return row
 }
@@ -132,8 +134,14 @@ export async function pendingWithInventory(db: Db, actor: Actor): Promise<Pendin
 interface MoneyEvent {
   rowId: string; key: string; at: Date; price: number; fee: number; method: string | null; providerId: string; payerId: string | null
   providerName: string; payerName: string | null; providerUserId: string; what: string | null; player: string | null; title: string | null; orderId: string | null; bookingId: string | null; registrationId: string | null; purchaseId: string | null
-  startsAt: Date | null; timezone: string | null; firstDay: string | null; lastDay: string | null
+  startsAt: Date | null; timezone: string | null; firstDay: string | null; lastDay: string | null; isGroup: boolean | null
 }
+
+// A group-type occurrence from its stored kind only: a group or semi-private offering, or any camp or tournament registration. NULL (no offering or event, or unresolved) never counts as group.
+const GROUP_SQL = `CASE WHEN o.id IS NOT NULL THEN o.kind IN ('group', 'semi_private') WHEN ev.id IS NOT NULL THEN ev.kind IN ('camp', 'match') END`
+
+// The hint is set only when every contributing member is group-type; a mixed, private, paid-hitting or unknown row carries no key.
+export const allGroup = (members: { isGroup: boolean | null }[]): boolean => members.length > 0 && members.every((m) => m.isGroup === true)
 
 const PAYMENT_FROM = `
   JOIN users u ON u.id = p.payer_user_id JOIN providers pr ON pr.id = p.provider_id JOIN users pu ON pu.id = pr.user_id
@@ -145,7 +153,8 @@ const PAYMENT_COLUMNS = `
   COALESCE(p.order_id, p.checkout_lead_id, p.id) AS key, p.provider_id AS "providerId", p.payer_user_id AS "payerId", pu.display_name AS "providerName", u.display_name AS "payerName",
   COALESCE(b.player_name, er.player_name) AS player, COALESCE(o.title, ev.title || ' · ' || eo.label, pk.name) AS title, COALESCE(o.title, ev.title, pk.name) AS what, pu.id AS "providerUserId", p.order_id AS "orderId", p.booking_id AS "bookingId",
   p.registration_id AS "registrationId", p.package_purchase_id AS "purchaseId", s.starts_at AS "startsAt", COALESCE(o.timezone, ev.timezone) AS timezone,
-  (SELECT min(d.date)::text FROM event_days d WHERE d.id = ANY(${regDaysSql('er', 'eo')})) AS "firstDay", (SELECT max(d.date)::text FROM event_days d WHERE d.id = ANY(${regDaysSql('er', 'eo')})) AS "lastDay"`
+  (SELECT min(d.date)::text FROM event_days d WHERE d.id = ANY(${regDaysSql('er', 'eo')})) AS "firstDay", (SELECT max(d.date)::text FROM event_days d WHERE d.id = ANY(${regDaysSql('er', 'eo')})) AS "lastDay",
+  ${GROUP_SQL} AS "isGroup"`
 
 async function cardPayments(db: Db, actor: Actor, before: Date, cap: number): Promise<MoneyEvent[]> {
   return db.query<MoneyEvent>(
@@ -171,7 +180,8 @@ const DIRECT_COLUMNS = (alias: string) => `
   COALESCE(b.order_id, er.order_id, ${alias}.id) AS key, ${alias}.provider_id AS "providerId", u.id AS "payerId", pu.display_name AS "providerName", u.display_name AS "payerName",
   COALESCE(b.player_name, er.player_name) AS player, COALESCE(o.title, ev.title || ' · ' || eo.label) AS title, COALESCE(o.title, ev.title) AS what, pu.id AS "providerUserId", COALESCE(b.order_id, er.order_id) AS "orderId", ${alias}.booking_id AS "bookingId",
   ${alias}.registration_id AS "registrationId", NULL::text AS "purchaseId", s.starts_at AS "startsAt", COALESCE(o.timezone, ev.timezone) AS timezone,
-  (SELECT min(d.date)::text FROM event_days d WHERE d.id = ANY(${regDaysSql('er', 'eo')})) AS "firstDay", (SELECT max(d.date)::text FROM event_days d WHERE d.id = ANY(${regDaysSql('er', 'eo')})) AS "lastDay"`
+  (SELECT min(d.date)::text FROM event_days d WHERE d.id = ANY(${regDaysSql('er', 'eo')})) AS "firstDay", (SELECT max(d.date)::text FROM event_days d WHERE d.id = ANY(${regDaysSql('er', 'eo')})) AS "lastDay",
+  ${GROUP_SQL} AS "isGroup"`
 
 async function outsideReceipts(db: Db, actor: Actor, before: Date, cap: number): Promise<MoneyEvent[]> {
   return db.query<MoneyEvent>(
@@ -235,6 +245,7 @@ function directRefundRows(events: DirectRefundEvent[], actor: Actor, zone: strin
         person, what: e.what ?? '', photoUrl: null, title, whenText, dateText: occurrenceDate(e, new Date(e.sentAt ?? e.createdAt), zone), at: new Date(e.sentAt ?? e.createdAt), state, label, method: m, remindedText: null, actions,
         destination: path ? { kind: kind === 'booking' ? 'lesson' : 'event', path } : null,
       }
+      if (allGroup([e])) built.group = true
       counterpart.set(built, (payer ? e.providerUserId : e.payerId) ?? '')
       return built
     }
@@ -301,6 +312,7 @@ function completedRows(events: MoneyEvent[], kind: Kind, actor: Actor, zone: str
         id: `${kind}:${refKind}:${key}:${side}`, kind: refKind, ref, side, amountCents: cents, amountText: signed(cents),
         person: first(payer ? lead.providerName : lead.payerName), what: lead.what ?? '', photoUrl: null, title, whenText, dateText: occurrenceDate(lead, new Date(lead.at), zone), at: new Date(lead.at), state, label, method: m, remindedText: null, actions: [], destination: null,
       }
+      if (allGroup(list)) built.group = true
       counterpart.set(built, (payer ? lead.providerUserId : lead.payerId) ?? '')
       out.push(built)
     }
