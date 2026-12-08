@@ -47,9 +47,21 @@ struct EmeraldPearlSystemTests {
     @Test func theSheetAndControlGeometryIsTheApprovedOne() {
         typealias G = EmeraldPearl.Geometry
         #expect(G.sheetTopRadius == 20 && G.sheetPadding == 16 && G.headerPadding == 16 && G.modalRadius == 20)
-        #expect(G.chipRadius == 10 && G.buttonRadius == 10 && G.controlRadius == 12 && G.segmentRadius == 13 && G.segmentButtonRadius == 9 && G.segmentInset == 3)
+        #expect(G.chipRadius == 10 && G.buttonRadius == 10 && G.controlRadius == 12 && G.segmentRadius == 12 && G.segmentButtonRadius == 9 && G.segmentInset == 3)
         #expect(G.checkSize == 22 && G.checkBorder == 2 && G.hairline == 1 && G.tabIndicatorWidth == 18 && G.tabIndicatorHeight == 3 && G.buttonBorder == 1.5)
-        #expect(G.buttonHeight >= 44 && G.fieldHeight >= 44 && G.segmentButtonHeight >= 39 && G.chipHeight >= 34)
+        #expect(G.buttonHeight >= 44 && G.fieldHeight >= 44 && G.segmentButtonHeight >= 44 && G.chipHeight >= 34)
+    }
+
+    @Test func theSharedRowAndSegmentGeometryIsTheR7One() {
+        typealias G = EmeraldPearl.Geometry
+        #expect(G.rowHeight == 52 && G.iconSlotSize == 32 && G.iconGlyphFraction == 0.625 && G.plainIconSize == 22 && G.avatarColumn == 60 && G.avatarColumnGap == 8 && G.cardRadius == 12 && G.actionTarget == 44)
+        #expect(G.segmentRadius == 12 && G.segmentButtonRadius == 9 && G.segmentInset == 3 && G.segmentButtonHeight == 44)
+        let on = EmeraldPearl.segment(selected: true), off = EmeraldPearl.segment(selected: false)
+        #expect(on == EPControlSpec(fill: EPColor(EmeraldPearl.green), foreground: EPColor(EmeraldPearl.white), border: nil))
+        #expect(off == EPControlSpec(fill: nil, foreground: EPColor(EmeraldPearl.readable), border: nil))
+        #expect(EmeraldPearl.contrast(on.foreground, over: EmeraldPearl.green) >= 5.2 && EmeraldPearl.contrast(off.foreground, over: EmeraldPearl.white) >= 5.2, "selected white on Deep Sage and unselected Secondary Text on the white track")
+        #expect(EmeraldPearl.contrast(EPColor(EmeraldPearl.green), over: EmeraldPearl.white) >= 5.2 && EmeraldPearl.contrast(EPColor(EmeraldPearl.sage), over: EmeraldPearl.tintMint) < 3.0, "the Deep Sage icon on the Mint Tint circle clears AA; Sage stays a line color")
+        #expect(EmeraldPearl.contrast(EPColor(EmeraldPearl.green), over: EmeraldPearl.tintMint) >= 4.5, "Deep Sage glyph on the Mint Tint icon circle")
     }
 
     @Test func buttonsFollowTheirRoleOnBothSurfaces() {

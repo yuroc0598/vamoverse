@@ -34,7 +34,7 @@ struct EmeraldPearlWiringTests {
 
     @Test(.enabled(if: EmeraldPearlWiringTests.appSources != nil)) func controlStylesResolveTheirColorsFromTheSurfaceThroughTheSpec() {
         let file = Self.source("EmeraldPearl.swift")
-        #expect(file.contains("EmeraldPearl.button(role, on: resolved, enabled: enabled)") && file.contains("EmeraldPearl.chip(selected: selected, on: resolved)") && file.contains("EmeraldPearl.chip(selected: selected, on: surface)") && file.contains("EmeraldPearl.pressed(base, on: resolved)") && file.contains(".frame(minHeight: EmeraldPearl.chipHeight(on: resolved))") && !file.contains(".opacity(configuration.isPressed"))
+        #expect(file.contains("EmeraldPearl.button(role, on: resolved, enabled: enabled)") && file.contains("EmeraldPearl.chip(selected: selected, on: resolved)") && file.contains("EmeraldPearl.segment(selected: selected)") && file.contains("EmeraldPearl.pressed(base, on: resolved)") && file.contains(".frame(minHeight: EmeraldPearl.chipHeight(on: resolved))") && !file.contains(".opacity(configuration.isPressed"))
         #expect(file.contains("EP.text(role, on: surface ?? inherited)") && file.contains("@Environment(\\.epSurface) private var inherited") && file.contains("@Environment(\\.isEnabled) private var enabled"))
         #expect(file.contains("EmeraldPearl.Geometry.checkSize") && file.contains("EmeraldPearl.Geometry.checkBorder") && file.contains("frame(width: 44, height: 44)"))
         let box = Self.section(of: file, from: "struct EPFieldBox<Content: View>: View {", to: "struct EPField: View {")
@@ -109,5 +109,26 @@ struct EmeraldPearlWiringTests {
         #expect(pinned.contains("EP.tintMint"))
         let tabs = String(file[file.range(of: "struct EPTabBar: View {")!.lowerBound...])
         #expect(tabs.contains("EP.red") && tabs.contains("EP.white") && !tabs.contains("EP.deep"))
+    }
+
+    @Test func theSingleActionPrimitiveHidesForZeroGoesDirectForOneAndMenusForTwoOrMore() {
+        #expect(EPActionMode.of(count: 0) == .hidden && EPActionMode.of(count: -1) == .hidden)
+        #expect(EPActionMode.of(count: 1) == .direct)
+        #expect(EPActionMode.of(count: 2) == .menu && EPActionMode.of(count: 5) == .menu)
+    }
+
+    @Test(.enabled(if: EmeraldPearlWiringTests.appSources != nil)) func theSharedRowIconSlotSingleActionAndCardPrimitivesAreWiredToTheGeometryAndRoles() {
+        let file = Self.source("EPControls.swift")
+        #expect(!file.isEmpty)
+        let slot = Self.section(of: file, from: "struct EPIconSlot: View {", to: "struct EPRowLabel<Trailing: View>: View {")
+        #expect(slot.contains(".foregroundStyle(EP.green)") && slot.contains(".background(Circle().fill(EP.tintMint))") && slot.contains("EmeraldPearl.Geometry.iconGlyphFraction") && slot.contains("EmeraldPearl.Geometry.plainIconSize") && slot.contains(".accessibilityHidden(true)"))
+        let row = Self.section(of: file, from: "struct EPRowLabel<Trailing: View>: View {", to: "struct EPNavRow: View {")
+        #expect(row.contains(".frame(minHeight: EmeraldPearl.Geometry.rowHeight, alignment: .leading)") && row.contains("EmeraldPearl.Geometry.avatarColumnGap") && row.contains("EP.text(role, on: .white)") && row.contains("@ViewBuilder var trailing: Trailing"))
+        let card = Self.section(of: file, from: "struct EPGroupedCard<Content: View>: View {", to: "struct EPActionItem: Identifiable {")
+        #expect(card.contains("EmeraldPearl.Geometry.cardRadius") && card.contains(".fill(EP.white)") && card.contains(".strokeBorder(EP.hairline, lineWidth: EmeraldPearl.Geometry.hairline)"))
+        let single = String(file[file.range(of: "struct EPSingleAction: View {")!.lowerBound...])
+        #expect(single.contains("switch EPActionMode.of(count: items.count) {") && single.contains("case .hidden:\n            EmptyView()") && single.contains(".accessibilityIdentifier(directIdentifier ?? identifier)") && single.contains(".accessibilityIdentifier(identifier)") && single.contains(".accessibilityLabel(label)"))
+        #expect(single.contains("EmeraldPearl.Geometry.actionTarget") && single.contains("Circle().fill(EP.white)") && single.contains(".foregroundStyle(framed ? EP.green : EP.text(.primary, on: .green))"))
+        for forbidden in ["Color.accentColor", ".tint(.white)", "EP.pearl", "EP.deep", "EP.lime"] { #expect(!file.contains(forbidden), "\(forbidden)") }
     }
 }

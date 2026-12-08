@@ -135,7 +135,7 @@ struct SagePaintCallerTests {
 
     @Test(.enabled(if: SagePaintCallerTests.present)) func theSuccessToastAndTheStatusBadgeUseThePrimaryGreenAndTheBadgeRed() {
         let toasts = Self.source("Toasts.swift")
-        #expect(toasts.contains("RoundedRectangle(cornerRadius: 14).fill(EP.tintMint)") && toasts.contains("RoundedRectangle(cornerRadius: 14).fill(.regularMaterial)"))
+        #expect(toasts.contains(".fill(EP.green)") && !toasts.contains(".regularMaterial"))
         let badge = Self.source("Components.swift")
         #expect(badge.contains("case \"success\": Color.epRole(EP.green, dark: .green)\n        case \"warning\": Color.epRole(EP.red, dark: .orange)\n        case \"error\": Color.epRole(EP.red, dark: .red)\n        default: Color.epRole(EP.readable, dark: .secondary)"))
         #expect(badge.contains("private var background: Color { foreground.opacity(0.14) }"))

@@ -363,7 +363,7 @@ struct EPSegmentBody: View {
     @Environment(\.epSurface) private var surface
 
     var body: some View {
-        let base = EmeraldPearl.chip(selected: selected, on: surface)
+        let base = EmeraldPearl.segment(selected: selected)
         let spec = configuration.isPressed ? EmeraldPearl.pressed(base, on: surface) : base
         let shape = RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.segmentButtonRadius, style: .continuous)
         configuration.label
@@ -384,7 +384,7 @@ struct EPSegmented<Value: Hashable>: View {
     @Environment(\.epSurface) private var surface
 
     var body: some View {
-        HStack(spacing: EmeraldPearl.Geometry.segmentInset) {
+        HStack(spacing: 0) {
             ForEach(options.indices, id: \.self) { index in
                 let option = options[index]
                 Button { selection = option.value } label: { Text(option.label).lineLimit(1) }
@@ -394,16 +394,10 @@ struct EPSegmented<Value: Hashable>: View {
             }
         }
         .padding(EmeraldPearl.Geometry.segmentInset)
-        .background {
-            if surface == .green {
-                RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.segmentRadius, style: .continuous).fill(EP.white)
-            }
-        }
+        .background(RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.segmentRadius, style: .continuous).fill(EP.white))
         .overlay {
-            if surface == .green {
-                RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.segmentRadius, style: .continuous)
-                    .strokeBorder(EP.hairline, lineWidth: EmeraldPearl.Geometry.hairline)
-            }
+            RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.segmentRadius, style: .continuous)
+                .strokeBorder(EP.hairline, lineWidth: EmeraldPearl.Geometry.hairline)
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(label ?? "")
