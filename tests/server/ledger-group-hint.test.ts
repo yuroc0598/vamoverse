@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { db } from '@/server/db'
 import { daysFromToday } from '@/lib/time'
 import { allGroup } from '@/server/modules/payments/ledger'
 import { resetDb } from '../helpers/db'
@@ -67,18 +68,18 @@ describe('the ledger group hint on a pending row', () => {
   })
 })
 
-describe('the ledger group hint on completed rows and direct refunds', () => {
-  async function paidThenRefunded(kind: 'group' | 'semi_private' | 'private', title: string, capacity: number) {
-    const alex = await coach()
-    await as(alex)('provider.update', { noShowFeePct: 25 })
-    const { sessionIds: [sessionId] } = await makeSeries(alex, { kind, title, capacity, priceCents: 10000, methods: ['cash', 'venmo'], repeatWeekdays: null })
-    const maya = await makeUser('Maya Chen')
-    const { booking } = await as(maya)('bookings.create', { sessionId, method: 'cash' })
-    await startSession(sessionId, 2)
-    await as(alex)('bookings.markPaid', { bookingId: booking.id })
-    return { alex, maya, bookingId: booking.id as string }
-  }
+async function paidThenRefunded(kind: 'group' | 'semi_private' | 'private', title: string, capacity: number) {
+  const alex = await coach()
+  await as(alex)('provider.update', { noShowFeePct: 25 })
+  const { sessionIds: [sessionId] } = await makeSeries(alex, { kind, title, capacity, priceCents: 10000, methods: ['cash', 'venmo'], repeatWeekdays: null })
+  const maya = await makeUser('Maya Chen')
+  const { booking } = await as(maya)('bookings.create', { sessionId, method: 'cash' })
+  await startSession(sessionId, 2)
+  await as(alex)('bookings.markPaid', { bookingId: booking.id })
+  return { alex, maya, bookingId: booking.id as string }
+}
 
+describe('the ledger group hint on completed rows and direct refunds', () => {
   it('marks the received-in-cash completed row for a group lesson and not for a private lesson', async () => {
     const group = await paidThenRefunded('group', 'Group lesson', 4)
     expect((await hint(group.alex, 'Group lesson')).filter((r) => r.id.startsWith('outside:'))).toEqual([expect.objectContaining({ group: true })])
@@ -119,5 +120,75 @@ describe('allGroup', () => {
     expect(allGroup([{ isGroup: false }])).toBe(false)
     expect(allGroup([{ isGroup: null }])).toBe(false)
     expect(allGroup([])).toBe(false)
+  })
+})
+
+describe('the group hint needs every member of an order, end to end', () => {
+  async function ordered(order: 'group-first' | 'private-first' | 'all-group') {
+    const alex = await coach()
+    await connectPayouts(alex)
+    await verifySafety(alex)
+    await as(alex)('payHow.update', { venmoHandle: 'alex-rivera-tennis', takesCash: true })
+    const dave = await makeUser('Dave Kim')
+    const year = new Date().getUTCFullYear()
+    const kid = async (name: string) => (await as(dave)('family.addJunior', { displayName: name, birthDate: `${year - 10}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!.id
+    const [noah, leo] = [await kid('Noah Kim'), await kid('Leo Kim')]
+    const groupSession = (await makeSeries(alex, { kind: 'group', title: 'Junior clinic', capacity: 4, audience: 'all', methods: ['venmo'], priceCents: 9000, repeatWeekdays: null, startDate: daysFromToday(4) })).sessionIds[0]
+    const privateOffering = (await makeSeries(alex, { kind: 'private', title: 'Private lesson', capacity: 1, audience: 'all', methods: ['venmo'], priceCents: 9000, repeatWeekdays: null, startDate: daysFromToday(5) })).offering.id as string
+    const booked = await as(dave)('bookings.create', { sessionId: groupSession, playerIds: [noah, leo], method: 'venmo', requestId: `req-group-hint-${order}` })
+    const members = await db.query<{ id: string }>(`SELECT id FROM bookings WHERE order_id = $1 ORDER BY order_position`, [booked.order!.id])
+    expect(members).toHaveLength(2)
+    if (order !== 'all-group') {
+      await db.query(`UPDATE bookings SET offering_id = $2 WHERE id = $1`, [members[order === 'group-first' ? 1 : 0].id, privateOffering])
+    }
+    await startSession(groupSession)
+    return { alex, dave, leadBookingId: members[0].id }
+  }
+
+  const orderRows = async (actor: Actor) => (await rowsOf(actor)).filter((r) => r.kind === 'order')
+
+  for (const [order, expected] of [['group-first', false], ['private-first', false], ['all-group', true]] as const) {
+    it(`${order}: the order's pending and completed rows ${expected ? 'carry' : 'omit'} the hint for both the coach and the payer`, async () => {
+      const { alex, dave, leadBookingId } = await ordered(order)
+      const pendingCoach = (await ledger(alex)).pending.filter((r) => r.kind === 'order')
+      const pendingPayer = (await ledger(dave)).pending.filter((r) => r.kind === 'order')
+      expect(pendingCoach).toHaveLength(1)
+      expect(pendingPayer).toHaveLength(1)
+      for (const row of [...pendingCoach, ...pendingPayer]) expect('group' in row, `${order} pending ${row.side}`).toBe(expected)
+
+      const gotIt = pendingCoach[0].actions.find((a) => a.key === 'gotIt')
+      expect(gotIt, 'the coach can mark the whole order paid').toBeDefined()
+      await as(alex)(gotIt!.command as never, { ...gotIt!.input, method: gotIt!.defaultMethod ?? 'venmo' } as never)
+      const receipts = await db.query<{ bookingId: string }>(`SELECT booking_id AS "bookingId" FROM outside_receipts`)
+      expect(receipts.length, 'one receipt per member, so the completed row has every member behind it').toBe(2)
+      await db.query(`UPDATE outside_receipts SET received_at = received_at + interval '1 second' WHERE booking_id = $1`, [leadBookingId])
+      const doneCoach = (await orderRows(alex)).filter((r) => r.id.startsWith('outside:'))
+      const doneDave = (await orderRows(dave)).filter((r) => r.id.startsWith('outside:'))
+      expect(doneCoach.length, 'completed order row for the coach').toBeGreaterThan(0)
+      expect(doneDave.length, 'completed order row for the payer').toBeGreaterThan(0)
+      for (const row of [...doneCoach, ...doneDave]) expect('group' in row, `${order} completed ${row.side}`).toBe(expected)
+    })
+  }
+
+  it('a direct refund whose occurrence cannot be resolved omits the key, and the same refund with a resolved group lesson carries it', async () => {
+    const { alex, maya, bookingId } = await paidThenRefunded('group', 'Group lesson', 4)
+    await as(alex)('bookings.attendance', { bookingId, outcome: 'no_show' })
+    await answerClaimChecks(alex)
+    await as(alex)('bookings.refundSent', { bookingId })
+    const resolved = [...(await hint(alex, 'Group lesson')), ...(await hint(maya, 'Group lesson'))].filter((r) => r.id.startsWith('directRefund:'))
+    expect(resolved.length).toBeGreaterThan(0)
+    for (const row of resolved) expect(row.group, `${row.id}`).toBe(true)
+
+    const [{ offeringId }] = await db.query<{ offeringId: string }>(`SELECT offering_id AS "offeringId" FROM bookings WHERE id = $1`, [bookingId])
+    await db.query(`ALTER TABLE bookings ALTER COLUMN offering_id DROP NOT NULL`)
+    try {
+      await db.query(`UPDATE bookings SET offering_id = NULL WHERE id = $1`, [bookingId])
+      const unresolved = [...(await rowsOf(alex)), ...(await rowsOf(maya))].filter((r) => r.id.startsWith('directRefund:'))
+      expect(unresolved.length).toBeGreaterThan(0)
+      for (const row of unresolved) expect('group' in row, `${row.id} has no kind to read, so no hint`).toBe(false)
+    } finally {
+      await db.query(`UPDATE bookings SET offering_id = $2 WHERE id = $1`, [bookingId, offeringId])
+      await db.query(`ALTER TABLE bookings ALTER COLUMN offering_id SET NOT NULL`)
+    }
   })
 })
