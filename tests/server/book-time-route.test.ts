@@ -63,6 +63,25 @@ describe('Book through the real command route', () => {
   })
 })
 
+describe('the route rate limit covers the Book commands', () => {
+  it('availability.open and bookings.bookTime answer 429 once the per-client command bucket is full', async () => {
+    const { slug, session } = await world()
+    const maya = await session('Maya')
+    const guestKey = 'cmd:203.0.113.9'
+    const post2 = async (name: string, token: string | null, body: object) => {
+      const all: Record<string, string> = { host: 'localhost:3000', 'content-type': 'application/json', 'x-real-ip': '203.0.113.9', ...(token ? { authorization: `Bearer ${token}` } : {}) }
+      request.headers = new Headers(all)
+      const res = await command(new NextRequest(`http://localhost:3000/api/commands/${name}`, { method: 'POST', headers: all, body: JSON.stringify(body) }), { params: Promise.resolve({ name }) })
+      return res.status
+    }
+    expect(await post2('availability.open', null, { slug, from: D, days: 1 })).toBe(200)
+    await db.query(`UPDATE rate_limits SET count = 240 WHERE key = $1`, [guestKey])
+    expect(await post2('availability.open', null, { slug, from: D, days: 1 })).toBe(429)
+    await db.query(`INSERT INTO rate_limits (key, window_start, count) VALUES ($1, now(), 240) ON CONFLICT (key) DO UPDATE SET count = 240`, [`cmd:${maya.user.userId}`])
+    expect(await post2('bookings.bookTime', maya.token, { slotToken: 'x'.repeat(40), method: 'venmo' })).toBe(429)
+  })
+})
+
 const dir = process.env.RECORD_DIR
 describe.runIf(Boolean(dir))('record availability.open and bookings.bookTime fixtures from the real route', () => {
   it('writes the envelopes', async () => {

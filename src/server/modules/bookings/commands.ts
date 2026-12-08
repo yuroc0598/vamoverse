@@ -84,7 +84,7 @@ function providerBookingAction<R>(summary: string, fn: (t: Db, providerId: strin
 
 export const bookingCommands = {
   'bookings.bookTime': command({
-    summary: 'Book an open time from availability.open: send its slotToken (and playerId for one of your juniors). Creates the one-person lesson and your booking together, and answers exactly like bookings.create (checkout link, confirmation). 409 time_unavailable if the time was just taken or changed; read availability.open again.',
+    summary: 'Book an open time from availability.open: send its slotToken (and playerId for one of your juniors). Creates the one-person lesson and your booking together, and answers exactly like bookings.create (checkout link, confirmation). 409 time_unavailable if the time was just taken or changed; read availability.open again. requestId is accepted and reserved; it does not deduplicate. A repeat by the player who already holds that time returns the same booking.',
     access: 'public',
     verifiedPhone: 'required',
     mutates: true,

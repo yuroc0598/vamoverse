@@ -2,7 +2,8 @@ import { z } from 'zod'
 import { PAY_METHODS } from '@/lib/pay-methods'
 import { zonedParts } from '@/lib/time'
 import { maybeOne, type Db } from '../../db'
-import { fail } from '../../errors'
+import { AppError, fail } from '../../errors'
+import { ERROR_REASONS } from '@/lib/format'
 import { readAvailability } from '../availability/derive'
 import { openAvailability, providerTerms, termsFor } from '../availability/open'
 import { readSlot, type SlotClaims } from '../availability/slot-token'
@@ -56,6 +57,7 @@ function output(booking: Awaited<ReturnType<typeof requireBooking>>, checkoutUrl
 export async function bookTime(db: Db, actor: Actor, input: z.output<typeof bookTimeInput>, rules: { requireLevel: (player: Player) => void }, now = new Date()) {
   const claims = readSlot(input.slotToken)
   if (!claims) throw unavailable(null)
+  if (actor.providerId === claims.p) throw fail.forbidden(ERROR_REASONS.own_session, { reason: 'own_session' })
   const player = await requireManagedPlayer(db, actor, input.playerId ?? actor.playerId)
   rules.requireLevel(player)
   await requireNotBlocked(db, claims.p, actor.userId)
@@ -75,6 +77,7 @@ export async function bookTime(db: Db, actor: Actor, input: z.output<typeof book
     `SELECT b.id FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = s.offering_id
      WHERE o.provider_id = $1 AND o.booked_from_availability AND s.starts_at = $2 AND s.ends_at = $3 AND b.player_id = $4 AND b.status NOT IN ${GONE} LIMIT 1`,
     [claims.p, claims.s, claims.e, player.id])
+  let locked = false
   try {
     const made = await createOffering(db, claims.p, spec, async (t, offering) => {
       await t.query(`UPDATE offerings SET booked_from_availability = true WHERE id = $1`, [offering.id])
@@ -84,6 +87,7 @@ export async function bookTime(db: Db, actor: Actor, input: z.output<typeof book
       if (useCredit) requirePrepaidChoice(session, input.method, true)
       return placeBooking(t, { session, player, bookedByUserId: actor.userId, useCredit, method: input.method })
     }, async (t) => {
+      locked = true
       await t.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [claims.p])
       const again = await replay(t)
       if (again) throw new Replay(again.id)
@@ -107,7 +111,7 @@ export async function bookTime(db: Db, actor: Actor, input: z.output<typeof book
       const pending = await maybeOne<{ id: string }>(db, `SELECT id FROM payments WHERE booking_id = $1 AND status = 'pending' AND mode = 'checkout'`, [booking.id])
       return output(booking, pending ? await bookingCheckoutUrl(db, booking.id) : null, 'Already booked.')
     }
-    if (error instanceof Unavailable || (typeof error === 'object' && error !== null && (error as { details?: { reason?: string } }).details?.reason === 'start_passed')) throw unavailable(await nextOpen(db, actor, claims, now))
+    if (error instanceof Unavailable || (!locked && error instanceof AppError)) throw unavailable(await nextOpen(db, actor, claims, now))
     throw error
   }
 }

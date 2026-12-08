@@ -337,3 +337,41 @@ describe('reopening a booked time', () => {
     expect(await sessionStatus()).toMatchObject({ status: 'scheduled' })
   })
 })
+
+describe('bookings.bookTime refusals', () => {
+  it('the coach cannot book their own time, whatever their level, and nothing is written', async () => {
+    const { slug, c } = await coach()
+    const token = slotAt(await read(slug, {}, c), '10:00').slotToken
+    expect(await reason(book(c, token))).toBe('403:own_session')
+    expect(await count(`SELECT count(*)::int AS n FROM offerings WHERE booked_from_availability`)).toBe(0)
+    expect(await count(`SELECT count(*)::int AS n FROM bookings`)).toBe(0)
+  })
+
+  it('a provider setting that changed after the read is the same neutral time_unavailable, with no provider instructions', async () => {
+    const { slug, c } = await coach()
+    const maya = await makeUser('Maya')
+    const token = slotAt(await read(slug), '09:00').slotToken
+    await db.query(`UPDATE providers SET offers_coaching = false WHERE id = $1`, [c.providerId])
+    const turnedOff = await book(maya, token).catch((e) => e)
+    expect(turnedOff).toMatchObject({ status: 409, details: { reason: 'time_unavailable' } })
+    await db.query(`UPDATE providers SET offers_coaching = true, safety_status = 'none' WHERE id = $1`, [c.providerId])
+    const dave = await makeUser('Dave Kim')
+    const kid = await as(dave)('family.addJunior', { displayName: 'Mia Kim', birthDate: `${new Date().getUTCFullYear() - 9}-03-01`, guardianConsent: true, level: { tier: 'red_ball' } } as never) as { id: string }
+    await db.query(`UPDATE providers SET safety_status = 'verified' WHERE id = $1`, [c.providerId])
+    const kidToken = slotAt(await read(slug, { forPlayerId: kid.id }, dave), '10:00').slotToken
+    await db.query(`UPDATE providers SET safety_status = 'none' WHERE id = $1`, [c.providerId])
+    const junior = await book(dave, kidToken, { playerId: kid.id }).catch((e) => e)
+    expect(junior).toMatchObject({ status: 409, details: { reason: 'time_unavailable' } })
+    for (const e of [turnedOff, junior]) expect(JSON.stringify(e.message)).not.toMatch(/settings|safety|coaching/i)
+    expect(await count(`SELECT count(*)::int AS n FROM offerings WHERE booked_from_availability`)).toBe(0)
+    expect(await count(`SELECT count(*)::int AS n FROM bookings`)).toBe(0)
+  })
+
+  it('a refusal while placing the booking still comes back as its own answer (not time_unavailable)', async () => {
+    const { slug, c } = await coach()
+    const maya = await makeUser('Maya')
+    const token = slotAt(await read(slug), '12:00').slotToken
+    await db.query(`INSERT INTO provider_blocks (provider_id, user_id) VALUES ($1, $2)`, [c.providerId, maya.userId])
+    expect(await reason(book(maya, token))).toMatch(/^403:/)
+  })
+})
