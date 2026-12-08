@@ -43,7 +43,7 @@ struct MoneyPaymentDetailScreen: View {
                         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(EP.tintMint))
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("money.detail.status")
-                        MoneyRowActionBar(row: row, reload: reload)
+                        MoneyRowActionBar(row: row, reload: reload, includeMessage: true)
                         if let label = detail.viewLabel, let path = detail.viewPath {
                             Button {
                                 navigator.open(AppLink.parse(path), isProvider: session.account?.isProvider ?? false)

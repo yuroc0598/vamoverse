@@ -553,6 +553,7 @@ func paidFixActions(_ fix: PaidFix, session: SessionStore, toasts: Toasts, reloa
 
 struct RowActionBar: View {
     let actions: [RowAction]
+    var inlineLimit = 2
     private var shown: [RowAction] { actions.filter { $0.choices?.isEmpty != true } }
     @State private var pending: RowAction?
     @State private var choosing: RowAction?
@@ -608,7 +609,7 @@ struct RowActionBar: View {
 
     @ViewBuilder
     private var buttons: some View {
-        ForEach(Array(shown.prefix(2))) { action in
+        ForEach(Array(shown.prefix(inlineLimit))) { action in
             if action.role != nil {
                 barButton(action)
             } else {
@@ -619,9 +620,9 @@ struct RowActionBar: View {
                 }
             }
         }
-        if shown.count > 2 {
+        if shown.count > inlineLimit {
             Menu {
-                ForEach(Array(shown.dropFirst(2))) { action in
+                ForEach(Array(shown.dropFirst(inlineLimit))) { action in
                     Button(action.label, role: action.role) { start(action) }
                         .disabled(action.disabled || busy)
                         .accessibilityIdentifier(action.id)

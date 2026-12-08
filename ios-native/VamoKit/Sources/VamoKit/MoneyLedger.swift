@@ -3,11 +3,25 @@ import Foundation
 public struct MoneyLedgerInput: Encodable, Sendable {
     public let timezone: String
     public let before: String?
+    public let messageRefs: Bool?
 
-    public init(timezone: String, before: String? = nil) {
+    public init(timezone: String, before: String? = nil, messageRefs: Bool? = nil) {
         self.timezone = timezone
         self.before = before
+        self.messageRefs = messageRefs
     }
+}
+
+public struct MoneyMessageRowInput: Encodable, Sendable, Equatable {
+    public let messageRef: String
+
+    public init(messageRef: String) {
+        self.messageRef = messageRef
+    }
+}
+
+extension Command where Input == MoneyMessageRowInput, Output == ThreadStarted {
+    public static var moneyMessageRow: Self { .init("money.messageRow") }
 }
 
 public struct MoneyLedgerAction: Decodable, Sendable {
@@ -44,6 +58,7 @@ public struct MoneyLedgerRow: Decodable, Identifiable, Sendable {
     public let actions: [MoneyLedgerAction]
     public let destination: MoneyLedgerDestination?
     public let group: Bool?
+    public let messageRef: String?
 }
 
 public struct MoneyLedger: Decodable, Sendable {

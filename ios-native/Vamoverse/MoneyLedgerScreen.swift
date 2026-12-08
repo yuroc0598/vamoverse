@@ -142,7 +142,7 @@ struct MoneyLedgerScreen: View {
         let generation = session.signInGeneration
         let timezone = before == nil ? TimeZone.current.identifier : (ledger.snapshot?.timezone ?? TimeZone.current.identifier)
         do {
-            let page = try await session.api.run(.moneyLedger, MoneyLedgerInput(timezone: timezone, before: before))
+            let page = try await session.api.run(.moneyLedger, MoneyLedgerInput(timezone: timezone, before: before, messageRefs: true))
             guard generation == session.signInGeneration else { return }
             guard ledger.finish(request, before: before, page: page) else { return }
             if before == nil, ledger.snapshot != nil, !segmentChosen {

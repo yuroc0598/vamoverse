@@ -8,18 +8,35 @@ func moneyMethodLabel(_ method: String) -> String {
 struct MoneyRowActionBar: View {
     let row: MoneyLedgerRow
     let reload: @MainActor () async -> Void
+    var includeMessage = false
     @Environment(SessionStore.self) private var session
+    @Environment(Navigator.self) private var navigator
     @Environment(Toasts.self) private var toasts
     @State private var bookingPage: HostedPage?
     @State private var checkoutPage: HostedPage?
 
     var body: some View {
-        let actions = row.actions.compactMap(rowAction)
+        let actions = row.actions.compactMap(rowAction) + (messageAction.map { [$0] } ?? [])
         Group {
-            if !actions.isEmpty { RowActionBar(actions: actions) }
+            if !actions.isEmpty { RowActionBar(actions: actions, inlineLimit: includeMessage ? 3 : 2) }
         }
         .bookingCheckout($bookingPage) { _ in Task { await reload() } }
         .checkoutSession($checkoutPage) { _ in Task { await reload() } }
+    }
+
+    private var messageAction: RowAction? {
+        guard includeMessage, let ref = row.messageRef, !ref.isEmpty else { return nil }
+        return RowAction(id: "message", label: "Message \(row.person)", role: nil, emphasis: .secondary, confirm: nil) { await openMessage(ref) }
+    }
+
+    private func openMessage(_ ref: String) async {
+        let viewer = checkoutScope(session)
+        guard let started = await perform(session, toasts, onError: { error in
+            if error.reason == "message_ref_expired" { Task { await reload() } }
+        }, refresh: false, { () async throws(APIError) in
+            try await session.api.run(.moneyMessageRow, MoneyMessageRowInput(messageRef: ref))
+        }), checkoutScope(session) == viewer else { return }
+        navigator.open(.conversation(id: started.threadId), isProvider: session.account?.isProvider ?? false)
     }
 
     private func rowAction(_ action: MoneyLedgerAction) -> RowAction? {

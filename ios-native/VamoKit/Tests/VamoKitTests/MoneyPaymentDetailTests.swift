@@ -90,7 +90,7 @@ struct MoneyPaymentDetailTests {
         #expect(rowSource.contains("Button { open(row.id) }"))
         #expect(screen.contains(".navigationDestination(item: $detail)"))
         #expect(screen.contains("open: { detail = MoneyPaymentDetailID(id: $0) }"))
-        #expect(detail.contains("MoneyRowActionBar(row: row, reload: reload)"))
+        #expect(detail.contains("MoneyRowActionBar(row: row, reload: reload, includeMessage: true)"))
         #expect(detail.contains("MoneyPaymentDetail(row: row, methodLabel: moneyMethodLabel)"))
         #expect(detail.contains("navigator.open(AppLink.parse(path)"))
         for key in ["orders.markPaid", "bookings.markPaid", "events.markPaid", "money.remind", "orders.markSent", "orders.payByCard", "money.refundGotIt", "bookings.refundSent"] {
