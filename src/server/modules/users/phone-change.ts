@@ -78,6 +78,10 @@ async function chargeAccountThrottles(db: Db, userId: string, sessionId: string,
   ])
 }
 
+async function gateLocked(db: Db, userId: string): Promise<void> {
+  if (await isLimited(db, wrongKey(userId), WRONG_PER_DAY, DAY)) throw fail.rateLimited({ reason: 'code_locked', retryAt: await retryAt(db, wrongKey(userId), DAY) })
+}
+
 async function gateCapacity(db: Db): Promise<void> {
   if (devCodes()) return
   const budget = smsDailyBudget()
@@ -148,6 +152,7 @@ export async function changePhoneStart(ctx: Ctx, input: { phone: string; current
   const sessionId = ctx.authSessionKey
   if (!sessionId) throw reauthRequired()
   const phone = requirePhone(input.phone)
+  await gateLocked(db, actor.userId)
   await gateCapacity(db)
   await chargeAccountThrottles(db, actor.userId, sessionId, ctx.ip)
   const pre = await maybeOne<UserRow>(db, `SELECT password_hash AS hash, phone, phone_verified_at IS NOT NULL AS verified FROM users WHERE id = $1`, [actor.userId])
@@ -189,6 +194,7 @@ export async function changePhoneResend(ctx: Ctx, input: { phone: string }): Pro
   const sessionId = ctx.authSessionKey
   if (!sessionId) throw reauthRequired()
   const phone = requirePhone(input.phone)
+  await gateLocked(db, actor.userId)
   await gateCapacity(db)
   await chargeAccountThrottles(db, actor.userId, sessionId, ctx.ip)
   await gateResend(db, phone)

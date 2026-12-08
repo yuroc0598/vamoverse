@@ -462,6 +462,7 @@ describe('Change mobile: every timed refusal carries the authoritative retry tim
     }
     await db.query(`INSERT INTO rate_limits (key, window_start, count) VALUES ($1, now(), 10) ON CONFLICT (key) DO UPDATE SET count = 10`, [`phone-change-wrong:${pat.userId}`])
     errs.locked = await call(pat, a, 'account.changePhoneVerify', { phone: NEW, code: '111111' }).catch((x) => x)
+    await db.query(`DELETE FROM rate_limits WHERE key = $1`, [`phone-change-wrong:${pat.userId}`])
     vi.stubEnv('SMS_DAILY_BUDGET', '5'); vi.stubEnv('TWILIO_ACCOUNT_SID', 'AC123'); vi.stubEnv('TWILIO_AUTH_TOKEN', 'token'); vi.stubEnv('TWILIO_FROM', '+14155550000')
     await db.query(`INSERT INTO rate_limits (key, window_start, count) VALUES ('sms-budget:day', now(), 5)`)
     errs.unavailable = await call(pat, a, 'account.changePhoneStart', { phone: NEW, currentPassword: PASS }).catch((x) => x)
@@ -558,5 +559,21 @@ describe('Change mobile: Verify does the same work for a deliverable and an unde
       return log.length
     }
     expect(await measure(held.phone)).toBe(await measure('+14155550142'))
+  })
+})
+
+describe('Change mobile: a locked account is refused at Start and Resend too', () => {
+  it('after ten wrong codes in a day every command answers code_locked with the same retryAt and sends nothing', async () => {
+    const sms = realSms()
+    const pat = await withPassword()
+    const a = await sessionFor(pat.userId)
+    await db.query(`INSERT INTO rate_limits (key, window_start, count) VALUES ($1, now(), 10)`, [`phone-change-wrong:${pat.userId}`])
+    const seen = await Promise.all(['account.changePhoneStart', 'account.changePhoneResend', 'account.changePhoneVerify'].map((name) =>
+      call(pat, a, name, name === 'account.changePhoneStart' ? { phone: NEW, currentPassword: PASS } : name === 'account.changePhoneResend' ? { phone: NEW } : { phone: NEW, code: '111111' }).catch((e) => e)))
+    expect(seen.map((e) => `${e.status}:${e.details.reason}`)).toEqual(['429:code_locked', '429:code_locked', '429:code_locked'])
+    expect(new Set(seen.map((e) => new Date(e.details.retryAt).getTime())).size).toBe(1)
+    await flush()
+    expect(sms).not.toHaveBeenCalled()
+    expect(await count(`SELECT count(*)::int AS n FROM phone_change_challenges`)).toBe(0)
   })
 })
