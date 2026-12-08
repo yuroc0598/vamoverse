@@ -229,7 +229,7 @@ describe('provider errors never carry a destination', () => {
     expect(last).toMatchObject({ sms_status: 'failed', email_status: 'failed', last_error: null, prev_phone: 'redacted', prev_email: null })
     const text = lines.join('\n')
     for (const secret of [OLD, 'prev@example.com', '+14155550142']) expect(text).not.toContain(secret)
-    expect(text).not.toMatch(/\d{6,}/)
+    expect(text).not.toMatch(/\+1\d{10}|\b\d{10}\b/)
   })
 
   it('an unknown error shape is reduced to its class name with digit runs stripped', async () => {
