@@ -166,15 +166,49 @@ describe('P3 review: writes never exceed the teaching coach after completion', (
     expect((await db.query<{ updated_at: Date }>(`SELECT updated_at FROM lesson_notes`))[0].updated_at.getTime()).toBeGreaterThan(new Date(first).getTime())
   })
 
-  it('a note saved in one lesson never appears in another lesson, another participant, or the client-level private note', async () => {
+  it('a note saved in one lesson never appears in another lesson, another participant, or the client-level private note, and history shows only its first-line preview', async () => {
     const w = await world()
+    const ROW_KEYS = ['dateText', 'hasRecap', 'kind', 'paymentText', 'playerId', 'recapPreview', 'sessionId', 'timeText', 'title', 'workedOnText']
+    const history = async (who: Actor, playerId: string) => (await as(who)('lessons.history', { playerId })).history as { sessionId: string; recapPreview: string | null; hasRecap: boolean }[]
+    const coachRows = async () => (await as(w.coach)('clients.get', { playerId: w.maya.playerId })).history as { sessionId: string; recapPreview: string | null; hasRecap: boolean }[]
     await as(w.coach)('clients.update', { playerId: w.maya.playerId, notes: 'PRIVATE-CLIENT-NOTE' } as never)
-    await as(w.coach)('lessons.saveNote', { sessionId: w.priv, playerId: w.maya.playerId, note: 'LESSON-RECAP' })
-    expect(JSON.stringify(await read(w.maya, w.group, w.maya.playerId))).not.toContain('LESSON-RECAP')
+    await as(w.coach)('lessons.saveNote', { sessionId: w.priv, playerId: w.maya.playerId, note: 'LESSON-FIRST-LINE\nLESSON-SECOND-LINE-SECRET\nthird' })
+    await as(w.coach)('lessons.saveNote', { sessionId: w.group, playerId: w.maya.playerId, note: 'ONE-LINE-RECAP' })
+    expect(JSON.stringify(await read(w.maya, w.group, w.maya.playerId))).not.toContain('LESSON-FIRST-LINE')
     expect(JSON.stringify(await read(w.maya, w.priv, w.maya.playerId))).not.toContain('PRIVATE-CLIENT-NOTE')
-    expect(JSON.stringify(await as(w.maya)('lessons.history', { playerId: w.maya.playerId }))).not.toMatch(/PRIVATE-CLIENT-NOTE|LESSON-RECAP/)
-    const student = await as(w.coach)('clients.get', { playerId: w.maya.playerId })
-    expect(JSON.stringify(student.history)).not.toContain('LESSON-RECAP')
+
+    const learner = await history(w.maya, w.maya.playerId)
+    const coach = await coachRows()
+    for (const rows of [learner, coach]) {
+      const priv = rows.find((r) => r.sessionId === w.priv)!
+      const group = rows.find((r) => r.sessionId === w.group)!
+      expect(priv).toMatchObject({ hasRecap: true, recapPreview: 'LESSON-FIRST-LINE' })
+      expect(group).toMatchObject({ hasRecap: true, recapPreview: 'ONE-LINE-RECAP' })
+      for (const row of rows) expect(Object.keys(row).sort()).toEqual(ROW_KEYS)
+      const text = JSON.stringify(rows)
+      expect(text).not.toContain('LESSON-SECOND-LINE-SECRET')
+      expect(text).not.toContain('third')
+      expect(text).not.toContain('LESSON-FIRST-LINE\\nLESSON')
+      expect(text).not.toContain('PRIVATE-CLIENT-NOTE')
+    }
+
+    const samRows = await history(w.sam, w.sam.playerId)
+    expect(JSON.stringify(samRows)).not.toMatch(/LESSON-FIRST-LINE|ONE-LINE-RECAP|SECOND-LINE|PRIVATE-CLIENT-NOTE/)
+    expect(samRows.every((r) => r.recapPreview === null)).toBe(true)
+  })
+
+  it('cuts a long first line to at most 80 characters with an ellipsis and never serializes the rest of the note', async () => {
+    const w = await world()
+    const long = `${'x'.repeat(100)} TAIL-OF-LONG-NOTE`
+    await as(w.coach)('lessons.saveNote', { sessionId: w.priv, playerId: w.maya.playerId, note: `${long}\nSECOND-LINE-OF-LONG` })
+    for (const rows of [(await as(w.maya)('lessons.history', { playerId: w.maya.playerId })).history, (await as(w.coach)('clients.get', { playerId: w.maya.playerId })).history] as { sessionId: string; recapPreview: string | null }[][]) {
+      const preview = rows.find((r) => r.sessionId === w.priv)!.recapPreview!
+      expect([...preview].length).toBeLessThanOrEqual(80)
+      expect(preview.endsWith('…')).toBe(true)
+      const text = JSON.stringify(rows)
+      expect(text).not.toContain('TAIL-OF-LONG-NOTE')
+      expect(text).not.toContain('SECOND-LINE-OF-LONG')
+    }
   })
 })
 
