@@ -164,4 +164,14 @@ struct SagePaintCallerTests {
         let inbox = Self.source("InboxScreens.swift")
         for token in ["RequestsListScreen(model: requests).sagePush()", "}.sagePush() }", "RequestDetailScreen(model: model, requestId: id).sagePush()", "                .sagePush()\n        }"] { #expect(inbox.contains(token), "\(token)") }
     }
+
+    @Test(.enabled(if: SagePaintCallerTests.present)) func theCalendarKindColoursAreTheSharedRoleInLightAndTheOriginalHueInDark() {
+        let coach = Self.source("CoachCalendar.swift")
+        for token in ["case \"lesson\": color = Color.epRole(EP.green, dark: .blue); icon = \"person.fill\"",
+                      "case \"group_lesson\": color = Color.epRole(EP.green, dark: .teal); icon = \"person.3.fill\"",
+                      "case \"hitting\": color = Color.epRole(EP.green, dark: .green); icon = \"tennisball.fill\"",
+                      "case \"camp\": color = Color.epRole(EP.green, dark: .orange); icon = \"tent.fill\"",
+                      "case \"tournament\": color = Color.epRole(EP.green, dark: .purple); icon = \"trophy.fill\"",
+                      "default: color = Color.epRole(EP.readable, dark: .gray); icon = \"person.crop.circle\""] { #expect(coach.contains(token), "\(token)") }
+    }
 }
