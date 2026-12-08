@@ -317,10 +317,10 @@ describe('an uncertain verify is resolved by reading the account, never by guess
   })
 })
 
-describe('resend stays provisional behind one switch', () => {
-  it('by default resend sends nothing and returns to number entry with the draft, so Start (and the password) is required again', async () => {
+describe('resend is in place behind one switch', () => {
+  it('with the switch off resend sends nothing and returns to number entry with the draft, so Start (and the password) is required again', async () => {
     const x = io({ resend: vi.fn(async () => SENT) })
-    const flow = createMobileChangeFlow(x, { now: () => Date.parse('2026-12-08T11:00:00.000Z') })
+    const flow = createMobileChangeFlow(x, { now: () => Date.parse('2026-12-08T11:00:00.000Z'), inPlaceResend: false })
     await typed(flow)
     expect(await flow.resend()).toBe(false)
     expect(x.resend).not.toHaveBeenCalled()
@@ -343,9 +343,15 @@ describe('resend stays provisional behind one switch', () => {
     expect(x.start).toHaveBeenCalledTimes(1)
   })
 
-  it('the shipped switch is off', async () => {
+  it('the shipped switch is on: Resend stays on the same live challenge', async () => {
     const { IN_PLACE_RESEND } = await import('@/lib/mobile-change')
-    expect(IN_PLACE_RESEND).toBe(false)
+    expect(IN_PLACE_RESEND).toBe(true)
+    const x = io({ resend: vi.fn(async () => SENT) })
+    const flow = createMobileChangeFlow(x, { now: () => Date.parse('2026-12-08T11:00:00.000Z') })
+    await typed(flow)
+    expect(await flow.resend()).toBe(true)
+    expect(x.resend).toHaveBeenCalledTimes(1)
+    expect(flow.state().step).toBe('code')
   })
 })
 
@@ -786,6 +792,67 @@ describe('in-place resend, once switched on, stays on the live challenge', () =>
     flow.editNumber()
     flow.setDraft('(415) 555-0123')
     expect(await flow.start(null)).toBe(true)
+  })
+})
+
+describe('a code lock from Start or Resend keeps the whole flow locked until the server time', () => {
+  const T0 = Date.parse('2026-12-08T10:00:00.000Z')
+  const RETRY = '2026-12-08T10:30:00.000Z'
+  const lock = () => refusal(429, 'code_locked', { retryAt: RETRY })
+
+  it('from Start: every send, to the same or another number, is refused until retryAt, then Start works again with no automatic send', async () => {
+    let clock = T0
+    let starts = 0
+    const x = io({ start: vi.fn(async () => { starts += 1; if (starts === 1) throw lock(); return SENT }) })
+    const flow = createMobileChangeFlow(x, { now: () => clock })
+    flow.setDraft('(415) 555-0100')
+    await flow.start(null)
+    expect(flow.state()).toMatchObject({ step: 'number', problem: { kind: 'locked', retryAt: Date.parse(RETRY) }, lockAt: Date.parse(RETRY) })
+    for (const at of ['10:00:01', '10:15:00', '10:29:59']) {
+      clock = Date.parse(`2026-12-08T${at}.000Z`)
+      expect(await flow.start(null), at).toBe(false)
+      flow.setDraft('(415) 555-0123')
+      expect(await flow.start(null), at).toBe(false)
+      flow.setDraft('(415) 555-0100')
+    }
+    expect(x.start).toHaveBeenCalledTimes(1)
+    clock = Date.parse(RETRY)
+    expect(await flow.start(null)).toBe(true)
+    expect(x.start).toHaveBeenCalledTimes(2)
+    expect(x.verify).not.toHaveBeenCalled()
+  })
+
+  it('from Resend: Verify, Resend and every send stay refused until retryAt, then Verify is eligible again while the code is live', async () => {
+    let clock = T0
+    const x = io({ resend: vi.fn(async () => { throw lock() }), start: vi.fn(async () => ({ ...SENT, expiresAt: '2026-12-08T10:45:00.000Z', resendAt: '2026-12-08T10:00:30.000Z' })) })
+    const flow = createMobileChangeFlow(x, { now: () => clock, inPlaceResend: true })
+    await typed(flow)
+    flow.setCode('123456')
+    clock = Date.parse('2026-12-08T10:00:31.000Z')
+    await flow.resend()
+    expect(flow.state()).toMatchObject({ step: 'code', lockAt: Date.parse(RETRY), problem: { kind: 'locked' } })
+    for (const at of ['10:00:32', '10:20:00', '10:29:59']) {
+      clock = Date.parse(`2026-12-08T${at}.000Z`)
+      flow.setCode('123456')
+      expect(await flow.verify(), at).toBe(false)
+      expect(await flow.resend(), at).toBe(false)
+    }
+    expect(x.verify).not.toHaveBeenCalled()
+    expect(x.resend).toHaveBeenCalledTimes(1)
+    clock = Date.parse(RETRY)
+    flow.setCode('123456')
+    expect(await flow.verify()).toBe(true)
+    expect(x.verify).toHaveBeenCalledTimes(1)
+  })
+
+  it('a code lock without a server time holds nothing and invents no deadline', async () => {
+    const x = io({ start: vi.fn(async () => { throw refusal(429, 'code_locked') }) })
+    const flow = createMobileChangeFlow(x, { now: () => T0 })
+    flow.setDraft('(415) 555-0100')
+    await flow.start(null)
+    expect(flow.state()).toMatchObject({ problem: { kind: 'locked', retryAt: null }, lockAt: null })
+    await flow.start(null)
+    expect(x.start).toHaveBeenCalledTimes(2)
   })
 })
 

@@ -35,7 +35,7 @@ export interface MobileChangeOptions {
   accountId?: string | null
 }
 
-export const IN_PLACE_RESEND = false
+export const IN_PLACE_RESEND = true
 
 export interface MobileChangeState {
   step: MobileChangeStep

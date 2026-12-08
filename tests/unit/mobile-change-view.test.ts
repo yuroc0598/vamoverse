@@ -312,6 +312,26 @@ describe('visible waits are derived from the deadline that applies to what the p
   })
 })
 
+describe('a code lock from Start or Resend locks the screens until the server time', () => {
+  it('on number entry: the countdown shows and Send code is disabled until retryAt, then it is enabled', () => {
+    const state = numberStep({ lockAt: NOW + 120_000, problem: problem('locked', { reason: 'code_locked', retryAt: NOW + 120_000 }) })
+    const html = render(state)
+    expect(text(html)).toContain('Try again later · 2:00')
+    expect(button(html, 'Send code')).toMatch(/disabled=""/)
+    expect(button(render(state, { now: NOW + 120_000 }), 'Send code')).not.toMatch(/disabled=""/)
+  })
+  it('on the verify step: Verify, Resend and the countdown follow the same time', () => {
+    const state = atCode({ lockAt: NOW + 120_000, code: '123456', problem: problem('locked', { reason: 'code_locked', retryAt: NOW + 120_000 }) })
+    const html = render(state)
+    expect(text(html)).toContain('Try again later · 2:00')
+    expect(button(html, 'Verify number')).toMatch(/disabled=""/)
+    expect(button(html, 'Resend code')).toMatch(/disabled=""/)
+    const later = render(state, { now: NOW + 120_000 })
+    expect(button(later, 'Verify number')).not.toMatch(/disabled=""/)
+    expect(button(later, 'Resend code')).not.toMatch(/disabled=""/)
+  })
+})
+
 describe('session binding and unresolved results in the container', () => {
   const screen = read('src/app/(app)/settings/profile/mobile/mobile-change-screen.tsx')
   it('builds the flow and its readback on the page’s session boundary, without adding it to the change commands', () => {
