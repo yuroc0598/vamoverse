@@ -16,21 +16,26 @@ describe('Native Settings source contract', () => {
   })
 
   it('gives Help and Terms & privacy an icon, and leaves the legal and Contact us screens as they were', () => {
-    expect(me).toContain('HubLabel(title: "Help & support", symbol: "questionmark.circle")')
-    expect(me).toContain('HubLabel(title: "Terms & privacy", symbol: "lock")')
+    expect(me).toContain('EPRowLabel(title: "Help & support", symbol: HubSymbol.help)')
+    expect(me).toContain('EPRowLabel(title: "Terms & privacy", symbol: HubSymbol.legal)')
     expect(me).toContain('HubLabel(title: "Who can find me", symbol: "eye", neutralTitle: true)')
     expect(me).toContain('ForEach(LegalDocument.documents(base: session.api.baseURL), id: \\.title)')
     expect(me).toContain('ContactUsPlaceholder.title')
     expect(look).toContain('struct HubLabel: View')
   })
 
-  it('shows Sign out and then Delete account as two separate centered rows at the very bottom', () => {
+  it('shows Sign out and then Delete account as icon rows in one separate group at the very bottom', () => {
     const body = me.slice(me.indexOf('private struct SettingsContent'), me.indexOf('private struct SettingsLink'))
-    const signOut = body.indexOf('MeRow(row: signOut, centered: true)')
-    const del = body.indexOf('MeRow(row: delete, centered: true)')
+    const signOut = body.indexOf('MeRow(row: signOut, iconed: true).epRow()')
+    const del = body.indexOf('MeRow(row: delete, iconed: true).epRow()')
     expect(signOut).toBeGreaterThan(body.indexOf('Section(header: SettingsHeading(title: "Help"))'))
     expect(del).toBeGreaterThan(signOut)
-    expect(body).not.toMatch(/Section \{\s*if let signOut[^}]*if let delete/)
+    const groupStart = body.indexOf('if settings.signOut != nil || settings.delete != nil {')
+    const group = body.slice(groupStart, body.indexOf('.refreshable { await reload() }', groupStart))
+    expect(groupStart).toBeGreaterThan(-1)
+    expect(group.match(/Section \{/g)).toHaveLength(1)
+    expect(group.indexOf('Section {')).toBeLessThan(group.indexOf('MeRow(row: signOut, iconed: true)'))
+    expect(group.indexOf('MeRow(row: signOut, iconed: true)')).toBeLessThan(group.indexOf('MeRow(row: delete, iconed: true)'))
     expect(me).toContain('.accessibilityIdentifier("settings.signOut")')
     expect(me).toContain('.accessibilityIdentifier("me.\\(row.key)")')
   })
@@ -45,7 +50,7 @@ describe('Native Settings source contract', () => {
     expect(branch).toContain('.alert("Sign out?", isPresented: $confirmingSignOut) {')
     expect(branch).toContain('Button("Cancel", role: .cancel) {}')
     expect(branch).toContain('Button("Sign out", role: .destructive) { session.signOut() }')
-    expect(branch).toContain('Text("I can sign back in.")')
+    expect(branch).toContain('Text("End this session on this device.")')
     expect(branch.match(/session\.signOut\(\)/g)).toHaveLength(1)
     expect(branch.match(/\.alert\(/g)).toHaveLength(1)
     expect(branch.match(/Button\("Cancel"/g)).toHaveLength(1)
@@ -92,7 +97,7 @@ describe('Native Settings source contract', () => {
     const general = body.slice(body.indexOf('Section(header: SettingsHeading(title: "General"))'), body.indexOf('Section(header: SettingsHeading(title: "Help"))'))
     expect(general).not.toContain('Start coaching')
     expect(general.trimStart().startsWith('Section(header: SettingsHeading(title: "General")) {\n                ForEach(Array(settings.general.enumerated())')).toBe(true)
-    expect(body.indexOf('Section(header: SettingsHeading(title: "General"))')).toBeLessThan(body.indexOf('MeRow(row: signOut, centered: true)'))
+    expect(body.indexOf('Section(header: SettingsHeading(title: "General"))')).toBeLessThan(body.indexOf('MeRow(row: signOut, iconed: true)'))
     expect(look).toContain('case "start": "paperplane"')
   })
 
@@ -123,8 +128,8 @@ describe('Native Settings source contract', () => {
 
   it('keeps the Help group, the Sign out then Delete rows and the Account and General order as they were', () => {
     const body = me.slice(me.indexOf('private struct SettingsContent'), me.indexOf('private struct SettingsLink'))
-    expect(body.indexOf('Section(header: SettingsHeading(title: "Help"))')).toBeLessThan(body.indexOf('MeRow(row: signOut, centered: true)'))
-    expect(body.indexOf('MeRow(row: signOut, centered: true)')).toBeLessThan(body.indexOf('MeRow(row: delete, centered: true)'))
+    expect(body.indexOf('Section(header: SettingsHeading(title: "Help"))')).toBeLessThan(body.indexOf('MeRow(row: signOut, iconed: true)'))
+    expect(body.indexOf('MeRow(row: signOut, iconed: true)')).toBeLessThan(body.indexOf('MeRow(row: delete, iconed: true)'))
     expect(body).not.toContain('startRow')
   })
 
