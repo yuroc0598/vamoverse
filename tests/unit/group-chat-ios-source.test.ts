@@ -219,7 +219,7 @@ describe('iOS group Settings wires only the existing member and coach controls t
     expect(settings).toContain('GroupSettingsRowLabel(title: GroupChatCopy.whoCanSend, summary: shownMode.map { GroupChatCopy.postingValue($0) })')
     const rowLabel = settingsLook.slice(settingsLook.indexOf('struct GroupSettingsRowLabel'))
     expect(rowLabel).toContain('if let summary { Text(summary).font(.footnote).foregroundStyle(ep ? EP.text(.secondary, on: .white) : Color.secondary) }')
-    expect(rowLabel).toContain('if let summary { Text(summary).foregroundStyle(.secondary) }')
+    expect(rowLabel).toContain('if let summary { Text(summary).foregroundStyle(SagePaint.secondaryText) }')
     expect(settings).toContain('.accessibilityIdentifier("group.settings.posting")')
     expect(settings).toContain('Button { push = .posting(context()) } label: {')
     expect(settings).not.toContain('NavigationLink')

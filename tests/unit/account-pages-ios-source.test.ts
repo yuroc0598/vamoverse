@@ -215,7 +215,7 @@ describe('Native account pages source contract', () => {
     expect(settings).toContain('_ = try await session.api.run(.accountSetPassword, PasswordChange.input(current: current, new: new, hasPassword: hasPassword))')
     expect(del).toContain('DeleteAccountSection()')
     expect(del).toContain('.navigationTitle("Delete account")')
-    expect(section).toContain('Button("Delete my account", role: .destructive) { typed = ""; asking = true }')
+    expect(section).toContain('Button(role: .destructive) { typed = ""; asking = true } label: { Text("Delete my account").foregroundStyle(SagePaint.destructive) }')
     expect(section).toContain('canConfirm: { $0 == "DELETE" }')
     expect(section).toContain('Type DELETE to confirm.')
     expect(section).toContain('try await session.api.run(.accountDelete, DeleteAccountInput(confirm: typed))')
