@@ -178,7 +178,9 @@ struct LinkDestination: View {
     let account: Account
     @Environment(Navigator.self) private var navigator
 
-    var body: some View {
+    var body: some View { destination.sagePush() }
+
+    @ViewBuilder private var destination: some View {
         switch link {
         case .home, .notifications: if account.isProvider { CoachCalendarScreen() } else { HomeScreen(account: account) }
         case .find: FindScreen()

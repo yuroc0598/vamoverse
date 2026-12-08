@@ -57,9 +57,9 @@ struct CalendarMonthR6Tests {
         let month = Self.section(of: views, from: "struct AgendaMonthView: View {", to: "struct CalendarViewSwitch: View {")
         #expect(!month.isEmpty)
         for token in ["@Environment(\\.epActive) private var epActive", "enum Part { case all, header, grid }", "var part = Part.all", "var showsToday = true",
-                      "[EP.green, EP.ink, EP.ink, Color(hex: EmeraldPearl.muted)][slot % 4]", "guard epActive else { return AgendaLook.dotColor(slot, light: light) }",
+                      "[EP.green, EP.ink, EP.ink, EP.readable][slot % 4]", "guard epActive else { return AgendaLook.dotColor(slot, light: light) }",
                       "private var cellHeight: CGFloat { epActive ? 52 : AgendaLook.target }", "epActive ? Font.caption2 : Font.caption.weight(.semibold)",
-                      "epActive ? (cell.isToday ? EP.green : EP.ink)", "epActive ? (cell.isToday ? EP.pearl : Color.clear)",
+                      "epActive ? (cell.isToday ? EP.green : EP.ink)", "epActive ? (cell.isToday ? EP.tintMint : Color.clear)",
                       "(cell.isToday ? (light ? CalendarPalette.accent : Color.accentColor) : (light ? CalendarPalette.ink : Color.primary))",
                       "(cell.isToday ? (light ? CalendarPalette.tint : Color.accentColor.opacity(0.15)) : Color.clear)", ".tint(epActive ? nil : (light ? CalendarPalette.accent : nil))",
                       "Button { onDate(cell.date) } label:", "\"calendar.month.cell.\\(cell.date)\"", "Button { onMove(today) }", "Button { onMove(previous) }", "Button { onMove(next) }",

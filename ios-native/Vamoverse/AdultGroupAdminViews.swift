@@ -17,7 +17,7 @@ private struct AdultGroupMemberRow: View {
             if member.admin {
                 Text(AdultGroupCopy.admin).font(.caption.weight(.semibold)).epText(.secondary)
                     .padding(.horizontal, 8).padding(.vertical, 3)
-                    .background(Capsule().fill(EP.pearl))
+                    .background(Capsule().fill(EP.tintMint))
                     .accessibilityIdentifier("group.member.admin")
             }
         }

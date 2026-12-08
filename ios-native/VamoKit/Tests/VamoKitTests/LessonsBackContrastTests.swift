@@ -29,7 +29,7 @@ struct LessonsBackContrastTests {
 
     @Test(.enabled(if: !LessonsBackContrastTests.source("LessonsScreen.swift").isEmpty)) func theScreenKeepsItsBarTintHiddenSystemBackAndEmptyPrincipalAndOnlyUsesTheToolbarContent() {
         let screen = Self.source("LessonsScreen.swift")
-        #expect(screen.contains(".epNavigationBar()\n        .tint(.white)\n        .navigationTitle(title)\n        .navigationBarTitleDisplayMode(.inline)\n        .navigationBarBackButtonHidden(true)\n        .toolbar {\n            LessonsBackToolbar(title: title)\n            ToolbarItem(placement: .principal) { Text(\"\") }\n        }"))
+        #expect(screen.contains(".epNavigationBar()\n        .tint(EP.ink)\n        .navigationTitle(title)\n        .navigationBarTitleDisplayMode(.inline)\n        .navigationBarBackButtonHidden(true)\n        .toolbar {\n            LessonsBackToolbar(title: title)\n            ToolbarItem(placement: .principal) { Text(\"\") }\n        }"))
         #expect(screen.components(separatedBy: "Button { dismiss() } label: {").count - 1 == 1)
     }
 

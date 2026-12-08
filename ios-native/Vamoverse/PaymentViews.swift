@@ -233,12 +233,12 @@ struct HowToPayCard: View {
             if let sent = how.sent, !sentShownAbove {
                 Text(VamoFormat.sentNote(sent, coach: how.payeeName))
                     .font(.subheadline).padding(10).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color.green.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+                    .background(SagePaint.successFill, in: RoundedRectangle(cornerRadius: 10))
                     .accessibilityIdentifier("howToPay.sentNote")
             } else if how.showNotReceived {
                 Text(Labels.shared.pay("notReceived", ["coach": how.payeeName]))
                     .font(.subheadline).padding(10).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color.orange.opacity(0.15), in: RoundedRectangle(cornerRadius: 10))
+                    .background(SagePaint.warningFill, in: RoundedRectangle(cornerRadius: 10))
                     .accessibilityIdentifier("howToPay.notReceived")
             }
             let collapse = othersBehindDisclosure && how.method != nil && order.first == how.method && order.count > 1
@@ -337,7 +337,7 @@ struct RefundSentLine: View {
 
     var body: some View {
         if let sent {
-            Text(sent.text).font(.caption).foregroundStyle(.green).accessibilityIdentifier("\(id).refundSent")
+            Text(sent.text).font(.caption).foregroundStyle(SagePaint.positive).accessibilityIdentifier("\(id).refundSent")
         }
     }
 }
@@ -349,10 +349,10 @@ struct RefundNotes: View {
 
     var body: some View {
         if let direct {
-            Text(VamoFormat.askBack(direct)).font(.subheadline.weight(.medium)).foregroundStyle(.orange).accessibilityIdentifier("\(id).askBack")
+            Text(VamoFormat.askBack(direct)).font(.subheadline.weight(.medium)).foregroundStyle(SagePaint.attention).accessibilityIdentifier("\(id).askBack")
         }
         if let sent {
-            Text(sent.text).font(.subheadline).foregroundStyle(.green).accessibilityIdentifier("\(id).refundSent")
+            Text(sent.text).font(.subheadline).foregroundStyle(SagePaint.positive).accessibilityIdentifier("\(id).refundSent")
         }
     }
 }
@@ -365,7 +365,7 @@ struct SentClaimLine: View {
     var body: some View {
         if let claim {
             Text(VamoFormat.sentClaim(claim, timeZone: timeZone))
-                .font(.caption.weight(.medium)).foregroundStyle(.blue)
+                .font(.caption.weight(.medium)).foregroundStyle(SagePaint.link)
                 .accessibilityIdentifier(id)
         }
     }
@@ -433,6 +433,7 @@ struct QRSheet: View {
                 Spacer()
             }
             .padding()
+            .sagePush()
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }

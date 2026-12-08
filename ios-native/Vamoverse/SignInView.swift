@@ -158,7 +158,7 @@ private struct CodeBoxes: View {
                     let active = index == min(text.count, SignInFlow.codeLength - 1)
                     let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
                     Text(digit).font(.title3.weight(.semibold)).monospacedDigit().frame(maxWidth: .infinity, minHeight: authControlHeight)
-                        .background(shape.fill(EP.pearl))
+                        .background(shape.fill(EP.white))
                         .overlay(shape.strokeBorder(active ? EP.green : EP.mint, lineWidth: active ? 2 : 1))
                 }
             }
@@ -224,7 +224,7 @@ private struct SignInPage: View {
                             .font(.subheadline)
                             .padding(12)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(EP.pearl, in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.controlRadius, style: .continuous))
+                            .background(EP.tintMint, in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.controlRadius, style: .continuous))
                             .accessibilityIdentifier("signin.notice")
                     }
                     switch flow.step {

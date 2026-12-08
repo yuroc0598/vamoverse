@@ -181,7 +181,7 @@ struct CalendarCourtlessSourceTests {
     @Test(.enabled(if: !CalendarCourtlessSourceTests.source("Vamoverse/CalendarAvailabilitySheet.swift").isEmpty)) func theMakeSheetShowsThePromptUnderTheCourtPickerAndKeepsTheOtherIdentifiers() {
         let sheet = Self.source("Vamoverse/CalendarAvailabilitySheet.swift")
         #expect(sheet.contains(".accessibilityHint(form.errors[.court]?.message ?? form.courtPrompt(layout: layout) ?? \"\")"))
-        #expect(sheet.contains("} else if let prompt = form.courtPrompt(layout: layout) {\n                            Text(prompt).font(.caption).foregroundStyle(.red).accessibilityIdentifier(\"calendar.form.court.prompt\")"))
+        #expect(sheet.contains("} else if let prompt = form.courtPrompt(layout: layout) {\n                            Text(prompt).font(.caption).foregroundStyle(SagePaint.error).accessibilityIdentifier(\"calendar.form.court.prompt\")"))
         let promptLine = sheet.components(separatedBy: "\n").filter { $0.contains("calendar.form.court.prompt") }
         #expect(promptLine.count == 1 && promptLine.allSatisfy { !$0.contains("accessibilityHidden") }, "the prompt stays in the accessibility tree as ordinary static text")
         #expect(sheet.contains("Button(\"Save\", action: save)\n                    .disabled(form.saveBlock(layout: layout) != nil)\n                    .accessibilityHint(form.courtPrompt(layout: layout) ?? \"\")\n                    .accessibilityIdentifier(\"calendar.form.save\")"))

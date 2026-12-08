@@ -123,7 +123,7 @@ private struct RosterList: View {
                 }
                 SentClaimLine(claim: e.sentClaim, timeZone: timeZone, id: "roster.sentClaim")
                 if let refund = e.refundDirect {
-                    Text(VamoFormat.refundDirect(refund)).font(.caption.weight(.medium)).foregroundStyle(.orange).accessibilityIdentifier("roster.refundDirect")
+                    Text(VamoFormat.refundDirect(refund)).font(.caption.weight(.medium)).foregroundStyle(SagePaint.attention).accessibilityIdentifier("roster.refundDirect")
                 }
                 RefundSentLine(sent: e.refundSent, id: "roster")
                 HStack(spacing: 14) {

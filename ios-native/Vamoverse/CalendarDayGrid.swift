@@ -87,7 +87,7 @@ struct GridEntryCard: View {
         }
         .padding(.horizontal, 6).padding(.vertical, 3)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(isAvailable ? EP.white : EP.pearl, in: shape)
+        .background(isAvailable ? EP.white : EP.tintMint, in: shape)
         .overlay {
             if isAvailable {
                 shape.strokeBorder(EP.green, style: StrokeStyle(lineWidth: CalendarAvailableLook.lineWidth, dash: CalendarAvailableLook.dash.map { CGFloat($0) }))
@@ -354,7 +354,7 @@ struct WeekGridCanvas: View {
         return isToday(column) ? EP.green : EP.ink
     }
 
-    private func headerFill(_ column: WeekColumn) -> Color { epActive && isToday(column) ? EP.pearl : Color.clear }
+    private func headerFill(_ column: WeekColumn) -> Color { epActive && isToday(column) ? EP.tintMint : Color.clear }
 
     var body: some View {
         GeometryReader { outer in
@@ -408,7 +408,7 @@ struct WeekGridCanvas: View {
             }
         }
         .frame(width: GridConstants.gutter + 6)
-        .background(epActive ? EP.pearl : Color.clear)
+        .background(epActive ? EP.tintMint : Color.clear)
         .overlay(alignment: .trailing) {
             if epActive { Rectangle().fill(EP.mint).frame(width: 1).accessibilityHidden(true) }
         }

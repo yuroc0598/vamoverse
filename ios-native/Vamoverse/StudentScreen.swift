@@ -27,7 +27,7 @@ struct StudentScreen: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(student.playerName).font(.title2.bold())
                             if student.junior { Text("Junior · parent \(student.contactName)").font(.subheadline).foregroundStyle(.secondary) }
-                            if let notPaid = student.notPaid { Text(notPaid.text).font(.subheadline.weight(.medium)).foregroundStyle(.orange) }
+                            if let notPaid = student.notPaid { Text(notPaid.text).font(.subheadline.weight(.medium)).foregroundStyle(SagePaint.attention) }
                         }
                     }
                     .accessibilityElement(children: .contain)

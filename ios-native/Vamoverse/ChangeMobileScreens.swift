@@ -69,7 +69,7 @@ struct ChangeMobileEntryScreen: View {
             screen.onChange(of: context.date) { _, _ in engine.expireIfNeeded() }
         }
         .navigationDestination(isPresented: Binding(get: { engine.flow.sent != nil }, set: { shown in if !shown { engine.edit() } })) {
-            ChangeMobileVerifyScreen(model: model, complete: complete)
+            ChangeMobileVerifyScreen(model: model, complete: complete).sagePush()
         }
         .onChange(of: model.tick) { _, _ in
             let failure = engine.flow.failure

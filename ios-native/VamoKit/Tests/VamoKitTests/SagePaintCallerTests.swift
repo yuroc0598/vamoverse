@@ -1,0 +1,167 @@
+import Foundation
+import Testing
+@testable import VamoKit
+
+/// UX6 Sage & Mint 1b: caller-source pins. Colour only: every audited caller draws a shared palette role (EP.*) in the light appearance,
+/// and every dark branch still resolves to the value it had before. These are source pins, not rendered measurements.
+struct SagePaintCallerTests {
+    private static let directory: URL = {
+        var url = URL(fileURLWithPath: #filePath)
+        for _ in 0..<4 { url.deleteLastPathComponent() }
+        return url.appendingPathComponent("Vamoverse", isDirectory: true)
+    }()
+
+    private static func source(_ name: String) -> String { (try? String(contentsOf: directory.appendingPathComponent(name), encoding: .utf8)) ?? "" }
+
+    private static var present: Bool { !source("SagePaint.swift").isEmpty }
+
+    private static var allFiles: [String] {
+        ((try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []).filter { $0.hasSuffix(".swift") }.sorted()
+    }
+
+    @Test(.enabled(if: SagePaintCallerTests.present)) func everyRoleIsASharedPaletteRoleInLightWithTheOriginalSystemColourInDark() {
+        let paint = Self.source("SagePaint.swift")
+        let roles = [
+            "static let error = Color.epRole(EP.red, dark: .red)",
+            "static let attention = Color.epRole(EP.red, dark: .orange)",
+            "static let positive = Color.epRole(EP.green, dark: .green)",
+            "static let link = Color.epRole(EP.green, dark: .blue)",
+            "static let page = Color.epRole(EP.white, dark: Color(.systemGroupedBackground))",
+            "static let card = Color.epRole(EP.tintMint, dark: Color(.secondarySystemGroupedBackground))",
+            "static let fill = Color.epRole(EP.tintMint, dark: Color(.tertiarySystemFill))",
+            "static let quietFill = Color.epRole(EP.tintMint, dark: Color(.secondarySystemFill))",
+            "static let noteFill = Color.epRole(EP.tintMint, dark: Color.yellow.opacity(0.15))",
+            "static let highlightFill = Color.epRole(EP.tintMint, dark: Color.yellow.opacity(0.12))",
+            "static let successFill = Color.epRole(EP.tintMint, dark: Color.green.opacity(0.12))",
+            "static let warningFill = Color.epRole(EP.red.opacity(0.08), dark: Color.orange.opacity(0.15))",
+            "static let infoFill = Color.epRole(EP.tintMint, dark: Color.blue.opacity(0.1))",
+            "static let bubble = Color.epRole(EP.tintMint, dark: Color(.secondarySystemBackground))",
+            "static let destructive = Color.epRole(EP.red, dark: .red)",
+            "static let neutralAction = Color.epRole(EP.readable, dark: .gray)",
+        ]
+        for role in roles { #expect(paint.contains(role), "\(role)") }
+        #expect(paint.contains("Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(dark) : UIColor(light) })"))
+        #expect(!paint.contains("Color(hex:") && !paint.contains("EP.deep") && !paint.contains("EP.lime") && !paint.contains("EP.hero") && !paint.contains("EP.pearl"))
+    }
+
+    private static let bypass: [(String, [String])] = [
+        ("system semantic text colours", [".foregroundStyle(.red)", ".foregroundStyle(.orange)", ".foregroundStyle(.green)", ".foregroundStyle(.blue)", ".foregroundStyle(.yellow)"]),
+        ("system fills and grouped backgrounds", ["Color(.systemGroupedBackground)", "Color(.secondarySystemGroupedBackground)", "Color(.tertiarySystemFill)", "Color(.secondarySystemFill)"]),
+        ("opacity tints of system colours", ["Color.yellow.opacity", "Color.orange.opacity", "Color.blue.opacity"]),
+        ("removed foundation roles", ["EP.deep", "EP.lime", "EmeraldPearl.greenFill", "EmeraldPearl.greenControlBorder", "EmeraldPearl.heroStops"]),
+        ("raw colour literals", ["Color(hex: 0x"]),
+    ]
+
+    @Test(.enabled(if: SagePaintCallerTests.present), arguments: 0..<5) func noCallerFileBypassesTheSharedRolesWithTheOldLocalColours(_ index: Int) {
+        let (label, tokens) = Self.bypass[index]
+        let exempt: Set<String> = ["SagePaint.swift", "EmeraldPearl.swift"]
+        var offenders: [String] = []
+        for name in Self.allFiles where !exempt.contains(name) {
+            let text = Self.source(name)
+            for token in tokens where text.contains(token) { offenders.append("\(name): \(token)") }
+        }
+        #expect(offenders.isEmpty, "\(label): \(offenders.joined(separator: "; "))")
+    }
+
+    @Test(.enabled(if: SagePaintCallerTests.present)) func theGreenSystemTintsThatRemainAreOnlyTheDarkBranchesAndTheCategoryColours() {
+        let allowed: [String: Set<String>] = [
+            "CalendarDayGrid.swift": ["Color.green.opacity(0.22)"],
+            "CalendarAgendaLook.swift": ["Color.green", "Color.blue", "Color.purple", "Color.orange", "Color.red"],
+            "CoachCalendar.swift": [".blue", ".teal", ".green", ".orange", ".purple", ".gray"],
+        ]
+        for name in Self.allFiles where name != "SagePaint.swift" && name != "EmeraldPearl.swift" {
+            let text = Self.source(name)
+            for token in ["Color.green.opacity", "Color.blue", "Color.purple", "Color.yellow"] where text.contains(token) {
+                #expect(allowed[name]?.contains(where: { $0.hasPrefix(token) }) == true, "\(name) \(token)")
+            }
+        }
+    }
+
+    @Test(.enabled(if: SagePaintCallerTests.present)) func theLegacyPaletteHelperForwardsToTheSharedRoles() {
+        let palette = Self.source("CalendarPalette.swift")
+        for token in ["static let ink = EP.ink", "static let muted = EP.readable", "static let line = EP.hairline", "static let quiet = EP.white", "static let surface = EP.white", "static let accent = EP.green", "static let tint = EP.tintMint"] {
+            #expect(palette.contains(token), "\(token)")
+        }
+        #expect(!palette.contains("CalendarPaletteSpec."))
+    }
+
+    @Test(.enabled(if: SagePaintCallerTests.present)) func theExplicitlyAuditedSurfacesDrawTheirRolesThroughSagePaint() {
+        let expectations: [(String, [String])] = [
+            ("OfferingScreens.swift", ["foregroundStyle(SagePaint.error).accessibilityIdentifier(\"offering.pastStart\")", ".background(on ? Color.accentColor : SagePaint.fill, in: RoundedRectangle(cornerRadius: 8))"]),
+            ("SessionScreen.swift", [".background(SagePaint.page.ignoresSafeArea())"]),
+            ("BookingScreen.swift", ["case \"good\": (\"checkmark.circle.fill\", SagePaint.positive)", "case \"wait\": (\"clock.fill\", SagePaint.attention)", ".background(SagePaint.page.ignoresSafeArea())", ".background(SagePaint.infoFill, in: RoundedRectangle(cornerRadius: 12))"]),
+            ("StudentScreen.swift", [".foregroundStyle(SagePaint.attention)"]),
+            ("MoneyScreen.swift", [".listRowBackground(SagePaint.highlightFill)", ".background(SagePaint.fill, in: RoundedRectangle(cornerRadius: 12))"]),
+            ("MoneyLedgerRowView.swift", ["strokeBorder(EP.readable, style: StrokeStyle(lineWidth: 1, dash: [3, 2]))"]),
+            ("MoneyLedgerScreen.swift", ["Rectangle().fill(EP.sage).frame(width: 1)"]),
+            ("SettingsScreens.swift", ["foregroundStyle(SagePaint.attention).accessibilityIdentifier(identifier + \".unconfirmed\")", "foregroundStyle(SagePaint.error).accessibilityIdentifier(identifier + \".error\")", "foregroundStyle(SagePaint.error).accessibilityIdentifier(\"password.error\")", "foregroundStyle(SagePaint.positive)"]),
+            ("FamilyScreen.swift", ["foregroundStyle(SagePaint.positive)", "foregroundStyle(SagePaint.destructive)"]),
+            ("ProviderScreen.swift", ["foregroundStyle(SagePaint.positive)", ".background(SagePaint.fill, in: RoundedRectangle(cornerRadius: 8))"]),
+            ("CrewScreen.swift", [".background(SagePaint.quietFill, in: RoundedRectangle(cornerRadius: 8))", "foregroundStyle(SagePaint.error)"]),
+            ("PaymentViews.swift", [".background(SagePaint.successFill, in: RoundedRectangle(cornerRadius: 10))", ".background(SagePaint.warningFill, in: RoundedRectangle(cornerRadius: 10))", "foregroundStyle(SagePaint.link)"]),
+            ("EventSignup.swift", [".listRowBackground(SagePaint.successFill)", "foregroundStyle(SagePaint.attention)", "foregroundStyle(SagePaint.positive)"]),
+            ("Components.swift", [".tint(SagePaint.destructive)", ".background(SagePaint.card, in: RoundedRectangle(cornerRadius: 16))", ".background(SagePaint.noteFill, in: RoundedRectangle(cornerRadius: 8))"]),
+        ]
+        for (file, tokens) in expectations {
+            let text = Self.source(file)
+            for token in tokens { #expect(text.contains(token), "\(file): \(token)") }
+        }
+    }
+
+    @Test(.enabled(if: SagePaintCallerTests.present)) func theHeaderResidentCallersUseTheLightHeaderRoles() {
+        let strip = Self.source("CalendarWeekStrip.swift")
+        #expect(strip.contains(".foregroundStyle(chosen ? EP.green : EP.ink)") && strip.contains(".background(chosen ? EP.white : Color.clear,"))
+        #expect(!strip.contains("EP.lime"))
+        let coach = Self.source("CoachCalendar.swift")
+        #expect(coach.contains(".foregroundStyle(epActive || scheme == .light ? EP.green :") && coach.contains(".background(epActive || scheme == .light ? EP.white : Color.clear, in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.controlRadius, style: .continuous))"))
+        let inbox = Self.source("InboxScreens.swift")
+        let direct = inbox.components(separatedBy: "private struct DirectMenuButton: View {").last?.components(separatedBy: "private struct DirectSettingsScreen: View {").first ?? ""
+        #expect(direct.contains(".foregroundStyle(EP.green)") && direct.contains(".background(EP.white, in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.controlRadius, style: .continuous))") && !direct.contains("strokeBorder"))
+        #expect(Self.source("LessonsScreen.swift").contains(".epNavigationBar()\n        .tint(EP.ink)"))
+        let band = Self.source("ChatSearchBand.swift")
+        #expect(band.contains(".background(EP.headerMint)") && band.contains(".strokeBorder(EP.green, lineWidth: 1)") && band.contains(".foregroundStyle(EP.readable)"), "the search input keeps a functional Deep Sage rim on Header Mint")
+    }
+
+    @Test(.enabled(if: SagePaintCallerTests.present)) func theAnnouncementAndThumbnailSurfacesDrawSharedRolesNotGoldOrGrey() {
+        let chat = Self.source("ChatLook.swift")
+        let bubble = chat.components(separatedBy: "struct AnnouncementBubbleLook: ViewModifier {").last?.components(separatedBy: "struct ChatBubbleOrAnnouncementLook").first ?? ""
+        for token in [".foregroundStyle(EP.ink)", ".background(EP.tintMint, in: shape)", "Rectangle().fill(EP.green)", ".overlay(shape.strokeBorder(EP.sage, lineWidth: 1))"] { #expect(bubble.contains(token), "\(token)") }
+        #expect(!bubble.contains("Color(hex:") && !bubble.contains("GroupLookSpec.announcementFill"))
+        let details = Self.source("GroupDetailsScreen.swift")
+        #expect(details.contains(".foregroundStyle(EP.readable)") && details.contains("Rectangle().fill(EP.sage).frame(height: 1)") && !details.contains("announcementDivider") && !details.contains("announcementLabel))"))
+        let thumb = Self.source("ChatThumb.swift")
+        #expect(thumb.contains(".background(EP.tintMint,") && thumb.contains(".fill(EP.hairline)"))
+    }
+
+    @Test(.enabled(if: SagePaintCallerTests.present)) func theSuccessToastAndTheStatusBadgeUseThePrimaryGreenAndTheBadgeRed() {
+        let toasts = Self.source("Toasts.swift")
+        #expect(toasts.contains("RoundedRectangle(cornerRadius: 14).fill(EP.tintMint)") && toasts.contains("RoundedRectangle(cornerRadius: 14).fill(.regularMaterial)"))
+        let badge = Self.source("Components.swift")
+        #expect(badge.contains("case \"success\": Color.epRole(EP.green, dark: .green)\n        case \"warning\": Color.epRole(EP.red, dark: .orange)\n        case \"error\": Color.epRole(EP.red, dark: .red)\n        default: Color.epRole(EP.readable, dark: .secondary)"))
+        #expect(badge.contains("private var background: Color { foreground.opacity(0.14) }"))
+        #expect(badge.contains("guard scheme == .light, variant == \"success\" || variant == \"muted\" else { return foreground }\n        return EP.ink"))
+    }
+
+    @Test(.enabled(if: SagePaintCallerTests.present)) func theSharedFoundationFilesAreNotEditedByThisCallerChange() {
+        let tint = Self.source("AppTint.swift")
+        #expect(tint.contains("content.tint("), "AppTint stays the single global tint owned by the foundation")
+        #expect(!Self.source("CalendarWeekStrip.swift").contains("AppTint"))
+    }
+
+    @Test(.enabled(if: SagePaintCallerTests.present)) func everyAppLinkPushAndTheVisitorPushesGetTheLightChromeThroughOneChokePoint() {
+        let paint = Self.source("SagePaint.swift")
+        let push = paint.components(separatedBy: "struct SagePush: ViewModifier {").last ?? ""
+        for token in ["if scheme == .light {", ".epNavigationBar()", ".listRowSeparatorTint(EP.hairline)", ".scrollContentBackground(.hidden)", ".background(EP.white.ignoresSafeArea())", "func sagePush() -> some View { modifier(SagePush()) }"] { #expect(push.contains(token), "\(token)") }
+        #expect(!push.contains("epActive") && !push.contains("padding") && !push.contains("toolbar(.") && !push.contains("navigationBarHidden") && !push.contains("listStyle"), "colour only: no epActive, padding, bar visibility or list mechanics")
+        #expect(Self.source("Navigator.swift").contains("var body: some View { destination.sagePush() }"))
+        #expect(Self.source("VisitorShell.swift").contains("var body: some View { destination.sagePush() }"))
+        #expect(Self.source("MeScreen.swift").contains("MeShareScreen(share: share).sagePush()") && Self.source("MeScreen.swift").contains("AdultQRShareScreen().sagePush()"))
+        for (file, count) in [("AccountGates.swift", 1), ("AssistantSheet.swift", 1), ("CalendarAvailabilitySheet.swift", 1), ("Components.swift", 1), ("DrawScreen.swift", 2), ("EventSignup.swift", 3), ("OnboardingScreen.swift", 1), ("PaymentViews.swift", 1), ("SessionScreen.swift", 1)] {
+            #expect(Self.source(file).components(separatedBy: ".sagePush()").count - 1 == count, "\(file) sheets carry the same light chrome")
+        }
+        #expect(Self.source("ChangeMobileScreens.swift").contains("ChangeMobileVerifyScreen(model: model, complete: complete).sagePush()"))
+        #expect(Self.source("MyPageScreen.swift").contains("BusinessScreen(account: account, welcome: true).sagePush()"))
+        let inbox = Self.source("InboxScreens.swift")
+        for token in ["RequestsListScreen(model: requests).sagePush()", "}.sagePush() }", "RequestDetailScreen(model: model, requestId: id).sagePush()", "                .sagePush()\n        }"] { #expect(inbox.contains(token), "\(token)") }
+    }
+}

@@ -32,7 +32,7 @@ struct StudentsScreen: View {
         }
         .padding(.horizontal, 10)
         .frame(minHeight: 44)
-        .background(Color(.secondarySystemFill), in: RoundedRectangle(cornerRadius: 8))
+        .background(SagePaint.quietFill, in: RoundedRectangle(cornerRadius: 8))
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
         .background(.bar)
@@ -137,7 +137,7 @@ private struct InviteContent: View {
 
             Section {
                 FormField("Phone number", text: $phone, keyboard: .phonePad, contentType: .telephoneNumber, identifier: "invite.phone.number")
-                if let phoneError { Text(phoneError).font(.caption).foregroundStyle(.red).accessibilityIdentifier("invite.phone.error") }
+                if let phoneError { Text(phoneError).font(.caption).foregroundStyle(SagePaint.error).accessibilityIdentifier("invite.phone.error") }
                 FormField("Name (optional)", text: $phoneName, contentType: .name, capitalization: .words, identifier: "invite.phone.name")
                 Button(sendingPhone ? "Saving…" : "Send") { endEditingThen { Task { await invitePhone() } } }
                     .frame(minHeight: 44)

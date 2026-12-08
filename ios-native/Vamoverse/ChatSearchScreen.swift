@@ -193,7 +193,7 @@ struct SearchHitWindowScreen: View {
             if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(.secondary) }
             Text(message.displayText)
                 .padding(.horizontal, 12).padding(.vertical, 8)
-                .background(message.mine ? Color.accentColor.opacity(0.18) : Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
+                .background(message.mine ? Color.accentColor.opacity(0.18) : SagePaint.bubble, in: RoundedRectangle(cornerRadius: 16))
                 .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(anchor ? Color.accentColor : Color.clear, lineWidth: 2))
         }
         .frame(maxWidth: .infinity, alignment: message.mine ? .trailing : .leading)

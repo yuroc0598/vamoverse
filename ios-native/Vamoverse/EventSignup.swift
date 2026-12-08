@@ -75,7 +75,7 @@ struct EventSignUpSheet: View {
                 ForEach(members) { member in optionSection(member) }
                 if !members.isEmpty {
                     if anyWaitlist {
-                        Text("This \(Labels.shared.eventOptionNoun(page.event.kind)) is full: you’ll join the waitlist and we’ll tell you when a spot opens.").font(.subheadline).foregroundStyle(.orange)
+                        Text("This \(Labels.shared.eventOptionNoun(page.event.kind)) is full: you’ll join the waitlist and we’ll tell you when a spot opens.").font(.subheadline).foregroundStyle(SagePaint.attention)
                     }
                     if members.count == 1, let optionId = firstOptionId, isDoubles(optionId) {
                         Section {
@@ -128,12 +128,14 @@ struct EventSignUpSheet: View {
                         .accessibilityIdentifier("signup.submit")
                 }
             }
+            .sagePush()
             .navigationTitle(page.event.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
             .sheet(item: $addingLevel) { player in
                 NavigationStack {
                     Form { PlayerProfileForm(player: player) { addingLevel = nil; await refresh() } }
+                        .sagePush()
                         .navigationTitle(player.displayName)
                         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { addingLevel = nil } } }
                 }
@@ -196,7 +198,7 @@ struct EventSignUpSheet: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(option.publicLine ?? option.line ?? option.label).foregroundStyle(.primary)
                             if option.publicLine == nil && option.line == nil { Text(option.priceText + " · " + EventText.seats(option)).font(.caption).foregroundStyle(.secondary) }
-                            if let e, !e.eligible, let message = e.message { Text(message).font(.caption).foregroundStyle(.orange) }
+                            if let e, !e.eligible, let message = e.message { Text(message).font(.caption).foregroundStyle(SagePaint.attention) }
                         }
                         Spacer()
                     }
@@ -280,7 +282,7 @@ struct RegistrationScreen: View {
             ScrollViewReader { proxy in
             List {
                 if let notice = d.notice {
-                    Text(notice).font(.subheadline).listRowBackground(Color.green.opacity(0.12)).accessibilityIdentifier("registration.notice").id("registration.notice")
+                    Text(notice).font(.subheadline).listRowBackground(SagePaint.successFill).accessibilityIdentifier("registration.notice").id("registration.notice")
                 }
                 if let claim = d.claimState {
                     Section {
@@ -559,7 +561,7 @@ private struct SignupRow: View {
                   VamoFormat.levelSummary(ratings: row.ratings, tier: row.tier)].compactMap { $0 }.joined(separator: " · "))
                 .font(.caption).foregroundStyle(.secondary)
             if row.paymentStatus == "paid_external" {
-                Text(Labels.shared.paymentLabel(row.paymentStatus, method: row.payMethod)).font(.caption).foregroundStyle(.green).accessibilityIdentifier("signup.payment")
+                Text(Labels.shared.paymentLabel(row.paymentStatus, method: row.payMethod)).font(.caption).foregroundStyle(SagePaint.positive).accessibilityIdentifier("signup.payment")
             }
             Text("\(row.optionLabel) · \(row.statusLabel ?? row.status)" + (row.paymentText.map { " · \($0)" } ?? (row.owedCents > 0 ? " · \(VamoFormat.notPaid(row.owedCents))" : ""))
                  + (row.waiver != nil ? " · \(Labels.shared.event("waiverSigned"))" : "")
@@ -567,7 +569,7 @@ private struct SignupRow: View {
                 .font(.caption)
             SentClaimLine(claim: row.sentClaim, timeZone: timeZone, id: "signup.sentClaim")
             if let refund = row.refundDirect {
-                Text(VamoFormat.refundDirect(refund)).font(.caption.weight(.medium)).foregroundStyle(.orange).accessibilityIdentifier("signup.refundDirect")
+                Text(VamoFormat.refundDirect(refund)).font(.caption.weight(.medium)).foregroundStyle(SagePaint.attention).accessibilityIdentifier("signup.refundDirect")
             }
             RefundSentLine(sent: row.refundSent, id: "signup")
             RowActionBar(actions: rowActions)
@@ -659,7 +661,7 @@ private struct MoveSheet: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(target.label).foregroundStyle(target.allowed ? .primary : .secondary)
                             Text("\(VamoFormat.money(target.priceCents)) · \(target.seatsText ?? "")").font(.caption).foregroundStyle(.secondary)
-                            if let message = target.message { Text(message).font(.caption).foregroundStyle(.orange) }
+                            if let message = target.message { Text(message).font(.caption).foregroundStyle(SagePaint.attention) }
                         }
                     }
                     .disabled(!target.allowed || moving)
@@ -678,6 +680,7 @@ private struct MoveSheet: View {
                     }
                 }
             }
+            .sagePush()
             .navigationTitle("Move \(row.playerName)")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: done).disabled(moving) } }

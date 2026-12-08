@@ -38,9 +38,9 @@ struct DirectPolishTests {
     @Test(.enabled(if: !DirectPolishTests.source("InboxScreens.swift").isEmpty)) func theMoreTriggerIsTheR6WhiteOutlinedTileWithTheSameTargetAndNoSystemButtonBacking() {
         let inbox = Self.source("InboxScreens.swift")
         let more = Self.section(of: inbox, from: "private struct DirectMenuButton: View {", to: "private struct DirectSettingsScreen: View {")
-        #expect(more.contains(".foregroundStyle(EP.text(.primary, on: .green))") && more.contains(".frame(width: 44, height: 44)"), "white glyph in a 44pt target")
-        #expect(more.contains(".background(Color(ep: EmeraldPearl.greenFill), in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.controlRadius, style: .continuous))"), "14% white tile")
-        #expect(more.contains(".strokeBorder(EP.white.opacity(0.6), lineWidth: EmeraldPearl.Geometry.hairline)") && more.contains(".buttonStyle(.plain)"), "white 60% functional outline; the plain style keeps the explicit colors")
+        #expect(more.contains(".foregroundStyle(EP.green)") && more.contains(".frame(width: 44, height: 44)"), "Deep Sage glyph in a 44pt target")
+        #expect(more.contains(".background(EP.white, in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.controlRadius, style: .continuous))"), "white tile")
+        #expect(!more.contains("strokeBorder") && more.contains(".buttonStyle(.plain)"), "no decorative rim; the plain style keeps the explicit colors")
         for filled in [".buttonStyle(.bordered", ".buttonStyle(.borderedProminent", "Capsule", ".fill(", "glassEffect"] { #expect(!more.contains(filled), "\(filled)") }
     }
 

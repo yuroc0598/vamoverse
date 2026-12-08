@@ -99,7 +99,7 @@ private struct BookingContent: View {
                 if checkingPayment {
                     Text("Checking your payment…")
                         .font(.subheadline).padding(12).frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Color.blue.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
+                        .background(SagePaint.infoFill, in: RoundedRectangle(cornerRadius: 12))
                 }
                 headline
                 if detail.headline.tone == "good" && session.account != nil && push.status == .notDetermined {
@@ -148,7 +148,7 @@ private struct BookingContent: View {
             invalidateClaim()
         }
         }
-        .background(Color(.systemGroupedBackground).ignoresSafeArea())
+        .background(SagePaint.page.ignoresSafeArea())
         .refreshable { await reload() }
         .bookingCheckout($checkout) { outcome in
             guard !outcome.isIgnored else { return }
@@ -174,8 +174,8 @@ private struct BookingContent: View {
 
     private var headline: some View {
         let (icon, color): (String, Color) = switch detail.headline.tone {
-        case "good": ("checkmark.circle.fill", .green)
-        case "wait": ("clock.fill", .orange)
+        case "good": ("checkmark.circle.fill", SagePaint.positive)
+        case "wait": ("clock.fill", SagePaint.attention)
         default: ("xmark.circle.fill", .gray)
         }
         return HStack(alignment: .top, spacing: 12) {

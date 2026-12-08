@@ -52,7 +52,7 @@ struct ChatRequestThumb: View {
 
     var body: some View {
         ZStack {
-            AvatarClipShape(corner: scheme == .light ? ChatLook.requestCorner : nil).fill(ep ? EP.pearl : (scheme == .light ? CalendarPalette.tint : Color.accentColor.opacity(0.15)))
+            AvatarClipShape(corner: scheme == .light ? ChatLook.requestCorner : nil).fill(ep ? EP.tintMint : (scheme == .light ? CalendarPalette.tint : Color.accentColor.opacity(0.15)))
             Image(systemName: "person.2.fill").foregroundStyle(ep ? EP.green : (scheme == .light ? CalendarPalette.accent : Color.accentColor))
         }
     }
@@ -197,11 +197,11 @@ struct AnnouncementBubbleLook: ViewModifier {
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: GroupLookSpec.announcementBubbleCorner)
         content
-            .foregroundStyle(Color(hex: GroupLookSpec.announcementInk))
-            .background(Color(hex: GroupLookSpec.announcementFill), in: shape)
-            .overlay(alignment: .leading) { Rectangle().fill(Color(hex: GroupLookSpec.announcementBar)).frame(width: GroupLookSpec.announcementBarWidth) }
+            .foregroundStyle(EP.ink)
+            .background(EP.tintMint, in: shape)
+            .overlay(alignment: .leading) { Rectangle().fill(EP.green).frame(width: GroupLookSpec.announcementBarWidth) }
             .clipShape(shape)
-            .overlay(shape.strokeBorder(Color(hex: GroupLookSpec.announcementBorder), lineWidth: 1))
+            .overlay(shape.strokeBorder(EP.sage, lineWidth: 1))
     }
 }
 
@@ -279,7 +279,7 @@ struct ChatUpdateStripLook: ViewModifier {
                 .padding(.vertical, ChatRowSpec.stripPaddingVertical)
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 .foregroundStyle(ep ? EP.ink : Color(hex: ChatRowSpec.stripInk))
-                .background(ep ? EP.pearl : Color(hex: ChatRowSpec.stripFill), in: RoundedRectangle(cornerRadius: ChatRowSpec.stripRadius))
+                .background(ep ? EP.tintMint : Color(hex: ChatRowSpec.stripFill), in: RoundedRectangle(cornerRadius: ChatRowSpec.stripRadius))
         } else {
             content
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -377,7 +377,7 @@ struct ChatBubbleLook: ViewModifier {
     @Environment(\.epActive) private var ep
 
     private var fill: Color {
-        if ep { return mine ? EP.green : EP.pearl }
+        if ep { return mine ? EP.green : EP.tintMint }
         if mine { return scheme == .light ? CalendarPalette.accent : Color.accentColor }
         return scheme == .light ? CalendarPalette.surface : Color(.secondarySystemBackground)
     }

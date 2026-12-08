@@ -113,7 +113,7 @@ private struct FamilyHub: View {
     }
 
     private var welcomeNote: some View {
-        Text("You’re in. Add your juniors so you can book for them.").foregroundStyle(.green)
+        Text("You’re in. Add your juniors so you can book for them.").foregroundStyle(SagePaint.positive)
     }
 
     private func kidRow(_ junior: Player) -> some View {
@@ -179,7 +179,7 @@ private struct JuniorSection: View {
                     } else {
                         confirmRemove = true
                     }
-                } label: { Text("Remove").foregroundStyle(.red).tapTarget(alignment: .trailing) }
+                } label: { Text("Remove").foregroundStyle(SagePaint.destructive).tapTarget(alignment: .trailing) }
                     .font(.subheadline).textCase(nil).disabled(removing)
                     .accessibilityIdentifier("family.remove")
             }
@@ -481,7 +481,7 @@ struct PlayerProfileForm: View {
         case .saved:
             Text("Saved").font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("profile.autosave.saved")
         case .failed(let message):
-            Text(message).font(.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("profile.autosave.error")
+            Text(message).font(.caption).foregroundStyle(SagePaint.error).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("profile.autosave.error")
         }
     }
 }

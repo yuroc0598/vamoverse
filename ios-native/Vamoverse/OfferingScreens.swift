@@ -367,7 +367,7 @@ struct OfferingForm<Header: View>: View {
             DatePicker(form.repeatMode == "once" ? "Date" : "Starting", selection: $form.startDate, displayedComponents: .date)
             DatePicker(form.repeatMode == "slots" ? "First slot starts" : "Start time", selection: $form.startTime, displayedComponents: .hourAndMinute)
             if pastStart && form.repeatMode == "once" {
-                Text("Pick a time that hasn’t passed yet.").font(.caption).foregroundStyle(.red).accessibilityIdentifier("offering.pastStart")
+                Text("Pick a time that hasn’t passed yet.").font(.caption).foregroundStyle(SagePaint.error).accessibilityIdentifier("offering.pastStart")
             }
             Picker(form.repeatMode == "slots" ? "Each slot" : "Length", selection: $form.durationMinutes) {
                 ForEach([30, 45, 60, 75, 90, 120, 180], id: \.self) { Text("\($0) minutes").tag($0) }
@@ -385,7 +385,7 @@ struct OfferingForm<Header: View>: View {
                         .font(.caption.weight(.medium))
                         .frame(maxWidth: .infinity, minHeight: 34)
                         .foregroundStyle(on ? Color.white : Color.primary)
-                        .background(on ? Color.accentColor : Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 8))
+                        .background(on ? Color.accentColor : SagePaint.fill, in: RoundedRectangle(cornerRadius: 8))
                         .buttonStyle(.plain)
                         .accessibilityAddTraits(on ? .isSelected : [])
                     }

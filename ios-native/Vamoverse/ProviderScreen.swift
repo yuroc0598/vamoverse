@@ -79,7 +79,7 @@ struct ProviderScreen: View {
                 Text("Plays \(level)").font(.subheadline).foregroundStyle(.secondary)
             }
             if provider.safetyVerified {
-                Label("Safety check completed", systemImage: "checkmark.shield").font(.subheadline).foregroundStyle(.green)
+                Label("Safety check completed", systemImage: "checkmark.shield").font(.subheadline).foregroundStyle(SagePaint.positive)
             }
             if let bio = provider.bio { Text(bio).font(.subheadline) }
             if let certifications = provider.certifications, !certifications.isEmpty {
@@ -120,7 +120,7 @@ struct ProviderScreen: View {
     }
 
     private func chip(_ text: String) -> some View {
-        Text(text).font(.subheadline).padding(.horizontal, 10).padding(.vertical, 4).background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 8))
+        Text(text).font(.subheadline).padding(.horizontal, 10).padding(.vertical, 4).background(SagePaint.fill, in: RoundedRectangle(cornerRadius: 8))
     }
 
     private func packageRow(_ package: CreditPackage, durationMinutes: Int) -> some View {

@@ -34,9 +34,9 @@ struct SaveLineText: View {
         case .saved:
             Text("Saved").font(.caption).foregroundStyle(.secondary).accessibilityIdentifier(identifier + ".saved")
         case .unconfirmed(let message):
-            Text(message).font(.caption).foregroundStyle(.orange).accessibilityIdentifier(identifier + ".unconfirmed")
+            Text(message).font(.caption).foregroundStyle(SagePaint.attention).accessibilityIdentifier(identifier + ".unconfirmed")
         case .failed(let message):
-            Text(message).font(.caption).foregroundStyle(.red).accessibilityIdentifier(identifier + ".error")
+            Text(message).font(.caption).foregroundStyle(SagePaint.error).accessibilityIdentifier(identifier + ".error")
         }
     }
 }
@@ -781,7 +781,7 @@ struct ChangePasswordScreen: View {
     @ViewBuilder
     private func errorLine(for field: String) -> some View {
         if let error, error.field == field {
-            Text(error.message).font(.subheadline).foregroundStyle(.red).accessibilityIdentifier("password.error")
+            Text(error.message).font(.subheadline).foregroundStyle(SagePaint.error).accessibilityIdentifier("password.error")
         }
     }
 
@@ -942,7 +942,7 @@ struct BusinessScreen: View {
                     Form {
                         if welcome {
                             Text(navigator.resume == nil ? "Welcome! Set your rates and cancellation policy once, then connect payouts to take payments."
-                                 : "Welcome! Set your rates and cancellation policy, then save to go back to the page you were on.").foregroundStyle(.green)
+                                 : "Welcome! Set your rates and cancellation policy, then save to go back to the page you were on.").foregroundStyle(SagePaint.positive)
                         }
                         Section {
                             let url = session.api.baseURL.appending(path: "p/\(data.0.slug)")
@@ -1217,10 +1217,10 @@ private struct SafetySection: View {
     var body: some View {
         Section {
             switch status {
-            case "verified": Text("Approved. You can offer lessons for juniors.").foregroundStyle(.green)
+            case "verified": Text("Approved. You can offer lessons for juniors.").foregroundStyle(SagePaint.positive)
             case "pending": Text("Submitted. We’ll notify you once it’s reviewed, usually within a business day.")
             default:
-                if status == "rejected" { Text("We couldn’t verify the last submission. Check the details and try again.").foregroundStyle(.red) }
+                if status == "rejected" { Text("We couldn’t verify the last submission. Check the details and try again.").foregroundStyle(SagePaint.error) }
                 Picker("Proof", selection: $method) {
                     Text("USTA Safe Play (current)").tag("usta_safe_play")
                     Text("Background check + SafeSport training").tag("background_check")

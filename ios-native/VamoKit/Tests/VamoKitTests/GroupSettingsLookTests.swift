@@ -137,7 +137,7 @@ struct GroupSettingsLookTests {
             #expect(screens.contains("\"group.settings.\(id)\"") , "group.settings.\(id)")
         }
         let rowLook = Self.section(of: views, from: "struct GroupChoiceRowLook: ViewModifier {", to: "struct GroupSettingsRowLabel: View {")
-        #expect(rowLook.contains("content.epRow().listRowBackground(") && rowLook.contains(".fill(EP.pearl)") && rowLook.contains(".strokeBorder(EP.green"), "the chosen option is a Pearl row with an Emerald rim; the other rows are hairline rows")
+        #expect(rowLook.contains("content.epRow().listRowBackground(") && rowLook.contains(".fill(EP.tintMint)") && rowLook.contains(".strokeBorder(EP.green"), "the chosen option is a Mint Tint row with a Deep Sage rim; the other rows are hairline rows")
         let chevron = Self.source("LocalPushLabel.swift")
         #expect(chevron.contains("@Environment(\\.epActive) private var epActive") && chevron.contains("(epActive && epSurface == .white) ? AnyShapeStyle(EP.mint)"), "the disclosure chevron keeps 3:1 on the white sheet and is unchanged elsewhere")
     }

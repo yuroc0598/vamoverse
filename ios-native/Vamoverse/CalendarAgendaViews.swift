@@ -184,7 +184,7 @@ struct AgendaMonthView: View {
     /// r6 p. 4 dot inks: I teach Emerald, my own and the first child Ink, the second child the secondary gray.
     private func dot(_ slot: Int) -> Color {
         guard epActive else { return AgendaLook.dotColor(slot, light: light) }
-        return [EP.green, EP.ink, EP.ink, Color(hex: EmeraldPearl.muted)][slot % 4]
+        return [EP.green, EP.ink, EP.ink, EP.readable][slot % 4]
     }
 
     private var cellHeight: CGFloat { epActive ? 52 : AgendaLook.target }
@@ -258,7 +258,7 @@ struct AgendaMonthView: View {
             .foregroundStyle(epActive ? (cell.isToday ? EP.green : EP.ink) : (cell.isToday ? (light ? CalendarPalette.accent : Color.accentColor) : (light ? CalendarPalette.ink : Color.primary)))
             .padding(.vertical, epActive ? 4 : 0)
             .frame(maxWidth: .infinity, minHeight: cellHeight)
-            .background(epActive ? (cell.isToday ? EP.pearl : Color.clear) : (cell.isToday ? (light ? CalendarPalette.tint : Color.accentColor.opacity(0.15)) : Color.clear), in: RoundedRectangle(cornerRadius: 8))
+            .background(epActive ? (cell.isToday ? EP.tintMint : Color.clear) : (cell.isToday ? (light ? CalendarPalette.tint : Color.accentColor.opacity(0.15)) : Color.clear), in: RoundedRectangle(cornerRadius: 8))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

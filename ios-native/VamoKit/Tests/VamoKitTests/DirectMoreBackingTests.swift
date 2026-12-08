@@ -42,7 +42,7 @@ struct DirectMoreBackingTests {
     @Test(.enabled(if: !DirectMoreBackingTests.inbox.isEmpty)) func theMenuButtonItsTargetLabelIdsPopoverAndTheGroupAndLeadingItemsAreUnchanged() {
         let inbox = Self.inbox
         let more = Self.section(of: inbox, from: "private struct DirectMenuButton: View {", to: "private struct DirectSettingsScreen: View {")
-        #expect(more.contains("Button { open = true } label: {\n            Image(systemName: \"ellipsis\")\n                .font(.body.weight(.semibold))\n                .foregroundStyle(EP.text(.primary, on: .green))\n                .frame(width: 44, height: 44)"))
+        #expect(more.contains("Button { open = true } label: {\n            Image(systemName: \"ellipsis\")\n                .font(.body.weight(.semibold))\n                .foregroundStyle(EP.green)\n                .frame(width: 44, height: 44)"))
         #expect(more.contains(".accessibilityLabel(\"More\").accessibilityIdentifier(\"direct.menu\")") && more.contains(".popover(isPresented: $open) {") && more.contains(".presentationCompactAdaptation(.popover)"))
         #expect(more.contains("Button { open = false; openSearch() } label: {") && more.contains("Button { open = false; openSettings() } label: {") && more.contains("direct.menu.search") && more.contains("direct.menu.settings"))
         for filled in ["Capsule", "glassEffect", "sharedBackgroundVisibility"] { #expect(!more.contains(filled), "\(filled)") }

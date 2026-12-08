@@ -43,7 +43,7 @@ struct DrawScreen: View {
             Section {
                 Text(option?.label ?? "").font(.title3.bold())
                 Text(Labels.shared.drawStatus("none") + (option?.division.map { " · \($0.entries) entries" } ?? "")).font(.subheadline).foregroundStyle(.secondary)
-                if let unpaired = option?.division?.unpaired, unpaired > 0 { Text(Labels.shared.draw("unpaired")).font(.subheadline).foregroundStyle(.orange) }
+                if let unpaired = option?.division?.unpaired, unpaired > 0 { Text(Labels.shared.draw("unpaired")).font(.subheadline).foregroundStyle(SagePaint.attention) }
             }
             if detail.permissions.canRunDraw == true { controls(hasRounds: false, status: "none", reload) }
         }
@@ -190,6 +190,7 @@ private struct ScheduleMatchSheet: View {
                 if hasTime { DatePicker("Starts", selection: $when).environment(\.timeZone, TimeZone(identifier: timeZone) ?? .current) }
                 FormField("Court (optional)", text: $court, prompt: "Court 3", capitalization: .none, autocorrect: false)
             }
+            .sagePush()
             .navigationTitle("Time and court")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -266,6 +267,7 @@ private struct ResultSheet: View {
                     }
                 }
             }
+            .sagePush()
             .navigationTitle("Score")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

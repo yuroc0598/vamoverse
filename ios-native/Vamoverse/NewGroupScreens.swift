@@ -133,7 +133,7 @@ struct NewGroupScreen: View {
                         .accessibilityLabel(AdultGroupCopy.groupNameLabel)
                         .accessibilityIdentifier("newgroup.name")
                     if draft.nameTooLong {
-                        Text(AdultGroupCopy.nameTooLong).font(.caption).foregroundStyle(.red)
+                        Text(AdultGroupCopy.nameTooLong).font(.caption).foregroundStyle(SagePaint.error)
                     }
                 }
                 if let text = draft.noticeText {
@@ -148,7 +148,7 @@ struct NewGroupScreen: View {
     private func notice(_ text: String) -> some View {
         Text(text)
             .font(.subheadline)
-            .foregroundStyle(draft.isUncertain ? Color.primary : Color.red)
+            .foregroundStyle(draft.isUncertain ? Color.primary : SagePaint.error)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .listRowSeparator(.hidden)

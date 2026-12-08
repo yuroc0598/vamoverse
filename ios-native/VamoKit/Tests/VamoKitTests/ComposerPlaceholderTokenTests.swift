@@ -10,11 +10,8 @@ struct ComposerPlaceholderTokenTests {
         return (try? String(contentsOf: url, encoding: .utf8)) ?? ""
     }
 
-    @Test func theComposerPlaceholderTokenIsTheApprovedColorAndNotTheSharedMutedToken() {
-        #expect(CalendarPaletteSpec.composerPlaceholder == 0x5A6B62)
-        #expect(CalendarPaletteSpec.composerPlaceholder != EmeraldPearl.muted)
-        #expect(EmeraldPearl.muted == 0x61686B)
-        #expect(EmeraldPearl.contrast(EPColor(CalendarPaletteSpec.composerPlaceholder), over: 0xFFFFFF) >= 4.5, "token arithmetic only (about 5.65:1 on white); not a mounted measurement")
+    @Test func theComposerPlaceholderIsTheSharedSecondaryTextRoleAndClearsFourPointFiveOnWhite() {
+        #expect(EmeraldPearl.contrast(EPColor(EmeraldPearl.readable), over: EmeraldPearl.white) >= 4.5, "token arithmetic only (the shared secondary text over white); not a mounted measurement")
     }
 
     @Test(.enabled(if: !ComposerPlaceholderTokenTests.source("Components.swift").isEmpty)) func onlyTheChatComposerPassesAPlaceholderColorAndOtherFieldsKeepTheSystemPlaceholder() {
@@ -22,7 +19,7 @@ struct ComposerPlaceholderTokenTests {
         #expect(components.contains("    var placeholderColor: UIColor? = nil\n") && components.contains("hint.textColor = placeholderColor ?? .placeholderText"))
         #expect(components.components(separatedBy: "placeholderColor").count - 1 == 2)
         let inbox = Self.source("InboxScreens.swift")
-        #expect(inbox.contains("onSelection: selectionHandler, placeholderColor: UIColor(Color(hex: CalendarPaletteSpec.composerPlaceholder)))"))
+        #expect(inbox.contains("onSelection: selectionHandler, placeholderColor: UIColor(EP.readable))"))
         #expect(inbox.components(separatedBy: "placeholderColor:").count - 1 == 1)
         #expect(inbox.contains("MultilineField(label: \"Message\", placeholder: \"Message\", text: textBinding, lines: 1...5, doneBar: false, identifier: \"conversation.composer\", focusRequest: focusRequest,"))
         for name in ["CrewScreen.swift", "EventForm.swift", "EventScreens.swift", "GroupDetailsEditScreen.swift", "GroupDetailsScreen.swift", "OfferingScreens.swift"] {

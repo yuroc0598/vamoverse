@@ -2,13 +2,13 @@ import SwiftUI
 import VamoKit
 
 enum CalendarPalette {
-    static let ink = Color(hex: CalendarPaletteSpec.ink)
-    static let muted = Color(hex: CalendarPaletteSpec.muted)
-    static let line = Color(hex: CalendarPaletteSpec.line)
-    static let quiet = Color(hex: CalendarPaletteSpec.quiet)
-    static let surface = Color(hex: CalendarPaletteSpec.surface)
-    static let accent = Color(hex: CalendarPaletteSpec.accent)
-    static let tint = Color(hex: CalendarPaletteSpec.tint)
+    static let ink = EP.ink
+    static let muted = EP.readable
+    static let line = EP.hairline
+    static let quiet = EP.white
+    static let surface = EP.white
+    static let accent = EP.green
+    static let tint = EP.tintMint
 }
 
 extension Color {

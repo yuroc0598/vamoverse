@@ -43,12 +43,12 @@ struct KindStyle {
 
     init(_ kind: String) {
         switch kind {
-        case "lesson": color = .blue; icon = "person.fill"
-        case "group_lesson": color = .teal; icon = "person.3.fill"
-        case "hitting": color = .green; icon = "tennisball.fill"
-        case "camp": color = .orange; icon = "tent.fill"
-        case "tournament": color = .purple; icon = "trophy.fill"
-        default: color = .gray; icon = "person.crop.circle"
+        case "lesson": color = Color.epRole(EP.green, dark: .blue); icon = "person.fill"
+        case "group_lesson": color = Color.epRole(EP.green, dark: .teal); icon = "person.3.fill"
+        case "hitting": color = Color.epRole(EP.green, dark: .green); icon = "tennisball.fill"
+        case "camp": color = Color.epRole(EP.green, dark: .orange); icon = "tent.fill"
+        case "tournament": color = Color.epRole(EP.green, dark: .purple); icon = "trophy.fill"
+        default: color = Color.epRole(EP.readable, dark: .gray); icon = "person.crop.circle"
         }
     }
 }
@@ -97,10 +97,10 @@ struct CalendarItemCard: View {
                 if let place = item.place { Text(place).font(.subheadline).foregroundStyle(.secondary) }
                 if let who = item.who { Text(who).font(.subheadline) }
                 if let notPaid = item.notPaid {
-                    Text(notPaid).font(.caption.weight(.medium)).foregroundStyle(.orange).accessibilityIdentifier("calendar.notPaid")
+                    Text(notPaid).font(.caption.weight(.medium)).foregroundStyle(SagePaint.attention).accessibilityIdentifier("calendar.notPaid")
                 }
                 ForEach(item.alerts, id: \.self) { alert in
-                    Label(alert, systemImage: "exclamationmark.circle.fill").font(.caption.weight(.medium)).foregroundStyle(.orange)
+                    Label(alert, systemImage: "exclamationmark.circle.fill").font(.caption.weight(.medium)).foregroundStyle(SagePaint.attention)
                 }
             }
         }
@@ -196,14 +196,9 @@ struct CoachCalendarMoreMenu: View {
                     .accessibilityIdentifier("calendar.more.gap")
             } label: {
                 Image(systemName: "ellipsis").font(.body.weight(.semibold))
-                    .foregroundStyle(epActive ? EP.white : (scheme == .light ? Color(hex: CoachCalendarChrome.plusGlyph) : Color.accentColor))
+                    .foregroundStyle(epActive || scheme == .light ? EP.green : Color.accentColor)
                     .frame(width: CoachCalendarChrome.target, height: CoachCalendarChrome.target)
-                    .overlay {
-                        if epActive {
-                            RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.controlRadius, style: .continuous)
-                                .strokeBorder(Color(ep: EmeraldPearl.greenControlBorder), lineWidth: 1)
-                        }
-                    }
+                    .background(epActive || scheme == .light ? EP.white : Color.clear, in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.controlRadius, style: .continuous))
                     .contentShape(Rectangle())
             }
             .accessibilityLabel(CoachCalendarChrome.moreLabel)

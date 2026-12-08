@@ -32,7 +32,7 @@ struct LessonsScreen: View {
             }
         }
         .epNavigationBar()
-        .tint(.white)
+        .tint(EP.ink)
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(true)

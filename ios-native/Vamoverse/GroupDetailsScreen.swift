@@ -282,10 +282,10 @@ struct AnnouncementLabel: View {
             Text(GroupDetailsCopy.announcementLabel)
         }
         .font(.caption2.weight(.bold))
-        .foregroundStyle(Color(hex: GroupLookSpec.announcementLabel))
+        .foregroundStyle(EP.readable)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.bottom, GroupLookSpec.announcementLabelPaddingBottom)
-        .overlay(alignment: .bottom) { Rectangle().fill(Color(hex: GroupLookSpec.announcementDivider)).frame(height: 1) }
+        .overlay(alignment: .bottom) { Rectangle().fill(EP.sage).frame(height: 1) }
         .accessibilityIdentifier("message.announcementLabel")
     }
 }
@@ -298,7 +298,7 @@ struct AnchoredBubbleFill: ViewModifier {
         if announcement {
             content.modifier(AnnouncementBubbleLook())
         } else {
-            content.background(mine ? Color.accentColor.opacity(0.18) : Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
+            content.background(mine ? Color.accentColor.opacity(0.18) : SagePaint.bubble, in: RoundedRectangle(cornerRadius: 16))
         }
     }
 }
@@ -326,10 +326,10 @@ private struct GroupAnnounceLabelLook: ViewModifier {
         } else if scheme == .light {
             content
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Color(hex: GroupDetailsLook.announceInk))
+                .foregroundStyle(EP.white)
                 .padding(.horizontal, GroupDetailsLook.announceHorizontalPadding)
                 .frame(minWidth: GroupDetailsLook.announceMinWidth, minHeight: GroupDetailsLook.announceMinHeight)
-                .background(Color(hex: GroupDetailsLook.announceFill), in: RoundedRectangle(cornerRadius: GroupDetailsLook.announceCorner))
+                .background(EP.green, in: RoundedRectangle(cornerRadius: GroupDetailsLook.announceCorner))
                 .contentShape(RoundedRectangle(cornerRadius: GroupDetailsLook.announceCorner))
         } else {
             content
@@ -512,7 +512,7 @@ struct PinBarView: View {
                 }
             }
             .padding(.horizontal, ep ? 9 : GroupLookSpec.pinBarHorizontalPadding)
-            .background(ep ? AnyShapeStyle(EP.pearl) : (scheme == .light ? AnyShapeStyle(Color(hex: GroupLookSpec.pinBarFill)) : AnyShapeStyle(Material.bar)), in: RoundedRectangle(cornerRadius: ep ? 11 : 0, style: .continuous))
+            .background(ep ? AnyShapeStyle(EP.tintMint) : (scheme == .light ? AnyShapeStyle(Color(hex: GroupLookSpec.pinBarFill)) : AnyShapeStyle(Material.bar)), in: RoundedRectangle(cornerRadius: ep ? 11 : 0, style: .continuous))
             .overlay(alignment: .bottom) { if scheme == .light && !ep { Rectangle().fill(Color(hex: GroupLookSpec.pinBarBorder)).frame(height: 1) } }
             .padding(.horizontal, ep ? EmeraldPearl.Geometry.sheetPadding : 0)
             .padding(.top, ep ? 12 : 0)

@@ -54,6 +54,7 @@ struct AssistantSheet: View {
                 }
                 composer
             }
+            .sagePush()
             .navigationTitle("Assistant")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -72,8 +73,8 @@ struct AssistantSheet: View {
         return Text(line.text)
             .font(.subheadline)
             .padding(.horizontal, 12).padding(.vertical, 8)
-            .foregroundStyle(user ? Color.white : result ? Color.green : Color.primary)
-            .background(user ? Color.accentColor : result ? Color.green.opacity(0.1) : Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
+            .foregroundStyle(user ? Color.white : result ? SagePaint.positive : Color.primary)
+            .background(user ? Color.accentColor : result ? SagePaint.successFill : SagePaint.bubble, in: RoundedRectangle(cornerRadius: 16))
             .frame(maxWidth: .infinity, alignment: user ? .trailing : .leading)
     }
 

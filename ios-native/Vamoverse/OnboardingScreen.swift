@@ -102,7 +102,7 @@ struct OnboardingScreen: View {
                     }
                 }
                 if let error, error.detail("field") == nil {
-                    Text(error.message).font(.subheadline).foregroundStyle(.red).accessibilityIdentifier("setup.error")
+                    Text(error.message).font(.subheadline).foregroundStyle(SagePaint.error).accessibilityIdentifier("setup.error")
                 }
                 Section {
                     Button(saving ? copy("saving", "Saving…") : copy("continue", "Continue"), action: submit)
@@ -117,6 +117,7 @@ struct OnboardingScreen: View {
                 withAnimation { proxy.scrollTo(field, anchor: .top) }
             }
             }
+            .sagePush()
             .navigationTitle(copy("title", "Set up your account"))
         }
         .onAppear { if name.isEmpty { name = account.displayName } }
@@ -180,7 +181,7 @@ struct OnboardingScreen: View {
     @ViewBuilder
     private func fieldError(_ field: String) -> some View {
         if let error, error.detail("field") == field {
-            Text(error.message).font(.caption).foregroundStyle(.red).accessibilityIdentifier("setup.fieldError")
+            Text(error.message).font(.caption).foregroundStyle(SagePaint.error).accessibilityIdentifier("setup.fieldError")
         }
     }
 

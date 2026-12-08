@@ -52,7 +52,7 @@ struct SessionScreen: View {
                 }
                 .padding()
             }
-            .background(Color(.systemGroupedBackground).ignoresSafeArea())
+            .background(SagePaint.page.ignoresSafeArea())
             .refreshable { await reload() }
         }
         .navigationBarTitleDisplayMode(.inline)
@@ -169,6 +169,7 @@ private struct BookPanel: View {
         .sheet(item: $addingLevel) { player in
             NavigationStack {
                 Form { PlayerProfileForm(player: player, showName: false) { addingLevel = nil; await reload() } }
+                    .sagePush()
                     .navigationTitle(player.displayName)
                     .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { addingLevel = nil } } }
             }

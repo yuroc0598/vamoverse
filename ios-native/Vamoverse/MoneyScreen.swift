@@ -71,7 +71,7 @@ struct YouGetPaidList: View {
                 Section {
                     if let notice = navigator.coachNav?.moneyNotice {
                         NavigationLink(value: AppLink.payouts(returned: false)) { Text(notice).font(.subheadline) }
-                            .listRowBackground(Color.yellow.opacity(0.12))
+                            .listRowBackground(SagePaint.highlightFill)
                             .accessibilityIdentifier("money.notice")
                     }
                     Picker("Period", selection: $month) {
@@ -187,7 +187,7 @@ struct MoneyTile: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
-        .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12))
+        .background(SagePaint.fill, in: RoundedRectangle(cornerRadius: 12))
         .accessibilityElement(children: .combine)
     }
 }

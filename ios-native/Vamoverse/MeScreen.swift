@@ -151,10 +151,10 @@ private struct MeList: View {
         }
         .refreshable { await reload() }
         .navigationDestination(isPresented: $showingShare) {
-            if let share = layout.share { MeShareScreen(share: share) }
+            if let share = layout.share { MeShareScreen(share: share).sagePush() }
         }
         .navigationDestination(isPresented: $showingAdultQR) {
-            if canShareAdultQR { AdultQRShareScreen() }
+            if canShareAdultQR { AdultQRShareScreen().sagePush() }
         }
     }
 

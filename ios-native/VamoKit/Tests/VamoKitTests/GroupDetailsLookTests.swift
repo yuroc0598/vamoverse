@@ -68,9 +68,9 @@ struct GroupDetailsLookTests {
         #expect(link.contains(".textCase(nil)") && link.contains(".frame(minHeight: 44)") && link.contains(".accessibilityIdentifier(\"details.announce\")"))
         let look = Self.section(of: details, from: "private struct GroupAnnounceLabelLook: ViewModifier {", to: "struct FaceAvatar: View {")
         #expect(look.contains("if scheme == .light {") && look.contains("} else {\n            content\n        }"))
-        for token in [".font(.subheadline.weight(.semibold))", ".foregroundStyle(Color(hex: GroupDetailsLook.announceInk))", ".padding(.horizontal, GroupDetailsLook.announceHorizontalPadding)",
+        for token in [".font(.subheadline.weight(.semibold))", ".foregroundStyle(EP.white)", ".padding(.horizontal, GroupDetailsLook.announceHorizontalPadding)",
                       ".frame(minWidth: GroupDetailsLook.announceMinWidth, minHeight: GroupDetailsLook.announceMinHeight)",
-                      ".background(Color(hex: GroupDetailsLook.announceFill), in: RoundedRectangle(cornerRadius: GroupDetailsLook.announceCorner))",
+                      ".background(EP.green, in: RoundedRectangle(cornerRadius: GroupDetailsLook.announceCorner))",
                       ".contentShape(RoundedRectangle(cornerRadius: GroupDetailsLook.announceCorner))"] {
             #expect(look.contains(token), "\(token)")
         }

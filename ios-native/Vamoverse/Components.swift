@@ -115,13 +115,14 @@ struct ReasonSheet: View {
                     }
                 } label: { Text(confirmLabel).frame(maxWidth: .infinity) }
                     .buttonStyle(.borderedProminent)
-                    .tint(.red)
+                    .tint(SagePaint.destructive)
                     .controlSize(.large)
                     .disabled(!canConfirm(text))
                     .accessibilityIdentifier("reason.confirm")
                     .padding()
                     .background(.bar)
             }
+            .sagePush()
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(keepLabel) { dismiss() } } }
             .navigationBarTitleDisplayMode(.inline)
         }
@@ -151,7 +152,7 @@ struct FieldErrorText: View {
 
     var body: some View {
         if let error, error.field == field {
-            Text(error.message).font(.caption).foregroundStyle(.red).accessibilityIdentifier("fieldError.\(field)")
+            Text(error.message).font(.caption).foregroundStyle(SagePaint.error).accessibilityIdentifier("fieldError.\(field)")
         }
     }
 }
@@ -178,10 +179,10 @@ struct StatusBadge: View {
 
     private var foreground: Color {
         switch variant {
-        case "success": .green
-        case "warning": .orange
-        case "error": .red
-        default: .secondary
+        case "success": Color.epRole(EP.green, dark: .green)
+        case "warning": Color.epRole(EP.red, dark: .orange)
+        case "error": Color.epRole(EP.red, dark: .red)
+        default: Color.epRole(EP.readable, dark: .secondary)
         }
     }
 
@@ -260,7 +261,7 @@ struct SessionDetails: View {
                         }
                         if let note = session.locationNote, !note.isEmpty { Text(note).foregroundStyle(.secondary) }
                         if session.courtStatus == "booked" {
-                            Text("Court booked" + (session.courtConfirmation.map { " · #\($0)" } ?? "")).foregroundStyle(.green)
+                            Text("Court booked" + (session.courtConfirmation.map { " · #\($0)" } ?? "")).foregroundStyle(SagePaint.positive)
                         }
                         if session.courtStatus == "walk_up" { Text("First-come courts: arrive a few minutes early.").foregroundStyle(.secondary) }
                     }
@@ -283,7 +284,7 @@ struct SessionDetails: View {
                 }
             }
             if let note = session.note, !note.isEmpty {
-                Text(note).padding(10).frame(maxWidth: .infinity, alignment: .leading).background(Color.yellow.opacity(0.15), in: RoundedRectangle(cornerRadius: 8))
+                Text(note).padding(10).frame(maxWidth: .infinity, alignment: .leading).background(SagePaint.noteFill, in: RoundedRectangle(cornerRadius: 8))
             }
             if let description = session.description, !description.isEmpty { Text(description).foregroundStyle(.secondary) }
             if session.priceCents > 0 {
@@ -434,7 +435,7 @@ struct Card<Content: View>: View {
         VStack(alignment: .leading, spacing: 12, content: content)
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+            .background(SagePaint.card, in: RoundedRectangle(cornerRadius: 16))
     }
 }
 
@@ -657,7 +658,7 @@ struct AppActionStyle: ButtonStyle {
 
     static let cornerRadius: CGFloat = 8
     static let minimumSize: CGFloat = 44
-    static let navy = Color(hex: 0x111827)
+    static let navy = EP.green
 
     let role: Role
     @Environment(\.colorScheme) private var scheme

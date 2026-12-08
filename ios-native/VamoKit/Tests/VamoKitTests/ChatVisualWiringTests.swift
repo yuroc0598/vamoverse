@@ -38,7 +38,7 @@ struct ChatVisualWiringTests {
             #expect(look.contains(token), "\(token)")
         }
         #expect(look.contains("ChatAvatar(thread: thread, size: scheme == .light ? ChatLook.rowAvatarSize : 44, corner: scheme == .light ? ChatLook.rowAvatarCorner : nil)"))
-        #expect(look.contains("AvatarClipShape(corner: scheme == .light ? ChatLook.requestCorner : nil).fill(ep ? EP.pearl : (scheme == .light ? CalendarPalette.tint : Color.accentColor.opacity(0.15)))"))
+        #expect(look.contains("AvatarClipShape(corner: scheme == .light ? ChatLook.requestCorner : nil).fill(ep ? EP.tintMint : (scheme == .light ? CalendarPalette.tint : Color.accentColor.opacity(0.15)))"))
         #expect(look.contains("Image(systemName: \"person.2.fill\").foregroundStyle(ep ? EP.green : (scheme == .light ? CalendarPalette.accent : Color.accentColor))"))
         #expect(look.contains(".background(ep ? EP.red : (scheme == .light ? ChatLook.unread : Color.accentColor), in: Capsule())"))
         #expect(look.contains("content.fontWeight(unread > 0 ? .bold : (scheme == .light ? .semibold : .medium))"))
@@ -85,7 +85,7 @@ struct ChatVisualWiringTests {
 
     @Test(.enabled(if: ChatVisualWiringTests.appSources != nil)) func theHeaderSearchFieldKeepsTheSameSearchAndAnswerLogicClearAndIdentifiersAndTheChatListHasNoBandOrSearchable() {
         let band = Self.source("ChatSearchBand.swift")
-        for token in ["@ScaledMetric(relativeTo: .body) private var fontSize: CGFloat = 16", "TextField(\"Search\", text: $text)", ".submitLabel(.search)", ".textInputAutocapitalization(.never)", ".autocorrectionDisabled()", ".onSubmit { focused = false }", ".accessibilityAddTraits(.isSearchField)", ".accessibilityIdentifier(\"chat.search\")", "Button { text = \"\" } label: {", ".accessibilityLabel(\"Clear\")", ".accessibilityIdentifier(\"chat.search.clear\")", ".frame(minHeight: 44)", "Color(hex: 0xD9D9DD)", "Color(hex: 0xF0F0F1)", "Color(hex: 0x67686D)", ".padding(.horizontal, 14)", ".padding(.vertical, 5)"] {
+        for token in ["@ScaledMetric(relativeTo: .body) private var fontSize: CGFloat = 16", "TextField(\"Search\", text: $text)", ".submitLabel(.search)", ".textInputAutocapitalization(.never)", ".autocorrectionDisabled()", ".onSubmit { focused = false }", ".accessibilityAddTraits(.isSearchField)", ".accessibilityIdentifier(\"chat.search\")", "Button { text = \"\" } label: {", ".accessibilityLabel(\"Clear\")", ".accessibilityIdentifier(\"chat.search.clear\")", ".frame(minHeight: 44)", ".strokeBorder(EP.green, lineWidth: 1)", "EP.headerMint", "EP.readable", ".padding(.horizontal, 14)", ".padding(.vertical, 5)"] {
             #expect(band.contains(token), "\(token)")
         }
         #expect(band.contains("if scheme == .light {\n            content\n        } else {\n            content.searchable(text: $text, placement: .navigationBarDrawer(displayMode: .always), prompt: \"Search\")\n        }"))
@@ -130,7 +130,7 @@ struct ChatVisualWiringTests {
 
     @Test(.enabled(if: ChatVisualWiringTests.appSources != nil)) func unreadSwipeMuteAndSendBehaviorStringsIdentifiersAndAccessibilityAreUntouchedAndNoMosaicOrNewPhotoDataExists() {
         let inbox = Self.source("InboxScreens.swift")
-        for token in [".swipeActions(edge: .leading, allowsFullSwipe: true) {", ".swipeActions(edge: .trailing, allowsFullSwipe: false) {", "ChatList.rightSwipe(thread)", "ChatList.leftSwipe(thread)", "Button(right.label) { Task { await apply(right, to: thread) } }.tint(.blue)", ".tint(left == .delete ? .red : .gray)", "if let badge = ChatList.unreadBadge(thread) {", ".accessibilityLabel(\"\\(thread.unread) unread\")", ".accessibilityLabel(\"Muted\")", ".accessibilityLabel(\"Send\")", "session.api.run(.messagesSend, SendMessageInput(threadId: threadId, body: body))", "session.api.run(.messagesMarkUnread", ".listStyle(.plain)", "Avatar(name: thread.title, photoUrl: thread.photoUrl, size: size, corner: corner)", "if ChatList.usesGeneratedAvatar(thread) {"] {
+        for token in [".swipeActions(edge: .leading, allowsFullSwipe: true) {", ".swipeActions(edge: .trailing, allowsFullSwipe: false) {", "ChatList.rightSwipe(thread)", "ChatList.leftSwipe(thread)", "Button(right.label) { Task { await apply(right, to: thread) } }.tint(SagePaint.link)", ".tint(left == .delete ? SagePaint.destructive : SagePaint.neutralAction)", "if let badge = ChatList.unreadBadge(thread) {", ".accessibilityLabel(\"\\(thread.unread) unread\")", ".accessibilityLabel(\"Muted\")", ".accessibilityLabel(\"Send\")", "session.api.run(.messagesSend, SendMessageInput(threadId: threadId, body: body))", "session.api.run(.messagesMarkUnread", ".listStyle(.plain)", "Avatar(name: thread.title, photoUrl: thread.photoUrl, size: size, corner: corner)", "if ChatList.usesGeneratedAvatar(thread) {"] {
             #expect(inbox.contains(token), "\(token)")
         }
         for removed in ["showsUnreadDot", "ChatUnreadDot", ".accessibilityLabel(\"Unread\")"] {

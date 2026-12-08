@@ -65,7 +65,7 @@ struct LevelFields: View {
                 .accessibilityIdentifier(idPrefix + "level.tier")
             }
             if !draft.invalidFields.isEmpty {
-                Text("Enter a number for \(draft.invalidFields.joined(separator: ", ")).").font(.caption).foregroundStyle(.red)
+                Text("Enter a number for \(draft.invalidFields.joined(separator: ", ")).").font(.caption).foregroundStyle(SagePaint.error)
             }
         }
     }
@@ -111,6 +111,7 @@ struct LevelGateScreen: View {
                     Section { DifferentNumberButton() }.listRowBackground(Color.clear)
                 }
             }
+            .sagePush()
             .navigationTitle(Labels.shared.levelGate("title"))
         }
     }

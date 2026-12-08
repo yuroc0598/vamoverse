@@ -30,7 +30,7 @@ struct StatusBadgeLabelInkTests {
         #expect(!badge.contains("labelInk"))
         #expect(badge.contains(".foregroundStyle(labelColor)\n            .background(background, in: Capsule())"))
         #expect(badge.contains("private var background: Color { foreground.opacity(0.14) }"))
-        #expect(badge.contains("case \"success\": .green\n        case \"warning\": .orange\n        case \"error\": .red\n        default: .secondary"))
+        #expect(badge.contains("case \"success\": Color.epRole(EP.green, dark: .green)\n        case \"warning\": Color.epRole(EP.red, dark: .orange)\n        case \"error\": Color.epRole(EP.red, dark: .red)\n        default: Color.epRole(EP.readable, dark: .secondary)"))
         #expect(!badge.contains("labelColor.opacity") && !badge.contains("EP.ink.opacity"))
     }
 

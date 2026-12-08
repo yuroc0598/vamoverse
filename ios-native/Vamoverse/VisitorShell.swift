@@ -63,7 +63,9 @@ private struct VisitorDestination: View {
     let link: AppLink
     @Environment(SessionStore.self) private var session
 
-    var body: some View {
+    var body: some View { destination.sagePush() }
+
+    @ViewBuilder private var destination: some View {
         switch link {
         case .provider(let slug, let invite): ProviderScreen(slug: slug, invite: invite, account: nil)
         case .qrConnect(let code): AdultQRConnectScreen(code: code, signedIn: false)

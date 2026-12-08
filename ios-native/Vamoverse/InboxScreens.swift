@@ -38,7 +38,7 @@ struct MessagesScreen: View {
         .onAppear { openRequestsFromQR() }
         .onChange(of: navigator.requestsFromQR) { _, _ in openRequestsFromQR() }
         .navigationDestination(isPresented: $showRequests) {
-            if let requests { RequestsListScreen(model: requests) }
+            if let requests { RequestsListScreen(model: requests).sagePush() }
         }
         .onChange(of: showRequests) { _, shown in
             requests?.setShown(shown)
@@ -53,11 +53,12 @@ struct MessagesScreen: View {
             requests?.checkPresence(session)
             if !showRequests { handoff.cancel() }
         }
-        .navigationDestination(isPresented: $showNewMessage) { NewMessageScreen { threadId in open(threadId, closing: $showNewMessage) } }
+        .navigationDestination(isPresented: $showNewMessage) { NewMessageScreen { threadId in open(threadId, closing: $showNewMessage) }.sagePush() }
         .navigationDestination(isPresented: $showNewGroup) {
             NewGroupScreen(scope: NewGroupScope.live(userId: session.account?.userId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration),
                            opened: { threadId in open(threadId, closing: $showNewGroup) },
                            cancelled: { showNewGroup = false })
+                .sagePush()
         }
     }
 
@@ -192,13 +193,13 @@ struct MessagesScreen: View {
         .chatRowMetrics()
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
             if let right = ChatList.rightSwipe(thread) {
-                Button(right.label) { Task { await apply(right, to: thread) } }.tint(.blue).accessibilityIdentifier("chat.swipe.\(right.label.lowercased())")
+                Button(right.label) { Task { await apply(right, to: thread) } }.tint(SagePaint.link).accessibilityIdentifier("chat.swipe.\(right.label.lowercased())")
             }
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             if let left = ChatList.leftSwipe(thread) {
                 Button(left.label, role: left == .delete ? .destructive : nil) { Task { await apply(left, to: thread) } }
-                    .tint(left == .delete ? .red : .gray).accessibilityIdentifier("chat.swipe.\(left.label.lowercased())")
+                    .tint(left == .delete ? SagePaint.destructive : SagePaint.neutralAction).accessibilityIdentifier("chat.swipe.\(left.label.lowercased())")
             }
         }
     }
@@ -487,7 +488,7 @@ struct RequestsListScreen: View {
         }
         .navigationTitle("Requests")
         .navigationBarTitleDisplayMode(.inline)
-        .navigationDestination(item: $selected) { id in RequestDetailScreen(model: model, requestId: id) }
+        .navigationDestination(item: $selected) { id in RequestDetailScreen(model: model, requestId: id).sagePush() }
         .onChange(of: model.board.incoming.map(\.requestId)) { _, ids in
             if let id = selected, !ids.contains(id), !model.board.wasAnsweredHere(id) { selected = nil }
         }
@@ -557,7 +558,7 @@ struct RequestDetailScreen: View {
                     }
                     if let note = request.note, !note.isEmpty {
                         Text(note).padding(12).frame(maxWidth: .infinity, alignment: .leading)
-                            .background(Color(.secondarySystemFill), in: RoundedRectangle(cornerRadius: 14)).accessibilityIdentifier("request.note")
+                            .background(SagePaint.quietFill, in: RoundedRectangle(cornerRadius: 14)).accessibilityIdentifier("request.note")
                     }
                     let busy = model.board.isBusy(requestId) || model.board.wasAnsweredHere(requestId)
                     HStack(spacing: 12) {
@@ -661,6 +662,7 @@ private struct AliasCardSheet: View {
             }
             .padding()
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .sagePush()
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.accessibilityIdentifier("conversation.aliasCard.done") } }
             .navigationBarTitleDisplayMode(.inline)
         }
@@ -1686,10 +1688,9 @@ private struct DirectMenuButton: View {
         Button { open = true } label: {
             Image(systemName: "ellipsis")
                 .font(.body.weight(.semibold))
-                .foregroundStyle(EP.text(.primary, on: .green))
+                .foregroundStyle(EP.green)
                 .frame(width: 44, height: 44)
-                .background(Color(ep: EmeraldPearl.greenFill), in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.controlRadius, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.controlRadius, style: .continuous).strokeBorder(EP.white.opacity(0.6), lineWidth: EmeraldPearl.Geometry.hairline))
+                .background(EP.white, in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.controlRadius, style: .continuous))
                 .contentShape(Rectangle())
         }
             .buttonStyle(.plain)
@@ -1952,7 +1953,7 @@ private struct MessageComposer: View, Equatable {
             HStack(alignment: .bottom, spacing: 8) {
                 MultilineField(label: "Message", placeholder: "Message", text: textBinding, lines: 1...5, doneBar: false, identifier: "conversation.composer", focusRequest: focusRequest,
                 requestedSelection: requestedSelection, onTextEdit: editHandler,
-                onSelection: selectionHandler, placeholderColor: UIColor(Color(hex: CalendarPaletteSpec.composerPlaceholder)))
+                onSelection: selectionHandler, placeholderColor: UIColor(EP.readable))
                     .padding(.horizontal, 12).padding(.vertical, 8)
                     .chatFieldLook()
                 Button {

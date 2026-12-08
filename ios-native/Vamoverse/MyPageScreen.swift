@@ -54,7 +54,7 @@ struct MyPageScreen: View {
         .task(id: key) { await confirm(key) }
         .navigationDestination(item: $openingSetup) { intended in
             if intended == currentKey, verdict?.key == intended, verdict?.startCoaching == true, let account = session.account {
-                BusinessScreen(account: account, welcome: true)
+                BusinessScreen(account: account, welcome: true).sagePush()
             } else {
                 Color.clear.onAppear { if openingSetup == intended { openingSetup = nil } }
             }

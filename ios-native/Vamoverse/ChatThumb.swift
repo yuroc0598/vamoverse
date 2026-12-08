@@ -32,7 +32,7 @@ private struct ChatTileGrid: View {
         }
         .padding(2)
         .frame(width: ChatLook.rowAvatarSize, height: ChatLook.rowAvatarSize)
-        .background(Color(hex: 0xE4E6E7), in: RoundedRectangle(cornerRadius: ChatLook.rowAvatarCorner, style: .continuous))
+        .background(EP.tintMint, in: RoundedRectangle(cornerRadius: ChatLook.rowAvatarCorner, style: .continuous))
         .accessibilityHidden(true)
     }
 
@@ -41,7 +41,7 @@ private struct ChatTileGrid: View {
             if tiles[index].photoUrl != nil {
                 Avatar(name: "", photoUrl: tiles[index].photoUrl, size: side, corner: 2)
             } else {
-                RoundedRectangle(cornerRadius: 2, style: .continuous).fill(Color(hex: 0xD3D5D8)).frame(width: side, height: side)
+                RoundedRectangle(cornerRadius: 2, style: .continuous).fill(EP.hairline).frame(width: side, height: side)
             }
         } else {
             Color.clear.frame(width: side, height: side)
