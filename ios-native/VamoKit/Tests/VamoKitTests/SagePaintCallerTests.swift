@@ -93,7 +93,7 @@ struct SagePaintCallerTests {
             ("StudentScreen.swift", [".foregroundStyle(SagePaint.attention)"]),
             ("MoneyScreen.swift", [".listRowBackground(SagePaint.highlightFill)", ".background(SagePaint.fill, in: RoundedRectangle(cornerRadius: 12))"]),
             ("MoneyLedgerRowView.swift", ["strokeBorder(EP.readable, style: StrokeStyle(lineWidth: 1, dash: [3, 2]))"]),
-            ("MoneyLedgerScreen.swift", ["Rectangle().fill(EP.sage).frame(width: 1)"]),
+            ("MoneyLedgerScreen.swift", [".background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(EP.white))"]),
             ("SettingsScreens.swift", ["foregroundStyle(SagePaint.attention).accessibilityIdentifier(identifier + \".unconfirmed\")", "foregroundStyle(SagePaint.error).accessibilityIdentifier(identifier + \".error\")", "foregroundStyle(SagePaint.positive)"]),
             ("FamilyScreen.swift", ["foregroundStyle(SagePaint.positive)", "foregroundStyle(SagePaint.destructive)"]),
             ("ProviderScreen.swift", ["foregroundStyle(SagePaint.positive)", ".background(SagePaint.fill, in: RoundedRectangle(cornerRadius: 8))"]),

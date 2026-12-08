@@ -62,8 +62,8 @@ describe('Money iOS row and footer source contract', () => {
     expect(rowView).not.toMatch(/components\(separatedBy: " · "\)/)
   })
 
-  it('keeps line one on a single line and the whole label available to VoiceOver', () => {
-    expect(rowView).toContain('Text(heading).font(.subheadline.weight(.semibold)).epText(.primary).lineLimit(1)')
+  it('lets line one wrap to two lines as in the r7 mock and keeps the whole label available to VoiceOver', () => {
+    expect(rowView).toContain('Text(heading).font(.subheadline.weight(.semibold)).epText(.primary).lineLimit(2)')
     expect(rowView).toContain('.accessibilityElement(children: .combine)')
   })
 
@@ -76,12 +76,14 @@ describe('Money iOS row and footer source contract', () => {
     expect(money).toContain('YouPayList()')
   })
 
-  it('writes line two from the one occurrence date, the optional method and the short status, without month headings', () => {
+  it('stacks the occurrence date, the optional method and the long status as separate lines, with the short status above the amount, without month headings', () => {
     expect(model).toContain('public let dateText: String?')
     expect(rowView).toContain('row.dateText.flatMap { $0.isEmpty ? nil : $0 } ?? row.whenText')
     expect(rowView).toContain('compactLabel(row.label)')
     expect(rowView).toContain('if label == "Waiting for payment" { return "Waiting" }')
-    expect(rowView).toContain('Text(detail).font(.caption).epText(.secondary).lineLimit(1)')
+    expect(rowView).toContain('let fullStatus = compactLabel(row.label) == row.label ? "" : row.label')
+    expect(rowView).toContain('ForEach(Array(detailLines.enumerated()), id: \\.offset) { _, line in\n                    Text(line).font(.caption).epText(.secondary).lineLimit(1)')
+    expect(rowView).toContain('Text(compactLabel(row.label)).font(.caption.weight(.semibold)).epText(.secondary).lineLimit(1)')
     expect(screen).not.toContain('Section(month.monthText)')
     expect(screen).toContain('ForEach(snapshot.completed) { month in')
   })

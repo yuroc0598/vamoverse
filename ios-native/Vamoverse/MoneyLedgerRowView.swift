@@ -15,8 +15,11 @@ struct MoneyLedgerRowView: View {
         [row.person, row.what.flatMap { $0.isEmpty ? nil : $0 } ?? row.title].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
-    private var detail: String {
-        [row.dateText.flatMap { $0.isEmpty ? nil : $0 } ?? row.whenText, row.method.map(moneyMethodLabel) ?? "", compactLabel(row.label)].filter { !$0.isEmpty }.joined(separator: " · ")
+    private var detailLines: [String] {
+        let date = row.dateText.flatMap { $0.isEmpty ? nil : $0 } ?? row.whenText
+        let method = row.method.map(moneyMethodLabel) ?? ""
+        let fullStatus = compactLabel(row.label) == row.label ? "" : row.label
+        return [date, method, fullStatus].filter { !$0.isEmpty }
     }
 
     var body: some View {
@@ -60,9 +63,9 @@ struct MoneyLedgerRowView: View {
         HStack(spacing: 10) {
             Avatar(name: row.person, photoUrl: row.photoUrl, size: 28)
             VStack(alignment: .leading, spacing: 2) {
-                Text(heading).font(.subheadline.weight(.semibold)).epText(.primary).lineLimit(1)
-                if !detail.isEmpty {
-                    Text(detail).font(.caption).epText(.secondary).lineLimit(1)
+                Text(heading).font(.subheadline.weight(.semibold)).epText(.primary).lineLimit(2)
+                ForEach(Array(detailLines.enumerated()), id: \.offset) { _, line in
+                    Text(line).font(.caption).epText(.secondary).lineLimit(1)
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -71,6 +74,13 @@ struct MoneyLedgerRowView: View {
     }
 
     private var amount: some View {
+        VStack(alignment: .trailing, spacing: 2) {
+            Text(compactLabel(row.label)).font(.caption.weight(.semibold)).epText(.secondary).lineLimit(1)
+            amountBadge
+        }
+    }
+
+    private var amountBadge: some View {
         Text(row.amountText)
             .font(.subheadline.weight(.semibold).monospacedDigit())
             .epText(.number)

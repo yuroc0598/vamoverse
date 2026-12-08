@@ -171,13 +171,12 @@ struct MoneySegmentBar: View {
 struct MoneyTotalsStrip: View {
     let segment: MoneyLedgerSegment
     let totals: MoneyTotals
-    @ScaledMetric(relativeTo: .title) private var amountSize = 27.0
+    @ScaledMetric(relativeTo: .headline) private var amountSize = 17.0
 
     var body: some View {
         let labels = segment.totalLabels
-        HStack(alignment: .top, spacing: 12) {
+        HStack(alignment: .top, spacing: 8) {
             cell(labels.receive, totals.receiveCents)
-            Rectangle().fill(EP.sage).frame(width: 1).accessibilityHidden(true)
             cell(labels.pay, totals.payCents)
         }
         .accessibilityElement(children: .contain)
@@ -185,11 +184,16 @@ struct MoneyTotalsStrip: View {
     }
 
     private func cell(_ label: String, _ cents: Int) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.footnote).epText(.secondary)
+        VStack(alignment: .leading, spacing: 2) {
             Text(VamoFormat.money(cents)).font(.system(size: amountSize, weight: .bold).monospacedDigit()).epText(.number)
+            Text(label).font(.caption).epText(.secondary)
         }
+        .environment(\.epSurface, .white)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(EP.white))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(EP.hairline, lineWidth: EmeraldPearl.Geometry.hairline))
         .accessibilityElement(children: .combine)
     }
 }

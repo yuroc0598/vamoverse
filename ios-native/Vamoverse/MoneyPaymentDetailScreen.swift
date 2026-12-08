@@ -14,21 +14,24 @@ struct MoneyPaymentDetailScreen: View {
     var body: some View {
         if let row {
             let detail = MoneyPaymentDetail(row: row, methodLabel: moneyMethodLabel)
-            EPScreen(title: MoneyPaymentDetail.title, controls: {
-                Text(detail.subtitle).font(.subheadline).epText(.secondary).lineLimit(2)
+            EPScreen(controls: {
+                HStack(alignment: .center, spacing: 10) {
+                    Avatar(name: row.person, photoUrl: row.photoUrl, size: 28).accessibilityHidden(true)
+                    EPHeader(title: MoneyPaymentDetail.title, subtitle: detail.subtitle)
+                }
             }, content: {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
                         VStack(spacing: 0) {
-                            ForEach(Array(detail.facts.enumerated()), id: \.offset) { index, fact in
-                                if index > 0 { EPHairline() }
+                            ForEach(Array(detail.facts.enumerated()), id: \.offset) { _, fact in
                                 HStack(alignment: .firstTextBaseline) {
                                     Text(fact.label).font(.subheadline).epText(.primary)
                                     Spacer(minLength: 12)
                                     Text(fact.value).font(.subheadline.monospacedDigit()).epText(.primary).multilineTextAlignment(.trailing)
                                 }
-                                .frame(minHeight: 44)
+                                .frame(minHeight: 36)
                                 .accessibilityElement(children: .combine)
+                                EPHairline()
                             }
                         }
                         VStack(alignment: .leading, spacing: 4) {
