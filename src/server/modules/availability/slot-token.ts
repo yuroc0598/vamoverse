@@ -7,6 +7,8 @@ const TTL_MS = 10 * 60_000
 
 const key = () => createHmac('sha256', secret('AUTH_SECRET')).update('vamo:availability-slot:v1').digest()
 
+export const courtTag = (courtId: string) => createHmac('sha256', key()).update(`court:${courtId}`).digest('base64url').slice(0, 22)
+
 const sign = (payload: string) => createHmac('sha256', key()).update(payload).digest('base64url')
 
 export function signSlot(claims: Omit<SlotClaims, 'x'>, now = Date.now()): string {

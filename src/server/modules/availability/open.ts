@@ -9,7 +9,7 @@ import { requirePublicProvider } from '../providers/profile'
 import { requireManagedPlayer } from '../users/players'
 import type { Actor } from '../users/accounts'
 import { readAvailability, ROLES, type Role } from './derive'
-import { signSlot } from './slot-token'
+import { courtTag, signSlot } from './slot-token'
 import { dayBounds, wallToInstant } from './wall'
 
 export const availabilityOpenInput = z.object({
@@ -20,7 +20,7 @@ export const availabilityOpenInput = z.object({
   forPlayerId: z.string().nullish(),
 })
 
-export interface OpenSlot { slotToken: string; startsAt: string; endsAt: string; courtName: string | null; priceCents: number; priceText: string }
+export interface OpenSlot { slotToken: string; startsAt: string; endsAt: string; courtId: string | null; courtName: string | null; priceCents: number; priceText: string }
 
 interface ProviderTerms { userId: string; offersCoaching: boolean; offersHitting: boolean; privateMinutes: number | null; hittingMinutes: number | null; ratePrivate: number | null; rateHitting: number | null; safety: string }
 
@@ -88,8 +88,8 @@ export async function openAvailability(db: Db, actor: Actor | null, input: z.out
             if (slots.some((x) => x.startsAt === startsAt)) continue
             const endsAt = new Date(start + length).toISOString()
             slots.push({
-              slotToken: signSlot({ p: provider.id, r: role, s: startsAt, e: endsAt, c: occurrence.court.id, $: price, m: minutes }, Date.now()),
-              startsAt, endsAt, courtName: occurrence.court.name, priceCents: price, priceText: formatMoney(price),
+              slotToken: signSlot({ p: provider.id, r: role, s: startsAt, e: endsAt, c: occurrence.court.id ? courtTag(occurrence.court.id) : null, $: price, m: minutes }, Date.now()),
+              startsAt, endsAt, courtId: own ? occurrence.court.id : null, courtName: occurrence.court.name, priceCents: price, priceText: formatMoney(price),
             })
           }
         }

@@ -3,7 +3,7 @@ import { db } from '@/server/db'
 import { addDays, todayIn, zonedToUtc } from '@/lib/time'
 import { newId } from '@/server/ids'
 import { resetDb } from '../helpers/db'
-import { connectPayouts, makeProvider, makeUser, verifySafety } from '../helpers/factories'
+import { connectPayouts, inviteCode, makeProvider, makeUser, verifySafety } from '../helpers/factories'
 import { as } from '../helpers/run'
 import type { openAvailability } from '@/server/modules/availability/open'
 
@@ -103,6 +103,36 @@ describe('Book with the isolated fixture business clock', () => {
     const maya = await makeUser('Maya')
     expect(await reason(as(maya)('bookings.bookTime', { slotToken: token, method: 'venmo' } as never))).toBe('409:time_unavailable')
     expect((await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM bookings`))[0].n).toBe(0)
+  })
+
+  it('under the fixture clock the token and slots never expose the court id to guest, player or guardian, the token expires on real time, and the verified coach sees the id and can Invite on a business-future slot', async () => {
+    const { c, slug } = await world()
+    fixtureClock()
+    const courtId = (await db.query<{ id: string }>(`SELECT id FROM courts`))[0].id
+    const maya = await makeUser('Maya')
+    const dave = await makeUser('Dave Kim')
+    for (const viewer of [null, maya, dave]) {
+      const r = await as(viewer)('availability.open', { slug, from: BIZ_TODAY, days: 8, role: 'private' } as never) as Read
+      expect(JSON.stringify(r)).not.toContain(courtId)
+      const slot = slotOf(r, BIZ_LATER, '09:00')!
+      expect(slot.courtId).toBeNull()
+      const claims = JSON.parse(Buffer.from(slot.slotToken.split('.')[0], 'base64url').toString('utf8')) as { x: number }
+      expect(claims.x).toBeGreaterThan(Date.now())
+      expect(claims.x).toBeLessThanOrEqual(Date.now() + 10 * 60_000 + 5_000)
+      expect(Buffer.from(slot.slotToken.split('.')[0], 'base64url').toString('utf8')).not.toContain(courtId)
+    }
+    const own = await as(c)('availability.open', { slug, from: BIZ_TODAY, days: 8, role: 'private' } as never) as Read
+    const slot = slotOf(own, BIZ_LATER, '12:00')!
+    expect(slot.courtId).toBe(courtId)
+    await as(maya)('clients.join', { code: await inviteCode(c) })
+    const made = await as(c)('offerings.create', { kind: 'private', title: 'Private lesson', capacity: 1, slotsPerDay: 1, priceCents: slot.priceCents, methods: ['venmo'],
+      startDate: BIZ_LATER, startTime: '12:00', durationMinutes: own.lengthMinutes!, courtId: slot.courtId, forPlayerId: maya.playerId } as never) as { booking: { status: string } | null }
+    expect(made.booking).toMatchObject({ status: 'invited' })
+    const booked = await as(dave)('bookings.bookTime', { slotToken: slotOf(await as(null)('availability.open', { slug, from: BIZ_TODAY, days: 8, role: 'private' } as never) as Read, BIZ_LATER, '10:00')!.slotToken, method: 'venmo' } as never) as { booking: { status: string } }
+    expect(booked.booking.status).toBe('confirmed')
+    await db.query(`DELETE FROM courts WHERE id = $1`, [courtId])
+    const stale = slotOf(own, BIZ_LATER, '11:00')!.slotToken
+    expect(await reason(as(await makeUser('Sam'))('bookings.bookTime', { slotToken: stale, method: 'venmo' } as never))).toBe('409:time_unavailable')
   })
 
   it('a business-clock value without the self-play guard is refused, never silently ignored', async () => {

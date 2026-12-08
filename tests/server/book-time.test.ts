@@ -6,7 +6,7 @@ import { expireHolds } from '@/server/modules/bookings/engine'
 import { signSlot } from '@/server/modules/availability/slot-token'
 import { openAvailability } from '@/server/modules/availability/open'
 import { resetDb } from '../helpers/db'
-import { connectPayouts, makeProvider, makeSeries, makeUser, payCheckout, verifySafety } from '../helpers/factories'
+import { connectPayouts, inviteCode, makeProvider, makeSeries, makeUser, payCheckout, verifySafety } from '../helpers/factories'
 import { as } from '../helpers/run'
 import type { bookTime } from '@/server/modules/bookings/book-time'
 
@@ -48,13 +48,20 @@ const reason = (p: Promise<unknown>) => p.then(() => 'ok', (e) => `${e.status}:$
 
 describe('availability.open', () => {
   it('lists hourly slots in the provider zone with price, length and court, and the next open date', async () => {
-    const { slug } = await coach()
+    const { slug, c } = await coach()
     const r = await read(slug)
     expect(r).toMatchObject({ role: 'private', timezone: LA, lengthMinutes: 60, priceCents: 9000, priceText: '$90', canBook: { ok: true, reason: null }, nextAvailableDate: D })
     expect(r.provider).toMatchObject({ slug, name: 'Coach Alex' })
     expect(r.days).toHaveLength(1)
     expect(r.days[0].slots.map((s: Slot) => s.startsAt)).toEqual(['09:00', '10:00', '11:00', '12:00'].map((t) => at(D, t)))
     expect(r.days[0].slots[0]).toMatchObject({ endsAt: at(D, '10:00'), courtName: 'Acorn Park', priceCents: 9000, priceText: '$90' })
+    const courtId = (await db.query<{ id: string }>(`SELECT id FROM courts WHERE name = 'Acorn Park'`))[0].id
+    expect(r.days[0].slots.every((s: Slot) => s.courtId === null)).toBe(true)
+    const own = await read(slug, {}, c)
+    expect(own.days[0].slots.every((s: Slot) => s.courtId === courtId)).toBe(true)
+    const maya = await makeUser('Maya')
+    const dave = await makeUser('Dave Kim')
+    for (const viewer of [null, maya, dave]) expect(JSON.stringify(await read(slug, {}, viewer))).not.toContain(courtId)
     expect(typeof r.days[0].slots[0].slotToken).toBe('string')
     const empty = await read(slug, { from: daysFromToday(1), days: 2 })
     expect(empty.days.every((d: Day) => d.slots.length === 0)).toBe(true)
@@ -373,5 +380,49 @@ describe('bookings.bookTime refusals', () => {
     const token = slotAt(await read(slug), '12:00').slotToken
     await db.query(`INSERT INTO provider_blocks (provider_id, user_id) VALUES ($1, $2)`, [c.providerId, maya.userId])
     expect(await reason(book(maya, token))).toMatch(/^403:/)
+  })
+})
+
+describe('the coach Invite path reuses availability.open slots with offerings.create', () => {
+  it('a slot read on the coach\'s own page carries the court id, and its exact fields create the private time for a connected player as an invited booking', async () => {
+    const { slug, c } = await coach()
+    const maya = await makeUser('Maya')
+    await as(maya)('clients.join', { code: await inviteCode(c) })
+    const r = await read(slug, {}, c)
+    const slot = slotAt(r, '11:00')
+    expect(slot.courtId).toEqual(expect.any(String))
+    const startsAt = new Date(slot.startsAt)
+    const local = new Intl.DateTimeFormat('en-CA', { timeZone: r.timezone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(startsAt)
+    const part = (t: string) => local.find((x) => x.type === t)!.value
+    const made = await as(c)('offerings.create', {
+      kind: 'private', title: 'Private lesson', capacity: 1, slotsPerDay: 1, priceCents: slot.priceCents, methods: ['venmo'],
+      startDate: `${part('year')}-${part('month')}-${part('day')}`, startTime: `${part('hour')}:${part('minute')}`,
+      durationMinutes: r.lengthMinutes!, courtId: slot.courtId, forPlayerId: maya.playerId,
+    } as never) as { booking: { id: string; status: string } | null; sessionId: string | null }
+    expect(made.booking).toMatchObject({ status: 'invited' })
+    expect((await db.query<{ player_id: string }>(`SELECT player_id FROM bookings WHERE id = $1`, [made.booking!.id]))[0].player_id).toBe(maya.playerId)
+    const [session] = await db.query<{ starts_at: Date; ends_at: Date }>(`SELECT starts_at, ends_at FROM sessions WHERE id = $1`, [made.sessionId])
+    expect(session.starts_at.toISOString()).toBe(slot.startsAt)
+    expect(session.ends_at.toISOString()).toBe(slot.endsAt)
+    const again = slotAt(await read(slug, {}, c), '11:00')
+    expect(again).toBeUndefined()
+  })
+})
+
+describe('the slot token is opaque about the court', () => {
+  it('its readable payload carries no court id, a deleted court is time_unavailable, and the booking uses the live court', async () => {
+    const { slug } = await coach()
+    const maya = await makeUser('Maya')
+    const courtId = (await db.query<{ id: string }>(`SELECT id FROM courts WHERE name = 'Acorn Park'`))[0].id
+    const r = await read(slug)
+    const token = slotAt(r, '10:00').slotToken
+    expect(Buffer.from(token.split('.')[0], 'base64url').toString('utf8')).not.toContain(courtId)
+    expect(JSON.stringify(r)).not.toContain(courtId)
+    const done = await book(maya, token)
+    expect(done.booking.status).toBe('confirmed')
+    expect((await db.query<{ court_id: string }>(`SELECT o.court_id FROM offerings o WHERE o.booked_from_availability`))[0].court_id).toBe(courtId)
+    const other = slotAt(r, '12:00').slotToken
+    await db.query(`DELETE FROM courts WHERE id = $1`, [courtId])
+    expect(await reason(book(await makeUser('Sam'), other))).toBe('409:time_unavailable')
   })
 })

@@ -6,7 +6,8 @@ import { AppError, fail } from '../../errors'
 import { ERROR_REASONS } from '@/lib/format'
 import { readAvailability } from '../availability/derive'
 import { openAvailability, providerTerms, termsFor } from '../availability/open'
-import { readSlot, type SlotClaims } from '../availability/slot-token'
+import { courtTag, readSlot, type SlotClaims } from '../availability/slot-token'
+import { listCourts } from '../providers/courts'
 import { eitherBlocked, requireNotBlocked } from '../clients/blocks'
 import { getPaid } from '../payments/payhow'
 import { requireCanTakeBookings } from '../providers/setup'
@@ -65,12 +66,14 @@ export async function bookTime(db: Db, actor: Actor, input: z.output<typeof book
   if (await eitherBlocked(db, actor.userId, terms.userId)) throw fail.forbidden()
   await requireCanTakeBookings(db, claims.p, claims.$)
   const methods = (await getPaid(db, claims.p)).methods.filter((m) => m.on).map((m) => m.method)
+  const court = claims.c ? (await listCourts(db, claims.p)).find((x) => courtTag(x.id) === claims.c) : null
+  if (!court) throw unavailable(await nextOpen(db, actor, claims, now))
   const zone = (await maybeOne<{ timezone: string }>(db, `SELECT timezone FROM providers WHERE id = $1`, [claims.p]))!.timezone
   const start = new Date(claims.s)
   const parts = zonedParts(start, zone)
   const spec = offeringInput.parse({
     kind: claims.r, title: claims.r === 'hitting' ? 'Paid hitting' : 'Private lesson', capacity: 1, priceCents: claims.$, methods: claims.$ > 0 ? methods : [],
-    acceptsCredits: claims.$ > 0, audience: player.guardianUserId ? 'juniors' : 'adults', visibility: 'invite', courtId: claims.c,
+    acceptsCredits: claims.$ > 0, audience: player.guardianUserId ? 'juniors' : 'adults', visibility: 'invite', courtId: court.id,
     startDate: parts.date, startTime: parts.time.slice(0, 5), durationMinutes: claims.m, slotsPerDay: 1,
   })
   const replay = (t: Db) => maybeOne<{ id: string }>(t,
@@ -98,7 +101,7 @@ export async function bookTime(db: Db, actor: Actor, input: z.output<typeof book
       if (start.getTime() <= now.getTime() || parts.time.slice(3, 5) !== '00') throw new Unavailable('time_unavailable')
       const read = await readAvailability(t, claims.p, { from: parts.date, to: parts.date, role: claims.r }, now)
       const day = read.days[0]
-      const covered = day?.state === 'known' && day.occurrences.some((o) => o.court.state === 'resolved' && o.court.id === claims.c
+      const covered = day?.state === 'known' && day.occurrences.some((o) => o.court.state === 'resolved' && o.court.id === court.id
         && o.fragments.some((f) => f.bookable && new Date(f.startsAt).getTime() <= start.getTime() && new Date(f.endsAt).getTime() >= new Date(claims.e).getTime()))
       if (!covered) throw new Unavailable('time_unavailable')
     })
