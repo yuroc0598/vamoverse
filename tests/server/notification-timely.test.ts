@@ -275,6 +275,98 @@ describe('an event starting push', () => {
   })
 })
 
+// A Db handle whose authoritative-start lookups (the booking and the registration reads) fail, as a dropped connection or timeout would; everything else is the real database.
+const failingLookups = (): typeof db => ({
+  query: ((text: string, params?: unknown[]) => (/\.booked_by_user_id = \$2 AND [br]\.status = 'confirmed'/.test(text)
+    ? Promise.reject(new Error('lookup unavailable'))
+    : db.query(text, params))) as typeof db.query,
+})
+
+describe('when the authoritative start cannot be read', () => {
+  const backoffSeconds = async (userId: string) =>
+    (await db.query<{ s: number }>(`SELECT EXTRACT(EPOCH FROM (next_attempt_at - now()))::float AS s FROM notifications WHERE user_id = $1`, [userId]))[0].s
+
+  it('sends no push in that dispatch, leaves the push pending on the normal backoff and keeps the email, text and in-app row', async () => {
+    const { push, email, sms } = await spies()
+    const { maya, sessionId } = await lesson('2026-12-08T09:00:00Z')
+    await db.query(`UPDATE sessions SET starts_at = now() + interval '90 minutes', ends_at = now() + interval '150 minutes' WHERE id = $1`, [sessionId])
+    expect(await enqueueReminders(db)).toBeGreaterThan(0)
+
+    await deliverPending(failingLookups())
+    const [row] = await state(maya.userId)
+    expect(row).toMatchObject({ kind: 'reminder.2h', push: 'pending', email: 'sent', sms: 'sent', attempts: 1 })
+    expect(push).not.toHaveBeenCalled()
+    expect(email).toHaveBeenCalledTimes(1)
+    expect(sms).toHaveBeenCalledTimes(1)
+    const seconds = await backoffSeconds(maya.userId)
+    expect(seconds).toBeGreaterThan(100)
+    expect(seconds).toBeLessThanOrEqual(120)
+    const [{ error }] = await db.query<{ error: string | null }>(`SELECT last_error AS error FROM notifications WHERE user_id = $1`, [maya.userId])
+    expect(error).toContain('lookup unavailable')
+    expect((await as(maya)('notifications.list', {})).items.map((i) => i.kind)).toEqual(['reminder.2h'])
+  })
+
+  it('does not treat a hold or a quiet-hours window as a reason to send anyway', async () => {
+    const { push } = await spies()
+    const { maya, bookingId } = await lesson('2026-12-08T16:00:00Z')
+    await as(maya)('notifications.setPreferences', NIGHT)
+    await remind(maya.userId, bookingId, 'reminder.2h', '2026-12-08T14:00:00Z')
+    at('2026-12-08T14:30:00Z')
+    await deliverPending(failingLookups())
+    expect((await state(maya.userId))[0]).toMatchObject({ push: 'pending', attempts: 1 })
+    expect(push).not.toHaveBeenCalled()
+    at('2026-12-08T20:00:00Z')
+    await deliverPending(failingLookups())
+    expect(push).not.toHaveBeenCalled()
+  })
+
+  it('gives up like any other undeliverable push after the usual number of attempts, and sends nothing meanwhile', async () => {
+    const { push } = await spies()
+    const { maya, sessionId } = await lesson('2026-12-08T09:00:00Z')
+    await db.query(`UPDATE sessions SET starts_at = now() + interval '90 minutes', ends_at = now() + interval '150 minutes' WHERE id = $1`, [sessionId])
+    await enqueueReminders(db)
+    for (let i = 0; i < 5; i++) {
+      await db.query(`UPDATE notifications SET next_attempt_at = now() - interval '1 minute' WHERE user_id = $1`, [maya.userId])
+      await deliverPending(failingLookups())
+    }
+    expect((await state(maya.userId))[0]).toMatchObject({ push: 'failed', attempts: 5 })
+    expect(push).not.toHaveBeenCalled()
+  })
+
+  it('recovers: the next dispatch that can read the start decides normally', async () => {
+    const { push } = await spies()
+    const { maya, sessionId } = await lesson('2026-12-08T09:00:00Z')
+    await db.query(`UPDATE sessions SET starts_at = now() + interval '90 minutes', ends_at = now() + interval '150 minutes' WHERE id = $1`, [sessionId])
+    await enqueueReminders(db)
+    await deliverPending(failingLookups())
+    expect((await state(maya.userId))[0].push).toBe('pending')
+    await db.query(`UPDATE notifications SET next_attempt_at = now() - interval '1 minute' WHERE user_id = $1`, [maya.userId])
+    await deliverPending(db)
+    expect((await state(maya.userId))[0]).toMatchObject({ push: 'sent', email: 'sent' })
+    expect(push).toHaveBeenCalledTimes(1)
+  })
+
+  it('does the same for an event starting reminder', async () => {
+    const { push, email } = await spies()
+    const { maya, days } = await camp('2026-12-08T09:00:00Z')
+    await db.query(`UPDATE event_days SET starts_at = now() + interval '5 hours', ends_at = now() + interval '8 hours' WHERE id = $1`, [days[0]])
+    expect(await enqueueEventStartingReminders(db)).toBeGreaterThan(0)
+    await deliverPending(failingLookups())
+    expect((await state(maya.userId)).find((r) => r.kind === 'event.starting')).toMatchObject({ push: 'pending', email: 'sent', attempts: 1 })
+    expect(push).not.toHaveBeenCalled()
+    expect(email).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves untimed kinds alone: a lookup failure never affects a message push', async () => {
+    const { push } = await spies()
+    const { maya } = await lesson('2026-12-08T09:00:00Z')
+    await enqueue(db, { userId: maya.userId, kind: 'message.new', title: 'Hi', body: 'x' })
+    await deliverPending(failingLookups())
+    expect((await state(maya.userId))[0]).toMatchObject({ kind: 'message.new', push: 'sent' })
+    expect(push).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('a payment dispute notification', () => {
   it('ignores the Payments switch but still honors channel switches and quiet hours, while other payment kinds stay switched off', async () => {
     const { push, email } = await spies()
