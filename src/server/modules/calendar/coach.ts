@@ -9,6 +9,7 @@ import { CANCEL_RULE_COPY, FIND_CARD_COPY, formatMoney, KIND_LABELS, OFFERING_FA
 import { addDays, formatDateTime, formatTime, todayIn, weekdayOf, zonedParts, zonedToUtc } from '@/lib/time'
 import { CALENDAR_KIND_LABELS, COACH_ADD_LABELS, COACH_CALENDAR_COPY, COACH_MENU_LABELS, COACH_TAB_LABELS, MONEY_NOTICE, type CalendarKind } from '@/lib/calendar-format'
 import { maybeOne, type Db } from '../../db'
+import { businessNow } from '../../business-clock'
 import { fail } from '../../errors'
 import { listOwed } from '../bookings/owed'
 import { SEAT_SQL } from '../bookings/status'
@@ -118,7 +119,7 @@ export async function loadEntries(db: Db, providerId: string, userId: string, fr
   const start = zonedToUtc(from, '00:00', timeZone)
   const end = zonedToUtc(addDays(toInclusive, 1), '00:00', timeZone)
   const unpaid = await unpaidBy(db, providerId)
-  const now = Date.now()
+  const now = businessNow().getTime()
   const sessions = await db.query<{
     id: string; offeringId: string; kind: OfferingKind; title: string; startsAt: Date; endsAt: Date; status: string; capacity: number
     courtStatus: string; place: string | null; names: string | null; cancelledNames: string | null; lateNames: string | null; seats: number; confirmed: number; requested: number; offered: number; weekly: boolean; slots: boolean
@@ -240,7 +241,8 @@ export interface CalendarDay { date: string; title: string; isToday: boolean; ca
 export async function calendarDays(db: Db, providerId: string, userId: string, from: string, to: string): Promise<{ timezone: string; today: string; title: string; days: CalendarDay[]; scopes: DayScope[] }> {
   const span = checkRange(from, to)
   const timeZone = await providerTimeZone(db, providerId)
-  const today = todayIn(timeZone)
+  const now = businessNow()
+  const today = todayIn(timeZone, now)
   const tomorrow = addDays(today, 1)
   const entries = await loadEntries(db, providerId, userId, from, to, timeZone)
   const blocks = await blocksBetween(db, providerId, zonedToUtc(from, '00:00', timeZone), zonedToUtc(addDays(to, 1), '00:00', timeZone), timeZone)
@@ -252,7 +254,7 @@ export async function calendarDays(db: Db, providerId: string, userId: string, f
   const usual = await usualStart(db, providerId)
   for (let i = 0; i < span; i++) {
     const date = addDays(from, i)
-    const addStart = startOn(date, timeZone, new Date(), entries.filter((e) => e.date === date && !e.item.cancelled).map((e) => e.item), usual)
+    const addStart = startOn(date, timeZone, now, entries.filter((e) => e.date === date && !e.item.cancelled).map((e) => e.item), usual)
     days.push({
       date, isToday: date === today, canAdd: addStart !== null, addStart,
       title: dayTitle(date, today, timeZone),
@@ -289,7 +291,7 @@ function notBookedText(entries: Pick<Entry, 'counted' | 'pending' | 'offeringKin
   return parts ? COACH_CALENDAR_COPY.notBookedYet.replace('{counts}', parts) : null
 }
 
-function weekSummary(entries: Pick<Entry, 'date' | 'counted' | 'pending' | 'eventId' | 'eventTitle' | 'offeringKind' | 'slots' | 'item'>[], now = Date.now()): Pick<CalendarWeek, 'hours' | 'counts' | 'notBooked' | 'openTimes' | 'notConfirmed' | 'events' | 'emptyText'> {
+function weekSummary(entries: Pick<Entry, 'date' | 'counted' | 'pending' | 'eventId' | 'eventTitle' | 'offeringKind' | 'slots' | 'item'>[], now: number): Pick<CalendarWeek, 'hours' | 'counts' | 'notBooked' | 'openTimes' | 'notConfirmed' | 'events' | 'emptyText'> {
   const counted = entries.filter((e) => e.counted)
   const notBooked = notBookedText(entries, now)
   const ahead = entries.filter((e) => e.offeringKind && !e.counted && !e.item.cancelled && new Date(e.item.startsAt).getTime() > now)
@@ -307,7 +309,8 @@ export async function calendarWeeks(db: Db, providerId: string, userId: string, 
   const timeZone = await providerTimeZone(db, providerId)
   const first = weekStartOf(from, weekStart)
   const last = addDays(first, count * 7 - 1)
-  const thisWeek = weekStartOf(todayIn(timeZone), weekStart)
+  const now = businessNow()
+  const thisWeek = weekStartOf(todayIn(timeZone, now), weekStart)
   const entries = await loadEntries(db, providerId, userId, first, last, timeZone)
   const weeks: CalendarWeek[] = []
   for (let i = 0; i < count; i++) {
@@ -316,7 +319,7 @@ export async function calendarWeeks(db: Db, providerId: string, userId: string, 
     const range = weekRangeText(start, end)
     const offset = Math.round((Date.parse(`${start}T00:00:00Z`) - Date.parse(`${thisWeek}T00:00:00Z`)) / (7 * 86_400_000))
     const title = offset === 0 ? COACH_CALENDAR_COPY.thisWeek.replace('{range}', range) : offset === 1 ? COACH_CALENDAR_COPY.nextWeek.replace('{range}', range) : offset === -1 ? COACH_CALENDAR_COPY.lastWeek.replace('{range}', range) : range
-    weeks.push({ start, end, title, ...weekSummary(entries.filter((e) => e.date >= start && e.date <= end)) })
+    weeks.push({ start, end, title, ...weekSummary(entries.filter((e) => e.date >= start && e.date <= end), now.getTime()) })
   }
   return { weeks }
 }
@@ -488,7 +491,7 @@ export async function coachNav(db: Db, providerId: string, userId: string) {
     add: add.map((key) => ({ key, label: COACH_ADD_LABELS[key] })),
     menu: (Object.keys(COACH_MENU_LABELS) as (keyof typeof COACH_MENU_LABELS)[]).map((key) => ({ key, label: COACH_MENU_LABELS[key] })),
     unreadNotifications: row.unread,
-    today: todayIn(row.timezone),
+    today: todayIn(row.timezone, businessNow()),
     moneyNotice: row.charges ? null : MONEY_NOTICE,
   }
 }

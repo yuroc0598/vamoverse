@@ -1,6 +1,7 @@
 import { CALENDAR_LIST_COPY as C, CALENDAR_NOUNS, type CalendarKind } from '@/lib/calendar-format'
 import { addDays, formatTime, todayIn, zonedParts, zonedToUtc } from '@/lib/time'
 import { maybeOne, type Db } from '../../db'
+import { businessNow } from '../../business-clock'
 import { fail } from '../../errors'
 import type { Actor } from '../users/accounts'
 import { shownMethodSql } from '../payments/direct'
@@ -92,7 +93,7 @@ function statusOf(status: string, coach: string, until: Date | null, tz: string)
 export async function calendarList(db: Db, actor: Actor, input: { from: string; to: string; timezone?: string | null }) {
   const viewTz = validTimeZone(input.timezone) ?? (await fallbackZone(db, actor))
   const rangeTz = viewTz ?? 'UTC'
-  const today = todayIn(rangeTz)
+  const today = todayIn(rangeTz, businessNow())
   const from = input.from < addDays(today, -366) ? addDays(today, -366) : input.from
   const to = input.to > addDays(today, 366) ? addDays(today, 366) : input.to
   const span = Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1
