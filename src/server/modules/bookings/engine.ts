@@ -166,7 +166,7 @@ export function offerExpiry(session: Pick<SessionView, 'startsAt'>, now = Date.n
 }
 
 export function assertNotStarted(session: SessionView): void {
-  if (new Date(session.startsAt).getTime() <= Date.now()) throw fail.conflict(ERROR_REASONS.lesson_started, { reason: 'lesson_started' })
+  if (new Date(session.startsAt).getTime() <= businessNow().getTime()) throw fail.conflict(ERROR_REASONS.lesson_started, { reason: 'lesson_started' })
 }
 
 const INVITE_CONFIRM_BEFORE_MS = 24 * 3_600_000

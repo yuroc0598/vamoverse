@@ -70,6 +70,18 @@ describe('Book with the isolated fixture business clock', () => {
     expect(slotOf(again, BIZ_LATER, '09:00')).toBeDefined()
   })
 
+  it('the card hold and the checkout clock stay on real time while the schedule uses business time', async () => {
+    const { slug } = await world()
+    fixtureClock()
+    const r = await read(slug, BIZ_TODAY)
+    const sam = await makeUser('Sam')
+    const held = await as(sam)('bookings.bookTime', { slotToken: slotOf(r, BIZ_LATER, '11:00')!.slotToken, method: 'card' } as never) as { booking: { id: string; status: string } }
+    expect(held.booking.status).toBe('held')
+    const [row] = await db.query<{ hold: Date }>(`SELECT hold_expires_at AS hold FROM bookings WHERE id = $1`, [held.booking.id])
+    expect(row.hold.getTime()).toBeGreaterThan(Date.now())
+    expect(row.hold.getTime()).toBeLessThan(Date.now() + 31 * 60_000)
+  })
+
   it('with the fixture clock a coach can also create a one-time session on a business-future date that the wall clock has passed; without it that is refused as before', async () => {
     const { c } = await world()
     const body = { kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['venmo'], startDate: BIZ_LATER, startTime: '14:00', durationMinutes: 60 }
