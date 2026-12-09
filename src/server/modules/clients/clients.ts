@@ -38,6 +38,7 @@ export interface Client {
   status: 'active' | 'archived'
   source: string
   notes: string | null
+  groups: { offeringId: string; title: string }[]
   upcoming: number
   upcomingText: string
   whoText: string
@@ -84,8 +85,17 @@ export async function listClients(db: Db, providerId: string, opts: { search?: s
        AND (NOT $5::boolean OR ${BOOKED_SQL('c.provider_id', 'p.id')})
        AND ($3::text IS NULL OR p.display_name ILIKE '%' || $3 || '%' OR u.display_name ILIKE '%' || $3 || '%' OR u.username ILIKE ltrim($3, '@') || '%')
      ORDER BY p.display_name`, [providerId, Boolean(opts.includeArchived), opts.search?.trim() || null, opts.playerId ?? null, Boolean(opts.booked)])
+  const membership = rows.length ? await db.query<{ playerId: string; offeringId: string; title: string }>(
+    `SELECT DISTINCT b.player_id AS "playerId", o.id AS "offeringId", o.title
+     FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id
+     WHERE b.provider_id = $1 AND b.player_id = ANY($2) AND b.status = 'confirmed'
+       AND s.status = 'scheduled' AND s.starts_at > now() AND o.kind IN ('group', 'semi_private')
+     ORDER BY b.player_id, o.title, o.id`, [providerId, rows.map((r) => r.playerId)]) : []
+  const groupsOf = new Map<string, { offeringId: string; title: string }[]>()
+  for (const m of membership) groupsOf.set(m.playerId, [...(groupsOf.get(m.playerId) ?? []), { offeringId: m.offeringId, title: m.title }])
   return rows.map(({ upcomingLessons, upcomingCamps, upcomingTournaments, utrSingles, utrDoubles, ntrp, wtn, utrProfileId, tier, ...c }) => ({
-    ...c, ratingText: ratingText({ utrSingles, utrDoubles, ntrp, wtn, utrProfileId, tier }), whoText: whoText(c.playerName, c.junior ? c.contactName : null),
+    ...c, groups: groupsOf.get(c.playerId) ?? [],
+    ratingText: ratingText({ utrSingles, utrDoubles, ntrp, wtn, utrProfileId, tier }), whoText: whoText(c.playerName, c.junior ? c.contactName : null),
     upcoming: upcomingLessons + upcomingCamps + upcomingTournaments,
     upcomingText: upcomingText({ lessons: upcomingLessons, camps: upcomingCamps, tournaments: upcomingTournaments }),
   }))
