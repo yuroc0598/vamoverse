@@ -606,8 +606,11 @@ public struct CourtInput: Encodable, Sendable {
     public let notes: String?
     public let bookingUrl: String?
     public let bookingNote: String?
-    public init(name: String, address: String?, notes: String?, bookingUrl: String?, bookingNote: String?) {
+    public let id: String?
+    public let active: Bool?
+    public init(name: String, address: String?, notes: String?, bookingUrl: String?, bookingNote: String?, id: String? = nil, active: Bool? = nil) {
         self.name = name; self.address = address; self.notes = notes; self.bookingUrl = bookingUrl; self.bookingNote = bookingNote
+        self.id = id; self.active = active
     }
 }
 

@@ -1251,13 +1251,21 @@ private struct CourtsSection: View {
     var body: some View {
         Section {
             ForEach(courts) { court in
-                HStack(alignment: .top) {
-                    Text(court.name).fontWeight(.medium)
-                    Spacer()
+                Button { Task { await setActive(court, !(court.active ?? true)) } } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: (court.active ?? true) ? "checkmark.square.fill" : "square")
+                            .font(.title3)
+                            .foregroundStyle((court.active ?? true) ? Color.accentColor : Color.secondary)
+                            .accessibilityHidden(true)
+                        Text(court.name).fontWeight(.medium)
+                        Spacer()
+                    }
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("courts.check.\(court.id)")
             }
-            .onDelete { offsets in
-                for index in offsets { let court = courts[index]; Task { await remove(court) } }
             FormField("Court name", text: $name, prompt: "Mitchell Park, courts 1–4")
             FormField("Address", text: $address)
             FormField("Notes for players", text: $notes, prompt: "Park in the back lot")
@@ -1297,6 +1305,13 @@ private struct CourtsSection: View {
 
     private func remove(_ court: Court) async {
         if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.courtsDelete, CourtIdInput(courtId: court.id)) }) != nil {
+            await reload()
+        }
+    }
+
+    private func setActive(_ court: Court, _ active: Bool) async {
+        let input = CourtInput(name: court.name, address: court.address, notes: court.notes, bookingUrl: court.bookingUrl, bookingNote: court.bookingNote, id: court.id, active: active)
+        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.courtsSave, input) }) != nil {
             await reload()
         }
     }

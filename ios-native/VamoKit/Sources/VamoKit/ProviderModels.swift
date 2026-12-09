@@ -236,6 +236,7 @@ public struct Court: Decodable, Sendable, Equatable, Identifiable {
     public let notes: String?
     public let bookingUrl: String?
     public let bookingNote: String?
+    public let active: Bool?
 }
 
 public struct MoneySummary: Decodable, Sendable, Equatable {
