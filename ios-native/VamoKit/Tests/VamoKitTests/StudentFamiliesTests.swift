@@ -93,5 +93,6 @@ struct StudentFamiliesTests {
         for token in ["let groups = StudentFamilies.shown(data.clients, filter: filter, groupId: groupId, query: search)", "chip(\"All\", id: \"students.filter.all\"", "chip(\"Not paid\", id: \"students.filter.notPaid\"", "chip(first.title, id: \"students.filter.group\"", ".accessibilityIdentifier(\"students.more\")", "} header: { SageCopy {\n                        if let header = group.header {", ".accessibilityIdentifier(\"students.family\")", "if let line = StudentFamilies.profileLine(client) {", "StudentFamilies.scheduleLine(client, timeZone: timeZone) ?? StudentFact.text(client, timeZone: timeZone)"] {
             #expect(screen.contains(token), "\(token)")
         }
+        #expect(screen.contains("Text(header).font(.subheadline.weight(.bold))"), "frame 34 family headers read bold, not section-caption gray")
     }
 }

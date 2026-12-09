@@ -117,7 +117,7 @@ struct StudentsScreen: View {
                         ForEach(group.clients) { client in ClientRow(client: client, timeZone: data.timeZone, selecting: selecting, chosen: selected.contains(client.playerId)) { toggle(client.playerId) } }
                     } header: { SageCopy {
                         if let header = group.header {
-                            Text(header).font(.footnote.weight(.semibold)).foregroundStyle(SagePaint.secondaryText).textCase(nil).accessibilityIdentifier("students.family")
+                            Text(header).font(.subheadline.weight(.bold)).textCase(nil).accessibilityIdentifier("students.family")
                         }
                     } }
                 }
@@ -469,7 +469,7 @@ private struct ClientRow: View {
             }
             Avatar(name: client.playerName, photoUrl: client.photoUrl, size: 36)
             VStack(alignment: .leading, spacing: 2) {
-                Text(client.playerName).font(.subheadline.weight(.semibold)).lineLimit(1)
+                Text(client.playerName).font(.subheadline.weight(.bold)).lineLimit(1)
                 if let line = StudentFamilies.profileLine(client) {
                     Text(line).font(.caption).foregroundStyle(SagePaint.secondaryText).lineLimit(1)
                 }
