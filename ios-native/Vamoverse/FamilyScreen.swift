@@ -29,6 +29,7 @@ private struct FamilyHub: View {
     @State private var pane = Pane.index
     @State private var landed = false
     @State private var addOpener = false
+    @State private var sectionTick = 0
     @Environment(\.dismiss) private var dismiss
 
     private enum Pane: Equatable {
@@ -102,11 +103,11 @@ private struct FamilyHub: View {
         case .child(let id):
             if let junior = juniors.first(where: { $0.id == id }) {
                 Form {
-                    PlayerProgressSection(playerId: junior.id)
-                    LearnerHistorySection(playerId: junior.id)
+                    PlayerProgressSection(playerId: junior.id, tick: sectionTick)
+                    LearnerHistorySection(playerId: junior.id, tick: sectionTick)
                     JuniorSection(junior: junior, reload: reload, removed: { pane = .index })
                 }
-                    .refreshable { await reload() }
+                    .refreshable { sectionTick += 1; await reload() }
             }
         }
     }

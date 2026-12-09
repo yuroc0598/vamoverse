@@ -273,19 +273,28 @@ struct MyPageProgressSection: View {
 
 struct PlayerProgressSection: View {
     let playerId: String
+    var tick = 0
     @Environment(SessionStore.self) private var session
     @State private var progress: PlayerProgress?
+    @State private var failed = false
+    @State private var retry = 0
     var body: some View {
         Group {
             if let progress, ProgressRadar.hasAnyLevel(progress.axes) {
                 Section(header: SageHeader(ProgressRadar.sectionTitle)) {
                     ProgressRadarView(axes: progress.axes)
                 }
+            } else if failed {
+                Section(header: SageHeader(ProgressRadar.sectionTitle)) {
+                    Button("Couldn't load progress. Retry.") { retry += 1 }
+                        .accessibilityIdentifier("progress.retry")
+                }
             }
         }
-        .task(id: playerId) {
+        .task(id: "\(playerId)#\(tick + retry)") {
+            failed = false
             let result = await attempt { () async throws(APIError) in try await session.api.run(.progressGet, ProgressInput(playerId: playerId)) }
-            if let value = try? result.get() { progress = value }
+            if let value = try? result.get() { progress = value } else { failed = true }
         }
     }
 }
@@ -293,14 +302,22 @@ struct PlayerProgressSection: View {
 struct LearnerHistorySection: View {
     let playerId: String
     var limit = 5
+    var tick = 0
     @Environment(SessionStore.self) private var session
     @State private var rows: [LessonHistoryRow]?
+    @State private var failed = false
+    @State private var retry = 0
     @State private var selected: LessonHistoryRow?
     @State private var showAll = false
 
     var body: some View {
         Group {
-            if let rows {
+            if failed, rows == nil {
+                Section(header: SageHeader("HISTORY")) {
+                    Button("Couldn't load history. Retry.") { retry += 1 }
+                        .accessibilityIdentifier("history.retry")
+                }
+            } else if let rows {
                 Section(header: SageHeader("HISTORY")) {
                     if rows.isEmpty {
                         Text("No past lessons yet.").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
@@ -325,11 +342,12 @@ struct LearnerHistorySection: View {
                 .navigationDestination(isPresented: $showAll) { LessonHistoryListScreen(rows: rows).sagePush() }
             }
         }
-        .task(id: playerId) {
+        .task(id: "\(playerId)#\(tick + retry)") {
             rows = nil
+            failed = false
             let api = session.api
             let result = await attempt { () async throws(APIError) in try await api.run(.lessonsHistory, LessonsHistoryInput(playerId: playerId)) }
-            if let value = try? result.get() { rows = value.history }
+            if let value = try? result.get() { rows = value.history } else { failed = true }
         }
     }
 }
