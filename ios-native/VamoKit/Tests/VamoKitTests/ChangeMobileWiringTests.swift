@@ -15,7 +15,7 @@ struct ChangeMobileWiringTests {
     @Test(.enabled(if: !ChangeMobileWiringTests.source("SettingsScreens.swift").isEmpty)) func theProfileMobileRowOpensTheFlowOnlyWhenThereIsANumberAndOtherwiseStaysStatic() {
         let settings = Self.source("SettingsScreens.swift")
         #expect(settings.contains("if let phone = details.phone, !phone.isEmpty {\n            Button { openMobile(phone: phone, text: value) } label: {"))
-        #expect(settings.contains("staticRow(ChangeMobileCopy.profileRow, value)"))
+        #expect(settings.contains("staticRow(ChangeMobileCopy.profileRow, shown)"))
         #expect(settings.contains(".accessibilityIdentifier(\"account.phone\")"))
         #expect(settings.contains("guard let viewer = meScope(session), viewer == scope else { return }"))
         #expect(settings.contains("ChangeMobileModel(api: session.api, currentPhone: phone, currentUserId: userId, currentText: text, hasPassword: account.hasPassword ?? true,\n                                   sameViewer: { [weak store] in store.flatMap { meScope($0) } == viewer })"))

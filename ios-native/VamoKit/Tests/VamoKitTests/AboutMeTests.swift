@@ -71,7 +71,7 @@ struct AboutMeTests {
             #expect(seg.contains(".font(.footnote).epText(.secondary)"), "\(row) value")
             #expect(seg.contains(".frame(minHeight: 62)"), "\(row) height")
         }
-        #expect(profile.contains("VamoFormat.levelSummary(ratings: me.ratings, tier: me.tier) ?? \"Not set\").font(.footnote).epText(.secondary).lineLimit(2)"))
+        #expect(profile.contains("ratingValue(me) ?? \"Not set\").font(.footnote).epText(.secondary).lineLimit(2)"))
         #expect(profile.contains("PhotoButton(playerId: nil, name: details.displayName, photoUrl: details.photoUrl, size: 80, saved: reload)"))
         #expect(profile.contains(".padding(.top, 20)") && profile.contains(".padding(.bottom, 12)"))
         let screen = Self.source("AboutMeScreen.swift")
