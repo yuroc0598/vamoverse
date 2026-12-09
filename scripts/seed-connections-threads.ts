@@ -95,10 +95,53 @@ export async function seedMayaAlexDirectThread(): Promise<{ threadId: string; po
 export async function seedConnectionAndDirectThread(): Promise<{
   request: { requestId: string; posted: boolean }
   direct: { threadId: string; posted: number; alexUnread: number }
+  remind: { registrationId: string; reminded: boolean }
   badge: number
 }> {
   const request = await seedPendingConnectionRequest()
   const direct = await seedMayaAlexDirectThread()
+  const remind = await seedCampPaymentReminder()
   const stock = await stockAlexIds()
-  return { request, direct, badge: await unreadCount(db, stock.userId) }
+  return { request, direct, remind, badge: await unreadCount(db, stock.userId) }
+}
+
+const CAMP_TITLE = 'Winter Break Camp'
+
+export async function seedCampPaymentReminder(): Promise<{ registrationId: string; reminded: boolean }> {
+  assertThreadsEnv()
+  const stock = await stockAlexIds()
+  const mayaId = await userIdOf(MAYA)
+  const [camp] = await db.query<{ id: string }>(
+    `SELECT id FROM events WHERE creator_provider_id = $1 AND title = $2 AND status = 'published'`, [stock.providerId, CAMP_TITLE])
+  if (!camp) throw new Error('Reminder fixture stopped: the Winter Break Camp is missing; run the camp builder first.')
+  const [player] = await db.query<{ id: string }>(
+    `SELECT id FROM players WHERE user_id = $1 AND removed_at IS NULL ORDER BY id LIMIT 1`, [mayaId])
+  if (!player) throw new Error('Reminder fixture stopped: Maya has no player record.')
+  const [option] = await db.query<{ id: string }>(
+    `SELECT id FROM event_options WHERE event_id = $1 AND price_cents = 15000 ORDER BY position LIMIT 1`, [camp.id])
+  if (!option) throw new Error('Reminder fixture stopped: the camp has no whole-camp price option.')
+  const maya = (await loadActor(db, mayaId))!
+  const { threadId } = await runAs(maya)('messages.start', { providerId: stock.providerId }) as { threadId: string }
+  const [have] = await db.query<{ id: string }>(
+    `SELECT id FROM messages WHERE conversation_id = $1 AND kind = 'update' AND update_kind = 'payment_remind'`, [threadId])
+  const [reg] = await db.query<{ id: string; status: string; payment: string }>(
+    `SELECT id, status, payment_status AS payment FROM event_registrations WHERE event_id = $1 AND booked_by_user_id = $2 AND player_id = $3 LIMIT 1`,
+    [camp.id, mayaId, player.id])
+  let registrationId = reg?.status === 'confirmed' && reg.payment === 'due' ? reg.id : null
+  if (!registrationId) {
+    const placed = await runAs(maya)('events.register', { eventId: camp.id, playerId: player.id, optionId: option.id, photoConsent: true, method: 'cash' }) as { registration: { id: string } }
+    registrationId = placed.registration.id
+    const [after] = await db.query<{ status: string; payment: string }>(
+      `SELECT status, payment_status AS payment FROM event_registrations WHERE id = $1`, [registrationId])
+    if (after.status !== 'confirmed' || after.payment !== 'due') {
+      throw new Error('Reminder fixture stopped: Maya’s camp sign-up did not stay confirmed with payment due.')
+    }
+  }
+  if (!have) {
+    const alex = (await loadActor(db, stock.userId))!
+    await runAs(alex)('money.remind', { registrationId })
+  }
+  await db.query(`UPDATE messages SET created_at = $1 WHERE conversation_id = $2 AND kind = 'update' AND update_kind = 'payment_remind'`,
+    [FIXTURE_NOW, threadId])
+  return { registrationId, reminded: !have }
 }

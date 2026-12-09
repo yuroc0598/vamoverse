@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/server/db'
 import { loadActor } from '@/server/modules/users/accounts'
 import { unreadCount } from '@/server/modules/messaging/messages'
-import { CALENDAR_FIXTURE_NOW, currentShape, seedCalendarFixture } from '../../scripts/calendar-fixture'
-import { seedConnectionAndDirectThread, seedMayaAlexDirectThread, seedPendingConnectionRequest } from '../../scripts/seed-connections-threads'
+import { CALENDAR_FIXTURE_NOW, currentShape, seedCalendarFixture, seedCampEvent } from '../../scripts/calendar-fixture'
+import { seedConnectionAndDirectThread, seedCampPaymentReminder, seedMayaAlexDirectThread, seedPendingConnectionRequest } from '../../scripts/seed-connections-threads'
 import { seed } from '../../scripts/seed-data'
 import { resetDb } from '../helpers/db'
 import { as } from '../helpers/run'
@@ -34,6 +34,7 @@ describe('connection request + Maya–Alex direct thread', () => {
     expect(await seedCalendarFixture()).toBe(true)
     const [alex] = await db.query<{ id: string; userId: string }>(
       `SELECT pr.id AS id, u.id AS "userId" FROM providers pr JOIN users u ON u.id = pr.user_id WHERE lower(u.email) = 'alex@demo.vamoverse.app'`)
+    const coachActor = (await loadActor(db, alex.userId))!
     const before = await currentShape(alex.id)
 
     const req = await seedPendingConnectionRequest()
@@ -76,6 +77,24 @@ describe('connection request + Maya–Alex direct thread', () => {
     expect(direct2.threadId).toBe(direct.threadId)
     expect(direct2.posted).toBe(0)
     expect(await count(`SELECT count(*)::int AS n FROM messages WHERE conversation_id = $1 AND kind = 'text'`, [direct.threadId])).toBe(rows.length)
+
+    const remind = await seedCampEvent().then(() => seedCampPaymentReminder())
+    expect(remind.reminded).toBe(true)
+    const update = await db.query<{ created: Date }>(
+      `SELECT created_at AS created FROM messages WHERE conversation_id = $1 AND kind = 'update' AND update_kind = 'payment_remind'`, [direct.threadId])
+    expect(update.length).toBe(2)
+    for (const row of update) expect(row.created.toISOString()).toBe(CALENDAR_FIXTURE_NOW)
+    const events = await as(coachActor)('messages.threadEvents', { threadId: direct.threadId })
+    expect(events.todayCount).toBe(1)
+    expect(events.labels).toEqual(['payment reminder'])
+    expect(events.recap).toEqual([])
+
+    const remind2 = await seedCampPaymentReminder()
+    expect(remind2.registrationId).toBe(remind.registrationId)
+    expect(remind2.reminded).toBe(false)
+    expect(await count(`SELECT count(*)::int AS n FROM messages WHERE conversation_id = $1 AND kind = 'update' AND update_kind = 'payment_remind'`, [direct.threadId])).toBe(2)
+    const events2 = await as(coachActor)('messages.threadEvents', { threadId: direct.threadId })
+    expect(events2.todayCount).toBe(1)
   })
 
   it('refuses without the guard and writes no request or message', async () => {
