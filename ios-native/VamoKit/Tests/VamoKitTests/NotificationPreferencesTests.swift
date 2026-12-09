@@ -86,6 +86,7 @@ struct NotificationPreferencesTests {
         #expect(screens.components(separatedBy: ".notificationsSetPreferences").count - 1 == 1)
         #expect(screens.contains("preferences = before.applying(patch)"), "optimistic")
         #expect(screens.contains("if pending == 0 { preferences = saved }"), "only the last write adopts the server answer")
+        #expect(screens.contains("guard signIn == session.signInGeneration, seen == version else { return }"), "a load older than the latest tap never clobbers it")
         #expect(screens.contains("if pending == 0 { await load(session) }"), "a failure re-reads the truth")
         #expect(screens.contains("ForEach(NotificationActivity.allCases, id: \\.rawValue)"))
         #expect(screens.contains("EPRowLabel(title: NotificationPreferenceCopy.quietTitle, subtitle: preferences.quietSummary) { EPChevron() }"))

@@ -46,9 +46,17 @@ struct TodoThreadScreenTests {
         for (name, text) in [("TodoThreadScreen", thread), ("TodoDetailScreen", detail)] {
             for banned in ["preferredColorScheme", "NavigationLink", "NavigationStack", "Color(", "Color.", "#", "TextField", "EPSearchField", "EPChip", "EPSegmented", "UIColor"] { #expect(!text.contains(banned), "\(name) \(banned)") }
         }
-        #expect(thread.contains("EPCheck(isDone: item.isDone)") && !thread.contains("EPCheckButton") && !thread.contains("manual"))
+        #expect(thread.contains("EPCheck(isDone: false)") && !thread.contains("EPCheckButton") && !thread.contains("manual"), "open and done rows both show the locked empty outline circle")
         #expect(thread.contains("AppLink.todoItem(id: item.id)") && thread.contains(".epRow()") && thread.contains("TodoThreadCopy.doneToggle"))
         #expect(thread.contains("TodoThreadCopy.cancel") && !thread.contains("TodoThreadCopy.back"))
         #expect(thread.contains("item.secondaryIsDestructive ? .destructive : .secondary"))
+    }
+
+    @Test(.enabled(if: TodoThreadScreenTests.appSources != nil)) func theOpenSectionSitsInATintedCardWithCompactPillsAndTextSecondaries() {
+        let thread = Self.source("TodoThreadScreen.swift")
+        #expect(thread.contains(".background(SagePaint.quietFill, in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.cardRadius, style: .continuous))"), "the tinted grouped card behind Open")
+        #expect(thread.contains(".background(EP.green, in: RoundedRectangle(cornerRadius: 10, style: .continuous))") && thread.contains(".frame(minHeight: 36)"), "compact primary pills")
+        #expect(thread.contains(".foregroundStyle(role == .destructive ? EP.red : EP.green)"), "secondaries are plain text")
+        #expect(thread.contains("private var shownSecondary: TodoList.Action? { item.kind == \"attendance\" ? nil : item.secondary }"), "attendance rows show only Everyone came")
     }
 }

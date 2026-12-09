@@ -13,8 +13,15 @@ final class ChangeMobileModel {
     }
 }
 
-private struct ChangeMobileLines: View {
-    let engine: ChangeMobileEngine
+private enum ChangeMobileDisplay {
+    static func currentLine(phone: String?, text: String) -> String {
+        guard let phone, phone.hasPrefix("+1") else { return text }
+        let national = formatPhone(phone)
+        return national.isEmpty ? text : "+1 \(national)"
+    }
+}
+
+private struct ChangeMobileLines: View {    let engine: ChangeMobileEngine
     let context: ChangeMobileCopy.Context
     let action: ChangeMobileFlow.Action
     let identifier: String
@@ -85,7 +92,7 @@ struct ChangeMobileEntryScreen: View {
                 HStack(spacing: 8) {
                     Text(ChangeMobileCopy.currentLabel).epText(.primary)
                     Spacer()
-                    Text(engine.currentText).epText(.secondary).lineLimit(1)
+                    Text(ChangeMobileDisplay.currentLine(phone: engine.currentPhone, text: engine.currentText)).epText(.secondary).lineLimit(1)
                 }
                 .frame(minHeight: 44)
                 .epRow()

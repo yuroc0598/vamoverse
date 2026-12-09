@@ -65,10 +65,15 @@ struct ChangeMobileWiringTests {
         #expect(screens.contains("ChangeMobileCopy.enter(sent.phoneText ?? formatPhone(sent.phone))") && screens.contains("ChangeMobileCopy.helper") && screens.contains("EPScreen(title: ChangeMobileCopy.verifyTitle)"))
     }
 
-    @Test(.enabled(if: !ChangeMobileWiringTests.source("ChangeMobileScreens.swift").isEmpty)) func theCodeFieldIsOneNumericOneTimeCodeInputAndPasswordIsSecureAndNeverPersisted() {
-        let screens = Self.source("ChangeMobileScreens.swift")
+    @Test(.enabled(if: !ChangeMobileWiringTests.source("ChangeMobileScreens.swift").isEmpty)) func theCodeFieldIsOneNumericOneTimeCodeInputAndPasswordIsSecureAndNeverPersisted() {        let screens = Self.source("ChangeMobileScreens.swift")
         #expect(screens.contains("keyboard: .numberPad, contentType: .oneTimeCode") && screens.contains("format: ChangeMobileFlow.normalizeCode"))
         #expect(screens.contains("contentType: .password") && screens.contains("secure: true"))
         #expect(!screens.contains("UserDefaults") && !screens.contains("@AppStorage") && !screens.contains("Keychain"))
+    }
+
+    @Test(.enabled(if: !ChangeMobileWiringTests.source("ChangeMobileScreens.swift").isEmpty)) func theCurrentNumberShowsThePlusOnePrefixFromTheRawPhone() {
+        let screens = Self.source("ChangeMobileScreens.swift")
+        #expect(screens.contains("Text(ChangeMobileDisplay.currentLine(phone: engine.currentPhone, text: engine.currentText))"))
+        #expect(screens.contains("guard let phone, phone.hasPrefix(\"+1\") else { return text }"))
     }
 }

@@ -6,12 +6,14 @@ final class NotificationPreferencesStore {
     private(set) var preferences: NotificationPreferences?
     private(set) var loadFailed = false
     private var pending = 0
+    private var version = 0
 
     func load(_ session: SessionStore) async {
         let signIn = session.signInGeneration
+        let seen = version
         do throws(APIError) {
             let loaded = try await session.api.run(.notificationsPreferences, NoInput())
-            guard signIn == session.signInGeneration else { return }
+            guard signIn == session.signInGeneration, seen == version else { return }
             if pending == 0 { preferences = loaded }
             loadFailed = false
         } catch {
@@ -25,6 +27,7 @@ final class NotificationPreferencesStore {
         let signIn = session.signInGeneration
         preferences = before.applying(patch)
         pending += 1
+        version += 1
         Task { @MainActor in
             var saved: NotificationPreferences?
             var failure: APIError?
