@@ -6,6 +6,7 @@ import { allOfferings, calendarDays, calendarWeeks, coachNav, offeringsTab } fro
 import { calendarList } from './list'
 import { todoList } from './todo-list'
 import { todoItem, todoThread } from './todo-thread'
+import { fixtureBusinessNow } from '../../business-clock'
 import { everyoneCameToDay, everyoneCameToSession } from '../bookings/everyone-came'
 import { requirePerms } from '../events/commands'
 import { runEffects } from '../payments/settlement'
@@ -49,7 +50,7 @@ export const calendarCommands = {
     mutates: false,
     input: z.object({}),
     run: async ({ actor, db }) => {
-      return todoList(db, actor)
+      return todoList(db, actor, fixtureBusinessNow())
     },
   }),
 
@@ -58,7 +59,7 @@ export const calendarCommands = {
     access: 'user',
     mutates: false,
     input: z.object({}),
-    run: async ({ actor, db }) => todoThread(db, actor),
+    run: async ({ actor, db }) => todoThread(db, actor, fixtureBusinessNow()),
   }),
 
   'todo.item': command({
@@ -66,7 +67,7 @@ export const calendarCommands = {
     access: 'user',
     mutates: false,
     input: z.object({ itemId: z.string().min(1).max(200) }),
-    run: async ({ actor, db }, { itemId }) => todoItem(db, actor, itemId),
+    run: async ({ actor, db }, { itemId }) => todoItem(db, actor, itemId, fixtureBusinessNow()),
   }),
 
   'attendance.everyoneCame': command({

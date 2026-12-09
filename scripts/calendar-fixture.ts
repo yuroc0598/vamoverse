@@ -321,6 +321,7 @@ export async function seedRichStates(): Promise<{
   learning: { noted: number }
   camp: { eventId: string }
   notify: { userId: string }
+  todo: { pastSessionId: string; requestBookingId: string }
 }> {
   assertCalendarFixtureEnv()
   const stock = await stockAlex()
@@ -333,7 +334,8 @@ export async function seedRichStates(): Promise<{
   const learning = await seedLearningStates()
   const camp = await seedCampEvent()
   const notify = await seedNotificationStates()
-  return { ...thread, money, child, learning, camp, notify }
+  const todo = await seedTodoMix()
+  return { ...thread, money, child, learning, camp, notify, todo }
 }
 
 async function managedPerson(p: { email: string; name: string; phone: string }): Promise<Actor> {
@@ -441,13 +443,22 @@ export async function seedLearningStates(): Promise<{ noted: number }> {
   return { noted }
 }
 
+const TODO_PAST_TITLE = 'Holiday Warm-Up Group'
+const TODO_LADDER_TITLE = 'Ladder Group (NTRP 5–7)'
+const TODO_PAST_START = '2026-11-25 16:00:00 America/Los_Angeles'
+
+export const TODO_MIX_SHAPE = {
+  sessions: 2, bookings: 3, offerings: 2, events: 0,
+  sessionsByTitle: { [TODO_PAST_TITLE]: 1, [TODO_LADDER_TITLE]: 1 } as Record<string, number>,
+}
+
 export const RICH_FIXTURE_SHAPE = {
-  sessions: CALENDAR_FIXTURE_SHAPE.sessions + MONEY_CHILD_SHAPE.sessions + NOVEMBER_SHAPE.sessions,
-  bookings: CALENDAR_FIXTURE_SHAPE.bookings + MONEY_CHILD_SHAPE.bookings + NOVEMBER_SHAPE.bookings,
-  offerings: CALENDAR_FIXTURE_SHAPE.offerings + MONEY_CHILD_SHAPE.offerings + NOVEMBER_SHAPE.offerings,
+  sessions: CALENDAR_FIXTURE_SHAPE.sessions + MONEY_CHILD_SHAPE.sessions + NOVEMBER_SHAPE.sessions + TODO_MIX_SHAPE.sessions,
+  bookings: CALENDAR_FIXTURE_SHAPE.bookings + MONEY_CHILD_SHAPE.bookings + NOVEMBER_SHAPE.bookings + TODO_MIX_SHAPE.bookings,
+  offerings: CALENDAR_FIXTURE_SHAPE.offerings + MONEY_CHILD_SHAPE.offerings + NOVEMBER_SHAPE.offerings + TODO_MIX_SHAPE.offerings,
   events: 1,
   sessionsByTitle: Object.fromEntries(
-    Object.entries({ ...CALENDAR_FIXTURE_SHAPE.sessionsByTitle, ...MONEY_CHILD_SHAPE.sessionsByTitle, ...NOVEMBER_SHAPE.sessionsByTitle })
+    Object.entries({ ...CALENDAR_FIXTURE_SHAPE.sessionsByTitle, ...MONEY_CHILD_SHAPE.sessionsByTitle, ...NOVEMBER_SHAPE.sessionsByTitle, ...TODO_MIX_SHAPE.sessionsByTitle })
       .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
   ) as Record<string, number>,
 }
@@ -612,4 +623,73 @@ export async function seedNotificationStates(): Promise<{ userId: string }> {
     if (after[k] !== v) throw new Error('Notify fixture stopped: reminders + quiet hours are not ON with the default window.')
   }
   return { userId: a.id }
+}
+
+
+export async function seedTodoMix(): Promise<{ pastSessionId: string; requestBookingId: string }> {
+  assertCalendarFixtureEnv()
+  const [a] = await db.query<{ id: string; userId: string }>(
+    `SELECT pr.id AS id, u.id AS "userId" FROM providers pr JOIN users u ON u.id = pr.user_id WHERE lower(u.email) = 'alex@demo.vamoverse.app'`)
+  if (!a) throw new Error('Todo fixture stopped: the stock coach alex@demo.vamoverse.app is missing.')
+  const alex = (await loadActor(db, a.userId)) as ProviderActor
+  const coach = runAs(alex)
+  const actorByEmail = async (email: string) => {
+    const [u] = await db.query<{ id: string }>(`SELECT id FROM users WHERE lower(email) = $1`, [email])
+    if (!u) throw new Error(`Todo fixture stopped: ${email} is missing.`)
+    return (await loadActor(db, u.id))!
+  }
+  const ken = await actorByEmail('ken.calendar@demo.vamoverse.app')
+  const tina = await actorByEmail('tina.calendar@demo.vamoverse.app')
+  const [court] = await db.query<{ id: string }>(`SELECT id FROM courts WHERE provider_id = $1 AND name = 'Fremont Tennis Center' ORDER BY created_at LIMIT 1`, [a.id])
+  if (!court) throw new Error('Todo fixture stopped: the Fremont Tennis Center court is missing.')
+  const offeringByTitle = async (title: string) => db.query<{ id: string }>(
+    `SELECT id FROM offerings WHERE provider_id = $1 AND title = $2 AND status = 'active'`, [alex.providerId, title])
+  const singleSession = async (offeringId: string) => {
+    const sessions = await db.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 AND status = 'scheduled' ORDER BY starts_at`, [offeringId])
+    if (sessions.length !== 1) throw new Error('Todo fixture stopped: expected exactly one scheduled session.')
+    return sessions[0].id
+  }
+
+  let past = (await offeringByTitle(TODO_PAST_TITLE))[0]
+  if (!past) {
+    const created = await coach('offerings.create', { holidays: 'keep', kind: 'group', title: TODO_PAST_TITLE, capacity: 4, priceCents: 3500,
+      methods: ['card', 'venmo'], audience: 'all', courtId: court.id, startDate: '2026-12-15', startTime: '16:00', durationMinutes: 60 })
+    past = { id: created.offering.id }
+  }
+  const pastSessionId = await singleSession(past.id)
+  for (const player of [ken, tina]) {
+    const [playerRow] = await db.query<{ id: string }>(`SELECT id FROM players WHERE user_id = $1`, [player.userId])
+    const existing = await db.query<{ id: string; status: string; ps: string }>(
+      `SELECT id, status, payment_status AS ps FROM bookings WHERE session_id = $1 AND player_id = $2`, [pastSessionId, playerRow.id])
+    if (!existing.length) {
+      const made = await runAs(player)('bookings.create', { sessionId: pastSessionId, method: 'venmo' })
+      await coach('bookings.markPaid', { bookingId: made.booking.id, method: 'venmo' })
+    }
+  }
+  const [when] = await db.query<{ starts: Date }>(`SELECT starts_at AS starts FROM sessions WHERE id = $1`, [pastSessionId])
+  if (Math.abs(new Date(when.starts).getTime() - Date.parse('2026-11-26T00:00:00Z')) > 60_000) {
+    await db.query(`UPDATE sessions SET starts_at = $2::timestamptz, ends_at = $2::timestamptz + make_interval(mins => 60) WHERE id = $1`,
+      [pastSessionId, TODO_PAST_START])
+  }
+  const states = await db.query<{ n: number }>(
+    `SELECT count(*)::int AS n FROM bookings WHERE session_id = $1 AND status = 'confirmed' AND payment_status = 'paid_external'`, [pastSessionId])
+  if (states[0].n !== 2) throw new Error('Todo fixture stopped: the past group session does not have two confirmed paid bookings.')
+
+  let ladder = (await offeringByTitle(TODO_LADDER_TITLE))[0]
+  if (!ladder) {
+    const created = await coach('offerings.create', { holidays: 'keep', kind: 'group', title: TODO_LADDER_TITLE, capacity: 4, priceCents: 4000,
+      methods: ['card', 'venmo'], audience: 'all', courtId: court.id, startDate: '2026-12-16', startTime: '18:00', durationMinutes: 60,
+      levelSystem: 'ntrp', levelMin: 5, levelMax: 7 })
+    ladder = { id: created.offering.id }
+  }
+  const ladderSessionId = await singleSession(ladder.id)
+  const [kenPlayer] = await db.query<{ id: string }>(`SELECT id FROM players WHERE user_id = $1`, [ken.userId])
+  let [request] = await db.query<{ id: string; status: string }>(
+    `SELECT id, status FROM bookings WHERE session_id = $1 AND player_id = $2`, [ladderSessionId, kenPlayer.id])
+  if (!request) {
+    const made = await runAs(ken)('bookings.create', { sessionId: ladderSessionId, method: 'card' })
+    request = { id: made.booking.id, status: made.booking.status }
+  }
+  if (request.status !== 'requested') throw new Error('Todo fixture stopped: the ladder booking is not a join request.')
+  return { pastSessionId, requestBookingId: request.id }
 }

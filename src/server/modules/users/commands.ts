@@ -14,6 +14,7 @@ import { deviceToken, registrationOf } from '../devices/devices'
 import { completeReset, completeSignUp, sendCode, sendIntentCode, setPassword, signInWithPassword, signOutSession, refreshSession, startSignIn, verifyCode, verifyIntentCode } from './auth'
 import { formatPhone } from '@/lib/phone'
 import { appLayout } from './tabs'
+import { fixtureBusinessNow } from '../../business-clock'
 import { claimUsername, setUsername, suggestUsername, usernameInput } from './usernames'
 import { mePage } from './me'
 import { validTimeZone } from '../calendar/list'
@@ -37,7 +38,7 @@ export const userCommands = {
     access: 'public',
     mutates: false,
     input: z.object({}),
-    run: async ({ actor, db }) => actor && { ...actor, phoneText: formatPhone(actor.phone), ...(await appLayout(db, actor)) },
+    run: async ({ actor, db }) => actor && { ...actor, phoneText: formatPhone(actor.phone), ...(await appLayout(db, actor, fixtureBusinessNow())) },
   }),
 
   'me.get': command({

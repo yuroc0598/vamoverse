@@ -204,7 +204,7 @@ async function playerCards(db: Db, actor: Actor): Promise<TodoCardX[]> {
   return cards
 }
 
-async function coachCards(db: Db, actor: Actor, providerId: string): Promise<TodoCardX[]> {
+async function coachCards(db: Db, actor: Actor, providerId: string, at?: Date | null): Promise<TodoCardX[]> {
   const cards: TodoCardX[] = []
   const checks = await openClaimChecks(db, providerId)
   const claims = (await readClaims(db, providerId))?.rows ?? []
@@ -231,11 +231,13 @@ async function coachCards(db: Db, actor: Actor, providerId: string): Promise<Tod
       r6: { title: TODO_THREAD_COPY.claim.replace('{payer}', first(c.payerLabel)).replace('{amount}', formatMoney(c.amountCents)).replace('{method}', PAY_METHOD_LABELS[c.sentMethod as 'venmo'] ?? c.sentMethod), context: `${c.payerIsPlayer ? '' : `${first(c.playerName)}’s `}${c.title.split(' · ')[0]}`, pending: reminded ? TODO_THREAD_COPY.pendingReminder.replace('{name}', first(c.payerLabel)) : null }, person: person(c.payerLabel, payerPhotoOf(payerPhoto, [...c.bookingIds, ...c.registrationIds])),
       actions: [run('yes', T.gotIt, `${target.cmd}.markPaid`, { ...target.input, method: c.markPaidMethod }), ...(remind ? [run('remind', T.remind, 'money.remind', remind.input, 'secondary')] : [])] })
   }
+  const futureWhere = at === undefined ? `s.starts_at > now()` : `s.starts_at > COALESCE($2::timestamptz, now())`
+  const futureParams = at === undefined ? [providerId] : [providerId, at]
   const requests = await db.query<{ id: string; playerName: string; photoUrl: string | null; title: string; startsAt: Date; timezone: string; sessionId: string; messageableKind: boolean }>(
     `SELECT b.id, b.player_name AS "playerName", ${COACH_ADULT_PHOTO_SQL('pr.id', 'pl')} AS "photoUrl", o.title, s.starts_at AS "startsAt", o.timezone, s.id AS "sessionId",
        (pr.offers_hitting AND o.kind = 'hitting' AND o.status = 'active' AND b.price_cents > 0 AND s.price_cents > 0) AS "messageableKind"
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id JOIN providers pr ON pr.id = b.provider_id LEFT JOIN players pl ON pl.id = b.player_id
-     WHERE b.provider_id = $1 AND b.status = 'requested' AND s.status = 'scheduled' AND s.starts_at > now() ORDER BY s.starts_at, b.created_at`, [providerId])
+     WHERE b.provider_id = $1 AND b.status = 'requested' AND s.status = 'scheduled' AND ${futureWhere} ORDER BY s.starts_at, b.created_at`, futureParams)
   for (const r of requests) {
     cards.push({ id: `request:${r.id}`, kind: 'join_request', badge: true, path: `/sessions/${r.sessionId}`, person: person(r.playerName, r.photoUrl),
       r6: { title: TODO_THREAD_COPY.request.replace('{name}', r.playerName).replace('{title}', r.title), context: when(r.startsAt, r.timezone) },
@@ -247,7 +249,7 @@ async function coachCards(db: Db, actor: Actor, providerId: string): Promise<Tod
   const waiting = await db.query<{ id: string; playerName: string; photoUrl: string | null; contactName: string; payMethod: string | null; sessionId: string }>(
     `SELECT b.id, b.player_name AS "playerName", ${COACH_ADULT_PHOTO_SQL('b.provider_id', 'pl')} AS "photoUrl", u.display_name AS "contactName", b.pay_method AS "payMethod", s.id AS "sessionId"
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN users u ON u.id = b.booked_by_user_id LEFT JOIN players pl ON pl.id = b.player_id
-     WHERE b.provider_id = $1 AND b.status = 'waitlisted' AND s.status = 'scheduled' AND s.starts_at > now() ORDER BY s.starts_at, b.waitlisted_at, b.created_at`, [providerId])
+     WHERE b.provider_id = $1 AND b.status = 'waitlisted' AND s.status = 'scheduled' AND ${futureWhere} ORDER BY s.starts_at, b.waitlisted_at, b.created_at`, futureParams)
   for (const w of waiting) {
     const session = await getSession(db, w.sessionId)
     if (!session) continue
@@ -257,10 +259,14 @@ async function coachCards(db: Db, actor: Actor, providerId: string): Promise<Tod
       text: T.waiting.replace('{name}', w.playerName).replace('{title}', session.title).replace('{when}', when(session.startsAt, session.timezone)),
       actions: [run('admit', T.letIn, 'bookings.admit', { bookingId: w.id }, 'primary', admitConfirm ? { text: admitConfirm, confirmLabel: T.letIn } : null)] })
   }
+  const endedWhere = at === undefined
+    ? `s.ends_at < now() AND s.ends_at > now() - interval '7 days'`
+    : `s.ends_at < COALESCE($2::timestamptz, now()) AND s.ends_at > COALESCE($2::timestamptz, now()) - interval '7 days'`
   const ended = await db.query<{ id: string; title: string; startsAt: Date; timezone: string }>(
     `SELECT s.id, o.title, s.starts_at AS "startsAt", o.timezone FROM sessions s JOIN offerings o ON o.id = s.offering_id
-     WHERE s.provider_id = $1 AND s.status = 'scheduled' AND s.ends_at < now() AND s.ends_at > now() - interval '7 days'
-       AND EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = s.id AND b.status = 'confirmed') ORDER BY s.starts_at`, [providerId])
+     WHERE s.provider_id = $1 AND s.status = 'scheduled' AND ${endedWhere}
+       AND EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = s.id AND b.status = 'confirmed') ORDER BY s.starts_at`,
+    at === undefined ? [providerId] : [providerId, at])
   for (const s of ended) {
     cards.push({ id: `attendance:${s.id}`, kind: 'attendance', badge: true, path: `/sessions/${s.id}`, person: null,
       r6: { title: TODO_THREAD_COPY.attendance.replace('{title}', s.title), context: when(s.startsAt, s.timezone) },
@@ -270,11 +276,11 @@ async function coachCards(db: Db, actor: Actor, providerId: string): Promise<Tod
   return cards
 }
 
-export async function todoCards(db: Db, actor: Actor): Promise<TodoCardX[]> {
-  return [...(actor.providerId ? await coachCards(db, actor, actor.providerId) : []), ...(await playerCards(db, actor))]
+export async function todoCards(db: Db, actor: Actor, at?: Date | null): Promise<TodoCardX[]> {
+  return [...(actor.providerId ? await coachCards(db, actor, actor.providerId, at) : []), ...(await playerCards(db, actor))]
 }
 
-export async function todoList(db: Db, actor: Actor): Promise<{ badge: number; cards: TodoCard[] }> {
-  const cards = (await todoCards(db, actor)).map(({ r6: _r6, ...card }) => card)
+export async function todoList(db: Db, actor: Actor, at?: Date | null): Promise<{ badge: number; cards: TodoCard[] }> {
+  const cards = (await todoCards(db, actor, at)).map(({ r6: _r6, ...card }) => card)
   return { badge: cards.length, cards }
 }

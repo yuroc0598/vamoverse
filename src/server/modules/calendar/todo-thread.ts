@@ -82,8 +82,8 @@ const secondary = (actions: TodoCard['actions']) => {
   return other ? [primary, other] : [primary]
 }
 
-export async function openItems(db: Db, actor: Actor, cards?: TodoCardX[]): Promise<TodoItem[]> {
-  const all = cards ?? await todoCards(db, actor)
+export async function openItems(db: Db, actor: Actor, cards?: TodoCardX[], at?: Date | null): Promise<TodoItem[]> {
+  const all = cards ?? await todoCards(db, actor, at)
   const times = await itemTimes(db, all)
   const now = new Date()
   return all.map((card) => ({
@@ -114,25 +114,25 @@ export function pinnedOf(open: TodoItem[], done: TodoItem[]): TodoThread['pinned
   }
 }
 
-export async function todoThread(db: Db, actor: Actor): Promise<TodoThread> {
-  const open = await openItems(db, actor)
+export async function todoThread(db: Db, actor: Actor, at?: Date | null): Promise<TodoThread> {
+  const open = await openItems(db, actor, undefined, at)
   const done = await doneItems(db, actor, new Set(open.map((i) => i.id)))
   return { count: open.length, pinned: pinnedOf(open, done), open, done, history: { days: DONE_HISTORY_DAYS, limit: DONE_HISTORY_LIMIT } }
 }
 
-export async function todoItem(db: Db, actor: Actor, itemId: string): Promise<TodoItem> {
-  const open = (await openItems(db, actor)).find((i) => i.id === itemId)
+export async function todoItem(db: Db, actor: Actor, itemId: string, at?: Date | null): Promise<TodoItem> {
+  const open = (await openItems(db, actor, undefined, at)).find((i) => i.id === itemId)
   if (open) return open
   const done = (await doneItems(db, actor, new Set())).find((i) => i.id === itemId)
   if (!done) throw fail.notFound('Item')
   return done
 }
 
-export async function openTodoCount(db: Db, actor: Actor): Promise<number> {
-  return (await todoCards(db, actor)).length
+export async function openTodoCount(db: Db, actor: Actor, at?: Date | null): Promise<number> {
+  return (await todoCards(db, actor, at)).length
 }
 
-export async function chatBadgeOf(db: Db, actor: Actor): Promise<{ unread: number; todo: number; total: number }> {
-  const [unread, todo] = await Promise.all([unreadCount(db, actor.userId), openTodoCount(db, actor)])
+export async function chatBadgeOf(db: Db, actor: Actor, at?: Date | null): Promise<{ unread: number; todo: number; total: number }> {
+  const [unread, todo] = await Promise.all([unreadCount(db, actor.userId), openTodoCount(db, actor, at)])
   return { unread, todo, total: unread + todo }
 }
