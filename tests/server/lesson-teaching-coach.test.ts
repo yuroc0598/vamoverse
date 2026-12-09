@@ -265,7 +265,7 @@ describe('paid hitting has no progress', () => {
 })
 
 describe('student history', () => {
-  const ROW_KEYS = ['dateText', 'hasRecap', 'kind', 'paymentText', 'playerId', 'recapPreview', 'sessionId', 'timeText', 'title', 'workedOnText']
+  const ROW_KEYS = ['dateText', 'hasRecap', 'kind', 'paymentText', 'photoUrl', 'playerId', 'recapPreview', 'sessionId', 'timeText', 'title', 'workedOnText']
   const ids = (rows: { sessionId: string }[]) => rows.map((r) => r.sessionId)
 
   async function withOtherCoachLesson(w: Awaited<ReturnType<typeof world>>) {

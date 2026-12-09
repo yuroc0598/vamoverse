@@ -28,6 +28,8 @@ export interface ListItem {
   who: string | null
   whose: Whose
   pay: { key: 'paid' | 'not_paid' | 'pay_at_court' | 'sent'; label: string } | null
+  payTag: { kind: 'paid' | 'prepaid'; text: string } | null
+  photoUrl: string | null
   notPaid: string | null
   status: { key: string; label: string } | null
   alerts: string[]
@@ -115,7 +117,7 @@ export async function calendarList(db: Db, actor: Actor, input: { from: string; 
       items.push({
         id: it.id, kind: KIND_OF[it.kind as Exclude<CalendarKind, 'booking'>], startsAt: it.startsAt, endsAt: it.endsAt, ...place(tz, it.startsAt, it.endsAt),
         title: it.dayText ? C.campDay.replace('{title}', it.title).replace('{n}', it.dayText.replace(/^Day (\d+) of \d+$/, '$1')) : it.title,
-        place: it.place, who: it.who, whose: who.teach, pay: null, notPaid: it.notPaid, status: it.cancelled ? { key: 'cancelled', label: C.cancelled } : it.statusLabel ? { key: 'late_cancelled', label: it.statusLabel } : null,
+        place: it.place, who: it.who, whose: who.teach, pay: null, payTag: it.payTag, photoUrl: it.photoUrl, notPaid: it.notPaid, status: it.cancelled ? { key: 'cancelled', label: C.cancelled } : it.statusLabel ? { key: 'late_cancelled', label: it.statusLabel } : null,
         alerts: it.alerts, clash: null, path: it.link.sessionId ? `/sessions/${it.link.sessionId}` : `/events/${it.link.eventId}`, link: it.link,
       })
     }
@@ -153,7 +155,7 @@ export async function calendarList(db: Db, actor: Actor, input: { from: string; 
     items.push({
       id: `booking:${b.id}`, kind: offeringKind(b.kind), startsAt: b.startsAt, endsAt: b.endsAt, ...place(b.timezone, b.startsAt, b.endsAt), title: b.title, place: b.place,
       who: whose.key === 'me' ? b.coach : C.kidWho.replace('{kid}', firstName(b.playerName)).replace('{coach}', b.coach), whose,
-      pay: payOf('booking', b.id, payTag(b)), notPaid: null, status: b.cancelled ? { key: 'cancelled', label: C.cancelled } : statusOf(b.status, b.coach, b.status === 'held' ? b.holdUntil : b.offerUntil, viewTz ?? b.timezone),
+      pay: payOf('booking', b.id, payTag(b)), payTag: null, photoUrl: null, notPaid: null, status: b.cancelled ? { key: 'cancelled', label: C.cancelled } : statusOf(b.status, b.coach, b.status === 'held' ? b.holdUntil : b.offerUntil, viewTz ?? b.timezone),
       alerts: [], clash: null, path: `/b/${b.id}`, link: { sessionId: b.sessionId, eventId: null, dayId: null, bookingId: b.id, registrationId: null },
     })
   }
@@ -165,7 +167,7 @@ export async function calendarList(db: Db, actor: Actor, input: { from: string; 
       id: `signup:${r.id}:${r.dayId}`, kind: r.kind === 'match' ? 'tournament' : 'camp', startsAt: r.startsAt, endsAt: r.endsAt, ...place(r.timezone, r.startsAt, r.endsAt),
       title: r.dayCount > 1 ? C.campDay.replace('{title}', r.title).replace('{n}', String(r.dayNumber)) : r.title, place: r.place,
       who: whose.key === 'me' ? coach : C.kidWho.replace('{kid}', firstName(r.playerName)).replace('{coach}', coach), whose,
-      pay: payOf('registration', r.id, payTag({ ...r, cardTiming: 'at_booking' })), notPaid: null, status: statusOf(r.status, coach, r.status === 'held' ? r.holdUntil : r.offerUntil, viewTz ?? r.timezone),
+      pay: payOf('registration', r.id, payTag({ ...r, cardTiming: 'at_booking' })), payTag: null, photoUrl: null, notPaid: null, status: statusOf(r.status, coach, r.status === 'held' ? r.holdUntil : r.offerUntil, viewTz ?? r.timezone),
       alerts: [], clash: null, path: `/r/${r.id}`, link: { sessionId: null, eventId: r.eventId, dayId: r.dayId, bookingId: null, registrationId: r.id },
     })
   }

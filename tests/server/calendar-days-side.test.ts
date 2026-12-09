@@ -13,7 +13,7 @@ beforeEach(async () => {
 })
 
 const D = daysFromToday(4)
-const ITEM_KEYS = ['alerts', 'cancelled', 'dayText', 'endsAt', 'id', 'kind', 'kindLabel', 'link', 'notPaid', 'open', 'place', 'side', 'startsAt', 'state', 'statusLabel', 'timeText', 'title', 'who']
+const ITEM_KEYS = ['alerts', 'cancelled', 'dayText', 'endsAt', 'id', 'kind', 'kindLabel', 'link', 'notPaid', 'open', 'payTag', 'photoUrl', 'place', 'side', 'startsAt', 'state', 'statusLabel', 'timeText', 'title', 'who']
 
 type DayItem = { id: string; title: string; side: string; state: string; cancelled: boolean; link: { sessionId: string | null; eventId: string | null; dayId: string | null; bookingId: string | null; registrationId: string | null } }
 type DaysResult = { timezone: string; today: string; title: string; days: { date: string; title: string; isToday: boolean; canAdd: boolean; addStart: unknown; emptyText: string; items: DayItem[]; blocks: { id: string }[] }[]; scopes: { key: string; label: string }[] }

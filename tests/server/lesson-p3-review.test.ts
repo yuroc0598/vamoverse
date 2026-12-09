@@ -168,7 +168,7 @@ describe('P3 review: writes never exceed the teaching coach after completion', (
 
   it('a note saved in one lesson never appears in another lesson, another participant, or the client-level private note, and history shows only its first-line preview', async () => {
     const w = await world()
-    const ROW_KEYS = ['dateText', 'hasRecap', 'kind', 'paymentText', 'playerId', 'recapPreview', 'sessionId', 'timeText', 'title', 'workedOnText']
+    const ROW_KEYS = ['dateText', 'hasRecap', 'kind', 'paymentText', 'photoUrl', 'playerId', 'recapPreview', 'sessionId', 'timeText', 'title', 'workedOnText']
     const history = async (who: Actor, playerId: string) => (await as(who)('lessons.history', { playerId })).history as { sessionId: string; recapPreview: string | null; hasRecap: boolean }[]
     const coachRows = async () => (await as(w.coach)('clients.get', { playerId: w.maya.playerId })).history as { sessionId: string; recapPreview: string | null; hasRecap: boolean }[]
     await as(w.coach)('clients.update', { playerId: w.maya.playerId, notes: 'PRIVATE-CLIENT-NOTE' } as never)

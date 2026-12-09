@@ -5,6 +5,7 @@ import { formatDateTime, formatTime } from '@/lib/time'
 import { lockBlockPair } from '../clients/blocks'
 import { lessonNow } from './lesson-clock'
 import { bookingTags, focusView, progressFor, sessionFocus, setLevel, setSessionFocus, type FocusView, type Progress } from './progress'
+import { COACH_PHOTO_SQL } from '../users/players'
 
 export const NOTE_MAX = 2000
 const PARTICIPANT_SQL = `('attended','confirmed','no_show')`
@@ -192,7 +193,7 @@ export async function lessonSetLevel(_db: Db, viewer: Viewer & { providerId: str
 
 export interface HistoryRow {
   sessionId: string; playerId: string; title: string; kind: string; dateText: string; timeText: string; paymentText: string; hasRecap: boolean
-  workedOnText: string | null; recapPreview: string | null
+  workedOnText: string | null; recapPreview: string | null; photoUrl: string | null
 }
 
 const HISTORY_LIMIT = 50
@@ -223,12 +224,13 @@ const HISTORY_SQL = (filter: string) => `
   SELECT s.id AS "sessionId", b.player_id AS "playerId", o.title, o.kind, s.starts_at AS "startsAt", s.ends_at AS "endsAt", o.timezone,
     b.payment_status AS "paymentStatus", b.pay_method AS "payMethod",
     EXISTS (SELECT 1 FROM lesson_notes n WHERE n.session_id = s.id AND n.player_id = b.player_id) AS "hasRecap",
-    (SELECT left(n.note, ${RECAP_SCAN}) FROM lesson_notes n WHERE n.session_id = s.id AND n.player_id = b.player_id) AS "recapNote"  FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = s.offering_id JOIN players p ON p.id = b.player_id JOIN providers pr ON pr.id = s.provider_id
+    (SELECT left(n.note, ${RECAP_SCAN}) FROM lesson_notes n WHERE n.session_id = s.id AND n.player_id = b.player_id) AS "recapNote",
+    ${COACH_PHOTO_SQL('s.provider_id', 'p')} AS "photoUrl"  FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = s.offering_id JOIN players p ON p.id = b.player_id JOIN providers pr ON pr.id = s.provider_id
   WHERE b.player_id = $1 AND b.status IN ${PARTICIPANT_SQL} AND s.status <> 'cancelled' AND s.ends_at <= $2 AND p.removed_at IS NULL
     AND NOT ${PERSON_BLOCK_SQL('pr.user_id', 'COALESCE(p.guardian_user_id, p.user_id)')} AND ${filter}
   ORDER BY s.starts_at DESC, s.id LIMIT ${HISTORY_LIMIT}`
 
-type HistoryQueryRow = { sessionId: string; playerId: string; title: string; kind: string; startsAt: Date; endsAt: Date; timezone: string; paymentStatus: string; payMethod: string | null; hasRecap: boolean; recapNote: string | null }
+type HistoryQueryRow = { sessionId: string; playerId: string; title: string; kind: string; startsAt: Date; endsAt: Date; timezone: string; paymentStatus: string; payMethod: string | null; hasRecap: boolean; recapNote: string | null; photoUrl: string | null }
 
 async function historyRows(db: Db, rows: HistoryQueryRow[]): Promise<HistoryRow[]> {
   const focus = await sessionFocus(db, rows.filter((r) => r.kind !== 'hitting').map((r) => r.sessionId))
@@ -238,7 +240,7 @@ async function historyRows(db: Db, rows: HistoryQueryRow[]): Promise<HistoryRow[
       sessionId: r.sessionId, playerId: r.playerId, title: r.title, kind: r.kind, ...whenTexts(r.startsAt, r.endsAt, r.timezone),
       paymentText: paymentLabel(r.paymentStatus, r.payMethod), hasRecap: teaches && r.hasRecap,
       workedOnText: teaches ? focusView(focus.get(r.sessionId) ?? []).text : null,
-      recapPreview: teaches ? recapPreview(r.recapNote) : null,
+      recapPreview: teaches ? recapPreview(r.recapNote) : null, photoUrl: r.photoUrl,
     }
   })
 }

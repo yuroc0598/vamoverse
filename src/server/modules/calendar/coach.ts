@@ -9,6 +9,7 @@ import { CANCEL_RULE_COPY, FIND_CARD_COPY, formatMoney, KIND_LABELS, OFFERING_FA
 import { addDays, formatDateTime, formatTime, todayIn, weekdayOf, zonedParts, zonedToUtc } from '@/lib/time'
 import { CALENDAR_KIND_LABELS, COACH_ADD_LABELS, COACH_CALENDAR_COPY, COACH_MENU_LABELS, COACH_TAB_LABELS, MONEY_NOTICE, type CalendarKind } from '@/lib/calendar-format'
 import { maybeOne, type Db } from '../../db'
+import { COACH_PHOTO_SQL } from '../users/players'
 import { businessNow, fixtureBusinessNow } from '../../business-clock'
 import { fail } from '../../errors'
 import { listOwed } from '../bookings/owed'
@@ -32,6 +33,8 @@ export interface CalendarItem {
   who: string | null
   dayText: string | null
   notPaid: string | null
+  payTag: { kind: 'paid' | 'prepaid'; text: string } | null
+  photoUrl: string | null
   alerts: string[]
   open: boolean
   cancelled: boolean
@@ -120,6 +123,21 @@ export async function loadEntries(db: Db, providerId: string, userId: string, fr
   const end = zonedToUtc(addDays(toInclusive, 1), '00:00', timeZone)
   const unpaid = await unpaidBy(db, providerId, fixtureBusinessNow())
   const now = businessNow().getTime()
+  const settled = new Map<string, { credit: boolean; paid: boolean }>()
+  for (const r of await db.query<{ sessionId: string; credit: boolean; paid: boolean }>(
+    `SELECT b.session_id AS "sessionId", bool_or(b.payment_status = 'credit') AS credit,
+       bool_or(b.payment_status IN ('paid', 'paid_external')) AS paid
+     FROM bookings b JOIN sessions s ON s.id = b.session_id
+     WHERE b.provider_id = $1 AND s.starts_at >= $2 AND s.starts_at < $3 AND b.status IN ('confirmed', 'attended', 'no_show')
+     GROUP BY b.session_id`, [providerId, start, end])) settled.set(r.sessionId, { credit: r.credit, paid: r.paid })
+  const payTag = (id: string): { kind: 'paid' | 'prepaid'; text: string } | null => {
+    if (unpaid.sessions.has(id)) return null
+    const st = settled.get(id)
+    if (!st) return null
+    if (st.credit) return { kind: 'prepaid', text: COACH_CALENDAR_COPY.prepaidTag }
+    if (st.paid) return { kind: 'paid', text: COACH_CALENDAR_COPY.paidTag }
+    return null
+  }
   const sessions = await db.query<{
     id: string; offeringId: string; kind: OfferingKind; title: string; startsAt: Date; endsAt: Date; status: string; capacity: number
     courtStatus: string; place: string | null; names: string | null; cancelledNames: string | null; lateNames: string | null; seats: number; confirmed: number; requested: number; offered: number; weekly: boolean; slots: boolean
@@ -139,6 +157,18 @@ export async function loadEntries(db: Db, providerId: string, userId: string, fr
        AND (s.status <> 'cancelled' OR (NOT s.series_cancel AND EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = s.id AND b.status = 'cancelled')
          AND NOT EXISTS (SELECT 1 FROM sessions l WHERE l.offering_id = s.offering_id AND l.status = 'scheduled' AND (l.starts_at AT TIME ZONE o.timezone)::date = (s.starts_at AT TIME ZONE o.timezone)::date)))
      ORDER BY s.starts_at`, [providerId, start, end, COACH_CALENDAR_COPY.invitedWho, COACH_CALENDAR_COPY.offeredWho])
+  const solo = new Map<string, string>()
+  for (const r of await db.query<{ sessionId: string; playerId: string }>(
+    `SELECT b.session_id AS "sessionId", min(b.player_id) AS "playerId"
+     FROM bookings b WHERE b.session_id = ANY($1) AND b.status IN ('confirmed', 'attended', 'no_show') AND b.player_id IS NOT NULL
+     GROUP BY b.session_id HAVING count(*) = 1`, [sessions.map((x) => x.id)])) solo.set(r.sessionId, r.playerId)
+  const photos = new Map<string, string | null>()
+  if (solo.size) for (const r of await db.query<{ id: string; photoUrl: string | null }>(
+    `SELECT p.id, ${COACH_PHOTO_SQL('$1', 'p')} AS "photoUrl" FROM players p WHERE p.id = ANY($2)`, [providerId, [...solo.values()]])) photos.set(r.id, r.photoUrl)
+  const photoUrl = (id: string): string | null => {
+    const playerId = solo.get(id)
+    return playerId ? (photos.get(playerId) ?? null) : null
+  }
   const entries: Entry[] = sessions.map((s) => {
     const kind = kindOf(s.kind)
     const cancelled = s.status === 'cancelled'
@@ -156,7 +186,8 @@ export async function loadEntries(db: Db, providerId: string, userId: string, fr
         id: `session:${s.id}`, kind, kindLabel: CALENDAR_KIND_LABELS[kind], title: s.title, startsAt: s.startsAt, endsAt: s.endsAt,
         timeText: timeRangeText(s.startsAt, s.endsAt, timeZone), place: s.place,
         who: named ? (s.names ?? (s.lateNames ? COACH_CALENDAR_COPY.cancelledLateBy.replace('{name}', s.lateNames) : s.cancelledNames ? COACH_CALENDAR_COPY.cancelledBy.replace('{name}', s.cancelledNames) : COACH_CALENDAR_COPY.noOneBooked)) : `${s.seats} of ${Math.max(s.seats, s.capacity)}`,
-        dayText: null, notPaid: cancelled ? null : notPaidText(unpaid.sessions.get(s.id)), alerts, open, cancelled,
+        dayText: null, notPaid: cancelled ? null : notPaidText(unpaid.sessions.get(s.id)),
+        payTag: cancelled ? null : payTag(s.id), photoUrl: cancelled ? null : photoUrl(s.id), alerts, open, cancelled,
         statusLabel: cancelled ? COACH_CALENDAR_COPY.cancelled : !s.seats && s.lateNames ? COACH_CALENDAR_COPY.cancelledLate : s.offered > 0 && s.confirmed === 0 ? COACH_CALENDAR_COPY.offeredWho : null, link: { sessionId: s.id, eventId: null, dayId: null, bookingId: null, registrationId: null },
       },
     }
@@ -185,7 +216,7 @@ export async function loadEntries(db: Db, providerId: string, userId: string, fr
         timeText: timeRangeText(d.startsAt, d.endsAt, timeZone), place: d.place,
         who: d.capacity ? `${d.signedUp} of ${Math.max(d.signedUp, d.capacity)}` : `${d.signedUp} signed up`,
         dayText: !d.cancelled && d.dayCount > 1 ? `Day ${d.dayNumber} of ${d.dayCount}` : null,
-        notPaid: d.cancelled ? null : notPaidText(unpaid.events.get(d.eventId)), alerts: [], open: false, cancelled: d.cancelled,
+        notPaid: d.cancelled ? null : notPaidText(unpaid.events.get(d.eventId)), payTag: null, photoUrl: null, alerts: [], open: false, cancelled: d.cancelled,
         statusLabel: d.cancelled ? COACH_CALENDAR_COPY.cancelled : null, link: { sessionId: null, eventId: d.eventId, dayId: d.id, bookingId: null, registrationId: null },
       },
     })
@@ -214,7 +245,7 @@ export async function loadEntries(db: Db, providerId: string, userId: string, fr
       counted: false, pending: false, eventId: null, eventTitle: null, offeringKind: null, offeringId: null, weekly: false, slots: false,
       item: {
         id: `${b.kind}:${b.id}`, kind: 'booking', kindLabel: CALENDAR_KIND_LABELS.booking, title: `${b.title} · ${b.coach}`, startsAt: b.startsAt, endsAt: b.endsAt,
-        timeText: timeRangeText(b.startsAt, b.endsAt, timeZone), place: b.place, who: b.player, dayText: null, notPaid: null, alerts: [], open: false, cancelled: b.cancelled,
+        timeText: timeRangeText(b.startsAt, b.endsAt, timeZone), place: b.place, who: b.player, dayText: null, notPaid: null, payTag: null, photoUrl: null, alerts: [], open: false, cancelled: b.cancelled,
         statusLabel: b.cancelled ? COACH_CALENDAR_COPY.cancelled : null,
         link: { sessionId: null, eventId: null, dayId: null, bookingId: b.kind === 'booking' ? b.id : null, registrationId },
       },

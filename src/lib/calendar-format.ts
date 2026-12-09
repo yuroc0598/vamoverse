@@ -34,6 +34,8 @@ export const COACH_CALENDAR_COPY = {
   invitedWho: 'invited · not confirmed yet',
   offeredWho: 'Spot offered',
   cancelled: 'Cancelled',
+  paidTag: 'Paid',
+  prepaidTag: 'Prepaid',
   bookCourt: 'Book a court',
   seeThisWeek: 'See this week',
   earlierWeeks: 'Earlier weeks',

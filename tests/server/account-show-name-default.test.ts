@@ -19,7 +19,7 @@ describe('account.get / account.update: show my name and photo in new groups', (
     const me = await makeUser('Maya Chen')
     const account = await read(me)
     expect(account.showNameInNewGroups).toBe(false)
-    expect(Object.keys(account).sort()).toEqual(['aboutMe', 'city', 'displayName', 'email', 'emailNotifications', 'findVisibility', 'notifyEmail', 'notifyPush', 'notifySms', 'phone', 'phoneText', 'phoneVerified', 'phoneVerifiedAt', 'photoUrl', 'showNameInNewGroups', 'timezone', 'username'])
+    expect(Object.keys(account).sort()).toEqual(['aboutMe', 'city', 'displayName', 'email', 'emailNotifications', 'findVisibility', 'notifyEmail', 'notifyPush', 'notifySms', 'phone', 'phoneText', 'phoneVerified', 'phoneVerifiedAt', 'photoUrl', 'playerId', 'showNameInNewGroups', 'timezone', 'username'])
     expect(account.findVisibility).toBe('everyone')
   })
 
