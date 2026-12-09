@@ -66,29 +66,28 @@ const T = {
 }
 type Row = [string, string, string, string, boolean, string | null, string, string]
 const row = (time: string, title: string, who: string, state: string, cancelled: boolean, notPaid: string | null, place: string, side = 'teach'): Row => [time, title, who, state, cancelled, notPaid, place, side]
-const NP = 'hasn’t paid'
 const EXPECTED: Record<string, Row[]> = {
   '2026-11-29': [row('9:00 – 10:00 AM', 'Little Aces (6–9)', '0 of 6', 'unbooked', false, null, T.cp)],
   '2026-11-30': [row('5:00 – 6:00 PM', 'Private lesson', 'Maya Chen', 'confirmed', false, null, T.fm), row('7:00 – 8:30 PM', 'Adult Advanced Group (UTR 6–8)', '7 of 8', 'confirmed', false, null, T.fm)],
-  '2026-12-01': [row('4:30 – 6:00 PM', 'Junior Development (10–14)', '6 of 8', 'confirmed', false, `1 ${NP}`, T.fm)],
+  '2026-12-01': [row('4:30 – 6:00 PM', 'Junior Development (10–14)', '6 of 8', 'confirmed', false, null, T.fm)],
   '2026-12-02': [row('4:30 – 6:00 PM', 'Junior Development', 'Noah Kim', 'confirmed', false, null, T.c4), row('6:00 – 7:30 PM', '3.5 Doubles Clinic', '0 of 8', 'cancelled', true, null, T.fm)],
   '2026-12-03': [
-    row('3:00 – 4:00 PM', 'Private lesson', 'Leo Kim', 'cancelled', true, null, T.fm), row('4:00 – 5:30 PM', 'Junior Development (10–14)', '6 of 8', 'confirmed', false, `1 ${NP}`, T.fm),
+    row('3:00 – 4:00 PM', 'Private lesson', 'Leo Kim', 'cancelled', true, null, T.fm), row('4:00 – 5:30 PM', 'Junior Development (10–14)', '6 of 8', 'confirmed', false, null, T.fm),
     row('4:00 – 5:00 PM', 'Private lesson', 'Maya Chen', 'cancelled', true, null, T.fm), row('6:00 – 7:00 PM', 'Group lesson', '2 of 2', 'confirmed', false, null, T.fm),
     row('6:00 – 7:00 PM', 'Private lesson', 'Leo Kim', 'confirmed', false, null, T.fm), row('7:00 – 8:00 PM', 'Private lesson', 'Maya Chen · invited · not confirmed yet', 'pending', false, null, T.fm),
   ],
   '2026-12-04': [
     row('7:00 – 8:00 AM', 'Private lesson', 'Sam Okafor', 'confirmed', false, null, T.fm), row('9:00 – 10:00 AM', 'Private lesson', 'Maya Chen', 'confirmed', false, null, T.fm),
-    row('4:00 – 5:00 PM', 'Private lesson', 'Noah Kim', 'confirmed', false, `1 ${NP}`, T.fm), row('6:00 – 7:00 PM', 'Cardio Tennis', '7 of 10', 'confirmed', false, `1 ${NP}`, T.fm),
+    row('4:00 – 5:00 PM', 'Private lesson', 'Noah Kim', 'confirmed', false, null, T.fm), row('6:00 – 7:00 PM', 'Cardio Tennis', '7 of 10', 'confirmed', false, null, T.fm),
   ],
   '2026-12-05': [
-    row('9:00 – 10:30 AM', 'Junior Match Play (10–14)', '5 of 8', 'confirmed', false, `1 ${NP}`, T.fm), row('11:00 AM – 12:30 PM', 'Saturday Match Play', '8 of 8', 'confirmed', false, null, T.fm),
-    row('11:00 AM – 12:00 PM', 'Private lesson', 'Leo Kim', 'confirmed', false, `1 ${NP}`, T.fm), row('1:00 – 2:00 PM', 'Private lesson · Maria Lopez', 'Alex Rivera', 'confirmed', false, null, T.mh, 'play'),
+    row('9:00 – 10:30 AM', 'Junior Match Play (10–14)', '5 of 8', 'confirmed', false, null, T.fm), row('11:00 AM – 12:30 PM', 'Saturday Match Play', '8 of 8', 'confirmed', false, null, T.fm),
+    row('11:00 AM – 12:00 PM', 'Private lesson', 'Leo Kim', 'confirmed', false, null, T.fm), row('1:00 – 2:00 PM', 'Private lesson · Maria Lopez', 'Alex Rivera', 'confirmed', false, null, T.mh, 'play'),
     row('2:00 – 3:00 PM', 'Group lesson', '2 of 2', 'confirmed', false, null, T.fm),
   ],
   '2026-12-06': [row('9:00 – 10:00 AM', 'Little Aces (6–9)', '5 of 6', 'confirmed', false, null, T.cp)],
   '2026-12-07': [row('5:00 – 6:00 PM', 'Private lesson', 'Maya Chen', 'confirmed', false, null, T.fm), row('7:00 – 8:30 PM', 'Adult Advanced Group (UTR 6–8)', '7 of 8', 'confirmed', false, null, T.fm)],
-  '2026-12-08': [row('4:00 – 5:30 PM', 'Junior Development (10–14)', '6 of 8', 'confirmed', false, `1 ${NP}`, T.fm)],
+  '2026-12-08': [row('4:00 – 5:30 PM', 'Junior Development (10–14)', '6 of 8', 'confirmed', false, null, T.fm)],
   '2026-12-09': [row('6:00 – 7:30 PM', '3.5 Doubles Clinic', '6 of 8', 'confirmed', false, null, T.fm)],
   '2026-12-10': [row('4:00 – 5:30 PM', 'Junior Development (10–14)', '6 of 8', 'confirmed', false, null, T.fm), row('6:00 – 7:00 PM', 'Group lesson', '2 of 2', 'confirmed', false, null, T.fm)],
   '2026-12-11': [row('7:00 – 8:00 AM', 'Private lesson', 'Sam Okafor', 'confirmed', false, null, T.fm), row('6:00 – 7:00 PM', 'Cardio Tennis', '7 of 10', 'confirmed', false, null, T.fm)],

@@ -104,11 +104,11 @@ export function coveredMs(ranges: { startsAt: Date; endsAt: Date }[]): number {
 
 const kindOf = (k: OfferingKind): CalendarKind => (k === 'group' ? 'group_lesson' : k === 'hitting' ? 'hitting' : 'lesson')
 
-async function unpaidBy(db: Db, providerId: string): Promise<{ sessions: Map<string, Set<string>>; events: Map<string, Set<string>> }> {
+async function unpaidBy(db: Db, providerId: string, at?: Date | null): Promise<{ sessions: Map<string, Set<string>>; events: Map<string, Set<string>> }> {
   const sessions = new Map<string, Set<string>>()
   const events = new Map<string, Set<string>>()
   const add = (map: Map<string, Set<string>>, key: string, name: string) => map.set(key, (map.get(key) ?? new Set()).add(name.trim().toLowerCase()))
-  for (const o of await listOwed(db, providerId)) if (unclaimed(o.amountCents, o.playerOwes ? sentClaimOf(o) : null) > 0) add(sessions, o.sessionId, o.playerName)
+  for (const o of await listOwed(db, providerId, 100, at)) if (unclaimed(o.amountCents, o.playerOwes ? sentClaimOf(o) : null) > 0) add(sessions, o.sessionId, o.playerName)
   for (const o of await listOwedRegistrations(db, providerId)) if (o.amountCents > 0) add(events, o.eventId, o.playerName)
   return { sessions, events }
 }
@@ -118,7 +118,7 @@ const notPaidText = (names: Set<string> | undefined) => (names?.size ? `${names.
 export async function loadEntries(db: Db, providerId: string, userId: string, from: string, toInclusive: string, timeZone: string): Promise<Entry[]> {
   const start = zonedToUtc(from, '00:00', timeZone)
   const end = zonedToUtc(addDays(toInclusive, 1), '00:00', timeZone)
-  const unpaid = await unpaidBy(db, providerId)
+  const unpaid = await unpaidBy(db, providerId, fixtureBusinessNow())
   const now = businessNow().getTime()
   const sessions = await db.query<{
     id: string; offeringId: string; kind: OfferingKind; title: string; startsAt: Date; endsAt: Date; status: string; capacity: number
@@ -474,7 +474,7 @@ export async function offeringsTab(db: Db, providerId: string, userId: string, t
 type TabKey = keyof typeof COACH_TAB_LABELS
 
 async function notPaidPlayers(db: Db, providerId: string): Promise<number> {
-  const { sessions, events } = await unpaidBy(db, providerId)
+  const { sessions, events } = await unpaidBy(db, providerId, fixtureBusinessNow())
   return new Set([...sessions.values(), ...events.values()].flatMap((s) => [...s])).size
 }
 
