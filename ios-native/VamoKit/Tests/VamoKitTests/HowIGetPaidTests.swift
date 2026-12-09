@@ -29,9 +29,14 @@ struct HowIGetPaidTests {
     @Test func rowsFollowTheTourOrderAndTitlesWithTheServersSummaries() throws {
         let rows = HowIGetPaid.rows(try paid())
         #expect(rows.map(\.title) == ["Venmo", "Zelle", "Card", "Cash at court"])
-        #expect(rows.map(\.summary) == ["@alex-rivera", "alex@example.test", "Payouts connected", "On"])
+        #expect(rows.map(\.summary) == ["@alex-rivera", "alex@example.test", "Payouts connected", "Cash at court"])
         let allOn = rows.allSatisfy { $0.on }
         #expect(allOn)
+    }
+
+    @Test func cashOnReadsCashAtCourtPerFrame46() throws {
+        let rows = HowIGetPaid.rows(try paid())
+        #expect(rows.first { $0.id == "cash" }?.summary == "Cash at court")
     }
 
     @Test func offMethodsKeepTheServersWordingAndNeverInventAnything() throws {
