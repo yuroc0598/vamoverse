@@ -1258,14 +1258,15 @@ private struct CourtsSection: View {
             }
             .onDelete { offsets in
                 for index in offsets { let court = courts[index]; Task { await remove(court) } }
-            }
+            FormField("Court name", text: $name, prompt: "Mitchell Park, courts 1–4")
+            FormField("Address", text: $address)
+            FormField("Notes for players", text: $notes, prompt: "Park in the back lot")
+            FormField("Court booking link (optional)", text: $bookingUrl, prompt: "https://", keyboard: .URL, capitalization: .none, autocorrect: false)
+            FormField("When booking opens (optional)", text: $bookingNote, prompt: "7 days ahead at 8 AM")
             if adding {
-                FormField("Court name", text: $name, prompt: "Mitchell Park, courts 1–4")
-                FormField("Address", text: $address)
-                FormField("Notes for players", text: $notes, prompt: "Park in the back lot")
-                FormField("Court booking link (optional)", text: $bookingUrl, prompt: "https://", keyboard: .URL, capitalization: .none, autocorrect: false)
-                FormField("When booking opens (optional)", text: $bookingNote, prompt: "7 days ahead at 8 AM")
                 Button("Add court", action: add).disabled(saving || name.trimmingCharacters(in: .whitespaces).isEmpty)
+                Button("Cancel") { adding = false }.buttonStyle(.borderless)
+                    .accessibilityIdentifier("courts.cancel")
             } else {
                 Button { adding = true } label: {
                     Text("Add a court").foregroundStyle(SagePaint.secondaryText).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
@@ -1288,6 +1289,7 @@ private struct CourtsSection: View {
             if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.courtsSave, input) }) != nil {
                 toasts.success("Court saved")
                 name = ""; address = ""; notes = ""; bookingUrl = ""; bookingNote = ""
+                adding = false
                 await reload()
             }
         }

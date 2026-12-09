@@ -56,18 +56,20 @@ private struct LessonDetailBody: View {
             if LessonDetail.showsRoster(past) {
                 Section(header: SageHeader("PLAYERS")) {
                     ForEach(past.roster ?? []) { row in
-                        HStack(spacing: 12) {
-                            Avatar(name: row.name, photoUrl: nil, size: 32).accessibilityHidden(true)
-                            Text(row.name).font(.subheadline.weight(.bold))
-                            Spacer(minLength: 12)
-                            VStack(alignment: .trailing, spacing: 0) {
-                                Text(row.attendance.replacingOccurrences(of: "_", with: " ").capitalized)
-                                Text(row.payment.text)
+                        NavigationLink(value: AppLink.student(id: row.playerId)) {
+                            HStack(spacing: 12) {
+                                Avatar(name: row.name, photoUrl: nil, size: 32).accessibilityHidden(true)
+                                Text(row.name).font(.subheadline.weight(.bold))
+                                Spacer(minLength: 12)
+                                VStack(alignment: .trailing, spacing: 0) {
+                                    Text(row.attendance.replacingOccurrences(of: "_", with: " ").capitalized)
+                                    Text(row.payment.text)
+                                }
+                                .font(.caption).foregroundStyle(SagePaint.secondaryText)
+                                RowChevron()
                             }
-                            .font(.caption).foregroundStyle(SagePaint.secondaryText)
+                            .frame(minHeight: 44)
                         }
-                        .frame(minHeight: 44)
-                        .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("lesson.player")
                     }
                 }

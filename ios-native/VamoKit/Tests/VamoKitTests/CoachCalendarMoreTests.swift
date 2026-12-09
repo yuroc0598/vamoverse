@@ -96,7 +96,9 @@ struct CoachCalendarMoreTests {
         #expect(publicEdit.contains("BioSection(settings: data.0, reload: reload)\n                CourtsSection(courts: data.1, reload: reload)\n                if data.0.offersCoaching { CertificationsSection(certifications: data.2, reload: reload) }"))
         let courts = Self.section(of: settings, from: "private struct CourtsSection: View {", to: "private struct SafetySection: View {")
         #expect(courts.contains("try await session.api.run(.courtsSave, input)") && courts.contains("try await session.api.run(.courtsDelete, CourtIdInput(courtId: court.id))"))
-        #expect(courts.contains("Button(\"Remove\") { Task { await remove(court) } }") && courts.contains("Button(\"Add court\", action: add)"))
+        #expect(!courts.contains("Button(\"Remove\")") && courts.contains(".onDelete") && courts.contains("Button(\"Add court\", action: add)"))
+        #expect(courts.contains("\"Add a court\"") && courts.contains("@State private var adding = false") && courts.contains("if adding {"))
+        #expect(courts.contains("\"courts.cancel\"") && courts.contains("adding = false"))
     }
 
     @Test(.enabled(if: !CoachCalendarMoreTests.source("CoachCalendar.swift").isEmpty)) func theOriginatingCalendarStateStaysOnTheStackAndNoTimeBetweenLessonsOrGapCommandIsWired() {
