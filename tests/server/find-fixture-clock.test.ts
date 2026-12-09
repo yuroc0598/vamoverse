@@ -178,6 +178,46 @@ describe('find.search with the fixture business clock', () => {
     expect(unset.params![8]).toBeNull()
   })
 
+  it('ignores the business clock when NODE_ENV is production even though the fixture value and every other guard variable are set: find.search answers by the wall clock', async () => {
+    await world()
+    const viewer = await makeUser('Vera Viewer')
+    const wall = await search(viewer)
+    const wallTitles = [...titles(wall)].sort()
+    expect(wallTitles).toEqual(['Dec 18 clinic', 'Early bird camp', 'Edge inside', 'Edge outside', 'Plain camp'])
+    fixtureClock()
+    const fixtured = await search(viewer)
+    expect([...titles(fixtured)].sort()).not.toEqual(wallTitles)
+    expect(titles(fixtured)).toContain('Nov 30 evening')
+    vi.stubEnv('NODE_ENV', 'production')
+    queries.length = 0
+    await search(viewer, { maxPriceCents: 6000 })
+    const plain = await search(viewer)
+    expect([...titles(plain)].sort()).toEqual(wallTitles)
+    expect(titles(plain)).not.toContain('Nov 30 evening')
+    expect(titles(plain)).not.toContain('Dec 3 clinic')
+    expect(titles(plain)).not.toContain('Dec 7 clinic')
+    expect(ascending(plain)).toBe(true)
+    expect(new Date(plain.people[0].nextOpenAt!).toISOString()).toBe('2026-12-15T00:24:00.000Z')
+    const eventSql = queries.find((q) => /FROM events e JOIN providers pr/.test(q.sql) && /first_day/.test(q.sql))!
+    expect(eventSql.params![7]).toBe(120)
+    expect(eventSql.params![8]).toBeNull()
+    const sessionSql = queries.find((q) => /ORDER BY s\.starts_at LIMIT 400/.test(q.sql))!
+    expect(sessionSql.params![15]).toBeNull()
+    expect(sessionSql.params![8]).toBe(14)
+    const peopleSql = queries.find((q) => /FROM providers pr JOIN users u ON u.id = pr.user_id LEFT JOIN players pl/.test(q.sql) && /LIMIT 200/.test(q.sql))!
+    expect(peopleSql.params![3]).toBeNull()
+  })
+
+  it('does not even validate the fixture value in production: a malformed value neither refuses nor moves the clock', async () => {
+    await world()
+    fixtureClock({ value: '2026-12-01' })
+    vi.stubEnv('NODE_ENV', 'production')
+    const viewer = await makeUser('Vera Viewer')
+    expect([...titles(await search(viewer))].sort()).toEqual(['Dec 18 clinic', 'Early bird camp', 'Edge inside', 'Edge outside', 'Plain camp'])
+    vi.stubEnv('VAMO_FIXTURE_OPT_IN', '')
+    expect([...titles(await search(viewer))].sort()).toEqual(['Dec 18 clinic', 'Early bird camp', 'Edge inside', 'Edge outside', 'Plain camp'])
+  })
+
   it('does not move any other reader: find.events, the booking-time checks and the public coach page keep the real clock', async () => {
     const w = await world()
     fixtureClock()
