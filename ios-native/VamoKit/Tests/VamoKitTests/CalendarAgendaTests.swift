@@ -64,6 +64,17 @@ struct CalendarAgendaTests {
         #expect(throws: DecodingError.self) { try VamoJSON.decoder().decode(CalendarListResult.self, from: Data(bad.utf8)) }
     }
 
+    @Test func theListRowFallsBackToPayTagWhenTheLegacyPayKeyIsAbsent() {
+        let result = Self.parse(CalendarListResult.self, """
+        {"today":"2026-11-30","nextDate":null,"empty":null,"chips":[],
+         "items":[{"id":"lesson:1","kind":"lesson","startsAt":"2026-12-01T01:00:00.000Z","endsAt":"2026-12-01T02:00:00.000Z","timezone":"America/Los_Angeles","zoneNote":null,
+                   "date":"2026-11-30","timeText":"5–6 PM","title":"Private lesson","place":null,"who":"Maya Chen","whose":{"key":"teach","label":"I teach","color":0},
+                   "pay":null,"payTag":{"kind":"prepaid","text":"Prepaid"},"status":null,"clash":null,
+                   "link":{"sessionId":"ses_1","eventId":null,"dayId":null,"bookingId":null,"registrationId":null}}]}
+        """)
+        #expect(result.items.count == 1 && result.items[0].pay == CalendarTag(key: "prepaid", label: "Prepaid"))
+    }
+
     @Test func rawChildKeysBecomeOpaqueLocalKeysFromTheUnionOfChipsAndItemsAndRolesKeepTheirNames() {
         let items = [Self.item("a", date: "2026-12-04", whose: "ply_noah", color: 2), Self.item("b", date: "2026-12-04", whose: "ply_leo", color: 3), Self.item("c", date: "2026-12-04", whose: "ply_stranger", color: 4)]
         let scope = CalendarAgendaScope(Self.list(chips: Self.daveChips, items: items), viewer: "usr_dave:1")
