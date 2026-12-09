@@ -777,6 +777,19 @@ struct ConversationScreen: View {
                     if DirectChat.isOneToOne(conversation.thread), !DirectChat.menu(conversation.thread, muted: muteState.value).isEmpty {
                         DirectMoreToolbar(openSearch: { showSearch = true }, openSettings: { showSettings = true }, restingBackingHidden: scheme == .light)
                     }
+                    if let slug = bookSlug(conversation.thread) {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button { navigator.open(.provider(slug: slug), isProvider: session.account?.isProvider ?? false) } label: {
+                                Text(ProviderBookEntry.label)
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(EP.green)
+                                    .padding(.horizontal, 16)
+                                    .frame(minHeight: 44)
+                                    .background(EP.white, in: Capsule())
+                            }
+                            .accessibilityIdentifier("conversation.book")
+                        }
+                    }
                 }
             } else if let failed {
                 ContentUnavailableView("Something went wrong", systemImage: "exclamationmark.triangle", description: Text(failed.message))
@@ -1105,8 +1118,14 @@ struct ConversationScreen: View {
         }
     }
 
-    private func activatePeer() {
-        let tapContext = currentContext()
+    private func bookSlug(_ thread: Conversation.Thread) -> String? {
+        guard DirectChat.isOneToOne(thread), thread.coach == true,
+              let peer = thread.peer, peer.shownAs == .real,
+              case .provider(let slug)? = peer.profile, ChatProfileTap.isSafeSlug(slug) else { return nil }
+        return slug
+    }
+
+    private func activatePeer() {        let tapContext = currentContext()
         guard let conversation else { return }
         switch ChatPeerHeader.action(conversation.thread, loaded: loadedContext, current: tapContext, actionable: readSucceeded) {
         case .provider(let slug):
@@ -1984,9 +2003,15 @@ private struct MessageComposer: View, Equatable {
                         send()
                         focusRequest += 1
                     }
-                } label: { Image(systemName: "arrow.up.circle.fill").font(.title) }
+                } label: {
+                    Text("Send")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(EP.white)
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 44)
+                        .background(EP.green, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
                     .disabled(sending || draft.unverified || draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .chatSendTint()
                     .accessibilityLabel("Send")
             }
             .padding(.horizontal).padding(.vertical, 8)
