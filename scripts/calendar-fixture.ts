@@ -688,7 +688,7 @@ export async function seedCampEvent(): Promise<{ eventId: string }> {
   if (!found) {
     const created = await coach('events.create', { kind: 'camp', title: CAMP_TITLE,
       description: 'Five mornings of rallies, serves and match play.', audience: 'all', courtId: court.id,
-      methods: ['card'], capacity: 12, refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 },
+      methods: ['card', 'cash'], capacity: 12, refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 },
       schedule: { startDate: '2026-12-14', endDate: '2026-12-18', weekdays: [1, 2, 3, 4, 5], startTime: '09:00', endTime: '12:00' },
       pricing: { mode: 'full', priceCents: 15000 } })
     found = { id: (created.event as { id: string }).id, status: 'draft' }

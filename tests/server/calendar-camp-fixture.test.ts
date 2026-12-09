@@ -54,6 +54,8 @@ describe('camp event (BE2 slice of the rich seed, for frame 121)', () => {
     const options = await db.query<{ label: string; price: number }>(
       `SELECT label, price_cents AS price FROM event_options WHERE event_id = $1`, [eventId])
     expect(options).toEqual([{ label: 'Whole camp', price: 15000 }])
+    const [pay] = await db.query<{ methods: string[] }>(`SELECT pay_methods AS methods FROM events WHERE id = $1`, [eventId])
+    expect([...pay.methods].sort()).toEqual(['card', 'cash'])
     const [host] = await db.query<{ status: string }>(
       `SELECT h.status FROM event_hosts h JOIN providers pr ON pr.user_id = h.user_id JOIN users u ON u.id = pr.user_id WHERE h.event_id = $1 AND lower(u.email) = 'alex@demo.vamoverse.app'`, [eventId])
     expect(host?.status).toBe('accepted')
