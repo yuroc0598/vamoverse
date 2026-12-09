@@ -146,7 +146,7 @@ const SERIES: Series[] = [
   { title: 'Little Aces (6–9)', kind: 'group', capacity: 6, priceCents: 3000, startTime: '09:00', minutes: 60, weekdays: [0], court: 'Central Park Courts', audience: 'juniors',
     roster: [adult('leo'), adult('mia'), adult('ben'), adult('chloe'), adult('max')] },
   { title: 'Saturday Match Play', kind: 'group', capacity: 8, priceCents: 4000, startTime: '11:00', minutes: 90, weekdays: [6], court: FTC, audience: 'adults',
-    roster: ['jon', 'ana', 'raj', 'li', 'eve', 'tim', 'sue', 'grace'].map((w) => adult(w, w === 'sue' ? 'zelle' : 'venmo')), wait: ['kate', 'maya'] },
+    roster: ['jon', 'ana', 'raj', 'li', 'eve', 'tim', 'sue', 'maya'].map((w) => adult(w, w === 'sue' ? 'zelle' : 'venmo')), wait: ['kate', 'grace'] },
   { title: 'Cardio Tennis', kind: 'group', capacity: 10, priceCents: 2500, startTime: '18:00', minutes: 60, weekdays: [5], court: FTC, audience: 'adults',
     roster: [adult('tina'), adult('omar', 'venmo', true), adult('grace'), adult('eve'), adult('tim'), adult('sue', 'zelle'), adult('kate')] },
   { title: 'Group lesson', kind: 'group', capacity: 2, priceCents: 5500, startTime: '18:00', minutes: 60, weekdays: [4], court: FTC, audience: 'adults', roster: [adult('maya'), adult('grace')] },
@@ -318,6 +318,7 @@ export async function seedRichStates(): Promise<{
   threadId: string; posted: number
   money: { openSessionId: string; paidSessionId: string }
   child: { guardianId: string; quinnId: string; robinId: string }
+  learning: { noted: number }
 }> {
   assertCalendarFixtureEnv()
   const stock = await stockAlex()
@@ -327,7 +328,8 @@ export async function seedRichStates(): Promise<{
   const thread = await seedClinicThreadBackAndForth()
   const money = await seedMoneyStates()
   const child = await seedManagedChild()
-  return { ...thread, money, child }
+  const learning = await seedLearningStates()
+  return { ...thread, money, child, learning }
 }
 
 async function managedPerson(p: { email: string; name: string; phone: string }): Promise<Actor> {
@@ -350,6 +352,64 @@ const MANAGED_KIDS = [
 export const MONEY_CHILD_SHAPE = {
   sessions: 3, bookings: 4, offerings: 3, events: 0,
   sessionsByTitle: { [MONEY_OPEN_TITLE]: 1, [MONEY_PAID_TITLE]: 1, [MANAGED_GROUP_TITLE]: 1 } as Record<string, number>,
+}
+
+const PACK_GROUP_TITLE = 'Cardio 5-pack'
+const PACK_HIDDEN_TITLE = 'Holiday private 5-pack'
+const MAYA_ABOUT_ME = 'Played junior varsity tennis; working on my serve and returns with Coach Alex.'
+
+const LESSON_NOTES: { skills: ('serve' | 'return' | 'forehand' | 'footwork' | 'volley' | 'backhand')[]; note: string; level: { skill: 'serve' | 'return' | 'forehand' | 'footwork' | 'volley' | 'backhand'; tier: number } }[] = [
+  { skills: ['serve', 'footwork'], note: 'Worked on serve placement and the toss.\nNext: second-serve spin against hard hitters.', level: { skill: 'serve', tier: 3 } },
+  { skills: ['return', 'footwork'], note: 'Worked on split-step timing on returns.\nNext: return depth from the backhand side.', level: { skill: 'return', tier: 2 } },
+  { skills: ['forehand', 'footwork'], note: 'Worked on forehand follow-through and recovery.\nNext: inside-out forehands on short balls.', level: { skill: 'forehand', tier: 3 } },
+  { skills: ['volley', 'footwork'], note: 'Worked on volley contact out front.\nNext: low volleys below the net.', level: { skill: 'volley', tier: 2 } },
+  { skills: ['serve', 'return'], note: 'Worked on first-serve percentage under pressure.\nNext: return positioning in doubles.', level: { skill: 'serve', tier: 4 } },
+  { skills: ['backhand', 'footwork'], note: 'Worked on two-handed backhand extension.\nNext: slice approach shots.', level: { skill: 'backhand', tier: 2 } },
+]
+
+export async function seedLearningStates(): Promise<{ noted: number }> {
+  assertCalendarFixtureEnv()
+  const [a] = await db.query<{ id: string; userId: string }>(
+    `SELECT pr.id AS id, u.id AS "userId" FROM providers pr JOIN users u ON u.id = pr.user_id WHERE lower(u.email) = 'alex@demo.vamoverse.app'`)
+  if (!a) throw new Error('Learning fixture stopped: the stock coach alex@demo.vamoverse.app is missing.')
+  const [m] = await db.query<{ id: string }>(`SELECT id FROM users WHERE lower(email) = 'maya@demo.vamoverse.app'`)
+  if (!m) throw new Error('Learning fixture stopped: Maya Chen is missing.')
+  const alex = (await loadActor(db, a.userId)) as ProviderActor
+  const maya = (await loadActor(db, m.id))!
+  const coach = runAs(alex)
+  const [court] = await db.query<{ id: string }>(`SELECT id FROM courts WHERE provider_id = $1 AND name = 'Fremont Tennis Center' ORDER BY created_at LIMIT 1`, [a.id])
+  if (!court) throw new Error('Learning fixture stopped: the Fremont Tennis Center court is missing.')
+
+  await runAs(maya)('account.update', { aboutMe: MAYA_ABOUT_ME })
+
+  const packByName = async (name: string) => db.query<{ id: string; active: boolean }>(
+    `SELECT id, active FROM packages WHERE provider_id = $1 AND name = $2`, [a.id, name])
+  for (const pack of [
+    { name: PACK_GROUP_TITLE, credits: 5, priceCents: 12000, validDays: 180, durationMinutes: null, kinds: ['group'], active: true },
+    { name: PACK_HIDDEN_TITLE, credits: 5, priceCents: 40000, validDays: 180, durationMinutes: 60, kinds: ['private'], active: false },
+  ] as const) {
+    const [found] = await packByName(pack.name)
+    await coach('packages.save', { ...pack, kinds: [...pack.kinds], ...(found ? { id: found.id } : {}) })
+  }
+
+  const [mayaPlayer] = await db.query<{ id: string }>(`SELECT id FROM players WHERE user_id = $1`, [m.id])
+  const done = await db.query<{ sessionId: string; playerId: string }>(
+    `SELECT DISTINCT s.id AS "sessionId", b.player_id AS "playerId", s.starts_at AS "startsAt" FROM sessions s JOIN bookings b ON b.session_id = s.id
+     WHERE s.provider_id = $1 AND b.player_name = 'Maya Chen' AND s.status = 'scheduled' AND b.status IN ('confirmed','attended','no_show') AND s.ends_at < now() ORDER BY s.starts_at`, [a.id])
+  if (done.length < 5 || !mayaPlayer) throw new Error('Learning fixture stopped: Maya has fewer than five completed lessons to annotate.')
+  const targets = done.filter((d) => d.playerId === mayaPlayer.id).slice(0, 6)
+  if (targets.length < 5) throw new Error('Learning fixture stopped: Maya has fewer than five completed lessons to annotate.')
+  let noted = 0
+  for (const [i, t] of targets.entries()) {
+    const plan = LESSON_NOTES[i % LESSON_NOTES.length]
+    await coach('lessons.setWorkedOn', { sessionId: t.sessionId, playerId: t.playerId, skills: [...plan.skills] })
+    await coach('lessons.saveNote', { sessionId: t.sessionId, playerId: t.playerId, note: plan.note })
+    await coach('lessons.setLevel', { sessionId: t.sessionId, playerId: t.playerId, skill: plan.level.skill, tier: plan.level.tier })
+    noted += 1
+  }
+
+  await coach('hours.set', { hours: [1, 2, 3, 4, 5].map((weekday) => ({ weekday, startTime: '15:00', endTime: '20:00' })), gapMinutes: 0 })
+  return { noted }
 }
 
 export const RICH_FIXTURE_SHAPE = {
