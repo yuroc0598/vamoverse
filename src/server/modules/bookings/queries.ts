@@ -251,6 +251,7 @@ export interface RosterEntry {
   playerName: string
   junior: boolean
   contactName: string
+  guardianName: string | null
   photoUrl: string | null
   status: Booking['status']
   payMethod: Booking['payMethod']
@@ -333,7 +334,7 @@ export async function listRoster(db: Db, providerId: string, sessionId: string):
   const rows = await db.query<RosterRow & RosterLevel & ClaimColumns & RefundSums & { cardBackCents: number; cardFeeBackCents: number; cardLeftCents: number }>(
     `SELECT b.id AS "bookingId", b.player_id AS "playerId", b.player_name AS "playerName", p.guardian_user_id IS NOT NULL AS junior,
        p.utr_singles AS "utrSingles", p.utr_doubles AS "utrDoubles", p.ntrp, p.wtn, p.utr_profile_id AS "utrProfileId", p.tier,
-       u.display_name AS "contactName", ${COACH_PHOTO_SQL('$2', 'p')} AS "photoUrl",
+       u.display_name AS "contactName", g.display_name AS "guardianName", ${COACH_PHOTO_SQL('$2', 'p')} AS "photoUrl",
        b.status, b.pay_method AS "payMethod", b.card_timing AS "cardTiming", b.payment_status AS "paymentStatus", b.price_cents AS "priceCents", b.waitlisted_at AS "waitlistedAt",
        (${OWED_SQL}) AS owed, ${PLAYER_OWES_SQL} AS "playerOwes", ${OWED_AMOUNT_SQL} AS "owedAmount", ${claimColumns('b')},
        (SELECT max(r.sent_at) FROM payment_reminders r WHERE r.booking_id = b.id AND NOT r.skipped) AS "lastRemindedAt",
@@ -342,6 +343,7 @@ export async function listRoster(db: Db, providerId: string, sessionId: string):
        (SELECT COALESCE(sum(pm.fee_refund_requested_cents), 0) FROM payments pm WHERE pm.booking_id = b.id)::int AS "cardFeeBackCents",
        ${CARD_LEFT_SQL('b.id')} AS "cardLeftCents"
      FROM bookings b JOIN sessions s ON s.id = b.session_id LEFT JOIN players p ON p.id = b.player_id JOIN users u ON u.id = b.booked_by_user_id
+       LEFT JOIN users g ON g.id = p.guardian_user_id
      WHERE b.session_id = $1 AND b.provider_id = $2 AND b.status NOT IN ('expired')
      ORDER BY CASE b.status WHEN 'confirmed' THEN 0 WHEN 'attended' THEN 0 WHEN 'held' THEN 1 WHEN 'invited' THEN 1 WHEN 'offered' THEN 1
        WHEN 'requested' THEN 2 WHEN 'waitlisted' THEN 3 ELSE 4 END, b.waitlisted_at NULLS FIRST, b.created_at`,

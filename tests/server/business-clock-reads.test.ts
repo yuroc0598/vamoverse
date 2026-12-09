@@ -3,7 +3,7 @@ import { db } from '@/server/db'
 import type { ProviderActor } from '@/server/commands/define'
 import type { Actor } from '@/server/modules/users/accounts'
 import { resetDb } from '../helpers/db'
-import { makeProvider, makeSeries, makeUser } from '../helpers/factories'
+import { connectPayouts, makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
 import { as } from '../helpers/run'
 
 const FIXTURE_NOW = '2026-12-01T00:25:00.000Z'
@@ -59,16 +59,38 @@ describe('business clock in read/status paths (#46 family)', () => {
     expect(roster[0].actions.remove).toBe(true)
   })
 
-  it('lessons.past is not done before the fixture now and done before it', async () => {
+  it('sessions.roster carries the guardian name on junior rows', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    await connectPayouts(coach)
+    await verifySafety(coach)
+    await as(coach)('payHow.update', { venmoHandle: 'alex-tennis' })
+    const dave = await makeUser('Dave Kim')
+    const year = new Date().getUTCFullYear()
+    const mia = (await as(dave)('family.addJunior', { displayName: 'Mia Kim', birthDate: `${year - 11}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!.id
+    const { sessionIds: [id] } = await makeSeries(coach, { title: 'Junior group', kind: 'group', audience: 'juniors', capacity: 4, methods: ['venmo'], priceCents: 2500, startTime: '17:00' })
+    await as(dave)('bookings.create', { sessionId: id, playerIds: [mia], method: 'venmo' })
+    const roster = (await as(coach)('sessions.roster', { sessionId: id })) as unknown as {
+      playerName: string; junior: boolean; contactName: string; guardianName: string | null
+    }[]
+    expect(roster.length).toBe(1)
+    expect(roster[0].playerName).toBe('Mia Kim')
+    expect(roster[0].junior).toBe(true)
+    expect(roster[0].guardianName).toBe('Dave Kim')
+  })
+
+  it('lessons.past carries offeringId and the guardian name', async () => {
     fixtureEnv()
     const coach = await makeProvider('Alex Rivera')
     const maya = await makeUser('Maya Chen')
     const futureId = await nov30Session(coach, maya)
     const past = (await as(coach)('lessons.past', { sessionId: futureId, playerId: maya.playerId })) as unknown as {
-      mayEdit: boolean; note?: unknown
+      mayEdit: boolean; note?: unknown; session: { offeringId: string }; participant: { guardianName: string | null }
     }
     expect(past.mayEdit).toBe(false)
     expect('note' in past).toBe(false)
+    const [offering] = await db.query<{ id: string }>(`SELECT offering_id AS id FROM sessions WHERE id = $1`, [futureId])
+    expect(past.session.offeringId).toBe(offering.id)
+    expect(past.participant.guardianName).toBeNull()
   })
 
   it('bookings.mine splits upcoming/past at the fixture instant', async () => {

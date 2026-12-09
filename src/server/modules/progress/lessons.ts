@@ -19,8 +19,8 @@ export interface LessonView {
   role: 'coach' | 'learner'
   mayEdit: boolean
   progressAvailable: boolean
-  session: { id: string; kind: string; title: string; startsAt: Date; endsAt: Date; timeZone: string; dateText: string; timeText: string; court: { name: string | null; status: string } }
-  participant: { playerId: string; name: string; attendance: 'attended' | 'confirmed' | 'no_show'; payment: { status: string; text: string } }
+  session: { id: string; offeringId: string; kind: string; title: string; startsAt: Date; endsAt: Date; timeZone: string; dateText: string; timeText: string; court: { name: string | null; status: string } }
+  participant: { playerId: string; name: string; guardianName: string | null; attendance: 'attended' | 'confirmed' | 'no_show'; payment: { status: string; text: string } }
   workedOn?: FocusView
   radar?: { skill: Skill; label: string; tier: number | null; tierLabel: string }[]
   note?: string | null
@@ -32,6 +32,7 @@ export interface LessonView {
 
 interface LessonRow {
   sessionId: string
+  offeringId: string
   providerId: string
   providerUserId: string
   kind: string
@@ -50,18 +51,19 @@ interface LessonRow {
   playerName: string
   playerUserId: string | null
   guardianUserId: string | null
+  guardianName: string | null
   contactUserId: string | null
   removed: boolean
 }
 
 const LESSON_SQL = (lock: string) => `
-  SELECT s.id AS "sessionId", s.provider_id AS "providerId", pr.user_id AS "providerUserId", o.kind, o.title, o.timezone, s.starts_at AS "startsAt", s.ends_at AS "endsAt", s.status,
+  SELECT s.id AS "sessionId", s.offering_id AS "offeringId", s.provider_id AS "providerId", pr.user_id AS "providerUserId", o.kind, o.title, o.timezone, s.starts_at AS "startsAt", s.ends_at AS "endsAt", s.status,
     s.court_status AS "courtStatus", COALESCE(c.name, o.location_name) AS "courtName",
     b.id AS "bookingId", b.status AS "bookingStatus", b.payment_status AS "paymentStatus", b.pay_method AS "payMethod", b.player_id AS "playerId", b.player_name AS "playerName",
-    p.user_id AS "playerUserId", p.guardian_user_id AS "guardianUserId", COALESCE(p.guardian_user_id, p.user_id) AS "contactUserId", p.removed_at IS NOT NULL AS removed
+    p.user_id AS "playerUserId", p.guardian_user_id AS "guardianUserId", g.display_name AS "guardianName", COALESCE(p.guardian_user_id, p.user_id) AS "contactUserId", p.removed_at IS NOT NULL AS removed
   FROM sessions s JOIN offerings o ON o.id = s.offering_id JOIN providers pr ON pr.id = s.provider_id LEFT JOIN courts c ON c.id = o.court_id
   JOIN bookings b ON b.session_id = s.id AND b.player_id = $2 AND b.status IN ${PARTICIPANT_SQL}
-  LEFT JOIN players p ON p.id = b.player_id
+  LEFT JOIN players p ON p.id = b.player_id LEFT JOIN users g ON g.id = p.guardian_user_id
   WHERE s.id = $1
   ORDER BY CASE b.status WHEN 'attended' THEN 0 WHEN 'confirmed' THEN 1 ELSE 2 END
   LIMIT 1 ${lock}`
@@ -128,11 +130,11 @@ export async function lessonPast(db: Db, viewer: Viewer, sessionId: string, play
     mayEdit,
     progressAvailable: !hitting,
     session: {
-      id: row.sessionId, kind: row.kind, title: row.title, startsAt: row.startsAt, endsAt: row.endsAt, timeZone: row.timezone,
+      id: row.sessionId, offeringId: row.offeringId, kind: row.kind, title: row.title, startsAt: row.startsAt, endsAt: row.endsAt, timeZone: row.timezone,
       ...whenTexts(row.startsAt, row.endsAt, row.timezone),
       court: { name: row.courtName, status: row.courtStatus },
     },
-    participant: { playerId: row.playerId, name: row.playerName, attendance: row.bookingStatus, payment: { status: row.paymentStatus, text: paymentLabel(row.paymentStatus, row.payMethod) } },
+    participant: { playerId: row.playerId, name: row.playerName, guardianName: row.guardianName, attendance: row.bookingStatus, payment: { status: row.paymentStatus, text: paymentLabel(row.paymentStatus, row.payMethod) } },
   }
   if (hitting) return base
   const skills: Skill[] = (await sessionFocus(db, [sessionId])).get(sessionId) ?? []
