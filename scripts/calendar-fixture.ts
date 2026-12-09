@@ -320,6 +320,7 @@ export async function seedRichStates(): Promise<{
   child: { guardianId: string; quinnId: string; robinId: string }
   learning: { noted: number }
   camp: { eventId: string }
+  notify: { userId: string }
 }> {
   assertCalendarFixtureEnv()
   const stock = await stockAlex()
@@ -331,7 +332,8 @@ export async function seedRichStates(): Promise<{
   const child = await seedManagedChild()
   const learning = await seedLearningStates()
   const camp = await seedCampEvent()
-  return { ...thread, money, child, learning, camp }
+  const notify = await seedNotificationStates()
+  return { ...thread, money, child, learning, camp, notify }
 }
 
 async function managedPerson(p: { email: string; name: string; phone: string }): Promise<Actor> {
@@ -590,4 +592,24 @@ export async function seedCampEvent(): Promise<{ eventId: string }> {
   const price = await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM event_options WHERE event_id = $1 AND price_cents = 15000`, [found.id])
   if (price[0].n !== 1) throw new Error('Camp fixture stopped: the camp does not have its whole-camp price option.')
   return { eventId: found.id }
+}
+
+const NOTIFY_TARGET = { reminder24h: true, reminder2h: true, quietHours: true, quietFrom: '22:00', quietTo: '07:00' } as const
+
+export async function seedNotificationStates(): Promise<{ userId: string }> {
+  assertCalendarFixtureEnv()
+  const [a] = await db.query<{ id: string }>(
+    `SELECT u.id AS id FROM providers pr JOIN users u ON u.id = pr.user_id WHERE lower(u.email) = 'alex@demo.vamoverse.app'`)
+  if (!a) throw new Error('Notify fixture stopped: the stock coach alex@demo.vamoverse.app is missing.')
+  const alex = (await loadActor(db, a.id))!
+  const current = await runAs(alex)('notifications.preferences', {}) as unknown as Record<string, unknown>
+  const wanted: [string, unknown][] = Object.entries(NOTIFY_TARGET)
+  if (wanted.some(([k, v]) => current[k] !== v)) {
+    await runAs(alex)('notifications.setPreferences', { ...NOTIFY_TARGET })
+  }
+  const after = await runAs(alex)('notifications.preferences', {}) as unknown as Record<string, unknown>
+  for (const [k, v] of wanted) {
+    if (after[k] !== v) throw new Error('Notify fixture stopped: reminders + quiet hours are not ON with the default window.')
+  }
+  return { userId: a.id }
 }
