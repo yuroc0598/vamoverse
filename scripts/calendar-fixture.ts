@@ -9,6 +9,7 @@ import { newId } from '../src/server/ids'
 import { simulate } from '../src/server/modules/payments/simulator'
 import { ensureActor, loadActor, type Actor } from '../src/server/modules/users/accounts'
 import { devPrepare } from '../src/server/modules/users/auth'
+import { seedConnectionAndDirectThread } from './seed-connections-threads'
 
 export const CALENDAR_FIXTURE_NOW = '2026-12-01T00:25:00.000Z'
 export const CALENDAR_FIXTURE_COACH = 'alex@demo.vamoverse.app'
@@ -323,6 +324,7 @@ export async function seedRichStates(): Promise<{
   notify: { userId: string }
   todo: { pastSessionId: string; requestBookingId: string }
   junior: { noted: number }
+  social: { requestId: string; directThreadId: string }
 }> {
   assertCalendarFixtureEnv()
   const stock = await stockAlex()
@@ -337,7 +339,8 @@ export async function seedRichStates(): Promise<{
   const notify = await seedNotificationStates()
   const todo = await seedTodoMix()
   const junior = await seedJuniorStates()
-  return { ...thread, money, child, learning, camp, notify, todo, junior }
+  const social = await seedConnectionAndDirectThread()
+  return { ...thread, money, child, learning, camp, notify, todo, junior, social: { requestId: social.request.requestId, directThreadId: social.direct.threadId } }
 }
 
 async function managedPerson(p: { email: string; name: string; phone: string }): Promise<Actor> {
