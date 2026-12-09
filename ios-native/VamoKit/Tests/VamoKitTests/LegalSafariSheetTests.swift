@@ -47,7 +47,7 @@ struct LegalSafariSheetTests {
         #expect(!hub.contains("Section(") && !hub.contains("Color(") && !hub.contains(".foregroundStyle("))
         #expect(hub.contains("LegalDocument.documents(base: session.api.baseURL)") && hub.contains("if document.opensInSheet { reading = document }"))
         #expect(hub.components(separatedBy: ".sheet(item: $reading)").count - 1 == 1 && hub.components(separatedBy: "@State private var reading: LegalDocument?").count - 1 == 1)
-        #expect(hub.contains("LegalSafariSheet(url: document.url) { if reading?.id == document.id { reading = nil } }"))
+        #expect(hub.contains("LegalSafariSheet(url: document.url) { reading = nil }") && hub.contains(".id(document.id)"))
         for forbidden in ["Link(destination", "openURL", "UIApplication", "NavigationLink", "NavigationStack", "navigator", "session.signOut", "session.api.run(", "fullScreenCover"] { #expect(!hub.contains(forbidden), "\(forbidden)") }
         #expect(me.components(separatedBy: "LegalSafariSheet(").count - 1 == 1)
     }
