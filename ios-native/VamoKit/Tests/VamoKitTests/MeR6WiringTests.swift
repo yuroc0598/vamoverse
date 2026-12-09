@@ -45,7 +45,7 @@ struct MeR6WiringTests {
     @Test(.enabled(if: MeR6WiringTests.appSources != nil)) func theMeRowLabelReadsInkAndEmeraldFromTheFoundationAndKeepsA44ptTarget() {
         let look = Self.source("MeLook.swift")
         let label = Self.section(of: look, from: "struct MeHubLabel: View {", to: "extension View {")
-        #expect(label.contains("EPRowLabel(title: title, symbol: symbol, iconStyle: .plain, leadingColumn: EmeraldPearl.Geometry.avatarColumn, emphasis: true)"))
+        #expect(label.contains("EPRowLabel(title: title, symbol: symbol, iconStyle: .plain, leadingColumn: EmeraldPearl.Geometry.avatarColumn, emphasis: true, minHeight: EmeraldPearl.Geometry.rowHeight - EmeraldPearl.Geometry.hairline)"))
         #expect(look.contains("static let rowMinHeight: CGFloat = 52"))
         let hub = Self.section(of: look, from: "struct HubLabel: View {", to: "enum HubSymbol")
         #expect(hub.contains("Image(systemName: symbol).foregroundStyle(Color.accentColor).frame(width: 24)"), "the shared HubLabel used by Settings, Family and Add a child is unchanged")

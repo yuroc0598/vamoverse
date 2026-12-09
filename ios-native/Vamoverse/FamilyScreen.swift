@@ -234,7 +234,7 @@ private struct AddJuniorSection: View {
 
     var body: some View {
         let childName = name.trimmingCharacters(in: .whitespaces)
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 12) {
             Text("Add a junior")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(EP.text(.secondary, on: .white))

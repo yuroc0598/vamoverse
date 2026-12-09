@@ -27,7 +27,7 @@ struct SettingsRegroupWiringTests {
                      "title: \"Password\", symbol: HubSymbol.password", "title: \"Privacy\", symbol: HubSymbol.privacy", "private var generalRows: [AnyView] {",
                      "private var helpRows: [AnyView] {", "title: \"Help & support\", symbol: HubSymbol.help", "title: \"Terms & privacy\", symbol: HubSymbol.legal",
                      "private var actionRows: [AnyView] {", "MeRow(row: signOut, iconed: true)", "MeRow(row: delete, iconed: true)",
-                     "EPCardHeading(title: \"Account\")", "EPCardRows(rows: accountRows)", "EPCardHeading(title: \"General\")", "EPCardHeading(title: \"Help\")", "EPCardRows(rows: helpRows)", "if !actionRows.isEmpty {"]
+                     "EPCardHeading(title: \"Account\", first: topRows.isEmpty)", "EPCardRows(rows: accountRows)", "EPCardHeading(title: \"General\")", "EPCardHeading(title: \"Help\")", "EPCardRows(rows: helpRows)", "if !actionRows.isEmpty {"]
         var positions: [String.Index] = []
         for mark in marks { positions.append(try #require(content.range(of: mark), "\(mark)").lowerBound) }
         #expect(positions == positions.sorted())
@@ -64,7 +64,7 @@ struct SettingsRegroupWiringTests {
         let me = Self.source("MeScreen.swift")
         let header = Self.section(of: me, from: "private var header: some View {", to: "@ViewBuilder\n    private func sectioned")
         #expect(header.contains("HStack(spacing: EmeraldPearl.Geometry.avatarColumnGap) {") && header.contains("size: EmeraldPearl.Geometry.avatarColumn"))
-        #expect(Self.source("MeLook.swift").contains("EPRowLabel(title: title, symbol: symbol, iconStyle: .plain, leadingColumn: EmeraldPearl.Geometry.avatarColumn, emphasis: true)"))
+        #expect(Self.source("MeLook.swift").contains("EPRowLabel(title: title, symbol: symbol, iconStyle: .plain, leadingColumn: EmeraldPearl.Geometry.avatarColumn, emphasis: true, minHeight: EmeraldPearl.Geometry.rowHeight - EmeraldPearl.Geometry.hairline)"))
         #expect(Self.source("EPControls.swift").contains(".frame(minHeight: minHeight, alignment: .leading)") && Self.source("EPControls.swift").contains("var minHeight = EmeraldPearl.Geometry.rowHeight"))
     }
 
@@ -82,7 +82,7 @@ struct SettingsRegroupWiringTests {
         #expect(list.contains("private var entries: [Entry] {") && list.contains("out.append(.settings)") && !list.contains("ForEach(layout.rootBlocks)") && list.contains("ScrollView {"))
         let control = Self.source("EPControls.swift")
         let cards = Self.section(of: control, from: "struct EPCardRows: View {", to: "struct EPCardDivider: View {")
-        #expect(cards.contains("row.padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)") && cards.contains("if index > 0 { EPCardDivider() }") && cards.contains("EPSectionHeading(title)") && cards.contains(".padding(.leading, EmeraldPearl.Geometry.cardHeadingInset)") && cards.contains("strokeBorder(EP.hairline"), "the card rows are padded but the hairlines run to the card edges")
+        #expect(cards.contains("row.padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)") && cards.contains("if index > 0 { EPCardDivider() }") && cards.contains("EPSectionHeading(title, tracking: EmeraldPearl.Geometry.headingTracking)") && cards.contains(".padding(.leading, EmeraldPearl.Geometry.cardHeadingInset)") && cards.contains("strokeBorder(EP.hairline"), "the card rows are padded but the hairlines run to the card edges")
         let nav = Self.section(of: me, from: "private struct SettingsNavRow: View {", to: "private struct SettingsLink: View {")
         #expect(nav.contains("iconStyle: .plain, leadingColumn: EmeraldPearl.Geometry.cardIconColumn, emphasis: true, minHeight: EmeraldPearl.Geometry.cardRowHeight, iconGlyph: EmeraldPearl.Geometry.cardGlyphSize, iconAlignment: .leading) { EPChevron() }") && nav.contains(".buttonStyle(.plain)"))
     }
@@ -109,5 +109,18 @@ struct SettingsRegroupWiringTests {
         #expect(screen.contains("ScrollView {") && screen.contains(".padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)") && screen.contains(".padding(.top, 13)") && !screen.contains("Form {"))
         let section = Self.section(of: settings, from: "private struct DeleteAccountSection: View {", to: "struct PublicPageEditScreen: View {")
         #expect(section.contains("VStack(alignment: .leading, spacing: 14) {") && section.contains(".foregroundStyle(EP.text(.primary, on: .white))"))
+    }
+
+    @Test(.enabled(if: SettingsRegroupWiringTests.appSources != nil)) func theMeRowHeightFollowsTheRowMinimumNotTheAvatarColumnAndTheAddAChildCardIsCompact() {
+        let control = Self.source("EPControls.swift")
+        let slot = Self.section(of: control, from: "struct EPIconSlot: View {", to: "struct EPRowLabel<Trailing: View>: View {")
+        #expect(slot.contains(".frame(width: size, height: glyphSize ?? EmeraldPearl.Geometry.plainIconSize, alignment: alignment)"), "the plain slot is as tall as its glyph, so the row minimum governs")
+        let heading = Self.section(of: control, from: "struct EPCardHeading: View {", to: "struct EPFormRow<Content: View>: View {")
+        #expect(heading.contains("EPSectionHeading(title, tracking: EmeraldPearl.Geometry.headingTracking)") && heading.contains("first ? EmeraldPearl.Geometry.firstHeadingTop : EmeraldPearl.Geometry.headingTop") && heading.contains(".padding(.bottom, EmeraldPearl.Geometry.headingBottom)"))
+        let formRow = Self.section(of: control, from: "struct EPFormRow<Content: View>: View {", to: "struct EPPrimaryButton: View {")
+        #expect(formRow.contains("VStack(alignment: .leading, spacing: 8) { content }") && formRow.contains(".padding(.vertical, 8)"))
+        let family = Self.source("FamilyScreen.swift")
+        let section = Self.section(of: family, from: "private struct AddJuniorSection: View {", to: "struct PlayerProfileForm: View {")
+        #expect(section.contains("VStack(alignment: .leading, spacing: 12) {") && !section.contains("safeAreaInset") && !section.contains("overlay(alignment: .bottom)"), "the primary action stays in the normal scroll flow")
     }
 }

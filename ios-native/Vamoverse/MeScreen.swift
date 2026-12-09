@@ -350,7 +350,7 @@ private struct SettingsContent: View {
                 if !topRows.isEmpty {
                     EPCardRows(rows: topRows.map { AnyView(MeRow(row: $0)) }).padding(.top, 8)
                 }
-                EPCardHeading(title: "Account")
+                EPCardHeading(title: "Account", first: topRows.isEmpty)
                 EPCardRows(rows: accountRows)
                 if !generalRows.isEmpty {
                     EPCardHeading(title: "General")

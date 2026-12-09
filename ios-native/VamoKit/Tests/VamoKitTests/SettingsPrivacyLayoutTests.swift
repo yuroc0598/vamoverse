@@ -24,7 +24,7 @@ struct SettingsPrivacyLayoutTests {
         let me = Self.source("MeScreen.swift")
         let content = Self.section(of: me, from: "private struct SettingsContent: View {", to: "struct PrivacyScreen: View {")
         #expect(!content.isEmpty)
-        let marks = ["EPCardRows(rows: topRows.map", "EPCardHeading(title: \"Account\")", "EPCardRows(rows: accountRows)", "EPCardHeading(title: \"General\")", "EPCardRows(rows: generalRows)", "EPCardHeading(title: \"Help\")", "EPCardRows(rows: helpRows)", "EPCardRows(rows: actionRows)"]
+        let marks = ["EPCardRows(rows: topRows.map", "EPCardHeading(title: \"Account\", first: topRows.isEmpty)", "EPCardRows(rows: accountRows)", "EPCardHeading(title: \"General\")", "EPCardRows(rows: generalRows)", "EPCardHeading(title: \"Help\")", "EPCardRows(rows: helpRows)", "EPCardRows(rows: actionRows)"]
         var positions: [String.Index] = []
         for mark in marks { positions.append(try #require(content.range(of: mark), "\(mark)").lowerBound) }
         #expect(positions == positions.sorted())

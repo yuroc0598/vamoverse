@@ -29,7 +29,7 @@ struct EPIconSlot: View {
                 .scaledToFit()
                 .frame(width: glyphSize ?? EmeraldPearl.Geometry.plainIconSize, height: glyphSize ?? EmeraldPearl.Geometry.plainIconSize)
                 .foregroundStyle(tint)
-                .frame(width: size, height: size, alignment: alignment)
+                .frame(width: size, height: glyphSize ?? EmeraldPearl.Geometry.plainIconSize, alignment: alignment)
                 .accessibilityHidden(true)
         }
     }
@@ -100,12 +100,17 @@ struct EPNavRow: View {
 
 struct EPSectionHeading: View {
     let title: String
+    var tracking: CGFloat = 0
 
-    init(_ title: String) { self.title = title }
+    init(_ title: String, tracking: CGFloat = 0) {
+        self.title = title
+        self.tracking = tracking
+    }
 
     var body: some View {
         Text(title.uppercased())
             .font(.caption.weight(.semibold))
+            .tracking(tracking)
             .foregroundStyle(EP.text(.secondary, on: .white))
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
@@ -133,12 +138,13 @@ struct EPCardRows: View {
 
 struct EPCardHeading: View {
     let title: String
+    var first = false
 
     var body: some View {
-        EPSectionHeading(title)
+        EPSectionHeading(title, tracking: EmeraldPearl.Geometry.headingTracking)
             .padding(.leading, EmeraldPearl.Geometry.cardHeadingInset)
-            .padding(.top, 16)
-            .padding(.bottom, 6)
+            .padding(.top, first ? EmeraldPearl.Geometry.firstHeadingTop : EmeraldPearl.Geometry.headingTop)
+            .padding(.bottom, EmeraldPearl.Geometry.headingBottom)
     }
 }
 
@@ -146,8 +152,8 @@ struct EPFormRow<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) { content }
-            .padding(.vertical, 12)
+        VStack(alignment: .leading, spacing: 8) { content }
+            .padding(.vertical, 8)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

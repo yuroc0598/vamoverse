@@ -54,7 +54,7 @@ struct EmeraldPearlSystemTests {
 
     @Test func theSharedRowAndSegmentGeometryIsTheR7One() {
         typealias G = EmeraldPearl.Geometry
-        #expect(G.rowHeight == 52 && G.iconSlotSize == 32 && G.iconGlyphFraction == 0.625 && G.plainIconSize == 19 && G.cardRowHeight == 48 && G.cardHeadingInset == 14 && G.avatarColumn == 60 && G.avatarColumnGap == 8 && G.cardRadius == 12 && G.actionTarget == 44)
+        #expect(G.rowHeight == 52 && G.iconSlotSize == 32 && G.iconGlyphFraction == 0.625 && G.plainIconSize == 19 && G.cardRowHeight == 48 && G.cardHeadingInset == 14 && G.headingTracking == 0.6 && G.firstHeadingTop == 32 && G.headingTop == 20 && G.headingBottom == 9 && G.avatarColumn == 60 && G.avatarColumnGap == 8 && G.cardRadius == 12 && G.actionTarget == 44)
         #expect(G.segmentRadius == 12 && G.segmentButtonRadius == 9 && G.segmentInset == 3 && G.segmentButtonHeight == 44)
         let on = EmeraldPearl.segment(selected: true), off = EmeraldPearl.segment(selected: false)
         #expect(on == EPControlSpec(fill: EPColor(EmeraldPearl.green), foreground: EPColor(EmeraldPearl.white), border: nil))

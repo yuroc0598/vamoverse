@@ -129,6 +129,10 @@ public enum EmeraldPearl {
         public static let plainIconSize = 19.0
         public static let cardRowHeight = 48.0
         public static let cardGlyphSize = 15.0
+        public static let headingTracking = 0.6
+        public static let firstHeadingTop = 32.0
+        public static let headingTop = 20.0
+        public static let headingBottom = 9.0
         public static let cardIconColumn = 21.0
         public static let cardHeadingInset = 14.0
         public static let cardRadius = 12.0
