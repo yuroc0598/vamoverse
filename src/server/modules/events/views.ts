@@ -238,7 +238,6 @@ function priceFrom(options: { currentPriceCents: number; full: boolean }[]): num
   return pool.length ? Math.min(...pool.map((o) => o.currentPriceCents)) : 0
 }
 
-// Read just the availability and pricing inputs for the bounded Find candidate batch.
 export async function eventFromPrices(db: Db, events: Pick<EventRow, 'id' | 'capacity' | 'timezone'>[]): Promise<Map<string, number>> {
   if (!events.length) return new Map()
   const ids = events.map((event) => event.id)

@@ -2,7 +2,6 @@ import { selfPlayViolations } from '../../scripts/fixture-guard'
 
 const UTC_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/
 
-/** Fixture time for business dates only. Do not use for credentials, expiry or elapsed timers. */
 export function fixtureBusinessNow(): Date | null {
   const value = process.env.VAMO_FIXTURE_BUSINESS_NOW
   if (value === undefined || process.env.NODE_ENV === 'production') return null

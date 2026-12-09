@@ -58,7 +58,6 @@ function isLocal(instant: number, timeZone: string, date: string, time: string):
   return parts.date === date && parts.time === time
 }
 
-// The first instant at which the zone's clock reads `date` `time`: the earlier one when the clock repeats, and the first valid instant after the gap when the time does not exist.
 export function firstLocalInstant(date: string, time: string, timeZone: string): number {
   const [y, m, d] = date.split('-').map(Number)
   const [hh, mm] = time.split(':').map(Number)
@@ -79,8 +78,6 @@ export function firstLocalInstant(date: string, time: string, timeZone: string):
   return high * SECOND
 }
 
-// Quiet hours are intervals of real instants: each local day's window runs from the first instant of its start time to the first instant of its end time,
-// so a repeated or skipped local hour never ends a window early, extends it, or puts the account back in quiet hours after the window has ended.
 export function quietUntil(now: Date, timeZone: string, preferences: Pick<NotificationPreferences, 'quietHours' | 'quietFrom' | 'quietTo'>): Date | null {
   if (!preferences.quietHours) return null
   const from = minutesOf(preferences.quietFrom)

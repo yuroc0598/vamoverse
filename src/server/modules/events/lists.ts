@@ -77,7 +77,6 @@ export async function eventSchedule(db: Db, actor: Actor, from: Date, to: Date):
 }
 
 const FIND_EVENT_LIMIT = 30
-// Bound pricing work without hydrating any of the rejected candidates.
 const FIND_EVENT_PRICE_CANDIDATES = 120
 
 export async function findEvents(db: Db, input: {

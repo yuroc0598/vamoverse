@@ -50,7 +50,6 @@ export interface MoneyLedger {
 
 const MONTHS_PER_PAGE = 6
 const counterpart = new WeakMap<LedgerRow, string>()
-// Every distinct counterpart behind a row (all the members of an order, all the events of a grouped payment); a row with none, or more than one, has no one person to message.
 const counterparts = new WeakMap<LedgerRow, Set<string>>()
 
 export function distinctPerson(people: Iterable<string>): string | null {
@@ -65,7 +64,6 @@ export function soleCounterpart(row: LedgerRow): string | null {
   return people ? distinctPerson(people) : null
 }
 
-// The one other person a viewer may message from a row: a booking, registration or order row whose every member has the same counterpart, and never the viewer.
 export function messageableCounterpart(row: LedgerRow, viewer: string): string | null {
   if (row.kind === 'purchase' || row.kind === 'payment') return null
   const person = soleCounterpart(row)
@@ -161,10 +159,8 @@ interface MoneyEvent {
   startsAt: Date | null; timezone: string | null; firstDay: string | null; lastDay: string | null; isGroup: boolean | null
 }
 
-// A group-type occurrence from its stored kind only: a group or semi-private offering, or any camp or tournament registration. NULL (no offering or event, or unresolved) never counts as group.
 const GROUP_SQL = `CASE WHEN o.id IS NOT NULL THEN o.kind IN ('group', 'semi_private') WHEN ev.id IS NOT NULL THEN ev.kind IN ('camp', 'match') END`
 
-// The hint is set only when every contributing member is group-type; a mixed, private, paid-hitting or unknown row carries no key.
 export const allGroup = (members: { isGroup: boolean | null }[]): boolean => members.length > 0 && members.every((m) => m.isGroup === true)
 
 const PAYMENT_FROM = `
@@ -407,7 +403,6 @@ export async function moneyLedger(db: Db, actor: Actor, input: { timezone?: stri
   return { timezone, pendingCount: pending.length, pendingIncomplete: pendingResult.omitted > 0, pending, completed, nextBefore: more && shown.length ? shown[shown.length - 1] : null }
 }
 
-// The exact row a message reference points at, read again from the viewer's own authorized ledger page. Null when it is no longer there.
 export async function authorizedLedgerRow(db: Db, actor: Actor, page: { timezone: string; before: string | null; rowId: string }): Promise<LedgerRow | null> {
   const ledger = await moneyLedger(db, actor, { timezone: page.timezone, before: page.before })
   return [...ledger.pending, ...ledger.completed.flatMap((m) => m.rows)].find((row) => row.id === page.rowId) ?? null

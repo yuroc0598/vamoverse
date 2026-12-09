@@ -25,7 +25,6 @@ const FIND_MAX_RANGE_DAYS = 90
 const WHAT = ['private', 'semi_private', 'group', 'hitting', 'camp', 'tournament'] as const
 type What = typeof WHAT[number]
 
-// PostgreSQL date parameters do not accept year zero.
 const findDate = isoDate.refine((date) => !date.startsWith('0000-'), 'Use a date in year 0001 or later.')
 
 export const findSearchInput = z.object({

@@ -3,7 +3,6 @@ import { maybeOne } from '../../db'
 
 const HOUR_MS = 3_600_000
 
-// Reminders that point at a lesson or camp that starts at a known time. Each is tied to its occurrence by the dedupe reference its enqueue already writes.
 const REFERENCES: Record<string, { prefix: string; window: number }> = {
   'reminder.24h': { prefix: 'reminder24h:', window: 24 * HOUR_MS },
   'reminder.2h': { prefix: 'reminder2h:', window: 2 * HOUR_MS },
@@ -14,8 +13,6 @@ export const isTimedKind = (kind: string): boolean => kind in REFERENCES
 
 interface Timed { userId: string; kind: string; dedupeKey: string | null; createdAt: Date }
 
-// The start the recipient is still going to, read now: a confirmed booking's current scheduled session, or a confirmed registration's earliest scheduled day of a published event.
-// null when the occurrence is missing, cancelled, no longer theirs, or has moved outside the window it was queued for (moved copy would be wrong).
 export async function currentStart(db: Db, n: Timed): Promise<Date | null> {
   const spec = REFERENCES[n.kind]
   if (!spec || !n.dedupeKey || !n.dedupeKey.startsWith(spec.prefix)) return null
@@ -35,7 +32,6 @@ export async function currentStart(db: Db, n: Timed): Promise<Date | null> {
   return start > queued && start <= queued + spec.window ? new Date(start) : null
 }
 
-// Whether a push sent at `sendAt` is still worth sending: the occurrence exists and has not started by then.
 export function timely(start: Date | null, sendAt: Date): boolean {
   return start !== null && sendAt.getTime() < start.getTime()
 }

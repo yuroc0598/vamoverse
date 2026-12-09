@@ -20,11 +20,9 @@ async function serve(req: NextRequest, { params }: FeedRoute, head: boolean) {
     if (head) return new NextResponse(null, { headers })
     const ics = renderFeed(await feedItems(db, resolved.userId), 'Tennis')
     const response = new NextResponse(ics, { headers })
-    // A stale in-flight GET cannot update a replacement link or return its rendered body.
     if (!(await markProviderFeedServed(db, resolved.hash, resolved.userId))) return missing()
     return response
   } catch {
-    // Do not attach request, error details, params or URL to this event.
     logger.error('calendar.provider_feed_failed')
     return new NextResponse('Calendar feed unavailable', { status: 500, headers: privateHeaders })
   }

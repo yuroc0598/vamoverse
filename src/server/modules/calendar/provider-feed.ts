@@ -30,7 +30,6 @@ export async function connectProviderFeed(userId: string, provider: FeedProvider
   return tx(async (t) => {
     const owner = await maybeOne(t, `SELECT 1 FROM users WHERE id = $1 AND deleted_at IS NULL FOR SHARE`, [userId])
     if (!owner) throw fail.unauthorized()
-    // Return the same link on retries and serialize with Disconnect on this row.
     const row = (await t.query<{ token: string; firstServedAt: Date | null }>(
       `INSERT INTO calendar_provider_feeds (user_id, provider) VALUES ($1, $2)
        ON CONFLICT (user_id, provider) DO UPDATE SET provider = EXCLUDED.provider
