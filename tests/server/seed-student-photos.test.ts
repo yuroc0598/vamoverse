@@ -60,6 +60,11 @@ describe('seeded student photos', () => {
     expect(past.workedOn.skills.length).toBeGreaterThan(0)
     expect(past.radar.some((a) => a.tier !== null)).toBe(true)
     expect(JSON.stringify(past.levels)).toContain('"tier":')
+    const [g] = await db.query<{ id: string }>(`SELECT id FROM players WHERE display_name = 'Grace Ho' AND removed_at IS NULL`)
+    const grace = (await as(alex)('progress.get', { playerId: g.id })) as unknown as { axes: { skill: string; tier: number | null }[] }
+    for (const skill of ['forehand', 'backhand', 'serve']) {
+      expect(grace.axes.find((a) => a.skill === skill)?.tier, skill).toBe(2)
+    }
     const counts = async () => ({
       photos: (await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM photos`))[0].n,
       clients: (await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM clients`))[0].n,

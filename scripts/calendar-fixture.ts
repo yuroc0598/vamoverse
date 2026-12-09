@@ -10,6 +10,7 @@ import { simulate } from '../src/server/modules/payments/simulator'
 import { ensureActor, loadActor, type Actor } from '../src/server/modules/users/accounts'
 import { devPrepare } from '../src/server/modules/users/auth'
 import { seedConnectionAndDirectThread } from './seed-connections-threads'
+import { setLevel } from '../src/server/modules/progress/progress'
 
 export const CALENDAR_FIXTURE_NOW = '2026-12-01T00:25:00.000Z'
 export const CALENDAR_FIXTURE_COACH = 'alex@demo.vamoverse.app'
@@ -342,12 +343,19 @@ export async function seedRichStates(): Promise<{
   const junior = await seedJuniorStates()
   const social = await seedConnectionAndDirectThread()
   await seedStudentPhotos(stock.providerId)
+  await seedGraceLevels(stock.providerId)
   return { ...thread, money, child, learning, camp, notify, todo, junior, social: { requestId: social.request.requestId, directThreadId: social.direct.threadId } }
 }
 
 // Synthetic 1x1 grayscale JPEG avatar, self-contained in the seed database (no external URL).
 const SEED_AVATAR = Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAj/wAALCAABAAEBAREA/8QAFAAAAQAAAAAAAAAAAAAAAAAAAP/EABQQAAAAAQAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AA//Z', 'base64')
 const seedPhotoId = (key: string) => `pho_${Buffer.from(key).toString('hex').padEnd(32, '0').slice(0, 32)}`
+
+async function seedGraceLevels(alexProviderId: string): Promise<void> {
+  const [grace] = await db.query<{ id: string }>(`SELECT id FROM players WHERE display_name = 'Grace Ho' AND removed_at IS NULL`)
+  if (!grace) throw new Error('Grace-levels fixture stopped, nothing written: Grace Ho is missing.')
+  for (const skill of ['forehand', 'backhand', 'serve'] as const) await setLevel(db, alexProviderId, grace.id, skill, 2)
+}
 
 async function seedStudentPhotos(alexProviderId: string): Promise<void> {
   const students = [
