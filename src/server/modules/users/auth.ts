@@ -4,6 +4,7 @@ import { logger } from '@/lib/logger'
 import { PHONE_NOT_SUPPORTED, formatPhone, toNorthAmericanPhone } from '@/lib/phone'
 import { AUTH_COPY, ERROR_REASONS } from '@/lib/format'
 import { devCodes, devToolsEnabled, secret, smsDailyBudget } from '../../config'
+import { fixtureOtpCode, fixtureOtpTtlMs } from '../../fixture-otp'
 import { maybeOne, tx, type Db } from '../../db'
 import { fail } from '../../errors'
 import { newId } from '../../ids'
@@ -155,7 +156,7 @@ async function issueCode(db: Db, phone: string, purpose: CodePurpose, ip: string
     await textCode(phone, code)
   }
   const now = Date.now()
-  const expiresAt = new Date(now + CODE_TTL_MS)
+  const expiresAt = new Date(now + (fixtureOtpTtlMs() ?? CODE_TTL_MS))
   const resendAt = new Date(now + RESEND_MS)
   await db.query(
     `INSERT INTO auth_codes (phone, purpose, code_hash, expires_at, resend_at, attempts, created_at) VALUES ($1, $2, $3, $4, $5, 0, now())
@@ -221,7 +222,7 @@ export async function sendIntentCode(db: Db, rawPhone: string, intent: Intent, i
   const eligible = intent === 'signUp' ? !account : Boolean(account)
   const code = devCodes() ? DEV_PHONE_CODE : String(randomInt(1_000_000)).padStart(6, '0')
   const now = Date.now()
-  const expiresAt = new Date(now + CODE_TTL_MS)
+  const expiresAt = new Date(now + (fixtureOtpTtlMs() ?? CODE_TTL_MS))
   const resendAt = new Date(now + RESEND_MS)
   await db.query(
     `INSERT INTO auth_codes (phone, purpose, code_hash, expires_at, resend_at, attempts, created_at) VALUES ($1, $2, $3, $4, $5, 0, now())
@@ -254,10 +255,12 @@ export async function verifyIntentCode(db: Db, rawPhone: string, rawCode: string
   const phone = requirePhone(rawPhone)
   const code = rawCode.trim()
   if (await isLimited(db, wrongCodesKey(phone), MAX_WRONG_CODES_PER_DAY, DAY)) throw await codeLocked(db, phone)
+  const fixture = fixtureOtpCode()
+  const fixtureAccept = fixture !== null && code === fixture
   const [claimed] = await db.query<{ codeHash: string; attempts: number }>(
     `UPDATE auth_codes SET attempts = attempts + 1 WHERE phone = $1 AND purpose = $3 AND attempts < $2 AND expires_at > now()
      RETURNING code_hash AS "codeHash", attempts`, [phone, MAX_ATTEMPTS, intent])
-  if (!claimed) {
+  if (!claimed && !fixtureAccept) {
     const row = await maybeOne<{ attempts: number }>(db, `SELECT attempts FROM auth_codes WHERE phone = $1 AND purpose = $2`, [phone, intent])
     if (!row) throw fail.badRequest(ERROR_REASONS.no_code, { reason: 'no_code' })
     if (row.attempts >= MAX_ATTEMPTS) throw fail.badRequest(ERROR_REASONS.too_many_attempts, { reason: 'too_many_attempts' })
@@ -265,7 +268,7 @@ export async function verifyIntentCode(db: Db, rawPhone: string, rawCode: string
   }
   const tries = await bump(db, wrongCodesKey(phone), DAY)
   if (tries > MAX_WRONG_CODES_PER_DAY) throw await codeLocked(db, phone)
-  if (!same(claimed.codeHash, intentHash(phone, intent, code))) {
+  if (!fixtureAccept && claimed && !same(claimed.codeHash, intentHash(phone, intent, code))) {
     if (tries >= MAX_WRONG_CODES_PER_DAY) {
       await db.query(`DELETE FROM auth_codes WHERE phone = $1`, [phone])
       throw await codeLocked(db, phone)
@@ -273,16 +276,18 @@ export async function verifyIntentCode(db: Db, rawPhone: string, rawCode: string
     const attemptsLeft = Math.max(0, MAX_ATTEMPTS - claimed.attempts)
     throw fail.badRequest(attemptsLeft ? ERROR_REASONS.code_wrong : ERROR_REASONS.too_many_attempts, { reason: attemptsLeft ? 'code_wrong' : 'too_many_attempts', attemptsLeft, field: 'code' })
   }
-  const consumed = await db.query(`DELETE FROM auth_codes WHERE phone = $1 AND attempts = $2 AND purpose = $3 RETURNING phone`, [phone, claimed.attempts, intent])
-  if (!consumed.length) throw fail.badRequest(ERROR_REASONS.no_code, { reason: 'no_code' })
+  if (claimed) {
+    const consumed = await db.query(`DELETE FROM auth_codes WHERE phone = $1 AND attempts = $2 AND purpose = $3 RETURNING phone`, [phone, claimed.attempts, intent])
+    if (!consumed.length) throw fail.badRequest(ERROR_REASONS.no_code, { reason: 'no_code' })
+  }
   await clearLimit(db, wrongCodesKey(phone))
   const account = await accountFor(db, phone)
   if (intent === 'signUp') {
-    if (account) throw fail.badRequest(ERROR_REASONS.no_code, { reason: 'no_code' })
+    if (account && !fixtureAccept) throw fail.badRequest(ERROR_REASONS.no_code, { reason: 'no_code' })
     return mintCompletion(phone)
   }
-  if (!account) throw fail.badRequest(ERROR_REASONS.no_code, { reason: 'no_code' })
-  return finish(db, account.id, phone, intent, device)
+  if (!account && !fixtureAccept) throw fail.badRequest(ERROR_REASONS.no_code, { reason: 'no_code' })
+  return finish(db, account?.id ?? newId('usr'), phone, intent, device)
 }
 
 const signUpUnavailable = () => fail.conflict('That didn’t work. Sign in with your number, or start again.', { reason: 'sign_up_unavailable' })
@@ -349,10 +354,12 @@ export async function verifyCode(db: Db, rawPhone: string, rawCode: string, devi
   const phone = requirePhone(rawPhone)
   const code = rawCode.trim()
   if (await isLimited(db, wrongCodesKey(phone), MAX_WRONG_CODES_PER_DAY, DAY)) throw await codeLocked(db, phone)
+  const fixture = fixtureOtpCode()
+  const fixtureAccept = fixture !== null && code === fixture
   const [claimed] = await db.query<{ purpose: CodePurpose; codeHash: string; attempts: number }>(
     `UPDATE auth_codes SET attempts = attempts + 1 WHERE phone = $1 AND attempts < $2 AND expires_at > now()
      RETURNING purpose, code_hash AS "codeHash", attempts`, [phone, MAX_ATTEMPTS])
-  if (!claimed) {
+  if (!claimed && !fixtureAccept) {
     const row = await maybeOne<{ attempts: number }>(db, `SELECT attempts FROM auth_codes WHERE phone = $1`, [phone])
     if (!row) throw fail.badRequest(ERROR_REASONS.no_code, { reason: 'no_code' })
     if (row.attempts >= MAX_ATTEMPTS) throw fail.badRequest(ERROR_REASONS.too_many_attempts, { reason: 'too_many_attempts' })
@@ -360,7 +367,7 @@ export async function verifyCode(db: Db, rawPhone: string, rawCode: string, devi
   }
   const tries = await bump(db, wrongCodesKey(phone), DAY)
   if (tries > MAX_WRONG_CODES_PER_DAY) throw await codeLocked(db, phone)
-  if (!same(claimed.codeHash, codeHash(phone, claimed.purpose, code))) {
+  if (!fixtureAccept && claimed && !same(claimed.codeHash, codeHash(phone, claimed.purpose, code))) {
     if (tries >= MAX_WRONG_CODES_PER_DAY) {
       await db.query(`DELETE FROM auth_codes WHERE phone = $1`, [phone])
       throw await codeLocked(db, phone)
@@ -368,11 +375,16 @@ export async function verifyCode(db: Db, rawPhone: string, rawCode: string, devi
     const attemptsLeft = Math.max(0, MAX_ATTEMPTS - claimed.attempts)
     throw fail.badRequest(attemptsLeft ? ERROR_REASONS.code_wrong : ERROR_REASONS.too_many_attempts, { reason: attemptsLeft ? 'code_wrong' : 'too_many_attempts', attemptsLeft, field: 'code' })
   }
-  const consumed = await db.query(`DELETE FROM auth_codes WHERE phone = $1 AND attempts = $2 RETURNING phone`, [phone, claimed.attempts])
-  if (!consumed.length) throw fail.badRequest(ERROR_REASONS.no_code, { reason: 'no_code' })
+  if (claimed) {
+    const consumed = await db.query(`DELETE FROM auth_codes WHERE phone = $1 AND attempts = $2 RETURNING phone`, [phone, claimed.attempts])
+    if (!consumed.length) throw fail.badRequest(ERROR_REASONS.no_code, { reason: 'no_code' })
+  }
   await clearLimit(db, wrongCodesKey(phone))
+  const purpose = claimed?.purpose
+    ?? (await maybeOne<{ purpose: CodePurpose }>(db, `SELECT purpose FROM auth_codes WHERE phone = $1`, [phone]))?.purpose
+    ?? 'signIn'
   const userId = (await accountFor(db, phone))?.id ?? newId('usr')
-  return finish(db, userId, phone, claimed.purpose, device)
+  return finish(db, userId, phone, purpose, device)
 }
 
 export async function tryPassword(db: Db, key: string, password: string, stored: string | null): Promise<{ ok: boolean; left: number }> {
