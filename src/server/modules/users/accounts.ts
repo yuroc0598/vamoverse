@@ -165,6 +165,7 @@ export interface AccountDetails {
   city: string | null
   aboutMe: string | null
   photoUrl: string | null
+  playerId: string | null
 }
 
 export const ABOUT_ME_MAX = 500
@@ -182,7 +183,8 @@ export async function getAccount(db: Db, userId: string): Promise<AccountDetails
   const row = await maybeOne<AccountDetails>(db,
     `SELECT CASE WHEN onboarded_at IS NULL AND display_name = '${NO_NAME}' THEN '' ELSE display_name END AS "displayName", email, phone, (phone IS NOT NULL AND phone_verified_at IS NOT NULL) AS "phoneVerified",
        phone_verified_at AS "phoneVerifiedAt", notify_email AS "notifyEmail", notify_sms AS "notifySms",
-       notify_push AS "notifyPush", timezone, username, find_visibility AS "findVisibility", show_name_in_new_groups AS "showNameInNewGroups", city, about_me AS "aboutMe", avatar_url AS "photoUrl"
+       notify_push AS "notifyPush", timezone, username, find_visibility AS "findVisibility", show_name_in_new_groups AS "showNameInNewGroups", city, about_me AS "aboutMe", avatar_url AS "photoUrl",
+       (SELECT p.id FROM players p WHERE p.user_id = users.id AND p.removed_at IS NULL) AS "playerId"
      FROM users WHERE id = $1`, [userId])
   if (!row) throw fail.notFound('Account')
   const hasEmail = Boolean(row.email)
