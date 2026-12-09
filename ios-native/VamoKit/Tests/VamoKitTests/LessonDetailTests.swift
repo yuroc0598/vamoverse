@@ -108,12 +108,13 @@ struct LessonDetailTests {
 
     @Test(.enabled(if: !LessonDetailTests.source("LessonDetailScreen.swift").isEmpty)) func theScreenKeepsPrivateControlsBehindMayEditAndAutosavesTheNote() {
         let screen = Self.source("LessonDetailScreen.swift")
-        for token in ["if past.mayEdit {\n                        AgendaFlow(spacing: 8) {", "if LessonDetail.showsLevels(past), let levels = past.levels {", "Text(LessonDetail.sharedNoteCaption)", "Text(LessonDetail.learnerNoteCaption)", "            if past.mayEdit {\n                Section(header: SageHeader(\"NOTES\")) {", "Section(header: SageHeader(\"NOTES\")) {\n                    TextEditor(text: $draft)", ".task(id: draft) { await autosave() }",
+        for token in ["if past.mayEdit {\n                        AgendaFlow(spacing: 8) {", "if LessonDetail.showsLevels(past), let levels = past.levels {", "Text(LessonDetail.sharedNoteCaption)", "Text(LessonDetail.learnerNoteCaption)", "            if past.mayEdit {\n                Section(header: SageHeader(\"NOTES\")) {", "Section(header: SageHeader(\"NOTES\")) {\n                    ZStack(alignment: .topLeading) {", ".task(id: draft) { await autosave() }",
                       "guard past.mayEdit, LessonDetail.noteIsSavable(draft, original: past.note) else { return }", "Text(note).font(.subheadline).accessibilityIdentifier(\"lesson.note.readonly\")", "Text(LessonDetail.notesCaption)",
                       "try await session.api.run(.lessonsSetWorkedOn", "try await session.api.run(.lessonsSetLevel", "try await session.api.run(.lessonsSaveNote", "}, reloadsOnDataChange: false)", "if LessonDetail.showsRoster(past) {", "SageHeader(\"PLAYERS\")"] {
             #expect(screen.contains(token), "\(token)")
         }
         #expect(!screen.contains("private note") && !screen.contains("StudentNotesEditor"), "profile Private notes never appear in the lesson detail")
+        #expect(screen.contains("Text(\"Add a note about this lesson\")") && screen.contains(".overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1))"), "frame 140 notes box with placeholder")
         #expect(Self.source("StudentScreen.swift").contains("if let history = student.history { LessonHistorySection(rows: history, person: student.playerName, open: { historyRow = $0 }, seeAll: { historyAll = true }) }"))
     }
 }

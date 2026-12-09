@@ -37,6 +37,21 @@ enum CalendarDates {
     }
 }
 
+struct CoachAddMenu {
+    static func label(for key: String, fallback: String) -> String {
+        switch key {
+        case "lesson": return "Lesson"
+        case "camp": return "Camp"
+        case "tournament": return "Tournament"
+        default: return fallback
+        }
+    }
+
+    static func icon(for key: String, fallback: String) -> String {
+        key == "lesson" ? "figure.tennis" : fallback
+    }
+}
+
 struct KindStyle {
     let color: Color
     let icon: String
@@ -191,7 +206,7 @@ struct CoachAddMenu: View {
         case .menu:
             Menu {
                 ForEach(items, id: \.key) { item in
-                    Button { navigator.open(item.link, isProvider: true) } label: { Label(item.label, systemImage: KindStyle(item.key == "lesson" ? "lesson" : item.key).icon) }
+                    Button { navigator.open(item.link, isProvider: true) } label: { Label(CoachAddMenu.label(for: item.key, fallback: item.label), systemImage: CoachAddMenu.icon(for: item.key, fallback: KindStyle(item.key == "lesson" ? "lesson" : item.key).icon)) }
                 }
             } label: {
                 plusFace

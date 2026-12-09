@@ -105,10 +105,19 @@ private struct LessonDetailBody: View {
             }
             if past.mayEdit {
                 Section(header: SageHeader("NOTES")) {
-                    TextEditor(text: $draft)
-                        .frame(minHeight: 96)
-                        .accessibilityLabel("Lesson notes")
-                        .accessibilityIdentifier("lesson.note")
+                    ZStack(alignment: .topLeading) {
+                        TextEditor(text: $draft)
+                            .frame(minHeight: 96)
+                            .accessibilityLabel("Lesson notes")
+                            .accessibilityIdentifier("lesson.note")
+                        if draft.isEmpty {
+                            Text("Add a note about this lesson").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                                .padding(.horizontal, 5).padding(.vertical, 8)
+                                .accessibilityHidden(true)
+                        }
+                    }
+                    .padding(8)
+                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1))
                     Text(LessonDetail.notesCaption).font(.caption).foregroundStyle(SagePaint.secondaryText)
                     Text(LessonDetail.sharedNoteCaption).font(.caption).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("lesson.note.shared")
                 }

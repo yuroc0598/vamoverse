@@ -121,4 +121,11 @@ struct CoachCalendarMoreTests {
             for forbidden in ["hoursSet", "hoursGet", "setGap", "Time between lessons", "gapMinutes"] { #expect(!text.contains(forbidden), "\(name) \(forbidden)") }
         }
     }
+
+    @Test(.enabled(if: !CoachCalendarMoreTests.source("CoachCalendar.swift").isEmpty)) func theAddMenuReadsLessonCampTournamentWithRacketTentAndTrophy() {
+        let coach = Self.source("CoachCalendar.swift")
+        #expect(coach.contains("case \"lesson\": return \"Lesson\"") && coach.contains("case \"camp\": return \"Camp\"") && coach.contains("case \"tournament\": return \"Tournament\""), "frame 101 short labels")
+        #expect(coach.contains("key == \"lesson\" ? \"figure.tennis\" : fallback"), "frame 101 racket for Lesson; tent and trophy ride KindStyle")
+        #expect(coach.contains("CoachAddMenu.label(for: item.key, fallback: item.label)"), "frame 101 labels map by key, server copy stays the fallback")
+    }
 }
