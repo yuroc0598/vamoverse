@@ -166,7 +166,9 @@ describe('F1–F12 walked through the server', () => {
     expect(card).toBeDefined()
     const bookingId = (created as { booking: { id: string } }).booking.id
     expect(await as(emma)('bookings.acceptInvite', { bookingId, method: 'venmo' })).toMatchObject({ confirmed: 1 })
-    expect((await as(emma)('messages.read', { threadId })).messages.filter((m) => m.kind === 'system')).toHaveLength(1)
+    const readBack = await as(emma)('messages.read', { threadId })
+    expect(readBack.messages.filter((m) => m.kind === 'system')).toHaveLength(2)
+    expect(JSON.stringify(readBack.messages)).toMatch(/booking_confirmed/)
   })
 
   it('F7: a stranger finds Alex in Players, asks to connect with a note, Alex accepts and replies with a link, and the stranger books', async () => {

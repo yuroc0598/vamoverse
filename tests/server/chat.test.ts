@@ -50,9 +50,10 @@ describe('one chat per family', () => {
     await tx((t) => postSystemMessage(t, { kind: 'booked', bookingIds: lesson.bookings.map((b) => b.id) }))
     await tx((t) => postSystemMessage(t, { kind: 'booked', bookingIds: lesson.bookings.map((b) => b.id) }))
     const direct = (await as(dave)('messages.threads', {})).find((t) => t.kind === 'direct')!
-    expect(direct).toMatchObject({ title: 'Alex Rivera', unread: 0 })
+    expect(direct).toMatchObject({ title: 'Alex Rivera', unread: 1 })
     const read = await as(dave)('messages.read', { threadId: direct.id })
-    expect(read.messages).toHaveLength(1)
+    expect(read.messages).toHaveLength(2)
+    expect(JSON.stringify(read.messages[1])).toMatch(/booking_confirmed/)
     expect(read.messages[0]).toMatchObject({ kind: 'system', system: { kind: 'booked' }, senderName: '' })
     expect(read.messages[0].body).toMatch(/^Mia booked a private lesson with Alex · [A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}, 6 PM$/)
     expect((await as(coach)('messages.start', { playerId: leo.id })).threadId).toBe(direct.id)

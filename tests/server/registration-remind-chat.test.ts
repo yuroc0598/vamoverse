@@ -212,8 +212,14 @@ describe('a camp registration Remind in the existing direct chat', () => {
     await startSession(sessionId)
     const threadId = (await as(dave)('messages.start', { providerId: coach.providerId })).threadId
     await as(coach)('money.remind', { bookingId: booked.booking.id })
-    expect(await counts()).toEqual({ reminders: 1, notices: 1, updates: 0, threads: 1 })
-    expect(await lines(threadId)).toEqual([])
+    expect(await counts()).toEqual({ reminders: 1, notices: 1, updates: 2, threads: 1 })
+    const chatLines = await lines(threadId)
+    expect(chatLines.map((r) => r.audience)).toEqual(['coach', 'others'])
+    expect(chatLines.every((r) => r.subjectType === 'booking' && r.subjectId === booked.booking.id)).toBe(true)
+    expect(chatLines.map((r) => r.body)).toEqual([
+      expect.stringContaining('Dave Kim booked a private lesson'),
+      expect.stringContaining('I booked a private lesson with Alex Rivera'),
+    ])
     expect((await pendingRow(coach)).remindedText).toBeNull()
   })
 })
