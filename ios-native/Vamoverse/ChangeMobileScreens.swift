@@ -22,8 +22,6 @@ private enum ChangeMobileDisplay {
 }
 
 private struct ChangeMobileLines: View {    let engine: ChangeMobileEngine
-    /// The resolved note, passed as a value so the row re-renders when it flips nil to text: the engine instance itself never
-    /// changes identity, so a row keyed only on it can keep its first-rendered (empty) content forever in a List.
     let line: String?
     let context: ChangeMobileCopy.Context
     let action: ChangeMobileFlow.Action
