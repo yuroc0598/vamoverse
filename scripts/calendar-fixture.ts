@@ -1,4 +1,4 @@
-import { addDays, zonedToUtc, DEFAULT_TIME_ZONE } from '../src/lib/time'
+import { addDays, weekdayOf } from '../src/lib/time'
 import { runAs } from '../src/server/commands/run'
 import type { ProviderActor } from '../src/server/commands/define'
 import { paymentsMode } from '../src/server/config'
@@ -8,43 +8,17 @@ import { db, tx } from '../src/server/db'
 import { newId } from '../src/server/ids'
 import { simulate } from '../src/server/modules/payments/simulator'
 import { ensureActor, loadActor, type Actor } from '../src/server/modules/users/accounts'
-import { DEV_PASSWORD, devPrepare } from '../src/server/modules/users/auth'
+import { devPrepare } from '../src/server/modules/users/auth'
 
 export const CALENDAR_FIXTURE_NOW = '2026-12-01T00:25:00.000Z'
 export const CALENDAR_FIXTURE_COACH = 'alex@demo.vamoverse.app'
 const LAST_DAY = '2026-12-13'
-
-void DEV_PASSWORD
-void zonedToUtc
-void DEFAULT_TIME_ZONE
-void addDays
-
-interface Roster { key: string; name: string; email: string; phone: string; pay: 'card' | 'venmo' | 'zelle' }
-
-const ROSTER: Roster[] = [
-  { key: 'maya', name: 'Maya Chen', email: 'maya@demo.vamoverse.app', phone: '+14155550103', pay: 'venmo' },
-  { key: 'jon', name: 'Jon Reyes', email: 'jon.calendar@demo.vamoverse.app', phone: '+14155550212', pay: 'venmo' },
-  { key: 'ana', name: 'Ana Silva', email: 'ana.calendar@demo.vamoverse.app', phone: '+14155550213', pay: 'venmo' },
-  { key: 'raj', name: 'Raj Mehta', email: 'raj.calendar@demo.vamoverse.app', phone: '+14155550214', pay: 'venmo' },
-  { key: 'li', name: 'Li Na Wong', email: 'lina.calendar@demo.vamoverse.app', phone: '+14155550215', pay: 'venmo' },
-  { key: 'eve', name: 'Eve Martin', email: 'eve.calendar@demo.vamoverse.app', phone: '+14155550216', pay: 'venmo' },
-  { key: 'tim', name: 'Tim Brooks', email: 'tim.calendar@demo.vamoverse.app', phone: '+14155550217', pay: 'venmo' },
-  { key: 'sue', name: 'Sue Kim', email: 'sue.calendar@demo.vamoverse.app', phone: '+14155550218', pay: 'zelle' },
-]
 
 async function account(email: string, name: string, phone: string): Promise<Actor> {
   const existing = await db.query<{ id: string }>(`SELECT id FROM users WHERE lower(email) = $1`, [email])
   const actor = await ensureActor(db, { id: existing[0]?.id ?? newId('usr'), email, name, phone })
   await devPrepare(db, actor.userId)
   return (await loadActor(db, actor.userId))!
-}
-
-async function person(r: { email: string; name: string; phone: string }, roles: { coaching?: boolean } = {}): Promise<Actor> {
-  const actor = await account(r.email, r.name, r.phone)
-  if (actor.onboarded) return actor
-  return (await runAs(actor)('onboarding.complete', {
-    displayName: r.name, adult: true, offersCoaching: roles.coaching ?? false, offersHitting: false, playsTennis: true, level: { ntrp: 3.5 }, booksForKids: false, kids: [],
-  }))!.actor
 }
 
 const checkoutId = (url: string | null | undefined) => (url ? new URL(url).searchParams.get('id') : null)
@@ -64,7 +38,6 @@ export const STOCK_ALEX_OFFERINGS = [
 export const STOCK_ALEX_OFFERING_ROWS = 13
 export const STOCK_ALEX_EVENTS = ['Fremont Open', 'Junior Camp', 'Summer Camp 2026', 'Winter Camp', 'Winter Junior Camp']
 const MARKER_TITLE = 'Adult Advanced Group (UTR 6–8)'
-const EXPECTED_SESSIONS = 4
 
 const sameSet = (a: string[], b: string[]) => a.length === b.length && [...a].sort().every((v, i) => v === [...b].sort()[i])
 
@@ -98,59 +71,203 @@ export async function removeStockAlexCalendar(providerId: string): Promise<{ off
   })
 }
 
-async function expectedShape(providerId: string): Promise<boolean> {
-  const [row] = await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM sessions WHERE provider_id = $1`, [providerId])
-  const [stock] = await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM offerings WHERE provider_id = $1 AND title = ANY($2)`, [providerId, STOCK_ALEX_OFFERINGS])
-  const [events] = await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM events WHERE creator_provider_id = $1`, [providerId])
-  return row.n === EXPECTED_SESSIONS && stock.n === 1 && events.n === 0
+export const CALENDAR_FIXTURE_SHAPE = { sessions: 0, bookings: 0, offerings: 0, events: 0, stockOfferings: 0 }
+
+async function currentShape(providerId: string) {
+  const one = async (sql: string) => (await db.query<{ n: number }>(sql, [providerId]))[0].n
+  return {
+    sessions: await one(`SELECT count(*)::int AS n FROM sessions WHERE provider_id = $1`),
+    bookings: await one(`SELECT count(*)::int AS n FROM bookings WHERE provider_id = $1`),
+    offerings: await one(`SELECT count(*)::int AS n FROM offerings WHERE provider_id = $1`),
+    events: await one(`SELECT count(*)::int AS n FROM events WHERE creator_provider_id = $1`),
+    stockOfferings: (await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM offerings WHERE provider_id = $1 AND title = ANY($2) AND title <> $3`, [providerId, STOCK_ALEX_OFFERINGS, 'Private lesson']))[0].n,
+  }
 }
+
+type Pay = 'venmo' | 'zelle'
+interface Person { key: string; name: string; email: string; phone: string }
+interface Kid { key: string; name: string; guardian: string; born: string; gender: 'male' | 'female' }
+
+const ADULTS: Person[] = [
+  { key: 'maya', name: 'Maya Chen', email: 'maya@demo.vamoverse.app', phone: '+14155550103' },
+  { key: 'sarah', name: 'Sarah Patel', email: 'sarah.calendar@demo.vamoverse.app', phone: '+14155550391' },
+  { key: 'ken', name: 'Ken Ito', email: 'ken.calendar@demo.vamoverse.app', phone: '+14155550392' },
+  { key: 'dave', name: 'Dave Kim', email: 'dave.calendar@demo.vamoverse.app', phone: '+14155550393' },
+  { key: 'sam', name: 'Sam Okafor', email: 'sam@demo.vamoverse.app', phone: '+14155550102' },
+  ...[['tina', 'Tina Ruiz'], ['omar', 'Omar Haddad'], ['grace', 'Grace Ho'], ['jon', 'Jon Reyes'], ['ana', 'Ana Silva'], ['raj', 'Raj Mehta'], ['li', 'Li Na Wong'], ['eve', 'Eve Martin'],
+    ['tim', 'Tim Brooks'], ['sue', 'Sue Kim'], ['kate', 'Kate Moss'], ['nina', 'Nina Shah'], ['dana', 'Dana Cole'], ['jin', 'Jin Park'], ['rosa', 'Rosa Lopez'], ['amy', 'Amy Wu'],
+  ].map(([key, name], i) => ({ key, name, email: `${key}.calendar@demo.vamoverse.app`, phone: `+141555503${String(i + 1).padStart(2, '0')}` })),
+]
+
+const year = (age: number) => `${2026 - age}-03-15`
+const KIDS: Kid[] = [
+  { key: 'noah', name: 'Noah Kim', guardian: 'dave', born: year(13), gender: 'male' }, { key: 'leo', name: 'Leo Kim', guardian: 'dave', born: year(9), gender: 'male' },
+  { key: 'ava', name: 'Ava Patel', guardian: 'sarah', born: year(11), gender: 'female' }, { key: 'ethan', name: 'Ethan Ito', guardian: 'ken', born: year(12), gender: 'male' },
+  { key: 'ben', name: 'Ben Ito', guardian: 'ken', born: year(7), gender: 'male' }, { key: 'lily', name: 'Lily Shah', guardian: 'nina', born: year(11), gender: 'female' },
+  { key: 'ryan', name: 'Ryan Cole', guardian: 'dana', born: year(12), gender: 'male' }, { key: 'max', name: 'Max Cole', guardian: 'dana', born: year(6), gender: 'male' },
+  { key: 'zoe', name: 'Zoe Park', guardian: 'jin', born: year(11), gender: 'female' }, { key: 'mia', name: 'Mia Lopez', guardian: 'rosa', born: year(8), gender: 'female' },
+  { key: 'chloe', name: 'Chloe Wu', guardian: 'amy', born: year(8), gender: 'female' },
+]
+
+const FIRST_DAY = '2026-11-30'
+const firstOn = (weekdays: number[], from = FIRST_DAY) => {
+  for (let i = 0; i < 7; i++) { const d = addDays(from, i); if (weekdays.includes(weekdayOf(d))) return d }
+  throw new Error('no weekday')
+}
+
+interface Series {
+  title: string; kind: 'group' | 'private'; capacity: number; priceCents: number; startTime: string; minutes: number; weekdays: number[]
+  court: string; audience: 'adults' | 'juniors' | 'all'; roster: { who: string; pay?: Pay; unpaid?: boolean }[]; wait?: string[]
+}
+
+const adult = (who: string, pay: Pay = 'venmo', unpaid = false) => ({ who, pay, unpaid })
+const FTC = 'Fremont Tennis Center'
+const SERIES: Series[] = [
+  { title: 'Junior Development (10–14)', kind: 'group', capacity: 8, priceCents: 3500, startTime: '16:00', minutes: 90, weekdays: [2, 4], court: FTC, audience: 'juniors',
+    roster: [adult('noah'), adult('ava', 'venmo', true), adult('ethan'), adult('lily'), adult('ryan'), adult('zoe')] },
+  { title: '3.5 Doubles Clinic', kind: 'group', capacity: 8, priceCents: 4000, startTime: '18:00', minutes: 90, weekdays: [3], court: FTC, audience: 'adults',
+    roster: [adult('maya'), adult('sarah'), adult('ken'), adult('tina'), adult('omar', 'venmo', true), adult('grace')] },
+  { title: 'Little Aces (6–9)', kind: 'group', capacity: 6, priceCents: 3000, startTime: '09:00', minutes: 60, weekdays: [0], court: 'Central Park Courts', audience: 'juniors',
+    roster: [adult('leo'), adult('mia'), adult('ben'), adult('chloe'), adult('max')] },
+  { title: 'Saturday Match Play', kind: 'group', capacity: 8, priceCents: 4000, startTime: '11:00', minutes: 90, weekdays: [6], court: FTC, audience: 'adults',
+    roster: ['jon', 'ana', 'raj', 'li', 'eve', 'tim', 'sue', 'grace'].map((w) => adult(w, w === 'sue' ? 'zelle' : 'venmo')), wait: ['kate', 'maya'] },
+  { title: 'Cardio Tennis', kind: 'group', capacity: 10, priceCents: 2500, startTime: '18:00', minutes: 60, weekdays: [5], court: FTC, audience: 'adults',
+    roster: [adult('tina'), adult('omar', 'venmo', true), adult('grace'), adult('eve'), adult('tim'), adult('sue', 'zelle'), adult('kate')] },
+  { title: 'Group lesson', kind: 'group', capacity: 2, priceCents: 5500, startTime: '18:00', minutes: 60, weekdays: [4], court: FTC, audience: 'adults', roster: [adult('maya'), adult('grace')] },
+  { title: 'Group lesson', kind: 'group', capacity: 2, priceCents: 5500, startTime: '14:00', minutes: 60, weekdays: [6], court: FTC, audience: 'juniors', roster: [adult('noah'), adult('leo')] },
+  { title: 'Junior Match Play (10–14)', kind: 'group', capacity: 8, priceCents: 3500, startTime: '09:00', minutes: 90, weekdays: [6], court: FTC, audience: 'juniors',
+    roster: [adult('ava', 'venmo', true), adult('ethan'), adult('zoe'), adult('lily'), adult('ryan')] },
+  { title: 'Private lesson', kind: 'private', capacity: 1, priceCents: 9000, startTime: '07:00', minutes: 60, weekdays: [5], court: FTC, audience: 'all', roster: [adult('sam')] },
+]
 
 export async function seedCalendarFixture(): Promise<boolean> {
   assertCalendarFixtureEnv()
   const stock = await stockAlex()
   const marker = await db.query(`SELECT 1 FROM offerings WHERE provider_id = $1 AND title = $2`, [stock.providerId, MARKER_TITLE])
   if (marker.length) {
-    if (!(await expectedShape(stock.providerId))) throw new Error('Calendar fixture stopped, nothing written: Alex has the fixture marker but not the fixture calendar.')
+    const shape = await currentShape(stock.providerId)
+    if (JSON.stringify(shape) !== JSON.stringify(CALENDAR_FIXTURE_SHAPE)) throw new Error('Calendar fixture stopped, nothing written: Alex has the fixture marker but not the fixture calendar.')
     return false
   }
   await removeStockAlexCalendar(stock.providerId)
   const alex = (await loadActor(db, stock.userId)) as ProviderActor
   const coach = runAs(alex)
-  const [court] = await db.query<{ id: string }>(`SELECT id FROM courts WHERE provider_id = $1 AND name = 'Fremont Tennis Center' ORDER BY created_at LIMIT 1`, [alex.providerId])
-  if (!court) throw new Error('Calendar fixture stopped: Alex has no Fremont Tennis Center court.')
+  const courtId = async (name: string, address?: string) => {
+    const [row] = await db.query<{ id: string }>(`SELECT id FROM courts WHERE provider_id = $1 AND name = $2 ORDER BY created_at LIMIT 1`, [alex.providerId, name])
+    return row?.id ?? (await coach('courts.save', { name, ...(address ? { address } : {}) })).id
+  }
+  const courts = new Map<string, string>()
+  for (const [name, address] of [[FTC, undefined], ['Central Park Courts', '1 Central Park Dr, Fremont, CA'], ['Court 4 · Fremont Tennis Center', undefined]] as const) courts.set(name, await courtId(name, address))
   const people = new Map<string, Actor>()
-  for (const r of ROSTER) people.set(r.key, await person(r))
-  const maya = people.get('maya')!
-
-  const mondays = { startDate: '2026-11-30', repeatWeekdays: [1], endDate: LAST_DAY }
-  const privateMaya = await coach('offerings.create', { holidays: 'keep',
-    kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['card', 'venmo', 'zelle'], cardTiming: 'after_session', acceptsCredits: true, audience: 'all', courtId: court.id,
-    startTime: '17:00', durationMinutes: 60, ...mondays,
-  })
-  const advanced = await coach('offerings.create', { holidays: 'keep',
-    kind: 'group', title: MARKER_TITLE, capacity: 8, priceCents: 4500, methods: ['card', 'venmo', 'zelle'], audience: 'adults', courtId: court.id,
-    startTime: '19:00', durationMinutes: 90, ...mondays,
-  })
+  for (const p of ADULTS) {
+    const existing = await account(p.email, p.name, p.phone)
+    people.set(p.key, existing.onboarded ? existing : (await runAs(existing)('onboarding.complete', {
+      displayName: p.name, adult: true, offersCoaching: false, offersHitting: false, playsTennis: true, level: { ntrp: 3.5 }, booksForKids: false, kids: [],
+    }))!.actor)
+  }
+  const kids = new Map<string, string>()
+  for (const k of KIDS) {
+    const guardian = people.get(k.guardian)!
+    const [found] = await db.query<{ id: string }>(`SELECT id FROM players WHERE guardian_user_id = $1 AND display_name = $2 AND removed_at IS NULL`, [guardian.userId, k.name])
+    kids.set(k.key, found?.id ?? (await runAs(guardian)('family.addJunior', { displayName: k.name, birthDate: k.born, gender: k.gender, guardianConsent: true, level: { tier: 'green_ball' } }))!.id)
+  }
+  const book = async (sessionId: string, who: string, pay: Pay, unpaid = false) => {
+    const kid = KIDS.find((k) => k.key === who)
+    const actor = people.get(kid ? kid.guardian : who)!
+    const done = await runAs(actor)('bookings.create', { sessionId, ...(kid ? { playerIds: [kids.get(kid.key)!] } : {}), method: pay })
+    if (!unpaid && done.booking.status === 'confirmed') await coach('bookings.markPaid', { bookingId: done.booking.id, method: pay })
+    return done.booking
+  }
   const sessionsOf = async (offeringId: string) => (await db.query<{ id: string; date: string }>(
     `SELECT s.id, to_char(s.starts_at AT TIME ZONE 'America/Los_Angeles', 'YYYY-MM-DD') AS date FROM sessions s WHERE s.offering_id = $1 AND s.status = 'scheduled' ORDER BY s.starts_at`, [offeringId]))
+  const base = { holidays: 'keep' as const, methods: ['card', 'venmo', 'zelle'] as ('card' | 'venmo' | 'zelle')[], allowOverlap: true }
+  const ftc = courts.get(FTC)!
+  const maya = people.get('maya')!
+
+  const adv = await coach('offerings.create', { ...base, kind: 'group', title: MARKER_TITLE, capacity: 8, priceCents: 4500, audience: 'adults', courtId: ftc,
+    startDate: FIRST_DAY, repeatWeekdays: [1], endDate: LAST_DAY, startTime: '19:00', durationMinutes: 90 })
+  const mayaPrivate = await coach('offerings.create', { ...base, kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, cardTiming: 'after_session', acceptsCredits: true, audience: 'all', courtId: ftc,
+    startDate: FIRST_DAY, repeatWeekdays: [1], endDate: LAST_DAY, startTime: '17:00', durationMinutes: 60 })
+  const made = new Map<string, { id: string; sessions: { id: string; date: string }[] }>()
+  for (const def of SERIES) {
+    const created = await coach('offerings.create', { ...base, kind: def.kind, title: def.title, capacity: def.capacity, priceCents: def.priceCents, audience: def.audience, courtId: courts.get(def.court)!,
+      startDate: firstOn(def.weekdays, def.title === 'Little Aces (6–9)' ? '2026-12-06' : FIRST_DAY), repeatWeekdays: def.weekdays, endDate: LAST_DAY, startTime: def.startTime, durationMinutes: def.minutes })
+    made.set(`${def.title}|${def.startTime}`, { id: created.offering.id, sessions: await sessionsOf(created.offering.id) })
+  }
+  const SINGLES = [
+    { key: 'refund', title: 'Private lesson', date: '2026-12-03', time: '15:00', minutes: 60, price: 3500, court: FTC, who: 'leo', unpaid: false },
+    { key: 'mayaCancelled', title: 'Private lesson', date: '2026-12-03', time: '16:00', minutes: 60, price: 3500, court: FTC, who: 'maya', unpaid: false },
+    { key: 'claimed', title: 'Private lesson', date: '2026-12-03', time: '18:00', minutes: 60, price: 3500, court: FTC, who: 'leo', unpaid: true },
+    { key: 'noahCourt4', title: 'Junior Development', date: '2026-12-02', time: '16:30', minutes: 90, price: 3500, court: 'Court 4 · Fremont Tennis Center', who: 'noah', unpaid: false },
+    { key: 'noahUnpaid', title: 'Private lesson', date: '2026-12-04', time: '16:00', minutes: 60, price: 3500, court: FTC, who: 'noah', unpaid: true },
+    { key: 'leoUnpaid', title: 'Private lesson', date: '2026-12-05', time: '11:00', minutes: 60, price: 3500, court: FTC, who: 'leo', unpaid: true },
+    { key: 'mayaMorning', title: 'Private lesson', date: '2026-12-04', time: '09:00', minutes: 60, price: 9000, court: FTC, who: 'maya', unpaid: false },
+  ]
+  const singles = new Map<string, { sessionId: string; who: string; unpaid: boolean }>()
+  for (const x of SINGLES) {
+    const created = await coach('offerings.create', { ...base, kind: 'private', title: x.title, capacity: 1, priceCents: x.price, audience: 'all', courtId: courts.get(x.court)!, startDate: x.date, startTime: x.time, durationMinutes: x.minutes })
+    singles.set(x.key, { sessionId: (await sessionsOf(created.offering.id))[0].id, who: x.who, unpaid: x.unpaid })
+  }
 
   const [pack] = await db.query<{ id: string }>(`SELECT id FROM packages WHERE provider_id = $1 AND active ORDER BY created_at LIMIT 1`, [alex.providerId])
   const bought = await runAs(maya)('packages.buy', { packageId: pack.id })
   const checkout = checkoutId(bought.checkoutUrl)
   if (checkout) await simulate(db, 'checkout', checkout)
-
-  for (const s of await sessionsOf(privateMaya.offering.id)) {
-    if (s.date === '2026-11-30') await runAs(maya)('bookings.create', { sessionId: s.id, useCredit: true })
-    else {
-      const booked = await runAs(maya)('bookings.create', { sessionId: s.id, method: 'venmo' })
-      await coach('bookings.markPaid', { bookingId: booked.booking.id, method: 'venmo' })
+  const bookings = new Map<string, string>()
+  for (const [key, x] of singles) bookings.set(key, (await book(x.sessionId, x.who, 'venmo', x.unpaid)).id)
+  for (const x of await sessionsOf(mayaPrivate.offering.id)) {
+    if (x.date === FIRST_DAY) await runAs(maya)('bookings.create', { sessionId: x.id, useCredit: true })
+    else await book(x.id, 'maya', 'venmo')
+  }
+  for (const x of await sessionsOf(adv.offering.id)) {
+    for (const who of ['jon', 'ana', 'raj', 'li', 'eve', 'tim', 'sue']) await book(x.id, who, who === 'sue' ? 'zelle' : 'venmo')
+  }
+  for (const def of SERIES) {
+    for (const x of made.get(`${def.title}|${def.startTime}`)!.sessions) {
+      for (const r of def.roster) await book(x.id, r.who, r.pay ?? 'venmo', r.unpaid)
+      for (const who of def.wait ?? []) await book(x.id, who, 'venmo', true)
     }
   }
-  for (const s of await sessionsOf(advanced.offering.id)) {
-    for (const r of ROSTER.filter((x) => x.key !== 'maya')) {
-      const booked = await runAs(people.get(r.key)!)('bookings.create', { sessionId: s.id, method: r.pay === 'zelle' ? 'zelle' : 'venmo' })
-      await coach('bookings.markPaid', { bookingId: booked.booking.id, method: r.pay === 'zelle' ? 'zelle' : 'venmo' })
-    }
+  await runAs(people.get('dave')!)('bookings.markSent', { bookingId: bookings.get('claimed')!, method: 'venmo' })
+  await coach('offerings.create', { ...base, kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, audience: 'all', courtId: ftc, startDate: '2026-12-03', startTime: '19:00', durationMinutes: 60, forPlayerId: maya.playerId })
+
+  const jd = made.get('Junior Development (10–14)|16:00')!
+  const movedId = jd.sessions.find((x) => x.date === '2026-12-01')!.id
+  await tx(async (t) => {
+    await t.query(`UPDATE bookings SET moved_from = (SELECT starts_at FROM sessions WHERE id = $1), moved_by_coach = true, moved_at = $2, move_answered_at = NULL, move_reminded_at = NULL
+      WHERE session_id = $1 AND status = 'confirmed'`, [movedId, new Date(CALENDAR_FIXTURE_NOW)])
+    await t.query(`UPDATE sessions SET starts_at = starts_at + interval '30 minutes', ends_at = ends_at + interval '30 minutes' WHERE id = $1`, [movedId])
+  })
+  const cancelAt = async (sessionId: string) => {
+    await db.query(`UPDATE sessions SET starts_at = starts_at + interval '3 years', ends_at = ends_at + interval '3 years' WHERE id = $1`, [sessionId])
+    await coach('sessions.cancel', { sessionId })
+    await db.query(`UPDATE sessions SET starts_at = starts_at - interval '3 years', ends_at = ends_at - interval '3 years' WHERE id = $1`, [sessionId])
+  }
+  await cancelAt(made.get('3.5 Doubles Clinic|18:00')!.sessions.find((x) => x.date === '2026-12-02')!.id)
+  await cancelAt(singles.get('refund')!.sessionId)
+  await cancelAt(singles.get('mayaCancelled')!.sessionId)
+
+  const aces = made.get('Little Aces (6–9)|09:00')!
+  const columns = (await db.query<{ column_name: string }>(`SELECT column_name FROM information_schema.columns WHERE table_name = 'sessions' ORDER BY ordinal_position`)).map((c) => c.column_name)
+    .filter((c) => !['id', 'starts_at', 'ends_at'].includes(c))
+  await db.query(`INSERT INTO sessions (id, starts_at, ends_at, ${columns.join(', ')})
+    SELECT $2, starts_at - interval '7 days', ends_at - interval '7 days', ${columns.join(', ')} FROM sessions WHERE id = $1`, [aces.sessions[0].id, newId('ses')])
+
+  const maria = await account('maria.calendar@demo.vamoverse.app', 'Maria Lopez', '+14155550398')
+  const mariaActor = (maria.onboarded ? maria : (await runAs(maria)('onboarding.complete', {
+    displayName: 'Maria Lopez', adult: true, offersCoaching: true, offersHitting: false, playsTennis: false, booksForKids: false, kids: [],
+  }))!.actor) as ProviderActor
+  const mariaCoach = runAs(mariaActor)
+  await mariaCoach('payouts.connect', {})
+  await simulate(db, 'connect', mariaActor.providerId)
+  await db.query(`UPDATE providers SET safety_status = 'verified', pay_setup_at = now(), timezone = 'America/Los_Angeles' WHERE id = $1`, [mariaActor.providerId])
+  await mariaCoach('payHow.update', { takesCash: true, venmoHandle: 'maria-calendar-tennis' })
+  const mission = await mariaCoach('courts.save', { name: 'Mission Hills Park', address: '1 Mission Hills Rd, Fremont, CA' })
+  const lessons = await mariaCoach('offerings.create', { ...base, methods: ['card', 'venmo'], kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 10000, audience: 'all', courtId: mission.id,
+    startDate: '2026-12-05', repeatWeekdays: [6], endDate: LAST_DAY, startTime: '13:00', durationMinutes: 60 })
+  for (const x of await sessionsOf(lessons.offering.id)) {
+    const mine = await runAs(alex)('bookings.create', { sessionId: x.id, method: 'venmo' })
+    await mariaCoach('bookings.markPaid', { bookingId: mine.booking.id, method: 'venmo' })
   }
   return true
 }
