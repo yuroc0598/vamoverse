@@ -98,6 +98,7 @@ private struct SingleLessonForm: View {
 
     var body: some View {
         Form {
+            Text("Type").font(.caption).foregroundStyle(SagePaint.secondaryText).textCase(.uppercase)
             Picker("Type", selection: $kind) {
                 Text("Private").tag("private")
                 Text("Group").tag("group")
@@ -106,7 +107,7 @@ private struct SingleLessonForm: View {
             .accessibilityIdentifier("lessonForm.kind")
             if !isGroup {
                 Section {
-                    FormField("For", text: $playerSearch, prompt: "Search a player", identifier: "lessonForm.for")
+                    FormField("For", text: $playerSearch, prompt: "Search a player", identifier: "lessonForm.for", boxed: true)
                     if let picked {
                         Button { playerId = ""; playerSearch = "" } label: {
                             HStack {
@@ -132,15 +133,14 @@ private struct SingleLessonForm: View {
                 }
             }
             Section {
-                DatePicker("Day", selection: $day, displayedComponents: .date)
-                    .accessibilityIdentifier("lessonForm.day")
-                DatePicker("Starts", selection: $starts, displayedComponents: .hourAndMinute)
-                    .accessibilityIdentifier("lessonForm.starts")
+                FormBoxedDate(label: "Day", selection: $day, identifier: "lessonForm.day")
+                FormBoxedDate(label: "Starts", selection: $starts, components: .hourAndMinute, identifier: "lessonForm.starts")
                 if pastStart {
                     Text("Pick a time in the future.").font(.caption).foregroundStyle(Color.red)
                         .accessibilityIdentifier("lessonForm.pastStart")
                 }
             }
+            Text("Length").font(.caption).foregroundStyle(SagePaint.secondaryText).textCase(.uppercase)
             Picker("Length", selection: $length) {
                 Text("60 min").tag(60)
                 Text("90 min").tag(90)
@@ -151,21 +151,21 @@ private struct SingleLessonForm: View {
             Section {
                 Toggle("Repeat weekly", isOn: $repeatWeekly)
                     .accessibilityIdentifier("lessonForm.repeat")
-                FormField(isGroup ? "Price per player" : "Price", text: $price, keyboard: .decimalPad, identifier: "lessonForm.price")
-                Picker("Level", selection: $levelSystem) {
+                FormField(isGroup ? "Price per player" : "Price", text: $price, keyboard: .decimalPad, identifier: "lessonForm.price", boxed: true)
+                FormBoxedPicker(label: "Level", selection: $levelSystem, identifier: "lessonForm.level") {
                     Text("Any level").tag("")
                     Text("UTR").tag("utr")
                     Text("NTRP").tag("ntrp")
                     Text("WTN").tag("wtn")
                 }
-                .accessibilityIdentifier("lessonForm.level")
                 if !levelSystem.isEmpty {
                     HStack(spacing: 16) {
-                        FormField("From", text: $levelMin, keyboard: .decimalPad)
-                        FormField("To", text: $levelMax, keyboard: .decimalPad)
+                        FormField("From", text: $levelMin, keyboard: .decimalPad, boxed: true)
+                        FormField("To", text: $levelMax, keyboard: .decimalPad, boxed: true)
                     }
                 }
             }
+            Text("Ages").font(.caption).foregroundStyle(SagePaint.secondaryText).textCase(.uppercase)
             Picker("Ages", selection: $audience) {
                 Text("Adults").tag("adults")
                 Text("Kids only").tag("juniors")
@@ -174,11 +174,11 @@ private struct SingleLessonForm: View {
             .accessibilityIdentifier("lessonForm.ages")
             if isGroup {
                 Section {
-                    FormField("Players", text: $players, keyboard: .numberPad, identifier: "lessonForm.players")
+                    FormField("Players", text: $players, keyboard: .numberPad, identifier: "lessonForm.players", boxed: true)
                 }
             }
             Section {
-                FormField("Where", text: $locationName, prompt: "Court or address", identifier: "lessonForm.where")
+                FormField("Where", text: $locationName, prompt: "Court or address", identifier: "lessonForm.where", boxed: true)
             }
             Section {
                 Button { submit() } label: { Text(saving ? "Creating…" : "Create lesson").frame(maxWidth: .infinity) }
