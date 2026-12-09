@@ -242,12 +242,12 @@ describe('Native account pages source contract', () => {
     expect(section).toContain('session.signOut()')
   })
 
-  it('asks for Camera or Photo library directly on the account photo, keeps child photos and the separate Remove confirmation, and handles denial without a second prompt', () => {
+  it('asks for Camera or Choose from library directly on the account photo, keeps child photos and the separate Remove confirmation, and handles denial without a second prompt', () => {
     expect(photo).toContain('.confirmationDialog(mine ? "" : "\\(first)’s photo", isPresented: $choosing, titleVisibility: mine ? .hidden : .visible) {')
     expect(photo).toContain('.accessibilityLabel(mine ? "Profile photo" : "\\(first)’s photo")')
     expect(photo).toContain('Button("Take photo") { takePhoto() }')
     expect(photo).toContain('Button("Camera unavailable") {}')
-    expect(photo).toContain('Button("Photo library") { picking = true }')
+    expect(photo).toContain('Button("Choose from library") { picking = true }')
     expect(photo).toContain('if cameraOff { Text("Camera access is off.") }')
     expect(photo).toContain('UIImagePickerController.isSourceTypeAvailable(.camera)')
     expect(photo).toContain('status == .denied || status == .restricted')

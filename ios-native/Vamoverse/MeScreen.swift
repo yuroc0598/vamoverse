@@ -768,7 +768,7 @@ struct PhotoButton: View {
                     Button("Camera unavailable") {}
                         .disabled(true)
                 }
-                Button("Photo library") { picking = true }
+                Button("Choose from library") { picking = true }
             } else {
                 Button(photoUrl == nil ? Labels.shared.photoCopy("add", fallback: "Add photo") : Labels.shared.photoCopy("change", fallback: "Change photo")) { picking = true }
             }
