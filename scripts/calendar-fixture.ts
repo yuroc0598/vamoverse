@@ -279,3 +279,29 @@ export async function seedCalendarFixture(): Promise<boolean> {
   }
   return true
 }
+
+const CLINIC_THREAD_OFFERING = '3.5 Doubles Clinic'
+const CLINIC_THREAD_SCRIPT: { email: string; body: string }[] = [
+  { email: 'maya@demo.vamoverse.app', body: "Is Wednesday's clinic still on? Can we start with serves?" },
+  { email: CALENDAR_FIXTURE_COACH, body: 'Yes, see you Wednesday at 6. We will start with serves, then doubles patterns.' },
+  { email: 'sarah.calendar@demo.vamoverse.app', body: 'I will be there too. Happy to start with serves.' },
+]
+
+export async function seedClinicThreadBackAndForth(): Promise<{ threadId: string; posted: number }> {
+  assertCalendarFixtureEnv()
+  const stock = await stockAlex()
+  const alex = (await loadActor(db, stock.userId)) as ProviderActor
+  const [offering] = await db.query<{ id: string }>(`SELECT id FROM offerings WHERE provider_id = $1 AND title = $2 ORDER BY created_at LIMIT 1`, [stock.providerId, CLINIC_THREAD_OFFERING])
+  if (!offering) throw new Error('Clinic thread fixture stopped, nothing written: the 3.5 Doubles Clinic offering is missing.')
+  const { threadId } = await runAs(alex)('messages.start', { offeringId: offering.id })
+  const have = new Set((await db.query<{ body: string }>(`SELECT body FROM messages WHERE conversation_id = $1`, [threadId])).map((m) => m.body))
+  let posted = 0
+  for (const line of CLINIC_THREAD_SCRIPT) {
+    if (have.has(line.body)) continue
+    const [found] = await db.query<{ id: string }>(`SELECT id FROM users WHERE lower(email) = $1`, [line.email])
+    if (!found) throw new Error(`Clinic thread fixture stopped, nothing written: ${line.email} is missing.`)
+    await runAs(await loadActor(db, found.id))('messages.send', { threadId, body: line.body })
+    posted += 1
+  }
+  return { threadId, posted }
+}
