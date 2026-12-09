@@ -299,7 +299,7 @@ export async function seedClinicThreadBackAndForth(): Promise<{ threadId: string
   for (const line of CLINIC_THREAD_SCRIPT) {
     if (have.has(line.body)) continue
     const [found] = await db.query<{ id: string }>(`SELECT id FROM users WHERE lower(email) = $1`, [line.email])
-    if (!found) throw new Error(`Clinic thread fixture stopped, nothing written: ${line.email} is missing.`)
+    if (!found) throw new Error(`Clinic thread fixture stopped: ${line.email} is missing; earlier lines may already be posted.`)
     await runAs(await loadActor(db, found.id))('messages.send', { threadId, body: line.body })
     posted += 1
   }

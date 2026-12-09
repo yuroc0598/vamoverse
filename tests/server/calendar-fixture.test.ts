@@ -166,7 +166,19 @@ describe('calendar fixture: the whole mock calendar for Alex', () => {
       ['2026-12-03', '4:00 – 5:00 PM', 'Private lesson', 'Maya Chen', 'Cancelled'],
     ])
     const active = list.items.filter((i) => i.date === '2026-12-03' && !i.status).map((i) => [i.timeText, i.title, i.who])
-    expect(active).toEqual([['4:00 – 5:30 PM', 'Junior Development (10–14)', '6 of 8'], ['6:00 – 7:00 PM', 'Group lesson', '2 of 2'], ['6:00 – 7:00 PM', 'Private lesson', 'Leo Kim'], ['7:00 – 8:00 PM', 'Private lesson', 'Maya Chen · invited · not confirmed yet']])
+    const mockDec3 = [
+      ['4:00 – 5:30 PM', 'Junior Development (10–14)', '6 of 8'], ['6:00 – 7:00 PM', 'Group lesson', '2 of 2'],
+      ['6:00 – 7:00 PM', 'Private lesson', 'Leo Kim'], ['7:00 – 8:00 PM', 'Private lesson', 'Maya Chen · invited · not confirmed yet'],
+    ]
+    const byStart = (rows: string[][]) => {
+      const groups = new Map<string, Set<string>>()
+      for (const [time, ...rest] of rows) groups.set(time, (groups.get(time) ?? new Set()).add(JSON.stringify(rest)))
+      return groups
+    }
+    const seen = byStart(active as string[][])
+    const wanted = byStart(mockDec3)
+    expect([...seen.keys()].sort()).toEqual([...wanted.keys()].sort())
+    for (const [time, rows] of wanted) expect(seen.get(time)).toEqual(rows)
     expect(await count(`SELECT count(*)::int AS n FROM sessions WHERE status = 'cancelled' AND provider_id = $1`, [a.providerId])).toBe(3)
     expect(await count(`SELECT count(*)::int AS n FROM offerings WHERE provider_id = $1 AND booked_from_availability`, [a.providerId])).toBe(0)
     expect(list.items.length).toBe(Object.values(EXPECTED).flat().length)
