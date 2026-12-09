@@ -125,7 +125,7 @@ struct FindCorrectionsTests {
         let names = Set(Mirror(reflecting: Self.player(nil)).children.compactMap(\.label))
         #expect(names == ["userId", "name", "username", "photoUrl", "role", "roleLabel", "city", "ratingText", "target"])
         let profile = Self.parse(PlayerProfile.self, #"{"userId":"usr_2","playerId":"pl_2","name":"Maya","username":"maya","photoUrl":null,"role":"player","roleLabel":"Player","city":"Fremont","ratingText":"NTRP 3.5","connection":"connected","can":{"add":true,"message":true,"book":true},"kids":[{"name":"Kid"}],"target":{"kind":"adult","slug":null,"userId":"usr_2","href":"/players/usr_2"}}"#)
-        #expect(Set(Mirror(reflecting: profile).children.compactMap(\.label)) == ["userId", "name", "username", "photoUrl", "roleLabel", "city", "ratingText", "target"])
+        #expect(Set(Mirror(reflecting: profile).children.compactMap(\.label)) == ["userId", "name", "username", "photoUrl", "roleLabel", "city", "ratingText", "target", "aboutMe"])
     }
 
     @Test func theSubtitleIsRoleRatingCityAndHandleInThatOrderOmittingWhatIsMissing() {

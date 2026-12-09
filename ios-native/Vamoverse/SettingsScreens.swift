@@ -144,6 +144,7 @@ private struct ProfileForm: View {
     @State private var mobileShown = false
     @State private var scope: String?
     @State private var focused: Field?
+    @State private var aboutShown = false
 
     private var details: AccountDetails { data.details }
     private var visible: Bool { indexShown || leafShown }
@@ -187,11 +188,7 @@ private struct ProfileForm: View {
                 }
                 mobileRow
                 fieldRow(.email)
-                if account.adultConfirmed && !data.hasChildren {
-                    NavigationLink(value: AppLink.parse("/settings/family#add")) { HubLabel(title: "Add a child", symbol: "person.badge.plus") }
-                        .epRow()
-                        .accessibilityIdentifier("profile.addChild")
-                }
+                aboutMeRow
             }
             .refreshable { await reload() }
         }
@@ -214,6 +211,7 @@ private struct ProfileForm: View {
             if current != scope { scope = nil }
         }
         .navigationDestination(item: $open) { fieldLeaf($0) }
+        .navigationDestination(isPresented: $aboutShown) { AboutMeScreen(initial: details.aboutMe, reload: reload) }
         .navigationDestination(isPresented: Binding(get: { mobileShown }, set: { shown in if !shown { closeMobile() } })) {
             if let mobile { ChangeMobileEntryScreen(model: mobile, complete: { finishMobile() }, leaveToProfile: { finishMobile() }) }
         }
@@ -221,6 +219,22 @@ private struct ProfileForm: View {
             indexShown = false
             for field in Field.allCases { commit(field) }
         }
+    }
+
+    private var aboutMeRow: some View {
+        Button { aboutShown = true } label: {
+            HStack(spacing: 8) {
+                Text(AboutMe.title).epText(.primary)
+                Spacer()
+                Text(AboutMe.summary(details.aboutMe)).epText(.secondary).lineLimit(1)
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).epText(.secondary).accessibilityHidden(true)
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .epRow()
+        .accessibilityIdentifier("profile.row.aboutMe")
     }
 
     private func shown(_ field: Field) -> String {

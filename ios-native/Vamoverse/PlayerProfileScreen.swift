@@ -54,6 +54,12 @@ struct PlayerProfileScreen: View {
             .padding(16)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("player.profile")
+            if let about = AboutMe.shown(profile.aboutMe) {
+                Text(about).font(.subheadline)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16)
+                    .accessibilityIdentifier("player.aboutMe")
+            }
         }
     }
 

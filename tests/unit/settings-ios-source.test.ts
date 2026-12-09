@@ -100,13 +100,13 @@ describe('Native Settings source contract', () => {
     expect(look).toContain('case "start": "paperplane"')
   })
 
-  it('offers Add a child in Settings → Profile only to a confirmed adult whose family has no junior, through the same Family Add destination', () => {
+  it('no longer offers Add a child inside Settings → Profile (the Settings index carries the one eligible link)', () => {
     const settings = readFileSync('ios-native/Vamoverse/SettingsScreens.swift', 'utf8')
     const account = settings.slice(settings.indexOf('struct ProfileScreen'), settings.indexOf('struct PasswordSecurityScreen'))
     expect(account).toContain('hasChildren: family.contains { $0.isJunior }')
-    expect(account).toContain('if account.adultConfirmed && !data.hasChildren {')
-    expect(account).toContain('NavigationLink(value: AppLink.parse("/settings/family#add")) { HubLabel(title: "Add a child", symbol: "person.badge.plus") }')
-    expect(account).toContain('.accessibilityIdentifier("profile.addChild")')
+    expect(account).not.toContain('profile.addChild')
+    expect(account).not.toContain('HubLabel(title: "Add a child"')
+    expect(account).not.toContain('family#add')
     expect(account).not.toMatch(/AppLink\.family\([^)]*kid:/)
   })
 
