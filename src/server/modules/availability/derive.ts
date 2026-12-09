@@ -136,7 +136,7 @@ export async function readAvailability(db: Db, providerId: string, input: z.outp
      FROM providers WHERE id = $1`, [providerId]))!
   const { role, unknown } = resolveRole(provider, input.role)
   const minutes = role === 'private' ? provider.privateMinutes : role === 'hitting' ? provider.hittingMinutes : null
-  const courts = await listCourts(db, providerId)
+  const courts = await listCourts(db, providerId, { activeOnly: true })
   const rules = await db.query<HourRule>(
     `SELECT id, weekday, to_char(start_time, 'HH24:MI') AS "startTime", to_char(end_time, 'HH24:MI') AS "endTime", court_id AS "courtId", court_explicit AS "courtExplicit", starts_on::text AS "startsOn"
      FROM provider_hours WHERE provider_id = $1 ORDER BY weekday, start_time`, [providerId])

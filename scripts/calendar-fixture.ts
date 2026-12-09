@@ -158,6 +158,11 @@ const SERIES: Series[] = [
   { title: 'Private lesson', kind: 'private', capacity: 1, priceCents: 9000, startTime: '07:00', minutes: 60, weekdays: [5], court: FTC, audience: 'all', roster: [adult('sam')] },
 ]
 
+async function ensureCourtActive(runner: ReturnType<typeof runAs>, courtId: string, name: string, active: boolean): Promise<void> {
+  const [row] = await db.query<{ active: boolean }>(`SELECT active FROM courts WHERE id = $1`, [courtId])
+  if (row && row.active !== active) await runner('courts.save', { id: courtId, name, active })
+}
+
 export async function seedCalendarFixture(): Promise<boolean> {
   assertCalendarFixtureEnv()
   const stock = await stockAlex()
@@ -176,6 +181,7 @@ export async function seedCalendarFixture(): Promise<boolean> {
   }
   const courts = new Map<string, string>()
   for (const [name, address] of [[FTC, undefined], ['Central Park Courts', '1 Central Park Dr, Fremont, CA'], ['Court 4 · Fremont Tennis Center', undefined]] as const) courts.set(name, await courtId(name, address))
+  for (const name of [FTC, 'Central Park Courts'] as const) await ensureCourtActive(coach, courts.get(name)!, name, true)
   const people = new Map<string, Actor>()
   for (const p of ADULTS) {
     const existing = await account(p.email, p.name, p.phone)
@@ -282,6 +288,7 @@ export async function seedCalendarFixture(): Promise<boolean> {
   await db.query(`UPDATE providers SET safety_status = 'verified', pay_setup_at = now(), timezone = 'America/Los_Angeles' WHERE id = $1`, [mariaActor.providerId])
   await mariaCoach('payHow.update', { takesCash: true, venmoHandle: 'maria-calendar-tennis' })
   const mission = await mariaCoach('courts.save', { name: 'Mission Hills Park', address: '1 Mission Hills Rd, Fremont, CA' })
+  await ensureCourtActive(mariaCoach, mission.id, 'Mission Hills Park', false)
   const lessons = await mariaCoach('offerings.create', { ...base, methods: ['card', 'venmo'], kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 10000, audience: 'all', courtId: mission.id,
     startDate: '2026-12-05', repeatWeekdays: [6], endDate: LAST_DAY, startTime: '13:00', durationMinutes: 60 })
   for (const x of await sessionsOf(lessons.offering.id)) {
