@@ -22,7 +22,7 @@ struct GroupDetailsEditScreenTests {
 
     private static func count(of needle: String, in text: String) -> Int { text.components(separatedBy: needle).count - 1 }
 
-    @Test(.enabled(if: GroupDetailsEditScreenTests.appSources != nil)) func theFormShowsTimePlaceDescriptionPlanThenSaveAndNoNoteOrMapControl() {
+    @Test(.enabled(if: GroupDetailsEditScreenTests.appSources != nil)) func theEditorShowsBoxedTimePlaceDescriptionPlanThenSaveAndNoNoteOrMapControl() {
         let screen = Self.source("GroupDetailsEditScreen.swift")
         #expect(screen.contains("struct GroupDetailsEditScreen: View {") && screen.contains(".navigationTitle(GroupDetailsEditCopy.title)"))
         let order = ["edit.time", "edit.place", "edit.description", "edit.plan", "edit.save"].compactMap { screen.range(of: "\"\($0)\"")?.lowerBound }
@@ -32,6 +32,8 @@ struct GroupDetailsEditScreenTests {
         }
         #expect(screen.contains("TextField(GroupDetailsEditCopy.time, text: $draft.time, prompt: Text(GroupDetailsEditCopy.time).foregroundStyle(SagePaint.secondaryText))") && screen.contains("TextField(GroupDetailsEditCopy.place, text: $draft.place, prompt: Text(GroupDetailsEditCopy.place).foregroundStyle(SagePaint.secondaryText))"))
         #expect(screen.contains("text: $draft.description") && screen.contains("text: $draft.plan"))
+        #expect(Self.count(of: "fieldBox(GroupDetailsEditCopy.", in: screen) == 4 && screen.contains("EPFieldBox"), "the four fields are boxed with labels above, not boxless form rows")
+        #expect(!screen.contains("Form"), "no grouped-form chrome around the editor")
     }
 
     @Test(.enabled(if: GroupDetailsEditScreenTests.appSources != nil)) func theDraftIsOnlyEditedByTheUserAndNeverReplacedByAResultOrADismiss() {

@@ -61,7 +61,7 @@ struct GroupDetailsSubtitleTests {
         let head = Self.section(of: screen, from: "struct GroupDetailsScreen: View {", to: "    private func content(")
         for token in ["let subtitle: String?", ".navigationTitle(details?.title ?? GroupDetailsCopy.details)", ".navigationBarTitleDisplayMode(.inline)",
                       "if let subtitle = GroupDetailsLook.subtitle(subtitle) {",
-                      "ToolbarItem(placement: .principal) { GroupDetailsTitleView(title: details?.title ?? GroupDetailsCopy.details, subtitle: subtitle) }"] {
+                      "ToolbarItem(placement: .principal) { GroupDetailsTitleView(title: details?.title ?? GroupDetailsCopy.details, subtitle: subtitle).frame(maxWidth: GroupDetailsLook.titleMaxWidth) }"] {
             #expect(head.contains(token), "\(token)")
         }
         let toolbar = Self.section(of: head, from: ".toolbar {", to: ".task(id: context())")

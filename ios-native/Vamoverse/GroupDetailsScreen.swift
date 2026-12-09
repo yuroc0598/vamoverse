@@ -38,7 +38,7 @@ struct GroupDetailsScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if let subtitle = GroupDetailsLook.subtitle(subtitle) {
-                ToolbarItem(placement: .principal) { GroupDetailsTitleView(title: details?.title ?? GroupDetailsCopy.details, subtitle: subtitle) }
+                ToolbarItem(placement: .principal) { GroupDetailsTitleView(title: details?.title ?? GroupDetailsCopy.details, subtitle: subtitle).frame(maxWidth: GroupDetailsLook.titleMaxWidth) }
             }
             if let details, let opened = loadedFor, GroupDetailsEdit.offered(details, loaded: opened, current: context()) {
                 ToolbarItem(placement: .topBarTrailing) {
