@@ -48,7 +48,7 @@ struct DirectMoreBackingTests {
         for filled in ["Capsule", "glassEffect", "sharedBackgroundVisibility"] { #expect(!more.contains(filled), "\(filled)") }
         let group = Self.section(of: inbox, from: "ToolbarItem(placement: .principal) { GroupTitleView(header: header) }", to: "if let identity = DirectChat.identity(conversation.thread) {")
         #expect(group.contains("Button { menuOpen = true } label: { Image(systemName: \"ellipsis\").foregroundStyle(EP.text(.primary, on: .green)).frame(width: 44, height: 44).contentShape(Rectangle()) }") && !group.contains("DirectMoreToolbar") && !group.contains("sharedBackgroundVisibility"))
-        #expect(inbox.contains("ToolbarItem(placement: .topBarLeading) { peerAvatar(conversation.thread) }") && inbox.contains("ToolbarItem(placement: .principal) { DirectTitleView(identity: identity) }"))
+        #expect(inbox.contains("ToolbarItem(placement: .topBarLeading) { peerAvatar(conversation.thread) }") && inbox.contains("ToolbarItem(placement: .principal) { Button { showSettings = true } label: { DirectTitleView(identity: identity) }.buttonStyle(.plain).accessibilityIdentifier(\"conversation.title.details\") }"))
         #expect(inbox.components(separatedBy: "GroupContext.live(").count - 1 == 6)
     }
 }

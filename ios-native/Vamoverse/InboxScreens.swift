@@ -769,7 +769,7 @@ struct ConversationScreen: View {
                         }
                     }
                     if let identity = DirectChat.identity(conversation.thread) {
-                        ToolbarItem(placement: .principal) { DirectTitleView(identity: identity) }
+                        ToolbarItem(placement: .principal) { Button { showSettings = true } label: { DirectTitleView(identity: identity) }.buttonStyle(.plain).accessibilityIdentifier("conversation.title.details") }
                     }
                     if ChatPeerHeader.shows(conversation.thread, loaded: loadedContext, current: currentContext()) {
                         ToolbarItem(placement: .topBarLeading) { peerAvatar(conversation.thread) }
@@ -1114,7 +1114,12 @@ struct ConversationScreen: View {
                 .accessibilityLabel(ChatPeerHeader.accessibilityLabel(thread, loaded: loadedContext, current: current, actionable: readSucceeded) ?? "")
                 .accessibilityIdentifier("conversation.peer")
         } else {
-            picture.frame(minWidth: 44, minHeight: 44).accessibilityHidden(true)
+            Button { showSettings = true } label: {
+                picture.frame(minWidth: 44, minHeight: 44).accessibilityHidden(true)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Details")
+            .accessibilityIdentifier("conversation.details")
         }
     }
 
@@ -1125,7 +1130,8 @@ struct ConversationScreen: View {
         return slug
     }
 
-    private func activatePeer() {        let tapContext = currentContext()
+    private func activatePeer() {
+        let tapContext = currentContext()
         guard let conversation else { return }
         switch ChatPeerHeader.action(conversation.thread, loaded: loadedContext, current: tapContext, actionable: readSucceeded) {
         case .provider(let slug):

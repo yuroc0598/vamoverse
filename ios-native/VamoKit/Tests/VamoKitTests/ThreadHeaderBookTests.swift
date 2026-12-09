@@ -39,4 +39,10 @@ struct ThreadHeaderBookTests {
         #expect(screen.contains("EPFieldBox(size: .auth, focused: focused) {"))
         #expect(screen.contains("Button(ChatSearchCopy.submit) { focused = false; Task { await search() } }\n                    .buttonStyle(EPButtonStyle(role: .primary))"))
     }
+
+    @Test(.enabled(if: ThreadHeaderBookTests.appSources != nil)) func theHeaderAvatarAndTitleOpenDetailsWhenThereIsNoProfileDestination() {
+        let inbox = Self.source("InboxScreens.swift")
+        #expect(inbox.contains("Button { showSettings = true } label: {\n                picture.frame(minWidth: 44, minHeight: 44).accessibilityHidden(true)\n            }"))
+        #expect(inbox.contains(".accessibilityIdentifier(\"conversation.details\")"))
+    }
 }
