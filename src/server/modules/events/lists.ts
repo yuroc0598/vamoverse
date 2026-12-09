@@ -28,13 +28,15 @@ async function cards(db: Db, ids: string[], now?: Date): Promise<EventCard[]> {
   return out
 }
 
-export async function hostingEvents(db: Db, actor: Actor, scope: 'upcoming' | 'past' | 'drafts', kind: EventKind | null = null): Promise<{ events: (EventCard & { role: HostRole; roleLabel: string; spotsText: string | null })[]; invites: EventCard[] }> {
+export async function hostingEvents(db: Db, actor: Actor, scope: 'upcoming' | 'past' | 'drafts', kind: EventKind | null = null, at?: Date | null): Promise<{ events: (EventCard & { role: HostRole; roleLabel: string; spotsText: string | null })[]; invites: EventCard[] }> {
+  const endsAfter = at === undefined ? `d.ends_at > now()` : `d.ends_at > COALESCE($3::timestamptz, now())`
+  const endsParams = at === undefined ? [actor.userId, kind] : [actor.userId, kind, at]
   const where = scope === 'drafts' ? `e.status = 'draft'`
-    : scope === 'upcoming' ? `e.status = 'published' AND EXISTS (SELECT 1 FROM event_days d WHERE d.event_id = e.id AND d.ends_at > now())`
-      : `(e.status IN ('cancelled','completed') OR (e.status = 'published' AND NOT EXISTS (SELECT 1 FROM event_days d WHERE d.event_id = e.id AND d.ends_at > now())))`
+    : scope === 'upcoming' ? `e.status = 'published' AND EXISTS (SELECT 1 FROM event_days d WHERE d.event_id = e.id AND ${endsAfter})`
+      : `(e.status IN ('cancelled','completed') OR (e.status = 'published' AND NOT EXISTS (SELECT 1 FROM event_days d WHERE d.event_id = e.id AND ${endsAfter})))`
   const rows = await db.query<{ id: string; role: HostRole }>(
     `SELECT e.id, h.role FROM events e JOIN event_hosts h ON h.event_id = e.id AND h.user_id = $1 AND h.status = 'accepted'
-     WHERE ${where} AND ($2::text IS NULL OR e.kind = $2) ORDER BY (SELECT min(starts_at) FROM event_days d WHERE d.event_id = e.id) ${scope === 'past' ? 'DESC' : 'ASC'} LIMIT 100`, [actor.userId, kind])
+     WHERE ${where} AND ($2::text IS NULL OR e.kind = $2) ORDER BY (SELECT min(starts_at) FROM event_days d WHERE d.event_id = e.id) ${scope === 'past' ? 'DESC' : 'ASC'} LIMIT 100`, endsParams)
   const invites = await db.query<{ id: string }>(
     `SELECT e.id FROM events e JOIN event_hosts h ON h.event_id = e.id AND h.user_id = $1 AND h.status = 'invited'
      WHERE e.status IN ('draft','published') AND ($2::text IS NULL OR e.kind = $2) ORDER BY h.invited_at DESC`, [actor.userId, kind])

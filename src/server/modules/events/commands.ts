@@ -38,6 +38,7 @@ import { attendanceFor, listRegistrations, markAttendance, myRegistrations, regi
 import { markRegistrationSent, registrationRefundSent } from './sent'
 import { inviteHost, leaveEvent, removeHost, respondHost } from './hosts'
 import { eventSchedule, findEvents, hostingEvents, range } from './lists'
+import { fixtureBusinessNow } from '../../business-clock'
 import { nextMatchFor, publicName, requireDivision } from './draws'
 import { eventDetail, eventPublic, hostAccess, listDays, permissionsFor, signupCount, toEventCard, type EventPermissions, type HostAccess } from './views'
 
@@ -299,7 +300,7 @@ export const eventCommands = {
     access: 'user',
     mutates: false,
     input: z.object({ scope: z.enum(['upcoming', 'past', 'drafts']).default('upcoming'), kind: z.enum(['camp', 'match']).nullish() }),
-    run: ({ actor, db }, { scope, kind }) => hostingEvents(db, actor, scope, kind ?? null),
+    run: ({ actor, db }, { scope, kind }) => hostingEvents(db, actor, scope, kind ?? null, fixtureBusinessNow()),
   }),
 
   'events.schedule': command({
