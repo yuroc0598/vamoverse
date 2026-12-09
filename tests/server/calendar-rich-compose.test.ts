@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/server/db'
 import { loadActor, type Actor } from '@/server/modules/users/accounts'
-import { CALENDAR_FIXTURE_COACH, CALENDAR_FIXTURE_NOW, currentShape, RICH_FIXTURE_SHAPE, seedRichStates } from '../../scripts/calendar-fixture'
+import { CALENDAR_FIXTURE_COACH, CALENDAR_FIXTURE_NOW, CALENDAR_FIXTURE_SHAPE, currentShape, RICH_FIXTURE_SHAPE, seedCalendarFixture, seedRichStates } from '../../scripts/calendar-fixture'
 import { seed } from '../../scripts/seed-data'
 import { resetDb } from '../helpers/db'
 import { as } from '../helpers/run'
@@ -45,7 +45,7 @@ describe('seedRichStates composes world, clinic thread, Money and managed child'
     fixtureEnv()
     const first = await seedRichStates()
     expect(first.posted).toBe(3)
-    const a = await alex()
+    const a = await alex() as Actor & { providerId: string }
     const [alexProvider] = await db.query<{ id: string }>(`SELECT id FROM providers WHERE user_id = $1`, [a.userId])
     expect(await currentShape(alexProvider.id)).toEqual(RICH_FIXTURE_SHAPE)
     const days = (await as(a)('calendar.days', { from: '2026-12-09', to: '2026-12-10' })) as unknown as {
@@ -77,5 +77,22 @@ describe('seedRichStates composes world, clinic thread, Money and managed child'
     expect(second.child).toEqual(first.child)
     expect(await currentShape(alexProvider.id)).toEqual(RICH_FIXTURE_SHAPE)
     expect(await footprint()).toEqual(before)
+  })
+
+  it('upgrades a world-only database to the full rich shape instead of throwing', async () => {
+    fixtureEnv()
+    expect(await seedCalendarFixture()).toBe(true)
+    const a = await alex() as Actor & { providerId: string }
+    expect(await currentShape(a.providerId)).toEqual(CALENDAR_FIXTURE_SHAPE)
+    const composed = await seedRichStates()
+    expect(composed.posted).toBe(3)
+    expect(await currentShape(a.providerId)).toEqual(RICH_FIXTURE_SHAPE)
+  })
+
+  it('refuses a partially composed database and names the fresh-database reset (no upgrade in place)', async () => {
+    fixtureEnv()
+    await seedRichStates()
+    await db.query(`DELETE FROM offerings WHERE title = 'Card paid lesson'`)
+    await expect(seedRichStates()).rejects.toThrow(/fresh disposable database/)
   })
 })

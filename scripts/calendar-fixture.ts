@@ -162,7 +162,7 @@ export async function seedCalendarFixture(): Promise<boolean> {
   const marker = await db.query(`SELECT 1 FROM offerings WHERE provider_id = $1 AND title = $2`, [stock.providerId, MARKER_TITLE])
   if (marker.length) {
     const shape = await currentShape(stock.providerId)
-    if (!sameShape(shape, CALENDAR_FIXTURE_SHAPE)) throw new Error('Calendar fixture stopped, nothing written: Alex has the fixture marker but not the fixture calendar.')
+    if (!sameShape(shape, CALENDAR_FIXTURE_SHAPE)) throw new Error('Calendar fixture stopped: Alex has the fixture marker but not the fixture calendar; reset to a fresh disposable database and rerun the composer.')
     return false
   }
   await removeStockAlexCalendar(stock.providerId)
@@ -300,7 +300,7 @@ export async function seedClinicThreadBackAndForth(): Promise<{ threadId: string
   const stock = await stockAlex()
   const alex = (await loadActor(db, stock.userId)) as ProviderActor
   const [offering] = await db.query<{ id: string }>(`SELECT id FROM offerings WHERE provider_id = $1 AND title = $2 ORDER BY created_at LIMIT 1`, [stock.providerId, CLINIC_THREAD_OFFERING])
-  if (!offering) throw new Error('Clinic thread fixture stopped, nothing written: the 3.5 Doubles Clinic offering is missing.')
+  if (!offering) throw new Error('Clinic thread fixture stopped: the 3.5 Doubles Clinic offering is missing.')
   const { threadId } = await runAs(alex)('messages.start', { offeringId: offering.id })
   const have = new Set((await db.query<{ body: string }>(`SELECT body FROM messages WHERE conversation_id = $1`, [threadId])).map((m) => m.body))
   let posted = 0
@@ -408,7 +408,7 @@ export async function seedMoneyStates(): Promise<{ openSessionId: string; paidSe
     `SELECT status, payment_status AS ps, pay_method AS pm FROM bookings WHERE id = $1`, [openBooking.id])
   const openPay = await db.query<{ status: string }>(`SELECT status FROM payments WHERE booking_id = $1`, [openBooking.id])
   if (openRow.status !== 'held' || openRow.ps !== 'due' || openRow.pm !== 'card' || openPay.length !== 1 || openPay[0].status !== 'pending') {
-    throw new Error('Money fixture stopped, nothing written: the open checkout booking is not a held, due card booking with one pending payment.')
+    throw new Error('Money fixture stopped: the open checkout booking is not a held, due card booking with one pending payment.')
   }
 
   let paid = (await offeringByTitle(MONEY_PAID_TITLE))[0]
@@ -427,7 +427,7 @@ export async function seedMoneyStates(): Promise<{ openSessionId: string; paidSe
     paidBooking = { id: made.booking.id }
   }
   const [paidRow] = await db.query<{ ps: string }>(`SELECT payment_status AS ps FROM bookings WHERE id = $1`, [paidBooking.id])
-  if (paidRow.ps !== 'paid') throw new Error('Money fixture stopped, nothing written: the completed card booking is not paid.')
+  if (paidRow.ps !== 'paid') throw new Error('Money fixture stopped: the completed card booking is not paid.')
   return { openSessionId, paidSessionId }
 }
 
