@@ -17,6 +17,7 @@ struct ChangePasswordScreen: View {
     @Environment(Toasts.self) private var toasts
     @Environment(\.dismiss) private var dismiss
     @State private var model: PasswordStepUpModel?
+    @State private var didFinish = false
 
     var body: some View {
         Group {
@@ -25,6 +26,9 @@ struct ChangePasswordScreen: View {
             } else {
                 Color.clear
             }
+        }
+        .onChange(of: model?.tick) { _, _ in
+            if model?.engine.finished == true, !didFinish { didFinish = true; dismiss() }
         }
         .task {
             guard model == nil, let viewer = meScope(session) else { return }
@@ -36,7 +40,6 @@ struct ChangePasswordScreen: View {
 
     private func finish() async {
         toasts.success(PasswordStepUp.changed)
-        dismiss()
         await session.reload()
     }
 }
@@ -249,7 +252,6 @@ private struct PasswordNewPage: View {
     private func save() async {
         switch await engine.save() {
         case .completed?:
-            guard engine.viewerIsCurrent else { return }
             await finish()
         case .unauthorized(let error)?:
             session.handle(error)

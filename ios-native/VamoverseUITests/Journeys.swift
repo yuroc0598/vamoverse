@@ -2491,4 +2491,39 @@ final class Journeys: XCTestCase {
         confirmSignOutButton(app).tap()
         XCTAssertTrue(app.buttons["tab.me"].waitForNonExistence(timeout: 20), "confirming signs out and leaves the signed-in tabs")
     }
+
+    @MainActor
+    func test83_PasswordChangeSucceedsAndReturnsToSettingsWithToast() {
+        let app = launch(fresh: true, as: "alex@demo.vamoverse.app")
+        openMe(app)
+        openSettings(app)
+        let passwordRow = scrolledTo(app.buttons["me.password"], in: app)
+        XCTAssertTrue(passwordRow.waitForExistence(timeout: 20), "Password in the Settings Account section")
+        passwordRow.tap()
+        let current = app.secureTextFields["password.current"]
+        XCTAssertTrue(current.waitForExistence(timeout: 15), "the change-password form")
+        focus(current, in: app)
+        current.typeText(env("VAMO_PASSWORD"))
+        let new = app.secureTextFields["password.new"]
+        focus(new, in: app)
+        new.typeText("password")
+        let confirm = app.secureTextFields["password.confirm"]
+        focus(confirm, in: app)
+        confirm.typeText("password")
+        let save = app.buttons["password.save"]
+        XCTAssertTrue(save.waitForExistence(timeout: 10), "Save on the form")
+        save.tap()
+        XCTAssertTrue(new.waitForExistence(timeout: 10), "a rejected password keeps the form open")
+        new.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
+        new.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 20))
+        XCTAssertFalse(save.isEnabled, "Save disables when New is cleared")
+        new.typeText(env("VAMO_NEW_PASSWORD"))
+        confirm.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
+        confirm.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 20))
+        confirm.typeText(env("VAMO_NEW_PASSWORD"))
+        XCTAssertTrue(save.isEnabled, "Save enables again after retyping")
+        save.tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 20), "Save returns to Settings")
+        XCTAssertEqual(toastText(app), "Password updated", "the changed toast")
+    }
 }
