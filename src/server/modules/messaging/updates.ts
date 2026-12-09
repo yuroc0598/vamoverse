@@ -16,7 +16,6 @@ export interface PostUpdateInput {
   params: Record<string, string>
   subject: UpdateSubject
   recipients?: string[] | 'all'
-  createdAt?: Date | null
 }
 
 export type UpdateSkip = 'no_thread' | 'blocked' | 'no_member'
@@ -114,10 +113,10 @@ export async function postUpdate(t: Db, input: PostUpdateInput): Promise<PostUpd
   if (blocked) return { posted: [], skipped: 'blocked' }
   const posted: UpdateAudience[] = []
   const insert = async (audience: UpdateAudience, body: string, recipient: string | null): Promise<boolean> => (await t.query<{ id: string }>(
-    `INSERT INTO messages (id, conversation_id, body, kind, update_kind, audience, recipient_user_id, event_key, title, subject_type, subject_id, created_at)
-     VALUES ($1, $2, $3, 'update', $4, $5, $6, $7, $8, $9, $10, COALESCE($11::timestamptz, now()))
+    `INSERT INTO messages (id, conversation_id, body, kind, update_kind, audience, recipient_user_id, event_key, title, subject_type, subject_id)
+     VALUES ($1, $2, $3, 'update', $4, $5, $6, $7, $8, $9, $10)
      ON CONFLICT (conversation_id, event_key, audience, COALESCE(recipient_user_id, '')) WHERE kind = 'update' DO NOTHING RETURNING id`,
-    [newId('msg'), thread.id, body, input.kind, audience, recipient, input.eventKey, copy.title, input.subject.type, input.subject.id, input.createdAt ?? null])).length > 0
+    [newId('msg'), thread.id, body, input.kind, audience, recipient, input.eventKey, copy.title, input.subject.type, input.subject.id])).length > 0
   for (const audience of ['coach', 'others'] as const) {
     const body = copy[audience]
     if (!body) continue

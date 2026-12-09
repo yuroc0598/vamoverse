@@ -1,6 +1,5 @@
 import { openClaimCheck } from '../payments/claim-checks'
 import { postGroupLessonCancelled } from '../messaging/group-events'
-import { postBookingConfirmed } from '../messaging/booking-recap'
 import { postSystemMessage } from '../messaging/system'
 import { processingFeeCents, processingFeeSql } from '@/lib/fees'
 import { collectionOf, type CardTiming, type PayMethod } from '@/lib/pay-methods'
@@ -327,7 +326,6 @@ export async function placeBooking(t: Db, input: {
     }
     paymentId = await applyAllocation(t, id, session, bookedByUserId, allocation, input.order ?? null)
     if (allocation.status === 'confirmed' && !input.order) await postSystemMessage(t, { kind: 'booked', bookingIds: [id] })
-    if (allocation.status === 'confirmed') await postBookingConfirmed(t, id, input.byProvider ? 'coach' : 'family', businessNow())
     const who = player.userId === bookedByUserId ? 'you' : firstName(player.displayName)
     const what = `a ${kindNoun(session.kind)} on ${when(session)}`
     if (!input.quiet && allocation.status === 'confirmed') {
@@ -900,7 +898,6 @@ export async function acceptInvite(t: Db, bookingId: string, method?: PayMethod 
   if (allocation.status === 'confirmed') {
     await markInviteNoticesDone(t, booking)
     await postSystemMessage(t, { kind: 'booked', bookingIds: [booking.id] })
-    await postBookingConfirmed(t, booking.id, 'family', businessNow())
   }
   return { booking: (await getBooking(t, booking.id))!, needsPayment: allocation.status !== 'confirmed', session }
 }

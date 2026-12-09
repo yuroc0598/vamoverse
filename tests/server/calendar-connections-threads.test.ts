@@ -85,16 +85,16 @@ describe('connection request + Maya–Alex direct thread', () => {
     expect(update.length).toBe(2)
     for (const row of update) expect(row.created.toISOString()).toBe(CALENDAR_FIXTURE_NOW)
     const events = await as(coachActor)('messages.threadEvents', { threadId: direct.threadId })
-    expect(events.todayCount).toBe(9)
-    expect(events.labels).toEqual(['lesson booked', 'payment reminder'])
-    expect(events.recap).toHaveLength(8)
+    expect(events.todayCount).toBe(1)
+    expect(events.labels).toEqual(['payment reminder'])
+    expect(events.recap).toEqual([])
 
     const remind2 = await seedCampPaymentReminder()
     expect(remind2.registrationId).toBe(remind.registrationId)
     expect(remind2.reminded).toBe(false)
     expect(await count(`SELECT count(*)::int AS n FROM messages WHERE conversation_id = $1 AND kind = 'update' AND update_kind = 'payment_remind'`, [direct.threadId])).toBe(2)
     const events2 = await as(coachActor)('messages.threadEvents', { threadId: direct.threadId })
-    expect(events2.todayCount).toBe(9)
+    expect(events2.todayCount).toBe(1)
   })
 
   it('refuses without the guard and writes no request or message', async () => {

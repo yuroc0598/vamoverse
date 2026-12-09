@@ -165,8 +165,7 @@ describe('a real coach cancel posts one generated line and never the free-text r
     const done = await as(coach)('sessions.cancel', { sessionId })
     expect(done.cancelled).toBe(1)
     expect((await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM conversations`))[0].n).toBe(threadsBefore)
-    const kinds = await db.query<{ k: string }>(`SELECT update_kind AS k FROM messages WHERE kind = 'update'`)
-    expect(kinds.map((r) => r.k)).toEqual(['booking_confirmed', 'booking_confirmed'])
+    expect((await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM messages WHERE kind = 'update'`))[0].n).toBe(0)
   })
 })
 

@@ -1,7 +1,7 @@
+import { formatDateTime } from '@/lib/time'
 import { type Db } from '../../db'
 import { fail } from '../../errors'
 import type { Actor } from '../users/accounts'
-import { bookingRecapFor } from './booking-recap'
 import { requireMember } from './messages'
 import { UPDATE_VISIBLE_SQL } from './visibility'
 
@@ -17,6 +17,14 @@ export interface ThreadEvents {
   labels: string[]
   recap: ThreadEventRecap[]
 }
+
+const KIND_NOUNS: Record<string, string> = { private: 'a private lesson', semi_private: 'a group lesson', group: 'a group lesson', hitting: 'a paid hitting lesson' }
+
+const whenText = (startsAt: Date, timeZone: string): string =>
+  formatDateTime(startsAt, timeZone, { minute: undefined })
+
+const shortDate = (startsAt: Date, timeZone: string): string =>
+  formatDateTime(startsAt, timeZone, { weekday: undefined, hour: undefined, minute: undefined })
 
 export async function threadEvents(db: Db, actor: Actor, threadId: string, at?: Date | null): Promise<ThreadEvents> {
   const [convo] = await db.query<{ providerId: string; kind: string; timezone: string }>(
@@ -40,14 +48,19 @@ export async function threadEvents(db: Db, actor: Actor, threadId: string, at?: 
   else if (reminders > 1) labels.push(`payment reminder +${reminders}`)
   const recap: ThreadEventRecap[] = []
   for (const row of rows.filter((r) => r.updateKind === 'booking_confirmed')) {
-    const [subject] = await db.query<{ bookingId: string }>(`SELECT subject_id AS "bookingId" FROM messages WHERE id = $1`, [row.id])
-    const parts = subject ? await bookingRecapFor(db, subject.bookingId, convo.timezone) : null
-    if (!parts) continue
+    const [b] = await db.query<{ item: string; kind: string; startsAt: Date; coach: string; family: string; coachUserId: string }>(
+      `SELECT o.title AS item, o.kind, s.starts_at AS "startsAt", cu.display_name AS coach, bu.display_name AS family, pr.user_id AS "coachUserId"
+       FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id
+       JOIN providers pr ON pr.id = b.provider_id JOIN users cu ON cu.id = pr.user_id JOIN users bu ON bu.id = b.booked_by_user_id
+       WHERE b.id = (SELECT subject_id FROM messages WHERE id = $1)`, [row.id])
+    if (!b) continue
+    const noun = KIND_NOUNS[b.kind] ?? 'lesson'
+    const when = whenText(new Date(b.startsAt), convo.timezone)
     recap.push({
       id: row.id,
-      title: actor.userId === parts.coachUserId ? `${parts.family} booked ${parts.item}` : `I booked ${parts.item} with ${parts.coach}`,
-      detail: parts.when,
-      date: parts.date,
+      title: actor.userId === b.coachUserId ? `${b.family} booked ${noun}` : `I booked ${noun} with ${b.coach}`,
+      detail: when,
+      date: shortDate(new Date(b.startsAt), convo.timezone),
     })
   }
   return { todayCount: rows.length, labels, recap }
