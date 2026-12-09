@@ -7977,8 +7977,35 @@
                 "type": "null"
               }
             ]
+          },
+          "messageRefs": {
+            "type": [
+              "boolean",
+              "null"
+            ]
           }
         }
+      }
+    },
+    {
+      "name": "money.messageRow",
+      "access": "user",
+      "mutates": true,
+      "summary": "Message the one person on a Money row. Send the `messageRef` that `money.ledger` returned for that row when asked with `messageRefs: true`. A row only gets one when every member of it has the same one other person, who is not you; package purchases and payments never do. It is good for a short while and only for the account it was issued to. The row is looked up again in your own Money list, and the usual rules for starting a conversation apply; it refuses, without starting one, when the row is gone, is a purchase or payment, or has no single other person.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "messageRef": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          }
+        },
+        "required": [
+          "messageRef"
+        ],
+        "additionalProperties": false
       }
     },
     {
