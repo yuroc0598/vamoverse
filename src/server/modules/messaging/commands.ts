@@ -9,6 +9,8 @@ import { updateGroupDetails } from './group-details-edit'
 import { announce, pinMessage, unpin } from './group-actions'
 import { readAround } from './anchored-read'
 import { eventThread, groupThread, leaveThread, listMembers, listThreads, offeringThread, userBlockTarget, readThread, requireCoachThread, sendMessage, setMode, setMuted, setNotify, setShowName, setUnread, hideThread, startForRegistration, startWithClient, startWithProvider, startWithUser } from './messages'
+import { threadEvents } from './thread-events'
+import { fixtureBusinessNow } from '../../business-clock'
 import { maybeOne, tx } from '../../db'
 import { runEffects } from '../payments/settlement'
 import { GROUP_REPORT_REASONS, reportGroupConversation, reportThread } from './reports'
@@ -41,6 +43,14 @@ export const messagingCommands = {
       ...(await readThread(db, actor, threadId)),
       chatBoundary: authKind === 'web' && authSessionKey ? chatBoundaryOf(authSessionKey) : null,
     }),
+  }),
+
+  'messages.threadEvents': command({
+    summary: 'A direct thread’s event summary for the day: how many update events happened today, the top labels, and the booking recap rows. Today follows the business clock.',
+    access: 'user',
+    mutates: false,
+    input: threadInput,
+    run: async ({ actor, db }, { threadId }) => threadEvents(db, actor, threadId, fixtureBusinessNow()),
   }),
 
   'messages.send': command({
