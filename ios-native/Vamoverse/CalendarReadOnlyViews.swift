@@ -6,9 +6,10 @@ enum ReadOnlyPart {
 }
 
 private enum ReadOnlyGrid {
-    static let gutter: CGFloat = 52
+    static let gutter: CGFloat = 44
+    static let weekGutter: CGFloat = 30
     static let weekHeader: CGFloat = 44
-    static let hourHeight = DayGridMetrics.defaultHourHeight
+    static let weekHourHeight: CGFloat = 34
 }
 
 struct ReadOnlyEntryCard: View {
@@ -46,9 +47,9 @@ struct ReadOnlyEntryCard: View {
     private var epCard: some View {
         let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
         return VStack(alignment: .leading, spacing: 1) {
-            Text(entry.visibleLabel).font(compact ? .caption2.weight(.semibold) : .caption.weight(.semibold)).strikethrough(entry.cancelled).lineLimit(compact ? 2 : 1)
+            Text(entry.visibleLabel).font(compact ? .caption2.weight(.semibold) : .caption.weight(.semibold)).strikethrough(entry.cancelled).lineLimit(1)
             if !compact {
-                Text(GridTimeText.range(of: entry, timeZoneId: zone)).font(.caption2).foregroundStyle(EP.readable).lineLimit(1)
+                Text(GridTimeText.shortRange(of: entry, timeZoneId: zone)).font(.caption2).foregroundStyle(EP.readable).lineLimit(1)
             }
         }
         .foregroundStyle(entry.cancelled ? EP.readable : EP.ink)
@@ -68,9 +69,9 @@ struct ReadOnlyEntryCard: View {
     private var legacyCard: some View {
         let ink = AgendaLook.ink(slot, light: light)
         return VStack(alignment: .leading, spacing: 1) {
-            Text(entry.visibleLabel).font(compact ? .caption2.weight(.semibold) : .caption.weight(.semibold)).strikethrough(entry.cancelled).lineLimit(compact ? 2 : 1)
+            Text(entry.visibleLabel).font(compact ? .caption2.weight(.semibold) : .caption.weight(.semibold)).strikethrough(entry.cancelled).lineLimit(1)
             if !compact {
-                Text(GridTimeText.range(of: entry, timeZoneId: zone)).font(.caption2).lineLimit(1)
+                Text(GridTimeText.shortRange(of: entry, timeZoneId: zone)).font(.caption2).lineLimit(1)
             }
         }
         .foregroundStyle(ink)
@@ -255,7 +256,7 @@ struct ReadOnlyWeekView: View {
     private func grid(_ model: AgendaWeekModel, lookup: [String: CalendarListItem]) -> some View {
         let anchor = model.days.compactMap(\.layout).first { $0.dayLengthMinutes == 1440 }
         let labels = RepeatedHourLabels(identifier: zone)
-        let height = CGFloat(model.windowMinutes) / 60 * ReadOnlyGrid.hourHeight
+        let height = CGFloat(model.windowMinutes) / 60 * ReadOnlyGrid.weekHourHeight
         return HStack(alignment: .top, spacing: 0) {
             VStack(alignment: .trailing, spacing: 0) {
                 Color.clear.frame(height: ReadOnlyGrid.weekHeader)
@@ -263,12 +264,12 @@ struct ReadOnlyWeekView: View {
                     ForEach(anchor?.rows.filter { $0.offsetMinutes >= model.windowStartMinutes && $0.offsetMinutes < model.windowEndMinutes } ?? []) { row in
                         Text(labels?.label(row.label, at: row.start) ?? row.label)
                             .font(.system(size: epActive ? 10 : 9)).foregroundStyle(GridInk.gutter(epActive)).lineLimit(1).minimumScaleFactor(0.7)
-                            .offset(y: CGFloat(row.offsetMinutes - model.windowStartMinutes) / 60 * ReadOnlyGrid.hourHeight)
+                            .offset(y: CGFloat(row.offsetMinutes - model.windowStartMinutes) / 60 * ReadOnlyGrid.weekHourHeight)
                     }
                 }
-                .frame(width: 40, height: height, alignment: .topTrailing)
+                .frame(width: ReadOnlyGrid.weekGutter, height: height, alignment: .topTrailing)
             }
-            .frame(width: 40)
+            .frame(width: ReadOnlyGrid.weekGutter)
             .background(epActive ? EP.white : Color.clear)
             .overlay(alignment: .trailing) {
                 if epActive { Rectangle().fill(EP.hairline).frame(width: 1) }
@@ -307,8 +308,8 @@ struct ReadOnlyWeekView: View {
                     }
                     GeometryReader { geometry in
                         ForEach(layout.entries) { entry in
-                            let top = CGFloat(layout.windowStartMinutes + entry.topMinutes - model.windowStartMinutes) / 60 * ReadOnlyGrid.hourHeight
-                            let entryHeight = max(CGFloat(DayGridMetrics.minimumEntryHeight), CGFloat(entry.heightMinutes) / 60 * ReadOnlyGrid.hourHeight)
+                            let top = CGFloat(layout.windowStartMinutes + entry.topMinutes - model.windowStartMinutes) / 60 * ReadOnlyGrid.weekHourHeight
+                            let entryHeight = max(CGFloat(DayGridMetrics.minimumEntryHeight), CGFloat(entry.heightMinutes) / 60 * ReadOnlyGrid.weekHourHeight)
                             let columnWidth = geometry.size.width / CGFloat(max(1, entry.columnCount))
                             ReadOnlyEntryCard(entry: entry, item: lookup[entry.sourceId], zone: zone, compact: true)
                                 .frame(width: max(0, columnWidth - 1), height: max(0, entryHeight - 1), alignment: .topLeading)
@@ -330,7 +331,7 @@ struct ReadOnlyWeekView: View {
     private func hourLines(_ model: AgendaWeekModel) -> some View {
         VStack(spacing: 0) {
             ForEach(0..<max(0, model.windowMinutes / 60), id: \.self) { _ in
-                Rectangle().fill(GridInk.line(epActive)).frame(height: 1).frame(height: ReadOnlyGrid.hourHeight, alignment: .top)
+                Rectangle().fill(GridInk.line(epActive)).frame(height: 1).frame(height: ReadOnlyGrid.weekHourHeight, alignment: .top)
             }
         }
         .accessibilityHidden(true)

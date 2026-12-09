@@ -18,7 +18,7 @@ struct MeRootWiringTests {
     @Test(.enabled(if: MeRootWiringTests.appSources != nil)) func theMeRootLeavesPublicPagePackagesPricesAndCancelRulesOffAndTheProviderHeaderOpensThePublicPage() {
         let me = Self.source("MeScreen.swift")
         #expect(me.contains("private static let leftOffRoot: Set<String> = [\"publicPage\", \"packages\", \"prices\", \"cancelRules\"]"))
-        #expect(me.contains("let rows = block.rows.filter { !Self.leftOffRoot.contains($0.key) }") && me.contains("ForEach(layout.rootBlocks) { block in"))
+        #expect(me.contains("let rows = block.rows.filter { !Self.leftOffRoot.contains($0.key) }") && me.contains("for block in layout.rootBlocks {"))
         #expect(me.contains("NavigationLink(value: link) { nameBlock }") && me.contains(".accessibilityHint(\"Open my public page\")"))
         #expect(me.contains("case .myPublicPage: return .myPublicPage") && me.contains("case .provider(let slug, _): return .provider(slug: slug)"), "the server's /me/public resolves to the owner page, not a provider slug")
         #expect(!me.contains("providerSlug"))
@@ -30,13 +30,11 @@ struct MeRootWiringTests {
         #expect(header != nil && slug != nil && fallback != nil && header!.lowerBound < slug!.lowerBound && slug!.lowerBound < fallback!.lowerBound)
     }
 
-    @Test(.enabled(if: MeRootWiringTests.appSources != nil)) func lessonsAndPaidHittingOpenWithWhenAndWhereCalendarAndKeepPackagesPricesAndCancelRules() {
+    @Test(.enabled(if: MeRootWiringTests.appSources != nil)) func lessonsAndPaidHittingOpenOnCurrentWithoutTheAvailabilityShortcutAndKeepPackagesPricesAndCancelRules() {
         let lessons = Self.source("LessonsScreen.swift")
-        let when = lessons.range(of: "Text(\"When and where\")")
         let current = lessons.range(of: "Text(\"Current\")")
-        #expect(when != nil && current != nil && when!.lowerBound < current!.lowerBound)
-        #expect(lessons.contains("navigator.open(.coachCalendar(), isProvider: true)") && lessons.contains("Text(\"Set when I’m available\")"))
-        for token in ["AppLink.parse(\"/settings/payouts\")", "AppLink.prices", "AppLink.cancelRules", ".accessibilityIdentifier(\"me.packages\")", ".accessibilityIdentifier(\"me.prices\")", ".accessibilityIdentifier(\"me.cancelRules\")"] {
+        #expect(current != nil && !lessons.contains("When and where") && !lessons.contains("navigator.open(.coachCalendar(), isProvider: true)") && !lessons.contains("Set when I’m available"))
+        for token in ["LessonsPacksHost(hittingOnly: hitting)", "AppLink.prices", "AppLink.cancelRules", ".accessibilityIdentifier(\"me.prices\")", ".accessibilityIdentifier(\"me.cancelRules\")"] {
             #expect(lessons.contains(token), "\(token)")
         }
     }
@@ -64,9 +62,9 @@ struct MeRootPolishWiringTests {
         let look = Self.source("MeLook.swift")
         #expect(look.contains("case \"lessons\": \"tennis.racket\"") && !look.contains("case \"lessons\": \"calendar\""))
         let me = Self.source("MeScreen.swift")
-        #expect(me.contains("MePortrait(name: data.details.displayName, photoUrl: data.details.photoUrl)"))
+        #expect(me.contains("MePortrait(name: data.details.displayName, photoUrl: data.details.photoUrl, size: EmeraldPearl.Geometry.avatarColumn)"))
         let settings = Self.source("SettingsScreens.swift")
-        #expect(settings.contains("PhotoButton(playerId: nil, name: details.displayName, photoUrl: details.photoUrl, size: 96, saved: reload)"))
+        #expect(settings.contains("PhotoButton(playerId: nil, name: details.displayName, photoUrl: details.photoUrl, size: 80, saved: reload)"))
     }
 }
 
@@ -101,15 +99,10 @@ struct LessonsDefinitionRowTests {
         #expect(LessonDetailLines.bindSeparators("60 min · $90") == "60 min\u{00A0}· $90" && LessonDetailLines.bindSeparators("Free to cancel") == "Free to cancel" && LessonDetailLines.bindSeparators("").isEmpty)
     }
 
-    @Test(.enabled(if: LessonsDefinitionRowTests.appSources != nil)) func theCalendarRowIsPlainBlackAndGreyAndThePrivateSheetRowCarriesTheSameChevron() throws {
+    @Test(.enabled(if: LessonsDefinitionRowTests.appSources != nil)) func theLessonsScreenHasNoCalendarShortcutAndThePrivateSheetRowCarriesTheSameChevron() throws {
         let root = try #require(Self.appSources)
         let lessons = try String(contentsOf: root.appendingPathComponent("LessonsScreen.swift"), encoding: .utf8)
-        let calendar = try #require(lessons.range(of: "Button { navigator.open(.coachCalendar(), isProvider: true) } label: {"))
-        let current = try #require(lessons.range(of: "Text(\"Current\")"))
-        let calendarSection = String(lessons[calendar.lowerBound..<current.lowerBound])
-        #expect(calendarSection.contains("Text(\"Calendar\").fontWeight(.bold).epText(.primary)") && calendarSection.contains("Text(\"Set when I’m available\").font(.caption).epText(.secondary)"))
-        #expect(calendarSection.contains(".buttonStyle(.plain)\n                .epRow()\n                .accessibilityIdentifier(\"lessons.calendar\")"), "plain style keeps the Calendar button label independent of the accent tint")
-        #expect(calendarSection.contains("navigator.open(.coachCalendar(), isProvider: true)"))
+        #expect(!lessons.contains("navigator.open(.coachCalendar(), isProvider: true)") && !lessons.contains("lessons.calendar"), "r7: availability stays in Calendar")
         let quick = try #require(lessons.range(of: "if !item.isEvent && Self.quickKinds.contains(item.kind) {"))
         let link = try #require(lessons.range(of: "} else {\n            NavigationLink(value: item.isEvent", range: quick.upperBound..<lessons.endIndex))
         let quickRow = String(lessons[quick.lowerBound..<link.lowerBound])

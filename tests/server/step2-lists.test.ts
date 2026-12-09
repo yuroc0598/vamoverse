@@ -46,7 +46,7 @@ describe('calendar.list', () => {
     expect(list.empty).toBeNull()
   })
 
-  it('gives only a guardian’s child chips the child’s existing photo path, never a role chip, an item, another viewer, a removed child or a coach', async () => {
+  it('gives only a guardian’s child chips the child’s existing photo path, never a role chip, another viewer, a removed child or a coach chip — coach items may carry an active client’s photo', async () => {
     const r = await busyParentCoach()
     const photo = '/api/photos/pho_cccccccccccccccccccccccccccccccc'
     await db.query(`UPDATE players SET avatar_url = $2 WHERE id = $1`, [r.mia, photo])
@@ -66,8 +66,11 @@ describe('calendar.list', () => {
     expect(JSON.stringify(mine.items)).not.toContain(photo)
     await db.query(`INSERT INTO clients (id, provider_id, player_id, status) VALUES ('cli_chip', $1, $2, 'active') ON CONFLICT DO NOTHING`, [r.alex.providerId, r.mia]).catch(() => undefined)
     const coach = await as(r.alex)('calendar.list', range)
-    expect(JSON.stringify(coach)).not.toContain(photo)
     expect(coach.chips.some((c) => 'photoUrl' in c)).toBe(false)
+    const junior = coach.items.filter((i) => i.title === 'Junior Clinic')
+    expect(junior.length).toBeGreaterThan(0)
+    for (const item of junior) expect(item.photoUrl).toBe(photo)
+    for (const item of coach.items.filter((i) => i.title !== 'Junior Clinic')) expect(item.photoUrl ?? null).toBeNull()
     const stranger = await makeUser('Stranger Danger')
     const theirs = await as(stranger)('calendar.list', range)
     expect(JSON.stringify(theirs)).not.toContain(photo)

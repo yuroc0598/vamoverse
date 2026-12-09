@@ -146,6 +146,13 @@ public enum NextSession: Sendable, Equatable {
     case at(Date)
 }
 
+public struct ClientGroup: Decodable, Sendable, Equatable, Identifiable {
+    public let offeringId: String
+    public let title: String
+    public let kind: String?
+    public var id: String { offeringId }
+}
+
 public struct Client: Decodable, Sendable, Equatable, Identifiable {
     public let playerId: String
     public let playerName: String
@@ -155,6 +162,7 @@ public struct Client: Decodable, Sendable, Equatable, Identifiable {
     public let upcomingText: String?
     public let contactName: String
     public let contactUsername: String?
+    public let contactUserId: String?
     public let ratingText: String?
     public let whoText: String?
     public let status: String
@@ -163,11 +171,12 @@ public struct Client: Decodable, Sendable, Equatable, Identifiable {
     public let lastSessionAt: Date?
     public let nextSession: NextSession
     public let owedCents: Int
+    public let groups: [ClientGroup]?
     public var id: String { playerId }
 
     private enum CodingKeys: String, CodingKey {
-        case playerId, playerName, photoUrl, junior, age, upcomingText, contactName, contactUsername, ratingText, whoText
-        case status, notes, upcoming, lastSessionAt, nextSessionAt, owedCents
+        case playerId, playerName, photoUrl, junior, age, upcomingText, contactName, contactUsername, contactUserId, ratingText, whoText
+        case status, notes, upcoming, lastSessionAt, nextSessionAt, owedCents, groups
     }
 
     public init(from decoder: any Decoder) throws {
@@ -180,6 +189,7 @@ public struct Client: Decodable, Sendable, Equatable, Identifiable {
         upcomingText = try c.decodeIfPresent(String.self, forKey: .upcomingText)
         contactName = try c.decode(String.self, forKey: .contactName)
         contactUsername = try c.decodeIfPresent(String.self, forKey: .contactUsername)
+        contactUserId = try c.decodeIfPresent(String.self, forKey: .contactUserId)
         ratingText = try c.decodeIfPresent(String.self, forKey: .ratingText)
         whoText = try c.decodeIfPresent(String.self, forKey: .whoText)
         status = try c.decode(String.self, forKey: .status)
@@ -192,6 +202,7 @@ public struct Client: Decodable, Sendable, Equatable, Identifiable {
             nextSession = .notSent
         }
         owedCents = try c.decode(Int.self, forKey: .owedCents)
+        groups = try c.decodeIfPresent([ClientGroup].self, forKey: .groups)
     }
 }
 
@@ -225,6 +236,7 @@ public struct Court: Decodable, Sendable, Equatable, Identifiable {
     public let notes: String?
     public let bookingUrl: String?
     public let bookingNote: String?
+    public let active: Bool?
 }
 
 public struct MoneySummary: Decodable, Sendable, Equatable {
@@ -462,13 +474,14 @@ public struct AccountDetails: Decodable, Sendable, Equatable {
     public let city: String?
     public let photoUrl: String?
     public let showNameInNewGroups: Bool?
+    public let aboutMe: String?
 }
 
 extension AccountDetails {
     public func replacing(findVisibility: FindVisibility) -> AccountDetails {
         AccountDetails(displayName: displayName, email: email, phone: phone, phoneText: phoneText, notifyEmail: notifyEmail, notifySms: notifySms,
                        notifyPush: notifyPush, username: username, findVisibility: findVisibility, city: city, photoUrl: photoUrl,
-                       showNameInNewGroups: showNameInNewGroups)
+                       showNameInNewGroups: showNameInNewGroups, aboutMe: aboutMe)
     }
 }
 
@@ -553,6 +566,7 @@ public struct OfferingSaved: Decodable, Sendable, Equatable {
         public let name: String
         public let text: String
         public let phoneText: String?
+        public let bookerName: String?
     }
     public let sessionId: String?
     public let booking: CreatedBooking?

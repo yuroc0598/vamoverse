@@ -8,6 +8,7 @@ import type { Actor } from '../users/accounts'
 import { fallbackZone, validTimeZone } from '../calendar/list'
 import { remindedText } from '../bookings/owed'
 import { playersText } from './orders'
+import { issueMessageRef } from './message-ref'
 import { pendingGroups, type StatusAction, type StatusDestination, type StatusGroup } from './order-status'
 import { regDaysSql } from '../events/coverage'
 import { paidFixes, type PaidFix } from './paid-fix'
@@ -34,6 +35,8 @@ export interface LedgerRow {
   remindedText: string | null
   actions: StatusAction[]
   destination: StatusDestination | null
+  group?: true
+  messageRef?: string
 }
 
 export interface MoneyLedger {
@@ -47,6 +50,25 @@ export interface MoneyLedger {
 
 const MONTHS_PER_PAGE = 6
 const counterpart = new WeakMap<LedgerRow, string>()
+const counterparts = new WeakMap<LedgerRow, Set<string>>()
+
+export function distinctPerson(people: Iterable<string>): string | null {
+  const all = new Set(people)
+  if (all.size !== 1) return null
+  const [only] = all
+  return only ? only : null
+}
+
+export function soleCounterpart(row: LedgerRow): string | null {
+  const people = counterparts.get(row)
+  return people ? distinctPerson(people) : null
+}
+
+export function messageableCounterpart(row: LedgerRow, viewer: string): string | null {
+  if (row.kind === 'purchase' || row.kind === 'payment') return null
+  const person = soleCounterpart(row)
+  return person && person !== viewer ? person : null
+}
 
 const NO_TIME: Intl.DateTimeFormatOptions = { hour: undefined, minute: undefined }
 function calendarDay(day: string): string {
@@ -117,7 +139,9 @@ function pendingRow(group: StatusGroup): LedgerRow {
     remindedText: null,
     actions: group.actions, destination: group.destination,
   }
+  if (allGroup(members)) row.group = true
   counterpart.set(row, lead.counterpartUserId)
+  counterparts.set(row, new Set(members.map((m) => m.counterpartUserId || '')))
   return row
 }
 
@@ -132,8 +156,12 @@ export async function pendingWithInventory(db: Db, actor: Actor): Promise<Pendin
 interface MoneyEvent {
   rowId: string; key: string; at: Date; price: number; fee: number; method: string | null; providerId: string; payerId: string | null
   providerName: string; payerName: string | null; providerUserId: string; what: string | null; player: string | null; title: string | null; orderId: string | null; bookingId: string | null; registrationId: string | null; purchaseId: string | null
-  startsAt: Date | null; timezone: string | null; firstDay: string | null; lastDay: string | null
+  startsAt: Date | null; timezone: string | null; firstDay: string | null; lastDay: string | null; isGroup: boolean | null
 }
+
+const GROUP_SQL = `CASE WHEN o.id IS NOT NULL THEN o.kind IN ('group', 'semi_private') WHEN ev.id IS NOT NULL THEN ev.kind IN ('camp', 'match') END`
+
+export const allGroup = (members: { isGroup: boolean | null }[]): boolean => members.length > 0 && members.every((m) => m.isGroup === true)
 
 const PAYMENT_FROM = `
   JOIN users u ON u.id = p.payer_user_id JOIN providers pr ON pr.id = p.provider_id JOIN users pu ON pu.id = pr.user_id
@@ -145,7 +173,8 @@ const PAYMENT_COLUMNS = `
   COALESCE(p.order_id, p.checkout_lead_id, p.id) AS key, p.provider_id AS "providerId", p.payer_user_id AS "payerId", pu.display_name AS "providerName", u.display_name AS "payerName",
   COALESCE(b.player_name, er.player_name) AS player, COALESCE(o.title, ev.title || ' · ' || eo.label, pk.name) AS title, COALESCE(o.title, ev.title, pk.name) AS what, pu.id AS "providerUserId", p.order_id AS "orderId", p.booking_id AS "bookingId",
   p.registration_id AS "registrationId", p.package_purchase_id AS "purchaseId", s.starts_at AS "startsAt", COALESCE(o.timezone, ev.timezone) AS timezone,
-  (SELECT min(d.date)::text FROM event_days d WHERE d.id = ANY(${regDaysSql('er', 'eo')})) AS "firstDay", (SELECT max(d.date)::text FROM event_days d WHERE d.id = ANY(${regDaysSql('er', 'eo')})) AS "lastDay"`
+  (SELECT min(d.date)::text FROM event_days d WHERE d.id = ANY(${regDaysSql('er', 'eo')})) AS "firstDay", (SELECT max(d.date)::text FROM event_days d WHERE d.id = ANY(${regDaysSql('er', 'eo')})) AS "lastDay",
+  ${GROUP_SQL} AS "isGroup"`
 
 async function cardPayments(db: Db, actor: Actor, before: Date, cap: number): Promise<MoneyEvent[]> {
   return db.query<MoneyEvent>(
@@ -171,7 +200,8 @@ const DIRECT_COLUMNS = (alias: string) => `
   COALESCE(b.order_id, er.order_id, ${alias}.id) AS key, ${alias}.provider_id AS "providerId", u.id AS "payerId", pu.display_name AS "providerName", u.display_name AS "payerName",
   COALESCE(b.player_name, er.player_name) AS player, COALESCE(o.title, ev.title || ' · ' || eo.label) AS title, COALESCE(o.title, ev.title) AS what, pu.id AS "providerUserId", COALESCE(b.order_id, er.order_id) AS "orderId", ${alias}.booking_id AS "bookingId",
   ${alias}.registration_id AS "registrationId", NULL::text AS "purchaseId", s.starts_at AS "startsAt", COALESCE(o.timezone, ev.timezone) AS timezone,
-  (SELECT min(d.date)::text FROM event_days d WHERE d.id = ANY(${regDaysSql('er', 'eo')})) AS "firstDay", (SELECT max(d.date)::text FROM event_days d WHERE d.id = ANY(${regDaysSql('er', 'eo')})) AS "lastDay"`
+  (SELECT min(d.date)::text FROM event_days d WHERE d.id = ANY(${regDaysSql('er', 'eo')})) AS "firstDay", (SELECT max(d.date)::text FROM event_days d WHERE d.id = ANY(${regDaysSql('er', 'eo')})) AS "lastDay",
+  ${GROUP_SQL} AS "isGroup"`
 
 async function outsideReceipts(db: Db, actor: Actor, before: Date, cap: number): Promise<MoneyEvent[]> {
   return db.query<MoneyEvent>(
@@ -235,7 +265,9 @@ function directRefundRows(events: DirectRefundEvent[], actor: Actor, zone: strin
         person, what: e.what ?? '', photoUrl: null, title, whenText, dateText: occurrenceDate(e, new Date(e.sentAt ?? e.createdAt), zone), at: new Date(e.sentAt ?? e.createdAt), state, label, method: m, remindedText: null, actions,
         destination: path ? { kind: kind === 'booking' ? 'lesson' : 'event', path } : null,
       }
+      if (allGroup([e])) built.group = true
       counterpart.set(built, (payer ? e.providerUserId : e.payerId) ?? '')
+      counterparts.set(built, new Set([(payer ? e.providerUserId : e.payerId) ?? '']))
       return built
     }
     if (e.pending) {
@@ -301,7 +333,9 @@ function completedRows(events: MoneyEvent[], kind: Kind, actor: Actor, zone: str
         id: `${kind}:${refKind}:${key}:${side}`, kind: refKind, ref, side, amountCents: cents, amountText: signed(cents),
         person: first(payer ? lead.providerName : lead.payerName), what: lead.what ?? '', photoUrl: null, title, whenText, dateText: occurrenceDate(lead, new Date(lead.at), zone), at: new Date(lead.at), state, label, method: m, remindedText: null, actions: [], destination: null,
       }
+      if (allGroup(list)) built.group = true
       counterpart.set(built, (payer ? lead.providerUserId : lead.payerId) ?? '')
+      counterparts.set(built, new Set(list.map((e) => (payer ? e.providerUserId : e.payerId) ?? '')))
       out.push(built)
     }
   }
@@ -324,7 +358,7 @@ async function withPhotos(db: Db, actor: Actor, rows: LedgerRow[]): Promise<void
   for (const row of rows) row.photoUrl = pool[row.side].get(counterpart.get(row) ?? '') ?? null
 }
 
-export async function moneyLedger(db: Db, actor: Actor, input: { timezone?: string | null; before?: string | null }, opts: { eventCap?: number } = {}): Promise<MoneyLedger> {
+export async function moneyLedger(db: Db, actor: Actor, input: { timezone?: string | null; before?: string | null; messageRefs?: boolean | null }, opts: { eventCap?: number } = {}): Promise<MoneyLedger> {
   const cap = opts.eventCap ?? EVENT_CAP
   const timezone = validTimeZone(input.timezone) ?? (await fallbackZone(db, actor)) ?? 'UTC'
   const upperMonth = input.before ?? null
@@ -361,5 +395,15 @@ export async function moneyLedger(db: Db, actor: Actor, input: { timezone?: stri
     rows: (byMonth.get(month) ?? []).sort((a, b) => b.at.getTime() - a.at.getTime() || a.id.localeCompare(b.id)),
   }))
   const more = months.length > shown.length || boundary !== null
+  if (input.messageRefs) {
+    for (const row of [...pending, ...completed.flatMap((m) => m.rows)]) {
+      if (messageableCounterpart(row, actor.userId)) row.messageRef = issueMessageRef({ viewer: actor.userId, rowId: row.id, before: upperMonth, timezone })
+    }
+  }
   return { timezone, pendingCount: pending.length, pendingIncomplete: pendingResult.omitted > 0, pending, completed, nextBefore: more && shown.length ? shown[shown.length - 1] : null }
+}
+
+export async function authorizedLedgerRow(db: Db, actor: Actor, page: { timezone: string; before: string | null; rowId: string }): Promise<LedgerRow | null> {
+  const ledger = await moneyLedger(db, actor, { timezone: page.timezone, before: page.before })
+  return [...ledger.pending, ...ledger.completed.flatMap((m) => m.rows)].find((row) => row.id === page.rowId) ?? null
 }

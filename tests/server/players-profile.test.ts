@@ -46,7 +46,7 @@ describe('the adult Find target and bounded profile read', () => {
     await show(dave)
     await as(dave)('family.addJunior', { displayName: 'Mia Kim', birthDate: '2014-03-03', guardianConsent: true, level: { tier: 'green_ball' } })
     const profile = await as(w.viewer)('players.profile', { userId: w.pat.userId })
-    expect(Object.keys(profile).sort()).toEqual(['city', 'connection', 'name', 'photoUrl', 'ratingText', 'role', 'roleLabel', 'target', 'userId', 'username'])
+    expect(Object.keys(profile).sort()).toEqual(['aboutMe', 'city', 'connection', 'name', 'photoUrl', 'ratingText', 'role', 'roleLabel', 'target', 'userId', 'username'])
     expect(profile).toMatchObject({ userId: w.pat.userId, name: 'Pat Player', role: 'player', roleLabel: 'Player', city: 'Fremont', ratingText: expect.any(String), connection: null })
     expect(JSON.stringify(profile)).not.toContain(w.pat.playerId)
     const parent = await as(await makeProvider('Coach Viewer'))('players.profile', { userId: dave.userId })

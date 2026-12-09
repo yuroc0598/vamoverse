@@ -29,8 +29,10 @@ struct FindSearchTests {
     }
 
     @Test func whatChipsMapToTheServerKindsInTheFrozenOrder() {
-        #expect(FindWhat.allCases.map(\.label) == ["All", "Private", "Paid hitting", "Group", "Camps", "Tournaments"])
-        #expect(FindWhat.allCases.map(\.apiValues) == [nil, ["private"], ["hitting"], ["group", "semi_private"], ["camp"], ["tournament"]])
+        #expect(FindWhat.allCases.map(\.label) == ["All", "Private", "Group", "Paid hitting", "Camps", "Tournaments"])
+        #expect(FindWhat.allCases.map(\.apiValues) == [nil, ["private"], ["group", "semi_private"], ["hitting"], ["camp"], ["tournament"]])
+        #expect(FindWhat.primary.map(\.label) == ["All", "Private", "Group", "Paid hitting"] && FindWhat.overflow.map(\.label) == ["Camps", "Tournaments"] && FindWhat.moreLabel == "More")
+        #expect(FindWhat.allCases.map(\.isOverflow) == [false, false, false, false, true, true])
     }
 
     @Test func aSearchLongerThanTheServersEightyCharacterLimitIsCutNotRejected() {
@@ -41,22 +43,13 @@ struct FindSearchTests {
     }
 
     @Test func personCardsShowOnlyForAllPrivateAndPaidHitting() {
-        #expect(FindWhat.allCases.map(\.showsPeople) == [true, true, true, false, false, false])
-    }
-
-    @Test func dayChipsRunMondayToSundayAndSendSundayAsZero() {
-        #expect(FindDay.allCases.map(\.label) == ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"])
-        #expect(FindDay.allCases.map(\.rawValue) == [1, 2, 3, 4, 5, 6, 0])
-        #expect(FindTime.allCases.map(\.label) == ["Morning", "Afternoon", "Evening"])
-        #expect(FindTime.allCases.map(\.rawValue) == ["morning", "afternoon", "evening"])
-        #expect(FindPrice.options == [30, 40, 60, 90, 120])
-        #expect(FindPrice.label(60) == "Up to $60" && FindPrice.anyLabel == "Any price" && FindPrice.anyDayLabel == "Any day" && FindPrice.anyTimeLabel == "Any time")
+        #expect(FindWhat.allCases.map(\.showsPeople) == [true, true, false, true, false, false])
     }
 
     @Test func anAdultWithNoChildrenSearchesTheirOwnFitWithLevelOnByDefault() {
         let filters = FindFilters()
         let input = filters.input(query: "", viewer: Self.adult)
-        #expect(input == FindSearchInput(what: nil, forPlayer: .selfFit, matchLevel: true, days: nil, times: nil, q: nil, maxPriceCents: nil, audience: nil))
+        #expect(input == FindSearchInput(what: nil, forPlayer: .selfFit, matchLevel: true))
         #expect(filters.levelLabel(Self.adult) == "My level")
         var any = FindFilters()
         any.anyLevel = true
@@ -66,12 +59,13 @@ struct FindSearchTests {
     @Test func everyFilterAxisIsSentExactlyAndAudienceOnlyForAnAdultViewer() {
         var filters = FindFilters()
         filters.what = .group
-        filters.day = .sunday
-        filters.time = .evening
-        filters.maxPrice = 90
+        filters.dates = FindDateRange(from: "2026-12-12", to: "2026-12-14")
+        filters.times = FindTimeRange(from: 900, to: 1020)
+        filters.setPrice(low: 20, high: 90)
         filters.toggleAudience(.kids)
         let input = filters.input(query: "  Fremont  ", viewer: Self.adult)
-        #expect(input.what == ["group", "semi_private"] && input.days == [0] && input.times == ["evening"] && input.maxPriceCents == 9000)
+        #expect(input.what == ["group", "semi_private"] && input.dateFrom == "2026-12-12" && input.dateTo == "2026-12-14" && input.timeFromMinutes == 900 && input.timeToMinutes == 1020)
+        #expect(input.minPriceCents == 2000 && input.maxPriceCents == 9000)
         #expect(input.q == "Fremont" && input.audience == "kids" && input.matchLevel)
         filters.toggleAudience(.kids)
         #expect(filters.input(query: "", viewer: Self.adult).audience == nil)
@@ -120,11 +114,11 @@ struct FindSearchTests {
         #expect(Set(plain.keys) == ["matchLevel"] && plain["matchLevel"] as? Bool == true)
         let browse = try Self.object(FindSearchInput(forPlayer: .browse, matchLevel: false))
         #expect(browse["forPlayerId"] is NSNull && browse["matchLevel"] as? Bool == false)
-        let exact = try Self.object(FindSearchInput(what: ["private"], forPlayer: .player("pl_1"), days: [0, 6], times: ["morning"], q: "club", maxPriceCents: 3000, audience: "adults"))
+        let exact = try Self.object(FindSearchInput(what: ["private"], forPlayer: .player("pl_1"), dateFrom: "2026-12-12", dateTo: "2026-12-13", timeFromMinutes: 0, timeToMinutes: 719, q: "club", minPriceCents: 1000, maxPriceCents: 3000, audience: "adults"))
         #expect(exact["forPlayerId"] as? String == "pl_1" && exact["what"] as? [String] == ["private"])
-        #expect(exact["days"] as? [Int] == [0, 6] && exact["times"] as? [String] == ["morning"])
-        #expect(exact["q"] as? String == "club" && exact["maxPriceCents"] as? Int == 3000 && exact["audience"] as? String == "adults")
-        #expect(Set(exact.keys) == ["what", "forPlayerId", "matchLevel", "days", "times", "q", "maxPriceCents", "audience"])
+        #expect(exact["dateFrom"] as? String == "2026-12-12" && exact["dateTo"] as? String == "2026-12-13" && exact["timeFromMinutes"] as? Int == 0 && exact["timeToMinutes"] as? Int == 719)
+        #expect(exact["q"] as? String == "club" && exact["minPriceCents"] as? Int == 1000 && exact["maxPriceCents"] as? Int == 3000 && exact["audience"] as? String == "adults")
+        #expect(Set(exact.keys) == ["what", "forPlayerId", "matchLevel", "dateFrom", "dateTo", "timeFromMinutes", "timeToMinutes", "q", "minPriceCents", "maxPriceCents", "audience"])
     }
 
     @Test func aRealisticPayloadDecodesAndIgnoresTheCoachStripAndUnknownFields() throws {
@@ -285,5 +279,28 @@ struct FindSearchTests {
         #expect(PlayersText.nearHeader(stale, query: "", filters: PlayersFilters()) == nil)
         let unmarked = try Self.decode(PlayersSearchResult.self, #"{"results":[{"userId":"usr_4","playerId":null,"providerId":"prv_4","slug":"sam","name":"Sam","username":"sam","photoUrl":null,"role":"hitter","roleLabel":"Paid hitting","city":null,"ratingText":null,"target":{"kind":"provider","slug":"sam","userId":"usr_4","href":"/p/sam"}}]}"#)
         #expect(PlayersText.nearHeader(unmarked, query: "", filters: PlayersFilters()) == nil && PlayersText.route(unmarked.results[0]) == .provider(slug: "sam"))
+    }
+
+    @Test func theTimeColumnShowsStartAndEndInTheCardsZoneAndCollapsesWhenTheyMatch() {
+        let timed = Self.card(#","startsAt":"2026-12-09T00:30:00.000Z","endsAt":"2026-12-09T01:30:00.000Z","timezone":"America/Los_Angeles""#)
+        #expect(FindCardText.timeLines(timed) == ["4:30 PM", "5:30 PM"])
+        let whole = Self.card(#","startsAt":"2026-12-02T23:00:00.000Z","endsAt":"2026-12-03T00:00:00.000Z","timezone":"America/Los_Angeles""#)
+        #expect(FindCardText.timeLines(whole) == ["3 PM", "4 PM"])
+        let single = Self.card(#","startsAt":"2026-12-12T16:30:00.000Z","endsAt":null,"timezone":"America/Los_Angeles""#)
+        #expect(FindCardText.timeLines(single) == ["8:30 AM"])
+        #expect(FindCardText.timeLines(Self.card()) == [])
+        #expect(FindCardTime.lines(startsAt: "not-a-date", endsAt: nil, timeZone: nil) == [])
+    }
+
+    @Test func theRightStatusIsAvailableForOpenSlotsAndSpotsOtherwise() {
+        func status(_ json: String) -> String? {
+            FindCardText.status(Self.parse(FindSessionCard.self, json))
+        }
+        #expect(status(#"{"kind":"session","sessionId":"s1","eventId":null,"title":"t","providerName":"p","whenText":"w","levelText":null,"kidsOnly":false,"spotsText":"1 spot left","priceText":"$1","needsOk":null,"link":"/s/s1","lessonKind":"private"}"#) == "Available")
+        #expect(status(#"{"kind":"session","sessionId":"s1","eventId":null,"title":"t","providerName":"p","whenText":"w","levelText":null,"kidsOnly":false,"spotsText":"1 spot left","priceText":"$1","needsOk":null,"link":"/s/s1","lessonKind":"hitting"}"#) == "Available")
+        #expect(status(#"{"kind":"session","sessionId":"s1","eventId":null,"title":"t","providerName":"p","whenText":"w","levelText":null,"kidsOnly":false,"spotsText":"1 spot left","priceText":"$1","needsOk":null,"link":"/s/s1","lessonKind":"private","availability":"waitlist"}"#) == "1 spot left")
+        #expect(status(#"{"kind":"session","sessionId":"s1","eventId":null,"title":"t","providerName":"p","whenText":"w","levelText":null,"kidsOnly":false,"spotsText":"2 spots left","priceText":"$1","needsOk":null,"link":"/s/s1","lessonKind":"group","availability":"open"}"#) == "2 spots left")
+        #expect(status(#"{"kind":"tournament","sessionId":null,"eventId":"e1","title":"t","providerName":"p","whenText":"w","levelText":null,"kidsOnly":false,"spotsText":null,"priceText":"$1","needsOk":null,"link":"/e/e1"}"#) == nil)
+        #expect(status(#"{"kind":"camp","sessionId":null,"eventId":"e2","title":"t","providerName":"p","whenText":"w","levelText":null,"kidsOnly":false,"spotsText":"9 spots left","priceText":"$1","needsOk":null,"link":"/e/e2"}"#) == "9 spots left")
     }
 }

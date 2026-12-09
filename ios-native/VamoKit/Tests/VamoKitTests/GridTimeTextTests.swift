@@ -22,6 +22,26 @@ struct GridTimeTextTests {
         #expect(GridTimeText.range(of: secondFoldOnly, timeZoneId: zone) == "1:10 AM GMT\u{2212}8 – 2:00 AM")
     }
 
+    @Test func theShortRangeMatchesTheLockedDayGridForm() {
+        #expect(GridTimeText.shortRange(of: entry("2026-12-01T01:00:00Z", "2026-12-01T02:00:00Z"), timeZoneId: zone) == "5\u{2013}6 PM")
+        #expect(GridTimeText.shortRange(of: entry("2026-12-01T03:00:00Z", "2026-12-01T04:30:00Z"), timeZoneId: zone) == "7\u{2013}8:30 PM")
+        #expect(GridTimeText.shortRange(of: entry("2026-12-01T00:30:00Z", "2026-12-01T01:30:00Z"), timeZoneId: zone) == "4:30\u{2013}5:30 PM")
+        #expect(GridTimeText.shortRange(of: entry("2026-12-01T01:00:00Z", "2026-12-01T02:00:00Z", timeText: "5\u{2013}6 PM"), timeZoneId: zone) == "5\u{2013}6 PM")
+        let fold = entry("2027-11-07T08:30:00Z", "2027-11-07T09:30:00Z", startOffset: -25200, endOffset: -28800)
+        #expect(GridTimeText.shortRange(of: fold, timeZoneId: zone) == GridTimeText.range(of: fold, timeZoneId: zone))
+    }
+
+    @Test func aServerTimeTextIsShortenedToTheLockedForm() {
+        #expect(GridTimeText.shortServer("5:00 – 6:00 PM") == "5–6 PM")
+        #expect(GridTimeText.shortServer("7:00 – 8:30 PM") == "7–8:30 PM")
+        #expect(GridTimeText.shortServer("11:30 AM – 12:00 PM") == "11:30 AM – 12 PM")
+        #expect(GridTimeText.shortServer("5–6 PM") == "5–6 PM")
+        #expect(GridTimeText.shortServer("1:30 AM GMT-7 – 1:30 AM GMT-8") == "1:30 AM GMT-7 – 1:30 AM GMT-8")
+        #expect(GridTimeText.shortServer("Evening") == "Evening")
+        let booked = entry("2026-12-01T01:00:00Z", "2026-12-01T02:00:00Z", timeText: "5:00 – 6:00 PM", label: "Maya Chen")
+        #expect(GridTimeText.shortRange(of: booked, timeZoneId: zone) == "5–6 PM")
+    }
+
     @Test func aServerFormattedTimeTextIsKeptVerbatimAndNeverRecomputed() {
         let booked = entry("2026-06-10T17:00:00Z", "2026-06-10T18:00:00Z", timeText: "10:00 – 11:00 AM", label: "Alex Lee")
         #expect(GridTimeText.range(of: booked, timeZoneId: zone) == "10:00 – 11:00 AM")

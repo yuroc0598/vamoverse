@@ -48,7 +48,7 @@ struct WeekMenuWiringTests {
         let screen = Self.source()
         let week = Self.section(of: screen, from: "struct WeekGridCanvas: View {", to: "struct CalendarDayGridScreen: View {")
         let menuView = Self.section(of: screen, from: "struct GridMenuView: View {", to: "struct DayGridCanvas: View {")
-        let verticalFlipUnchanged = week.contains("let placement = AnchoredMenu.place(slotTop: slotTop, slotBottom: slotTop + Double(GridConstants.hourHeight), menuHeight: height,") && week.contains("visibleTop: viewport.offset, visibleBottom: viewport.offset + viewport.height)")
+        let verticalFlipUnchanged = week.contains("let placement = AnchoredMenu.place(slotTop: slotTop, slotBottom: slotTop + Double(GridConstants.weekHourHeight), menuHeight: height,") && week.contains("visibleTop: viewport.offset, visibleBottom: viewport.offset + viewport.height)")
         let sameDefaultWidth = menuView.contains("var width: CGFloat = GridConstants.menuWidth") && menuView.contains(".frame(width: width)") && screen.contains("static let menuWidth: CGFloat = 220")
         let sameActionsAndOrder = menuView.contains("ForEach(Array(actions.enumerated()), id: \\.element.id) { position, action in") && menuView.contains(".accessibilityFocused(menuFocused)") && menuView.contains(".onAppear { menuFocused.wrappedValue = true }")
         let oneMenuAndDismissLayer = week.components(separatedBy: "GridMenuView(").count - 1 == 1 && week.contains("dismissLayer\n                                menu")

@@ -8,6 +8,7 @@ import { formatDateTime } from '@/lib/time'
 import { maybeOne, type Db } from '../../db'
 import { cardFeeNow, processingFeeCents, type CardQuote } from '@/lib/fees'
 import { fail } from '../../errors'
+import { businessNow } from '../../business-clock'
 import { SESSION_SELECT, getSession, type SessionView } from '../schedule/sessions'
 import type { Actor } from '../users/accounts'
 import { BOOKING_COLUMNS, bookingCard, cancellationTerms, payable, requireBooking, type Booking, type CancellationTerms, moveAskText, whoseBooking } from './engine'
@@ -214,12 +215,13 @@ export async function getBookingDetail(db: Db, actor: Actor, bookingId: string, 
 export interface MyBooking extends Booking { session: SessionView; priceText: string | null; inviteGroup: { text: string; count: number; actionLabel: string } | null; orderStatus: OrderStatus | null; canShowPayerCardStatus: boolean }
 
 export async function listMyBookings(db: Db, userId: string, scope: 'upcoming' | 'past'): Promise<MyBooking[]> {
+  const at = businessNow()
   const rows = await db.query<Booking & { shownMethod: Booking['payMethod']; canShowPayerCardStatus: boolean }>(
     `SELECT ${BOOKING_COLUMNS}, ${shownMethodSql('b')} AS "shownMethod", ${PAYER_SQL('b', 'p', '$1')} AS "canShowPayerCardStatus" FROM bookings b
      LEFT JOIN players p ON p.id = b.player_id JOIN sessions s ON s.id = b.session_id
      WHERE (b.booked_by_user_id = $1 OR p.user_id = $1 OR p.guardian_user_id = $1)
-       AND ${scope === 'upcoming' ? `s.ends_at > now() AND b.status = ANY($2)` : `(s.ends_at <= now() OR NOT (b.status = ANY($2)))`}
-     ORDER BY s.starts_at ${scope === 'upcoming' ? 'ASC' : 'DESC'} LIMIT 100`, [userId, OPEN_STATUSES])
+       AND ${scope === 'upcoming' ? `s.ends_at > $3::timestamptz AND b.status = ANY($2)` : `(s.ends_at <= $3::timestamptz OR NOT (b.status = ANY($2)))`}
+     ORDER BY s.starts_at ${scope === 'upcoming' ? 'ASC' : 'DESC'} LIMIT 100`, [userId, OPEN_STATUSES, at])
   if (!rows.length) return []
   const sessions = await db.query<SessionView>(`${SESSION_SELECT} WHERE s.id = ANY($1)`, [[...new Set(rows.map((r) => r.sessionId))]])
   const byId = new Map(sessions.map((s) => [s.id, s]))
@@ -249,6 +251,7 @@ export interface RosterEntry {
   playerName: string
   junior: boolean
   contactName: string
+  guardianName: string | null
   photoUrl: string | null
   status: Booking['status']
   payMethod: Booking['payMethod']
@@ -331,7 +334,7 @@ export async function listRoster(db: Db, providerId: string, sessionId: string):
   const rows = await db.query<RosterRow & RosterLevel & ClaimColumns & RefundSums & { cardBackCents: number; cardFeeBackCents: number; cardLeftCents: number }>(
     `SELECT b.id AS "bookingId", b.player_id AS "playerId", b.player_name AS "playerName", p.guardian_user_id IS NOT NULL AS junior,
        p.utr_singles AS "utrSingles", p.utr_doubles AS "utrDoubles", p.ntrp, p.wtn, p.utr_profile_id AS "utrProfileId", p.tier,
-       u.display_name AS "contactName", ${COACH_PHOTO_SQL('$2', 'p')} AS "photoUrl",
+       u.display_name AS "contactName", g.display_name AS "guardianName", ${COACH_PHOTO_SQL('$2', 'p')} AS "photoUrl",
        b.status, b.pay_method AS "payMethod", b.card_timing AS "cardTiming", b.payment_status AS "paymentStatus", b.price_cents AS "priceCents", b.waitlisted_at AS "waitlistedAt",
        (${OWED_SQL}) AS owed, ${PLAYER_OWES_SQL} AS "playerOwes", ${OWED_AMOUNT_SQL} AS "owedAmount", ${claimColumns('b')},
        (SELECT max(r.sent_at) FROM payment_reminders r WHERE r.booking_id = b.id AND NOT r.skipped) AS "lastRemindedAt",
@@ -340,12 +343,13 @@ export async function listRoster(db: Db, providerId: string, sessionId: string):
        (SELECT COALESCE(sum(pm.fee_refund_requested_cents), 0) FROM payments pm WHERE pm.booking_id = b.id)::int AS "cardFeeBackCents",
        ${CARD_LEFT_SQL('b.id')} AS "cardLeftCents"
      FROM bookings b JOIN sessions s ON s.id = b.session_id LEFT JOIN players p ON p.id = b.player_id JOIN users u ON u.id = b.booked_by_user_id
+       LEFT JOIN users g ON g.id = p.guardian_user_id
      WHERE b.session_id = $1 AND b.provider_id = $2 AND b.status NOT IN ('expired')
      ORDER BY CASE b.status WHEN 'confirmed' THEN 0 WHEN 'attended' THEN 0 WHEN 'held' THEN 1 WHEN 'invited' THEN 1 WHEN 'offered' THEN 1
        WHEN 'requested' THEN 2 WHEN 'waitlisted' THEN 3 ELSE 4 END, b.waitlisted_at NULLS FIRST, b.created_at`,
     [sessionId, providerId])
   const session = await getSession(db, sessionId)
-  const started = Boolean(session) && new Date(session!.startsAt).getTime() <= Date.now()
+  const started = Boolean(session) && new Date(session!.startsAt).getTime() <= businessNow().getTime()
   const timeZone = await providerTimeZone(db, providerId)
   const scheduled = session?.status === 'scheduled'
   const roomToAdmit = Boolean(session) && Math.max(session!.capacity, session!.seatsTaken + 1) <= admitMax(session!.kind)

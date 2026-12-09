@@ -73,7 +73,44 @@ struct AgendaRow: View {
         }
     }
 
-    private var content: some View {
+    @ViewBuilder private var content: some View {
+        if epActive { epContent } else { legacyContent }
+    }
+
+    private var epContent: some View {
+        HStack(alignment: .top, spacing: AgendaLook.epColumnGap) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(CalendarAgenda.clock(item.startsAt, zone: zone)).font(.footnote.weight(.bold))
+                Text(CalendarAgenda.clock(item.endsAt, zone: zone)).font(.footnote).foregroundStyle(EP.readable)
+            }
+            .monospacedDigit()
+            .frame(width: AgendaLook.epTimeColumn, alignment: .leading)
+            Image(systemName: KindStyle(item.kind).icon)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(EP.green)
+                .frame(width: AgendaLook.epIconColumn, height: AgendaLook.epIconColumn)
+                .background(EP.tintMint, in: Circle())
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(item.title).font(.footnote.weight(.bold)).strikethrough(item.isCancelled)
+                if !sub.isEmpty { Text(sub).font(.footnote).foregroundStyle(EP.readable) }
+                if let zoneNote = item.zoneNote { Text(zoneNote).font(.footnote).foregroundStyle(EP.readable) }
+                if let clash = item.clash { Text(clash).font(.footnote.weight(.bold)).foregroundStyle(EP.ink) }
+                ForEach(notes, id: \.self) { note in Text(note).font(.footnote.weight(.medium)) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .trailing, spacing: 0) {
+                if let pay = item.pay { Text(pay.label).font(.footnote.weight(.bold)).foregroundStyle(EP.readable) }
+                if let status = item.status { Text(status.label).font(.footnote.weight(.bold)).foregroundStyle(item.isCancelled ? EP.red : EP.readable) }
+            }
+            .multilineTextAlignment(.trailing)
+            .frame(width: AgendaLook.epStatusColumn, alignment: .trailing)
+        }
+        .agendaRowSurface(slot: CalendarAgenda.slot(item.whose.color), dashed: CalendarAgenda.isDashed(item), cancelled: item.isCancelled)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var legacyContent: some View {
         HStack(alignment: .top, spacing: 10) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(CalendarAgenda.clock(item.startsAt, zone: zone)).font(.footnote.weight(.bold))

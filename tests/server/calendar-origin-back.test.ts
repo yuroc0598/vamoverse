@@ -4,6 +4,7 @@ import { createSession } from '@/server/auth/sessions'
 import { webCookieName } from '@/server/auth/web-session'
 import { db } from '@/server/db'
 import { addDays, daysFromToday } from '@/lib/time'
+import { TIME_ZONE_COOKIE } from '@/lib/time-zone-cookie'
 import { resetDb } from '../helpers/db'
 import { connectPayouts, makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
 import { as } from '../helpers/run'
@@ -49,7 +50,7 @@ function findDeep(node: unknown, type: unknown, out: Node[] = []): Node[] {
 
 const sign = async (userId: string) => {
   const s = await createSession(db, userId, 'web')
-  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}; ${TIME_ZONE_COOKIE}=America/Los_Angeles` })
 }
 async function calendar(userId: string, params: Record<string, string>) {
   await sign(userId)

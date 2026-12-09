@@ -70,7 +70,7 @@ struct FindBoundaryTests {
         filters.toggleChild("ply_leo")
         filters.anyLevel = true
         filters.what = .group
-        filters.maxPrice = 60
+        filters.setPrice(low: 0, high: 60)
         let kept = filters.reconciled(Self.viewer)
         #expect(kept == filters && kept.childId == "ply_leo" && kept.anyLevel && kept.reconciled(Self.viewer) == kept)
         #expect(kept.input(query: "", viewer: Self.viewer).forPlayer == .player("ply_leo"))

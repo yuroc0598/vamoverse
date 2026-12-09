@@ -42,12 +42,12 @@ struct LegalSafariSheetTests {
         let me = Self.source("MeScreen.swift")
         let hub = Self.section(of: me, from: "struct LegalScreen: View {", to: "private struct MeRow: View {")
         #expect(!hub.isEmpty)
-        #expect(hub.contains("Text(document.title)") && hub.contains(".accessibilityAddTraits(.isHeader)") && hub.contains("Text(\"Read \\(document.title.lowercased())\")") && hub.contains(".accessibilityIdentifier(\"legal.\\(document.title.lowercased())\")"))
-        #expect(hub.contains("EPScreen(title: \"Terms & privacy\")") && !hub.contains(".navigationTitle(") && hub.contains(".epText(.accent)") && hub.components(separatedBy: ".epRow()").count - 1 == 2)
+        #expect(hub.contains("EPRowLabel(title: \"Read \\(document.title.lowercased())\")") && hub.contains("{ EPChevron() }") && hub.contains(".accessibilityIdentifier(\"legal.\\(document.title.lowercased())\")"))
+        #expect(hub.contains("EPScreen(title: \"Terms & privacy\")") && !hub.contains(".navigationTitle(") && hub.contains("EPGroupedCard") && hub.contains("EPCardDivider()"))
         #expect(!hub.contains("Section(") && !hub.contains("Color(") && !hub.contains(".foregroundStyle("))
         #expect(hub.contains("LegalDocument.documents(base: session.api.baseURL)") && hub.contains("if document.opensInSheet { reading = document }"))
         #expect(hub.components(separatedBy: ".sheet(item: $reading)").count - 1 == 1 && hub.components(separatedBy: "@State private var reading: LegalDocument?").count - 1 == 1)
-        #expect(hub.contains("LegalSafariSheet(url: document.url) { if reading?.id == document.id { reading = nil } }"))
+        #expect(hub.contains("LegalSafariSheet(url: document.url) { reading = nil }") && hub.contains(".id(document.id)"))
         for forbidden in ["Link(destination", "openURL", "UIApplication", "NavigationLink", "NavigationStack", "navigator", "session.signOut", "session.api.run(", "fullScreenCover"] { #expect(!hub.contains(forbidden), "\(forbidden)") }
         #expect(me.components(separatedBy: "LegalSafariSheet(").count - 1 == 1)
     }

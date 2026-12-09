@@ -13,14 +13,22 @@ final class ChangeMobileModel {
     }
 }
 
-private struct ChangeMobileLines: View {
-    let engine: ChangeMobileEngine
+private enum ChangeMobileDisplay {
+    static func currentLine(phone: String?, text: String) -> String {
+        guard let phone, phone.hasPrefix("+1") else { return text }
+        let national = formatPhone(phone)
+        return national.isEmpty ? text : "+1 \(national)"
+    }
+}
+
+private struct ChangeMobileLines: View {    let engine: ChangeMobileEngine
+    let line: String?
     let context: ChangeMobileCopy.Context
     let action: ChangeMobileFlow.Action
     let identifier: String
 
     var body: some View {
-        if let line = engine.failureLine(context: context), let failure = engine.flow.failure {
+        if let line, let failure = engine.flow.failure {
             Text(line)
                 .font(.footnote)
                 .epText(ChangeMobileCopy.isWait(failure, context: engine.flow.unconfirmed ? .verify : context) ? .secondary : .destructive)
@@ -85,10 +93,11 @@ struct ChangeMobileEntryScreen: View {
                 HStack(spacing: 8) {
                     Text(ChangeMobileCopy.currentLabel).epText(.primary)
                     Spacer()
-                    Text(engine.currentText).epText(.secondary).lineLimit(1)
+                    Text(ChangeMobileDisplay.currentLine(phone: engine.currentPhone, text: engine.currentText)).epText(.secondary).lineLimit(1)
                 }
                 .frame(minHeight: 44)
                 .epRow()
+                .listRowSeparator(.hidden)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("mobile.current")
                 Text(ChangeMobileCopy.helper)
@@ -112,7 +121,7 @@ struct ChangeMobileEntryScreen: View {
                         }
                     }
                 }
-                ChangeMobileLines(engine: engine, context: .start, action: .start, identifier: "mobile.error")
+                ChangeMobileLines(engine: engine, line: engine.failureLine(context: .start), context: .start, action: .start, identifier: "mobile.error")
                 if engine.offersSignIn {
                     Button(ChangeMobileCopy.signInAgain) {
                         guard engine.viewerIsCurrent else { return }
@@ -222,7 +231,7 @@ struct ChangeMobileVerifyScreen: View {
                     .padding(.vertical, 12)
                     .epRow()
                     .listRowSeparator(.hidden)
-                    ChangeMobileLines(engine: engine, context: .verify, action: .verify, identifier: "mobile.verify.error")
+                    ChangeMobileLines(engine: engine, line: engine.failureLine(context: .verify), context: .verify, action: .verify, identifier: "mobile.verify.error")
                     if engine.flow.unconfirmed {
                         Button(ChangeMobileCopy.checkProfile) { Task { await act(await engine.checkProfile()) } }
                             .buttonStyle(EPButtonStyle(role: .primary))

@@ -6,6 +6,7 @@ import { maybeOne, type Db } from '../../db'
 import { fail } from '../../errors'
 import { personName, optionalText } from '../../schemas'
 import { OPEN_SQL } from '../bookings/status'
+import { businessNow } from '../../business-clock'
 import { COACH_OWED_SQL, OWED_AMOUNT_SQL, PLAYER_OWES_SQL, UPCOMING_UNPAID_SQL } from '../bookings/owed'
 import { unclaimedSql } from '../payments/direct'
 import { REG_OPEN_SQL, REG_OWED_SQL } from '../events/events'
@@ -18,10 +19,12 @@ import { COACH_PHOTO_SQL, requireManagedPlayer } from '../users/players'
 import { formatPhone } from '@/lib/phone'
 import { formatDateTime, formatSessionRange } from '@/lib/time'
 import { eventDateRange, REGISTRATION_STATUS_LABELS } from '@/lib/events-format'
+import { presentedKind, type OfferingKind } from '@/lib/format'
 import { formatMoney, INVITE_COPY, MESSAGE_COPY, lessonWhat, studentComingUpTitle, markPaidConfirm, notPaidAmount, paymentLabel, ROSTER_STATUS_LABELS, STUDENT_COPY, upcomingText } from '@/lib/format'
 import { whoText } from '../bookings/owed'
 import { ratingText, type Level } from './people'
 import { regDaysSql } from '../events/coverage'
+import { coachLessonHistory, type HistoryRow } from '../progress/lessons'
 
 export interface Client {
   playerId: string
@@ -36,6 +39,7 @@ export interface Client {
   status: 'active' | 'archived'
   source: string
   notes: string | null
+  groups: { offeringId: string; title: string }[]
   upcoming: number
   upcomingText: string
   whoText: string
@@ -82,8 +86,17 @@ export async function listClients(db: Db, providerId: string, opts: { search?: s
        AND (NOT $5::boolean OR ${BOOKED_SQL('c.provider_id', 'p.id')})
        AND ($3::text IS NULL OR p.display_name ILIKE '%' || $3 || '%' OR u.display_name ILIKE '%' || $3 || '%' OR u.username ILIKE ltrim($3, '@') || '%')
      ORDER BY p.display_name`, [providerId, Boolean(opts.includeArchived), opts.search?.trim() || null, opts.playerId ?? null, Boolean(opts.booked)])
+  const membership = rows.length ? await db.query<{ playerId: string; offeringId: string; title: string }>(
+    `SELECT DISTINCT b.player_id AS "playerId", o.id AS "offeringId", o.title
+     FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id
+     WHERE b.provider_id = $1 AND b.player_id = ANY($2) AND b.status = 'confirmed'
+       AND s.status = 'scheduled' AND s.starts_at > $3::timestamptz AND o.kind IN ('group', 'semi_private')
+     ORDER BY b.player_id, o.title, o.id`, [providerId, rows.map((r) => r.playerId), businessNow()]) : []
+  const groupsOf = new Map<string, { offeringId: string; title: string }[]>()
+  for (const m of membership) groupsOf.set(m.playerId, [...(groupsOf.get(m.playerId) ?? []), { offeringId: m.offeringId, title: m.title }])
   return rows.map(({ upcomingLessons, upcomingCamps, upcomingTournaments, utrSingles, utrDoubles, ntrp, wtn, utrProfileId, tier, ...c }) => ({
-    ...c, ratingText: ratingText({ utrSingles, utrDoubles, ntrp, wtn, utrProfileId, tier }), whoText: whoText(c.playerName, c.junior ? c.contactName : null),
+    ...c, groups: groupsOf.get(c.playerId) ?? [],
+    ratingText: ratingText({ utrSingles, utrDoubles, ntrp, wtn, utrProfileId, tier }), whoText: whoText(c.playerName, c.junior ? c.contactName : null),
     upcoming: upcomingLessons + upcomingCamps + upcomingTournaments,
     upcomingText: upcomingText({ lessons: upcomingLessons, camps: upcomingCamps, tournaments: upcomingTournaments }),
   }))
@@ -99,6 +112,20 @@ export interface StudentPage extends Client {
   comingUp: { title: string; amountCents: number; rows: ({ sessionId: string; bookingId: string; title: string; whenText: string; statusLabel: string; paymentText: string | null; amountCents: number; markPaidConfirm: string | null } & MarkPaidWays)[] } | null
   paid: { title: string; rows: { bookingId: string | null; registrationId: string | null; title: string; whenText: string; amountCents: number; text: string; fix: PaidFix | null }[] } | null
   threadTarget: { playerId: string }
+  history: HistoryRow[]
+  prepaid: { title: string; rows: PrepaidRow[] } | null
+}
+
+export interface PrepaidRow {
+  id: string
+  label: string
+  kinds: OfferingKind[]
+  durationMinutes: number | null
+  left: number
+  of: number
+  text: string
+  useByText: string | null
+  expiresAt: Date | null
 }
 
 const WEEKDAY_PLURAL = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays']
@@ -233,6 +260,37 @@ export async function getStudent(db: Db, providerId: string, playerId: string): 
     notPaid: client.owedCents > 0 ? { amountCents: client.owedCents, text: notPaidAmount(client.owedCents), rows: rows.map((r) => ({ ...r, ...waysFor(r) })) } : null,
     comingUp: lessons.length ? { title: studentComingUpTitle(lessons.length, upcomingCents), amountCents: upcomingCents, rows: comingRows.map((r) => ({ ...r, ...waysFor(r) })) } : null,
     threadTarget: { playerId },
+    history: await coachLessonHistory(db, providerId, playerId),
+    prepaid: await studentPrepaid(db, providerId, client),
+  }
+}
+
+const PREPAID_KIND_NAMES = { private: 'private lessons', group: 'group lessons', hitting: 'paid hitting' } as const
+
+export function prepaidLabel(kinds: OfferingKind[], durationMinutes: number | null): string {
+  const names = (['private', 'group', 'hitting'] as const).filter((k) => kinds.some((x) => presentedKind(x) === k)).map((k) => PREPAID_KIND_NAMES[k])
+  const text = names.join(', ')
+  return `${text.charAt(0).toUpperCase()}${text.slice(1)}${durationMinutes ? ` · ${durationMinutes} min` : ''}`
+}
+
+export async function studentPrepaid(db: Db, providerId: string, client: Pick<Client, 'contactUserId' | 'junior' | 'status'>): Promise<StudentPage['prepaid']> {
+  if (client.junior && client.status === 'archived') return null
+  const rows = await db.query<{ id: string; kinds: OfferingKind[]; durationMinutes: number | null; total: number; used: number; expiresAt: Date | null }>(
+    `SELECT pp.id, pp.kinds, pp.duration_minutes AS "durationMinutes", pp.credits_total AS total, pp.credits_used AS used, pp.expires_at AS "expiresAt"
+     FROM package_purchases pp
+     WHERE pp.owner_user_id = $1 AND pp.provider_id = $2 AND pp.status = 'active' AND pp.credits_used < pp.credits_total
+       AND (pp.expires_at IS NULL OR pp.expires_at > now())
+     ORDER BY pp.expires_at NULLS LAST, pp.created_at, pp.id LIMIT 20`, [client.contactUserId, providerId])
+  if (!rows.length) return null
+  const zone = (await maybeOne<{ timezone: string }>(db, `SELECT timezone FROM providers WHERE id = $1`, [providerId]))?.timezone ?? 'UTC'
+  return {
+    title: STUDENT_COPY.prepaidTitle,
+    rows: rows.map((r) => ({
+      id: r.id, label: prepaidLabel(r.kinds, r.durationMinutes), kinds: r.kinds, durationMinutes: r.durationMinutes,
+      left: r.total - r.used, of: r.total, text: STUDENT_COPY.prepaidLeft.replace('{left}', String(r.total - r.used)).replace('{of}', String(r.total)),
+      useByText: r.expiresAt ? STUDENT_COPY.prepaidUseBy.replace('{date}', formatDateTime(r.expiresAt, zone, { weekday: undefined, hour: undefined, minute: undefined, year: 'numeric' })) : null,
+      expiresAt: r.expiresAt,
+    })),
   }
 }
 

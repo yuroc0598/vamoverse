@@ -20,7 +20,7 @@ const who = { teach: { key: 'teach', label: 'I teach', color: 0 }, me: { key: 'm
 let n = 0
 const listItem = (date: string, over: Partial<ListItem> = {}): ListItem => ({
   id: `i${++n}`, kind: 'lesson', startsAt: new Date(`${date}T22:00:00Z`), endsAt: new Date(`${date}T23:00:00Z`), timezone: NY, zoneNote: null, date, timeText: '5:00 – 6:00 PM',
-  title: 'Private lesson', place: 'Fremont Tennis Center', who: 'Alex Rivera', whose: who.me, pay: null, notPaid: null, status: null, alerts: [], clash: null, path: `/b/${n}`,
+  title: 'Private lesson', place: 'Fremont Tennis Center', who: 'Alex Rivera', whose: who.me, pay: null, payTag: null, photoUrl: null, notPaid: null, status: null, alerts: [], clash: null, path: `/b/${n}`,
   link: { sessionId: null, eventId: null, dayId: null, bookingId: `b${n}`, registrationId: null }, ...over,
 }) as ListItem
 

@@ -55,10 +55,9 @@ struct SettingsValueRoutesTests {
 
     @Test(.enabled(if: SettingsValueRoutesTests.appSources != nil)) func theMeAndSettingsRowsAreValueLinksWithTheirIdentifiersAndTitles() {
         let me = Self.source("MeScreen.swift")
-        for line in ["NavigationLink(value: AppLink.settingsHub) { MeHubLabel(title: \"Settings\", symbol: \"gearshape\") }\n                    .accessibilityIdentifier(\"me.settings\")",
-                     "NavigationLink(value: AppLink.help) { HubLabel(title: \"Help & support\", symbol: \"questionmark.circle\") }\n                    .accessibilityIdentifier(\"me.help\")",
-                     "NavigationLink(value: AppLink.legal) { HubLabel(title: \"Terms & privacy\", symbol: \"lock\") }\n                    .accessibilityIdentifier(\"me.legal\")",
-                     "NavigationLink(value: AppLink.contactUs) { Text(ContactUsPlaceholder.title)"] {
+        for line in ["case .settings:\n            NavigationLink(value: AppLink.settingsHub) { MeHubLabel(title: \"Settings\", symbol: HubSymbol.settings) }\n                .accessibilityIdentifier(\"me.settings\")",
+                     "SettingsNavRow(link: .help, title: \"Help & support\", symbol: HubSymbol.help, identifier: \"me.help\")",
+                     "SettingsNavRow(link: .legal, title: \"Terms & privacy\", symbol: HubSymbol.legal, identifier: \"me.legal\")"] {
             #expect(me.contains(line), "\(line)")
         }
         let settingsScreen = Self.section(of: me, from: "struct SettingsScreen: View {", to: "private struct SettingsContent: View {")
@@ -75,7 +74,7 @@ struct SettingsValueRoutesTests {
         #expect(route.contains("RatingScreen(player: me, reload: reload)") && route.contains(".navigationTitle(\"Rating\")") && route.contains(".navigationBarTitleDisplayMode(.inline)"))
         let profile = Self.section(of: settings, from: "private struct ProfileForm: View {", to: "struct NotificationsSettingsScreen: View {")
         #expect(profile.contains("if let me = data.me {\n                    NavigationLink(value: AppLink.rating) {") && profile.contains(".accessibilityIdentifier(\"profile.rating\")"))
-        #expect(profile.contains("VamoFormat.levelSummary(ratings: me.ratings, tier: me.tier) ?? \"Not set\""))
+        #expect(profile.contains("ratingValue(me) ?? \"Not set\""))
     }
 
     @Test(.enabled(if: SettingsValueRoutesTests.appSources != nil)) func theTabAndSheetStacksStillRegisterTheSameOneAppLinkDestination() {

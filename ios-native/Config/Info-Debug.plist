@@ -19,6 +19,10 @@
 	<string>$(VAMO_DEV_KEY)</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Vamoverse Dev connects to the dev server on your Mac.</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>To show your lessons in your calendar.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>To show your lessons in your calendar.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>

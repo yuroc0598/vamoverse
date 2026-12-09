@@ -10,6 +10,7 @@ struct MoneyLedgerScreen: View {
     @State private var ledger = MoneyLedgerRead()
     @State private var checks: MoneySummary.ClaimChecks?
     @State private var claimsRequest = 0
+    @State private var detail: MoneyPaymentDetailID?
 
     var body: some View {
         let status = ledger.status(selection)
@@ -46,13 +47,13 @@ struct MoneyLedgerScreen: View {
                 if let snapshot {
                     if selection == .pending {
                         ForEach(snapshot.pending) { row in
-                            MoneyLedgerRowView(row: row, isPending: true, reload: refresh).epRow()
+                            MoneyLedgerRowView(row: row, isPending: true, reload: refresh, open: { detail = MoneyPaymentDetailID(id: $0) }).epRow()
                         }
                     } else {
                         ForEach(snapshot.completed) { month in
                             Section {
                                 ForEach(month.rows) { row in
-                                    MoneyLedgerRowView(row: row, isPending: false, reload: refresh).epRow()
+                                    MoneyLedgerRowView(row: row, isPending: false, reload: refresh, open: { detail = MoneyPaymentDetailID(id: $0) }).epRow()
                                 }
                             }
                         }
@@ -66,10 +67,18 @@ struct MoneyLedgerScreen: View {
             }
             .refreshable { await refresh() }
         })
+        .navigationDestination(item: $detail) { selected in
+            MoneyPaymentDetailScreen(row: ledgerRow(selected.id), reload: refresh)
+        }
         .task { await refresh() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active, ledger.snapshot != nil { Task { await refresh() } }
         }
+    }
+
+    private func ledgerRow(_ id: String) -> MoneyLedgerRow? {
+        guard let snapshot = ledger.snapshot else { return nil }
+        return snapshot.pending.first { $0.id == id } ?? snapshot.completed.lazy.flatMap(\.rows).first { $0.id == id }
     }
 
     private func statusRow(_ status: MoneyLedgerRead.Status) -> some View {
@@ -133,7 +142,7 @@ struct MoneyLedgerScreen: View {
         let generation = session.signInGeneration
         let timezone = before == nil ? TimeZone.current.identifier : (ledger.snapshot?.timezone ?? TimeZone.current.identifier)
         do {
-            let page = try await session.api.run(.moneyLedger, MoneyLedgerInput(timezone: timezone, before: before))
+            let page = try await session.api.run(.moneyLedger, MoneyLedgerInput(timezone: timezone, before: before, messageRefs: true))
             guard generation == session.signInGeneration else { return }
             guard ledger.finish(request, before: before, page: page) else { return }
             if before == nil, ledger.snapshot != nil, !segmentChosen {
@@ -162,13 +171,12 @@ struct MoneySegmentBar: View {
 struct MoneyTotalsStrip: View {
     let segment: MoneyLedgerSegment
     let totals: MoneyTotals
-    @ScaledMetric(relativeTo: .title) private var amountSize = 27.0
+    @ScaledMetric(relativeTo: .headline) private var amountSize = 17.0
 
     var body: some View {
         let labels = segment.totalLabels
-        HStack(alignment: .top, spacing: 12) {
+        HStack(alignment: .top, spacing: 8) {
             cell(labels.receive, totals.receiveCents)
-            Rectangle().fill(EP.sage).frame(width: 1).accessibilityHidden(true)
             cell(labels.pay, totals.payCents)
         }
         .accessibilityElement(children: .contain)
@@ -176,11 +184,16 @@ struct MoneyTotalsStrip: View {
     }
 
     private func cell(_ label: String, _ cents: Int) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.footnote).epText(.secondary)
+        VStack(alignment: .leading, spacing: 2) {
             Text(VamoFormat.money(cents)).font(.system(size: amountSize, weight: .bold).monospacedDigit()).epText(.number)
+            Text(label).font(.caption).epText(.secondary)
         }
+        .environment(\.epSurface, .white)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(EP.white))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(EP.hairline, lineWidth: EmeraldPearl.Geometry.hairline))
         .accessibilityElement(children: .combine)
     }
 }

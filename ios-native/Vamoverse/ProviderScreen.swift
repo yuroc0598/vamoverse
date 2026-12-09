@@ -1,6 +1,15 @@
 import SwiftUI
 import VamoKit
 
+private func providerFirstName(_ displayName: String) -> String {
+    String(displayName.split(separator: " ").first ?? Substring(displayName))
+}
+
+private func providerMessageLabel(_ displayName: String) -> String {
+    let first = providerFirstName(displayName)
+    return first.isEmpty ? "Message" : "Message \(first)"
+}
+
 struct ProviderScreen: View {
     let slug: String
     var invite: String? = nil
@@ -11,6 +20,7 @@ struct ProviderScreen: View {
     @Environment(\.visitorSignUp) private var visitorSignUp
     @State private var checkout: HostedPage?
     @State private var busy = false
+    @State private var booking = false
 
     struct Data: Sendable {
         let schedule: PublicSchedule
@@ -37,12 +47,13 @@ struct ProviderScreen: View {
                         ForEach(events) { event in NavigationLink(value: AppLink.event(id: event.id)) { EventRow(event: event) } }
                     }
                 }
-                Section(header: SageHeader("Book a lesson")) {
-                    if data.schedule.sessions.isEmpty {
+                let inline = ProviderBookEntry.inlineSessions(data.schedule.sessions)
+                if inline.isEmpty && !ProviderBookEntry.shows(isSelf: isSelf, offersCoaching: provider.offersCoaching, offersHitting: provider.offersHitting) {
+                    Section(header: SageHeader("Book a lesson")) {
                         ContentUnavailableView("No open lessons right now", systemImage: "calendar", description: Text("Check back soon, or message the coach after signing in."))
                     }
                 }
-                ForEach(VamoFormat.groupByDay(data.schedule.sessions), id: \.day) { group in
+                ForEach(VamoFormat.groupByDay(inline), id: \.day) { group in
                     Section(header: SageHeader(group.day)) {
                         ForEach(group.sessions) { s in NavigationLink(value: AppLink.session(id: s.id)) { SessionRow(session: s, guardianBooked: s.guardianPillText) }.accessibilityIdentifier("session.row.\(s.id)") }
                     }
@@ -50,6 +61,10 @@ struct ProviderScreen: View {
             }
             .refreshable { await reload() }
             .checkoutSession($checkout) { _ in Task { await reload() } }
+            .navigationDestination(isPresented: $booking) {
+                AvailabilityBookScreen(slug: provider.slug, role: ProviderBookEntry.role(offersCoaching: provider.offersCoaching, offersHitting: provider.offersHitting))
+                    .sagePush()
+            }
             .navigationTitle(provider.displayName)
             .toolbar {
                 if isSelf {
@@ -74,6 +89,17 @@ struct ProviderScreen: View {
             Text(([provider.offersCoaching ? "Tennis coach" : nil, provider.offersHitting ? "Hitting partner" : nil].compactMap { $0 }.joined(separator: " · "))
                  + (provider.homeArea.map { " · \($0)" } ?? ""))
                 .font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+            if ProviderBookEntry.shows(isSelf: isSelf, offersCoaching: provider.offersCoaching, offersHitting: provider.offersHitting) {
+                Button { booking = true } label: { Text(ProviderBookEntry.label).frame(maxWidth: .infinity, minHeight: 44) }
+                    .buttonStyle(EPButtonStyle(role: .primary))
+                    .accessibilityIdentifier("provider.book")
+            }
+            if !isSelf && account != nil && joined {
+                Button { Task { await message(provider.id) } } label: { Text(providerMessageLabel(provider.displayName)).frame(maxWidth: .infinity, minHeight: 44) }
+                    .buttonStyle(EPButtonStyle(role: .secondary))
+                    .disabled(busy)
+                    .accessibilityIdentifier("provider.message")
+            }
             if let headline = provider.headline { Text(headline) }
             if provider.offersHitting, let level = VamoFormat.levelSummary(ratings: provider.ratings, tier: provider.tier) {
                 Text("Plays \(level)").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
@@ -81,6 +107,7 @@ struct ProviderScreen: View {
             if provider.safetyVerified {
                 Label("Safety check completed", systemImage: "checkmark.shield").font(.subheadline).foregroundStyle(SagePaint.positive)
             }
+            if let about = AboutMe.shown(provider.aboutMe) { Text(about).font(.subheadline).accessibilityIdentifier("provider.aboutMe") }
             if let bio = provider.bio { Text(bio).font(.subheadline) }
             if let certifications = provider.certifications, !certifications.isEmpty {
                 PublicCertificationsList(certifications: certifications)
@@ -99,9 +126,7 @@ struct ProviderScreen: View {
                         .buttonStyle(.borderedProminent)
                         .accessibilityIdentifier("provider.join")
                 } else if !isSelf && account != nil {
-                    if joined {
-                        Button { Task { await message(provider.id) } } label: { Label("Message", systemImage: "message") }.disabled(busy)
-                    } else if invite != nil {
+                    if !joined, invite != nil {
                         Button(joinLabel(provider)) { Task { await join(provider.displayName, reload: reload) } }
                             .buttonStyle(.borderedProminent).disabled(busy)
                             .accessibilityIdentifier("provider.join")
@@ -134,7 +159,7 @@ struct ProviderScreen: View {
                     .font(.caption).foregroundStyle(SagePaint.secondaryText)
             }
             Spacer()
-            Button("Buy \(VamoFormat.money(package.totalCents))") {
+            Button("Buy \(VamoFormat.money(package.priceCents))") {
                 if account == nil, let visitorSignUp { visitorSignUp.start(Resume(link: .provider(slug: slug, invite: invite))); return }
                 Task {
                     busy = true

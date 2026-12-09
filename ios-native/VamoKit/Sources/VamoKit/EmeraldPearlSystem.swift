@@ -41,6 +41,14 @@ public enum EPTextRole: Hashable, Sendable {
     case destructive
 }
 
+public enum EPActionMode: Hashable, Sendable {
+    case hidden
+    case direct
+    case menu
+
+    public static func of(count: Int) -> EPActionMode { count <= 0 ? .hidden : count == 1 ? .direct : .menu }
+}
+
 public enum EPFieldSize: Hashable, Sendable {
     case standard
     case auth
@@ -93,10 +101,10 @@ public enum EmeraldPearl {
         public static let controlRadius = 12.0
         public static let chipRadius = 10.0
         public static let buttonRadius = 10.0
-        public static let segmentRadius = 13.0
+        public static let segmentRadius = 12.0
         public static let segmentButtonRadius = 9.0
         public static let segmentInset = 3.0
-        public static let segmentButtonHeight = 39.0
+        public static let segmentButtonHeight = 44.0
         public static let chipHeight = 34.0
         public static let sheetChipHeight = 44.0
         public static let buttonHeight = 44.0
@@ -115,6 +123,27 @@ public enum EmeraldPearl {
         public static let modalRadius = 20.0
         public static let tabIndicatorWidth = 18.0
         public static let tabIndicatorHeight = 3.0
+        public static let rowHeight = 52.0
+        public static let iconSlotSize = 32.0
+        public static let iconGlyphFraction = 0.625
+        public static let plainIconSize = 19.0
+        public static let cardRowHeight = 48.0
+        public static let cardGlyphSize = 15.0
+        public static let headingTracking = 0.6
+        public static let firstHeadingTop = 32.0
+        public static let headingTop = 20.0
+        public static let headingBottom = 9.0
+        public static let cardIconColumn = 21.0
+        public static let cardHeadingInset = 14.0
+        public static let cardRadius = 12.0
+        public static let avatarColumn = 60.0
+        public static let avatarColumnGap = 8.0
+        public static let actionTarget = 44.0
+        public static let toastRadius = 14.0
+        public static let toastBottomInset = 12.0
+        public static let toastMaxWidth = 330.0
+        public static let toastHorizontalPadding = 16.0
+        public static let toastVerticalPadding = 10.0
     }
 
     public static func text(_ role: EPTextRole, on surface: EPSurface) -> EPColor {
@@ -144,6 +173,14 @@ public enum EmeraldPearl {
         case (.white, false): EPControlSpec(fill: EPColor(tintMint), foreground: EPColor(ink), border: nil)
         }
     }
+
+    public static func segment(selected: Bool) -> EPControlSpec {
+        selected
+            ? EPControlSpec(fill: EPColor(green), foreground: EPColor(EmeraldPearlTheme.textOnPrimary), border: nil)
+            : EPControlSpec(fill: nil, foreground: EPColor(readable), border: nil)
+    }
+
+    public static let toast = (fill: green, foreground: white, actionBorder: white)
 
     public static func fieldMetrics(_ size: EPFieldSize, on surface: EPSurface) -> (height: Double, radius: Double) {
         switch size {

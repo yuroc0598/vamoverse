@@ -6,6 +6,7 @@ struct PlayerProfileScreen: View {
     let account: Account
     @Environment(SessionStore.self) private var session
     @State private var load = FindLoad<PlayerProfile>()
+    @State private var coach = CoachContextStore()
 
     private struct LoadKey: Equatable {
         let userId: String
@@ -39,6 +40,7 @@ struct PlayerProfileScreen: View {
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .task(id: key) { await fetch(key) }
+        .coachProfileContext(coach, userId: userId, account: account)
     }
 
     private func content(_ profile: PlayerProfile) -> some View {
@@ -54,6 +56,14 @@ struct PlayerProfileScreen: View {
             .padding(16)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("player.profile")
+            CoachProfileActions(store: coach, userId: userId)
+            if let about = AboutMe.shown(profile.aboutMe) {
+                Text(about).font(.subheadline)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16)
+                    .accessibilityIdentifier("player.aboutMe")
+            }
+            CoachProfilePrepaid(store: coach, userId: userId)
         }
     }
 

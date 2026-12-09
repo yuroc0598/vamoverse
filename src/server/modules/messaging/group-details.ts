@@ -59,13 +59,13 @@ export const shownPlace = (own: OwnDetails | null, facts: Facts): Facts['place']
 
 export const shownDescription = (own: OwnDetails | null, facts: Facts): string | null => (own?.description === '' ? null : own?.description ?? facts.description)
 
-export async function factsFor(db: Db, kind: 'offering' | 'event' | 'group', conversationId: string): Promise<Facts> {
+export async function factsFor(db: Db, kind: 'offering' | 'event' | 'group', conversationId: string, at?: Date | null): Promise<Facts> {
   if (kind === 'offering') {
     const row = await maybeOne<{ weekdays: number[] | null; every: number | null; startTime: string | null; timezone: string; firstAt: Date | null; placeName: string | null; placeNote: string | null; description: string | null }>(db,
       `SELECT o.repeat_weekdays AS weekdays, o.repeat_every_weeks AS every, to_char(o.start_time, 'HH24:MI') AS "startTime", o.timezone,
-         (SELECT min(s.starts_at) FROM sessions s WHERE s.offering_id = o.id AND s.status = 'scheduled' AND s.starts_at > now()) AS "firstAt",
+         (SELECT min(s.starts_at) FROM sessions s WHERE s.offering_id = o.id AND s.status = 'scheduled' AND s.starts_at > ${at === undefined ? 'now()' : `COALESCE($2::timestamptz, now())`}) AS "firstAt",
          COALESCE(ct.name, o.location_name) AS "placeName", o.location_note AS "placeNote", o.description
-       FROM conversations c JOIN offerings o ON o.id = c.offering_id LEFT JOIN courts ct ON ct.id = o.court_id WHERE c.id = $1`, [conversationId])
+       FROM conversations c JOIN offerings o ON o.id = c.offering_id LEFT JOIN courts ct ON ct.id = o.court_id WHERE c.id = $1`, [conversationId, ...(at === undefined ? [] : [at])])
     if (!row) return { time: null, place: null, description: null }
     const weekly = row.weekdays?.length && row.startTime && row.every === 1 ? weeklyText(row.weekdays, row.startTime) : null
     const time = weekly ?? (row.firstAt ? formatDateTime(row.firstAt, row.timezone) : null)
@@ -180,13 +180,13 @@ export async function groupRecords(db: Db, actor: Actor, conversationId: string,
   return page
 }
 
-export async function groupDetails(db: Db, actor: Actor, conversationId: string): Promise<GroupDetails> {
+export async function groupDetails(db: Db, actor: Actor, conversationId: string, at?: Date | null): Promise<GroupDetails> {
   const convo = await requireMember(db, actor, conversationId)
   if (oneToOne(convo.kind)) throw fail.badRequest(MESSAGE_COPY.onlyGroups)
   if (convo.kind === 'adult_group') throw fail.notFound('Group')
   const kind = convo.kind as 'offering' | 'event' | 'group'
-  const ended = Boolean((await maybeOne<{ past: boolean }>(db, `SELECT ${PAST_SQL} AS past FROM conversations c WHERE c.id = $1`, [conversationId]))?.past)
-  const facts = await factsFor(db, kind, conversationId)
+  const ended = Boolean((await maybeOne<{ past: boolean }>(db, `SELECT ${at === undefined ? PAST_SQL() : PAST_SQL(`COALESCE($2::timestamptz, now())`)} AS past FROM conversations c WHERE c.id = $1`, [conversationId, ...(at === undefined ? [] : [at])]))?.past)
+  const facts = await factsFor(db, kind, conversationId, at)
   const own = await ownDetails(db, conversationId)
   const viewerHost = await isHost(db, convo, actor.userId)
   const viewerCoach = actor.userId === convo.providerUserId

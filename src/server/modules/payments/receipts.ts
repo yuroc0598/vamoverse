@@ -37,9 +37,10 @@ export async function cancelOpenPayments(t: Db, col: 'booking_id' | 'registratio
 export async function undoCheck(t: Db, col: 'booking_id' | 'registration_id', row: { id: string; status: string; paymentStatus: string; paidExternalAt: Date | null; undo: MarkPaidUndo | null }): Promise<MarkPaidUndo> {
   if (!row.undo || row.paymentStatus !== 'paid_external' || !row.paidExternalAt) throw fail.conflict(MARK_PAID_COPY.nothing, { reason: 'undo_blocked' })
   if (Date.now() - new Date(row.paidExternalAt).getTime() > UNDO_MINUTES * 60_000) throw fail.conflict(MARK_PAID_COPY.expired, { reason: 'undo_expired' })
+  const snapTable = col === 'booking_id' ? 'bookings' : 'event_registrations'
   const since = await t.query(
     `SELECT 1 FROM refunds_due WHERE ${col} = $1 AND created_at >= $2
-     UNION ALL SELECT 1 FROM payments WHERE ${col} = $1 AND (created_at > $2 OR updated_at > $2)
+     UNION ALL SELECT 1 FROM payments WHERE ${col} = $1 AND (created_at > (SELECT paid_external_at FROM ${snapTable} WHERE id = $1) OR updated_at > (SELECT paid_external_at FROM ${snapTable} WHERE id = $1))
      UNION ALL SELECT 1 FROM payments WHERE id = ANY($3) AND status <> 'canceled'`, [row.id, row.paidExternalAt, row.undo.payments.map((p) => p.id)])
   if (since.length || row.status !== row.undo.status) throw fail.conflict(MARK_PAID_COPY.blocked, { reason: 'undo_blocked' })
   if (row.undo.receiptId) await reverseReceipt(t, row.undo.receiptId)

@@ -38,6 +38,8 @@ import { bookFamily } from './family'
 import { bookingRefundSent, markBookingSent } from './sent'
 import { moveTargets, moveToTime } from './move-time'
 import { focusView, sessionFocus } from '../progress/progress'
+import { bookTime, bookTimeInput } from './book-time'
+import { businessNow } from '../../business-clock'
 
 async function withEffects<T>(db: Db, fn: (t: Db) => Promise<{ result: T; effects: Effects }>): Promise<T> {
   const { result, effects } = await tx(fn)
@@ -82,6 +84,18 @@ function providerBookingAction<R>(summary: string, fn: (t: Db, providerId: strin
 
 
 export const bookingCommands = {
+  'bookings.bookTime': command({
+    summary: 'Book an open time from availability.open: send its slotToken (and playerId for one of your juniors). Creates the one-person lesson and your booking together, and answers exactly like bookings.create (checkout link, confirmation). 409 time_unavailable if the time was just taken or changed; read availability.open again. requestId is accepted and reserved; it does not deduplicate. A repeat by the player who already holds that time returns the same booking.',
+    access: 'public',
+    verifiedPhone: 'required',
+    mutates: true,
+    input: bookTimeInput,
+    run: async ({ actor, db }, input) => {
+      if (!actor) throw fail.unauthorized('Sign in to book. It takes a minute with your mobile number.', { reason: 'sign_in_required' })
+      return bookTime(db, actor, input, { requireLevel }, businessNow())
+    },
+  }),
+
   'sessions.view': command({
     summary: 'A session’s public details, plus (when signed in) who you can book and any booking you already have.',
     access: 'public',
@@ -104,7 +118,7 @@ export const bookingCommands = {
         bookings: mine,
         credits: actor ? await prepaidBalance(db, actor.userId, session) : 0,
         isOwner: actor?.providerId === session.providerId,
-        bookable: session.status === 'scheduled' && session.offeringStatus === 'active' && new Date(session.startsAt).getTime() > Date.now() && !(await coachBusyAt(db, session.id)),
+        bookable: session.status === 'scheduled' && session.offeringStatus === 'active' && new Date(session.startsAt).getTime() > businessNow().getTime() && !(await coachBusyAt(db, session.id)),
         busyText: await coachBusyAt(db, session.id) ? BOOKING_COPY.coachBusy.replace('{coach}', session.providerName.trim().split(/\s+/)[0] || session.providerName) : null,
         signedOutNote: actor ? null : BOOKING_COPY.signedOutNote,
         focus: session.kind === 'hitting' ? null : focusView((await sessionFocus(db, [session.id])).get(session.id) ?? []),

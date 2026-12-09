@@ -141,6 +141,31 @@ extension APIClientTests {
         #expect(StubProtocol.requests.count == 1, "nothing is sent when the wait ends")
     }
 
+    @Test @MainActor func editingAfterExpiryKeepsTheExpiredNoteAndTheNewCodePath() async throws {
+        StubProtocol.reset(Self.route(["account.changePhoneStart": (200, Self.sentJSON), "account.changePhoneVerify": (400, Self.failure("bad_request", "code_expired"))]))
+        let (engine, _) = engine(client())
+        await toCode(engine)
+        engine.code = "123456"
+        _ = await engine.verify()
+        #expect(engine.flow.step == .number && engine.failureLine(context: .start) == "Code expired." && engine.startLabel == "Send new code")
+        engine.edit()
+        #expect(engine.flow.failure == .codeExpired && engine.failureLine(context: .start) == "Code expired." && engine.startLabel == "Send new code", "the pop keeps the expired flag")
+        #expect(engine.flow.draft == "415 555 0100", "the number is kept")
+    }
+
+    @Test @MainActor func timerExpiryPopsToTheNumberEntryKeepingTheExpiredNoteAndTheNewCodePath() async throws {
+        StubProtocol.reset(Self.route(["account.changePhoneStart": (200, Self.sentJSON)]))
+        let (engine, clock) = engine(client())
+        await toCode(engine)
+        engine.code = "123456"
+        clock.set(Self.t0.addingTimeInterval(601))
+        engine.expireIfNeeded()
+        #expect(engine.flow.step == .number && engine.flow.sent == nil, "the timer expiry pops the verify screen with no verify call")
+        engine.edit()
+        #expect(engine.flow.failure == .codeExpired && engine.failureLine(context: .start) == "Code expired." && engine.startLabel == "Send new code", "the pop keeps the expired flag end to end")
+        #expect(engine.flow.draft == "415 555 0100" && engine.password.isEmpty && engine.code.isEmpty, "the number is kept and the secrets are cleared")
+    }
+
     @Test @MainActor func tooManyAttemptsExhaustsTheCodeAndUsesTheNewCodePathWithNoCountdown() async throws {
         StubProtocol.reset(Self.route(["account.changePhoneStart": (200, Self.sentJSON), "account.changePhoneVerify": (400, Self.failure("bad_request", "too_many_attempts"))]))
         let (engine, _) = engine(client())

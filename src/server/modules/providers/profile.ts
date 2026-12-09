@@ -146,6 +146,7 @@ export interface PublicProvider {
   headline: string | null
   bio: string | null
   homeArea: string | null
+  aboutMe: string | null
   timezone: string
   ratePrivateCents: number | null
   rateHittingCents: number | null
@@ -163,7 +164,7 @@ async function getPublicProvider(db: Db, slug: string): Promise<PublicProvider |
   const row = await maybeOne<Omit<PublicProvider, 'certifications' | 'ratings'> & Parameters<typeof playerRatings>[0]>(db,
     `SELECT pr.id, pr.slug, u.display_name AS "displayName", u.avatar_url AS "avatarUrl",
        pr.offers_coaching AS "offersCoaching", pr.offers_hitting AS "offersHitting", pr.headline, pr.bio,
-       pr.home_area AS "homeArea", pr.timezone, pr.rate_private_cents AS "ratePrivateCents",
+       pr.home_area AS "homeArea", u.about_me AS "aboutMe", pr.timezone, pr.rate_private_cents AS "ratePrivateCents",
        pr.rate_hitting_cents AS "rateHittingCents", pr.cancel_window_hours AS "cancelWindowHours",
        pr.late_cancel_fee_pct AS "lateCancelFeePct", pr.no_show_fee_pct AS "noShowFeePct",
        pr.safety_status = 'verified' AS "safetyVerified", pr.charges_enabled AS "acceptsPayments",

@@ -14,6 +14,12 @@ struct NewGroupScreen: View {
         _draft = State(initialValue: NewGroupDraft(scope: scope, requestId: Self.makeRequestId()))
     }
 
+    init(scope: NewGroupScope, fixedUserIds: Set<String>, opened: @escaping (String) -> Void, cancelled: @escaping () -> Void) {
+        self.opened = opened
+        self.cancelled = cancelled
+        _draft = State(initialValue: NewGroupDraft(scope: scope, requestId: Self.makeRequestId(), fixedUserIds: fixedUserIds))
+    }
+
     private static func makeRequestId() -> String { "ng-" + UUID().uuidString.lowercased() }
 
     private func currentScope() -> NewGroupScope {
@@ -31,7 +37,15 @@ struct NewGroupScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(draft.step == .name)
         .toolbar {
-            if draft.step == .name {
+            ToolbarItem(placement: .principal) {
+                VStack(spacing: 1) {
+                    Text(AdultGroupCopy.newGroup).font(.headline)
+                    Text(draft.step == .picker ? AdultGroupCopy.stepPeople : AdultGroupCopy.stepName).font(.caption).foregroundStyle(SagePaint.secondaryText)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
+            }
+            if draft.step == .name, !draft.fixed {
                 ToolbarItem(placement: .topBarLeading) {
                     Button { draft.back() } label: { Image(systemName: "chevron.backward").frame(minWidth: 44, minHeight: 44) }
                         .disabled(draft.isCreating)
@@ -40,7 +54,6 @@ struct NewGroupScreen: View {
                 }
             }
         }
-        .safeAreaInset(edge: .bottom) { actionBar }
         .task { await loadPeople() }
         .onChange(of: draft.needsReview) { _, needs in if needs { Task { await loadPeople() } } }
         .onChange(of: session.account?.userId) { _, _ in dropIfStale() }
@@ -55,50 +68,73 @@ struct NewGroupScreen: View {
     }
 
     private var picker: some View {
-        List {
-            if let text = draft.noticeText {
-                notice(text)
-            }
-            switch draft.load {
-            case .loading:
-                ProgressView().frame(maxWidth: .infinity).padding(.vertical, 24).listRowSeparator(.hidden)
-                    .accessibilityIdentifier("newgroup.loading")
-            case .unavailable:
-                Text(AdultGroupCopy.unavailable).foregroundStyle(SagePaint.secondaryText).frame(maxWidth: .infinity).padding(.vertical, 24)
-                    .listRowSeparator(.hidden).accessibilityIdentifier("newgroup.unavailable")
-            case .failed:
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text(AdultGroupCopy.pickerHelper)
+                    .font(.subheadline)
+                    .foregroundStyle(SagePaint.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("newgroup.helper")
+                switch draft.load {
+                case .loading:
+                    ProgressView().frame(maxWidth: .infinity).padding(.vertical, 24)
+                        .accessibilityIdentifier("newgroup.loading")
+                case .unavailable:
+                    Text(AdultGroupCopy.unavailable).foregroundStyle(SagePaint.secondaryText).frame(maxWidth: .infinity).padding(.vertical, 24)
+                        .accessibilityIdentifier("newgroup.unavailable")
+                case .failed:
+                    VStack(spacing: 12) {
+                        Text(AdultGroupCopy.loadFailed).foregroundStyle(SagePaint.secondaryText)
+                        Button(AdultGroupCopy.retry) { Task { await loadPeople() } }.accessibilityIdentifier("newgroup.loadRetry")
+                    }
+                    .frame(maxWidth: .infinity).padding(.vertical, 24)
+                case .ready:
+                    if draft.isEmptyList {
+                        Text(AdultGroupCopy.empty).foregroundStyle(SagePaint.secondaryText).frame(maxWidth: .infinity).padding(.vertical, 24)
+                            .accessibilityIdentifier("newgroup.empty")
+                    } else {
+                        HStack {
+                            Text(AdultGroupCopy.connectionsHeader).font(.caption.weight(.semibold)).foregroundStyle(SagePaint.secondaryText)
+                            Spacer(minLength: 0)
+                            Text(AdultGroupCopy.selected(draft.selectedCount)).font(.caption).foregroundStyle(SagePaint.secondaryText)
+                                .accessibilityIdentifier("newgroup.count")
+                        }
+                        EPGroupedCard {
+                            ForEach(draft.people) { person in
+                                if person.id != draft.people.first?.id { EPCardDivider() }
+                                personRow(person)
+                            }
+                        }
+                    }
+                }
+                if let text = draft.noticeText {
+                    notice(text)
+                }
                 VStack(spacing: 12) {
-                    Text(AdultGroupCopy.loadFailed).foregroundStyle(SagePaint.secondaryText)
-                    Button(AdultGroupCopy.retry) { Task { await loadPeople() } }.accessibilityIdentifier("newgroup.loadRetry")
+                    Button(AdultGroupCopy.continueLabel) { draft.continueToName() }
+                        .buttonStyle(EPButtonStyle(role: .primary))
+                        .disabled(!draft.canContinue)
+                        .accessibilityIdentifier("newgroup.continue")
+                    Button(AdultGroupCopy.cancel) { cancel() }
+                        .buttonStyle(EPButtonStyle(role: .secondary))
+                        .accessibilityIdentifier("newgroup.cancel")
                 }
-                .frame(maxWidth: .infinity).padding(.vertical, 24).listRowSeparator(.hidden)
-            case .ready:
-                if draft.isEmptyList {
-                    Text(AdultGroupCopy.empty).foregroundStyle(SagePaint.secondaryText).frame(maxWidth: .infinity).padding(.vertical, 24)
-                        .listRowSeparator(.hidden).accessibilityIdentifier("newgroup.empty")
-                }
-                ForEach(draft.people) { person in personRow(person) }
             }
+            .padding()
         }
-        .listStyle(.plain)
     }
 
     private func personRow(_ person: AdultGroupPerson) -> some View {
         let chosen = draft.isSelected(person.userId)
         return Button { draft.toggle(person.userId) } label: {
             HStack(spacing: 12) {
-                Avatar(name: person.name, photoUrl: person.photoUrl, size: 44)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(person.name).fontWeight(.medium).foregroundStyle(.primary).lineLimit(2)
-                    if let username = person.username, !username.isEmpty {
-                        Text("@\(username)").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
-                    }
-                }
-                Spacer(minLength: 0)
-                Image(systemName: chosen ? "checkmark.circle.fill" : "circle")
+                Image(systemName: chosen ? "checkmark.square.fill" : "square")
                     .font(.title3)
                     .foregroundStyle(chosen ? Color.accentColor : Color.secondary)
                     .accessibilityHidden(true)
+                Avatar(name: person.name, photoUrl: person.photoUrl, size: 44)
+                Text(person.name).fontWeight(.medium).foregroundStyle(.primary).lineLimit(1)
+                Spacer(minLength: 0)
             }
             .frame(minHeight: 44).contentShape(Rectangle())
         }
@@ -111,21 +147,10 @@ struct NewGroupScreen: View {
     private var namePage: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(AdultGroupCopy.selected(draft.selectedCount)).font(.subheadline.weight(.semibold)).foregroundStyle(SagePaint.secondaryText)
-                        .accessibilityIdentifier("newgroup.count")
-                    ForEach(draft.selectedPeople) { person in
-                        HStack(spacing: 12) {
-                            Avatar(name: person.name, photoUrl: person.photoUrl, size: 32)
-                            Text(person.name).lineLimit(1)
-                            Spacer(minLength: 0)
-                        }
-                        .accessibilityElement(children: .combine)
-                    }
-                }
                 VStack(alignment: .leading, spacing: 6) {
+                    Text(AdultGroupCopy.nameHeader).font(.caption.weight(.semibold)).foregroundStyle(SagePaint.secondaryText)
                     Text(AdultGroupCopy.groupNameLabel).font(.subheadline.weight(.semibold))
-                    TextField(AdultGroupCopy.groupNameLabel, text: Binding(get: { draft.name }, set: { draft.setName($0) }))
+                    TextField(AdultGroupCopy.groupNameLabel, text: Binding(get: { draft.name }, set: { draft.setName($0) }), prompt: Text(AdultGroupCopy.groupNamePrompt).foregroundStyle(SagePaint.secondaryText))
                         .textFieldStyle(.roundedBorder)
                         .focused($nameFocused)
                         .submitLabel(.done)
@@ -138,6 +163,21 @@ struct NewGroupScreen: View {
                 }
                 if let text = draft.noticeText {
                     notice(text)
+                }
+                VStack(spacing: 12) {
+                    if draft.isUncertain {
+                        Button(AdultGroupCopy.retry) { retry() }
+                            .buttonStyle(EPButtonStyle(role: .primary))
+                            .accessibilityIdentifier("newgroup.retry")
+                    } else {
+                        Button(AdultGroupCopy.createLabel) { create() }
+                            .buttonStyle(EPButtonStyle(role: .primary))
+                            .disabled(!draft.canCreate)
+                            .accessibilityIdentifier("newgroup.create")
+                    }
+                    Button(AdultGroupCopy.cancel) { cancel() }
+                        .buttonStyle(EPButtonStyle(role: .secondary))
+                        .accessibilityIdentifier("newgroup.cancel")
                 }
             }
             .padding()
@@ -153,38 +193,6 @@ struct NewGroupScreen: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .listRowSeparator(.hidden)
             .accessibilityIdentifier("newgroup.notice")
-    }
-
-    private var actionBar: some View {
-        HStack(spacing: 12) {
-            Button(AdultGroupCopy.cancel) { cancel() }
-                .accessibilityIdentifier("newgroup.cancel")
-            Spacer(minLength: 0)
-            if draft.isCreating {
-                ProgressView().accessibilityIdentifier("newgroup.creating")
-            }
-            switch draft.step {
-            case .picker:
-                Button(AdultGroupCopy.continueLabel) { draft.continueToName() }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(!draft.canContinue)
-                    .accessibilityIdentifier("newgroup.continue")
-            case .name:
-                if draft.isUncertain {
-                    Button(AdultGroupCopy.retry) { retry() }
-                        .buttonStyle(.borderedProminent)
-                        .accessibilityIdentifier("newgroup.retry")
-                } else {
-                    Button(AdultGroupCopy.createLabel) { create() }
-                        .buttonStyle(.borderedProminent)
-                        .disabled(!draft.canCreate)
-                        .accessibilityIdentifier("newgroup.create")
-                }
-            }
-        }
-        .padding(.horizontal, 16).padding(.vertical, 10)
-        .frame(minHeight: 44)
-        .background(.bar)
     }
 
     private func cancel() {

@@ -69,7 +69,7 @@ public struct CalendarListItem: Decodable, Sendable, Equatable, Identifiable {
     public let link: CalendarListLink
 
     private enum Keys: String, CodingKey {
-        case id, kind, startsAt, endsAt, timezone, zoneNote, date, title, place, who, whose, pay, status, clash, link
+        case id, kind, startsAt, endsAt, timezone, zoneNote, date, title, place, who, whose, pay, payTag, status, clash, link
     }
 
     public init(from decoder: Decoder) throws {
@@ -86,6 +86,7 @@ public struct CalendarListItem: Decodable, Sendable, Equatable, Identifiable {
         who = try c.decodeIfPresent(String.self, forKey: .who)
         whose = try c.decode(CalendarWhose.self, forKey: .whose)
         pay = try c.decodeIfPresent(CalendarTag.self, forKey: .pay)
+            ?? (try c.decodeIfPresent(PayTag.self, forKey: .payTag)).map { CalendarTag(key: $0.kind, label: $0.text) }
         status = try c.decodeIfPresent(CalendarTag.self, forKey: .status)
         clash = try c.decodeIfPresent(String.self, forKey: .clash)
         link = try c.decode(CalendarListLink.self, forKey: .link)
@@ -323,7 +324,7 @@ public enum CalendarAgenda {
         return String(format: "%04d-%02d-%02d", year, month, day)
     }
 
-    public static func today(zone: String, now: Date = Date()) -> String? { civilDate(now, zone: zone) }
+    public static func today(zone: String, now: Date = Business.now()) -> String? { civilDate(now, zone: zone) }
 
     public static func agendaInput(today: String, zone: String) -> CalendarListInput? {
         guard let end = CivilDate.add(today, days: span - 1) else { return nil }

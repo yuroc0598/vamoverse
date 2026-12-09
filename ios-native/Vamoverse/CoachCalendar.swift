@@ -24,7 +24,7 @@ enum CalendarDates {
     }
 
     static var phoneToday: String {
-        let parts = Calendar.current.dateComponents([.year, .month, .day], from: Date())
+        let parts = Business.calendar.dateComponents([.year, .month, .day], from: Business.now())
         return String(format: "%04d-%02d-%02d", parts.year ?? 2000, parts.month ?? 1, parts.day ?? 1)
     }
 
@@ -34,6 +34,21 @@ enum CalendarDates {
         guard let d = formatter().date(from: date) else { return date }
         let weekday = utc.component(.weekday, from: d) - 1
         return add(-((weekday - weekStart + 7) % 7), to: date)
+    }
+}
+
+struct AddMenuCopy {
+    static func label(for key: String, fallback: String) -> String {
+        switch key {
+        case "lesson": return "Lesson"
+        case "camp": return "Camp"
+        case "tournament": return "Tournament"
+        default: return fallback
+        }
+    }
+
+    static func icon(for key: String, fallback: String) -> String {
+        key == "lesson" ? "figure.tennis" : fallback
     }
 }
 
@@ -50,6 +65,19 @@ struct KindStyle {
         case "tournament": color = Color.epRole(EP.green, dark: .purple); icon = "trophy.fill"
         default: color = Color.epRole(EP.readable, dark: .gray); icon = "person.crop.circle"
         }
+    }
+}
+
+struct PayTagView: View {
+    let tag: PayTag
+
+    var body: some View {
+        Text(tag.text)
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(EP.ink)
+            .padding(.horizontal, 7).padding(.vertical, 2)
+            .background(EP.white, in: Capsule())
+            .accessibilityIdentifier("calendar.paytag")
     }
 }
 
@@ -89,6 +117,7 @@ struct CalendarItemCard: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text(item.timeText).font(.subheadline.weight(.semibold))
                     Spacer(minLength: 8)
+                    if let tag = item.payTag { PayTagView(tag: tag) }
                     KindTag(kind: item.kind, label: item.kindLabel)
                 }
                 Text(item.title).font(.headline).strikethrough(item.cancelled)
@@ -152,7 +181,7 @@ struct CoachAddMenu: View {
 
     private func link(_ key: String) -> AppLink? {
         switch key {
-        case "lesson": .newOffering(date: date, time: time)
+        case "lesson": .newLesson(date: date, time: time)
         case "hitting": .newOffering(kind: "hitting", date: date, time: time)
         case "camp": .newEvent(kind: "camp", date: date)
         case "tournament": .newEvent(kind: "match", date: date)
@@ -160,13 +189,24 @@ struct CoachAddMenu: View {
         }
     }
 
+    private var choices: [(key: String, label: String, link: AppLink)] {
+        (navigator.coachNav?.add ?? []).compactMap { item in link(item.key).map { (item.key, item.label, $0) } }
+    }
+
     var body: some View {
-        if let add = navigator.coachNav?.add, !add.isEmpty {
+        let items = choices
+        switch SingleActionChoice.resolve(count: items.count) {
+        case .hidden:
+            EmptyView()
+        case .direct:
+            Button { navigator.open(items[0].link, isProvider: true) } label: { plusFace }
+                .accessibilityLabel(date == nil ? "Add" : "Add on \(date ?? "")")
+                .accessibilityHint(items[0].label)
+                .accessibilityIdentifier(date.map { "calendar.add.\($0)" } ?? "calendar.add")
+        case .menu:
             Menu {
-                ForEach(add, id: \.key) { item in
-                    if let link = link(item.key) {
-                        Button { navigator.open(link, isProvider: true) } label: { Label(item.label, systemImage: KindStyle(item.key == "lesson" ? "lesson" : item.key).icon) }
-                    }
+                ForEach(items, id: \.key) { item in
+                    Button { navigator.open(item.link, isProvider: true) } label: { Label(AddMenuCopy.label(for: item.key, fallback: item.label), systemImage: AddMenuCopy.icon(for: item.key, fallback: KindStyle(item.key == "lesson" ? "lesson" : item.key).icon)) }
                 }
             } label: {
                 plusFace

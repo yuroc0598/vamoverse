@@ -12,8 +12,6 @@ struct LessonsScreen: View {
 
     private static let quickKinds: Set<String> = ["private", "semi_private", "hitting"]
     private var hitting: Bool { kind == "hitting" }
-    private var addLink: AppLink { hitting ? .newOffering(kind: "hitting") : .newOffering() }
-    private var addLabel: String { hitting ? "Add paid hitting" : "Add a lesson" }
 
     var body: some View {
         Loaded(load: { () async throws(APIError) in try await session.api.run(.offeringsAll, OfferingsAllInput(kind: kind)) }) { data, reload in
@@ -46,25 +44,6 @@ struct LessonsScreen: View {
     private func lessonList(_ data: AllOfferings, _ reload: @escaping @MainActor () async -> Void) -> some View {
         List {
             Section {
-                Button { navigator.open(.coachCalendar(), isProvider: true) } label: {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Calendar").fontWeight(.bold).epText(.primary)
-                            Text("Set when I’m available").font(.caption).epText(.secondary)
-                        }
-                        Spacer()
-                        Image(systemName: "chevron.right").font(.caption).epText(.accent)
-                    }
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .epRow()
-                .accessibilityIdentifier("lessons.calendar")
-            } header: { SageCopy {
-                Text("When and where").font(.subheadline.weight(.bold)).epText(.primary).textCase(nil)
-            } }
-            Section {
                 if data.current.isEmpty { Text("Nothing yet.").epText(.secondary).epRow().accessibilityIdentifier("lessons.empty") }
                 let currentRows = hitting ? data.current : LessonFilters.current(data.current, type: typeFilter)
                 if !data.current.isEmpty && currentRows.isEmpty {
@@ -72,27 +51,16 @@ struct LessonsScreen: View {
                 }
                 ForEach(currentRows) { row($0).epRow() }
             } header: { SageCopy {
-                Text("Current").font(.subheadline.weight(.bold)).epText(.primary).textCase(nil)
+                Text("Current").font(.footnote.weight(.bold)).tracking(0.5).textCase(.uppercase).foregroundStyle(SagePaint.secondaryText).accessibilityAddTraits(.isHeader)
             } }
+            LessonsPacksHost(hittingOnly: hitting)
             Section {
-                NavigationLink(value: AppLink.parse("/settings/payouts")) { Text("Packages").epText(.primary).frame(minHeight: 44, alignment: .leading) }
-                    .epRow()
-                    .accessibilityIdentifier("me.packages")
                 NavigationLink(value: AppLink.prices) { Text("Prices").epText(.primary).frame(minHeight: 44, alignment: .leading) }
                     .epRow()
                     .accessibilityIdentifier("me.prices")
                 NavigationLink(value: AppLink.cancelRules) { Text("Cancel rules").epText(.primary).frame(minHeight: 44, alignment: .leading) }
                     .epRow()
                     .accessibilityIdentifier("me.cancelRules")
-            }
-            Section {
-                Button { navigator.open(addLink, isProvider: true) } label: {
-                    Text(addLabel).frame(maxWidth: .infinity, minHeight: 44)
-                }
-                .buttonStyle(EPButtonStyle(role: .secondary))
-                .epRow()
-                .listRowSeparator(.hidden)
-                .accessibilityIdentifier("offerings.add")
             }
             if !data.past.isEmpty {
                 Section {
@@ -105,7 +73,7 @@ struct LessonsScreen: View {
                     }
                     ForEach(pastRows) { row($0).epRow() }
                 } header: { SageCopy {
-                    Text("Past").font(.subheadline.weight(.bold)).epText(.primary).textCase(nil)
+                    Text("Past").font(.footnote.weight(.bold)).tracking(0.5).textCase(.uppercase).foregroundStyle(SagePaint.secondaryText).accessibilityAddTraits(.isHeader)
                 } }
             }
         }
@@ -139,6 +107,24 @@ struct LessonsScreen: View {
     }
 
     private func rowLabel(_ item: LessonItem) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            if (item.lessonType ?? item.kind) == "private", let name = session.account?.displayName {
+                Avatar(name: name, photoUrl: nil, size: 32)
+                    .accessibilityHidden(true)
+                    .accessibilityIdentifier("lessons.row.identity")
+            } else {
+                Image(systemName: KindStyle(LessonGlyph.styleKey(kind: item.lessonType ?? item.kind, isEvent: item.isEvent)).icon)
+                    .font(.footnote.weight(.semibold)).foregroundStyle(EP.green)
+                    .frame(width: 32, height: 32).background(EP.tintMint, in: Circle())
+                    .accessibilityHidden(true)
+                    .accessibilityIdentifier("lessons.row.identity")
+            }
+            rowCopy(item)
+        }
+        .padding(.vertical, 10)
+    }
+
+    private func rowCopy(_ item: LessonItem) -> some View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack {
                     Text(item.shownTitle).fontWeight(.bold).epText(.primary)

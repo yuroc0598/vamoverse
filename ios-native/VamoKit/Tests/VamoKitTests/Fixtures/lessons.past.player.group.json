@@ -1,0 +1,85 @@
+{
+  "data": {
+    "role": "learner",
+    "mayEdit": false,
+    "progressAvailable": true,
+    "session": {
+      "id": "ses_a48cf0e4dd9242c6b21440cb30eb5673",
+      "kind": "group",
+      "title": "Little Aces",
+      "startsAt": "2026-12-08T18:12:56.383Z",
+      "endsAt": "2026-12-08T19:12:56.383Z",
+      "timeZone": "America/Los_Angeles",
+      "dateText": "Tuesday, December 8",
+      "timeText": "10:12 AM – 11:12 AM",
+      "court": {
+        "name": null,
+        "status": "unknown"
+      }
+    },
+    "participant": {
+      "playerId": "ply_95da1accfa4a464f84ba1e617314dc7d",
+      "name": "Sam Okafor",
+      "attendance": "attended",
+      "payment": {
+        "status": "none",
+        "text": ""
+      }
+    },
+    "workedOn": {
+      "skills": [],
+      "text": null
+    },
+    "radar": [
+      {
+        "skill": "forehand",
+        "label": "Forehand",
+        "tier": null,
+        "tierLabel": "No level yet"
+      },
+      {
+        "skill": "backhand",
+        "label": "Backhand",
+        "tier": null,
+        "tierLabel": "No level yet"
+      },
+      {
+        "skill": "serve",
+        "label": "Serve",
+        "tier": null,
+        "tierLabel": "No level yet"
+      },
+      {
+        "skill": "return",
+        "label": "Return",
+        "tier": null,
+        "tierLabel": "No level yet"
+      },
+      {
+        "skill": "volley",
+        "label": "Volley",
+        "tier": null,
+        "tierLabel": "No level yet"
+      },
+      {
+        "skill": "footwork",
+        "label": "Footwork",
+        "tier": null,
+        "tierLabel": "No level yet"
+      },
+      {
+        "skill": "strategy",
+        "label": "Strategy",
+        "tier": null,
+        "tierLabel": "No level yet"
+      },
+      {
+        "skill": "mental",
+        "label": "Mental",
+        "tier": null,
+        "tierLabel": "No level yet"
+      }
+    ],
+    "note": null
+  }
+}

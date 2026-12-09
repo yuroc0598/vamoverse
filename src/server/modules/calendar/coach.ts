@@ -9,6 +9,8 @@ import { CANCEL_RULE_COPY, FIND_CARD_COPY, formatMoney, KIND_LABELS, OFFERING_FA
 import { addDays, formatDateTime, formatTime, todayIn, weekdayOf, zonedParts, zonedToUtc } from '@/lib/time'
 import { CALENDAR_KIND_LABELS, COACH_ADD_LABELS, COACH_CALENDAR_COPY, COACH_MENU_LABELS, COACH_TAB_LABELS, MONEY_NOTICE, type CalendarKind } from '@/lib/calendar-format'
 import { maybeOne, type Db } from '../../db'
+import { COACH_PHOTO_SQL } from '../users/players'
+import { businessNow, fixtureBusinessNow } from '../../business-clock'
 import { fail } from '../../errors'
 import { listOwed } from '../bookings/owed'
 import { SEAT_SQL } from '../bookings/status'
@@ -31,6 +33,8 @@ export interface CalendarItem {
   who: string | null
   dayText: string | null
   notPaid: string | null
+  payTag: { kind: 'paid' | 'prepaid'; text: string } | null
+  photoUrl: string | null
   alerts: string[]
   open: boolean
   cancelled: boolean
@@ -103,11 +107,11 @@ export function coveredMs(ranges: { startsAt: Date; endsAt: Date }[]): number {
 
 const kindOf = (k: OfferingKind): CalendarKind => (k === 'group' ? 'group_lesson' : k === 'hitting' ? 'hitting' : 'lesson')
 
-async function unpaidBy(db: Db, providerId: string): Promise<{ sessions: Map<string, Set<string>>; events: Map<string, Set<string>> }> {
+async function unpaidBy(db: Db, providerId: string, at?: Date | null): Promise<{ sessions: Map<string, Set<string>>; events: Map<string, Set<string>> }> {
   const sessions = new Map<string, Set<string>>()
   const events = new Map<string, Set<string>>()
   const add = (map: Map<string, Set<string>>, key: string, name: string) => map.set(key, (map.get(key) ?? new Set()).add(name.trim().toLowerCase()))
-  for (const o of await listOwed(db, providerId)) if (unclaimed(o.amountCents, o.playerOwes ? sentClaimOf(o) : null) > 0) add(sessions, o.sessionId, o.playerName)
+  for (const o of await listOwed(db, providerId, 100, at)) if (unclaimed(o.amountCents, o.playerOwes ? sentClaimOf(o) : null) > 0) add(sessions, o.sessionId, o.playerName)
   for (const o of await listOwedRegistrations(db, providerId)) if (o.amountCents > 0) add(events, o.eventId, o.playerName)
   return { sessions, events }
 }
@@ -117,8 +121,23 @@ const notPaidText = (names: Set<string> | undefined) => (names?.size ? `${names.
 export async function loadEntries(db: Db, providerId: string, userId: string, from: string, toInclusive: string, timeZone: string): Promise<Entry[]> {
   const start = zonedToUtc(from, '00:00', timeZone)
   const end = zonedToUtc(addDays(toInclusive, 1), '00:00', timeZone)
-  const unpaid = await unpaidBy(db, providerId)
-  const now = Date.now()
+  const unpaid = await unpaidBy(db, providerId, fixtureBusinessNow())
+  const now = businessNow().getTime()
+  const settled = new Map<string, { credit: boolean; paid: boolean }>()
+  for (const r of await db.query<{ sessionId: string; credit: boolean; paid: boolean }>(
+    `SELECT b.session_id AS "sessionId", bool_or(b.payment_status = 'credit') AS credit,
+       bool_or(b.payment_status IN ('paid', 'paid_external')) AS paid
+     FROM bookings b JOIN sessions s ON s.id = b.session_id
+     WHERE b.provider_id = $1 AND s.starts_at >= $2 AND s.starts_at < $3 AND b.status IN ('confirmed', 'attended', 'no_show')
+     GROUP BY b.session_id`, [providerId, start, end])) settled.set(r.sessionId, { credit: r.credit, paid: r.paid })
+  const payTag = (id: string): { kind: 'paid' | 'prepaid'; text: string } | null => {
+    if (unpaid.sessions.has(id)) return null
+    const st = settled.get(id)
+    if (!st) return null
+    if (st.credit) return { kind: 'prepaid', text: COACH_CALENDAR_COPY.prepaidTag }
+    if (st.paid) return { kind: 'paid', text: COACH_CALENDAR_COPY.paidTag }
+    return null
+  }
   const sessions = await db.query<{
     id: string; offeringId: string; kind: OfferingKind; title: string; startsAt: Date; endsAt: Date; status: string; capacity: number
     courtStatus: string; place: string | null; names: string | null; cancelledNames: string | null; lateNames: string | null; seats: number; confirmed: number; requested: number; offered: number; weekly: boolean; slots: boolean
@@ -138,6 +157,18 @@ export async function loadEntries(db: Db, providerId: string, userId: string, fr
        AND (s.status <> 'cancelled' OR (NOT s.series_cancel AND EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = s.id AND b.status = 'cancelled')
          AND NOT EXISTS (SELECT 1 FROM sessions l WHERE l.offering_id = s.offering_id AND l.status = 'scheduled' AND (l.starts_at AT TIME ZONE o.timezone)::date = (s.starts_at AT TIME ZONE o.timezone)::date)))
      ORDER BY s.starts_at`, [providerId, start, end, COACH_CALENDAR_COPY.invitedWho, COACH_CALENDAR_COPY.offeredWho])
+  const solo = new Map<string, string>()
+  for (const r of await db.query<{ sessionId: string; playerId: string }>(
+    `SELECT b.session_id AS "sessionId", min(b.player_id) AS "playerId"
+     FROM bookings b WHERE b.session_id = ANY($1) AND b.status IN ('confirmed', 'attended', 'no_show') AND b.player_id IS NOT NULL
+     GROUP BY b.session_id HAVING count(*) = 1`, [sessions.map((x) => x.id)])) solo.set(r.sessionId, r.playerId)
+  const photos = new Map<string, string | null>()
+  if (solo.size) for (const r of await db.query<{ id: string; photoUrl: string | null }>(
+    `SELECT p.id, ${COACH_PHOTO_SQL('$1', 'p')} AS "photoUrl" FROM players p WHERE p.id = ANY($2)`, [providerId, [...solo.values()]])) photos.set(r.id, r.photoUrl)
+  const photoUrl = (id: string): string | null => {
+    const playerId = solo.get(id)
+    return playerId ? (photos.get(playerId) ?? null) : null
+  }
   const entries: Entry[] = sessions.map((s) => {
     const kind = kindOf(s.kind)
     const cancelled = s.status === 'cancelled'
@@ -155,7 +186,8 @@ export async function loadEntries(db: Db, providerId: string, userId: string, fr
         id: `session:${s.id}`, kind, kindLabel: CALENDAR_KIND_LABELS[kind], title: s.title, startsAt: s.startsAt, endsAt: s.endsAt,
         timeText: timeRangeText(s.startsAt, s.endsAt, timeZone), place: s.place,
         who: named ? (s.names ?? (s.lateNames ? COACH_CALENDAR_COPY.cancelledLateBy.replace('{name}', s.lateNames) : s.cancelledNames ? COACH_CALENDAR_COPY.cancelledBy.replace('{name}', s.cancelledNames) : COACH_CALENDAR_COPY.noOneBooked)) : `${s.seats} of ${Math.max(s.seats, s.capacity)}`,
-        dayText: null, notPaid: cancelled ? null : notPaidText(unpaid.sessions.get(s.id)), alerts, open, cancelled,
+        dayText: null, notPaid: cancelled ? null : notPaidText(unpaid.sessions.get(s.id)),
+        payTag: cancelled ? null : payTag(s.id), photoUrl: cancelled ? null : photoUrl(s.id), alerts, open, cancelled,
         statusLabel: cancelled ? COACH_CALENDAR_COPY.cancelled : !s.seats && s.lateNames ? COACH_CALENDAR_COPY.cancelledLate : s.offered > 0 && s.confirmed === 0 ? COACH_CALENDAR_COPY.offeredWho : null, link: { sessionId: s.id, eventId: null, dayId: null, bookingId: null, registrationId: null },
       },
     }
@@ -184,7 +216,7 @@ export async function loadEntries(db: Db, providerId: string, userId: string, fr
         timeText: timeRangeText(d.startsAt, d.endsAt, timeZone), place: d.place,
         who: d.capacity ? `${d.signedUp} of ${Math.max(d.signedUp, d.capacity)}` : `${d.signedUp} signed up`,
         dayText: !d.cancelled && d.dayCount > 1 ? `Day ${d.dayNumber} of ${d.dayCount}` : null,
-        notPaid: d.cancelled ? null : notPaidText(unpaid.events.get(d.eventId)), alerts: [], open: false, cancelled: d.cancelled,
+        notPaid: d.cancelled ? null : notPaidText(unpaid.events.get(d.eventId)), payTag: null, photoUrl: null, alerts: [], open: false, cancelled: d.cancelled,
         statusLabel: d.cancelled ? COACH_CALENDAR_COPY.cancelled : null, link: { sessionId: null, eventId: d.eventId, dayId: d.id, bookingId: null, registrationId: null },
       },
     })
@@ -213,7 +245,7 @@ export async function loadEntries(db: Db, providerId: string, userId: string, fr
       counted: false, pending: false, eventId: null, eventTitle: null, offeringKind: null, offeringId: null, weekly: false, slots: false,
       item: {
         id: `${b.kind}:${b.id}`, kind: 'booking', kindLabel: CALENDAR_KIND_LABELS.booking, title: `${b.title} · ${b.coach}`, startsAt: b.startsAt, endsAt: b.endsAt,
-        timeText: timeRangeText(b.startsAt, b.endsAt, timeZone), place: b.place, who: b.player, dayText: null, notPaid: null, alerts: [], open: false, cancelled: b.cancelled,
+        timeText: timeRangeText(b.startsAt, b.endsAt, timeZone), place: b.place, who: b.player, dayText: null, notPaid: null, payTag: null, photoUrl: null, alerts: [], open: false, cancelled: b.cancelled,
         statusLabel: b.cancelled ? COACH_CALENDAR_COPY.cancelled : null,
         link: { sessionId: null, eventId: null, dayId: null, bookingId: b.kind === 'booking' ? b.id : null, registrationId },
       },
@@ -240,7 +272,8 @@ export interface CalendarDay { date: string; title: string; isToday: boolean; ca
 export async function calendarDays(db: Db, providerId: string, userId: string, from: string, to: string): Promise<{ timezone: string; today: string; title: string; days: CalendarDay[]; scopes: DayScope[] }> {
   const span = checkRange(from, to)
   const timeZone = await providerTimeZone(db, providerId)
-  const today = todayIn(timeZone)
+  const now = businessNow()
+  const today = todayIn(timeZone, now)
   const tomorrow = addDays(today, 1)
   const entries = await loadEntries(db, providerId, userId, from, to, timeZone)
   const blocks = await blocksBetween(db, providerId, zonedToUtc(from, '00:00', timeZone), zonedToUtc(addDays(to, 1), '00:00', timeZone), timeZone)
@@ -252,7 +285,7 @@ export async function calendarDays(db: Db, providerId: string, userId: string, f
   const usual = await usualStart(db, providerId)
   for (let i = 0; i < span; i++) {
     const date = addDays(from, i)
-    const addStart = startOn(date, timeZone, new Date(), entries.filter((e) => e.date === date && !e.item.cancelled).map((e) => e.item), usual)
+    const addStart = startOn(date, timeZone, now, entries.filter((e) => e.date === date && !e.item.cancelled).map((e) => e.item), usual)
     days.push({
       date, isToday: date === today, canAdd: addStart !== null, addStart,
       title: dayTitle(date, today, timeZone),
@@ -289,7 +322,7 @@ function notBookedText(entries: Pick<Entry, 'counted' | 'pending' | 'offeringKin
   return parts ? COACH_CALENDAR_COPY.notBookedYet.replace('{counts}', parts) : null
 }
 
-function weekSummary(entries: Pick<Entry, 'date' | 'counted' | 'pending' | 'eventId' | 'eventTitle' | 'offeringKind' | 'slots' | 'item'>[], now = Date.now()): Pick<CalendarWeek, 'hours' | 'counts' | 'notBooked' | 'openTimes' | 'notConfirmed' | 'events' | 'emptyText'> {
+function weekSummary(entries: Pick<Entry, 'date' | 'counted' | 'pending' | 'eventId' | 'eventTitle' | 'offeringKind' | 'slots' | 'item'>[], now: number): Pick<CalendarWeek, 'hours' | 'counts' | 'notBooked' | 'openTimes' | 'notConfirmed' | 'events' | 'emptyText'> {
   const counted = entries.filter((e) => e.counted)
   const notBooked = notBookedText(entries, now)
   const ahead = entries.filter((e) => e.offeringKind && !e.counted && !e.item.cancelled && new Date(e.item.startsAt).getTime() > now)
@@ -307,7 +340,8 @@ export async function calendarWeeks(db: Db, providerId: string, userId: string, 
   const timeZone = await providerTimeZone(db, providerId)
   const first = weekStartOf(from, weekStart)
   const last = addDays(first, count * 7 - 1)
-  const thisWeek = weekStartOf(todayIn(timeZone), weekStart)
+  const now = businessNow()
+  const thisWeek = weekStartOf(todayIn(timeZone, now), weekStart)
   const entries = await loadEntries(db, providerId, userId, first, last, timeZone)
   const weeks: CalendarWeek[] = []
   for (let i = 0; i < count; i++) {
@@ -316,7 +350,7 @@ export async function calendarWeeks(db: Db, providerId: string, userId: string, 
     const range = weekRangeText(start, end)
     const offset = Math.round((Date.parse(`${start}T00:00:00Z`) - Date.parse(`${thisWeek}T00:00:00Z`)) / (7 * 86_400_000))
     const title = offset === 0 ? COACH_CALENDAR_COPY.thisWeek.replace('{range}', range) : offset === 1 ? COACH_CALENDAR_COPY.nextWeek.replace('{range}', range) : offset === -1 ? COACH_CALENDAR_COPY.lastWeek.replace('{range}', range) : range
-    weeks.push({ start, end, title, ...weekSummary(entries.filter((e) => e.date >= start && e.date <= end)) })
+    weeks.push({ start, end, title, ...weekSummary(entries.filter((e) => e.date >= start && e.date <= end), now.getTime()) })
   }
   return { weeks }
 }
@@ -344,13 +378,13 @@ interface OfferingCard { id: string; title: string; displayTitle: string; kind: 
 
 type OfferingRow = { id: string; title: string; kind: OfferingKind; capacity: number; slotsPerDay: number; audience: 'adults' | 'juniors' | 'all'; startDate: string; startTime: string; durationMinutes: number; repeatWeekdays: number[] | null; priceCents: number; methods: string[]; everyWeeks: number; weeksLeft: number; endDate: string | null; students: string | null }
 
-const OFFERING_CARD_SQL = (today: string) => `o.id, o.title, o.kind, o.capacity, o.slots_per_day AS "slotsPerDay", o.audience, o.start_date::text AS "startDate", o.start_time::text AS "startTime", o.duration_minutes AS "durationMinutes",
+const OFFERING_CARD_SQL = (today: string, fixtureTime: string) => `o.id, o.title, o.kind, o.capacity, o.slots_per_day AS "slotsPerDay", o.audience, o.start_date::text AS "startDate", o.start_time::text AS "startTime", o.duration_minutes AS "durationMinutes",
        o.repeat_weekdays AS "repeatWeekdays", o.price_cents AS "priceCents", o.pay_methods AS methods, o.repeat_every_weeks AS "everyWeeks",
        CASE WHEN o.end_date IS NULL OR o.end_date < ${today}::date THEN 0
          ELSE ceil((((o.end_date - GREATEST(${today}::date, o.start_date)) / 7) + 1)::numeric / GREATEST(o.repeat_every_weeks, 1))::int END AS "weeksLeft",
        o.end_date::text AS "endDate",
        CASE WHEN o.visibility = 'invite' THEN (SELECT string_agg(DISTINCT b.player_name, ', ') FROM bookings b JOIN sessions s ON s.id = b.session_id
-         WHERE s.offering_id = o.id AND s.status = 'scheduled' AND s.starts_at > now() AND b.status IN ('held','invited','confirmed','offered')) END AS students`
+         WHERE s.offering_id = o.id AND s.status = 'scheduled' AND s.starts_at > COALESCE(${fixtureTime}::timestamptz, now()) AND b.status IN ('held','invited','confirmed','offered')) END AS students`
 
 const freeUntilHours = (hours: number) => (hours > 0 ? CANCEL_RULE_COPY.freeUntil.replace('{when}', `${hours} ${hours === 1 ? 'hour' : 'hours'} before`) : CANCEL_RULE_COPY.free)
 
@@ -389,11 +423,12 @@ type LessonItem = ((OfferingCard & { type: 'offering' }) | (EventItem & { type: 
 interface EventItem { id: string; kind: 'camp' | 'match'; kindLabel: string; title: string; summary: string; priceText: string; cancelText: string; cancelLine: string; statusLabel: string | null }
 
 async function hostedEvents(db: Db, userId: string): Promise<{ item: EventItem; past: boolean; at: string }[]> {
+  const fixtureTime = fixtureBusinessNow()
   const rows = await db.query<{ id: string; past: boolean; first: string | null; last: string | null }>(
     `SELECT e.id, (SELECT min(d.date)::text FROM event_days d WHERE d.event_id = e.id) AS first, (SELECT max(d.date)::text FROM event_days d WHERE d.event_id = e.id) AS last,
-       (e.status IN ('cancelled','completed') OR NOT EXISTS (SELECT 1 FROM event_days d WHERE d.event_id = e.id AND d.status = 'scheduled' AND d.ends_at > now())) AS past
+       (e.status IN ('cancelled','completed') OR NOT EXISTS (SELECT 1 FROM event_days d WHERE d.event_id = e.id AND d.status = 'scheduled' AND d.ends_at > COALESCE($2::timestamptz, now()))) AS past
      FROM events e JOIN event_hosts h ON h.event_id = e.id AND h.user_id = $1 AND h.status = 'accepted'
-     WHERE e.status IN ('draft','published','cancelled','completed')`, [userId])
+     WHERE e.status IN ('draft','published','cancelled','completed')`, [userId, fixtureTime])
   const out = []
   for (const r of rows) {
     const e = (await getEventRow(db, r.id))!
@@ -405,7 +440,7 @@ async function hostedEvents(db: Db, userId: string): Promise<{ item: EventItem; 
     const when = r.first && r.last ? eventDateRange(r.first, r.last) : null
     const deadline = card.firstStartsAt ? new Date(new Date(card.firstStartsAt).getTime() - e.refundFullDaysBefore * 86_400_000) : null
     const cancelText = free ? CANCEL_RULE_COPY.free
-      : deadline && deadline.getTime() > Date.now() ? CANCEL_RULE_COPY.freeUntil.replace('{when}', formatDateTime(deadline, e.timezone, { hour: undefined, minute: undefined }))
+      : deadline && deadline.getTime() > (fixtureTime?.getTime() ?? Date.now()) ? CANCEL_RULE_COPY.freeUntil.replace('{when}', formatDateTime(deadline, e.timezone, { hour: undefined, minute: undefined }))
         : refundRuleLabel(e.refundFullDaysBefore, e.lateRefundPct)
     out.push({
       past: r.past, at: r.first ?? '',
@@ -425,8 +460,8 @@ const lessonTypeOf = (kind: OfferingKind): 'private' | 'group' | null => (kind =
 export async function allOfferings(db: Db, providerId: string, userId: string, tab: 'lessons' | 'hitting'): Promise<{ current: LessonItem[]; past: LessonItem[] }> {
   const timeZone = await providerTimeZone(db, providerId)
   const rows = await db.query<OfferingRow & { past: boolean; visibility: 'public' | 'clients' | 'invite' }>(
-    `SELECT ${OFFERING_CARD_SQL('$3')}, o.visibility, (o.status = 'archived' OR NOT EXISTS (SELECT 1 FROM sessions s WHERE s.offering_id = o.id AND s.status = 'scheduled' AND s.ends_at > now())) AS past
-     FROM offerings o WHERE o.provider_id = $1 AND o.kind = ANY($2)`, [providerId, TAB_KINDS[tab], todayIn(timeZone)])
+    `SELECT ${OFFERING_CARD_SQL('$3', '$4')}, o.visibility, (o.status = 'archived' OR NOT EXISTS (SELECT 1 FROM sessions s WHERE s.offering_id = o.id AND s.status = 'scheduled' AND s.ends_at > COALESCE($4::timestamptz, now()))) AS past
+     FROM offerings o WHERE o.provider_id = $1 AND o.kind = ANY($2)`, [providerId, TAB_KINDS[tab], todayIn(timeZone, businessNow()), fixtureBusinessNow()])
   const cards = await offeringCards(db, rows, timeZone, providerId)
   const all = [
     ...rows.map((r, i) => ({ past: r.past, at: `${r.startDate} ${r.startTime}`, lead: r.kind === 'private' && r.title.trim() === KIND_LABELS.private && r.visibility !== 'invite' && r.audience !== 'juniors', item: { ...cards[i], type: 'offering' as const, lessonType: lessonTypeOf(r.kind), startYear: startYearOf(r.startDate) } })),
@@ -438,7 +473,8 @@ export async function allOfferings(db: Db, providerId: string, userId: string, t
 
 export async function offeringsTab(db: Db, providerId: string, userId: string, tab: 'lessons' | 'hitting', schedule: 'weekly' | 'once') {
   const timeZone = await providerTimeZone(db, providerId)
-  const today = todayIn(timeZone)
+  const fixtureTime = fixtureBusinessNow()
+  const today = todayIn(timeZone, fixtureTime ?? new Date())
   const kinds = TAB_KINDS[tab] as readonly string[]
   const weekly = schedule === 'weekly'
   const entries = (await loadEntries(db, providerId, userId, today, addDays(today, 13), timeZone))
@@ -450,10 +486,10 @@ export async function offeringsTab(db: Db, providerId: string, userId: string, t
     else upcoming.push({ date: e.date, title: dayTitle(e.date, today, timeZone), items: [e.item] })
   }
   const rows = await db.query<OfferingRow>(
-    `SELECT ${OFFERING_CARD_SQL('$4')}
+    `SELECT ${OFFERING_CARD_SQL('$4', '$5')}
      FROM offerings o WHERE o.provider_id = $1 AND o.status = 'active' AND o.kind = ANY($2) AND (o.repeat_weekdays IS NOT NULL) = $3
        AND (o.repeat_weekdays IS NOT NULL OR o.start_date >= $4::date)
-     ORDER BY o.start_date, o.start_time`, [providerId, kinds, weekly, today])
+     ORDER BY o.start_date, o.start_time`, [providerId, kinds, weekly, today, fixtureTime])
   const shown = new Set(weekly ? [] : entries.map((e) => e.offeringId))
   const offerings = await offeringCards(db, rows.filter((o) => !shown.has(o.id)), timeZone, providerId)
   const noun = tab === 'hitting' ? 'paid hitting times' : 'lessons'
@@ -469,7 +505,7 @@ export async function offeringsTab(db: Db, providerId: string, userId: string, t
 type TabKey = keyof typeof COACH_TAB_LABELS
 
 async function notPaidPlayers(db: Db, providerId: string): Promise<number> {
-  const { sessions, events } = await unpaidBy(db, providerId)
+  const { sessions, events } = await unpaidBy(db, providerId, fixtureBusinessNow())
   return new Set([...sessions.values(), ...events.values()].flatMap((s) => [...s])).size
 }
 
@@ -488,7 +524,7 @@ export async function coachNav(db: Db, providerId: string, userId: string) {
     add: add.map((key) => ({ key, label: COACH_ADD_LABELS[key] })),
     menu: (Object.keys(COACH_MENU_LABELS) as (keyof typeof COACH_MENU_LABELS)[]).map((key) => ({ key, label: COACH_MENU_LABELS[key] })),
     unreadNotifications: row.unread,
-    today: todayIn(row.timezone),
+    today: todayIn(row.timezone, businessNow()),
     moneyNotice: row.charges ? null : MONEY_NOTICE,
   }
 }

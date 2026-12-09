@@ -62,7 +62,8 @@ public enum HowIGetPaid {
             case "zelle": method.hasQr ? paid.payHow.zelleQr.flatMap { $0.isEmpty ? nil : $0 } : nil
             default: nil
             }
-            return HowIGetPaidRow(id: method.method, title: title(for: method.method), summary: method.summary, on: method.on, qr: qr)
+            let summary = method.method == "cash" && method.on ? "Cash at court" : method.summary
+            return HowIGetPaidRow(id: method.method, title: title(for: method.method), summary: summary, on: method.on, qr: qr)
         }
     }
 

@@ -13,10 +13,11 @@ struct MePortrait: View {
     let name: String
     let photoUrl: String?
     var circular = false
+    var size: CGFloat? = nil
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        Avatar(name: name, photoUrl: photoUrl, size: scheme == .light ? MeLook.portraitSize : 64,
+        Avatar(name: name, photoUrl: photoUrl, size: size ?? (scheme == .light ? MeLook.portraitSize : 64),
                corner: scheme == .light && !circular ? MeLook.portraitCorner : nil)
             .overlay {
                 if scheme == .light {
@@ -77,11 +78,7 @@ struct MeHubLabel: View {
     let symbol: String
 
     var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: symbol).foregroundStyle(EP.text(.accent, on: .white)).frame(width: 24)
-            Text(title).foregroundStyle(EP.text(.primary, on: .white))
-        }
-        .frame(minHeight: MeLook.rowMinHeight, alignment: .leading)
+        EPRowLabel(title: title, symbol: symbol, iconStyle: .plain, leadingColumn: EmeraldPearl.Geometry.avatarColumn, emphasis: true, minHeight: EmeraldPearl.Geometry.rowHeight - EmeraldPearl.Geometry.hairline)
     }
 }
 
@@ -128,11 +125,22 @@ enum HubSymbol {
 
     static func symbol(forSettings id: String) -> String {
         switch id {
-        case "settings.profile": "person.crop.circle"
-        case "me.account": "lock.shield"
-        case "me.notifications": "gearshape"
+        case "settings.profile": "person"
+        case "me.addChild": "person.badge.plus"
+        case "me.notifications": "bell"
         case "me.calendarSync": "calendar"
         default: "circle"
         }
     }
+
+    static let lessons = "tennis.racket"
+    static let password = "key"
+    static let privacy = "eye"
+    static let help = "questionmark.circle"
+    static let legal = "doc.text"
+    static let signOut = "rectangle.portrait.and.arrow.right"
+    static let delete = "trash"
+    static let settings = "gearshape"
+    static let family = "person.3"
+
 }

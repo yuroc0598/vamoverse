@@ -1,0 +1,20 @@
+{
+  "data": {
+    "userId": "usr_b16fa92454204540ac94b1367b826629",
+    "name": "Alex Rivera",
+    "username": "alexrivera",
+    "photoUrl": null,
+    "role": "coach",
+    "roleLabel": "Coach",
+    "city": null,
+    "aboutMe": "I grew up on clay and still teach on it.",
+    "ratingText": null,
+    "connection": null,
+    "target": {
+      "kind": "provider",
+      "slug": "alex-rivera",
+      "userId": null,
+      "href": "/p/alex-rivera"
+    }
+  }
+}

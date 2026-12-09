@@ -35,9 +35,10 @@ private struct CalendarGapContent: View {
 
     var body: some View {
         let reread = machine.rereadToken
-        List {
-            Section {
-                ForEach(GapSnapshot.choices, id: \.self) { choice in
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(GapSnapshot.choices.enumerated()), id: \.element) { index, choice in
+                    if index > 0 { Divider().padding(.leading, 16) }
                     Button { choose(choice) } label: {
                         HStack {
                             Text("\(choice) min")
@@ -47,13 +48,23 @@ private struct CalendarGapContent: View {
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                         .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
                     .disabled(machine.phase != .ready || machine.busy)
                     .accessibilityAddTraits(machine.selection == choice ? .isSelected : [])
                     .accessibilityIdentifier("calendar.gap.\(choice)")
                 }
-            } footer: { SageCopy {
-                if let message = machine.message { Text(message).accessibilityIdentifier("calendar.gap.message") }
-            } }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 4)
+            .background(EP.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1))
+            .padding(.horizontal, 16)
+            .padding(.top, 12)
+            if let message = machine.message {
+                SageCopy { Text(message).accessibilityIdentifier("calendar.gap.message") }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 8)
+            }
         }
         .overlay { if machine.phase == .loading { ProgressView() } }
         .refreshable { if machine.requestReread(current: live()) { await read() } }

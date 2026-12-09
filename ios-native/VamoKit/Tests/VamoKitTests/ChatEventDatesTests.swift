@@ -116,7 +116,7 @@ struct ChatEventDatesWiringTests {
         #expect(inbox.contains("private func threadRow(_ thread: MessageThread, showsEventDates: Bool = true) -> some View {"))
         #expect(inbox.components(separatedBy: "ChatRowEventDates(").count - 1 == 1 && inbox.components(separatedBy: "ChatRowTime(at: at)").count - 1 == 1)
         #expect(inbox.contains("if thread.muted { Image(systemName: \"bell.slash.fill\")") && inbox.contains("Text(ChatList.preview(thread)).chatRowPreviewFont()"))
-        #expect(inbox.contains("Text(thread.title).chatRowTitleFont().chatNameWeight(unread: thread.unread).epText(.primary).lineLimit(1)"))
+        #expect(inbox.contains("Text(thread.title).chatRowTitleFont().chatNameWeight(unread: thread.unread).epText(.primary).lineLimit(2)"))
         let look = Self.source("ChatLook.swift")
         let view = look.components(separatedBy: "struct ChatRowEventDates: View {").dropFirst().first?.components(separatedBy: "struct ChatRowMetrics").first ?? ""
         #expect(view.contains(".multilineTextAlignment(.trailing)") && view.contains(".fixedSize(horizontal: false, vertical: true)") && view.contains(".layoutPriority(1)"))

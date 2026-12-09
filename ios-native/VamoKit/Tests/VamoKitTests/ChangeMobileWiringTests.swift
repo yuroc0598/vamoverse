@@ -15,7 +15,7 @@ struct ChangeMobileWiringTests {
     @Test(.enabled(if: !ChangeMobileWiringTests.source("SettingsScreens.swift").isEmpty)) func theProfileMobileRowOpensTheFlowOnlyWhenThereIsANumberAndOtherwiseStaysStatic() {
         let settings = Self.source("SettingsScreens.swift")
         #expect(settings.contains("if let phone = details.phone, !phone.isEmpty {\n            Button { openMobile(phone: phone, text: value) } label: {"))
-        #expect(settings.contains("staticRow(ChangeMobileCopy.profileRow, value)"))
+        #expect(settings.contains("staticRow(ChangeMobileCopy.profileRow, shown)"))
         #expect(settings.contains(".accessibilityIdentifier(\"account.phone\")"))
         #expect(settings.contains("guard let viewer = meScope(session), viewer == scope else { return }"))
         #expect(settings.contains("ChangeMobileModel(api: session.api, currentPhone: phone, currentUserId: userId, currentText: text, hasPassword: account.hasPassword ?? true,\n                                   sameViewer: { [weak store] in store.flatMap { meScope($0) } == viewer })"))
@@ -65,10 +65,23 @@ struct ChangeMobileWiringTests {
         #expect(screens.contains("ChangeMobileCopy.enter(sent.phoneText ?? formatPhone(sent.phone))") && screens.contains("ChangeMobileCopy.helper") && screens.contains("EPScreen(title: ChangeMobileCopy.verifyTitle)"))
     }
 
-    @Test(.enabled(if: !ChangeMobileWiringTests.source("ChangeMobileScreens.swift").isEmpty)) func theCodeFieldIsOneNumericOneTimeCodeInputAndPasswordIsSecureAndNeverPersisted() {
-        let screens = Self.source("ChangeMobileScreens.swift")
+    @Test(.enabled(if: !ChangeMobileWiringTests.source("ChangeMobileScreens.swift").isEmpty)) func theCodeFieldIsOneNumericOneTimeCodeInputAndPasswordIsSecureAndNeverPersisted() {        let screens = Self.source("ChangeMobileScreens.swift")
         #expect(screens.contains("keyboard: .numberPad, contentType: .oneTimeCode") && screens.contains("format: ChangeMobileFlow.normalizeCode"))
         #expect(screens.contains("contentType: .password") && screens.contains("secure: true"))
         #expect(!screens.contains("UserDefaults") && !screens.contains("@AppStorage") && !screens.contains("Keychain"))
+    }
+
+    @Test(.enabled(if: !ChangeMobileWiringTests.source("ChangeMobileScreens.swift").isEmpty)) func theCurrentNumberShowsThePlusOnePrefixFromTheRawPhone() {
+        let screens = Self.source("ChangeMobileScreens.swift")
+        #expect(screens.contains("Text(ChangeMobileDisplay.currentLine(phone: engine.currentPhone, text: engine.currentText))"))
+        #expect(screens.contains("guard let phone, phone.hasPrefix(\"+1\") else { return text }"))
+    }
+
+    @Test(.enabled(if: !ChangeMobileWiringTests.source("ChangeMobileScreens.swift").isEmpty)) func theNoteRowTakesTheResolvedLineAsAValueSoItRendersWhenItFlips() {
+        let screens = Self.source("ChangeMobileScreens.swift")
+        #expect(screens.contains("let line: String?"))
+        #expect(screens.contains("ChangeMobileLines(engine: engine, line: engine.failureLine(context: .start), context: .start, action: .start, identifier: \"mobile.error\")"))
+        #expect(screens.contains("ChangeMobileLines(engine: engine, line: engine.failureLine(context: .verify), context: .verify, action: .verify, identifier: \"mobile.verify.error\")"))
+        #expect(screens.contains("if let line, let failure = engine.flow.failure {"))
     }
 }

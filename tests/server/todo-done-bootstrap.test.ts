@@ -44,7 +44,8 @@ describe('To do history in the dev bootstrap of an empty database', () => {
       expect((await empty.query(`SELECT count(*)::int AS n FROM todo_done`)).rows).toEqual([{ n: 0 }])
       expect(fresh).toEqual(await shape((sql) => db.query(sql)))
       const applied = (await db.query<{ version: string }>(`SELECT version FROM schema_migrations WHERE version >= $1 ORDER BY version`, [RELEASED_TAIL])).map((r) => r.version)
-      expect(applied).toEqual([RELEASED_TAIL, '0073_todo_done.sql', '0074_message_reports_group_target.sql', '0075_phone_change_challenges.sql'])
+      expect(applied).toEqual(files.filter((f) => f >= RELEASED_TAIL))
+      expect(applied.slice(0, 4)).toEqual([RELEASED_TAIL, '0073_todo_done.sql', '0074_message_reports_group_target.sql', '0075_phone_change_challenges.sql'])
     } finally { await empty.close() }
   })
 

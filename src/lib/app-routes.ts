@@ -29,6 +29,7 @@ export const APP_ROUTES: AppRoute[] = [
   native('/schedule', 'schedule', { query: ['week'] }),
   native('/sessions/:id', 'sessionManage', { query: ['from'] }),
   native('/offerings/new', 'offeringNew', { query: ['kind', 'date', 'time', 'for'] }),
+  native('/lessons/new', 'lessonNew', { query: ['date', 'time'] }),
   native('/offerings/:id', 'offering'),
   native('/crew', 'crew', { query: ['q'] }),
   native('/crew/:id', 'student'),

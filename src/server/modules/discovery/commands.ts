@@ -2,7 +2,9 @@ import { z } from 'zod'
 import { command } from '../../commands/define'
 import { profileSlug } from '../../schemas'
 import { findPage, findSearch, findSearchInput } from './find'
+import { fixtureBusinessNow } from '../../business-clock'
 import { findInput, findProviders, findSessions } from './discovery'
+import { coachClientContext } from '../clients/client-context'
 import { playerProfile, searchPlayers } from './players'
 
 export const discoveryCommands = {
@@ -23,15 +25,24 @@ export const discoveryCommands = {
   }),
 
   'players.profile': command({
-    summary: 'The adult profile a Find → Players row opens (the target kind adult; providers keep their own /p page): name, @username, photo, role, city, rating text, your connection state (connected, sent, received or none) and your connection state. Display fields only: no player id, kids, family, contact details or notes. Rechecked on every open: the person must still be an adult you can see (not deleted, not blocked either way, their Who can find me setting, and the same adults a non-coach can find), otherwise it is not found. Reads only; 120 a minute.',
+    summary: 'The adult profile a Find → Players row opens (the target kind adult; providers keep their own /p page): name, @username, photo, role, city, their About me intro (aboutMe, null when empty), rating text, your connection state (connected, sent, received or none) and your connection state. Display fields only: no player id, kids, family, contact details or notes. Rechecked on every open: the person must still be an adult you can see (not deleted, not blocked either way, their Who can find me setting, and the same adults a non-coach can find), otherwise it is not found. Reads only; 120 a minute.',
     access: 'user',
     mutates: false,
     input: z.object({ userId: z.string().min(1).max(80) }),
     run: ({ actor, db }, { userId }) => playerProfile(db, actor, userId),
   }),
 
+  'players.clientContext': command({
+    summary: 'For a coach looking at an adult’s profile (the one players.profile returns): whether that adult is one of your active clients, and if so their playerId (what messages.start and invites.targets take) and your own prepaid summary for them (the same prepaid clients.get returns, or null when nothing is usable). The answer is only { client: null } or { client: { playerId, prepaid } }: never a name, notes, owed amount, payer, guardian or child. A parent whose children are your clients, an archived or removed client, and anyone who is not your client get { client: null }. A person you cannot see (deleted, not an adult, blocked either way, or their Who can find me setting) is not found, exactly as players.profile. Messaging and inviting still check their own rules when you use them. Reads only; 120 a minute.',
+    access: 'provider',
+    mutates: false,
+    assistant: false,
+    input: z.object({ userId: z.string().min(1).max(80) }),
+    run: ({ actor, db }, { userId }) => coachClientContext(db, actor, userId),
+  }),
+
   'find.search': command({
-    summary: 'Find: your coaches, people (coaches and paid hitting partners) and sessions or camps, filtered by what (private, group, paid hitting, camp, tournament; a legacy two-to-four player lesson counts as group), who it’s for (you or a kid), level (on by default: only what fits that player’s rating; off: everything, marked when the coach will need to OK it), day, time of day, a maximum price and a search box (name, club or area). Soonest open time first. Every card carries its type (lessonKind, typeText), exact start and end with the slot’s own timezone, capacity and spots left, availability (open, or waitlist only when that target takes a waitlist), weekly and recurrence, camp dayCount, the price as a number, the coach’s photo (or none) and its target. An empty what includes real published private and paid-hitting sessions. audience (adults or kids) filters independently of forPlayerId, which is one of your managed players, null for no selected player, or absent for your own fit. Hard eligibility is never bypassed; closed, cancelled, blocked and deleted-account items are left out.',
+    summary: 'Find: your coaches, people (coaches and paid hitting partners) and sessions or camps, filtered by what (private, group, paid hitting, camp, tournament; a legacy two-to-four player lesson counts as group), who it’s for (you or a kid), level (on by default: only what fits that player’s rating; off: everything, marked when the coach will need to OK it), day, time of day, a maximum price and a search box (name, club or area). Soonest open time first. Every card carries its type (lessonKind, typeText), exact start and end with the slot’s own timezone, capacity and spots left, availability (open, or waitlist only when that target takes a waitlist), weekly and recurrence, camp dayCount, the price as a number, the coach’s photo (or none) and its target. An empty what includes real published private and paid-hitting sessions. audience (adults or kids) filters independently of forPlayerId, which is one of your managed players, null for no selected player, or absent for your own fit. Hard eligibility is never bypassed; closed, cancelled, blocked and deleted-account items are left out. Optional inclusive local date and start-minute ranges require both bounds and are ANDed with the legacy filters. A camp or tournament matches on any scheduled local date, but only its first scheduled day’s start minute. Price bounds are inclusive; events use their from-price. The session window is 14 days by default, extends through the requested local end date, and never goes beyond 90 days.',
     access: 'public',
     mutates: false,
     input: findSearchInput,
@@ -43,7 +54,7 @@ export const discoveryCommands = {
     access: 'public',
     mutates: false,
     input: z.object({ slug: profileSlug }),
-    run: ({ actor, db }, { slug }) => findPage(db, actor, slug),
+    run: ({ actor, db }, { slug }) => findPage(db, actor, slug, fixtureBusinessNow()),
   }),
 
   'find.providers': command({

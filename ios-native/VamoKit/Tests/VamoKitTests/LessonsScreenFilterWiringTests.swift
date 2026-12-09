@@ -29,13 +29,12 @@ struct LessonsScreenFilterWiringTests {
 
     @Test(.enabled(if: LessonsScreenFilterWiringTests.appSources != nil)) func theOldDestinationsAndOrderAreUntouched() {
         let screen = Self.source("LessonsScreen.swift")
-        let when = screen.range(of: "Text(\"When and where\")")
         let current = screen.range(of: "Text(\"Current\")")
-        let tools = screen.range(of: "me.packages")
+        let tools = screen.range(of: "LessonsPacksHost(hittingOnly: hitting)")
         let past = screen.range(of: "Text(\"Past\")")
-        let add = screen.range(of: "offerings.add")
-        #expect(when != nil && current != nil && tools != nil && past != nil && add != nil)
-        #expect(when!.lowerBound < current!.lowerBound && current!.lowerBound < tools!.lowerBound && tools!.lowerBound < add!.lowerBound && add!.lowerBound < past!.lowerBound, "r6 p.17: Add sits above Past")
+        #expect(current != nil && tools != nil && past != nil)
+        #expect(current!.lowerBound < tools!.lowerBound && tools!.lowerBound < past!.lowerBound, "r7: Current first, then the tools, then Past")
+        #expect(!screen.contains("When and where") && !screen.contains("lessons.calendar") && !screen.contains("offerings.add") && !screen.contains("Set when I’m available"), "r7: no availability shortcut and no generic Add on Lessons")
         #expect(screen.contains("NavigationLink(value: item.isEvent ? AppLink.manageEvent(id: item.id) : AppLink.offering(id: item.id))") && screen.contains("LessonPriceSheet(item: item)"))
         #expect(screen.contains("Text(\"Nothing yet.\")") && screen.contains("\"lessons.empty\""))
     }
@@ -46,10 +45,9 @@ struct LessonsScreenFilterWiringTests {
         #expect(screen.contains("} else {\n                    EPScreen { lessonList(data, reload) }"), "Paid hitting and an empty Current keep a plain header with no chips")
         #expect(screen.contains(".epNavigationBar()\n        .tint(EP.ink)\n        .navigationTitle(title)"), "loading and error states keep the header bar and an Ink Back")
         #expect(screen.contains(".navigationBarBackButtonHidden(true)") && screen.contains("Button { dismiss() } label: {") && screen.contains("Text(title).font(.headline)") && screen.contains(".accessibilityIdentifier(\"lessons.back\")"))
-        #expect(screen.contains("private var title: String { hitting ? \"Paid hitting\" : \"Lessons\" }") && screen.contains("private var addLink: AppLink { hitting ? .newOffering(kind: \"hitting\") : .newOffering() }"))
-        #expect(screen.contains("Text(addLabel).frame(maxWidth: .infinity, minHeight: 44)") && screen.contains(".buttonStyle(EPButtonStyle(role: .secondary))"))
-        for title in ["When and where", "Current", "Past"] {
-            #expect(screen.contains("Text(\"\(title)\").font(.subheadline.weight(.bold)).epText(.primary).textCase(nil)"), "\(title) is a bold Ink section title")
+        #expect(screen.contains("private var title: String { hitting ? \"Paid hitting\" : \"Lessons\" }") && !screen.contains("addLink") && !screen.contains("addLabel"))
+        for title in ["Current", "Past"] {
+            #expect(screen.contains("Text(\"\(title)\").font(.footnote.weight(.bold)).tracking(0.5).textCase(.uppercase).foregroundStyle(SagePaint.secondaryText).accessibilityAddTraits(.isHeader)"), "\(title) is the compact uppercase section label of frames 48/110")
         }
         for banned in [".foregroundStyle(.secondary)", ".foregroundStyle(Color.", ".buttonStyle(.bordered)", "preferredColorScheme", "Color(hex:", "Color.accentColor", "Label(addLabel"] {
             #expect(!screen.contains(banned), "\(banned)")

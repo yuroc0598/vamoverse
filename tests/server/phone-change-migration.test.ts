@@ -23,7 +23,7 @@ const shape = async (d: PGlite) => ({
 describe('0075 is schema-only and upgrades a populated database', () => {
   it('keeps every existing session and user untouched, leaves new rows NULL, and equals the fresh schema', async () => {
     expect(files).toContain(THIS)
-    expect(files.filter((f) => f > THIS)).toEqual([])
+    for (const later of files.filter((f) => f > THIS)) expect(readFileSync(join(DIR, later), 'utf8')).not.toMatch(/phone_change_|primary_proof_at/)
     const pre = await disposable((f) => f < THIS)
     const fresh = await disposable(() => true)
     try {

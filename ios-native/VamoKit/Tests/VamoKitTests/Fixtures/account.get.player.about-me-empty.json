@@ -1,0 +1,25 @@
+{
+  "data": {
+    "displayName": "Pat Player",
+    "email": "patplayer2@example.com",
+    "phone": "+14155550002",
+    "phoneVerified": true,
+    "phoneVerifiedAt": "2026-12-08T21:58:32.278Z",
+    "notifyEmail": true,
+    "notifySms": true,
+    "notifyPush": true,
+    "timezone": null,
+    "username": "patplayer",
+    "findVisibility": "everyone",
+    "showNameInNewGroups": false,
+    "city": null,
+    "aboutMe": null,
+    "photoUrl": null,
+    "phoneText": "(415) 555-0002",
+    "emailNotifications": {
+      "available": true,
+      "on": true,
+      "hint": null
+    }
+  }
+}

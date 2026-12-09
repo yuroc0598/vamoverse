@@ -81,12 +81,12 @@ struct FindCorrectionsWiringTests {
         #expect(!find.contains(".findFilterRow()") && find.components(separatedBy: "FindFilterRow(").count - 1 == 8)
         #expect(find.contains("var labelWidth: CGFloat = FindLook.sessionsLabelWidth") && find.contains(".frame(minWidth: labelWidth, minHeight: FindLook.chipTarget, alignment: .leading)"))
         #expect(find.components(separatedBy: "labelWidth: FindLook.playersLabelWidth").count - 1 == 3)
-        for token in ["static let chipTarget: CGFloat = 44", "static let chipRowGap: CGFloat = 2", "static let filterRowGap: CGFloat = 2", "static let controlsMaxHeight: CGFloat = 320", "static let sessionsLabelWidth: CGFloat = 40",
+        for token in ["static let chipTarget: CGFloat = 44", "static let chipRowGap: CGFloat = 2", "static let filterRowGap: CGFloat = 2", "static let controlsMaxHeight: CGFloat = 420", "static let sessionsLabelWidth: CGFloat = 40",
                       "static let playersLabelWidth: CGFloat = 44", "var spacing: CGFloat = 6", "y += rowHeight + rowSpacing"] {
             #expect(look.contains(token), "\(token)")
         }
         #expect(!find.contains(".lineLimit(1)") && !find.contains("ScrollView(.horizontal") && !look.contains(".lineLimit(1)"))
-        #expect(find.contains("wraps: true") && find.contains(".epChipLook(selected: active)") && find.contains("FindFlow { content() }"))
+        #expect(find.contains("wraps: true") && find.contains("FindChipFrame(selected: active)") && find.contains("FindFlow { content() }"))
         #expect(look.contains("if size.width > width, width.isFinite { size = view.sizeThatFits(ProposedViewSize(width: width, height: nil)) }"))
     }
 
@@ -100,7 +100,8 @@ struct FindCorrectionsWiringTests {
         let find = Self.app("FindScreen.swift")
         for token in ["@State private var side = FindSide.sessions", "@State private var filters = FindFilters()", "@State private var playersFilters = PlayersFilters()", "@State private var sessionsQuery = \"\"", "@State private var playersQuery = \"\"",
                       "Button { navigator.open(route, isProvider: session.account?.isProvider ?? false) } label:"] { #expect(find.contains(token), "\(token)") }
-        for token in [".sheet(", ".fullScreenCover(", "NavigationLink", "navigator.sheet", "dismiss()"] { #expect(!find.contains(token), "\(token)") }
+        for token in [".fullScreenCover(", "NavigationLink", "navigator.sheet", "dismiss()"] { #expect(!find.contains(token), "\(token)") }
+        #expect(find.components(separatedBy: ".sheet(").count - 1 == 1 && find.contains(".sheet(item: $sheet) { kind in"))
     }
 
     @Test(.enabled(if: FindCorrectionsWiringTests.present)) func photosComeOnlyFromServerAuthorizedFieldsThroughTheSharedAvatarAndNoOtherScreenWasTouched() {

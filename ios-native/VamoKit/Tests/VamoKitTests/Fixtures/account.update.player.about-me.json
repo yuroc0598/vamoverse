@@ -1,0 +1,19 @@
+{
+  "data": {
+    "userId": "usr_3f6165149cac46bea7fa31af194b3f43",
+    "email": "patplayer2@example.com",
+    "phone": "+14155550002",
+    "displayName": "Pat Player",
+    "username": "patplayer",
+    "isAdmin": false,
+    "adultConfirmed": true,
+    "onboarded": true,
+    "playerId": "ply_9750cc04240947309730792954532557",
+    "providerId": null,
+    "phoneVerified": true,
+    "next": "done",
+    "hasPassword": true,
+    "needsRatingOrTier": false,
+    "canSkipLevel": true
+  }
+}

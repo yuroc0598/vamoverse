@@ -90,7 +90,7 @@ struct GroupSettingsLookTests {
 
     @Test(.enabled(if: GroupSettingsLookTests.appSources != nil)) func notificationsKeepEveryTierMuteRowDisclosureAndRoutingAndOnlyGainTheLightLook() {
         let inbox = Self.source("InboxScreens.swift")
-        let notifications = Self.section(of: inbox, from: "private struct NotificationsScreen: View {", to: "private struct DirectMoreToolbar: ToolbarContent {")
+        let notifications = Self.section(of: inbox, from: "private struct NotificationsScreen: View {", to: "private struct DirectMenuButton: View {")
         #expect(!notifications.isEmpty)
         for token in ["ForEach(NotifyOptions.tierRows(setting)) { option in", "if choosingMute || setting.tier == .mute {", "ForEach(NotifyOptions.muteRows(setting)) { option in",
                       "Button { select(option) } label: {", ".disabled(pending)", ".accessibilityIdentifier(\"group.notify.\\(option.id)\")",
@@ -131,7 +131,7 @@ struct GroupSettingsLookTests {
         #expect(shell.contains("EPScreen(title: title, controls: {") && shell.contains(".epText(.secondary)") && shell.contains(".accessibilityIdentifier(\"group.settings.subtitle\")") && shell.contains("EPScreen(title: title) { content }"), "the group title sits under the screen title on the green header; the pushed screens have only the title")
         #expect(shell.contains("GroupSettingsLook.subtitle(title: groupTitle, light: true)"), "the subtitle is still the trimmed real group title and never empty")
         let inbox = Self.source("InboxScreens.swift")
-        let screens = Self.section(of: inbox, from: "private struct GroupSettingsScreen: View {", to: "private struct DirectMoreToolbar: ToolbarContent {")
+        let screens = Self.section(of: inbox, from: "private struct GroupSettingsScreen: View {", to: "private struct DirectMenuButton: View {")
         #expect(!screens.contains("scheme == .light") && !screens.contains("colorScheme") && !screens.contains("foregroundStyle(.secondary)") && !screens.contains("navigationBarTitleDisplayMode"), "the one light palette: no system-scheme branch and no system gray text")
         for id in ["notifications", "mute", "showName", "posting", "leave", "leaveNote", "membershipFailed", "recoveryFailed", "loading", "recovering"] {
             #expect(screens.contains("\"group.settings.\(id)\"") , "group.settings.\(id)")

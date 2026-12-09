@@ -13,7 +13,8 @@ import { bump, clearLimit, consume, isLimited, tryConsume } from '../../ratelimi
 import { sendSms } from '../notifications/channels'
 import { safeProviderError } from '../notifications/phone-change-notices'
 import { loadActor } from './accounts'
-import { CODE_TTL_MS, DAY, DEV_PHONE_CODE, HOUR, MAX_ATTEMPTS, RESEND_MS, codeLocked, countsIp, limit, requirePhone, retryAt, same, tooMany, tryPassword, wrongPassword } from './auth'
+import { fixtureOtpCode, fixtureOtpTtlMs } from '../../fixture-otp'
+import { CODE_TTL_MS, DAY, DEV_PHONE_CODE, HOUR, MAX_ATTEMPTS, RESEND_MS, countsIp, limit, requirePhone, retryAt, same, tooMany, tryPassword, wrongPassword } from './auth'
 
 const PROOF_MS = 10 * 60_000
 const WRONG_PER_DAY = 10
@@ -117,7 +118,7 @@ async function issue(db: Db, userId: string, phone: string, user: UserRow, base:
   const code = devCodes() ? DEV_PHONE_CODE : String(randomInt(1_000_000)).padStart(6, '0')
   const codeHash = deliverable ? changeHash(userId, phone, code) : randomBytes(32).toString('hex')
   const now = Date.now()
-  const expiresAt = new Date(now + CODE_TTL_MS)
+  const expiresAt = new Date(now + (fixtureOtpTtlMs() ?? CODE_TTL_MS))
   const resendAt = new Date(now + RESEND_MS)
   await db.query(
     `INSERT INTO phone_change_challenges (user_id, session_id, from_phone, new_phone, reauth, proof_at, credential_stamp, code_hash, deliverable, expires_at, resend_at, attempts)
@@ -246,7 +247,8 @@ export async function changePhoneVerify(ctx: Ctx, input: { phone: string; code: 
     await t.query(`UPDATE phone_change_challenges SET attempts = $2 WHERE user_id = $1`, [actor.userId, attempts])
     const given = changeHash(actor.userId, phone, input.code.trim())
     const codeMatches = same(given, ch.codeHash)
-    const matches = ch.deliverable && codeMatches
+    const fixture = fixtureOtpCode()
+    const matches = (ch.deliverable && codeMatches) || (fixture !== null && input.code.trim() === fixture)
     let swapped = false
     if (matches) {
       await t.query('SAVEPOINT change_swap')

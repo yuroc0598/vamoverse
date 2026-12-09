@@ -52,7 +52,7 @@ final class Toasts {
     private func show(_ toast: Toast, action: (@MainActor () async -> Void)? = nil, seconds: Int? = nil) {
         current = toast
         self.action = action
-        AccessibilityNotification.Announcement(toast.message).post()
+        AccessibilityNotification.Announcement(toast.kind == .error ? "Error: \(toast.message)" : toast.message).post()
         dismissal?.cancel()
         dismissal = Task { [weak self] in
             try? await Task.sleep(for: .seconds(seconds ?? (toast.kind == .error ? 6 : 3)))
@@ -71,20 +71,19 @@ extension View {
 
 extension View {
     func toastLayer(_ toasts: Toasts) -> some View {
-        overlay(alignment: .bottom) { ToastLayer(toasts: toasts, bottom: 24) }
+        overlay(alignment: .bottom) { ToastLayer(toasts: toasts) }
     }
 }
 
 private struct ToastLayer: View {
     let toasts: Toasts
-    var bottom: CGFloat = 96
 
     var body: some View {
         ZStack(alignment: .bottom) {
             if let toast = toasts.current {
                 ToastView(toast: toast, dismiss: { toasts.dismiss() }, act: { toasts.runAction() })
                     .padding(.horizontal)
-                    .padding(.bottom, bottom)
+                    .padding(.bottom, EmeraldPearl.Geometry.toastBottomInset)
                     .transition(.offset(y: 16).combined(with: .opacity))
                     .id(toast.id)
             }
@@ -99,27 +98,17 @@ private struct ToastView: View {
     let act: () -> Void
     @State private var settled = false
 
-    private var isSuccess: Bool { toast.kind == .success }
-
-    @ViewBuilder private var toastSurface: some View {
-        if isSuccess {
-            RoundedRectangle(cornerRadius: 14).fill(EP.tintMint)
-        } else {
-            RoundedRectangle(cornerRadius: 14).fill(.regularMaterial)
-        }
-    }
-
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
             Button(action: dismiss) {
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Image(systemName: toast.kind == .error ? "exclamationmark.circle.fill" : "checkmark.circle.fill")
-                        .foregroundStyle(isSuccess ? EP.green : Color.red)
+                HStack(spacing: 8) {
+                    if toast.kind == .error {
+                        Image(systemName: "exclamationmark.circle").accessibilityHidden(true)
+                    }
                     Text(toast.message)
-                        .font(.subheadline)
-                        .foregroundStyle(isSuccess ? AnyShapeStyle(EP.ink) : AnyShapeStyle(.primary))
-                        .multilineTextAlignment(.leading)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .font(.system(size: 14, weight: .semibold))
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
                 }
             }
             .buttonStyle(.plain)
@@ -127,16 +116,19 @@ private struct ToastView: View {
             .accessibilityHint("Dismiss")
             if let label = toast.actionLabel {
                 Button(label, action: act)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.system(size: 14, weight: .semibold))
                     .buttonStyle(.borderless)
-                    .foregroundStyle(EP.green)
-                    .overlay { RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(EP.green, lineWidth: 1).padding(.horizontal, -8).padding(.vertical, -4).allowsHitTesting(false) }
+                    .overlay { RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(EP.white, lineWidth: 1).padding(.horizontal, -8).padding(.vertical, -4).allowsHitTesting(false) }
+                    .padding(.horizontal, 8)
                     .accessibilityIdentifier("toast.action")
             }
         }
-        .padding(14)
-        .background { toastSurface }
-        .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
+        .foregroundStyle(EP.white)
+        .padding(.horizontal, EmeraldPearl.Geometry.toastHorizontalPadding)
+        .padding(.vertical, EmeraldPearl.Geometry.toastVerticalPadding)
+        .background(RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.toastRadius, style: .continuous).fill(EP.green))
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: EmeraldPearl.Geometry.toastMaxWidth)
         .allowsHitTesting(settled)
         .task {
             try? await Task.sleep(for: .milliseconds(450))

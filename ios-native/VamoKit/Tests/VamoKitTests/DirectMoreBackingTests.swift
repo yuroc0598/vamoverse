@@ -17,19 +17,20 @@ struct DirectMoreBackingTests {
 
     @Test(.enabled(if: !DirectMoreBackingTests.inbox.isEmpty)) func theBackingIsHiddenOnlyOnTheDirectTrailingItemInLightOnIOS26WithOlderToolchainsAndOSAndDarkKeepingTheCurrentItem() {
         let inbox = Self.inbox
-        let toolbar = Self.section(of: inbox, from: "private struct DirectMoreToolbar: ToolbarContent {", to: "private struct DirectMenuButton: View {")
-        #expect(!toolbar.isEmpty)
-        #expect(toolbar.contains("var body: some ToolbarContent {\n        if restingBackingHidden {\n            backingless\n        } else {\n            standard\n        }\n    }"))
-        #expect(toolbar.contains("@ToolbarContentBuilder private var standard: some ToolbarContent {\n        ToolbarItem(placement: .topBarTrailing) { DirectMenuButton(openSearch: openSearch, openSettings: openSettings) }\n    }"))
-        #expect(toolbar.contains("#if compiler(>=6.2)\n        if #available(iOS 26.0, *) {\n            ToolbarItem(placement: .topBarTrailing) { DirectMenuButton(openSearch: openSearch, openSettings: openSettings) }\n                .sharedBackgroundVisibility(.hidden)\n        } else {\n            standard\n        }\n        #else\n        standard\n        #endif"))
-        #expect(toolbar.components(separatedBy: "sharedBackgroundVisibility").count - 1 == 1 && toolbar.components(separatedBy: ".hidden").count - 1 == 1)
-        #expect(toolbar.components(separatedBy: "DirectMenuButton(").count - 1 == 2, "the same unchanged menu button is the content of both branches")
+        let cluster = Self.section(of: inbox, from: "private func trailingCluster(thread:", to: "private func clusterRow(thread:")
+        #expect(!cluster.isEmpty)
+        #expect(cluster.contains("if #available(iOS 26.0, *), scheme == .light {"))
+        #expect(cluster.contains("ToolbarItem(placement: .topBarTrailing) { clusterRow(thread: thread, openInvite: openInvite) }\n                .sharedBackgroundVisibility(.hidden)"))
+        #expect(cluster.components(separatedBy: "sharedBackgroundVisibility").count - 1 == 1 && cluster.components(separatedBy: ".hidden").count - 1 == 1)
+        #expect(cluster.components(separatedBy: "ToolbarItem(placement: .topBarTrailing)").count - 1 == 3, "one trailing item per branch")
+        let row = Self.section(of: inbox, from: "private func clusterRow(thread:", to: "private struct DirectMenuButton: View {")
+        #expect(row.contains("HStack(spacing: 8) {") && row.contains("if let slug = bookSlug(thread) {") && row.contains("DirectMenuButton(openSearch: { showSearch = true }, openSettings: { showSettings = true }, openInvite: openInvite)"), "Book and the menu share the single trailing slot")
     }
 
     @Test(.enabled(if: !DirectMoreBackingTests.inbox.isEmpty)) func onlyTheLightSchemeAsksForTheHiddenBackingAndNothingElseInTheAppGainsTheModifier() {
         let inbox = Self.inbox
-        #expect(inbox.contains("DirectMoreToolbar(openSearch: { showSearch = true }, openSettings: { showSettings = true }, restingBackingHidden: scheme == .light)"))
-        #expect(inbox.components(separatedBy: "DirectMoreToolbar(").count - 1 == 1 && inbox.components(separatedBy: "sharedBackgroundVisibility").count - 1 == 1)
+        #expect(inbox.contains("trailingCluster(thread: conversation.thread, openInvite: openInvite)"))
+        #expect(inbox.components(separatedBy: "trailingCluster(thread: conversation.thread").count - 1 == 1 && inbox.components(separatedBy: "sharedBackgroundVisibility").count - 1 == 1)
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Vamoverse", isDirectory: true)
         let names = (try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? []
         #expect(!names.isEmpty)
@@ -48,7 +49,7 @@ struct DirectMoreBackingTests {
         for filled in ["Capsule", "glassEffect", "sharedBackgroundVisibility"] { #expect(!more.contains(filled), "\(filled)") }
         let group = Self.section(of: inbox, from: "ToolbarItem(placement: .principal) { GroupTitleView(header: header) }", to: "if let identity = DirectChat.identity(conversation.thread) {")
         #expect(group.contains("Button { menuOpen = true } label: { Image(systemName: \"ellipsis\").foregroundStyle(EP.text(.primary, on: .green)).frame(width: 44, height: 44).contentShape(Rectangle()) }") && !group.contains("DirectMoreToolbar") && !group.contains("sharedBackgroundVisibility"))
-        #expect(inbox.contains("ToolbarItem(placement: .topBarLeading) { peerAvatar(conversation.thread) }") && inbox.contains("ToolbarItem(placement: .principal) { DirectTitleView(identity: identity) }"))
+        #expect(inbox.contains("ToolbarItem(placement: .topBarLeading) { peerAvatar(conversation.thread) }") && inbox.contains("ToolbarItem(placement: .principal) { Button { showSettings = true } label: { DirectTitleView(identity: identity) }.buttonStyle(.plain).accessibilityIdentifier(\"conversation.title.details\") }"))
         #expect(inbox.components(separatedBy: "GroupContext.live(").count - 1 == 6)
     }
 }

@@ -1,0 +1,521 @@
+import SwiftUI
+import VamoKit
+
+struct LessonDetailScreen: View {
+    let sessionId: String
+    let playerId: String
+    @Environment(SessionStore.self) private var session
+
+    var body: some View {
+        Loaded(load: { () async throws(APIError) in try await session.api.run(.lessonsPast, LessonPastInput(sessionId: sessionId, playerId: playerId)) }, reloadsOnDataChange: false) { past, _ in
+            LessonDetailBody(initial: past)
+        }
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct LessonDetailBody: View {
+    let initial: LessonPast
+    @Environment(SessionStore.self) private var session
+    @Environment(Toasts.self) private var toasts
+    @Environment(Navigator.self) private var navigator
+    @State private var past: LessonPast
+    @State private var draft: String
+    @State private var busy = false
+    @State private var pushed: LessonFooterPush?
+
+    init(initial: LessonPast) {
+        self.initial = initial
+        _past = State(initialValue: initial)
+        _draft = State(initialValue: initial.note ?? "")
+    }
+
+    private var coach: Bool { past.role == "coach" }
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(Array(LessonDetail.facts(past).enumerated()), id: \.offset) { _, fact in
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(fact.label).font(.subheadline)
+                        Spacer(minLength: 12)
+                        Text(fact.value).font(.subheadline).multilineTextAlignment(.trailing)
+                    }
+                    .frame(minHeight: 36)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("lesson.fact.\(fact.label.lowercased())")
+                }
+            }
+            if coach {
+                Section {
+                    NavigationLink(value: AppLink.manageSession(id: past.session.id)) {
+                        Text("Attendance").fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .accessibilityIdentifier("lesson.attendance")
+                }
+            }
+            if LessonDetail.showsRoster(past) {
+                Section(header: SageHeader("PLAYERS")) {
+                    ForEach(past.roster ?? []) { row in
+                        NavigationLink(value: AppLink.student(id: row.playerId)) {
+                            HStack(spacing: 12) {
+                                Avatar(name: row.name, photoUrl: nil, size: 32).accessibilityHidden(true)
+                                VStack(alignment: .leading, spacing: 0) {
+                                    Text(row.name).font(.subheadline.weight(.bold))
+                                    if let parent = LessonDetail.parentLine(row.guardianName) {
+                                        Text(parent).font(.caption).foregroundStyle(SagePaint.secondaryText)
+                                    }
+                                }
+                                Spacer(minLength: 12)
+                                VStack(alignment: .trailing, spacing: 0) {
+                                    Text(row.attendance.replacingOccurrences(of: "_", with: " ").capitalized)
+                                    Text(row.payment.text)
+                                }
+                                .font(.caption).foregroundStyle(SagePaint.secondaryText)
+                                RowChevron()
+                            }
+                            .frame(minHeight: 44)
+                        }
+                        .accessibilityIdentifier("lesson.player")
+                    }
+                }
+            }
+            if LessonDetail.showsRoster(past) {
+                Section {
+                    HStack(spacing: 12) {
+                        if past.session.offeringId != nil {
+                            Button { Task { await messageGroup() } } label: { outlineButtonLabel("Message group") }
+                                .buttonStyle(.plain)
+                                .accessibilityIdentifier("lesson.messageGroup")
+                        }
+                        Button { pushed = .addStudent } label: { outlineButtonLabel("Add student") }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("lesson.addStudent")
+                    }
+                    Button { pushed = .manage } label: { outlineButtonLabel("Edit") }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("lesson.edit")
+                }
+            }
+            if let worked = past.workedOn, past.progressAvailable {
+                Section(header: SageHeader("WORKED ON")) {
+                    if past.mayEdit {
+                        AgendaFlow(spacing: 8) {
+                            ForEach(LessonDetail.skills, id: \.self) { skill in skillChip(skill, on: worked.skills.contains(skill)) }
+                        }
+                    } else if worked.skills.isEmpty {
+                        Text("Nothing recorded.").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                    } else {
+                        Text(worked.skills.map(LessonDetail.skillLabel).joined(separator: " · ")).font(.subheadline).accessibilityIdentifier("lesson.workedOn")
+                    }
+                }
+            }
+            if LessonDetail.showsLevels(past), let levels = past.levels {
+                let rows = LessonDetail.levelRows(past)
+                if !rows.isEmpty {
+                    Section(header: SageHeader("LEVEL")) {
+                        ForEach(rows) { axis in levelRow(axis, tiers: levels.tiers, editable: levels.canSetLevel) }
+                    }
+                }
+            } else if let radar = past.radar?.filter({ $0.tier != nil }), !radar.isEmpty {
+                Section(header: SageHeader("LEVEL")) {
+                    ForEach(radar) { axis in
+                        HStack { Text(axis.label).font(.subheadline); Spacer(); Text(axis.tierLabel).font(.subheadline).foregroundStyle(SagePaint.secondaryText) }
+                            .accessibilityElement(children: .combine)
+                            .accessibilityIdentifier("lesson.radar.\(axis.skill)")
+                    }
+                }
+            }
+            if past.mayEdit {
+                Section(header: SageHeader("NOTES")) {
+                    ZStack(alignment: .topLeading) {
+                        TextEditor(text: $draft)
+                            .frame(minHeight: 96)
+                            .accessibilityLabel("Lesson notes")
+                            .accessibilityIdentifier("lesson.note")
+                        if draft.isEmpty {
+                            Text("Add a note about this lesson").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                                .padding(.horizontal, 5).padding(.vertical, 8)
+                                .accessibilityHidden(true)
+                        }
+                    }
+                    .padding(8)
+                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1))
+                    Text(LessonDetail.notesCaption).font(.caption).foregroundStyle(SagePaint.secondaryText)
+                    Text(LessonDetail.sharedNoteCaption).font(.caption).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("lesson.note.shared")
+                }
+            } else if let note = past.note, !note.isEmpty {
+                Section(header: SageHeader("NOTES")) {
+                    Text(note).font(.subheadline).accessibilityIdentifier("lesson.note.readonly")
+                    Text(LessonDetail.learnerNoteCaption).font(.caption).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("lesson.note.from")
+                }
+            }
+            if coach {
+                Section {
+                    Button { Task { await message() } } label: { Text("Message \(firstName)").fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 44) }
+                        .buttonStyle(EPButtonStyle(role: .secondary))
+                        .accessibilityIdentifier("lesson.message")
+                }
+            }
+        }
+        .navigationTitle(LessonDetail.title(past))
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                VStack(spacing: 0) {
+                    Text(LessonDetail.title(past)).font(.headline)
+                    Text(LessonDetail.subtitle(past)).font(.caption).foregroundStyle(SagePaint.secondaryText)
+                }
+            }
+        }
+        .navigationDestination(item: $pushed) { pushed in
+            switch pushed {
+            case .addStudent: LessonAddStudentScreen(sessionId: past.session.id, reloadLesson: reload).sagePush()
+            case .manage: ManageSessionScreen(sessionId: past.session.id).sagePush()
+            }
+        }
+        .task(id: draft) { await autosave() }
+    }
+
+    @ViewBuilder private func outlineButtonLabel(_ title: String) -> some View {
+        Text(title).fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 44)
+            .foregroundStyle(EP.green)
+            .background(EP.white, in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.controlRadius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.controlRadius, style: .continuous).strokeBorder(EP.green, lineWidth: 1))
+    }
+
+    private var firstName: String { String(past.participant.name.split(separator: " ").first ?? Substring(past.participant.name)) }
+
+    private func skillChip(_ skill: String, on: Bool) -> some View {
+        Button { Task { await setWorkedOn(LessonDetail.toggled(skill, in: past.workedOn?.skills ?? [])) } } label: {
+            Text(LessonDetail.skillLabel(skill)).font(.subheadline.weight(.semibold))
+                .foregroundStyle(on ? EP.white : EP.ink)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 44)
+                .background(on ? EP.green : EP.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(on ? EP.green : EP.hairline, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .disabled(busy)
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityIdentifier("lesson.skill.\(skill)")
+    }
+
+    private func levelRow(_ axis: LessonPast.Axis, tiers: [LessonPast.Tier], editable: Bool) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(axis.label).font(.subheadline)
+                Text(axis.tierLabel).font(.caption).foregroundStyle(SagePaint.secondaryText)
+            }
+            Spacer(minLength: 8)
+            HStack(spacing: 6) {
+                ForEach(tiers) { tier in
+                    let on = axis.tier == tier.tier
+                    Button { Task { await setLevel(axis.skill, tier.tier) } } label: {
+                        Text("\(tier.tier)").font(.footnote.weight(.bold))
+                            .foregroundStyle(on ? EP.white : EP.ink)
+                            .frame(width: 44, height: 44)
+                            .background(on ? EP.green : EP.white, in: Circle())
+                            .overlay(Circle().strokeBorder(EP.green, lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!editable || busy)
+                    .accessibilityLabel("\(axis.label) \(tier.label)")
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                    .accessibilityIdentifier("lesson.level.\(axis.skill).\(tier.tier)")
+                }
+            }
+        }
+    }
+
+    private func setWorkedOn(_ skills: [String]) async {
+        busy = true
+        defer { busy = false }
+        if let next = await perform(session, toasts, refresh: true, { () async throws(APIError) in
+            try await session.api.run(.lessonsSetWorkedOn, LessonSetWorkedOnInput(sessionId: past.session.id, playerId: past.participant.playerId, skills: skills))
+        }) { past = next }
+    }
+
+    private func setLevel(_ skill: String, _ tier: Int) async {
+        busy = true
+        defer { busy = false }
+        if let next = await perform(session, toasts, refresh: true, { () async throws(APIError) in
+            try await session.api.run(.lessonsSetLevel, LessonSetLevelInput(sessionId: past.session.id, playerId: past.participant.playerId, skill: skill, tier: tier))
+        }) { past = next }
+    }
+
+    private func autosave() async {
+        guard past.mayEdit, LessonDetail.noteIsSavable(draft, original: past.note) else { return }
+        try? await Task.sleep(for: .milliseconds(LessonDetail.autosaveDelayMilliseconds))
+        guard !Task.isCancelled else { return }
+        let text = LessonDetail.clamp(draft)
+        if let next = await perform(session, toasts, refresh: false, { () async throws(APIError) in
+            try await session.api.run(.lessonsSaveNote, LessonSaveNoteInput(sessionId: past.session.id, playerId: past.participant.playerId, note: text))
+        }) {
+            let current = draft
+            past = next
+            if current == text { draft = next.note ?? "" }
+        }
+    }
+
+    private func message() async {
+        if let started = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesStart, StartThreadInput(playerId: past.participant.playerId)) }) {
+            navigator.open(.conversation(id: started.threadId), isProvider: true)
+        }
+    }
+
+    private func messageGroup() async {
+        guard let offeringId = past.session.offeringId else { return }
+        if let started = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesStart, StartThreadInput(offeringId: offeringId)) }) {
+            navigator.open(.conversation(id: started.threadId), isProvider: true)
+        }
+    }
+
+    private func reload() async {
+        if let next = await perform(session, toasts, refresh: true, { () async throws(APIError) in
+            try await session.api.run(.lessonsPast, LessonPastInput(sessionId: past.session.id, playerId: past.participant.playerId))
+        }) { past = next }
+    }
+}
+
+private enum LessonFooterPush: Hashable {
+    case addStudent
+    case manage
+}
+
+private struct LessonAddStudentScreen: View {
+    let sessionId: String
+    let reloadLesson: @MainActor () async -> Void
+    @Environment(SessionStore.self) private var session
+    @State private var clients: [Client]?
+    @State private var alert: String?
+
+    var body: some View {
+        Group {
+            if let clients {
+                AddStudent(sessionId: sessionId, oneTime: true, clients: clients, reload: reloadLesson) { alert = $0 }
+            } else {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .navigationTitle("Add student")
+        .navigationBarTitleDisplayMode(.inline)
+        .alert(alert ?? "", isPresented: Binding { alert != nil } set: { if !$0 { alert = nil } }) { Button("OK") {} }
+        .task {
+            clients = (try? await session.api.run(.clientsList, ClientsListInput())) ?? []
+        }
+    }
+}
+
+struct RowChevron: View {
+    var body: some View {
+        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(SagePaint.secondaryText).accessibilityHidden(true)
+    }
+}
+
+struct LessonHistorySection: View {
+    let rows: [LessonHistoryRow]
+    let person: String
+    var limit = 5
+    let open: (LessonHistoryRow) -> Void
+    let seeAll: () -> Void
+
+    var body: some View {
+        Section(header: SageHeader("HISTORY")) {
+            if rows.isEmpty {
+                Text("No past lessons yet.").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                    .accessibilityIdentifier("student.history.empty")
+            }
+            ForEach(rows.prefix(limit)) { row in
+                Button { open(row) } label: {
+                    HStack { LessonHistoryRowView(row: row, person: person); Spacer(minLength: 8); RowChevron() }.contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("student.history.row")
+            }
+            if rows.count > limit {
+                Button { seeAll() } label: {
+                    HStack { Text("See all").fontWeight(.bold); Spacer(minLength: 8); RowChevron() }.frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("student.history.seeAll")
+            }
+        }
+    }
+}
+
+struct MyPageHistorySection: View {
+    @Environment(SessionStore.self) private var session
+    var body: some View {
+        if let playerId = session.account?.playerId {
+            LearnerHistorySection(playerId: playerId, person: session.account?.displayName ?? "")
+        }
+    }
+}
+
+struct MyPageProgressSection: View {
+    @Environment(SessionStore.self) private var session
+    var body: some View {
+        if let playerId = session.account?.playerId {
+            PlayerProgressSection(playerId: playerId)
+        }
+    }
+}
+
+struct PlayerProgressSection: View {
+    let playerId: String
+    var tick = 0
+    @Environment(SessionStore.self) private var session
+    @State private var progress: PlayerProgress?
+    @State private var failed = false
+    @State private var retry = 0
+    var body: some View {
+        Group {
+            if let progress, ProgressRadar.hasAnyLevel(progress.axes) {
+                Section(header: SageHeader(ProgressRadar.sectionTitle)) {
+                    ProgressRadarView(axes: progress.axes)
+                }
+            } else if failed {
+                Section(header: SageHeader(ProgressRadar.sectionTitle)) {
+                    Button("Couldn't load progress. Retry.") { retry += 1 }
+                        .accessibilityIdentifier("progress.retry")
+                }
+            } else {
+                Section(header: SageHeader(ProgressRadar.sectionTitle)) {
+                    ProgressView().frame(minHeight: 44)
+                        .accessibilityIdentifier("progress.loading")
+                }
+            }
+        }
+        .task(id: "\(playerId)#\(tick + retry)") {
+            failed = false
+            let result = await attempt { () async throws(APIError) in try await session.api.run(.progressGet, ProgressInput(playerId: playerId)) }
+            if let value = try? result.get() { progress = value } else { failed = true }
+        }
+    }
+}
+
+struct LearnerHistorySection: View {
+    let playerId: String
+    var person = ""
+    var limit = 5
+    var tick = 0
+    @Environment(SessionStore.self) private var session
+    @State private var rows: [LessonHistoryRow]?
+    @State private var failed = false
+    @State private var retry = 0
+    @State private var selected: LessonHistoryRow?
+    @State private var showAll = false
+
+    var body: some View {
+        Section(header: SageHeader("HISTORY")) {
+            if failed, rows == nil {
+                Button("Couldn't load history. Retry.") { retry += 1 }
+                    .accessibilityIdentifier("history.retry")
+            } else if let rows {
+                if rows.isEmpty {
+                    Text("No past lessons yet.").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                        .accessibilityIdentifier("history.empty")
+                }
+                ForEach(rows.prefix(limit)) { row in
+                    Button { selected = row } label: {
+                        HStack { LessonHistoryRowView(row: row, person: person); Spacer(minLength: 8); RowChevron() }.contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("history.row")
+                }
+                if rows.count > limit {
+                    Button { showAll = true } label: {
+                        HStack { Text("See all").fontWeight(.bold); Spacer(minLength: 8); RowChevron() }.frame(minHeight: 44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("history.seeAll")
+                }
+            } else {
+                ProgressView().frame(minHeight: 44)
+                    .accessibilityIdentifier("history.loading")
+            }
+        }
+        .navigationDestination(item: $selected) { row in LessonDetailScreen(sessionId: row.sessionId, playerId: row.playerId).sagePush() }
+        .navigationDestination(isPresented: $showAll) { LessonHistoryListScreen(rows: rows ?? [], person: person).sagePush() }
+        .task(id: "\(playerId)#\(tick + retry)") {
+            rows = nil
+            failed = false
+            let api = session.api
+            let result = await attempt { () async throws(APIError) in try await api.run(.lessonsHistory, LessonsHistoryInput(playerId: playerId)) }
+            if let value = try? result.get() { rows = value.history } else { failed = true }
+        }
+    }
+}
+
+struct LessonHistoryRowView: View {
+    let row: LessonHistoryRow
+    let person: String
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Avatar(name: person, photoUrl: row.photoUrl, size: 32)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("\(row.dateText) · \(row.title)").font(.footnote.weight(.bold))
+                ForEach(LessonHistoryFilter.detailLines(row), id: \.self) { line in
+                    Text(line).font(.footnote).foregroundStyle(SagePaint.secondaryText).lineLimit(1)
+                }
+            }
+        }
+        .frame(minHeight: 44)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct LessonHistoryListScreen: View {
+    let rows: [LessonHistoryRow]
+    let person: String
+    var subtitle: String? = nil
+    @State private var filter: LessonHistoryFilter = .all
+    @State private var selected: LessonHistoryRow?
+
+    var body: some View {
+        List {
+            Section {
+                HStack(spacing: 8) {
+                    ForEach(LessonHistoryFilter.allCases) { option in
+                        Button { filter = option } label: {
+                            Text(option.label).font(.subheadline.weight(.semibold))
+                                .foregroundStyle(filter == option ? EP.white : EP.ink)
+                                .padding(.horizontal, 16)
+                                .frame(minHeight: 44)
+                                .background(filter == option ? EP.green : EP.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(filter == option ? EP.green : EP.hairline, lineWidth: 1))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(filter == option ? .isSelected : [])
+                        .accessibilityIdentifier("history.filter.\(option.rawValue)")
+                    }
+                }
+                .listRowSeparator(.hidden)
+            }
+            Section(header: SageHeader(filter.sectionTitle)) {
+                if filter.rows(rows).isEmpty {
+                    Text("No past lessons match this filter.").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                        .accessibilityIdentifier("history.filter.empty")
+                }
+                ForEach(filter.rows(rows)) { row in
+                    Button { selected = row } label: {
+                        HStack { LessonHistoryRowView(row: row, person: person); Spacer(minLength: 8); RowChevron() }.contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .navigationDestination(item: $selected) { row in LessonDetailScreen(sessionId: row.sessionId, playerId: row.playerId).sagePush() }
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                VStack(spacing: 0) {
+                    Text("Lesson history").font(.headline)
+                    if let subtitle { Text(subtitle).font(.caption).foregroundStyle(SagePaint.secondaryText) }
+                }
+            }
+        }
+    }
+}

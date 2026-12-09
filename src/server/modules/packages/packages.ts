@@ -44,16 +44,28 @@ const PURCHASE_SELECT = `SELECT pp.id, pp.package_id AS "packageId", pp.provider
   FROM package_purchases pp JOIN packages k ON k.id = pp.package_id
   JOIN providers pr ON pr.id = pp.provider_id JOIN users u ON u.id = pr.user_id`
 
+const CLIENT_PACKAGE_ID = /^pkg_[0-9a-f]{32}$/
+
+const soldByLength = (kinds: readonly OfferingKind[]): boolean => kinds.includes('private') || kinds.includes('hitting')
+
 export const packageInput = z.object({
   id: z.string().optional(),
   name: z.string().trim().min(1).max(80),
   credits: z.number().int().min(1).max(100),
   priceCents: positivePrice,
   validDays: z.number().int().min(7).max(730).nullish().transform((v) => v ?? null),
-  durationMinutes: z.number().int().min(15).max(480).nullish().refine((n) => n != null, 'Enter the private lesson length.'),
-  kinds: z.array(z.enum(OFFERING_KINDS)).refine((kinds) => kinds.length === 1 && kinds[0] === 'private', 'Prepaid packs are for private lessons.'),
+  durationMinutes: z.number().int().min(15).max(480).nullish(),
+  kinds: z.array(z.enum(OFFERING_KINDS)).min(1, 'Select at least one lesson type.').refine((kinds) => new Set(kinds).size === kinds.length, 'Pick each lesson type once.'),
   active: z.boolean().default(true),
-})
+}).superRefine((input, ctx) => {
+  if (soldByLength(input.kinds) && input.durationMinutes == null) {
+    ctx.addIssue({ code: 'custom', path: ['durationMinutes'], message: input.kinds.every((k) => k === 'private') ? 'Enter the private lesson length.' : 'Enter the lesson length.' })
+  }
+}).transform((input) => ({
+  ...input,
+  kinds: OFFERING_KINDS.filter((kind) => input.kinds.includes(kind)),
+  durationMinutes: soldByLength(input.kinds) ? input.durationMinutes! : null,
+}))
 
 type PackageRow = Omit<Package, 'processingFeeCents' | 'totalCents'>
 const withFee = (k: PackageRow): Package => {
@@ -61,9 +73,17 @@ const withFee = (k: PackageRow): Package => {
   return { ...k, processingFeeCents: fee, totalCents: k.priceCents + fee }
 }
 
+const SOLD_BY_LENGTH: readonly OfferingKind[] = ['private', 'hitting']
+
+export function packUsable(pack: Pick<Package, 'active' | 'kinds' | 'durationMinutes'>): boolean {
+  return pack.active && pack.kinds.length > 0 && (!pack.kinds.some((k) => SOLD_BY_LENGTH.includes(k)) || pack.durationMinutes !== null)
+}
+
+const USABLE_PACK_SQL = `k.active AND cardinality(k.kinds) > 0 AND (NOT (k.kinds && ARRAY['private','hitting']::text[]) OR k.duration_minutes IS NOT NULL)`
+
 export async function listPackages(db: Db, providerId: string, opts: { activeOnly?: boolean } = {}): Promise<Package[]> {
   return (await db.query<PackageRow>(
-    `SELECT ${PACKAGE_COLUMNS} FROM packages k WHERE k.provider_id = $1 ${opts.activeOnly ? "AND k.active AND k.duration_minutes IS NOT NULL AND k.kinds = ARRAY['private']::text[]" : ''} ORDER BY k.price_cents`, [providerId])).map(withFee)
+    `SELECT ${PACKAGE_COLUMNS} FROM packages k WHERE k.provider_id = $1 ${opts.activeOnly ? `AND ${USABLE_PACK_SQL}` : ''} ORDER BY k.price_cents`, [providerId])).map(withFee)
 }
 
 export async function getPackage(db: Db, packageId: string): Promise<Package | null> {
@@ -71,21 +91,29 @@ export async function getPackage(db: Db, packageId: string): Promise<Package | n
   return row && withFee(row)
 }
 
+export async function lockPackageForSale(t: Db, packageId: string): Promise<Package | null> {
+  const row = await maybeOne<PackageRow>(t, `SELECT ${PACKAGE_COLUMNS} FROM packages k WHERE k.id = $1 FOR SHARE`, [packageId])
+  return row && withFee(row)
+}
+
 export async function savePackage(db: Db, providerId: string, input: z.output<typeof packageInput>): Promise<Package> {
   const values = [input.name, input.credits, input.priceCents, input.validDays, input.kinds, input.active, input.durationMinutes]
-  const rows = input.id
+  const rows = input.id && !CLIENT_PACKAGE_ID.test(input.id)
     ? await db.query<PackageRow>(
       `UPDATE packages k SET name = $3, credits = $4, price_cents = $5, valid_days = $6, kinds = $7, active = $8, duration_minutes = $9
        WHERE k.id = $1 AND k.provider_id = $2 RETURNING ${PACKAGE_COLUMNS}`, [input.id, providerId, ...values])
     : await db.query<PackageRow>(
       `INSERT INTO packages AS k (id, provider_id, name, credits, price_cents, valid_days, kinds, active, duration_minutes)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING ${PACKAGE_COLUMNS}`, [newId('pkg'), providerId, ...values])
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, credits = EXCLUDED.credits, price_cents = EXCLUDED.price_cents, valid_days = EXCLUDED.valid_days,
+         kinds = EXCLUDED.kinds, active = EXCLUDED.active, duration_minutes = EXCLUDED.duration_minutes
+       WHERE k.provider_id = EXCLUDED.provider_id RETURNING ${PACKAGE_COLUMNS}`, [input.id ?? newId('pkg'), providerId, ...values])
   if (!rows[0]) throw fail.notFound('Package')
   return withFee(rows[0])
 }
 
 export async function createPurchase(db: Db, pkg: Package, ownerUserId: string): Promise<string> {
-  if (!pkg.active || pkg.durationMinutes === null || pkg.kinds.length !== 1 || pkg.kinds[0] !== 'private') throw fail.conflict('This prepaid pack is no longer offered.')
+  if (!packUsable(pkg)) throw fail.conflict('This prepaid pack is no longer offered.')
   const id = newId('pkp')
   await db.query(
     `INSERT INTO package_purchases (id, package_id, provider_id, owner_user_id, kinds, credits_total, duration_minutes)
@@ -101,12 +129,19 @@ export async function activatePurchase(db: Db, purchaseId: string): Promise<void
      FROM packages k WHERE pp.id = $1 AND k.id = pp.package_id AND pp.status = 'pending'`, [purchaseId])
 }
 
-export async function lockUsableCredit(db: Db, ownerUserId: string, providerId: string, durationMinutes: number): Promise<string | null> {
+export interface CreditTarget {
+  kind: OfferingKind
+  durationMinutes: number | null
+}
+
+const ELIGIBLE_CREDITS = `owner_user_id = $1 AND provider_id = $2 AND status = 'active' AND credits_used < credits_total
+  AND $3::text = ANY(kinds) AND ($3 NOT IN ('private', 'hitting') OR duration_minutes = $4)
+  AND (expires_at IS NULL OR expires_at > now())`
+
+export async function lockUsableCredit(db: Db, ownerUserId: string, providerId: string, target: CreditTarget): Promise<string | null> {
   const row = await maybeOne<{ id: string }>(db,
-    `SELECT id FROM package_purchases
-     WHERE owner_user_id = $1 AND provider_id = $2 AND status = 'active' AND credits_used < credits_total
-       AND kinds = ARRAY['private']::text[] AND duration_minutes = $3 AND (expires_at IS NULL OR expires_at > now())
-     ORDER BY expires_at NULLS LAST, created_at, id LIMIT 1 FOR UPDATE`, [ownerUserId, providerId, durationMinutes])
+    `SELECT id FROM package_purchases WHERE ${ELIGIBLE_CREDITS}
+     ORDER BY expires_at NULLS LAST, created_at, id LIMIT 1 FOR UPDATE`, [ownerUserId, providerId, target.kind, target.durationMinutes])
   return row?.id ?? null
 }
 
@@ -118,12 +153,10 @@ export async function returnCredit(db: Db, purchaseId: string): Promise<void> {
   await db.query(`UPDATE package_purchases SET credits_used = GREATEST(0, credits_used - 1) WHERE id = $1`, [purchaseId])
 }
 
-export async function creditBalance(db: Db, ownerUserId: string, providerId: string, durationMinutes: number): Promise<number> {
+export async function creditBalance(db: Db, ownerUserId: string, providerId: string, target: CreditTarget): Promise<number> {
   const row = await maybeOne<{ left: number }>(db,
-    `SELECT COALESCE(sum(credits_total - credits_used), 0)::int AS left FROM package_purchases
-     WHERE owner_user_id = $1 AND provider_id = $2 AND status = 'active' AND kinds = ARRAY['private']::text[]
-       AND duration_minutes = $3 AND (expires_at IS NULL OR expires_at > now())`,
-    [ownerUserId, providerId, durationMinutes])
+    `SELECT COALESCE(sum(credits_total - credits_used), 0)::int AS left FROM package_purchases WHERE ${ELIGIBLE_CREDITS}`,
+    [ownerUserId, providerId, target.kind, target.durationMinutes])
   return row?.left ?? 0
 }
 

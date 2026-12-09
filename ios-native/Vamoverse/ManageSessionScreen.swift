@@ -33,9 +33,16 @@ private struct ManageSessionContent: View {
 
     private var s: SessionView { data.session }
     private var scheduled: Bool { s.status == "scheduled" }
+    private var isCompact: Bool {
+        s.kind == "private" && (s.oneTime ?? false) && s.status == "scheduled" && s.endsAt > Business.now()
+    }
 
     var body: some View {
-        Form {
+        Group {
+            if isCompact {
+                CompactSessionContent(data: data, reload: reload)
+            } else {
+                Form {
             Section {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(s.title).font(.title2.bold())
@@ -73,6 +80,8 @@ private struct ManageSessionContent: View {
             }
         }
         .alert(alert ?? "", isPresented: Binding { alert != nil } set: { if !$0 { alert = nil } }) { Button("OK") {} }
+            }
+        }
     }
 
     private func messagePlayers() async {
@@ -232,7 +241,7 @@ private struct RosterList: View {
     }
 }
 
-private struct AddStudent: View {
+struct AddStudent: View {
     let sessionId: String
     let oneTime: Bool
     let clients: [Client]
@@ -272,6 +281,107 @@ private struct AddStudent: View {
                 alert("Added to \(result.added) lesson\(result.added == 1 ? "" : "s").\(skipped > 0 ? " \(skipped) skipped (full or not eligible)." : "")")
             }
             await reload()
+        }
+    }
+}
+
+private struct CancelOutlineStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+    func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.buttonRadius, style: .continuous)
+        configuration.label
+            .font(.body.weight(.semibold))
+            .foregroundStyle(EP.red)
+            .frame(maxWidth: .infinity, minHeight: EmeraldPearl.Geometry.buttonHeight)
+            .background(shape.fill(Color.clear))
+            .overlay(shape.strokeBorder(EP.red, lineWidth: EmeraldPearl.Geometry.buttonBorder))
+            .contentShape(shape)
+            .opacity(enabled ? 1 : 0.4)
+    }
+}
+
+private struct CompactSessionContent: View {
+    let data: ManageSessionScreen.Data
+    let reload: @MainActor () async -> Void
+    @Environment(SessionStore.self) private var store
+    @Environment(Toasts.self) private var toasts
+    @Environment(Navigator.self) private var navigator
+    @State private var alert: String?
+    @State private var editing = false
+
+    private var s: SessionView { data.session }
+    private var player: RosterEntry? { data.roster.first }
+    private var firstName: String { String((player?.playerName ?? s.title).split(separator: " ").first ?? Substring("")) }
+    private var dateText: String { VamoFormat.date(s.startsAt, timeZone: s.timezone) }
+    private var timeText: String { GridTimeText.shortServer("\(VamoFormat.time(s.startsAt, timeZone: s.timezone)) – \(VamoFormat.time(s.endsAt, timeZone: s.timezone))") }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            EPHero {
+                HStack(spacing: 12) {
+                    Avatar(name: player?.playerName ?? s.title, photoUrl: player?.photoUrl, size: 44).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(s.title).font(.headline)
+                            .accessibilityIdentifier("compact.title")
+                        Text("\(player?.playerName ?? "") · \(dateText)").font(.subheadline)
+                            .accessibilityIdentifier("compact.subtitle")
+                    }
+                    Spacer(minLength: 8)
+                    if s.isCancelled { StatusBadge(text: "Cancelled", variant: "error").accessibilityIdentifier("compact.cancelled") }
+                }
+            }
+            List {
+            Section {
+                factRow("Date", dateText, id: "compact.date")
+                factRow("Time", timeText, id: "compact.time")
+                factRow("Court", s.locationName ?? "—", id: "compact.court")
+                factRow("Payment", player?.paymentText ?? "—", id: "compact.payment")
+            }
+            if !s.isCancelled {
+                Section {
+                    Button { Task { await messagePlayers() } } label: { Text("Message \(firstName)").fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 44) }
+                        .buttonStyle(EPButtonStyle(role: .secondary))
+                        .accessibilityIdentifier("compact.message")
+                        .listRowSeparator(.hidden)
+                    HStack(spacing: 12) {
+                        Button("Edit") { editing.toggle() }
+                            .buttonStyle(EPButtonStyle(role: .secondary))
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .accessibilityIdentifier("compact.edit")
+                        Button("Move") { editing.toggle() }
+                            .buttonStyle(EPButtonStyle(role: .secondary))
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .accessibilityIdentifier("compact.move")
+                    }
+                    .listRowSeparator(.hidden)
+                    if s.actions.map({ $0.cancel || $0.rainOut }) ?? true {
+                        CancelSessionSection(session: s, reload: reload, alert: { alert = $0 }, compact: true)
+                    }
+                }
+                if editing && (s.actions?.change ?? true) {
+                    EditSessionSection(session: s, reload: reload) { alert = $0 }
+                }
+            }
+            }
+        }
+        .epNavigationBar()
+        .alert(alert ?? "", isPresented: Binding { alert != nil } set: { if !$0 { alert = nil } }) { Button("OK") {} }
+    }
+
+    private func factRow(_ label: String, _ value: String, id: String) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(label).font(.subheadline)
+            Spacer(minLength: 12)
+            Text(value).font(.subheadline).multilineTextAlignment(.trailing)
+        }
+        .frame(minHeight: 36)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(id)
+    }
+
+    private func messagePlayers() async {
+        if let started = await perform(store, toasts, { () async throws(APIError) in try await store.api.run(.messagesStart, StartThreadInput(offeringId: s.offeringId)) }) {
+            navigator.open(.conversation(id: started.threadId), isProvider: true)
         }
     }
 }
@@ -427,6 +537,7 @@ private struct CancelSessionSection: View {
     let session: SessionView
     let reload: @MainActor () async -> Void
     let alert: (String) -> Void
+    var compact = false
     @Environment(SessionStore.self) private var store
     @Environment(Toasts.self) private var toasts
     @Environment(Navigator.self) private var navigator
@@ -443,6 +554,31 @@ private struct CancelSessionSection: View {
     private var rainOutLabel: String { Labels.shared.session(restOfDay ? "cancelRestOfToday" : "rainOut") }
 
     var body: some View {
+        if compact {
+            HStack(spacing: 12) {
+                if canCancel {
+                    Button(role: .destructive) { confirm = .one } label: { Text("Cancel").frame(maxWidth: .infinity, minHeight: 44) }
+                        .buttonStyle(CancelOutlineStyle())
+                        .accessibilityIdentifier("compact.cancel")
+                }
+                if canRainOut {
+                    Button { confirm = .day } label: { Text("Cancel day").frame(maxWidth: .infinity, minHeight: 44) }
+                        .buttonStyle(CancelOutlineStyle())
+                        .disabled(busy)
+                        .accessibilityIdentifier("compact.cancelDay")
+                }
+            }
+            .listRowSeparator(.hidden)
+            .sheet(isPresented: Binding { confirm != nil } set: { if !$0 { confirm = nil } }) {
+                ReasonSheet(title: confirm == .day ? (session.rainOutConfirm ?? (restOfDay ? "Cancel your lessons later on \(day)?" : "Cancel ALL your lessons on \(day)?")) : session.cancelConfirm ?? "Cancel this \(Labels.shared.offeringNoun(session.kind)) and tell everyone?",
+                            confirmLabel: confirm == .day ? rainOutLabel : "Cancel this \(Labels.shared.offeringNoun(session.kind))",
+                            text: $reason) {
+                    let which = confirm
+                    confirm = nil
+                    Task { await cancel(which) }
+                }
+            }
+        } else {
         Section {
             if canCancel { Button(role: .destructive) { confirm = .one } label: { Text("Cancel this \(Labels.shared.offeringNoun(session.kind))").foregroundStyle(SagePaint.destructive).frame(minHeight: 44) }.disabled(busy) }
             if canRainOut {
@@ -465,6 +601,7 @@ private struct CancelSessionSection: View {
                     }
                 }
         } }
+        }
     }
 
     private func cancel(_ which: Confirm?) async {

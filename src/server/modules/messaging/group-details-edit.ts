@@ -21,7 +21,7 @@ const samePlace = (a: Facts['place'], b: Place): boolean => Boolean(a) && trimme
 
 async function ownerOf(db: Db, actor: Actor, threadId: string) {
   const convo = await maybeOne<{ kind: string; providerUserId: string | null; ended: boolean; participant: boolean }>(db,
-    `SELECT c.kind, pr.user_id AS "providerUserId", ${PAST_SQL} AS ended,
+    `SELECT c.kind, pr.user_id AS "providerUserId", ${PAST_SQL()} AS ended,
        (EXISTS (SELECT 1 FROM conversation_members m WHERE m.conversation_id = c.id AND m.user_id = $2 AND m.left_at IS NULL)
         OR (c.kind = 'event' AND EXISTS (SELECT 1 FROM event_hosts h WHERE h.event_id = c.event_id AND h.user_id = $2 AND h.status = 'accepted'))) AS participant
      FROM conversations c LEFT JOIN providers pr ON pr.id = c.provider_id WHERE c.id = $1`, [threadId, actor.userId])

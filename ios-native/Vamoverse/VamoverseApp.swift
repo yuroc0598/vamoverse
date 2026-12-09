@@ -9,6 +9,8 @@ struct VamoverseApp: App {
     @State private var navigator = Navigator()
     @State private var push = PushCenter()
 
+    init() { AppClock.start() }
+
     var body: some Scene {
         WindowGroup {
             RootView()

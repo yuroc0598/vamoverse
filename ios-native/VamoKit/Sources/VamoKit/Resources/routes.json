@@ -152,6 +152,15 @@
       ]
     },
     {
+      "pattern": "/lessons/new",
+      "screen": "lessonNew",
+      "target": "native",
+      "query": [
+        "date",
+        "time"
+      ]
+    },
+    {
       "pattern": "/offerings/:id",
       "screen": "offering",
       "target": "native"

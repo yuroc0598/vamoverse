@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { businessNow } from '../../business-clock'
 import { setupFlow } from '../providers/setup'
 import { eitherBlocked, isBlocked, requireCanReach } from '../clients/blocks'
 import { isConnected, requireConnectedPlayer } from '../connections/connections'
@@ -40,7 +41,7 @@ const range = z.object({
   offsetDays: z.number().int().min(-62).max(365).default(0),
 }).transform(({ from, to, days, offsetDays }) => {
   if (from && to) return { from: new Date(from), to: new Date(to) }
-  const start = new Date(Date.now() - 2 * 3_600_000 + offsetDays * DAY_MS)
+  const start = new Date(businessNow().getTime() - 2 * 3_600_000 + offsetDays * DAY_MS)
   return { from: start, to: new Date(start.getTime() + days * DAY_MS) }
 }).refine((r) => r.to > r.from && r.to.getTime() - r.from.getTime() <= 62 * DAY_MS, 'Range must be 1–62 days')
 
@@ -155,12 +156,12 @@ export const scheduleCommands = {
       const base = { ...created, sessionId: extra?.sessionId ?? null, booking: extra?.booking ?? null, booked: extra?.booked ?? 0 }
       if (phone) {
         const phoneText = formatPhone(phone)!
-        return { ...base, onlyFor: { playerId: null, name: forName!, text: PHONE_INVITE_COPY.onlyFor.replace('{name}', forName!).replace('{phone}', phoneText), phoneText },
+        return { ...base, onlyFor: { playerId: null, name: forName!, text: PHONE_INVITE_COPY.onlyFor.replace('{name}', forName!).replace('{phone}', phoneText), phoneText, bookerName: null },
           message: PHONE_INVITE_COPY.published.replace('{name}', forName!).replace('{phone}', phoneText) }
       }
       const booked = base.booked
-      const onlyFor = player ? { playerId: player.id, name: player.displayName, text: OFFERING_COPY.onlyForStudent.replace('{name}', player.displayName), phoneText: null } : null
       const booker = player ? (await namesOf(db, [player.userId ?? player.guardianUserId!]))[0] ?? player.displayName : null
+      const onlyFor = player ? { playerId: player.id, name: player.displayName, text: OFFERING_COPY.onlyForStudent.replace('{name}', player.displayName), phoneText: null, bookerName: booker } : null
       const noun = OFFERING_NOUNS[created.offering.kind]
       const message = !booker || !booked ? TOLD_COPY.published
         : booked === 1 ? fill(TOLD_COPY.publishedInvitedOne, { who: booker })

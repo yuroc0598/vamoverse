@@ -78,7 +78,7 @@ struct ChatVisualWiringTests {
         #expect(look.contains(".alignmentGuide(.listRowSeparatorLeading) { _ in ChatLook.separatorLeading }"))
         #expect(look.contains("if scheme == .light, #available(iOS 18.0, *) { content.navigationLinkIndicatorVisibility(.hidden) } else { content }"))
         let inbox = Self.source("InboxScreens.swift")
-        for token in ["HStack(spacing: scheme == .light ? ChatLook.rowSpacing : 12) {", ".frame(width: scheme == .light ? ChatLook.requestThumbSize : 44, height: scheme == .light ? ChatLook.requestThumbSize : 44)", ".padding(.trailing, scheme == .light ? ChatLook.requestTextGap : 0)", "if scheme != .light {\n                    Image(systemName: \"chevron.right\")", "HStack(alignment: .center, spacing: scheme == .light ? ChatLook.rowSpacing : 12) {", "Text(thread.title).chatRowTitleFont().chatNameWeight(unread: thread.unread).epText(.primary).lineLimit(1)", "Text(ChatList.preview(thread)).chatRowPreviewFont().foregroundStyle(ChatMutedStyle()).lineLimit(1)", "if let at = thread.lastMessageAt { ChatRowTime(at: at) }", ".accessibilityIdentifier(\"chat.row.\\(thread.id)\")\n        .chatRowIndicator()\n        .chatRowMetrics()", ".accessibilityIdentifier(\"chat.requests\")\n        .chatRowMetrics()"] {
+        for token in ["HStack(spacing: scheme == .light ? ChatLook.rowSpacing : 12) {", ".frame(width: scheme == .light ? ChatLook.requestThumbSize : 44, height: scheme == .light ? ChatLook.requestThumbSize : 44)", ".padding(.trailing, scheme == .light ? ChatLook.requestTextGap : 0)", "if scheme != .light {\n                    Image(systemName: \"chevron.right\")", "HStack(alignment: .center, spacing: scheme == .light ? ChatLook.rowSpacing : 12) {", "Text(thread.title).chatRowTitleFont().chatNameWeight(unread: thread.unread).epText(.primary).lineLimit(2)", "Text(ChatList.preview(thread)).chatRowPreviewFont().foregroundStyle(ChatMutedStyle()).lineLimit(2)", "if let at = thread.lastMessageAt { ChatRowTime(at: at) }", ".accessibilityIdentifier(\"chat.row.\\(thread.id)\")\n        .chatRowIndicator()\n        .chatRowMetrics()", ".accessibilityIdentifier(\"chat.requests\")\n        .chatRowMetrics()"] {
             #expect(inbox.contains(token), "\(token)")
         }
     }
@@ -112,12 +112,12 @@ struct ChatVisualWiringTests {
         }
         #expect(Self.source("MeLook.swift").components(separatedBy: "AvatarClipShape").count - 1 == 1 && Self.source("MeLook.swift").contains("AvatarClipShape(corner: MeLook.portraitCorner).stroke(CalendarPalette.line, lineWidth: 1)"))
         let me = Self.source("MeScreen.swift")
-        #expect(me.contains("var size: CGFloat = 40\n    var corner: CGFloat? = nil") && me.contains(".clipShape(AvatarClipShape(corner: corner))") && me.contains("AvatarClipShape(corner: corner).fill(Color.accentColor.opacity(0.15))"))
+        #expect(me.contains("var size: CGFloat = 40\n    var corner: CGFloat? = nil") && me.contains(".clipShape(AvatarClipShape(corner: corner))") && me.contains("AvatarClipShape(corner: corner).fill(selected ? Color.white.opacity(0.3) : Color.accentColor.opacity(0.15))"))
         #expect(me.components(separatedBy: "corner:").count - 1 == 7)
         for (name, text) in Self.allSources() where !["ChatLook.swift", "ChatThumb.swift", "InboxScreens.swift", "MeScreen.swift", "MeLook.swift", "FindScreen.swift", "PlayerProfileScreen.swift"].contains(name) {
             #expect(!text.contains("corner:"), "\(name)")
         }
-        #expect(Self.source("FindScreen.swift").components(separatedBy: "corner:").count - 1 == 1)
+        #expect(Self.source("FindScreen.swift").components(separatedBy: "corner:").count - 1 == 2)
         #expect(Self.source("PlayerProfileScreen.swift").components(separatedBy: "corner:").count - 1 == 1)
         let inbox = Self.source("InboxScreens.swift")
         #expect(inbox.contains("var size: CGFloat = 44\n    var corner: CGFloat? = nil"))
@@ -144,7 +144,7 @@ struct ChatVisualWiringTests {
         #expect(inbox.contains("MultilineField(label: \"Message\", placeholder: \"Message\", text: textBinding,"))
         #expect(inbox.contains("lines: 1...5, doneBar: false, identifier: \"conversation.composer\", focusRequest: focusRequest"))
         #expect(inbox.contains("onTextEdit: editHandler") && inbox.contains("onSelection: selectionHandler"))
-        #expect(inbox.contains(".disabled(sending || draft.unverified || draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)"))
+        #expect(inbox.contains(".disabled(sending || draft.unverified)"), "the Send pill stays filled with an empty composer; send() itself guards empty bodies")
         let look = Self.source("ChatLook.swift")
         #expect(!look.lowercased().contains("mosaic") && !look.contains("photoUrl") && !look.contains("URL(") && !look.contains("session."))
         #expect(!inbox.lowercased().contains("mosaic"))

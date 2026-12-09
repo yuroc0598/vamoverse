@@ -1,0 +1,52 @@
+{
+  "data": {
+    "provider": {
+      "id": "pro_fbcb348cebf84db2b1b6953177b3fed0",
+      "slug": "alex-rivera",
+      "displayName": "Alex Rivera",
+      "avatarUrl": null,
+      "offersCoaching": true,
+      "offersHitting": false,
+      "headline": null,
+      "bio": null,
+      "homeArea": null,
+      "aboutMe": "I grew up on clay and still teach on it.",
+      "timezone": "America/Los_Angeles",
+      "ratePrivateCents": null,
+      "rateHittingCents": null,
+      "cancelWindowHours": 24,
+      "lateCancelFeePct": 50,
+      "noShowFeePct": 100,
+      "safetyVerified": false,
+      "acceptsPayments": false,
+      "tier": null,
+      "ratings": [],
+      "certifications": []
+    },
+    "roleLabel": "Coach",
+    "courts": [],
+    "prices": [],
+    "openTimes": [
+      {
+        "date": "2026-12-11",
+        "label": "Fri, Dec 11",
+        "slots": [
+          {
+            "sessionId": "ses_43a0a83c39a240bbaf4cda553c5c7abc",
+            "timeText": "6:00 PM",
+            "title": "Clinic",
+            "priceText": "Free",
+            "spotsLeft": 4,
+            "bookLabel": "Book"
+          }
+        ]
+      }
+    ],
+    "groups": [],
+    "camps": [],
+    "packs": [],
+    "ask": {
+      "providerId": "pro_fbcb348cebf84db2b1b6953177b3fed0"
+    }
+  }
+}

@@ -505,7 +505,7 @@ public struct ChangeMobileFlow: Equatable, Sendable {
         guard !isDone else { return }
         retainCooldown()
         step = .number
-        failure = nil
+        if failure != .codeExpired { failure = nil }
         unconfirmed = false
         retryLeft = 0
         working = nil

@@ -1,0 +1,36 @@
+{
+  "data": {
+    "history": [
+      {
+        "sessionId": "ses_d0364d08ebe946388f5f07814057b5c4",
+        "playerId": "ply_b59fbf67d0ba44ac86a14fc6375e1a9a",
+        "title": "Private",
+        "kind": "private",
+        "dateText": "Tuesday, December 8",
+        "timeText": "11:12 AM – 12:12 PM",
+        "paymentText": "",
+        "hasRecap": true
+      },
+      {
+        "sessionId": "ses_a48cf0e4dd9242c6b21440cb30eb5673",
+        "playerId": "ply_b59fbf67d0ba44ac86a14fc6375e1a9a",
+        "title": "Little Aces",
+        "kind": "group",
+        "dateText": "Tuesday, December 8",
+        "timeText": "10:12 AM – 11:12 AM",
+        "paymentText": "",
+        "hasRecap": false
+      },
+      {
+        "sessionId": "ses_54b2c5608a8845d79866ced34923ffdc",
+        "playerId": "ply_b59fbf67d0ba44ac86a14fc6375e1a9a",
+        "title": "Paid hitting",
+        "kind": "hitting",
+        "dateText": "Tuesday, December 8",
+        "timeText": "9:12 AM – 10:12 AM",
+        "paymentText": "",
+        "hasRecap": false
+      }
+    ]
+  }
+}

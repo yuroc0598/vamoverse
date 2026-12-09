@@ -177,8 +177,8 @@ struct MessagesScreen: View {
                     }
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(thread.title).chatRowTitleFont().chatNameWeight(unread: thread.unread).epText(.primary).lineLimit(1)
-                    Text(ChatList.preview(thread)).chatRowPreviewFont().foregroundStyle(ChatMutedStyle()).lineLimit(1)
+                    Text(thread.title).chatRowTitleFont().chatNameWeight(unread: thread.unread).epText(.primary).lineLimit(2)
+                    Text(ChatList.preview(thread)).chatRowPreviewFont().foregroundStyle(ChatMutedStyle()).lineLimit(2)
                 }
                 Spacer(minLength: 0)
                 VStack(alignment: .trailing, spacing: 4) {
@@ -670,6 +670,33 @@ private struct AliasCardSheet: View {
     }
 }
 
+private struct ThreadEventsSummary: View {
+    let events: ThreadEvents
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("\(events.todayCount) updates today" + (events.labels.isEmpty ? "" : " · " + events.labels.joined(separator: " · ")))
+                .font(.subheadline.weight(.semibold)).epText(.primary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("conversation.updatesToday")
+            ForEach(events.recap) { row in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(row.title).font(.subheadline.weight(.medium)).epText(.primary)
+                    Text("\(row.detail) · \(row.date)").font(.footnote).epText(.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(12)
+                .background(SagePaint.infoFill, in: RoundedRectangle(cornerRadius: 12))
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("conversation.recap.\(row.id)")
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .epRow()
+    }
+}
+
 struct ConversationScreen: View {
     let threadId: String
     @Environment(SessionStore.self) private var session
@@ -685,6 +712,9 @@ struct ConversationScreen: View {
     @State private var showSettings = false
     @State private var showDetails = false
     @State private var showSearch = false
+    @State private var showInvite = false
+    @State private var invitePlayerId: String?
+    @State private var inviteSettings: ProviderSettings?
     @State private var pins: GroupRecordPage<PinRecord>?
     @State private var pinsFor: GroupContext?
     @State private var canPin = false
@@ -693,6 +723,7 @@ struct ConversationScreen: View {
     @State private var loadedContext: GroupContext?
     @State private var readSucceeded = true
     @State private var aliasCard: AliasCard?
+    @State private var threadEvents: ThreadEvents?
     @State private var returnFocus: String?
     @AccessibilityFocusState private var focusedAvatar: String?
     @ScaledMetric(relativeTo: .body) private var avatarSize: CGFloat = 32
@@ -701,6 +732,7 @@ struct ConversationScreen: View {
 
     private var chatBody: some View {
         let visible = ChatRead.visible(loaded: loadedContext, current: currentContext())
+        let openInvite: (() -> Void)? = conversation.flatMap { invitePeerId($0.thread) }.map { pid in { requestInvite(playerId: pid) } }
         return Group {
             if let conversation, visible {
                 VStack(spacing: 0) {
@@ -723,6 +755,9 @@ struct ConversationScreen: View {
                         .chatThreadBackground()
                         .onAppear { proxy.scrollTo("bottom") }
                         .onChange(of: conversation.messages.count) { _, _ in withAnimation { proxy.scrollTo("bottom") } }
+                    }
+                    if DirectChat.isOneToOne(conversation.thread), let events = threadEvents, events.todayCount > 0 {
+                        ThreadEventsSummary(events: events)
                     }
                     switch DirectChat.footer(conversation.thread) {
                     case .composer:
@@ -769,13 +804,13 @@ struct ConversationScreen: View {
                         }
                     }
                     if let identity = DirectChat.identity(conversation.thread) {
-                        ToolbarItem(placement: .principal) { DirectTitleView(identity: identity) }
+                        ToolbarItem(placement: .principal) { Button { showSettings = true } label: { DirectTitleView(identity: identity) }.buttonStyle(.plain).accessibilityIdentifier("conversation.title.details") }
                     }
                     if ChatPeerHeader.shows(conversation.thread, loaded: loadedContext, current: currentContext()) {
                         ToolbarItem(placement: .topBarLeading) { peerAvatar(conversation.thread) }
                     }
                     if DirectChat.isOneToOne(conversation.thread), !DirectChat.menu(conversation.thread, muted: muteState.value).isEmpty {
-                        DirectMoreToolbar(openSearch: { showSearch = true }, openSettings: { showSettings = true }, restingBackingHidden: scheme == .light)
+                        trailingCluster(thread: conversation.thread, openInvite: openInvite)
                     }
                 }
             } else if let failed {
@@ -815,6 +850,11 @@ struct ConversationScreen: View {
                 } else {
                     GroupSettingsScreen(threadId: threadId, thread: conversation.thread, membership: nil, mute: $muteState, notify: $notifyState, accepted: settingsAccepted(), live: { settingsAccepted() }, context: { currentContext() }, recover: { await refreshAccepted(initiatedBy: $0) }) { initiating in await refresh(initiatedBy: initiating) }
                 }
+            }
+        }
+        .sheet(isPresented: $showInvite) {
+            if let playerId = invitePlayerId, let settings = inviteSettings {
+                InviteSheet(playerId: playerId, settings: settings, finished: {})
             }
         }
         .task {
@@ -1101,8 +1141,69 @@ struct ConversationScreen: View {
                 .accessibilityLabel(ChatPeerHeader.accessibilityLabel(thread, loaded: loadedContext, current: current, actionable: readSucceeded) ?? "")
                 .accessibilityIdentifier("conversation.peer")
         } else {
-            picture.frame(minWidth: 44, minHeight: 44).accessibilityHidden(true)
+            Button { showSettings = true } label: {
+                picture.frame(minWidth: 44, minHeight: 44).accessibilityHidden(true)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Details")
+            .accessibilityIdentifier("conversation.details")
         }
+    }
+
+    private func invitePeerId(_ thread: Conversation.Thread) -> String? {
+        guard DirectChat.isOneToOne(thread), let peer = thread.peer, peer.shownAs == .real,
+              case .person(let playerId)? = peer.profile else { return nil }
+        return playerId
+    }
+
+    @ToolbarContentBuilder
+    private func trailingCluster(thread: Conversation.Thread, openInvite: (() -> Void)?) -> some ToolbarContent {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *), scheme == .light {
+            ToolbarItem(placement: .topBarTrailing) { clusterRow(thread: thread, openInvite: openInvite) }
+                .sharedBackgroundVisibility(.hidden)
+        } else {
+            ToolbarItem(placement: .topBarTrailing) { clusterRow(thread: thread, openInvite: openInvite) }
+        }
+        #else
+        ToolbarItem(placement: .topBarTrailing) { clusterRow(thread: thread, openInvite: openInvite) }
+        #endif
+    }
+
+    private func clusterRow(thread: Conversation.Thread, openInvite: (() -> Void)?) -> some View {
+        HStack(spacing: 8) {
+            if let slug = bookSlug(thread) {
+                Button { navigator.open(.provider(slug: slug), isProvider: session.account?.isProvider ?? false) } label: {
+                    Text(ProviderBookEntry.label)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(EP.green)
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 44)
+                        .background(EP.white, in: Capsule())
+                }
+                .accessibilityIdentifier("conversation.book")
+            }
+            DirectMenuButton(openSearch: { showSearch = true }, openSettings: { showSettings = true }, openInvite: openInvite)
+        }
+    }
+
+    private func requestInvite(playerId: String) {
+        invitePlayerId = playerId
+        Task {
+            do throws(APIError) {
+                inviteSettings = try await session.api.run(.providerSettings)
+                showInvite = true
+            } catch {
+                toasts.error(error)
+            }
+        }
+    }
+
+    private func bookSlug(_ thread: Conversation.Thread) -> String? {
+        guard DirectChat.isOneToOne(thread), thread.coach == false,
+              let peer = thread.peer, peer.shownAs == .real,
+              case .provider(let slug)? = peer.profile, ChatProfileTap.isSafeSlug(slug) else { return nil }
+        return slug
     }
 
     private func activatePeer() {
@@ -1189,6 +1290,9 @@ struct ConversationScreen: View {
             if fresh != conversation { conversation = fresh }
             loadedContext = start.context
             readSucceeded = true
+            if DirectChat.isOneToOne(fresh.thread) {
+                threadEvents = try? await session.api.run(.messagesThreadEvents, ThreadEventsInput(threadId: threadId))
+            } else if threadEvents != nil { threadEvents = nil }
             muteState.read(fresh.thread.muted, token: muteToken)
             notifyState.read(fresh.thread.notify, token: notifyToken)
             if failed != nil { failed = nil }
@@ -1648,40 +1752,10 @@ private struct NotificationsScreen: View {
     }
 }
 
-private struct DirectMoreToolbar: ToolbarContent {
-    let openSearch: () -> Void
-    let openSettings: () -> Void
-    let restingBackingHidden: Bool
-
-    var body: some ToolbarContent {
-        if restingBackingHidden {
-            backingless
-        } else {
-            standard
-        }
-    }
-
-    @ToolbarContentBuilder private var standard: some ToolbarContent {
-        ToolbarItem(placement: .topBarTrailing) { DirectMenuButton(openSearch: openSearch, openSettings: openSettings) }
-    }
-
-    @ToolbarContentBuilder private var backingless: some ToolbarContent {
-        #if compiler(>=6.2)
-        if #available(iOS 26.0, *) {
-            ToolbarItem(placement: .topBarTrailing) { DirectMenuButton(openSearch: openSearch, openSettings: openSettings) }
-                .sharedBackgroundVisibility(.hidden)
-        } else {
-            standard
-        }
-        #else
-        standard
-        #endif
-    }
-}
-
 private struct DirectMenuButton: View {
     let openSearch: () -> Void
     let openSettings: () -> Void
+    var openInvite: (() -> Void)? = nil
     @State private var open = false
 
     var body: some View {
@@ -1705,6 +1779,12 @@ private struct DirectMenuButton: View {
                         Label(GroupChatCopy.settings, systemImage: "gearshape").frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     }
                     .accessibilityIdentifier("direct.menu.settings")
+                    if let openInvite {
+                        Button { open = false; openInvite() } label: {
+                            Label(GroupChatCopy.invite, systemImage: "envelope").frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        }
+                        .accessibilityIdentifier("direct.menu.invite")
+                    }
                 }
                 .padding(.horizontal, 16).frame(minWidth: 220)
                 .foregroundStyle(EP.ink)
@@ -1726,6 +1806,9 @@ private struct DirectSettingsScreen: View {
     @State private var machine = MuteMachine()
     @State private var actions = DirectActionMachine()
     @State private var asking: DirectAction?
+    @State private var showSearch = false
+    @Environment(\.dismiss) private var dismiss
+    @Environment(Navigator.self) private var navigator
 
     private var available: [DirectAction] { DirectChat.actions(thread) }
 
@@ -1747,21 +1830,71 @@ private struct DirectSettingsScreen: View {
 
     private var confirmName: String { DirectChat.settingsSubtitle(thread) ?? thread.title }
 
+    private var searchPosition: DirectSettingsPosition {
+        DirectSettingsPosition(isFirst: profileSlug == nil && positions.mute == nil, isLast: available.isEmpty)
+    }
+
+    private var profileSlug: String? {
+        guard DirectChat.isOneToOne(thread), let peer = thread.peer, peer.shownAs == .real,
+              case .provider(let slug)? = peer.profile, ChatProfileTap.isSafeSlug(slug) else { return nil }
+        return slug
+    }
+
+    private var profilePosition: DirectSettingsPosition {
+        DirectSettingsPosition(isFirst: true, isLast: false)
+    }
+
+    private var mutePosition: DirectSettingsPosition? {
+        positions.mute.map { _ in DirectSettingsPosition(isFirst: profileSlug == nil, isLast: false) }
+    }
+
+    private func actionPosition(_ action: DirectAction) -> DirectSettingsPosition? {
+        positions.actions[action].map { DirectSettingsPosition(isFirst: false, isLast: $0.isLast) }
+    }
+
     var body: some View { chatBody.chatScreen() }
 
     private var chatBody: some View {
         let taskID = machine.activeID
         let actionTaskID = actions.activeID
         return List {
+            if let slug = profileSlug {
+                Button { navigator.open(.provider(slug: slug), isProvider: session.account?.isProvider ?? false) } label: {
+                    HStack(spacing: 0) {
+                        Text(GroupChatCopy.profile)
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(SagePaint.secondaryText).accessibilityHidden(true)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .padding(.leading, DirectSettingsSpec.iconColumn + DirectSettingsSpec.iconGap)
+                }
+                .buttonStyle(.plain)
+                .disabled(machine.activeID != nil || actions.busy)
+                .accessibilityIdentifier("direct.settings.profile")
+                .directSettingsRow(icon: nil, position: profilePosition)
+            }
             ForEach(DirectChat.settingsRows(thread, muted: mute.value), id: \.self) { row in
                 if case .mute(let muted) = row {
                     Toggle("Mute", isOn: Binding(get: { muted }, set: { tap($0) }))
                         .frame(minHeight: 44)
                         .disabled(machine.activeID != nil || actions.busy)
                         .accessibilityIdentifier("direct.settings.mute")
-                        .directSettingsRow(icon: DirectSettingsSpec.muteIcon, position: positions.mute)
+                        .directSettingsRow(icon: DirectSettingsSpec.muteIcon, position: mutePosition)
                 }
             }
+            Button { showSearch = true } label: {
+                HStack(spacing: 0) {
+                    Text(ChatSearchCopy.title)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(SagePaint.secondaryText).accessibilityHidden(true)
+                }
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .padding(.leading, DirectSettingsSpec.iconColumn + DirectSettingsSpec.iconGap)
+            }
+            .buttonStyle(.plain)
+            .disabled(machine.activeID != nil || actions.busy)
+            .accessibilityIdentifier("direct.settings.search")
+            .directSettingsRow(icon: nil, position: searchPosition)
             ForEach(available, id: \.self) { action in
                 Button(role: action == .unblock ? nil : .destructive) { startAction(action) } label: {
                     Label(DirectActionCopy.label(action), systemImage: DirectSettingsIcons.name(for: action, light: true))
@@ -1771,7 +1904,7 @@ private struct DirectSettingsScreen: View {
                 }
                 .disabled(machine.activeID != nil || actions.busy)
                 .accessibilityIdentifier("direct.settings.\(action.rawValue)")
-                .directSettingsRow(icon: nil, position: positions.actions[action])
+                .directSettingsRow(icon: nil, position: actionPosition(action))
             }
         }
         .directSettingsList()
@@ -1782,6 +1915,9 @@ private struct DirectSettingsScreen: View {
             if let asking, let role = DirectChat.role(thread), let text = DirectActionCopy.message(asking, name: confirmName, role: role) { Text(text) }
         }
         .onDisappear { actions.reset(); asking = nil }
+        .navigationDestination(isPresented: $showSearch) {
+            ChatSearchScreen(threadId: threadId, context: liveContext, backToChat: { dismiss() }).sagePush()
+        }
         .navigationTitle(GroupChatCopy.settings)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -1962,9 +2098,15 @@ private struct MessageComposer: View, Equatable {
                         send()
                         focusRequest += 1
                     }
-                } label: { Image(systemName: "arrow.up.circle.fill").font(.title) }
-                    .disabled(sending || draft.unverified || draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .chatSendTint()
+                } label: {
+                    Text("Send")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(EP.white)
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 44)
+                        .background(EP.green, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+                    .disabled(sending || draft.unverified)
                     .accessibilityLabel("Send")
             }
             .padding(.horizontal).padding(.vertical, 8)

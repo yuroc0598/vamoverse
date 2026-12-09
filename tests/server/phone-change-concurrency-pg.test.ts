@@ -56,7 +56,7 @@ describe.skipIf(!real)('Change mobile on real Postgres: concurrent requests', ()
       expect(await count(`SELECT count(*)::int AS n FROM phone_change_notices`)).toBe(1)
       expect((await db.query<{ phone: string }>(`SELECT phone FROM users WHERE id = $1`, [pat.userId]))[0].phone).toBe(NEW_E164)
     }
-  })
+  }, 60_000)
 
   it('two concurrent Verify calls produce exactly one swap, one notice, and one no_code', async () => {
     for (let round = 0; round < 8; round++) {

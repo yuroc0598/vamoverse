@@ -19,6 +19,7 @@ public enum AppLink: Hashable, Sendable {
     case player(userId: String)
     case qrConnect(code: AdultQRCode?)
     case session(id: String)
+    case sessionFromFind(id: String)
     case booking(id: String, token: String?)
     case messages
     case conversation(id: String)
@@ -35,6 +36,7 @@ public enum AppLink: Hashable, Sendable {
     case accountPrivacy
     case accountDelete
     case myPage
+    case myProgress
     case family(welcome: Bool, kid: String? = nil)
     case business(welcome: Bool)
     case payments
@@ -55,6 +57,7 @@ public enum AppLink: Hashable, Sendable {
     case hitting(schedule: String? = nil)
     case manageSession(id: String)
     case newOffering(kind: String? = nil, date: String? = nil, time: String? = nil)
+    case newLesson(date: String? = nil, time: String? = nil)
     case offering(id: String)
     case crew
     case students
@@ -64,6 +67,7 @@ public enum AppLink: Hashable, Sendable {
     case cancelRules
     case myPublicPage
     case student(id: String)
+    case packEditor(id: String?, hittingOnly: Bool)
     case money(month: String? = nil)
     case calendar
     case hosting(kind: String? = nil)
@@ -160,6 +164,8 @@ public enum AppLink: Hashable, Sendable {
         case "sessionManage": return params["id"].map { .manageSession(id: $0) }
         case "offeringNew": return .newOffering(kind: query["kind"].flatMap { $0.isEmpty ? nil : $0 }, date: query["date"].flatMap { $0.isEmpty ? nil : $0 },
                                                 time: query["time"].flatMap { $0.isEmpty ? nil : $0 })
+        case "lessonNew": return .newLesson(date: query["date"].flatMap { $0.isEmpty ? nil : $0 },
+                                            time: query["time"].flatMap { $0.isEmpty ? nil : $0 })
         case "offering": return params["id"].map { .offering(id: $0) }
         case "crew": return .crew
         case "publicPage": return .myPublicPage
@@ -193,6 +199,7 @@ public enum AppLink: Hashable, Sendable {
         case .player(let userId): "/players/\(userId)"
         case .qrConnect(let code): code?.path ?? "/q"
         case .session(let id): "/s/\(id)"
+        case .sessionFromFind(let id): "/s/\(id)"
         case .booking(let id, let token): "/b/\(id)" + (token.map { "?t=\($0)" } ?? "")
         case .messages: "/messages"
         case .conversation(let id): "/messages/\(id)"
@@ -209,6 +216,7 @@ public enum AppLink: Hashable, Sendable {
         case .accountPrivacy: "/settings/account#privacy"
         case .accountDelete: "/settings/account#delete"
         case .myPage: "/me/my-page"
+        case .myProgress: "/me/progress"
         case .family(_, let kid): "/settings/family" + (kid.map { "#\($0)" } ?? "")
         case .business: "/settings/business"
         case .payments: "/settings/payments"
@@ -227,6 +235,7 @@ public enum AppLink: Hashable, Sendable {
         case .hitting(let schedule): "/hitting" + (schedule.map { "?schedule=\($0)" } ?? "")
         case .manageSession(let id): "/sessions/\(id)"
         case .newOffering(let kind, let date, let time): "/offerings/new" + Self.query(["kind": kind, "date": date, "time": time])
+        case .newLesson(let date, let time): "/lessons/new" + Self.query(["date": date, "time": time])
         case .offering(let id): "/offerings/\(id)"
         case .crew: "/crew"
         case .students: "/students"
@@ -236,6 +245,7 @@ public enum AppLink: Hashable, Sendable {
         case .cancelRules: "/me/cancel-rules"
         case .myPublicPage: "/me/public"
         case .student(let id): "/crew/\(id)"
+        case .packEditor(let id, _): "/packs/" + (id ?? "new")
         case .money(let month): "/money" + (month.map { "?month=\($0)" } ?? "")
         case .calendar: "/settings/calendar"
         case .hosting(let kind): "/events" + (kind.map { "?kind=\($0)" } ?? "")

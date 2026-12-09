@@ -1,0 +1,10 @@
+{
+  "error": {
+    "code": "conflict",
+    "message": "That time was just taken. Pick another time.",
+    "details": {
+      "reason": "time_unavailable",
+      "nextAvailableDate": "2026-12-11"
+    }
+  }
+}

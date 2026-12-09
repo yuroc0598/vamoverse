@@ -1,0 +1,49 @@
+{
+  "data": {
+    "playerId": "ply_dbc5ab6656464fc78f2c4ba25cf8e247",
+    "playerName": "Leo Kim",
+    "junior": true,
+    "photoUrl": null,
+    "age": 12,
+    "contactUserId": "usr_411b9b0bacc8469eaf4a918adf5cb00b",
+    "contactName": "Dave Kim",
+    "contactUsername": "davekim",
+    "status": "active",
+    "source": "join",
+    "notes": null,
+    "lastSessionAt": null,
+    "nextSessionAt": null,
+    "owedCents": 0,
+    "ratingText": "Green ball",
+    "whoText": "Leo Kim · parent Dave Kim",
+    "upcoming": 0,
+    "upcomingText": "Nothing booked",
+    "paid": null,
+    "lessons": [],
+    "camps": [],
+    "campsTitle": "Camps & tournaments",
+    "notPaid": null,
+    "comingUp": null,
+    "threadTarget": {
+      "playerId": "ply_dbc5ab6656464fc78f2c4ba25cf8e247"
+    },
+    "prepaid": {
+      "title": "Prepaid",
+      "rows": [
+        {
+          "id": "pkp_db35de50c55c4e64a0a7414d54705451",
+          "label": "Private lessons · 45 min",
+          "kinds": [
+            "private"
+          ],
+          "durationMinutes": 45,
+          "left": 5,
+          "of": 6,
+          "text": "5 of 6 left",
+          "useByText": null,
+          "expiresAt": null
+        }
+      ]
+    }
+  }
+}

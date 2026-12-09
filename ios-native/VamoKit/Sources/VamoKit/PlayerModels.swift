@@ -235,6 +235,7 @@ public struct SessionPage: Decodable, Sendable, Equatable {
     public let family: [Player]
     public let bookings: [ExistingBooking]
     public let credits: Int
+    public let suggestedMethod: String?
     public let isOwner: Bool
     public let bookable: Bool
     public let busyText: String?
@@ -283,6 +284,7 @@ public struct PublicSchedule: Decodable, Sendable, Equatable {
         public let certifications: [PublicCertification]?
         public let ratings: [Rating]?
         public let tier: String?
+        public let aboutMe: String?
     }
 
     public let provider: Provider

@@ -31,6 +31,8 @@ import { allCancelledText, cancelledManyText, confirmedManyText, payingText, spa
 import { outsideMethods, checkOutsideMethod } from '../payments/paid-fix'
 import { addRefundDue, paidYouText } from '../payments/refunds-due'
 import { OPEN_STATUSES, SEAT_SQL, SEAT_STATUSES, type BookingStatus } from './status'
+import { releaseEmptyVirtual } from '../schedule/virtual'
+import { businessNow } from '../../business-clock'
 
 type PaymentStatus = 'none' | 'due' | 'charging' | 'paid' | 'paid_external' | 'credit' | 'refunded' | 'waived' | 'failed' | 'disputed'
 
@@ -164,7 +166,7 @@ export function offerExpiry(session: Pick<SessionView, 'startsAt'>, now = Date.n
 }
 
 export function assertNotStarted(session: SessionView): void {
-  if (new Date(session.startsAt).getTime() <= Date.now()) throw fail.conflict(ERROR_REASONS.lesson_started, { reason: 'lesson_started' })
+  if (new Date(session.startsAt).getTime() <= businessNow().getTime()) throw fail.conflict(ERROR_REASONS.lesson_started, { reason: 'lesson_started' })
 }
 
 const INVITE_CONFIRM_BEFORE_MS = 24 * 3_600_000
@@ -281,7 +283,7 @@ export async function placeBooking(t: Db, input: {
   }
   if (session.status !== 'scheduled') throw fail.conflict('This session was cancelled.')
   if (session.offeringStatus !== 'active') throw fail.conflict('This session is no longer offered.')
-  if (new Date(session.startsAt).getTime() <= Date.now()) throw fail.conflict('This session has already started.')
+  if (new Date(session.startsAt).getTime() <= businessNow().getTime()) throw fail.conflict('This session has already started.')
   if (!input.byProvider && bookedByUserId === session.providerUserId) throw fail.forbidden(ERROR_REASONS.own_session, { reason: 'own_session' })
   await assertJuniorBookable(t, player)
 
@@ -342,6 +344,7 @@ export async function placeBooking(t: Db, input: {
 }
 
 export async function promoteWaitlist(t: Db, session: SessionView): Promise<void> {
+  if (await releaseEmptyVirtual(t, session.providerId, session.id)) return
   if (session.status !== 'scheduled' || new Date(session.startsAt).getTime() <= Date.now()) return
   if (await oneOnOneClash(t, session)) return
   const waiting = await t.query<Booking>(
@@ -1140,8 +1143,8 @@ async function confirmRepeat(t: Db, booking: Booking, session: SessionView, paym
   const siblings = perLesson ? (await repeatCardBookings(t, booking.id)).filter((b) => b.id !== booking.id && !['waitlisted', 'requested', 'offered'].includes(b.status))
     : await t.query<{ id: string; status: string; sessionId: string }>(
       `SELECT b.id, b.status, b.session_id AS "sessionId" FROM bookings b JOIN sessions s ON s.id = b.session_id
-       WHERE b.booked_by_user_id = $1 AND b.offering_id = $2 AND b.id <> $3 AND b.created_at = $4 AND b.status NOT IN ('waitlisted', 'requested', 'offered') ORDER BY s.starts_at`,
-      [booking.bookedByUserId, booking.offeringId, booking.id, booking.createdAt])
+       WHERE b.booked_by_user_id = $1 AND b.offering_id = $2 AND b.id <> $3 AND b.created_at = (SELECT created_at FROM bookings WHERE id = $3) AND b.status NOT IN ('waitlisted', 'requested', 'offered') ORDER BY s.starts_at`,
+      [booking.bookedByUserId, booking.offeringId, booking.id])
   const confirmedIds = [booking.id]
   const skipped: string[] = []
   for (const sibling of siblings) {

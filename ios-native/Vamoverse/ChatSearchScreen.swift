@@ -23,19 +23,24 @@ struct ChatSearchScreen: View {
     @ViewBuilder private var chatBody: some View {
         List {
             Section {
-                TextField(ChatSearchCopy.placeholder, text: $draft, prompt: Text(ChatSearchCopy.placeholder).foregroundStyle(SagePaint.secondaryText))
-                    .focused($focused)
-                    .submitLabel(.search)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .frame(minHeight: 44)
-                    .onSubmit { Task { await search() } }
-                    .accessibilityIdentifier("chatsearch.field")
+                Text(ChatSearchCopy.menu).font(.footnote.weight(.medium)).epText(.secondary)
+                    .accessibilityHidden(true)
+                EPFieldBox(size: .auth, focused: focused) {
+                    TextField(ChatSearchCopy.placeholder, text: $draft, prompt: Text(ChatSearchCopy.placeholder).foregroundStyle(SagePaint.secondaryText))
+                        .focused($focused)
+                        .submitLabel(.search)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .frame(minHeight: 44)
+                        .onSubmit { Task { await search() } }
+                        .accessibilityIdentifier("chatsearch.field")
+                }
                 Button(ChatSearchCopy.submit) { focused = false; Task { await search() } }
-                    .frame(minHeight: 44)
+                    .buttonStyle(EPButtonStyle(role: .primary))
                     .disabled(ChatSearch.query(draft) == nil || phase == .loading)
                     .accessibilityIdentifier("chatsearch.submit")
             }
+            .listRowSeparator(.hidden)
             content
         }
         .navigationTitle(ChatSearchCopy.title)
@@ -53,7 +58,7 @@ struct ChatSearchScreen: View {
     private var content: some View {
         switch phase {
         case .idle:
-            Section { Text(ChatSearchCopy.idle).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("chatsearch.idle") }
+            Section { Text(ChatSearchCopy.idle).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("chatsearch.idle").listRowSeparator(.hidden) }
         case .loading:
             Section { HStack(spacing: 8) { ProgressView(); Text(ChatSearchCopy.searching).foregroundStyle(SagePaint.secondaryText) }.accessibilityIdentifier("chatsearch.loading") }
         case .failed:

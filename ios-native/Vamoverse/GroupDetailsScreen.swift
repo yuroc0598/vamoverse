@@ -38,7 +38,7 @@ struct GroupDetailsScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if let subtitle = GroupDetailsLook.subtitle(subtitle) {
-                ToolbarItem(placement: .principal) { GroupDetailsTitleView(title: details?.title ?? GroupDetailsCopy.details, subtitle: subtitle) }
+                ToolbarItem(placement: .principal) { GroupDetailsTitleView(title: details?.title ?? GroupDetailsCopy.details, subtitle: subtitle).frame(maxWidth: GroupDetailsLook.titleMaxWidth) }
             }
             if let details, let opened = loadedFor, GroupDetailsEdit.offered(details, loaded: opened, current: context()) {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -104,7 +104,12 @@ struct GroupDetailsScreen: View {
                 ForEach(Array(details.members.enumerated()), id: \.offset) { _, member in
                     HStack(spacing: 12) {
                         FaceAvatar(face: member.face, size: 40)
-                        Text(GroupMembers.rowTitle(member))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(member.label.trimmingCharacters(in: .whitespacesAndNewlines)).fontWeight(.semibold)
+                            if member.me || member.coach {
+                                Text(member.me ? GroupDetailsCopy.you : GroupDetailsCopy.coach).font(.caption).foregroundStyle(SagePaint.secondaryText)
+                            }
+                        }
                     }
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     .accessibilityElement(children: .combine)

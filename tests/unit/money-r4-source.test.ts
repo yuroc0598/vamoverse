@@ -28,7 +28,7 @@ describe('Money iOS selector source contract', () => {
 })
 
 describe('Money action emphasis is Money-only and matches Web', () => {
-  const swiftKeys = /let emphasis: RowAction\.Emphasis = \[([^\]]+)\]\.contains\(action\.key\) \? \.primary : \.secondary/.exec(rowView)?.[1]
+  const swiftKeys = /let emphasis: RowAction\.Emphasis = \[([^\]]+)\]\.contains\(action\.key\) \? \.primary : \.secondary/.exec(swift('MoneyRowActions.swift'))?.[1]
     .split(',').map((key) => key.trim().replace(/"/g, '')) ?? []
 
   it('iOS and Web call the same four action keys primary and nothing else', () => {
@@ -45,8 +45,8 @@ describe('Money action emphasis is Money-only and matches Web', () => {
     expect(components).toContain('var emphasis = Emphasis.standard')
     expect(components).toContain('case .primary: barButton(action).buttonStyle(AppActionStyle(role: .primary))')
     expect(components).toContain('case .secondary: barButton(action).buttonStyle(AppActionStyle(role: .secondary))')
-    const users = ['MoneyLedgerRowView.swift', 'HowIGetPaidScreen.swift', 'CalendarTodoHost.swift', 'TodoSection.swift', 'InboxScreens.swift', 'PaymentViews.swift'].filter((file) => swift(file).includes('emphasis:'))
-    expect(users).toEqual(['MoneyLedgerRowView.swift'])
+    const users = ['MoneyLedgerRowView.swift', 'MoneyRowActions.swift', 'HowIGetPaidScreen.swift', 'CalendarTodoHost.swift', 'TodoSection.swift', 'InboxScreens.swift', 'PaymentViews.swift'].filter((file) => swift(file).includes('emphasis:'))
+    expect(users).toEqual(['MoneyRowActions.swift'])
   })
 })
 
@@ -56,14 +56,19 @@ describe('Money iOS row and footer source contract', () => {
   it('reads the activity and the counterparty photo from the server row, never from a name', () => {
     expect(model).toContain('public let what: String?')
     expect(model).toContain('public let photoUrl: String?')
-    expect(rowView).toContain('Avatar(name: row.person, photoUrl: row.photoUrl, size: 28)')
+    expect(rowView).toContain('MoneyIdentity(row: row, size: 32)')
+    expect(rowView).toContain('Avatar(name: row.person, photoUrl: photo, size: size)')
+    expect(rowView).toContain('if row.group == true {\n            EPIconSlot(symbol: "person.2", style: .circle, size: size)\n        } else if let photo = row.photoUrl, !photo.isEmpty {')
+    expect(rowView).toContain('EPIconSlot(symbol: "person", style: .circle, size: size)')
+    expect(rowView).not.toContain('row.kind == "registration"')
+    expect(model).toContain('public let group: Bool?')
     expect(rowView).toContain('row.what.flatMap { $0.isEmpty ? nil : $0 } ?? row.title')
     expect(rowView).not.toContain('photoUrl: nil')
     expect(rowView).not.toMatch(/components\(separatedBy: " · "\)/)
   })
 
-  it('keeps line one on a single line and the whole label available to VoiceOver', () => {
-    expect(rowView).toContain('Text(heading).font(.subheadline.weight(.semibold)).epText(.primary).lineLimit(1)')
+  it('lets line one wrap to two lines as in the r7 mock and keeps the whole label available to VoiceOver', () => {
+    expect(rowView).toContain('Text(heading).font(.subheadline.weight(.semibold)).epText(.primary).lineLimit(2)')
     expect(rowView).toContain('.accessibilityElement(children: .combine)')
   })
 
@@ -76,12 +81,15 @@ describe('Money iOS row and footer source contract', () => {
     expect(money).toContain('YouPayList()')
   })
 
-  it('writes line two from the one occurrence date, the optional method and the short status, without month headings', () => {
+  it('stacks the occurrence date, the optional method and the long status as separate lines, with the short status above the amount, without month headings', () => {
     expect(model).toContain('public let dateText: String?')
     expect(rowView).toContain('row.dateText.flatMap { $0.isEmpty ? nil : $0 } ?? row.whenText')
     expect(rowView).toContain('compactLabel(row.label)')
     expect(rowView).toContain('if label == "Waiting for payment" { return "Waiting" }')
-    expect(rowView).toContain('Text(detail).font(.caption).epText(.secondary).lineLimit(1)')
+    expect(rowView).toContain('let fullStatus = compactLabel(row.label) == row.label ? "" : row.label')
+    expect(rowView).toContain('ForEach(Array(detailLines.enumerated()), id: \\.offset) { _, line in\n                    Text(line).font(.caption).epText(.secondary).lineLimit(1)')
+    expect(rowView).toContain('Text(compactLabel(row.label)).font(.caption.weight(.semibold)).epText(.secondary).lineLimit(2).multilineTextAlignment(.trailing)')
+    expect(rowView).toContain('if isPending {\n                MoneyRowActionBar(row: row, reload: reload)')
     expect(screen).not.toContain('Section(month.monthText)')
     expect(screen).toContain('ForEach(snapshot.completed) { month in')
   })
@@ -204,8 +212,8 @@ describe('Money r6 native shell and totals', () => {
     expect(screen).toContain('MoneyTotalsStrip(segment: selection, totals: totals)')
     expect(screen).toContain('Text(VamoFormat.money(cents)).font(.system(size: amountSize, weight: .bold).monospacedDigit()).epText(.number)')
     expect(screen).toContain('.refreshable { await refresh() }')
-    expect(screen).toContain('MoneyLedgerRowView(row: row, isPending: true, reload: refresh).epRow()')
-    expect(screen).toContain('MoneyLedgerRowView(row: row, isPending: false, reload: refresh).epRow()')
+    expect(screen).toContain('MoneyLedgerRowView(row: row, isPending: true, reload: refresh, open: { detail = MoneyPaymentDetailID(id: $0) }).epRow()')
+    expect(screen).toContain('MoneyLedgerRowView(row: row, isPending: false, reload: refresh, open: { detail = MoneyPaymentDetailID(id: $0) }).epRow()')
   })
 
   it('puts How I get paid at the top of the white sheet for the ledger and keeps the old strip above the report and receipts views', () => {
@@ -214,12 +222,15 @@ describe('Money r6 native shell and totals', () => {
     expect(money).toContain('if isProvider, !showsLedger { HowIGetPaidEntry(host: host) }')
     expect(entry).toContain('var embedded = false')
     expect(entry).toContain('.accessibilityIdentifier("money.howIGetPaid")')
+    const link = entry.slice(entry.indexOf('private var entryLink'), entry.indexOf('struct HowIGetPaidScreen'))
+    expect(link).toContain('if !embedded {')
+    expect(link).not.toContain('epText(.accent)')
   })
 
-  it('draws pending amounts with a dashed Secondary outline on white and uses the shared number role, keeping the signed text and speech', () => {
+  it('draws pending amounts borderless with the shared number role, keeping the signed text and the spoken Pending label (locked r7 pixels)', () => {
     expect(rowView).toContain('.epText(.number)')
-    expect(rowView).toContain('RoundedRectangle(cornerRadius: 5).fill(EP.white)')
-    expect(rowView).toContain('strokeBorder(EP.readable, style: StrokeStyle(lineWidth: 1, dash: [3, 2]))')
+    expect(rowView).not.toContain('StrokeStyle(lineWidth: 1, dash:')
+    expect(rowView).not.toContain('RoundedRectangle(cornerRadius: 5)')
     expect(rowView).toContain('pendingAmountSpeech')
     expect(rowView).not.toContain('listRowSeparatorLeading')
   })

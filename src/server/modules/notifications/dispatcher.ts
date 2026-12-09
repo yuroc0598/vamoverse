@@ -1,4 +1,5 @@
 import { logger } from '@/lib/logger'
+import { DEFAULT_TIME_ZONE } from '@/lib/time'
 import { appUrl } from '../../config'
 import { tx, type Db } from '../../db'
 import { devicesFor, forgetDevice } from '../devices/devices'
@@ -6,6 +7,8 @@ import { loadActor } from '../users/accounts'
 import { iconCounts } from '../users/tabs'
 import { sendEmail, sendPush, sendSms } from './channels'
 import { deliverPhoneChangeNotices } from './phone-change-notices'
+import { currentStart, isTimedKind, timely } from './occurrence'
+import { DEFAULT_PREFERENCES, kindEnabled, quietUntil, readPreferencesFor } from './preferences'
 
 const SMS_KINDS = new Set([
   'session.cancelled', 'session.moved', 'waitlist.offered', 'waitlist.confirmed', 'booking.invited',
@@ -32,6 +35,9 @@ interface Due {
   notifyEmail: boolean
   notifySms: boolean
   notifyPush: boolean
+  timezone: string | null
+  dedupeKey: string | null
+  createdAt: Date
 }
 
 function escapeHtml(text: string): string {
@@ -68,13 +74,29 @@ export async function deliverPending(db: Db, limit = 50): Promise<number> {
      RETURNING n.id, n.user_id AS "userId", n.kind, n.title, n.body, n.link, n.email_status AS "emailStatus", n.sms_status AS "smsStatus",
        n.push_status AS "pushStatus", n.attempts,
        u.email, CASE WHEN u.phone_verified_at IS NOT NULL THEN u.phone END AS phone, u.notify_email AS "notifyEmail", u.notify_sms AS "notifySms",
-       u.notify_push AS "notifyPush"`, [limit]))
+       u.notify_push AS "notifyPush", u.timezone, n.dedupe_key AS "dedupeKey", n.created_at AS "createdAt"`, [limit]))
 
+  const preferences = await readPreferencesFor(db, [...new Set(due.map((n) => n.userId))])
   for (const n of due) {
     let email = n.emailStatus
     let sms = n.smsStatus
     let push = n.pushStatus
     const errors: string[] = []
+    const chosen = preferences.get(n.userId) ?? DEFAULT_PREFERENCES
+    const wanted = kindEnabled(chosen, n.kind)
+    const now = new Date()
+    let timelinessUnknown = false
+    let holdUntil = wanted && push === 'pending' ? quietUntil(now, n.timezone ?? DEFAULT_TIME_ZONE, chosen) : null
+    if (wanted && push === 'pending' && isTimedKind(n.kind)) {
+      try {
+        if (!timely(await currentStart(db, n), holdUntil ?? now)) { push = 'skipped'; holdUntil = null }
+      } catch (e) { errors.push(String(e)); timelinessUnknown = true }
+    }
+    if (!wanted) {
+      if (email === 'pending') email = 'skipped'
+      if (sms === 'pending') sms = 'skipped'
+      if (push === 'pending') push = 'skipped'
+    }
     if (email === 'pending') {
       if (!n.email || !n.notifyEmail) email = 'skipped'
       else {
@@ -87,20 +109,22 @@ export async function deliverPending(db: Db, limit = 50): Promise<number> {
         try { sms = (await sendSms(n.phone, renderSms(n))) ? 'sent' : 'skipped' } catch (e) { errors.push(String(e)) }
       }
     }
-    if (push === 'pending') {
+    if (push === 'pending' && !holdUntil && !timelinessUnknown) {
       try { push = await deliverPush(db, n) } catch (e) { errors.push(String(e)) }
     }
     const giveUp = n.attempts >= MAX_ATTEMPTS
     if (giveUp) {
       if (email === 'pending') email = 'failed'
       if (sms === 'pending') sms = 'failed'
-      if (push === 'pending') push = 'failed'
+      if (push === 'pending' && !holdUntil) push = 'failed'
     }
+    const held = holdUntil && push === 'pending' && !errors.length ? holdUntil : null
     if (errors.length) logger.warn('notify.delivery_error', { notificationId: n.id, attempts: n.attempts, errors })
     await db.query(
       `UPDATE notifications SET email_status = $2, sms_status = $3, push_status = $4, last_error = $5,
-         next_attempt_at = now() + make_interval(mins => $6) WHERE id = $1`,
-      [n.id, email, sms, push, errors.join(' | ').slice(0, 500) || null, 2 ** Math.min(n.attempts, 6)])
+         next_attempt_at = CASE WHEN $7::timestamptz IS NULL THEN now() + make_interval(mins => $6) ELSE $7::timestamptz END,
+         attempts = attempts - $8 WHERE id = $1`,
+      [n.id, email, sms, push, errors.join(' | ').slice(0, 500) || null, 2 ** Math.min(n.attempts, 6), held, held ? 1 : 0])
   }
   await deliverInviteTexts(db, limit)
   try {

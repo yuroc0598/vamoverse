@@ -7,16 +7,16 @@ type TabKey = 'calendar' | 'chat' | 'find' | 'me'
 
 const PATHS: Record<TabKey, string> = { calendar: '/calendar', chat: '/messages', find: '/find', me: '/me' }
 
-export async function iconCounts(db: Db, actor: Actor): Promise<{ todo: number; chat: number; total: number }> {
-  const { unread, todo, total } = await chatBadgeOf(db, actor)
+export async function iconCounts(db: Db, actor: Actor, at?: Date | null): Promise<{ todo: number; chat: number; total: number }> {
+  const { unread, todo, total } = await chatBadgeOf(db, actor, at)
   return { todo, chat: unread, total }
 }
 
-export async function appLayout(db: Db, actor: Actor) {
+export async function appLayout(db: Db, actor: Actor, at?: Date | null) {
   const provider = actor.providerId
     ? await maybeOne<{ coaching: boolean; hitting: boolean }>(db, `SELECT offers_coaching AS coaching, offers_hitting AS hitting FROM providers WHERE id = $1`, [actor.providerId])
     : null
-  const chatBadge = await chatBadgeOf(db, actor)
+  const chatBadge = await chatBadgeOf(db, actor, at)
   const keys: TabKey[] = ['calendar', 'chat', 'find', 'me']
   const badge = (key: TabKey) => (key === 'chat' && chatBadge.total ? chatBadge.total : null)
   const add = provider?.coaching

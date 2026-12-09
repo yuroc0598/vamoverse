@@ -1,0 +1,11 @@
+{
+  "error": {
+    "code": "bad_request",
+    "message": "Keep your intro to 500 characters or fewer.",
+    "details": {
+      "reason": "about_me_too_long",
+      "field": "aboutMe",
+      "max": 500
+    }
+  }
+}

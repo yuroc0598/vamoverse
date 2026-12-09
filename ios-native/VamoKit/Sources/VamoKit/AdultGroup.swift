@@ -179,6 +179,12 @@ public enum AdultGroupCopy {
     public static let newGroup = "New group"
     public static let pickerTitle = "My connections"
     public static let nameTitle = "Name the group"
+    public static let stepPeople = "1 of 2 · People"
+    public static let stepName = "2 of 2 · Name"
+    public static let pickerHelper = "I can add eligible adults from My connections. I’ll be the admin of this group."
+    public static let connectionsHeader = "MY CONNECTIONS"
+    public static let nameHeader = "NAME THE GROUP"
+    public static let groupNamePrompt = "For example, Saturday hitting"
     public static let groupNameLabel = "Group name"
     public static let continueLabel = "Continue"
     public static let createLabel = "Create group"
@@ -204,7 +210,7 @@ public enum AdultGroupCopy {
 
     public static func selected(_ count: Int) -> String { "\(count) selected" }
 
-    public static let provisional: Set<String> = ["setupRequired", "full", "rateLimited", "busy", "nameTooLong", "loadFailed", "someoneCouldNotBeAdded", "actionUnconfirmed", "selected"]
+    public static let provisional: Set<String> = ["setupRequired", "full", "rateLimited", "busy", "nameTooLong", "loadFailed", "someoneCouldNotBeAdded", "actionUnconfirmed", "selected", "stepPeople", "stepName", "pickerHelper", "connectionsHeader", "nameHeader", "groupNamePrompt"]
 
     public static func message(_ failure: AdultGroupFailure) -> String {
         switch failure {

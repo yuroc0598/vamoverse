@@ -163,14 +163,28 @@ export interface AccountDetails {
   findVisibility: FindVisibility
   showNameInNewGroups: boolean
   city: string | null
+  aboutMe: string | null
   photoUrl: string | null
+  playerId: string | null
+}
+
+export const ABOUT_ME_MAX = 500
+
+export function normalizeAboutMe(raw: string | null): string | null {
+  if (raw === null) return null
+  const text = raw.replace(/\r\n?/g, '\n').trim()
+  if (!text) return null
+  if (!text.isWellFormed() || /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/.test(text)) throw fail.badRequest(ERROR_REASONS.about_me_invalid, { reason: 'about_me_invalid', field: 'aboutMe' })
+  if ([...text].length > ABOUT_ME_MAX) throw fail.badRequest(ERROR_REASONS.about_me_too_long, { reason: 'about_me_too_long', field: 'aboutMe', max: ABOUT_ME_MAX })
+  return text
 }
 
 export async function getAccount(db: Db, userId: string): Promise<AccountDetails> {
   const row = await maybeOne<AccountDetails>(db,
     `SELECT CASE WHEN onboarded_at IS NULL AND display_name = '${NO_NAME}' THEN '' ELSE display_name END AS "displayName", email, phone, (phone IS NOT NULL AND phone_verified_at IS NOT NULL) AS "phoneVerified",
        phone_verified_at AS "phoneVerifiedAt", notify_email AS "notifyEmail", notify_sms AS "notifySms",
-       notify_push AS "notifyPush", timezone, username, find_visibility AS "findVisibility", show_name_in_new_groups AS "showNameInNewGroups", city, avatar_url AS "photoUrl"
+       notify_push AS "notifyPush", timezone, username, find_visibility AS "findVisibility", show_name_in_new_groups AS "showNameInNewGroups", city, about_me AS "aboutMe", avatar_url AS "photoUrl",
+       (SELECT p.id FROM players p WHERE p.user_id = users.id AND p.removed_at IS NULL) AS "playerId"
      FROM users WHERE id = $1`, [userId])
   if (!row) throw fail.notFound('Account')
   const hasEmail = Boolean(row.email)
@@ -230,10 +244,12 @@ async function deleteAccountTx(actor: Actor): Promise<void> {
     await t.query(`UPDATE event_hosts SET status = 'removed' WHERE user_id = $1 AND role = 'cohost' AND status IN ('invited','accepted')`, [actor.userId])
     await t.query(`DELETE FROM event_hosts h USING users u WHERE u.id = $1 AND h.user_id IS NULL AND h.status = 'invited'
                    AND (lower(h.invite_email) = lower(u.email) OR h.invite_phone = u.phone)`, [actor.userId])
-    for (const table of ['assistant_messages', 'assistant_pending_actions', 'notifications', 'payment_methods', 'devices', 'calendar_feeds', 'todo_done']) {
+    for (const table of ['assistant_messages', 'assistant_pending_actions', 'notifications', 'payment_methods', 'devices', 'calendar_feeds', 'todo_done', 'support_messages']) {
       await t.query(`DELETE FROM ${table} WHERE user_id = $1`, [actor.userId])
     }
+    await t.query(`DELETE FROM lesson_notes WHERE provider_id IN (SELECT id FROM providers WHERE user_id = $1)`, [actor.userId])
     await t.query(`DELETE FROM phone_change_challenges WHERE user_id = $1`, [actor.userId])
+    await t.query(`DELETE FROM password_change_proofs WHERE user_id = $1`, [actor.userId])
     await t.query(`DELETE FROM phone_change_notices WHERE user_id = $1`, [actor.userId])
     await t.query(`UPDATE offerings o SET status = 'archived' FROM providers pr WHERE pr.user_id = $1 AND o.provider_id = pr.id`, [actor.userId])
     await t.query(`UPDATE sessions s SET status = 'cancelled', cancel_reason = 'No longer offered' FROM providers pr
@@ -247,8 +263,9 @@ async function deleteAccountTx(actor: Actor): Promise<void> {
                      slug = 'deleted-' || substr(md5(id), 1, 12) WHERE user_id = $1`, [actor.userId])
     await t.query(`UPDATE players SET display_name = 'Deleted player', birth_date = NULL, gender = NULL, utr_singles = NULL, utr_doubles = NULL,
                      ntrp = NULL, wtn = NULL, utr_profile_id = NULL WHERE user_id = $1`, [actor.userId])
-    await t.query(`UPDATE users SET display_name = 'Deleted user', username = 'deleted_' || substr(md5(id), 1, 12), email = 'deleted+' || id || '@invalid', phone = NULL, phone_verified_at = NULL, avatar_url = NULL, password_hash = NULL,
+    await t.query(`UPDATE users SET display_name = 'Deleted user', about_me = NULL, username = 'deleted_' || substr(md5(id), 1, 12), email = 'deleted+' || id || '@invalid', phone = NULL, phone_verified_at = NULL, avatar_url = NULL, password_hash = NULL,
                      notify_email = false, notify_sms = false, notify_push = false, stripe_customer_id = NULL, deleted_at = COALESCE(deleted_at, now()) WHERE id = $1`, [actor.userId])
+    await t.query(`DELETE FROM calendar_provider_feeds WHERE user_id = $1`, [actor.userId])
     await revokeUserSessions(t, actor.userId)
   })
 }

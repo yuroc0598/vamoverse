@@ -1,5 +1,6 @@
 import SwiftUI
 import VamoKit
+import Combine
 
 struct SignInView: View {
     var inSheet = false
@@ -7,12 +8,17 @@ struct SignInView: View {
 
     var body: some View {
         GeometryReader { proxy in
-            ScrollView {
-                VStack(spacing: 0) {
-                    SignInPage(phone: session.retainedPhone.map(formatPhone) ?? "")
-                    legal
+            ScrollViewReader { reader in
+                ScrollView {
+                    VStack(spacing: 0) {
+                        SignInPage(phone: session.retainedPhone.map(formatPhone) ?? "")
+                        legal.id("signin.bottom")
+                    }
+                    .frame(minHeight: proxy.size.height)
                 }
-                .frame(minHeight: proxy.size.height)
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+                    withAnimation { reader.scrollTo("signin.bottom", anchor: .bottom) }
+                }
             }
         }
         .background(EP.hero.ignoresSafeArea())
@@ -242,6 +248,9 @@ private struct SignInPage: View {
             }
         }
         .disabled(flow.isBusy)
+        .onChange(of: session.retainedPhone.map(formatPhone) ?? "", initial: true) { _, phone in
+            if flow.phone.isEmpty, !phone.isEmpty { flow.setPhone(phone) }
+        }
         .onChange(of: flow.focusToken) { _, _ in
             phoneFocused = false
             nameFocused = false
@@ -287,7 +296,6 @@ private struct SignInPage: View {
                     Button(SignInCopy.forgot) { switchTo(.reset) }.font(.footnote.weight(.semibold)).epText(.accent).frame(minHeight: 44)
                         .accessibilityIdentifier("signin.forgot")
                 }
-                .padding(.top, -16)
                 feedback
                 PrimaryButton(title: SignInCopy.signIn, id: "signin.submit", disabled: !flow.canLogin(passwordFilled: !password.isEmpty)) { await login() }
                 HStack(spacing: 12) {
@@ -426,11 +434,13 @@ struct SetPasswordScreen: View {
             EPScreen(title: resetting ? SignInCopy.newPasswordTitle : auth("setPasswordTitle", "Choose a password")) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
-                        AuthFieldBox(label: auth("phoneLabel", "Mobile number")) {
-                            TextField(auth("phoneLabel", "Mobile number"), text: .constant(account.phoneText ?? account.phone ?? ""))
-                                .textContentType(.username)
-                                .epText(.secondary)
-                                .disabled(true)
+                        if !resetting {
+                            AuthFieldBox(label: auth("phoneLabel", "Mobile number")) {
+                                TextField(auth("phoneLabel", "Mobile number"), text: .constant(account.phoneText ?? account.phone ?? ""))
+                                    .textContentType(.username)
+                                    .epText(.secondary)
+                                    .disabled(true)
+                            }
                         }
                         PasswordField(label: auth("newPasswordLabel", "Password"), identifier: "password.new", contentType: .newPassword, text: $password,
                                       focus: true, onSubmit: { Task { await save() } })
@@ -438,11 +448,15 @@ struct SetPasswordScreen: View {
                             Text(error).font(.footnote).epText(.primary).fixedSize(horizontal: false, vertical: true)
                                 .accessibilityIdentifier("password.error")
                         }
-                        Text(auth("passwordRule", "At least 8 characters. Your iPhone can save it, so next time you sign in with Face ID."))
-                            .font(.footnote).epText(.secondary).fixedSize(horizontal: false, vertical: true)
+                        if !resetting {
+                            Text(auth("passwordRule", "At least 8 characters. Your iPhone can save it, so next time you sign in with Face ID."))
+                                .font(.footnote).epText(.secondary).fixedSize(horizontal: false, vertical: true)
+                        }
                         PrimaryButton(title: busy ? auth("working", "Please wait…") : (resetting ? SignInCopy.setNewPassword : auth("savePassword", "Save password")),
                                       id: "password.save", disabled: busy || password.isEmpty) { await save() }
-                        DifferentNumberButton()
+                        if !resetting {
+                            DifferentNumberButton()
+                        }
                     }
                     .epSheetPadding()
                     .padding(.top, 20)

@@ -144,8 +144,11 @@ struct PrepaidLessonTests {
 
     @Test(.enabled(if: PrepaidLessonTests.appSources != nil)) func theBookPanelOffersPrepaidFirstAndSendsUseCreditOnlyWhenItIsTheChosenWay() {
         let screen = Self.source("SessionScreen.swift")
-        let panel = Self.section(of: screen, from: "private struct BookPanel: View {", to: "private struct PrepaidOptionRow: View {")
-        let body = Self.section(of: panel, from: "            if prepaidAvailable || (!creditPays && payOptions.count > 1) {", to: "            if !creditPays && !full { QuoteLines(quote: quote) }")
+        let panel: String = {
+            guard let from = screen.range(of: "private struct BookPanel: View {") else { return "" }
+            return String(screen[from.lowerBound...])
+        }()
+        let body = Self.section(of: panel, from: "    private var paySection: some View {", to: "    private func next() {")
         let book = Self.section(of: panel, from: "    private func book() {", to: "\n    }\n")
         let stateIsPrepaidChosenNotUseCredit = panel.contains("@State private var prepaid = true") && !panel.contains("useCredit &&") && !panel.contains("@State private var useCredit")
         let availabilityFromTheModelRule = panel.contains("PrepaidLesson.available(credits: page.credits, playerCount: playerIds.count, full: full,") && panel.contains("eligible: eligibility?.eligible == true && eligibility?.needsApproval != true)") && panel.contains("PrepaidLesson.pays(available: prepaidAvailable, chosen: prepaid)")

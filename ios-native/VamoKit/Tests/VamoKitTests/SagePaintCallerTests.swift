@@ -92,9 +92,9 @@ struct SagePaintCallerTests {
             ("BookingScreen.swift", ["case \"good\": (\"checkmark.circle.fill\", SagePaint.positive)", "case \"wait\": (\"clock.fill\", SagePaint.attention)", ".background(SagePaint.page.ignoresSafeArea())", ".background(SagePaint.infoFill, in: RoundedRectangle(cornerRadius: 12))"]),
             ("StudentScreen.swift", [".foregroundStyle(SagePaint.attention)"]),
             ("MoneyScreen.swift", [".listRowBackground(SagePaint.highlightFill)", ".background(SagePaint.fill, in: RoundedRectangle(cornerRadius: 12))"]),
-            ("MoneyLedgerRowView.swift", ["strokeBorder(EP.readable, style: StrokeStyle(lineWidth: 1, dash: [3, 2]))"]),
-            ("MoneyLedgerScreen.swift", ["Rectangle().fill(EP.sage).frame(width: 1)"]),
-            ("SettingsScreens.swift", ["foregroundStyle(SagePaint.attention).accessibilityIdentifier(identifier + \".unconfirmed\")", "foregroundStyle(SagePaint.error).accessibilityIdentifier(identifier + \".error\")", "foregroundStyle(SagePaint.error).accessibilityIdentifier(\"password.error\")", "foregroundStyle(SagePaint.positive)"]),
+            ("MoneyLedgerRowView.swift", ["EPIconSlot(symbol: \"person.2\", style: .circle, size: size)"]),
+            ("MoneyLedgerScreen.swift", [".background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(EP.white))"]),
+            ("SettingsScreens.swift", ["foregroundStyle(SagePaint.attention).accessibilityIdentifier(identifier + \".unconfirmed\")", "foregroundStyle(SagePaint.error).accessibilityIdentifier(identifier + \".error\")", "foregroundStyle(SagePaint.positive)"]),
             ("FamilyScreen.swift", ["foregroundStyle(SagePaint.positive)", "foregroundStyle(SagePaint.destructive)"]),
             ("ProviderScreen.swift", ["foregroundStyle(SagePaint.positive)", ".background(SagePaint.fill, in: RoundedRectangle(cornerRadius: 8))"]),
             ("CrewScreen.swift", [".background(SagePaint.quietFill, in: RoundedRectangle(cornerRadius: 8))", "foregroundStyle(SagePaint.error)"]),
@@ -108,9 +108,15 @@ struct SagePaintCallerTests {
         }
     }
 
+    @Test(.enabled(if: SagePaintCallerTests.present)) func thePasswordStepUpDrawsItsMessagesThroughSagePaint() {
+        let flow = Self.source("ChangePasswordFlow.swift")
+        #expect(flow.contains("foregroundStyle(engine.failure.map { PasswordStepUp.waitDate(of: $0) != nil } == true ? SagePaint.secondaryText : SagePaint.error)") && flow.contains(".accessibilityIdentifier(identifier)"))
+        #expect(flow.contains(".foregroundStyle(SagePaint.secondaryText)") && !flow.contains("Color.red") && !flow.contains("foregroundStyle(.secondary)"))
+    }
+
     @Test(.enabled(if: SagePaintCallerTests.present)) func theHeaderResidentCallersUseTheLightHeaderRoles() {
         let strip = Self.source("CalendarWeekStrip.swift")
-        #expect(strip.contains(".foregroundStyle(chosen ? EP.green : EP.ink)") && strip.contains(".background(chosen ? EP.white : Color.clear,"))
+        #expect(strip.contains(".foregroundStyle(chosen ? EP.white : EP.ink)") && strip.contains(".background(chosen ? EP.sage : Color.clear,"))
         #expect(!strip.contains("EP.lime"))
         let coach = Self.source("CoachCalendar.swift")
         #expect(coach.contains(".foregroundStyle(epActive || scheme == .light ? EP.green :") && coach.contains(".background(epActive || scheme == .light ? EP.white : Color.clear, in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.controlRadius, style: .continuous))"))
@@ -135,7 +141,7 @@ struct SagePaintCallerTests {
 
     @Test(.enabled(if: SagePaintCallerTests.present)) func theSuccessToastAndTheStatusBadgeUseThePrimaryGreenAndTheBadgeRed() {
         let toasts = Self.source("Toasts.swift")
-        #expect(toasts.contains("RoundedRectangle(cornerRadius: 14).fill(EP.tintMint)") && toasts.contains("RoundedRectangle(cornerRadius: 14).fill(.regularMaterial)"))
+        #expect(toasts.contains(".fill(EP.green)") && !toasts.contains(".regularMaterial"))
         let badge = Self.source("Components.swift")
         #expect(badge.contains("case \"success\": Color.epRole(EP.green, dark: .green)\n        case \"warning\": Color.epRole(EP.red, dark: .orange)\n        case \"error\": Color.epRole(EP.red, dark: .red)\n        default: Color.epRole(EP.readable, dark: .secondary)"))
         #expect(badge.contains("private var background: Color { foreground.opacity(0.14) }"))
@@ -177,10 +183,10 @@ struct SagePaintCallerTests {
 
     @Test(.enabled(if: SagePaintCallerTests.present)) func theFixedHourGuttersAreWhiteCanvasWhileTodayAndLessonBlocksKeepMintTint() {
         let grid = Self.source("CalendarDayGrid.swift")
-        #expect(grid.contains("        .frame(width: GridConstants.gutter + 6)\n        .background(epActive ? EP.white : Color.clear)"))
+        #expect(grid.contains("        .frame(width: GridConstants.weekGutter + 6)\n        .background(epActive ? EP.white : Color.clear)"))
         #expect(grid.contains(".background(isAvailable ? EP.white : EP.tintMint, in: shape)") && grid.contains("epActive && isToday(column) ? EP.tintMint : Color.clear"))
         let readOnly = Self.source("CalendarReadOnlyViews.swift")
-        #expect(readOnly.contains("            .frame(width: 40)\n            .background(epActive ? EP.white : Color.clear)"))
+        #expect(readOnly.contains("            .frame(width: ReadOnlyGrid.weekGutter)\n            .background(epActive ? EP.white : Color.clear)"))
         #expect(readOnly.contains(".background(EP.tintMint, in: shape)") && readOnly.contains("epActive && isToday ? EP.tintMint : Color.clear"))
         #expect(!grid.contains("EP.pearl") && !readOnly.contains("EP.pearl"))
     }

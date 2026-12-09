@@ -1,15 +1,35 @@
+import { z } from 'zod'
 import { command } from '../../commands/define'
 import { availabilityDaysInput, readAvailabilitySnapshot } from './derive'
+import { availabilityOpenInput, openAvailability } from './open'
+import { slotQuote } from './slot-quote'
+import { businessNow } from '../../business-clock'
 import { addAvailability, availabilityAddInput, availabilityBlockInput, availabilityEditInput, availabilityGapInput, availabilityRemoveInput, blockAvailability, editAvailability, removeAvailability, setAvailabilityGap } from './write'
 
 export const availabilityCommands = {
+  'availability.open': command({
+    summary: 'A coach or paid hitter’s open times for booking, day by day (hourly starts in their time zone, up to 42 days) with price, length and court, plus the next date with an open time. Each slot has a slotToken to pass to bookings.bookTime. Same neutral answer when nothing can be booked. forPlayerId is one of your juniors.',
+    access: 'public',
+    mutates: false,
+    input: availabilityOpenInput,
+    run: ({ actor, db }, input) => openAvailability(db, actor, input, businessNow()),
+  }),
+
+  'availability.slotQuote': command({
+    summary: 'Payment options for one availability slot: accepted methods with quote, suggested method, prepaid credit balance, and whether the slot is still bookable.',
+    access: 'public',
+    mutates: false,
+    input: z.object({ slotToken: z.string().min(20).max(1200) }),
+    run: ({ actor, db }, { slotToken }) => slotQuote(db, actor, slotToken, businessNow()),
+  }),
+
   'availability.days': command({
     summary: 'When you are available, day by day (YYYY-MM-DD, your time zone, up to 42 days): your weekly hours and one-time times minus everything already on your calendar, with the court each time uses and the revision to send back when you change it. Pass role when you offer both private lessons and paid hitting. Read-only.',
     access: 'provider',
     mutates: false,
     chatBoundary: 'web-session-if-sent',
     input: availabilityDaysInput,
-    run: ({ actor }, input) => readAvailabilitySnapshot(actor.providerId, input),
+    run: ({ actor }, input) => readAvailabilitySnapshot(actor.providerId, input, businessNow()),
   }),
 
   'availability.add': command({

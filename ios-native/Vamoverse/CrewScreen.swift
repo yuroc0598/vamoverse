@@ -6,7 +6,14 @@ import VamoKit
 struct StudentsScreen: View {
     let account: Account
     @Environment(SessionStore.self) private var session
+    @Environment(Navigator.self) private var navigator
+    @Environment(Toasts.self) private var toasts
     @State private var search = ""
+    @State private var selecting = false
+    @State private var selected: Set<String> = []
+    @State private var messaging = false
+    @State private var filter: StudentFamilies.Filter = .all
+    @State private var groupId: String? = nil
 
     struct Data: Sendable {
         let clients: [Client]
@@ -18,7 +25,7 @@ struct StudentsScreen: View {
     private var searchField: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").foregroundStyle(SagePaint.secondaryText).accessibilityHidden(true)
-            TextField("Search", text: $search, prompt: Text("Search").foregroundStyle(SagePaint.secondaryText))
+            TextField(isHitterOnly ? "Search players or parents" : "Search students or parents", text: $search, prompt: Text(isHitterOnly ? "Search players or parents" : "Search students or parents").foregroundStyle(SagePaint.secondaryText))
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .submitLabel(.search)
@@ -38,28 +45,126 @@ struct StudentsScreen: View {
         .background(.bar)
     }
 
+    private func chip(_ title: String, id: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).font(.subheadline.weight(.semibold))
+                .foregroundStyle(selected ? EP.white : EP.ink)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 44)
+                .background(selected ? EP.green : EP.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(selected ? EP.green : EP.hairline, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier(id)
+    }
+
     var body: some View {
         Loaded(load: { () async throws(APIError) in
             let api = session.api
             async let clients = attempt { () async throws(APIError) in try await api.run(.clientsList, ClientsListInput(includeArchived: true, booked: true)) }
             async let settings = attempt { () async throws(APIError) in try await api.run(.providerSettings) }
             return Data(clients: try await clients.get(), timeZone: try await settings.get().timezone)
-        }) { data, reload in
-            let shown = StudentSearch.filter(data.clients, query: search)
+        }) { (data: Data, reload) in
+            let chips = StudentFamilies.groupChips(data.clients)
+            let groups = StudentFamilies.shown(data.clients, filter: filter, groupId: groupId, query: search)
+            let shown = groups.flatMap(\.clients)
+            let byId = Dictionary(uniqueKeysWithValues: data.clients.map { ($0.playerId, $0) })
+            let eligible: Set<String> = Set(selected.compactMap { id -> String? in
+                guard let client = byId[id], let userId = client.contactUserId else { return nil }
+                return userId
+            })
             List {
-                if shown.isEmpty {
-                    Text(data.clients.isEmpty ? (isHitterOnly ? "No players yet." : "No students yet.") : "No matches.").foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("students.empty")
+                if selecting, selected.count > eligible.count {
+                    Text("Some selected can't be messaged yet.").font(.footnote).foregroundStyle(SagePaint.secondaryText)
+                        .accessibilityIdentifier("students.ineligible")
                 }
-                ForEach(StudentOrder.sorted(shown)) { ClientRow(client: $0, timeZone: data.timeZone) }
+                Section {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            chip("All", id: "students.filter.all", selected: groupId == nil && filter == .all) { filter = .all; groupId = nil }
+                            chip("Not paid", id: "students.filter.notPaid", selected: groupId == nil && filter == .notPaid) { filter = .notPaid; groupId = nil }
+                            if let first = chips.first {
+                                chip(first.title, id: "students.filter.group", selected: groupId == first.id) { filter = .all; groupId = first.id }
+                            }
+                            if chips.count > 1 {
+                                Menu {
+                                    ForEach(chips.dropFirst()) { extra in
+                                        Button(extra.title) { filter = .all; groupId = extra.id }
+                                    }
+                                } label: {
+                                    HStack(spacing: 4) {
+                                        Text("More").font(.subheadline.weight(.semibold))
+                                        Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
+                                    }
+                                    .foregroundStyle(chips.dropFirst().contains { groupId == $0.id } ? EP.white : EP.ink)
+                                    .padding(.horizontal, 14)
+                                    .frame(minHeight: 44)
+                                    .background(chips.dropFirst().contains { groupId == $0.id } ? EP.green : EP.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityIdentifier("students.more")
+                            }
+                        }
+                    }
+                    .listRowSeparator(.hidden)
+                }
+                if shown.isEmpty {
+                    Text(data.clients.isEmpty ? (isHitterOnly ? "No players yet." : "No students yet.") : "No one matches.").foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("students.empty")
+                }
+                ForEach(groups) { group in
+                    Section {
+                        ForEach(group.clients) { client in ClientRow(client: client, timeZone: data.timeZone, selecting: selecting, chosen: selected.contains(client.playerId)) { toggle(client.playerId) } }
+                    } header: { SageCopy {
+                        if let header = group.header {
+                            Text(header).font(.subheadline.weight(.bold)).textCase(nil).accessibilityIdentifier("students.family")
+                        }
+                    } }
+                }
             }
             .listStyle(.plain)
             .refreshable { await reload() }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if selecting, !eligible.isEmpty {
+                    Button("Message (\(eligible.count))") { messaging = true }
+                        .buttonStyle(EPButtonStyle(role: .primary))
+                        .padding(.horizontal, 16).padding(.vertical, 8)
+                        .background(.bar)
+                        .accessibilityIdentifier("students.message")
+                }
+            }
+            .navigationDestination(isPresented: $messaging) {
+                NewGroupScreen(scope: NewGroupScope.live(userId: session.account?.userId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration),
+                               fixedUserIds: eligible,
+                               opened: { threadId in messaging = false; navigator.open(.conversation(id: threadId), isProvider: session.account?.isProvider ?? false) },
+                               cancelled: { messaging = false })
+                    .sagePush()
+            }
         }
         .safeAreaInset(edge: .top, spacing: 0) { searchField }
         .onChange(of: session.signInGeneration) { _, _ in search = "" }
         .task { isHitterOnly = (try? await session.api.run(.providerSettings)).map { !$0.offersCoaching } ?? false }
         .navigationTitle(isHitterOnly ? "Players" : "Students")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                HStack(spacing: 8) {
+                    Button(selecting ? "Done" : "Select") {
+                        selecting.toggle()
+                        if !selecting { selected = []; messaging = false }
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.horizontal, 14).padding(.vertical, 7)
+                    .background(SagePaint.quietFill, in: Capsule())
+                    .accessibilityIdentifier("students.select")
+                    NavigationLink(value: AppLink.invite) { Text("Invite") }.accessibilityIdentifier("students.invite")
+                }
+            }
+        }
+    }
+
+    private func toggle(_ playerId: String) {
+        if selected.contains(playerId) { selected.remove(playerId) } else { selected.insert(playerId) }
     }
 }
 
@@ -338,22 +443,43 @@ private struct InviteContent: View {
 private struct ClientRow: View {
     let client: Client
     let timeZone: String
+    var selecting = false
+    var chosen = false
+    var toggle: () -> Void = {}
 
     var body: some View {
-        NavigationLink(value: AppLink.student(id: client.playerId)) {
-            HStack(spacing: 12) {
-                Avatar(name: client.playerName, photoUrl: client.photoUrl, size: 36)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(client.playerName).font(.subheadline.weight(.semibold)).lineLimit(1)
-                    if let fact = StudentFact.text(client, timeZone: timeZone) {
-                        Text(fact).font(.caption).foregroundStyle(SagePaint.secondaryText).lineLimit(1)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .frame(minHeight: 44)
+        if selecting {
+            Button { toggle() } label: { content }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(chosen ? .isSelected : [])
+                .accessibilityIdentifier("student.select.\(client.playerId)")
+        } else {
+            NavigationLink(value: AppLink.student(id: client.playerId)) { content }
+                .accessibilityIdentifier("student.\(client.playerName)")
         }
-        .accessibilityIdentifier("student.\(client.playerName)")
+    }
+
+    private var content: some View {
+        HStack(spacing: 12) {
+            if selecting {
+                Image(systemName: chosen ? "checkmark.square.fill" : "square")
+                    .font(.title3)
+                    .foregroundStyle(chosen ? Color.accentColor : Color.secondary)
+                    .accessibilityHidden(true)
+            }
+            Avatar(name: client.playerName, photoUrl: client.photoUrl, size: 36)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(client.playerName).font(.subheadline.weight(.bold)).lineLimit(1)
+                if let line = StudentFamilies.profileLine(client) {
+                    Text(line).font(.caption).foregroundStyle(SagePaint.secondaryText).lineLimit(1)
+                }
+                if let fact = StudentFamilies.scheduleLine(client, timeZone: timeZone) ?? StudentFact.text(client, timeZone: timeZone) {
+                    Text(fact).font(.caption).foregroundStyle(SagePaint.secondaryText).lineLimit(1)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(minHeight: 44)
     }
 }
 

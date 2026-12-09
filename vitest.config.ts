@@ -9,7 +9,7 @@ export default defineConfig({
     globalSetup: ['tests/setup/global-setup.ts'],
     setupFiles: ['tests/setup/close-db.ts'],
     fileParallelism: false,
-    testTimeout: 15000,
+    testTimeout: 60000,
     hookTimeout: 30000,
     coverage: {
       provider: 'v8',

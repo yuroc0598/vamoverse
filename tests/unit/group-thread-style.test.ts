@@ -8,13 +8,13 @@ const details = read('ios-native/Vamoverse/GroupDetailsScreen.swift')
 const look = read('ios-native/Vamoverse/ChatLook.swift')
 const frozen = read('mocks/spec/index.html')
 
-describe('the approved r6 mock includes the group pin and announcement styles', () => {
-  it('shows the Pearl pin inside the white sheet and preserves truncation and the announcement label', () => {
-    expect(frozen).toContain('html[data-pb-look=after] #stage .ep-sheet .group-pinbar{margin:0 0 14px;padding:0 9px;border:0;border-radius:11px;background:var(--ep-pearl)!important;color:var(--ep-ink);position:relative;top:auto}')
-    expect(frozen).toContain('.pin-open span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}')
-    expect(frozen).toContain('html[data-pb-look=after] #stage .ep-sheet .group-pinbar .pin-open span:first-child{color:var(--ep-green)!important}')
-    expect(frozen).toContain('.announcement-bubble,.announcement-bubble.me{background:#F6F4EC;color:#183B30;border:1px solid #479B7A;border-left:4px solid #479B7A}')
-    expect(frozen).toContain('.bub.announcement-bubble .announcement-label{display:flex;gap:5px;align-items:center;color:#71847A!important;font-weight:750;border-bottom:1px solid #479B7A;margin-bottom:5px;padding-bottom:4px}')
+describe('the approved r7 iOS mock includes the group pin and announcement styles', () => {
+  it('uses a Mint Tint pin strip and announcement bubble, with readable text and wrapping in the iOS sheet', () => {
+    expect(frozen).toContain('html[data-pb-look=after] #stage .ep-sheet .group-pinbar{margin:0 0 14px;padding:0 9px;border:0;border-radius:11px;background:var(--r7-tint)!important;color:var(--r7-ink);position:relative;top:auto}')
+    expect(frozen).toContain('html[data-pb-look=after] #stage .phone .ep-sheet .group-pinbar .pin-open span:last-child{white-space:normal;text-overflow:clip;overflow-wrap:break-word}')
+    expect(frozen).toContain('html[data-pb-look=after] #stage .ep-sheet .group-pinbar .pin-open span:first-child{color:var(--r7-primary)!important}')
+    expect(frozen).toContain('.announcement-bubble,.announcement-bubble.me{background:var(--r7-tint);color:var(--r7-ink);border:1px solid var(--r7-sage);border-left:4px solid var(--r7-sage)}')
+    expect(frozen).toContain('.bub.announcement-bubble .announcement-label{display:flex;gap:5px;align-items:center;color:var(--r7-secondary)!important;font-weight:750;border-bottom:1px solid var(--r7-sage);margin-bottom:5px;padding-bottom:4px}')
   })
 })
 

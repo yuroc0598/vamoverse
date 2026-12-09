@@ -99,8 +99,10 @@ const OWED_SELECT = `
   JOIN providers pr ON pr.id = b.provider_id JOIN users u ON u.id = pr.user_id
   LEFT JOIN players pl ON pl.id = b.player_id JOIN users ub ON ub.id = b.booked_by_user_id`
 
-export async function listOwed(db: Db, providerId: string, limit = 100): Promise<OwedBooking[]> {
-  return db.query<OwedBooking>(`${OWED_SELECT} WHERE b.provider_id = $1 AND ${COACH_OWED_SQL} ORDER BY s.starts_at DESC LIMIT $2`, [providerId, limit])
+export async function listOwed(db: Db, providerId: string, limit = 100, at?: Date | null): Promise<OwedBooking[]> {
+  const where = `${OWED_SELECT} WHERE b.provider_id = $1 AND ${COACH_OWED_SQL} ORDER BY s.starts_at DESC LIMIT $2`
+  if (at === undefined) return db.query<OwedBooking>(where, [providerId, limit])
+  return db.query<OwedBooking>(where.replace(/\bnow\(\)/gi, 'COALESCE($3::timestamptz, now())'), [providerId, limit, at])
 }
 
 export async function listUpcomingUnpaid(db: Db, providerId: string, limit = 100): Promise<OwedBooking[]> {

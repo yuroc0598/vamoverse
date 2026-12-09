@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/server/db'
 import { addDays, daysFromToday } from '@/lib/time'
 import { resetDb } from '../helpers/db'
@@ -59,6 +59,31 @@ describe('offerings.all adds lessonType and startYear, additively, from the exis
     const [first] = await db.query<{ date: string }>(`SELECT min(date)::text AS date FROM event_days WHERE event_id = $1`, [made.event.id])
     expect(years['Old Camp']).toBe(Number(first.date.slice(0, 4)))
     expect(past.every((i) => typeof i.startYear === 'number' && i.lessonType !== null)).toBe(true)
+  })
+
+  it('uses the isolated fixture instant for Current/Past lesson and event classification', async () => {
+    const c = await coach()
+    const { offering, sessionIds: [sessionId] } = await makeSeries(c, { kind: 'private', capacity: 1, priceCents: 9000, methods: ['venmo'], repeatWeekdays: null })
+    await db.query(`UPDATE offerings SET start_date = '2026-12-07' WHERE id = $1`, [offering.id])
+    await db.query(`UPDATE sessions SET starts_at = '2026-12-08T00:00:00Z', ends_at = '2026-12-08T01:00:00Z' WHERE id = $1`, [sessionId])
+    const { event } = await as(c)('events.create', camp('Fixture Camp', 10))
+    await as(c)('events.publish', { eventId: event.id })
+    await db.query(`UPDATE event_days SET date = date - INTERVAL '400 days', starts_at = '2026-11-23T17:00:00Z', ends_at = '2026-11-23T20:00:00Z' WHERE event_id = $1`, [event.id])
+
+    const loopback = new URL(process.env.DATABASE_URL!).host
+    try {
+      vi.stubEnv('VAMO_FIXTURE_BUSINESS_NOW', '2026-12-01T00:25:00Z')
+      vi.stubEnv('VAMO_FIXTURE_OPT_IN', 'self-play')
+      vi.stubEnv('VAMO_FIXTURE_DISPOSABLE_DB', loopback)
+      vi.stubEnv('VAMO_FIXTURE_EGRESS', 'allowlisted-policy')
+      vi.stubEnv('PUSH_MODE', 'off')
+      vi.stubEnv('LOG_SINK', 'off')
+      const { current, past } = await as(c)('offerings.all', { kind: 'lessons' })
+      expect(current.map((item) => item.id)).toEqual([offering.id])
+      expect(past.map((item) => item.id)).toEqual([event.id])
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
 
   it('leaves a hitting row unclassified: lessonType null, startYear still set', async () => {

@@ -38,6 +38,7 @@ import { attendanceFor, listRegistrations, markAttendance, myRegistrations, regi
 import { markRegistrationSent, registrationRefundSent } from './sent'
 import { inviteHost, leaveEvent, removeHost, respondHost } from './hosts'
 import { eventSchedule, findEvents, hostingEvents, range } from './lists'
+import { fixtureBusinessNow } from '../../business-clock'
 import { nextMatchFor, publicName, requireDivision } from './draws'
 import { eventDetail, eventPublic, hostAccess, listDays, permissionsFor, signupCount, toEventCard, type EventPermissions, type HostAccess } from './views'
 
@@ -130,7 +131,7 @@ export const eventCommands = {
         timezone: provider?.timezone ?? 'America/Los_Angeles',
         timezoneText: timeZoneText(provider?.timezone ?? 'America/Los_Angeles'),
         camp: { ...defaultCampWeek(todayIn(provider?.timezone ?? 'America/Los_Angeles')), weekdays: [1, 2, 3, 4, 5], startTime: '09:00', endTime: '12:00' },
-        courts: provider ? (await listCourts(db, provider.id)).map((c) => ({ id: c.id, name: c.name, address: c.address })) : [],
+        courts: provider ? (await listCourts(db, provider.id, { activeOnly: true })).map((c) => ({ id: c.id, name: c.name, address: c.address })) : [],
         defaultCourtId: provider ? (await maybeOne<{ id: string }>(db,
           `SELECT c.id FROM courts c LEFT JOIN offerings o ON o.court_id = c.id AND o.status = 'active'
            WHERE c.provider_id = $1 GROUP BY c.id, c.created_at ORDER BY count(o.id) DESC, c.created_at LIMIT 1`, [provider.id]))?.id ?? null : null,
@@ -299,7 +300,7 @@ export const eventCommands = {
     access: 'user',
     mutates: false,
     input: z.object({ scope: z.enum(['upcoming', 'past', 'drafts']).default('upcoming'), kind: z.enum(['camp', 'match']).nullish() }),
-    run: ({ actor, db }, { scope, kind }) => hostingEvents(db, actor, scope, kind ?? null),
+    run: ({ actor, db }, { scope, kind }) => hostingEvents(db, actor, scope, kind ?? null, fixtureBusinessNow()),
   }),
 
   'events.schedule': command({

@@ -1,0 +1,63 @@
+{
+  "data": {
+    "playerId": "ply_2f18744fd4e04d37beffd5a978fb7a14",
+    "playerName": "Maya Chen",
+    "junior": false,
+    "photoUrl": null,
+    "age": null,
+    "contactUserId": "usr_04ff64dec64448cd9ea839996f73e708",
+    "contactName": "Maya Chen",
+    "contactUsername": "mayachen",
+    "status": "active",
+    "source": "join",
+    "notes": null,
+    "lastSessionAt": null,
+    "nextSessionAt": null,
+    "owedCents": 0,
+    "ratingText": "Intermediate",
+    "whoText": "Maya Chen",
+    "upcoming": 0,
+    "upcomingText": "Nothing booked",
+    "paid": null,
+    "lessons": [],
+    "camps": [],
+    "campsTitle": "Camps & tournaments",
+    "notPaid": null,
+    "comingUp": null,
+    "threadTarget": {
+      "playerId": "ply_2f18744fd4e04d37beffd5a978fb7a14"
+    },
+    "prepaid": {
+      "title": "Prepaid",
+      "rows": [
+        {
+          "id": "pkp_e82b027eca6244ba9fada583601a014d",
+          "label": "Private lessons · 60 min",
+          "kinds": [
+            "private"
+          ],
+          "durationMinutes": 60,
+          "left": 6,
+          "of": 10,
+          "text": "6 of 10 left",
+          "useByText": "Use by Jan 19, 2027",
+          "expiresAt": "2027-01-20T01:00:00.000Z"
+        },
+        {
+          "id": "pkp_916a98b9a6b747c18fbb4e9e1f28e7c8",
+          "label": "Group lessons, paid hitting · 90 min",
+          "kinds": [
+            "group",
+            "hitting"
+          ],
+          "durationMinutes": 90,
+          "left": 5,
+          "of": 5,
+          "text": "5 of 5 left",
+          "useByText": null,
+          "expiresAt": null
+        }
+      ]
+    }
+  }
+}

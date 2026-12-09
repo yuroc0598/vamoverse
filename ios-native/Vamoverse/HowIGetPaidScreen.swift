@@ -77,9 +77,7 @@ struct HowIGetPaidEntry: View {
                     }
                 }
                 Spacer(minLength: 0)
-                if embedded {
-                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).epText(.accent).accessibilityHidden(true)
-                } else {
+                if !embedded {
                     Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
                 }
             }
@@ -96,62 +94,27 @@ struct HowIGetPaidScreen: View {
     @Environment(SessionStore.self) private var session
 
     var body: some View {
-        Group {
-            switch store.presentation(session) {
-            case .hidden:
-                ContentUnavailableView("Something went wrong", systemImage: "exclamationmark.triangle")
-            case .loading:
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-            case .failed(let error):
-                ContentUnavailableView {
-                    Label(error.code == "network" ? "Can’t reach Vamoverse" : "Something went wrong", systemImage: "exclamationmark.triangle")
-                } description: {
-                    Text(error.message)
-                } actions: {
-                    Button("Try again") { Task { await store.refresh(session) } }.buttonStyle(.borderedProminent)
-                }
-            case .loaded(let paid):
-                let rows = HowIGetPaid.rows(paid)
-                List {
-                    Section { ForEach(rows) { HowIGetPaidRowView(row: $0) } }
-                    if HowIGetPaid.showsSharedEdit(rows) {
-                        Section {
-                            NavigationLink(value: AppLink.howIGetPaidEditor(from: host)) { Text(HowIGetPaid.editMethodsTitle).frame(minHeight: 44, alignment: .leading) }
-                                .accessibilityIdentifier("getpaid.edit")
-                        }
+        EPScreen(title: "How I get paid") {
+            Group {
+                switch store.presentation(session) {
+                case .hidden:
+                    ContentUnavailableView("Something went wrong", systemImage: "exclamationmark.triangle")
+                case .loading:
+                    ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                case .failed(let error):
+                    ContentUnavailableView {
+                        Label(error.code == "network" ? "Can’t reach Vamoverse" : "Something went wrong", systemImage: "exclamationmark.triangle")
+                    } description: {
+                        Text(error.message)
+                    } actions: {
+                        Button("Try again") { Task { await store.refresh(session) } }.buttonStyle(.borderedProminent)
                     }
+                case .loaded(let paid):
+                    HowIGetPaidRows(paid: paid, store: store)
                 }
-                .refreshable { await store.refresh(session) }
             }
         }
         .onAppear { Task { await store.refresh(session) } }
         .onChange(of: session.dataVersion) { _, _ in Task { await store.refresh(session) } }
-        .navigationTitle("How I get paid")
-        .navigationBarTitleDisplayMode(.inline)
-    }
-}
-
-private struct HowIGetPaidRowView: View {
-    let row: HowIGetPaidRow
-
-    var body: some View {
-        switch HowIGetPaid.link(for: row.id) {
-        case .payouts:
-            NavigationLink(value: AppLink.payouts(returned: false)) { content }.accessibilityIdentifier("getpaid.\(row.id)")
-        case .none:
-            content.accessibilityIdentifier("getpaid.\(row.id)")
-        }
-    }
-
-    private var content: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(row.title).fontWeight(.medium)
-            Text(row.summary).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
-            if let qr = row.qr {
-                QRCodeView(text: qr, label: "\(row.title) QR code").frame(width: 108, height: 108)
-            }
-        }
-        .frame(minHeight: 44, alignment: .leading)
-        .accessibilityElement(children: .combine)
     }
 }

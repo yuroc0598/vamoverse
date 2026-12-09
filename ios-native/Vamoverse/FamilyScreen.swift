@@ -29,6 +29,7 @@ private struct FamilyHub: View {
     @State private var pane = Pane.index
     @State private var landed = false
     @State private var addOpener = false
+    @State private var sectionTick = 0
     @Environment(\.dismiss) private var dismiss
 
     private enum Pane: Equatable {
@@ -45,7 +46,7 @@ private struct FamilyHub: View {
     private var title: String {
         switch shown {
         case .index: "Family"
-        case .add: "Add child"
+        case .add: "Add a child"
         case .child(let id): juniors.first { $0.id == id }?.displayName ?? "Family"
         }
     }
@@ -90,15 +91,23 @@ private struct FamilyHub: View {
             }
             .refreshable { await reload() }
         case .add:
-            Form {
-                if welcome { welcomeNote }
-                AddJuniorSection(reload: reload, added: { addOpener = false; pane = .index })
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    if welcome { welcomeNote }
+                    AddJuniorSection(reload: reload, added: { addOpener = false; pane = .index })
+                }
+                .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
+                .padding(.vertical, 12)
             }
             .refreshable { await reload() }
         case .child(let id):
             if let junior = juniors.first(where: { $0.id == id }) {
-                Form { JuniorSection(junior: junior, reload: reload, removed: { pane = .index }) }
-                    .refreshable { await reload() }
+                Form {
+                    PlayerProgressSection(playerId: junior.id, tick: sectionTick)
+                    LearnerHistorySection(playerId: junior.id, person: junior.displayName, tick: sectionTick)
+                    JuniorSection(junior: junior, reload: reload, removed: { pane = .index })
+                }
+                    .refreshable { sectionTick += 1; await reload() }
             }
         }
     }
@@ -229,21 +238,32 @@ private struct AddJuniorSection: View {
     @State private var adding = false
 
     var body: some View {
-        Section {
-            FormField("Junior’s name", text: $name, contentType: .name, capitalization: .words)
-            DatePicker("Birth date", selection: $birthDate, in: ...Date.now, displayedComponents: .date)
-            GenderPicker(selection: $gender)
-            LevelFields(draft: $level, tiers: tiers)
-            let childName = name.trimmingCharacters(in: .whitespaces)
-            Toggle(Labels.shared.onboardingCopy("kidConsent", ["name": childName.isEmpty ? Labels.shared.onboardingCopy("thisChild", fallback: "this child") : childName],
-                                                fallback: "I’m \(childName.isEmpty ? "this child" : childName)’s parent or legal guardian"), isOn: $consent)
-                .accessibilityIdentifier("family.consent")
-            Button(adding ? "Adding…" : "Add junior", action: add).disabled(adding || !level.invalidFields.isEmpty)
-        } header: { SageCopy {
+        let childName = name.trimmingCharacters(in: .whitespaces)
+        VStack(alignment: .leading, spacing: 12) {
             Text("Add a junior")
-        } } footer: { SageCopy {
-            Text("Juniors don’t get their own login. You book, pay, and receive every message for them.")
-        } }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(EP.text(.secondary, on: .white))
+                .accessibilityAddTraits(.isHeader)
+            EPGroupedCard {
+                EPFormRow { FormField("Junior’s name", text: $name, contentType: .name, capitalization: .words) }
+                EPCardDivider()
+                EPFormRow { DatePicker("Birth date", selection: $birthDate, in: ...Date.now, displayedComponents: .date) }
+                EPCardDivider()
+                EPFormRow { GenderPicker(selection: $gender) }
+                EPCardDivider()
+                EPFormRow { LevelFields(draft: $level, tiers: tiers) }
+                EPCardDivider()
+                EPFormRow {
+                    Toggle(Labels.shared.onboardingCopy("kidConsent", ["name": childName.isEmpty ? Labels.shared.onboardingCopy("thisChild", fallback: "this child") : childName],
+                                                        fallback: "I’m \(childName.isEmpty ? "this child" : childName)’s parent or legal guardian"), isOn: $consent)
+                        .accessibilityIdentifier("family.consent")
+                }
+            }
+            EPPrimaryButton(title: adding ? "Adding…" : "Add junior", identifier: "family.addJunior", enabled: !adding && level.invalidFields.isEmpty, action: add)
+            SageCopy {
+                Text("Juniors don’t get their own login. You book, pay, and receive every message for them.")
+            }
+        }
         .task { tiers = (try? await session.api.run(.profileTierOptions, TierOptionsInput(junior: true)).tiers) ?? [] }
     }
 

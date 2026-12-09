@@ -33,9 +33,9 @@ export const BOOKABLE_LISTED_SQL = (pr: string) => `(${pr}.listed AND ${CAN_TAKE
 
 export const LISTED_SESSION_SQL = (pr: string, s: string) => `(${pr}.listed AND (${CAN_TAKE_BOOKINGS_SQL(pr)} OR ${s}.price_cents = 0))`
 
-export const FIND_PROVIDER_SQL = (pr: string) => `(${BOOKABLE_LISTED_SQL(pr)} AND (${OPEN_TIMES_SQL(pr)}
-  OR EXISTS (SELECT 1 FROM sessions fs JOIN offerings fo ON fo.id = fs.offering_id WHERE fo.provider_id = ${pr}.id AND fo.status = 'active' AND fo.visibility = 'public' AND fs.status = 'scheduled' AND fs.starts_at > now())
-  OR EXISTS (SELECT 1 FROM events fe WHERE fe.creator_provider_id = ${pr}.id AND fe.status = 'published' AND EXISTS (SELECT 1 FROM event_days fd WHERE fd.event_id = fe.id AND fd.ends_at > now()))))`
+export const FIND_PROVIDER_SQL = (pr: string, now = 'now()') => `(${BOOKABLE_LISTED_SQL(pr)} AND (${OPEN_TIMES_SQL(pr)}
+  OR EXISTS (SELECT 1 FROM sessions fs JOIN offerings fo ON fo.id = fs.offering_id WHERE fo.provider_id = ${pr}.id AND fo.status = 'active' AND fo.visibility = 'public' AND fs.status = 'scheduled' AND fs.starts_at > ${now})
+  OR EXISTS (SELECT 1 FROM events fe WHERE fe.creator_provider_id = ${pr}.id AND fe.status = 'published' AND EXISTS (SELECT 1 FROM event_days fd WHERE fd.event_id = fe.id AND fd.ends_at > ${now}))))`
 
 export async function setupFlow(db: Db, providerId: string): Promise<SetupFlow> {
   const row = await maybeOne<{ slug: string; coaching: boolean; offer: boolean; hours: boolean; pay: boolean; page: boolean; cancelHours: number }>(db,

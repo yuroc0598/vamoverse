@@ -125,8 +125,8 @@ export const providerCommands = {
     summary: 'List your regular courts.',
     access: 'provider',
     mutates: false,
-    input: z.object({}),
-    run: ({ actor, db }) => listCourts(db, actor.providerId),
+    input: z.object({ activeOnly: z.boolean().optional() }),
+    run: ({ actor, db }, { activeOnly }) => listCourts(db, actor.providerId, { activeOnly: activeOnly ?? false }),
   }),
 
   'courts.save': command({

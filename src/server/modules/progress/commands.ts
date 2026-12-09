@@ -7,9 +7,52 @@ import { requireBooking } from '../bookings/engine'
 import { bookingAccess } from '../bookings/queries'
 import { requireRole } from '../events/commands'
 import { getPlayer } from '../users/players'
+import { learnerLessonHistory, lessonPast, lessonSaveNote, lessonSetLevel, lessonSetWorkedOn } from './lessons'
 import { focusView, onClientList, progressFor, refuseMatchPlan, refuseRemoved, setBookingTags, setLevel, setOfferingFocus, setSessionFocus, skillList, writeDayPlan } from './progress'
 
+const lessonRef = { sessionId: z.string().min(1).max(80), playerId: z.string().min(1).max(80) }
+
 export const progressCommands = {
+  'lessons.past': command({
+    summary: 'One lesson for one participant, as the teaching coach or as that participant’s own side (the adult player or the current guardian): date, time, court, that participant’s attendance and payment status, what the lesson worked on, the level radar and the shared lesson note. The coach also gets the editable levels, what the player tagged, a PLAYERS roster for group lessons, and mayEdit (true only once the lesson is over). Paid hitting returns facts only (progressAvailable false). Anyone else, an unknown lesson, a cancelled lesson or a removed player is not found.',
+    access: 'user',
+    mutates: false,
+    input: z.object(lessonRef),
+    run: ({ actor, db }, { sessionId, playerId }) => lessonPast(db, actor, sessionId, playerId),
+  }),
+
+  'lessons.history': command({
+    summary: 'The completed lessons of one player, newest first, for that adult player or their current guardian: title, kind, date, time, that player’s own payment wording and whether the coach left a lesson note. Each row opens lessons.past. Only their own lessons: nothing about other players. Coaches who blocked you are left out. A coach reads a client’s history from clients.get.',
+    access: 'user',
+    mutates: false,
+    input: z.object({ playerId: z.string().min(1).max(80) }),
+    run: async ({ actor, db }, { playerId }) => ({ history: await learnerLessonHistory(db, actor, playerId) }),
+  }),
+
+  'lessons.setWorkedOn': command({
+    summary: 'The teaching coach sets what a completed lesson worked on. Refused until the lesson is over (lesson_not_completed) and for paid hitting (hitting_no_progress). Returns the refreshed lesson.',
+    access: 'provider',
+    mutates: true,
+    input: z.object({ ...lessonRef, skills: skillList }),
+    run: ({ actor, db }, { sessionId, playerId, skills }) => lessonSetWorkedOn(db, actor, sessionId, playerId, skills),
+  }),
+
+  'lessons.saveNote': command({
+    summary: 'The teaching coach saves the shared lesson note for one participant of a completed lesson: the whole text each time (up to 2,000 characters; empty or null removes it). The participant’s own side can read it. It is separate from your private notes about a client. Returns the refreshed lesson.',
+    access: 'provider',
+    mutates: true,
+    input: z.object({ ...lessonRef, note: z.string().max(20_000).nullable() }),
+    run: ({ actor, db }, { sessionId, playerId, note }) => lessonSaveNote(db, actor, sessionId, playerId, note),
+  }),
+
+  'lessons.setLevel': command({
+    summary: 'The teaching coach sets one participant’s level on one skill, from 1 (New) to 5 (Excellent), from a completed lesson. The player must be on your client list. Returns the refreshed lesson, so the radar updates at once.',
+    access: 'provider',
+    mutates: true,
+    input: z.object({ ...lessonRef, skill: z.enum(SKILLS), tier: z.number().int().min(1).max(5) }),
+    run: ({ actor, db }, { sessionId, playerId, skill, tier }) => lessonSetLevel(db, actor, sessionId, playerId, skill, tier),
+  }),
+
   'sessions.setFocus': command({
     summary: 'Set what one of your lessons works on (forehand, serve, footwork…). Overrides the series’ usual focus for that lesson. Not for paid hitting.',
     access: 'provider',

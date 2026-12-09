@@ -96,7 +96,20 @@ struct CoachCalendarMoreTests {
         #expect(publicEdit.contains("BioSection(settings: data.0, reload: reload)\n                CourtsSection(courts: data.1, reload: reload)\n                if data.0.offersCoaching { CertificationsSection(certifications: data.2, reload: reload) }"))
         let courts = Self.section(of: settings, from: "private struct CourtsSection: View {", to: "private struct SafetySection: View {")
         #expect(courts.contains("try await session.api.run(.courtsSave, input)") && courts.contains("try await session.api.run(.courtsDelete, CourtIdInput(courtId: court.id))"))
-        #expect(courts.contains("Button(\"Remove\") { Task { await remove(court) } }") && courts.contains("Button(\"Add court\", action: add)"))
+        #expect(!courts.contains("Button(\"Remove\")") && !courts.contains(".onDelete") && courts.contains("Button(\"Add court\", action: add)"))
+        #expect(courts.contains("\"Add a court\"") && courts.contains("@State private var adding = false") && courts.contains("if adding {"))
+        let gated = courts.components(separatedBy: "if adding {").dropFirst().first?.components(separatedBy: "} else {").first ?? ""
+        #expect(gated.contains("FormField(\"Court name\"") && gated.contains("FormField(\"When booking opens (optional)\"") && gated.contains("Button(\"Add court\", action: add)"))
+        #expect(!courts.components(separatedBy: "if adding {").first!.contains("FormField(\"Court name\""))
+        #expect(courts.contains("\"courts.cancel\"") && courts.contains("adding = false"))
+        #expect(courts.contains("\"courts.check.\\(court.id)\"") && courts.contains("setActive(court, !(court.active ?? true))") && courts.contains("id: court.id, active: active"))
+    }
+
+    @Test func theCourtActiveFlagDecodesWithAbsentDefaults() throws {
+        let full = try JSONDecoder().decode(Court.self, from: Data(#"{"id":"c1","name":"Fremont","address":null,"notes":null,"bookingUrl":null,"bookingNote":null,"active":false}"#.utf8))
+        #expect(full.active == false)
+        let legacy = try JSONDecoder().decode(Court.self, from: Data(#"{"id":"c1","name":"Fremont","address":null,"notes":null,"bookingUrl":null,"bookingNote":null}"#.utf8))
+        #expect(legacy.active == nil)
     }
 
     @Test(.enabled(if: !CoachCalendarMoreTests.source("CoachCalendar.swift").isEmpty)) func theOriginatingCalendarStateStaysOnTheStackAndNoTimeBetweenLessonsOrGapCommandIsWired() {
@@ -107,5 +120,12 @@ struct CoachCalendarMoreTests {
             let text = Self.source(name)
             for forbidden in ["hoursSet", "hoursGet", "setGap", "Time between lessons", "gapMinutes"] { #expect(!text.contains(forbidden), "\(name) \(forbidden)") }
         }
+    }
+
+    @Test(.enabled(if: !CoachCalendarMoreTests.source("CoachCalendar.swift").isEmpty)) func theAddMenuReadsLessonCampTournamentWithRacketTentAndTrophy() {
+        let coach = Self.source("CoachCalendar.swift")
+        #expect(coach.contains("case \"lesson\": return \"Lesson\"") && coach.contains("case \"camp\": return \"Camp\"") && coach.contains("case \"tournament\": return \"Tournament\""), "frame 101 short labels")
+        #expect(coach.contains("key == \"lesson\" ? \"figure.tennis\" : fallback"), "frame 101 racket for Lesson; tent and trophy ride KindStyle")
+        #expect(coach.contains("AddMenuCopy.label(for: item.key, fallback: item.label)"), "frame 101 labels map by key, server copy stays the fallback")
     }
 }

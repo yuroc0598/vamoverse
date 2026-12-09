@@ -26,4 +26,14 @@ struct ComposerPlaceholderTokenTests {
             #expect(!Self.source(name).contains("placeholderColor"), "\(name)")
         }
     }
+
+    @Test(.enabled(if: !ComposerPlaceholderTokenTests.source("EventForm.swift").isEmpty)) func theEventFormUsesBoxedFieldsAndNoInlinePickers() {
+        let form = Self.source("EventForm.swift")
+        #expect(form.components(separatedBy: " Picker(").count - 1 == 1 && form.contains("Picker(\"Type\", selection: $d.kind)"), "frames 06/07/118: only the Type segmented control stays a bare Picker")
+        #expect(form.contains("FormBoxedPicker(label: \"For\"") && form.contains("FormBoxedPicker(label: \"Court\"") && form.contains("FormBoxedDate(label: \"First day\""), "frames 06/07/118 boxed selects and paired dates")
+        #expect(!form.contains(" DatePicker("), "frames 06/07 date/time fields render boxed, never bare rows")
+        let components = Self.source("Components.swift")
+        #expect(components.contains("struct FormBoxedPicker<") && components.contains("struct FormBoxedDate"), "boxed field chrome lives beside FormField")
+        #expect(components.contains("var boxed = false"), "boxed chrome is opt-in; unflagged forms keep current chrome")
+    }
 }

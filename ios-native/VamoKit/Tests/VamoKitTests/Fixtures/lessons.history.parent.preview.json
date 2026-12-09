@@ -1,0 +1,18 @@
+{
+  "data": {
+    "history": [
+      {
+        "sessionId": "ses_0e25e3c91c8945298ceafc076775e5c6",
+        "playerId": "ply_f5b5d47280e44871a423f41fdb82b7b9",
+        "title": "Private lesson",
+        "kind": "private",
+        "dateText": "Friday, December 4",
+        "timeText": "11:39 AM – 12:39 PM",
+        "paymentText": "",
+        "hasRecap": true,
+        "workedOnText": null,
+        "recapPreview": "Leo hit the ball cleanly"
+      }
+    ]
+  }
+}

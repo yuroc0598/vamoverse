@@ -30,28 +30,15 @@ struct TodoThreadScreen: View {
 
     @ViewBuilder private var content: some View {
         if let thread = gate.value(for: scope) {
-            List {
-                HStack(spacing: 8) {
-                    Text(TodoThreadCopy.open).font(.system(size: 15, weight: .bold)).epText(.primary)
-                    Text("\(thread.count)").font(.system(size: 13, weight: .semibold)).epText(.secondary)
-                        .accessibilityLabel("\(thread.count) open")
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    openCard(thread)
+                    doneSection(thread)
                 }
-                .frame(minHeight: 44, alignment: .leading)
-                .accessibilityIdentifier("todo.count")
-                .listRowSeparator(.hidden)
-                .epRow()
-                if thread.open.isEmpty {
-                    Text(TodoThreadCopy.empty).font(.system(size: 14)).epText(.secondary)
-                        .padding(.vertical, 12)
-                        .accessibilityIdentifier("todo.empty")
-                        .epRow()
-                }
-                ForEach(thread.open) { item in
-                    TodoThreadRow(item: item, reload: load).epRow()
-                }
-                doneSection(thread)
+                .epSheetPadding()
+                .padding(.vertical, 12)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .listStyle(.plain)
             .refreshable { await load() }
         } else if failed {
             VStack(spacing: 12) {
@@ -63,6 +50,29 @@ struct TodoThreadScreen: View {
         } else {
             ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity).accessibilityIdentifier("todo.loading")
         }
+    }
+
+    @ViewBuilder private func openCard(_ thread: TodoThread) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                Text(TodoThreadCopy.open).font(.system(size: 15, weight: .bold)).epText(.primary)
+                Text("\(thread.count)").font(.system(size: 13, weight: .semibold)).epText(.secondary)
+                    .accessibilityLabel("\(thread.count) open")
+            }
+            .frame(minHeight: 44, alignment: .leading)
+            .accessibilityIdentifier("todo.count")
+            if thread.open.isEmpty {
+                Text(TodoThreadCopy.empty).font(.system(size: 14)).epText(.secondary)
+                    .padding(.vertical, 12)
+                    .accessibilityIdentifier("todo.empty")
+            }
+            ForEach(thread.open) { item in
+                TodoThreadRow(item: item, reload: load)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 4)
+        .background(SagePaint.quietFill, in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.cardRadius, style: .continuous))
     }
 
     @ViewBuilder private func doneSection(_ thread: TodoThread) -> some View {
@@ -111,7 +121,7 @@ struct TodoThreadRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            EPCheck(isDone: item.isDone).padding(.top, 14)
+            EPCheck(isDone: false).padding(.top, 14)
             VStack(alignment: .leading, spacing: 4) {
                 Button {
                     navigator.open(AppLink.todoItem(id: item.id), isProvider: session.account?.isProvider ?? false)
@@ -169,18 +179,32 @@ struct TodoThreadActionLine: View {
                 }
             }
             .disabled(busy)
-        } else if item.primary != nil || item.secondary != nil {
-            HStack(spacing: 6) {
+        } else if item.primary != nil || shownSecondary != nil {
+            HStack(spacing: 16) {
                 if let primary = item.primary { button(primary, role: .primary) }
-                if let secondary = item.secondary { button(secondary, role: item.secondaryIsDestructive ? .destructive : .secondary) }
+                if let secondary = shownSecondary { textButton(secondary, role: item.secondaryIsDestructive ? .destructive : .secondary) }
             }
             .disabled(busy)
         }
     }
 
+    private var shownSecondary: TodoList.Action? { item.kind == "attendance" ? nil : item.secondary }
+
     private func button(_ action: TodoList.Action, role: EPButtonRole) -> some View {
         Button(action.label) { tap(action) }
-            .buttonStyle(EPButtonStyle(role: role, fillsWidth: false))
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(EP.white)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 36)
+            .background(EP.green, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .accessibilityIdentifier("todo.\(item.kind).\(action.key)")
+    }
+
+    private func textButton(_ action: TodoList.Action, role: EPButtonRole) -> some View {
+        Button(action.label) { tap(action) }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(role == .destructive ? EP.red : EP.green)
+            .frame(minHeight: 36)
             .accessibilityIdentifier("todo.\(item.kind).\(action.key)")
     }
 

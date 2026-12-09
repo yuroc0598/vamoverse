@@ -553,6 +553,7 @@ func paidFixActions(_ fix: PaidFix, session: SessionStore, toasts: Toasts, reloa
 
 struct RowActionBar: View {
     let actions: [RowAction]
+    var inlineLimit = 2
     private var shown: [RowAction] { actions.filter { $0.choices?.isEmpty != true } }
     @State private var pending: RowAction?
     @State private var choosing: RowAction?
@@ -608,7 +609,7 @@ struct RowActionBar: View {
 
     @ViewBuilder
     private var buttons: some View {
-        ForEach(Array(shown.prefix(2))) { action in
+        ForEach(Array(shown.prefix(inlineLimit))) { action in
             if action.role != nil {
                 barButton(action)
             } else {
@@ -619,9 +620,9 @@ struct RowActionBar: View {
                 }
             }
         }
-        if shown.count > 2 {
+        if shown.count > inlineLimit {
             Menu {
-                ForEach(Array(shown.dropFirst(2))) { action in
+                ForEach(Array(shown.dropFirst(inlineLimit))) { action in
                     Button(action.label, role: action.role) { start(action) }
                         .disabled(action.disabled || busy)
                         .accessibilityIdentifier(action.id)
@@ -737,6 +738,7 @@ struct KeypadField: UIViewRepresentable {
         field.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .editingChanged)
         field.addTarget(context.coordinator, action: #selector(Coordinator.ended(_:)), for: .editingDidEnd)
         field.addTarget(context.coordinator, action: #selector(Coordinator.began(_:)), for: .editingDidBegin)
+        field.delegate = context.coordinator
         if usesDoneBar {
             let bar = UIToolbar()
             bar.items = [UIBarButtonItem(systemItem: .flexibleSpace), UIBarButtonItem(systemItem: .done, primaryAction: UIAction { [weak field] _ in field?.resignFirstResponder() })]
@@ -772,12 +774,18 @@ struct KeypadField: UIViewRepresentable {
             }
         }
         if !field.isFirstResponder && field.text != text { field.text = text }
+        if field.isSecureTextEntry != secure {
+            let current = field.text
+            field.text = nil
+            field.isSecureTextEntry = secure
+            field.text = current
+        }
         if context.environment.epActive { field.applyEmeraldPearl(surface: context.environment.epSurface, placeholder: placeholder) } else {
             field.attributedPlaceholder = NSAttributedString(string: placeholder, attributes: [.foregroundColor: UIColor { $0.userInterfaceStyle == .dark ? .placeholderText : UIColor(EP.readable) }])
         }
     }
 
-    @MainActor final class Coordinator: NSObject {
+    @MainActor final class Coordinator: NSObject, UITextFieldDelegate {
         var wantsEnabled = true
         var text: Binding<String>
         var onSubmit: (@MainActor () -> Void)?
@@ -798,6 +806,10 @@ struct KeypadField: UIViewRepresentable {
                 if formatted != raw { field.text = formatted }
             }
             text.wrappedValue = field.text ?? ""
+        }
+        func textFieldDidChangeSelection(_ textField: UITextField) {
+            let current = textField.text ?? ""
+            if text.wrappedValue != current { text.wrappedValue = current }
         }
         @objc func done(_ field: UITextField) {
             field.resignFirstResponder()
@@ -972,10 +984,11 @@ struct FormField: View {
     var identifier: String?
     var format: (@MainActor (String) -> String)?
     var onEnd: (@MainActor () -> Void)?
+    var boxed = false
 
     init(_ label: String, text: Binding<String>, prompt: String = "", multiline: Bool = false, keyboard: UIKeyboardType = .default, hint: String? = nil,
          contentType: UITextContentType? = nil, capitalization: UITextAutocapitalizationType = .sentences, autocorrect: Bool = true, identifier: String? = nil,
-         format: (@MainActor (String) -> String)? = nil, onEnd: (@MainActor () -> Void)? = nil) {
+         format: (@MainActor (String) -> String)? = nil, onEnd: (@MainActor () -> Void)? = nil, boxed: Bool = false) {
         self.label = label
         self._text = text
         self.prompt = prompt
@@ -988,11 +1001,16 @@ struct FormField: View {
         self.identifier = identifier
         self.format = format
         self.onEnd = onEnd
+        self.boxed = boxed
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+            if boxed {
+                Text(label).font(.subheadline.weight(.semibold))
+            } else {
+                Text(label).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+            }
             Group {
                 if multiline {
                     MultilineField(label: label, placeholder: prompt, text: $text, identifier: identifier)
@@ -1003,7 +1021,74 @@ struct FormField: View {
             }
             .keyboardType(keyboard)
             .accessibilityLabel(label)
+            .modifier(FormBoxedChrome(boxed: boxed, multiline: multiline))
             if let hint { Text(hint).font(.caption).foregroundStyle(SagePaint.secondaryText).fixedSize(horizontal: false, vertical: true) }
+        }
+    }
+}
+
+private struct FormBoxedChrome: ViewModifier {
+    let boxed: Bool
+    let multiline: Bool
+
+    func body(content: Content) -> some View {
+        if boxed {
+            content
+                .frame(maxWidth: .infinity, minHeight: multiline ? 96 : 44, alignment: .leading)
+                .padding(.horizontal, 12)
+                .background(EP.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1))
+        } else {
+            content
+        }
+    }
+}
+
+struct FormBoxedPicker<SelectionValue: Hashable, Content: View>: View {
+    let label: String
+    @Binding var selection: SelectionValue
+    var identifier: String? = nil
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label).font(.subheadline.weight(.semibold))
+            Picker(label, selection: $selection) { content() }
+                .pickerStyle(.menu)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .padding(.horizontal, 12)
+                .background(EP.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1))
+                .accessibilityLabel(label)
+                .accessibilityIdentifier(identifier ?? label)
+        }
+    }
+}
+
+struct FormBoxedDate: View {
+    let label: String
+    @Binding var selection: Date
+    var components: DatePickerComponents = [.date]
+    var lowerBound: Date? = nil
+    var identifier: String? = nil
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label).font(.subheadline.weight(.semibold))
+            Group {
+                if let lowerBound {
+                    DatePicker("", selection: $selection, in: lowerBound..., displayedComponents: components)
+                } else {
+                    DatePicker("", selection: $selection, displayedComponents: components)
+                }
+            }
+            .datePickerStyle(.compact)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .padding(.horizontal, 12)
+            .background(EP.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1))
+            .accessibilityLabel(label)
+            .accessibilityIdentifier(identifier ?? label)
         }
     }
 }

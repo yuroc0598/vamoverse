@@ -1,0 +1,97 @@
+import SwiftUI
+import VamoKit
+
+func moneyMethodLabel(_ method: String) -> String {
+    method == "cash" ? "Cash at court" : Labels.shared.payMethod(method)
+}
+
+struct MoneyRowActionBar: View {
+    let row: MoneyLedgerRow
+    let reload: @MainActor () async -> Void
+    var includeMessage = false
+    @Environment(SessionStore.self) private var session
+    @Environment(Navigator.self) private var navigator
+    @Environment(Toasts.self) private var toasts
+    @State private var bookingPage: HostedPage?
+    @State private var checkoutPage: HostedPage?
+
+    var body: some View {
+        let actions = row.actions.compactMap(rowAction) + (messageAction.map { [$0] } ?? [])
+        Group {
+            if !actions.isEmpty { RowActionBar(actions: actions, inlineLimit: includeMessage ? 3 : 2) }
+        }
+        .bookingCheckout($bookingPage) { _ in Task { await reload() } }
+        .checkoutSession($checkoutPage) { _ in Task { await reload() } }
+    }
+
+    private var messageAction: RowAction? {
+        guard includeMessage, let ref = row.messageRef, !ref.isEmpty else { return nil }
+        return RowAction(id: "message", label: "Message \(row.person)", role: nil, emphasis: .secondary, confirm: nil) { await openMessage(ref) }
+    }
+
+    private func openMessage(_ ref: String) async {
+        let viewer = checkoutScope(session)
+        guard let started = await perform(session, toasts, onError: { error in
+            if error.reason == "message_ref_expired" { Task { await reload() } }
+        }, refresh: false, { () async throws(APIError) in
+            try await session.api.run(.moneyMessageRow, MoneyMessageRowInput(messageRef: ref))
+        }), checkoutScope(session) == viewer else { return }
+        navigator.open(.conversation(id: started.threadId), isProvider: session.account?.isProvider ?? false)
+    }
+
+    private func rowAction(_ action: MoneyLedgerAction) -> RowAction? {
+        guard let label = actionLabel(action), action.methods?.isEmpty != true else { return nil }
+        let role: ButtonRole? = action.key == "markNotPaid" ? .destructive : nil
+        let emphasis: RowAction.Emphasis = ["gotIt", "pay", "checkout", "iRefunded"].contains(action.key) ? .primary : .secondary
+        let confirm = action.confirm.map { RowAction.Confirm(title: $0, yes: label, role: role) }
+        if let methods = action.methods {
+            var seen = Set<String>()
+            return RowAction(id: action.key, label: label, role: role, emphasis: emphasis, confirm: confirm ?? .init(title: label, yes: label),
+                             choices: methods.filter { seen.insert($0).inserted }.map { method in
+                RowAction.Choice(label: moneyMethodLabel(method), preferred: method == action.defaultMethod) {
+                    await run(action, method: method)
+                }
+            }) {}
+        }
+        return RowAction(id: action.key, label: label, role: role, emphasis: emphasis, confirm: confirm) { await run(action) }
+    }
+
+    private func run(_ action: MoneyLedgerAction, method: String? = nil) async {
+        var input = action.input
+        if let method { input["method"] = method }
+        let viewer = checkoutScope(session)
+        guard let output = await perform(session, toasts, refresh: false, { () async throws(APIError) in
+            try await session.api.run(Command<[String: String], JSONValue>(action.command), input)
+        }), checkoutScope(session) == viewer else { return }
+        if case .object(let fields) = output {
+            if case .string(let message)? = fields["message"], !message.isEmpty { toasts.success(message) }
+            if (action.key == "pay" || action.key == "checkout"),
+               case .string(let link)? = fields["checkoutUrl"], let url = URL(string: link) {
+                if let booking = action.input["bookingId"] {
+                    bookingPage = HostedPage.booking(url: url, bookingId: booking, capturedViewer: viewer, session: session)
+                } else {
+                    checkoutPage = HostedPage(url: url)
+                }
+                return
+            }
+        }
+        await reload()
+    }
+
+    private func actionLabel(_ action: MoneyLedgerAction) -> String? {
+        switch (action.key, action.command) {
+        case ("pay", "orders.payByCard"), ("pay", "bookings.payBalance"), ("pay", "events.payBalance"),
+             ("checkout", "bookings.checkout"), ("checkout", "events.checkout"): "Pay by card"
+        case ("iPaid", "orders.markSent"), ("iPaid", "bookings.markSent"), ("iPaid", "events.markSent"): "I paid"
+        case ("gotIt", "orders.markPaid"), ("gotIt", "bookings.markPaid"), ("gotIt", "events.markPaid"),
+             ("gotIt", "money.refundGotIt"): "Got it"
+        case ("iRefunded", "bookings.refundSent"), ("iRefunded", "events.refundSent"): "I refunded"
+        case ("remind", "money.remind"): "Remind"
+        case ("letGo", "checkout.letGo"): "Let go"
+        case ("changeMethod", "bookings.changeMethod"), ("changePaid", "bookings.changePaid"),
+             ("changePaid", "events.changePaid"): "Change method"
+        case ("markNotPaid", "bookings.markNotPaid"), ("markNotPaid", "events.markNotPaid"): "Mark not paid"
+        default: nil
+        }
+    }
+}

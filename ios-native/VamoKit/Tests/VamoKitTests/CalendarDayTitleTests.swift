@@ -142,7 +142,7 @@ struct CalendarDayTitleTests {
         #expect(body.components(separatedBy: "CalendarDayTitle.resolve(").count == 2)
         #expect(body.contains("loadedTitle: model.calendar.displayValue?.days.first { $0.date == date }?.title"))
         #expect(body.contains("loadedToday: model.calendar.displayValue?.today") && body.contains("navToday: navigator.coachNav?.today"))
-        #expect(body.contains("zone: model.providerTimezone, deviceZone: TimeZone.current.identifier, now: Date())"))
+        #expect(body.contains("zone: model.providerTimezone, deviceZone: Business.timeZone.identifier, now: Business.now())"))
         #expect(!body.contains("?.title ?? date"))
         #expect(body.contains("guard let zone = model.providerTimezone, let first = model.dates.first, let last = model.dates.last,"))
         #expect(body.contains("let a = DayFrame.make(date: first, timeZoneId: zone), let b = DayFrame.make(date: last, timeZoneId: zone) else { return date }"))

@@ -27,6 +27,63 @@ struct CalendarAgendaWiringTests {
         #expect(present || !required)
     }
 
+    @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func theDayGridShowsThePrivateStudentInitials() {
+        let grid = Self.source("CalendarDayGrid.swift")
+        for token in ["if (item.kind == \"lesson\" || item.kind == \"booking\"), let who = item.who", "!GridEntryCard.isCount(who)", "Avatar(name: who, photoUrl: item.photoUrl, size: GridConstants.avatarSize)", "if entry.heightMinutes >= 60, let who = item?.who", "Text(\"· \\(who)\")", ".accessibilityIdentifier(\"calendar.gridWho\")", "Rectangle().fill(EP.sage).frame(height: 2)"] {
+            #expect(grid.contains(token), "\(token)")
+        }
+    }
+
+    @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func theDayGridAndListRowsShowTheServerPayTag() {
+        let grid = Self.source("CalendarDayGrid.swift")
+        #expect(grid.contains("if let tag = item?.payTag { PayTagView(tag: tag) }"))
+        let coach = Self.source("CoachCalendar.swift")
+        #expect(coach.contains("struct PayTagView: View {") && coach.contains("if let tag = item.payTag { PayTagView(tag: tag) }"))
+    }
+
+    @Test func thePayTagAndHistoryPhotoDecodeWithAbsentDefaults() throws {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let base = #"{"id":"e1","kind":"lesson","kindLabel":"Private","title":"Private lesson","startsAt":"2026-12-01T01:00:00Z","endsAt":"2026-12-01T02:00:00Z","timeText":"5–6 PM","alerts":[],"open":true,"cancelled":false,"link":{}}"#
+        let tagged = try decoder.decode(CalendarItem.self, from: #"{"id":"e1","kind":"lesson","kindLabel":"Private","title":"Private lesson","startsAt":"2026-12-01T01:00:00Z","endsAt":"2026-12-01T02:00:00Z","timeText":"5–6 PM","payTag":{"kind":"prepaid","text":"Prepaid"},"alerts":[],"open":true,"cancelled":false,"link":{}}"#.data(using: .utf8)!)
+        #expect(tagged.payTag?.kind == "prepaid" && tagged.payTag?.text == "Prepaid")
+        let bare = try decoder.decode(CalendarItem.self, from: base.data(using: .utf8)!)
+        #expect(bare.payTag == nil)
+        let row = try JSONDecoder().decode(LessonHistoryRow.self, from: #"{"sessionId":"s","playerId":"p","title":"t","kind":"lesson","dateText":"d","timeText":"t","photoUrl":"https://x/y.jpg","hasRecap":false}"#.data(using: .utf8)!)
+        #expect(row.photoUrl == "https://x/y.jpg")
+        let norow = try JSONDecoder().decode(LessonHistoryRow.self, from: #"{"sessionId":"s","playerId":"p","title":"t","kind":"lesson","dateText":"d","timeText":"t","hasRecap":false}"#.data(using: .utf8)!)
+        #expect(norow.photoUrl == nil)
+    }
+
+    @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func theWeekStripMarksBookedDaysAndUsesTheLockedTile() {        let strip = Self.source("CalendarWeekStrip.swift")
+        for token in [".foregroundStyle(chosen ? EP.white : EP.ink)", ".background(chosen ? EP.sage : Color.clear", ".background(EP.white, in: Circle())"] {
+            #expect(strip.contains(token), "\(token)")
+        }
+        let grid = Self.source("CalendarDayGrid.swift")
+        #expect(grid.contains("hasMarks: { layout(for: $0)?.layout.entries.contains { $0.kind != .available } == true }"), "strip dots read the day layouts")
+    }
+
+    @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func theDayGridDrawsTheNowLineOnlyOnToday() {
+        let grid = Self.source("CalendarDayGrid.swift")
+        for token in ["nowLineTop", "let now = Business.now()", "guard now >= layout.dayStart && now < layout.dayEnd else { return nil }", ".accessibilityIdentifier(\"calendar.nowLine\")", ".onChange(of: layout.entries.isEmpty)", "if !empty { anchoredDay = nil; anchorOnce(reader) }"] {
+            #expect(grid.contains(token), "\(token)")
+        }
+    }
+
+    @Test func theFixtureNowLineGatePassesOnTheSeededToday() throws {
+        let anchor = try #require(ISO8601DateFormatter().date(from: "2026-12-01T00:25:00Z"))
+        let zone = try #require(TimeZone(identifier: "America/Los_Angeles"))
+        let now = BusinessClock(anchor: anchor, launch: anchor, timeZone: zone).now(system: anchor)
+        let layout = try #require(DayGridLayout.build(date: "2026-11-30", timeZoneId: "America/Los_Angeles", sources: [], busyKnown: true, itemCount: 0, blockCount: 0))
+        #expect(now >= layout.dayStart && now < layout.dayEnd)
+        let minutes = Int(now.timeIntervalSince(layout.dayStart) / 60) - layout.windowStartMinutes
+        #expect(minutes == 565)
+        let metrics = DayGridMetrics(layout: layout)
+        let top = metrics.y(minutes: minutes)
+        #expect(top > metrics.y(minutes: 540) && top < metrics.y(minutes: 600))
+        #expect(top >= 0 && top <= metrics.contentHeight)
+    }
+
     @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func onlyTheCalendarSurfacesUseTheAgendaAndNoOtherOwnersScreenDoes() {
         let users = Self.allSources().filter { $0.text.contains("CalendarAgenda") || $0.text.contains("AgendaRow") || $0.text.contains("AgendaChipBar") || $0.text.contains("CoachAgendaHost") }.map(\.name)
         #expect(users == ["CalendarAgendaLook.swift", "CalendarAgendaViews.swift", "CalendarReadOnlyHost.swift", "CalendarReadOnlyViews.swift", "CalendarWeekStrip.swift", "CoachCalendar.swift", "CoachScopeHost.swift", "HomeScreen.swift"])
@@ -147,7 +204,7 @@ struct CalendarAgendaWiringTests {
 
     @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func thePrimaryActionIsDarkFilledAndTheSecondaryIsAccentOutlinedWithAFortyFourPointTarget() {
         let look = Self.source("CalendarAgendaLook.swift")
-        for token in ["struct TodoActionStyle: ButtonStyle {", "let fill: Color = light ? CalendarPalette.ink : Color.primary", "let label: Color = primary ? (light ? Color.white : Color(.systemBackground)) : accent",
+        for token in ["struct TodoActionStyle: ButtonStyle {", "let fill: Color = light ? EP.green : Color.primary", "let label: Color = primary ? (light ? Color.white : Color(.systemBackground)) : accent",
                       ".frame(minHeight: AgendaLook.target)", ".background(primary ? fill : Color.clear, in: RoundedRectangle(cornerRadius: 10))", "if !primary { RoundedRectangle(cornerRadius: 10).strokeBorder(accent, lineWidth: 1.5) }",
                       "let accent: Color = light ? CalendarPalette.accent : Color.accentColor"] { #expect(look.contains(token), "\(token)") }
     }

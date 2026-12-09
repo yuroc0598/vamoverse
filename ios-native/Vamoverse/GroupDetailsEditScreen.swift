@@ -27,33 +27,29 @@ struct GroupDetailsEditScreen: View {
     var body: some View { chatBody.chatScreen() }
 
     @ViewBuilder private var chatBody: some View {
-        Form {
-            Section {
-                TextField(GroupDetailsEditCopy.time, text: $draft.time, prompt: Text(GroupDetailsEditCopy.time).foregroundStyle(SagePaint.secondaryText)).accessibilityIdentifier("edit.time")
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                fieldBox(GroupDetailsEditCopy.time) {
+                    TextField(GroupDetailsEditCopy.time, text: $draft.time, prompt: Text(GroupDetailsEditCopy.time).foregroundStyle(SagePaint.secondaryText))
+                        .textFieldStyle(.plain)
+                        .accessibilityIdentifier("edit.time")
+                }
                 problemLine(.time)
-            } header: { SageCopy {
-                Text(GroupDetailsEditCopy.time).epText(.secondary)
-            } }
-            Section {
-                TextField(GroupDetailsEditCopy.place, text: $draft.place, prompt: Text(GroupDetailsEditCopy.place).foregroundStyle(SagePaint.secondaryText)).accessibilityIdentifier("edit.place")
+                fieldBox(GroupDetailsEditCopy.place) {
+                    TextField(GroupDetailsEditCopy.place, text: $draft.place, prompt: Text(GroupDetailsEditCopy.place).foregroundStyle(SagePaint.secondaryText))
+                        .textFieldStyle(.plain)
+                        .accessibilityIdentifier("edit.place")
+                }
                 problemLine(.place)
-            } header: { SageCopy {
-                Text(GroupDetailsEditCopy.place).epText(.secondary)
-            } }
-            Section {
-                MultilineField(label: GroupDetailsEditCopy.description, text: $draft.description, lines: 2...6, identifier: "edit.description")
+                fieldBox(GroupDetailsEditCopy.description) {
+                    MultilineField(label: GroupDetailsEditCopy.description, text: $draft.description, lines: 2...6, identifier: "edit.description")
+                }
                 problemLine(.description)
-            } header: { SageCopy {
-                Text(GroupDetailsEditCopy.description).epText(.secondary)
-            } }
-            Section {
-                MultilineField(label: GroupDetailsEditCopy.plan, text: $draft.plan, lines: 2...6, identifier: "edit.plan")
+                fieldBox(GroupDetailsEditCopy.plan) {
+                    MultilineField(label: GroupDetailsEditCopy.plan, text: $draft.plan, lines: 2...6, identifier: "edit.plan")
+                }
                 problemLine(.plan)
-            } header: { SageCopy {
-                Text(GroupDetailsEditCopy.plan).epText(.secondary)
-            } }
-            if let notice {
-                Section {
+                if let notice {
                     Text(notice == .refreshFailed ? GroupDetailsEditCopy.savedRefreshFailed : GroupDetailsEditCopy.saveUnconfirmed)
                         .epText(.secondary)
                         .accessibilityIdentifier("edit.notice")
@@ -64,17 +60,23 @@ struct GroupDetailsEditScreen: View {
                             .accessibilityIdentifier("edit.retryRead")
                     }
                 }
-            }
-            Section {
                 Button(GroupDetailsEditCopy.save) { endEditingThen { Task { await save() } } }
                     .frame(minHeight: 44)
                     .buttonStyle(EPButtonStyle(role: .primary))
                     .disabled(busy || notice == .refreshFailed || !live)
                     .accessibilityIdentifier("edit.save")
             }
+            .padding()
         }
         .navigationTitle(GroupDetailsEditCopy.title)
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func fieldBox<Field: View>(_ label: String, @ViewBuilder _ field: () -> Field) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            Text(label).font(.footnote.weight(.medium)).epText(.secondary)
+            EPFieldBox { field() }
+        }
     }
 
     private var live: Bool { opened.accepts(context()) }

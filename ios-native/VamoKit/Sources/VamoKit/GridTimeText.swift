@@ -14,6 +14,36 @@ public enum GridTimeText {
         return "\(start) – \(end)"
     }
 
+    public static func shortRange(of entry: GridEntry, timeZoneId: String) -> String {
+        if !entry.timeText.isEmpty { return shortServer(entry.timeText) }
+        let start = moment(entry.start, attestedOffset: entry.startOffset, timeZoneId: timeZoneId)
+        let end = moment(entry.end, attestedOffset: entry.endOffset, timeZoneId: timeZoneId)
+        guard !start.contains("GMT"), !end.contains("GMT") else { return "\(start) – \(end)" }
+        let trim = { (t: String) in t.replacingOccurrences(of: ":00", with: "") }
+        let shortStart = trim(start), shortEnd = trim(end)
+        guard shortStart.hasSuffix(" AM") || shortStart.hasSuffix(" PM") else { return "\(shortStart)–\(shortEnd)" }
+        guard shortStart.suffix(2) == shortEnd.suffix(2) else { return "\(shortStart)–\(shortEnd)" }
+        return "\(shortStart.dropLast(3))–\(shortEnd)"
+    }
+
+    public static func shortServer(_ text: String) -> String {
+        guard !text.contains("GMT") else { return text }
+        let trim = text.replacingOccurrences(of: ":00", with: "")
+        let sep: String
+        if trim.contains(" – ") { sep = " – " } else if trim.contains(" - ") { sep = " - " } else if trim.contains("–") { sep = "–" } else { return text }
+        let parts = trim.components(separatedBy: sep)
+        guard parts.count == 2 else { return text }
+        let left = parts[0].trimmingCharacters(in: .whitespaces), right = parts[1].trimmingCharacters(in: .whitespaces)
+        let leftHas = left.hasSuffix(" AM") || left.hasSuffix(" PM")
+        let rightHas = right.hasSuffix(" AM") || right.hasSuffix(" PM")
+        guard rightHas else { return trim }
+        if leftHas {
+            guard left.suffix(2) == right.suffix(2) else { return trim }
+            return "\(left.dropLast(3))–\(right)"
+        }
+        return "\(left)–\(right)"
+    }
+
     public static func spoken(of entry: GridEntry, timeZoneId: String) -> String {
         "\(entry.accessibilityLabel), \(range(of: entry, timeZoneId: timeZoneId))"
     }

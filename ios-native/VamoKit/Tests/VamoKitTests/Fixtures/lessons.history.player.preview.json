@@ -1,0 +1,42 @@
+{
+  "data": {
+    "history": [
+      {
+        "sessionId": "ses_25d83770989d4faeaa12a61ce177e023",
+        "playerId": "ply_8eb33c982d9e468582f60b4d2acf4e63",
+        "title": "Private lesson",
+        "kind": "private",
+        "dateText": "Monday, December 7",
+        "timeText": "9:39 AM – 10:39 AM",
+        "paymentText": "",
+        "hasRecap": true,
+        "workedOnText": "Serve, Footwork",
+        "recapPreview": "Great footwork today"
+      },
+      {
+        "sessionId": "ses_9a5d4a1ff7304f0ea345ce532df8c0ee",
+        "playerId": "ply_8eb33c982d9e468582f60b4d2acf4e63",
+        "title": "Group clinic",
+        "kind": "group",
+        "dateText": "Sunday, December 6",
+        "timeText": "9:39 AM – 10:39 AM",
+        "paymentText": "",
+        "hasRecap": false,
+        "workedOnText": "Volley",
+        "recapPreview": null
+      },
+      {
+        "sessionId": "ses_42a8f8d463db41fe89804dd09bbf56fe",
+        "playerId": "ply_8eb33c982d9e468582f60b4d2acf4e63",
+        "title": "Paid hitting",
+        "kind": "hitting",
+        "dateText": "Saturday, December 5",
+        "timeText": "9:39 AM – 10:39 AM",
+        "paymentText": "",
+        "hasRecap": false,
+        "workedOnText": null,
+        "recapPreview": null
+      }
+    ]
+  }
+}

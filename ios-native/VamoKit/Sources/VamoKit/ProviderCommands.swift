@@ -238,6 +238,8 @@ public struct ClientDetail: Decodable, Sendable, Equatable {
     public let playerName: String
     public let photoUrl: String?
     public let junior: Bool
+    public let age: Int?
+    public let ratingText: String?
     public let contactName: String
     public let notes: String?
     public let lessons: [Lesson]
@@ -260,6 +262,24 @@ public struct ClientDetail: Decodable, Sendable, Equatable {
     public let campsTitle: String?
     public let paid: Paid?
     public let whoText: String?
+    public let history: [LessonHistoryRow]?
+    public let groups: [ClientGroup]?
+    public struct Prepaid: Decodable, Sendable, Equatable {
+        public struct Row: Decodable, Sendable, Equatable, Identifiable {
+            public let id: String
+            public let label: String
+            public let kinds: [String]
+            public let durationMinutes: Int?
+            public let left: Int
+            public let of: Int
+            public let text: String
+            public let useByText: String?
+            public let expiresAt: Date?
+        }
+        public let title: String
+        public let rows: [Row]
+    }
+    public let prepaid: Prepaid?
     public let lastSessionAt: Date?
     public let notPaid: NotPaid?
     public let threadTarget: ThreadTarget?
@@ -586,8 +606,11 @@ public struct CourtInput: Encodable, Sendable {
     public let notes: String?
     public let bookingUrl: String?
     public let bookingNote: String?
-    public init(name: String, address: String?, notes: String?, bookingUrl: String?, bookingNote: String?) {
+    public let id: String?
+    public let active: Bool?
+    public init(name: String, address: String?, notes: String?, bookingUrl: String?, bookingNote: String?, id: String? = nil, active: Bool? = nil) {
         self.name = name; self.address = address; self.notes = notes; self.bookingUrl = bookingUrl; self.bookingNote = bookingNote
+        self.id = id; self.active = active
     }
 }
 
