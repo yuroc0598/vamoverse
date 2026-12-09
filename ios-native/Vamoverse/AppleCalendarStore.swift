@@ -1,9 +1,6 @@
 import Foundation
 import VamoKit
 
-/// The on-device Apple Calendar binding (frames 77–81): the chosen device calendar for Apple Calendar.
-/// Google and Outlook never touch EventKit; their state comes from the server feed reads.
-/// The binding (identifier + title) lives in UserDefaults; nothing leaves the device.
 @MainActor @Observable
 final class AppleCalendarStore {
     private static let identifierKey = "vamoverse.calendar.appleCalendarIdentifier"
@@ -21,8 +18,6 @@ final class AppleCalendarStore {
         return identifier.isEmpty || title.isEmpty ? nil : CalendarDeviceCalendar(id: identifier, title: title)
     }
 
-    /// Requests calendar access and loads the writable device calendars. Never throws: denial
-    /// simply leaves an empty list, and the screen shows its empty state.
     func refresh() async {
         accessRequested = true
 #if canImport(EventKit)

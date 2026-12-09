@@ -2,8 +2,6 @@ import Foundation
 import Testing
 @testable import VamoKit
 
-/// Calendar sync provider rows (frames 77–81): Apple is on-device, Google and Outlook open the
-/// server's add-by-URL subscription. No OAuth anywhere.
 struct CalendarProviderSyncTests {
     @Test func theThreeProvidersCarryTheFrozenTitles() {
         #expect(CalendarSyncProvider.allCases.map(\.title) == ["Apple Calendar", "Google Calendar", "Outlook"])
