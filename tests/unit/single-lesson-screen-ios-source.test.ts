@@ -1,0 +1,33 @@
+import { readFileSync } from 'fs'
+import { describe, expect, it } from 'vitest'
+
+const screen = readFileSync('ios-native/Vamoverse/SingleLessonScreen.swift', 'utf8')
+
+describe('05/105 single-lesson screen (#28)', () => {
+  it('renders every locked field with stable identifiers', () => {
+    for (const token of [
+      '.navigationTitle("New lesson")',
+      '.accessibilityIdentifier("lessonForm.kind")',
+      'FormField("For", text: $playerSearch, prompt: "Search a player"',
+      'DatePicker("Day", selection: $day, displayedComponents: .date)',
+      'DatePicker("Starts", selection: $starts, displayedComponents: .hourAndMinute)',
+      '.accessibilityIdentifier("lessonForm.length")',
+      'Toggle("Repeat weekly", isOn: $repeatWeekly)',
+      'isGroup ? "Price per player" : "Price"',
+      'Picker("Level", selection: $levelSystem)',
+      '.accessibilityIdentifier("lessonForm.ages")',
+      'FormField("Players", text: $players',
+      'FormField("Where", text: $locationName',
+      '.accessibilityIdentifier("lessonForm.submit")',
+    ]) expect(screen).toContain(token)
+  })
+
+  it('creates a one-time offering and opens the session', () => {
+    expect(screen).toContain('try await session.api.run(.offeringsCreate, input)')
+    expect(screen).toContain('slotsPerDay: 1')
+    expect(screen).toContain('input.playerId = !isGroup && !playerId.isEmpty ? playerId : nil')
+    expect(screen).toContain('navigator.open(.session(id: sessionId)')
+    expect(screen).toContain('start > Business.now()')
+    expect(screen).toContain('capacity: isGroup ? (Int(players) ?? 4) : 1')
+  })
+})
