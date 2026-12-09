@@ -79,6 +79,14 @@ export const CALENDAR_FIXTURE_SHAPE = {
   } as Record<string, number>,
 }
 
+export type FixtureShape = { sessions: number; bookings: number; offerings: number; events: number; sessionsByTitle: Record<string, number> }
+
+const shapeKey = (s: FixtureShape) =>
+  JSON.stringify({ sessions: s.sessions, bookings: s.bookings, offerings: s.offerings, events: s.events,
+    sessionsByTitle: Object.fromEntries(Object.entries(s.sessionsByTitle).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) })
+
+export const sameShape = (a: FixtureShape, b: FixtureShape): boolean => shapeKey(a) === shapeKey(b)
+
 export async function currentShape(providerId: string) {
   const one = async (sql: string) => (await db.query<{ n: number }>(sql, [providerId]))[0].n
   const byTitle = await db.query<{ title: string; n: number }>(
@@ -154,7 +162,7 @@ export async function seedCalendarFixture(): Promise<boolean> {
   const marker = await db.query(`SELECT 1 FROM offerings WHERE provider_id = $1 AND title = $2`, [stock.providerId, MARKER_TITLE])
   if (marker.length) {
     const shape = await currentShape(stock.providerId)
-    if (JSON.stringify(shape) !== JSON.stringify(CALENDAR_FIXTURE_SHAPE)) throw new Error('Calendar fixture stopped, nothing written: Alex has the fixture marker but not the fixture calendar.')
+    if (!sameShape(shape, CALENDAR_FIXTURE_SHAPE)) throw new Error('Calendar fixture stopped, nothing written: Alex has the fixture marker but not the fixture calendar.')
     return false
   }
   await removeStockAlexCalendar(stock.providerId)
@@ -314,7 +322,7 @@ export async function seedRichStates(): Promise<{
   assertCalendarFixtureEnv()
   const stock = await stockAlex()
   const marker = await db.query(`SELECT 1 FROM offerings WHERE provider_id = $1 AND title = $2`, [stock.providerId, MARKER_TITLE])
-  const rich = marker.length > 0 && JSON.stringify(await currentShape(stock.providerId)) === JSON.stringify(RICH_FIXTURE_SHAPE)
+  const rich = marker.length > 0 && sameShape(await currentShape(stock.providerId), RICH_FIXTURE_SHAPE)
   if (!rich) await seedCalendarFixture()
   const thread = await seedClinicThreadBackAndForth()
   const money = await seedMoneyStates()
