@@ -2,13 +2,15 @@ import SwiftUI
 import VamoKit
 
 struct SingleLessonScreen: View {
+    var initialDate: String? = nil
+    var initialTime: String? = nil
     @Environment(SessionStore.self) private var session
 
     var body: some View {
         Loaded(load: { () async throws(APIError) in
             (try await session.api.run(.providerSettings), try await session.api.run(.clientsList, ClientsListInput()))
         }, reloadsOnDataChange: false) { data, _ in
-            SingleLessonForm(timezone: data.0.timezone, clients: data.1)
+            SingleLessonForm(timezone: data.0.timezone, clients: data.1, initialDate: initialDate, initialTime: initialTime)
         }
         .navigationTitle("New lesson")
         .navigationBarTitleDisplayMode(.inline)
@@ -18,6 +20,8 @@ struct SingleLessonScreen: View {
 private struct SingleLessonForm: View {
     let timezone: String
     let clients: [Client]
+    var initialDate: String? = nil
+    var initialTime: String? = nil
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @Environment(Navigator.self) private var navigator
@@ -38,6 +42,7 @@ private struct SingleLessonForm: View {
     @State private var locationName = ""
     @State private var saving = false
     @State private var pastStart = false
+    @State private var appliedInitial = false
 
     private var isGroup: Bool { kind == "group" }
     private var matches: [Client] {
@@ -93,6 +98,7 @@ private struct SingleLessonForm: View {
 
     var body: some View {
         Form {
+            Picker("Type", selection: $kind) {
             Picker("Type", selection: $kind) {
                 Text("Private").tag("private")
                 Text("Group").tag("group")
@@ -182,6 +188,18 @@ private struct SingleLessonForm: View {
                     .disabled(saving)
                     .accessibilityIdentifier("lessonForm.submit")
             }
+        }
+        .onAppear { applyInitial() }
+    }
+
+    private func applyInitial() {
+        guard !appliedInitial else { return }
+        appliedInitial = true
+        if let initialDate, let initialTime, let at = Zoned.date(initialDate, initialTime, timeZone: timezone) {
+            day = at
+            starts = at
+        } else if let initialDate, let at = Zoned.date(initialDate, "12:00", timeZone: timezone) {
+            day = at
         }
     }
 }
