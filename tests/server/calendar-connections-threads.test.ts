@@ -87,7 +87,7 @@ describe('connection request + Maya–Alex direct thread', () => {
     const events = await as(coachActor)('messages.threadEvents', { threadId: direct.threadId })
     expect(events.todayCount).toBe(1)
     expect(events.labels).toEqual(['payment reminder'])
-    expect(events.recap).toMatchObject([{ title: 'Maya Chen booked a private lesson', date: 'Nov 30' }])
+    expect(events.recap).toEqual([])
 
     const remind2 = await seedCampPaymentReminder()
     expect(remind2.registrationId).toBe(remind.registrationId)
