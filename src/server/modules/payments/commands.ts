@@ -1,6 +1,9 @@
 import { answerClaimCheck } from './claim-checks'
 import { familyReceipts } from './family-receipts'
-import { moneyLedger } from './ledger'
+import { authorizedLedgerRow, messageableCounterpart, moneyLedger } from './ledger'
+import { checkMessageRef } from './message-ref'
+import { startWithUser } from '../messaging/messages'
+import { fail } from '../../errors'
 import { familyToPay } from './to-pay'
 import { z } from 'zod'
 import { command } from '../../commands/define'
@@ -170,8 +173,25 @@ export const paymentCommands = {
     summary: 'Your money as one list, from your side: what you pay (minus) and what you get paid (plus). Pending = to pay, sent and waiting, or card failed; Completed = paid, received and refunded, grouped by month in your time zone, newest first. A several-player order is one row. Pending, pendingCount and pendingIncomplete come with the first page only (no `before`). pendingIncomplete is true when the pending read found a payment it could not show as a row (for example a mixed or partly settled order); it never says which. On the first page false only means that read found no such row; it does not prove nothing is owed. With `before`, Pending is not read: pending is empty and false is a placeholder, not a completeness signal. Completed pages hold whole months only: nextBefore is the oldest month shown and goes back in as `before` for the next older months; a single month too large to show whole fails with unavailable and reason ledger_month_too_large instead of being cut. Each Pending row also carries actions and destination, read-only and taken from the same rules the commands enforce: actions lists only what the viewer may do now, each as an existing command with its exact target (an orderId only for a whole order the viewer pays or manages, otherwise one bookingId or registrationId that the command confines to that row) and, for I paid and Got it, the allowed methods; a shared order carries coach Got it for the exact order even before payment is due, and one order-scoped Remind only while due and not recently reminded, claimed or not; Money never offers Not yet or per-member payment actions on a shared order; a single held booking or sign-up carries checkout (the existing Pay command for that booking or sign-up) and, for the person who booked it, release (checkout.letGo); a held order carries neither, because those commands resolve a member to the whole order; a standalone booking whose chosen way the session no longer takes (not paid, no claim sent) carries changeMethod with the direct ways the session still takes, never an order member (the command changes one booking and would split the order’s one way to pay); actions are otherwise empty for payer rows whose claim is already sent, pay-later rows, rows of an order that is not shown whole, and anyone without authority. destination is the lesson or event page of that same row; for a whole order it is only the coach’s lesson or event page when every member is in that one session or camp, and null for the family’s orders, held rows and order members. For the coach only, a standalone booking (no order) paid outside the app by cash, Venmo or Zelle and whose pay window has not opened is also listed, with or without a payer claim, with Got it alone (never Remind): the same command, ways, default way, amount and confirmation as the existing coming-up row, only on this list. Completed payments have no destination and, for the coach, only a paid-outside receipt of exactly one booking or sign-up carries changePaid (the other ways, as the existing fix) and markNotPaid (with its confirmation); an order paid in one go, a receipt with a refund due, and every payer receipt carry none. An unsent direct refund is Pending for the coach with I refunded for exactly that obligation. Once sent, it is Completed for the coach and Pending for the payer with Got it until acknowledged. Card refunds and historical direct refunds already sent are Completed with no actions. This does not change the meaning of pendingIncomplete.',
     access: 'user',
     mutates: false,
-    input: z.object({ timezone: z.string().max(64).nullish(), before: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).nullish() }),
+    input: z.object({ timezone: z.string().max(64).nullish(), before: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).nullish(), messageRefs: z.boolean().nullish() }),
     run: ({ actor, db }, input) => moneyLedger(db, actor, input),
+  }),
+
+  'money.messageRow': command({
+    summary: 'Message the one person on a Money row. Send the `messageRef` that `money.ledger` returned for that row when asked with `messageRefs: true`. A row only gets one when every member of it has the same one other person, who is not you; package purchases and payments never do. It is good for a short while and only for the account it was issued to. The row is looked up again in your own Money list, and the usual rules for starting a conversation apply; it refuses, without starting one, when the row is gone, is a purchase or payment, or has no single other person.',
+    access: 'user',
+    mutates: true,
+    assistant: false,
+    input: z.object({ messageRef: z.string().min(1).max(600) }).strict(),
+    run: async ({ actor, db }, { messageRef }) => {
+      const checked = checkMessageRef(messageRef, actor.userId)
+      if (checked.kind === 'expired') throw fail.conflict('This payment may have changed. Refresh Money and try again.', { reason: 'message_ref_expired' })
+      if (checked.kind !== 'ok') throw fail.notFound('Payment')
+      const row = await authorizedLedgerRow(db, actor, { timezone: checked.claim.timezone, before: checked.claim.before, rowId: checked.claim.rowId })
+      const target = row ? messageableCounterpart(row, actor.userId) : null
+      if (!target) throw fail.notFound('Payment')
+      return { threadId: await startWithUser(db, actor, target) }
+    },
   }),
 
   'payments.mine': command({

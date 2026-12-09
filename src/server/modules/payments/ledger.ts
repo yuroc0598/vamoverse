@@ -8,6 +8,7 @@ import type { Actor } from '../users/accounts'
 import { fallbackZone, validTimeZone } from '../calendar/list'
 import { remindedText } from '../bookings/owed'
 import { playersText } from './orders'
+import { issueMessageRef } from './message-ref'
 import { pendingGroups, type StatusAction, type StatusDestination, type StatusGroup } from './order-status'
 import { regDaysSql } from '../events/coverage'
 import { paidFixes, type PaidFix } from './paid-fix'
@@ -35,6 +36,7 @@ export interface LedgerRow {
   actions: StatusAction[]
   destination: StatusDestination | null
   group?: true
+  messageRef?: string
 }
 
 export interface MoneyLedger {
@@ -48,6 +50,27 @@ export interface MoneyLedger {
 
 const MONTHS_PER_PAGE = 6
 const counterpart = new WeakMap<LedgerRow, string>()
+// Every distinct counterpart behind a row (all the members of an order, all the events of a grouped payment); a row with none, or more than one, has no one person to message.
+const counterparts = new WeakMap<LedgerRow, Set<string>>()
+
+export function distinctPerson(people: Iterable<string>): string | null {
+  const all = new Set(people)
+  if (all.size !== 1) return null
+  const [only] = all
+  return only ? only : null
+}
+
+export function soleCounterpart(row: LedgerRow): string | null {
+  const people = counterparts.get(row)
+  return people ? distinctPerson(people) : null
+}
+
+// The one other person a viewer may message from a row: a booking, registration or order row whose every member has the same counterpart, and never the viewer.
+export function messageableCounterpart(row: LedgerRow, viewer: string): string | null {
+  if (row.kind === 'purchase' || row.kind === 'payment') return null
+  const person = soleCounterpart(row)
+  return person && person !== viewer ? person : null
+}
 
 const NO_TIME: Intl.DateTimeFormatOptions = { hour: undefined, minute: undefined }
 function calendarDay(day: string): string {
@@ -120,6 +143,7 @@ function pendingRow(group: StatusGroup): LedgerRow {
   }
   if (allGroup(members)) row.group = true
   counterpart.set(row, lead.counterpartUserId)
+  counterparts.set(row, new Set(members.map((m) => m.counterpartUserId || '')))
   return row
 }
 
@@ -247,6 +271,7 @@ function directRefundRows(events: DirectRefundEvent[], actor: Actor, zone: strin
       }
       if (allGroup([e])) built.group = true
       counterpart.set(built, (payer ? e.providerUserId : e.payerId) ?? '')
+      counterparts.set(built, new Set([(payer ? e.providerUserId : e.payerId) ?? '']))
       return built
     }
     if (e.pending) {
@@ -314,6 +339,7 @@ function completedRows(events: MoneyEvent[], kind: Kind, actor: Actor, zone: str
       }
       if (allGroup(list)) built.group = true
       counterpart.set(built, (payer ? lead.providerUserId : lead.payerId) ?? '')
+      counterparts.set(built, new Set(list.map((e) => (payer ? e.providerUserId : e.payerId) ?? '')))
       out.push(built)
     }
   }
@@ -336,7 +362,7 @@ async function withPhotos(db: Db, actor: Actor, rows: LedgerRow[]): Promise<void
   for (const row of rows) row.photoUrl = pool[row.side].get(counterpart.get(row) ?? '') ?? null
 }
 
-export async function moneyLedger(db: Db, actor: Actor, input: { timezone?: string | null; before?: string | null }, opts: { eventCap?: number } = {}): Promise<MoneyLedger> {
+export async function moneyLedger(db: Db, actor: Actor, input: { timezone?: string | null; before?: string | null; messageRefs?: boolean | null }, opts: { eventCap?: number } = {}): Promise<MoneyLedger> {
   const cap = opts.eventCap ?? EVENT_CAP
   const timezone = validTimeZone(input.timezone) ?? (await fallbackZone(db, actor)) ?? 'UTC'
   const upperMonth = input.before ?? null
@@ -373,5 +399,16 @@ export async function moneyLedger(db: Db, actor: Actor, input: { timezone?: stri
     rows: (byMonth.get(month) ?? []).sort((a, b) => b.at.getTime() - a.at.getTime() || a.id.localeCompare(b.id)),
   }))
   const more = months.length > shown.length || boundary !== null
+  if (input.messageRefs) {
+    for (const row of [...pending, ...completed.flatMap((m) => m.rows)]) {
+      if (messageableCounterpart(row, actor.userId)) row.messageRef = issueMessageRef({ viewer: actor.userId, rowId: row.id, before: upperMonth, timezone })
+    }
+  }
   return { timezone, pendingCount: pending.length, pendingIncomplete: pendingResult.omitted > 0, pending, completed, nextBefore: more && shown.length ? shown[shown.length - 1] : null }
+}
+
+// The exact row a message reference points at, read again from the viewer's own authorized ledger page. Null when it is no longer there.
+export async function authorizedLedgerRow(db: Db, actor: Actor, page: { timezone: string; before: string | null; rowId: string }): Promise<LedgerRow | null> {
+  const ledger = await moneyLedger(db, actor, { timezone: page.timezone, before: page.before })
+  return [...ledger.pending, ...ledger.completed.flatMap((m) => m.rows)].find((row) => row.id === page.rowId) ?? null
 }
