@@ -159,7 +159,7 @@ struct ProviderScreen: View {
                     .font(.caption).foregroundStyle(SagePaint.secondaryText)
             }
             Spacer()
-            Button("Buy \(VamoFormat.money(package.totalCents))") {
+            Button("Buy \(VamoFormat.money(package.priceCents))") {
                 if account == nil, let visitorSignUp { visitorSignUp.start(Resume(link: .provider(slug: slug, invite: invite))); return }
                 Task {
                     busy = true
