@@ -181,6 +181,7 @@ public struct OrderMarkPaidInput: Encodable, Sendable {
 
 extension Command where Input == OrderMarkPaidInput, Output == OrderSent { public static var ordersMarkPaid: Self { .init("orders.markPaid") } }
 extension Command where Input == OrderQuoteInput, Output == OrderQuote { public static var ordersQuote: Self { .init("orders.quote") } }
+extension Command where Input == SlotQuoteInput, Output == SlotQuote { public static var slotQuote: Self { .init("availability.slotQuote") } }
 extension Command where Input == OrderMarkSentInput, Output == OrderSent { public static var ordersMarkSent: Self { .init("orders.markSent") } }
 
 public struct CoachSetup: Decodable, Sendable, Equatable {

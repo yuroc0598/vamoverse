@@ -164,4 +164,16 @@ struct AvailabilityBookTests {
             #expect(screen.contains(token), "\(token)")
         }
     }
+
+    @Test(.enabled(if: !AvailabilityBookTests.source("AvailabilityBookScreen.swift").isEmpty)) func theConfirmationSheetTakesTwoStepsWithASlotQuotePayStep() {
+        let screen = Self.source("AvailabilityBookScreen.swift")
+        for token in ["private enum Step { case who, pay }", "@State private var slotQuote: SlotQuote?", "session.api.run(.slotQuote, SlotQuoteInput(slotToken: slot.slotToken))",
+                      "PayOptionPicker(options: payOptions", "PrepaidOptionRow(left: slotQuote?.credits ?? 0",
+                      ".accessibilityIdentifier(\"book.pay\")", ".accessibilityIdentifier(\"book.back\")",
+                      "step == .who ? \"book.next\" : \"book.submit\"", "useCredit: creditPays ? true : nil, method: creditPays ? nil : chosen?.method",
+                      "slotTaken", "invite != nil { sendInvite(slot, open) } else if step == .who { next() } else { book(slot) }"] {
+            #expect(screen.contains(token), "\(token)")
+        }
+        #expect(!screen.contains("(invite != nil ? \"Invite\" : \"Book\"))"), "the who step advances to pay instead of booking directly")
+    }
 }

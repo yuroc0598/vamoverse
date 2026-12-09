@@ -29,9 +29,28 @@ struct AvailabilityBookScreen: View {
     @State private var afterCheckout: AppLink?
     @State private var sent: InviteSent?
     @State private var notice: String?
+    private enum Step { case who, pay }
+    @State private var step = Step.who
+    @State private var slotQuote: SlotQuote?
+    @State private var method: PayMethod?
+    @State private var prepaid = true
 
     private var visitor: Bool { session.account == nil }
     private var live: any AvailabilityBookTransport { transport ?? LiveAvailabilityBookTransport(api: session.api) }
+    private var payOptions: [PayOption] { slotQuote?.payOptions ?? [] }
+    private var prepaidAvailable: Bool { !visitor && (slotQuote?.credits ?? 0) > 0 }
+    private var creditPays: Bool { prepaidAvailable && prepaid }
+    private var chosen: PayOption? { payOptions.count == 1 ? payOptions[0] : payOptions.first { $0.method == method } }
+    private var needsChoice: Bool { !creditPays && payOptions.count > 1 && chosen == nil }
+    private var suggestedDefault: PayMethod? { slotQuote?.suggestedMethod.flatMap { m in payOptions.contains { $0.method == m } ? m : nil } }
+    private var slotTaken: Bool { slotQuote?.bookable == false }
+
+    private func applySuggested() { if method == nil { method = suggestedDefault } }
+
+    private func next() {
+        applySuggested()
+        step = .pay
+    }
 
     var body: some View {
         Group {
@@ -205,7 +224,7 @@ struct AvailabilityBookScreen: View {
                     }
                     .accessibilityIdentifier("book.summary")
                 }
-                if invite == nil {
+                if invite == nil && step == .who {
                     Section(header: SageHeader("Who’s playing?")) {
                         ForEach(family) { player in
                             Button { playerId = player.id } label: {
@@ -223,7 +242,21 @@ struct AvailabilityBookScreen: View {
                         }
                     }
                 }
-                if invite == nil {
+                if invite == nil && step == .pay {
+                    Section(header: SageHeader("How I’ll pay")) {
+                        if prepaidAvailable {
+                            PrepaidOptionRow(left: slotQuote?.credits ?? 0, selected: creditPays) { prepaid = true }
+                        }
+                        if !payOptions.isEmpty && (payOptions.count > 1 || prepaidAvailable) {
+                            PayOptionPicker(options: payOptions, selection: Binding { creditPays ? "" : (chosen?.method ?? "") } set: { picked in
+                                method = picked
+                                prepaid = false
+                            }, showsFee: false)
+                        }
+                    }
+                    .accessibilityIdentifier("book.pay")
+                }
+                if invite == nil && step == .who {
                     Section(header: SageHeader("Price")) {
                         HStack {
                             Text("Price").font(.subheadline)
@@ -235,24 +268,37 @@ struct AvailabilityBookScreen: View {
                         HStack {
                             Text("Total").font(.subheadline.weight(.semibold))
                             Spacer(minLength: 8)
-                            Text(slot.priceText).font(.subheadline.weight(.semibold))
+                            if step == .pay, let total = chosen?.totalCents {
+                                Text(VamoFormat.money(total)).font(.subheadline.weight(.semibold))
+                            } else {
+                                Text(slot.priceText).font(.subheadline.weight(.semibold))
+                            }
                         }
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("book.total")
                     }
                 }
                 Section {
-                    Button { if invite != nil { sendInvite(slot, open) } else { book(slot) } } label: { Text(pending ? (invite != nil ? "Inviting…" : "Booking…") : (invite != nil ? "Invite" : "Book")).frame(maxWidth: .infinity) }
+                    if invite == nil && step == .pay {
+                        Button { step = .who } label: { Text("Back").frame(maxWidth: .infinity) }
+                            .buttonStyle(.bordered)
+                            .accessibilityIdentifier("book.back")
+                    }
+                    Button { if invite != nil { sendInvite(slot, open) } else if step == .who { next() } else { book(slot) } } label: { Text(pending ? (invite != nil ? "Inviting…" : "Booking…") : (invite != nil ? "Invite" : step == .who ? "Next" : "Book")).frame(maxWidth: .infinity) }
                         .buttonStyle(.borderedProminent)
                         .controlSize(.large)
-                        .disabled(pending || (invite == nil && family.count > 1 && playerId == nil))
-                        .accessibilityIdentifier(invite != nil ? "invite.submit" : "book.submit")
+                        .disabled(pending || (invite == nil && ((step == .who && (family.count > 1 && playerId == nil)) || (step == .pay && !visitor && needsChoice) || slotTaken)))
+                        .accessibilityIdentifier(invite != nil ? "invite.submit" : (step == .who ? "book.next" : "book.submit"))
                 }
             }
             .sagePush()
             .navigationTitle(invite != nil ? "Confirm" : kindTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(invite != nil ? "Cancel" : "Close") { confirming = nil } } }
+            .task(id: slot.slotToken) {
+                guard invite == nil else { return }
+                slotQuote = try? await session.api.run(.slotQuote, SlotQuoteInput(slotToken: slot.slotToken))
+            }
         }
         .presentationDetents([.medium, .large])
     }
@@ -295,7 +341,7 @@ struct AvailabilityBookScreen: View {
         let captured = checkoutScope(session)
         Task {
             defer { pending = false }
-            let input = BookTimeInput(slotToken: slot.slotToken, playerId: playerId, useCredit: nil, method: nil, requestId: requestId)
+            let input = BookTimeInput(slotToken: slot.slotToken, playerId: playerId, useCredit: creditPays ? true : nil, method: creditPays ? nil : chosen?.method, requestId: requestId)
             let result: BookingCreated
             do throws(APIError) {
                 result = try await live.bookTime(input)

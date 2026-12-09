@@ -12,6 +12,20 @@ public struct AvailabilityOpenInput: Encodable, Sendable, Equatable {
     }
 }
 
+public struct SlotQuoteInput: Encodable, Sendable, Equatable {
+    public let slotToken: String
+
+    public init(slotToken: String) { self.slotToken = slotToken }
+}
+
+public struct SlotQuote: Decodable, Sendable, Equatable {
+    public let priceCents: Int
+    public let payOptions: [PayOption]
+    public let suggestedMethod: PayMethod?
+    public let credits: Int
+    public let bookable: Bool
+}
+
 public struct BookTimeInput: Encodable, Sendable, Equatable {
     public let slotToken: String
     public let playerId: String?
