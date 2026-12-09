@@ -52,14 +52,9 @@ struct CalendarScreen: View {
         }) ?? feeds
     }
 
-    private func label(_ provider: CalendarSyncProvider) -> String? {
-        UserDefaults.standard.string(forKey: "vamoverse.calendar.label.\(provider.rawValue)")
-    }
-
     private func activeTitle(_ provider: CalendarSyncProvider) -> String? {
         if provider == .apple { return apple.binding?.title }
-        guard let feeds, feeds.state(of: provider) == .subscribed else { return nil }
-        return label(provider)
+        return nil
     }
 
     private func subtitle(_ provider: CalendarSyncProvider) -> String {
@@ -69,9 +64,7 @@ struct CalendarScreen: View {
         guard let feeds else { return CalendarSyncCopy.notConnected }
         switch feeds.state(of: provider) {
         case .disconnected, .linkReady: return CalendarSyncCopy.notConnected
-        case .subscribed:
-            if let name = label(provider) { return CalendarSyncCopy.subscribedLabel(name) }
-            return CalendarSyncCopy.subscribed
+        case .subscribed: return CalendarSyncCopy.subscribed
         }
     }
 
@@ -110,24 +103,23 @@ struct CalendarScreen: View {
     }
 
     private func connect(_ provider: CalendarSyncProvider) async {
-        await apple.refresh()
-        choosing = provider
+        if provider == .apple {
+            await apple.refresh()
+            choosing = provider
+            return
+        }
+        if let link = await perform(session, toasts, refresh: false, { () async throws(APIError) in
+            try await session.api.run(.calendarConnectProviderFeed, ProviderFeedInput(provider: provider))
+        }) {
+            sheet = link
+        }
     }
 
     private func pick(_ provider: CalendarSyncProvider, calendar: CalendarDeviceCalendar) async {
         choosing = nil
-        if provider == .apple {
-            apple.bind(calendar)
-            toasts.success(CalendarSyncCopy.connectedToast)
-            return
-        }
-        UserDefaults.standard.set(calendar.title, forKey: "vamoverse.calendar.label.\(provider.rawValue)")
-        if let link = await perform(session, toasts, refresh: false, { () async throws(APIError) in
-            try await session.api.run(.calendarConnectProviderFeed, ProviderFeedInput(provider: provider))
-        }) {
-            toasts.success(CalendarSyncCopy.connectedToast)
-            sheet = link
-        }
+        guard provider == .apple else { return }
+        apple.bind(calendar)
+        toasts.success(CalendarSyncCopy.connectedToast)
     }
 
     private func disconnect(_ provider: CalendarSyncProvider) async {
@@ -138,7 +130,6 @@ struct CalendarScreen: View {
             guard await perform(session, toasts, refresh: false, { () async throws(APIError) in
                 try await session.api.run(.calendarDisconnectProviderFeed, ProviderFeedInput(provider: provider))
             }) != nil else { return }
-            UserDefaults.standard.removeObject(forKey: "vamoverse.calendar.label.\(provider.rawValue)")
         }
         toasts.success(CalendarSyncCopy.disconnectedToast)
         await reload()

@@ -66,6 +66,8 @@ struct CalendarProviderSyncTests {
             #expect(screen.contains(token), "\(token)")
         }
         #expect(!screen.contains("calendarResetFeed") && !screen.contains("CalendarSyncLinks"), "the feed-link screen is replaced, not extended")
+        #expect(screen.components(separatedBy: "choosing = provider").count - 1 == 1, "only Apple opens the device chooser")
+        #expect(screen.contains("sheet = link"), "Google and Outlook open the subscription sheet straight from Connect")
         #expect(!screen.contains("requestAccess") || screen.contains("EventKit") || Self.source("AppleCalendarStore.swift").contains("requestFullAccessToEvents"),
                 "device access lives in the store, behind canImport")
     }
