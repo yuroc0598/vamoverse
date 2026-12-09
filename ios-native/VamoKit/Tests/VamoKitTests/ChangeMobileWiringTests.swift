@@ -76,4 +76,12 @@ struct ChangeMobileWiringTests {
         #expect(screens.contains("Text(ChangeMobileDisplay.currentLine(phone: engine.currentPhone, text: engine.currentText))"))
         #expect(screens.contains("guard let phone, phone.hasPrefix(\"+1\") else { return text }"))
     }
+
+    @Test(.enabled(if: !ChangeMobileWiringTests.source("ChangeMobileScreens.swift").isEmpty)) func theNoteRowTakesTheResolvedLineAsAValueSoItRendersWhenItFlips() {
+        let screens = Self.source("ChangeMobileScreens.swift")
+        #expect(screens.contains("let line: String?"))
+        #expect(screens.contains("ChangeMobileLines(engine: engine, line: engine.failureLine(context: .start), context: .start, action: .start, identifier: \"mobile.error\")"))
+        #expect(screens.contains("ChangeMobileLines(engine: engine, line: engine.failureLine(context: .verify), context: .verify, action: .verify, identifier: \"mobile.verify.error\")"))
+        #expect(screens.contains("if let line, let failure = engine.flow.failure {"))
+    }
 }

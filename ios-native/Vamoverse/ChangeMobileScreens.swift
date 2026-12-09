@@ -22,12 +22,15 @@ private enum ChangeMobileDisplay {
 }
 
 private struct ChangeMobileLines: View {    let engine: ChangeMobileEngine
+    /// The resolved note, passed as a value so the row re-renders when it flips nil to text: the engine instance itself never
+    /// changes identity, so a row keyed only on it can keep its first-rendered (empty) content forever in a List.
+    let line: String?
     let context: ChangeMobileCopy.Context
     let action: ChangeMobileFlow.Action
     let identifier: String
 
     var body: some View {
-        if let line = engine.failureLine(context: context), let failure = engine.flow.failure {
+        if let line, let failure = engine.flow.failure {
             Text(line)
                 .font(.footnote)
                 .epText(ChangeMobileCopy.isWait(failure, context: engine.flow.unconfirmed ? .verify : context) ? .secondary : .destructive)
@@ -120,7 +123,7 @@ struct ChangeMobileEntryScreen: View {
                         }
                     }
                 }
-                ChangeMobileLines(engine: engine, context: .start, action: .start, identifier: "mobile.error")
+                ChangeMobileLines(engine: engine, line: engine.failureLine(context: .start), context: .start, action: .start, identifier: "mobile.error")
                 if engine.offersSignIn {
                     Button(ChangeMobileCopy.signInAgain) {
                         guard engine.viewerIsCurrent else { return }
@@ -230,7 +233,7 @@ struct ChangeMobileVerifyScreen: View {
                     .padding(.vertical, 12)
                     .epRow()
                     .listRowSeparator(.hidden)
-                    ChangeMobileLines(engine: engine, context: .verify, action: .verify, identifier: "mobile.verify.error")
+                    ChangeMobileLines(engine: engine, line: engine.failureLine(context: .verify), context: .verify, action: .verify, identifier: "mobile.verify.error")
                     if engine.flow.unconfirmed {
                         Button(ChangeMobileCopy.checkProfile) { Task { await act(await engine.checkProfile()) } }
                             .buttonStyle(EPButtonStyle(role: .primary))
