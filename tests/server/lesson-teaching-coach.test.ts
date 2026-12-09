@@ -68,7 +68,7 @@ describe('lessons.past: the teaching coach', () => {
     const w = await world()
     const view = await read(w.coach, w.group, w.maya.playerId)
     expect(view.roster!.map((r) => r.name).sort()).toEqual(['Leo Kim', 'Maya Chen', 'Sam Okafor'])
-    for (const r of view.roster!) expect(Object.keys(r).sort()).toEqual(['attendance', 'name', 'payment', 'playerId'])
+    for (const r of view.roster!) expect(Object.keys(r).sort()).toEqual(['attendance', 'guardianName', 'name', 'payment', 'playerId'])
     for (const [who, playerId] of [[w.maya, w.maya.playerId], [w.sam, w.sam.playerId], [w.dave, w.leo]] as const) {
       const seen = await read(who, w.group, playerId)
       expect(Object.keys(seen).sort()).toEqual(LEARNER_KEYS)

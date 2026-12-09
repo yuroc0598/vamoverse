@@ -13,7 +13,7 @@ const GROUP_KINDS = ['group', 'semi_private']
 
 interface Viewer { userId: string; providerId?: string | null }
 
-interface RosterLine { playerId: string; name: string; attendance: string; payment: { status: string; text: string } }
+interface RosterLine { playerId: string; name: string; guardianName: string | null; attendance: string; payment: { status: string; text: string } }
 
 export interface LessonView {
   role: 'coach' | 'learner'
@@ -106,13 +106,13 @@ export function normalizeNote(raw: string | null): string | null {
 }
 
 async function rosterOf(db: Db, row: LessonRow): Promise<RosterLine[]> {
-  const rows = await db.query<{ playerId: string; name: string; attendance: string; paymentStatus: string; payMethod: string | null }>(
-    `SELECT b.player_id AS "playerId", b.player_name AS name, b.status AS attendance, b.payment_status AS "paymentStatus", b.pay_method AS "payMethod"
-     FROM bookings b JOIN players p ON p.id = b.player_id
+  const rows = await db.query<{ playerId: string; name: string; guardianName: string | null; attendance: string; paymentStatus: string; payMethod: string | null }>(
+    `SELECT b.player_id AS "playerId", b.player_name AS name, g.display_name AS "guardianName", b.status AS attendance, b.payment_status AS "paymentStatus", b.pay_method AS "payMethod"
+     FROM bookings b JOIN players p ON p.id = b.player_id LEFT JOIN users g ON g.id = p.guardian_user_id
      WHERE b.session_id = $1 AND b.status IN ${PARTICIPANT_SQL} AND p.removed_at IS NULL
        AND NOT ${PERSON_BLOCK_SQL('$2', 'COALESCE(p.guardian_user_id, p.user_id)')}
      ORDER BY CASE b.status WHEN 'attended' THEN 0 WHEN 'confirmed' THEN 1 ELSE 2 END, b.created_at`, [row.sessionId, row.providerUserId])
-  return rows.map((r) => ({ playerId: r.playerId, name: r.name, attendance: r.attendance, payment: { status: r.paymentStatus, text: paymentLabel(r.paymentStatus, r.payMethod) } }))
+  return rows.map((r) => ({ playerId: r.playerId, name: r.name, guardianName: r.guardianName, attendance: r.attendance, payment: { status: r.paymentStatus, text: paymentLabel(r.paymentStatus, r.payMethod) } }))
 }
 
 export async function lessonPast(db: Db, viewer: Viewer, sessionId: string, playerId: string, now: Date = lessonNow()): Promise<LessonView> {
