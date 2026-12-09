@@ -104,7 +104,7 @@ private struct FamilyHub: View {
             if let junior = juniors.first(where: { $0.id == id }) {
                 Form {
                     PlayerProgressSection(playerId: junior.id, tick: sectionTick)
-                    LearnerHistorySection(playerId: junior.id, tick: sectionTick)
+                    LearnerHistorySection(playerId: junior.id, person: junior.displayName, tick: sectionTick)
                     JuniorSection(junior: junior, reload: reload, removed: { pane = .index })
                 }
                     .refreshable { sectionTick += 1; await reload() }

@@ -19,8 +19,9 @@ struct LearnerHistoryTests {
 
     @Test(.enabled(if: !LearnerHistoryTests.source("LessonDetailScreen.swift").isEmpty)) func theLearnerSectionReadsOnlyItsOwnPlayerStaysHiddenUntilRowsArriveAndReusesTheSharedRows() {
         let lesson = Self.source("LessonDetailScreen.swift")
-        for token in ["struct MyPageHistorySection: View {", "if let playerId = session.account?.playerId {\n            LearnerHistorySection(playerId: playerId)", "struct PlayerProgressSection: View {", "try await session.api.run(.progressGet, ProgressInput(playerId: playerId))", "ProgressRadarView(axes: progress.axes)", "struct LearnerHistorySection: View {", "try await api.run(.lessonsHistory, LessonsHistoryInput(playerId: playerId))", "if let rows {", "if rows.isEmpty {", "Text(\"No past lessons yet.\")",
-                      "LessonHistoryRowView(row: row)", "LessonHistoryListScreen(rows: rows).sagePush()", "LessonDetailScreen(sessionId: row.sessionId, playerId: row.playerId).sagePush()",
+        for token in ["struct MyPageHistorySection: View {", "if let playerId = session.account?.playerId {\n            LearnerHistorySection(playerId: playerId, person: session.account?.displayName ?? \"\")", "struct PlayerProgressSection: View {", "try await session.api.run(.progressGet, ProgressInput(playerId: playerId))", "ProgressRadarView(axes: progress.axes)", "struct LearnerHistorySection: View {", "try await api.run(.lessonsHistory, LessonsHistoryInput(playerId: playerId))", "if let rows {", "if rows.isEmpty {", "Text(\"No past lessons yet.\")",
+                      "LessonHistoryRowView(row: row, person: person)", "LessonHistoryListScreen(rows: rows, person: person).sagePush()", "LessonDetailScreen(sessionId: row.sessionId, playerId: row.playerId).sagePush()",
+                      "Avatar(name: person, photoUrl: row.photoUrl, size: 32)",
                       ".navigationDestination(item: $selected)", ".navigationDestination(isPresented: $showAll)", ".task(id: \"\\(playerId)#\\(tick + retry)\") {", "history.retry", "progress.retry"] {
             #expect(lesson.contains(token), "\(token)")
         }
@@ -32,11 +33,11 @@ struct LearnerHistoryTests {
         #expect(my.contains("MyPageProgressSection()") && my.contains("MyPageHistorySection()"), "frame 42 passes no id; radar then history")
         #expect(my.range(of: "MyPageProgressSection()")!.lowerBound < my.range(of: "MyPageHistorySection()")!.lowerBound, "frame 42 orders radar before history")
         let lesson = Self.source("LessonDetailScreen.swift")
-        #expect(lesson.contains("if let playerId = session.account?.playerId {\n            LearnerHistorySection(playerId: playerId)"), "frame 42 history gates only on the account playerId, never on provider")
+        #expect(lesson.contains("if let playerId = session.account?.playerId {\n            LearnerHistorySection(playerId: playerId, person: session.account?.displayName ?? \"\")"), "frame 42 history gates only on the account playerId, never on provider")
         let family = Self.source("FamilyScreen.swift")
-        #expect(family.contains("LearnerHistorySection(playerId: junior.id, tick: sectionTick)"), "frame 41 reads that child only")
+        #expect(family.contains("LearnerHistorySection(playerId: junior.id, person: junior.displayName, tick: sectionTick)"), "frame 41 reads that child only")
         #expect(family.contains("PlayerProgressSection(playerId: junior.id, tick: sectionTick)"), "frame 41 shows that child radar")
-        #expect(family.range(of: "LearnerHistorySection(playerId: junior.id, tick: sectionTick)")!.lowerBound < family.range(of: "JuniorSection(junior: junior")!.lowerBound, "frame 41 orders history before the form")
+        #expect(family.range(of: "LearnerHistorySection(playerId: junior.id, person: junior.displayName, tick: sectionTick)")!.lowerBound < family.range(of: "JuniorSection(junior: junior")!.lowerBound, "frame 41 orders history before the form")
         #expect(!my.contains("LessonsHistoryInput(playerId:") && !family.contains("LessonsHistoryInput(playerId:"), "the mounts pass ids; only the section calls the command")
     }
 }

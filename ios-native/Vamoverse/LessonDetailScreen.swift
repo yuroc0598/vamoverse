@@ -225,6 +225,7 @@ struct RowChevron: View {
 
 struct LessonHistorySection: View {
     let rows: [LessonHistoryRow]
+    let person: String
     var limit = 5
     let open: (LessonHistoryRow) -> Void
     let seeAll: () -> Void
@@ -237,7 +238,7 @@ struct LessonHistorySection: View {
             }
             ForEach(rows.prefix(limit)) { row in
                 Button { open(row) } label: {
-                    HStack { LessonHistoryRowView(row: row); Spacer(minLength: 8); RowChevron() }.contentShape(Rectangle())
+                    HStack { LessonHistoryRowView(row: row, person: person); Spacer(minLength: 8); RowChevron() }.contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("student.history.row")
@@ -257,7 +258,7 @@ struct MyPageHistorySection: View {
     @Environment(SessionStore.self) private var session
     var body: some View {
         if let playerId = session.account?.playerId {
-            LearnerHistorySection(playerId: playerId)
+            LearnerHistorySection(playerId: playerId, person: session.account?.displayName ?? "")
         }
     }
 }
@@ -301,6 +302,7 @@ struct PlayerProgressSection: View {
 
 struct LearnerHistorySection: View {
     let playerId: String
+    var person = ""
     var limit = 5
     var tick = 0
     @Environment(SessionStore.self) private var session
@@ -325,7 +327,7 @@ struct LearnerHistorySection: View {
                     }
                     ForEach(rows.prefix(limit)) { row in
                         Button { selected = row } label: {
-                            HStack { LessonHistoryRowView(row: row); Spacer(minLength: 8); RowChevron() }.contentShape(Rectangle())
+                            HStack { LessonHistoryRowView(row: row, person: person); Spacer(minLength: 8); RowChevron() }.contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("history.row")
@@ -339,7 +341,7 @@ struct LearnerHistorySection: View {
                     }
                 }
                 .navigationDestination(item: $selected) { row in LessonDetailScreen(sessionId: row.sessionId, playerId: row.playerId).sagePush() }
-                .navigationDestination(isPresented: $showAll) { LessonHistoryListScreen(rows: rows).sagePush() }
+                .navigationDestination(isPresented: $showAll) { LessonHistoryListScreen(rows: rows, person: person).sagePush() }
             }
         }
         .task(id: "\(playerId)#\(tick + retry)") {
@@ -354,12 +356,11 @@ struct LearnerHistorySection: View {
 
 struct LessonHistoryRowView: View {
     let row: LessonHistoryRow
+    let person: String
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: KindStyle(row.kind == "private" ? "lesson" : row.kind).icon)
-                .font(.footnote.weight(.semibold)).foregroundStyle(EP.green)
-                .frame(width: 32, height: 32).background(EP.tintMint, in: Circle())
+            Avatar(name: person, photoUrl: row.photoUrl, size: 32)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 Text("\(row.dateText) · \(row.title)").font(.footnote.weight(.bold))
@@ -375,6 +376,7 @@ struct LessonHistoryRowView: View {
 
 struct LessonHistoryListScreen: View {
     let rows: [LessonHistoryRow]
+    let person: String
     var subtitle: String? = nil
     @State private var filter: LessonHistoryFilter = .all
     @State private var selected: LessonHistoryRow?
@@ -406,7 +408,7 @@ struct LessonHistoryListScreen: View {
                 }
                 ForEach(filter.rows(rows)) { row in
                     Button { selected = row } label: {
-                        HStack { LessonHistoryRowView(row: row); Spacer(minLength: 8); RowChevron() }.contentShape(Rectangle())
+                        HStack { LessonHistoryRowView(row: row, person: person); Spacer(minLength: 8); RowChevron() }.contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }

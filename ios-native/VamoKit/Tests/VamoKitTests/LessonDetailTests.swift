@@ -114,6 +114,6 @@ struct LessonDetailTests {
             #expect(screen.contains(token), "\(token)")
         }
         #expect(!screen.contains("private note") && !screen.contains("StudentNotesEditor"), "profile Private notes never appear in the lesson detail")
-        #expect(Self.source("StudentScreen.swift").contains("if let history = student.history { LessonHistorySection(rows: history, open: { historyRow = $0 }, seeAll: { historyAll = true }) }"))
+        #expect(Self.source("StudentScreen.swift").contains("if let history = student.history { LessonHistorySection(rows: history, person: student.playerName, open: { historyRow = $0 }, seeAll: { historyAll = true }) }"))
     }
 }

@@ -29,13 +29,33 @@ struct CalendarAgendaWiringTests {
 
     @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func theDayGridShowsThePrivateStudentInitials() {
         let grid = Self.source("CalendarDayGrid.swift")
-        for token in ["if (item.kind == \"lesson\" || item.kind == \"booking\"), let who = item.who", "!GridEntryCard.isCount(who)", "Avatar(name: who, photoUrl: nil, size: GridConstants.avatarSize)", "if entry.heightMinutes >= 60, let who = item?.who", "Text(\"· \\(who)\")", ".accessibilityIdentifier(\"calendar.gridWho\")", "Rectangle().fill(EP.sage).frame(height: 2)"] {
+        for token in ["if (item.kind == \"lesson\" || item.kind == \"booking\"), let who = item.who", "!GridEntryCard.isCount(who)", "Avatar(name: who, photoUrl: item.photoUrl, size: GridConstants.avatarSize)", "if entry.heightMinutes >= 60, let who = item?.who", "Text(\"· \\(who)\")", ".accessibilityIdentifier(\"calendar.gridWho\")", "Rectangle().fill(EP.sage).frame(height: 2)"] {
             #expect(grid.contains(token), "\(token)")
         }
     }
 
-    @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func theWeekStripMarksBookedDaysAndUsesTheLockedTile() {
-        let strip = Self.source("CalendarWeekStrip.swift")
+    @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func theDayGridAndListRowsShowTheServerPayTag() {
+        let grid = Self.source("CalendarDayGrid.swift")
+        #expect(grid.contains("if let tag = item?.payTag { PayTagView(tag: tag) }"))
+        let coach = Self.source("CoachCalendar.swift")
+        #expect(coach.contains("struct PayTagView: View {") && coach.contains("if let tag = item.payTag { PayTagView(tag: tag) }"))
+    }
+
+    @Test func thePayTagAndHistoryPhotoDecodeWithAbsentDefaults() throws {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let base = #"{"id":"e1","kind":"lesson","kindLabel":"Private","title":"Private lesson","startsAt":"2026-12-01T01:00:00Z","endsAt":"2026-12-01T02:00:00Z","timeText":"5–6 PM","alerts":[],"open":true,"cancelled":false,"link":{}}"#
+        let tagged = try decoder.decode(CalendarItem.self, from: #"{"id":"e1","kind":"lesson","kindLabel":"Private","title":"Private lesson","startsAt":"2026-12-01T01:00:00Z","endsAt":"2026-12-01T02:00:00Z","timeText":"5–6 PM","payTag":{"kind":"prepaid","text":"Prepaid"},"alerts":[],"open":true,"cancelled":false,"link":{}}"#.data(using: .utf8)!)
+        #expect(tagged.payTag?.kind == "prepaid" && tagged.payTag?.text == "Prepaid")
+        let bare = try decoder.decode(CalendarItem.self, from: base.data(using: .utf8)!)
+        #expect(bare.payTag == nil)
+        let row = try JSONDecoder().decode(LessonHistoryRow.self, from: #"{"sessionId":"s","playerId":"p","title":"t","kind":"lesson","dateText":"d","timeText":"t","photoUrl":"https://x/y.jpg","hasRecap":false}"#.data(using: .utf8)!)
+        #expect(row.photoUrl == "https://x/y.jpg")
+        let norow = try JSONDecoder().decode(LessonHistoryRow.self, from: #"{"sessionId":"s","playerId":"p","title":"t","kind":"lesson","dateText":"d","timeText":"t","hasRecap":false}"#.data(using: .utf8)!)
+        #expect(norow.photoUrl == nil)
+    }
+
+    @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func theWeekStripMarksBookedDaysAndUsesTheLockedTile() {        let strip = Self.source("CalendarWeekStrip.swift")
         for token in [".foregroundStyle(chosen ? EP.white : EP.ink)", ".background(chosen ? EP.sage : Color.clear", ".background(EP.white, in: Circle())"] {
             #expect(strip.contains(token), "\(token)")
         }

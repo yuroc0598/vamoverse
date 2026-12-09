@@ -41,14 +41,34 @@ public struct LessonHistoryRow: Decodable, Sendable, Equatable, Identifiable, Ha
     public let dateText: String
     public let timeText: String
     public let paymentText: String?
+    public let photoUrl: String?
     public let hasRecap: Bool
     public let workedOnText: String?
     public let recapPreview: String?
     public var id: String { "\(sessionId)·\(playerId)" }
 
-    public init(sessionId: String, playerId: String, title: String, kind: String, dateText: String, timeText: String, paymentText: String? = nil, hasRecap: Bool = false, workedOnText: String? = nil, recapPreview: String? = nil) {
-        self.sessionId = sessionId; self.playerId = playerId; self.title = title; self.kind = kind; self.dateText = dateText; self.timeText = timeText; self.paymentText = paymentText; self.hasRecap = hasRecap
+    public init(sessionId: String, playerId: String, title: String, kind: String, dateText: String, timeText: String, paymentText: String? = nil, photoUrl: String? = nil, hasRecap: Bool = false, workedOnText: String? = nil, recapPreview: String? = nil) {
+        self.sessionId = sessionId; self.playerId = playerId; self.title = title; self.kind = kind; self.dateText = dateText; self.timeText = timeText; self.paymentText = paymentText; self.photoUrl = photoUrl; self.hasRecap = hasRecap
         self.workedOnText = workedOnText; self.recapPreview = recapPreview
+    }
+
+    private enum Keys: String, CodingKey {
+        case sessionId, playerId, title, kind, dateText, timeText, paymentText, photoUrl, hasRecap, workedOnText, recapPreview
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        sessionId = try c.decode(String.self, forKey: .sessionId)
+        playerId = try c.decode(String.self, forKey: .playerId)
+        title = try c.decode(String.self, forKey: .title)
+        kind = try c.decode(String.self, forKey: .kind)
+        dateText = try c.decode(String.self, forKey: .dateText)
+        timeText = try c.decode(String.self, forKey: .timeText)
+        paymentText = try c.decodeIfPresent(String.self, forKey: .paymentText)
+        photoUrl = try c.decodeIfPresent(String.self, forKey: .photoUrl)
+        hasRecap = try c.decodeIfPresent(Bool.self, forKey: .hasRecap) ?? false
+        workedOnText = try c.decodeIfPresent(String.self, forKey: .workedOnText)
+        recapPreview = try c.decodeIfPresent(String.self, forKey: .recapPreview)
     }
 }
 
@@ -195,6 +215,7 @@ public enum LessonHistoryFilter: String, CaseIterable, Sendable, Identifiable {
 
     public func rows(_ rows: [LessonHistoryRow]) -> [LessonHistoryRow] { rows.filter(includes) }
 
+    /// "Forehand · Footwork" then the first recap line when the server sends them; otherwise the time and payment facts.
     public static func detailLines(_ row: LessonHistoryRow) -> [String] {
         let worked = row.workedOnText.map { $0.replacingOccurrences(of: ", ", with: " · ") }
         let lines = [worked, row.recapPreview].compactMap { $0 }.filter { !$0.isEmpty }
@@ -218,6 +239,7 @@ public enum LessonGlyph {
 public enum LessonDetail {
     public static let skills = ["forehand", "backhand", "serve", "return", "volley", "footwork", "strategy", "mental"]
     public static let notesCaption = "Notes save automatically"
+    /// Not in the approved mock: the recap is visibly shared (BE2/CTO ruling); tracked separately with UX.
     public static let sharedNoteCaption = "Shared with the player and their parent or guardian."
     public static let learnerNoteCaption = "From your coach"
     public static let autosaveDelayMilliseconds = 800

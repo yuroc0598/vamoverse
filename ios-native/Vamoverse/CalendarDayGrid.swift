@@ -92,7 +92,7 @@ struct GridEntryCard: View {
         return HStack(alignment: .top, spacing: GridConstants.avatarGap) {
             if !isAvailable, let item {
                 if (item.kind == "lesson" || item.kind == "booking"), let who = item.who, !who.isEmpty, !GridEntryCard.isCount(who) {
-                    Avatar(name: who, photoUrl: nil, size: GridConstants.avatarSize)
+                    Avatar(name: who, photoUrl: item.photoUrl, size: GridConstants.avatarSize)
                         .accessibilityHidden(true)
                 } else {
                     Image(systemName: KindStyle(item.kind).icon)
@@ -104,7 +104,10 @@ struct GridEntryCard: View {
                 }
             }
             VStack(alignment: .leading, spacing: 1) {
-                Text(entry.visibleLabel).font(.caption.weight(.semibold)).strikethrough(entry.cancelled).lineLimit(1).foregroundStyle(epTitleInk)
+                HStack(spacing: 4) {
+                    Text(entry.visibleLabel).font(.caption.weight(.semibold)).strikethrough(entry.cancelled).lineLimit(1).foregroundStyle(epTitleInk)
+                    if let tag = item?.payTag { PayTagView(tag: tag) }
+                }
                 Text(GridTimeText.shortRange(of: entry, timeZoneId: timeZoneId)).font(.caption2).foregroundStyle(entry.cancelled ? EP.readable : (isAvailable || isTeaching ? EP.green : EP.readable)).lineLimit(1)
                 if entry.heightMinutes >= 60, let who = item?.who, !who.isEmpty {
                     Text("· \(who)").font(.caption2).foregroundStyle(SagePaint.secondaryText).lineLimit(1)

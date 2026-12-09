@@ -53,6 +53,19 @@ struct KindStyle {
     }
 }
 
+struct PayTagView: View {
+    let tag: PayTag
+
+    var body: some View {
+        Text(tag.text)
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(EP.ink)
+            .padding(.horizontal, 7).padding(.vertical, 2)
+            .background(EP.white, in: Capsule())
+            .accessibilityIdentifier("calendar.paytag")
+    }
+}
+
 struct KindTag: View {
     let kind: String
     let label: String
@@ -89,6 +102,7 @@ struct CalendarItemCard: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text(item.timeText).font(.subheadline.weight(.semibold))
                     Spacer(minLength: 8)
+                    if let tag = item.payTag { PayTagView(tag: tag) }
                     KindTag(kind: item.kind, label: item.kindLabel)
                 }
                 Text(item.title).font(.headline).strikethrough(item.cancelled)

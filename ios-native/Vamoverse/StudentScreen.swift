@@ -67,7 +67,7 @@ struct StudentScreen: View {
                         }
                     }
                 }
-                if let history = student.history { LessonHistorySection(rows: history, open: { historyRow = $0 }, seeAll: { historyAll = true }) }
+                if let history = student.history { LessonHistorySection(rows: history, person: student.playerName, open: { historyRow = $0 }, seeAll: { historyAll = true }) }
                 if let rows = student.notPaid?.rows, !rows.isEmpty {
                     Section(header: SageHeader(student.notPaid?.text ?? "")) {
                         ForEach(rows) { row in
@@ -157,7 +157,7 @@ struct StudentScreen: View {
             }
             .refreshable { await reload() }
             .navigationDestination(item: $historyRow) { row in LessonDetailScreen(sessionId: row.sessionId, playerId: row.playerId).sagePush() }
-            .navigationDestination(isPresented: $historyAll) { LessonHistoryListScreen(rows: student.history ?? [], subtitle: student.playerName).sagePush() }
+            .navigationDestination(isPresented: $historyAll) { LessonHistoryListScreen(rows: student.history ?? [], person: student.playerName, subtitle: student.playerName).sagePush() }
             .navigationDestination(isPresented: $levelsShown) {
                 if let progress = data.progress { SetLevelsScreen(playerId: student.playerId, progress: progress, changed: { _ in Task { await reload() } }).sagePush() }
             }

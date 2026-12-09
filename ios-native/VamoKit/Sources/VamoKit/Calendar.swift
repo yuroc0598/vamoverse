@@ -59,6 +59,8 @@ public struct CalendarItem: Decodable, Sendable, Equatable, Hashable, Identifiab
     public let who: String?
     public let dayText: String?
     public let notPaid: String?
+    public var payTag: PayTag? = nil
+    public var photoUrl: String? = nil
     public let alerts: [String]
     public let open: Bool
     public let cancelled: Bool
@@ -66,6 +68,11 @@ public struct CalendarItem: Decodable, Sendable, Equatable, Hashable, Identifiab
     public let link: Link
     public var side: String? = nil
     public var state: String? = nil
+}
+
+public struct PayTag: Decodable, Sendable, Equatable, Hashable {
+    public let kind: String
+    public let text: String
 }
 
 public struct CalendarBlock: Decodable, Sendable, Equatable, Hashable, Identifiable {
