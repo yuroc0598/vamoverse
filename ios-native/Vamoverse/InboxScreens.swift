@@ -1753,6 +1753,7 @@ private struct DirectSettingsScreen: View {
     @State private var asking: DirectAction?
     @State private var showSearch = false
     @Environment(\.dismiss) private var dismiss
+    @Environment(Navigator.self) private var navigator
 
     private var available: [DirectAction] { DirectChat.actions(thread) }
 
@@ -1775,7 +1776,25 @@ private struct DirectSettingsScreen: View {
     private var confirmName: String { DirectChat.settingsSubtitle(thread) ?? thread.title }
 
     private var searchPosition: DirectSettingsPosition {
-        DirectSettingsPosition(isFirst: positions.mute == nil, isLast: available.isEmpty)
+        DirectSettingsPosition(isFirst: profileSlug == nil && positions.mute == nil, isLast: available.isEmpty)
+    }
+
+    private var profileSlug: String? {
+        guard DirectChat.isOneToOne(thread), let peer = thread.peer, peer.shownAs == .real,
+              case .provider(let slug)? = peer.profile, ChatProfileTap.isSafeSlug(slug) else { return nil }
+        return slug
+    }
+
+    private var profilePosition: DirectSettingsPosition {
+        DirectSettingsPosition(isFirst: true, isLast: false)
+    }
+
+    private var mutePosition: DirectSettingsPosition? {
+        positions.mute.map { _ in DirectSettingsPosition(isFirst: profileSlug == nil, isLast: false) }
+    }
+
+    private func actionPosition(_ action: DirectAction) -> DirectSettingsPosition? {
+        positions.actions[action].map { DirectSettingsPosition(isFirst: false, isLast: $0.isLast) }
     }
 
     var body: some View { chatBody.chatScreen() }
@@ -1784,13 +1803,28 @@ private struct DirectSettingsScreen: View {
         let taskID = machine.activeID
         let actionTaskID = actions.activeID
         return List {
+            if let slug = profileSlug {
+                Button { navigator.open(.provider(slug: slug), isProvider: session.account?.isProvider ?? false) } label: {
+                    HStack(spacing: 0) {
+                        Text(GroupChatCopy.profile)
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(SagePaint.secondaryText).accessibilityHidden(true)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .padding(.leading, DirectSettingsSpec.iconColumn + DirectSettingsSpec.iconGap)
+                }
+                .buttonStyle(.plain)
+                .disabled(machine.activeID != nil || actions.busy)
+                .accessibilityIdentifier("direct.settings.profile")
+                .directSettingsRow(icon: nil, position: profilePosition)
+            }
             ForEach(DirectChat.settingsRows(thread, muted: mute.value), id: \.self) { row in
                 if case .mute(let muted) = row {
                     Toggle("Mute", isOn: Binding(get: { muted }, set: { tap($0) }))
                         .frame(minHeight: 44)
                         .disabled(machine.activeID != nil || actions.busy)
                         .accessibilityIdentifier("direct.settings.mute")
-                        .directSettingsRow(icon: DirectSettingsSpec.muteIcon, position: positions.mute)
+                        .directSettingsRow(icon: DirectSettingsSpec.muteIcon, position: mutePosition)
                 }
             }
             Button { showSearch = true } label: {
@@ -1815,7 +1849,7 @@ private struct DirectSettingsScreen: View {
                 }
                 .disabled(machine.activeID != nil || actions.busy)
                 .accessibilityIdentifier("direct.settings.\(action.rawValue)")
-                .directSettingsRow(icon: nil, position: positions.actions[action])
+                .directSettingsRow(icon: nil, position: actionPosition(action))
             }
         }
         .directSettingsList()
