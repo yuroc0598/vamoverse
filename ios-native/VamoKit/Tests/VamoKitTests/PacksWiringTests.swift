@@ -77,7 +77,7 @@ struct PacksWiringTests {
 
     @Test(.enabled(if: PacksWiringTests.appSources != nil)) func thePublicSectionShowsEveryActivePackWithItsOwnBuyAndHidesForTheCoachAndForUnpaidProviders() {
         let packs = Self.source("PacksScreens.swift")
-        for token in ["if provider.acceptsPayments && !packs.isEmpty {", "ForEach(packs) { pack in row(pack) }", "if !isSelf {", "Button(\"Buy \\(VamoFormat.money(pack.totalCents))\") { buy(pack) }", "PackText.publicTerms(pack)", "PackText.publicSummary(pack)",
+        for token in ["if provider.acceptsPayments && !packs.isEmpty {", "ForEach(packs) { pack in row(pack) }", "if !isSelf {", "Button(\"Buy \\(VamoFormat.money(pack.priceCents))\") { buy(pack) }", "PackText.publicTerms(pack)", "PackText.publicSummary(pack)",
                       "visitorSignUp.start(Resume(link: .provider(slug: provider.slug, invite: invite)))", "HostedPage(url: link.checkoutUrl)", ".checkoutSession($checkout) { _ in Task { await onPurchased() } }", "\"packs.buy.\\(pack.id)\""] {
             #expect(packs.contains(token), "\(token)")
         }

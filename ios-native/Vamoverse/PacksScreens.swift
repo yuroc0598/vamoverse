@@ -309,7 +309,7 @@ struct ProviderPacksSection: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if !isSelf {
-                Button("Buy \(VamoFormat.money(pack.totalCents))") { buy(pack) }
+                Button("Buy \(VamoFormat.money(pack.priceCents))") { buy(pack) }
                     .buttonStyle(EPButtonStyle(role: .secondary, fillsWidth: false))
                     .disabled(busy)
                     .accessibilityLabel("Buy \(pack.name)")
