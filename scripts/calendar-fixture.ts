@@ -306,10 +306,20 @@ export async function seedClinicThreadBackAndForth(): Promise<{ threadId: string
   return { threadId, posted }
 }
 
-export async function seedRichStates(): Promise<{ threadId: string; posted: number }> {
+export async function seedRichStates(): Promise<{
+  threadId: string; posted: number
+  money: { openSessionId: string; paidSessionId: string }
+  child: { guardianId: string; quinnId: string; robinId: string }
+}> {
   assertCalendarFixtureEnv()
-  await seedCalendarFixture()
-  return seedClinicThreadBackAndForth()
+  const stock = await stockAlex()
+  const marker = await db.query(`SELECT 1 FROM offerings WHERE provider_id = $1 AND title = $2`, [stock.providerId, MARKER_TITLE])
+  const rich = marker.length > 0 && JSON.stringify(await currentShape(stock.providerId)) === JSON.stringify(RICH_FIXTURE_SHAPE)
+  if (!rich) await seedCalendarFixture()
+  const thread = await seedClinicThreadBackAndForth()
+  const money = await seedMoneyStates()
+  const child = await seedManagedChild()
+  return { ...thread, money, child }
 }
 
 async function managedPerson(p: { email: string; name: string; phone: string }): Promise<Actor> {
@@ -332,6 +342,17 @@ const MANAGED_KIDS = [
 export const MONEY_CHILD_SHAPE = {
   sessions: 3, bookings: 4, offerings: 3, events: 0,
   sessionsByTitle: { [MONEY_OPEN_TITLE]: 1, [MONEY_PAID_TITLE]: 1, [MANAGED_GROUP_TITLE]: 1 } as Record<string, number>,
+}
+
+export const RICH_FIXTURE_SHAPE = {
+  sessions: CALENDAR_FIXTURE_SHAPE.sessions + MONEY_CHILD_SHAPE.sessions,
+  bookings: CALENDAR_FIXTURE_SHAPE.bookings + MONEY_CHILD_SHAPE.bookings,
+  offerings: CALENDAR_FIXTURE_SHAPE.offerings + MONEY_CHILD_SHAPE.offerings,
+  events: 0,
+  sessionsByTitle: Object.fromEntries(
+    Object.entries({ ...CALENDAR_FIXTURE_SHAPE.sessionsByTitle, ...MONEY_CHILD_SHAPE.sessionsByTitle })
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+  ) as Record<string, number>,
 }
 
 async function moneyWorld() {
