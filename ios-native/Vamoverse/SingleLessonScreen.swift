@@ -35,8 +35,6 @@ private struct SingleLessonForm: View {
     @State private var repeatWeekly = true
     @State private var price = ""
     @State private var levelSystem = ""
-    @State private var levelMin = ""
-    @State private var levelMax = ""
     @State private var audience = "adults"
     @State private var players = ""
     @State private var locationName = ""
@@ -71,7 +69,7 @@ private struct SingleLessonForm: View {
             priceCents: cents(price) ?? 0, methods: [], cardTiming: nil,
             acceptsCredits: false,
             levelSystem: levelSystem.isEmpty ? nil : levelSystem,
-            levelMin: levelSystem.isEmpty ? nil : Double(levelMin), levelMax: levelSystem.isEmpty ? nil : Double(levelMax),
+            levelMin: nil, levelMax: nil,
             visibility: "public", courtId: nil,
             locationName: locationName.isEmpty ? nil : locationName, locationNote: nil,
             startDate: dayString, startTime: timeString, durationMinutes: length,
@@ -157,12 +155,6 @@ private struct SingleLessonForm: View {
                     Text("UTR").tag("utr")
                     Text("NTRP").tag("ntrp")
                     Text("WTN").tag("wtn")
-                }
-                if !levelSystem.isEmpty {
-                    HStack(spacing: 16) {
-                        FormField("From", text: $levelMin, keyboard: .decimalPad, boxed: true)
-                        FormField("To", text: $levelMax, keyboard: .decimalPad, boxed: true)
-                    }
                 }
             }
             Text("Ages").font(.caption).foregroundStyle(SagePaint.secondaryText).textCase(.uppercase)
