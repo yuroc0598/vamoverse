@@ -30,8 +30,10 @@ struct LearnerHistoryTests {
 
     @Test(.enabled(if: !LearnerHistoryTests.source("MyPageScreen.swift").isEmpty)) func thePlayerPageAndTheGuardianChildPaneMountOnlyTheirOwnHistory() {
         let my = Self.source("MyPageScreen.swift")
-        #expect(my.contains("MyPageProgressSection()") && my.contains("MyPageHistorySection()"), "frame 42 passes no id; radar then history")
-        #expect(my.range(of: "MyPageProgressSection()")!.lowerBound < my.range(of: "MyPageHistorySection()")!.lowerBound, "frame 42 orders radar before history")
+        #expect(my.contains("if hasLearner {") && my.contains("navigator.open(.myProgress"), "frame 42 reaches the Progress screen for learners only")
+        let progress = Self.source("PlayerProgressScreen.swift")
+        #expect(progress.contains("ProgressRadarView(axes: axes)") && progress.contains("LessonHistorySection(rows:"), "frame 42 Progress screen shows radar then history")
+        #expect(progress.contains("try await session.api.run(.progressGet, ProgressInput(playerId:") && progress.contains("try await session.api.run(.lessonsHistory, LessonsHistoryInput(playerId:"), "frame 42 Progress screen loads its own player only")
         let lesson = Self.source("LessonDetailScreen.swift")
         #expect(lesson.contains("if let playerId = session.account?.playerId {\n            LearnerHistorySection(playerId: playerId, person: session.account?.displayName ?? \"\")"), "frame 42 history gates only on the account playerId, never on provider")
         let family = Self.source("FamilyScreen.swift")
