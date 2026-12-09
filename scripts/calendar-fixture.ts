@@ -341,7 +341,36 @@ export async function seedRichStates(): Promise<{
   const todo = await seedTodoMix()
   const junior = await seedJuniorStates()
   const social = await seedConnectionAndDirectThread()
+  await seedStudentPhotos(stock.providerId)
   return { ...thread, money, child, learning, camp, notify, todo, junior, social: { requestId: social.request.requestId, directThreadId: social.direct.threadId } }
+}
+
+// Synthetic 1x1 grayscale JPEG avatar, self-contained in the seed database (no external URL).
+const SEED_AVATAR = Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAj/wAALCAABAAEBAREA/8QAFAAAAQAAAAAAAAAAAAAAAAAAAP/EABQQAAAAAQAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AA//Z', 'base64')
+const seedPhotoId = (key: string) => `pho_${Buffer.from(key).toString('hex').padEnd(32, '0').slice(0, 32)}`
+
+async function seedStudentPhotos(alexProviderId: string): Promise<void> {
+  const students = [
+    { key: 'maya', email: 'maya@demo.vamoverse.app' },
+    { key: 'quinn', guardian: 'paula.calendar@demo.vamoverse.app', name: 'Quinn Young' },
+    { key: 'robin', guardian: 'paula.calendar@demo.vamoverse.app', name: 'Robin Young' },
+    { key: 'leo', guardian: 'dave@demo.vamoverse.app', name: 'Leo Kim' },
+    { key: 'noah', guardian: 'dave@demo.vamoverse.app', name: 'Noah Kim' },
+    { key: 'miakim', guardian: 'dave@demo.vamoverse.app', name: 'Mia Kim' },
+  ]
+  for (const st of students) {
+    const [player] = 'email' in st
+      ? await db.query<{ id: string; user: string }>(`SELECT p.id, p.user_id AS user FROM players p JOIN users u ON u.id = p.user_id WHERE lower(u.email) = $1 AND p.removed_at IS NULL`, [st.email])
+      : await db.query<{ id: string; user: string }>(`SELECT p.id, p.guardian_user_id AS user FROM players p JOIN users u ON u.id = p.guardian_user_id WHERE lower(u.email) = $1 AND p.display_name = $2 AND p.removed_at IS NULL`, [(st as { guardian: string }).guardian, (st as { name: string }).name])
+    if (!player) throw new Error(`Student-photos fixture stopped, nothing written: no live player for ${st.key}.`)
+    const photoId = seedPhotoId(st.key)
+    const url = `/api/photos/${photoId}`
+    await db.query(`INSERT INTO photos (id, user_id, player_id, content_type, bytes) VALUES ($1, $2, $3, 'image/jpeg', $4) ON CONFLICT (id) DO NOTHING`, [photoId, player.user, player.id, SEED_AVATAR])
+    if ('email' in st) await db.query(`UPDATE users SET avatar_url = $2 WHERE id = $1 AND avatar_url IS NULL`, [player.user, url])
+    else await db.query(`UPDATE players SET avatar_url = $2 WHERE id = $1 AND avatar_url IS NULL`, [player.id, url])
+    const [client] = await db.query(`SELECT 1 FROM clients WHERE provider_id = $1 AND player_id = $2 AND status = 'active'`, [alexProviderId, player.id])
+    if (!client) await db.query(`INSERT INTO clients (id, provider_id, player_id, status) VALUES ($1, $2, $3, 'active')`, [`cli_seed_${st.key}`, alexProviderId, player.id])
+  }
 }
 
 async function managedPerson(p: { email: string; name: string; phone: string }): Promise<Actor> {
