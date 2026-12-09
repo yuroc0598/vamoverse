@@ -1,10 +1,11 @@
 import SwiftUI
 import VamoKit
 
+@MainActor
 func myPageLearnerContent(_ session: SessionStore) async -> Bool {
     guard let pid = session.account?.playerId else { return false }
-    async let fetchedProgress = attempt { try await session.api.run(.progressGet, ProgressInput(playerId: pid)) }
-    async let fetchedHistory = attempt { try await session.api.run(.lessonsHistory, LessonsHistoryInput(playerId: pid)) }
+    async let fetchedProgress = attempt { () async throws(APIError) in try await session.api.run(.progressGet, ProgressInput(playerId: pid)) }
+    async let fetchedHistory = attempt { () async throws(APIError) in try await session.api.run(.lessonsHistory, LessonsHistoryInput(playerId: pid)) }
     let progressResult = await fetchedProgress
     let historyResult = await fetchedHistory
     guard !Task.isCancelled, session.account?.playerId == pid else { return false }
@@ -17,6 +18,8 @@ struct PlayerProgressScreen: View {
     @Environment(SessionStore.self) private var session
     @State private var progress: PlayerProgress?
     @State private var history: [LessonHistoryRow]?
+    @State private var selected: LessonHistoryRow?
+    @State private var showAll = false
 
     var body: some View {
         List {
@@ -25,18 +28,23 @@ struct PlayerProgressScreen: View {
                     ProgressRadarView(axes: axes)
                 }
             }
-            if let rows = history, !rows.isEmpty { LessonHistorySection(rows: rows) }
+            if let rows = history, !rows.isEmpty {
+                LessonHistorySection(rows: rows, person: session.account?.displayName ?? "", open: { selected = $0 }, seeAll: { showAll = true })
+            }
         }
         .navigationTitle("Progress")
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
         .accessibilityIdentifier("progress.screen")
+        .navigationDestination(item: $selected) { row in LessonDetailScreen(sessionId: row.sessionId, playerId: row.playerId).sagePush() }
+        .navigationDestination(isPresented: $showAll) { LessonHistoryListScreen(rows: history ?? [], person: session.account?.displayName ?? "").sagePush() }
     }
 
+    @MainActor
     private func load() async {
         guard let pid = session.account?.playerId else { return }
-        async let fetchedProgress = attempt { try await session.api.run(.progressGet, ProgressInput(playerId: pid)) }
-        async let fetchedHistory = attempt { try await session.api.run(.lessonsHistory, LessonsHistoryInput(playerId: pid)) }
+        async let fetchedProgress = attempt { () async throws(APIError) in try await session.api.run(.progressGet, ProgressInput(playerId: pid)) }
+        async let fetchedHistory = attempt { () async throws(APIError) in try await session.api.run(.lessonsHistory, LessonsHistoryInput(playerId: pid)) }
         let progressResult = await fetchedProgress
         let historyResult = await fetchedHistory
         guard !Task.isCancelled, session.account?.playerId == pid else { return }
