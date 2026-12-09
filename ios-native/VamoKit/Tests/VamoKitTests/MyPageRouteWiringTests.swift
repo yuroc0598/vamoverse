@@ -50,7 +50,7 @@ struct MyPageRouteWiringTests {
     @Test(.enabled(if: MyPageRouteWiringTests.appSources != nil)) func editStaysTheAccountValueOnTheSamePathAndStartCoachingIsUntouched() {
         let screen = Self.source("MyPageScreen.swift")
         #expect(screen.contains("NavigationLink(value: AppLink.account) { MyPageEditLabel() }\n                    .buttonStyle(.plain)\n                    .accessibilityIdentifier(\"mypage.edit\")"))
-        #expect(!screen.contains("AccountScreen(") && Self.count(of: "NavigationLink", in: screen) == 1)
+        #expect(!screen.contains("AccountScreen(") && Self.count(of: "NavigationLink", in: screen) == 1, "Edit stays the only NavigationLink")
         #expect(screen.contains(".navigationDestination(item: $openingSetup) { intended in") && screen.contains("Button { openSetup(key) } label: { Text(\"Start coaching\").frame(maxWidth: .infinity) }"))
         #expect(screen.contains(".accessibilityIdentifier(\"mypage.startCoaching\")"))
     }
@@ -63,5 +63,18 @@ struct MyPageRouteWiringTests {
         #expect(navigator.contains("func path(for tab: AppTab) -> Binding<[AppLink]> {"))
         let path: [AppLink] = [.myPage, .account]
         #expect(path.map { $0.path } == ["/me/my-page", "/settings/account"])
+    }
+
+    @Test(.enabled(if: MyPageRouteWiringTests.appSources != nil)) func theProgressScreenMountsRadarAndHistoryBehindAMyPageEntry() {
+        let screen = Self.source("MyPageScreen.swift")
+        #expect(screen.contains(".task { hasLearner = await myPageLearnerContent(session) }"), "the entry follows the learner-content read")
+        #expect(screen.contains("if hasLearner {") && screen.contains("navigator.open(.myProgress, isProvider: session.account?.isProvider ?? false)") && screen.contains(".accessibilityIdentifier(\"mypage.progress\")"), "a value push with no target id in the page")
+        #expect(!screen.contains("struct PlayerProgressScreen: View {"), "the destination lives in the navigator, not the page")
+        let progress = Self.source("PlayerProgressScreen.swift")
+        #expect(progress.contains("struct PlayerProgressScreen: View {") && progress.contains(".navigationTitle(\"Progress\")"), "the destination is its own screen")
+        #expect(progress.contains("session.api.run(.progressGet, ProgressInput(playerId: pid))") && progress.contains("session.api.run(.lessonsHistory, LessonsHistoryInput(playerId: pid))"), "radar and history come from the user-scoped reads")
+        #expect(progress.contains("ProgressRadarView(axes: axes)") && progress.contains("LessonHistorySection(rows: rows)"), "radar and history reuse the learner components")
+        let link = Self.source("Navigator.swift")
+        #expect(link.contains("case .myProgress: PlayerProgressScreen()"), "the value resolves where myPage does")
     }
 }

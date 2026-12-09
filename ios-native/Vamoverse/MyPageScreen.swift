@@ -29,10 +29,12 @@ private struct MyPageEditLabel: View {
 struct MyPageScreen: View {
     let store: MeSnapshotStore
     @Environment(SessionStore.self) private var session
+    @Environment(Navigator.self) private var navigator
     @Environment(\.colorScheme) private var scheme
     @State private var verdict: MyPageVerdict?
     @State private var visits = 0
     @State private var openingSetup: StartCoachingKey?
+    @State private var hasLearner = false
 
     private var currentKey: StartCoachingKey? { startCoachingKey(session, visit: visits) }
 
@@ -52,6 +54,7 @@ struct MyPageScreen: View {
             visits += 1
         }
         .task(id: key) { await confirm(key) }
+        .task { hasLearner = await myPageLearnerContent(session) }
         .navigationDestination(item: $openingSetup) { intended in
             if intended == currentKey, verdict?.key == intended, verdict?.startCoaching == true, let account = session.account {
                 BusinessScreen(account: account, welcome: true).sagePush()
@@ -86,8 +89,18 @@ struct MyPageScreen: View {
                 NavigationLink(value: AppLink.account) { MyPageEditLabel() }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("mypage.edit")
-                MyPageProgressSection()
-                MyPageHistorySection()
+                if hasLearner {
+                    Button { navigator.open(.myProgress, isProvider: session.account?.isProvider ?? false) } label: {
+                        Text("Progress")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Color.accentColor)
+                            .padding(.horizontal, 14)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.accentColor, lineWidth: 1) }
+                    }
+                    .accessibilityIdentifier("mypage.progress")
+                }
                 if let key = current, fresh?.key == key, fresh?.startCoaching == true {
                     Button { openSetup(key) } label: { Text("Start coaching").frame(maxWidth: .infinity) }
                         .buttonStyle(AppActionStyle(role: .secondary))
@@ -118,3 +131,4 @@ struct MyPageScreen: View {
         verdict = accepted
     }
 }
+
