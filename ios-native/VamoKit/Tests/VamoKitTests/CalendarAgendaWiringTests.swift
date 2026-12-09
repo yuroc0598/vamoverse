@@ -45,9 +45,23 @@ struct CalendarAgendaWiringTests {
 
     @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func theDayGridDrawsTheNowLineOnlyOnToday() {
         let grid = Self.source("CalendarDayGrid.swift")
-        for token in ["nowLineTop", "guard now >= layout.dayStart && now < layout.dayEnd else { return nil }", ".accessibilityIdentifier(\"calendar.nowLine\")"] {
+        for token in ["nowLineTop", "let now = Business.now()", "guard now >= layout.dayStart && now < layout.dayEnd else { return nil }", ".accessibilityIdentifier(\"calendar.nowLine\")"] {
             #expect(grid.contains(token), "\(token)")
         }
+    }
+
+    @Test func theFixtureNowLineGatePassesOnTheSeededToday() throws {
+        let anchor = try #require(ISO8601DateFormatter().date(from: "2026-12-01T00:25:00Z"))
+        let zone = try #require(TimeZone(identifier: "America/Los_Angeles"))
+        let now = BusinessClock(anchor: anchor, launch: anchor, timeZone: zone).now(system: anchor)
+        let layout = try #require(DayGridLayout.build(date: "2026-11-30", timeZoneId: "America/Los_Angeles", sources: [], busyKnown: true, itemCount: 0, blockCount: 0))
+        #expect(now >= layout.dayStart && now < layout.dayEnd)
+        let minutes = Int(now.timeIntervalSince(layout.dayStart) / 60) - layout.windowStartMinutes
+        #expect(minutes == 565)
+        let metrics = DayGridMetrics(layout: layout)
+        let top = metrics.y(minutes: minutes)
+        #expect(top > metrics.y(minutes: 540) && top < metrics.y(minutes: 600))
+        #expect(top >= 0 && top <= metrics.contentHeight)
     }
 
     @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func onlyTheCalendarSurfacesUseTheAgendaAndNoOtherOwnersScreenDoes() {

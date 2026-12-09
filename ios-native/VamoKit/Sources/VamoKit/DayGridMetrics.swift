@@ -45,8 +45,7 @@ public struct DayGridMetrics: Sendable, Equatable {
         let first = entries.map(\.start).min()
         let target: Date
         switch (isToday, first) {
-        case (true, let first?): target = min(now, first)
-        case (true, nil): target = now
+        case (true, _): target = now
         case (false, let first?): target = first
         case (false, nil): return nil
         }

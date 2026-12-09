@@ -49,7 +49,7 @@ struct ReadOnlyEntryCard: View {
         return VStack(alignment: .leading, spacing: 1) {
             Text(entry.visibleLabel).font(compact ? .caption2.weight(.semibold) : .caption.weight(.semibold)).strikethrough(entry.cancelled).lineLimit(1)
             if !compact {
-                Text(GridTimeText.range(of: entry, timeZoneId: zone)).font(.caption2).foregroundStyle(EP.readable).lineLimit(1)
+                Text(GridTimeText.shortRange(of: entry, timeZoneId: zone)).font(.caption2).foregroundStyle(EP.readable).lineLimit(1)
             }
         }
         .foregroundStyle(entry.cancelled ? EP.readable : EP.ink)
@@ -71,7 +71,7 @@ struct ReadOnlyEntryCard: View {
         return VStack(alignment: .leading, spacing: 1) {
             Text(entry.visibleLabel).font(compact ? .caption2.weight(.semibold) : .caption.weight(.semibold)).strikethrough(entry.cancelled).lineLimit(1)
             if !compact {
-                Text(GridTimeText.range(of: entry, timeZoneId: zone)).font(.caption2).lineLimit(1)
+                Text(GridTimeText.shortRange(of: entry, timeZoneId: zone)).font(.caption2).lineLimit(1)
             }
         }
         .foregroundStyle(ink)

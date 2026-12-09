@@ -105,7 +105,7 @@ struct GridEntryCard: View {
             }
             VStack(alignment: .leading, spacing: 1) {
                 Text(entry.visibleLabel).font(.caption.weight(.semibold)).strikethrough(entry.cancelled).lineLimit(1).foregroundStyle(epTitleInk)
-                Text(GridTimeText.range(of: entry, timeZoneId: timeZoneId)).font(.caption2).foregroundStyle(entry.cancelled ? EP.readable : (isAvailable || isTeaching ? EP.green : EP.readable)).lineLimit(1)
+                Text(GridTimeText.shortRange(of: entry, timeZoneId: timeZoneId)).font(.caption2).foregroundStyle(entry.cancelled ? EP.readable : (isAvailable || isTeaching ? EP.green : EP.readable)).lineLimit(1)
                 if entry.heightMinutes >= 60, let who = item?.who, !who.isEmpty {
                     Text("· \(who)").font(.caption2).foregroundStyle(SagePaint.secondaryText).lineLimit(1)
                         .accessibilityIdentifier("calendar.gridWho")
@@ -129,7 +129,7 @@ struct GridEntryCard: View {
         VStack(alignment: .leading, spacing: 1) {
             Text(entry.visibleLabel).font(.caption.weight(.semibold)).strikethrough(entry.cancelled).lineLimit(1)
                 .foregroundStyle(isAvailable ? availableInk : (isTeaching ? teachInk : Color.primary))
-            Text(GridTimeText.range(of: entry, timeZoneId: timeZoneId)).font(.caption2).foregroundStyle(isAvailable ? availableInk : (isTeaching ? teachInk : SagePaint.secondaryText)).lineLimit(1)
+            Text(GridTimeText.shortRange(of: entry, timeZoneId: timeZoneId)).font(.caption2).foregroundStyle(isAvailable ? availableInk : (isTeaching ? teachInk : SagePaint.secondaryText)).lineLimit(1)
         }
         .padding(.horizontal, 6).padding(.vertical, 3)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -306,7 +306,8 @@ struct DayGridCanvas: View {
     private var nowLineTop: Double? {
         let now = Business.now()
         guard now >= layout.dayStart && now < layout.dayEnd else { return nil }
-        let top = metrics.y(minutes: Int(now.timeIntervalSince(layout.dayStart) / 60))
+        let minutes = Int(now.timeIntervalSince(layout.dayStart) / 60) - layout.windowStartMinutes
+        let top = metrics.y(minutes: minutes)
         guard top >= 0 && top <= metrics.contentHeight else { return nil }
         return top
     }

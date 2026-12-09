@@ -56,7 +56,7 @@ struct UX61CalendarLessonsTests {
         return GridBusyBlock(id: "b\(start)", startsAt: formatter.date(from: start) ?? Date(timeIntervalSince1970: 0), endsAt: formatter.date(from: end) ?? Date(timeIntervalSince1970: 0), timeText: "", weekly: false, repeatText: nil)
     }
 
-    @Test func theDayGridAnchorsOnTheEarlierOfNowAndTheFirstItemOnTodayElsewhereOnTheFirstItem() throws {
+    @Test func theDayGridAnchorsOnNowOnTodayElsewhereOnTheFirstItem() throws {
         let formatter = ISO8601DateFormatter()
         let firstItem = blockEntry("2026-12-01T23:00:00Z", "2026-12-02T01:00:00Z")
         let day = try #require(DayGridLayout.make(date: "2026-12-01", timeZoneId: "America/Los_Angeles", items: [], blocks: [firstItem]))
@@ -67,8 +67,8 @@ struct UX61CalendarLessonsTests {
         let late = try #require(formatter.date(from: "2026-12-02T03:30:00Z"))
         let earlyRow = try #require(metrics.rows.lastIndex { $0.start <= early })
         #expect(metrics.anchorRow(entries: day.entries, now: early, isToday: false) == itemRow, "another day: the first item")
-        #expect(metrics.anchorRow(entries: day.entries, now: early, isToday: true) == earlyRow, "today, now before the first item: now")
-        #expect(metrics.anchorRow(entries: day.entries, now: late, isToday: true) == itemRow, "today, first item before now: the first item")
+        #expect(metrics.anchorRow(entries: day.entries, now: early, isToday: true) == earlyRow, "today: now")
+        #expect(metrics.anchorRow(entries: day.entries, now: late, isToday: true) == metrics.rows.lastIndex { $0.start <= late }, "today, first item before now: still now")
         let empty = try #require(DayGridLayout.make(date: "2026-12-01", timeZoneId: "America/Los_Angeles", items: [], blocks: []))
         let emptyMetrics = DayGridMetrics(layout: empty)
         #expect(emptyMetrics.anchorRow(entries: empty.entries, now: early, isToday: false) == nil)

@@ -14,6 +14,18 @@ public enum GridTimeText {
         return "\(start) – \(end)"
     }
 
+    public static func shortRange(of entry: GridEntry, timeZoneId: String) -> String {
+        if !entry.timeText.isEmpty { return entry.timeText }
+        let start = moment(entry.start, attestedOffset: entry.startOffset, timeZoneId: timeZoneId)
+        let end = moment(entry.end, attestedOffset: entry.endOffset, timeZoneId: timeZoneId)
+        guard !start.contains("GMT"), !end.contains("GMT") else { return "\(start) – \(end)" }
+        let trim = { (t: String) in t.replacingOccurrences(of: ":00", with: "") }
+        let shortStart = trim(start), shortEnd = trim(end)
+        guard shortStart.hasSuffix(" AM") || shortStart.hasSuffix(" PM") else { return "\(shortStart)–\(shortEnd)" }
+        guard shortStart.suffix(2) == shortEnd.suffix(2) else { return "\(shortStart)–\(shortEnd)" }
+        return "\(shortStart.dropLast(3))–\(shortEnd)"
+    }
+
     public static func spoken(of entry: GridEntry, timeZoneId: String) -> String {
         "\(entry.accessibilityLabel), \(range(of: entry, timeZoneId: timeZoneId))"
     }
