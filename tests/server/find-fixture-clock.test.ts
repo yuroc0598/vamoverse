@@ -218,15 +218,13 @@ describe('find.search with the fixture business clock', () => {
     expect([...titles(await search(viewer))].sort()).toEqual(['Dec 18 clinic', 'Early bird camp', 'Edge inside', 'Edge outside', 'Plain camp'])
   })
 
-  it('does not move any other reader: find.events, the booking-time checks and the public coach page keep the real clock', async () => {
+  it('does not move any other reader: find.events and the booking-time checks keep the real clock', async () => {
     const w = await world()
     fixtureClock()
     const viewer = await makeUser('Vera Viewer')
     const events = await as(viewer)('find.events', { kind: 'camp' })
     expect(events.map((e) => e.id).sort()).toEqual([w.camps.early, w.camps.plain].sort())
     expect(events.find((e) => e.id === w.camps.early)!.priceFromCents).toBe(9000)
-    const page = await as(viewer)('find.page', { slug: 'clock-coach' })
-    expect(page.openTimes.map((d) => d.slots.map((s) => s.sessionId)).flat()).not.toContain(w.ids.nov30)
   })
 
   it('refuses a business clock without the self-play guard instead of ignoring it, and leaves no write behind', async () => {

@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { command } from '../../commands/define'
 import { profileSlug } from '../../schemas'
 import { findPage, findSearch, findSearchInput } from './find'
+import { fixtureBusinessNow } from '../../business-clock'
 import { findInput, findProviders, findSessions } from './discovery'
 import { coachClientContext } from '../clients/client-context'
 import { playerProfile, searchPlayers } from './players'
@@ -53,7 +54,7 @@ export const discoveryCommands = {
     access: 'public',
     mutates: false,
     input: z.object({ slug: profileSlug }),
-    run: ({ actor, db }, { slug }) => findPage(db, actor, slug),
+    run: ({ actor, db }, { slug }) => findPage(db, actor, slug, fixtureBusinessNow()),
   }),
 
   'find.providers': command({

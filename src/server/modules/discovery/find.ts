@@ -366,7 +366,7 @@ async function listedOnly(db: Db, cards: EventCard[]): Promise<EventCard[]> {
 
 interface Slot { sessionId: string; timeText: string; title: string; priceText: string; spotsLeft: number; bookLabel: string }
 
-export async function findPage(db: Db, actor: Actor | null, slug: string): Promise<{
+export async function findPage(db: Db, actor: Actor | null, slug: string, at?: Date | null): Promise<{
   provider: PublicProvider; roleLabel: string; courts: { name: string; address: string | null }[]; prices: { label: string; priceText: string }[]
   openTimes: { date: string; label: string; slots: Slot[] }[]; groups: { offeringId: string; title: string; subtitle: string; levelText: string | null; priceText: string; nextSessionId: string | null }[]
   camps: SessionCard[]; packs: Package[]; ask: { providerId: string } | null
@@ -379,9 +379,13 @@ export async function findPage(db: Db, actor: Actor | null, slug: string): Promi
     ['Private', provider.ratePrivateCents], [FIND_CARD_COPY.groupSmall, rates.semi], ['Group', rates.group], [FIND_CARD_COPY.paidHitting, provider.rateHittingCents],
   ] as const).flatMap(([label, cents]) => (cents ? [{ label, priceText: formatMoney(cents) }] : []))
   const courts = await db.query<{ name: string; address: string | null }>(`SELECT name, address FROM courts WHERE provider_id = $1 ORDER BY name`, [provider.id])
+  const windowWhere = at === undefined
+    ? `s.starts_at > now() AND s.starts_at < now() + interval '14 days'`
+    : `s.starts_at > COALESCE($2::timestamptz, now()) AND s.starts_at < COALESCE($2::timestamptz, now()) + interval '14 days'`
+  const windowParams = at === undefined ? [provider.id] : [provider.id, at]
   const sessions = await db.query<SessionView>(
     `${SESSION_SELECT} WHERE s.provider_id = $1 AND s.status = 'scheduled' AND o.status = 'active' AND o.visibility = 'public'
-       AND s.starts_at > now() AND s.starts_at < now() + interval '14 days' AND ${COACH_FREE_SQL} ORDER BY s.starts_at`, [provider.id])
+       AND ${windowWhere} AND ${COACH_FREE_SQL} ORDER BY s.starts_at`, windowParams)
   const days = new Map<string, { date: string; label: string; slots: Slot[] }>()
   for (const s of sessions) {
     const spotsLeft = Math.max(0, s.capacity - s.seatsTaken)
@@ -391,12 +395,15 @@ export async function findPage(db: Db, actor: Actor | null, slug: string): Promi
     day.slots.push({ sessionId: s.id, timeText: formatTime(s.startsAt, s.timezone), title: s.kind === 'hitting' ? FIND_CARD_COPY.paidHitting : s.title, priceText: priceText(s.priceCents), spotsLeft, bookLabel: FIND_CARD_COPY.book })
     days.set(date, day)
   }
+  const nextWhere = at === undefined
+    ? `s.starts_at > now()`
+    : `s.starts_at > COALESCE($2::timestamptz, now())`
   const groups = await db.query<{ offeringId: string; title: string; weekdays: number[]; startTime: string; levelSystem: SessionView['levelSystem']; levelMin: number | null; levelMax: number | null; levelTiers: SessionView['levelTiers']; priceCents: number; nextSessionId: string | null }>(
     `SELECT o.id AS "offeringId", o.title, o.repeat_weekdays AS weekdays, o.start_time::text AS "startTime", o.level_system AS "levelSystem", o.level_min::float AS "levelMin",
        o.level_max::float AS "levelMax", o.level_tiers AS "levelTiers", o.price_cents AS "priceCents",
-       (SELECT s.id FROM sessions s WHERE s.offering_id = o.id AND s.status = 'scheduled' AND s.starts_at > now() ORDER BY s.starts_at LIMIT 1) AS "nextSessionId"
+       (SELECT s.id FROM sessions s WHERE s.offering_id = o.id AND s.status = 'scheduled' AND ${nextWhere} ORDER BY s.starts_at LIMIT 1) AS "nextSessionId"
      FROM offerings o WHERE o.provider_id = $1 AND o.kind = 'group' AND o.status = 'active' AND o.visibility = 'public' AND cardinality(o.repeat_weekdays) > 0
-     ORDER BY o.title`, [provider.id])
+     ORDER BY o.title`, windowParams)
   return {
     provider, roleLabel: roleLabel(provider), courts, prices,
     openTimes: [...days.values()],

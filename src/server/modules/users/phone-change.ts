@@ -13,7 +13,7 @@ import { bump, clearLimit, consume, isLimited, tryConsume } from '../../ratelimi
 import { sendSms } from '../notifications/channels'
 import { safeProviderError } from '../notifications/phone-change-notices'
 import { loadActor } from './accounts'
-import { CODE_TTL_MS, DAY, DEV_PHONE_CODE, HOUR, MAX_ATTEMPTS, RESEND_MS, codeLocked, countsIp, limit, requirePhone, retryAt, same, tooMany, tryPassword, wrongPassword } from './auth'
+import { CODE_TTL_MS, DAY, DEV_PHONE_CODE, HOUR, MAX_ATTEMPTS, RESEND_MS, countsIp, limit, requirePhone, retryAt, same, tooMany, tryPassword, wrongPassword } from './auth'
 
 const PROOF_MS = 10 * 60_000
 const WRONG_PER_DAY = 10
