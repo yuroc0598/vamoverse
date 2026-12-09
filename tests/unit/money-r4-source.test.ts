@@ -89,6 +89,7 @@ describe('Money iOS row and footer source contract', () => {
     expect(rowView).toContain('let fullStatus = compactLabel(row.label) == row.label ? "" : row.label')
     expect(rowView).toContain('ForEach(Array(detailLines.enumerated()), id: \\.offset) { _, line in\n                    Text(line).font(.caption).epText(.secondary).lineLimit(1)')
     expect(rowView).toContain('Text(compactLabel(row.label)).font(.caption.weight(.semibold)).epText(.secondary).lineLimit(2).multilineTextAlignment(.trailing)')
+    expect(rowView).toContain('if isPending {\n                MoneyRowActionBar(row: row, reload: reload)')
     expect(screen).not.toContain('Section(month.monthText)')
     expect(screen).toContain('ForEach(snapshot.completed) { month in')
   })
@@ -221,6 +222,9 @@ describe('Money r6 native shell and totals', () => {
     expect(money).toContain('if isProvider, !showsLedger { HowIGetPaidEntry(host: host) }')
     expect(entry).toContain('var embedded = false')
     expect(entry).toContain('.accessibilityIdentifier("money.howIGetPaid")')
+    const link = entry.slice(entry.indexOf('private var entryLink'), entry.indexOf('struct HowIGetPaidScreen'))
+    expect(link).toContain('if !embedded {')
+    expect(link).not.toContain('epText(.accent)')
   })
 
   it('draws pending amounts borderless with the shared number role, keeping the signed text and the spoken Pending label (locked r7 pixels)', () => {

@@ -77,9 +77,7 @@ struct HowIGetPaidEntry: View {
                     }
                 }
                 Spacer(minLength: 0)
-                if embedded {
-                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).epText(.accent).accessibilityHidden(true)
-                } else {
+                if !embedded {
                     Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
                 }
             }

@@ -38,8 +38,10 @@ struct MoneyLedgerRowView: View {
             } else {
                 summary
             }
-            MoneyRowActionBar(row: row, reload: reload)
-                .padding(.leading, typeSize.isAccessibilitySize ? 0 : 38)
+            if isPending {
+                MoneyRowActionBar(row: row, reload: reload)
+                    .padding(.leading, typeSize.isAccessibilitySize ? 0 : 38)
+            }
         }
     }
 

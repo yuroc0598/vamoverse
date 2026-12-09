@@ -129,6 +129,7 @@ struct EPScreen<Controls: View, Trailing: View, Content: View>: View {
         VStack(spacing: 0) {
             if hasControls {
                 controlsRegion
+                    .zIndex(1)
                     .padding(.horizontal, EmeraldPearl.Geometry.headerPadding)
                     .padding(.bottom, EmeraldPearl.Geometry.controlsBottom)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -391,9 +392,11 @@ struct EPSegmented<Value: Hashable>: View {
                     .buttonStyle(EPSegmentStyle(selected: selection == option.value))
                     .accessibilityAddTraits(selection == option.value ? .isSelected : [])
                     .accessibilityIdentifier(optionIdentifier?(option.value) ?? "")
+                    .padding(.vertical, EmeraldPearl.Geometry.segmentInset)
+                    .padding(.leading, index == options.startIndex ? EmeraldPearl.Geometry.segmentInset : 0)
+                    .padding(.trailing, index == options.endIndex - 1 ? EmeraldPearl.Geometry.segmentInset : 0)
             }
         }
-        .padding(EmeraldPearl.Geometry.segmentInset)
         .background(RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.segmentRadius, style: .continuous).fill(EP.white))
         .overlay {
             RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.segmentRadius, style: .continuous)
