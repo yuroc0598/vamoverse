@@ -29,9 +29,18 @@ struct CalendarAgendaWiringTests {
 
     @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func theDayGridShowsThePrivateStudentInitials() {
         let grid = Self.source("CalendarDayGrid.swift")
-        for token in ["if item.kind == \"private\", let who = item.who", "Avatar(name: who, photoUrl: nil, size: GridConstants.avatarSize)"] {
+        for token in ["if (item.kind == \"lesson\" || item.kind == \"booking\"), let who = item.who", "!GridEntryCard.isCount(who)", "Avatar(name: who, photoUrl: nil, size: GridConstants.avatarSize)", "if entry.heightMinutes >= 60, let who = item?.who", "Text(\"· \\(who)\")", ".accessibilityIdentifier(\"calendar.gridWho\")", "Rectangle().fill(EP.sage).frame(height: 2)"] {
             #expect(grid.contains(token), "\(token)")
         }
+    }
+
+    @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func theWeekStripMarksBookedDaysAndUsesTheLockedTile() {
+        let strip = Self.source("CalendarWeekStrip.swift")
+        for token in [".foregroundStyle(chosen ? EP.white : EP.ink)", ".background(chosen ? EP.sage : Color.clear", ".background(EP.white, in: Circle())"] {
+            #expect(strip.contains(token), "\(token)")
+        }
+        let grid = Self.source("CalendarDayGrid.swift")
+        #expect(grid.contains("hasMarks: { layout(for: $0)?.layout.entries.contains { $0.kind != .available } == true }"), "strip dots read the day layouts")
     }
 
     @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func theDayGridDrawsTheNowLineOnlyOnToday() {

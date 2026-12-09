@@ -46,6 +46,11 @@ struct DayGridMenuAction: Identifiable {
 }
 
 struct GridEntryCard: View {
+    static func isCount(_ who: String) -> Bool {
+        let parts = who.split(separator: " ")
+        return parts.count == 3 && parts[0].allSatisfy(\.isNumber) && parts[2].allSatisfy(\.isNumber)
+    }
+
     let entry: GridEntry
     let item: CalendarItem?
     let timeZoneId: String
@@ -86,7 +91,7 @@ struct GridEntryCard: View {
         let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
         return HStack(alignment: .top, spacing: GridConstants.avatarGap) {
             if !isAvailable, let item {
-                if item.kind == "private", let who = item.who, !who.isEmpty {
+                if (item.kind == "lesson" || item.kind == "booking"), let who = item.who, !who.isEmpty, !GridEntryCard.isCount(who) {
                     Avatar(name: who, photoUrl: nil, size: GridConstants.avatarSize)
                         .accessibilityHidden(true)
                 } else {
@@ -101,6 +106,10 @@ struct GridEntryCard: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(entry.visibleLabel).font(.caption.weight(.semibold)).strikethrough(entry.cancelled).lineLimit(1).foregroundStyle(epTitleInk)
                 Text(GridTimeText.range(of: entry, timeZoneId: timeZoneId)).font(.caption2).foregroundStyle(entry.cancelled ? EP.readable : (isAvailable || isTeaching ? EP.green : EP.readable)).lineLimit(1)
+                if entry.heightMinutes >= 60, let who = item?.who, !who.isEmpty {
+                    Text("· \(who)").font(.caption2).foregroundStyle(SagePaint.secondaryText).lineLimit(1)
+                        .accessibilityIdentifier("calendar.gridWho")
+                }
             }
         }
         .padding(.horizontal, 6).padding(.vertical, 3)
@@ -268,7 +277,7 @@ struct DayGridCanvas: View {
                     slotButtons(width: outer.size.width)
                     entryBlocks(width: outer.size.width)
                     if let nowTop = nowLineTop {
-                        Rectangle().fill(EP.green).frame(height: 2)
+                        Rectangle().fill(EP.sage).frame(height: 2)
                             .padding(.leading, GridConstants.dayGutter)
                             .offset(y: nowTop)
                             .accessibilityHidden(true)
@@ -581,7 +590,7 @@ struct CalendarDayGridScreen: View {
             EPGreenRegion {
                 VStack(alignment: .leading, spacing: 8) {
                     if view == .day {
-                        CalendarWeekStrip(date: date, today: navigator.coachNav?.today ?? CalendarDates.phoneToday, hasMarks: { _ in false },
+                        CalendarWeekStrip(date: date, today: navigator.coachNav?.today ?? CalendarDates.phoneToday, hasMarks: { layout(for: $0)?.layout.entries.contains { $0.kind != .available } == true },
                                           hop: { CalendarDates.add($0, to: date) }, onDate: { setDate($0) })
                     }
                     header

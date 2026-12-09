@@ -116,7 +116,7 @@ struct SagePaintCallerTests {
 
     @Test(.enabled(if: SagePaintCallerTests.present)) func theHeaderResidentCallersUseTheLightHeaderRoles() {
         let strip = Self.source("CalendarWeekStrip.swift")
-        #expect(strip.contains(".foregroundStyle(chosen ? EP.green : EP.ink)") && strip.contains(".background(chosen ? EP.white : Color.clear,"))
+        #expect(strip.contains(".foregroundStyle(chosen ? EP.white : EP.ink)") && strip.contains(".background(chosen ? EP.sage : Color.clear,"))
         #expect(!strip.contains("EP.lime"))
         let coach = Self.source("CoachCalendar.swift")
         #expect(coach.contains(".foregroundStyle(epActive || scheme == .light ? EP.green :") && coach.contains(".background(epActive || scheme == .light ? EP.white : Color.clear, in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.controlRadius, style: .continuous))"))

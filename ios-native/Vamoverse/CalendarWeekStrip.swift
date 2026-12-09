@@ -22,9 +22,9 @@ struct CalendarWeekStrip: View {
                         Text("\(CivilDate.parse(day)?.day ?? 0)").font(.subheadline.weight(.bold))
                         Text(hasMarks(day) ? "•" : " ").font(.caption2).accessibilityHidden(true)
                     }
-                    .foregroundStyle(chosen ? EP.green : EP.ink)
+                    .foregroundStyle(chosen ? EP.white : EP.ink)
                     .frame(maxWidth: .infinity, minHeight: AgendaLook.target)
-                    .background(chosen ? EP.white : Color.clear, in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.chipRadius, style: .continuous))
+                    .background(chosen ? EP.sage : Color.clear, in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.chipRadius, style: .continuous))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -38,11 +38,18 @@ struct CalendarWeekStrip: View {
 
     @ViewBuilder private func arrow(_ symbol: String, label: String, target: String?) -> some View {
         if let target {
-            Button { onDate(target) } label: { Image(systemName: symbol).frame(width: 32, height: AgendaLook.target).contentShape(Rectangle()) }
-                .accessibilityLabel(label)
-                .accessibilityIdentifier("calendar.day.\(label.lowercased().replacingOccurrences(of: " ", with: "."))")
+            Button { onDate(target) } label: {
+                Image(systemName: symbol).font(.subheadline.weight(.semibold))
+                    .foregroundStyle(EP.ink)
+                    .frame(width: 44, height: 44)
+                    .background(EP.white, in: Circle())
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(label)
+            .accessibilityIdentifier("calendar.day.\(label.lowercased().replacingOccurrences(of: " ", with: "."))")
         } else {
-            Image(systemName: symbol).frame(width: 32, height: AgendaLook.target).opacity(0.3).accessibilityHidden(true)
+            Image(systemName: symbol).frame(width: 44, height: 44).opacity(0.3).accessibilityHidden(true)
         }
     }
 }
