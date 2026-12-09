@@ -39,6 +39,8 @@ struct AppLinkTests {
         #expect(AppLink.parse("/settings/payouts?returned=1") == .payouts(returned: true))
         #expect(AppLink.parse("/settings/business?welcome=1") == .business(welcome: true))
         #expect(AppLink.parse("/offerings/new") == .newOffering())
+        #expect(AppLink.parse("/lessons/new") == .newLesson())
+        #expect(AppLink.newLesson(date: "2026-12-07", time: "18:00").path == "/lessons/new?date=2026-12-07&time=18:00")
         #expect(AppLink.newOffering(kind: "hitting", date: "2026-12-05").path == "/offerings/new?kind=hitting&date=2026-12-05" && AppLink.newEvent(kind: "match").path == "/events/new?kind=match")
         #expect(AppLink.parse("/money") == .money())
         #expect(AppLink.parse("/admin") == .web(path: "/admin"))
@@ -89,6 +91,7 @@ struct AppLinkTests {
             ("eventNew", [:], ["kind": "camp", "date": "2026-12-05"], .newEvent(kind: "camp", date: "2026-12-05")),
             ("offeringNew", [:], ["date": "2026-12-05"], .newOffering(date: "2026-12-05")),
             ("offeringNew", [:], ["date": "2026-11-29", "time": "20:00"], .newOffering(date: "2026-11-29", time: "20:00")),
+            ("lessonNew", [:], ["date": "2026-12-07", "time": "18:00"], .newLesson(date: "2026-12-07", time: "18:00")),
             ("eventEdit", ["id": "evt_1"], [:], .editEvent(id: "evt_1")),
             ("eventManage", ["id": "evt_1"], ["tab": "hosts"], .manageEvent(id: "evt_1", tab: "hosts")),
             ("eventAttendance", ["id": "evt_1", "dayId": "evd_1"], [:], .eventAttendance(eventId: "evt_1", dayId: "evd_1")),

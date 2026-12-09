@@ -22,6 +22,7 @@ private struct LessonDetailBody: View {
     @State private var past: LessonPast
     @State private var draft: String
     @State private var busy = false
+    @State private var pushed: LessonFooterPush?
 
     init(initial: LessonPast) {
         self.initial = initial
@@ -59,7 +60,12 @@ private struct LessonDetailBody: View {
                         NavigationLink(value: AppLink.student(id: row.playerId)) {
                             HStack(spacing: 12) {
                                 Avatar(name: row.name, photoUrl: nil, size: 32).accessibilityHidden(true)
-                                Text(row.name).font(.subheadline.weight(.bold))
+                                VStack(alignment: .leading, spacing: 0) {
+                                    Text(row.name).font(.subheadline.weight(.bold))
+                                    if let parent = LessonDetail.parentLine(row.guardianName) {
+                                        Text(parent).font(.caption).foregroundStyle(SagePaint.secondaryText)
+                                    }
+                                }
                                 Spacer(minLength: 12)
                                 VStack(alignment: .trailing, spacing: 0) {
                                     Text(row.attendance.replacingOccurrences(of: "_", with: " ").capitalized)
@@ -72,6 +78,23 @@ private struct LessonDetailBody: View {
                         }
                         .accessibilityIdentifier("lesson.player")
                     }
+                }
+            }
+            if LessonDetail.showsRoster(past) {
+                Section {
+                    HStack(spacing: 12) {
+                        if past.session.offeringId != nil {
+                            Button { Task { await messageGroup() } } label: { outlineButtonLabel("Message group") }
+                                .buttonStyle(.plain)
+                                .accessibilityIdentifier("lesson.messageGroup")
+                        }
+                        Button { pushed = .addStudent } label: { outlineButtonLabel("Add student") }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("lesson.addStudent")
+                    }
+                    Button { pushed = .manage } label: { outlineButtonLabel("Edit") }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("lesson.edit")
                 }
             }
             if let worked = past.workedOn, past.progressAvailable {
@@ -144,7 +167,20 @@ private struct LessonDetailBody: View {
                 }
             }
         }
+        .navigationDestination(item: $pushed) { pushed in
+            switch pushed {
+            case .addStudent: LessonAddStudentScreen(sessionId: past.session.id, reloadLesson: reload).sagePush()
+            case .manage: ManageSessionScreen(sessionId: past.session.id).sagePush()
+            }
+        }
         .task(id: draft) { await autosave() }
+    }
+
+    @ViewBuilder private func outlineButtonLabel(_ title: String) -> some View {
+        Text(title).fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 44)
+            .foregroundStyle(EP.green)
+            .background(EP.white, in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.controlRadius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.controlRadius, style: .continuous).strokeBorder(EP.green, lineWidth: 1))
     }
 
     private var firstName: String { String(past.participant.name.split(separator: " ").first ?? Substring(past.participant.name)) }
@@ -224,6 +260,48 @@ private struct LessonDetailBody: View {
     private func message() async {
         if let started = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesStart, StartThreadInput(playerId: past.participant.playerId)) }) {
             navigator.open(.conversation(id: started.threadId), isProvider: true)
+        }
+    }
+
+    private func messageGroup() async {
+        guard let offeringId = past.session.offeringId else { return }
+        if let started = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesStart, StartThreadInput(offeringId: offeringId)) }) {
+            navigator.open(.conversation(id: started.threadId), isProvider: true)
+        }
+    }
+
+    private func reload() async {
+        if let next = await perform(session, toasts, refresh: true, { () async throws(APIError) in
+            try await session.api.run(.lessonsPast, LessonPastInput(sessionId: past.session.id, playerId: past.participant.playerId))
+        }) { past = next }
+    }
+}
+
+private enum LessonFooterPush: Hashable {
+    case addStudent
+    case manage
+}
+
+private struct LessonAddStudentScreen: View {
+    let sessionId: String
+    let reloadLesson: @MainActor () async -> Void
+    @Environment(SessionStore.self) private var session
+    @State private var clients: [Client]?
+    @State private var alert: String?
+
+    var body: some View {
+        Group {
+            if let clients {
+                AddStudent(sessionId: sessionId, oneTime: true, clients: clients, reload: reloadLesson) { alert = $0 }
+            } else {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .navigationTitle("Add student")
+        .navigationBarTitleDisplayMode(.inline)
+        .alert(alert ?? "", isPresented: Binding { alert != nil } set: { if !$0 { alert = nil } }) { Button("OK") {} }
+        .task {
+            clients = (try? await session.api.run(.clientsList, ClientsListInput())) ?? []
         }
     }
 }

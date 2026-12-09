@@ -84,6 +84,7 @@ public struct LessonPast: Decodable, Sendable, Equatable {
 
     public struct Session: Decodable, Sendable, Equatable {
         public let id: String
+        public let offeringId: String?
         public let kind: String
         public let title: String
         public let startsAt: Date
@@ -102,6 +103,7 @@ public struct LessonPast: Decodable, Sendable, Equatable {
     public struct Participant: Decodable, Sendable, Equatable {
         public let playerId: String
         public let name: String
+        public let guardianName: String?
         public let attendance: String
         public let payment: Payment
     }
@@ -145,6 +147,7 @@ public struct LessonPast: Decodable, Sendable, Equatable {
     public struct RosterRow: Decodable, Sendable, Equatable, Identifiable {
         public let playerId: String
         public let name: String
+        public let guardianName: String?
         public let attendance: String
         public let payment: Payment
         public var id: String { playerId }
@@ -271,6 +274,11 @@ public enum LessonDetail {
     }
 
     public static func showsRoster(_ past: LessonPast) -> Bool { !(past.roster ?? []).isEmpty && past.role == "coach" }
+
+    public static func parentLine(_ guardianName: String?) -> String? {
+        let name = (guardianName ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty ? nil : "Parent \(name)"
+    }
 
     public static func showsLevels(_ past: LessonPast) -> Bool { past.progressAvailable && past.mayEdit && past.levels != nil }
 

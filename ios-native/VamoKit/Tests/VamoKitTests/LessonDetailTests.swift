@@ -117,4 +117,24 @@ struct LessonDetailTests {
         #expect(screen.contains("Text(\"Add a note about this lesson\")") && screen.contains(".overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1))"), "frame 140 notes box with placeholder")
         #expect(Self.source("StudentScreen.swift").contains("if let history = student.history { LessonHistorySection(rows: history, person: student.playerName, open: { historyRow = $0 }, seeAll: { historyAll = true }) }"))
     }
+
+    private static let group = """
+    {"role":"coach","mayEdit":true,"progressAvailable":false,
+     "session":{"id":"ses_g","offeringId":"off_9","kind":"group","title":"Little Aces (6–9)","startsAt":"2026-11-29T17:00:00.000Z","endsAt":"2026-11-29T18:00:00.000Z","timeZone":"America/Los_Angeles","dateText":"Sun, Nov 29","timeText":"9–10 AM","court":{"name":"Central Park Courts","status":"booked"}},
+     "participant":{"playerId":"pl_maya","name":"Maya Chen","guardianName":"Dave Kim","attendance":"attended","payment":{"status":"paid","text":"Paid"}},
+     "roster":[{"playerId":"pl_maya","name":"Maya Chen","guardianName":"Dave Kim","attendance":"attended","payment":{"status":"paid","text":"Paid"}},{"playerId":"pl_leo","name":"Leo Park","attendance":"absent","payment":{"status":"paid","text":"Paid"}}]}
+    """
+
+    @Test func aPastGroupLessonDecodesGuardianAndOfferingKeysAndShowsTheRosterFooter() throws {
+        let past = try Self.decode(Self.group)
+        #expect(past.session.offeringId == "off_9" && past.participant.guardianName == "Dave Kim")
+        #expect(past.roster?.count == 2 && past.roster?[0].guardianName == "Dave Kim" && past.roster?[1].guardianName == nil)
+        #expect(LessonDetail.showsRoster(past))
+        #expect(LessonDetail.parentLine("Dave Kim") == "Parent Dave Kim" && LessonDetail.parentLine(nil) == nil && LessonDetail.parentLine("  ") == nil)
+    }
+
+    @Test func theOldPayloadsWithoutTheNewKeysStillDecodeWithNilGuardians() throws {
+        let past = try Self.decode(Self.coach)
+        #expect(past.session.offeringId == nil && past.participant.guardianName == nil)
+    }
 }

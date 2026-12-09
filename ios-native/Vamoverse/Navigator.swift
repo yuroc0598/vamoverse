@@ -229,6 +229,7 @@ struct LinkDestination: View {
         case .cancelRules: BusinessPartScreen(part: .cancelRules)
         case .manageSession(let id): ManageSessionScreen(sessionId: id)
         case .newOffering(let kind, let date, let time): NewOfferingScreen(kind: kind, date: date, time: time)
+        case .newLesson(let date, let time): SingleLessonScreen(initialDate: date, initialTime: time)
         case .offering(let id): OfferingScreen(offeringId: id)
         case .crew: StudentsScreen(account: account)
         case .student(let id): StudentScreen(playerId: id)

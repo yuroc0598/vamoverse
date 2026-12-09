@@ -241,7 +241,7 @@ private struct RosterList: View {
     }
 }
 
-private struct AddStudent: View {
+struct AddStudent: View {
     let sessionId: String
     let oneTime: Bool
     let clients: [Client]

@@ -181,7 +181,7 @@ struct CoachAddMenu: View {
 
     private func link(_ key: String) -> AppLink? {
         switch key {
-        case "lesson": .newOffering(date: date, time: time)
+        case "lesson": .newLesson(date: date, time: time)
         case "hitting": .newOffering(kind: "hitting", date: date, time: time)
         case "camp": .newEvent(kind: "camp", date: date)
         case "tournament": .newEvent(kind: "match", date: date)

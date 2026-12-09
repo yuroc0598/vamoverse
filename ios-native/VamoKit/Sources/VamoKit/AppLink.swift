@@ -57,6 +57,7 @@ public enum AppLink: Hashable, Sendable {
     case hitting(schedule: String? = nil)
     case manageSession(id: String)
     case newOffering(kind: String? = nil, date: String? = nil, time: String? = nil)
+    case newLesson(date: String? = nil, time: String? = nil)
     case offering(id: String)
     case crew
     case students
@@ -163,6 +164,8 @@ public enum AppLink: Hashable, Sendable {
         case "sessionManage": return params["id"].map { .manageSession(id: $0) }
         case "offeringNew": return .newOffering(kind: query["kind"].flatMap { $0.isEmpty ? nil : $0 }, date: query["date"].flatMap { $0.isEmpty ? nil : $0 },
                                                 time: query["time"].flatMap { $0.isEmpty ? nil : $0 })
+        case "lessonNew": return .newLesson(date: query["date"].flatMap { $0.isEmpty ? nil : $0 },
+                                            time: query["time"].flatMap { $0.isEmpty ? nil : $0 })
         case "offering": return params["id"].map { .offering(id: $0) }
         case "crew": return .crew
         case "publicPage": return .myPublicPage
@@ -232,6 +235,7 @@ public enum AppLink: Hashable, Sendable {
         case .hitting(let schedule): "/hitting" + (schedule.map { "?schedule=\($0)" } ?? "")
         case .manageSession(let id): "/sessions/\(id)"
         case .newOffering(let kind, let date, let time): "/offerings/new" + Self.query(["kind": kind, "date": date, "time": time])
+        case .newLesson(let date, let time): "/lessons/new" + Self.query(["date": date, "time": time])
         case .offering(let id): "/offerings/\(id)"
         case .crew: "/crew"
         case .students: "/students"

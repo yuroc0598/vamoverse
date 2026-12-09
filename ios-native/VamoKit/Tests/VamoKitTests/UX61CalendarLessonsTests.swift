@@ -51,6 +51,11 @@ struct UX61CalendarLessonsTests {
         for banned in ["When and where", "lessons.calendar", "offerings.add", "newOffering", "Add a lesson", "Add paid hitting", "coachCalendar"] { #expect(!lessons.contains(banned), "\(banned)") }
     }
 
+    @Test(.enabled(if: UX61CalendarLessonsTests.present)) func theAddMenuLessonRouteOpensTheSingleLessonScreen() {
+        let navigator = Self.source("Navigator.swift")
+        #expect(navigator.contains("case .newLesson(let date, let time): SingleLessonScreen(initialDate: date, initialTime: time)"), "the + menu Lesson entry opens the single-lesson flow; series/group stay on OfferingForm")
+    }
+
     private func blockEntry(_ start: String, _ end: String) -> GridBusyBlock {
         let formatter = ISO8601DateFormatter()
         return GridBusyBlock(id: "b\(start)", startsAt: formatter.date(from: start) ?? Date(timeIntervalSince1970: 0), endsAt: formatter.date(from: end) ?? Date(timeIntervalSince1970: 0), timeText: "", weekly: false, repeatText: nil)
