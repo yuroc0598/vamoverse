@@ -293,32 +293,4 @@ extension APIClientTests {
         let event = await engine.save()
         #expect(event == .completed(PasswordChanged(changed: true, signedOutOtherDevices: 0)))
     }
-
-    @Test @MainActor func aCommonPasswordRefusalThenAViewerDriftStillCompletesTheRetry() async throws {
-        final class Flow: @unchecked Sendable { nonisolated(unsafe) var saves = 0; nonisolated(unsafe) var viewing = true }
-        let flow = Flow()
-        let (status, json) = Self.refusal(400, "bad_request", "common_password", #","field":"password""#)
-        StubProtocol.reset { request in
-            let name = request.url?.lastPathComponent ?? ""
-            if name == "account.passwordProof" { return (200, Data(Self.proofJSON.utf8)) }
-            if name == "account.changePassword" {
-                flow.saves += 1
-                if flow.saves == 1 { return (status, Data(json.utf8)) }
-                return (200, Data(Self.changedJSON.utf8))
-            }
-            return (500, Data(#"{"error":{"code":"internal","message":"m"}}"#.utf8))
-        }
-        let (engine, _) = stepEngine(client(), same: { flow.viewing })
-        engine.currentPassword = "old"
-        _ = await engine.verifyPassword()
-        engine.newPassword = "password"
-        engine.confirmPassword = "password"
-        #expect(await engine.save() == nil && engine.failure == .commonPassword && engine.step == .newPassword)
-        engine.newPassword = "a-long-password"
-        engine.confirmPassword = "a-long-password"
-        flow.viewing = false
-        let event = await engine.save()
-        #expect(event == .completed(PasswordChanged(changed: true, signedOutOtherDevices: 2)) && engine.finished && engine.departed)
-        #expect(engine.newPassword.isEmpty && engine.confirmPassword.isEmpty && flow.saves == 2)
-    }
 }
