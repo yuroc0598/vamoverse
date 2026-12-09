@@ -315,12 +315,19 @@ public final class PasswordStepUpEngine {
         }
     }
 
-    private func settle(_ id: Int, _ error: APIError? = nil) -> Bool {
+    private func ticket(_ id: Int) -> @Sendable () async -> Bool {
+        { [live] in live.isLive(id) }
+    }
+
+    private func settle(_ id: Int, _ error: APIError? = nil, allowingViewerDrift: Bool = false) -> Bool {
         isBusy = false
         guard live.isLive(id), !departed else { changed(); return false }
         live.end()
         if let error, error.isSuperseded { depart(); return false }
-        if !viewerIsCurrent { depart(); return false }
+        if !viewerIsCurrent {
+            depart()
+            return allowingViewerDrift && error == nil
+        }
         return true
     }
 
@@ -419,10 +426,10 @@ public final class PasswordStepUpEngine {
         let id = begin()
         let password = newPassword
         let result: Result<PasswordChanged, APIError>
-        do throws(APIError) { result = .success(try await api.runBound(.accountChangePassword, PasswordChangeInput(proof: held.proof, password: password), stillCurrent: current(id))) } catch { result = .failure(error) }
+        do throws(APIError) { result = .success(try await api.runBound(.accountChangePassword, PasswordChangeInput(proof: held.proof, password: password), stillCurrent: ticket(id))) } catch { result = .failure(error) }
         switch result {
         case .success(let done):
-            guard settle(id) else { return nil }
+            guard settle(id, allowingViewerDrift: true) else { return nil }
             finished = true
             live.end()
             scrub()
