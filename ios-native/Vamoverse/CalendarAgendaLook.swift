@@ -177,7 +177,7 @@ struct TodoActionStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         let light = scheme == .light
         let accent: Color = light ? CalendarPalette.accent : Color.accentColor
-        let fill: Color = light ? CalendarPalette.ink : Color.primary
+        let fill: Color = light ? EP.green : Color.primary
         let label: Color = primary ? (light ? Color.white : Color(.systemBackground)) : accent
         configuration.label
             .font(.subheadline.weight(.semibold))

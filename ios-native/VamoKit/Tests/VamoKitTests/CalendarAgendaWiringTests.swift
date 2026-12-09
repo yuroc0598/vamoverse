@@ -204,7 +204,7 @@ struct CalendarAgendaWiringTests {
 
     @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func thePrimaryActionIsDarkFilledAndTheSecondaryIsAccentOutlinedWithAFortyFourPointTarget() {
         let look = Self.source("CalendarAgendaLook.swift")
-        for token in ["struct TodoActionStyle: ButtonStyle {", "let fill: Color = light ? CalendarPalette.ink : Color.primary", "let label: Color = primary ? (light ? Color.white : Color(.systemBackground)) : accent",
+        for token in ["struct TodoActionStyle: ButtonStyle {", "let fill: Color = light ? EP.green : Color.primary", "let label: Color = primary ? (light ? Color.white : Color(.systemBackground)) : accent",
                       ".frame(minHeight: AgendaLook.target)", ".background(primary ? fill : Color.clear, in: RoundedRectangle(cornerRadius: 10))", "if !primary { RoundedRectangle(cornerRadius: 10).strokeBorder(accent, lineWidth: 1.5) }",
                       "let accent: Color = light ? CalendarPalette.accent : Color.accentColor"] { #expect(look.contains(token), "\(token)") }
     }
