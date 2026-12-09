@@ -17,12 +17,12 @@ struct LearnerHistoryTests {
 
     private static func source(_ name: String) -> String { (try? String(contentsOf: directory.appendingPathComponent(name), encoding: .utf8)) ?? "" }
 
-    @Test(.enabled(if: !LearnerHistoryTests.source("LessonDetailScreen.swift").isEmpty)) func theLearnerSectionReadsOnlyItsOwnPlayerStaysHiddenUntilRowsArriveAndReusesTheSharedRows() {
+    @Test(.enabled(if: !LearnerHistoryTests.source("LessonDetailScreen.swift").isEmpty)) func theLearnerSectionReadsOnlyItsOwnPlayerShowsLoadingUntilRowsArriveAndReusesTheSharedRows() {
         let lesson = Self.source("LessonDetailScreen.swift")
         for token in ["struct MyPageHistorySection: View {", "if let playerId = session.account?.playerId {\n            LearnerHistorySection(playerId: playerId, person: session.account?.displayName ?? \"\")", "struct PlayerProgressSection: View {", "try await session.api.run(.progressGet, ProgressInput(playerId: playerId))", "ProgressRadarView(axes: progress.axes)", "struct LearnerHistorySection: View {", "try await api.run(.lessonsHistory, LessonsHistoryInput(playerId: playerId))", "if let rows {", "if rows.isEmpty {", "Text(\"No past lessons yet.\")",
-                      "LessonHistoryRowView(row: row, person: person)", "LessonHistoryListScreen(rows: rows, person: person).sagePush()", "LessonDetailScreen(sessionId: row.sessionId, playerId: row.playerId).sagePush()",
+                      "LessonHistoryRowView(row: row, person: person)", "LessonHistoryListScreen(rows: rows ?? [], person: person).sagePush()", "LessonDetailScreen(sessionId: row.sessionId, playerId: row.playerId).sagePush()",
                       "Avatar(name: person, photoUrl: row.photoUrl, size: 32)",
-                      ".navigationDestination(item: $selected)", ".navigationDestination(isPresented: $showAll)", ".task(id: \"\\(playerId)#\\(tick + retry)\") {", "history.retry", "progress.retry"] {
+                      ".navigationDestination(item: $selected)", ".navigationDestination(isPresented: $showAll)", ".task(id: \"\\(playerId)#\\(tick + retry)\") {", "history.retry", "progress.retry", "history.loading", "progress.loading"] {
             #expect(lesson.contains(token), "\(token)")
         }
         #expect(!lesson.contains("toasts.error(error)"), "a refused learner read hides the optional section instead of erroring")

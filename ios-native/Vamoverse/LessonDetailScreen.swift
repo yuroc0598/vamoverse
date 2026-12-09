@@ -290,6 +290,11 @@ struct PlayerProgressSection: View {
                     Button("Couldn't load progress. Retry.") { retry += 1 }
                         .accessibilityIdentifier("progress.retry")
                 }
+            } else {
+                Section(header: SageHeader(ProgressRadar.sectionTitle)) {
+                    ProgressView().frame(minHeight: 44)
+                        .accessibilityIdentifier("progress.loading")
+                }
             }
         }
         .task(id: "\(playerId)#\(tick + retry)") {
@@ -313,37 +318,36 @@ struct LearnerHistorySection: View {
     @State private var showAll = false
 
     var body: some View {
-        Group {
+        Section(header: SageHeader("HISTORY")) {
             if failed, rows == nil {
-                Section(header: SageHeader("HISTORY")) {
-                    Button("Couldn't load history. Retry.") { retry += 1 }
-                        .accessibilityIdentifier("history.retry")
-                }
+                Button("Couldn't load history. Retry.") { retry += 1 }
+                    .accessibilityIdentifier("history.retry")
             } else if let rows {
-                Section(header: SageHeader("HISTORY")) {
-                    if rows.isEmpty {
-                        Text("No past lessons yet.").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
-                            .accessibilityIdentifier("history.empty")
-                    }
-                    ForEach(rows.prefix(limit)) { row in
-                        Button { selected = row } label: {
-                            HStack { LessonHistoryRowView(row: row, person: person); Spacer(minLength: 8); RowChevron() }.contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("history.row")
-                    }
-                    if rows.count > limit {
-                        Button { showAll = true } label: {
-                            HStack { Text("See all").fontWeight(.bold); Spacer(minLength: 8); RowChevron() }.frame(minHeight: 44).contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("history.seeAll")
-                    }
+                if rows.isEmpty {
+                    Text("No past lessons yet.").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                        .accessibilityIdentifier("history.empty")
                 }
-                .navigationDestination(item: $selected) { row in LessonDetailScreen(sessionId: row.sessionId, playerId: row.playerId).sagePush() }
-                .navigationDestination(isPresented: $showAll) { LessonHistoryListScreen(rows: rows, person: person).sagePush() }
+                ForEach(rows.prefix(limit)) { row in
+                    Button { selected = row } label: {
+                        HStack { LessonHistoryRowView(row: row, person: person); Spacer(minLength: 8); RowChevron() }.contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("history.row")
+                }
+                if rows.count > limit {
+                    Button { showAll = true } label: {
+                        HStack { Text("See all").fontWeight(.bold); Spacer(minLength: 8); RowChevron() }.frame(minHeight: 44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("history.seeAll")
+                }
+            } else {
+                ProgressView().frame(minHeight: 44)
+                    .accessibilityIdentifier("history.loading")
             }
         }
+        .navigationDestination(item: $selected) { row in LessonDetailScreen(sessionId: row.sessionId, playerId: row.playerId).sagePush() }
+        .navigationDestination(isPresented: $showAll) { LessonHistoryListScreen(rows: rows ?? [], person: person).sagePush() }
         .task(id: "\(playerId)#\(tick + retry)") {
             rows = nil
             failed = false

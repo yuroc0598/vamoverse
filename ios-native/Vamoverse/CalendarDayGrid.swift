@@ -299,6 +299,9 @@ struct DayGridCanvas: View {
             .coordinateSpace(name: "daygrid.scroll")
             .onAppear { anchorOnce(reader) }
             .onChange(of: layout.dayStart) { _, _ in anchorOnce(reader) }
+            .onChange(of: layout.entries.isEmpty) { _, empty in
+                if !empty { anchoredDay = nil; anchorOnce(reader) }
+            }
             }
             .onPreferenceChange(GridOffsetKey.self) { viewport.offset = $0 }
             .onChange(of: outer.size.height, initial: true) { _, height in viewport.height = height }

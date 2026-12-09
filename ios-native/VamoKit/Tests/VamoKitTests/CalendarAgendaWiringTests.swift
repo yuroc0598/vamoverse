@@ -65,7 +65,7 @@ struct CalendarAgendaWiringTests {
 
     @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func theDayGridDrawsTheNowLineOnlyOnToday() {
         let grid = Self.source("CalendarDayGrid.swift")
-        for token in ["nowLineTop", "let now = Business.now()", "guard now >= layout.dayStart && now < layout.dayEnd else { return nil }", ".accessibilityIdentifier(\"calendar.nowLine\")"] {
+        for token in ["nowLineTop", "let now = Business.now()", "guard now >= layout.dayStart && now < layout.dayEnd else { return nil }", ".accessibilityIdentifier(\"calendar.nowLine\")", ".onChange(of: layout.entries.isEmpty)", "if !empty { anchoredDay = nil; anchorOnce(reader) }"] {
             #expect(grid.contains(token), "\(token)")
         }
     }
