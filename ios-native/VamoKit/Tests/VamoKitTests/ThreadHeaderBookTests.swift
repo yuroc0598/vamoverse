@@ -17,13 +17,14 @@ struct ThreadHeaderBookTests {
 
     @Test(.enabled(if: ThreadHeaderBookTests.appSources != nil)) func theDirectHeaderShowsABookPillForBookableCoachPeersOnly() {
         let inbox = Self.source("InboxScreens.swift")
-        #expect(inbox.contains("if let slug = bookSlug(conversation.thread) {"))
+        #expect(inbox.contains("if let slug = bookSlug(thread) {"))
         #expect(inbox.contains("Text(ProviderBookEntry.label)"))
         #expect(inbox.contains(".background(EP.white, in: Capsule())"))
         #expect(inbox.contains(".accessibilityIdentifier(\"conversation.book\")"))
         #expect(inbox.contains("navigator.open(.provider(slug: slug), isProvider: session.account?.isProvider ?? false)"))
         #expect(inbox.contains("guard DirectChat.isOneToOne(thread), thread.coach == true,"))
         #expect(inbox.contains("case .provider(let slug)? = peer.profile, ChatProfileTap.isSafeSlug(slug) else { return nil }"))
+        #expect(inbox.contains("HStack(spacing: 8) {") && inbox.contains("trailingCluster(thread: conversation.thread, openInvite: openInvite)"), "Book shares the single trailing slot with the menu")
     }
 
     @Test(.enabled(if: ThreadHeaderBookTests.appSources != nil)) func theComposerSendsWithAFilledTextPill() {

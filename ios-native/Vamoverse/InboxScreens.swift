@@ -810,20 +810,7 @@ struct ConversationScreen: View {
                         ToolbarItem(placement: .topBarLeading) { peerAvatar(conversation.thread) }
                     }
                     if DirectChat.isOneToOne(conversation.thread), !DirectChat.menu(conversation.thread, muted: muteState.value).isEmpty {
-                        DirectMoreToolbar(openSearch: { showSearch = true }, openSettings: { showSettings = true }, openInvite: openInvite, restingBackingHidden: scheme == .light)
-                    }
-                    if let slug = bookSlug(conversation.thread) {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            Button { navigator.open(.provider(slug: slug), isProvider: session.account?.isProvider ?? false) } label: {
-                                Text(ProviderBookEntry.label)
-                                    .font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(EP.green)
-                                    .padding(.horizontal, 16)
-                                    .frame(minHeight: 44)
-                                    .background(EP.white, in: Capsule())
-                            }
-                            .accessibilityIdentifier("conversation.book")
-                        }
+                        trailingCluster(thread: conversation.thread, openInvite: openInvite)
                     }
                 }
             } else if let failed {
@@ -1167,6 +1154,37 @@ struct ConversationScreen: View {
         guard DirectChat.isOneToOne(thread), let peer = thread.peer, peer.shownAs == .real,
               case .person(let playerId)? = peer.profile else { return nil }
         return playerId
+    }
+
+    @ToolbarContentBuilder
+    private func trailingCluster(thread: Conversation.Thread, openInvite: (() -> Void)?) -> some ToolbarContent {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *), scheme == .light {
+            ToolbarItem(placement: .topBarTrailing) { clusterRow(thread: thread, openInvite: openInvite) }
+                .sharedBackgroundVisibility(.hidden)
+        } else {
+            ToolbarItem(placement: .topBarTrailing) { clusterRow(thread: thread, openInvite: openInvite) }
+        }
+        #else
+        ToolbarItem(placement: .topBarTrailing) { clusterRow(thread: thread, openInvite: openInvite) }
+        #endif
+    }
+
+    private func clusterRow(thread: Conversation.Thread, openInvite: (() -> Void)?) -> some View {
+        HStack(spacing: 8) {
+            if let slug = bookSlug(thread) {
+                Button { navigator.open(.provider(slug: slug), isProvider: session.account?.isProvider ?? false) } label: {
+                    Text(ProviderBookEntry.label)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(EP.green)
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 44)
+                        .background(EP.white, in: Capsule())
+                }
+                .accessibilityIdentifier("conversation.book")
+            }
+            DirectMenuButton(openSearch: { showSearch = true }, openSettings: { showSettings = true }, openInvite: openInvite)
+        }
     }
 
     private func requestInvite(playerId: String) {
@@ -1731,38 +1749,6 @@ private struct NotificationsScreen: View {
             session.handle(error)
             toasts.error(error)
         }
-    }
-}
-
-private struct DirectMoreToolbar: ToolbarContent {
-    let openSearch: () -> Void
-    let openSettings: () -> Void
-    var openInvite: (() -> Void)? = nil
-    let restingBackingHidden: Bool
-
-    var body: some ToolbarContent {
-        if restingBackingHidden {
-            backingless
-        } else {
-            standard
-        }
-    }
-
-    @ToolbarContentBuilder private var standard: some ToolbarContent {
-        ToolbarItem(placement: .topBarTrailing) { DirectMenuButton(openSearch: openSearch, openSettings: openSettings, openInvite: openInvite) }
-    }
-
-    @ToolbarContentBuilder private var backingless: some ToolbarContent {
-        #if compiler(>=6.2)
-        if #available(iOS 26.0, *) {
-            ToolbarItem(placement: .topBarTrailing) { DirectMenuButton(openSearch: openSearch, openSettings: openSettings, openInvite: openInvite) }
-                .sharedBackgroundVisibility(.hidden)
-        } else {
-            standard
-        }
-        #else
-        standard
-        #endif
     }
 }
 

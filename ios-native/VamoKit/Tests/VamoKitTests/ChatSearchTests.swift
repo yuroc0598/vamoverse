@@ -147,7 +147,7 @@ struct ChatSearchTests {
         #expect(first != nil && second != nil)
         if let first, let second { #expect(first.lowerBound < second.lowerBound) }
         #expect(!direct.contains("Details") && !direct.contains("Leave") && !direct.contains("Archive"))
-        #expect(inbox.contains("DirectMoreToolbar(openSearch: { showSearch = true }, openSettings: { showSettings = true }, openInvite: openInvite, restingBackingHidden: scheme == .light)") && inbox.contains("ToolbarItem(placement: .topBarTrailing) { DirectMenuButton(openSearch: openSearch, openSettings: openSettings, openInvite: openInvite) }"))
+        #expect(inbox.contains("trailingCluster(thread: conversation.thread, openInvite: openInvite)") && inbox.contains("ToolbarItem(placement: .topBarTrailing) { clusterRow(thread: thread, openInvite: openInvite) }"))
         #expect(inbox.contains("ChatSearchScreen(threadId: threadId, context: { currentContext() }, backToChat: { showSearch = false })"))
         #expect(inbox.contains("        showSearch = false\n        pins = nil"))
         #expect(inbox.contains("DirectSettingsScreen(threadId: threadId, thread: conversation.thread, mute: $muteState)"))
