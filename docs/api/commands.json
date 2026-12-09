@@ -7798,6 +7798,24 @@
       }
     },
     {
+      "name": "messages.threadEvents",
+      "access": "user",
+      "mutates": false,
+      "summary": "A direct thread’s event summary for the day: how many update events happened today, the top labels, and the booking recap rows. Today follows the business clock.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "threadId"
+        ]
+      }
+    },
+    {
       "name": "messages.threads",
       "access": "user",
       "mutates": false,
