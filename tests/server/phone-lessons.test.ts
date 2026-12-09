@@ -185,6 +185,20 @@ describe('who a lesson can be for', () => {
     expect(await clientIds(coach)).toEqual([maya.playerId])
   })
 
+  it('the invite names the guardian as the recipient for a child and the player for an adult', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    await verifySafety(coach)
+    const maya = await makeUser('Maya Chen')
+    await connectWith(coach, maya)
+    const adult = await create(coach, { forPlayerId: maya.playerId })
+    expect(adult.onlyFor).toMatchObject({ playerId: maya.playerId, name: 'Maya Chen', bookerName: 'Maya Chen' })
+    const dave = await makeUser('Dave Kim')
+    const leo = await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: '2014-03-03', guardianConsent: true, level: { tier: 'green_ball' } })
+    await connectWith(coach, dave)
+    const child = await create(coach, { forPlayerId: leo.id, startTime: '09:00' })
+    expect(child.onlyFor).toMatchObject({ playerId: leo.id, name: 'Leo Kim', bookerName: 'Dave Kim' })
+  })
+
   it('a connected parent’s kid can be picked; the kid becomes a client only when the parent accepts, and the reply says nothing the coach didn’t pick', async () => {
     const coach = await makeProvider('Alex Rivera')
     await verifySafety(coach)
@@ -193,7 +207,7 @@ describe('who a lesson can be for', () => {
     await expect(create(coach, { forPlayerId: leo.id })).rejects.toMatchObject({ details: { reason: 'not_connected' } })
     await connectWith(coach, dave)
     const made = await create(coach, { forPlayerId: leo.id })
-    expect(made.onlyFor).toEqual({ playerId: leo.id, name: 'Leo Kim', text: 'Only Leo Kim can see this lesson', phoneText: null })
+    expect(made.onlyFor).toEqual({ playerId: leo.id, name: 'Leo Kim', text: 'Only Leo Kim can see this lesson', phoneText: null, bookerName: 'Dave Kim' })
     expect(JSON.stringify(made).replace(/\b[a-z]{2,4}_[0-9a-f]{32}\b/g, '')).not.toMatch(/2014|birth|green_ball/i)
     expect(await clientIds(coach)).toEqual([])
     await as(dave)('bookings.acceptInvite', { bookingId: made.booking!.id, method: 'cash' })

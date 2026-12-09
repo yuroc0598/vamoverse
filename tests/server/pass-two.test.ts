@@ -42,7 +42,7 @@ describe('adding your own student is never blocked by the audience, and skips sa
       repeatWeekdays: [weekdayOf(daysFromToday(2))], holidays: 'keep', playerId: leo.id,
     } as never)
     expect(created.booked).toBe(created.sessionsCreated)
-    expect(created.onlyFor).toEqual({ playerId: leo.id, name: 'Leo Kim', text: 'Only Leo Kim can see this lesson', phoneText: null })
+    expect(created.onlyFor).toEqual({ playerId: leo.id, name: 'Leo Kim', text: 'Only Leo Kim can see this lesson', phoneText: null, bookerName: 'Dave Kim' })
     expect(created.offering).toMatchObject({ visibility: 'invite', audience: 'juniors', levelSystem: null })
     const invited = await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM bookings WHERE offering_id = $1 AND player_id = $2 AND status = 'invited'`, [created.offering.id, leo.id])
     expect(invited[0].n).toBe(created.sessionsCreated)

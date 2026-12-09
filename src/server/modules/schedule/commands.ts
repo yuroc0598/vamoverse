@@ -155,12 +155,12 @@ export const scheduleCommands = {
       const base = { ...created, sessionId: extra?.sessionId ?? null, booking: extra?.booking ?? null, booked: extra?.booked ?? 0 }
       if (phone) {
         const phoneText = formatPhone(phone)!
-        return { ...base, onlyFor: { playerId: null, name: forName!, text: PHONE_INVITE_COPY.onlyFor.replace('{name}', forName!).replace('{phone}', phoneText), phoneText },
+        return { ...base, onlyFor: { playerId: null, name: forName!, text: PHONE_INVITE_COPY.onlyFor.replace('{name}', forName!).replace('{phone}', phoneText), phoneText, bookerName: null },
           message: PHONE_INVITE_COPY.published.replace('{name}', forName!).replace('{phone}', phoneText) }
       }
       const booked = base.booked
-      const onlyFor = player ? { playerId: player.id, name: player.displayName, text: OFFERING_COPY.onlyForStudent.replace('{name}', player.displayName), phoneText: null } : null
       const booker = player ? (await namesOf(db, [player.userId ?? player.guardianUserId!]))[0] ?? player.displayName : null
+      const onlyFor = player ? { playerId: player.id, name: player.displayName, text: OFFERING_COPY.onlyForStudent.replace('{name}', player.displayName), phoneText: null, bookerName: booker } : null
       const noun = OFFERING_NOUNS[created.offering.kind]
       const message = !booker || !booked ? TOLD_COPY.published
         : booked === 1 ? fill(TOLD_COPY.publishedInvitedOne, { who: booker })
