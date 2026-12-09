@@ -99,6 +99,7 @@ struct SignInWiringTests {
         #expect(!outer.contains("PhoneSignInForm"))
         let page = Self.section(of: view, from: "private struct SignInPage: View {", to: "struct SetPasswordScreen: View {")
         #expect(page.contains("session.signedOutNotice") && page.contains("signin.notice\")") && page.contains("BrandMark()"), "the signed-out notice and the brand now live in the Emerald hero / white sheet")
+        #expect(page.contains("onChange(of: session.retainedPhone.map(formatPhone) ?? \"\", initial: true)") && page.contains("if flow.phone.isEmpty, !phone.isEmpty { flow.setPhone(phone) }"), "a late retained-phone prefill seeds flow state (typed text wins)")
     }
 
     @Test(.enabled(if: SignInWiringTests.appSources != nil)) func theAuthScreensUseTheSharedEmeraldPearlHeroAndSheetAndNeverSetTheirOwnPaletteOrScheme() {

@@ -242,6 +242,9 @@ private struct SignInPage: View {
             }
         }
         .disabled(flow.isBusy)
+        .onChange(of: session.retainedPhone.map(formatPhone) ?? "", initial: true) { _, phone in
+            if flow.phone.isEmpty, !phone.isEmpty { flow.setPhone(phone) }
+        }
         .onChange(of: flow.focusToken) { _, _ in
             phoneFocused = false
             nameFocused = false
