@@ -15,9 +15,7 @@ final class PasswordStepUpModel {
 struct ChangePasswordScreen: View {
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
-    @Environment(Navigator.self) private var navigator
     @State private var model: PasswordStepUpModel?
-    @State private var didFinish = false
 
     var body: some View {
         Group {
@@ -26,9 +24,6 @@ struct ChangePasswordScreen: View {
             } else {
                 Color.clear
             }
-        }
-        .onChange(of: model?.tick) { _, _ in
-            if model?.engine.finished == true, !didFinish { didFinish = true; navigator.pop() }
         }
         .task {
             guard model == nil, let viewer = meScope(session) else { return }
@@ -46,6 +41,8 @@ struct ChangePasswordScreen: View {
 
 private struct PasswordStepUpLines: View {
     let engine: PasswordStepUpEngine
+    /// The resolved line as a value so the row re-renders when it flips nil to text (X3 mirror): the engine
+    /// instance never changes identity, so a row keyed only on it can keep its first-rendered content in a List.
     let line: String?
     let identifier: String
 
@@ -213,6 +210,7 @@ private struct PasswordNewPage: View {
     let model: PasswordStepUpModel
     let finish: () async -> Void
     @Environment(SessionStore.self) private var session
+    @Environment(Navigator.self) private var navigator
     @State private var revealed = false
     @State private var revealedConfirm = false
 
@@ -254,6 +252,7 @@ private struct PasswordNewPage: View {
         switch await engine.save() {
         case .completed?:
             await finish()
+            navigator.pop()
         case .unauthorized(let error)?:
             session.handle(error)
         case nil:
