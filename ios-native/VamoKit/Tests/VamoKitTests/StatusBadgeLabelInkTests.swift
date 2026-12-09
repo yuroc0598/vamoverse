@@ -73,5 +73,6 @@ struct StatusBadgeLabelInkTests {
         #expect(manage.contains("factRow(\"Date\", dateText, id: \"compact.date\")") && manage.contains("factRow(\"Time\", timeText, id: \"compact.time\")") && manage.contains("factRow(\"Court\", s.locationName") && manage.contains("factRow(\"Payment\", player?.paymentText"), "frame 08/141 key-value rows")
         #expect(manage.contains(".accessibilityIdentifier(\"compact.message\")") && manage.contains(".accessibilityIdentifier(\"compact.edit\")") && manage.contains(".accessibilityIdentifier(\"compact.move\")"), "frame 08/141 Message/Edit/Move")
         #expect(manage.contains("Avatar(name: player?.playerName ?? s.title, photoUrl: player?.photoUrl, size: 44)"), "frame 08/141 header avatar")
+        #expect(manage.contains(".listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))") && manage.contains("CancelSessionSection(session: s, reload: reload, alert: { alert = $0 }, compact: true)") && manage.contains(".accessibilityIdentifier(\"compact.cancelDay\")"), "R4-1 full-bleed header band plus compact Cancel buttons")
     }
 }

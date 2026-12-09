@@ -313,8 +313,10 @@ private struct CompactSessionContent: View {
                     }
                 }
                 .padding(.vertical, 4)
+                .padding(.horizontal, 16)
                 if s.isCancelled { StatusBadge(text: "Cancelled", variant: "error").accessibilityIdentifier("compact.cancelled") }
             }
+            .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
             .listRowBackground(SagePaint.successFill)
             Section {
                 factRow("Date", dateText, id: "compact.date")
@@ -327,6 +329,7 @@ private struct CompactSessionContent: View {
                     Button { Task { await messagePlayers() } } label: { Text("Message \(firstName)").fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 44) }
                         .buttonStyle(EPButtonStyle(role: .secondary))
                         .accessibilityIdentifier("compact.message")
+                        .listRowSeparator(.hidden)
                     HStack(spacing: 12) {
                         Button("Edit") { editing.toggle() }
                             .buttonStyle(EPButtonStyle(role: .secondary))
@@ -337,9 +340,9 @@ private struct CompactSessionContent: View {
                             .frame(maxWidth: .infinity, minHeight: 44)
                             .accessibilityIdentifier("compact.move")
                     }
-                    .buttonStyle(.plain)
+                    .listRowSeparator(.hidden)
                     if s.actions.map({ $0.cancel || $0.rainOut }) ?? true {
-                        CancelSessionSection(session: s, reload: reload) { alert = $0 }
+                        CancelSessionSection(session: s, reload: reload, alert: { alert = $0 }, compact: true)
                     }
                 }
                 if editing && (s.actions?.change ?? true) {
@@ -519,6 +522,7 @@ private struct CancelSessionSection: View {
     let session: SessionView
     let reload: @MainActor () async -> Void
     let alert: (String) -> Void
+    var compact = false
     @Environment(SessionStore.self) private var store
     @Environment(Toasts.self) private var toasts
     @Environment(Navigator.self) private var navigator
@@ -535,6 +539,32 @@ private struct CancelSessionSection: View {
     private var rainOutLabel: String { Labels.shared.session(restOfDay ? "cancelRestOfToday" : "rainOut") }
 
     var body: some View {
+        if compact {
+            HStack(spacing: 12) {
+                if canCancel {
+                    Button(role: .destructive) { confirm = .one } label: { Text("Cancel").frame(maxWidth: .infinity, minHeight: 44) }
+                        .buttonStyle(.bordered)
+                        .accessibilityIdentifier("compact.cancel")
+                }
+                if canRainOut {
+                    Button { confirm = .day } label: { Text("Cancel day").frame(maxWidth: .infinity, minHeight: 44) }
+                        .buttonStyle(.bordered)
+                        .foregroundStyle(Color.red)
+                        .disabled(busy)
+                        .accessibilityIdentifier("compact.cancelDay")
+                }
+            }
+            .listRowSeparator(.hidden)
+            .sheet(isPresented: Binding { confirm != nil } set: { if !$0 { confirm = nil } }) {
+                ReasonSheet(title: confirm == .day ? (session.rainOutConfirm ?? (restOfDay ? "Cancel your lessons later on \(day)?" : "Cancel ALL your lessons on \(day)?")) : session.cancelConfirm ?? "Cancel this \(Labels.shared.offeringNoun(session.kind)) and tell everyone?",
+                            confirmLabel: confirm == .day ? rainOutLabel : "Cancel this \(Labels.shared.offeringNoun(session.kind))",
+                            text: $reason) {
+                    let which = confirm
+                    confirm = nil
+                    Task { await cancel(which) }
+                }
+            }
+        } else {
         Section {
             if canCancel { Button(role: .destructive) { confirm = .one } label: { Text("Cancel this \(Labels.shared.offeringNoun(session.kind))").foregroundStyle(SagePaint.destructive).frame(minHeight: 44) }.disabled(busy) }
             if canRainOut {
@@ -557,6 +587,7 @@ private struct CancelSessionSection: View {
                     }
                 }
         } }
+        }
     }
 
     private func cancel(_ which: Confirm?) async {
