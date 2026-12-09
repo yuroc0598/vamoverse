@@ -185,3 +185,40 @@ describe('calendar fixture: the whole mock calendar for Alex', () => {
     expect(await one(`SELECT count(*)::int AS n FROM sessions WHERE provider_id = $1 AND starts_at > now() + interval '1 year'`)).toBe(0)
   })
 })
+
+describe('calendar states: empty day, booked vs bookable, December dates', () => {
+  it('leaves an empty day with zero items right after the window, and the window itself carries December dates', async () => {
+    fixtureEnv()
+    await seedCalendarFixture()
+    const a = await alex() as Actor & { providerId: string }
+    const read = (await as(a)('calendar.days', { from: '2026-12-13', to: '2026-12-20' })) as unknown as { days: { date: string; items: unknown[] }[] }
+    expect(read.days.find((d) => d.date === '2026-12-14')!.items).toEqual([])
+    const dates = (await db.query<{ date: string }>(`SELECT DISTINCT to_char(s.starts_at AT TIME ZONE 'America/Los_Angeles', 'YYYY-MM-DD') AS date
+      FROM sessions s WHERE s.provider_id = $1 ORDER BY 1`, [a.providerId])).map((r) => r.date)
+    expect(dates[0]).toBe('2026-11-29')
+    expect(dates.filter((d) => d.startsWith('2026-12')).length).toBeGreaterThan(10)
+    expect(dates.every((d) => d >= '2026-11-29' && d <= '2026-12-13')).toBe(true)
+  })
+
+  it('shows a fully booked group and a bookable group Maya has not booked', async () => {
+    fixtureEnv()
+    await seedCalendarFixture()
+    const a = await alex() as Actor & { providerId: string }
+    const [maya] = await db.query<{ id: string }>(`SELECT id FROM players WHERE user_id = (SELECT id FROM users WHERE email = 'maya@demo.vamoverse.app')`)
+    const full = await db.query<{ id: string; title: string; taken: number; capacity: number }>(
+      `SELECT s.id, o.title, (SELECT count(*)::int FROM bookings b WHERE b.session_id = s.id AND b.status IN ('held','invited','confirmed','offered','attended','no_show')) AS taken, o.capacity
+       FROM sessions s JOIN offerings o ON o.id = s.offering_id
+       WHERE s.provider_id = $1 AND o.title = 'Saturday Match Play' AND s.status = 'scheduled' ORDER BY s.starts_at LIMIT 1`, [a.providerId])
+    expect(full[0].taken).toBe(full[0].capacity)
+    const open = await db.query<{ id: string; audience: string; levelMin: number | null; levelMax: number | null }>(
+      `SELECT s.id, o.audience, o.level_min AS "levelMin", o.level_max AS "levelMax" FROM sessions s JOIN offerings o ON o.id = s.offering_id
+       WHERE s.provider_id = $1 AND o.title = 'Cardio Tennis' AND s.status = 'scheduled'
+       AND (SELECT count(*)::int FROM bookings b WHERE b.session_id = s.id AND b.status IN ('held','invited','confirmed','offered','attended','no_show')) < o.capacity
+       AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = s.id AND b.player_id = $2 AND b.status IN ('held','invited','confirmed','offered','attended','no_show'))
+       ORDER BY s.starts_at LIMIT 1`, [a.providerId, maya.id])
+    expect(open.length).toBe(1)
+    expect(open[0].audience).toBe('adults')
+    expect(open[0].levelMin).toBeNull()
+    expect(open[0].levelMax).toBeNull()
+  })
+})
