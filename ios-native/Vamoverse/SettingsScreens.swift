@@ -1246,26 +1246,33 @@ private struct CourtsSection: View {
     @State private var bookingUrl = ""
     @State private var bookingNote = ""
     @State private var saving = false
+    @State private var adding = false
 
     var body: some View {
         Section {
             ForEach(courts) { court in
                 HStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(court.name).fontWeight(.medium)
-                        if let address = court.address { Text(address).font(.subheadline).foregroundStyle(SagePaint.secondaryText) }
-                        if let note = court.bookingNote { Text("Booking opens: \(note)").font(.caption).foregroundStyle(SagePaint.secondaryText) }
-                    }
+                    Text(court.name).fontWeight(.medium)
                     Spacer()
-                    Button("Remove") { Task { await remove(court) } }.buttonStyle(.borderless).font(.subheadline)
                 }
             }
-            FormField("Court name", text: $name, prompt: "Mitchell Park, courts 1–4")
-            FormField("Address", text: $address)
-            FormField("Notes for players", text: $notes, prompt: "Park in the back lot")
-            FormField("Court booking link (optional)", text: $bookingUrl, prompt: "https://", keyboard: .URL, capitalization: .none, autocorrect: false)
-            FormField("When booking opens (optional)", text: $bookingNote, prompt: "7 days ahead at 8 AM")
-            Button("Add court", action: add).disabled(saving || name.trimmingCharacters(in: .whitespaces).isEmpty)
+            .onDelete { offsets in
+                for index in offsets { let court = courts[index]; Task { await remove(court) } }
+            }
+            if adding {
+                FormField("Court name", text: $name, prompt: "Mitchell Park, courts 1–4")
+                FormField("Address", text: $address)
+                FormField("Notes for players", text: $notes, prompt: "Park in the back lot")
+                FormField("Court booking link (optional)", text: $bookingUrl, prompt: "https://", keyboard: .URL, capitalization: .none, autocorrect: false)
+                FormField("When booking opens (optional)", text: $bookingNote, prompt: "7 days ahead at 8 AM")
+                Button("Add court", action: add).disabled(saving || name.trimmingCharacters(in: .whitespaces).isEmpty)
+            } else {
+                Button { adding = true } label: {
+                    Text("Add a court").foregroundStyle(SagePaint.secondaryText).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("courts.add")
+            }
         } header: { SageCopy {
             Text("Your courts")
         } } footer: { SageCopy {

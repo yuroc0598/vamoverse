@@ -57,6 +57,7 @@ private struct CalendarGapContent: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 4)
             .background(EP.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1))
             .padding(.horizontal, 16)
             .padding(.top, 12)
             if let message = machine.message {
