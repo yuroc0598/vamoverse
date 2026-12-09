@@ -311,3 +311,133 @@ export async function seedRichStates(): Promise<{ threadId: string; posted: numb
   await seedCalendarFixture()
   return seedClinicThreadBackAndForth()
 }
+
+async function managedPerson(p: { email: string; name: string; phone: string }): Promise<Actor> {
+  const actor = await account(p.email, p.name, p.phone)
+  if (actor.onboarded) return actor
+  return (await runAs(actor)('onboarding.complete', {
+    displayName: p.name, adult: true, offersCoaching: false, offersHitting: false, playsTennis: true, level: { ntrp: 3.5 }, booksForKids: false, kids: [],
+  }))!.actor
+}
+
+const MONEY_OPEN_TITLE = 'Card checkout lesson'
+const MONEY_PAID_TITLE = 'Card paid lesson'
+const MANAGED_GROUP_TITLE = 'Guardian juniors group'
+const MANAGED_GUARDIAN = { name: 'Paula Young', email: 'paula.calendar@demo.vamoverse.app', phone: '+14155550401' }
+const MANAGED_KIDS = [
+  { key: 'quinn', name: 'Quinn Young', born: '2016-03-15', gender: 'male' as const, tier: 'green_ball' as const },
+  { key: 'robin', name: 'Robin Young', born: '2018-03-15', gender: 'female' as const, tier: 'orange_ball' as const },
+]
+
+export const MONEY_CHILD_SHAPE = {
+  sessions: 3, bookings: 4, offerings: 3, events: 0,
+  sessionsByTitle: { [MONEY_OPEN_TITLE]: 1, [MONEY_PAID_TITLE]: 1, [MANAGED_GROUP_TITLE]: 1 } as Record<string, number>,
+}
+
+async function moneyWorld() {
+  const [a] = await db.query<{ id: string; userId: string }>(
+    `SELECT pr.id AS id, u.id AS "userId" FROM providers pr JOIN users u ON u.id = pr.user_id WHERE lower(u.email) = 'alex@demo.vamoverse.app'`)
+  if (!a) throw new Error('Money fixture stopped, nothing written: the stock coach alex@demo.vamoverse.app is missing.')
+  const [m] = await db.query<{ id: string }>(`SELECT id FROM users WHERE lower(email) = 'maya@demo.vamoverse.app'`)
+  if (!m) throw new Error('Money fixture stopped, nothing written: Maya Chen is missing.')
+  const alex = (await loadActor(db, a.userId)) as ProviderActor
+  const maya = (await loadActor(db, m.id))!
+  const [court] = await db.query<{ id: string }>(`SELECT id FROM courts WHERE provider_id = $1 AND name = 'Fremont Tennis Center' ORDER BY created_at LIMIT 1`, [a.id])
+  if (!court) throw new Error('Money fixture stopped, nothing written: the Fremont Tennis Center court is missing.')
+  return { alex, maya, courtId: court.id }
+}
+
+async function singleSession(offeringId: string) {
+  const sessions = await db.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 AND status = 'scheduled' ORDER BY starts_at`, [offeringId])
+  if (sessions.length !== 1) throw new Error('Money fixture stopped, nothing written: expected exactly one scheduled session.')
+  return sessions[0].id
+}
+
+export async function seedMoneyStates(): Promise<{ openSessionId: string; paidSessionId: string }> {
+  assertCalendarFixtureEnv()
+  const { alex, maya, courtId } = await moneyWorld()
+  const coach = runAs(alex)
+  const runMaya = runAs(maya)
+  const offeringByTitle = async (title: string) => db.query<{ id: string }>(
+    `SELECT id FROM offerings WHERE provider_id = $1 AND title = $2 AND status = 'active'`, [alex.providerId, title])
+  const bookingBy = async (sessionId: string, byUserId: string) => db.query<{ id: string }>(
+    `SELECT id FROM bookings WHERE session_id = $1 AND booked_by_user_id = $2`, [sessionId, byUserId])
+
+  let open = (await offeringByTitle(MONEY_OPEN_TITLE))[0]
+  if (!open) {
+    const created = await coach('offerings.create', { holidays: 'keep', kind: 'private', title: MONEY_OPEN_TITLE, capacity: 1, priceCents: 9000,
+      methods: ['card'], audience: 'all', courtId, startDate: '2026-12-09', startTime: '10:00', durationMinutes: 60, allowOverlap: true })
+    open = { id: created.offering.id }
+  }
+  const openSessionId = await singleSession(open.id)
+  let openBooking = (await bookingBy(openSessionId, maya.userId))[0]
+  if (!openBooking) {
+    const made = await runMaya('bookings.create', { sessionId: openSessionId, method: 'card' })
+    openBooking = { id: made.booking.id }
+  }
+  const [openRow] = await db.query<{ status: string; ps: string; pm: string }>(
+    `SELECT status, payment_status AS ps, pay_method AS pm FROM bookings WHERE id = $1`, [openBooking.id])
+  const openPay = await db.query<{ status: string }>(`SELECT status FROM payments WHERE booking_id = $1`, [openBooking.id])
+  if (openRow.status !== 'held' || openRow.ps !== 'due' || openRow.pm !== 'card' || openPay.length !== 1 || openPay[0].status !== 'pending') {
+    throw new Error('Money fixture stopped, nothing written: the open checkout booking is not a held, due card booking with one pending payment.')
+  }
+
+  let paid = (await offeringByTitle(MONEY_PAID_TITLE))[0]
+  if (!paid) {
+    const created = await coach('offerings.create', { holidays: 'keep', kind: 'private', title: MONEY_PAID_TITLE, capacity: 1, priceCents: 6000,
+      methods: ['card'], audience: 'all', courtId, startDate: '2026-12-09', startTime: '12:00', durationMinutes: 60, allowOverlap: true })
+    paid = { id: created.offering.id }
+  }
+  const paidSessionId = await singleSession(paid.id)
+  let paidBooking = (await bookingBy(paidSessionId, maya.userId))[0]
+  if (!paidBooking) {
+    const made = await runMaya('bookings.create', { sessionId: paidSessionId, method: 'card' })
+    const id = checkoutId(made.checkoutUrl)
+    if (!id) throw new Error('Money fixture stopped with a partial state: the paid booking produced no checkout.')
+    await simulate(db, 'checkout', id)
+    paidBooking = { id: made.booking.id }
+  }
+  const [paidRow] = await db.query<{ ps: string }>(`SELECT payment_status AS ps FROM bookings WHERE id = $1`, [paidBooking.id])
+  if (paidRow.ps !== 'paid') throw new Error('Money fixture stopped, nothing written: the completed card booking is not paid.')
+  return { openSessionId, paidSessionId }
+}
+
+export async function seedManagedChild(): Promise<{ guardianId: string; quinnId: string; robinId: string }> {
+  assertCalendarFixtureEnv()
+  const [a] = await db.query<{ id: string; userId: string }>(
+    `SELECT pr.id AS id, u.id AS "userId" FROM providers pr JOIN users u ON u.id = pr.user_id WHERE lower(u.email) = 'alex@demo.vamoverse.app'`)
+  if (!a) throw new Error('Managed-child fixture stopped, nothing written: the stock coach alex@demo.vamoverse.app is missing.')
+  const alex = (await loadActor(db, a.userId)) as ProviderActor
+  const coach = runAs(alex)
+  const [known] = await db.query<{ id: string }>(`SELECT id FROM users WHERE lower(email) = $1`, [MANAGED_GUARDIAN.email])
+  const guardian = known ? (await loadActor(db, known.id))! : await managedPerson({ email: MANAGED_GUARDIAN.email, name: MANAGED_GUARDIAN.name, phone: MANAGED_GUARDIAN.phone })
+  const kidId = async (k: (typeof MANAGED_KIDS)[number]) => {
+    const [found] = await db.query<{ id: string }>(`SELECT id FROM players WHERE guardian_user_id = $1 AND display_name = $2 AND removed_at IS NULL`, [guardian.userId, k.name])
+    return found?.id ?? (await runAs(guardian)('family.addJunior', { displayName: k.name, birthDate: k.born, gender: k.gender, guardianConsent: true, level: { tier: k.tier } }))!.id
+  }
+  const quinnId = await kidId(MANAGED_KIDS[0])
+  const robinId = await kidId(MANAGED_KIDS[1])
+  const [group] = await db.query<{ id: string }>(`SELECT id FROM offerings WHERE provider_id = $1 AND title = $2 AND status = 'active'`, [alex.providerId, MANAGED_GROUP_TITLE])
+  const groupId = group?.id ?? (await coach('offerings.create', { holidays: 'keep', kind: 'group', title: MANAGED_GROUP_TITLE, capacity: 4, priceCents: 3500,
+    methods: ['card', 'venmo'], audience: 'juniors', courtId: (await db.query<{ id: string }>(`SELECT id FROM courts WHERE provider_id = $1 AND name = 'Fremont Tennis Center' ORDER BY created_at LIMIT 1`, [alex.providerId]))[0].id,
+    startDate: '2026-12-10', startTime: '14:00', durationMinutes: 60, allowOverlap: true })).offering.id
+  const groupSessionId = await singleSession(groupId)
+  for (const playerId of [quinnId, robinId]) {
+    const existing = await db.query<{ id: string }>(`SELECT id FROM bookings WHERE session_id = $1 AND player_id = $2`, [groupSessionId, playerId])
+    if (!existing.length) {
+      const made = await runAs(guardian)('bookings.create', { sessionId: groupSessionId, playerIds: [playerId], method: 'venmo' })
+      await coach('bookings.markPaid', { bookingId: made.booking.id, method: 'venmo' })
+    }
+  }
+  const kids = await db.query<{ id: string; user: string | null; guardian: string | null; tier: string | null }>(
+    `SELECT id, user_id AS user, guardian_user_id AS guardian, tier FROM players WHERE id = ANY($1)`, [[quinnId, robinId]])
+  for (const k of kids) {
+    if (k.user !== null || k.guardian !== guardian.userId) throw new Error('Managed-child fixture stopped, nothing written: a junior is not a login-less managed child of Paula Young.')
+  }
+  const tiers = Object.fromEntries(kids.map((k) => [k.id, k.tier]))
+  if (tiers[quinnId] !== 'green_ball' || tiers[robinId] !== 'orange_ball') throw new Error('Managed-child fixture stopped, nothing written: junior tiers are not as seeded.')
+  const states = await db.query<{ n: number }>(
+    `SELECT count(*)::int AS n FROM bookings WHERE session_id = $1 AND player_id = ANY($2) AND status = 'confirmed' AND payment_status = 'paid_external'`, [groupSessionId, [quinnId, robinId]])
+  if (states[0].n !== 2) throw new Error('Managed-child fixture stopped, nothing written: both juniors are not confirmed and paid on the group session.')
+  return { guardianId: guardian.userId, quinnId, robinId }
+}
