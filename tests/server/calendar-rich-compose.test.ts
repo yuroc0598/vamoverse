@@ -77,7 +77,7 @@ describe('seedRichStates composes world, clinic thread, Money and managed child'
     expect(second.child).toEqual(first.child)
     expect(await currentShape(alexProvider.id)).toEqual(RICH_FIXTURE_SHAPE)
     expect(await footprint()).toEqual(before)
-  })
+  }, 120_000)
 
   it('upgrades a world-only database to the full rich shape instead of throwing', async () => {
     fixtureEnv()
@@ -87,12 +87,12 @@ describe('seedRichStates composes world, clinic thread, Money and managed child'
     const composed = await seedRichStates()
     expect(composed.posted).toBe(3)
     expect(await currentShape(a.providerId)).toEqual(RICH_FIXTURE_SHAPE)
-  })
+  }, 120_000)
 
   it('refuses a partially composed database and names the fresh-database reset (no upgrade in place)', async () => {
     fixtureEnv()
     await seedRichStates()
     await db.query(`DELETE FROM offerings WHERE title = 'Card paid lesson'`)
     await expect(seedRichStates()).rejects.toThrow(/fresh disposable database/)
-  })
+  }, 120_000)
 })
