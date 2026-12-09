@@ -670,6 +670,33 @@ private struct AliasCardSheet: View {
     }
 }
 
+private struct ThreadEventsSummary: View {
+    let events: ThreadEvents
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("\(events.todayCount) updates today" + (events.labels.isEmpty ? "" : " · " + events.labels.joined(separator: " · ")))
+                .font(.subheadline.weight(.semibold)).epText(.primary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("conversation.updatesToday")
+            ForEach(events.recap) { row in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(row.title).font(.subheadline.weight(.medium)).epText(.primary)
+                    Text("\(row.detail) · \(row.date)").font(.footnote).epText(.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(12)
+                .background(SagePaint.infoFill, in: RoundedRectangle(cornerRadius: 12))
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("conversation.recap.\(row.id)")
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .epRow()
+    }
+}
+
 struct ConversationScreen: View {
     let threadId: String
     @Environment(SessionStore.self) private var session
@@ -693,6 +720,7 @@ struct ConversationScreen: View {
     @State private var loadedContext: GroupContext?
     @State private var readSucceeded = true
     @State private var aliasCard: AliasCard?
+    @State private var threadEvents: ThreadEvents?
     @State private var returnFocus: String?
     @AccessibilityFocusState private var focusedAvatar: String?
     @ScaledMetric(relativeTo: .body) private var avatarSize: CGFloat = 32
@@ -723,6 +751,9 @@ struct ConversationScreen: View {
                         .chatThreadBackground()
                         .onAppear { proxy.scrollTo("bottom") }
                         .onChange(of: conversation.messages.count) { _, _ in withAnimation { proxy.scrollTo("bottom") } }
+                    }
+                    if DirectChat.isOneToOne(conversation.thread), let events = threadEvents, events.todayCount > 0 {
+                        ThreadEventsSummary(events: events)
                     }
                     switch DirectChat.footer(conversation.thread) {
                     case .composer:
@@ -1214,6 +1245,9 @@ struct ConversationScreen: View {
             if fresh != conversation { conversation = fresh }
             loadedContext = start.context
             readSucceeded = true
+            if DirectChat.isOneToOne(fresh.thread) {
+                threadEvents = try? await session.api.run(.messagesThreadEvents, ThreadEventsInput(threadId: threadId))
+            } else if threadEvents != nil { threadEvents = nil }
             muteState.read(fresh.thread.muted, token: muteToken)
             notifyState.read(fresh.thread.notify, token: notifyToken)
             if failed != nil { failed = nil }

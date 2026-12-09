@@ -138,6 +138,8 @@ private struct BookPanel: View {
     @State private var method: PayMethod?
     @State private var quote: OrderQuote?
     @State private var requestId = UUID().uuidString
+    private enum Step { case who, pay }
+    @State private var step = Step.who
     @State private var started = false
 
     private var visitor: Bool { session.account == nil }
@@ -165,6 +167,12 @@ private struct BookPanel: View {
         return "Book"
     }
 
+    private var suggestedDefault: PayMethod? { page.suggestedMethod.flatMap { m in payOptions.contains { $0.method == m } ? m : nil } }
+
+    private func applySuggested() { if method == nil { method = suggestedDefault } }
+
+    private var nextDisabled: Bool { pending || (!visitor && (playerIds.isEmpty || selected.contains { $0.eligibility?.eligible == false })) }
+
     var body: some View {
         Card {
             Text(full ? "This \(Labels.shared.offeringNoun(page.session.kind)) is full" : "Book your spot").font(.headline)
@@ -172,6 +180,38 @@ private struct BookPanel: View {
                 Text("Join the waitlist. If a spot opens we’ll text and email you right away; nothing is charged until then.")
                     .font(.subheadline).foregroundStyle(SagePaint.secondaryText)
             }
+            switch step {
+            case .who:
+                whoSection
+                if visitor, let note = page.signedOutNote {
+                    Text(note).font(.caption).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("book.signedOutNote")
+                }
+                Button(action: next) {
+                    Text(pending && full ? "Booking…" : full ? "Join the waitlist" : "Next").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .disabled(nextDisabled)
+                .accessibilityIdentifier("book.next")
+            case .pay:
+                paySection
+                if !creditPays && !full { QuoteLines(quote: quote) }
+                Button(action: book) {
+                    Text(pending ? "Booking…" : label).frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .disabled(pending || (!visitor && (needsChoice || playerIds.isEmpty || selected.contains { $0.eligibility?.eligible == false })))
+                .accessibilityIdentifier("book.submit")
+                Button { step = .who } label: { Text("Back").frame(maxWidth: .infinity) }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("book.back")
+            }
+        }
+
+    @ViewBuilder
+    private var whoSection: some View {
+        Group {
             if family.count > 1 {
                 Text("Who’s playing?").font(.subheadline.weight(.medium))
                 ForEach(family) { player in playerRow(player) }
@@ -195,6 +235,12 @@ private struct BookPanel: View {
                     Text(message).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private var paySection: some View {
+        Group {
             if prepaidAvailable || (!creditPays && payOptions.count > 1) {
                 Text("How I’ll pay").font(.subheadline.weight(.medium))
                 if prepaidAvailable {
@@ -207,18 +253,14 @@ private struct BookPanel: View {
                     }, showsFee: false)
                 }
             }
-            if !creditPays && !full { QuoteLines(quote: quote) }
-            if visitor, let note = page.signedOutNote {
-                Text(note).font(.caption).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("book.signedOutNote")
-            }
-            Button(action: book) {
-                Text(pending ? "Booking…" : label).frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-            .disabled(pending || (!visitor && (needsChoice || playerIds.isEmpty || selected.contains { $0.eligibility?.eligible == false })))
-            .accessibilityIdentifier("book.submit")
         }
+    }
+
+    private func next() {
+        if full { book(); return }
+        applySuggested()
+        step = .pay
+    }
         .onAppear { start(); resumeAfterAddingChild() }
         .onChange(of: family.map(\.id)) { _, _ in resumeAfterAddingChild() }
         .task(id: quoteInput) {

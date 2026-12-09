@@ -72,6 +72,24 @@ public struct ThreadIdInput: Encodable, Sendable {
     public init(threadId: String, mentionPicker: Bool? = nil) { self.threadId = threadId; self.mentionPicker = mentionPicker }
 }
 
+public struct ThreadEventsInput: Encodable, Sendable {
+    public let threadId: String
+    public init(threadId: String) { self.threadId = threadId }
+}
+
+public struct ThreadEventRecap: Decodable, Sendable, Equatable, Identifiable {
+    public let id: String
+    public let title: String
+    public let detail: String
+    public let date: String
+}
+
+public struct ThreadEvents: Decodable, Sendable, Equatable {
+    public let todayCount: Int
+    public let labels: [String]
+    public let recap: [ThreadEventRecap]
+}
+
 public struct SendMessageInput: Encodable, Sendable {
     public let threadId: String
     public let body: String
@@ -197,6 +215,7 @@ extension Command where Input == NoInput, Output == [PackagePurchase] { public s
 extension Command where Input == NoInput, Output == [MyCoach] { public static var coachesMine: Self { .init("coaches.mine") } }
 extension Command where Input == NoInput, Output == [MessageThread] { public static var messagesThreads: Self { .init("messages.threads") } }
 extension Command where Input == ThreadIdInput, Output == Conversation { public static var messagesRead: Self { .init("messages.read") } }
+extension Command where Input == ThreadEventsInput, Output == ThreadEvents { public static var messagesThreadEvents: Self { .init("messages.threadEvents") } }
 extension Command where Input == SendMessageInput, Output == ChatMessage { public static var messagesSend: Self { .init("messages.send") } }
 extension Command where Input == StartThreadInput, Output == ThreadStarted { public static var messagesStart: Self { .init("messages.start") } }
 extension Command where Input == NoInput, Output == Ignored { public static var notificationsMarkRead: Self { .init("notifications.markRead") } }
