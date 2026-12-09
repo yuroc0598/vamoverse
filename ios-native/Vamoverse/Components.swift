@@ -1092,25 +1092,6 @@ struct FormBoxedDate: View {
         }
     }
 }
-    let label: String
-    @Binding var selection: SelectionValue
-    var identifier: String? = nil
-    @ViewBuilder var content: () -> Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.subheadline.weight(.semibold))
-            Picker(label, selection: $selection) { content() }
-                .pickerStyle(.menu)
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                .padding(.horizontal, 12)
-                .background(EP.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1))
-                .accessibilityLabel(label)
-                .accessibilityIdentifier(identifier ?? label)
-        }
-    }
-}
 
 struct AdaptiveStack<Content: View>: View {
     var spacing: CGFloat = 12

@@ -99,7 +99,6 @@ private struct SingleLessonForm: View {
     var body: some View {
         Form {
             Picker("Type", selection: $kind) {
-            Picker("Type", selection: $kind) {
                 Text("Private").tag("private")
                 Text("Group").tag("group")
             }

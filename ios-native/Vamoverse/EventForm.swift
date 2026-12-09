@@ -126,7 +126,7 @@ private struct EventForm: View {
                 FormField("Description (optional)", text: $d.description, multiline: true, boxed: true)
             }
             Section(header: SageHeader("Who can sign up")) {
-                FormBoxedPicker("For", selection: $d.audience) {
+                FormBoxedPicker(label: "For", selection: $d.audience) {
                     ForEach(defaults.audiences) { choice in Text(audienceLabel(choice.value)).tag(choice.value).selectionDisabled(!choice.allowed) }
                 }
                 ForEach(defaults.audiences.filter { !$0.allowed }) { choice in
@@ -136,7 +136,7 @@ private struct EventForm: View {
                     FormField("Min age (optional)", text: $d.ageMin, keyboard: .numberPad, boxed: true)
                     FormField("Max age (optional)", text: $d.ageMax, keyboard: .numberPad, boxed: true)
                 }
-                FormBoxedPicker(d.kind == "match" ? "\(VamoFormat.upperFirst(Labels.shared.eventNoun(d.kind))) level" : "Rating range", selection: $d.levelSystem) {
+                FormBoxedPicker(label: d.kind == "match" ? "\(VamoFormat.upperFirst(Labels.shared.eventNoun(d.kind))) level" : "Rating range", selection: $d.levelSystem) {
                     Text("None").tag("")
                     Text("UTR").tag("utr")
                     Text("NTRP").tag("ntrp")
@@ -157,7 +157,7 @@ private struct EventForm: View {
                 }
             }
             Section(header: SageHeader("Where")) {
-                FormBoxedPicker("Court", selection: $d.courtId) {
+                FormBoxedPicker(label: "Court", selection: $d.courtId) {
                     Text("Somewhere else").tag("")
                     ForEach(defaults.courts) { Text($0.name).tag($0.id) }
                 }
@@ -167,8 +167,8 @@ private struct EventForm: View {
             if isNew {
                 Section {
                     HStack(spacing: 16) {
-                        FormBoxedDate("First day", selection: $d.startDate)
-                        FormBoxedDate("Last day", selection: $d.endDate, lowerBound: d.startDate)
+                        FormBoxedDate(label: "First day", selection: $d.startDate)
+                        FormBoxedDate(label: "Last day", selection: $d.endDate, lowerBound: d.startDate)
                     }
                     HStack {
                         ForEach(0..<7, id: \.self) { day in
@@ -178,8 +178,8 @@ private struct EventForm: View {
                         }
                     }
                     HStack(spacing: 16) {
-                        FormBoxedDate("Starts daily", selection: $d.startTime, components: .hourAndMinute)
-                        FormBoxedDate("Ends daily", selection: $d.endTime, components: .hourAndMinute)
+                        FormBoxedDate(label: "Starts daily", selection: $d.startTime, components: .hourAndMinute)
+                        FormBoxedDate(label: "Ends daily", selection: $d.endTime, components: .hourAndMinute)
                     }
                 } header: { SageCopy {
                     Text("Days and times")
@@ -200,11 +200,11 @@ private struct EventForm: View {
                 Section {
                     FormField("\(VamoFormat.upperFirst(Labels.shared.eventOptionNoun(d.kind))) name", text: $option.label, prompt: d.kind == "match" ? "Open singles" : "Whole camp, Week 1…", boxed: true)
                     if d.kind == "match" {
-                        FormBoxedPicker("Format", selection: $option.format) {
+                        FormBoxedPicker(label: "Format", selection: $option.format) {
                             Text(Labels.shared.divisionFormat("singles")).tag("singles")
                             Text(Labels.shared.divisionFormat("doubles")).tag("doubles")
                         }
-                        FormBoxedPicker("Who", selection: $option.gender) {
+                        FormBoxedPicker(label: "Who", selection: $option.gender) {
                             ForEach(["boys", "girls", "men", "women", "mixed", "open"], id: \.self) { Text(Labels.shared.divisionGender($0)).tag($0) }
                         }
                         Stepper("Players: \(option.divisionCapacity)", value: $option.divisionCapacity, in: 2...128, step: option.format == "doubles" ? 2 : 1)
@@ -212,7 +212,7 @@ private struct EventForm: View {
                             FormField("Min age (optional)", text: $option.divAgeMin, keyboard: .numberPad, boxed: true)
                             FormField("Max age (Dec 31)", text: $option.divAgeMax, keyboard: .numberPad, boxed: true)
                         }
-                        FormBoxedPicker("Rating (seeding uses it)", selection: $option.divLevelSystem) {
+                        FormBoxedPicker(label: "Rating (seeding uses it)", selection: $option.divLevelSystem) {
                             Text("None").tag("")
                             Text("UTR").tag("utr")
                             Text("NTRP").tag("ntrp")
@@ -233,7 +233,7 @@ private struct EventForm: View {
                         if option.early {
                             FormField("Early-bird price (optional)", text: $option.earlyPrice, keyboard: .decimalPad, boxed: true)
                             FieldErrorText(error: fieldError, field: "options.\(index).earlyPriceCents")
-                            FormBoxedDate("Early bird until", selection: $option.earlyUntil)
+                            FormBoxedDate(label: "Early bird until", selection: $option.earlyUntil)
                         }
                     }
                     if d.kind == "camp" {
@@ -244,8 +244,8 @@ private struct EventForm: View {
                         Toggle("Every day of the camp", isOn: $option.allDays)
                         if !option.allDays {
                             HStack(spacing: 16) {
-                                FormBoxedDate("From day (optional)", selection: $option.from)
-                                FormBoxedDate("To day (optional)", selection: $option.to, lowerBound: option.from)
+                                FormBoxedDate(label: "From day (optional)", selection: $option.from)
+                                FormBoxedDate(label: "To day (optional)", selection: $option.to, lowerBound: option.from)
                             }
                         }
                     }
@@ -265,7 +265,7 @@ private struct EventForm: View {
             }
             Section {
                 Toggle("Sign-up deadline (optional)", isOn: $d.hasDeadline)
-                if d.hasDeadline { FormBoxedDate("Deadline", selection: $d.deadline, components: [.date, .hourAndMinute]) }
+                if d.hasDeadline { FormBoxedDate(label: "Deadline", selection: $d.deadline, components: [.date, .hourAndMinute]) }
                 Stepper("Full refund until (days before the first day): \(d.fullRefundDaysBefore)", value: $d.fullRefundDaysBefore, in: 0...60)
                 Stepper("Money back after that (%): \(d.lateRefundPct)", value: $d.lateRefundPct, in: 0...100, step: 5)
                 Toggle("Show in Find", isOn: $d.listed)
