@@ -38,7 +38,7 @@ describe('Native Students and Players source contract', () => {
     const row = crew.slice(crew.indexOf('private struct ClientRow'), crew.indexOf('private struct ContactPicker'))
     expect(row).toContain('NavigationLink(value: AppLink.student(id: client.playerId))')
     expect(row).toContain('Avatar(name: client.playerName, photoUrl: client.photoUrl, size: 36)')
-    expect(row).toContain('Text(client.playerName).font(.subheadline.weight(.semibold)).lineLimit(1)')
+    expect(row).toContain('Text(client.playerName).font(.subheadline.weight(.bold)).lineLimit(1)')
     expect(row).toContain('StudentFact.text(client, timeZone: timeZone)')
     expect(row).toContain('.accessibilityIdentifier("student.\\(client.playerName)")')
     expect(row).toContain('.frame(minHeight: 44)')
