@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/server/db'
 import { loadActor, type Actor } from '@/server/modules/users/accounts'
-import { assertCalendarFixtureEnv, CALENDAR_FIXTURE_COACH, CALENDAR_FIXTURE_NOW, seedCalendarFixture } from '../../scripts/calendar-fixture'
+import { assertCalendarFixtureEnv, CALENDAR_FIXTURE_COACH, CALENDAR_FIXTURE_NOW, CALENDAR_FIXTURE_SHAPE, currentShape, removeStockAlexCalendar, seedCalendarFixture } from '../../scripts/calendar-fixture'
 import { seed } from '../../scripts/seed-data'
 import { resetDb } from '../helpers/db'
 import { as } from '../helpers/run'
@@ -17,7 +17,7 @@ function fixtureEnv(options: { clock?: string | null; optIn?: boolean; db?: stri
   if (options.clock !== null) vi.stubEnv('VAMO_FIXTURE_BUSINESS_NOW', options.clock ?? CALENDAR_FIXTURE_NOW)
 }
 
-type Item = { timeText: string; title: string; state: string; who: string; cancelled: boolean; place: string | null; notPaid: string | null }
+type Item = { timeText: string; title: string; state: string; who: string; cancelled: boolean; place: string | null; notPaid: string | null; side: string }
 type Day = { date: string; title: string; items: Item[] }
 
 const count = async (sql: string, params: unknown[] = []) => (await db.query<{ n: number }>(sql, params))[0].n
@@ -61,7 +61,46 @@ describe('calendar fixture guard', () => {
   })
 })
 
-describe('calendar fixture removal of the stock calendar', () => {
+const T = {
+  fm: 'Fremont Tennis Center', cp: 'Central Park Courts', c4: 'Court 4 · Fremont Tennis Center', mh: 'Mission Hills Park',
+}
+type Row = [string, string, string, string, boolean, string | null, string, string]
+const row = (time: string, title: string, who: string, state: string, cancelled: boolean, notPaid: string | null, place: string, side = 'teach'): Row => [time, title, who, state, cancelled, notPaid, place, side]
+const NP = 'hasn’t paid'
+const EXPECTED: Record<string, Row[]> = {
+  '2026-11-29': [row('9:00 – 10:00 AM', 'Little Aces (6–9)', '0 of 6', 'unbooked', false, null, T.cp)],
+  '2026-11-30': [row('5:00 – 6:00 PM', 'Private lesson', 'Maya Chen', 'confirmed', false, null, T.fm), row('7:00 – 8:30 PM', 'Adult Advanced Group (UTR 6–8)', '7 of 8', 'confirmed', false, null, T.fm)],
+  '2026-12-01': [row('4:30 – 6:00 PM', 'Junior Development (10–14)', '6 of 8', 'confirmed', false, `1 ${NP}`, T.fm)],
+  '2026-12-02': [row('4:30 – 6:00 PM', 'Junior Development', 'Noah Kim', 'confirmed', false, null, T.c4), row('6:00 – 7:30 PM', '3.5 Doubles Clinic', '0 of 8', 'cancelled', true, null, T.fm)],
+  '2026-12-03': [
+    row('3:00 – 4:00 PM', 'Private lesson', 'Leo Kim', 'cancelled', true, null, T.fm), row('4:00 – 5:30 PM', 'Junior Development (10–14)', '6 of 8', 'confirmed', false, `1 ${NP}`, T.fm),
+    row('4:00 – 5:00 PM', 'Private lesson', 'Maya Chen', 'cancelled', true, null, T.fm), row('6:00 – 7:00 PM', 'Group lesson', '2 of 2', 'confirmed', false, null, T.fm),
+    row('6:00 – 7:00 PM', 'Private lesson', 'Leo Kim', 'confirmed', false, null, T.fm), row('7:00 – 8:00 PM', 'Private lesson', 'Maya Chen · invited · not confirmed yet', 'pending', false, null, T.fm),
+  ],
+  '2026-12-04': [
+    row('7:00 – 8:00 AM', 'Private lesson', 'Sam Okafor', 'confirmed', false, null, T.fm), row('9:00 – 10:00 AM', 'Private lesson', 'Maya Chen', 'confirmed', false, null, T.fm),
+    row('4:00 – 5:00 PM', 'Private lesson', 'Noah Kim', 'confirmed', false, `1 ${NP}`, T.fm), row('6:00 – 7:00 PM', 'Cardio Tennis', '7 of 10', 'confirmed', false, `1 ${NP}`, T.fm),
+  ],
+  '2026-12-05': [
+    row('9:00 – 10:30 AM', 'Junior Match Play (10–14)', '5 of 8', 'confirmed', false, `1 ${NP}`, T.fm), row('11:00 AM – 12:30 PM', 'Saturday Match Play', '8 of 8', 'confirmed', false, null, T.fm),
+    row('11:00 AM – 12:00 PM', 'Private lesson', 'Leo Kim', 'confirmed', false, `1 ${NP}`, T.fm), row('1:00 – 2:00 PM', 'Private lesson · Maria Lopez', 'Alex Rivera', 'confirmed', false, null, T.mh, 'play'),
+    row('2:00 – 3:00 PM', 'Group lesson', '2 of 2', 'confirmed', false, null, T.fm),
+  ],
+  '2026-12-06': [row('9:00 – 10:00 AM', 'Little Aces (6–9)', '5 of 6', 'confirmed', false, null, T.cp)],
+  '2026-12-07': [row('5:00 – 6:00 PM', 'Private lesson', 'Maya Chen', 'confirmed', false, null, T.fm), row('7:00 – 8:30 PM', 'Adult Advanced Group (UTR 6–8)', '7 of 8', 'confirmed', false, null, T.fm)],
+  '2026-12-08': [row('4:00 – 5:30 PM', 'Junior Development (10–14)', '6 of 8', 'confirmed', false, `1 ${NP}`, T.fm)],
+  '2026-12-09': [row('6:00 – 7:30 PM', '3.5 Doubles Clinic', '6 of 8', 'confirmed', false, null, T.fm)],
+  '2026-12-10': [row('4:00 – 5:30 PM', 'Junior Development (10–14)', '6 of 8', 'confirmed', false, null, T.fm), row('6:00 – 7:00 PM', 'Group lesson', '2 of 2', 'confirmed', false, null, T.fm)],
+  '2026-12-11': [row('7:00 – 8:00 AM', 'Private lesson', 'Sam Okafor', 'confirmed', false, null, T.fm), row('6:00 – 7:00 PM', 'Cardio Tennis', '7 of 10', 'confirmed', false, null, T.fm)],
+  '2026-12-12': [
+    row('9:00 – 10:30 AM', 'Junior Match Play (10–14)', '5 of 8', 'confirmed', false, null, T.fm), row('11:00 AM – 12:30 PM', 'Saturday Match Play', '8 of 8', 'confirmed', false, null, T.fm),
+    row('1:00 – 2:00 PM', 'Private lesson · Maria Lopez', 'Alex Rivera', 'confirmed', false, null, T.mh, 'play'), row('2:00 – 3:00 PM', 'Group lesson', '2 of 2', 'confirmed', false, null, T.fm),
+  ],
+  '2026-12-13': [row('9:00 – 10:00 AM', 'Little Aces (6–9)', '5 of 6', 'confirmed', false, null, T.cp)],
+}
+const asRow = (i: Item): Row => [i.timeText, i.title, i.who, i.state, i.cancelled, i.notPaid, i.place ?? '', i.side]
+
+describe('calendar fixture: the removal of the stock calendar', () => {
   it('refuses and writes nothing when Alex\'s stock footprint is not the stock seed\'s', async () => {
     fixtureEnv()
     const a = await alex() as Actor & { providerId: string }
@@ -70,58 +109,79 @@ describe('calendar fixture removal of the stock calendar', () => {
     await expect(seedCalendarFixture()).rejects.toThrow(/not the stock seed/)
     expect(await footprint()).toEqual(before)
   })
+
+  it('changes only Alex\'s own calendar tables, by their cascades, and leaves every other row of the stock database identical', async () => {
+    fixtureEnv()
+    const tables = (await db.query<{ t: string }>(`SELECT table_name AS t FROM information_schema.tables WHERE table_schema = current_schema() AND table_type = 'BASE TABLE' ORDER BY 1`)).map((r) => r.t)
+    const counts = async () => Object.fromEntries(await Promise.all(tables.map(async (t) => [t, await count(`SELECT count(*)::int AS n FROM "${t}"`)] as const)))
+    const before = await counts()
+    const a = await alex() as Actor & { providerId: string }
+    const removed = await removeStockAlexCalendar(a.providerId)
+    expect(removed).toEqual({ offerings: 13, sessions: expect.any(Number), bookings: expect.any(Number), events: 5 })
+    const after = await counts()
+    const changed = tables.filter((t) => before[t] !== after[t])
+    console.log('CHANGED', JSON.stringify(Object.fromEntries(changed.map((t) => [t, [before[t], after[t]]]))))
+    expect(changed).toEqual(expect.arrayContaining(['offerings', 'sessions', 'bookings', 'events']))
+    expect(after.offerings).toBe(before.offerings - 13)
+    expect(after.events).toBe(before.events - 5)
+    expect(after.sessions).toBe(before.sessions - removed.sessions)
+    expect(after.bookings).toBe(before.bookings - removed.bookings)
+    for (const t of ['users', 'providers', 'players', 'courts', 'clients', 'packages', 'package_purchases', 'connections', 'user_blocks', 'provider_blocks', 'payments', 'orders']) expect(after[t]).toBe(before[t])
+  })
 })
 
-describe('calendar fixture stage 1: Nov 30 and Dec 7', () => {
-  it('removes only Alex\'s stock calendar, adds only fixture rows, is idempotent, and reads as the approved mock', async () => {
+describe('calendar fixture: the whole mock calendar for Alex', () => {
+  it('replaces the stock calendar, adds only fixture rows, is idempotent, and reads exactly as the approved mock for Nov 29 – Dec 13', async () => {
     fixtureEnv()
     const before = await footprint()
     const samBefore = await samFootprint()
     expect(await seedCalendarFixture()).toBe(true)
     const after = await footprint()
-    expect(after.providers).toBe(before.providers)
-    expect(after.users).toBe(before.users + 7)
-    expect(after.offerings).toBeLessThan(before.offerings)
+    expect(after.providers).toBe(before.providers + 1)
     expect(await samFootprint()).toEqual(samBefore)
-    expect(await count(`SELECT count(*)::int AS n FROM events e JOIN providers p ON p.id = e.creator_provider_id JOIN users u ON u.id = p.user_id WHERE u.email = $1`, [CALENDAR_FIXTURE_COACH])).toBe(0)
+    const a = await alex() as Actor & { providerId: string }
+    expect(await currentShape(a.providerId)).toEqual(CALENDAR_FIXTURE_SHAPE)
     const written = await footprint()
     expect(await seedCalendarFixture()).toBe(false)
     expect(await footprint()).toEqual(written)
 
-    const coach = await alex()
-    const read = (await as(coach)('calendar.days', { from: '2026-11-29', to: '2026-12-13' })) as unknown as { today: string; title: string; timezone: string; days: Day[] }
+    const read = (await as(a)('calendar.days', { from: '2026-11-29', to: '2026-12-13' })) as unknown as { today: string; title: string; timezone: string; days: Day[] }
     expect(read).toMatchObject({ today: '2026-11-30', title: 'Nov 29 – Dec 13', timezone: 'America/Los_Angeles' })
+    expect(Object.fromEntries(read.days.filter((d) => d.items.length).map((d) => [d.date, d.items.map(asRow)]))).toEqual(EXPECTED)
     const day = (d: string) => read.days.find((x) => x.date === d)!
     expect(day('2026-11-30').title).toBe('Today · Mon, Nov 30')
     expect(day('2026-12-01').title).toBe('Tomorrow · Tue, Dec 1')
-    for (const date of ['2026-11-30', '2026-12-07']) {
-      expect(day(date).items.map((i) => [i.timeText, i.title, i.who, i.state, i.cancelled, i.place, i.notPaid])).toEqual([
-        ['5:00 – 6:00 PM', 'Private lesson', 'Maya Chen', 'confirmed', false, 'Fremont Tennis Center', null],
-        ['7:00 – 8:30 PM', 'Adult Advanced Group (UTR 6–8)', '7 of 8', 'confirmed', false, 'Fremont Tennis Center', null],
-      ])
-    }
-    expect(read.days.filter((d) => !['2026-11-30', '2026-12-07'].includes(d.date)).flatMap((d) => d.items)).toEqual([])
   })
 
-  it('keeps the money truth underneath: Maya\'s Nov 30 lesson used a pack credit and her Dec 7 lesson was paid outside the app, every roster booking is paid, and the list read agrees on the days', async () => {
+  it('shows frame 108\'s three ordinary cancelled rows with their active neighbours, and nothing is a released derived slot', async () => {
     fixtureEnv()
     await seedCalendarFixture()
-    const rows = await db.query<{ date: string; title: string; paymentStatus: string; payMethod: string | null; n: number }>(
-      `SELECT to_char(s.starts_at AT TIME ZONE 'America/Los_Angeles', 'YYYY-MM-DD') AS date, o.title, b.payment_status AS "paymentStatus", b.pay_method AS "payMethod", count(*)::int AS n
-       FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = s.offering_id JOIN providers pr ON pr.id = s.provider_id JOIN users u ON u.id = pr.user_id
-       WHERE u.email = $1 GROUP BY 1, 2, 3, 4 ORDER BY 1, 2, 3`, [CALENDAR_FIXTURE_COACH])
-    expect(rows).toEqual([
-      { date: '2026-11-30', title: 'Adult Advanced Group (UTR 6–8)', paymentStatus: 'paid_external', payMethod: 'venmo', n: 6 },
-      { date: '2026-11-30', title: 'Adult Advanced Group (UTR 6–8)', paymentStatus: 'paid_external', payMethod: 'zelle', n: 1 },
-      { date: '2026-11-30', title: 'Private lesson', paymentStatus: 'credit', payMethod: null, n: 1 },
-      { date: '2026-12-07', title: 'Adult Advanced Group (UTR 6–8)', paymentStatus: 'paid_external', payMethod: 'venmo', n: 6 },
-      { date: '2026-12-07', title: 'Adult Advanced Group (UTR 6–8)', paymentStatus: 'paid_external', payMethod: 'zelle', n: 1 },
-      { date: '2026-12-07', title: 'Private lesson', paymentStatus: 'paid_external', payMethod: 'venmo', n: 1 },
-    ])
-    const list = (await as(await alex())('calendar.list', { from: '2026-11-29', to: '2026-12-13', timezone: 'America/Los_Angeles' })) as unknown as { today: string; items: { date: string; title: string }[] }
+    const a = await alex() as Actor & { providerId: string }
+    const list = (await as(a)('calendar.list', { from: '2026-11-29', to: '2026-12-13', timezone: 'America/Los_Angeles' })) as unknown as { today: string; items: { date: string; timeText: string; title: string; who: string; status: { key: string; label: string } | null }[] }
     expect(list.today).toBe('2026-11-30')
-    expect(list.items.map((i) => [i.date, i.title])).toEqual([
-      ['2026-11-30', 'Private lesson'], ['2026-11-30', 'Adult Advanced Group (UTR 6–8)'], ['2026-12-07', 'Private lesson'], ['2026-12-07', 'Adult Advanced Group (UTR 6–8)'],
+    const cancelled = list.items.filter((i) => i.status?.key === 'cancelled').map((i) => [i.date, i.timeText, i.title, i.who, i.status!.label])
+    expect(cancelled).toEqual([
+      ['2026-12-02', '6:00 – 7:30 PM', '3.5 Doubles Clinic', '0 of 8', 'Cancelled'],
+      ['2026-12-03', '3:00 – 4:00 PM', 'Private lesson', 'Leo Kim', 'Cancelled'],
+      ['2026-12-03', '4:00 – 5:00 PM', 'Private lesson', 'Maya Chen', 'Cancelled'],
     ])
+    const active = list.items.filter((i) => i.date === '2026-12-03' && !i.status).map((i) => [i.timeText, i.title, i.who])
+    expect(active).toEqual([['4:00 – 5:30 PM', 'Junior Development (10–14)', '6 of 8'], ['6:00 – 7:00 PM', 'Group lesson', '2 of 2'], ['6:00 – 7:00 PM', 'Private lesson', 'Leo Kim'], ['7:00 – 8:00 PM', 'Private lesson', 'Maya Chen · invited · not confirmed yet']])
+    expect(await count(`SELECT count(*)::int AS n FROM sessions WHERE status = 'cancelled' AND provider_id = $1`, [a.providerId])).toBe(3)
+    expect(await count(`SELECT count(*)::int AS n FROM offerings WHERE provider_id = $1 AND booked_from_availability`, [a.providerId])).toBe(0)
+    expect(list.items.length).toBe(Object.values(EXPECTED).flat().length)
+  })
+
+  it('keeps the money truth underneath, and the states the commands refuse are as the real flows leave them', async () => {
+    fixtureEnv()
+    await seedCalendarFixture()
+    const a = await alex() as Actor & { providerId: string }
+    const one = async (sql: string) => count(sql, [a.providerId])
+    expect(await one(`SELECT count(*)::int AS n FROM bookings WHERE provider_id = $1 AND payment_status = 'credit'`)).toBe(1)
+    expect(await one(`SELECT count(*)::int AS n FROM bookings b JOIN sessions s ON s.id = b.session_id WHERE b.provider_id = $1 AND b.moved_by_coach AND b.moved_from IS NOT NULL AND s.starts_at = '2026-12-02T00:30:00Z'`)).toBe(6)
+    expect(await one(`SELECT count(*)::int AS n FROM bookings WHERE provider_id = $1 AND status = 'invited'`)).toBe(1)
+    expect(await one(`SELECT count(*)::int AS n FROM refunds_due WHERE provider_id = $1`)).toBeGreaterThan(0)
+    expect(await one(`SELECT count(*)::int AS n FROM bookings WHERE provider_id = $1 AND status = 'waitlisted'`)).toBe(4)
+    expect(await one(`SELECT count(*)::int AS n FROM sessions WHERE provider_id = $1 AND starts_at > now() + interval '1 year'`)).toBe(0)
   })
 })

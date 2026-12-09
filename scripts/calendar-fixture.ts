@@ -71,16 +71,24 @@ export async function removeStockAlexCalendar(providerId: string): Promise<{ off
   })
 }
 
-export const CALENDAR_FIXTURE_SHAPE = { sessions: 0, bookings: 0, offerings: 0, events: 0, stockOfferings: 0 }
+export const CALENDAR_FIXTURE_SHAPE = {
+  sessions: 33, bookings: 124, offerings: 19, events: 0,
+  sessionsByTitle: {
+    '3.5 Doubles Clinic': 2, 'Adult Advanced Group (UTR 6–8)': 2, 'Cardio Tennis': 2, 'Group lesson': 4, 'Junior Development': 1, 'Junior Development (10–14)': 4,
+    'Junior Match Play (10–14)': 2, 'Little Aces (6–9)': 3, 'Private lesson': 11, 'Saturday Match Play': 2,
+  } as Record<string, number>,
+}
 
-async function currentShape(providerId: string) {
+export async function currentShape(providerId: string) {
   const one = async (sql: string) => (await db.query<{ n: number }>(sql, [providerId]))[0].n
+  const byTitle = await db.query<{ title: string; n: number }>(
+    `SELECT o.title, count(*)::int AS n FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE s.provider_id = $1 GROUP BY o.title ORDER BY o.title`, [providerId])
   return {
     sessions: await one(`SELECT count(*)::int AS n FROM sessions WHERE provider_id = $1`),
     bookings: await one(`SELECT count(*)::int AS n FROM bookings WHERE provider_id = $1`),
     offerings: await one(`SELECT count(*)::int AS n FROM offerings WHERE provider_id = $1`),
     events: await one(`SELECT count(*)::int AS n FROM events WHERE creator_provider_id = $1`),
-    stockOfferings: (await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM offerings WHERE provider_id = $1 AND title = ANY($2) AND title <> $3`, [providerId, STOCK_ALEX_OFFERINGS, 'Private lesson']))[0].n,
+    sessionsByTitle: Object.fromEntries(byTitle.map((r) => [r.title, r.n])),
   }
 }
 
