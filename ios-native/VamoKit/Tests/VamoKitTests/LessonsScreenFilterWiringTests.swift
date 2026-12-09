@@ -30,7 +30,7 @@ struct LessonsScreenFilterWiringTests {
     @Test(.enabled(if: LessonsScreenFilterWiringTests.appSources != nil)) func theOldDestinationsAndOrderAreUntouched() {
         let screen = Self.source("LessonsScreen.swift")
         let current = screen.range(of: "Text(\"Current\")")
-        let tools = screen.range(of: "me.packages")
+        let tools = screen.range(of: "LessonsPacksHost(hittingOnly: hitting)")
         let past = screen.range(of: "Text(\"Past\")")
         #expect(current != nil && tools != nil && past != nil)
         #expect(current!.lowerBound < tools!.lowerBound && tools!.lowerBound < past!.lowerBound, "r7: Current first, then the tools, then Past")

@@ -53,10 +53,8 @@ struct LessonsScreen: View {
             } header: { SageCopy {
                 Text("Current").font(.footnote.weight(.bold)).tracking(0.5).textCase(.uppercase).foregroundStyle(SagePaint.secondaryText).accessibilityAddTraits(.isHeader)
             } }
+            LessonsPacksHost(hittingOnly: hitting)
             Section {
-                NavigationLink(value: AppLink.parse("/settings/payouts")) { Text("Packages").epText(.primary).frame(minHeight: 44, alignment: .leading) }
-                    .epRow()
-                    .accessibilityIdentifier("me.packages")
                 NavigationLink(value: AppLink.prices) { Text("Prices").epText(.primary).frame(minHeight: 44, alignment: .leading) }
                     .epRow()
                     .accessibilityIdentifier("me.prices")

@@ -31,6 +31,8 @@ struct LearnerHistoryTests {
         let my = Self.source("MyPageScreen.swift")
         #expect(my.contains("MyPageProgressSection()") && my.contains("MyPageHistorySection()"), "frame 42 passes no id; radar then history")
         #expect(my.range(of: "MyPageProgressSection()")!.lowerBound < my.range(of: "MyPageHistorySection()")!.lowerBound, "frame 42 orders radar before history")
+        let lesson = Self.source("LessonDetailScreen.swift")
+        #expect(lesson.contains("if let playerId = session.account?.playerId {\n            LearnerHistorySection(playerId: playerId)"), "frame 42 history gates only on the account playerId, never on provider")
         let family = Self.source("FamilyScreen.swift")
         #expect(family.contains("LearnerHistorySection(playerId: junior.id, tick: sectionTick)"), "frame 41 reads that child only")
         #expect(family.contains("PlayerProgressSection(playerId: junior.id, tick: sectionTick)"), "frame 41 shows that child radar")

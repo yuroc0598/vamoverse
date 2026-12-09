@@ -34,7 +34,7 @@ struct MeRootWiringTests {
         let lessons = Self.source("LessonsScreen.swift")
         let current = lessons.range(of: "Text(\"Current\")")
         #expect(current != nil && !lessons.contains("When and where") && !lessons.contains("navigator.open(.coachCalendar(), isProvider: true)") && !lessons.contains("Set when I’m available"))
-        for token in ["AppLink.parse(\"/settings/payouts\")", "AppLink.prices", "AppLink.cancelRules", ".accessibilityIdentifier(\"me.packages\")", ".accessibilityIdentifier(\"me.prices\")", ".accessibilityIdentifier(\"me.cancelRules\")"] {
+        for token in ["LessonsPacksHost(hittingOnly: hitting)", "AppLink.prices", "AppLink.cancelRules", ".accessibilityIdentifier(\"me.prices\")", ".accessibilityIdentifier(\"me.cancelRules\")"] {
             #expect(lessons.contains(token), "\(token)")
         }
     }
