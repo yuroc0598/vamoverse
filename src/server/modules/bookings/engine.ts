@@ -1143,8 +1143,8 @@ async function confirmRepeat(t: Db, booking: Booking, session: SessionView, paym
   const siblings = perLesson ? (await repeatCardBookings(t, booking.id)).filter((b) => b.id !== booking.id && !['waitlisted', 'requested', 'offered'].includes(b.status))
     : await t.query<{ id: string; status: string; sessionId: string }>(
       `SELECT b.id, b.status, b.session_id AS "sessionId" FROM bookings b JOIN sessions s ON s.id = b.session_id
-       WHERE b.booked_by_user_id = $1 AND b.offering_id = $2 AND b.id <> $3 AND b.created_at = $4 AND b.status NOT IN ('waitlisted', 'requested', 'offered') ORDER BY s.starts_at`,
-      [booking.bookedByUserId, booking.offeringId, booking.id, booking.createdAt])
+       WHERE b.booked_by_user_id = $1 AND b.offering_id = $2 AND b.id <> $3 AND b.created_at = (SELECT created_at FROM bookings WHERE id = $3) AND b.status NOT IN ('waitlisted', 'requested', 'offered') ORDER BY s.starts_at`,
+      [booking.bookedByUserId, booking.offeringId, booking.id])
   const confirmedIds = [booking.id]
   const skipped: string[] = []
   for (const sibling of siblings) {
