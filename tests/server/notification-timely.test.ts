@@ -11,6 +11,11 @@ import { resetDb } from '../helpers/db'
 import { connectPayouts, makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
 import { as } from '../helpers/run'
 
+const futureFirstDay = () => {
+  const d = new Date(Date.now() + 2 * 24 * 3600 * 1000)
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}T09:00:00Z`
+}
+
 beforeEach(resetDb)
 afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers() })
 
@@ -218,7 +223,7 @@ describe('an event starting push', () => {
   }
 
   it('uses the registration reference the real enqueue writes and the earliest scheduled day', async () => {
-    const { maya, registrationId, days } = await camp('2026-12-08T09:00:00Z')
+    const { maya, registrationId, days } = await camp(futureFirstDay())
     await db.query(`UPDATE event_days SET starts_at = now() + interval '5 hours', ends_at = now() + interval '8 hours' WHERE id = $1`, [days[0]])
     expect(await enqueueEventStartingReminders(db)).toBeGreaterThan(0)
     expect((await db.query<{ k: string }>(`SELECT dedupe_key AS k FROM notifications WHERE user_id = $1 AND kind = 'event.starting'`, [maya.userId])).map((r) => r.k)).toEqual([`event.starting:${registrationId}`])
@@ -348,7 +353,7 @@ describe('when the authoritative start cannot be read', () => {
 
   it('does the same for an event starting reminder', async () => {
     const { push, email } = await spies()
-    const { maya, days } = await camp('2026-12-08T09:00:00Z')
+    const { maya, days } = await camp(futureFirstDay())
     await db.query(`UPDATE event_days SET starts_at = now() + interval '5 hours', ends_at = now() + interval '8 hours' WHERE id = $1`, [days[0]])
     expect(await enqueueEventStartingReminders(db)).toBeGreaterThan(0)
     await deliverPending(failingLookups())
