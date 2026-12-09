@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/server/db'
 import { loadActor, type Actor } from '@/server/modules/users/accounts'
+import { getPhoto } from '@/server/modules/photos/photos'
 import { CALENDAR_FIXTURE_COACH, CALENDAR_FIXTURE_NOW, seedRichStates } from '../../scripts/calendar-fixture'
 import { seed } from '../../scripts/seed-data'
 import { resetDb } from '../helpers/db'
@@ -33,6 +34,9 @@ describe('seeded student photos', () => {
     }
     const mayaItem = days.days[0].items.find((i) => i.who.includes('Maya') && i.timeText.startsWith('5:00'))
     expect(mayaItem?.photoUrl).toMatch(/^\/api\/photos\/pho_[0-9a-f]{32}$/)
+    const served = await getPhoto(db, mayaItem!.photoUrl!.split('/').pop()!, alex)
+    expect(served?.bytes.length).toBeGreaterThan(0)
+    expect(served?.contentType).toBe('image/jpeg')
     const [m] = await db.query<{ id: string }>(`SELECT id FROM users WHERE lower(email) = 'maya@demo.vamoverse.app'`)
     const mayaActor = (await loadActor(db, m.id))!
     const [p] = await db.query<{ id: string }>(`SELECT id FROM players WHERE user_id = $1`, [m.id])

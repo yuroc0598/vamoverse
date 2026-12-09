@@ -380,8 +380,9 @@ async function seedStudentPhotos(alexProviderId: string): Promise<void> {
     if (!player) throw new Error(`Student-photos fixture stopped, nothing written: no live player for ${st.key}.`)
     const photoId = seedPhotoId(st.key)
     const url = `/api/photos/${photoId}`
-    await db.query(`INSERT INTO photos (id, user_id, player_id, content_type, bytes) VALUES ($1, $2, $3, 'image/jpeg', $4) ON CONFLICT (id) DO NOTHING`, [photoId, player.user, player.id, SEED_AVATAR])
-    if ('email' in st) await db.query(`UPDATE users SET avatar_url = $2 WHERE id = $1 AND avatar_url IS NULL`, [player.user, url])
+    const adult = 'email' in st
+    await db.query(`INSERT INTO photos (id, user_id, player_id, content_type, bytes) VALUES ($1, $2, $3, 'image/jpeg', $4) ON CONFLICT (id) DO NOTHING`, [photoId, player.user, adult ? null : player.id, SEED_AVATAR])
+    if (adult) await db.query(`UPDATE users SET avatar_url = $2 WHERE id = $1 AND avatar_url IS NULL`, [player.user, url])
     else await db.query(`UPDATE players SET avatar_url = $2 WHERE id = $1 AND avatar_url IS NULL`, [player.id, url])
     const [client] = await db.query(`SELECT 1 FROM clients WHERE provider_id = $1 AND player_id = $2 AND status = 'active'`, [alexProviderId, player.id])
     if (!client) await db.query(`INSERT INTO clients (provider_id, player_id, source) VALUES ($1, $2, 'manual') ON CONFLICT (provider_id, player_id) DO UPDATE SET status = 'active'`, [alexProviderId, player.id])
