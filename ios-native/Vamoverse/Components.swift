@@ -738,6 +738,7 @@ struct KeypadField: UIViewRepresentable {
         field.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .editingChanged)
         field.addTarget(context.coordinator, action: #selector(Coordinator.ended(_:)), for: .editingDidEnd)
         field.addTarget(context.coordinator, action: #selector(Coordinator.began(_:)), for: .editingDidBegin)
+        field.delegate = context.coordinator
         if usesDoneBar {
             let bar = UIToolbar()
             bar.items = [UIBarButtonItem(systemItem: .flexibleSpace), UIBarButtonItem(systemItem: .done, primaryAction: UIAction { [weak field] _ in field?.resignFirstResponder() })]
@@ -773,12 +774,18 @@ struct KeypadField: UIViewRepresentable {
             }
         }
         if !field.isFirstResponder && field.text != text { field.text = text }
+        if field.isSecureTextEntry != secure {
+            let current = field.text
+            field.text = nil
+            field.isSecureTextEntry = secure
+            field.text = current
+        }
         if context.environment.epActive { field.applyEmeraldPearl(surface: context.environment.epSurface, placeholder: placeholder) } else {
             field.attributedPlaceholder = NSAttributedString(string: placeholder, attributes: [.foregroundColor: UIColor { $0.userInterfaceStyle == .dark ? .placeholderText : UIColor(EP.readable) }])
         }
     }
 
-    @MainActor final class Coordinator: NSObject {
+    @MainActor final class Coordinator: NSObject, UITextFieldDelegate {
         var wantsEnabled = true
         var text: Binding<String>
         var onSubmit: (@MainActor () -> Void)?
@@ -799,6 +806,10 @@ struct KeypadField: UIViewRepresentable {
                 if formatted != raw { field.text = formatted }
             }
             text.wrappedValue = field.text ?? ""
+        }
+        func textFieldDidChangeSelection(_ textField: UITextField) {
+            let current = textField.text ?? ""
+            if text.wrappedValue != current { text.wrappedValue = current }
         }
         @objc func done(_ field: UITextField) {
             field.resignFirstResponder()

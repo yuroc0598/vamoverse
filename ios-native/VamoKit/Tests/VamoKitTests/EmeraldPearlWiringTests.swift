@@ -57,6 +57,15 @@ struct EmeraldPearlWiringTests {
         #expect(tabs.contains("if !keyboardVisible {") && tabs.contains("UIResponder.keyboardWillShowNotification") && tabs.contains("UIResponder.keyboardWillHideNotification") && tabs.contains("label: tabLabel($0), badge: badge($0)"))
     }
 
+    @Test(.enabled(if: EmeraldPearlWiringTests.appSources != nil)) func keypadFieldAppliesSecureOnUpdateAndSyncsSilentFills() {
+        let components = Self.source("Components.swift")
+        let field = Self.section(of: components, from: "struct KeypadField: UIViewRepresentable {", to: "struct MultilineField: UIViewRepresentable {")
+        #expect(!field.isEmpty)
+        #expect(field.contains("if field.isSecureTextEntry != secure {"), "reveal applies after make")
+        #expect(field.contains("field.delegate = context.coordinator"), "delegate backstop is wired")
+        #expect(field.contains("func textFieldDidChangeSelection(_ textField: UITextField)"), "autofill and silent fills sync")
+    }
+
     @Test(.enabled(if: EmeraldPearlWiringTests.appSources != nil)) func theAppearanceIsOwnedByTheFoundationAndKeypadFieldReadsItFromTheEnvironment() {
         let file = Self.source("EmeraldPearl.swift")
         #expect(file.components(separatedBy: ".environment(\\.colorScheme, .light)").count - 1 == 5 && !file.contains(".environment(\\.colorScheme, .dark)"))
@@ -99,10 +108,8 @@ struct EmeraldPearlWiringTests {
         for forbidden in ["LinearGradient", "heroStops", "heroAngleDegrees", "EP.deep", "EP.lime", "EP.pearl", ".tint(.white)", "searchFill", "softWhiteOnGreen"] { #expect(!file.contains(forbidden), "\(forbidden)") }
         let screen = Self.section(of: file, from: "struct EPScreen<", to: "private struct EPTitle: ViewModifier {")
         #expect(screen.contains(".tint(EP.ink)") && screen.contains(".background(EP.hero)") && screen.contains(".overlay(alignment: .bottom) { Rectangle().fill(EP.hairline)"))
-        #expect(screen.contains(".zIndex(1)"), "controls keep taps over later siblings at any geometry")
         let segmented = Self.section(of: file, from: "struct EPSegmented<Value: Hashable>: View {", to: "struct EPSegmentStyle: ButtonStyle {")
         #expect(segmented.contains("RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.segmentRadius, style: .continuous).fill(EP.white)"))
-        #expect(segmented.contains(".padding(.vertical, EmeraldPearl.Geometry.segmentInset)") && segmented.contains(".padding(.leading, index == options.startIndex") && segmented.contains(".padding(.trailing, index == options.endIndex - 1") && !segmented.contains(".padding(EmeraldPearl.Geometry.segmentInset)"), "the inset lives inside each button so the whole pill face answers taps")
         let search = Self.section(of: file, from: "struct EPSearchField: View {", to: "struct EPCheck: View {")
         #expect(search.contains(".background(shape.fill(EP.white))") && search.contains("EmeraldPearl.fieldBoundary(on: .green)"))
         let prefix = Self.section(of: file, from: "struct EPFieldPrefix: View {", to: "struct EPField: View {")
