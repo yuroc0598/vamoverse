@@ -220,27 +220,23 @@ private struct PasswordNewPage: View {
             Section {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("New password").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
-                    KeypadField(label: "New password", placeholder: "New password", text: Binding(get: { engine.newPassword }, set: { engine.newPassword = $0 }),
+                    PasswordFieldRow(current: engine.newPassword, field: KeypadField(label: "New password", placeholder: "New password", text: Binding(get: { engine.newPassword }, set: { engine.newPassword = $0 }),
                             alignment: .natural, keyboard: .default, contentType: .newPassword, focusOnAppear: true, capitalization: .none, autocorrect: false,
-                            identifier: "password.new", secure: !revealed)
+                            identifier: "password.new", secure: !revealed))
                         .overlay(alignment: .trailing) { RevealButton(revealed: $revealed, identifier: "password.new.reveal") }
                 }
                 Text(PasswordStepUp.passwordHint).font(.footnote).foregroundStyle(SagePaint.secondaryText)
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Confirm").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
-                    KeypadField(label: "Confirm", placeholder: "Confirm", text: Binding(get: { engine.confirmPassword }, set: { engine.confirmPassword = $0 }),
+                    PasswordFieldRow(current: engine.confirmPassword, field: KeypadField(label: "Confirm", placeholder: "Confirm", text: Binding(get: { engine.confirmPassword }, set: { engine.confirmPassword = $0 }),
                             alignment: .natural, keyboard: .default, contentType: .newPassword, capitalization: .none, autocorrect: false,
-                            identifier: "password.confirm", secure: !revealedConfirm)
+                            identifier: "password.confirm", secure: !revealedConfirm))
                         .overlay(alignment: .trailing) { RevealButton(revealed: $revealedConfirm, identifier: "password.confirm.reveal") }
                 }
                 PasswordStepUpLines(engine: engine, identifier: "password.new.error")
             }
             Section {
-                Button("Save") { Task { await save() } }
-                    .buttonStyle(EPButtonStyle(role: .primary))
-                    .disabled(!engine.canSave)
-                    .listRowBackground(Color.clear)
-                    .accessibilityIdentifier("password.save")
+                PasswordSaveRow(enabled: engine.canSave) { await save() }
             } footer: { SageCopy {
                 Text(PasswordStepUp.staySignedIn)
             } }
@@ -260,6 +256,26 @@ private struct PasswordNewPage: View {
         case nil:
             break
         }
+    }
+}
+
+private struct PasswordFieldRow: View {
+    let current: String
+    let field: KeypadField
+
+    var body: some View { field }
+}
+
+private struct PasswordSaveRow: View {
+    let enabled: Bool
+    let save: () async -> Void
+
+    var body: some View {
+        Button("Save") { Task { await save() } }
+            .buttonStyle(EPButtonStyle(role: .primary))
+            .disabled(!enabled)
+            .listRowBackground(Color.clear)
+            .accessibilityIdentifier("password.save")
     }
 }
 

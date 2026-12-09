@@ -48,6 +48,8 @@ struct PasswordPageWiringTests {
         let page = Self.section(of: flow, from: "private struct PasswordNewPage: View {", to: "private struct RevealButton: View {")
         #expect(page.contains("Text(\"New password\").font(.subheadline).foregroundStyle(SagePaint.secondaryText)"), "frame 133 caption")
         #expect(page.contains("Text(\"Confirm\").font(.subheadline).foregroundStyle(SagePaint.secondaryText)"), "frame 133 caption")
+        #expect(page.contains("PasswordFieldRow(current: engine.newPassword") && page.contains("PasswordFieldRow(current: engine.confirmPassword"), "rows re-render on typed values (R2-16/X3)")
+        #expect(page.contains("PasswordSaveRow(enabled: engine.canSave)"), "save gate passed as a value (R2-16/X3)")
         let code = Self.section(of: flow, from: "private struct PasswordCodePage: View {", to: "private struct PasswordNewPage: View {")
         #expect(code.contains("@State private var justSent = false") && code.contains("if justSent {") && code.contains("Text(\"Code sent.\")") && code.contains(".accessibilityIdentifier(\"password.code.sent\")"), "frame 132 notice")
     }

@@ -220,7 +220,8 @@ describe('Native account pages source contract', () => {
   it('keeps the explicit password screen and the type-DELETE flow unchanged and never autosaves them', () => {
     expect(flow).toContain('Button("Save") { Task { await save() } }')
     expect(flow).toContain('.accessibilityIdentifier("password.save")')
-    expect(flow).toContain('.disabled(!engine.canSave)')
+    expect(flow).toContain('PasswordSaveRow(enabled: engine.canSave)')
+    expect(flow).toContain('.disabled(!enabled)')
     expect(flow).not.toContain('.accountSetPassword')
     expect(flow).not.toMatch(/onSubmit|onEnd/)
     expect(kit('PasswordStepUp.swift')).toContain('PasswordChangeInput(proof: held.proof, password: password)')
