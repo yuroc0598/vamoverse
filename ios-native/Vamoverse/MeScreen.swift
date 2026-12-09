@@ -884,6 +884,7 @@ struct Avatar: View {
     let photoUrl: String?
     var size: CGFloat = 40
     var corner: CGFloat? = nil
+    var selected = false
     @Environment(SessionStore.self) private var session
 
     private var initials: String {
@@ -920,8 +921,8 @@ struct Avatar: View {
 
     private var placeholder: some View {
         ZStack {
-            AvatarClipShape(corner: corner).fill(Color.accentColor.opacity(0.15))
-            Text(initials).font(.system(size: size * 0.36, weight: .semibold)).foregroundStyle(Color.accentColor)
+            AvatarClipShape(corner: corner).fill(selected ? Color.white.opacity(0.3) : Color.accentColor.opacity(0.15))
+            Text(initials).font(.system(size: size * 0.36, weight: .semibold)).foregroundStyle(selected ? Color.white : Color.accentColor)
         }
     }
 }

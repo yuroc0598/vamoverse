@@ -124,8 +124,9 @@ struct FindScreen: View {
             FindFilterRow(label: "For") {
                 if viewer.isGuardian {
                     ForEach(viewer.children) { child in
-                        FindChip(title: child.firstName, selected: filters.childId == child.id, identifier: "find.for.\(child.firstName)",
-                                 avatar: AnyView(Avatar(name: child.firstName, photoUrl: nil, size: 20, corner: 10).accessibilityHidden(true))) { filters.toggleChild(child.id) }
+                        let on = filters.childId == child.id
+                        FindChip(title: child.firstName, selected: on, identifier: "find.for.\(child.firstName)",
+                                 avatar: AnyView(Avatar(name: child.firstName, photoUrl: child.photoUrl, size: 20, corner: 10, selected: on).accessibilityHidden(true))) { filters.toggleChild(child.id) }
                     }
                 } else {
                     ForEach(FindAudience.allCases, id: \.self) { audience in

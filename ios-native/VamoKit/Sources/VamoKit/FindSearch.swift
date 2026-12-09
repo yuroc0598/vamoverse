@@ -55,10 +55,12 @@ public enum FindAudience: String, CaseIterable, Sendable, Equatable {
 public struct FindChild: Equatable, Sendable, Identifiable {
     public let id: String
     public let firstName: String
+    public let photoUrl: String?
 
-    public init(id: String, firstName: String) {
+    public init(id: String, firstName: String, photoUrl: String? = nil) {
         self.id = id
         self.firstName = firstName
+        self.photoUrl = photoUrl
     }
 }
 
@@ -68,7 +70,7 @@ public struct FindViewer: Equatable, Sendable {
     public init(children: [FindChild]) { self.children = children }
 
     public init(family: [Player]) {
-        children = family.filter(\.isJunior).map { FindChild(id: $0.id, firstName: $0.displayName.split(separator: " ").first.map(String.init) ?? $0.displayName) }
+        children = family.filter(\.isJunior).map { FindChild(id: $0.id, firstName: $0.displayName.split(separator: " ").first.map(String.init) ?? $0.displayName, photoUrl: $0.photoUrl) }
     }
 
     public var isGuardian: Bool { !children.isEmpty }
