@@ -34,7 +34,6 @@ struct CalendarProviderSyncTests {
     @Test func theLockedCopyIsExact() {
         #expect(CalendarSyncCopy.notConnected == "Not connected")
         #expect(CalendarSyncCopy.connectedLabel("Tennis") == "Connected · Tennis")
-        #expect(CalendarSyncCopy.subscribedLabel("Tennis") == "Subscribed · Tennis")
         #expect(CalendarSyncCopy.connect == "Connect" && CalendarSyncCopy.switch == "Switch" && CalendarSyncCopy.disconnect == "Disconnect")
         #expect(CalendarSyncCopy.chooseCalendar == "Choose calendar")
         #expect(CalendarSyncCopy.disconnectTitle == "Disconnect calendar?" && CalendarSyncCopy.disconnectMessage == "My bookings stay in Vamoverse." && CalendarSyncCopy.back == "Back")

@@ -53,7 +53,6 @@ extension CalendarSyncCopy {
     public static let noCalendars = "No calendars available."
 
     public static func connectedLabel(_ name: String) -> String { "Connected · \(name)" }
-    public static func subscribedLabel(_ name: String) -> String { "Subscribed · \(name)" }
 }
 
 public struct CalendarDeviceCalendar: Sendable, Equatable, Identifiable, Hashable {
