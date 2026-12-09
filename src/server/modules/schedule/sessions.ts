@@ -5,6 +5,7 @@ import { maybeOne, type Db } from '../../db'
 import { fail } from '../../errors'
 import { isoDate, optionalText, sessionPrice, wallTime } from '../../schemas'
 import { OPEN_STATUSES, SEAT_SQL } from '../bookings/status'
+import { businessNow } from '../../business-clock'
 import { inviteText, sessionWho } from './series-status'
 import { cancelConfirmText, rainOutConfirmText } from '../bookings/confirm-texts'
 import type { LevelSystem, OfferingKind, Tier } from '@/lib/format'
@@ -106,32 +107,34 @@ export interface ManagedSession extends SessionView { ended: boolean; seatsText:
 
 export async function managedSession(db: Db, providerId: string, sessionId: string): Promise<ManagedSession> {
   const session = await requireOwnSession(db, providerId, sessionId)
+  const at = businessNow()
+  const started = new Date(session.startsAt).getTime() <= at.getTime()
   const scheduled = session.status === 'scheduled'
-  const ended = new Date(session.endsAt).getTime() <= Date.now()
+  const ended = new Date(session.endsAt).getTime() <= at.getTime()
   let laterToday = false
-  if (scheduled && session.started) {
+  if (scheduled && started) {
     const tz = (await maybeOne<{ tz: string }>(db, `SELECT timezone AS tz FROM providers WHERE id = $1`, [providerId]))!.tz
     const day = zonedParts(new Date(session.startsAt), tz).date
     laterToday = Boolean(await maybeOne(db,
-      `SELECT 1 FROM sessions WHERE provider_id = $1 AND status = 'scheduled' AND starts_at > now() AND starts_at < $2 LIMIT 1`,
-      [providerId, zonedToUtc(addDays(day, 1), '00:00', tz)]))
+      `SELECT 1 FROM sessions WHERE provider_id = $1 AND status = 'scheduled' AND starts_at > $3::timestamptz AND starts_at < $2 LIMIT 1`,
+      [providerId, zonedToUtc(addDays(day, 1), '00:00', tz), at]))
   }
-  const rainOut = scheduled && (!session.started || laterToday)
+  const rainOut = scheduled && (!started || laterToday)
   const tz = (await maybeOne<{ tz: string }>(db, `SELECT timezone AS tz FROM providers WHERE id = $1`, [providerId]))!.tz
   const dayText = formatDateTime(session.startsAt, tz, { hour: undefined, minute: undefined })
   const date = zonedParts(new Date(session.startsAt), tz).date
   const dayIds = rainOut ? (await db.query<{ id: string }>(
-    `SELECT id FROM sessions WHERE provider_id = $1 AND status = 'scheduled' AND starts_at >= $2 AND starts_at < $3 AND starts_at > now() ORDER BY starts_at`,
-    [providerId, zonedToUtc(date, '00:00', tz), zonedToUtc(addDays(date, 1), '00:00', tz)])).map((r) => r.id) : []
+    `SELECT id FROM sessions WHERE provider_id = $1 AND status = 'scheduled' AND starts_at >= $2 AND starts_at < $3 AND starts_at > $4::timestamptz ORDER BY starts_at`,
+    [providerId, zonedToUtc(date, '00:00', tz), zonedToUtc(addDays(date, 1), '00:00', tz), at])).map((r) => r.id) : []
   const stopped = session.offeringStatus !== 'active'
   const names = stopped && session.seatsTaken ? (await maybeOne<{ names: string }>(db, `SELECT string_agg(player_name, ', ' ORDER BY created_at) AS names FROM bookings WHERE session_id = $1 AND status IN ('held','confirmed','offered','attended')`, [sessionId]))?.names ?? null : null
   return {
-    ...session, ended, seatsText: session.status === 'cancelled' ? SESSION_STATUS_COPY.cancelled : stopped ? (names ? SERIES_GAP_COPY.stoppedBooked.replace('{names}', names) : SERIES_GAP_COPY.stoppedSeats) : coachSeatsLabel(session.seatsTaken, session.capacity, session.waitlistCount, session.invitedCount), queueText: queueText(session.waitlistCount, session.requestedCount), rainOutConfirm: rainOut ? await rainOutConfirmText(db, dayIds, dayText, session.started) : null, whoText: (await sessionWho(db, [sessionId])).get(sessionId) ?? null, inviteText: scheduled ? await inviteText(db, { sessionId }) : null,
+    ...session, started, ended, seatsText: session.status === 'cancelled' ? SESSION_STATUS_COPY.cancelled : stopped ? (names ? SERIES_GAP_COPY.stoppedBooked.replace('{names}', names) : SERIES_GAP_COPY.stoppedSeats) : coachSeatsLabel(session.seatsTaken, session.capacity, session.waitlistCount, session.invitedCount), queueText: queueText(session.waitlistCount, session.requestedCount), rainOutConfirm: rainOut ? await rainOutConfirmText(db, dayIds, dayText, session.started) : null, whoText: (await sessionWho(db, [sessionId])).get(sessionId) ?? null, inviteText: scheduled ? await inviteText(db, { sessionId }) : null,
     cancelConfirm: scheduled && !ended ? await cancelConfirmText(db, session) : null,
     focus: session.kind === 'hitting' ? null : { ...focusView((await sessionFocus(db, [sessionId])).get(sessionId) ?? []), canEdit: true },
     actions: {
-      change: scheduled && !session.started, cancel: scheduled && !ended, rainOut: scheduled && (!session.started || laterToday),
-      addStudent: scheduled && !session.started && session.seatsTaken < session.capacity && !stopped, addEveryWeek: !session.oneTime && !stopped, editSeries: !stopped,
+      change: scheduled && !started, cancel: scheduled && !ended, rainOut: scheduled && (!started || laterToday),
+      addStudent: scheduled && !started && session.seatsTaken < session.capacity && !stopped, addEveryWeek: !session.oneTime && !stopped, editSeries: !stopped,
     },
   }
 }

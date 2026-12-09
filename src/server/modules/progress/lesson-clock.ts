@@ -1,1 +1,3 @@
-export const lessonNow = (): Date => new Date()
+import { businessNow } from '../../business-clock'
+
+export const lessonNow = (): Date => businessNow()

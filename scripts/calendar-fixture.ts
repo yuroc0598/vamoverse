@@ -407,7 +407,7 @@ export async function seedJuniorStates(): Promise<{ noted: number }> {
      WHERE s.provider_id = $1 AND o.title = $2 AND s.status = 'scheduled' AND s.ends_at < $3::timestamptz ORDER BY s.starts_at`, [a.id, JUNIOR_TITLE, CALENDAR_FIXTURE_NOW])
   if (!past.length) {
     const created = await coach('offerings.create', { holidays: 'keep', kind: 'group', title: JUNIOR_TITLE, capacity: 4, priceCents: 3500,
-      methods: ['card', 'venmo', 'zelle'], audience: 'juniors', courtId: court.id, startDate: '2026-12-14', repeatWeekdays: [1, 2, 3], endDate: '2026-12-16',
+      methods: ['card', 'venmo', 'zelle'], audience: 'juniors', courtId: court.id, startDate: '2026-12-21', repeatWeekdays: [1, 2, 3], endDate: '2026-12-23',
       startTime: '09:00', durationMinutes: 60, allowOverlap: true })
     const fresh = await db.query<{ id: string }>(
       `SELECT s.id FROM sessions s WHERE s.offering_id = $1 AND s.status = 'scheduled' ORDER BY s.starts_at LIMIT 3`, [created.offering.id])

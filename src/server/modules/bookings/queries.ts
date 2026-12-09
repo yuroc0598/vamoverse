@@ -8,6 +8,7 @@ import { formatDateTime } from '@/lib/time'
 import { maybeOne, type Db } from '../../db'
 import { cardFeeNow, processingFeeCents, type CardQuote } from '@/lib/fees'
 import { fail } from '../../errors'
+import { businessNow } from '../../business-clock'
 import { SESSION_SELECT, getSession, type SessionView } from '../schedule/sessions'
 import type { Actor } from '../users/accounts'
 import { BOOKING_COLUMNS, bookingCard, cancellationTerms, payable, requireBooking, type Booking, type CancellationTerms, moveAskText, whoseBooking } from './engine'
@@ -214,12 +215,13 @@ export async function getBookingDetail(db: Db, actor: Actor, bookingId: string, 
 export interface MyBooking extends Booking { session: SessionView; priceText: string | null; inviteGroup: { text: string; count: number; actionLabel: string } | null; orderStatus: OrderStatus | null; canShowPayerCardStatus: boolean }
 
 export async function listMyBookings(db: Db, userId: string, scope: 'upcoming' | 'past'): Promise<MyBooking[]> {
+  const at = businessNow()
   const rows = await db.query<Booking & { shownMethod: Booking['payMethod']; canShowPayerCardStatus: boolean }>(
     `SELECT ${BOOKING_COLUMNS}, ${shownMethodSql('b')} AS "shownMethod", ${PAYER_SQL('b', 'p', '$1')} AS "canShowPayerCardStatus" FROM bookings b
      LEFT JOIN players p ON p.id = b.player_id JOIN sessions s ON s.id = b.session_id
      WHERE (b.booked_by_user_id = $1 OR p.user_id = $1 OR p.guardian_user_id = $1)
-       AND ${scope === 'upcoming' ? `s.ends_at > now() AND b.status = ANY($2)` : `(s.ends_at <= now() OR NOT (b.status = ANY($2)))`}
-     ORDER BY s.starts_at ${scope === 'upcoming' ? 'ASC' : 'DESC'} LIMIT 100`, [userId, OPEN_STATUSES])
+       AND ${scope === 'upcoming' ? `s.ends_at > $3::timestamptz AND b.status = ANY($2)` : `(s.ends_at <= $3::timestamptz OR NOT (b.status = ANY($2)))`}
+     ORDER BY s.starts_at ${scope === 'upcoming' ? 'ASC' : 'DESC'} LIMIT 100`, [userId, OPEN_STATUSES, at])
   if (!rows.length) return []
   const sessions = await db.query<SessionView>(`${SESSION_SELECT} WHERE s.id = ANY($1)`, [[...new Set(rows.map((r) => r.sessionId))]])
   const byId = new Map(sessions.map((s) => [s.id, s]))

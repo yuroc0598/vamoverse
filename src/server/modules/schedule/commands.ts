@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { businessNow } from '../../business-clock'
 import { setupFlow } from '../providers/setup'
 import { eitherBlocked, isBlocked, requireCanReach } from '../clients/blocks'
 import { isConnected, requireConnectedPlayer } from '../connections/connections'
@@ -40,7 +41,7 @@ const range = z.object({
   offsetDays: z.number().int().min(-62).max(365).default(0),
 }).transform(({ from, to, days, offsetDays }) => {
   if (from && to) return { from: new Date(from), to: new Date(to) }
-  const start = new Date(Date.now() - 2 * 3_600_000 + offsetDays * DAY_MS)
+  const start = new Date(businessNow().getTime() - 2 * 3_600_000 + offsetDays * DAY_MS)
   return { from: start, to: new Date(start.getTime() + days * DAY_MS) }
 }).refine((r) => r.to > r.from && r.to.getTime() - r.from.getTime() <= 62 * DAY_MS, 'Range must be 1–62 days')
 
