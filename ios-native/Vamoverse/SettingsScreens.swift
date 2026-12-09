@@ -62,7 +62,6 @@ struct ProfileScreen: View {
         }, reloadsOnDataChange: false) { data, reload in
             ProfileForm(account: account, data: data, reads: reads, reload: reload)
         }
-        .navigationTitle("Profile")
     }
 }
 
@@ -137,7 +136,12 @@ struct RatingScreen: View {
     }
 
     var body: some View {
-        EPScreen(title: nil) {
+        EPScreen(title: nil, controls: {
+            Text("Rating")
+                .font(.largeTitle.weight(.bold))
+                .epText(.primary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }) {
             List {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Rating").font(.subheadline.weight(.semibold)).epText(.primary).accessibilityHidden(true)
@@ -153,8 +157,6 @@ struct RatingScreen: View {
                 .listRowSeparator(.hidden)
             }
         }
-        .navigationTitle("Rating")
-        .navigationBarTitleDisplayMode(.large)
         .onDisappear { save() }
     }
 
@@ -242,6 +244,18 @@ private struct ProfileForm: View {
         Binding(get: { drafts[field] ?? "" }, set: { drafts[field] = $0 })
     }
 
+    private func ratingValue(_ player: Player) -> String? {
+        func digits(_ value: Double) -> String { value == value.rounded() ? String(Int(value)) : String(value) }
+        if let value = player.utrSingles { return "UTR \(digits(value))" }
+        if let value = player.ntrp { return "NTRP \(digits(value))" }
+        return VamoFormat.levelSummary(ratings: player.ratings, tier: player.tier)
+    }
+
+    private func mobileLine(phone: String?, text: String) -> String {
+        guard let phone, phone.hasPrefix("+1"), !text.hasPrefix("+") else { return text }
+        return "+1 \(text)"
+    }
+
     private func line(_ field: Field) -> SaveLine { lines[field] ?? .idle }
 
     private func focus(_ field: Field) -> Binding<Bool> {
@@ -251,7 +265,12 @@ private struct ProfileForm: View {
     }
 
     var body: some View {
-        EPScreen(title: nil) {
+        EPScreen(title: nil, controls: {
+            Text("Profile")
+                .font(.largeTitle.weight(.bold))
+                .epText(.primary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }) {
             List {
                 HStack {
                     Spacer()
@@ -270,10 +289,9 @@ private struct ProfileForm: View {
                         HStack(spacing: 8) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Rating").font(.subheadline.weight(.semibold)).epText(.primary)
-                                Text(VamoFormat.levelSummary(ratings: me.ratings, tier: me.tier) ?? "Not set").font(.footnote).epText(.secondary).lineLimit(2)
+                                Text(ratingValue(me) ?? "Not set").font(.footnote).epText(.secondary).lineLimit(2)
                             }
                             Spacer()
-                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).epText(.secondary).accessibilityHidden(true)
                         }
                         .frame(minHeight: 62)
                         .contentShape(Rectangle())
@@ -288,8 +306,6 @@ private struct ProfileForm: View {
             }
             .refreshable { await reload() }
         }
-        .navigationTitle("Profile")
-        .navigationBarTitleDisplayMode(.large)
         .onAppear {
             indexShown = true
             guard !filled else { return }
@@ -357,12 +373,13 @@ private struct ProfileForm: View {
 
     @ViewBuilder private var mobileRow: some View {
         let value = details.phoneText ?? details.phone ?? ""
+        let shown = mobileLine(phone: details.phone, text: value)
         if let phone = details.phone, !phone.isEmpty {
             Button { openMobile(phone: phone, text: value) } label: {
                 HStack(spacing: 8) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(ChangeMobileCopy.profileRow).font(.subheadline.weight(.semibold)).epText(.primary)
-                        Text(value).font(.footnote).epText(.secondary).lineLimit(1)
+                        Text(shown).font(.footnote).epText(.secondary).lineLimit(1)
                     }
                     Spacer()
                     Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).epText(.secondary).accessibilityHidden(true)
@@ -374,7 +391,7 @@ private struct ProfileForm: View {
             .epRow()
             .accessibilityIdentifier("account.phone")
         } else {
-            staticRow(ChangeMobileCopy.profileRow, value)
+            staticRow(ChangeMobileCopy.profileRow, shown)
                 .accessibilityIdentifier("account.phone")
         }
     }
@@ -423,7 +440,12 @@ private struct ProfileForm: View {
     }
 
     private func fieldLeaf(_ field: Field) -> some View {
-        EPScreen(title: nil) {
+        EPScreen(title: nil, controls: {
+            Text(field.title)
+                .font(.largeTitle.weight(.bold))
+                .epText(.primary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }) {
             List {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(field.title).font(.subheadline.weight(.semibold)).epText(.primary).accessibilityHidden(true)
@@ -435,8 +457,6 @@ private struct ProfileForm: View {
                 .listRowSeparator(.hidden)
             }
         }
-        .navigationTitle(field.title)
-        .navigationBarTitleDisplayMode(.large)
         .onAppear { leafShown = true }
         .onDisappear {
             leafShown = false

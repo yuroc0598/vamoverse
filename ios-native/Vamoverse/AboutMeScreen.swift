@@ -17,7 +17,12 @@ struct AboutMeScreen: View {
     }
 
     var body: some View {
-        EPScreen(title: nil) {
+        EPScreen(title: nil, controls: {
+            Text(AboutMe.title)
+                .font(.largeTitle.weight(.bold))
+                .epText(.primary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(AboutMe.title).font(.footnote.weight(.medium)).epText(.primary).accessibilityHidden(true)
@@ -53,8 +58,6 @@ struct AboutMeScreen: View {
             let pending = draft
             if AboutMe.shouldSave(draft: pending, saved: saved) { Task { await save(pending) } }
         }
-        .navigationTitle(AboutMe.title)
-        .navigationBarTitleDisplayMode(.large)
     }
 
     private func save(_ text: String) async {
