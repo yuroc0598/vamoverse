@@ -305,3 +305,9 @@ export async function seedClinicThreadBackAndForth(): Promise<{ threadId: string
   }
   return { threadId, posted }
 }
+
+export async function seedRichStates(): Promise<{ threadId: string; posted: number }> {
+  assertCalendarFixtureEnv()
+  await seedCalendarFixture()
+  return seedClinicThreadBackAndForth()
+}
