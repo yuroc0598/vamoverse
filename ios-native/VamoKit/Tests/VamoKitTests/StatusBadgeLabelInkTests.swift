@@ -69,7 +69,7 @@ struct StatusBadgeLabelInkTests {
 
     @Test(.enabled(if: !StatusBadgeLabelInkTests.source("ManageSessionScreen.swift").isEmpty)) func theUpcomingPrivateLessonGetsTheCompactSummaryPlusActions() {
         let manage = Self.source("ManageSessionScreen.swift")
-        #expect(manage.contains("s.kind == \"private\" && (s.oneTime ?? false) && !(s.started ?? false) && !(s.ended ?? false) && s.status == \"scheduled\""), "frame 08/141 compact gate")
+        #expect(manage.contains("s.kind == \"private\" && (s.oneTime ?? false) && s.status == \"scheduled\" && s.endsAt > Business.now()"), "frame 08/141 compact gate (fixture-aware upcoming; server started is wall-clock)")
         #expect(manage.contains("factRow(\"Date\", dateText, id: \"compact.date\")") && manage.contains("factRow(\"Time\", timeText, id: \"compact.time\")") && manage.contains("factRow(\"Court\", s.locationName") && manage.contains("factRow(\"Payment\", player?.paymentText"), "frame 08/141 key-value rows")
         #expect(manage.contains(".accessibilityIdentifier(\"compact.message\")") && manage.contains(".accessibilityIdentifier(\"compact.edit\")") && manage.contains(".accessibilityIdentifier(\"compact.move\")"), "frame 08/141 Message/Edit/Move")
         #expect(manage.contains("Avatar(name: player?.playerName ?? s.title, photoUrl: player?.photoUrl, size: 44)"), "frame 08/141 header avatar")

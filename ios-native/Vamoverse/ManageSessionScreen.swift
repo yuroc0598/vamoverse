@@ -34,7 +34,7 @@ private struct ManageSessionContent: View {
     private var s: SessionView { data.session }
     private var scheduled: Bool { s.status == "scheduled" }
     private var isCompact: Bool {
-        s.kind == "private" && (s.oneTime ?? false) && !(s.started ?? false) && !(s.ended ?? false) && s.status == "scheduled"
+        s.kind == "private" && (s.oneTime ?? false) && s.status == "scheduled" && s.endsAt > Business.now()
     }
 
     var body: some View {
