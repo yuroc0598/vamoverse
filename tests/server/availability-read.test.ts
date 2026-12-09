@@ -363,7 +363,7 @@ describe('availability.days (read-only, existing weekly hours)', () => {
     expect(await spans()).toEqual([['08:00', '14:00']])
   })
 
-  it('registers the provider read, the public open-times read and the five write commands, and nothing else', () => {
-    expect(Object.keys(commands).filter((n) => n.startsWith('availability.')).sort()).toEqual(['availability.add', 'availability.block', 'availability.days', 'availability.edit', 'availability.open', 'availability.remove', 'availability.setGap'])
+  it('registers the provider read, the public open-times read, the slot pay quote read and the five write commands, and nothing else', () => {
+    expect(Object.keys(commands).filter((n) => n.startsWith('availability.')).sort()).toEqual(['availability.add', 'availability.block', 'availability.days', 'availability.edit', 'availability.open', 'availability.remove', 'availability.setGap', 'availability.slotQuote'])
   })
 })
