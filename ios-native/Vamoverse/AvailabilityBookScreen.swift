@@ -159,6 +159,22 @@ struct AvailabilityBookScreen: View {
         confirming = slot
     }
 
+    private var kindTitle: String { role == "hitting" ? "Paid hitting" : "Private lesson" }
+
+    private func sheetDay(_ date: Date, zone: String) -> String {
+        let weekday = VamoFormat.weekdayTime(date, timeZone: zone).split(separator: " ").first.map(String.init) ?? ""
+        return weekday.isEmpty ? VamoFormat.monthDay(date, timeZone: zone) : "\(weekday), \(VamoFormat.monthDay(date, timeZone: zone))"
+    }
+
+    private func sheetRange(_ start: Date, _ end: Date, zone: String) -> String {
+        let trim = { (t: String) in t.replacingOccurrences(of: ":00", with: "") }
+        let shortStart = trim(VamoFormat.time(start, timeZone: zone)), shortEnd = trim(VamoFormat.time(end, timeZone: zone))
+        guard shortStart.hasSuffix(" AM") || shortStart.hasSuffix(" PM"), shortStart.suffix(2) == shortEnd.suffix(2) else {
+            return "\(shortStart)–\(shortEnd)"
+        }
+        return "\(shortStart.dropLast(3))–\(shortEnd)"
+    }
+
     private func confirmation(_ slot: OpenAvailability.Slot, _ open: OpenAvailability) -> some View {
         NavigationStack {
             List {
@@ -167,12 +183,21 @@ struct AvailabilityBookScreen: View {
                         if let invite {
                             Text("For \(InviteOptions.who(invite.player))").font(.subheadline)
                                 .accessibilityIdentifier("book.for")
+                            Text(open.provider.name).font(.headline)
+                            Text("\(VamoFormat.weekdayTime(slot.startsAt, timeZone: open.timezone)) · \(Int((slot.endsAt.timeIntervalSince(slot.startsAt) / 60).rounded())) min")
+                                .font(.subheadline)
+                        } else {
+                            let count = playerId != nil ? 1 : max(family.count, 1)
+                            Text("\(kindTitle) · \(count) player\(count == 1 ? "" : "s")").font(.headline)
+                                .accessibilityIdentifier("book.kind")
+                            Text("\(open.provider.name) · \(sheetDay(slot.startsAt, zone: open.timezone)) · \(sheetRange(slot.startsAt, slot.endsAt, zone: open.timezone))")
+                                .font(.subheadline)
+                                .accessibilityIdentifier("book.when")
                         }
-                        Text(open.provider.name).font(.headline)
-                        Text("\(VamoFormat.weekdayTime(slot.startsAt, timeZone: open.timezone)) · \(Int((slot.endsAt.timeIntervalSince(slot.startsAt) / 60).rounded())) min")
-                            .font(.subheadline)
                         if let court = slot.courtName { Text(court).font(.subheadline).foregroundStyle(SagePaint.secondaryText) }
-                        Text(slot.priceText).font(.subheadline.weight(.bold))
+                        if invite != nil {
+                            Text(slot.priceText).font(.subheadline.weight(.bold))
+                        }
                         if let invite {
                             Text("\(invite.player.guardianName ?? InviteOptions.firstName(invite.player.displayName)) can accept or decline the invitation.").font(.caption).foregroundStyle(SagePaint.secondaryText)
                                 .accessibilityIdentifier("book.acceptNote")
@@ -180,7 +205,7 @@ struct AvailabilityBookScreen: View {
                     }
                     .accessibilityIdentifier("book.summary")
                 }
-                if invite == nil, family.count > 1 {
+                if invite == nil {
                     Section(header: SageHeader("Who’s playing?")) {
                         ForEach(family) { player in
                             Button { playerId = player.id } label: {
@@ -198,6 +223,24 @@ struct AvailabilityBookScreen: View {
                         }
                     }
                 }
+                if invite == nil {
+                    Section(header: SageHeader("Price")) {
+                        HStack {
+                            Text("Price").font(.subheadline)
+                            Spacer(minLength: 8)
+                            Text(slot.priceText).font(.subheadline.weight(.bold))
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("book.price")
+                        HStack {
+                            Text("Total").font(.subheadline.weight(.semibold))
+                            Spacer(minLength: 8)
+                            Text(slot.priceText).font(.subheadline.weight(.semibold))
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("book.total")
+                    }
+                }
                 Section {
                     Button { if invite != nil { sendInvite(slot, open) } else { book(slot) } } label: { Text(pending ? (invite != nil ? "Inviting…" : "Booking…") : (invite != nil ? "Invite" : "Book")).frame(maxWidth: .infinity) }
                         .buttonStyle(.borderedProminent)
@@ -207,9 +250,9 @@ struct AvailabilityBookScreen: View {
                 }
             }
             .sagePush()
-            .navigationTitle("Confirm")
+            .navigationTitle(invite != nil ? "Confirm" : kindTitle)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { confirming = nil } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(invite != nil ? "Cancel" : "Close") { confirming = nil } } }
         }
         .presentationDetents([.medium, .large])
     }

@@ -155,4 +155,13 @@ struct AvailabilityBookTests {
         }
         #expect(!screen.contains("await load(from: nil)\n                    selected = next"), "the conflict refetch keeps the selected day instead of jumping")
     }
+
+    @Test(.enabled(if: !AvailabilityBookTests.source("AvailabilityBookScreen.swift").isEmpty)) func theConfirmationSheetMatchesTheLockedPrivateLessonCopy() {
+        let screen = Self.source("AvailabilityBookScreen.swift")
+        for token in ["kindTitle", ".accessibilityIdentifier(\"book.kind\")", ".accessibilityIdentifier(\"book.when\")",
+                      ".accessibilityIdentifier(\"book.price\")", ".accessibilityIdentifier(\"book.total\")",
+                      ".navigationTitle(invite != nil ? \"Confirm\" : kindTitle)"] {
+            #expect(screen.contains(token), "\(token)")
+        }
+    }
 }

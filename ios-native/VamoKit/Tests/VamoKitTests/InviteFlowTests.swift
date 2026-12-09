@@ -104,7 +104,7 @@ struct InviteFlowTests {
             #expect(sheet.contains(token), "\(token)")
         }
         let book = Self.source("AvailabilityBookScreen.swift")
-        for token in ["try await session.api.run(.offeringsCreate, request)", "InviteOffering.input(slot: slot, open: open, player: invite.player, methods: invite.methods)", "if invite != nil {\n            confirming = slot\n            return\n        }", "if invite == nil, family.count > 1 {", "InviteOptions.availabilityTitle(invite.player, coach: invite.coachName)"] {
+        for token in ["try await session.api.run(.offeringsCreate, request)", "InviteOffering.input(slot: slot, open: open, player: invite.player, methods: invite.methods)", "if invite != nil {\n            confirming = slot\n            return\n        }", "if invite == nil {", "InviteOptions.availabilityTitle(invite.player, coach: invite.coachName)"] {
             #expect(book.contains(token), "\(token)")
         }
         #expect(!book.contains("bookTime(BookTimeInput(slotToken: slot.slotToken, playerId: playerId, useCredit: nil, method: nil, requestId: requestId))\n                    session.dataChanged"), "Invite never calls bookTime")

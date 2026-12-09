@@ -5,6 +5,11 @@ private func providerFirstName(_ displayName: String) -> String {
     String(displayName.split(separator: " ").first ?? Substring(displayName))
 }
 
+private func providerMessageLabel(_ displayName: String) -> String {
+    let first = providerFirstName(displayName)
+    return first.isEmpty ? "Message" : "Message \(first)"
+}
+
 struct ProviderScreen: View {
     let slug: String
     var invite: String? = nil
@@ -90,7 +95,7 @@ struct ProviderScreen: View {
                     .accessibilityIdentifier("provider.book")
             }
             if !isSelf && account != nil && joined {
-                Button { Task { await message(provider.id) } } label: { Text("Message \(providerFirstName(provider.displayName))").frame(maxWidth: .infinity, minHeight: 44) }
+                Button { Task { await message(provider.id) } } label: { Text(providerMessageLabel(provider.displayName)).frame(maxWidth: .infinity, minHeight: 44) }
                     .buttonStyle(EPButtonStyle(role: .secondary))
                     .disabled(busy)
                     .accessibilityIdentifier("provider.message")
