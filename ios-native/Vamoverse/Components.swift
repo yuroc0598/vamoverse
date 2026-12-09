@@ -984,10 +984,11 @@ struct FormField: View {
     var identifier: String?
     var format: (@MainActor (String) -> String)?
     var onEnd: (@MainActor () -> Void)?
+    var boxed = false
 
     init(_ label: String, text: Binding<String>, prompt: String = "", multiline: Bool = false, keyboard: UIKeyboardType = .default, hint: String? = nil,
          contentType: UITextContentType? = nil, capitalization: UITextAutocapitalizationType = .sentences, autocorrect: Bool = true, identifier: String? = nil,
-         format: (@MainActor (String) -> String)? = nil, onEnd: (@MainActor () -> Void)? = nil) {
+         format: (@MainActor (String) -> String)? = nil, onEnd: (@MainActor () -> Void)? = nil, boxed: Bool = false) {
         self.label = label
         self._text = text
         self.prompt = prompt
@@ -1000,11 +1001,16 @@ struct FormField: View {
         self.identifier = identifier
         self.format = format
         self.onEnd = onEnd
+        self.boxed = boxed
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+            if boxed {
+                Text(label).font(.subheadline.weight(.semibold))
+            } else {
+                Text(label).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+            }
             Group {
                 if multiline {
                     MultilineField(label: label, placeholder: prompt, text: $text, identifier: identifier)
@@ -1015,7 +1021,93 @@ struct FormField: View {
             }
             .keyboardType(keyboard)
             .accessibilityLabel(label)
+            .modifier(FormBoxedChrome(boxed: boxed, multiline: multiline))
             if let hint { Text(hint).font(.caption).foregroundStyle(SagePaint.secondaryText).fixedSize(horizontal: false, vertical: true) }
+        }
+    }
+}
+
+private struct FormBoxedChrome: ViewModifier {
+    let boxed: Bool
+    let multiline: Bool
+
+    func body(content: Content) -> some View {
+        if boxed {
+            content
+                .frame(maxWidth: .infinity, minHeight: multiline ? 96 : 44, alignment: .leading)
+                .padding(.horizontal, 12)
+                .background(EP.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1))
+        } else {
+            content
+        }
+    }
+}
+
+struct FormBoxedPicker<SelectionValue: Hashable, Content: View>: View {
+    let label: String
+    @Binding var selection: SelectionValue
+    var identifier: String? = nil
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label).font(.subheadline.weight(.semibold))
+            Picker(label, selection: $selection) { content() }
+                .pickerStyle(.menu)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .padding(.horizontal, 12)
+                .background(EP.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1))
+                .accessibilityLabel(label)
+                .accessibilityIdentifier(identifier ?? label)
+        }
+    }
+}
+
+struct FormBoxedDate: View {
+    let label: String
+    @Binding var selection: Date
+    var components: DatePickerComponents = [.date]
+    var lowerBound: Date? = nil
+    var identifier: String? = nil
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label).font(.subheadline.weight(.semibold))
+            Group {
+                if let lowerBound {
+                    DatePicker("", selection: $selection, in: lowerBound..., displayedComponents: components)
+                } else {
+                    DatePicker("", selection: $selection, displayedComponents: components)
+                }
+            }
+            .datePickerStyle(.compact)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .padding(.horizontal, 12)
+            .background(EP.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1))
+            .accessibilityLabel(label)
+            .accessibilityIdentifier(identifier ?? label)
+        }
+    }
+}
+    let label: String
+    @Binding var selection: SelectionValue
+    var identifier: String? = nil
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label).font(.subheadline.weight(.semibold))
+            Picker(label, selection: $selection) { content() }
+                .pickerStyle(.menu)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .padding(.horizontal, 12)
+                .background(EP.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1))
+                .accessibilityLabel(label)
+                .accessibilityIdentifier(identifier ?? label)
         }
     }
 }
