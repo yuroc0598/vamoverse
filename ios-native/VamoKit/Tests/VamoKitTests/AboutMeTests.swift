@@ -55,7 +55,7 @@ struct AboutMeTests {
         #expect(!profile.contains("profile.addChild") && !profile.contains("family#add") && !profile.contains("\"Add a child\""), "the duplicate Profile Add a child link is removed")
         #expect(profile.contains(".navigationDestination(isPresented: $aboutShown) { AboutMeScreen(initial: details.aboutMe, reload: reload) }") && profile.contains(".accessibilityIdentifier(\"profile.row.aboutMe\")"))
         let screen = Self.source("AboutMeScreen.swift")
-        for token in ["try await session.api.run(.accountAboutMe, AboutMeInput(aboutMe: wire))", "await reload()", ".task(id: draft) {", "AboutMe.counter(draft)", "AboutMe.caption", ".accessibilityIdentifier(\"aboutMe.visibility\")", "let clamped = AboutMe.clamp(text)"] {
+        for token in ["try await session.api.run(.accountAboutMe, AboutMeInput(aboutMe: wire))", "await reload()", ".task(id: draft) {", "AboutMe.counter(draft)", "AboutMe.caption", "let clamped = AboutMe.clamp(text)"] {
             #expect(screen.contains(token), "\(token)")
         }
         #expect(Self.source("ProviderScreen.swift").contains("AboutMe.shown(provider.aboutMe)") && Self.source("PlayerProfileScreen.swift").contains("AboutMe.shown(profile.aboutMe)"))
@@ -77,6 +77,6 @@ struct AboutMeTests {
         let screen = Self.source("AboutMeScreen.swift")
         #expect(screen.contains("Text(AboutMe.title).font(.footnote.weight(.medium))"))
         #expect(screen.contains("TextEditor(text: $draft)\n                        .frame(minHeight: 142)"))
-        #expect(screen.contains("AboutMe.counter(draft)") && screen.contains("AboutMe.caption") && screen.contains(".accessibilityIdentifier(\"aboutMe.visibility\")"))
+        #expect(screen.contains("AboutMe.counter(draft)") && screen.contains("AboutMe.caption") && !screen.contains(".accessibilityIdentifier(\"aboutMe.visibility\")"))
     }
 }

@@ -43,7 +43,6 @@ struct AboutMeScreen: View {
                         .frame(maxWidth: .infinity, alignment: .trailing)
                         .accessibilityIdentifier("aboutMe.counter")
                     Text(AboutMe.caption).font(.footnote).epText(.secondary).accessibilityIdentifier("aboutMe.caption")
-                    Text(AboutMe.visibilityNote).font(.footnote).epText(.secondary).accessibilityIdentifier("aboutMe.visibility")
                 }
                 .padding(16)
             }
