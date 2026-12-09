@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { db } from '@/server/db'
+import { db, type Db } from '@/server/db'
 import { runAs } from '@/server/commands/run'
 import { loadActor, type Actor } from '@/server/modules/users/accounts'
 import { LESSONS_48_110_CARDS, seedLessons48110 } from '../../scripts/seed-lessons-48-110'
@@ -39,11 +39,19 @@ const grew = (a: Awaited<ReturnType<typeof state>>, b: Awaited<ReturnType<typeof
 const bookings = () => db.query<{ id: string; status: string; title: string; at: string }>(
   `SELECT b.id, b.status, o.title, s.starts_at::text AS at FROM bookings b JOIN offerings o ON o.id = b.offering_id JOIN sessions s ON s.id = b.session_id ORDER BY b.id`)
 
+const REAL_NOW = '2026-12-09T00:00:00.000Z'
+
 beforeEach(async () => {
+  vi.useFakeTimers({ now: new Date(REAL_NOW), toFake: ['Date'] })
+  const query = db.query
+  vi.spyOn(db, 'query').mockImplementation(((sql: string, params?: unknown[]) => {
+    return query(sql.replace(/\bnow\(\)/gi, `TIMESTAMPTZ '${REAL_NOW}'`), params)
+  }) as Db['query'])
   await resetDb()
   expect(await seed()).toBe(true)
+  vi.mocked(db.query).mockClear()
 }, 120_000)
-afterEach(() => { vi.unstubAllEnvs() })
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllEnvs() })
 
 describe('Lessons 48/110 fixture', () => {
   it('refuses before querying anything without the disposable fixture opt-in', async () => {
