@@ -94,7 +94,7 @@ describe('Native account pages source contract', () => {
 
   it('draws Profile as a large centered photo, then an index of Name, Username, City, Rating, Mobile, Email and About me rows, with no Add a child link (it lives in Settings), no Save control and no password row', () => {
     order(profile, ['PhotoButton(playerId: nil', 'fieldRow(.name)', 'fieldRow(.username)', 'fieldRow(.city)', 'profile.rating', '                mobileRow\n', 'fieldRow(.email)', 'aboutMeRow', 'profile.row.aboutMe'])
-    expect(profile).toContain('PhotoButton(playerId: nil, name: details.displayName, photoUrl: details.photoUrl, size: 96, saved: reload)')
+    expect(profile).toContain('PhotoButton(playerId: nil, name: details.displayName, photoUrl: details.photoUrl, size: 80, saved: reload)')
     expect(profile.match(/KeypadField\(label: "Name"/g)).toHaveLength(1)
     expect(profile).not.toContain('Profile details')
     expect(profile).toContain('identifier: "profile.name", onEnd: { commit(.name) }, isFocused: focus(.name))')

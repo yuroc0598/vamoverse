@@ -166,23 +166,30 @@ private struct ProfileForm: View {
             List {
                 HStack {
                     Spacer()
-                    PhotoButton(playerId: nil, name: details.displayName, photoUrl: details.photoUrl, size: 96, saved: reload)
+                    PhotoButton(playerId: nil, name: details.displayName, photoUrl: details.photoUrl, size: 80, saved: reload)
                     Spacer()
                 }
                 .epRow()
                 .listRowSeparator(.hidden)
+                .padding(.top, 20)
+                .padding(.bottom, 12)
                 fieldRow(.name)
                 fieldRow(.username)
                 fieldRow(.city)
                 if let me = data.me {
                     NavigationLink(value: AppLink.rating) {
-                        HStack {
-                            Text("Rating").epText(.primary)
+                        HStack(spacing: 8) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Rating").font(.subheadline.weight(.semibold)).epText(.primary)
+                                Text(VamoFormat.levelSummary(ratings: me.ratings, tier: me.tier) ?? "Not set").font(.footnote).epText(.secondary).lineLimit(2)
+                            }
                             Spacer()
-                            Text(VamoFormat.levelSummary(ratings: me.ratings, tier: me.tier) ?? "Not set").epText(.secondary)
+                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).epText(.secondary).accessibilityHidden(true)
                         }
-                        .frame(minHeight: 44)
+                        .frame(minHeight: 62)
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
                     .epRow()
                     .accessibilityIdentifier("profile.rating")
                 }
@@ -224,12 +231,14 @@ private struct ProfileForm: View {
     private var aboutMeRow: some View {
         Button { aboutShown = true } label: {
             HStack(spacing: 8) {
-                Text(AboutMe.title).epText(.primary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(AboutMe.title).font(.subheadline.weight(.semibold)).epText(.primary)
+                    Text(AboutMe.summary(details.aboutMe)).font(.footnote).epText(.secondary).lineLimit(1)
+                }
                 Spacer()
-                Text(AboutMe.summary(details.aboutMe)).epText(.secondary).lineLimit(1)
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).epText(.secondary).accessibilityHidden(true)
             }
-            .frame(minHeight: 44)
+            .frame(minHeight: 62)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -244,11 +253,13 @@ private struct ProfileForm: View {
 
     private func staticRow(_ title: String, _ value: String) -> some View {
         HStack(spacing: 8) {
-            Text(title).epText(.primary)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.subheadline.weight(.semibold)).epText(.primary)
+                Text(value).font(.footnote).epText(.secondary).lineLimit(1)
+            }
             Spacer()
-            Text(value).epText(.secondary).lineLimit(1)
         }
-        .frame(minHeight: 44)
+        .frame(minHeight: 62)
         .epRow()
         .accessibilityElement(children: .combine)
     }
@@ -258,12 +269,14 @@ private struct ProfileForm: View {
         if let phone = details.phone, !phone.isEmpty {
             Button { openMobile(phone: phone, text: value) } label: {
                 HStack(spacing: 8) {
-                    Text(ChangeMobileCopy.profileRow).epText(.primary)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(ChangeMobileCopy.profileRow).font(.subheadline.weight(.semibold)).epText(.primary)
+                        Text(value).font(.footnote).epText(.secondary).lineLimit(1)
+                    }
                     Spacer()
-                    Text(value).epText(.secondary).lineLimit(1)
                     Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).epText(.secondary).accessibilityHidden(true)
                 }
-                .frame(minHeight: 44)
+                .frame(minHeight: 62)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -303,12 +316,14 @@ private struct ProfileForm: View {
     private func fieldRow(_ field: Field) -> some View {
         Button { open = field } label: {
             HStack(spacing: 8) {
-                Text(field.title).epText(.primary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(field.title).font(.subheadline.weight(.semibold)).epText(.primary)
+                    Text(shown(field)).font(.footnote).epText(.secondary).lineLimit(1)
+                }
                 Spacer()
-                Text(shown(field)).epText(.secondary).lineLimit(1)
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).epText(.secondary).accessibilityHidden(true)
             }
-            .frame(minHeight: 44)
+            .frame(minHeight: 62)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

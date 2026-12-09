@@ -7,6 +7,7 @@ struct StudentsScreen: View {
     let account: Account
     @Environment(SessionStore.self) private var session
     @State private var search = ""
+    @State private var filter: StudentFamilies.Filter = .all
 
     struct Data: Sendable {
         let clients: [Client]
@@ -45,12 +46,39 @@ struct StudentsScreen: View {
             async let settings = attempt { () async throws(APIError) in try await api.run(.providerSettings) }
             return Data(clients: try await clients.get(), timeZone: try await settings.get().timezone)
         }) { data, reload in
-            let shown = StudentSearch.filter(data.clients, query: search)
+            let groups = StudentFamilies.shown(data.clients, filter: filter, query: search)
+            let shown = groups.flatMap(\.clients)
             List {
+                Section {
+                    HStack(spacing: 8) {
+                        ForEach(StudentFamilies.Filter.allCases) { option in
+                            Button { filter = option } label: {
+                                Text(option.label).font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(filter == option ? EP.white : EP.ink)
+                                    .padding(.horizontal, 14)
+                                    .frame(minHeight: 44)
+                                    .background(filter == option ? EP.green : EP.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(filter == option ? EP.green : EP.hairline, lineWidth: 1))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(filter == option ? .isSelected : [])
+                            .accessibilityIdentifier("students.filter.\(option.rawValue)")
+                        }
+                    }
+                    .listRowSeparator(.hidden)
+                }
                 if shown.isEmpty {
                     Text(data.clients.isEmpty ? (isHitterOnly ? "No players yet." : "No students yet.") : "No matches.").foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("students.empty")
                 }
-                ForEach(StudentOrder.sorted(shown)) { ClientRow(client: $0, timeZone: data.timeZone) }
+                ForEach(groups) { group in
+                    Section {
+                        ForEach(group.clients) { ClientRow(client: $0, timeZone: data.timeZone) }
+                    } header: { SageCopy {
+                        if let header = group.header {
+                            Text(header).font(.footnote.weight(.bold)).foregroundStyle(EP.ink).textCase(nil).accessibilityIdentifier("students.family")
+                        }
+                    } }
+                }
             }
             .listStyle(.plain)
             .refreshable { await reload() }
@@ -345,7 +373,10 @@ private struct ClientRow: View {
                 Avatar(name: client.playerName, photoUrl: client.photoUrl, size: 36)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(client.playerName).font(.subheadline.weight(.semibold)).lineLimit(1)
-                    if let fact = StudentFact.text(client, timeZone: timeZone) {
+                    if let line = StudentFamilies.profileLine(client) {
+                        Text(line).font(.caption).foregroundStyle(SagePaint.secondaryText).lineLimit(1)
+                    }
+                    if let fact = StudentFamilies.scheduleLine(client, timeZone: timeZone) ?? StudentFact.text(client, timeZone: timeZone) {
                         Text(fact).font(.caption).foregroundStyle(SagePaint.secondaryText).lineLimit(1)
                     }
                 }

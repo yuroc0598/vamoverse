@@ -7,9 +7,16 @@ struct StudentScreen: View {
     @Environment(Toasts.self) private var toasts
     @Environment(Navigator.self) private var navigator
 
+    @State private var inviting = false
+    @State private var historyRow: LessonHistoryRow?
+    @State private var historyAll = false
+    @State private var levelsShown = false
+
     struct Data: Sendable {
         let student: ClientDetail
         let timeZone: String
+        let settings: ProviderSettings
+        var progress: PlayerProgress?
     }
 
     var body: some View {
@@ -17,7 +24,9 @@ struct StudentScreen: View {
             let api = session.api
             async let student = attempt { () async throws(APIError) in try await api.run(.clientsGet, PlayerIdInput(playerId: playerId)) }
             async let settings = attempt { () async throws(APIError) in try await api.run(.providerSettings) }
-            return Data(student: try await student.get(), timeZone: try await settings.get().timezone)
+            async let progress = attempt { () async throws(APIError) in try await api.run(.progressGet, ProgressInput(playerId: playerId)) }
+            let loaded = try await settings.get()
+            return Data(student: try await student.get(), timeZone: loaded.timezone, settings: loaded, progress: try? await progress.get())
         }) { data, reload in
             let student = data.student
             List {
@@ -36,7 +45,28 @@ struct StudentScreen: View {
                         Button { Task { await message(target.playerId) } } label: { Label("Message", systemImage: "message") }
                             .accessibilityIdentifier("student.message")
                     }
+                    Button { inviting = true } label: { Text("Invite").fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 44) }
+                        .buttonStyle(EPButtonStyle(role: .primary))
+                        .accessibilityIdentifier("student.invite")
                 }
+                if let prepaid = student.prepaid, !prepaid.rows.isEmpty {
+                    Section(header: SageHeader(prepaid.title)) {
+                        PrepaidRowsView(prepaid: prepaid)
+                    }
+                }
+                if let progress = data.progress, ProgressRadar.hasAnyLevel(progress.axes) {
+                    Section(header: SageHeader(ProgressRadar.sectionTitle)) {
+                        ProgressRadarView(axes: progress.axes)
+                        if progress.canSetLevel {
+                            Button { levelsShown = true } label: {
+                                HStack { Text(ProgressRadar.setLevelsTitle).fontWeight(.semibold); Spacer(minLength: 8); RowChevron() }.frame(minHeight: 44).contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("student.setLevels")
+                        }
+                    }
+                }
+                if let history = student.history, !history.isEmpty { LessonHistorySection(rows: history, open: { historyRow = $0 }, seeAll: { historyAll = true }) }
                 Section { StudentNotesEditor(playerId: student.playerId, notes: student.notes, reload: reload) }
                 if let rows = student.notPaid?.rows, !rows.isEmpty {
                     Section(header: SageHeader(student.notPaid?.text ?? "")) {
@@ -114,6 +144,12 @@ struct StudentScreen: View {
                 }
             }
             .refreshable { await reload() }
+            .navigationDestination(item: $historyRow) { row in LessonDetailScreen(sessionId: row.sessionId, playerId: row.playerId).sagePush() }
+            .navigationDestination(isPresented: $historyAll) { LessonHistoryListScreen(rows: student.history ?? []).sagePush() }
+            .navigationDestination(isPresented: $levelsShown) {
+                if let progress = data.progress { SetLevelsScreen(playerId: student.playerId, progress: progress, changed: { _ in Task { await reload() } }).sagePush() }
+            }
+            .sheet(isPresented: $inviting) { InviteSheet(playerId: student.playerId, settings: data.settings, finished: { Task { await reload() } }) }
             .navigationTitle(student.playerName)
         }
         .navigationBarTitleDisplayMode(.inline)

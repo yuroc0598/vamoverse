@@ -29,8 +29,10 @@ struct FindSearchTests {
     }
 
     @Test func whatChipsMapToTheServerKindsInTheFrozenOrder() {
-        #expect(FindWhat.allCases.map(\.label) == ["All", "Private", "Paid hitting", "Group", "Camps", "Tournaments"])
-        #expect(FindWhat.allCases.map(\.apiValues) == [nil, ["private"], ["hitting"], ["group", "semi_private"], ["camp"], ["tournament"]])
+        #expect(FindWhat.allCases.map(\.label) == ["All", "Private", "Group", "Paid hitting", "Camps", "Tournaments"])
+        #expect(FindWhat.allCases.map(\.apiValues) == [nil, ["private"], ["group", "semi_private"], ["hitting"], ["camp"], ["tournament"]])
+        #expect(FindWhat.primary.map(\.label) == ["All", "Private", "Group", "Paid hitting"] && FindWhat.overflow.map(\.label) == ["Camps", "Tournaments"] && FindWhat.moreLabel == "More")
+        #expect(FindWhat.allCases.map(\.isOverflow) == [false, false, false, false, true, true])
     }
 
     @Test func aSearchLongerThanTheServersEightyCharacterLimitIsCutNotRejected() {
@@ -41,22 +43,13 @@ struct FindSearchTests {
     }
 
     @Test func personCardsShowOnlyForAllPrivateAndPaidHitting() {
-        #expect(FindWhat.allCases.map(\.showsPeople) == [true, true, true, false, false, false])
-    }
-
-    @Test func dayChipsRunMondayToSundayAndSendSundayAsZero() {
-        #expect(FindDay.allCases.map(\.label) == ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"])
-        #expect(FindDay.allCases.map(\.rawValue) == [1, 2, 3, 4, 5, 6, 0])
-        #expect(FindTime.allCases.map(\.label) == ["Morning", "Afternoon", "Evening"])
-        #expect(FindTime.allCases.map(\.rawValue) == ["morning", "afternoon", "evening"])
-        #expect(FindPrice.options == [30, 40, 60, 90, 120])
-        #expect(FindPrice.label(60) == "Up to $60" && FindPrice.anyLabel == "Any price" && FindPrice.anyDayLabel == "Any day" && FindPrice.anyTimeLabel == "Any time")
+        #expect(FindWhat.allCases.map(\.showsPeople) == [true, true, false, true, false, false])
     }
 
     @Test func anAdultWithNoChildrenSearchesTheirOwnFitWithLevelOnByDefault() {
         let filters = FindFilters()
         let input = filters.input(query: "", viewer: Self.adult)
-        #expect(input == FindSearchInput(what: nil, forPlayer: .selfFit, matchLevel: true, days: nil, times: nil, q: nil, maxPriceCents: nil, audience: nil))
+        #expect(input == FindSearchInput(what: nil, forPlayer: .selfFit, matchLevel: true))
         #expect(filters.levelLabel(Self.adult) == "My level")
         var any = FindFilters()
         any.anyLevel = true
@@ -66,12 +59,13 @@ struct FindSearchTests {
     @Test func everyFilterAxisIsSentExactlyAndAudienceOnlyForAnAdultViewer() {
         var filters = FindFilters()
         filters.what = .group
-        filters.day = .sunday
-        filters.time = .evening
-        filters.maxPrice = 90
+        filters.dates = FindDateRange(from: "2026-12-12", to: "2026-12-14")
+        filters.times = FindTimeRange(from: 900, to: 1020)
+        filters.setPrice(low: 20, high: 90)
         filters.toggleAudience(.kids)
         let input = filters.input(query: "  Fremont  ", viewer: Self.adult)
-        #expect(input.what == ["group", "semi_private"] && input.days == [0] && input.times == ["evening"] && input.maxPriceCents == 9000)
+        #expect(input.what == ["group", "semi_private"] && input.dateFrom == "2026-12-12" && input.dateTo == "2026-12-14" && input.timeFromMinutes == 900 && input.timeToMinutes == 1020)
+        #expect(input.minPriceCents == 2000 && input.maxPriceCents == 9000)
         #expect(input.q == "Fremont" && input.audience == "kids" && input.matchLevel)
         filters.toggleAudience(.kids)
         #expect(filters.input(query: "", viewer: Self.adult).audience == nil)
@@ -120,11 +114,11 @@ struct FindSearchTests {
         #expect(Set(plain.keys) == ["matchLevel"] && plain["matchLevel"] as? Bool == true)
         let browse = try Self.object(FindSearchInput(forPlayer: .browse, matchLevel: false))
         #expect(browse["forPlayerId"] is NSNull && browse["matchLevel"] as? Bool == false)
-        let exact = try Self.object(FindSearchInput(what: ["private"], forPlayer: .player("pl_1"), days: [0, 6], times: ["morning"], q: "club", maxPriceCents: 3000, audience: "adults"))
+        let exact = try Self.object(FindSearchInput(what: ["private"], forPlayer: .player("pl_1"), dateFrom: "2026-12-12", dateTo: "2026-12-13", timeFromMinutes: 0, timeToMinutes: 719, q: "club", minPriceCents: 1000, maxPriceCents: 3000, audience: "adults"))
         #expect(exact["forPlayerId"] as? String == "pl_1" && exact["what"] as? [String] == ["private"])
-        #expect(exact["days"] as? [Int] == [0, 6] && exact["times"] as? [String] == ["morning"])
-        #expect(exact["q"] as? String == "club" && exact["maxPriceCents"] as? Int == 3000 && exact["audience"] as? String == "adults")
-        #expect(Set(exact.keys) == ["what", "forPlayerId", "matchLevel", "days", "times", "q", "maxPriceCents", "audience"])
+        #expect(exact["dateFrom"] as? String == "2026-12-12" && exact["dateTo"] as? String == "2026-12-13" && exact["timeFromMinutes"] as? Int == 0 && exact["timeToMinutes"] as? Int == 719)
+        #expect(exact["q"] as? String == "club" && exact["minPriceCents"] as? Int == 1000 && exact["maxPriceCents"] as? Int == 3000 && exact["audience"] as? String == "adults")
+        #expect(Set(exact.keys) == ["what", "forPlayerId", "matchLevel", "dateFrom", "dateTo", "timeFromMinutes", "timeToMinutes", "q", "minPriceCents", "maxPriceCents", "audience"])
     }
 
     @Test func aRealisticPayloadDecodesAndIgnoresTheCoachStripAndUnknownFields() throws {

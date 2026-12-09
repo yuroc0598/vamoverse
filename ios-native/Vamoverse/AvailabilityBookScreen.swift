@@ -1,0 +1,274 @@
+import SwiftUI
+import VamoKit
+
+struct InviteContext {
+    let player: InviteTargets.Player
+    let coachName: String
+    let methods: [PayMethod]
+    let done: @MainActor () -> Void
+}
+
+struct AvailabilityBookScreen: View {
+    let slug: String
+    var role: String? = nil
+    var transport: (any AvailabilityBookTransport)? = nil
+    var invite: InviteContext? = nil
+    @Environment(SessionStore.self) private var session
+    @Environment(Toasts.self) private var toasts
+    @Environment(Navigator.self) private var navigator
+    @Environment(\.visitorSignUp) private var visitorSignUp
+    @State private var open: OpenAvailability?
+    @State private var family: [Player] = []
+    @State private var failure: APIError?
+    @State private var selected = ""
+    @State private var confirming: OpenAvailability.Slot?
+    @State private var playerId: String?
+    @State private var pending = false
+    @State private var requestId = UUID().uuidString
+    @State private var checkout: HostedPage?
+    @State private var afterCheckout: AppLink?
+    @State private var sent: InviteSent?
+    @State private var notice: String?
+
+    private var visitor: Bool { session.account == nil }
+    private var live: any AvailabilityBookTransport { transport ?? LiveAvailabilityBookTransport(api: session.api) }
+
+    var body: some View {
+        Group {
+            if let open {
+                content(open)
+            } else if let failure {
+                ContentUnavailableView {
+                    Label(failure.code == "network" ? "Can’t reach Vamoverse" : "Something went wrong", systemImage: "exclamationmark.triangle")
+                } description: {
+                    Text(failure.message)
+                } actions: {
+                    Button("Try again") { Task { await load(from: nil) } }.buttonStyle(.borderedProminent)
+                }
+            } else {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .navigationTitle(AvailabilityBook.screenTitle)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                VStack(spacing: 0) {
+                    Text(AvailabilityBook.screenTitle).font(.headline)
+                    if let invite { Text(InviteOptions.availabilityTitle(invite.player, coach: invite.coachName)).font(.caption).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("invite.subtitle") }
+                    else if let name = open?.provider.name { Text(name).font(.caption).foregroundStyle(SagePaint.secondaryText) }
+                }
+            }
+        }
+        .task { await load(from: nil) }
+        .onChange(of: confirming) { old, new in if old != nil && new == nil { Task { await load(from: nil) } } }
+        .navigationDestination(item: $sent) { sent in
+            InviteSentScreen(sent: sent, done: { invite?.done() })
+        }
+        .sheet(item: $confirming) { slot in
+            if let open { confirmation(slot, open) }
+        }
+        .checkoutSession($checkout) { _ in
+            if let link = afterCheckout { navigator.open(link, isProvider: session.account?.isProvider ?? false) }
+            afterCheckout = nil
+        }
+    }
+
+    private func content(_ open: OpenAvailability) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ScrollViewReader { reader in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(AvailabilityBook.strip(open)) { day in stripButton(day) }
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 12)
+                }
+                .onChange(of: selected) { _, date in withAnimation { reader.scrollTo(date, anchor: .center) } }
+            }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    if let notice {
+                        Text(notice).font(.subheadline).accessibilityIdentifier("book.takenNotice")
+                    }
+                    Text(AvailabilityBook.heading(selected, today: open.today)).font(.footnote.weight(.bold))
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier("book.dayHeading")
+                    let slots = AvailabilityBook.slots(open, on: selected)
+                    if slots.isEmpty {
+                        Text(AvailabilityBook.emptyDay).font(.subheadline).accessibilityIdentifier("book.empty")
+                        if let next = AvailabilityBook.next(open, selected: selected) {
+                            Button { selected = next.date } label: { Text(next.label).frame(maxWidth: .infinity, minHeight: 44) }
+                                .buttonStyle(EPButtonStyle(role: .secondary))
+                                .accessibilityIdentifier("book.nextAvailable")
+                        }
+                    } else {
+                        ForEach(slots) { slot in
+                            Button { choose(slot) } label: {
+                                HStack {
+                                    Text(AvailabilityBook.slotRow(slot, zone: open.timezone)).font(.subheadline.weight(.bold))
+                                    Spacer()
+                                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(EP.ink).accessibilityHidden(true)
+                                }
+                                .frame(minHeight: 44)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("book.slot")
+                        }
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 24)
+            }
+        }
+        .background(EP.white.ignoresSafeArea())
+        .onChange(of: selected) { _, _ in notice = nil }
+    }
+
+    private func stripButton(_ day: AvailabilityBook.StripDay) -> some View {
+        let on = day.date == selected
+        return Button { selected = day.date } label: {
+            VStack(spacing: 2) {
+                Text(day.topLabel).font(.caption2.weight(.semibold))
+                Text("\(day.dayNumber)").font(.footnote.weight(.bold))
+            }
+            .foregroundStyle(on ? EP.white : EP.ink)
+            .frame(width: 46, height: 52)
+            .background(on ? EP.green : EP.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(on ? EP.green : EP.hairline, lineWidth: 1))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .id(day.date)
+        .accessibilityLabel("\(day.topLabel) \(day.dayNumber)")
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityIdentifier("book.strip.\(day.date)")
+    }
+
+    private func choose(_ slot: OpenAvailability.Slot) {
+        if invite != nil {
+            confirming = slot
+            return
+        }
+        if visitor {
+            visitorSignUp?.start(Resume(link: .provider(slug: slug, invite: nil)))
+            return
+        }
+        if playerId == nil { playerId = family.count == 1 ? family[0].id : nil }
+        confirming = slot
+    }
+
+    private func confirmation(_ slot: OpenAvailability.Slot, _ open: OpenAvailability) -> some View {
+        NavigationStack {
+            List {
+                Section {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(open.provider.name).font(.headline)
+                        Text("\(VamoFormat.weekdayTime(slot.startsAt, timeZone: open.timezone)) · \(Int((slot.endsAt.timeIntervalSince(slot.startsAt) / 60).rounded())) min")
+                            .font(.subheadline)
+                        if let court = slot.courtName { Text(court).font(.subheadline).foregroundStyle(SagePaint.secondaryText) }
+                        Text(slot.priceText).font(.subheadline.weight(.bold))
+                    }
+                    .accessibilityIdentifier("book.summary")
+                }
+                if invite == nil, family.count > 1 {
+                    Section(header: SageHeader("Who’s playing?")) {
+                        ForEach(family) { player in
+                            Button { playerId = player.id } label: {
+                                HStack {
+                                    Image(systemName: playerId == player.id ? "checkmark.circle.fill" : "circle").foregroundStyle(playerId == player.id ? Color.accentColor : SagePaint.secondaryText)
+                                    Text(player.isJunior ? player.displayName : "\(player.displayName) (me)").foregroundStyle(.primary)
+                                    Spacer()
+                                }
+                                .frame(minHeight: 44)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(playerId == player.id ? .isSelected : [])
+                            .accessibilityIdentifier("book.player.\(player.displayName)")
+                        }
+                    }
+                }
+                Section {
+                    Button { if invite != nil { sendInvite(slot, open) } else { book(slot) } } label: { Text(pending ? (invite != nil ? "Inviting…" : "Booking…") : (invite != nil ? "Invite" : "Book")).frame(maxWidth: .infinity) }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.large)
+                        .disabled(pending || (invite == nil && family.count > 1 && playerId == nil))
+                        .accessibilityIdentifier(invite != nil ? "invite.submit" : "book.submit")
+                }
+            }
+            .sagePush()
+            .navigationTitle("Confirm")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { confirming = nil } } }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func load(from: String?) async {
+        let input = AvailabilityOpenInput(slug: slug, role: role, from: from, days: AvailabilityBook.stripDays, forPlayerId: nil)
+        do throws(APIError) {
+            let result = try await live.open(input)
+            open = result
+            failure = nil
+            if selected.isEmpty || !AvailabilityBook.strip(result).contains(where: { $0.date == selected }) { selected = result.today }
+            if !visitor, invite == nil, family.isEmpty { family = (try? await session.api.run(.familyList)) ?? [] }
+        } catch {
+            if open == nil { failure = error }
+        }
+    }
+
+    private func sendInvite(_ slot: OpenAvailability.Slot, _ open: OpenAvailability) {
+        guard let invite, !pending else { return }
+        pending = true
+        let request = InviteOffering.input(slot: slot, open: open, player: invite.player, methods: invite.methods)
+        Task {
+            defer { pending = false }
+            do throws(APIError) {
+                let saved = try await session.api.run(.offeringsCreate, request)
+                session.dataChanged()
+                confirming = nil
+                sent = InviteSent.make(player: invite.player, kind: request.kind ?? "private", slot: slot, zone: open.timezone)
+                _ = saved
+            } catch {
+                session.handle(error)
+                toasts.error(error)
+            }
+        }
+    }
+
+    private func book(_ slot: OpenAvailability.Slot) {
+        guard !pending else { return }
+        pending = true
+        let captured = checkoutScope(session)
+        Task {
+            defer { pending = false }
+            let input = BookTimeInput(slotToken: slot.slotToken, playerId: playerId, useCredit: nil, method: nil, requestId: requestId)
+            let result: BookingCreated
+            do throws(APIError) {
+                result = try await live.bookTime(input)
+            } catch {
+                if AvailabilityBook.conflictNextDate(error) != nil {
+                    confirming = nil
+                    notice = error.message
+                } else {
+                    session.handle(error)
+                    toasts.error(error)
+                }
+                return
+            }
+            requestId = UUID().uuidString
+            confirming = nil
+            guard captured != nil, checkoutScope(session) == captured else { return }
+            let link = AppLink.parse(result.manageUrl)
+            if let url = result.checkoutUrl, case .booking(let bookingId, _) = link,
+               let page = HostedPage.booking(url: url, bookingId: bookingId, capturedViewer: captured, session: session) {
+                afterCheckout = link
+                checkout = page
+            } else {
+                navigator.open(link, isProvider: session.account?.isProvider ?? false)
+            }
+        }
+    }
+}

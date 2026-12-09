@@ -64,6 +64,7 @@ public enum AppLink: Hashable, Sendable {
     case cancelRules
     case myPublicPage
     case student(id: String)
+    case packEditor(id: String?, hittingOnly: Bool)
     case money(month: String? = nil)
     case calendar
     case hosting(kind: String? = nil)
@@ -236,6 +237,7 @@ public enum AppLink: Hashable, Sendable {
         case .cancelRules: "/me/cancel-rules"
         case .myPublicPage: "/me/public"
         case .student(let id): "/crew/\(id)"
+        case .packEditor(let id, _): "/packs/" + (id ?? "new")
         case .money(let month): "/money" + (month.map { "?month=\($0)" } ?? "")
         case .calendar: "/settings/calendar"
         case .hosting(let kind): "/events" + (kind.map { "?kind=\($0)" } ?? "")

@@ -101,7 +101,10 @@ private struct FamilyHub: View {
             .refreshable { await reload() }
         case .child(let id):
             if let junior = juniors.first(where: { $0.id == id }) {
-                Form { JuniorSection(junior: junior, reload: reload, removed: { pane = .index }) }
+                Form {
+                    JuniorSection(junior: junior, reload: reload, removed: { pane = .index })
+                    LearnerHistorySection(playerId: junior.id)
+                }
                     .refreshable { await reload() }
             }
         }

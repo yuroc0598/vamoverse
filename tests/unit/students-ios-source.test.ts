@@ -6,9 +6,10 @@ const detail = readFileSync('ios-native/Vamoverse/StudentScreen.swift', 'utf8')
 const models = readFileSync('ios-native/VamoKit/Sources/VamoKit/ProviderCommands.swift', 'utf8')
 
 describe('Native Students and Players source contract', () => {
-  it('shows one sorted list through the existing order and the live filter, with the new empty texts', () => {
-    expect(crew).toContain('let shown = StudentSearch.filter(data.clients, query: search)')
-    expect(crew).toContain('ForEach(StudentOrder.sorted(shown)) { ClientRow(client: $0, timeZone: data.timeZone) }')
+  it('shows family-grouped sections through the existing order and the live filter, with the new empty texts', () => {
+    expect(crew).toContain('let groups = StudentFamilies.shown(data.clients, filter: filter, query: search)')
+    expect(crew).toContain('let shown = groups.flatMap(\\.clients)')
+    expect(crew).toContain('ForEach(group.clients) { ClientRow(client: $0, timeZone: data.timeZone) }')
     expect(crew).toContain('ClientsListInput(includeArchived: true, booked: true)')
     expect(crew).not.toContain('onSubmit(of: .search)')
     expect(crew).not.toContain('.id(query)')

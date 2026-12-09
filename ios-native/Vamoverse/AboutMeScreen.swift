@@ -1,6 +1,7 @@
 import SwiftUI
 import VamoKit
 
+/// Settings → Profile → About me (frames 33 and 59): an optional adult intro that autosaves; a blank intro is hidden everywhere.
 struct AboutMeScreen: View {
     let initial: String?
     let reload: @MainActor () async -> Void
@@ -20,9 +21,9 @@ struct AboutMeScreen: View {
         EPScreen(title: AboutMe.title) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(AboutMe.title).font(.subheadline.weight(.semibold)).epText(.primary).accessibilityHidden(true)
+                    Text(AboutMe.title).font(.footnote.weight(.medium)).epText(.primary).accessibilityHidden(true)
                     TextEditor(text: $draft)
-                        .frame(minHeight: 128)
+                        .frame(minHeight: 142)
                         .scrollContentBackground(.hidden)
                         .padding(8)
                         .background(EP.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))

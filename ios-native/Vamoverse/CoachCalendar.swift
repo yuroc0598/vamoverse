@@ -160,13 +160,24 @@ struct CoachAddMenu: View {
         }
     }
 
+    private var choices: [(key: String, label: String, link: AppLink)] {
+        (navigator.coachNav?.add ?? []).compactMap { item in link(item.key).map { (item.key, item.label, $0) } }
+    }
+
     var body: some View {
-        if let add = navigator.coachNav?.add, !add.isEmpty {
+        let items = choices
+        switch SingleActionChoice.resolve(count: items.count) {
+        case .hidden:
+            EmptyView()
+        case .direct:
+            Button { navigator.open(items[0].link, isProvider: true) } label: { plusFace }
+                .accessibilityLabel(date == nil ? "Add" : "Add on \(date ?? "")")
+                .accessibilityHint(items[0].label)
+                .accessibilityIdentifier(date.map { "calendar.add.\($0)" } ?? "calendar.add")
+        case .menu:
             Menu {
-                ForEach(add, id: \.key) { item in
-                    if let link = link(item.key) {
-                        Button { navigator.open(link, isProvider: true) } label: { Label(item.label, systemImage: KindStyle(item.key == "lesson" ? "lesson" : item.key).icon) }
-                    }
+                ForEach(items, id: \.key) { item in
+                    Button { navigator.open(item.link, isProvider: true) } label: { Label(item.label, systemImage: KindStyle(item.key == "lesson" ? "lesson" : item.key).icon) }
                 }
             } label: {
                 plusFace

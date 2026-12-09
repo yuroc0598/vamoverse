@@ -1,0 +1,90 @@
+import Foundation
+import Testing
+@testable import VamoKit
+
+/// UX6.1 bank 6: history filter and row lines (frames 38/40/125), Invite sent (129), PLAYERS identity rows (140), profile Book/Message order (52/53).
+struct UX61SuccessorTests {
+    private static func row(_ kind: String, worked: String? = nil, recap: String? = nil) -> LessonHistoryRow {
+        LessonHistoryRow(sessionId: "s", playerId: "p", title: "T", kind: kind, dateText: "Nov 23", timeText: "5–6 PM", paymentText: "Paid", hasRecap: recap != nil, workedOnText: worked, recapPreview: recap)
+    }
+
+    @Test func theHistoryFilterSplitsPrivateAndGroupAndTitlesTheSectionLikeFrame40() {
+        let rows = [Self.row("private"), Self.row("group"), Self.row("semi_private"), Self.row("hitting")]
+        #expect(LessonHistoryFilter.allCases.map(\.label) == ["All", "Private", "Group"])
+        #expect(LessonHistoryFilter.all.rows(rows).count == 4 && LessonHistoryFilter.privateLessons.rows(rows).map(\.kind) == ["private", "hitting"] && LessonHistoryFilter.group.rows(rows).map(\.kind) == ["group", "semi_private"])
+        #expect(LessonHistoryFilter.privateLessons.sectionTitle == "PRIVATE LESSONS" && LessonHistoryFilter.group.sectionTitle == "GROUP LESSONS" && LessonHistoryFilter.all.sectionTitle == "LESSONS")
+    }
+
+    @Test func aRowShowsWorkedOnThenTheFirstRecapLineWhenTheServerSendsThemElseTheFacts() {
+        #expect(LessonHistoryFilter.detailLines(Self.row("private", worked: "Forehand · Footwork", recap: "Split step before every ball.")) == ["Forehand · Footwork", "Split step before every ball."])
+        #expect(LessonHistoryFilter.detailLines(Self.row("private", worked: "Backhand · Footwork")) == ["Backhand · Footwork"])
+        #expect(LessonHistoryFilter.detailLines(Self.row("private", worked: "Serve, Footwork", recap: nil)) == ["Serve · Footwork"], "the server's comma wording shows with the mock's dot separator")
+        #expect(LessonHistoryFilter.detailLines(Self.row("group")) == ["5–6 PM · Paid"])
+        let decoded = try? VamoJSON.decoder().decode(LessonHistoryRow.self, from: Data(#"{"sessionId":"s","playerId":"p","title":"Private lesson","kind":"private","dateText":"Nov 23","timeText":"5–6 PM","paymentText":"Paid","hasRecap":true,"workedOnText":"Forehand","recapPreview":"Split step."}"#.utf8))
+        #expect(decoded?.workedOnText == "Forehand" && decoded?.recapPreview == "Split step.")
+        let older = try? VamoJSON.decoder().decode(LessonHistoryRow.self, from: Data(#"{"sessionId":"s","playerId":"p","title":"Private lesson","kind":"private","dateText":"Nov 23","timeText":"5–6 PM","paymentText":null,"hasRecap":false}"#.utf8))
+        #expect(older != nil && older?.workedOnText == nil && older?.recapPreview == nil)
+    }
+
+    @Test func theInviteSentScreenMatchesFrame129InTheProviderZone() throws {
+        let player = try VamoJSON.decoder().decode(InviteTargets.Player.self, from: Data(#"{"id":"pl","displayName":"Maya Chen","isChild":false,"guardianName":null}"#.utf8))
+        let start = ISO8601DateFormatter().date(from: "2026-12-01T23:00:00Z")!
+        let slot = OpenAvailability.Slot(slotToken: "t", startsAt: start, endsAt: start.addingTimeInterval(3600), courtId: "c", courtName: nil, priceCents: 9000, priceText: "$90")
+        let sent = InviteSent.make(player: player, kind: "private", slot: slot, zone: "America/Los_Angeles")
+        #expect(sent.heading == "Invite sent to Maya Chen" && sent.waiting == "Waiting for a response.")
+        #expect(sent.rows.map(\.label) == ["Session", "When", "Price"] && sent.rows.map(\.value) == ["Private lesson", "Tue, Dec 1 · 3–4 PM", "$90"])
+        #expect(InviteSent.make(player: player, kind: "hitting", slot: slot, zone: "America/Los_Angeles").rows[0].value == "Paid hitting" && InviteSent.done == "Done")
+    }
+
+    @Test func theWhenLineSharesTheMeridiemKeepsMinutesAndCrossesNoonCorrectly() {
+        func when(_ s: String, _ e: String) -> String { InviteSent.whenText(start: ISO8601DateFormatter().date(from: s)!, end: ISO8601DateFormatter().date(from: e)!, zone: "America/Los_Angeles") }
+        #expect(when("2026-12-01T20:00:00Z", "2026-12-01T21:30:00Z") == "Tue, Dec 1 · 12–1:30 PM" || when("2026-12-01T20:00:00Z", "2026-12-01T21:30:00Z") == "Tue, Dec 1 · 12–1:30 PM")
+        #expect(when("2026-12-01T19:00:00Z", "2026-12-01T21:00:00Z") == "Tue, Dec 1 · 11 AM–1 PM")
+        #expect(when("2026-12-01T02:30:00Z", "2026-12-01T03:30:00Z") == "Mon, Nov 30 · 6:30–7:30 PM")
+        #expect(when("2026-12-01T17:00:00Z", "2026-12-01T18:00:00Z") == "Tue, Dec 1 · 9–10 AM")
+    }
+
+    private static func recorded(_ name: String) -> Data? {
+        guard let dir = ProcessInfo.processInfo.environment["VAMO_FIXTURES_DIR"] else { return nil }
+        return try? Data(contentsOf: URL(fileURLWithPath: dir).appendingPathComponent(name))
+    }
+
+    @Test(.enabled(if: UX61SuccessorTests.recorded("lessons.history.player.preview.json") != nil), arguments: ["lessons.history.player.preview.json", "lessons.history.parent.preview.json"])
+    func theRecordedHistoryPreviewFixturesDecodeWithTheOptionalLines(_ file: String) throws {
+        let history: LessonsHistory = try APIClient.decode(try #require(Self.recorded(file)), status: 200, label: "fixture")
+        #expect(!history.history.isEmpty && history.history.contains { $0.workedOnText != nil || $0.recapPreview != nil })
+        #expect(history.history.allSatisfy { ($0.recapPreview?.count ?? 0) <= 80 })
+    }
+
+    @Test(.enabled(if: UX61SuccessorTests.recorded("clients.get.coach.history.preview.json") != nil)) func theRecordedCoachHistoryPreviewDecodesThroughTheStudentModel() throws {
+        let student: ClientDetail = try APIClient.decode(try #require(Self.recorded("clients.get.coach.history.preview.json")), status: 200, label: "fixture")
+        #expect((student.history ?? []).contains { $0.workedOnText != nil || $0.recapPreview != nil })
+    }
+
+    private static let directory: URL = {
+        var url = URL(fileURLWithPath: #filePath)
+        for _ in 0..<4 { url.deleteLastPathComponent() }
+        return url.appendingPathComponent("Vamoverse", isDirectory: true)
+    }()
+
+    private static func source(_ name: String) -> String { (try? String(contentsOf: directory.appendingPathComponent(name), encoding: .utf8)) ?? "" }
+
+    @Test(.enabled(if: !UX61SuccessorTests.source("InviteSentScreen.swift").isEmpty)) func theScreensWireTheFilterIdentityRowsInviteSentAndBookBeforeMessage() {
+        let lesson = Self.source("LessonDetailScreen.swift")
+        for token in ["Avatar(name: row.name, photoUrl: nil, size: 32).accessibilityHidden(true)", "@State private var filter: LessonHistoryFilter = .all", "Section(header: SageHeader(filter.sectionTitle)) {", "ForEach(LessonHistoryFilter.detailLines(row), id: \\.self) { line in", ".navigationTitle(\"Lesson history\")"] {
+            #expect(lesson.contains(token), "\(token)")
+        }
+        let invite = Self.source("InviteSheet.swift")
+        #expect(invite.contains("rowLabel(row, symbol: \"tennis.racket\")") && !invite.contains("figure.tennis"))
+        let book = Self.source("AvailabilityBookScreen.swift")
+        #expect(book.contains("sent = InviteSent.make(player: invite.player, kind: request.kind ?? \"private\", slot: slot, zone: open.timezone)") && book.contains("InviteSentScreen(sent: sent, done: { invite?.done() })") && !book.contains("toasts.success(saved.message ?? InviteOptions.pending(invite.player))"))
+        let sentScreen = Self.source("InviteSentScreen.swift")
+        #expect(sentScreen.contains("EPScreen(title: \"Invite sent\")") && sentScreen.contains(".accessibilityIdentifier(\"invite.sent.done\")"))
+        let provider = Self.source("ProviderScreen.swift")
+        let bookAt = provider.range(of: ".accessibilityIdentifier(\"provider.book\")")?.lowerBound
+        let messageAt = provider.range(of: ".accessibilityIdentifier(\"provider.message\")")?.lowerBound
+        let aboutAt = provider.range(of: "AboutMe.shown(provider.aboutMe)")?.lowerBound
+        #expect(bookAt != nil && messageAt != nil && aboutAt != nil && bookAt! < messageAt! && messageAt! < aboutAt!, "Book, then a full-width Message, then the intro (frames 52/53)")
+        #expect(provider.contains(".buttonStyle(EPButtonStyle(role: .secondary))"))
+    }
+}

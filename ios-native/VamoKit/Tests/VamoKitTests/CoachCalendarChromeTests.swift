@@ -50,7 +50,7 @@ struct CoachCalendarChromeTests {
         #expect(!screen.contains("ellipsis") && !screen.contains("\"Courts\"") && !screen.contains("Time between lessons") && !screen.contains("Menu {"))
         let add = Self.section(of: coach, from: "struct CoachAddMenu: View {", to: "struct CoachCalendarMoreMenu: View {")
         #expect(add.contains("Color(hex: CoachCalendarChrome.plusFill)") && add.contains("Color(hex: CoachCalendarChrome.plusGlyph)") && add.contains("RoundedRectangle(cornerRadius: CoachCalendarChrome.plusRadius)") && !add.contains("strokeBorder") && !add.contains(".border("))
-        #expect(coach.components(separatedBy: "CoachAddMenu(").count - 1 == 2 && coach.components(separatedBy: "CoachAddMenu(framed: true)").count - 1 == 1 && coach.components(separatedBy: "CoachAddMenu(date: start.date, time: start.time)").count - 1 == 1 && coach.components(separatedBy: "ForEach(add, id: \\.key)").count - 1 == 1)
+        #expect(coach.components(separatedBy: "CoachAddMenu(").count - 1 == 2 && coach.components(separatedBy: "CoachAddMenu(framed: true)").count - 1 == 1 && coach.components(separatedBy: "CoachAddMenu(date: start.date, time: start.time)").count - 1 == 1 && coach.components(separatedBy: "ForEach(items, id: \\.key)").count - 1 == 1 && coach.contains("SingleActionChoice.resolve(count: items.count)"))
     }
 
     @Test(.enabled(if: CoachCalendarChromeTests.appSources != nil)) func todayMovesOnlyTheCurrentViewsAnchorAndNeverTheChipChoice() {

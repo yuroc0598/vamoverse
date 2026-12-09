@@ -94,13 +94,13 @@ describe('Native Profile index and one-field leaves (r6)', () => {
     expect(row).toContain('Text(shown(field))')
     expect(row).not.toContain('draft(')
     expect(row).toContain('.accessibilityIdentifier("profile.row.\\(field.key)")')
-    expect(row).toContain('.frame(minHeight: 44)')
+    expect(row).toContain('.frame(minHeight: 62)')
   })
 
   it('preserves the real Rating link, the Mobile row (opens the dedicated Change mobile destination only when there is a number, otherwise stays read-only) and Add a child, and keeps the username rule with the Username leaf', () => {
-    expect(index).toContain('Text(VamoFormat.levelSummary(ratings: me.ratings, tier: me.tier) ?? "Not set").epText(.secondary)')
+    expect(index).toContain('Text(VamoFormat.levelSummary(ratings: me.ratings, tier: me.tier) ?? "Not set").font(.footnote).epText(.secondary).lineLimit(2)')
     expect(mobileRow).toContain('let value = details.phoneText ?? details.phone ?? ""\n        if let phone = details.phone, !phone.isEmpty {\n            Button { openMobile(phone: phone, text: value) } label: {')
-    expect(mobileRow).toContain('Text(ChangeMobileCopy.profileRow).epText(.primary)')
+    expect(mobileRow).toContain('Text(ChangeMobileCopy.profileRow).font(.subheadline.weight(.semibold)).epText(.primary)')
     expect(mobileRow).toContain('Image(systemName: "chevron.right")')
     expect(mobileRow).toContain('.buttonStyle(.plain)\n            .epRow()\n            .accessibilityIdentifier("account.phone")\n        } else {\n            staticRow(ChangeMobileCopy.profileRow, value)\n                .accessibilityIdentifier("account.phone")')
     expect(mobileRow.match(/accountPatch|accountGet|\.api\.run/g)).toBeNull()
@@ -126,9 +126,11 @@ describe('Native Profile index and one-field leaves (r6)', () => {
     expect(profile).not.toMatch(/FocusState|@FocusState|becomeFirstResponder|resignFirstResponder/)
   })
 
-  it('draws the portrait at the measured r6 size of 96pt', () => {
-    expect(index).toContain('PhotoButton(playerId: nil, name: details.displayName, photoUrl: details.photoUrl, size: 96, saved: reload)')
-    expect(index).not.toContain('size: 112')
+  it('draws the portrait at 80pt with top and bottom inset (Snapshot 02 UX target)', () => {
+    expect(index).toContain('PhotoButton(playerId: nil, name: details.displayName, photoUrl: details.photoUrl, size: 80, saved: reload)')
+    expect(index).toContain('.padding(.top, 20)')
+    expect(index).toContain('.padding(.bottom, 12)')
+    expect(index).not.toContain('size: 96')
   })
 
   it('is styled only through the shared Emerald & Pearl foundation: EPScreen shell, epRow, epText roles, the foundation field tokens, and no local colors, hexes or color-scheme overrides', () => {

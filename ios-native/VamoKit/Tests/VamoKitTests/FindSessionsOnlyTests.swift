@@ -43,7 +43,7 @@ struct FindSessionsOnlyTests {
     @Test func theServerStillSendsProviderSummariesAndTheModelStillDecodesThemUnchanged() {
         let result = Self.result(#"{"level":null,"yourCoaches":[],"people":[\#(Self.person)],"sessions":[]}"#)
         #expect(result.people.map(\.name) == ["Alex Rivera"] && FindRoute.person(result.people[0]) == .provider(slug: "alex-rivera"))
-        #expect(FindWhat.allCases.map(\.showsPeople) == [true, true, true, false, false, false])
+        #expect(FindWhat.allCases.map(\.showsPeople) == [true, true, false, true, false, false])
     }
 
     @Test(.enabled(if: FindSessionsOnlyTests.appDirectory != nil)) func theSessionsTabRendersOnlyRealSessionsAndEventsAndBasesItsEmptyStateOnThem() {

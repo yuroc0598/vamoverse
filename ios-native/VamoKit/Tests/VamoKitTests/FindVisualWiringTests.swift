@@ -57,11 +57,11 @@ struct FindVisualWiringTests {
     }
 
     @Test(.enabled(if: FindVisualWiringTests.appSources != nil)) func theStyleTouchesOnlyTheFindScreenAndSharedRowsKeepTheirOwnSources() {
-        for (name, text) in Self.allSources() where !["FindLook.swift", "FindScreen.swift"].contains(name) {
+        for (name, text) in Self.allSources() where !["FindLook.swift", "FindScreen.swift", "FindFilterSheets.swift"].contains(name) {
             for token in ["findRowLook", "FindLook", "findTagLook", "FindFlow", "FindFilterBlock", "FindKeyboard", "FindMenuChip"] { #expect(!text.contains(token), "\(name) \(token)") }
         }
         let find = Self.source("FindScreen.swift")
-        #expect(find.components(separatedBy: "EPSearchField(").count - 1 == 2 && find.components(separatedBy: "FindKeyboard.hide()").count - 1 == 4)
+        #expect(find.components(separatedBy: "EPSearchField(").count - 1 == 2 && find.components(separatedBy: "FindKeyboard.hide()").count - 1 == 5)
         #expect(!find.contains("@FocusState") && !find.contains(".focused(") && !find.contains("FindField"))
         #expect(find.components(separatedBy: ".findRowLook()").count - 1 == 2)
         #expect(!find.contains(".findListStyle()") && !find.contains(".findFieldLook(") && !find.contains(".findChipLook(") && !find.contains(".findSideTabLook(") && !find.contains(".findHeaderRow()") && !find.contains(".findFilterRow()"))
@@ -81,7 +81,7 @@ struct FindVisualWiringTests {
         }
         #expect(find.contains("List {\n                switch side {\n                case .sessions: sessionResults\n                case .players: playersResults\n                }\n            }"))
         #expect(find.contains("            sessionFilters\n") && find.contains("            playersFilterRows\n"))
-        #expect(!find.contains("FindFilterBlock") && !find.contains("ViewThatFits") && !find.contains("ScrollView") && !find.contains("@Environment(\\.epSurface)") && !find.contains("EmeraldPearl.chip("))
+        #expect(!find.contains("FindFilterBlock") && find.components(separatedBy: "ViewThatFits").count - 1 == 1 && !find.contains("ScrollView") && !find.contains("@Environment(\\.epSurface)") && !find.contains("EmeraldPearl.chip("))
         #expect(!find.contains(".navigationTitle(") && !find.contains(".navigationBarTitleDisplayMode(") && !find.contains(".listStyle(") && !find.contains(".toolbar"))
         let shell = Self.source("EmeraldPearl.swift")
         #expect(shell.contains("struct EPScreen<Controls: View, Trailing: View, Content: View>: View") && shell.contains(".accessibilityAddTraits(selected ? .isSelected : [])"))
@@ -103,7 +103,7 @@ struct FindVisualWiringTests {
         let find = Self.source("FindScreen.swift")
         for token in ["\"Nothing matches. Try fewer filters.\"", "\"No one found.\"", "PlayersText.nearHeader(result, query: playersQuery, filters: playersFilters)", "\"Kids only\"",
                       "FindFilterRow(label: \"What\")", "FindFilterRow(label: \"For\")", "FindFilterRow(label: \"Level\")", "FindFilterRow(label: \"When\")", "FindFilterRow(label: \"Price\")",
-                      "FindFilterRow(label: \"Role\", labelWidth: FindLook.playersLabelWidth)", "FindFilterRow(label: \"Area\", labelWidth: FindLook.playersLabelWidth)", "FindChip(title: \"Any\", selected: filters.anyLevel", "FindPrice.anyDayLabel", "FindPrice.anyTimeLabel", "FindPrice.anyLabel"] {
+                      "FindFilterRow(label: \"Role\", labelWidth: FindLook.playersLabelWidth)", "FindFilterRow(label: \"Area\", labelWidth: FindLook.playersLabelWidth)", "FindChip(title: \"Any\", selected: filters.anyLevel", "FindDateRange.anyLabel", "FindTimeRange.anyLabel", "FindPriceRange.anyLabel"] {
             #expect(find.contains(token), "\(token)")
         }
         #expect(!find.contains("TextField(") && find.components(separatedBy: "Menu {").count - 1 == 1)
@@ -135,12 +135,12 @@ struct FindVisualWiringTests {
         #expect(find.contains(".epRow()") && find.contains("FindLook.chipTarget") && !find.contains(".alignmentGuide(.listRowSeparatorLeading)") && !find.contains(".listRowInsets("))
         #expect(find.contains("HStack(alignment: .top, spacing: FindLook.photoGap)"))
         #expect(!find.contains("Near you") && !find.contains(".inline") && !find.contains("NavigationLink") && !find.contains("Picker("))
-        #expect(find.components(separatedBy: ".buttonStyle(.plain)").count - 1 == 1 && find.components(separatedBy: "navigator.open(").count - 1 == 1)
+        #expect(find.components(separatedBy: ".buttonStyle(.plain)").count - 1 == 2 && find.components(separatedBy: "navigator.open(").count - 1 == 1)
     }
 
     @Test(.enabled(if: FindVisualWiringTests.appSources != nil)) func chipsAreSelectableAndAnnouncedAndEveryControlKeepsItsIdentifierIncludingBothSideTabs() {
         let find = Self.source("FindScreen.swift")
-        #expect(find.components(separatedBy: ".accessibilityIdentifier(identifier)").count - 1 == 3)
+        #expect(find.components(separatedBy: ".accessibilityIdentifier(identifier)").count - 1 == 5)
         let shell = Self.source("EmeraldPearl.swift")
         let chipBlock = shell.components(separatedBy: "struct EPChip: View {").last?.components(separatedBy: "struct EPSegmentBody").first ?? ""
         let segmentBlock = shell.components(separatedBy: "struct EPSegmented<Value: Hashable>: View {").last?.components(separatedBy: "struct EPSegmentStyle").first ?? ""
@@ -152,7 +152,7 @@ struct FindVisualWiringTests {
                       "\"find.loading\"", "\"find.error\"", "identifier: \"find.empty\"", "identifier: \"find.players.empty\"", ".scrollDismissesKeyboard(.interactively)", ".textInputAutocapitalization(.never)", ".autocorrectionDisabled()"] {
             #expect(find.contains(token), "\(token)")
         }
-        #expect(find.components(separatedBy: "onSubmit: { FindKeyboard.hide() }").count - 1 == 2 && find.components(separatedBy: "FindKeyboard.hide()").count - 1 == 4)
+        #expect(find.components(separatedBy: "onSubmit: { FindKeyboard.hide() }").count - 1 == 2 && find.components(separatedBy: "FindKeyboard.hide()").count - 1 == 5)
         #expect(find.components(separatedBy: "\"find.side.sessions\"").count - 1 == 1 && find.components(separatedBy: "\"find.side.players\"").count - 1 == 1)
     }
 }

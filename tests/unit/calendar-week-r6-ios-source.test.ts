@@ -92,7 +92,7 @@ describe('Calendar Week: read-only roles (ReadOnlyWeekView)', () => {
   it('draws Hairline hour dividers and gutter edge, a white gutter with readable labels and a Mint Tint Today header inside the foundation only', () => {
     expect(readOnlyWeek).toContain('@Environment(\\.epActive) private var epActive')
     expect(readOnlyWeek).toContain('if epActive { hourLines(model) }')
-    expect(readOnlyWeek).toContain('Rectangle().fill(GridInk.line(epActive)).frame(height: 1).frame(height: ReadOnlyGrid.hourHeight, alignment: .top)')
+    expect(readOnlyWeek).toContain('Rectangle().fill(GridInk.line(epActive)).frame(height: 1).frame(height: ReadOnlyGrid.weekHourHeight, alignment: .top)')
     expect(readOnlyWeek).toContain('.font(.system(size: epActive ? 10 : 9)).foregroundStyle(GridInk.gutter(epActive))')
     expect(readOnlyWeek).toContain('.background(headerFill(day.isToday), in: RoundedRectangle(cornerRadius: 8))')
     expect(readOnlyWeek).toContain('.background(epActive ? EP.white : Color.clear)')

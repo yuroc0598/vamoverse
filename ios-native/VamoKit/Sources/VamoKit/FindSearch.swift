@@ -1,7 +1,20 @@
 import Foundation
 
 public enum FindWhat: CaseIterable, Sendable, Equatable {
-    case all, privateLesson, hitting, group, camp, tournament
+    case all, privateLesson, group, hitting, camp, tournament
+
+    public static let primary: [FindWhat] = [.all, .privateLesson, .group, .hitting]
+    public static let overflow: [FindWhat] = [.camp, .tournament]
+    public static let moreLabel = "More"
+
+    public var isOverflow: Bool { Self.overflow.contains(self) }
+
+    public static func layout(visible: Int) -> (shown: [FindWhat], more: [FindWhat]) {
+        let count = min(max(visible, 1), primary.count)
+        return (Array(primary.prefix(count)), Array(primary.dropFirst(count)) + overflow)
+    }
+
+    public static func moreTitle(selected: FindWhat, more: [FindWhat]) -> String { more.contains(selected) ? selected.label : moreLabel }
 
     public var label: String {
         switch self {
@@ -33,41 +46,10 @@ public enum FindWhat: CaseIterable, Sendable, Equatable {
     }
 }
 
-public enum FindDay: Int, CaseIterable, Sendable, Equatable {
-    case monday = 1, tuesday, wednesday, thursday, friday, saturday, sunday = 0
-
-    public var label: String {
-        switch self {
-        case .monday: "Mon"
-        case .tuesday: "Tue"
-        case .wednesday: "Wed"
-        case .thursday: "Thu"
-        case .friday: "Fri"
-        case .saturday: "Sat"
-        case .sunday: "Sun"
-        }
-    }
-}
-
-public enum FindTime: String, CaseIterable, Sendable, Equatable {
-    case morning, afternoon, evening
-
-    public var label: String { rawValue.capitalized }
-}
-
 public enum FindAudience: String, CaseIterable, Sendable, Equatable {
     case adults, kids
 
     public var label: String { rawValue.capitalized }
-}
-
-public enum FindPrice {
-    public static let options = [30, 40, 60, 90, 120]
-    public static let anyLabel = "Any price"
-    public static let anyDayLabel = "Any day"
-    public static let anyTimeLabel = "Any time"
-
-    public static func label(_ dollars: Int) -> String { "Up to $\(dollars)" }
 }
 
 public struct FindChild: Equatable, Sendable, Identifiable {
@@ -102,24 +84,30 @@ public struct FindSearchInput: Encodable, Sendable, Equatable {
     public let what: [String]?
     public let forPlayer: FindForPlayer
     public let matchLevel: Bool
-    public let days: [Int]?
-    public let times: [String]?
+    public let dateFrom: String?
+    public let dateTo: String?
+    public let timeFromMinutes: Int?
+    public let timeToMinutes: Int?
     public let q: String?
+    public let minPriceCents: Int?
     public let maxPriceCents: Int?
     public let audience: String?
 
     public static let maxQueryLength = 80
 
-    private enum Keys: String, CodingKey { case what, forPlayerId, matchLevel, days, times, q, maxPriceCents, audience }
+    private enum Keys: String, CodingKey { case what, forPlayerId, matchLevel, dateFrom, dateTo, timeFromMinutes, timeToMinutes, q, minPriceCents, maxPriceCents, audience }
 
-    public init(what: [String]? = nil, forPlayer: FindForPlayer = .selfFit, matchLevel: Bool = true, days: [Int]? = nil, times: [String]? = nil,
-                q: String? = nil, maxPriceCents: Int? = nil, audience: String? = nil) {
+    public init(what: [String]? = nil, forPlayer: FindForPlayer = .selfFit, matchLevel: Bool = true, dateFrom: String? = nil, dateTo: String? = nil,
+                timeFromMinutes: Int? = nil, timeToMinutes: Int? = nil, q: String? = nil, minPriceCents: Int? = nil, maxPriceCents: Int? = nil, audience: String? = nil) {
         self.what = what
         self.forPlayer = forPlayer
         self.matchLevel = matchLevel
-        self.days = days
-        self.times = times
+        self.dateFrom = dateFrom
+        self.dateTo = dateTo
+        self.timeFromMinutes = timeFromMinutes
+        self.timeToMinutes = timeToMinutes
         self.q = q
+        self.minPriceCents = minPriceCents
         self.maxPriceCents = maxPriceCents
         self.audience = audience
     }
@@ -133,9 +121,12 @@ public struct FindSearchInput: Encodable, Sendable, Equatable {
         case .player(let id): try c.encode(id, forKey: .forPlayerId)
         }
         try c.encode(matchLevel, forKey: .matchLevel)
-        try c.encodeIfPresent(days, forKey: .days)
-        try c.encodeIfPresent(times, forKey: .times)
+        try c.encodeIfPresent(dateFrom, forKey: .dateFrom)
+        try c.encodeIfPresent(dateTo, forKey: .dateTo)
+        try c.encodeIfPresent(timeFromMinutes, forKey: .timeFromMinutes)
+        try c.encodeIfPresent(timeToMinutes, forKey: .timeToMinutes)
         try c.encodeIfPresent(q, forKey: .q)
+        try c.encodeIfPresent(minPriceCents, forKey: .minPriceCents)
         try c.encodeIfPresent(maxPriceCents, forKey: .maxPriceCents)
         try c.encodeIfPresent(audience, forKey: .audience)
     }
@@ -146,9 +137,9 @@ public struct FindFilters: Equatable, Sendable {
     public var childId: String?
     public var audience: FindAudience?
     public var anyLevel = false
-    public var day: FindDay?
-    public var time: FindTime?
-    public var maxPrice: Int?
+    public var dates: FindDateRange?
+    public var times: FindTimeRange?
+    public var price: FindPriceRange?
 
     public init() {}
 
@@ -176,15 +167,24 @@ public struct FindFilters: Equatable, Sendable {
         return !anyLevel
     }
 
-    public var hasFilters: Bool { what != .all || childId != nil || audience != nil || anyLevel || day != nil || time != nil || maxPrice != nil }
+    public var hasFilters: Bool { what != .all || childId != nil || audience != nil || anyLevel || dates != nil || times != nil || price != nil }
+
+    public mutating func setPrice(low: Int, high: Int) { price = FindPriceRange.active(low: low, high: high) }
+
+    public mutating func resetPrice() { price = nil }
+
+    public mutating func applyTomorrowAfternoon(today: String) {
+        dates = FindDateRange.quick(.tomorrow, today: today)
+        times = FindTimeRange(from: FindTimeRange.defaultFrom, to: FindTimeRange.defaultTo)
+    }
 
     public func input(query: String, viewer: FindViewer) -> FindSearchInput {
         let text = String(query.trimmingCharacters(in: .whitespacesAndNewlines).prefix(FindSearchInput.maxQueryLength))
         let forPlayer: FindForPlayer
         if viewer.isGuardian { forPlayer = activeChild(viewer).map { .player($0.id) } ?? .browse } else { forPlayer = .selfFit }
-        return FindSearchInput(what: what.apiValues, forPlayer: forPlayer, matchLevel: matchesLevel(viewer), days: day.map { [$0.rawValue] },
-                               times: time.map { [$0.rawValue] }, q: text.isEmpty ? nil : text, maxPriceCents: maxPrice.map { $0 * 100 },
-                               audience: viewer.isGuardian ? nil : audience?.rawValue)
+        return FindSearchInput(what: what.apiValues, forPlayer: forPlayer, matchLevel: matchesLevel(viewer), dateFrom: dates?.from, dateTo: dates?.to,
+                               timeFromMinutes: times?.fromMinutes, timeToMinutes: times?.toMinutes, q: text.isEmpty ? nil : text,
+                               minPriceCents: price?.minPriceCents, maxPriceCents: price?.maxPriceCents, audience: viewer.isGuardian ? nil : audience?.rawValue)
     }
 }
 

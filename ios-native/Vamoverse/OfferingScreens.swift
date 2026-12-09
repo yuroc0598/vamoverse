@@ -100,11 +100,8 @@ struct OfferingScreen: View {
             .toolbar {
                 if data.offering.status == "active" && !once {
                     ToolbarItem(placement: .topBarTrailing) {
-                        Menu {
-                            Button(role: .destructive) { Task { await previewStop() } } label: { Text("Stop series").foregroundStyle(SagePaint.destructive) }
-                        } label: { Image(systemName: "ellipsis.circle") }
-                            .accessibilityLabel("Series options")
-                            .accessibilityIdentifier("offering.menu")
+                        Button(role: .destructive) { Task { await previewStop() } } label: { Text("Stop series").foregroundStyle(SagePaint.destructive) }
+                            .accessibilityIdentifier("offering.stopSeries")
                     }
                 }
             }

@@ -4,6 +4,12 @@ import VamoKit
 enum AgendaLook {
     static let rowRadius: CGFloat = 12
     static let timeColumn: CGFloat = 62
+    static let epTimeColumn: CGFloat = 55
+    static let epIconColumn: CGFloat = 32
+    static let epStatusColumn: CGFloat = 76
+    static let epColumnGap: CGFloat = 8
+    static let epRowMinHeight: CGFloat = 58
+    static let epRowInset: CGFloat = 10
     static let chipRadius: CGFloat = 8
     static let chipInsetX: CGFloat = 9
     static let chipInsetY: CGFloat = 6
@@ -48,8 +54,8 @@ struct AgendaRowSurface: ViewModifier {
                 .foregroundStyle(EP.ink)
                 .strikethrough(cancelled)
                 .padding(.horizontal, dashed ? 12 : 0)
-                .padding(.vertical, AgendaLook.flatRowInset)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, AgendaLook.epRowInset)
+                .frame(maxWidth: .infinity, minHeight: AgendaLook.epRowMinHeight, alignment: .leading)
                 .overlay {
                     if dashed { shape.strokeBorder(EP.green, style: StrokeStyle(lineWidth: 1.5, dash: AgendaLook.dash)) }
                 }

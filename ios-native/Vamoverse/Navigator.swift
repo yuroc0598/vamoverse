@@ -230,6 +230,7 @@ struct LinkDestination: View {
         case .offering(let id): OfferingScreen(offeringId: id)
         case .crew: StudentsScreen(account: account)
         case .student(let id): StudentScreen(playerId: id)
+        case .packEditor(let id, let hittingOnly): PackEditorRoute(packId: id, hittingOnly: hittingOnly)
         case .money(let month): MoneyScreen(isProvider: account.isProvider, month: month, host: .money(month: month))
         case .hosting: HostingScreen()
         case .newEvent(let kind, let date): EventFormScreen(eventId: nil, kind: kind, date: date)

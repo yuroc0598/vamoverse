@@ -1,0 +1,110 @@
+import SwiftUI
+import VamoKit
+
+/// Derived progress radar (frames 126/135/138): eight skills, five rings, a filled polygon from the coach-set levels, and each skill's lesson count.
+struct ProgressRadarView: View {
+    let axes: [PlayerProgress.Axis]
+    private let size: CGFloat = 220
+
+    var body: some View {
+        ZStack {
+            Canvas { context, canvas in
+                let cx = canvas.width / 2
+                let cy = canvas.height / 2
+                let radius = min(canvas.width, canvas.height) / 2
+                for ring in 1...ProgressRadar.rings {
+                    var path = Path()
+                    for index in 0..<axes.count {
+                        let p = ProgressRadar.point(index: index, count: axes.count, fraction: Double(ring) / Double(ProgressRadar.rings), radius: radius, centerX: cx, centerY: cy)
+                        index == 0 ? path.move(to: CGPoint(x: p.x, y: p.y)) : path.addLine(to: CGPoint(x: p.x, y: p.y))
+                    }
+                    path.closeSubpath()
+                    context.stroke(path, with: .color(EP.hairline), lineWidth: 1)
+                }
+                for index in 0..<axes.count {
+                    let p = ProgressRadar.point(index: index, count: axes.count, fraction: 1, radius: radius, centerX: cx, centerY: cy)
+                    var spoke = Path()
+                    spoke.move(to: CGPoint(x: cx, y: cy))
+                    spoke.addLine(to: CGPoint(x: p.x, y: p.y))
+                    context.stroke(spoke, with: .color(EP.hairline), lineWidth: 1)
+                }
+                var shape = Path()
+                for (index, fraction) in ProgressRadar.fractions(axes).enumerated() {
+                    let p = ProgressRadar.point(index: index, count: axes.count, fraction: fraction, radius: radius, centerX: cx, centerY: cy)
+                    index == 0 ? shape.move(to: CGPoint(x: p.x, y: p.y)) : shape.addLine(to: CGPoint(x: p.x, y: p.y))
+                }
+                shape.closeSubpath()
+                context.fill(shape, with: .color(EP.tintMint.opacity(0.9)))
+                context.stroke(shape, with: .color(EP.green), lineWidth: 2)
+            }
+            .frame(width: size, height: size)
+            ForEach(Array(axes.enumerated()), id: \.element.id) { index, axis in
+                let p = ProgressRadar.point(index: index, count: axes.count, fraction: 1.32, radius: Double(size) / 2, centerX: 0, centerY: 0)
+                VStack(spacing: 0) {
+                    Text(ProgressRadar.heading(axis)).font(.caption2.weight(.bold)).foregroundStyle(EP.ink)
+                    Text(axis.lessonsText).font(.system(size: 10)).foregroundStyle(SagePaint.secondaryText)
+                }
+                .fixedSize()
+                .offset(x: p.x, y: p.y)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: size + 70)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(ProgressRadar.accessibilitySummary(axes))
+        .accessibilityIdentifier("student.radar")
+    }
+}
+
+/// Coach "Set levels": one stepper row per skill, each tap writes through `progress.setLevel` and redraws from the answer.
+struct SetLevelsScreen: View {
+    let playerId: String
+    @State var progress: PlayerProgress
+    let changed: @MainActor (PlayerProgress) -> Void
+    @Environment(SessionStore.self) private var session
+    @Environment(Toasts.self) private var toasts
+    @State private var busy = false
+
+    var body: some View {
+        List {
+            ForEach(progress.axes) { axis in
+                HStack {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(axis.label).font(.subheadline)
+                        Text(axis.tierLabel).font(.caption).foregroundStyle(SagePaint.secondaryText)
+                    }
+                    Spacer(minLength: 8)
+                    HStack(spacing: 6) {
+                        ForEach(progress.tiers) { tier in
+                            let on = axis.tier == tier.tier
+                            Button { Task { await set(axis.skill, tier.tier) } } label: {
+                                Text("\(tier.tier)").font(.footnote.weight(.bold))
+                                    .foregroundStyle(on ? EP.white : EP.ink)
+                                    .frame(width: 44, height: 44)
+                                    .background(on ? EP.green : EP.white, in: Circle())
+                                    .overlay(Circle().strokeBorder(EP.green, lineWidth: 1))
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(busy || !progress.canSetLevel)
+                            .accessibilityLabel("\(axis.label) \(tier.label)")
+                            .accessibilityAddTraits(on ? .isSelected : [])
+                            .accessibilityIdentifier("levels.\(axis.skill).\(tier.tier)")
+                        }
+                    }
+                }
+            }
+        }
+        .navigationTitle(ProgressRadar.setLevelsTitle)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func set(_ skill: String, _ tier: Int) async {
+        busy = true
+        defer { busy = false }
+        if let next = await perform(session, toasts, refresh: false, { () async throws(APIError) in
+            try await session.api.run(.progressSetLevel, ProgressSetLevelInput(playerId: playerId, skill: skill, tier: tier))
+        }) {
+            progress = next
+            changed(next)
+        }
+    }
+}

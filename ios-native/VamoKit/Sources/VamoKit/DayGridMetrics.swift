@@ -1,7 +1,7 @@
 import Foundation
 
 public struct DayGridMetrics: Sendable, Equatable {
-    public static let defaultHourHeight = 56.0
+    public static let defaultHourHeight = 66.0
     public static let minimumEntryHeight = 22.0
 
     public let hourHeight: Double
@@ -39,6 +39,19 @@ public struct DayGridMetrics: Sendable, Equatable {
     }
 
     public func slotTop(atRow index: Int) -> Double { Double(index) * hourHeight }
+
+    public func anchorRow(entries: [GridEntry], now: Date, isToday: Bool) -> Int? {
+        guard !rows.isEmpty else { return nil }
+        let first = entries.map(\.start).min()
+        let target: Date
+        switch (isToday, first) {
+        case (true, let first?): target = min(now, first)
+        case (true, nil): target = now
+        case (false, let first?): target = first
+        case (false, nil): return nil
+        }
+        return rows.lastIndex { $0.start <= target } ?? 0
+    }
 
     public func emptySlots(entries: [GridEntry], now: Date) -> [GridTarget] {
         var targets: [GridTarget] = []

@@ -100,7 +100,8 @@ struct FindCorrectionsWiringTests {
         let find = Self.app("FindScreen.swift")
         for token in ["@State private var side = FindSide.sessions", "@State private var filters = FindFilters()", "@State private var playersFilters = PlayersFilters()", "@State private var sessionsQuery = \"\"", "@State private var playersQuery = \"\"",
                       "Button { navigator.open(route, isProvider: session.account?.isProvider ?? false) } label:"] { #expect(find.contains(token), "\(token)") }
-        for token in [".sheet(", ".fullScreenCover(", "NavigationLink", "navigator.sheet", "dismiss()"] { #expect(!find.contains(token), "\(token)") }
+        for token in [".fullScreenCover(", "NavigationLink", "navigator.sheet", "dismiss()"] { #expect(!find.contains(token), "\(token)") }
+        #expect(find.components(separatedBy: ".sheet(").count - 1 == 1 && find.contains(".sheet(item: $sheet) { kind in"))
     }
 
     @Test(.enabled(if: FindCorrectionsWiringTests.present)) func photosComeOnlyFromServerAuthorizedFieldsThroughTheSharedAvatarAndNoOtherScreenWasTouched() {

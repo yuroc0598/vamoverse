@@ -61,4 +61,22 @@ struct AboutMeTests {
         #expect(Self.source("ProviderScreen.swift").contains("AboutMe.shown(provider.aboutMe)") && Self.source("PlayerProfileScreen.swift").contains("AboutMe.shown(profile.aboutMe)"))
         #expect(!Self.source("PlayerProfileScreen.swift").contains("isJunior") && !Self.source("PlayerProfileScreen.swift").contains("isChild"), "no child intro")
     }
+
+    @Test(.enabled(if: !AboutMeTests.source("AboutMeScreen.swift").isEmpty)) func theProfileRowsStackSemiboldLabelsOverFootnoteValuesAt62ptAndTheEditorTargets158pt() {
+        let profile = Self.source("SettingsScreens.swift")
+        for row in ["private func fieldRow(_ field: Field)", "private func staticRow(_ title: String, _ value: String)", "private var aboutMeRow: some View", "@ViewBuilder private var mobileRow: some View"] {
+            let seg = profile[profile.range(of: row)!.lowerBound...].prefix(900)
+            #expect(seg.contains("VStack(alignment: .leading, spacing: 2)"), "\(row)")
+            #expect(seg.contains(".font(.subheadline.weight(.semibold))"), "\(row) label")
+            #expect(seg.contains(".font(.footnote).epText(.secondary)"), "\(row) value")
+            #expect(seg.contains(".frame(minHeight: 62)"), "\(row) height")
+        }
+        #expect(profile.contains("VamoFormat.levelSummary(ratings: me.ratings, tier: me.tier) ?? \"Not set\").font(.footnote).epText(.secondary).lineLimit(2)"))
+        #expect(profile.contains("PhotoButton(playerId: nil, name: details.displayName, photoUrl: details.photoUrl, size: 80, saved: reload)"))
+        #expect(profile.contains(".padding(.top, 20)") && profile.contains(".padding(.bottom, 12)"))
+        let screen = Self.source("AboutMeScreen.swift")
+        #expect(screen.contains("Text(AboutMe.title).font(.footnote.weight(.medium))"))
+        #expect(screen.contains("TextEditor(text: $draft)\n                        .frame(minHeight: 142)"))
+        #expect(screen.contains("AboutMe.counter(draft)") && screen.contains("AboutMe.caption") && screen.contains(".accessibilityIdentifier(\"aboutMe.visibility\")"))
+    }
 }

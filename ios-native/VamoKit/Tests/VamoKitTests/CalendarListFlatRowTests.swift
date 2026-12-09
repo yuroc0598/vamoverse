@@ -26,7 +26,7 @@ struct CalendarListFlatRowTests {
         let look = Self.source("CalendarAgendaLook.swift")
         let views = Self.source("CalendarAgendaViews.swift")
         #expect(look.contains(".foregroundStyle(EP.ink)\n                .strikethrough(cancelled)") && !look.contains("cancelled ? EP.readable : EP.ink"))
-        #expect(look.contains("if !dashed { Rectangle().fill(EP.line).frame(height: EmeraldPearl.Geometry.hairline).accessibilityHidden(true) }") && look.contains(".padding(.vertical, AgendaLook.flatRowInset)"))
+        #expect(look.contains("if !dashed { Rectangle().fill(EP.line).frame(height: EmeraldPearl.Geometry.hairline).accessibilityHidden(true) }") && look.contains(".padding(.vertical, AgendaLook.epRowInset)") && look.contains(".frame(maxWidth: .infinity, minHeight: AgendaLook.epRowMinHeight, alignment: .leading)"))
         #expect(views.contains(".listRowSeparator(.hidden)") && !views.contains(".listRowSeparator(epActive ? .visible : .hidden)"))
         #expect(views.contains("private var clashColor: Color { epActive ? EP.ink : AgendaLook.clash(light) }") && !views.contains("epActive ? EP.red"))
         #expect(views.contains("if let status = item.status, epActive || !item.isCancelled {") && views.contains("Text(day.title).font(.footnote.weight(.bold)).foregroundStyle(EP.ink)"))
