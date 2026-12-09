@@ -24,10 +24,11 @@ beforeEach(async () => {
 afterEach(() => { vi.unstubAllEnvs() })
 
 describe('learning states (recap, About me, packs, Dec 7 availability)', () => {
-  it('annotates six pre-fixture completed lessons, sets About me and packs, and opens Dec 7 windows', async () => {
+  it('annotates six pre-fixture Maya lessons plus Dave juniors, sets About me and packs, and opens Dec 7 windows', async () => {
     fixtureEnv()
     const composed = await seedRichStates()
     expect(composed.learning.noted).toBeGreaterThanOrEqual(5)
+    expect(composed.junior.noted).toBe(6)
     const [alexU] = await db.query<{ id: string }>(`SELECT id FROM users WHERE lower(email) = $1`, [CALENDAR_FIXTURE_COACH])
     const [mayaU] = await db.query<{ id: string }>(`SELECT id FROM users WHERE lower(email) = 'maya@demo.vamoverse.app'`)
     const alex = (await loadActor(db, alexU.id)) as Actor & { providerId: string }
@@ -54,6 +55,19 @@ describe('learning states (recap, About me, packs, Dec 7 availability)', () => {
     const slug = ((await as(alex)('provider.settings', {})) as unknown as { slug: string }).slug
     const pub = (await as(maya)('packages.public', { slug })) as unknown as { name: string }[]
     expect(pub.length).toBe(2)
+    const [daveU] = await db.query<{ id: string }>(`SELECT id FROM users WHERE lower(email) = 'dave.calendar@demo.vamoverse.app'`)
+    const dave = (await loadActor(db, daveU.id))!
+    const [leo] = await db.query<{ id: string }>(`SELECT id FROM players WHERE guardian_user_id = $1 AND display_name = 'Leo Kim'`, [daveU.id])
+    const leoHist = (await as(dave)('lessons.history', { playerId: leo.id })) as unknown as {
+      history: { recapPreview: string | null; workedOnText: string | null }[]
+    }
+    const upcoming = await db.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM bookings b JOIN sessions s ON s.id = b.session_id
+       WHERE b.player_id = $1 AND b.status = 'confirmed' AND s.status = 'scheduled' AND s.starts_at > $2::timestamptz`, [leo.id, CALENDAR_FIXTURE_NOW])
+    expect(upcoming[0].n).toBeGreaterThanOrEqual(1)
+    const leoDone = leoHist.history.filter((r) => r.recapPreview !== null)
+    expect(leoDone.length).toBeGreaterThanOrEqual(3)
+    for (const row of leoDone) expect(row.workedOnText).toBeTruthy()
     const avail = (await as(alex)('availability.days', { from: '2026-12-07', to: '2026-12-07' })) as unknown as {
       days: { date: string; occurrences: { fragments: { startTime: string; endTime: string }[] }[] }[]
     }

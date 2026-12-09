@@ -322,6 +322,7 @@ export async function seedRichStates(): Promise<{
   camp: { eventId: string }
   notify: { userId: string }
   todo: { pastSessionId: string; requestBookingId: string }
+  junior: { noted: number }
 }> {
   assertCalendarFixtureEnv()
   const stock = await stockAlex()
@@ -335,7 +336,8 @@ export async function seedRichStates(): Promise<{
   const camp = await seedCampEvent()
   const notify = await seedNotificationStates()
   const todo = await seedTodoMix()
-  return { ...thread, money, child, learning, camp, notify, todo }
+  const junior = await seedJuniorStates()
+  return { ...thread, money, child, learning, camp, notify, todo, junior }
 }
 
 async function managedPerson(p: { email: string; name: string; phone: string }): Promise<Actor> {
@@ -369,6 +371,71 @@ const NOVEMBER_TITLE = 'November private lessons'
 export const NOVEMBER_SHAPE = {
   sessions: 6, bookings: 6, offerings: 1, events: 0,
   sessionsByTitle: { [NOVEMBER_TITLE]: 6 } as Record<string, number>,
+}
+
+const JUNIOR_TITLE = 'November junior group'
+const JUNIOR_DATES = ['2026-11-24', '2026-11-25', '2026-11-26']
+
+export const JUNIOR_SHAPE = {
+  sessions: 3, bookings: 6, offerings: 1, events: 0,
+  sessionsByTitle: { [JUNIOR_TITLE]: 3 } as Record<string, number>,
+}
+
+const JUNIOR_NOTES = [
+  { skills: ['forehand', 'footwork'], note: 'Worked on forehand contact out front.\nNext: recovery steps after each shot.', level: { skill: 'forehand', tier: 2 } },
+  { skills: ['serve', 'footwork'], note: 'Worked on toss height and placement.\nNext: second serves under pressure.', level: { skill: 'serve', tier: 2 } },
+  { skills: ['backhand', 'footwork'], note: 'Worked on two-handed backhand balance.\nNext: backhand returns down the line.', level: { skill: 'backhand', tier: 3 } },
+] as const
+
+export async function seedJuniorStates(): Promise<{ noted: number }> {
+  assertCalendarFixtureEnv()
+  const [a] = await db.query<{ id: string; userId: string }>(
+    `SELECT pr.id AS id, u.id AS "userId" FROM providers pr JOIN users u ON u.id = pr.user_id WHERE lower(u.email) = 'alex@demo.vamoverse.app'`)
+  if (!a) throw new Error('Junior fixture stopped: the stock coach alex@demo.vamoverse.app is missing.')
+  const [d] = await db.query<{ id: string }>(`SELECT id FROM users WHERE lower(email) = 'dave.calendar@demo.vamoverse.app'`)
+  if (!d) throw new Error('Junior fixture stopped: Dave Kim is missing.')
+  const alex = (await loadActor(db, a.userId)) as ProviderActor
+  const dave = (await loadActor(db, d.id))!
+  const coach = runAs(alex)
+  const [court] = await db.query<{ id: string }>(`SELECT id FROM courts WHERE provider_id = $1 AND name = 'Fremont Tennis Center' ORDER BY created_at LIMIT 1`, [a.id])
+  if (!court) throw new Error('Junior fixture stopped: the Fremont Tennis Center court is missing.')
+  const juniors = await db.query<{ id: string }>(
+    `SELECT id FROM players WHERE guardian_user_id = $1 AND display_name IN ('Leo Kim', 'Noah Kim') AND removed_at IS NULL ORDER BY display_name`, [d.id])
+  if (juniors.length !== 2) throw new Error('Junior fixture stopped: Dave Kim does not have Leo and Noah as current juniors.')
+  let past = await db.query<{ id: string }>(
+    `SELECT s.id FROM sessions s JOIN offerings o ON o.id = s.offering_id
+     WHERE s.provider_id = $1 AND o.title = $2 AND s.status = 'scheduled' AND s.ends_at < $3::timestamptz ORDER BY s.starts_at`, [a.id, JUNIOR_TITLE, CALENDAR_FIXTURE_NOW])
+  if (!past.length) {
+    const created = await coach('offerings.create', { holidays: 'keep', kind: 'group', title: JUNIOR_TITLE, capacity: 4, priceCents: 3500,
+      methods: ['card', 'venmo', 'zelle'], audience: 'juniors', courtId: court.id, startDate: '2026-12-14', repeatWeekdays: [1, 2, 3], endDate: '2026-12-16',
+      startTime: '09:00', durationMinutes: 60, allowOverlap: true })
+    const fresh = await db.query<{ id: string }>(
+      `SELECT s.id FROM sessions s WHERE s.offering_id = $1 AND s.status = 'scheduled' ORDER BY s.starts_at LIMIT 3`, [created.offering.id])
+    if (fresh.length < 3) throw new Error('Junior fixture stopped: the November junior series did not generate three sessions.')
+    for (const [i, f] of fresh.entries()) {
+      for (const j of juniors) {
+        const made = await runAs(dave)('bookings.create', { sessionId: f.id, playerIds: [j.id], method: 'venmo' })
+        await coach('bookings.markPaid', { bookingId: made.booking.id, method: 'venmo' })
+      }
+      await db.query(`UPDATE sessions SET starts_at = (($2 || ' 09:00')::timestamp AT TIME ZONE 'America/Los_Angeles'),
+        ends_at = (($2 || ' 09:00')::timestamp AT TIME ZONE 'America/Los_Angeles') + interval '60 minutes' WHERE id = $1`, [f.id, JUNIOR_DATES[i]])
+    }
+    past = await db.query<{ id: string }>(
+      `SELECT s.id FROM sessions s JOIN offerings o ON o.id = s.offering_id
+       WHERE s.provider_id = $1 AND o.title = $2 AND s.status = 'scheduled' AND s.ends_at < $3::timestamptz ORDER BY s.starts_at`, [a.id, JUNIOR_TITLE, CALENDAR_FIXTURE_NOW])
+  }
+  if (past.length !== 3) throw new Error('Junior fixture stopped: Dave juniors do not have exactly three pre-fixture completed lessons; reset to a fresh disposable database and rerun the composer.')
+  let noted = 0
+  for (const [i, p] of past.entries()) {
+    const plan = JUNIOR_NOTES[i % JUNIOR_NOTES.length]
+    for (const j of juniors) {
+      await coach('lessons.setWorkedOn', { sessionId: p.id, playerId: j.id, skills: [...plan.skills] })
+      await coach('lessons.saveNote', { sessionId: p.id, playerId: j.id, note: plan.note })
+      await coach('lessons.setLevel', { sessionId: p.id, playerId: j.id, skill: plan.level.skill, tier: plan.level.tier })
+      noted += 1
+    }
+  }
+  return { noted }
 }
 
 const LESSON_NOTES: { skills: ('serve' | 'return' | 'forehand' | 'footwork' | 'volley' | 'backhand')[]; note: string; level: { skill: 'serve' | 'return' | 'forehand' | 'footwork' | 'volley' | 'backhand'; tier: number } }[] = [
@@ -453,12 +520,12 @@ export const TODO_MIX_SHAPE = {
 }
 
 export const RICH_FIXTURE_SHAPE = {
-  sessions: CALENDAR_FIXTURE_SHAPE.sessions + MONEY_CHILD_SHAPE.sessions + NOVEMBER_SHAPE.sessions + TODO_MIX_SHAPE.sessions,
-  bookings: CALENDAR_FIXTURE_SHAPE.bookings + MONEY_CHILD_SHAPE.bookings + NOVEMBER_SHAPE.bookings + TODO_MIX_SHAPE.bookings,
-  offerings: CALENDAR_FIXTURE_SHAPE.offerings + MONEY_CHILD_SHAPE.offerings + NOVEMBER_SHAPE.offerings + TODO_MIX_SHAPE.offerings,
+  sessions: CALENDAR_FIXTURE_SHAPE.sessions + MONEY_CHILD_SHAPE.sessions + NOVEMBER_SHAPE.sessions + TODO_MIX_SHAPE.sessions + JUNIOR_SHAPE.sessions,
+  bookings: CALENDAR_FIXTURE_SHAPE.bookings + MONEY_CHILD_SHAPE.bookings + NOVEMBER_SHAPE.bookings + TODO_MIX_SHAPE.bookings + JUNIOR_SHAPE.bookings,
+  offerings: CALENDAR_FIXTURE_SHAPE.offerings + MONEY_CHILD_SHAPE.offerings + NOVEMBER_SHAPE.offerings + TODO_MIX_SHAPE.offerings + JUNIOR_SHAPE.offerings,
   events: 1,
   sessionsByTitle: Object.fromEntries(
-    Object.entries({ ...CALENDAR_FIXTURE_SHAPE.sessionsByTitle, ...MONEY_CHILD_SHAPE.sessionsByTitle, ...NOVEMBER_SHAPE.sessionsByTitle, ...TODO_MIX_SHAPE.sessionsByTitle })
+    Object.entries({ ...CALENDAR_FIXTURE_SHAPE.sessionsByTitle, ...MONEY_CHILD_SHAPE.sessionsByTitle, ...NOVEMBER_SHAPE.sessionsByTitle, ...TODO_MIX_SHAPE.sessionsByTitle, ...JUNIOR_SHAPE.sessionsByTitle })
       .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
   ) as Record<string, number>,
 }
