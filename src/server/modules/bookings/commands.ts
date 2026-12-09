@@ -118,7 +118,7 @@ export const bookingCommands = {
         bookings: mine,
         credits: actor ? await prepaidBalance(db, actor.userId, session) : 0,
         isOwner: actor?.providerId === session.providerId,
-        bookable: session.status === 'scheduled' && session.offeringStatus === 'active' && new Date(session.startsAt).getTime() > Date.now() && !(await coachBusyAt(db, session.id)),
+        bookable: session.status === 'scheduled' && session.offeringStatus === 'active' && new Date(session.startsAt).getTime() > businessNow().getTime() && !(await coachBusyAt(db, session.id)),
         busyText: await coachBusyAt(db, session.id) ? BOOKING_COPY.coachBusy.replace('{coach}', session.providerName.trim().split(/\s+/)[0] || session.providerName) : null,
         signedOutNote: actor ? null : BOOKING_COPY.signedOutNote,
         focus: session.kind === 'hitting' ? null : focusView((await sessionFocus(db, [session.id])).get(session.id) ?? []),
