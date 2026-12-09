@@ -98,6 +98,9 @@ struct CoachCalendarMoreTests {
         #expect(courts.contains("try await session.api.run(.courtsSave, input)") && courts.contains("try await session.api.run(.courtsDelete, CourtIdInput(courtId: court.id))"))
         #expect(!courts.contains("Button(\"Remove\")") && !courts.contains(".onDelete") && courts.contains("Button(\"Add court\", action: add)"))
         #expect(courts.contains("\"Add a court\"") && courts.contains("@State private var adding = false") && courts.contains("if adding {"))
+        let gated = courts.components(separatedBy: "if adding {").dropFirst().first?.components(separatedBy: "} else {").first ?? ""
+        #expect(gated.contains("FormField(\"Court name\"") && gated.contains("FormField(\"When booking opens (optional)\"") && gated.contains("Button(\"Add court\", action: add)"))
+        #expect(!courts.components(separatedBy: "if adding {").first!.contains("FormField(\"Court name\""))
         #expect(courts.contains("\"courts.cancel\"") && courts.contains("adding = false"))
         #expect(courts.contains("\"courts.check.\\(court.id)\"") && courts.contains("setActive(court, !(court.active ?? true))") && courts.contains("id: court.id, active: active"))
     }

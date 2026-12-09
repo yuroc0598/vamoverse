@@ -1266,12 +1266,12 @@ private struct CourtsSection: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("courts.check.\(court.id)")
             }
-            FormField("Court name", text: $name, prompt: "Mitchell Park, courts 1–4")
-            FormField("Address", text: $address)
-            FormField("Notes for players", text: $notes, prompt: "Park in the back lot")
-            FormField("Court booking link (optional)", text: $bookingUrl, prompt: "https://", keyboard: .URL, capitalization: .none, autocorrect: false)
-            FormField("When booking opens (optional)", text: $bookingNote, prompt: "7 days ahead at 8 AM")
             if adding {
+                FormField("Court name", text: $name, prompt: "Mitchell Park, courts 1–4")
+                FormField("Address", text: $address)
+                FormField("Notes for players", text: $notes, prompt: "Park in the back lot")
+                FormField("Court booking link (optional)", text: $bookingUrl, prompt: "https://", keyboard: .URL, capitalization: .none, autocorrect: false)
+                FormField("When booking opens (optional)", text: $bookingNote, prompt: "7 days ahead at 8 AM")
                 Button("Add court", action: add).disabled(saving || name.trimmingCharacters(in: .whitespaces).isEmpty)
                 Button("Cancel") { adding = false }.buttonStyle(.borderless)
                     .accessibilityIdentifier("courts.cancel")
