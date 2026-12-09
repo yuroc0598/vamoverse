@@ -15,14 +15,14 @@ struct ThreadHeaderBookTests {
         return (try? String(contentsOf: root.appendingPathComponent(name), encoding: .utf8)) ?? ""
     }
 
-    @Test(.enabled(if: ThreadHeaderBookTests.appSources != nil)) func theDirectHeaderShowsABookPillForBookableCoachPeersOnly() {
+    @Test(.enabled(if: ThreadHeaderBookTests.appSources != nil)) func theDirectHeaderShowsABookPillForBookableProviderPeers() {
         let inbox = Self.source("InboxScreens.swift")
         #expect(inbox.contains("if let slug = bookSlug(thread) {"))
         #expect(inbox.contains("Text(ProviderBookEntry.label)"))
         #expect(inbox.contains(".background(EP.white, in: Capsule())"))
         #expect(inbox.contains(".accessibilityIdentifier(\"conversation.book\")"))
         #expect(inbox.contains("navigator.open(.provider(slug: slug), isProvider: session.account?.isProvider ?? false)"))
-        #expect(inbox.contains("guard DirectChat.isOneToOne(thread), thread.coach == true,"))
+        #expect(inbox.contains("guard DirectChat.isOneToOne(thread), thread.coach == false,"), "coach is the viewer flag: Book shows for the family viewer, not the coach")
         #expect(inbox.contains("case .provider(let slug)? = peer.profile, ChatProfileTap.isSafeSlug(slug) else { return nil }"))
         #expect(inbox.contains("HStack(spacing: 8) {") && inbox.contains("trailingCluster(thread: conversation.thread, openInvite: openInvite)"), "Book shares the single trailing slot with the menu")
     }

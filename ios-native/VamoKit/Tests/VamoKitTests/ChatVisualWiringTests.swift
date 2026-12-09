@@ -144,7 +144,7 @@ struct ChatVisualWiringTests {
         #expect(inbox.contains("MultilineField(label: \"Message\", placeholder: \"Message\", text: textBinding,"))
         #expect(inbox.contains("lines: 1...5, doneBar: false, identifier: \"conversation.composer\", focusRequest: focusRequest"))
         #expect(inbox.contains("onTextEdit: editHandler") && inbox.contains("onSelection: selectionHandler"))
-        #expect(inbox.contains(".disabled(sending || draft.unverified || draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)"))
+        #expect(inbox.contains(".disabled(sending || draft.unverified)"), "the Send pill stays filled with an empty composer; send() itself guards empty bodies")
         let look = Self.source("ChatLook.swift")
         #expect(!look.lowercased().contains("mosaic") && !look.contains("photoUrl") && !look.contains("URL(") && !look.contains("session."))
         #expect(!inbox.lowercased().contains("mosaic"))

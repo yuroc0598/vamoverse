@@ -1200,7 +1200,7 @@ struct ConversationScreen: View {
     }
 
     private func bookSlug(_ thread: Conversation.Thread) -> String? {
-        guard DirectChat.isOneToOne(thread), thread.coach == true,
+        guard DirectChat.isOneToOne(thread), thread.coach == false,
               let peer = thread.peer, peer.shownAs == .real,
               case .provider(let slug)? = peer.profile, ChatProfileTap.isSafeSlug(slug) else { return nil }
         return slug
@@ -2106,7 +2106,7 @@ private struct MessageComposer: View, Equatable {
                         .frame(minHeight: 44)
                         .background(EP.green, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
-                    .disabled(sending || draft.unverified || draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .disabled(sending || draft.unverified)
                     .accessibilityLabel("Send")
             }
             .padding(.horizontal).padding(.vertical, 8)
