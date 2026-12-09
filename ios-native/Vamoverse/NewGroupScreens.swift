@@ -14,6 +14,12 @@ struct NewGroupScreen: View {
         _draft = State(initialValue: NewGroupDraft(scope: scope, requestId: Self.makeRequestId()))
     }
 
+    init(scope: NewGroupScope, fixedUserIds: Set<String>, opened: @escaping (String) -> Void, cancelled: @escaping () -> Void) {
+        self.opened = opened
+        self.cancelled = cancelled
+        _draft = State(initialValue: NewGroupDraft(scope: scope, requestId: Self.makeRequestId(), fixedUserIds: fixedUserIds))
+    }
+
     private static func makeRequestId() -> String { "ng-" + UUID().uuidString.lowercased() }
 
     private func currentScope() -> NewGroupScope {
@@ -39,7 +45,7 @@ struct NewGroupScreen: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
             }
-            if draft.step == .name {
+            if draft.step == .name, !draft.fixed {
                 ToolbarItem(placement: .topBarLeading) {
                     Button { draft.back() } label: { Image(systemName: "chevron.backward").frame(minWidth: 44, minHeight: 44) }
                         .disabled(draft.isCreating)

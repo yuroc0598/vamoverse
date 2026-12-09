@@ -100,6 +100,9 @@ struct SignInWiringTests {
         let page = Self.section(of: view, from: "private struct SignInPage: View {", to: "struct SetPasswordScreen: View {")
         #expect(page.contains("session.signedOutNotice") && page.contains("signin.notice\")") && page.contains("BrandMark()"), "the signed-out notice and the brand now live in the Emerald hero / white sheet")
         #expect(page.contains("onChange(of: session.retainedPhone.map(formatPhone) ?? \"\", initial: true)") && page.contains("if flow.phone.isEmpty, !phone.isEmpty { flow.setPhone(phone) }"), "a late retained-phone prefill seeds flow state (typed text wins)")
+        #expect(page.contains("private func switchTo(_ intent: SignInFlow.Intent)") && page.contains("flow.go(intent)"), "every nav button lands its flow transition")
+        #expect(outer.contains("ScrollViewReader") && outer.contains(".id(\"signin.bottom\")") && outer.contains("keyboardWillShowNotification") && outer.contains("reader.scrollTo(\"signin.bottom\", anchor: .bottom)"), "the keyboard scrolls the primary into view")
+        #expect(!page.contains(".padding(.top, -16)") && page.contains("Button(SignInCopy.forgot) { switchTo(.reset) }"), "Forgot keeps its 44pt row on the natural stack gap so it can never overlap the eye")
     }
 
     @Test(.enabled(if: SignInWiringTests.appSources != nil)) func theAuthScreensUseTheSharedEmeraldPearlHeroAndSheetAndNeverSetTheirOwnPaletteOrScheme() {

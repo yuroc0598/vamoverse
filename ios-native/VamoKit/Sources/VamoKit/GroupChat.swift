@@ -61,6 +61,7 @@ extension Command where Input == ThreadModeInput, Output == ThreadModeResult { p
 public enum GroupChatCopy {
     public static let settings = "Settings"
     public static let profile = "Profile"
+    public static let invite = "Invite"
     public static let leave = "Leave"
     public static let leaveDisabledNote = "I can leave after my last booking ends."
     public static let serverBookedReason = "You can leave once you’re not booked in it."

@@ -35,10 +35,13 @@ struct MoreMenuIconTests {
         let search = try #require(direct.range(of: Self.searchLabel))
         let settings = try #require(direct.range(of: Self.settingsLabel))
         #expect(search.lowerBound < settings.lowerBound)
-        #expect(direct.components(separatedBy: " Label(").count - 1 == 2 && direct.components(separatedBy: "systemImage:").count - 1 == 2 && direct.components(separatedBy: "Image(systemName: \"ellipsis\")").count - 1 == 1, "two new labels beside the one existing ellipsis image")
+        #expect(direct.components(separatedBy: " Label(").count - 1 == 3 && direct.components(separatedBy: "systemImage:").count - 1 == 3 && direct.components(separatedBy: "Image(systemName: \"ellipsis\")").count - 1 == 1, "three labels beside the one existing ellipsis image")
         #expect(!direct.contains("Text(ChatSearchCopy.menu)") && !direct.contains("Text(GroupChatCopy.settings)"))
         #expect(direct.contains("Button { open = false; openSearch() } label: {") && direct.contains("Button { open = false; openSettings() } label: {"))
         #expect(direct.contains(".accessibilityIdentifier(\"direct.menu.search\")") && direct.contains(".accessibilityIdentifier(\"direct.menu.settings\")"))
+        let invite = try #require(direct.range(of: ".accessibilityIdentifier(\"direct.menu.invite\")"))
+        #expect(settings.lowerBound < invite.lowerBound, "Invite follows Settings")
+        #expect(direct.contains("Label(GroupChatCopy.invite, systemImage: \"envelope\")"), "Invite keeps a leading icon")
     }
 
     @Test(.enabled(if: MoreMenuIconTests.appSources != nil)) func theGroupMenuKeepsSearchDetailsSettingsInThatOrderWithOnlyTheOuterTwoGainingIconsAndDetailsStaysText() throws {
@@ -56,15 +59,16 @@ struct MoreMenuIconTests {
         }
     }
 
-    @Test(.enabled(if: MoreMenuIconTests.appSources != nil)) func onlyTheTwoSymbolsAreUsedAndNoCustomStylingOrLayoutIsAddedToTheRows() {
+    @Test(.enabled(if: MoreMenuIconTests.appSources != nil)) func onlyTheThreeSymbolsAreUsedAndNoCustomStylingOrLayoutIsAddedToTheRows() {
         let both = Self.direct + Self.group
         let rows = Self.rows(of: Self.direct) + Self.rows(of: Self.group)
-        #expect(!rows.isEmpty && rows.components(separatedBy: " Label(").count - 1 + rows.components(separatedBy: "Text(GroupDetailsCopy.details)").count - 1 == 5, "the rows region holds exactly the five menu rows")
+        #expect(!rows.isEmpty && rows.components(separatedBy: " Label(").count - 1 + rows.components(separatedBy: "Text(GroupDetailsCopy.details)").count - 1 == 6, "the rows region holds exactly the six menu rows")
         for symbol in ["magnifyingglass", "gearshape"] { #expect(both.components(separatedBy: "systemImage: \"\(symbol)\"").count - 1 == 2, "\(symbol)") }
+        #expect(both.components(separatedBy: "systemImage: \"envelope\"").count - 1 == 1, "envelope")
         for forbidden in [".labelStyle", ".foregroundStyle", ".symbolRenderingMode", ".imageScale", "Image(systemName: \"magnifyingglass\")", "Image(systemName: \"gearshape\")", ".font(", ".tint(", "HStack", "accessibilityHidden", ".accessibilityLabel(\"Search", ".accessibilityLabel(\"Settings"] {
             #expect(!rows.contains(forbidden), "\(forbidden)")
         }
-        #expect(both.components(separatedBy: ".frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)").count - 1 == 5, "every row (two direct, three group) keeps its 44 pt frame")
+        #expect(both.components(separatedBy: ".frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)").count - 1 == 6, "every row (three direct, three group) keeps its 44 pt frame")
         #expect(Self.direct.contains(".padding(.horizontal, 16).frame(minWidth: 220)") && Self.group.contains(".padding(.horizontal, 16).frame(minWidth: 220)"))
     }
 

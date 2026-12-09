@@ -1,5 +1,6 @@
 import SwiftUI
 import VamoKit
+import Combine
 
 struct SignInView: View {
     var inSheet = false
@@ -7,12 +8,17 @@ struct SignInView: View {
 
     var body: some View {
         GeometryReader { proxy in
-            ScrollView {
-                VStack(spacing: 0) {
-                    SignInPage(phone: session.retainedPhone.map(formatPhone) ?? "")
-                    legal
+            ScrollViewReader { reader in
+                ScrollView {
+                    VStack(spacing: 0) {
+                        SignInPage(phone: session.retainedPhone.map(formatPhone) ?? "")
+                        legal.id("signin.bottom")
+                    }
+                    .frame(minHeight: proxy.size.height)
                 }
-                .frame(minHeight: proxy.size.height)
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+                    withAnimation { reader.scrollTo("signin.bottom", anchor: .bottom) }
+                }
             }
         }
         .background(EP.hero.ignoresSafeArea())
@@ -290,7 +296,6 @@ private struct SignInPage: View {
                     Button(SignInCopy.forgot) { switchTo(.reset) }.font(.footnote.weight(.semibold)).epText(.accent).frame(minHeight: 44)
                         .accessibilityIdentifier("signin.forgot")
                 }
-                .padding(.top, -16)
                 feedback
                 PrimaryButton(title: SignInCopy.signIn, id: "signin.submit", disabled: !flow.canLogin(passwordFilled: !password.isEmpty)) { await login() }
                 HStack(spacing: 12) {

@@ -35,6 +35,7 @@ public struct NewGroupDraft: Sendable, Equatable {
 
     public let scope: NewGroupScope
     public private(set) var requestId: String
+    public private(set) var fixed = false
     public private(set) var people: [AdultGroupPerson] = []
     public private(set) var load: Load = .loading
     public private(set) var selected: Set<String> = []
@@ -47,6 +48,15 @@ public struct NewGroupDraft: Sendable, Equatable {
     private var rotate = false
 
     public init(scope: NewGroupScope, requestId: String) { self.scope = scope; self.requestId = requestId }
+
+    public init(scope: NewGroupScope, requestId: String, fixedUserIds: Set<String>) {
+        self.scope = scope
+        self.requestId = requestId
+        self.fixed = true
+        self.selected = fixedUserIds
+        self.step = .name
+        self.load = .ready
+    }
 
     public var isLocked: Bool {
         switch phase {
@@ -117,7 +127,7 @@ public struct NewGroupDraft: Sendable, Equatable {
     }
 
     public mutating func back() {
-        guard !isCreating, step == .name else { return }
+        guard !isCreating, step == .name, !fixed else { return }
         step = .picker
     }
 
@@ -128,13 +138,13 @@ public struct NewGroupDraft: Sendable, Equatable {
     }
 
     public var canCreate: Bool {
-        if case .editing = phase { return step == .name && nameValid && !selected.isEmpty && !needsReview && load == .ready }
+        if case .editing = phase { return step == .name && nameValid && !selected.isEmpty && (fixed || (!needsReview && load == .ready)) }
         return false
     }
 
     public mutating func beginCreate(newRequestId: () -> String) -> NewGroupInput? {
         guard canCreate else { return nil }
-        let ids = people.map(\.userId).filter { selected.contains($0) }
+        let ids = fixed ? selected.sorted() : people.map(\.userId).filter { selected.contains($0) }
         var payload = NewGroupInput(requestId: requestId, name: trimmedName, userIds: ids)
         if let last = lastRefused, rotate || !last.sameContent(as: payload) {
             requestId = newRequestId()
@@ -186,7 +196,7 @@ public struct NewGroupDraft: Sendable, Equatable {
                 phase = .editing
                 lastRefused = payload
                 needsReview = true
-                step = .picker
+                if !fixed { step = .picker }
             case .requestReused, .requestClosed:
                 phase = .editing
                 lastRefused = payload

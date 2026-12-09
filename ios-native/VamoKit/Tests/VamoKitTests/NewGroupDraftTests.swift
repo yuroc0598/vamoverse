@@ -437,4 +437,23 @@ struct NewGroupDraftTests {
         let second = draft.beginCreate(newRequestId: ids.make)
         #expect(second == first, "same payload and key")
     }
+
+    @Test func aFixedDraftStartsOnTheNameStepWithItsMembersAndCreatesWithoutAPeopleLoad() {
+        var draft = NewGroupDraft(scope: Self.scope, requestId: "req-fixed", fixedUserIds: ["u9", "u7"])
+        #expect(draft.fixed && draft.step == .name && draft.selected == ["u9", "u7"], "preselected members, name step, no picker")
+        draft.setName("Sat crew")
+        #expect(draft.canCreate, "name plus fixed members can create with no people load")
+        let payload = draft.beginCreate(newRequestId: { "req-other" })
+        #expect(payload == NewGroupInput(requestId: "req-fixed", name: "Sat crew", userIds: ["u7", "u9"]), "fixed ids sorted into the payload under the original key")
+        draft.back()
+        #expect(draft.step == .name, "no picker to go back to")
+    }
+
+    @Test func aFixedDraftStaysOnTheNameStepWhenAMemberIsRefused() {
+        var draft = NewGroupDraft(scope: Self.scope, requestId: "req-fixed", fixedUserIds: ["u9"])
+        draft.setName("Sat crew")
+        _ = draft.beginCreate(newRequestId: { "req-other" })
+        let outcome = draft.finish(.failure(Self.error(404, code: "not_found")), current: Self.scope)
+        #expect(outcome == .failed(.notFound) && draft.step == .name, "refused members stay on the name step")
+    }
 }

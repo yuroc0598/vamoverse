@@ -712,6 +712,9 @@ struct ConversationScreen: View {
     @State private var showSettings = false
     @State private var showDetails = false
     @State private var showSearch = false
+    @State private var showInvite = false
+    @State private var invitePlayerId: String?
+    @State private var inviteSettings: ProviderSettings?
     @State private var pins: GroupRecordPage<PinRecord>?
     @State private var pinsFor: GroupContext?
     @State private var canPin = false
@@ -729,6 +732,7 @@ struct ConversationScreen: View {
 
     private var chatBody: some View {
         let visible = ChatRead.visible(loaded: loadedContext, current: currentContext())
+        let openInvite: (() -> Void)? = conversation.flatMap { invitePeerId($0.thread) }.map { pid in { requestInvite(playerId: pid) } }
         return Group {
             if let conversation, visible {
                 VStack(spacing: 0) {
@@ -806,7 +810,7 @@ struct ConversationScreen: View {
                         ToolbarItem(placement: .topBarLeading) { peerAvatar(conversation.thread) }
                     }
                     if DirectChat.isOneToOne(conversation.thread), !DirectChat.menu(conversation.thread, muted: muteState.value).isEmpty {
-                        DirectMoreToolbar(openSearch: { showSearch = true }, openSettings: { showSettings = true }, restingBackingHidden: scheme == .light)
+                        DirectMoreToolbar(openSearch: { showSearch = true }, openSettings: { showSettings = true }, openInvite: openInvite, restingBackingHidden: scheme == .light)
                     }
                     if let slug = bookSlug(conversation.thread) {
                         ToolbarItem(placement: .topBarTrailing) {
@@ -859,6 +863,11 @@ struct ConversationScreen: View {
                 } else {
                     GroupSettingsScreen(threadId: threadId, thread: conversation.thread, membership: nil, mute: $muteState, notify: $notifyState, accepted: settingsAccepted(), live: { settingsAccepted() }, context: { currentContext() }, recover: { await refreshAccepted(initiatedBy: $0) }) { initiating in await refresh(initiatedBy: initiating) }
                 }
+            }
+        }
+        .sheet(isPresented: $showInvite) {
+            if let playerId = invitePlayerId, let settings = inviteSettings {
+                InviteSheet(playerId: playerId, settings: settings, finished: {})
             }
         }
         .task {
@@ -1151,6 +1160,24 @@ struct ConversationScreen: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Details")
             .accessibilityIdentifier("conversation.details")
+        }
+    }
+
+    private func invitePeerId(_ thread: Conversation.Thread) -> String? {
+        guard DirectChat.isOneToOne(thread), let peer = thread.peer, peer.shownAs == .real,
+              case .person(let playerId)? = peer.profile else { return nil }
+        return playerId
+    }
+
+    private func requestInvite(playerId: String) {
+        invitePlayerId = playerId
+        Task {
+            do throws(APIError) {
+                inviteSettings = try await session.api.run(.providerSettings)
+                showInvite = true
+            } catch {
+                toasts.error(error)
+            }
         }
     }
 
@@ -1710,6 +1737,7 @@ private struct NotificationsScreen: View {
 private struct DirectMoreToolbar: ToolbarContent {
     let openSearch: () -> Void
     let openSettings: () -> Void
+    var openInvite: (() -> Void)? = nil
     let restingBackingHidden: Bool
 
     var body: some ToolbarContent {
@@ -1721,13 +1749,13 @@ private struct DirectMoreToolbar: ToolbarContent {
     }
 
     @ToolbarContentBuilder private var standard: some ToolbarContent {
-        ToolbarItem(placement: .topBarTrailing) { DirectMenuButton(openSearch: openSearch, openSettings: openSettings) }
+        ToolbarItem(placement: .topBarTrailing) { DirectMenuButton(openSearch: openSearch, openSettings: openSettings, openInvite: openInvite) }
     }
 
     @ToolbarContentBuilder private var backingless: some ToolbarContent {
         #if compiler(>=6.2)
         if #available(iOS 26.0, *) {
-            ToolbarItem(placement: .topBarTrailing) { DirectMenuButton(openSearch: openSearch, openSettings: openSettings) }
+            ToolbarItem(placement: .topBarTrailing) { DirectMenuButton(openSearch: openSearch, openSettings: openSettings, openInvite: openInvite) }
                 .sharedBackgroundVisibility(.hidden)
         } else {
             standard
@@ -1741,6 +1769,7 @@ private struct DirectMoreToolbar: ToolbarContent {
 private struct DirectMenuButton: View {
     let openSearch: () -> Void
     let openSettings: () -> Void
+    var openInvite: (() -> Void)? = nil
     @State private var open = false
 
     var body: some View {
@@ -1764,6 +1793,12 @@ private struct DirectMenuButton: View {
                         Label(GroupChatCopy.settings, systemImage: "gearshape").frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     }
                     .accessibilityIdentifier("direct.menu.settings")
+                    if let openInvite {
+                        Button { open = false; openInvite() } label: {
+                            Label(GroupChatCopy.invite, systemImage: "envelope").frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        }
+                        .accessibilityIdentifier("direct.menu.invite")
+                    }
                 }
                 .padding(.horizontal, 16).frame(minWidth: 220)
                 .foregroundStyle(EP.ink)

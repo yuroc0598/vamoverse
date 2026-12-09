@@ -134,4 +134,13 @@ struct NewGroupWiringTests {
         #expect(!screen.contains("safeAreaInset"), "the actions stay in the scroll flow")
         #expect(screen.contains("Button(AdultGroupCopy.continueLabel) { draft.continueToName() }\n                        .buttonStyle(EPButtonStyle(role: .primary))"), "Continue is a full-width primary action")
     }
+
+    @Test(.enabled(if: NewGroupWiringTests.appSources != nil)) func studentsSelectOpensTheNameStepWithFixedMembersAndTheThreadMenuGainsInvite() {
+        let crew = Self.source("CrewScreen.swift")
+        #expect(crew.contains(".accessibilityIdentifier(\"students.select\")") && crew.contains(".accessibilityIdentifier(\"students.message\")") && crew.contains("fixedUserIds: eligible") && crew.contains(".navigationDestination(isPresented: $messaging)"), "Select mode names the group with the eligible contacts")
+        let screen = Self.source("NewGroupScreens.swift")
+        #expect(screen.contains("init(scope: NewGroupScope, fixedUserIds: Set<String>") && screen.contains("if draft.step == .name, !draft.fixed"), "fixed members start on the name step with no picker to return to")
+        let inbox = Self.source("InboxScreens.swift")
+        #expect(inbox.contains(".accessibilityIdentifier(\"direct.menu.invite\")") && inbox.contains("invitePeerId($0.thread)") && inbox.contains("InviteSheet(playerId: playerId, settings: settings"), "person-peer threads offer the same invite sheet")
+    }
 }

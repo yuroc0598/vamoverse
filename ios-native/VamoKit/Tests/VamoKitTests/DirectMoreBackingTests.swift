@@ -20,15 +20,15 @@ struct DirectMoreBackingTests {
         let toolbar = Self.section(of: inbox, from: "private struct DirectMoreToolbar: ToolbarContent {", to: "private struct DirectMenuButton: View {")
         #expect(!toolbar.isEmpty)
         #expect(toolbar.contains("var body: some ToolbarContent {\n        if restingBackingHidden {\n            backingless\n        } else {\n            standard\n        }\n    }"))
-        #expect(toolbar.contains("@ToolbarContentBuilder private var standard: some ToolbarContent {\n        ToolbarItem(placement: .topBarTrailing) { DirectMenuButton(openSearch: openSearch, openSettings: openSettings) }\n    }"))
-        #expect(toolbar.contains("#if compiler(>=6.2)\n        if #available(iOS 26.0, *) {\n            ToolbarItem(placement: .topBarTrailing) { DirectMenuButton(openSearch: openSearch, openSettings: openSettings) }\n                .sharedBackgroundVisibility(.hidden)\n        } else {\n            standard\n        }\n        #else\n        standard\n        #endif"))
+        #expect(toolbar.contains("@ToolbarContentBuilder private var standard: some ToolbarContent {\n        ToolbarItem(placement: .topBarTrailing) { DirectMenuButton(openSearch: openSearch, openSettings: openSettings, openInvite: openInvite) }\n    }"))
+        #expect(toolbar.contains("#if compiler(>=6.2)\n        if #available(iOS 26.0, *) {\n            ToolbarItem(placement: .topBarTrailing) { DirectMenuButton(openSearch: openSearch, openSettings: openSettings, openInvite: openInvite) }\n                .sharedBackgroundVisibility(.hidden)\n        } else {\n            standard\n        }\n        #else\n        standard\n        #endif"))
         #expect(toolbar.components(separatedBy: "sharedBackgroundVisibility").count - 1 == 1 && toolbar.components(separatedBy: ".hidden").count - 1 == 1)
         #expect(toolbar.components(separatedBy: "DirectMenuButton(").count - 1 == 2, "the same unchanged menu button is the content of both branches")
     }
 
     @Test(.enabled(if: !DirectMoreBackingTests.inbox.isEmpty)) func onlyTheLightSchemeAsksForTheHiddenBackingAndNothingElseInTheAppGainsTheModifier() {
         let inbox = Self.inbox
-        #expect(inbox.contains("DirectMoreToolbar(openSearch: { showSearch = true }, openSettings: { showSettings = true }, restingBackingHidden: scheme == .light)"))
+        #expect(inbox.contains("DirectMoreToolbar(openSearch: { showSearch = true }, openSettings: { showSettings = true }, openInvite: openInvite, restingBackingHidden: scheme == .light)"))
         #expect(inbox.components(separatedBy: "DirectMoreToolbar(").count - 1 == 1 && inbox.components(separatedBy: "sharedBackgroundVisibility").count - 1 == 1)
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Vamoverse", isDirectory: true)
         let names = (try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? []
