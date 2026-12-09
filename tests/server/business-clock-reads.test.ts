@@ -45,6 +45,20 @@ describe('business clock in read/status paths (#46 family)', () => {
     expect(read.actions.change).toBe(true)
   })
 
+  it('sessions.roster offers no attendance actions on a fixture-future session', async () => {
+    fixtureEnv()
+    const coach = await makeProvider('Alex Rivera')
+    const maya = await makeUser('Maya Chen')
+    const id = await nov30Session(coach, maya)
+    const roster = (await as(coach)('sessions.roster', { sessionId: id })) as unknown as {
+      status: string; actions: { attendance: boolean; remove: boolean; admit: boolean }
+    }[]
+    expect(roster.length).toBe(1)
+    expect(roster[0].status).toBe('confirmed')
+    expect(roster[0].actions.attendance).toBe(false)
+    expect(roster[0].actions.remove).toBe(true)
+  })
+
   it('lessons.past is not done before the fixture now and done before it', async () => {
     fixtureEnv()
     const coach = await makeProvider('Alex Rivera')

@@ -347,7 +347,7 @@ export async function listRoster(db: Db, providerId: string, sessionId: string):
        WHEN 'requested' THEN 2 WHEN 'waitlisted' THEN 3 ELSE 4 END, b.waitlisted_at NULLS FIRST, b.created_at`,
     [sessionId, providerId])
   const session = await getSession(db, sessionId)
-  const started = Boolean(session) && new Date(session!.startsAt).getTime() <= Date.now()
+  const started = Boolean(session) && new Date(session!.startsAt).getTime() <= businessNow().getTime()
   const timeZone = await providerTimeZone(db, providerId)
   const scheduled = session?.status === 'scheduled'
   const roomToAdmit = Boolean(session) && Math.max(session!.capacity, session!.seatsTaken + 1) <= admitMax(session!.kind)
