@@ -85,5 +85,6 @@ struct UX61SuccessorTests {
         let aboutAt = provider.range(of: "AboutMe.shown(provider.aboutMe)")?.lowerBound
         #expect(bookAt != nil && messageAt != nil && aboutAt != nil && bookAt! < messageAt! && messageAt! < aboutAt!, "Book, then a full-width Message, then the intro (frames 52/53)")
         #expect(provider.contains(".buttonStyle(EPButtonStyle(role: .secondary))"))
+        #expect(provider.contains("providerFirstName(provider.displayName)"), "frame 53 reads Message plus the coach first name")
     }
 }
