@@ -46,6 +46,20 @@ describe('seeded student photos', () => {
       const kid = family.find((f) => f.displayName === name)
       expect(kid?.photoUrl, name).toMatch(/^\/api\/photos\/pho_[0-9a-f]{32}$/)
     }
+    const juniors = (await as(alex)('clients.list', {})) as unknown as { playerName: string; junior: boolean; contactUserId: string }[]
+    const kims = juniors.filter((c) => ['Leo Kim', 'Mia Kim', 'Noah Kim'].includes(c.playerName))
+    expect(kims.length).toBe(3)
+    for (const k of kims) expect(k.junior).toBe(true)
+    expect(new Set(kims.map((k) => k.contactUserId)).size).toBe(1)
+    const [nov] = await db.query<{ id: string }>(
+      `SELECT s.id FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE o.title = 'November private lessons' AND s.status = 'scheduled' ORDER BY s.starts_at LIMIT 1`)
+    const past = (await as(alex)('lessons.past', { sessionId: nov.id, playerId: p.id })) as unknown as {
+      mayEdit: boolean; workedOn: { skills: string[] }; radar: { tier: number | null }[]; levels: unknown
+    }
+    expect(past.mayEdit).toBe(true)
+    expect(past.workedOn.skills.length).toBeGreaterThan(0)
+    expect(past.radar.some((a) => a.tier !== null)).toBe(true)
+    expect(JSON.stringify(past.levels)).toContain('"tier":')
     const counts = async () => ({
       photos: (await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM photos`))[0].n,
       clients: (await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM clients`))[0].n,
