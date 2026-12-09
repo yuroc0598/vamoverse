@@ -10318,6 +10318,26 @@
       }
     },
     {
+      "name": "players.clientContext",
+      "access": "provider",
+      "mutates": false,
+      "summary": "For a coach looking at an adult’s profile (the one players.profile returns): whether that adult is one of your active clients, and if so their playerId (what messages.start and invites.targets take) and your own prepaid summary for them (the same prepaid clients.get returns, or null when nothing is usable). The answer is only { client: null } or { client: { playerId, prepaid } }: never a name, notes, owed amount, payer, guardian or child. A parent whose children are your clients, an archived or removed client, and anyone who is not your client get { client: null }. A person you cannot see (deleted, not an adult, blocked either way, or their Who can find me setting) is not found, exactly as players.profile. Messaging and inviting still check their own rules when you use them. Reads only; 120 a minute.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "userId"
+        ]
+      }
+    },
+    {
       "name": "players.profile",
       "access": "user",
       "mutates": false,

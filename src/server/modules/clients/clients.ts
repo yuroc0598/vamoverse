@@ -262,7 +262,7 @@ export function prepaidLabel(kinds: OfferingKind[], durationMinutes: number | nu
   return `${text.charAt(0).toUpperCase()}${text.slice(1)}${durationMinutes ? ` · ${durationMinutes} min` : ''}`
 }
 
-async function studentPrepaid(db: Db, providerId: string, client: Client): Promise<StudentPage['prepaid']> {
+export async function studentPrepaid(db: Db, providerId: string, client: Pick<Client, 'contactUserId' | 'junior' | 'status'>): Promise<StudentPage['prepaid']> {
   if (client.junior && client.status === 'archived') return null
   const rows = await db.query<{ id: string; kinds: OfferingKind[]; durationMinutes: number | null; total: number; used: number; expiresAt: Date | null }>(
     `SELECT pp.id, pp.kinds, pp.duration_minutes AS "durationMinutes", pp.credits_total AS total, pp.credits_used AS used, pp.expires_at AS "expiresAt"

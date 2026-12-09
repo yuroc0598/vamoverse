@@ -3,6 +3,7 @@ import { command } from '../../commands/define'
 import { profileSlug } from '../../schemas'
 import { findPage, findSearch, findSearchInput } from './find'
 import { findInput, findProviders, findSessions } from './discovery'
+import { coachClientContext } from '../clients/client-context'
 import { playerProfile, searchPlayers } from './players'
 
 export const discoveryCommands = {
@@ -28,6 +29,15 @@ export const discoveryCommands = {
     mutates: false,
     input: z.object({ userId: z.string().min(1).max(80) }),
     run: ({ actor, db }, { userId }) => playerProfile(db, actor, userId),
+  }),
+
+  'players.clientContext': command({
+    summary: 'For a coach looking at an adult’s profile (the one players.profile returns): whether that adult is one of your active clients, and if so their playerId (what messages.start and invites.targets take) and your own prepaid summary for them (the same prepaid clients.get returns, or null when nothing is usable). The answer is only { client: null } or { client: { playerId, prepaid } }: never a name, notes, owed amount, payer, guardian or child. A parent whose children are your clients, an archived or removed client, and anyone who is not your client get { client: null }. A person you cannot see (deleted, not an adult, blocked either way, or their Who can find me setting) is not found, exactly as players.profile. Messaging and inviting still check their own rules when you use them. Reads only; 120 a minute.',
+    access: 'provider',
+    mutates: false,
+    assistant: false,
+    input: z.object({ userId: z.string().min(1).max(80) }),
+    run: ({ actor, db }, { userId }) => coachClientContext(db, actor, userId),
   }),
 
   'find.search': command({

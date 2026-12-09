@@ -1,0 +1,25 @@
+{
+  "data": {
+    "client": {
+      "playerId": "ply_5eed9ec2d0224b139bded597412dca28",
+      "prepaid": {
+        "title": "Prepaid",
+        "rows": [
+          {
+            "id": "pkp_fa33747148a5480294b02799d0d10e8a",
+            "label": "Private lessons · 60 min",
+            "kinds": [
+              "private"
+            ],
+            "durationMinutes": 60,
+            "left": 10,
+            "of": 10,
+            "text": "10 of 10 left",
+            "useByText": "Use by Jun 6, 2027",
+            "expiresAt": "2027-06-07T00:17:42.086Z"
+          }
+        ]
+      }
+    }
+  }
+}

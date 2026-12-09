@@ -315,6 +315,30 @@ export async function recordFixtures(baseUrl: string, out: string, log: (line: s
   const student = students.find((c) => c.playerName === 'Maya Chen')
   if (!student) throw new Error('Maya Chen is missing from the coach’s students.')
   await record('coach', tokens.coach, 'clients.get', { playerId: student.playerId })
+  const clientRows = await call<{ playerId: string; playerName: string; contactUserId: string; junior: boolean }[]>(tokens.coach, 'clients.list', {})
+  const adultClient = (name: string) => {
+    const row = clientRows.find((c) => c.playerName === name && !c.junior)
+    if (!row) throw new Error(`${name} is missing from the coach’s adult clients.`)
+    return row
+  }
+  const mayaClient = adultClient('Maya Chen')
+  await record('coach', tokens.coach, 'players.clientContext', { userId: mayaClient.contactUserId })
+  await record('coach', tokens.coach, 'players.clientContext', { userId: adultClient('Sarah Patel').contactUserId }, '.no-prepaid')
+  const adultClientIds = new Set(clientRows.filter((c) => !c.junior).map((c) => c.contactUserId))
+  const guardianIds = new Set(clientRows.filter((c) => c.junior).map((c) => c.contactUserId))
+  const outside = new Map<string, 'family' | 'stranger'>()
+  for (const query of ['Dave', 'Ken', 'Olivia', 'Sam', 'Lee', 'Sarah', 'Maya']) {
+    const found = await call<{ results: { userId: string }[] }>(tokens.coach, 'players.search', { query, adultOnly: true, limit: 20 })
+    for (const r of found.results) if (!adultClientIds.has(r.userId)) outside.set(r.userId, guardianIds.has(r.userId) ? 'family' : 'stranger')
+  }
+  const outsideOf = (kind: 'family' | 'stranger') => [...outside].find(([, k]) => k === kind)?.[0]
+  const family = outsideOf('family')
+  if (!family) throw new Error('No visible parent of the coach’s client children in the seed.')
+  await record('coach', tokens.coach, 'players.clientContext', { userId: family }, '.family')
+  const stranger = outsideOf('stranger')
+  if (stranger) await record('coach', tokens.coach, 'players.clientContext', { userId: stranger }, '.not-client')
+  await record('coach', tokens.coach, 'players.clientContext', { userId: 'usr_not_visible' }, '.error-not-found')
+  await record('player', tokens.player, 'players.clientContext', { userId: mayaClient.contactUserId }, '.error-forbidden')
   const focusOffering = (await call<{ id: string; kind: string }[]>(tokens.coach, 'offerings.list', {})).find((o) => o.kind !== 'hitting')
   if (!focusOffering) throw new Error('The coach has no lesson series in the seed.')
   await record('coach', tokens.coach, 'offerings.setFocus', { offeringId: focusOffering.id, skills: ['forehand', 'footwork'] })
