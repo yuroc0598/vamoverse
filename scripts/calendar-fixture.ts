@@ -219,18 +219,18 @@ export async function seedCalendarFixture(): Promise<boolean> {
       startDate: firstOn(def.weekdays, def.title === 'Little Aces (6–9)' ? '2026-12-06' : FIRST_DAY), repeatWeekdays: def.weekdays, endDate: LAST_DAY, startTime: def.startTime, durationMinutes: def.minutes })
     made.set(`${def.title}|${def.startTime}`, { id: created.offering.id, sessions: await sessionsOf(created.offering.id) })
   }
-  const SINGLES = [
+  const SINGLES: { key: string; title: string; date: string; time: string; minutes: number; price: number; court: string; who: string; unpaid: boolean; kind?: 'private' | 'group'; audience?: 'all' | 'juniors' }[] = [
     { key: 'refund', title: 'Private lesson', date: '2026-12-03', time: '15:00', minutes: 60, price: 3500, court: FTC, who: 'leo', unpaid: false },
     { key: 'mayaCancelled', title: 'Private lesson', date: '2026-12-03', time: '16:00', minutes: 60, price: 3500, court: FTC, who: 'maya', unpaid: false },
     { key: 'claimed', title: 'Private lesson', date: '2026-12-03', time: '18:00', minutes: 60, price: 3500, court: FTC, who: 'leo', unpaid: true },
-    { key: 'noahCourt4', title: 'Junior Development', date: '2026-12-02', time: '16:30', minutes: 90, price: 3500, court: 'Court 4 · Fremont Tennis Center', who: 'noah', unpaid: false },
+    { key: 'noahCourt4', title: 'Junior Development', date: '2026-12-02', time: '16:30', minutes: 90, price: 3500, court: 'Court 4 · Fremont Tennis Center', who: 'noah', unpaid: false, kind: 'private', audience: 'juniors' },
     { key: 'noahUnpaid', title: 'Private lesson', date: '2026-12-04', time: '16:00', minutes: 60, price: 3500, court: FTC, who: 'noah', unpaid: true },
     { key: 'leoUnpaid', title: 'Private lesson', date: '2026-12-05', time: '11:00', minutes: 60, price: 3500, court: FTC, who: 'leo', unpaid: true },
     { key: 'mayaMorning', title: 'Private lesson', date: '2026-12-04', time: '09:00', minutes: 60, price: 9000, court: FTC, who: 'maya', unpaid: false },
   ]
   const singles = new Map<string, { sessionId: string; who: string; unpaid: boolean }>()
   for (const x of SINGLES) {
-    const created = await coach('offerings.create', { ...base, kind: 'private', title: x.title, capacity: 1, priceCents: x.price, audience: 'all', courtId: courts.get(x.court)!, startDate: x.date, startTime: x.time, durationMinutes: x.minutes })
+    const created = await coach('offerings.create', { ...base, kind: x.kind ?? 'private', title: x.title, capacity: 1, priceCents: x.price, audience: x.audience ?? 'all', courtId: courts.get(x.court)!, startDate: x.date, startTime: x.time, durationMinutes: x.minutes })
     singles.set(x.key, { sessionId: (await sessionsOf(created.offering.id))[0].id, who: x.who, unpaid: x.unpaid })
   }
 

@@ -135,6 +135,12 @@ describe('calendar fixture: the whole mock calendar for Alex', () => {
     const before = await footprint()
     const samBefore = await samFootprint()
     expect(await seedCalendarFixture()).toBe(true)
+    const kinds = await db.query<{ title: string; kind: string; audience: string }>(
+      `SELECT title, kind, audience FROM offerings WHERE title IN ('Junior Development', 'Junior Development (10–14)') ORDER BY title`)
+    expect(kinds).toEqual([
+      { title: 'Junior Development', kind: 'private', audience: 'juniors' },
+      { title: 'Junior Development (10–14)', kind: 'group', audience: 'juniors' },
+    ])
     const after = await footprint()
     expect(after.providers).toBe(before.providers + 1)
     expect(await samFootprint()).toEqual(samBefore)
