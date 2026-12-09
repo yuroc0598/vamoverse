@@ -15,7 +15,7 @@ const preview = (body: string) => (body.length > 160 ? `${body.slice(0, 157)}…
 async function groupCoach(t: Db, actor: Actor, conversationId: string) {
   const convo = await requireCoachThreadRows(t, actor, conversationId)
   if (oneToOne(convo.kind)) throw fail.badRequest(MESSAGE_COPY.onlyGroups)
-  const ended = Boolean((await maybeOne<{ past: boolean }>(t, `SELECT ${PAST_SQL} AS past FROM conversations c WHERE c.id = $1`, [conversationId]))?.past)
+  const ended = Boolean((await maybeOne<{ past: boolean }>(t, `SELECT ${PAST_SQL()} AS past FROM conversations c WHERE c.id = $1`, [conversationId]))?.past)
   if (ended) throw fail.forbidden('This group has ended.', { reason: 'group_ended' })
   return convo
 }

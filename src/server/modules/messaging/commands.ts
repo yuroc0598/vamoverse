@@ -30,7 +30,7 @@ export const messagingCommands = {
     access: 'user',
     mutates: false,
     input: z.object({}),
-    run: ({ actor, db }) => listThreads(db, actor),
+    run: ({ actor, db }) => listThreads(db, actor, fixtureBusinessNow()),
   }),
 
   'messages.read': command({
@@ -40,7 +40,7 @@ export const messagingCommands = {
     chatBoundary: 'web-session',
     input: threadInput.extend({ chatBoundary: boundary }),
     run: async ({ actor, db, authKind, authSessionKey }, { threadId }) => ({
-      ...(await readThread(db, actor, threadId)),
+      ...(await readThread(db, actor, threadId, fixtureBusinessNow())),
       chatBoundary: authKind === 'web' && authSessionKey ? chatBoundaryOf(authSessionKey) : null,
     }),
   }),
@@ -178,7 +178,7 @@ export const messagingCommands = {
     access: 'user',
     mutates: false,
     input: threadInput,
-    run: ({ actor, db }, { threadId }) => groupDetails(db, actor, threadId),
+    run: ({ actor, db }, { threadId }) => groupDetails(db, actor, threadId, fixtureBusinessNow()),
   }),
 
   'messages.updateGroupDetails': command({
