@@ -11,7 +11,7 @@ describe('Native Students and Players source contract', () => {
     expect(crew).toContain('StudentFamilies.groupChips(data.clients)')
     expect(crew).toContain('students.more')
     expect(crew).toContain('let shown = groups.flatMap(\\.clients)')
-    expect(crew).toContain('ForEach(group.clients) { ClientRow(client: $0, timeZone: data.timeZone) }')
+    expect(crew).toContain('ForEach(group.clients) { client in ClientRow(client: client, timeZone: data.timeZone, selecting: selecting, chosen: selected.contains(client.playerId)) { toggle(client.playerId) } }')
     expect(crew).toContain('ClientsListInput(includeArchived: true, booked: true)')
     expect(crew).not.toContain('onSubmit(of: .search)')
     expect(crew).not.toContain('.id(query)')
