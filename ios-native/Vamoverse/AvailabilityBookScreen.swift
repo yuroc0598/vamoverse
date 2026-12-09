@@ -164,11 +164,19 @@ struct AvailabilityBookScreen: View {
             List {
                 Section {
                     VStack(alignment: .leading, spacing: 4) {
+                        if let invite {
+                            Text("For \(InviteOptions.who(invite.player))").font(.subheadline)
+                                .accessibilityIdentifier("book.for")
+                        }
                         Text(open.provider.name).font(.headline)
                         Text("\(VamoFormat.weekdayTime(slot.startsAt, timeZone: open.timezone)) · \(Int((slot.endsAt.timeIntervalSince(slot.startsAt) / 60).rounded())) min")
                             .font(.subheadline)
                         if let court = slot.courtName { Text(court).font(.subheadline).foregroundStyle(SagePaint.secondaryText) }
                         Text(slot.priceText).font(.subheadline.weight(.bold))
+                        if let invite {
+                            Text("\(invite.player.guardianName ?? InviteOptions.firstName(invite.player.displayName)) can accept or decline the invitation.").font(.caption).foregroundStyle(SagePaint.secondaryText)
+                                .accessibilityIdentifier("book.acceptNote")
+                        }
                     }
                     .accessibilityIdentifier("book.summary")
                 }

@@ -146,6 +146,13 @@ public enum NextSession: Sendable, Equatable {
     case at(Date)
 }
 
+public struct ClientGroup: Decodable, Sendable, Equatable, Identifiable {
+    public let offeringId: String
+    public let title: String
+    public let kind: String?
+    public var id: String { offeringId }
+}
+
 public struct Client: Decodable, Sendable, Equatable, Identifiable {
     public let playerId: String
     public let playerName: String
@@ -164,11 +171,12 @@ public struct Client: Decodable, Sendable, Equatable, Identifiable {
     public let lastSessionAt: Date?
     public let nextSession: NextSession
     public let owedCents: Int
+    public let groups: [ClientGroup]?
     public var id: String { playerId }
 
     private enum CodingKeys: String, CodingKey {
         case playerId, playerName, photoUrl, junior, age, upcomingText, contactName, contactUsername, contactUserId, ratingText, whoText
-        case status, notes, upcoming, lastSessionAt, nextSessionAt, owedCents
+        case status, notes, upcoming, lastSessionAt, nextSessionAt, owedCents, groups
     }
 
     public init(from decoder: any Decoder) throws {
@@ -194,6 +202,7 @@ public struct Client: Decodable, Sendable, Equatable, Identifiable {
             nextSession = .notSent
         }
         owedCents = try c.decode(Int.self, forKey: .owedCents)
+        groups = try c.decodeIfPresent([ClientGroup].self, forKey: .groups)
     }
 }
 

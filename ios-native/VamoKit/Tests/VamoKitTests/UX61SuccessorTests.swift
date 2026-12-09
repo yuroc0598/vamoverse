@@ -11,7 +11,7 @@ struct UX61SuccessorTests {
         let rows = [Self.row("private"), Self.row("group"), Self.row("semi_private"), Self.row("hitting")]
         #expect(LessonHistoryFilter.allCases.map(\.label) == ["All", "Private", "Group"])
         #expect(LessonHistoryFilter.all.rows(rows).count == 4 && LessonHistoryFilter.privateLessons.rows(rows).map(\.kind) == ["private", "hitting"] && LessonHistoryFilter.group.rows(rows).map(\.kind) == ["group", "semi_private"])
-        #expect(LessonHistoryFilter.privateLessons.sectionTitle == "PRIVATE LESSONS" && LessonHistoryFilter.group.sectionTitle == "GROUP LESSONS" && LessonHistoryFilter.all.sectionTitle == "LESSONS")
+        #expect(LessonHistoryFilter.privateLessons.sectionTitle == "PRIVATE LESSONS" && LessonHistoryFilter.group.sectionTitle == "GROUP LESSONS" && LessonHistoryFilter.all.sectionTitle == "PAST LESSONS")
     }
 
     @Test func aRowShowsWorkedOnThenTheFirstRecapLineWhenTheServerSendsThemElseTheFacts() {
@@ -70,7 +70,7 @@ struct UX61SuccessorTests {
 
     @Test(.enabled(if: !UX61SuccessorTests.source("InviteSentScreen.swift").isEmpty)) func theScreensWireTheFilterIdentityRowsInviteSentAndBookBeforeMessage() {
         let lesson = Self.source("LessonDetailScreen.swift")
-        for token in ["Avatar(name: row.name, photoUrl: nil, size: 32).accessibilityHidden(true)", "@State private var filter: LessonHistoryFilter = .all", "Section(header: SageHeader(filter.sectionTitle)) {", "ForEach(LessonHistoryFilter.detailLines(row), id: \\.self) { line in", ".navigationTitle(\"Lesson history\")"] {
+        for token in ["Avatar(name: row.name, photoUrl: nil, size: 32).accessibilityHidden(true)", "@State private var filter: LessonHistoryFilter = .all", "Section(header: SageHeader(filter.sectionTitle)) {", "ForEach(LessonHistoryFilter.detailLines(row), id: \\.self) { line in", "Text(\"Lesson history\").font(.headline)", "if let subtitle { Text(subtitle).font(.caption).foregroundStyle(SagePaint.secondaryText) }", "Text(\"No past lessons match this filter.\")", "Text(\"No past lessons yet.\")"] {
             #expect(lesson.contains(token), "\(token)")
         }
         let invite = Self.source("InviteSheet.swift")

@@ -8,6 +8,7 @@ struct StudentsScreen: View {
     @Environment(SessionStore.self) private var session
     @State private var search = ""
     @State private var filter: StudentFamilies.Filter = .all
+    @State private var groupId: String? = nil
 
     struct Data: Sendable {
         let clients: [Client]
@@ -19,7 +20,7 @@ struct StudentsScreen: View {
     private var searchField: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").foregroundStyle(SagePaint.secondaryText).accessibilityHidden(true)
-            TextField("Search", text: $search, prompt: Text("Search").foregroundStyle(SagePaint.secondaryText))
+            TextField(isHitterOnly ? "Search players or parents" : "Search students or parents", text: $search, prompt: Text(isHitterOnly ? "Search players or parents" : "Search students or parents").foregroundStyle(SagePaint.secondaryText))
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .submitLabel(.search)
@@ -39,6 +40,20 @@ struct StudentsScreen: View {
         .background(.bar)
     }
 
+    private func chip(_ title: String, id: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).font(.subheadline.weight(.semibold))
+                .foregroundStyle(selected ? EP.white : EP.ink)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 44)
+                .background(selected ? EP.green : EP.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(selected ? EP.green : EP.hairline, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier(id)
+    }
+
     var body: some View {
         Loaded(load: { () async throws(APIError) in
             let api = session.api
@@ -46,36 +61,49 @@ struct StudentsScreen: View {
             async let settings = attempt { () async throws(APIError) in try await api.run(.providerSettings) }
             return Data(clients: try await clients.get(), timeZone: try await settings.get().timezone)
         }) { data, reload in
-            let groups = StudentFamilies.shown(data.clients, filter: filter, query: search)
+            let chips = StudentFamilies.groupChips(data.clients)
+            let groups = StudentFamilies.shown(data.clients, filter: filter, groupId: groupId, query: search)
             let shown = groups.flatMap(\.clients)
             List {
                 Section {
-                    HStack(spacing: 8) {
-                        ForEach(StudentFamilies.Filter.allCases) { option in
-                            Button { filter = option } label: {
-                                Text(option.label).font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(filter == option ? EP.white : EP.ink)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            chip("All", id: "students.filter.all", selected: groupId == nil && filter == .all) { filter = .all; groupId = nil }
+                            chip("Not paid", id: "students.filter.notPaid", selected: groupId == nil && filter == .notPaid) { filter = .notPaid; groupId = nil }
+                            if let first = chips.first {
+                                chip(first.title, id: "students.filter.group", selected: groupId == first.id) { filter = .all; groupId = first.id }
+                            }
+                            if chips.count > 1 {
+                                Menu {
+                                    ForEach(chips.dropFirst()) { extra in
+                                        Button(extra.title) { filter = .all; groupId = extra.id }
+                                    }
+                                } label: {
+                                    HStack(spacing: 4) {
+                                        Text("More").font(.subheadline.weight(.semibold))
+                                        Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
+                                    }
+                                    .foregroundStyle(chips.dropFirst().contains { groupId == $0.id } ? EP.white : EP.ink)
                                     .padding(.horizontal, 14)
                                     .frame(minHeight: 44)
-                                    .background(filter == option ? EP.green : EP.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(filter == option ? EP.green : EP.hairline, lineWidth: 1))
+                                    .background(chips.dropFirst().contains { groupId == $0.id } ? EP.green : EP.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityIdentifier("students.more")
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityAddTraits(filter == option ? .isSelected : [])
-                            .accessibilityIdentifier("students.filter.\(option.rawValue)")
                         }
                     }
                     .listRowSeparator(.hidden)
                 }
                 if shown.isEmpty {
-                    Text(data.clients.isEmpty ? (isHitterOnly ? "No players yet." : "No students yet.") : "No matches.").foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("students.empty")
+                    Text(data.clients.isEmpty ? (isHitterOnly ? "No players yet." : "No students yet.") : "No one matches.").foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("students.empty")
                 }
                 ForEach(groups) { group in
                     Section {
                         ForEach(group.clients) { ClientRow(client: $0, timeZone: data.timeZone) }
                     } header: { SageCopy {
                         if let header = group.header {
-                            Text(header).font(.footnote.weight(.bold)).foregroundStyle(EP.ink).textCase(nil).accessibilityIdentifier("students.family")
+                            Text(header).font(.footnote.weight(.semibold)).foregroundStyle(SagePaint.secondaryText).textCase(nil).accessibilityIdentifier("students.family")
                         }
                     } }
                 }
@@ -88,6 +116,7 @@ struct StudentsScreen: View {
         .task { isHitterOnly = (try? await session.api.run(.providerSettings)).map { !$0.offersCoaching } ?? false }
         .navigationTitle(isHitterOnly ? "Players" : "Students")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { NavigationLink(value: AppLink.invite) { Text("Invite") }.accessibilityIdentifier("students.invite") } }
     }
 }
 

@@ -21,7 +21,7 @@ struct LessonsPacksHost: View {
                         Text(PackText.newPack)
                     }
                     .font(.body.weight(.medium))
-                    .epText(.accent)
+                    .epText(.primary)
                     .frame(minHeight: 44, alignment: .leading)
                 }
                 .epRow()
@@ -38,7 +38,7 @@ struct LessonsPacksHost: View {
                 ProgressView().frame(maxWidth: .infinity).epRow().accessibilityLabel("Loading").accessibilityIdentifier("packs.loading")
             }
         } header: { SageCopy {
-            Text(PackText.heading).font(.subheadline.weight(.bold)).epText(.primary).textCase(nil)
+            Text(PackText.heading).font(.subheadline.weight(.bold)).epText(.primary).textCase(.uppercase)
         } }
         .onAppear { Task { await load() } }
     }
@@ -85,7 +85,16 @@ private struct PackListRow: View {
                 Text(PackText.summary(pack)).font(.caption).epText(.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Text(PackText.state(active: pack.active)).font(.caption.weight(.semibold)).epText(pack.active ? .accent : .secondary)
+            if pack.active {
+                Text(PackText.state(active: pack.active))
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(EP.green)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(Capsule().fill(EP.tintMint))
+            } else {
+                Text(PackText.state(active: pack.active)).font(.caption.weight(.semibold)).epText(.secondary)
+            }
         }
         .frame(minHeight: 44)
         .accessibilityElement(children: .combine)
@@ -123,7 +132,7 @@ struct PackEditorScreen: View {
                     Text("Lesson type").font(.subheadline.weight(.semibold)).epText(.secondary)
                     HStack(spacing: 6) {
                         ForEach(PackKind.allCases, id: \.self) { kind in
-                            EPChip(title: kind.label, selected: draft.kinds.contains(kind)) { draft.toggle(kind) }
+                            FindPill(title: kind.label, selected: draft.kinds.contains(kind), wraps: true) { draft.toggle(kind) }
                                 .accessibilityIdentifier("packs.kind.\(kind.label)")
                         }
                     }
@@ -139,7 +148,29 @@ struct PackEditorScreen: View {
                     }
                     .epRow()
                 }
-                Stepper("Number of lessons: \(draft.lessons)", value: Binding(get: { draft.lessons }, set: { draft.setLessons($0) }), in: 1...PackDraft.maxLessons)
+                HStack {
+                    Text("Number of lessons").font(.subheadline.weight(.semibold)).epText(.secondary)
+                    Spacer()
+                    HStack(spacing: 4) {
+                        Button { draft.setLessons(draft.lessons - 1) } label: {
+                            Image(systemName: "minus").font(.footnote.weight(.medium)).epText(.accent)
+                                .frame(width: 44, height: 44).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(draft.lessons <= 1)
+                        .accessibilityLabel("Fewer lessons")
+                        Text("\(draft.lessons)").font(.body).epText(.primary).frame(minWidth: 28)
+                            .accessibilityLabel("\(draft.lessons) lessons")
+                        Button { draft.setLessons(draft.lessons + 1) } label: {
+                            Image(systemName: "plus").font(.footnote.weight(.medium)).epText(.accent)
+                                .frame(width: 44, height: 44).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(draft.lessons >= PackDraft.maxLessons)
+                        .accessibilityLabel("More lessons")
+                    }
+                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1))
+                }
                     .epRow()
                     .accessibilityIdentifier("packs.lessons")
                 VStack(alignment: .leading, spacing: 4) {
@@ -263,7 +294,7 @@ struct ProviderPacksSection: View {
             Section {
                 ForEach(packs) { pack in row(pack) }
             } header: { SageCopy {
-                Text(PackText.heading).font(.subheadline.weight(.bold)).epText(.primary).textCase(nil)
+                Text(PackText.heading).font(.subheadline.weight(.bold)).epText(.primary).textCase(.uppercase)
                     .background { Color.clear.checkoutSession($checkout) { _ in Task { await onPurchased() } } }
             } }
         }

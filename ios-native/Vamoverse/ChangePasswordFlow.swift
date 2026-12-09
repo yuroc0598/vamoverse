@@ -77,10 +77,13 @@ private struct PasswordVerifyPage: View {
         Form {
             if engine.hasPassword {
                 Section {
-                    KeypadField(label: "Current password", placeholder: "Current password", text: Binding(get: { engine.currentPassword }, set: { engine.currentPassword = $0 }),
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Current password").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                        KeypadField(label: "Current password", placeholder: "Current password", text: Binding(get: { engine.currentPassword }, set: { engine.currentPassword = $0 }),
                                 alignment: .natural, keyboard: .default, contentType: .password, focusOnAppear: true, capitalization: .none, autocorrect: false,
                                 identifier: "password.current", secure: !revealed)
-                        .overlay(alignment: .trailing) { RevealButton(revealed: $revealed, identifier: "password.current.reveal") }
+                            .overlay(alignment: .trailing) { RevealButton(revealed: $revealed, identifier: "password.current.reveal") }
+                    }
                     PasswordStepUpLines(engine: engine, identifier: "password.error")
                 }
                 Section {
@@ -91,7 +94,13 @@ private struct PasswordVerifyPage: View {
                         .accessibilityIdentifier("password.verify")
                     TimelineView(.periodic(from: .now, by: 1)) { _ in
                         let waiting = engine.resendWait > 0
-                        Button(waiting ? engine.resendLabel : PasswordStepUp.fallbackLink) { Task { await run { await engine.sendCode() } } }
+                        Button { Task { await run { await engine.sendCode() } } } label: {
+                            if waiting {
+                                Text(engine.resendLabel)
+                            } else {
+                                Text(PasswordStepUp.fallbackLink).underline()
+                            }
+                        }
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(waiting || engine.isBusy ? SagePaint.secondaryText : EP.green)
                             .disabled(!engine.canSendCode)
@@ -149,6 +158,7 @@ private struct PasswordNextPage: View {
 private struct PasswordCodePage: View {
     let model: PasswordStepUpModel
     @Environment(SessionStore.self) private var session
+    @State private var justSent = false
 
     private var engine: PasswordStepUpEngine { model.engine }
 
@@ -171,12 +181,18 @@ private struct PasswordCodePage: View {
                     .listRowBackground(Color.clear)
                     .accessibilityIdentifier("password.codeContinue")
                 TimelineView(.periodic(from: .now, by: 1)) { _ in
-                    Button(engine.resendLabel) { Task { await run { await engine.sendCode() } } }
+                    Button(engine.resendLabel) { Task { await run { await engine.sendCode() }; if engine.resendWait > 0 && engine.failureLine == nil { justSent = true } } }
                         .buttonStyle(EPButtonStyle(role: .secondary))
                         .disabled(!engine.canSendCode)
                         .accessibilityIdentifier("password.resend")
                 }
                 .listRowBackground(Color.clear)
+                if justSent {
+                    Text("Code sent.")
+                        .font(.footnote)
+                        .foregroundStyle(SagePaint.secondaryText)
+                        .accessibilityIdentifier("password.code.sent")
+                }
             }
         }
         .navigationTitle(PasswordStepUp.codeTitle)
@@ -202,15 +218,21 @@ private struct PasswordNewPage: View {
         let _ = model.tick
         Form {
             Section {
-                KeypadField(label: "New password", placeholder: "New password", text: Binding(get: { engine.newPassword }, set: { engine.newPassword = $0 }),
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("New password").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                    KeypadField(label: "New password", placeholder: "New password", text: Binding(get: { engine.newPassword }, set: { engine.newPassword = $0 }),
                             alignment: .natural, keyboard: .default, contentType: .newPassword, focusOnAppear: true, capitalization: .none, autocorrect: false,
                             identifier: "password.new", secure: !revealed)
-                    .overlay(alignment: .trailing) { RevealButton(revealed: $revealed, identifier: "password.new.reveal") }
+                        .overlay(alignment: .trailing) { RevealButton(revealed: $revealed, identifier: "password.new.reveal") }
+                }
                 Text(PasswordStepUp.passwordHint).font(.footnote).foregroundStyle(SagePaint.secondaryText)
-                KeypadField(label: "Confirm", placeholder: "Confirm", text: Binding(get: { engine.confirmPassword }, set: { engine.confirmPassword = $0 }),
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Confirm").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                    KeypadField(label: "Confirm", placeholder: "Confirm", text: Binding(get: { engine.confirmPassword }, set: { engine.confirmPassword = $0 }),
                             alignment: .natural, keyboard: .default, contentType: .newPassword, capitalization: .none, autocorrect: false,
                             identifier: "password.confirm", secure: !revealedConfirm)
-                    .overlay(alignment: .trailing) { RevealButton(revealed: $revealedConfirm, identifier: "password.confirm.reveal") }
+                        .overlay(alignment: .trailing) { RevealButton(revealed: $revealedConfirm, identifier: "password.confirm.reveal") }
+                }
                 PasswordStepUpLines(engine: engine, identifier: "password.new.error")
             }
             Section {

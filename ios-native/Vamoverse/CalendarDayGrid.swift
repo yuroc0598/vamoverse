@@ -86,12 +86,17 @@ struct GridEntryCard: View {
         let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
         return HStack(alignment: .top, spacing: GridConstants.avatarGap) {
             if !isAvailable, let item {
-                Image(systemName: KindStyle(item.kind).icon)
+                if item.kind == "private", let who = item.who, !who.isEmpty {
+                    Avatar(name: who, photoUrl: nil, size: GridConstants.avatarSize)
+                        .accessibilityHidden(true)
+                } else {
+                    Image(systemName: KindStyle(item.kind).icon)
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(EP.green)
                     .frame(width: GridConstants.avatarSize, height: GridConstants.avatarSize)
                     .background(EP.white, in: Circle())
                     .accessibilityHidden(true)
+                }
             }
             VStack(alignment: .leading, spacing: 1) {
                 Text(entry.visibleLabel).font(.caption.weight(.semibold)).strikethrough(entry.cancelled).lineLimit(1).foregroundStyle(epTitleInk)
@@ -262,6 +267,13 @@ struct DayGridCanvas: View {
                     hourRows
                     slotButtons(width: outer.size.width)
                     entryBlocks(width: outer.size.width)
+                    if let nowTop = nowLineTop {
+                        Rectangle().fill(EP.green).frame(height: 2)
+                            .padding(.leading, GridConstants.dayGutter)
+                            .offset(y: nowTop)
+                            .accessibilityHidden(true)
+                            .accessibilityIdentifier("calendar.nowLine")
+                    }
                     if menuTarget != nil, !menuActions.isEmpty {
                         dismissLayer
                         menu(width: outer.size.width)
@@ -280,6 +292,14 @@ struct DayGridCanvas: View {
             .onChange(of: outer.size.height, initial: true) { _, height in viewport.height = height }
         }
         .accessibilityIdentifier("calendar.dayGrid")
+    }
+
+    private var nowLineTop: Double? {
+        let now = Business.now()
+        guard now >= layout.dayStart && now < layout.dayEnd else { return nil }
+        let top = metrics.y(minutes: Int(now.timeIntervalSince(layout.dayStart) / 60))
+        guard top >= 0 && top <= metrics.contentHeight else { return nil }
+        return top
     }
 
     private func anchorOnce(_ reader: ScrollViewProxy) {

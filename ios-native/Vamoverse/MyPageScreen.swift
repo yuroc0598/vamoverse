@@ -86,6 +86,7 @@ struct MyPageScreen: View {
                 NavigationLink(value: AppLink.account) { MyPageEditLabel() }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("mypage.edit")
+                MyPageProgressSection()
                 MyPageHistorySection()
                 if let key = current, fresh?.key == key, fresh?.startCoaching == true {
                     Button { openSetup(key) } label: { Text("Start coaching").frame(maxWidth: .infinity) }

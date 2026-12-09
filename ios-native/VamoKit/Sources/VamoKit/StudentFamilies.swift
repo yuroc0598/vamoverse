@@ -8,7 +8,7 @@ public enum StudentFamilies {
     }
 
     public enum Filter: String, CaseIterable, Identifiable, Sendable {
-        case all, notPaid, juniors
+        case all, notPaid
 
         public var id: String { rawValue }
 
@@ -16,7 +16,6 @@ public enum StudentFamilies {
             switch self {
             case .all: "All"
             case .notPaid: "Not paid"
-            case .juniors: "Juniors"
             }
         }
 
@@ -24,9 +23,23 @@ public enum StudentFamilies {
             switch self {
             case .all: true
             case .notPaid: client.owedCents > 0
-            case .juniors: client.junior
             }
         }
+    }
+
+    public static func groupChips(_ clients: [Client]) -> [ClientGroup] {
+        var seen = Set<String>()
+        var out: [ClientGroup] = []
+        for client in StudentOrder.sorted(clients) {
+            for group in client.groups ?? [] where seen.insert(group.id).inserted {
+                out.append(group)
+            }
+        }
+        return out
+    }
+
+    public static func inGroup(_ client: Client, groupId: String) -> Bool {
+        client.groups?.contains { $0.id == groupId } == true
     }
 
     public static func key(_ client: Client) -> String {
@@ -58,12 +71,18 @@ public enum StudentFamilies {
         return order.map { Group(id: $0, header: header(members[$0] ?? []), clients: members[$0] ?? []) }
     }
 
-    public static func shown(_ clients: [Client], filter: Filter, query: String) -> [Group] {
-        groups(StudentSearch.filter(clients.filter(filter.includes), query: query))
+    public static func shown(_ clients: [Client], filter: Filter, groupId: String? = nil, query: String) -> [Group] {
+        var list = clients.filter(filter.includes)
+        if let groupId { list = list.filter { inGroup($0, groupId: groupId) } }
+        return groups(StudentSearch.filter(list, query: query))
     }
 
     public static func profileLine(_ client: Client) -> String? {
-        let parts = [client.age.map(String.init), client.ratingText].compactMap { $0 }.filter { !$0.isEmpty }
+        profileLine(age: client.age, rating: client.ratingText)
+    }
+
+    public static func profileLine(age: Int?, rating: String?) -> String? {
+        let parts = [age.map(String.init), rating].compactMap { $0 }.filter { !$0.isEmpty }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 

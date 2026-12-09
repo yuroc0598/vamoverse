@@ -3,16 +3,16 @@ import Testing
 @testable import VamoKit
 
 struct StudentFamiliesTests {
-    private static func client(_ id: String, _ name: String, junior: Bool, age: Int?, contact: String, handle: String?, rating: String?, next: String?, last: String?, owed: Int = 0, contactId: String? = nil) -> Client {
+    private static func client(_ id: String, _ name: String, junior: Bool, age: Int?, contact: String, handle: String?, rating: String?, next: String?, last: String?, owed: Int = 0, contactId: String? = nil, groups: String? = nil) -> Client {
         let nextField = next.map { #","nextSessionAt":"\#($0)""# } ?? #","nextSessionAt":null"#
         let lastField = last.map { #""\#($0)""# } ?? "null"
-        let json = #"{"playerId":"\#(id)","playerName":"\#(name)","photoUrl":null,"junior":\#(junior),"age":\#(age.map(String.init) ?? "null"),"upcomingText":null,"contactName":"\#(contact)","contactUsername":\#(handle.map { "\"\($0)\"" } ?? "null"),"contactUserId":\#(contactId.map { "\"\($0)\"" } ?? "null"),"ratingText":\#(rating.map { "\"\($0)\"" } ?? "null"),"whoText":null,"status":"active","notes":null,"upcoming":1,"lastSessionAt":\#(lastField)\#(nextField),"owedCents":\#(owed)}"#
+        let json = #"{"playerId":"\#(id)","playerName":"\#(name)","photoUrl":null,"junior":\#(junior),"age":\#(age.map(String.init) ?? "null"),"upcomingText":null,"contactName":"\#(contact)","contactUsername":\#(handle.map { "\"\($0)\"" } ?? "null"),"contactUserId":\#(contactId.map { "\"\($0)\"" } ?? "null"),"ratingText":\#(rating.map { "\"\($0)\"" } ?? "null"),"whoText":null,"groups":\#(groups ?? "null"),"status":"active","notes":null,"upcoming":1,"lastSessionAt":\#(lastField)\#(nextField),"owedCents":\#(owed)}"#
         return try! VamoJSON.decoder().decode(Client.self, from: Data(json.utf8))
     }
 
     private static let roster: [Client] = [
-        client("noah", "Noah Kim", junior: true, age: 13, contact: "Dave Kim", handle: "dave", rating: "UTR 4.5", next: "2026-12-02T00:30:00.000Z", last: "2026-11-28T20:00:00.000Z", owed: 9000, contactId: "usr_dave"),
-        client("leo", "Leo Kim", junior: true, age: 9, contact: "Dave Kim", handle: "dave", rating: "Beginner", next: "2026-12-04T03:00:00.000Z", last: "2026-11-29T20:00:00.000Z", contactId: "usr_dave"),
+        client("noah", "Noah Kim", junior: true, age: 13, contact: "Dave Kim", handle: "dave", rating: "UTR 4.5", next: "2026-12-02T00:30:00.000Z", last: "2026-11-28T20:00:00.000Z", owed: 9000, contactId: "usr_dave", groups: #"[{"offeringId":"jd","title":"Junior Dev","kind":"group"}]"#),
+        client("leo", "Leo Kim", junior: true, age: 9, contact: "Dave Kim", handle: "dave", rating: "Beginner", next: "2026-12-04T03:00:00.000Z", last: "2026-11-29T20:00:00.000Z", contactId: "usr_dave", groups: #"[{"offeringId":"jd","title":"Junior Dev","kind":"group"}]"#),
         client("ethan", "Ethan Ito", junior: true, age: 12, contact: "Ken Ito", handle: "ken", rating: "UTR 4.2", next: "2026-12-02T00:30:00.000Z", last: "2026-11-26T20:00:00.000Z", contactId: "usr_ken"),
         client("ben", "Ben Ito", junior: true, age: 7, contact: "Ken Ito", handle: "ken", rating: "Beginner", next: "2026-12-06T17:00:00.000Z", last: "2026-11-29T20:00:00.000Z", contactId: "usr_ken"),
         client("ava", "Ava Patel", junior: true, age: 11, contact: "Priya Patel", handle: "priya", rating: "UTR 3.8", next: "2026-12-02T00:30:00.000Z", last: "2026-11-26T20:00:00.000Z", contactId: "usr_priya"),
@@ -41,12 +41,19 @@ struct StudentFamiliesTests {
         #expect(StudentFamilies.key(noIdA).hasPrefix("solo:") && StudentFamilies.key(a) == "family:usr_1")
     }
 
-    @Test func theFiltersSelectNotPaidAndJuniorsAndSearchStillNarrows() {
-        #expect(StudentFamilies.Filter.allCases.map(\.label) == ["All", "Not paid", "Juniors"])
+    @Test func theFiltersSelectNotPaidAndSearchStillNarrows() {
+        #expect(StudentFamilies.Filter.allCases.map(\.label) == ["All", "Not paid"])
         #expect(StudentFamilies.shown(Self.roster, filter: .notPaid, query: "").flatMap(\.clients).map(\.playerId) == ["noah"])
-        #expect(StudentFamilies.shown(Self.roster, filter: .juniors, query: "").flatMap(\.clients).count == 5)
         #expect(StudentFamilies.shown(Self.roster, filter: .all, query: "ito").flatMap(\.clients).map(\.playerId).sorted() == ["ben", "ethan"])
         #expect(StudentFamilies.shown(Self.roster, filter: .all, query: "").flatMap(\.clients).count == 6)
+    }
+
+    @Test func theGroupChipsListEachGroupOnceAndFilterToMembers() {
+        #expect(StudentFamilies.groupChips(Self.roster).map(\.id) == ["jd"])
+        #expect(StudentFamilies.groupChips(Self.roster).map(\.title) == ["Junior Dev"])
+        #expect(StudentFamilies.shown(Self.roster, filter: .all, groupId: "jd", query: "").flatMap(\.clients).map(\.playerId).sorted() == ["leo", "noah"])
+        #expect(StudentFamilies.shown(Self.roster, filter: .all, groupId: "nope", query: "").isEmpty)
+        #expect(Self.roster.first { $0.playerId == "maya" }?.groups == nil, "rows without the key decode to no groups")
     }
 
     @Test func aFamilyOfOneKeepsNoHeaderEvenWhenTheFilterLeavesOneSibling() {
@@ -76,13 +83,14 @@ struct StudentFamiliesTests {
 
     @Test(.enabled(if: !((try? String(contentsOf: StudentFamiliesTests.directory.appendingPathComponent("LessonsScreen.swift"), encoding: .utf8)) ?? "").isEmpty)) func theLessonsRowFeedsTheMappedKindToTheGlyph() {
         let screen = (try? String(contentsOf: Self.directory.appendingPathComponent("LessonsScreen.swift"), encoding: .utf8)) ?? ""
-        #expect(screen.contains("HStack(alignment: .top, spacing: 8) {\n            Image(systemName: KindStyle(LessonGlyph.styleKey") && screen.contains("            rowCopy(item)\n        }\n        .padding(.vertical, 10)"), "8 pt identity-to-copy gap and 10 pt row inset as in frames 48/110")
-        #expect(screen.contains("KindStyle(LessonGlyph.styleKey(kind: item.lessonType ?? item.kind, isEvent: item.isEvent)).icon") && !screen.contains("KindStyle(item.isEvent ? \"event\" : item.kind)"))
+        for token in ["if (item.lessonType ?? item.kind) == \"private\", let name = session.account?.displayName {", "Avatar(name: name, photoUrl: nil, size: 32)", "} else {", "HStack(alignment: .top, spacing: 8) {"] {
+            #expect(screen.contains(token), "\(token)")
+        }
     }
 
     @Test(.enabled(if: !((try? String(contentsOf: StudentFamiliesTests.directory.appendingPathComponent("CrewScreen.swift"), encoding: .utf8)) ?? "").isEmpty)) func theStudentsScreenUsesTheGroupsFiltersAndTwoLines() {
         let screen = (try? String(contentsOf: Self.directory.appendingPathComponent("CrewScreen.swift"), encoding: .utf8)) ?? ""
-        for token in ["let groups = StudentFamilies.shown(data.clients, filter: filter, query: search)", "ForEach(StudentFamilies.Filter.allCases) { option in", ".accessibilityIdentifier(\"students.filter.\\(option.rawValue)\")", "} header: { SageCopy {\n                        if let header = group.header {", ".accessibilityIdentifier(\"students.family\")", "if let line = StudentFamilies.profileLine(client) {", "StudentFamilies.scheduleLine(client, timeZone: timeZone) ?? StudentFact.text(client, timeZone: timeZone)"] {
+        for token in ["let groups = StudentFamilies.shown(data.clients, filter: filter, groupId: groupId, query: search)", "chip(\"All\", id: \"students.filter.all\"", "chip(\"Not paid\", id: \"students.filter.notPaid\"", "chip(first.title, id: \"students.filter.group\"", ".accessibilityIdentifier(\"students.more\")", "} header: { SageCopy {\n                        if let header = group.header {", ".accessibilityIdentifier(\"students.family\")", "if let line = StudentFamilies.profileLine(client) {", "StudentFamilies.scheduleLine(client, timeZone: timeZone) ?? StudentFact.text(client, timeZone: timeZone)"] {
             #expect(screen.contains(token), "\(token)")
         }
     }

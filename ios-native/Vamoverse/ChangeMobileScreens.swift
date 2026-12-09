@@ -89,6 +89,7 @@ struct ChangeMobileEntryScreen: View {
                 }
                 .frame(minHeight: 44)
                 .epRow()
+                .listRowSeparator(.hidden)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("mobile.current")
                 Text(ChangeMobileCopy.helper)

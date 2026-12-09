@@ -35,14 +35,15 @@ struct StudentScreen: View {
                         Avatar(name: student.playerName, photoUrl: student.photoUrl, size: 56)
                         VStack(alignment: .leading, spacing: 4) {
                             Text(student.playerName).font(.title2.bold())
-                            if student.junior { Text("Junior · parent \(student.contactName)").font(.subheadline).foregroundStyle(SagePaint.secondaryText) }
+                            if let profile = StudentFamilies.profileLine(age: student.age, rating: student.ratingText) { Text(student.junior ? "\(profile) · parent \(student.contactName)" : profile).font(.subheadline).foregroundStyle(SagePaint.secondaryText) } else if student.junior { Text("Junior · parent \(student.contactName)").font(.subheadline).foregroundStyle(SagePaint.secondaryText) }
                             if let notPaid = student.notPaid { Text(notPaid.text).font(.subheadline.weight(.medium)).foregroundStyle(SagePaint.attention) }
                         }
                     }
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("student.header")
                     if let target = student.threadTarget {
-                        Button { Task { await message(target.playerId) } } label: { Label("Message", systemImage: "message") }
+                        Button { Task { await message(target.playerId) } } label: { Label("Message", systemImage: "message").frame(maxWidth: .infinity, minHeight: 44) }
+                            .buttonStyle(EPButtonStyle(role: .secondary))
                             .accessibilityIdentifier("student.message")
                     }
                     Button { inviting = true } label: { Text("Invite").fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 44) }
@@ -66,8 +67,7 @@ struct StudentScreen: View {
                         }
                     }
                 }
-                if let history = student.history, !history.isEmpty { LessonHistorySection(rows: history, open: { historyRow = $0 }, seeAll: { historyAll = true }) }
-                Section { StudentNotesEditor(playerId: student.playerId, notes: student.notes, reload: reload) }
+                if let history = student.history { LessonHistorySection(rows: history, open: { historyRow = $0 }, seeAll: { historyAll = true }) }
                 if let rows = student.notPaid?.rows, !rows.isEmpty {
                     Section(header: SageHeader(student.notPaid?.text ?? "")) {
                         ForEach(rows) { row in
@@ -142,10 +142,22 @@ struct StudentScreen: View {
                         }
                     }
                 }
+                if let groups = student.groups, !groups.isEmpty {
+                    Section(header: SageHeader("Groups")) {
+                        ForEach(groups) { group in
+                            NavigationLink(value: AppLink.offering(id: group.id)) {
+                                Text(group.title).fontWeight(.medium)
+                            }
+                        }
+                        Button { inviting = true } label: { Text("+ Add to a group").fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 44) }
+                            .accessibilityIdentifier("student.addToGroup")
+                    }
+                }
+                Section { StudentNotesEditor(playerId: student.playerId, notes: student.notes, reload: reload) }
             }
             .refreshable { await reload() }
             .navigationDestination(item: $historyRow) { row in LessonDetailScreen(sessionId: row.sessionId, playerId: row.playerId).sagePush() }
-            .navigationDestination(isPresented: $historyAll) { LessonHistoryListScreen(rows: student.history ?? []).sagePush() }
+            .navigationDestination(isPresented: $historyAll) { LessonHistoryListScreen(rows: student.history ?? [], subtitle: student.playerName).sagePush() }
             .navigationDestination(isPresented: $levelsShown) {
                 if let progress = data.progress { SetLevelsScreen(playerId: student.playerId, progress: progress, changed: { _ in Task { await reload() } }).sagePush() }
             }

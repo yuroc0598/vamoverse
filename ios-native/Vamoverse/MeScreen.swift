@@ -373,16 +373,16 @@ struct PrivacyScreen: View {
     @Environment(SessionStore.self) private var session
 
     var body: some View {
-        Group {
-            if let data = store.visible(for: meScope(session)) {
-                PrivacyContent(data: data, store: store, reload: { await store.refresh(session) })
-            } else {
-                Color.clear
+        EPScreen(title: "Privacy") {
+            Group {
+                if let data = store.visible(for: meScope(session)) {
+                    PrivacyContent(data: data, store: store, reload: { await store.refresh(session) })
+                } else {
+                    Color.clear
+                }
             }
         }
         .task { await store.refresh(session) }
-        .navigationTitle("Privacy")
-        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -390,25 +390,34 @@ private struct PrivacyContent: View {
     let data: MeScreen.Data
     let store: MeSnapshotStore
     let reload: @MainActor () async -> Void
+    @State private var choosingVisibility = false
 
     private var settings: SettingsLayout { MeLayout(data.page).settings }
 
     var body: some View {
-        List {
-            Section {
-                ForEach(Array(settings.privacy.enumerated()), id: \.offset) { _, item in
+        ScrollView {
+            EPGroupedCard {
+                ForEach(Array(settings.privacy.enumerated()), id: \.offset) { index, item in
+                    if index > 0 { EPCardDivider() }
                     switch item {
-                    case .link(let entry): SettingsLink(entry: entry)
-                    case .visibility: FindVisibilityRow(current: data.details.findVisibility) { value, savedFor in store.confirmFindVisibility(value, viewer: savedFor) }
+                    case .link(let entry):
+                        NavigationLink(value: AppLink.parse(entry.path)) { EPRowLabel(title: entry.title) { EPChevron() } }
+                            .accessibilityIdentifier(entry.id)
+                    case .visibility: FindVisibilityRow(current: data.details.findVisibility) { choosingVisibility = true }
                     }
                 }
                 if let showName = data.details.showNameInNewGroups {
+                    EPCardDivider()
                     ShowNameInNewGroupsRow(current: showName, store: store)
                 }
             }
+            .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
+            .padding(.vertical, 12)
         }
-        .meListStyle()
         .refreshable { await reload() }
+        .navigationDestination(isPresented: $choosingVisibility) {
+            FindVisibilityScreen(current: data.details.findVisibility) { value, savedFor in store.confirmFindVisibility(value, viewer: savedFor) }
+        }
     }
 }
 
@@ -435,57 +444,25 @@ private struct SettingsLink: View {
     }
 }
 
-struct HelpScreen: View {
-    var body: some View {
-        List {
-            ForEach(MeLayout.helpCenter, id: \.title) { entry in
-                Section(header: SageHeader(entry.title)) { Text(entry.text).font(.subheadline) }
-            }
-            Section {
-                NavigationLink(value: AppLink.contactUs) { Text(ContactUsPlaceholder.title).frame(minHeight: 44, alignment: .leading) }
-                    .accessibilityIdentifier("help.contactUs")
-            }
-        }
-        .navigationTitle("Help & support")
-        .navigationBarTitleDisplayMode(.inline)
-    }
-}
-
-struct ContactUsScreen: View {
-    var body: some View {
-        List {
-            Section {
-                Text(ContactUsPlaceholder.line)
-                    .font(.subheadline)
-                    .foregroundStyle(SagePaint.secondaryText)
-                    .accessibilityIdentifier("contactUs.line")
-            }
-        }
-        .navigationTitle(ContactUsPlaceholder.title)
-        .navigationBarTitleDisplayMode(.inline)
-        .accessibilityIdentifier("contactUs.screen")
-    }
-}
-
 struct LegalScreen: View {
     @Environment(SessionStore.self) private var session
     @State private var reading: LegalDocument?
 
     var body: some View {
         EPScreen(title: "Terms & privacy") {
-            List {
-                ForEach(LegalDocument.documents(base: session.api.baseURL), id: \.title) { document in
-                    Text(document.title)
-                        .font(.headline)
-                        .epText(.primary)
-                        .accessibilityAddTraits(.isHeader)
-                        .epRow()
-                        .listRowSeparator(.hidden)
-                    Button { if document.opensInSheet { reading = document } } label: { Text("Read \(document.title.lowercased())").epText(.accent).tapTarget() }
-                        .accessibilityAddTraits(.isLink)
+            ScrollView {
+                EPGroupedCard {
+                    ForEach(Array(LegalDocument.documents(base: session.api.baseURL).enumerated()), id: \.element.id) { index, document in
+                        if index > 0 { EPCardDivider() }
+                        Button { if document.opensInSheet { reading = document } } label: {
+                            EPRowLabel(title: "Read \(document.title.lowercased())") { EPChevron() }
+                        }
+                        .buttonStyle(.plain)
                         .accessibilityIdentifier("legal.\(document.title.lowercased())")
-                        .epRow()
+                    }
                 }
+                .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
+                .padding(.vertical, 12)
             }
         }
         .sheet(item: $reading) { document in
@@ -592,6 +569,21 @@ extension FindVisibility {
 
 private struct FindVisibilityRow: View {
     let current: FindVisibility
+    let open: () -> Void
+
+    var body: some View {
+        Button(action: open) {
+            EPRowLabel(title: "Who can find me", subtitle: current.label) { EPChevron() }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Who can find me")
+        .accessibilityValue(current.label)
+        .accessibilityIdentifier("me.findVisibility")
+    }
+}
+
+private struct FindVisibilityScreen: View {
+    let current: FindVisibility
     let confirmed: (FindVisibility, String?) -> Void
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
@@ -606,25 +598,28 @@ private struct FindVisibilityRow: View {
 
     var body: some View {
         let shown = choice.shown
-        Menu {
-            ForEach(FindVisibility.allCases, id: \.self) { option in
-                Button { pick(option) } label: {
-                    if option == shown { Label(option.label, systemImage: "checkmark") } else { Text(option.label) }
+        EPScreen(title: "Who can find me") {
+            ScrollView {
+                EPGroupedCard {
+                    ForEach(Array(FindVisibility.allCases.enumerated()), id: \.element) { index, option in
+                        if index > 0 { EPCardDivider() }
+                        Button { pick(option) } label: {
+                            EPRowLabel(title: option.label) {
+                                if option == shown {
+                                    Image(systemName: "checkmark").font(.footnote.weight(.bold)).epText(.accent).accessibilityHidden(true)
+                                }
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(choice.isSaving)
+                        .accessibilityAddTraits(option == shown ? [AccessibilityTraits.isButton, AccessibilityTraits.isSelected] : [AccessibilityTraits.isButton])
+                        .accessibilityIdentifier("me.findVisibility.\(option)")
+                    }
                 }
+                .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
+                .padding(.vertical, 12)
             }
-        } label: {
-            HStack {
-                HubLabel(title: "Who can find me", symbol: "eye", neutralTitle: true)
-                Spacer()
-                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
-            }
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
         }
-        .disabled(choice.isSaving)
-        .accessibilityLabel("Who can find me")
-        .accessibilityValue(shown.label)
-        .accessibilityIdentifier("me.findVisibility")
         .onChange(of: current) { _, value in choice.sync(value) }
         .onAppear { visible = true }
         .onDisappear { visible = false }
@@ -672,13 +667,16 @@ private struct ShowNameInNewGroupsRow: View {
     }
 
     var body: some View {
-        Toggle("Show my name and photo in new groups", isOn: Binding(get: { choice.shown }, set: { pick($0) }))
-            .frame(minHeight: 44)
-            .disabled(choice.isSaving)
-            .accessibilityIdentifier("me.showNameInNewGroups")
-            .onChange(of: current) { _, value in choice.sync(value) }
-            .onAppear { visible = true }
-            .onDisappear { visible = false }
+        EPRowLabel(title: "Show my name and photo in new groups") {
+            Toggle("Show my name and photo in new groups", isOn: Binding(get: { choice.shown }, set: { pick($0) }))
+                .labelsHidden()
+                .tint(EP.green)
+                .disabled(choice.isSaving)
+                .accessibilityIdentifier("me.showNameInNewGroups")
+        }
+        .onChange(of: current) { _, value in choice.sync(value) }
+        .onAppear { visible = true }
+        .onDisappear { visible = false }
     }
 
     private func pick(_ value: Bool) {

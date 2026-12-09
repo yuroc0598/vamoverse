@@ -22,7 +22,7 @@ struct FindRangesWiringTests {
 
     @Test(.enabled(if: FindRangesWiringTests.appSources != nil)) func theWhatRowKeepsOneLineWithWidthBasedMoreAndOnlyOneMenu() {
         let find = Self.source("FindScreen.swift")
-        #expect(find.contains("ViewThatFits(in: .horizontal) {\n                    whatChips(visible: 4)\n                    whatChips(visible: 3)\n                    whatChips(visible: 2)\n                    whatChips(visible: 1)"))
+        #expect(find.contains("ViewThatFits(in: .horizontal) {\n                    whatChips(visible: 3)\n                    whatChips(visible: 2)\n                    whatChips(visible: 1)"))
         for token in ["FindWhat.layout(visible: visible)", "FindWhat.moreTitle(selected: filters.what, more: split.more)", "active: split.more.contains(filters.what)", "identifier: \"find.what.more\"", ".fixedSize(horizontal: true, vertical: false)", "FindOneLineChip(title: what.label, selected: filters.what == what, identifier: \"find.what.\\(what.label)\")"] {
             #expect(find.contains(token), "\(token)")
         }

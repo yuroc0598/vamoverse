@@ -65,28 +65,30 @@ struct SecondaryTextAuditTests {
 
     @Test(.enabled(if: SecondaryTextAuditTests.present)) func theNamedSettingsSurfacesDrawTheApprovedRoles() {
         let me = Self.source("MeScreen.swift")
-        #expect(me.contains("Text(ContactUsPlaceholder.line)\n                    .font(.subheadline)\n                    .foregroundStyle(SagePaint.secondaryText)"), "Contact us body")
-        #expect(me.contains("Section(header: SageHeader(entry.title)) { Text(entry.text).font(.subheadline) }"), "Help headings")
+        let help = Self.source("HelpSupportScreens.swift")
+        #expect(help.contains("Text(ContactUsCopy.placeholder)\n                                    .epText(.secondary)"), "Contact us placeholder")
+        #expect(help.contains("Text(entry.text)\n                                .font(.subheadline)\n                                .epText(.primary)"), "Help body")
+        #expect(help.contains("EPSectionHeading(entry.title)"), "Help headings")
         let settings = Self.source("SettingsScreens.swift")
         #expect(settings.contains("Button(role: .destructive) { typed = \"\"; asking = true } label: {\n                Text(\"Delete my account\")\n                    .font(.subheadline.weight(.semibold))\n                    .foregroundStyle(SagePaint.destructive)"), "outer Delete destructive label")
         #expect(settings.contains("SageCopy {\n                Text(\"Payment records are kept for accounting, without your details.\")\n                    .font(.footnote)") && settings.contains(".font(.subheadline)\n                .foregroundStyle(EP.text(.primary, on: .white))"), "Delete description (Ink, as in frame 89) and footer")
         let calendar = Self.source("CalendarScreen.swift")
-        #expect(calendar.contains("Text(Labels.shared.calendar(\"why\")).font(.subheadline).foregroundStyle(SagePaint.secondaryText)"), "Calendar sync intro")
-        #expect(calendar.contains("Section(header: SageHeader(CalendarSyncCopy.appleHeading)) {") && calendar.contains("Text(Labels.shared.calendar(\"googleDelay\"))") && calendar.contains("Text(Labels.shared.calendar(\"private\"))"), "Calendar sync headings and footers")
-        #expect(calendar.contains("label: { Text(Labels.shared.calendar(\"reset\")).foregroundStyle(SagePaint.destructive) }"), "Reset feed destructive row")
+        #expect(calendar.contains("Text(subtitle(provider)).font(.caption).epText(.secondary)"), "Calendar sync provider status")
+        #expect(calendar.contains("Text(provider.title).font(.subheadline.weight(.semibold)).epText(.primary)") && calendar.contains("Text(instruction)") && calendar.contains(".epText(.secondary)"), "Calendar provider rows, sheet instructions")
+        #expect(calendar.contains("Button(CalendarSyncCopy.disconnect, role: .destructive)"), "Disconnect stays destructive")
     }
 
     @Test(.enabled(if: SecondaryTextAuditTests.present)) func theSystemRenderedAlertAndDialogButtonsAreLeftToTheSystem() {
         let me = Self.source("MeScreen.swift")
         #expect(me.contains("Button(\"Sign out\", role: .destructive) { session.signOut() }"), "alert button is system chrome")
-        #expect(Self.source("CalendarScreen.swift").contains("Button(\"Keep it\", role: .cancel) {}"))
+        #expect(Self.source("CalendarScreen.swift").contains("Button(CalendarSyncCopy.back, role: .cancel) {}"))
     }
 
     @Test(.enabled(if: SecondaryTextAuditTests.present)) func placeholdersUseTheSecondaryRoleInLightAndTheSystemPlaceholderInDark() {
         let components = Self.source("Components.swift")
         #expect(components.contains("UIColor { $0.userInterfaceStyle == .dark ? .placeholderText : UIColor(EP.readable) }"))
         #expect(components.components(separatedBy: "UIColor(EP.readable) }").count - 1 == 2, "field and multiline hint")
-        for (file, token) in [("ChatSearchBand.swift", "prompt: Text(\"Search\").foregroundStyle(SagePaint.secondaryText)"), ("CrewScreen.swift", "prompt: Text(\"Search\").foregroundStyle(SagePaint.secondaryText)"),
+        for (file, token) in [("ChatSearchBand.swift", "prompt: Text(\"Search\").foregroundStyle(SagePaint.secondaryText)"), ("CrewScreen.swift", "prompt: Text(isHitterOnly ? \"Search players or parents\" : \"Search students or parents\").foregroundStyle(SagePaint.secondaryText)"),
                               ("ChatSearchScreen.swift", "prompt: Text(ChatSearchCopy.placeholder).foregroundStyle(SagePaint.secondaryText)"), ("AssistantSheet.swift", "prompt: Text(\"e.g. Move Tuesday’s group lesson to 7pm\").foregroundStyle(SagePaint.secondaryText)"),
                               ("CalendarAvailabilitySheet.swift", "prompt: Text(BlockCopy.notePlaceholder).foregroundStyle(SagePaint.secondaryText), axis: .vertical"), ("GroupDetailsEditScreen.swift", "prompt: Text(GroupDetailsEditCopy.time).foregroundStyle(SagePaint.secondaryText)"),
                               ("AdultGroupAdminViews.swift", "prompt: Text(AdultGroupAdminCopy.renameField).foregroundStyle(SagePaint.secondaryText)")] {

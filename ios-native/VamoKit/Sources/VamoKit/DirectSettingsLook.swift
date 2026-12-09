@@ -24,6 +24,7 @@ public enum DirectSettingsIcons {
 public struct DirectSettingsPosition: Sendable, Equatable {
     public let isFirst: Bool
     public let isLast: Bool
+    public init(isFirst: Bool, isLast: Bool) { self.isFirst = isFirst; self.isLast = isLast }
 }
 
 public enum DirectSettingsLayout {

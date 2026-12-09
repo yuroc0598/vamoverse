@@ -280,4 +280,27 @@ struct FindSearchTests {
         let unmarked = try Self.decode(PlayersSearchResult.self, #"{"results":[{"userId":"usr_4","playerId":null,"providerId":"prv_4","slug":"sam","name":"Sam","username":"sam","photoUrl":null,"role":"hitter","roleLabel":"Paid hitting","city":null,"ratingText":null,"target":{"kind":"provider","slug":"sam","userId":"usr_4","href":"/p/sam"}}]}"#)
         #expect(PlayersText.nearHeader(unmarked, query: "", filters: PlayersFilters()) == nil && PlayersText.route(unmarked.results[0]) == .provider(slug: "sam"))
     }
+
+    @Test func theTimeColumnShowsStartAndEndInTheCardsZoneAndCollapsesWhenTheyMatch() {
+        let timed = Self.card(#","startsAt":"2026-12-09T00:30:00.000Z","endsAt":"2026-12-09T01:30:00.000Z","timezone":"America/Los_Angeles""#)
+        #expect(FindCardText.timeLines(timed) == ["4:30 PM", "5:30 PM"])
+        let whole = Self.card(#","startsAt":"2026-12-02T23:00:00.000Z","endsAt":"2026-12-03T00:00:00.000Z","timezone":"America/Los_Angeles""#)
+        #expect(FindCardText.timeLines(whole) == ["3 PM", "4 PM"])
+        let single = Self.card(#","startsAt":"2026-12-12T16:30:00.000Z","endsAt":null,"timezone":"America/Los_Angeles""#)
+        #expect(FindCardText.timeLines(single) == ["8:30 AM"])
+        #expect(FindCardText.timeLines(Self.card()) == [])
+        #expect(FindCardTime.lines(startsAt: "not-a-date", endsAt: nil, timeZone: nil) == [])
+    }
+
+    @Test func theRightStatusIsAvailableForOpenSlotsAndSpotsOtherwise() {
+        func status(_ json: String) -> String? {
+            FindCardText.status(Self.parse(FindSessionCard.self, json))
+        }
+        #expect(status(#"{"kind":"session","sessionId":"s1","eventId":null,"title":"t","providerName":"p","whenText":"w","levelText":null,"kidsOnly":false,"spotsText":"1 spot left","priceText":"$1","needsOk":null,"link":"/s/s1","lessonKind":"private"}"#) == "Available")
+        #expect(status(#"{"kind":"session","sessionId":"s1","eventId":null,"title":"t","providerName":"p","whenText":"w","levelText":null,"kidsOnly":false,"spotsText":"1 spot left","priceText":"$1","needsOk":null,"link":"/s/s1","lessonKind":"hitting"}"#) == "Available")
+        #expect(status(#"{"kind":"session","sessionId":"s1","eventId":null,"title":"t","providerName":"p","whenText":"w","levelText":null,"kidsOnly":false,"spotsText":"1 spot left","priceText":"$1","needsOk":null,"link":"/s/s1","lessonKind":"private","availability":"waitlist"}"#) == "1 spot left")
+        #expect(status(#"{"kind":"session","sessionId":"s1","eventId":null,"title":"t","providerName":"p","whenText":"w","levelText":null,"kidsOnly":false,"spotsText":"2 spots left","priceText":"$1","needsOk":null,"link":"/s/s1","lessonKind":"group","availability":"open"}"#) == "2 spots left")
+        #expect(status(#"{"kind":"tournament","sessionId":null,"eventId":"e1","title":"t","providerName":"p","whenText":"w","levelText":null,"kidsOnly":false,"spotsText":null,"priceText":"$1","needsOk":null,"link":"/e/e1"}"#) == nil)
+        #expect(status(#"{"kind":"camp","sessionId":null,"eventId":"e2","title":"t","providerName":"p","whenText":"w","levelText":null,"kidsOnly":false,"spotsText":"9 spots left","priceText":"$1","needsOk":null,"link":"/e/e2"}"#) == "9 spots left")
+    }
 }

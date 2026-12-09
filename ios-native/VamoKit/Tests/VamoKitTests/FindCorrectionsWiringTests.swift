@@ -81,12 +81,12 @@ struct FindCorrectionsWiringTests {
         #expect(!find.contains(".findFilterRow()") && find.components(separatedBy: "FindFilterRow(").count - 1 == 8)
         #expect(find.contains("var labelWidth: CGFloat = FindLook.sessionsLabelWidth") && find.contains(".frame(minWidth: labelWidth, minHeight: FindLook.chipTarget, alignment: .leading)"))
         #expect(find.components(separatedBy: "labelWidth: FindLook.playersLabelWidth").count - 1 == 3)
-        for token in ["static let chipTarget: CGFloat = 44", "static let chipRowGap: CGFloat = 2", "static let filterRowGap: CGFloat = 2", "static let controlsMaxHeight: CGFloat = 320", "static let sessionsLabelWidth: CGFloat = 40",
+        for token in ["static let chipTarget: CGFloat = 44", "static let chipRowGap: CGFloat = 2", "static let filterRowGap: CGFloat = 2", "static let controlsMaxHeight: CGFloat = 420", "static let sessionsLabelWidth: CGFloat = 40",
                       "static let playersLabelWidth: CGFloat = 44", "var spacing: CGFloat = 6", "y += rowHeight + rowSpacing"] {
             #expect(look.contains(token), "\(token)")
         }
         #expect(!find.contains(".lineLimit(1)") && !find.contains("ScrollView(.horizontal") && !look.contains(".lineLimit(1)"))
-        #expect(find.contains("wraps: true") && find.contains(".epChipLook(selected: active)") && find.contains("FindFlow { content() }"))
+        #expect(find.contains("wraps: true") && find.contains("FindChipFrame(selected: active)") && find.contains("FindFlow { content() }"))
         #expect(look.contains("if size.width > width, width.isFinite { size = view.sizeThatFits(ProposedViewSize(width: width, height: nil)) }"))
     }
 

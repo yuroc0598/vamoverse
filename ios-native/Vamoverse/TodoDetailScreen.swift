@@ -17,8 +17,14 @@ struct TodoDetailScreen: View {
     private var visible: TodoThread.Item? { loadedFor == scope && scope.userId != nil ? item : nil }
 
     var body: some View {
-        EPScreen(title: TodoThreadCopy.detailsTitle) {
-            content
+        Group {
+            if let item = visible, item.kind == "attendance", let sessionId = TodoAttendanceCopy.sessionId(for: item) {
+                TodoAttendanceScreen(sessionId: sessionId, item: item)
+            } else {
+                EPScreen(title: TodoThreadCopy.detailsTitle) {
+                    content
+                }
+            }
         }
         .task(id: itemId) { await load() }
         .onChange(of: session.dataVersion) { _, _ in Task { await load() } }

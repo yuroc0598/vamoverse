@@ -110,11 +110,17 @@ struct LessonsScreen: View {
 
     private func rowLabel(_ item: LessonItem) -> some View {
         HStack(alignment: .top, spacing: 8) {
-            Image(systemName: KindStyle(LessonGlyph.styleKey(kind: item.lessonType ?? item.kind, isEvent: item.isEvent)).icon)
-                .font(.footnote.weight(.semibold)).foregroundStyle(EP.green)
-                .frame(width: 32, height: 32).background(EP.tintMint, in: Circle())
-                .accessibilityHidden(true)
-                .accessibilityIdentifier("lessons.row.identity")
+            if (item.lessonType ?? item.kind) == "private", let name = session.account?.displayName {
+                Avatar(name: name, photoUrl: nil, size: 32)
+                    .accessibilityHidden(true)
+                    .accessibilityIdentifier("lessons.row.identity")
+            } else {
+                Image(systemName: KindStyle(LessonGlyph.styleKey(kind: item.lessonType ?? item.kind, isEvent: item.isEvent)).icon)
+                    .font(.footnote.weight(.semibold)).foregroundStyle(EP.green)
+                    .frame(width: 32, height: 32).background(EP.tintMint, in: Circle())
+                    .accessibilityHidden(true)
+                    .accessibilityIdentifier("lessons.row.identity")
+            }
             rowCopy(item)
         }
         .padding(.vertical, 10)

@@ -231,6 +231,10 @@ struct LessonHistorySection: View {
 
     var body: some View {
         Section(header: SageHeader("HISTORY")) {
+            if rows.isEmpty {
+                Text("No past lessons yet.").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                    .accessibilityIdentifier("student.history.empty")
+            }
             ForEach(rows.prefix(limit)) { row in
                 Button { open(row) } label: {
                     HStack { LessonHistoryRowView(row: row); Spacer(minLength: 8); RowChevron() }.contentShape(Rectangle())
@@ -258,6 +262,34 @@ struct MyPageHistorySection: View {
     }
 }
 
+struct MyPageProgressSection: View {
+    @Environment(SessionStore.self) private var session
+    var body: some View {
+        if let playerId = session.account?.playerId {
+            PlayerProgressSection(playerId: playerId)
+        }
+    }
+}
+
+struct PlayerProgressSection: View {
+    let playerId: String
+    @Environment(SessionStore.self) private var session
+    @State private var progress: PlayerProgress?
+    var body: some View {
+        Group {
+            if let progress, ProgressRadar.hasAnyLevel(progress.axes) {
+                Section(header: SageHeader(ProgressRadar.sectionTitle)) {
+                    ProgressRadarView(axes: progress.axes)
+                }
+            }
+        }
+        .task(id: playerId) {
+            let result = await attempt { () async throws(APIError) in try await session.api.run(.progressGet, ProgressInput(playerId: playerId)) }
+            if let value = try? result.get() { progress = value }
+        }
+    }
+}
+
 struct LearnerHistorySection: View {
     let playerId: String
     var limit = 5
@@ -268,8 +300,12 @@ struct LearnerHistorySection: View {
 
     var body: some View {
         Group {
-            if let rows, !rows.isEmpty {
+            if let rows {
                 Section(header: SageHeader("HISTORY")) {
+                    if rows.isEmpty {
+                        Text("No past lessons yet.").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                            .accessibilityIdentifier("history.empty")
+                    }
                     ForEach(rows.prefix(limit)) { row in
                         Button { selected = row } label: {
                             HStack { LessonHistoryRowView(row: row); Spacer(minLength: 8); RowChevron() }.contentShape(Rectangle())
@@ -321,6 +357,7 @@ struct LessonHistoryRowView: View {
 
 struct LessonHistoryListScreen: View {
     let rows: [LessonHistoryRow]
+    var subtitle: String? = nil
     @State private var filter: LessonHistoryFilter = .all
     @State private var selected: LessonHistoryRow?
 
@@ -345,6 +382,10 @@ struct LessonHistoryListScreen: View {
                 .listRowSeparator(.hidden)
             }
             Section(header: SageHeader(filter.sectionTitle)) {
+                if filter.rows(rows).isEmpty {
+                    Text("No past lessons match this filter.").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                        .accessibilityIdentifier("history.filter.empty")
+                }
                 ForEach(filter.rows(rows)) { row in
                     Button { selected = row } label: {
                         HStack { LessonHistoryRowView(row: row); Spacer(minLength: 8); RowChevron() }.contentShape(Rectangle())
@@ -354,7 +395,14 @@ struct LessonHistoryListScreen: View {
             }
         }
         .navigationDestination(item: $selected) { row in LessonDetailScreen(sessionId: row.sessionId, playerId: row.playerId).sagePush() }
-        .navigationTitle("Lesson history")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                VStack(spacing: 0) {
+                    Text("Lesson history").font(.headline)
+                    if let subtitle { Text(subtitle).font(.caption).foregroundStyle(SagePaint.secondaryText) }
+                }
+            }
+        }
     }
 }

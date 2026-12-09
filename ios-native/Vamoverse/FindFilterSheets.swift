@@ -23,12 +23,20 @@ struct FindFilterSheet: View {
 
 private struct FindSheetFrame<Content: View>: View {
     let title: String
+    @Environment(\.dismiss) private var dismiss
     @ViewBuilder var content: () -> Content
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text(title).font(.headline).epText(.primary).accessibilityAddTraits(.isHeader)
+                HStack {
+                    Text(title).font(.headline).epText(.primary).accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    Button("Close") { dismiss() }
+                        .font(.subheadline)
+                        .epText(.secondary)
+                        .accessibilityIdentifier("find.sheet.close")
+                }
                 content()
             }
             .padding(.horizontal, 20)
@@ -46,7 +54,7 @@ private struct FindQuickChips: View {
     var body: some View {
         FindFlow {
             ForEach(Array(options.enumerated()), id: \.offset) { _, option in
-                EPChip(title: option.0, selected: option.1, action: option.2)
+                FindPill(title: option.0, selected: option.1, wraps: true, action: option.2)
             }
         }
         .accessibilityElement(children: .contain)
@@ -133,9 +141,18 @@ private struct FindDayCell: View {
         Button(action: action) {
             Text("\(day)")
                 .font(.subheadline.weight(date == today ? .semibold : .regular))
-                .foregroundStyle(selected ? Color.white : (pickable && !outside ? EP.ink : Color.secondary))
+                .foregroundStyle(selected ? EP.ink : (pickable && !outside ? EP.ink : Color.secondary))
                 .frame(maxWidth: .infinity, minHeight: 40)
-                .background(selected ? EP.green : Color.clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .background {
+                    if selected {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous).fill(EP.tintMint)
+                    }
+                }
+                .overlay {
+                    if selected {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(EP.sage, lineWidth: 1)
+                    }
+                }
                 .overlay { if date == today && !selected { RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(EP.hairline, lineWidth: 1) } }
                 .contentShape(Rectangle())
         }
@@ -180,7 +197,12 @@ struct FindTimeSheet: View {
                     filters.applyTomorrowAfternoon(today: today)
                     dismiss()
                 } label: {
-                    Text(FindTimeRange.shortcutLabel).font(.subheadline.weight(.medium)).epText(.accent).frame(minHeight: 44, alignment: .leading)
+                    Text(FindTimeRange.shortcutLabel)
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(EP.green)
+                        .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                        .padding(.horizontal, 12)
+                        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(EP.tintMint))
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("find.times.shortcut")

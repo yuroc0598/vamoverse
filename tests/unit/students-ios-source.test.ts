@@ -7,23 +7,27 @@ const models = readFileSync('ios-native/VamoKit/Sources/VamoKit/ProviderCommands
 
 describe('Native Students and Players source contract', () => {
   it('shows family-grouped sections through the existing order and the live filter, with the new empty texts', () => {
-    expect(crew).toContain('let groups = StudentFamilies.shown(data.clients, filter: filter, query: search)')
+    expect(crew).toContain('let groups = StudentFamilies.shown(data.clients, filter: filter, groupId: groupId, query: search)')
+    expect(crew).toContain('StudentFamilies.groupChips(data.clients)')
+    expect(crew).toContain('students.more')
     expect(crew).toContain('let shown = groups.flatMap(\\.clients)')
     expect(crew).toContain('ForEach(group.clients) { ClientRow(client: $0, timeZone: data.timeZone) }')
     expect(crew).toContain('ClientsListInput(includeArchived: true, booked: true)')
     expect(crew).not.toContain('onSubmit(of: .search)')
     expect(crew).not.toContain('.id(query)')
     expect(crew).toContain('.onChange(of: session.signInGeneration) { _, _ in search = "" }')
-    expect(crew).toContain('Text(data.clients.isEmpty ? (isHitterOnly ? "No players yet." : "No students yet.") : "No matches.")')
+    expect(crew).toContain('Text(data.clients.isEmpty ? (isHitterOnly ? "No players yet." : "No students yet.") : "No one matches.")')
     expect(crew).not.toContain('Section("Current")')
     expect(crew).not.toContain('Section("Past")')
+    expect(crew).toContain('NavigationLink(value: AppLink.invite)')
+    expect(crew).toContain('.accessibilityIdentifier("students.invite")')
   })
 
   it('shows Search as an inline field directly under the header on entry, not a collapsed searchable', () => {
     expect(crew).not.toContain('.searchable(')
     expect(crew).toContain('.safeAreaInset(edge: .top, spacing: 0) { searchField }')
     expect(crew).toContain('Image(systemName: "magnifyingglass")')
-    expect(crew).toContain('TextField("Search", text: $search, prompt: Text("Search").foregroundStyle(SagePaint.secondaryText))')
+    expect(crew).toContain('TextField(isHitterOnly ? "Search players or parents" : "Search students or parents", text: $search')
     expect(crew).toContain('.accessibilityLabel(isHitterOnly ? "Search players" : "Search students")')
     expect(crew).toContain('.accessibilityIdentifier("students.search")')
     expect(crew).toContain('.accessibilityLabel("Clear search")')

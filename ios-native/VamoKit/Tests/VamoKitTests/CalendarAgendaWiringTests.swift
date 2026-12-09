@@ -27,6 +27,20 @@ struct CalendarAgendaWiringTests {
         #expect(present || !required)
     }
 
+    @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func theDayGridShowsThePrivateStudentInitials() {
+        let grid = Self.source("CalendarDayGrid.swift")
+        for token in ["if item.kind == \"private\", let who = item.who", "Avatar(name: who, photoUrl: nil, size: GridConstants.avatarSize)"] {
+            #expect(grid.contains(token), "\(token)")
+        }
+    }
+
+    @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func theDayGridDrawsTheNowLineOnlyOnToday() {
+        let grid = Self.source("CalendarDayGrid.swift")
+        for token in ["nowLineTop", "guard now >= layout.dayStart && now < layout.dayEnd else { return nil }", ".accessibilityIdentifier(\"calendar.nowLine\")"] {
+            #expect(grid.contains(token), "\(token)")
+        }
+    }
+
     @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func onlyTheCalendarSurfacesUseTheAgendaAndNoOtherOwnersScreenDoes() {
         let users = Self.allSources().filter { $0.text.contains("CalendarAgenda") || $0.text.contains("AgendaRow") || $0.text.contains("AgendaChipBar") || $0.text.contains("CoachAgendaHost") }.map(\.name)
         #expect(users == ["CalendarAgendaLook.swift", "CalendarAgendaViews.swift", "CalendarReadOnlyHost.swift", "CalendarReadOnlyViews.swift", "CalendarWeekStrip.swift", "CoachCalendar.swift", "CoachScopeHost.swift", "HomeScreen.swift"])

@@ -70,6 +70,7 @@ private struct VisitorDestination: View {
         case .provider(let slug, let invite): ProviderScreen(slug: slug, invite: invite, account: nil)
         case .qrConnect(let code): AdultQRConnectScreen(code: code, signedIn: false)
         case .session(let id): SessionScreen(sessionId: id)
+        case .sessionFromFind(let id): SessionScreen(sessionId: id, entry: .find)
         case .event(let id, _, let partner): EventScreen(eventId: id, partnerCode: partner)
         case .draw(let eventId, let optionId): DrawScreen(eventId: eventId, optionId: optionId)
         default:

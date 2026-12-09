@@ -40,8 +40,8 @@ struct FindVisualWiringTests {
 
     @Test(.enabled(if: FindVisualWiringTests.appSources != nil)) func findLooksOnlyAtFoundationTokensAndHasNoColorSchemeBranchHexOrPaletteOfItsOwn() {
         let look = Self.source("FindLook.swift")
-        for token in ["static let rowMinHeight: CGFloat = 62", "static let rowExtraPadding: CGFloat = 6", "static let photo: CGFloat = 42", "static let photoCorner: CGFloat = 8", "static let chipTarget: CGFloat = 44", "static let chipRowGap: CGFloat = 2",
-                      "static let filterRowGap: CGFloat = 2", "static let controlsMaxHeight: CGFloat = 320", "static let sessionsLabelWidth: CGFloat = 40", "static let playersLabelWidth: CGFloat = 44", "static let photoGap: CGFloat = 12", "static let tagRadius: CGFloat = 4"] {
+        for token in ["static let rowMinHeight: CGFloat = 62", "static let rowExtraPadding: CGFloat = 6", "static let photo: CGFloat = 32", "static let photoCorner: CGFloat = 16", "static let chipTarget: CGFloat = 44", "static let chipRowGap: CGFloat = 2",
+                      "static let filterRowGap: CGFloat = 2", "static let controlsMaxHeight: CGFloat = 420", "static let sessionsLabelWidth: CGFloat = 40", "static let playersLabelWidth: CGFloat = 44", "static let photoGap: CGFloat = 12", "static let tagRadius: CGFloat = 4"] {
             #expect(look.contains(token), "\(token)")
         }
         #expect(look.contains("let spec = EmeraldPearl.chip(selected: false, on: .white)") && look.contains(".foregroundStyle(Color(ep: spec.foreground))"))
@@ -70,13 +70,13 @@ struct FindVisualWiringTests {
 
     @Test(.enabled(if: FindVisualWiringTests.appSources != nil)) func theScreenIsTheSharedEmeraldShellWithSearchSegmentsAndChipsOnGreenAndRowsOnTheWhiteSheet() {
         let find = Self.source("FindScreen.swift")
-        for token in ["EPScreen(title: \"Find\", controlsMaxHeight: FindLook.controlsMaxHeight, controls: { controls }, content: {",
+        for token in ["EPScreen(title: nil, controlsMaxHeight: FindLook.controlsMaxHeight, controls: { controls }, content: {",
                       "EPSegmented(selection: $side, options: [(FindSide.sessions, \"Sessions\"), (FindSide.players, \"Players\")], label: \"Find\", identifier: \"find.side\",",
                       "optionIdentifier: { $0 == .sessions ? \"find.side.sessions\" : \"find.side.players\" })",
                       "EPSearchField(title: \"Coach, club or area\", text: $sessionsQuery, identifier: \"find.search\", onSubmit: { FindKeyboard.hide() })",
                       "EPSearchField(title: \"Name or @username\", text: $playersQuery, identifier: \"find.players.search\", onSubmit: { FindKeyboard.hide() })",
-                      "EPChip(title: title, selected: selected, wraps: true, action: action)", ".buttonStyle(EPButtonStyle(role: .secondary, fillsWidth: false))", ".epRow()", ".epText(.secondary)", ".epText(.primary)",
-                      "Menu { items() } label: { Text(title).epChipLook(selected: active) }"] {
+                      "FindPill(title: title, selected: selected, wraps: true, avatar: avatar, action: action)", ".buttonStyle(EPButtonStyle(role: .secondary, fillsWidth: false))", ".epRow()", ".epText(.secondary)", ".epText(.primary)",
+                      "Menu { items() } label: { Text(title + \" ▾\").modifier(FindChipFrame(selected: active)) }"] {
             #expect(find.contains(token), "\(token)")
         }
         #expect(find.contains("List {\n                switch side {\n                case .sessions: sessionResults\n                case .players: playersResults\n                }\n            }"))
@@ -131,7 +131,7 @@ struct FindVisualWiringTests {
                       "Button { navigator.open(route, isProvider: session.account?.isProvider ?? false) } label: { content().findRowLook().contentShape(Rectangle()) }", "@Environment(Navigator.self) private var navigator"] {
             #expect(find.contains(token), "\(token)")
         }
-        #expect(find.components(separatedBy: "Avatar(").count - 1 == 1 && !find.contains("sessionId") && !find.contains("eventId") && !find.contains("providerSlug"))
+        #expect(find.components(separatedBy: "Avatar(").count - 1 == 2 && !find.contains("sessionId") && !find.contains("eventId") && !find.contains("providerSlug"))
         #expect(find.contains(".epRow()") && find.contains("FindLook.chipTarget") && !find.contains(".alignmentGuide(.listRowSeparatorLeading)") && !find.contains(".listRowInsets("))
         #expect(find.contains("HStack(alignment: .top, spacing: FindLook.photoGap)"))
         #expect(!find.contains("Near you") && !find.contains(".inline") && !find.contains("NavigationLink") && !find.contains("Picker("))

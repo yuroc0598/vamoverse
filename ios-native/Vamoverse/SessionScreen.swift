@@ -1,28 +1,48 @@
 import SwiftUI
 import VamoKit
 
+enum SessionEntry {
+    case page
+    case find
+}
+
 struct SessionScreen: View {
     let sessionId: String
+    var entry: SessionEntry = .page
     @Environment(SessionStore.self) private var session
+    @State private var showOptions = false
 
     var body: some View {
         Loaded(load: { () async throws(APIError) in try await session.api.run(.sessionsView, SessionIdInput(sessionId: sessionId)) }) { page, reload in
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
+                    if entry == .find {
+                        Text(page.session.title).font(.footnote.weight(.bold)).foregroundStyle(SagePaint.secondaryText).textCase(.uppercase)
+                            .accessibilityAddTraits(.isHeader)
+                            .accessibilityIdentifier("session.titleHeading")
+                    }
                     Card {
                         HStack(alignment: .top) {
-                            VStack(alignment: .leading, spacing: 4) {
-                                NavigationLink(value: AppLink.provider(slug: page.session.providerSlug)) { Text(page.session.providerName).font(.subheadline) }
-                                Text(page.session.title).font(.title2.bold())
+                            if entry == .find {
+                                Spacer()
+                            } else {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    NavigationLink(value: AppLink.provider(slug: page.session.providerSlug)) { Text(page.session.providerName).font(.subheadline) }
+                                    Text(page.session.title).font(.title2.bold())
+                                }
+                                Spacer()
                             }
-                            Spacer()
                             ShareLink(item: session.api.baseURL.appending(path: "s/\(page.session.id)")) { Image(systemName: "square.and.arrow.up") }
                                 .accessibilityLabel("Share")
                         }
                         if page.session.isCancelled {
                             StatusBadge(text: "Cancelled" + (page.session.cancelReason.map { ": \($0)" } ?? ""), variant: "error")
                         }
-                        SessionDetails(session: page.session)
+                        if entry == .find {
+                            findRows(page.session)
+                        } else {
+                            SessionDetails(session: page.session)
+                        }
                     }
                     if page.isOwner {
                         NavigationLink(value: AppLink.manageSession(id: page.session.id)) { linkCard("Manage this \(Labels.shared.offeringNoun(page.session.kind))") }
@@ -38,7 +58,11 @@ struct SessionScreen: View {
                             }
                             .accessibilityIdentifier(active.id == page.listedBookings.first?.id ? "session.existingBooking" : "session.existingBooking.\(active.id)")
                         }
-                        if page.showsBookPanel {
+                        if entry == .find && page.showsBookPanel {
+                            Button { showOptions = true } label: { Text("See booking options").frame(maxWidth: .infinity, minHeight: 44) }
+                                .buttonStyle(EPButtonStyle(role: .primary))
+                                .accessibilityIdentifier("session.bookingOptions")
+                        } else if page.showsBookPanel {
                             BookPanel(page: page, reload: reload)
                                 .id(page.listedBookings.map(\.id))
                         } else if page.listedBookings.isEmpty {
@@ -54,8 +78,43 @@ struct SessionScreen: View {
             }
             .background(SagePaint.page.ignoresSafeArea())
             .refreshable { await reload() }
+            .navigationDestination(isPresented: $showOptions) { BookPanel(page: page, reload: reload) }
         }
+        .navigationTitle(entry == .find ? "Session details" : "")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func findRows(_ session: SessionView) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            findRow(label: "When", id: "when") { Text(VamoFormat.sessionRange(start: session.startsAt, end: session.endsAt, timeZone: session.timezone)) }
+            NavigationLink(value: AppLink.provider(slug: session.providerSlug)) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("With").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                    Spacer(minLength: 12)
+                    Avatar(name: session.providerName, photoUrl: nil, size: 32).accessibilityHidden(true)
+                    Text(session.providerName).font(.subheadline.weight(.medium)).multilineTextAlignment(.trailing)
+                }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("session.row.with")
+            if session.locationName != nil {
+                findRow(label: "Place", id: "place") { PlaceLink(name: session.locationName, address: session.locationAddress) }
+            }
+            findRow(label: "Price", id: "price") { Text(VamoFormat.priceLabel(cents: session.priceCents, methods: session.methods)) }
+        }
+    }
+
+    private func findRow<Content: View>(label: String, id: String, @ViewBuilder value: () -> Content) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(label).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+            Spacer(minLength: 12)
+            value().font(.subheadline.weight(.medium)).multilineTextAlignment(.trailing)
+        }
+        .frame(minHeight: 36)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("session.row.\(id)")
     }
 
     private func linkCard(_ text: String) -> some View {

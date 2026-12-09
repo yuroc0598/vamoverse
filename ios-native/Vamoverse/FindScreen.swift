@@ -71,7 +71,7 @@ struct FindScreen: View {
     var body: some View {
         let key = runKey
         let scope = readScope
-        EPScreen(title: "Find", controlsMaxHeight: FindLook.controlsMaxHeight, controls: { controls }, content: {
+        EPScreen(title: nil, controlsMaxHeight: FindLook.controlsMaxHeight, controls: { controls }, content: {
             List {
                 switch side {
                 case .sessions: sessionResults
@@ -92,6 +92,10 @@ struct FindScreen: View {
     }
 
     @ViewBuilder private var controls: some View {
+        Text("Find")
+            .font(.largeTitle.weight(.bold))
+            .epText(.primary)
+            .frame(maxWidth: .infinity, alignment: .leading)
         if signedIn {
             EPSegmented(selection: $side, options: [(FindSide.sessions, "Sessions"), (FindSide.players, "Players")], label: "Find", identifier: "find.side",
                         optionIdentifier: { $0 == .sessions ? "find.side.sessions" : "find.side.players" })
@@ -112,7 +116,6 @@ struct FindScreen: View {
         if case .ready(let viewer) = viewerState {
             FindFilterRow(label: "What") {
                 ViewThatFits(in: .horizontal) {
-                    whatChips(visible: 4)
                     whatChips(visible: 3)
                     whatChips(visible: 2)
                     whatChips(visible: 1)
@@ -121,7 +124,8 @@ struct FindScreen: View {
             FindFilterRow(label: "For") {
                 if viewer.isGuardian {
                     ForEach(viewer.children) { child in
-                        FindChip(title: child.firstName, selected: filters.childId == child.id, identifier: "find.for.\(child.firstName)") { filters.toggleChild(child.id) }
+                        FindChip(title: child.firstName, selected: filters.childId == child.id, identifier: "find.for.\(child.firstName)",
+                                 avatar: AnyView(Avatar(name: child.firstName, photoUrl: nil, size: 20, corner: 10).accessibilityHidden(true))) { filters.toggleChild(child.id) }
                     }
                 } else {
                     ForEach(FindAudience.allCases, id: \.self) { audience in
@@ -316,10 +320,11 @@ private struct FindChip: View {
     let title: String
     let selected: Bool
     let identifier: String
+    var avatar: AnyView? = nil
     let action: () -> Void
 
     var body: some View {
-        EPChip(title: title, selected: selected, wraps: true, action: action)
+        FindPill(title: title, selected: selected, wraps: true, avatar: avatar, action: action)
             .accessibilityIdentifier(identifier)
     }
 }
@@ -332,7 +337,7 @@ private struct FindMenuChip<Items: View>: View {
     @ViewBuilder var items: () -> Items
 
     var body: some View {
-        Menu { items() } label: { Text(title).epChipLook(selected: active) }
+        Menu { items() } label: { Text(title + " ▾").modifier(FindChipFrame(selected: active)) }
             .accessibilityLabel("\(name), \(title)")
             .accessibilityIdentifier(identifier)
     }
@@ -345,7 +350,7 @@ private struct FindOneLineChip: View {
     let action: () -> Void
 
     var body: some View {
-        EPChip(title: title, selected: selected, wraps: false, action: action)
+        FindPill(title: title, selected: selected, wraps: false, action: action)
             .accessibilityIdentifier(identifier)
     }
 }
@@ -358,7 +363,7 @@ private struct FindSheetChip: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) { Text(title).epChipLook(selected: active) }
+        Button(action: action) { Text(title).modifier(FindChipFrame(selected: active)) }
             .buttonStyle(.plain)
             .accessibilityLabel("\(name), \(title)")
             .accessibilityHint("Opens a picker")
@@ -443,10 +448,21 @@ private struct FindRowBody: View {
     let title: String
     let tag: String?
     let lines: [(String, Bool)]
+    var time: [String] = []
+    var status: String? = nil
     var chevron = false
 
     var body: some View {
         HStack(alignment: .top, spacing: FindLook.photoGap) {
+            if !time.isEmpty {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(time[0]).font(.footnote.weight(.semibold)).epText(.primary)
+                    ForEach(Array(time.dropFirst().enumerated()), id: \.offset) { _, line in
+                        Text(line).font(.footnote).epText(.primary)
+                    }
+                }
+                .frame(width: FindLook.timeColumnWidth, alignment: .leading)
+            }
             Avatar(name: name, photoUrl: photoUrl, size: FindLook.photo, corner: FindLook.photoCorner).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
@@ -460,6 +476,12 @@ private struct FindRowBody: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            if let status {
+                Text(status)
+                    .font(.footnote)
+                    .epText(.secondary)
+                    .multilineTextAlignment(.trailing)
+            }
             if chevron {
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.semibold))
@@ -478,7 +500,7 @@ private struct FindSessionRow: View {
 
     var body: some View {
         let shown = FindCardText.lines(card)
-        FindRowBody(name: card.providerName, photoUrl: card.providerPhotoUrl, title: shown.title, tag: shown.kidsOnly ? "Kids only" : nil, lines: lines(shown))
+        FindRowBody(name: card.providerName, photoUrl: card.providerPhotoUrl, title: shown.title, tag: shown.kidsOnly ? "Kids only" : nil, lines: lines(shown), time: FindCardText.timeLines(card), status: FindCardText.status(card))
     }
 
     private func lines(_ shown: FindCardText.Lines) -> [(String, Bool)] {

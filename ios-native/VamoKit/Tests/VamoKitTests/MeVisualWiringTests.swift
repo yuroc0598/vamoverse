@@ -79,8 +79,8 @@ struct MeVisualWiringTests {
         }
         #expect(!myPage.contains(".meListStyle()") && !myPage.contains("meQRLook"))
         let me = Self.source("MeScreen.swift")
-        #expect(me.components(separatedBy: ".meListStyle()").count - 1 == 1, "only the Privacy page keeps the legacy list style")
-        for (start, end, count) in [("private struct MeList: View {", "struct MeShareScreen: View {", 0), ("private struct SettingsContent: View {", "struct PrivacyScreen: View {", 0), ("private struct PrivacyContent: View {", "private struct SettingsLink: View {", 1)] {
+        #expect(me.components(separatedBy: ".meListStyle()").count - 1 == 0, "no Me or Settings page keeps the legacy list style")
+        for (start, end, count) in [("private struct MeList: View {", "struct MeShareScreen: View {", 0), ("private struct SettingsContent: View {", "struct PrivacyScreen: View {", 0), ("private struct PrivacyContent: View {", "private struct SettingsLink: View {", 0)] {
             let page = Self.section(of: me, from: start, to: end)
             #expect(!page.isEmpty && page.components(separatedBy: ".meListStyle()").count - 1 == count, "\(start)")
         }

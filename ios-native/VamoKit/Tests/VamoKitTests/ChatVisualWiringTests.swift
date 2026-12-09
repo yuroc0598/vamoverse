@@ -78,7 +78,7 @@ struct ChatVisualWiringTests {
         #expect(look.contains(".alignmentGuide(.listRowSeparatorLeading) { _ in ChatLook.separatorLeading }"))
         #expect(look.contains("if scheme == .light, #available(iOS 18.0, *) { content.navigationLinkIndicatorVisibility(.hidden) } else { content }"))
         let inbox = Self.source("InboxScreens.swift")
-        for token in ["HStack(spacing: scheme == .light ? ChatLook.rowSpacing : 12) {", ".frame(width: scheme == .light ? ChatLook.requestThumbSize : 44, height: scheme == .light ? ChatLook.requestThumbSize : 44)", ".padding(.trailing, scheme == .light ? ChatLook.requestTextGap : 0)", "if scheme != .light {\n                    Image(systemName: \"chevron.right\")", "HStack(alignment: .center, spacing: scheme == .light ? ChatLook.rowSpacing : 12) {", "Text(thread.title).chatRowTitleFont().chatNameWeight(unread: thread.unread).epText(.primary).lineLimit(1)", "Text(ChatList.preview(thread)).chatRowPreviewFont().foregroundStyle(ChatMutedStyle()).lineLimit(1)", "if let at = thread.lastMessageAt { ChatRowTime(at: at) }", ".accessibilityIdentifier(\"chat.row.\\(thread.id)\")\n        .chatRowIndicator()\n        .chatRowMetrics()", ".accessibilityIdentifier(\"chat.requests\")\n        .chatRowMetrics()"] {
+        for token in ["HStack(spacing: scheme == .light ? ChatLook.rowSpacing : 12) {", ".frame(width: scheme == .light ? ChatLook.requestThumbSize : 44, height: scheme == .light ? ChatLook.requestThumbSize : 44)", ".padding(.trailing, scheme == .light ? ChatLook.requestTextGap : 0)", "if scheme != .light {\n                    Image(systemName: \"chevron.right\")", "HStack(alignment: .center, spacing: scheme == .light ? ChatLook.rowSpacing : 12) {", "Text(thread.title).chatRowTitleFont().chatNameWeight(unread: thread.unread).epText(.primary).lineLimit(2)", "Text(ChatList.preview(thread)).chatRowPreviewFont().foregroundStyle(ChatMutedStyle()).lineLimit(2)", "if let at = thread.lastMessageAt { ChatRowTime(at: at) }", ".accessibilityIdentifier(\"chat.row.\\(thread.id)\")\n        .chatRowIndicator()\n        .chatRowMetrics()", ".accessibilityIdentifier(\"chat.requests\")\n        .chatRowMetrics()"] {
             #expect(inbox.contains(token), "\(token)")
         }
     }
@@ -117,7 +117,7 @@ struct ChatVisualWiringTests {
         for (name, text) in Self.allSources() where !["ChatLook.swift", "ChatThumb.swift", "InboxScreens.swift", "MeScreen.swift", "MeLook.swift", "FindScreen.swift", "PlayerProfileScreen.swift"].contains(name) {
             #expect(!text.contains("corner:"), "\(name)")
         }
-        #expect(Self.source("FindScreen.swift").components(separatedBy: "corner:").count - 1 == 1)
+        #expect(Self.source("FindScreen.swift").components(separatedBy: "corner:").count - 1 == 2)
         #expect(Self.source("PlayerProfileScreen.swift").components(separatedBy: "corner:").count - 1 == 1)
         let inbox = Self.source("InboxScreens.swift")
         #expect(inbox.contains("var size: CGFloat = 44\n    var corner: CGFloat? = nil"))

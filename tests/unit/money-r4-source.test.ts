@@ -88,7 +88,7 @@ describe('Money iOS row and footer source contract', () => {
     expect(rowView).toContain('if label == "Waiting for payment" { return "Waiting" }')
     expect(rowView).toContain('let fullStatus = compactLabel(row.label) == row.label ? "" : row.label')
     expect(rowView).toContain('ForEach(Array(detailLines.enumerated()), id: \\.offset) { _, line in\n                    Text(line).font(.caption).epText(.secondary).lineLimit(1)')
-    expect(rowView).toContain('Text(compactLabel(row.label)).font(.caption.weight(.semibold)).epText(.secondary).lineLimit(1)')
+    expect(rowView).toContain('Text(compactLabel(row.label)).font(.caption.weight(.semibold)).epText(.secondary).lineLimit(2).multilineTextAlignment(.trailing)')
     expect(screen).not.toContain('Section(month.monthText)')
     expect(screen).toContain('ForEach(snapshot.completed) { month in')
   })

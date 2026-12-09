@@ -4,16 +4,17 @@ import VamoKit
 enum FindLook {
     static let rowMinHeight: CGFloat = 62
     static let rowExtraPadding: CGFloat = 6
-    static let photo: CGFloat = 42
-    static let photoCorner: CGFloat = 8
+    static let photo: CGFloat = 32
+    static let photoCorner: CGFloat = 16
     static let chipTarget: CGFloat = 44
     static let chipRowGap: CGFloat = 2
     static let filterRowGap: CGFloat = 2
-    static let controlsMaxHeight: CGFloat = 320
+    static let controlsMaxHeight: CGFloat = 420
     static let sessionsLabelWidth: CGFloat = 40
     static let playersLabelWidth: CGFloat = 44
     static let photoGap: CGFloat = 12
     static let tagRadius: CGFloat = 4
+    static let timeColumnWidth: CGFloat = 48
 }
 
 struct FindRowLook: ViewModifier {
@@ -77,4 +78,46 @@ struct FindFlow: Layout {
 extension View {
     func findRowLook() -> some View { modifier(FindRowLook()) }
     func findTagLook() -> some View { modifier(FindTagLook()) }
+}
+
+struct FindChipFrame: ViewModifier {
+    let selected: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .font(.system(size: 13, weight: .medium))
+            .foregroundStyle(selected ? EP.white : EP.ink)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .frame(minHeight: FindLook.chipTarget)
+            .background((selected ? EP.green : EP.white), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay {
+                if !selected {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(EP.hairline, lineWidth: 1)
+                }
+            }
+            .contentShape(Rectangle())
+    }
+}
+
+struct FindPill: View {
+    let title: String
+    let selected: Bool
+    let wraps: Bool
+    var avatar: AnyView? = nil
+    let action: () -> Void
+
+    var body: some View {
+        Button { action() } label: {
+            HStack(spacing: 6) {
+                if let avatar { avatar }
+                Text(title)
+                    .lineLimit(wraps ? nil : 1)
+                    .fixedSize(horizontal: false, vertical: wraps)
+                    .multilineTextAlignment(.center)
+            }
+        }
+        .modifier(FindChipFrame(selected: selected))
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
 }

@@ -75,7 +75,7 @@ struct MoneyLedgerRowView: View {
 
     private var amount: some View {
         VStack(alignment: .trailing, spacing: 2) {
-            Text(compactLabel(row.label)).font(.caption.weight(.semibold)).epText(.secondary).lineLimit(1)
+            Text(compactLabel(row.label)).font(.caption.weight(.semibold)).epText(.secondary).lineLimit(2).multilineTextAlignment(.trailing)
             amountBadge
         }
     }

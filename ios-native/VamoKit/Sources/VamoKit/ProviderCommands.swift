@@ -238,6 +238,8 @@ public struct ClientDetail: Decodable, Sendable, Equatable {
     public let playerName: String
     public let photoUrl: String?
     public let junior: Bool
+    public let age: Int?
+    public let ratingText: String?
     public let contactName: String
     public let notes: String?
     public let lessons: [Lesson]
@@ -261,6 +263,7 @@ public struct ClientDetail: Decodable, Sendable, Equatable {
     public let paid: Paid?
     public let whoText: String?
     public let history: [LessonHistoryRow]?
+    public let groups: [ClientGroup]?
     public struct Prepaid: Decodable, Sendable, Equatable {
         public struct Row: Decodable, Sendable, Equatable, Identifiable {
             public let id: String

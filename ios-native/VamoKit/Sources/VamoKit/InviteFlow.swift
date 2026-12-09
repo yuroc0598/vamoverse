@@ -64,6 +64,10 @@ public enum InviteOptions {
 
     public static func firstName(_ name: String) -> String { String(name.split(separator: " ").first ?? Substring(name)) }
 
+    public static func who(_ player: InviteTargets.Player) -> String {
+        player.isChild ? player.displayName + (player.guardianName.map { " · \($0)" } ?? "") : player.displayName
+    }
+
     public static func availabilityTitle(_ player: InviteTargets.Player, coach: String) -> String { "Invite \(firstName(player.displayName)) · \(coach)" }
 
     public static func rows(_ targets: InviteTargets) -> [Row] {

@@ -68,8 +68,8 @@ struct PacksWiringTests {
 
     @Test(.enabled(if: PacksWiringTests.appSources != nil)) func theEditorHasEveryApprovedFieldAndShowsLengthOnlyWhereItIsSold() {
         let packs = Self.source("PacksScreens.swift")
-        for token in ["FormField(\"Name\", text: $draft.name", "\"Lesson type\"", "ForEach(PackKind.allCases, id: \\.self)", "EPChip(title: kind.label, selected: draft.kinds.contains(kind)) { draft.toggle(kind) }", "if PackKinds.needsDuration(draft.kinds) {",
-                      "EPSegmented(selection: $draft.lengthMinutes, options: draft.lengthOptions.map", "Stepper(\"Number of lessons: \\(draft.lessons)\"", "KeypadField(label: \"Price\", text: $draft.priceText)", "draft.perLessonHint",
+        for token in ["FormField(\"Name\", text: $draft.name", "\"Lesson type\"", "ForEach(PackKind.allCases, id: \\.self)", "FindPill(title: kind.label, selected: draft.kinds.contains(kind), wraps: true) { draft.toggle(kind) }", "if PackKinds.needsDuration(draft.kinds) {",
+                      "EPSegmented(selection: $draft.lengthMinutes, options: draft.lengthOptions.map", "Text(\"Number of lessons\")", "draft.setLessons(draft.lessons - 1)", "draft.setLessons(draft.lessons + 1)", "KeypadField(label: \"Price\", text: $draft.priceText)", "draft.perLessonHint",
                       "EPSegmented(selection: $draft.validDays, options: draft.validityOptions.map", "FieldErrorText(error: fieldError, field: \"priceCents\")"] {
             #expect(packs.contains(token), "\(token)")
         }

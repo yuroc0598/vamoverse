@@ -18,9 +18,9 @@ describe('Native Settings source contract', () => {
   it('gives Help and Terms & privacy an icon, and leaves the legal and Contact us screens as they were', () => {
     expect(me).toContain('SettingsNavRow(link: .help, title: "Help & support", symbol: HubSymbol.help, identifier: "me.help")')
     expect(me).toContain('SettingsNavRow(link: .legal, title: "Terms & privacy", symbol: HubSymbol.legal, identifier: "me.legal")')
-    expect(me).toContain('HubLabel(title: "Who can find me", symbol: "eye", neutralTitle: true)')
-    expect(me).toContain('ForEach(LegalDocument.documents(base: session.api.baseURL), id: \\.title)')
-    expect(me).toContain('ContactUsPlaceholder.title')
+    expect(me).toContain('EPRowLabel(title: "Who can find me", subtitle: current.label) { EPChevron() }')
+    expect(me).toContain('ForEach(Array(LegalDocument.documents(base: session.api.baseURL).enumerated()), id: \\.element.id)')
+    expect(readFileSync('ios-native/Vamoverse/HelpSupportScreens.swift', 'utf8')).toContain('EPScreen(title: ContactUsCopy.title)')
     expect(look).toContain('struct HubLabel: View')
   })
 
@@ -74,12 +74,12 @@ describe('Native Settings source contract', () => {
     expect(row).toContain('NavigationLink(value: AppLink.parse(path)) { label.foregroundStyle(Color.primary) }')
   })
 
-  it('hides the current visibility value on the Who can find me row but keeps the chooser, its selected mark and the saved state', () => {
+  it('shows the current visibility value on the Who can find me row (r7 frame 73) and keeps the chooser page with its selected mark and the saved state', () => {
     const row = me.slice(me.indexOf('private struct FindVisibilityRow'))
-    expect(row).not.toContain('Text(shown.label)')
-    expect(row).toContain('if option == shown { Label(option.label, systemImage: "checkmark") } else { Text(option.label) }')
-    expect(row).toContain('ForEach(FindVisibility.allCases, id: \\.self) { option in')
-    expect(row).toContain('.accessibilityValue(shown.label)')
+    expect(row).toContain('EPRowLabel(title: "Who can find me", subtitle: current.label) { EPChevron() }')
+    expect(row).toContain('if option == shown {\n                                    Image(systemName: "checkmark")')
+    expect(row).toContain('ForEach(Array(FindVisibility.allCases.enumerated()), id: \\.element) { index, option in')
+    expect(row).toContain('.accessibilityValue(current.label)')
     expect(row).toContain('.accessibilityIdentifier("me.findVisibility")')
     expect(row).toContain('.disabled(choice.isSaving)')
   })
@@ -110,19 +110,18 @@ describe('Native Settings source contract', () => {
     expect(account).not.toMatch(/AppLink\.family\([^)]*kid:/)
   })
 
-  it('draws the Who can find me title in the primary colour directly on its text, since a Menu label otherwise takes the accent tint, while the other rows and the icon are unchanged', () => {
-    const row = me.slice(me.indexOf('private struct FindVisibilityRow'))
-    expect(row).toContain('HubLabel(title: "Who can find me", symbol: "eye", neutralTitle: true)')
-    expect(row).not.toContain('HubLabel(title: "Who can find me", symbol: "eye").foregroundStyle(.primary)')
-    expect(row).toContain('Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)')
+  it('draws the Who can find me title in the primary role on the shared Emerald row, with one chevron, while the other rows and the icon are unchanged', () => {
+    const row = me.slice(me.indexOf('private struct FindVisibilityRow'), me.indexOf('private struct FindVisibilityScreen'))
+    expect(row).toContain('EPRowLabel(title: "Who can find me", subtitle: current.label) { EPChevron() }')
+    expect(row).not.toContain('HubLabel(')
     expect(row).not.toContain('chevron.up.chevron.down')
-    expect((row.match(/Image\(systemName: "chevron/g) ?? []).length).toBe(1)
+    expect((row.match(/EPChevron\(\)/g) ?? []).length).toBe(1)
     const label = look.slice(look.indexOf('struct HubLabel: View'), look.indexOf('enum HubSymbol'))
     expect(label).toContain('var neutralTitle = false')
     expect(label).toContain('if neutralTitle {\n                Text(title).foregroundStyle(Color.primary)\n            } else {\n                Text(title)\n            }')
     expect(label).toContain('Image(systemName: symbol).foregroundStyle(Color.accentColor).frame(width: 24)')
     const uses = [...me.matchAll(/HubLabel\(([^)]*)\)/g)].map((m) => m[1]).filter((args) => args.includes('neutralTitle'))
-    expect(uses).toEqual(['title: "Who can find me", symbol: "eye", neutralTitle: true'])
+    expect(uses).toEqual([])
   })
 
   it('keeps the Help group, the Sign out then Delete rows and the Account and General order as they were', () => {

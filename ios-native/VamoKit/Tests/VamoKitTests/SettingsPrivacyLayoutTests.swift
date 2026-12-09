@@ -38,14 +38,13 @@ struct SettingsPrivacyLayoutTests {
         let content = Self.section(of: me, from: "private struct SettingsContent: View {", to: "struct PrivacyScreen: View {")
         let privacy = Self.section(of: me, from: "private struct PrivacyContent: View {", to: "private struct SettingsLink: View {")
         let general = Self.section(of: content, from: "private var generalRows: [AnyView] {", to: "private var helpRows: [AnyView] {")
-        let find = "case .visibility: FindVisibilityRow(current: data.details.findVisibility) { value, savedFor in store.confirmFindVisibility(value, viewer: savedFor) }"
+        let find = "case .visibility: FindVisibilityRow(current: data.details.findVisibility) { choosingVisibility = true }"
         #expect(privacy.contains("ForEach(Array(settings.privacy.enumerated()), id: \\.offset)") && privacy.contains(find))
         #expect(me.components(separatedBy: "FindVisibilityRow(").count - 1 == 1 && !content.contains("FindVisibilityRow("), "one use, on the Privacy page (the unreachable general case no longer draws it)")
         #expect(!general.contains("startRow") && general.contains("settings.general.compactMap { item in") && general.contains("case .link(let entry): AnyView(SettingsLink(entry: entry))"))
-        let row = Self.section(of: me, from: "private struct FindVisibilityRow: View {", to: "struct PhotoButton: View {")
-        for token in ["Menu {", "ForEach(FindVisibility.allCases, id: \\.self)", "HubLabel(title: \"Who can find me\", symbol: \"eye\", neutralTitle: true)", ".accessibilityLabel(\"Who can find me\")", ".accessibilityValue(shown.label)",
-                      ".accessibilityIdentifier(\"me.findVisibility\")", ".disabled(choice.isSaving)", "session.api.run(.accountPatch, AccountPatchInput(findVisibility: value))", "SaveEffects.maySend(startedFor: viewer, current: meScope(session))",
-                      "SaveEffects.mayComplete(startedFor: viewer, current: current)", "confirmed(done, viewer)"] {
+        let row = Self.section(of: me, from: "private struct FindVisibilityRow: View {", to: "private struct FindVisibilityScreen: View {")
+        for token in ["EPRowLabel(title: \"Who can find me\", subtitle: current.label) { EPChevron() }", ".accessibilityLabel(\"Who can find me\")", ".accessibilityValue(current.label)",
+                      ".accessibilityIdentifier(\"me.findVisibility\")"] {
             #expect(row.contains(token), "\(token)")
         }
     }
@@ -67,7 +66,7 @@ struct SettingsPrivacyLayoutTests {
         let me = Self.source("MeScreen.swift")
         let content = Self.section(of: me, from: "private struct SettingsContent: View {", to: "struct PrivacyScreen: View {")
         let privacy = Self.section(of: me, from: "private struct PrivacyContent: View {", to: "private struct SettingsLink: View {")
-        let guarded = "if let showName = data.details.showNameInNewGroups {\n                    ShowNameInNewGroupsRow(current: showName, store: store)\n                }"
+        let guarded = "if let showName = data.details.showNameInNewGroups {\n                    EPCardDivider()\n                    ShowNameInNewGroupsRow(current: showName, store: store)\n                }"
         #expect(privacy.contains(guarded))
         let find = try #require(privacy.range(of: "FindVisibilityRow(current: data.details.findVisibility)"))
         let toggle = try #require(privacy.range(of: "ShowNameInNewGroupsRow(current: showName"))
@@ -83,7 +82,7 @@ struct SettingsPrivacyLayoutTests {
         let me = Self.source("MeScreen.swift")
         let row = Self.section(of: me, from: "private struct ShowNameInNewGroupsRow: View {", to: "struct PhotoButton: View {")
         #expect(!row.isEmpty)
-        for token in ["Toggle(\"Show my name and photo in new groups\", isOn: Binding(get: { choice.shown }, set: { pick($0) }))", ".frame(minHeight: 44)", ".disabled(choice.isSaving)",
+        for token in ["EPRowLabel(title: \"Show my name and photo in new groups\")", "Toggle(\"Show my name and photo in new groups\", isOn: Binding(get: { choice.shown }, set: { pick($0) }))", ".disabled(choice.isSaving)",
                       ".accessibilityIdentifier(\"me.showNameInNewGroups\")", ".onChange(of: current) { _, value in choice.sync(value) }",
                       "@State private var choice: OptimisticChoice<Bool>", "_choice = State(initialValue: OptimisticChoice(confirmed: current))",
                       "guard let token = choice.begin(value) else { return }", "SaveEffects.maySend(startedFor: viewer, current: meScope(session))",
@@ -91,7 +90,7 @@ struct SettingsPrivacyLayoutTests {
                       "SaveEffects.mayHandle(startedFor: viewer, current: now, visible: visible)", "SaveEffects.mayToast(startedFor: viewer, current: now, visible: visible) { toasts.error(failure) }"] {
             #expect(row.contains(token), "\(token)")
         }
-        for token in ["Image(", "systemName", "Label(", "confirmationDialog", "Picker", "Menu", "footer", "Text(\"", "toasts.success", ".foregroundStyle(", "UserDefaults", "@AppStorage"] {
+        for token in ["Image(", "systemName", " Label(", "confirmationDialog", "Picker", "Menu", "footer", "Text(\"", "toasts.success", ".foregroundStyle(", "UserDefaults", "@AppStorage"] {
             #expect(!row.contains(token), "\(token)")
         }
         #expect(row.components(separatedBy: "accountPatch").count - 1 == 1)

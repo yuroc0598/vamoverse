@@ -90,5 +90,6 @@ struct PayHowMethodEditTests {
         #expect(screens.contains(".disabled(!PayHowMethodEdit.changed(kind, text: text, payHow: payHow) || saving)"))
         #expect(screens.contains("Button(PayHowMethodEdit.removeQR)") && screens.contains("PhotosPicker(selection: $picked, matching: .images)"))
         #expect(screens.contains("session.api.run(.payHowUploadQr, input)") && screens.contains("session.api.run(.payHowRemoveQr, input)"))
+        #expect(screens.components(separatedBy: ".frame(width: 110, height: 110)").count - 1 == 2, "list and edit QR match the locked size")
     }
 }

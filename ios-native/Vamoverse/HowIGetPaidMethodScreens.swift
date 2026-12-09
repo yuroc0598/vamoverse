@@ -32,7 +32,7 @@ struct HowIGetPaidRows: View {
                 Text(HowIGetPaid.subtitleTitle(for: row.id)).font(.subheadline.weight(.semibold)).epText(.primary)
                 Text(row.summary).font(.caption).epText(.secondary)
                 if let qr = row.qr {
-                    QRCodeView(text: qr, label: "\(row.title) QR code").frame(width: 72, height: 72).padding(.top, 4)
+                    QRCodeView(text: qr, label: "\(row.title) QR code").frame(width: 110, height: 110).padding(.top, 4)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -135,7 +135,7 @@ private struct PayMethodEditForm: View {
                         .accessibilityIdentifier(identifier)
                 }
                 if let qr {
-                    QRCodeView(text: qr, label: "\(kind.rawValue.capitalized) QR code").frame(width: 96, height: 96).accessibilityIdentifier("payHow.\(kind.rawValue).qr")
+                    QRCodeView(text: qr, label: "\(kind.rawValue.capitalized) QR code").frame(width: 110, height: 110).accessibilityIdentifier("payHow.\(kind.rawValue).qr")
                 }
                 PhotosPicker(selection: $picked, matching: .images) {
                     Label(uploading ? "…" : (qr == nil ? PayHowMethodEdit.uploadQR : PayHowMethodEdit.replaceQR), systemImage: "qrcode.viewfinder")

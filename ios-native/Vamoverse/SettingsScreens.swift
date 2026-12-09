@@ -88,13 +88,102 @@ struct RatingRoute: View {
 struct RatingScreen: View {
     let player: Player
     let reload: @MainActor () async -> Void
+    @Environment(SessionStore.self) private var session
+    @Environment(Toasts.self) private var toasts
+    @State private var text: String
+    @State private var line: SaveLine = .idle
+    private let initialText: String
+    private let initialKind: RatingKind
+
+    init(player: Player, reload: @escaping @MainActor () async -> Void) {
+        self.player = player
+        self.reload = reload
+        let shown = Self.display(player)
+        _text = State(initialValue: shown.text)
+        initialText = shown.text
+        initialKind = shown.kind
+    }
+
+    private enum RatingKind {
+        case utr, ntrp
+
+        var tag: String { self == .utr ? "UTR" : "NTRP" }
+    }
+
+    private static func number(_ value: Double) -> String {
+        value == value.rounded() ? String(Int(value)) : String(value)
+    }
+
+    private static func numberOrEmpty(_ value: Double?) -> String {
+        value.map(number) ?? ""
+    }
+
+    private static func display(_ player: Player) -> (kind: RatingKind, text: String) {
+        if let value = player.utrSingles { return (.utr, "UTR \(number(value))") }
+        if let value = player.ntrp { return (.ntrp, "NTRP \(number(value))") }
+        return (.utr, "")
+    }
+
+    private static func parse(_ raw: String, fallback: RatingKind) -> (RatingKind, Double?)? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty { return (fallback, nil) }
+        var kind = fallback
+        var body = trimmed
+        let upper = trimmed.uppercased()
+        if upper.hasPrefix("UTR") { kind = .utr; body = String(trimmed.dropFirst(3)) }
+        else if upper.hasPrefix("NTRP") { kind = .ntrp; body = String(trimmed.dropFirst(4)) }
+        guard let value = Double(body.trimmingCharacters(in: .whitespaces)) else { return nil }
+        return (kind, value)
+    }
 
     var body: some View {
-        Form {
-            PlayerProfileForm(player: player, autosave: true, saved: reload)
+        EPScreen(title: nil) {
+            List {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Rating").font(.subheadline.weight(.semibold)).epText(.primary).accessibilityHidden(true)
+                    EPFieldBox(focused: false) {
+                        KeypadField(label: "Rating", text: $text, alignment: .natural, keyboard: .decimalPad,
+                                    identifier: "profile.rating", onEnd: { save() })
+                            .frame(minHeight: 44)
+                    }
+                    ProfileSaveLine(line: line, identifier: "profile.rating")
+                }
+                .padding(.vertical, 12)
+                .epRow()
+                .listRowSeparator(.hidden)
+            }
         }
         .navigationTitle("Rating")
-        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarTitleDisplayMode(.large)
+        .onDisappear { save() }
+    }
+
+    private func save() {
+        if text == initialText { return }
+        guard let (kind, value) = Self.parse(text, fallback: initialKind) else {
+            line = .failed("Enter a rating like UTR 9.4.")
+            return
+        }
+        let digits = value.map(Self.number) ?? ""
+        var ntrp = Self.numberOrEmpty(player.ntrp)
+        var utrSingles = Self.numberOrEmpty(player.utrSingles)
+        switch kind {
+        case .utr: utrSingles = digits
+        case .ntrp: ntrp = digits
+        }
+        let input = UpdatePlayerInput(playerId: player.id, displayName: player.displayName, birthDate: player.birthDate, gender: player.gender,
+                                      ntrp: ntrp, utrSingles: utrSingles, utrDoubles: Self.numberOrEmpty(player.utrDoubles),
+                                      wtn: Self.numberOrEmpty(player.wtn), utrProfileId: player.utrProfileId, tier: player.tier)
+        Task {
+            line = .saving
+            let done: Player? = await perform(session, toasts, onError: { error in line = .failed(error.plainMessage) }, refresh: false, {
+                () async throws(APIError) in try await session.api.run(.playersUpdate, input)
+            })
+            if done != nil {
+                line = .saved
+                await reload()
+            }
+        }
     }
 }
 
@@ -162,7 +251,7 @@ private struct ProfileForm: View {
     }
 
     var body: some View {
-        EPScreen(title: "Profile") {
+        EPScreen(title: nil) {
             List {
                 HStack {
                     Spacer()
@@ -199,6 +288,8 @@ private struct ProfileForm: View {
             }
             .refreshable { await reload() }
         }
+        .navigationTitle("Profile")
+        .navigationBarTitleDisplayMode(.large)
         .onAppear {
             indexShown = true
             guard !filled else { return }
@@ -332,7 +423,7 @@ private struct ProfileForm: View {
     }
 
     private func fieldLeaf(_ field: Field) -> some View {
-        EPScreen(title: field.title) {
+        EPScreen(title: nil) {
             List {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(field.title).font(.subheadline.weight(.semibold)).epText(.primary).accessibilityHidden(true)
@@ -342,11 +433,10 @@ private struct ProfileForm: View {
                 .padding(.vertical, 12)
                 .epRow()
                 .listRowSeparator(.hidden)
-                if field == .username {
-                    Text("Username: 3 to 20 letters, numbers, dots or underscores.").font(.footnote).epText(.secondary).epRow().listRowSeparator(.hidden)
-                }
             }
         }
+        .navigationTitle(field.title)
+        .navigationBarTitleDisplayMode(.large)
         .onAppear { leafShown = true }
         .onDisappear {
             leafShown = false
@@ -362,12 +452,9 @@ private struct ProfileForm: View {
                 KeypadField(label: "Name", placeholder: "", text: draft(.name), alignment: .natural, keyboard: .default, contentType: .name,
                             capitalization: .words, identifier: "profile.name", onEnd: { commit(.name) }, isFocused: focus(.name))
             case .username:
-                HStack(spacing: 10) {
-                    EPFieldPrefix(text: "@")
-                    KeypadField(label: "Username", placeholder: details.username, text: draft(.username), alignment: .natural, keyboard: .asciiCapable,
-                                capitalization: .none, autocorrect: false, identifier: "profile.username", onEnd: { commit(.username) }, format: { $0.lowercased() }, isFocused: focus(.username))
-                        .frame(minHeight: 44)
-                }
+                KeypadField(label: "Username", placeholder: details.username, text: draft(.username), alignment: .natural, keyboard: .asciiCapable,
+                            capitalization: .none, autocorrect: false, identifier: "profile.username", onEnd: { commit(.username) }, format: { $0.lowercased() }, isFocused: focus(.username))
+                    .frame(minHeight: 44)
             case .city:
                 KeypadField(label: "City", placeholder: "", text: draft(.city), alignment: .natural, keyboard: .default, contentType: .addressCity,
                             capitalization: .words, identifier: "profile.city", onEnd: { commit(.city) }, isFocused: focus(.city))
@@ -561,15 +648,15 @@ struct NotificationsSettingsScreen: View {
     }
 
     var body: some View {
-        Loaded(load: { () async throws(APIError) in
-            let serial = reads.next()
-            let details = try await session.api.run(.accountGet)
-            return Read(details: details, serial: serial)
-        }, reloadsOnDataChange: false) { read, reload in
-            NotificationSwitches(read: read, reads: reads, reload: reload)
+        EPScreen(title: "Notifications") {
+            Loaded(load: { () async throws(APIError) in
+                let serial = reads.next()
+                let details = try await session.api.run(.accountGet)
+                return Read(details: details, serial: serial)
+            }, reloadsOnDataChange: false) { read, reload in
+                NotificationSwitches(read: read, reads: reads, reload: reload)
+            }
         }
-        .navigationTitle("Notifications")
-        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -587,6 +674,7 @@ private struct NotificationSwitches: View {
     @State private var choices: [Channel: OptimisticChoice<Bool>]
     @State private var lines: [Channel: SaveLine] = [:]
     @State private var visible = true
+    @State private var preferences = NotificationPreferencesStore()
 
     private var details: AccountDetails { read.details }
 
@@ -604,48 +692,57 @@ private struct NotificationSwitches: View {
     private func shown(_ channel: Channel) -> Bool { choices[channel]?.shown ?? false }
 
     var body: some View {
-        Form {
-            Section {
-                VStack(alignment: .leading, spacing: 4) {
-                    Toggle("Email", isOn: binding(.email))
-                        .disabled(saving(.email))
-                        .accessibilityIdentifier("account.notifyEmail")
-                    SaveLineText(line: line(.email), identifier: "account.notifyEmail")
-                }
-                VStack(alignment: .leading, spacing: 4) {
-                    Toggle(isOn: binding(.sms)) {
-                        VStack(alignment: .leading) {
-                            Text("Text message")
-                            if details.phone == nil { Text("Sign in with your phone number to get texts.").font(.caption).foregroundStyle(SagePaint.secondaryText) }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: 8) {
+                    EPSectionHeading(NotificationPreferenceCopy.deliveryHeading)
+                    EPGroupedCard {
+                        VStack(alignment: .leading, spacing: 4) {
+                            EPRowLabel(title: "Email") {
+                                Toggle("Email", isOn: binding(.email))
+                                    .labelsHidden()
+                                    .tint(EP.green)
+                                    .disabled(saving(.email))
+                                    .accessibilityIdentifier("account.notifyEmail")
+                            }
+                            SaveLineText(line: line(.email), identifier: "account.notifyEmail")
                         }
-                    }
-                    .disabled(details.phone == nil || saving(.sms))
-                    .accessibilityIdentifier("account.notifySms")
-                    SaveLineText(line: line(.sms), identifier: "account.notifySms")
-                }
-                VStack(alignment: .leading, spacing: 4) {
-                    Toggle(isOn: binding(.push)) {
-                        VStack(alignment: .leading) {
-                            Text("Push notifications")
+                        EPCardDivider()
+                        VStack(alignment: .leading, spacing: 4) {
+                            EPRowLabel(title: "Text message", subtitle: details.phone == nil ? "Sign in with your phone number to get texts." : nil) {
+                                Toggle("Text message", isOn: binding(.sms))
+                                    .labelsHidden()
+                                    .tint(EP.green)
+                                    .disabled(details.phone == nil || saving(.sms))
+                                    .accessibilityIdentifier("account.notifySms")
+                            }
+                            SaveLineText(line: line(.sms), identifier: "account.notifySms")
+                        }
+                        EPCardDivider()
+                        VStack(alignment: .leading, spacing: 4) {
+                            EPRowLabel(title: "Push", subtitle: shown(.push) && pushCenter.status == .denied ? "Notifications are off for Vamoverse in iOS Settings." : nil) {
+                                Toggle("Push", isOn: binding(.push))
+                                    .labelsHidden()
+                                    .tint(EP.green)
+                                    .disabled(saving(.push))
+                                    .accessibilityIdentifier("account.notifyPush")
+                            }
                             if shown(.push) && pushCenter.status == .denied {
-                                Text("Notifications are off for Vamoverse in iOS Settings.").font(.caption).foregroundStyle(SagePaint.secondaryText)
                                 Button("Open iOS Settings") {
                                     if let url = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(url) }
                                 }
                                 .font(.caption)
                             }
+                            SaveLineText(line: line(.push), identifier: "account.notifyPush")
                         }
                     }
-                    .disabled(saving(.push))
-                    .accessibilityIdentifier("account.notifyPush")
-                    SaveLineText(line: line(.push), identifier: "account.notifyPush")
+                    .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
                 }
-            } header: { SageCopy {
-                Text("How I’m notified")
-            } } footer: { SageCopy {
-                Text("Reminders and updates: choose how you want to hear from Vamoverse.")
-            } }
+                NotificationPreferenceSections(store: preferences)
+            }
+            .padding(.vertical, 12)
         }
+        .task { await preferences.load(session) }
         .onAppear { visible = true }
         .onDisappear { visible = false }
         .onChange(of: read.serial) { _, serial in resync(read.details, serial) }

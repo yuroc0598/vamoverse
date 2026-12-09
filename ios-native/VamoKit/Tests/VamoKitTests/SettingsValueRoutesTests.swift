@@ -57,8 +57,7 @@ struct SettingsValueRoutesTests {
         let me = Self.source("MeScreen.swift")
         for line in ["case .settings:\n            NavigationLink(value: AppLink.settingsHub) { MeHubLabel(title: \"Settings\", symbol: HubSymbol.settings) }\n                .accessibilityIdentifier(\"me.settings\")",
                      "SettingsNavRow(link: .help, title: \"Help & support\", symbol: HubSymbol.help, identifier: \"me.help\")",
-                     "SettingsNavRow(link: .legal, title: \"Terms & privacy\", symbol: HubSymbol.legal, identifier: \"me.legal\")",
-                     "NavigationLink(value: AppLink.contactUs) { Text(ContactUsPlaceholder.title)"] {
+                     "SettingsNavRow(link: .legal, title: \"Terms & privacy\", symbol: HubSymbol.legal, identifier: \"me.legal\")"] {
             #expect(me.contains(line), "\(line)")
         }
         let settingsScreen = Self.section(of: me, from: "struct SettingsScreen: View {", to: "private struct SettingsContent: View {")

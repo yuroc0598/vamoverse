@@ -98,7 +98,7 @@ struct InviteFlowTests {
 
     @Test(.enabled(if: !InviteFlowTests.source("InviteSheet.swift").isEmpty)) func theStudentInviteOpensTheSheetAndThePrivateRowReusesTheSharedAvailabilityScreen() {
         let student = Self.source("StudentScreen.swift")
-        #expect(student.contains(".accessibilityIdentifier(\"student.invite\")") && student.contains("InviteSheet(playerId: student.playerId, settings: data.settings") && student.contains(".buttonStyle(EPButtonStyle(role: .primary))"))
+        #expect(student.contains("StudentFamilies.profileLine(age: student.age, rating: student.ratingText)") && student.contains(".buttonStyle(EPButtonStyle(role: .secondary))") && student.contains(".accessibilityIdentifier(\"student.invite\")") && student.contains("InviteSheet(playerId: student.playerId, settings: data.settings") && student.contains(".buttonStyle(EPButtonStyle(role: .primary))"))
         let sheet = Self.source("InviteSheet.swift")
         for token in ["try await session.api.run(.invitesTargets, InviteTargetsInput(playerId: playerId))", "InviteOptions.rows(targets)", "AvailabilityBookScreen(slug: settings.slug", "invite: InviteContext(player: targets.player", "try await session.api.run(.bookingsAddPlayer, AddPlayerInput(sessionId: sessionId, playerId: player.id, allFuture: false))", ".accessibilityIdentifier(\"invite.private\")", ".accessibilityIdentifier(\"invite.group\")"] {
             #expect(sheet.contains(token), "\(token)")

@@ -188,6 +188,7 @@ struct LinkDestination: View {
         case .player(let userId): PlayerProfileScreen(userId: userId, account: account)
         case .qrConnect(let code): AdultQRConnectScreen(code: code, signedIn: true)
         case .session(let id): SessionScreen(sessionId: id)
+        case .sessionFromFind(let id): SessionScreen(sessionId: id, entry: .find)
         case .booking(let id, let token): BookingScreen(bookingId: id, token: token)
         case .messages: MessagesScreen()
         case .conversation(let id): ConversationScreen(threadId: id)

@@ -116,11 +116,22 @@ struct NewGroupWiringTests {
         }
         #expect(screen.contains(".disabled(!draft.canContinue)") && screen.contains(".disabled(!draft.canCreate)"), "gating comes from the draft")
         #expect(screen.contains("Button(AdultGroupCopy.retry) { retry() }"), "Retry is the only unknown-outcome action")
-        #expect(screen.contains("                if draft.isUncertain {\n                    Button(AdultGroupCopy.retry) { retry() }"), "Retry shows only for an unknown outcome")
-        #expect(screen.contains("                } else {\n                    Button(AdultGroupCopy.createLabel) { create() }"), "Create shows otherwise")
+        #expect(screen.contains("                    if draft.isUncertain {\n                        Button(AdultGroupCopy.retry) { retry() }"), "Retry shows only for an unknown outcome")
+        #expect(screen.contains("                    } else {\n                        Button(AdultGroupCopy.createLabel) { create() }"), "Create shows otherwise")
         #expect(Self.count(of: ".disabled(draft.isLocked)", in: screen) == 2, "rows and the name field lock with the draft")
         let stale = Self.section(of: screen, from: "private func dropIfStale()", to: "private var picker")
         #expect(stale.contains("guard !draft.accepts(currentScope()) else { return }\n        draft.cancel()\n        cancelled()"), "a changed account leaves the flow")
         #expect(Self.count(of: "dropIfStale()", in: screen) == 4, "user, sign-in and confirmed generation all drop a stale draft")
+    }
+
+    @Test(.enabled(if: NewGroupWiringTests.appSources != nil)) func thePickerAndNamePagesFollowTheApprovedFrames() {
+        let screen = Self.source("NewGroupScreens.swift")
+        for token in ["AdultGroupCopy.stepPeople", "AdultGroupCopy.stepName", "AdultGroupCopy.pickerHelper", "AdultGroupCopy.connectionsHeader", "AdultGroupCopy.nameHeader", "AdultGroupCopy.groupNamePrompt", "AdultGroupCopy.newGroup"] {
+            #expect(screen.contains(token), "uses the shared copy")
+        }
+        #expect(screen.contains("checkmark.square.fill") && screen.contains("\"square\""), "the checkbox comes first")
+        #expect(screen.contains("EPGroupedCard") && screen.contains("EPCardDivider()"), "people sit in one grouped card")
+        #expect(!screen.contains("safeAreaInset"), "the actions stay in the scroll flow")
+        #expect(screen.contains("Button(AdultGroupCopy.continueLabel) { draft.continueToName() }\n                        .buttonStyle(EPButtonStyle(role: .primary))"), "Continue is a full-width primary action")
     }
 }

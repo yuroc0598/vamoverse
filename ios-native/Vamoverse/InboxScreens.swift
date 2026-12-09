@@ -177,8 +177,8 @@ struct MessagesScreen: View {
                     }
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(thread.title).chatRowTitleFont().chatNameWeight(unread: thread.unread).epText(.primary).lineLimit(1)
-                    Text(ChatList.preview(thread)).chatRowPreviewFont().foregroundStyle(ChatMutedStyle()).lineLimit(1)
+                    Text(thread.title).chatRowTitleFont().chatNameWeight(unread: thread.unread).epText(.primary).lineLimit(2)
+                    Text(ChatList.preview(thread)).chatRowPreviewFont().foregroundStyle(ChatMutedStyle()).lineLimit(2)
                 }
                 Spacer(minLength: 0)
                 VStack(alignment: .trailing, spacing: 4) {
@@ -1726,6 +1726,8 @@ private struct DirectSettingsScreen: View {
     @State private var machine = MuteMachine()
     @State private var actions = DirectActionMachine()
     @State private var asking: DirectAction?
+    @State private var showSearch = false
+    @Environment(\.dismiss) private var dismiss
 
     private var available: [DirectAction] { DirectChat.actions(thread) }
 
@@ -1747,6 +1749,10 @@ private struct DirectSettingsScreen: View {
 
     private var confirmName: String { DirectChat.settingsSubtitle(thread) ?? thread.title }
 
+    private var searchPosition: DirectSettingsPosition {
+        DirectSettingsPosition(isFirst: positions.mute == nil, isLast: available.isEmpty)
+    }
+
     var body: some View { chatBody.chatScreen() }
 
     private var chatBody: some View {
@@ -1762,6 +1768,19 @@ private struct DirectSettingsScreen: View {
                         .directSettingsRow(icon: DirectSettingsSpec.muteIcon, position: positions.mute)
                 }
             }
+            Button { showSearch = true } label: {
+                HStack(spacing: 0) {
+                    Text(ChatSearchCopy.title)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(SagePaint.secondaryText).accessibilityHidden(true)
+                }
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .padding(.leading, DirectSettingsSpec.iconColumn + DirectSettingsSpec.iconGap)
+            }
+            .buttonStyle(.plain)
+            .disabled(machine.activeID != nil || actions.busy)
+            .accessibilityIdentifier("direct.settings.search")
+            .directSettingsRow(icon: nil, position: searchPosition)
             ForEach(available, id: \.self) { action in
                 Button(role: action == .unblock ? nil : .destructive) { startAction(action) } label: {
                     Label(DirectActionCopy.label(action), systemImage: DirectSettingsIcons.name(for: action, light: true))
@@ -1782,6 +1801,9 @@ private struct DirectSettingsScreen: View {
             if let asking, let role = DirectChat.role(thread), let text = DirectActionCopy.message(asking, name: confirmName, role: role) { Text(text) }
         }
         .onDisappear { actions.reset(); asking = nil }
+        .navigationDestination(isPresented: $showSearch) {
+            ChatSearchScreen(threadId: threadId, context: liveContext, backToChat: { dismiss() }).sagePush()
+        }
         .navigationTitle(GroupChatCopy.settings)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

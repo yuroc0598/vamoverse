@@ -179,7 +179,7 @@ public enum LessonHistoryFilter: String, CaseIterable, Sendable, Identifiable {
 
     public var sectionTitle: String {
         switch self {
-        case .all: "LESSONS"
+        case .all: "PAST LESSONS"
         case .privateLessons: "PRIVATE LESSONS"
         case .group: "GROUP LESSONS"
         }

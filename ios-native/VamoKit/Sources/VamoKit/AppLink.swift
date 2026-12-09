@@ -19,6 +19,7 @@ public enum AppLink: Hashable, Sendable {
     case player(userId: String)
     case qrConnect(code: AdultQRCode?)
     case session(id: String)
+    case sessionFromFind(id: String)
     case booking(id: String, token: String?)
     case messages
     case conversation(id: String)
@@ -194,6 +195,7 @@ public enum AppLink: Hashable, Sendable {
         case .player(let userId): "/players/\(userId)"
         case .qrConnect(let code): code?.path ?? "/q"
         case .session(let id): "/s/\(id)"
+        case .sessionFromFind(let id): "/s/\(id)"
         case .booking(let id, let token): "/b/\(id)" + (token.map { "?t=\($0)" } ?? "")
         case .messages: "/messages"
         case .conversation(let id): "/messages/\(id)"

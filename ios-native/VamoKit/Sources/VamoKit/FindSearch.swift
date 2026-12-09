@@ -217,10 +217,14 @@ public struct FindSessionCard: Decodable, Sendable, Equatable, Identifiable {
     public let availability: String?
     public let occurrenceText: String?
     public let target: FindTarget?
+    public let startsAt: String?
+    public let endsAt: String?
+    public let timezone: String?
 
     private enum Keys: String, CodingKey {
         case kind, sessionId, eventId, title, providerName, whenText, levelText, kidsOnly, spotsText, priceText, needsOk, link
         case lessonKind, typeText, providerSlug, providerPhotoUrl, rangeText, capacity, weekly, dayCount, availability, occurrenceText, target
+        case startsAt, endsAt, timezone
     }
 
     public init(from decoder: Decoder) throws {
@@ -248,6 +252,9 @@ public struct FindSessionCard: Decodable, Sendable, Equatable, Identifiable {
         availability = (try? c.decodeIfPresent(String.self, forKey: .availability)) ?? nil
         occurrenceText = (try? c.decodeIfPresent(String.self, forKey: .occurrenceText)) ?? nil
         target = (try? c.decodeIfPresent(FindTarget.self, forKey: .target)) ?? nil
+        startsAt = (try? c.decodeIfPresent(String.self, forKey: .startsAt)) ?? nil
+        endsAt = (try? c.decodeIfPresent(String.self, forKey: .endsAt)) ?? nil
+        timezone = (try? c.decodeIfPresent(String.self, forKey: .timezone)) ?? nil
     }
 
     public var id: String { target.map { "\($0.kind):\($0.id)" } ?? sessionId.map { "session:\($0)" } ?? eventId.map { "event:\($0)" } ?? link }
@@ -349,6 +356,17 @@ public enum FindCardText {
         [card.providerName, card.spotsText, card.priceText].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
+    public static func status(_ card: FindSessionCard) -> String? {
+        if card.lessonKind == "private" || card.lessonKind == "hitting" {
+            return card.availability == "waitlist" ? card.spotsText : available
+        }
+        return card.spotsText
+    }
+
+    public static func timeLines(_ card: FindSessionCard) -> [String] {
+        FindCardTime.lines(startsAt: card.startsAt, endsAt: card.endsAt, timeZone: card.timezone)
+    }
+
     public static func personTypeLine(_ person: FindPersonCard) -> String {
         [person.roleLabel, person.area].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
     }
@@ -356,6 +374,38 @@ public enum FindCardText {
     public static func personDetailLine(_ person: FindPersonCard) -> String? {
         let line = [person.rating, person.nextOpenText, person.fromText].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
         return line.isEmpty ? nil : line
+    }
+}
+
+public enum FindCardTime {
+    private static func instant(_ value: String) -> Date? {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        for format in ["yyyy-MM-dd'T'HH:mm:ss.SSSXXXXX", "yyyy-MM-dd'T'HH:mm:ssXXXXX"] {
+            formatter.dateFormat = format
+            if let date = formatter.date(from: value) { return date }
+        }
+        return nil
+    }
+
+    private static func clock(_ date: Date, timeZone: TimeZone) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let parts = calendar.dateComponents([.hour, .minute], from: date)
+        var hour = parts.hour ?? 0
+        let minute = parts.minute ?? 0
+        let suffix = hour >= 12 ? "PM" : "AM"
+        hour = hour % 12 == 0 ? 12 : hour % 12
+        return minute == 0 ? "\(hour) \(suffix)" : "\(hour):\(minute < 10 ? "0" : "")\(minute) \(suffix)"
+    }
+
+    public static func lines(startsAt: String?, endsAt: String?, timeZone: String?) -> [String] {
+        let zone = (timeZone.flatMap(TimeZone.init(identifier:)) ) ?? .current
+        guard let start = startsAt.flatMap(instant) else { return [] }
+        let first = clock(start, timeZone: zone)
+        guard let end = endsAt.flatMap(instant), end != start else { return [first] }
+        let second = clock(end, timeZone: zone)
+        return second == first ? [first] : [first, second]
     }
 }
 

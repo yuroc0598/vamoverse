@@ -95,9 +95,9 @@ extension Command where Input == OpenSearchHitInput, Output == AnchoredWindow { 
 public enum ChatSearchCopy {
     public static let menu = "Search"
     public static let title = "Search in chat"
-    public static let placeholder = "Search messages"
+    public static let placeholder = "Search in chat"
     public static let submit = "Search"
-    public static let idle = "Enter a word to find messages."
+    public static let idle = "Search is only available in this chat."
     public static let searching = "Searching…"
     public static let none = "No matches."
     public static let more = "Show more"
