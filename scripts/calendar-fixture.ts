@@ -319,6 +319,7 @@ export async function seedRichStates(): Promise<{
   money: { openSessionId: string; paidSessionId: string }
   child: { guardianId: string; quinnId: string; robinId: string }
   learning: { noted: number }
+  camp: { eventId: string }
 }> {
   assertCalendarFixtureEnv()
   const stock = await stockAlex()
@@ -329,7 +330,8 @@ export async function seedRichStates(): Promise<{
   const money = await seedMoneyStates()
   const child = await seedManagedChild()
   const learning = await seedLearningStates()
-  return { ...thread, money, child, learning }
+  const camp = await seedCampEvent()
+  return { ...thread, money, child, learning, camp }
 }
 
 async function managedPerson(p: { email: string; name: string; phone: string }): Promise<Actor> {
@@ -441,7 +443,7 @@ export const RICH_FIXTURE_SHAPE = {
   sessions: CALENDAR_FIXTURE_SHAPE.sessions + MONEY_CHILD_SHAPE.sessions + NOVEMBER_SHAPE.sessions,
   bookings: CALENDAR_FIXTURE_SHAPE.bookings + MONEY_CHILD_SHAPE.bookings + NOVEMBER_SHAPE.bookings,
   offerings: CALENDAR_FIXTURE_SHAPE.offerings + MONEY_CHILD_SHAPE.offerings + NOVEMBER_SHAPE.offerings,
-  events: 0,
+  events: 1,
   sessionsByTitle: Object.fromEntries(
     Object.entries({ ...CALENDAR_FIXTURE_SHAPE.sessionsByTitle, ...MONEY_CHILD_SHAPE.sessionsByTitle, ...NOVEMBER_SHAPE.sessionsByTitle })
       .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
@@ -554,4 +556,38 @@ export async function seedManagedChild(): Promise<{ guardianId: string; quinnId:
     `SELECT count(*)::int AS n FROM bookings WHERE session_id = $1 AND player_id = ANY($2) AND status = 'confirmed' AND payment_status = 'paid_external'`, [groupSessionId, [quinnId, robinId]])
   if (states[0].n !== 2) throw new Error('Managed-child fixture stopped, nothing written: both juniors are not confirmed and paid on the group session.')
   return { guardianId: guardian.userId, quinnId, robinId }
+}
+
+const CAMP_TITLE = 'Winter Break Camp'
+
+export async function seedCampEvent(): Promise<{ eventId: string }> {
+  assertCalendarFixtureEnv()
+  const [a] = await db.query<{ id: string; userId: string }>(
+    `SELECT pr.id AS id, u.id AS "userId" FROM providers pr JOIN users u ON u.id = pr.user_id WHERE lower(u.email) = 'alex@demo.vamoverse.app'`)
+  if (!a) throw new Error('Camp fixture stopped: the stock coach alex@demo.vamoverse.app is missing.')
+  const alex = (await loadActor(db, a.userId)) as ProviderActor
+  const coach = runAs(alex)
+  const [court] = await db.query<{ id: string }>(`SELECT id FROM courts WHERE provider_id = $1 AND name = 'Fremont Tennis Center' ORDER BY created_at LIMIT 1`, [a.id])
+  if (!court) throw new Error('Camp fixture stopped: the Fremont Tennis Center court is missing.')
+  let [found] = await db.query<{ id: string; status: string }>(
+    `SELECT id, status FROM events WHERE creator_provider_id = $1 AND title = $2`, [a.id, CAMP_TITLE])
+  if (!found) {
+    const created = await coach('events.create', { kind: 'camp', title: CAMP_TITLE,
+      description: 'Five mornings of rallies, serves and match play.', audience: 'all', courtId: court.id,
+      methods: ['card'], capacity: 12, refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 },
+      schedule: { startDate: '2026-12-14', endDate: '2026-12-18', weekdays: [1, 2, 3, 4, 5], startTime: '09:00', endTime: '12:00' },
+      pricing: { mode: 'full', priceCents: 15000 } })
+    found = { id: (created.event as { id: string }).id, status: 'draft' }
+  }
+  if (found.status !== 'published') await coach('events.publish', { eventId: found.id })
+  const [row] = await db.query<{ status: string; listed: boolean; kind: string; audience: string; capacity: number }>(
+    `SELECT status, listed, kind, audience, capacity FROM events WHERE id = $1`, [found.id])
+  if (row.status !== 'published' || !row.listed || row.kind !== 'camp' || row.audience !== 'all' || row.capacity !== 12) {
+    throw new Error('Camp fixture stopped: the camp is not a published, listed camp for all with capacity 12.')
+  }
+  const days = await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM event_days WHERE event_id = $1 AND status = 'scheduled'`, [found.id])
+  if (days[0].n !== 5) throw new Error('Camp fixture stopped: the camp does not have five scheduled days.')
+  const price = await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM event_options WHERE event_id = $1 AND price_cents = 15000`, [found.id])
+  if (price[0].n !== 1) throw new Error('Camp fixture stopped: the camp does not have its whole-camp price option.')
+  return { eventId: found.id }
 }
