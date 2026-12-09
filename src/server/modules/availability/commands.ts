@@ -19,7 +19,7 @@ export const availabilityCommands = {
     mutates: false,
     chatBoundary: 'web-session-if-sent',
     input: availabilityDaysInput,
-    run: ({ actor }, input) => readAvailabilitySnapshot(actor.providerId, input),
+    run: ({ actor }, input) => readAvailabilitySnapshot(actor.providerId, input, businessNow()),
   }),
 
   'availability.add': command({
