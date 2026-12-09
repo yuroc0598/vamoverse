@@ -208,7 +208,28 @@ private struct BookPanel: View {
                     .accessibilityIdentifier("book.back")
             }
         }
-
+        .onAppear { start(); resumeAfterAddingChild() }
+        .onChange(of: family.map(\.id)) { _, _ in resumeAfterAddingChild() }
+        .task(id: quoteInput) {
+            guard !full, visitor || !playerIds.isEmpty else { quote = nil; return }
+            quote = try? await session.api.run(.ordersQuote, quoteInput)
+        }
+        .sheet(item: $addingLevel) { player in
+            NavigationStack {
+                Form { PlayerProfileForm(player: player, showName: false) { addingLevel = nil; await reload() } }
+                    .sagePush()
+                    .navigationTitle(player.displayName)
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { addingLevel = nil } } }
+            }
+        }
+        .bookingCheckout($checkout) { outcome in
+            let link = afterCheckout
+            afterCheckout = nil
+            guard !outcome.isIgnored else { return }
+            if let link { navigator.open(link, isProvider: session.account?.isProvider ?? false) }
+            Task { await reload() }
+        }
+    }
     @ViewBuilder
     private var whoSection: some View {
         Group {
@@ -260,28 +281,6 @@ private struct BookPanel: View {
         if full { book(); return }
         applySuggested()
         step = .pay
-    }
-        .onAppear { start(); resumeAfterAddingChild() }
-        .onChange(of: family.map(\.id)) { _, _ in resumeAfterAddingChild() }
-        .task(id: quoteInput) {
-            guard !full, visitor || !playerIds.isEmpty else { quote = nil; return }
-            quote = try? await session.api.run(.ordersQuote, quoteInput)
-        }
-        .sheet(item: $addingLevel) { player in
-            NavigationStack {
-                Form { PlayerProfileForm(player: player, showName: false) { addingLevel = nil; await reload() } }
-                    .sagePush()
-                    .navigationTitle(player.displayName)
-                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { addingLevel = nil } } }
-            }
-        }
-        .bookingCheckout($checkout) { outcome in
-            let link = afterCheckout
-            afterCheckout = nil
-            guard !outcome.isIgnored else { return }
-            if let link { navigator.open(link, isProvider: session.account?.isProvider ?? false) }
-            Task { await reload() }
-        }
     }
 
     private func playerRow(_ player: Player) -> some View {
