@@ -37,7 +37,7 @@ enum CalendarDates {
     }
 }
 
-struct CoachAddMenu {
+struct AddMenuCopy {
     static func label(for key: String, fallback: String) -> String {
         switch key {
         case "lesson": return "Lesson"
@@ -206,7 +206,7 @@ struct CoachAddMenu: View {
         case .menu:
             Menu {
                 ForEach(items, id: \.key) { item in
-                    Button { navigator.open(item.link, isProvider: true) } label: { Label(CoachAddMenu.label(for: item.key, fallback: item.label), systemImage: CoachAddMenu.icon(for: item.key, fallback: KindStyle(item.key == "lesson" ? "lesson" : item.key).icon)) }
+                    Button { navigator.open(item.link, isProvider: true) } label: { Label(AddMenuCopy.label(for: item.key, fallback: item.label), systemImage: AddMenuCopy.icon(for: item.key, fallback: KindStyle(item.key == "lesson" ? "lesson" : item.key).icon)) }
                 }
             } label: {
                 plusFace
