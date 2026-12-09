@@ -146,7 +146,7 @@ const SERIES: Series[] = [
   { title: 'Little Aces (6–9)', kind: 'group', capacity: 6, priceCents: 3000, startTime: '09:00', minutes: 60, weekdays: [0], court: 'Central Park Courts', audience: 'juniors',
     roster: [adult('leo'), adult('mia'), adult('ben'), adult('chloe'), adult('max')] },
   { title: 'Saturday Match Play', kind: 'group', capacity: 8, priceCents: 4000, startTime: '11:00', minutes: 90, weekdays: [6], court: FTC, audience: 'adults',
-    roster: ['jon', 'ana', 'raj', 'li', 'eve', 'tim', 'sue', 'maya'].map((w) => adult(w, w === 'sue' ? 'zelle' : 'venmo')), wait: ['kate', 'grace'] },
+    roster: ['jon', 'ana', 'raj', 'li', 'eve', 'tim', 'sue', 'grace'].map((w) => adult(w, w === 'sue' ? 'zelle' : 'venmo')), wait: ['kate', 'maya'] },
   { title: 'Cardio Tennis', kind: 'group', capacity: 10, priceCents: 2500, startTime: '18:00', minutes: 60, weekdays: [5], court: FTC, audience: 'adults',
     roster: [adult('tina'), adult('omar', 'venmo', true), adult('grace'), adult('eve'), adult('tim'), adult('sue', 'zelle'), adult('kate')] },
   { title: 'Group lesson', kind: 'group', capacity: 2, priceCents: 5500, startTime: '18:00', minutes: 60, weekdays: [4], court: FTC, audience: 'adults', roster: [adult('maya'), adult('grace')] },
@@ -358,6 +358,13 @@ const PACK_GROUP_TITLE = 'Cardio 5-pack'
 const PACK_HIDDEN_TITLE = 'Holiday private 5-pack'
 const MAYA_ABOUT_ME = 'Played junior varsity tennis; working on my serve and returns with Coach Alex.'
 
+const NOVEMBER_TITLE = 'November private lessons'
+
+export const NOVEMBER_SHAPE = {
+  sessions: 6, bookings: 6, offerings: 1, events: 0,
+  sessionsByTitle: { [NOVEMBER_TITLE]: 6 } as Record<string, number>,
+}
+
 const LESSON_NOTES: { skills: ('serve' | 'return' | 'forehand' | 'footwork' | 'volley' | 'backhand')[]; note: string; level: { skill: 'serve' | 'return' | 'forehand' | 'footwork' | 'volley' | 'backhand'; tier: number } }[] = [
   { skills: ['serve', 'footwork'], note: 'Worked on serve placement and the toss.\nNext: second-serve spin against hard hitters.', level: { skill: 'serve', tier: 3 } },
   { skills: ['return', 'footwork'], note: 'Worked on split-step timing on returns.\nNext: return depth from the backhand side.', level: { skill: 'return', tier: 2 } },
@@ -393,12 +400,30 @@ export async function seedLearningStates(): Promise<{ noted: number }> {
   }
 
   const [mayaPlayer] = await db.query<{ id: string }>(`SELECT id FROM players WHERE user_id = $1`, [m.id])
-  const done = await db.query<{ sessionId: string; playerId: string }>(
-    `SELECT DISTINCT s.id AS "sessionId", b.player_id AS "playerId", s.starts_at AS "startsAt" FROM sessions s JOIN bookings b ON b.session_id = s.id
-     WHERE s.provider_id = $1 AND b.player_name = 'Maya Chen' AND s.status = 'scheduled' AND b.status IN ('confirmed','attended','no_show') AND s.ends_at < now() ORDER BY s.starts_at`, [a.id])
-  if (done.length < 5 || !mayaPlayer) throw new Error('Learning fixture stopped: Maya has fewer than five completed lessons to annotate.')
-  const targets = done.filter((d) => d.playerId === mayaPlayer.id).slice(0, 6)
-  if (targets.length < 5) throw new Error('Learning fixture stopped: Maya has fewer than five completed lessons to annotate.')
+  if (!mayaPlayer) throw new Error('Learning fixture stopped: Maya Chen has no player record.')
+  const NOV_DATES = ['2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-23']
+  let past = await db.query<{ id: string }>(
+    `SELECT s.id FROM sessions s JOIN offerings o ON o.id = s.offering_id
+     WHERE s.provider_id = $1 AND o.title = $2 AND s.status = 'scheduled' AND s.ends_at < $3::timestamptz ORDER BY s.starts_at`, [a.id, NOVEMBER_TITLE, CALENDAR_FIXTURE_NOW])
+  if (!past.length) {
+    const created = await coach('offerings.create', { holidays: 'keep', kind: 'private', title: NOVEMBER_TITLE, capacity: 1, priceCents: 9000,
+      methods: ['card', 'venmo', 'zelle'], audience: 'all', courtId: court.id, startDate: '2026-12-14', repeatWeekdays: [1, 2, 3], endDate: '2026-12-23',
+      startTime: '09:00', durationMinutes: 60, allowOverlap: true })
+    const fresh = await db.query<{ id: string }>(
+      `SELECT s.id FROM sessions s WHERE s.offering_id = $1 AND s.status = 'scheduled' ORDER BY s.starts_at LIMIT 6`, [created.offering.id])
+    if (fresh.length < 6) throw new Error('Learning fixture stopped: the November series did not generate six sessions.')
+    for (const [i, f] of fresh.entries()) {
+      const made = await runAs(maya)('bookings.create', { sessionId: f.id, method: 'venmo' })
+      await coach('bookings.markPaid', { bookingId: made.booking.id, method: 'venmo' })
+      await db.query(`UPDATE sessions SET starts_at = (($2 || ' 09:00')::timestamp AT TIME ZONE 'America/Los_Angeles'),
+        ends_at = (($2 || ' 09:00')::timestamp AT TIME ZONE 'America/Los_Angeles') + interval '60 minutes' WHERE id = $1`, [f.id, NOV_DATES[i]])
+    }
+    past = await db.query<{ id: string }>(
+      `SELECT s.id FROM sessions s JOIN offerings o ON o.id = s.offering_id
+       WHERE s.provider_id = $1 AND o.title = $2 AND s.status = 'scheduled' AND s.ends_at < $3::timestamptz ORDER BY s.starts_at`, [a.id, NOVEMBER_TITLE, CALENDAR_FIXTURE_NOW])
+  }
+  if (past.length !== 6) throw new Error('Learning fixture stopped: Maya does not have exactly six pre-fixture completed lessons; reset to a fresh disposable database and rerun the composer.')
+  const targets = past.map((p) => ({ sessionId: p.id, playerId: mayaPlayer.id }))
   let noted = 0
   for (const [i, t] of targets.entries()) {
     const plan = LESSON_NOTES[i % LESSON_NOTES.length]
@@ -413,12 +438,12 @@ export async function seedLearningStates(): Promise<{ noted: number }> {
 }
 
 export const RICH_FIXTURE_SHAPE = {
-  sessions: CALENDAR_FIXTURE_SHAPE.sessions + MONEY_CHILD_SHAPE.sessions,
-  bookings: CALENDAR_FIXTURE_SHAPE.bookings + MONEY_CHILD_SHAPE.bookings,
-  offerings: CALENDAR_FIXTURE_SHAPE.offerings + MONEY_CHILD_SHAPE.offerings,
+  sessions: CALENDAR_FIXTURE_SHAPE.sessions + MONEY_CHILD_SHAPE.sessions + NOVEMBER_SHAPE.sessions,
+  bookings: CALENDAR_FIXTURE_SHAPE.bookings + MONEY_CHILD_SHAPE.bookings + NOVEMBER_SHAPE.bookings,
+  offerings: CALENDAR_FIXTURE_SHAPE.offerings + MONEY_CHILD_SHAPE.offerings + NOVEMBER_SHAPE.offerings,
   events: 0,
   sessionsByTitle: Object.fromEntries(
-    Object.entries({ ...CALENDAR_FIXTURE_SHAPE.sessionsByTitle, ...MONEY_CHILD_SHAPE.sessionsByTitle })
+    Object.entries({ ...CALENDAR_FIXTURE_SHAPE.sessionsByTitle, ...MONEY_CHILD_SHAPE.sessionsByTitle, ...NOVEMBER_SHAPE.sessionsByTitle })
       .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
   ) as Record<string, number>,
 }

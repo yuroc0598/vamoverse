@@ -24,7 +24,7 @@ beforeEach(async () => {
 afterEach(() => { vi.unstubAllEnvs() })
 
 describe('learning states (recap, About me, packs, Dec 7 availability)', () => {
-  it('annotates five completed Maya lessons, sets About me and packs, and opens Dec 7 windows', async () => {
+  it('annotates six pre-fixture completed lessons, sets About me and packs, and opens Dec 7 windows', async () => {
     fixtureEnv()
     const composed = await seedRichStates()
     expect(composed.learning.noted).toBeGreaterThanOrEqual(5)
@@ -34,14 +34,18 @@ describe('learning states (recap, About me, packs, Dec 7 availability)', () => {
     const maya = (await loadActor(db, mayaU.id))!
     const [mayaPlayer] = await db.query<{ id: string }>(`SELECT id FROM players WHERE user_id = $1`, [mayaU.id])
     const hist = (await as(maya)('lessons.history', { playerId: mayaPlayer.id })) as unknown as {
-      history: { workedOnText: string | null; recapPreview: string | null; radar: unknown[] }[]
+      history: { kind: string; title: string; dateText: string; timeText: string; workedOnText: string | null; recapPreview: string | null }[]
     }
-    expect(hist.history.length).toBeGreaterThanOrEqual(5)
-    for (const row of hist.history) {
+    const annotated = hist.history.filter((r) => r.recapPreview !== null)
+    expect(annotated.length).toBe(6)
+    expect(annotated.filter((r) => r.kind === 'private').length).toBe(6)
+    for (const row of annotated) {
       expect(row.workedOnText).toBeTruthy()
-      expect(row.recapPreview).toBeTruthy()
       expect(row.recapPreview).not.toContain('\n')
     }
+    const dec7 = hist.history.find((r) => r.title === 'Private lesson' && r.dateText === 'Monday, December 7' && r.timeText === '5:00 PM – 6:00 PM')
+    expect(dec7?.recapPreview ?? null).toBeNull()
+
     expect(((await as(maya)('account.get', {})) as unknown as { aboutMe: string | null }).aboutMe).toBeTruthy()
     expect(((await as(alex)('account.get', {})) as unknown as { aboutMe: string | null }).aboutMe).toBeNull()
     const own = (await as(alex)('packages.list', {})) as unknown as { name: string; active: boolean }[]
