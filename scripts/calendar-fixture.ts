@@ -109,7 +109,7 @@ const ADULTS: Person[] = [
   { key: 'maya', name: 'Maya Chen', email: 'maya@demo.vamoverse.app', phone: '+14155550103' },
   { key: 'sarah', name: 'Sarah Patel', email: 'sarah.calendar@demo.vamoverse.app', phone: '+14155550391' },
   { key: 'ken', name: 'Ken Ito', email: 'ken.calendar@demo.vamoverse.app', phone: '+14155550392' },
-  { key: 'dave', name: 'Dave Kim', email: 'dave.calendar@demo.vamoverse.app', phone: '+14155550393' },
+  { key: 'dave', name: 'Dave Kim', email: 'dave@demo.vamoverse.app', phone: '+14155550393' },
   { key: 'sam', name: 'Sam Okafor', email: 'sam@demo.vamoverse.app', phone: '+14155550102' },
   ...[['tina', 'Tina Ruiz'], ['omar', 'Omar Haddad'], ['grace', 'Grace Ho'], ['jon', 'Jon Reyes'], ['ana', 'Ana Silva'], ['raj', 'Raj Mehta'], ['li', 'Li Na Wong'], ['eve', 'Eve Martin'],
     ['tim', 'Tim Brooks'], ['sue', 'Sue Kim'], ['kate', 'Kate Moss'], ['nina', 'Nina Shah'], ['dana', 'Dana Cole'], ['jin', 'Jin Park'], ['rosa', 'Rosa Lopez'], ['amy', 'Amy Wu'],
@@ -187,6 +187,7 @@ export async function seedCalendarFixture(): Promise<boolean> {
     const guardian = people.get(k.guardian)!
     const [found] = await db.query<{ id: string }>(`SELECT id FROM players WHERE guardian_user_id = $1 AND display_name = $2 AND removed_at IS NULL`, [guardian.userId, k.name])
     kids.set(k.key, found?.id ?? (await runAs(guardian)('family.addJunior', { displayName: k.name, birthDate: k.born, gender: k.gender, guardianConsent: true, level: { tier: 'green_ball' } }))!.id)
+    await db.query(`UPDATE players SET tier = 'green_ball' WHERE id = $1 AND tier IS NULL`, [kids.get(k.key)])
   }
   const book = async (sessionId: string, who: string, pay: Pay, unpaid = false) => {
     const kid = KIDS.find((k) => k.key === who)
@@ -380,7 +381,7 @@ const JUNIOR_TITLE = 'November junior group'
 const JUNIOR_DATES = ['2026-11-24', '2026-11-25', '2026-11-26']
 
 export const JUNIOR_SHAPE = {
-  sessions: 3, bookings: 6, offerings: 1, events: 0,
+  sessions: 3, bookings: 9, offerings: 1, events: 0,
   sessionsByTitle: { [JUNIOR_TITLE]: 3 } as Record<string, number>,
 }
 
@@ -395,7 +396,7 @@ export async function seedJuniorStates(): Promise<{ noted: number }> {
   const [a] = await db.query<{ id: string; userId: string }>(
     `SELECT pr.id AS id, u.id AS "userId" FROM providers pr JOIN users u ON u.id = pr.user_id WHERE lower(u.email) = 'alex@demo.vamoverse.app'`)
   if (!a) throw new Error('Junior fixture stopped: the stock coach alex@demo.vamoverse.app is missing.')
-  const [d] = await db.query<{ id: string }>(`SELECT id FROM users WHERE lower(email) = 'dave.calendar@demo.vamoverse.app'`)
+  const [d] = await db.query<{ id: string }>(`SELECT id FROM users WHERE lower(email) = 'dave@demo.vamoverse.app'`)
   if (!d) throw new Error('Junior fixture stopped: Dave Kim is missing.')
   const alex = (await loadActor(db, a.userId)) as ProviderActor
   const dave = (await loadActor(db, d.id))!
@@ -403,8 +404,9 @@ export async function seedJuniorStates(): Promise<{ noted: number }> {
   const [court] = await db.query<{ id: string }>(`SELECT id FROM courts WHERE provider_id = $1 AND name = 'Fremont Tennis Center' ORDER BY created_at LIMIT 1`, [a.id])
   if (!court) throw new Error('Junior fixture stopped: the Fremont Tennis Center court is missing.')
   const juniors = await db.query<{ id: string }>(
-    `SELECT id FROM players WHERE guardian_user_id = $1 AND display_name IN ('Leo Kim', 'Noah Kim') AND removed_at IS NULL ORDER BY display_name`, [d.id])
-  if (juniors.length !== 2) throw new Error('Junior fixture stopped: Dave Kim does not have Leo and Noah as current juniors.')
+    `SELECT id FROM players WHERE guardian_user_id = $1 AND display_name IN ('Leo Kim', 'Noah Kim', 'Mia Kim') AND removed_at IS NULL ORDER BY display_name`, [d.id])
+  if (juniors.length !== 3) throw new Error('Junior fixture stopped: Dave Kim does not have Leo, Noah and Mia as current juniors.')
+  await db.query(`UPDATE players SET tier = 'green_ball' WHERE guardian_user_id = $1 AND display_name = 'Noah Kim' AND tier IS NULL`, [d.id])
   let past = await db.query<{ id: string }>(
     `SELECT s.id FROM sessions s JOIN offerings o ON o.id = s.offering_id
      WHERE s.provider_id = $1 AND o.title = $2 AND s.status = 'scheduled' AND s.ends_at < $3::timestamptz ORDER BY s.starts_at`, [a.id, JUNIOR_TITLE, CALENDAR_FIXTURE_NOW])

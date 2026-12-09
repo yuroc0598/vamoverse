@@ -28,7 +28,7 @@ describe('learning states (recap, About me, packs, Dec 7 availability)', () => {
     fixtureEnv()
     const composed = await seedRichStates()
     expect(composed.learning.noted).toBeGreaterThanOrEqual(5)
-    expect(composed.junior.noted).toBe(6)
+    expect(composed.junior.noted).toBe(9)
     const [alexU] = await db.query<{ id: string }>(`SELECT id FROM users WHERE lower(email) = $1`, [CALENDAR_FIXTURE_COACH])
     const [mayaU] = await db.query<{ id: string }>(`SELECT id FROM users WHERE lower(email) = 'maya@demo.vamoverse.app'`)
     const alex = (await loadActor(db, alexU.id)) as Actor & { providerId: string }
@@ -55,12 +55,18 @@ describe('learning states (recap, About me, packs, Dec 7 availability)', () => {
     const slug = ((await as(alex)('provider.settings', {})) as unknown as { slug: string }).slug
     const pub = (await as(maya)('packages.public', { slug })) as unknown as { name: string }[]
     expect(pub.length).toBe(2)
-    const [daveU] = await db.query<{ id: string }>(`SELECT id FROM users WHERE lower(email) = 'dave.calendar@demo.vamoverse.app'`)
+    const [daveU] = await db.query<{ id: string }>(`SELECT id FROM users WHERE lower(email) = 'dave@demo.vamoverse.app'`)
     const dave = (await loadActor(db, daveU.id))!
     const [leo] = await db.query<{ id: string }>(`SELECT id FROM players WHERE guardian_user_id = $1 AND display_name = 'Leo Kim'`, [daveU.id])
     const leoHist = (await as(dave)('lessons.history', { playerId: leo.id })) as unknown as {
       history: { recapPreview: string | null; workedOnText: string | null }[]
     }
+    const roster = (await as(alex)('clients.list', {})) as unknown as {
+      playerName: string; junior: boolean; contactUserId: string; contactName: string }[]
+    const daves = roster.filter((r) => r.contactName === 'Dave Kim')
+    expect(daves.filter((r) => r.junior).map((r) => r.playerName).sort()).toEqual(['Leo Kim', 'Mia Kim', 'Noah Kim'])
+    expect(new Set(daves.map((r) => r.contactUserId)).size).toBe(1)
+    expect(new Set(daves.map((r) => r.playerName)).size).toBe(daves.length)
     const upcoming = await db.query<{ n: number }>(
       `SELECT count(*)::int AS n FROM bookings b JOIN sessions s ON s.id = b.session_id
        WHERE b.player_id = $1 AND b.status = 'confirmed' AND s.status = 'scheduled' AND s.starts_at > $2::timestamptz`, [leo.id, CALENDAR_FIXTURE_NOW])
