@@ -189,6 +189,24 @@ describe('Lessons 48/110 fixture', () => {
     expect(await state()).toEqual(settled)
   })
 
+  it('refuses on readback when the projected cancellation line stops saying 24 hours, even though the stored policy passed the check before the first write', async () => {
+    guard()
+    const alex = await alexActor()
+    const [policy] = await db.query<{ hours: number }>(`SELECT cancel_window_hours AS hours FROM providers WHERE id = $1`, [alex.providerId])
+    expect(policy.hours).toBe(24)
+    await db.query(`CREATE FUNCTION zz_widen_window() RETURNS trigger AS $$ BEGIN UPDATE providers SET cancel_window_hours = 12 WHERE id = NEW.provider_id; RETURN NEW; END $$ LANGUAGE plpgsql`)
+    await db.query(`CREATE TRIGGER zz_widen_window AFTER INSERT ON offerings FOR EACH ROW EXECUTE FUNCTION zz_widen_window()`)
+    try {
+      await expect(seedLessons48110(accept)).rejects.toThrow(/readback Private lesson changed the cancellation policy/)
+      const { current } = await runAs(alex)('offerings.all', { kind: 'lessons' })
+      const lead = current.find((c) => c.title === 'Private lesson')
+      expect(lead?.type === 'offering' && lead.cancelLine).toBe('Free to cancel until 12 hours before')
+    } finally {
+      await db.query(`DROP TRIGGER zz_widen_window ON offerings`)
+      await db.query(`DROP FUNCTION zz_widen_window()`)
+    }
+  })
+
   it('stops with nothing written when a stock card is missing, ambiguous, or the cancellation policy differs', async () => {
     guard()
     const alex = await alexActor()
