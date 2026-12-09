@@ -72,6 +72,7 @@ struct SignInWiringTests {
         let view = Self.source("SignInView.swift")
         let screen = Self.section(of: view, from: "struct SetPasswordScreen: View {", to: "struct DifferentNumberButton: View {")
         #expect(screen.contains("resetting ? SignInCopy.newPasswordTitle") && screen.contains("resetting ? SignInCopy.setNewPassword") && screen.contains("guard password.count >= 8 else") && screen.contains("DifferentNumberButton()"))
+        #expect(screen.components(separatedBy: "if !resetting {").count - 1 == 3, "the reset step hides the phone row, the Face ID copy and the different-number row")
         #expect(screen.contains("switch await CodeFlowGateway.finishReset(session.api, password: password) {"))
         #expect(screen.contains("case .fresh(let fresh):\n                guard generation == session.signInGeneration else { return }\n                password = \"\"\n                await session.signedIn(fresh)"))
         #expect(!screen.contains("signedIn(fresh, resetting"), "the fresh session is an ordinary session, not another reset")

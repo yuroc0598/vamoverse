@@ -434,11 +434,13 @@ struct SetPasswordScreen: View {
             EPScreen(title: resetting ? SignInCopy.newPasswordTitle : auth("setPasswordTitle", "Choose a password")) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
-                        AuthFieldBox(label: auth("phoneLabel", "Mobile number")) {
-                            TextField(auth("phoneLabel", "Mobile number"), text: .constant(account.phoneText ?? account.phone ?? ""))
-                                .textContentType(.username)
-                                .epText(.secondary)
-                                .disabled(true)
+                        if !resetting {
+                            AuthFieldBox(label: auth("phoneLabel", "Mobile number")) {
+                                TextField(auth("phoneLabel", "Mobile number"), text: .constant(account.phoneText ?? account.phone ?? ""))
+                                    .textContentType(.username)
+                                    .epText(.secondary)
+                                    .disabled(true)
+                            }
                         }
                         PasswordField(label: auth("newPasswordLabel", "Password"), identifier: "password.new", contentType: .newPassword, text: $password,
                                       focus: true, onSubmit: { Task { await save() } })
@@ -446,11 +448,15 @@ struct SetPasswordScreen: View {
                             Text(error).font(.footnote).epText(.primary).fixedSize(horizontal: false, vertical: true)
                                 .accessibilityIdentifier("password.error")
                         }
-                        Text(auth("passwordRule", "At least 8 characters. Your iPhone can save it, so next time you sign in with Face ID."))
-                            .font(.footnote).epText(.secondary).fixedSize(horizontal: false, vertical: true)
+                        if !resetting {
+                            Text(auth("passwordRule", "At least 8 characters. Your iPhone can save it, so next time you sign in with Face ID."))
+                                .font(.footnote).epText(.secondary).fixedSize(horizontal: false, vertical: true)
+                        }
                         PrimaryButton(title: busy ? auth("working", "Please wait…") : (resetting ? SignInCopy.setNewPassword : auth("savePassword", "Save password")),
                                       id: "password.save", disabled: busy || password.isEmpty) { await save() }
-                        DifferentNumberButton()
+                        if !resetting {
+                            DifferentNumberButton()
+                        }
                     }
                     .epSheetPadding()
                     .padding(.top, 20)
