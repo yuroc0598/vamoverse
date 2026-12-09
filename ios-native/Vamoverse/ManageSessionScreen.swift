@@ -285,6 +285,21 @@ struct AddStudent: View {
     }
 }
 
+private struct CancelOutlineStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+    func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.buttonRadius, style: .continuous)
+        configuration.label
+            .font(.body.weight(.semibold))
+            .foregroundStyle(EP.red)
+            .frame(maxWidth: .infinity, minHeight: EmeraldPearl.Geometry.buttonHeight)
+            .background(shape.fill(Color.clear))
+            .overlay(shape.strokeBorder(EP.red, lineWidth: EmeraldPearl.Geometry.buttonBorder))
+            .contentShape(shape)
+            .opacity(enabled ? 1 : 0.4)
+    }
+}
+
 private struct CompactSessionContent: View {
     let data: ManageSessionScreen.Data
     let reload: @MainActor () async -> Void
@@ -301,23 +316,21 @@ private struct CompactSessionContent: View {
     private var timeText: String { GridTimeText.shortServer("\(VamoFormat.time(s.startsAt, timeZone: s.timezone)) – \(VamoFormat.time(s.endsAt, timeZone: s.timezone))") }
 
     var body: some View {
-        List {
-            Section {
+        VStack(spacing: 0) {
+            EPHero {
                 HStack(spacing: 12) {
                     Avatar(name: player?.playerName ?? s.title, photoUrl: player?.photoUrl, size: 44).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(s.title).font(.headline)
                             .accessibilityIdentifier("compact.title")
-                        Text("\(player?.playerName ?? "") · \(dateText)").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                        Text("\(player?.playerName ?? "") · \(dateText)").font(.subheadline)
                             .accessibilityIdentifier("compact.subtitle")
                     }
+                    Spacer(minLength: 8)
+                    if s.isCancelled { StatusBadge(text: "Cancelled", variant: "error").accessibilityIdentifier("compact.cancelled") }
                 }
-                .padding(.vertical, 4)
-                .padding(.horizontal, 16)
-                if s.isCancelled { StatusBadge(text: "Cancelled", variant: "error").accessibilityIdentifier("compact.cancelled") }
             }
-            .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
-            .listRowBackground(SagePaint.successFill)
+            List {
             Section {
                 factRow("Date", dateText, id: "compact.date")
                 factRow("Time", timeText, id: "compact.time")
@@ -349,7 +362,9 @@ private struct CompactSessionContent: View {
                     EditSessionSection(session: s, reload: reload) { alert = $0 }
                 }
             }
+            }
         }
+        .epNavigationBar()
         .alert(alert ?? "", isPresented: Binding { alert != nil } set: { if !$0 { alert = nil } }) { Button("OK") {} }
     }
 
@@ -543,13 +558,12 @@ private struct CancelSessionSection: View {
             HStack(spacing: 12) {
                 if canCancel {
                     Button(role: .destructive) { confirm = .one } label: { Text("Cancel").frame(maxWidth: .infinity, minHeight: 44) }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(CancelOutlineStyle())
                         .accessibilityIdentifier("compact.cancel")
                 }
                 if canRainOut {
                     Button { confirm = .day } label: { Text("Cancel day").frame(maxWidth: .infinity, minHeight: 44) }
-                        .buttonStyle(.bordered)
-                        .foregroundStyle(Color.red)
+                        .buttonStyle(CancelOutlineStyle())
                         .disabled(busy)
                         .accessibilityIdentifier("compact.cancelDay")
                 }
