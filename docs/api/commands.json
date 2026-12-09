@@ -1412,6 +1412,26 @@
       }
     },
     {
+      "name": "availability.slotQuote",
+      "access": "public",
+      "mutates": false,
+      "summary": "Payment options for one availability slot: accepted methods with quote, suggested method, prepaid credit balance, and whether the slot is still bookable.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "slotToken": {
+            "type": "string",
+            "minLength": 20,
+            "maxLength": 1200
+          }
+        },
+        "required": [
+          "slotToken"
+        ]
+      }
+    },
+    {
       "name": "bookings.acceptInvite",
       "access": "user",
       "mutates": true,

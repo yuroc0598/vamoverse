@@ -1,6 +1,8 @@
+import { z } from 'zod'
 import { command } from '../../commands/define'
 import { availabilityDaysInput, readAvailabilitySnapshot } from './derive'
 import { availabilityOpenInput, openAvailability } from './open'
+import { slotQuote } from './slot-quote'
 import { businessNow } from '../../business-clock'
 import { addAvailability, availabilityAddInput, availabilityBlockInput, availabilityEditInput, availabilityGapInput, availabilityRemoveInput, blockAvailability, editAvailability, removeAvailability, setAvailabilityGap } from './write'
 
@@ -11,6 +13,14 @@ export const availabilityCommands = {
     mutates: false,
     input: availabilityOpenInput,
     run: ({ actor, db }, input) => openAvailability(db, actor, input, businessNow()),
+  }),
+
+  'availability.slotQuote': command({
+    summary: 'Payment options for one availability slot: accepted methods with quote, suggested method, prepaid credit balance, and whether the slot is still bookable.',
+    access: 'public',
+    mutates: false,
+    input: z.object({ slotToken: z.string().min(20).max(1200) }),
+    run: ({ actor, db }, { slotToken }) => slotQuote(db, actor, slotToken, businessNow()),
   }),
 
   'availability.days': command({
