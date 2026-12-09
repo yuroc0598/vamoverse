@@ -2,8 +2,6 @@ import Foundation
 import Testing
 @testable import VamoKit
 
-/// UX6.1 slice D2 (coach Invite) against the Web engineer's `invites.targets` shape and BE1's decision: a one-off private Invite reuses
-/// `offerings.create`. The JSON below is test-only (hand-written to those shapes), not a recorded fixture.
 struct InviteFlowTests {
     @Test func theCreatedReadDecodesTheOptionalBookerNameAndOldReadsStillDecode() throws {
         let with = #"{"playerId": "pl1", "name": "Leo Kim", "text": "Only Leo Kim can see this lesson", "phoneText": null, "bookerName": "Dave Kim"}"#

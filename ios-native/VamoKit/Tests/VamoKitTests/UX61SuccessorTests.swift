@@ -2,7 +2,6 @@ import Foundation
 import Testing
 @testable import VamoKit
 
-/// UX6.1 bank 6: history filter and row lines (frames 38/40/125), Invite sent (129), PLAYERS identity rows (140), profile Book/Message order (52/53).
 struct UX61SuccessorTests {
     private static func row(_ kind: String, worked: String? = nil, recap: String? = nil) -> LessonHistoryRow {
         LessonHistoryRow(sessionId: "s", playerId: "p", title: "T", kind: kind, dateText: "Nov 23", timeText: "5–6 PM", paymentText: "Paid", hasRecap: recap != nil, workedOnText: worked, recapPreview: recap)

@@ -1,6 +1,5 @@
 import Foundation
 
-/// Students list grouping and filters (frame 34): siblings share one header "Kim family · Noah 13, Leo 9 · parent Dave"; a lone student has no header.
 public enum StudentFamilies {
     public struct Group: Identifiable, Equatable, Sendable {
         public let id: String
@@ -30,7 +29,6 @@ public enum StudentFamilies {
         }
     }
 
-    /// Siblings are only ever joined by the server's stable contact id; a row without one stays on its own, and names or handles never match.
     public static func key(_ client: Client) -> String {
         guard client.junior, let id = client.contactUserId, !id.isEmpty else { return "solo:\(client.playerId)" }
         return "family:\(id)"
@@ -49,7 +47,6 @@ public enum StudentFamilies {
         return "\(familyName(first.contactName)) family · \(kids) · parent \(firstName(first.contactName))"
     }
 
-    /// Groups in the order of the existing next-lesson ordering (a family sits where its first member sits); members keep that order too.
     public static func groups(_ clients: [Client]) -> [Group] {
         var order: [String] = []
         var members: [String: [Client]] = [:]
@@ -65,13 +62,11 @@ public enum StudentFamilies {
         groups(StudentSearch.filter(clients.filter(filter.includes), query: query))
     }
 
-    /// "13 · UTR 4.5" (age and rating, whichever the server gave).
     public static func profileLine(_ client: Client) -> String? {
         let parts = [client.age.map(String.init), client.ratingText].compactMap { $0 }.filter { !$0.isEmpty }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
-    /// "Next: Tue Dec 1, 4:30 PM · Last: Nov 28" (both facts when both exist).
     public static func scheduleLine(_ client: Client, timeZone: String) -> String? {
         var parts: [String] = []
         if StudentOrder.hasNextLesson(client), case .at(let when) = client.nextSession { parts.append("Next: \(VamoFormat.weekdayTime(when, timeZone: timeZone))") }

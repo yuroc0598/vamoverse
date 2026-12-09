@@ -12,7 +12,6 @@ public struct ProgressSetLevelInput: Encodable, Sendable, Equatable {
     public init(playerId: String, skill: String, tier: Int) { self.playerId = playerId; self.skill = skill; self.tier = tier }
 }
 
-/// `progress.get` / `progress.setLevel` (existing server commands; the same Progress shape lessons.past carries as `levels`).
 public struct PlayerProgress: Decodable, Sendable, Equatable {
     public struct Axis: Decodable, Sendable, Equatable, Identifiable {
         public let skill: String
@@ -54,13 +53,11 @@ public enum ProgressRadar {
     public static let setLevelsTitle = "Set levels"
     public static let rings = 5
 
-    /// The unit-circle point of axis `index` of `count`, starting at the top and going clockwise, at `fraction` of the radius.
     public static func point(index: Int, count: Int, fraction: Double, radius: Double, centerX: Double, centerY: Double) -> (x: Double, y: Double) {
         let angle = -Double.pi / 2 + 2 * Double.pi * Double(index) / Double(max(count, 1))
         return (centerX + cos(angle) * radius * fraction, centerY + sin(angle) * radius * fraction)
     }
 
-    /// Fraction of the radius for a tier (1...5 over the five rings); an unset skill sits at the center.
     public static func fraction(tier: Int?) -> Double {
         guard let tier else { return 0 }
         return Double(min(max(tier, 0), rings)) / Double(rings)
@@ -68,7 +65,6 @@ public enum ProgressRadar {
 
     public static func fractions(_ axes: [PlayerProgress.Axis]) -> [Double] { axes.map { fraction(tier: $0.tier) } }
 
-    /// "Forehand 4" style heading and the lesson count line under it.
     public static func heading(_ axis: PlayerProgress.Axis) -> String { axis.tier.map { "\(axis.label) \($0)" } ?? axis.label }
 
     public static func accessibilitySummary(_ axes: [PlayerProgress.Axis]) -> String {

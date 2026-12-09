@@ -1,7 +1,6 @@
 import SwiftUI
 import VamoKit
 
-/// The PREPAID rows shared by the Student screen and the frame-57 adult profile: label left, "6 of 10 left" right, optional use-by caption.
 struct PrepaidRowsView: View {
     let prepaid: ClientDetail.Prepaid
 

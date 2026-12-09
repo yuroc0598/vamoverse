@@ -2,8 +2,6 @@ import Foundation
 import Testing
 @testable import VamoKit
 
-/// Frame 57 (Find → Maya as the teaching coach): provider-only `players.clientContext` (Web design a/2008175960542550). The inline JSON is test-only;
-/// Web's recorded fixtures are decoded when present in the fixtures directory.
 struct PlayerClientContextTests {
     private static let withPrepaid = #"{"client":{"playerId":"pl_maya","prepaid":{"title":"Prepaid","rows":[{"id":"pur_1","label":"Private lessons · 60 min","kinds":["private"],"durationMinutes":60,"left":6,"of":10,"text":"6 of 10 left","useByText":"Use by Dec 20, 2026","expiresAt":"2026-12-21T07:59:59.000Z"}]}}}"#
     private static let noPrepaid = #"{"client":{"playerId":"pl_maya","prepaid":null}}"#

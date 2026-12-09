@@ -1,7 +1,6 @@
 import SwiftUI
 import VamoKit
 
-/// Frame 129: the pending state after a private Invite is created. Done returns to the Student.
 struct InviteSentScreen: View {
     let sent: InviteSent
     let done: @MainActor () -> Void

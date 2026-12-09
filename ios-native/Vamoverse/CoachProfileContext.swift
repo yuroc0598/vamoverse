@@ -2,7 +2,6 @@ import Observation
 import SwiftUI
 import VamoKit
 
-/// Frame 57 coach context for an adult profile: kept out of PlayerProfileScreen so the public display screen stays display-only.
 @MainActor @Observable
 final class CoachContextStore {
     var context: PlayerClientContext?

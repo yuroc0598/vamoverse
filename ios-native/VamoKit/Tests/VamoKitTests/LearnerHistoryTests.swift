@@ -2,8 +2,6 @@ import Foundation
 import Testing
 @testable import VamoKit
 
-/// Learner History route (frames 41/42, Snapshot 02): `lessons.history` for the adult player's own lessons or one child.
-/// The recorded player/parent fixtures are decoded when present (see UX61SuccessorTests); here the wiring is pinned.
 struct LearnerHistoryTests {
     @Test func theCommandAndInputUseTheContractNames() throws {
         #expect(Command<LessonsHistoryInput, LessonsHistory>.lessonsHistory.name == "lessons.history")

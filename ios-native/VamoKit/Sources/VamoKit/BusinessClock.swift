@@ -1,8 +1,5 @@
 import Foundation
 
-/// Native QA business-time seam (UX6.1; CTO-approved, source and tests only). It is only ever installed by the app's nonproduction simulator
-/// gate (`AppClock`); with no clock installed every accessor is exactly the system clock, zone and calendar. Authentication/OTP, toast and
-/// elapsed timers never read it.
 public struct BusinessClock: Sendable, Equatable {
     public let anchor: Date
     public let launch: Date
@@ -10,7 +7,6 @@ public struct BusinessClock: Sendable, Equatable {
 
     public init(anchor: Date, launch: Date, timeZone: TimeZone) { self.anchor = anchor; self.launch = launch; self.timeZone = timeZone }
 
-    /// The fixture instant, advancing in real time from the moment the clock was installed.
     public func now(system: Date = Date()) -> Date { anchor.addingTimeInterval(system.timeIntervalSince(launch)) }
 
     public var calendar: Calendar {
@@ -37,8 +33,6 @@ public enum BusinessClockLaunch {
         return arguments[arguments.index(after: index)]
     }
 
-    /// `fixtureBuild` is true only in the simulator build compiled with the dedicated fixture-clock define; anywhere else the launch values are
-    /// ignored entirely. Even then the clock only activates for the exact approved dev bundle; a different bundle with the values present is refused.
     public static func resolve(arguments: [String], fixtureBuild: Bool, bundleIdentifier: String?, systemNow: Date = Date()) -> Outcome {
         guard fixtureBuild else { return .disabled }
         let hasNow = arguments.contains(nowKey)

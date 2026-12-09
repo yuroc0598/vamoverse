@@ -1,7 +1,5 @@
 import Foundation
 
-/// Coach Invite (UX6.1 slice D2): `invites.targets` (Web engineer's provider read) decides the options; a private time is created with the
-/// existing `offerings.create` (BE1 decision), an existing group session with `bookings.addPlayer`.
 public struct InviteTargetsInput: Encodable, Sendable, Equatable {
     public let playerId: String
     public init(playerId: String) { self.playerId = playerId }
@@ -68,8 +66,6 @@ public enum InviteOptions {
 
     public static func availabilityTitle(_ player: InviteTargets.Player, coach: String) -> String { "Invite \(firstName(player.displayName)) · \(coach)" }
 
-    /// Eligible options only, in the approved order: the private lesson, then groups with a next session, then events. Events are listed
-    /// but open the existing sign-up link flow (no seat is reserved), so they carry no direct action here.
     public static func rows(_ targets: InviteTargets) -> [Row] {
         var rows: [Row] = []
         if targets.private.available { rows.append(Row(id: "private", kind: .privateTime, title: "Private lesson", subtitle: privateSubtitle)) }
@@ -86,7 +82,6 @@ public enum InviteOptions {
 }
 
 public enum InviteOffering {
-    /// Provider-local calendar date and 24-hour time for a slot, exactly the strings `offerings.create` expects.
     public static func local(_ date: Date, timeZone id: String) -> (date: String, time: String) {
         let zone = TimeZone(identifier: id) ?? .gmt
         var calendar = Calendar(identifier: .gregorian)
@@ -95,7 +90,6 @@ public enum InviteOffering {
         return (String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0), String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0))
     }
 
-    /// The private invite built from the very slot the coach saw: same start, length, price and court; one seat, invite-only, for that player.
     public static func input(slot: OpenAvailability.Slot, open: OpenAvailability, player: InviteTargets.Player, methods: [PayMethod]) -> OfferingInput {
         let start = local(slot.startsAt, timeZone: open.timezone)
         let minutes = Int((slot.endsAt.timeIntervalSince(slot.startsAt) / 60).rounded())
@@ -110,7 +104,6 @@ public enum InviteOffering {
     }
 }
 
-/// The "Invite sent" confirmation (frame 129) for a private time created by the coach: pending semantics, the facts the coach just chose.
 public struct InviteSent: Hashable, Sendable, Identifiable {
     public let heading: String
     public let waiting: String
@@ -132,7 +125,6 @@ public struct InviteSent: Hashable, Sendable, Identifiable {
             Row(label: "Price", value: slot.priceText)])
     }
 
-    /// "Tue, Dec 1 · 3–4 PM" in the provider zone; the meridiem is shared when both ends agree, whole hours drop the minutes.
     public static func whenText(start: Date, end: Date, zone: String) -> String {
         let tz = TimeZone(identifier: zone) ?? .gmt
         var calendar = Calendar(identifier: .gregorian)

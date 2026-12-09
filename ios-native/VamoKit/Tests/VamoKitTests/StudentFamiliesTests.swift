@@ -2,7 +2,6 @@ import Foundation
 import Testing
 @testable import VamoKit
 
-/// Frame 34 (Students): family grouping, filters and the two fact lines. Client JSON is hand-written test data.
 struct StudentFamiliesTests {
     private static func client(_ id: String, _ name: String, junior: Bool, age: Int?, contact: String, handle: String?, rating: String?, next: String?, last: String?, owed: Int = 0, contactId: String? = nil) -> Client {
         let nextField = next.map { #","nextSessionAt":"\#($0)""# } ?? #","nextSessionAt":null"#

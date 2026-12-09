@@ -195,7 +195,6 @@ public enum LessonHistoryFilter: String, CaseIterable, Sendable, Identifiable {
 
     public func rows(_ rows: [LessonHistoryRow]) -> [LessonHistoryRow] { rows.filter(includes) }
 
-    /// "Forehand · Footwork" then the first recap line when the server sends them; otherwise the time and payment facts.
     public static func detailLines(_ row: LessonHistoryRow) -> [String] {
         let worked = row.workedOnText.map { $0.replacingOccurrences(of: ", ", with: " · ") }
         let lines = [worked, row.recapPreview].compactMap { $0 }.filter { !$0.isEmpty }
@@ -219,7 +218,6 @@ public enum LessonGlyph {
 public enum LessonDetail {
     public static let skills = ["forehand", "backhand", "serve", "return", "volley", "footwork", "strategy", "mental"]
     public static let notesCaption = "Notes save automatically"
-    /// Not in the approved mock: the recap is visibly shared (BE2/CTO ruling); tracked separately with UX.
     public static let sharedNoteCaption = "Shared with the player and their parent or guardian."
     public static let learnerNoteCaption = "From your coach"
     public static let autosaveDelayMilliseconds = 800

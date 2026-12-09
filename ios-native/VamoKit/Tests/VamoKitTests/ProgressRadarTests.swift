@@ -2,8 +2,6 @@ import Foundation
 import Testing
 @testable import VamoKit
 
-/// UX6.1 slice C (frames 126/135/138): the Student progress radar and Set levels over the existing `progress.get` / `progress.setLevel`.
-/// JSON below is test-only (the Progress shape from the server source), not a recorded fixture.
 struct ProgressRadarTests {
     private static let json = """
     {"title":"Progress","axes":[

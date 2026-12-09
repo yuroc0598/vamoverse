@@ -1,7 +1,6 @@
 import SwiftUI
 import VamoKit
 
-/// Settings → Profile → About me (frames 33 and 59): an optional adult intro that autosaves; a blank intro is hidden everywhere.
 struct AboutMeScreen: View {
     let initial: String?
     let reload: @MainActor () async -> Void

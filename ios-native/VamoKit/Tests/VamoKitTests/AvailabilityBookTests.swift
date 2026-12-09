@@ -2,7 +2,6 @@ import Foundation
 import Testing
 @testable import VamoKit
 
-/// UX6.1 slice D (Book): pure model and wiring tests against a FAKE transport. Test-only: this is not mounted functional Book coverage.
 struct AvailabilityBookTests {
     private static let json = """
     {"provider":{"slug":"alex-rivera","name":"Alex Rivera","photoUrl":null},"role":"private","timezone":"America/Los_Angeles","today":"2026-11-30",

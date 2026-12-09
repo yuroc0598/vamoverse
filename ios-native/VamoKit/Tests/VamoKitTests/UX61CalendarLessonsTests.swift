@@ -2,7 +2,6 @@ import Foundation
 import Testing
 @testable import VamoKit
 
-/// UX6.1 r7 slices A and B: source pins plus the numeric geometry taken from the approved mock reference (390 pt frame). Not a rendered measurement.
 struct UX61CalendarLessonsTests {
     private static let directory: URL = {
         var url = URL(fileURLWithPath: #filePath)

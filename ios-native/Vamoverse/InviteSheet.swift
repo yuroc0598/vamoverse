@@ -1,7 +1,6 @@
 import SwiftUI
 import VamoKit
 
-/// Student → Invite (frames 36/37/126-129): "Invite <name> to..." with only the eligible options.
 struct InviteSheet: View {
     let playerId: String
     let settings: ProviderSettings

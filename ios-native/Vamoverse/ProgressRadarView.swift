@@ -1,7 +1,6 @@
 import SwiftUI
 import VamoKit
 
-/// Derived progress radar (frames 126/135/138): eight skills, five rings, a filled polygon from the coach-set levels, and each skill's lesson count.
 struct ProgressRadarView: View {
     let axes: [PlayerProgress.Axis]
     private let size: CGFloat = 220
@@ -55,7 +54,6 @@ struct ProgressRadarView: View {
     }
 }
 
-/// Coach "Set levels": one stepper row per skill, each tap writes through `progress.setLevel` and redraws from the answer.
 struct SetLevelsScreen: View {
     let playerId: String
     @State var progress: PlayerProgress

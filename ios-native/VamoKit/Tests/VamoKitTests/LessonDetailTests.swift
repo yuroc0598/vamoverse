@@ -2,7 +2,6 @@ import Foundation
 import Testing
 @testable import VamoKit
 
-/// UX6.1 slice C against BE2 contract v2 shapes. The JSON below is test-only (hand-written to the contract), not a recorded fixture.
 struct LessonDetailTests {
     private static let coach = """
     {"role":"coach","mayEdit":true,"progressAvailable":true,
