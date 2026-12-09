@@ -41,8 +41,6 @@ struct ChangePasswordScreen: View {
 
 private struct PasswordStepUpLines: View {
     let engine: PasswordStepUpEngine
-    /// The resolved line as a value so the row re-renders when it flips nil to text (X3 mirror): the engine
-    /// instance never changes identity, so a row keyed only on it can keep its first-rendered content in a List.
     let line: String?
     let identifier: String
 
