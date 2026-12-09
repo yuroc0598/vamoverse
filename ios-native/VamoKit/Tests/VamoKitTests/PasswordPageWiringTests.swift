@@ -60,11 +60,19 @@ struct PasswordPageWiringTests {
         #expect(!flow.contains("session.api.run(") && !flow.contains("runBound(") && !flow.contains(".accountSetPassword") && !flow.contains(".accountChangePassword"), "the views never call the API themselves")
         #expect(flow.contains("PasswordStepUpEngine(api: api, hasPassword: hasPassword, sameViewer: sameViewer)") && flow.contains("sameViewer: { [weak store] in store.flatMap { meScope($0) } == viewer }"))
         #expect(flow.contains("toasts.success(PasswordStepUp.changed)\n        await session.reload()"), "success toasts then reloads; dismissal rides the finished observer, not the nested page")
-        #expect(flow.contains("@State private var didFinish = false") && flow.contains(".onChange(of: model?.tick)") && flow.contains("if model?.engine.finished == true, !didFinish { didFinish = true; dismiss() }"), "the flow root dismisses once when the engine finishes")
+        #expect(flow.contains("@State private var didFinish = false") && flow.contains(".onChange(of: model?.tick)") && flow.contains("if model?.engine.finished == true, !didFinish { didFinish = true; navigator.pop() }"), "the flow root pops once when the engine finishes (environment dismiss is a no-op inside Navigator state)")
         let kit = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Sources/VamoKit/PasswordStepUp.swift"), encoding: .utf8)
         #expect(kit.components(separatedBy: ".accountChangePassword,").count - 1 == 1 && kit.contains("PasswordChangeInput(proof: held.proof, password: password)"))
         #expect(!kit.contains("currentPassword: currentPassword") || kit.contains("PasswordProofInput(currentPassword: currentPassword)"))
         #expect(!kit.contains("SetPasswordInput") && !kit.contains(".accountSetPassword"), "the legacy single-step command is not used by the new flow")
+    }
+
+    @Test(.enabled(if: PasswordPageWiringTests.appSources != nil)) func theErrorLinesTakeTheResolvedLineAsAValueOnEveryPasswordPage() {
+        let flow = Self.source("ChangePasswordFlow.swift")
+        #expect(flow.contains("let line: String?") && flow.contains("if let line {"), "the note row re-renders when the line flips nil to text")
+        for id in ["password.error", "password.code.error", "password.new.error"] {
+            #expect(flow.contains("line: engine.failureLine, identifier: \"" + id + "\""), "\(id)")
+        }
     }
 
     @Test(.enabled(if: PasswordPageWiringTests.appSources != nil)) func theSettingsAccountSectionOpensItThroughTheExistingRouteBeforePrivacy() {

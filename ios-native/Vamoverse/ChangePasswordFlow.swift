@@ -15,7 +15,7 @@ final class PasswordStepUpModel {
 struct ChangePasswordScreen: View {
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
-    @Environment(\.dismiss) private var dismiss
+    @Environment(Navigator.self) private var navigator
     @State private var model: PasswordStepUpModel?
     @State private var didFinish = false
 
@@ -28,7 +28,7 @@ struct ChangePasswordScreen: View {
             }
         }
         .onChange(of: model?.tick) { _, _ in
-            if model?.engine.finished == true, !didFinish { didFinish = true; dismiss() }
+            if model?.engine.finished == true, !didFinish { didFinish = true; navigator.pop() }
         }
         .task {
             guard model == nil, let viewer = meScope(session) else { return }
@@ -46,10 +46,13 @@ struct ChangePasswordScreen: View {
 
 private struct PasswordStepUpLines: View {
     let engine: PasswordStepUpEngine
+    /// The resolved line as a value so the row re-renders when it flips nil to text (X3 mirror): the engine
+    /// instance never changes identity, so a row keyed only on it can keep its first-rendered content in a List.
+    let line: String?
     let identifier: String
 
     var body: some View {
-        if let line = engine.failureLine {
+        if let line {
             Text(line)
                 .font(.subheadline)
                 .foregroundStyle(engine.failure.map { PasswordStepUp.waitDate(of: $0) != nil } == true ? SagePaint.secondaryText : SagePaint.error)
@@ -87,7 +90,7 @@ private struct PasswordVerifyPage: View {
                                 identifier: "password.current", secure: !revealed)
                             .overlay(alignment: .trailing) { RevealButton(revealed: $revealed, identifier: "password.current.reveal") }
                     }
-                    PasswordStepUpLines(engine: engine, identifier: "password.error")
+                    PasswordStepUpLines(engine: engine, line: engine.failureLine, identifier: "password.error")
                 }
                 Section {
                     Button("Continue") { Task { await run { await engine.verifyPassword() } } }
@@ -117,7 +120,7 @@ private struct PasswordVerifyPage: View {
                     Text("We’ll text a code to the number on your account.")
                         .font(.subheadline)
                         .foregroundStyle(SagePaint.secondaryText)
-                    PasswordStepUpLines(engine: engine, identifier: "password.error")
+                    PasswordStepUpLines(engine: engine, line: engine.failureLine, identifier: "password.error")
                 }
                 Section {
                     TimelineView(.periodic(from: .now, by: 1)) { _ in
@@ -175,7 +178,7 @@ private struct PasswordCodePage: View {
                     Text("Enter the code we texted you").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
                 }
                 PasswordCodeBoxes(text: Binding(get: { engine.code }, set: { engine.code = String($0.filter(\.isNumber).prefix(PasswordStepUp.codeLength)) }))
-                PasswordStepUpLines(engine: engine, identifier: "password.code.error")
+                PasswordStepUpLines(engine: engine, line: engine.failureLine, identifier: "password.code.error")
             }
             Section {
                 Button("Continue") { Task { await run { await engine.verifyCode() } } }
@@ -236,7 +239,7 @@ private struct PasswordNewPage: View {
                             identifier: "password.confirm", secure: !revealedConfirm))
                         .overlay(alignment: .trailing) { RevealButton(revealed: $revealedConfirm, identifier: "password.confirm.reveal") }
                 }
-                PasswordStepUpLines(engine: engine, identifier: "password.new.error")
+                PasswordStepUpLines(engine: engine, line: engine.failureLine, identifier: "password.new.error")
             }
             Section {
                 PasswordSaveRow(enabled: engine.canSave) { await save() }
