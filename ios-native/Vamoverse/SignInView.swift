@@ -18,9 +18,12 @@ struct SignInView: View {
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
                     withAnimation { reader.scrollTo("signin.bottom", anchor: .bottom) }
                 }
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+                    withAnimation { reader.scrollTo("signin.top", anchor: .top) }
+                }
             }
         }
-        .background(EP.hero.ignoresSafeArea())
+        .background(EP.white.ignoresSafeArea())
         .epNavigationBar()
         .toolbar(.hidden, for: .navigationBar)
         .scrollDismissesKeyboard(.interactively)
@@ -65,7 +68,7 @@ private struct AuthHero: View {
     var tall = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 30) {
+        VStack(alignment: .leading, spacing: 22) {
             BrandMark()
             VStack(alignment: .leading, spacing: 6) {
                 EPHeader(title: title, size: .auth)
@@ -287,11 +290,12 @@ private struct SignInPage: View {
                 }
                 .epSheetPadding()
                 .padding(.top, 17)
-                .padding(.bottom, 57)
+                .padding(.bottom, 7)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
         }
         .frame(minHeight: minHeight, alignment: .top)
+        .id("signin.top")
         .disabled(flow.isBusy)
         .onChange(of: session.retainedPhone.map(formatPhone) ?? "", initial: true) { _, phone in
             if flow.phone.isEmpty, !phone.isEmpty { flow.setPhone(phone) }
@@ -344,7 +348,7 @@ private struct SignInPage: View {
                     Button(SignInCopy.forgot) { switchTo(.reset) }.font(.footnote.weight(.semibold)).epText(.accent)
                         .accessibilityIdentifier("signin.forgot")
                 }
-                .padding(.top, 10)
+                .padding(.top, 6)
                 if flow.message != nil || flow.notice != nil {
                     feedback
                 }
@@ -535,7 +539,7 @@ struct SetPasswordScreen: View {
                         }
                         .epSheetPadding()
                         .padding(.top, 17)
-                        .padding(.bottom, 57)
+                        .padding(.bottom, 7)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     }
                 }
@@ -543,7 +547,7 @@ struct SetPasswordScreen: View {
             }
             .scrollDismissesKeyboard(.interactively)
         }
-        .background(EP.hero.ignoresSafeArea())
+        .background(EP.white.ignoresSafeArea())
         .epNavigationBar()
         .toolbar(.hidden, for: .navigationBar)
     }
