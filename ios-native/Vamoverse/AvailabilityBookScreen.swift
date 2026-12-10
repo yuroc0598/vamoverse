@@ -1,8 +1,6 @@
 import SwiftUI
 import VamoKit
 
-extension OpenAvailability.Slot: Hashable {}
-
 struct InviteContext {
     let player: InviteTargets.Player
     let coachName: String

@@ -50,7 +50,7 @@ public struct OpenAvailability: Decodable, Sendable, Equatable {
         public let reason: String?
     }
 
-    public struct Slot: Decodable, Sendable, Equatable, Identifiable {
+    public struct Slot: Decodable, Sendable, Equatable, Hashable, Identifiable {
         public let slotToken: String
         public let startsAt: Date
         public let endsAt: Date
