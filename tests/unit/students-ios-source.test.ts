@@ -43,6 +43,8 @@ describe('Native Students and Players source contract', () => {
     expect(crew).toContain('.overlay(alignment: .topLeading)')
     expect(crew).not.toContain('.overlay(alignment: .bottomLeading)')
     expect(crew).toContain('if moreOpen, chips.count > 1')
+    expect(crew).toContain('Text(title).font(.subheadline.weight(.semibold)).lineLimit(1).frame(maxWidth: 94)')
+    expect(crew).toContain('.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)')
   })
 
   it('draws each roster row as one full-width button with the portrait, the name, the next or last lesson fact and a dark chevron, and nothing else', () => {
@@ -115,7 +117,7 @@ describe('Native student detail overflow frames', () => {
     expect(crew).toContain('.padding(.leading, 160)')
     expect(crew).toContain('Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(SagePaint.secondaryText)')
     expect(crew).not.toContain('Rectangle().fill(EP.hairline).frame(height: 1)')
-    expect(crew).toContain('.frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)')
+    expect(crew).toContain('.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)')
     expect(crew).not.toContain('Menu {')
   })
 

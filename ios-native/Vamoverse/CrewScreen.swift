@@ -47,7 +47,7 @@ struct StudentsScreen: View {
 
     private func chip(_ title: String, id: String, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title).font(.subheadline.weight(.semibold))
+            Text(title).font(.subheadline.weight(.semibold)).lineLimit(1).frame(maxWidth: 94)
                 .foregroundStyle(selected ? EP.white : EP.ink)
                 .padding(.horizontal, 14)
                 .frame(minHeight: 44)
@@ -145,7 +145,7 @@ struct StudentsScreen: View {
                                             Spacer(minLength: 8)
                                             Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(SagePaint.secondaryText).accessibilityHidden(true)
                                         }
-                                        .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+                                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                                         .padding(.horizontal, 12)
                                         .contentShape(Rectangle())
                                     }
