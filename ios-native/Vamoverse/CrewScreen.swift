@@ -15,6 +15,7 @@ struct StudentsScreen: View {
     @State private var filter: StudentFamilies.Filter = .all
     @State private var groupId: String? = nil
     @State private var moreOpen = false
+    @State private var moreCardTop: CGFloat = 400
 
     struct Data: Sendable {
         let clients: [Client]
@@ -109,6 +110,7 @@ struct StudentsScreen: View {
             EPPageScreen(title: nil, header: {
                 EPPageHeader(title: isHitterOnly ? "Players" : "Students", back: { navigator.pop() })
             }) {
+                Group {
                 VStack(spacing: 0) {
                     HStack(spacing: 9) {
                     Spacer()
@@ -135,30 +137,9 @@ struct StudentsScreen: View {
                 searchField
                 chipBar(chips)
                 Color.clear.frame(height: 0)
-                    .overlay(alignment: .topLeading) {
-                        if moreOpen, chips.count > 1 {
-                            VStack(spacing: 0) {
-                                ForEach(Array(chips.dropFirst()), id: \.id) { extra in
-                                    Button { filter = .all; groupId = extra.id; moreOpen = false } label: {
-                                        HStack(spacing: 8) {
-                                            Text(extra.title).font(.subheadline).foregroundStyle(EP.ink)
-                                            Spacer(minLength: 8)
-                                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(SagePaint.secondaryText).accessibilityHidden(true)
-                                        }
-                                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                                        .padding(.horizontal, 12)
-                                        .contentShape(Rectangle())
-                                    }
-                                    .buttonStyle(.plain)
-                                    .accessibilityIdentifier("students.more.\(extra.id)")
-                                }
-                            }
-                            .frame(width: 169)
-                            .background(EP.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1))
-                            .padding(.leading, 160)
-                        }
-                    }
+                    .background(GeometryReader { anchor in
+                        Color.clear.preference(key: MoreCardTopKey.self, value: anchor.frame(in: .named("roster")).maxY)
+                    })
                 }
                 .zIndex(1)
                 List {
@@ -197,6 +178,45 @@ struct StudentsScreen: View {
                                cancelled: { messaging = false })
                     .sagePush()
             }
+                }
+                .coordinateSpace(name: "roster")
+                .onPreferenceChange(MoreCardTopKey.self) { moreCardTop = $0 }
+                .overlay {
+                    if moreOpen, chips.count > 1 {
+                        GeometryReader { screen in
+                            VStack(spacing: 0) {
+                                Spacer().frame(height: moreCardTop)
+                                HStack(spacing: 0) {
+                                    Spacer().frame(width: 160)
+                                    ScrollView {
+                                        VStack(spacing: 0) {
+                                            ForEach(Array(chips.dropFirst()), id: \.id) { extra in
+                                                Button { filter = .all; groupId = extra.id; moreOpen = false } label: {
+                                                    HStack(spacing: 8) {
+                                                        Text(extra.title).font(.subheadline).foregroundStyle(EP.ink)
+                                                        Spacer(minLength: 8)
+                                                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(SagePaint.secondaryText).accessibilityHidden(true)
+                                                    }
+                                                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                                    .padding(.horizontal, 12)
+                                                    .contentShape(Rectangle())
+                                                }
+                                                .buttonStyle(.plain)
+                                                .accessibilityIdentifier("students.more.\(extra.id)")
+                                            }
+                                        }
+                                    }
+                                    .frame(width: 169)
+                                    .frame(maxHeight: max(220, screen.size.height - moreCardTop - screen.safeAreaInsets.bottom - 8))
+                                    .background(EP.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1))
+                                    Spacer(minLength: 0)
+                                }
+                                Spacer()
+                            }
+                        }
+                    }
+                }
             }
         }
         .onChange(of: session.signInGeneration) { _, _ in search = "" }
@@ -481,6 +501,11 @@ private struct InviteContent: View {
         let skipped = r.skipped.isEmpty ? "" : " \(r.skipped.count) line(s) need an email or phone."
         return "Saved \(r.added) invite\(r.added == 1 ? "" : "s").\(r.duplicates > 0 ? " \(r.duplicates) already invited." : "")\(failed)\(skipped) Send them from the list below."
     }
+}
+
+private struct MoreCardTopKey: PreferenceKey {
+    static let defaultValue: CGFloat = 400
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }
 
 private struct ClientRow: View {

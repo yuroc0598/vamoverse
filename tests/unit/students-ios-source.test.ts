@@ -40,9 +40,11 @@ describe('Native Students and Players source contract', () => {
 
   it('floats the More dropdown above the List from the header scope so every row shows', () => {
     expect(crew).toContain('Color.clear.frame(height: 0)')
-    expect(crew).toContain('.overlay(alignment: .topLeading)')
-    expect(crew).not.toContain('.overlay(alignment: .bottomLeading)')
+    expect(crew).toContain('MoreCardTopKey')
+    expect(crew).toContain('coordinateSpace(name: "roster")')
     expect(crew).toContain('if moreOpen, chips.count > 1')
+    expect(crew).toContain('ScrollView {')
+    expect(crew).toContain('maxHeight: max(220, screen.size.height - moreCardTop - screen.safeAreaInsets.bottom - 8)')
     expect(crew).toContain('Text(title).font(.subheadline.weight(.semibold)).lineLimit(1).frame(maxWidth: 94)')
     expect(crew).toContain('.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)')
   })
@@ -109,12 +111,12 @@ describe('Native student detail overflow frames', () => {
 
   it('opens the More overflow as an opaque bordered card under the chip row (frame 122)', () => {
     expect(crew).toContain('@State private var moreOpen = false')
+    expect(crew).toContain('@State private var moreCardTop: CGFloat = 400')
     expect(crew).toContain('private func chipBar(_ chips: [ClientGroup]) -> some View')
     expect(crew).toContain('                chipBar(chips)')
     expect(crew).toContain('Button { moreOpen.toggle() }')
-    expect(crew).toContain('.overlay(alignment: .topLeading)')
     expect(crew).toContain('.frame(width: 169)')
-    expect(crew).toContain('.padding(.leading, 160)')
+    expect(crew).toContain('Spacer().frame(width: 160)')
     expect(crew).toContain('Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(SagePaint.secondaryText)')
     expect(crew).not.toContain('Rectangle().fill(EP.hairline).frame(height: 1)')
     expect(crew).toContain('.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)')
