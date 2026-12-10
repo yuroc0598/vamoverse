@@ -86,7 +86,7 @@ describe('chat requests audit fixture: one exact invocation', () => {
     const report = await chatRequestsReport()
     assertChatRequestsReport(report)
     expect(report.alex.incoming).toEqual([expect.objectContaining({ name: 'Lee Park', username: 'leepark', roleLabel: 'Player', city: 'Oakland', photoUrl: null, note: CHAT_REQUEST_PLAN[0].note })])
-    expect(report.dave.incoming).toEqual([expect.objectContaining({ name: 'Maya Chen', username: 'mayachen', roleLabel: 'Player', city: 'Palo Alto', photoUrl: null, note: CHAT_REQUEST_PLAN[1].note })])
+    expect(report.dave.incoming).toEqual([expect.objectContaining({ name: 'Maya Chen', username: 'mayachen', roleLabel: 'Player', city: 'Fremont', photoUrl: null, note: CHAT_REQUEST_PLAN[1].note })])
     expect(report.alex.outgoing).toEqual([])
     expect(report.dave.outgoing).toEqual([])
     expect(report.lee.outgoing).toHaveLength(1)

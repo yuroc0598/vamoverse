@@ -70,7 +70,7 @@ describe('@username', () => {
     expect(read.thread).toMatchObject({ title: 'Maya Chen', username: 'acehitter' })
     expect(read.messages.at(-1)).toMatchObject({ senderName: 'Maya Chen', senderUsername: 'acehitter' })
     expect((await as(dana)('messages.members', { threadId })).members.map((m) => m.username).sort()).toEqual(['acehitter', 'danacruz'])
-    expect((await as(dana)('messages.contacts', {})).others).toEqual([{ label: 'Maya Chen', username: 'acehitter', target: { userId: maya.userId }, area: null, ntrp: 'Intermediate', roleLabel: 'Player' }])
+    expect((await as(dana)('messages.contacts', {})).others).toEqual([{ label: 'Maya Chen', username: 'acehitter', target: { userId: maya.userId }, area: null, ntrp: null, utr: null, roleLabel: 'Player' }])
     expect((await as(dana)('messages.search', { q: '@ace' })).threads.map((t) => t.id)).toEqual([threadId])
   })
 
@@ -94,10 +94,10 @@ describe('@username', () => {
     const { sessionIds: [sessionId] } = await makeSeries(coach, { capacity: 4, repeatWeekdays: null })
     const maya = await makeUser('Maya Chen')
     await as(maya)('bookings.create', { sessionId })
-    expect((await as(coach)('messages.contacts', {})).students).toEqual([{ label: 'Maya Chen', username: 'mayachen', target: { playerId: maya.playerId }, area: null, ntrp: 'Intermediate', roleLabel: 'Player' }])
+    expect((await as(coach)('messages.contacts', {})).students).toEqual([{ label: 'Maya Chen', username: 'mayachen', target: { playerId: maya.playerId }, area: null, ntrp: null, utr: null, roleLabel: 'Player' }])
     expect((await as(coach)('clients.list', { search: '@mayach' })).map((c) => [c.playerName, c.contactUsername])).toEqual([['Maya Chen', 'mayachen']])
     expect(await as(coach)('people.get', { playerId: maya.playerId })).toMatchObject({ contactName: 'Maya Chen', contactUsername: 'mayachen' })
-    expect((await as(maya)('messages.contacts', {})).coaches).toEqual([{ label: 'Alex Rivera', username: 'alexrivera', target: { providerId: coach.providerId }, area: null, ntrp: null, roleLabel: 'Coach' }])
+    expect((await as(maya)('messages.contacts', {})).coaches).toEqual([{ label: 'Alex Rivera', username: 'alexrivera', target: { providerId: coach.providerId }, area: null, ntrp: null, utr: null, roleLabel: 'Coach' }])
   })
 })
 

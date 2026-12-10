@@ -7,7 +7,7 @@ import { ERROR_REASONS } from '@/lib/format'
 import { chatBoundaryMatches } from '../../auth/chat-boundary'
 import { lockBlockPair } from '../clients/blocks'
 import { ratingText } from '../clients/people'
-import { PICKER_GUARDIAN_SQL, PICKER_PROVIDER_SQL, PICKER_ROLE_SQL, PICKER_SELF_LEVEL_COLS, PICKER_SELF_LEVEL_SQL, type PickerRoleLabel } from '../clients/picker-display'
+import { PICKER_GUARDIAN_SQL, PICKER_PROVIDER_SQL, PICKER_ROLE_SQL, PICKER_SELF_LEVEL_COLS, PICKER_SELF_LEVEL_SQL, pickerRatingNumbers, type PickerRoleLabel } from '../clients/picker-display'
 import type { Tier } from '@/lib/format'
 import { PHOTO_USER_OK } from '../users/photo-policy'
 import type { Actor } from '../users/accounts'
@@ -85,13 +85,14 @@ async function seat(t: Db, conversationId: string, ids: string[]): Promise<void>
        WHERE conversation_members.left_at IS NOT NULL AND conversation_members.left_reason = 'removed'`, [conversationId, ids])
 }
 
-export interface GroupPerson { userId: string; name: string; username: string; photoUrl: string | null; area: string | null; ntrp: string | null; roleLabel: PickerRoleLabel }
+export interface GroupPerson { userId: string; name: string; username: string; photoUrl: string | null; area: string | null; ntrp: number | null; utr: number | null; roleLabel: PickerRoleLabel | null; isStudent: boolean }
 
 export async function newGroupPeople(dbh: Db, actor: Actor): Promise<{ people: GroupPerson[] }> {
   if (!adultGroupsEnabled()) throw unavailable()
-  const people = await dbh.query<GroupPerson & { selfUtrSingles: number | null; selfUtrDoubles: number | null; selfNtrp: number | null; selfWtn: number | null; selfUtrProfileId: string | null; selfTier: Tier | null }>(
+  const people = await dbh.query<GroupPerson & { isProvider: boolean; selfUtrSingles: number | null; selfUtrDoubles: number | null; selfNtrp: number | null; selfWtn: number | null; selfUtrProfileId: string | null; selfTier: Tier | null }>(
     `SELECT u.id AS "userId", u.display_name AS name, u.username, CASE WHEN ${PHOTO_USER_OK('$1')} THEN u.avatar_url END AS "photoUrl",
-       u.city AS area, ${PICKER_SELF_LEVEL_COLS()}, ${PICKER_ROLE_SQL(PICKER_PROVIDER_SQL('u.id'), 'false', PICKER_GUARDIAN_SQL('u.id'))}
+       u.city AS area, ${PICKER_SELF_LEVEL_COLS()}, ${PICKER_PROVIDER_SQL('u.id')} AS "isProvider",
+       ${PICKER_ROLE_SQL(PICKER_PROVIDER_SQL('u.id'), 'false', PICKER_GUARDIAN_SQL('u.id'), 'NULL', 'NULL')}
      FROM connections c JOIN users u ON u.id = CASE WHEN c.user_a = $1 THEN c.user_b ELSE c.user_a END
      ${PICKER_SELF_LEVEL_SQL('u.id')}
      WHERE (c.user_a = $1 OR c.user_b = $1) AND u.deleted_at IS NULL AND u.adult_confirmed_at IS NOT NULL AND u.onboarded_at IS NOT NULL
@@ -100,7 +101,7 @@ export async function newGroupPeople(dbh: Db, actor: Actor): Promise<{ people: G
          WHERE (sp.user_id = u.id AND vb.user_id = $1) OR (sp.user_id = $1 AND vb.user_id = u.id))
      ORDER BY u.display_name, u.id LIMIT 500`, [actor.userId])
   return { people: people.map((r) => ({ userId: r.userId, name: r.name, username: r.username, photoUrl: r.photoUrl, area: r.area,
-    ntrp: ratingText({ utrSingles: r.selfUtrSingles, utrDoubles: r.selfUtrDoubles, ntrp: r.selfNtrp, wtn: r.selfWtn, utrProfileId: r.selfUtrProfileId, tier: r.selfTier }), roleLabel: r.roleLabel })) }
+    ...pickerRatingNumbers({ ntrp: r.selfNtrp, utrSingles: r.selfUtrSingles }), roleLabel: r.roleLabel as PickerRoleLabel | null, isStudent: !r.isProvider })) }
 }
 
 const hashOf = (name: string, ids: string[]) => createHash('sha256').update(JSON.stringify({ name, ids: [...ids].sort() })).digest('hex')

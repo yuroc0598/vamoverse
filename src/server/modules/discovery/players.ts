@@ -4,6 +4,7 @@ import { enforceRateLimit } from '../../ratelimit'
 import { normalizePhone, type Actor } from '../users/accounts'
 import { CITY_KEY_SQL, cityKey, distancesFrom } from './cities'
 import { ratingText, type Level } from '../clients/people'
+import { pickerRatingNumbers } from '../clients/picker-display'
 import { connectionStates, type ConnectionState } from '../connections/connections'
 import { PLAYERS_COPY } from '@/lib/format'
 
@@ -31,6 +32,10 @@ export interface PlayerResult {
   role: PlayerRole
   roleLabel: string
   city: string | null
+  area: string | null
+  ntrp: number | null
+  utr: number | null
+  pickerRole: 'Player' | null
   ratingText: string | null
   connection: ConnectionState
   isStudent: boolean
@@ -134,7 +139,9 @@ export async function searchPlayers(db: Db, actor: Actor, query: string, options
       const role = roleOf(r)
       return {
         target: playerTarget(r), userId: r.userId, playerId: r.playerId, providerId: r.providerId, slug: r.slug, name: r.name, username: r.username, photoUrl: r.photoUrl,
-        role, roleLabel: PLAYERS_COPY.roles[role], city: r.city, ratingText: ratingText(r), connection: states.get(r.userId) ?? null,
+        role, roleLabel: PLAYERS_COPY.roles[role], city: r.city, area: r.city, ...pickerRatingNumbers({ ntrp: r.ntrp, utrSingles: r.utrSingles }),
+        pickerRole: studentIds.has(r.userId) ? 'Player' : null,
+        ratingText: ratingText(r), connection: states.get(r.userId) ?? null,
         isStudent: studentIds.has(r.userId),
         kids: kids.filter((k) => k.guardian === r.userId).map(({ playerId, name, age }) => ({ playerId, name, age })),
       }

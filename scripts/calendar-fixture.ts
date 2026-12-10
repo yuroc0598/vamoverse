@@ -190,6 +190,10 @@ export async function seedCalendarFixture(): Promise<boolean> {
     }))!.actor)
   }
   const kids = new Map<string, string>()
+  await db.query(`UPDATE players SET ntrp = 3.0 WHERE user_id = (SELECT id FROM users WHERE email = 'omar.calendar@demo.vamoverse.app') AND guardian_user_id IS NULL`)
+  await db.query(`UPDATE users SET city = 'Fremont' WHERE email = 'omar.calendar@demo.vamoverse.app'`)
+  await db.query(`UPDATE users SET city = 'San Jose' WHERE email = 'ken.calendar@demo.vamoverse.app'`)
+  await db.query(`UPDATE users SET city = 'Fremont' WHERE email = 'sarah.calendar@demo.vamoverse.app'`)
   for (const k of KIDS) {
     const guardian = people.get(k.guardian)!
     const [found] = await db.query<{ id: string }>(`SELECT id FROM players WHERE guardian_user_id = $1 AND display_name = $2 AND removed_at IS NULL`, [guardian.userId, k.name])
@@ -287,6 +291,8 @@ export async function seedCalendarFixture(): Promise<boolean> {
   await simulate(db, 'connect', mariaActor.providerId)
   await db.query(`UPDATE providers SET safety_status = 'verified', pay_setup_at = now(), timezone = 'America/Los_Angeles' WHERE id = $1`, [mariaActor.providerId])
   await mariaCoach('payHow.update', { takesCash: true, venmoHandle: 'maria-calendar-tennis' })
+  await db.query(`UPDATE players SET utr_singles = 10.1 WHERE user_id = $1 AND guardian_user_id IS NULL`, [mariaActor.userId])
+  await db.query(`UPDATE users SET city = 'Mission Hills' WHERE id = $1`, [mariaActor.userId])
   const mission = await mariaCoach('courts.save', { name: 'Mission Hills Park', address: '1 Mission Hills Rd, Fremont, CA' })
   await ensureCourtActive(mariaCoach, mission.id, 'Mission Hills Park', false)
   const lessons = await mariaCoach('offerings.create', { ...base, methods: ['card', 'venmo'], kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 10000, audience: 'all', courtId: mission.id,
