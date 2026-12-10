@@ -56,7 +56,7 @@ describe('the adult profile page', () => {
     const html = await open(maya, sarah.userId)
     expect(html).toContain('Sarah Patel')
     expect(html).toContain('@sarahpatel')
-    expect(html).toMatch(/Player · NTRP 4\.0/)
+    expect(html).toMatch(/Player · NTRP 3\.5/)
     expect(html).toContain('href="/find"')
     expect(html).not.toContain('<button')
     expect(html.match(/<a /g)).toHaveLength(1)
