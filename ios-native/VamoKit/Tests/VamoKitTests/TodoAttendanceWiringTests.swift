@@ -67,7 +67,7 @@ extension TodoAttendanceWiringTests {
         let screen = Self.source("TodoAttendanceScreen.swift")
         #expect(screen.contains(".toolbar(.hidden, for: .navigationBar)") && !screen.contains("ToolbarItem(placement: .principal)"), "116 draws one header from the page bar")
         #expect(screen.contains(".listStyle(.plain)"), "116 rows keep 44 pitch without grouped padding")
-        #expect(screen.contains("HStack(spacing: 8)") && screen.contains("GeometryReader { geo in") && screen.components(separatedBy: ".frame(width: (geo.size.width - 8) / 2, minHeight: 47)").count - 1 == 2, "Save/Everyone pin equal halves explicitly (frame 14: 174+8+174 on 390, 186 halves on 414)")
+        #expect(screen.contains("HStack(spacing: 8)") && screen.contains("GeometryReader { geo in") && screen.components(separatedBy: ".frame(width: (geo.size.width - 8) / 2)").count - 1 == 2 && screen.components(separatedBy: ".frame(minHeight: 47)").count - 1 == 2, "Save/Everyone pin equal halves explicitly (frame 14: 174+8+174 on 390, 186 halves on 414)")
         #expect(screen.contains(".listRowInsets(EdgeInsets(top: 0, leading: 17, bottom: 0, trailing: 17))"), "halves keep 17 pt edge margins")
     }
 }

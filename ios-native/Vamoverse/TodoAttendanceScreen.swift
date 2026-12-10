@@ -78,7 +78,8 @@ struct TodoAttendanceScreen: View {
                                 Text(TodoAttendanceCopy.save).padding(.horizontal, 8).padding(.vertical, 2)
                             }
                                 .buttonStyle(EPButtonStyle(role: .primary))
-                                .frame(width: (geo.size.width - 8) / 2, minHeight: 47)
+                                .frame(width: (geo.size.width - 8) / 2)
+                                .frame(minHeight: 47)
                                 .disabled(saving)
                                 .accessibilityIdentifier("todo.attendance.save")
                             if let action = everyoneAction {
@@ -86,7 +87,8 @@ struct TodoAttendanceScreen: View {
                                     Text(action.label).padding(.horizontal, 8).padding(.vertical, 2)
                                 }
                                     .buttonStyle(EPButtonStyle(role: .secondary))
-                                    .frame(width: (geo.size.width - 8) / 2, minHeight: 47)
+                                    .frame(width: (geo.size.width - 8) / 2)
+                                .frame(minHeight: 47)
                                     .accessibilityIdentifier("todo.attendance.everyone")
                             }
                         }

@@ -89,7 +89,7 @@ struct CoachProfileActions: View {
             }
             .padding(.horizontal, 16)
             .sheet(isPresented: $store.inviting) {
-                if let settings = store.settings {
+                if store.settings != nil {
                     InviteSheet(playerId: client.playerId, finished: { store.tick += 1 }, onPrivate: { store.inviteBook = $0 })
                 } else {
                     ProgressView().accessibilityIdentifier("player.invite.loading")
