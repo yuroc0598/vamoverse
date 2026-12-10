@@ -24,7 +24,7 @@ struct PlayerProgressScreen: View {
 
     var body: some View {
         EPPageScreen(title: nil, header: {
-            EPPageHeader(title: "Progress", back: { navigator.pop() }, avatar: AnyView(Avatar(name: session.account?.displayName ?? "Progress", photoUrl: session.account?.photoUrl, size: 26)))
+            EPPageHeader(title: "Progress", back: { navigator.pop() })
         }) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {

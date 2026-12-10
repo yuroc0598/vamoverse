@@ -137,7 +137,7 @@ describe('unified player picker call sites (payload contract kept)', () => {
     expect(lesson).toContain('selected: Set(groupPlayers.map(\\.key))')
     expect(picker).toContain('Text("Add \\(addCount)")')
     expect(picker).toContain('onAdd: { onAdd?(); open = false }')
-    expect(lesson).toContain('onPick: toggleGroup, onToggle: toggleGroup, onAdd: {}')
+    expect(lesson).toContain('onPick: toggleGroup, onToggle: toggleGroup,')
     expect(picker).toContain('identifier + ".fieldChip."')
   })
 
@@ -149,12 +149,12 @@ describe('unified player picker call sites (payload contract kept)', () => {
     expect(picker).toContain('private var rowsBlock: some View')
     expect(picker).toContain('ScrollView { rowsBlock }')
     expect(lesson).toContain('multi: true, selected: Set(groupPlayers.map(\\.key))')
-    expect(lesson).toContain('onPick: toggleGroup, onToggle: toggleGroup, onAdd: {}')
+    expect(lesson).toContain('onPick: toggleGroup, onToggle: toggleGroup,')
   })
 
   it('group mode offers the same phone-invite row and files it through the text-invite path', () => {
     expect(lesson).toContain('identifier: "lessonForm.forGroup"')
-    expect(lesson).toContain('onPick: toggleGroup, onToggle: toggleGroup, onAdd: {},')
+    expect(lesson).toContain('onPick: toggleGroup, onToggle: toggleGroup,')
     expect(lesson).toContain('if !invitePhone.isEmpty && (isGroup || playerId.isEmpty) {')
     expect(lesson).toContain('input.forPhone = invitePhone')
     expect(lesson).toContain('input.forName = inviteName')

@@ -399,7 +399,7 @@ struct CoachAgendaHost: View {
         case .list:
             VStack(spacing: 0) {
                 if scope.chips.count > 1 {
-                    EPGreenRegion(bottomPadding: 12) { AgendaChipBar(scope: scope, choice: $choice) }
+                    EPGreenRegion(content: { AgendaChipBar(scope: scope, choice: $choice) }, bottomPadding: 12)
                         .padding(.top, EmeraldPearl.Geometry.controlsGap)
                         .overlay(alignment: .bottom) {
                             Rectangle()
@@ -418,12 +418,12 @@ struct CoachAgendaHost: View {
             }
         case .month:
             VStack(spacing: 0) {
-                EPGreenRegion(bottomPadding: 10) {
+                EPGreenRegion(content: {
                     VStack(alignment: .leading, spacing: 8) {
                         AgendaChipBar(scope: scope, choice: $choice)
                         AgendaMonthView(model: month, today: scope.today, anchor: snapshot.month, onMove: { monthDate = $0 }, onDate: onDate, showsToday: false, part: .header)
                     }
-                }
+                }, bottomPadding: 10)
                 .padding(.top, EmeraldPearl.Geometry.controlsGap)
                 .overlay(alignment: .bottom) {
                     Rectangle()

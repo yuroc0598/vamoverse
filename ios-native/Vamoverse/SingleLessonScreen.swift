@@ -148,12 +148,13 @@ private struct SingleLessonForm: View {
                         chips: groupPlayers, onRemoveChip: toggleGroup,
                         students: clients.map(PickedPlayer.init(student:)),
                         multi: true, selected: Set(groupPlayers.map(\.key)), identifier: "lessonForm.forGroup",
-                        onPick: toggleGroup, onToggle: toggleGroup, onAdd: {},
+                        onPick: toggleGroup, onToggle: toggleGroup,
                         onInvitePhone: { digits in
                             playerId = ""
                             invitePhone = digits
                             inviteNameMissing = false
-                        })
+                        },
+                        onAdd: {})
                 }
             }
             if !invitePhone.isEmpty {

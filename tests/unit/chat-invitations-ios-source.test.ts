@@ -50,7 +50,7 @@ describe('iOS chat invitations (6.3): the Requests card is gone, invitations liv
     expect(invitations).toContain('model.hide(invitation.requestId, session: session, toasts: toasts)')
     expect(invitations).toContain('model.hide(request.requestId, session: session, toasts: toasts)')
     expect(invitations).toContain('InvitationSwipeRow(deleteId: "invitations.delete.\\(request.requestId)")')
-    expect(invitations).toContain('.frame(width: Self.deleteWidth, height: Self.deleteHeight)')
+    expect(invitations).toContain('.frame(width: InvitationDeleteMetrics.width, height: InvitationDeleteMetrics.height)')
     expect(invitations).not.toContain('.swipeActions(edge: .trailing, allowsFullSwipe: false)')
     expect(invitations).toContain('RequestDetailScreen(model: model, requestId: id)')
     expect(invitations).toContain('model.answer(.accept, request.requestId, session: session, toasts: toasts)')

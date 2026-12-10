@@ -35,7 +35,7 @@ private struct LessonDetailBody: View {
 
     var body: some View {
         EPPageScreen(title: nil, header: {
-            EPPageHeader(title: LessonDetail.title(past), back: { navigator.pop() }, subtitle: LessonDetail.subtitle(past), avatar: lessonHeaderDisc())
+            EPPageHeader(title: LessonDetail.title(past), back: { navigator.pop() }, avatar: lessonHeaderDisc(), subtitle: LessonDetail.subtitle(past))
         }) {
             List {
             Section {
@@ -498,7 +498,7 @@ struct LessonHistoryListScreen: View {
 
     var body: some View {
         EPPageScreen(title: nil, header: {
-            EPPageHeader(title: "Lesson history", back: { dismiss() }, subtitle: subtitle ?? person, avatar: lessonHeaderDisc())
+            EPPageHeader(title: "Lesson history", back: { dismiss() }, avatar: lessonHeaderDisc(), subtitle: subtitle ?? person)
         }) {
         ScrollView {
             VStack(spacing: 0) {

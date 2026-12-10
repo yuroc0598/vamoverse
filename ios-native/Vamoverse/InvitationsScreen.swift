@@ -134,6 +134,13 @@ struct InvitationsScreen: View {
     }
 }
 
+private enum InvitationDeleteMetrics {
+    static let width: CGFloat = 87
+    static let height: CGFloat = 77
+    static let margin: CGFloat = 18
+    static var openX: CGFloat { -(width + margin) }
+}
+
 private struct InvitationSwipeRow<Content: View>: View {
     let deleteId: String
     let onDelete: () -> Void
@@ -142,19 +149,14 @@ private struct InvitationSwipeRow<Content: View>: View {
     @State private var dragging = false
     @State private var startX: CGFloat = 0
 
-    private static let deleteWidth: CGFloat = 87
-    private static let deleteHeight: CGFloat = 77
-    private static let deleteMargin: CGFloat = 18
-    private static var openX: CGFloat { -(deleteWidth + deleteMargin) }
-
     var body: some View {
         ZStack(alignment: .trailing) {
             Button("Delete") { onDelete() }
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(EP.ink)
-                .frame(width: Self.deleteWidth, height: Self.deleteHeight)
+                .frame(width: InvitationDeleteMetrics.width, height: InvitationDeleteMetrics.height)
                 .background(SagePaint.destructive)
-                .padding(.trailing, Self.deleteMargin)
+                .padding(.trailing, InvitationDeleteMetrics.margin)
                 .accessibilityIdentifier(deleteId)
             content
                 .background(EP.white)
@@ -163,13 +165,13 @@ private struct InvitationSwipeRow<Content: View>: View {
                     DragGesture(minimumDistance: 10)
                         .onChanged { g in
                             if !dragging { dragging = true; startX = offset }
-                            offset = min(24, max(Self.openX - 24, startX + g.translation.width))
+                            offset = min(24, max(InvitationDeleteMetrics.openX - 24, startX + g.translation.width))
                         }
                         .onEnded { g in
                             dragging = false
                             let landed = startX + g.translation.width
                             withAnimation(.spring(response: 0.28, dampingFraction: 0.9)) {
-                                offset = landed < Self.openX / 2 ? Self.openX : 0
+                                offset = landed < InvitationDeleteMetrics.openX / 2 ? InvitationDeleteMetrics.openX : 0
                             }
                         }
                 )

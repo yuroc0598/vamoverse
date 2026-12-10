@@ -13,9 +13,11 @@ describe('Invitations 169/170/171', () => {
 
   it('uses the custom dark-text Delete instead of native swipe actions (170)', () => {
     expect(screen).not.toContain('.swipeActions(')
-    expect(screen).toContain('.frame(width: Self.deleteWidth, height: Self.deleteHeight)')
+    expect(screen).toContain('private enum InvitationDeleteMetrics')
+    expect(screen).toContain('.frame(width: InvitationDeleteMetrics.width, height: InvitationDeleteMetrics.height)')
+    expect(screen).not.toContain('private static let deleteWidth')
     expect(screen).toContain('.foregroundStyle(EP.ink)')
-    expect(screen).toContain('.padding(.trailing, Self.deleteMargin)')
+    expect(screen).toContain('.padding(.trailing, InvitationDeleteMetrics.margin)')
   })
 
   it('keeps the empty-state subtitle ink (171)', () => {
