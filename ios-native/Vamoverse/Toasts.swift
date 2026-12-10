@@ -92,6 +92,7 @@ private struct ToastLayer: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         }
+        .allowsHitTesting(toasts.current != nil)
         .animation(.snappy, value: toasts.current)
     }
 
