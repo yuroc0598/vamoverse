@@ -129,7 +129,8 @@ struct CoachCalendarMoreTests {
         #expect(coach.contains("CoachAddMenuCard(") && coach.contains("onMenuRequest(date, time)") && coach.contains(".offset(y: coachMenuCardTop)"))
         #expect(coach.contains(".frame(width: 242)") && !coach.contains("showingMenu"), "the 242pt card survives; no header-local menu state remains")
         #expect(coach.contains("onPick: { navigator.open($0, isProvider: true) }"), "the root card opens the same existing links")
-        #expect(coach.contains(".frame(maxWidth: .infinity, minHeight: 42, alignment: .leading)"))
+        #expect(coach.contains(".frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)"))
+        #expect(coach.contains("HStack(spacing: 7) {"))
         #expect(!coach.contains("Menu {"))
     }
 }

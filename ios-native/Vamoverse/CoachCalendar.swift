@@ -185,9 +185,9 @@ struct CoachAddMenuCard: View {
                     onDismiss()
                     onPick(item.link)
                 } label: {
-                    HStack(spacing: 12) {
+                    HStack(spacing: 7) {
                         Image(systemName: AddMenuCopy.icon(for: item.key, fallback: KindStyle(item.key == "lesson" ? "lesson" : item.key).icon))
-                            .font(.body)
+                            .font(.footnote)
                             .foregroundStyle(EP.ink)
                             .frame(width: 24)
                             .accessibilityHidden(true)
@@ -196,7 +196,7 @@ struct CoachAddMenuCard: View {
                             .foregroundStyle(EP.text(.primary, on: .white))
                         Spacer(minLength: 24)
                     }
-                    .frame(maxWidth: .infinity, minHeight: 42, alignment: .leading)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     .padding(.horizontal, 12)
                     .contentShape(Rectangle())
                 }
@@ -204,6 +204,7 @@ struct CoachAddMenuCard: View {
                 .accessibilityIdentifier("calendar.add.\(item.key)")
             }
         }
+        .padding(.vertical, 4)
         .frame(width: 242)
         .background(EP.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1))

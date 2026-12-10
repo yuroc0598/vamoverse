@@ -16,15 +16,18 @@ describe('Native overflow frames: calendar add menu and invite sent', () => {
     expect(calendar).toContain('AddMenuCopy.label(for: item.key, fallback: item.label)')
   })
 
-  it('presents the add menu as a 242pt arrowless card under the plus with 42pt rows and a first-row highlight (frame 101)', () => {
+  it('presents the add menu as a 242pt arrowless card under the plus with 44pt rows and footnote icons (frame 101)', () => {
     expect(calendar).toContain('@State private var menuRequest: CoachMenuRequest?')
     expect(calendar).toContain('struct CoachAddMenuCard: View')
     expect(calendar).toContain('.overlay(alignment: .topTrailing) {')
     expect(calendar).toContain('.frame(width: 242)')
+    expect(calendar).toContain('.padding(.vertical, 4)')
     expect(calendar).toContain('.offset(y: coachMenuCardTop)')
     expect(calendar).not.toContain('showingMenu')
     expect(calendar).not.toContain('.presentationCompactAdaptation(.popover)')
-    expect(calendar).toContain('.frame(maxWidth: .infinity, minHeight: 42, alignment: .leading)')
+    expect(calendar).toContain('.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)')
+    expect(calendar).toContain('HStack(spacing: 7) {')
+    expect(calendar).toContain('.font(.footnote)')
     expect(calendar).not.toMatch(/\bMenu \{/)
   })
 
