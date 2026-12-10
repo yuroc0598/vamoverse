@@ -210,7 +210,7 @@ describe('Money r6 native shell and totals', () => {
     expect(screen).toContain('EPScreen(controls: {')
     expect(screen).toContain('if let totals = ledger.totals(selection) {')
     expect(screen).toContain('MoneyTotalsStrip(segment: selection, totals: totals)')
-    expect(screen).toContain('Text(VamoFormat.money(cents)).font(.system(size: amountSize, weight: .bold).monospacedDigit()).epText(.number)')
+    expect(screen).toContain('Text(VamoFormat.money(cents)).font(.system(size: amountSize, weight: .bold).monospacedDigit()).epText(.primary)')
     expect(screen).toContain('.refreshable { await refresh() }')
     expect(screen).toContain('MoneyLedgerRowView(row: row, isPending: true, reload: refresh, open: { detail = MoneyPaymentDetailID(id: $0) }).epRow()')
     expect(screen).toContain('MoneyLedgerRowView(row: row, isPending: false, reload: refresh, open: { detail = MoneyPaymentDetailID(id: $0) }).epRow()')
@@ -227,8 +227,9 @@ describe('Money r6 native shell and totals', () => {
     expect(link).not.toContain('epText(.accent)')
   })
 
-  it('draws pending amounts borderless with the shared number role, keeping the signed text and the spoken Pending label (locked r7 pixels)', () => {
-    expect(rowView).toContain('.epText(.number)')
+  it('draws pending amounts borderless in ink, keeping the signed text and the spoken Pending label (v63 UX target)', () => {
+    expect(rowView).toContain('.font(.subheadline.weight(.semibold).monospacedDigit())\n            .epText(.primary)')
+    expect(rowView).not.toContain('.epText(.number)')
     expect(rowView).not.toContain('StrokeStyle(lineWidth: 1, dash:')
     expect(rowView).not.toContain('RoundedRectangle(cornerRadius: 5)')
     expect(rowView).toContain('pendingAmountSpeech')

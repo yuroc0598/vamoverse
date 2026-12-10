@@ -70,4 +70,18 @@ struct CalendarProviderSyncTests {
         #expect(!screen.contains("requestAccess") || screen.contains("EventKit") || Self.source("AppleCalendarStore.swift").contains("requestFullAccessToEvents"),
                 "device access lives in the store, behind canImport")
     }
+
+    @Test(.enabled(if: !CalendarProviderSyncTests.source("CalendarScreen.swift").isEmpty)) func theSyncRowsMatchFrames77To81() {
+        let screen = Self.source("CalendarScreen.swift")
+        for token in ["EPPageHeader(title: \"Calendar sync\"", ".navigationBarBackButtonHidden(true)", ".toolbar(.hidden, for: .navigationBar)",
+                      "EPGroupedCard {", "EPCardDivider()", ".frame(width: 73, height: 43)", ".frame(minHeight: 61)",
+                      "if provider != .apple {",
+                      "Text(provider.title).font(.subheadline.weight(.bold))",
+                      "Text(provider.title)",
+                      ".font(.subheadline)",
+                      ".accessibilityIdentifier(\"calendar.choose.subtitle\")"] {
+            #expect(screen.contains(token), "\(token)")
+        }
+        #expect(screen.components(separatedBy: "Text(provider.title)").count - 1 == 2, "title row plus chooser subtitle, no section label")
+    }
 }

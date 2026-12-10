@@ -38,25 +38,24 @@ struct LegalSafariSheetTests {
         }
     }
 
-    @Test(.enabled(if: LegalSafariSheetTests.appSources != nil)) func theHubKeepsItsCopyAndIdentifiersAndPresentsOneSheetPerDocument() {
+    @Test(.enabled(if: LegalSafariSheetTests.appSources != nil)) func theHubKeepsItsCopyAndIdentifiersAndPushesInAppDocumentPages() {
         let me = Self.source("MeScreen.swift")
         let hub = Self.section(of: me, from: "struct LegalScreen: View {", to: "private struct MeRow: View {")
         #expect(!hub.isEmpty)
         #expect(hub.contains("EPRowLabel(title: \"Read \\(document.title.lowercased())\")") && hub.contains("{ EPChevron() }") && hub.contains(".accessibilityIdentifier(\"legal.\\(document.title.lowercased())\")"))
-        #expect(hub.contains("EPScreen(title: \"Terms & privacy\")") && !hub.contains(".navigationTitle(") && hub.contains("EPGroupedCard") && hub.contains("EPCardDivider()"))
+        #expect(hub.contains("EPPageScreen(title: nil, header: {") && hub.contains("EPPageHeader(title: \"Terms & privacy\", back: { dismiss() })") && hub.contains(".toolbar(.hidden, for: .navigationBar)") && !hub.contains(".navigationTitle(") && hub.contains("EPGroupedCard") && hub.contains("EPCardDivider()"))
         #expect(!hub.contains("Section(") && !hub.contains("Color(") && !hub.contains(".foregroundStyle("))
-        #expect(hub.contains("LegalDocument.documents(base: session.api.baseURL)") && hub.contains("if document.opensInSheet { reading = document }"))
-        #expect(hub.components(separatedBy: ".sheet(item: $reading)").count - 1 == 1 && hub.components(separatedBy: "@State private var reading: LegalDocument?").count - 1 == 1)
-        #expect(hub.contains("LegalSafariSheet(url: document.url) { reading = nil }") && hub.contains(".id(document.id)"))
-        for forbidden in ["Link(destination", "openURL", "UIApplication", "NavigationLink", "NavigationStack", "navigator", "session.signOut", "session.api.run(", "fullScreenCover"] { #expect(!hub.contains(forbidden), "\(forbidden)") }
-        #expect(me.components(separatedBy: "LegalSafariSheet(").count - 1 == 1)
+        #expect(hub.contains("LegalDocument.documents(base: session.api.baseURL)") && hub.contains("Button { reading = document }"))
+        #expect(hub.components(separatedBy: ".navigationDestination(item: $reading)").count - 1 == 1 && hub.components(separatedBy: "@State private var reading: LegalDocument?").count - 1 == 1)
+        #expect(hub.contains("LegalDocumentScreen(document: document)"))
+        for forbidden in ["Link(destination", "openURL", "UIApplication", "NavigationLink", "NavigationStack", "navigator", "session.signOut", "session.api.run(", "fullScreenCover", ".sheet(item: $reading)", "SFSafariViewController", "LegalSafariSheet("] { #expect(!hub.contains(forbidden), "\(forbidden)") }
+        #expect(me.components(separatedBy: "LegalDocumentScreen(document: document)").count - 1 == 1)
     }
 
-    @Test(.enabled(if: LegalSafariSheetTests.appSources != nil)) func theSheetIsTheSystemBrowserWithTheSystemDoneAndNoOtherBehavior() {
+    @Test(.enabled(if: LegalSafariSheetTests.appSources != nil)) func theDocumentPageIsInAppWithTheFifteenHeaderAndTheLockedCopyAndNoBrowser() {
         let sheet = Self.source("LegalSafariSheet.swift")
-        #expect(sheet.contains("import SafariServices") && sheet.contains("SFSafariViewController(url: url, configuration: configuration)"))
-        #expect(sheet.contains("controller.dismissButtonStyle = .done") && sheet.contains("controller.delegate = context.coordinator") && sheet.contains("func safariViewControllerDidFinish(_ controller: SFSafariViewController) {") && sheet.contains("let done = onDone") && sheet.contains("Task { @MainActor in done() }") && !sheet.contains("assumeIsolated"))
-        #expect(sheet.contains("configuration.entersReaderIfAvailable = false"))
-        for forbidden in ["URLSession", "UIApplication", "open(", "openURL", "WKWebView", "Navigator", "SessionStore", "AppLink", "NavigationLink", "UserDefaults"] { #expect(!sheet.contains(forbidden), "\(forbidden)") }
+        #expect(sheet.contains("struct LegalDocumentScreen: View {") && sheet.contains("EPPageHeader(title: document.title, back: { dismiss() })") && sheet.contains("EPSectionHeading(section.label)") && sheet.contains(".toolbar(.hidden, for: .navigationBar)"))
+        #expect(sheet.contains("No bookings or payments leave this tour. The live service terms are not shown here.") && sheet.contains("Only synthetic names and activity appear in this draft. Kids are not searchable."))
+        for forbidden in ["SafariServices", "SFSafariViewController", "URLSession", "UIApplication", "open(", "openURL", "WKWebView", "Navigator", "SessionStore", "AppLink", "NavigationLink", "UserDefaults"] { #expect(!sheet.contains(forbidden), "\(forbidden)") }
     }
 }

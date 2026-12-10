@@ -27,6 +27,7 @@ struct EPIconSlot: View {
             Image(systemName: symbol)
                 .resizable()
                 .scaledToFit()
+                .fontWeight(.light)
                 .frame(width: glyphSize ?? EmeraldPearl.Geometry.plainIconSize, height: glyphSize ?? EmeraldPearl.Geometry.plainIconSize)
                 .foregroundStyle(tint)
                 .frame(width: size, height: glyphSize ?? EmeraldPearl.Geometry.plainIconSize, alignment: alignment)
@@ -51,7 +52,7 @@ struct EPRowLabel<Trailing: View>: View {
     var body: some View {
         HStack(spacing: leadingColumn == nil ? 12 : EmeraldPearl.Geometry.avatarColumnGap) {
             if let symbol {
-                EPIconSlot(symbol: symbol, style: iconStyle, size: leadingColumn ?? EmeraldPearl.Geometry.iconSlotSize, tint: role == .destructive ? EP.red : EP.green, glyphSize: iconGlyph, alignment: iconAlignment)
+                EPIconSlot(symbol: symbol, style: iconStyle, size: leadingColumn ?? EmeraldPearl.Geometry.iconSlotSize, tint: role == .destructive ? EP.red : (iconStyle == .plain ? EP.iconPlain : EP.green), glyphSize: iconGlyph, alignment: iconAlignment)
             } else if let leadingColumn {
                 Color.clear.frame(width: leadingColumn, height: 1).accessibilityHidden(true)
             }
@@ -161,6 +162,7 @@ struct EPFormRow<Content: View>: View {
 struct EPPrimaryButton: View {
     let title: String
     var identifier: String? = nil
+    var buttonHeight: CGFloat? = nil
     var enabled = true
     let action: () -> Void
 
@@ -169,7 +171,7 @@ struct EPPrimaryButton: View {
             Text(title)
                 .font(.body.weight(.semibold))
                 .foregroundStyle(EP.text(.primary, on: .green))
-                .frame(maxWidth: .infinity, minHeight: EmeraldPearl.Geometry.cardRowHeight)
+                .frame(maxWidth: .infinity, minHeight: buttonHeight ?? EmeraldPearl.Geometry.cardRowHeight)
                 .background(RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.cardRadius, style: .continuous).fill(EP.green))
                 .opacity(enabled ? 1 : 0.4)
                 .contentShape(Rectangle())

@@ -157,10 +157,10 @@ describe('how many lessons worked on a skill', () => {
     expect(await lessonsOf(sam, sam.playerId)).toMatchObject({ serve: 1, footwork: 1, mental: 1, volley: 0 })
     await db.query(`UPDATE sessions SET status = 'cancelled' WHERE id = $1`, [b])
     const after = (await as(maya)('progress.get', { playerId: maya.playerId })).axes.find((x) => x.skill === 'serve')!
-    expect(after).toMatchObject({ lessons: 1, lessonsText: 'Worked on once' })
+    expect(after).toMatchObject({ lessons: 1, lessonsText: '1 lesson' })
     await startSession(d, 12)
     expect((await as(maya)('progress.get', { playerId: maya.playerId })).axes.find((x) => x.skill === 'backhand')).toMatchObject({ lessons: 1 })
-    expect((await as(maya)('progress.get', { playerId: maya.playerId })).axes.find((x) => x.skill === 'serve')).toMatchObject({ lessons: 2, lessonsText: 'Worked on 2 times' })
+    expect((await as(maya)('progress.get', { playerId: maya.playerId })).axes.find((x) => x.skill === 'serve')).toMatchObject({ lessons: 2, lessonsText: '2 lessons' })
   })
 
   it('counts past camp days in the plan for a confirmed sign-up, but not days marked absent or outside their option', async () => {
@@ -239,7 +239,7 @@ describe('skill levels', () => {
     expect(set.axes.map((a) => a.skill)).toEqual(['forehand', 'backhand', 'serve', 'return', 'volley', 'footwork', 'strategy', 'mental'])
     expect(set.axes.find((a) => a.skill === 'serve')).toMatchObject({ label: 'Serve', tier: 3, tierLabel: 'Solid', setBy: { name: 'Alex Rivera' } })
     expect(set.axes.find((a) => a.skill === 'serve')!.setByText).toMatch(/^Alex Rivera · [A-Z][a-z]{2} \d{1,2}$/)
-    expect(set.axes.find((a) => a.skill === 'forehand')).toMatchObject({ tier: null, tierLabel: 'No level yet', setBy: null, setAt: null, setByText: null, lessons: 0, lessonsText: 'Not worked on yet' })
+    expect(set.axes.find((a) => a.skill === 'forehand')).toMatchObject({ tier: null, tierLabel: 'No level yet', setBy: null, setAt: null, setByText: null, lessons: 0, lessonsText: 'No lessons yet' })
     await as(coach)('progress.setLevel', { playerId: maya.playerId, skill: 'serve', tier: 3 })
     await as(other)('progress.setLevel', { playerId: maya.playerId, skill: 'serve', tier: 4 })
     const seen = await as(maya)('progress.get', { playerId: maya.playerId })

@@ -71,7 +71,7 @@ struct GroupUpdateRowTests {
     @Test(.enabled(if: GroupUpdateRowTests.appSources != nil)) func theBubblePathTheDirectRowsAndTheirSystemLineAreUnchanged() {
         let inbox = Self.inbox()
         let bubble = Self.section(of: inbox, from: "    private func bubble(_ message: ChatMessage, threadKind: String) -> some View {", to: "    @ViewBuilder\n    private func groupRow(")
-        for token in ["if ChatProfileTap.showsAvatar(message, threadKind: threadKind) { avatar(message, threadKind: threadKind) }", "if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(ChatMutedStyle()) }",
+        for token in ["if ChatProfileTap.showsAvatar(message, threadKind: threadKind) { avatar(message, threadKind: threadKind) }", "if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(EP.ink) }",
                       "groupBubbleBody(message)", ".chatBubbleOrAnnouncementLook(mine: message.mine, announcement: message.isAnnouncement)", ".contextMenu { pinMenu(message) }",
                       "if message.mine { groupOwnFace(message, threadKind: threadKind) }"] {
             #expect(bubble.contains(token), "\(token)")

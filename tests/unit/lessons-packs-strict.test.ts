@@ -1,0 +1,32 @@
+import { readFileSync } from 'fs'
+import { describe, expect, it } from 'vitest'
+
+const packs = readFileSync('ios-native/Vamoverse/PacksScreens.swift', 'utf8')
+const lessons = readFileSync('ios-native/Vamoverse/LessonsScreen.swift', 'utf8')
+
+describe('Lessons/Packs strict frames', () => {
+  it('keeps CURRENT, PACKS and PAST gray caps', () => {
+    for (const src of [packs, lessons]) {
+      expect(src).not.toMatch(/Text\(PackText\.heading\)[^\n]*\.epText\(\.primary\)/)
+    }
+    expect(packs).toContain('foregroundStyle(SagePaint.secondaryText)')
+    expect(lessons).toContain('SagePaint.secondaryText')
+  })
+
+  it('keeps the lesson separators at the 26/42 ruling', () => {
+    expect(lessons).toContain('EPHairline().padding(.leading, 10).padding(.trailing, 26).allowsHitTesting(false)')
+  })
+
+  it('keeps the white-disc back button and the 8.5pt header inset', () => {
+    expect(lessons).toContain('.frame(width: 40, height: 40)')
+    expect(lessons).toContain('.background(Circle().fill(Color.white))')
+    expect(lessons.match(/\.padding\(\.leading, -9\.5\)/g)?.length).toBe(2)
+    expect(packs.match(/\.padding\(\.leading, -9\.5\)/g)?.length).toBe(2)
+  })
+
+  it('keeps the pack editor edge-relative at 17pt with a single toggle label', () => {
+    expect(packs).toContain('.toggleStyle(EPToggleStyle(showLabel: false))')
+    expect(packs).toContain('}\n        }\n        .padding(.leading, 17)\n        .padding(.trailing, 17)\n        .padding(.top, 8)')
+    expect(packs).not.toContain('}\n            .padding(.leading, 17)')
+  })
+})

@@ -21,8 +21,6 @@ import { monthEnd, monthStart } from '@/lib/calendar-month'
 import { todayOffScreen } from '@/lib/calendar-today'
 import { scopeOf } from '@/lib/calendar-scope'
 import { COACH_CALENDAR_COPY } from '@/lib/calendar-format'
-import { calendarCourtsHref } from '@/lib/calendar-courts'
-import { calendarGapHref } from '@/lib/calendar-gap'
 import { calendarOrigin, originPath, originScope } from '@/lib/calendar-origin'
 import { listOriginScope } from '@/lib/return-origin'
 import { CALENDAR_VIEW_COOKIE, CALENDAR_VIEW_LABELS, WEEK_START, calendarHref, calendarState, inCalendarRange, type CalendarState, type CalendarView } from '@/lib/calendar-view'
@@ -79,7 +77,7 @@ async function CoachCalendar({ params, saved }: { params: Params; saved: string 
   const [nav, setup, requestHeaders] = await Promise.all([run('coach.nav', {}), run('coach.setup', {}), headers()])
   const fallback = userAgent({ headers: requestHeaders }).device.type === 'mobile' ? 'day' : 'week'
   const state = calendarState(params, { today: nav.today, saved, fallback, available: COACH_VIEWS })
-  const header = <CalendarActions today={todayOffScreen(state.view, state.date, nav.today) ? calendarHref({ ...state, date: nav.today }) : null} addItems={nav.add} addOrigin={calendarOrigin(state)} moreItems={[{ href: calendarCourtsHref(state), label: COACH_CALENDAR_COPY.courts }, { href: calendarGapHref(state), label: COACH_CALENDAR_COPY.gap }]} moreLook="coach" />
+  const header = <CalendarActions today={todayOffScreen(state.view, state.date, nav.today) ? calendarHref({ ...state, date: nav.today }) : null} addItems={nav.add} addOrigin={calendarOrigin(state)} moreItems={[]} />
   const tabs = (dayInView: string) => (
     <Segments light full options={COACH_VIEWS.map((v) => ({ href: calendarHref({ view: v, date: v === 'day' ? dayInView : state.date }), label: CALENDAR_VIEW_LABELS[v], active: v === state.view }))} />
   )

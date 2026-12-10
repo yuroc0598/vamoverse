@@ -52,7 +52,7 @@ struct CalendarTodoDayOnlyTests {
         let screen = Self.section(of: coach, from: "struct CoachCalendarScreen: View {", to: "struct CalendarWeekScreen: View {")
         #expect(!screen.isEmpty)
         #expect(!coach.contains("CalendarTodoHost") && !coach.contains("TodoSection") && !coach.contains("showsTodo"))
-        #expect(screen.contains("            EPGreenRegion {\n                VStack(alignment: .leading, spacing: 8) {\n                    coachHeader\n                    EPSegmented(selection: selection,"))
+        #expect(screen.contains("            EPGreenRegion {\n                VStack(alignment: .leading, spacing: 8) {\n                    coachHeader\n                        .padding(.top, 21)\n                    EPSegmented(selection: selection,"))
         let body = Self.section(of: screen, from: "    var body: some View {\n        VStack(spacing: 0) {\n", to: "\n        .background(EP.hero.ignoresSafeArea())")
         #expect(body.contains("switch tab {") && !body.contains("if tab") && !body.contains("tab.showsTodo"))
         #expect(!Self.source("CalendarTodoHost.swift").isEmpty && !Self.source("TodoSection.swift").isEmpty)

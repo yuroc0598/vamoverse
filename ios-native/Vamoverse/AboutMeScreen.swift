@@ -6,6 +6,7 @@ struct AboutMeScreen: View {
     let reload: @MainActor () async -> Void
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
+    @Environment(\.dismiss) private var dismiss
     @State private var draft: String
     @State private var saved: String?
 
@@ -17,21 +18,18 @@ struct AboutMeScreen: View {
     }
 
     var body: some View {
-        EPScreen(title: nil, controls: {
-            Text(AboutMe.title)
-                .font(.largeTitle.weight(.bold))
-                .epText(.primary)
-                .frame(maxWidth: .infinity, alignment: .leading)
+        EPPageScreen(title: nil, header: {
+            EPPageHeader(title: AboutMe.title, back: { dismiss() })
         }) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(AboutMe.title).font(.footnote.weight(.medium)).epText(.primary).accessibilityHidden(true)
                     TextEditor(text: $draft)
-                        .frame(minHeight: 142)
+                        .frame(minHeight: 138)
                         .scrollContentBackground(.hidden)
                         .padding(8)
                         .background(EP.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(EP.green, lineWidth: 1))
+                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(EP.sage, lineWidth: 1))
                         .accessibilityLabel(AboutMe.title)
                         .accessibilityIdentifier("aboutMe.editor")
                         .onChange(of: draft) { _, text in
@@ -46,7 +44,9 @@ struct AboutMeScreen: View {
                 }
                 .padding(16)
             }
+            .padding(.top, 19)
         }
+        .toolbar(.hidden, for: .navigationBar)
         .task(id: draft) {
             guard AboutMe.shouldSave(draft: draft, saved: saved) else { return }
             try? await Task.sleep(for: .milliseconds(AboutMe.autosaveDelayMilliseconds))

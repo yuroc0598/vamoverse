@@ -82,6 +82,8 @@ public struct OfferingInput: Encodable, Sendable {
     public var description: String?
     public var discipline: String?
     public var audience: String
+    public var ageMin: Int?
+    public var ageMax: Int?
     public var capacity: Int
     public var priceCents: Int
     public var methods: [PayMethod]
@@ -103,6 +105,8 @@ public struct OfferingInput: Encodable, Sendable {
     public var repeatEveryWeeks: Int
     public var endDate: String?
     public var playerId: String?
+    public var forPhone: String?
+    public var forName: String?
     public var allowOverlap: Bool?
     public var removeEmpty: Bool?
     public var skipEventDays: Bool?
@@ -111,9 +115,9 @@ public struct OfferingInput: Encodable, Sendable {
     public init(offeringId: String? = nil, kind: String? = nil, title: String, description: String?, discipline: String?, audience: String,
                 capacity: Int, priceCents: Int, methods: [PayMethod], cardTiming: String?, acceptsCredits: Bool, levelSystem: String?, levelMin: Double?, levelMax: Double?,
                 levelTiers: [String]? = nil, visibility: String, courtId: String?, locationName: String?, locationNote: String?, startDate: String, startTime: String,
-                durationMinutes: Int, slotsPerDay: Int, repeatWeekdays: [Int]?, repeatEveryWeeks: Int, endDate: String?) {
+                durationMinutes: Int, slotsPerDay: Int, repeatWeekdays: [Int]?, repeatEveryWeeks: Int, endDate: String?, ageMin: Int? = nil, ageMax: Int? = nil) {
         self.offeringId = offeringId; self.kind = kind; self.title = title; self.description = description; self.discipline = discipline
-        self.audience = audience; self.capacity = capacity; self.priceCents = priceCents; self.methods = methods; self.cardTiming = cardTiming
+        self.audience = audience; self.ageMin = ageMin; self.ageMax = ageMax; self.capacity = capacity; self.priceCents = priceCents; self.methods = methods; self.cardTiming = cardTiming
         self.acceptsCredits = acceptsCredits; self.levelSystem = levelSystem; self.levelMin = levelMin; self.levelMax = levelMax
         self.levelTiers = levelTiers
         self.visibility = visibility; self.courtId = courtId; self.locationName = locationName; self.locationNote = locationNote
@@ -122,20 +126,24 @@ public struct OfferingInput: Encodable, Sendable {
     }
 
     private enum Keys: String, CodingKey {
-        case offeringId, kind, title, description, discipline, audience, capacity, priceCents, methods, cardTiming, acceptsCredits, levelSystem,
+        case offeringId, kind, title, description, discipline, audience, ageMin, ageMax, capacity, priceCents, methods, cardTiming, acceptsCredits, levelSystem,
              levelMin, levelMax, visibility, courtId, locationName, locationNote, startDate, startTime, durationMinutes, slotsPerDay,
-             repeatWeekdays, repeatEveryWeeks, endDate, levelTiers, playerId, allowOverlap, removeEmpty, skipEventDays, holidays
+             repeatWeekdays, repeatEveryWeeks, endDate, levelTiers, playerId, forPhone, forName, allowOverlap, removeEmpty, skipEventDays, holidays
     }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: Keys.self)
         try c.encodeIfPresent(offeringId, forKey: .offeringId)
         try c.encodeIfPresent(playerId, forKey: .playerId)
+        try c.encodeIfPresent(forPhone, forKey: .forPhone)
+        try c.encodeIfPresent(forName, forKey: .forName)
         try c.encodeIfPresent(kind, forKey: .kind)
         try c.encode(title, forKey: .title)
         try c.encode(description, forKey: .description)
         try c.encode(discipline, forKey: .discipline)
         try c.encode(audience, forKey: .audience)
+        try c.encodeIfPresent(ageMin, forKey: .ageMin)
+        try c.encodeIfPresent(ageMax, forKey: .ageMax)
         try c.encode(capacity, forKey: .capacity)
         try c.encode(priceCents, forKey: .priceCents)
         try c.encode(methods, forKey: .methods)
@@ -241,6 +249,7 @@ public struct ClientDetail: Decodable, Sendable, Equatable {
     public let age: Int?
     public let ratingText: String?
     public let contactName: String
+    public let contactUsername: String?
     public let notes: String?
     public let lessons: [Lesson]
     public struct Paid: Decodable, Sendable, Equatable {
@@ -608,15 +617,24 @@ public struct CourtInput: Encodable, Sendable {
     public let bookingNote: String?
     public let id: String?
     public let active: Bool?
-    public init(name: String, address: String?, notes: String?, bookingUrl: String?, bookingNote: String?, id: String? = nil, active: Bool? = nil) {
+    public let latitude: Double?
+    public let longitude: Double?
+    public let placeId: String?
+    public init(name: String, address: String?, notes: String?, bookingUrl: String?, bookingNote: String?, id: String? = nil, active: Bool? = nil, latitude: Double? = nil, longitude: Double? = nil, placeId: String? = nil) {
         self.name = name; self.address = address; self.notes = notes; self.bookingUrl = bookingUrl; self.bookingNote = bookingNote
         self.id = id; self.active = active
+        self.latitude = latitude; self.longitude = longitude; self.placeId = placeId
     }
 }
 
 public struct CourtIdInput: Encodable, Sendable {
     public let courtId: String
     public init(courtId: String) { self.courtId = courtId }
+}
+
+public struct CourtsReorderInput: Encodable, Sendable, Equatable {
+    public let courtIds: [String]
+    public init(courtIds: [String]) { self.courtIds = courtIds }
 }
 
 public struct SafetyInput: Encodable, Sendable {
@@ -695,6 +713,7 @@ extension Command where Input == NoInput, Output == PlanInfo { public static var
 extension Command where Input == NoInput, Output == [SoldPackage] { public static var creditsSold: Self { .init("credits.sold") } }
 extension Command where Input == NoInput, Output == [OwnPackage] { public static var packagesList: Self { .init("packages.list") } }
 extension Command where Input == PackageInput, Output == Ignored { public static var packagesSave: Self { .init("packages.save") } }
+extension Command where Input == PackageIdInput, Output == Ignored { public static var packagesDeactivate: Self { .init("packages.deactivate") } }
 extension Command where Input == NoInput, Output == MyPayments { public static var paymentsMine: Self { .init("payments.mine") } }
 extension Command where Input == NoInput, Output == AccountDetails { public static var accountGet: Self { .init("account.get") } }
 extension Command where Input == AccountUpdateInput, Output == Ignored { public static var accountUpdate: Self { .init("account.update") } }
@@ -707,8 +726,9 @@ extension Command where Input == DeleteAccountInput, Output == Ignored { public 
 extension Command where Input == ProviderSetupInput, Output == Ignored { public static var providerSetup: Self { .init("provider.setup") } }
 extension Command where Input == ProviderUpdateInput, Output == Ignored { public static var providerUpdate: Self { .init("provider.update") } }
 extension Command where Input == NoInput, Output == [Court] { public static var courtsList: Self { .init("courts.list") } }
-extension Command where Input == CourtInput, Output == Ignored { public static var courtsSave: Self { .init("courts.save") } }
+extension Command where Input == CourtInput, Output == Court { public static var courtsSave: Self { .init("courts.save") } }
 extension Command where Input == CourtIdInput, Output == Ignored { public static var courtsDelete: Self { .init("courts.delete") } }
+extension Command where Input == CourtsReorderInput, Output == [Court] { public static var courtsReorder: Self { .init("courts.reorder") } }
 extension Command where Input == SafetyInput, Output == Ignored { public static var safetySubmit: Self { .init("safety.submit") } }
 extension Command where Input == NoInput, Output == HostedLink { public static var payoutsConnect: Self { .init("payouts.connect") } }
 extension Command where Input == NoInput, Output == Ignored { public static var payoutsRefresh: Self { .init("payouts.refresh") } }

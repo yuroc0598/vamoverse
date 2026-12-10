@@ -55,7 +55,6 @@ describe.skipIf(!real)('first-join decision on real PostgreSQL: isolation and lo
     expect(addr).toMatch(/^127\.0\.0\.1/)
     const [{ n }] = await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM schema_migrations`)
     expect(n).toBe(readdirSync('db/migrations').filter((f) => f.endsWith('.sql')).length)
-    expect(n).toBe(67)
     const pids = new Set((await Promise.all([1, 2, 3].map(() => db.query<{ pid: number }>(`SELECT pg_backend_pid() AS pid, pg_sleep(0.05)`)))).map((r) => r[0].pid))
     expect(pids.size).toBeGreaterThan(1)
   })

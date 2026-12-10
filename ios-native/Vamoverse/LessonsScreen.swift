@@ -49,19 +49,11 @@ struct LessonsScreen: View {
                 if !data.current.isEmpty && currentRows.isEmpty {
                     Text(LessonFilters.noCurrent).epText(.secondary).epRow().accessibilityIdentifier("lessons.current.empty")
                 }
-                ForEach(currentRows) { row($0).epRow() }
+                ForEach(currentRows) { row($0).epRow().listRowSeparator(.hidden).overlay(alignment: .bottomLeading) { EPHairline().padding(.leading, 10).padding(.trailing, 26).allowsHitTesting(false) } }
             } header: { SageCopy {
-                Text("Current").font(.footnote.weight(.bold)).tracking(0.5).textCase(.uppercase).foregroundStyle(SagePaint.secondaryText).accessibilityAddTraits(.isHeader)
-            } }
+                Text("Current").font(.footnote.weight(.bold)).tracking(0.5).textCase(.uppercase).foregroundStyle(SagePaint.secondaryText).padding(.leading, -9.5).accessibilityAddTraits(.isHeader)
+            }.frame(maxWidth: .infinity, alignment: .leading).background(EP.white) }
             LessonsPacksHost(hittingOnly: hitting)
-            Section {
-                NavigationLink(value: AppLink.prices) { Text("Prices").epText(.primary).frame(minHeight: 44, alignment: .leading) }
-                    .epRow()
-                    .accessibilityIdentifier("me.prices")
-                NavigationLink(value: AppLink.cancelRules) { Text("Cancel rules").epText(.primary).frame(minHeight: 44, alignment: .leading) }
-                    .epRow()
-                    .accessibilityIdentifier("me.cancelRules")
-            }
             if !data.past.isEmpty {
                 Section {
                     if !hitting {
@@ -71,10 +63,10 @@ struct LessonsScreen: View {
                     if pastRows.isEmpty {
                         Text(LessonFilters.noPast).epText(.secondary).epRow().accessibilityIdentifier("lessons.past.empty")
                     }
-                    ForEach(pastRows) { row($0).epRow() }
+                    ForEach(pastRows) { row($0).epRow().listRowSeparator(.hidden).overlay(alignment: .bottomLeading) { EPHairline().padding(.leading, 10).padding(.trailing, 26).allowsHitTesting(false) } }
                 } header: { SageCopy {
-                    Text("Past").font(.footnote.weight(.bold)).tracking(0.5).textCase(.uppercase).foregroundStyle(SagePaint.secondaryText).accessibilityAddTraits(.isHeader)
-                } }
+                    Text("Past").font(.footnote.weight(.bold)).tracking(0.5).textCase(.uppercase).foregroundStyle(SagePaint.secondaryText).padding(.leading, -9.5).accessibilityAddTraits(.isHeader)
+                }.frame(maxWidth: .infinity, alignment: .leading).background(EP.white) }
             }
         }
         .refreshable { await reload() }
@@ -180,13 +172,12 @@ struct LessonPriceSheet: View {
 
     struct Data: Sendable {
         let offering: Offering
-        let settings: ProviderSettings
     }
 
     var body: some View {
         NavigationStack {
             Loaded(load: { () async throws(APIError) in
-                Data(offering: try await session.api.run(.offeringsGet, OfferingIdInput(offeringId: item.id)), settings: try await session.api.run(.providerSettings))
+                Data(offering: try await session.api.run(.offeringsGet, OfferingIdInput(offeringId: item.id)))
             }, reloadsOnDataChange: false) { data, _ in
                 LessonPriceForm(item: item, data: data) { await saved() } openDetails: {
                     dismiss()
@@ -211,12 +202,9 @@ private struct LessonPriceForm: View {
     @Environment(Toasts.self) private var toasts
     @Environment(\.dismiss) private var dismiss
     @State private var price = ""
-    @State private var window = 24
     @State private var filled = false
     @State private var error: FieldError?
     @State private var busy = false
-
-    private static let windows = [0, 12, 24, 48, 72]
 
     var body: some View {
         Form {
@@ -227,12 +215,8 @@ private struct LessonPriceForm: View {
                 FieldErrorText(error: error, field: "priceCents")
                 LabeledContent("Length", value: "\(data.offering.durationMinutes) min")
                     .accessibilityIdentifier("price.length")
-                Picker("Free to cancel until", selection: $window) {
-                    ForEach(Self.windows, id: \.self) { Text($0 == 0 ? "Any time before start" : "\($0) hours before").tag($0) }
-                }
-                .accessibilityIdentifier("price.window")
             } footer: { SageCopy {
-                Text("Free to cancel until applies to all your lessons.")
+                Text("New bookings use this price.")
             } }
             Section {
                 Button(busy ? "Saving…" : "Save") { endEditingThen { Task { await save() } } }
@@ -254,7 +238,6 @@ private struct LessonPriceForm: View {
             filled = true
             let cents = data.offering.priceCents
             price = cents % 100 == 0 ? String(cents / 100) : String(format: "%.2f", Double(cents) / 100)
-            window = Self.windows.contains(data.settings.cancelWindowHours) ? data.settings.cancelWindowHours : 24
         }
     }
 
@@ -267,11 +250,6 @@ private struct LessonPriceForm: View {
         do throws(APIError) {
             if cents != data.offering.priceCents {
                 _ = try await session.api.run(.offeringsSetPrice, OfferingPriceInput(offeringId: item.id, priceCents: cents))
-            }
-            if window != data.settings.cancelWindowHours {
-                var input = ProviderUpdateInput(data.settings)
-                input.cancelWindowHours = window
-                _ = try await session.api.run(.providerUpdate, input)
             }
             session.dataChanged()
             dismiss()
@@ -312,8 +290,11 @@ private struct LessonsBackToolbar: ToolbarContent {
 
     private var backButton: some View {
         Button { dismiss() } label: {
-            HStack(spacing: 4) {
+            HStack(spacing: 8) {
                 Image(systemName: "chevron.left").font(.body.weight(.semibold))
+                    .foregroundStyle(EP.text(.primary, on: .green))
+                    .frame(width: 40, height: 40)
+                    .background(Circle().fill(Color.white))
                 Text(title).font(.headline)
             }
             .foregroundStyle(EP.text(.primary, on: .green))

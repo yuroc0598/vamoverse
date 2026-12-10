@@ -25,6 +25,8 @@ export interface ProviderSettings {
   rateHittingCents: number | null
   privateMinutes: number | null
   hittingMinutes: number | null
+  showCredentials: boolean
+  showUpcoming: boolean
   cancelWindowHours: number
   lateCancelFeePct: number
   noShowFeePct: number
@@ -41,7 +43,8 @@ const PROVIDER_COLUMNS = `pr.id, pr.user_id AS "userId", pr.slug, u.display_name
   pr.offers_coaching AS "offersCoaching", pr.offers_hitting AS "offersHitting", pr.headline, pr.bio,
   pr.home_area AS "homeArea", pr.timezone, pr.rate_private_cents AS "ratePrivateCents",
   pr.rate_semi_private_cents AS "rateSemiPrivateCents", pr.rate_group_cents AS "rateGroupCents",
-  pr.rate_hitting_cents AS "rateHittingCents", pr.private_minutes AS "privateMinutes", pr.hitting_minutes AS "hittingMinutes", pr.cancel_window_hours AS "cancelWindowHours",
+  pr.rate_hitting_cents AS "rateHittingCents", pr.private_minutes AS "privateMinutes", pr.hitting_minutes AS "hittingMinutes",
+  pr.show_credentials AS "showCredentials", pr.show_upcoming AS "showUpcoming", pr.cancel_window_hours AS "cancelWindowHours",
   pr.late_cancel_fee_pct AS "lateCancelFeePct", pr.no_show_fee_pct AS "noShowFeePct", pr.listed,
   pr.plan, pr.plan_status AS "planStatus", pr.charges_enabled AS "chargesEnabled",
   pr.payouts_enabled AS "payoutsEnabled", pr.stripe_account_id AS "stripeAccountId", pr.safety_status AS "safetyStatus"`
@@ -140,6 +143,7 @@ export interface PublicProvider {
   id: string
   slug: string
   displayName: string
+  username: string
   avatarUrl: string | null
   offersCoaching: boolean
   offersHitting: boolean
@@ -162,7 +166,7 @@ export interface PublicProvider {
 
 async function getPublicProvider(db: Db, slug: string): Promise<PublicProvider | null> {
   const row = await maybeOne<Omit<PublicProvider, 'certifications' | 'ratings'> & Parameters<typeof playerRatings>[0]>(db,
-    `SELECT pr.id, pr.slug, u.display_name AS "displayName", u.avatar_url AS "avatarUrl",
+    `SELECT pr.id, pr.slug, u.display_name AS "displayName", u.username AS "username", u.avatar_url AS "avatarUrl",
        pr.offers_coaching AS "offersCoaching", pr.offers_hitting AS "offersHitting", pr.headline, pr.bio,
        pr.home_area AS "homeArea", u.about_me AS "aboutMe", pr.timezone, pr.rate_private_cents AS "ratePrivateCents",
        pr.rate_hitting_cents AS "rateHittingCents", pr.cancel_window_hours AS "cancelWindowHours",

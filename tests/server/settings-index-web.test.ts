@@ -53,6 +53,7 @@ const SECTIONS = [
   ['General', [['Calendar sync', '/settings/calendar']]],
   ['Help', [['Help & support', '/help'], ['Terms & privacy', '/settings/legal']]],
 ] as const
+const COACHING = ['Coaching', [['Home courts', '/settings/coaching/courts'], ['Time between lessons', '/settings/coaching/gap'], ['Cancellation rules', '/me/cancel-rules']]] as const
 const ACTIONS = [['Sign out', null], ['Delete account', '/settings/delete']] as const
 
 const text = (fragment: string) => fragment.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').trim()
@@ -60,17 +61,19 @@ const hrefOf = (fragment: string) => /<a [^>]*href="([^"]+)"/.exec(fragment)?.[1
 const lists = (page: string) => [...page.matchAll(/<ul\b([^>]*)>(.*?)<\/ul>/gs)].map((m) => ({ attrs: m[1], items: [...m[2].matchAll(/<li[^>]*>(.*?)<\/li>/gs)].map((i) => i[1]) }))
 const summary = (items: string[]) => items.map((i) => [text(i), hrefOf(i)])
 
-describe.each(Object.entries(ROLES))('Web Settings index (r6 p. 15) for the %s', (_role, make) => {
+describe.each(Object.entries(ROLES))('Web Settings index (r6 p. 15) for the %s', (role, make) => {
+  const coaching = role === 'coach' || role === 'hitter'
   it('has every row by role and name in the approved order with its actual destination, and the action block below Help', async () => {
     const actor = await make()
     const page = await html(actor.userId)
-    expect([...page.matchAll(/<h2[^>]*>([^<]*)<\/h2>/g)].map((m) => text(m[1]))).toEqual(['Account', 'General', 'Help'])
+    expect([...page.matchAll(/<h2[^>]*>([^<]*)<\/h2>/g)].map((m) => text(m[1]))).toEqual(coaching ? ['Account', 'Coaching', 'General', 'Help'] : ['Account', 'General', 'Help'])
     const found = lists(page)
-    expect(found).toHaveLength(4)
-    SECTIONS.forEach(([, rows], n) => expect(summary(found[n].items)).toEqual(rows.map(([name, href]) => [name, href])))
-    expect(summary(found[3].items)).toEqual(ACTIONS.map(([name, href]) => [name, href]))
+    expect(found).toHaveLength(coaching ? 5 : 4)
+    const sections = coaching ? [SECTIONS[0], COACHING, SECTIONS[1], SECTIONS[2]] : [...SECTIONS]
+    sections.forEach(([, rows], n) => expect(summary(found[n].items)).toEqual(rows.map(([name, href]) => [name, href])))
+    expect(summary(found.at(-1)!.items)).toEqual(ACTIONS.map(([name, href]) => [name, href]))
     expect(found[2].items.map(text)).not.toContain('Delete account')
-    expect(page).not.toMatch(/Change password|Start coaching|Add a child/)
+    expect(page).not.toMatch(/Change password|Start coaching|Add my child/)
     expect(page.indexOf('Terms &amp; privacy')).toBeLessThan(page.indexOf('>Sign out<'))
   })
 
@@ -105,7 +108,7 @@ describe.each(Object.entries(ROLES))('Web Settings index (r6 p. 15) for the %s',
   it('keeps a visible focus ring on every row so focus is not only a pearl fill', async () => {
     const actor = await make()
     const rows = [...(await html(actor.userId)).matchAll(/<(?:a|button)\b[^>]*min-h-\[53px\][^>]*>/g)].map((m) => m[0])
-    expect(rows).toHaveLength(9)
+    expect(rows).toHaveLength(coaching ? 12 : 9)
     for (const row of rows) expect(row).toContain('focus-visible:outline-emerald-pearl-emerald-green')
   })
 

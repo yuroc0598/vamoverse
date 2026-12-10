@@ -214,6 +214,8 @@ export const CONNECT_COPY = {
   message: 'Message',
   accept: 'Accept',
   decline: 'Decline',
+  accepted: 'Accepted',
+  declined: 'Declined',
   requests: 'Requests',
   notConnected: 'Connect with {name} first.',
   verifyPhone: 'Verify your phone number to send a request.',
@@ -275,6 +277,13 @@ export const CHAT_LIST_COPY = {
   muted: 'Muted.',
   unmuted: 'Unmuted.',
   hidden: 'Deleted. It comes back if someone writes.',
+  invitations: 'Invitations',
+  pending: 'Pending',
+  pendingDot: 'Unanswered invitations',
+  noInvitations: 'No invitations',
+  invitationsHint: 'Invitations to connect or join will show here.',
+  noPending: 'No pending invitations.',
+  deleted: 'Deleted.',
 } as const
 
 export const GROUP_NOTIFY_COPY = {
@@ -477,6 +486,7 @@ export const REMOVE_KID_COPY = {
 export const MY_PAGE_COPY = {
   title: 'My page',
   edit: 'Edit',
+  about: 'About me',
   startCoaching: 'Start coaching',
   rolePlayer: 'Player',
   roleParent: 'Parent',
@@ -492,6 +502,14 @@ export const PUBLIC_EDIT_COPY = {
   saved: 'Saved. Your page is updated.',
   save: 'Save',
   saving: 'Saving…',
+  visibility: 'Show on my page',
+  showCredentials: 'Credentials',
+  showUpcoming: 'Upcoming · open spots',
+  sectionOff: 'Off: not shown on my page.',
+  hiddenSessions: 'Hidden sessions',
+  hiddenNote: 'Hidden from my page. It stays on the calendar.',
+  unhide: 'Show again',
+  noHidden: 'Nothing hidden.',
 } as const
 
 export const PRICE_SHEET_COPY = {
@@ -766,7 +784,7 @@ export const ME_COPY = {
   publicPage: 'Public page',
   share: 'Share',
   shareText: 'Book a lesson with me on Vamoverse: {url}',
-  addChild: 'Add child',
+  addChild: 'Add my child',
   money: 'Money',
   toPay: 'To pay {amount}',
   earned: '{amount} in the last 30 days',
@@ -778,7 +796,9 @@ export const ME_COPY = {
   players: 'Players · {n}',
   packages: 'Packages',
   prices: 'Prices',
-  cancelRules: 'Cancel rules',
+  cancelRules: 'Cancellation rules',
+  homeCourts: 'Home courts',
+  coachGap: 'Time between lessons',
   startCoaching: 'Start coaching',
   notifications: 'Notifications',
   calendarSync: 'Calendar sync',
@@ -832,7 +852,7 @@ export const PROFILE_COPY = {
   emailHint: 'Optional. Only for receipts and updates. You still sign in with your phone.',
   photo: 'Photo',
   addRating: 'Add rating',
-  addChild: 'Add a child',
+  addChild: 'Add my child',
   none: 'Not set',
 } as const
 
@@ -2059,9 +2079,9 @@ export const PROGRESS_COPY = {
   tiers: ['New', 'Learning', 'Solid', 'Strong', 'Excellent'],
   noLevel: 'No level yet',
   setBy: '{name} · {date}',
-  countNone: 'Not worked on yet',
-  countOne: 'Worked on once',
-  countMany: 'Worked on {n} times',
+  countNone: 'No lessons yet',
+  countOne: '1 lesson',
+  countMany: '{n} lessons',
   focusTitle: 'Focus',
   usualFocusTitle: 'Usual focus',
   tagsTitle: 'What I worked on',

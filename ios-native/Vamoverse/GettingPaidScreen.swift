@@ -3,8 +3,14 @@ import SwiftUI
 import VamoKit
 
 struct GettingPaidScreen: View {
+    @Environment(Navigator.self) private var navigator
+
     var body: some View {
-        GettingPaidList().navigationTitle(Labels.shared.payHow("title"))
+        EPPageScreen(title: nil, header: {
+            EPPageHeader(title: Labels.shared.payHow("title"), back: { navigator.pop() })
+        }) {
+            GettingPaidList()
+        }
     }
 }
 

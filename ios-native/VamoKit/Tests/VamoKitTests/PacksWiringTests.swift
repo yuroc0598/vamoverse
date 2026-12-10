@@ -68,10 +68,14 @@ struct PacksWiringTests {
 
     @Test(.enabled(if: PacksWiringTests.appSources != nil)) func theEditorHasEveryApprovedFieldAndShowsLengthOnlyWhereItIsSold() {
         let packs = Self.source("PacksScreens.swift")
-        for token in ["FormField(\"Name\", text: $draft.name", "\"Lesson type\"", "ForEach(PackKind.allCases, id: \\.self)", "FindPill(title: kind.label, selected: draft.kinds.contains(kind), wraps: true) { draft.toggle(kind) }", "if PackKinds.needsDuration(draft.kinds) {",
-                      "EPSegmented(selection: $draft.lengthMinutes, options: draft.lengthOptions.map", "Text(\"Number of lessons\")", "draft.setLessons(draft.lessons - 1)", "draft.setLessons(draft.lessons + 1)", "KeypadField(label: \"Price\", text: $draft.priceText)", "draft.perLessonHint",
-                      "EPSegmented(selection: $draft.validDays, options: draft.validityOptions.map", "FieldErrorText(error: fieldError, field: \"priceCents\")"] {
+        for token in ["KeypadField(label: \"Name\"", "\"Lesson type\"", "ForEach(PackKind.allCases, id: \\.self)", "FindPill(title: kind.label, selected: draft.kinds.contains(kind), wraps: true) { draft.toggle(kind) }", "if PackKinds.needsDuration(draft.kinds) {",
+                      "EPSegmented(selection: $draft.lengthMinutes, options: draft.lengthOptions.map", "Text(\"Number of lessons\")", "draft.setLessons(draft.lessons - 1)", "draft.setLessons(draft.lessons + 1)", "KeypadField(label: \"Price\", text: $draft.priceText, alignment: .natural)", "draft.perLessonHint",
+                      "EPSegmented(selection: $draft.validDays, options: draft.validityOptions.map", "FieldErrorText(error: fieldError, field: \"priceCents\")",
+                      "PackBox {", ".toggleStyle(EPToggleStyle())", "alignment: .natural)"] {
             #expect(packs.contains(token), "\(token)")
+        }
+        for label in ["Name", "Lesson type", "Length", "Number of lessons", "Price", "Valid for"] {
+            #expect(packs.contains("Text(\"\(label)\").font(.subheadline).epText(.primary)"), "\(label)")
         }
     }
 

@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
-import { writeFileSync } from 'fs'
+import { readdirSync, writeFileSync } from 'fs'
 import { Client } from 'pg'
 import { db, tx, type Db } from '@/server/db'
 import { block, blockUser } from '@/server/modules/clients/blocks'
@@ -115,7 +115,7 @@ suite('the Group schedule line sync on a real PostgreSQL server', () => {
     const others = await db.query<{ datname: string }>(`SELECT datname FROM pg_database WHERE datname NOT IN ('postgres', 'template0', 'template1', current_database()) ORDER BY 1`)
     expect(others).toEqual([])
     const migrations = (await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM schema_migrations`))[0].n
-    expect(migrations).toBe(65)
+    expect(migrations).toBe(readdirSync('db/migrations').filter((f) => f.endsWith('.sql')).length)
     const rails = { RESEND_API_KEY: process.env.RESEND_API_KEY, TWILIO_ACCOUNT_SID: process.env.TWILIO_ACCOUNT_SID, STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY, ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY, LOG_SINK: process.env.LOG_SINK }
     expect(rails).toEqual({ RESEND_API_KEY: undefined, TWILIO_ACCOUNT_SID: undefined, STRIPE_SECRET_KEY: undefined, ANTHROPIC_API_KEY: undefined, LOG_SINK: 'off' })
     note({ id: 'real_postgres', version: info[0].version, database: info[0].database, backendPids: info.map((r) => r.pid), migrations, otherDatabases: others.length, rails: 'no provider credentials in env, LOG_SINK=off' })

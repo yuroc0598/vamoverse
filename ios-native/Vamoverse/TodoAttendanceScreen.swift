@@ -2,6 +2,7 @@ import SwiftUI
 import VamoKit
 
 struct TodoAttendanceScreen: View {
+    @Environment(\.dismiss) private var dismiss
     let sessionId: String
     let item: TodoThread.Item
     @Environment(SessionStore.self) private var session
@@ -48,27 +49,50 @@ struct TodoAttendanceScreen: View {
 
     @ViewBuilder
     private func attendanceBody(_ data: Data, reload: @MainActor @escaping () async -> Void) -> some View {
-        EPScreen(title: data.session.title) {
+        EPPageScreen(title: nil, header: {
+            EPPageHeader(title: data.session.title, back: { dismiss() })
+        }) {
             List {
+                Section {
+                    Text(item.title)
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(EP.ink)
+                        .frame(maxWidth: .infinity, minHeight: 20, alignment: .leading)
+                        .listRowInsets(EdgeInsets(top: 8, leading: 18, bottom: 0, trailing: 16))
+                        .listRowSeparator(.hidden)
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier("todo.attendance.heading")
+                }
+                .listRowSeparator(.hidden)
                 Section {
                     ForEach(data.roster) { entry in
                         attendanceRow(entry)
+                            .listRowSeparator(.hidden)
                     }
-                } header: { SageCopy { Text(TodoAttendanceCopy.attendance).epText(.secondary) } }
+                } header: { SageCopy { VStack(alignment: .leading, spacing: 2) { Text(TodoAttendanceCopy.attendance).epText(.secondary); Text(TodoAttendanceCopy.selectAbsent).font(.subheadline).epText(.secondary) } } }
                 Section {
-                    Button(TodoAttendanceCopy.save) { Task { await save(data, reload: reload) } }
-                        .buttonStyle(EPButtonStyle(role: .primary))
-                        .disabled(saving)
-                        .accessibilityIdentifier("todo.attendance.save")
-                    if let action = everyoneAction {
-                        Button(action.label) { Task { await runEveryone(action, reload: reload) } }
-                            .buttonStyle(EPButtonStyle(role: .secondary))
-                            .accessibilityIdentifier("todo.attendance.everyone")
+                    HStack(spacing: 8) {
+                        Button { Task { await save(data, reload: reload) } } label: {
+                            Text(TodoAttendanceCopy.save).padding(.horizontal, 8).padding(.vertical, 2)
+                        }
+                            .buttonStyle(EPButtonStyle(role: .primary, fillsWidth: false))
+                            .frame(maxWidth: .infinity, minHeight: 47)
+                            .disabled(saving)
+                            .accessibilityIdentifier("todo.attendance.save")
+                        if let action = everyoneAction {
+                            Button { Task { await runEveryone(action, reload: reload) } } label: {
+                                Text(action.label).padding(.horizontal, 8).padding(.vertical, 2)
+                            }
+                                .buttonStyle(EPButtonStyle(role: .secondary, fillsWidth: false))
+                                .frame(maxWidth: .infinity, minHeight: 47)
+                                .accessibilityIdentifier("todo.attendance.everyone")
+                        }
                     }
                 }
+                .listRowInsets(EdgeInsets(top: 0, leading: 17, bottom: 0, trailing: 17))
                 .listRowSeparator(.hidden)
                 if let place = data.session.locationName, !place.isEmpty {
-                    Text(place).fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    Text(place).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                         .epRow()
                         .accessibilityIdentifier("todo.attendance.place")
                 }
@@ -114,31 +138,29 @@ struct TodoAttendanceScreen: View {
                                 Avatar(name: entry.playerName, photoUrl: entry.photoUrl, size: 40)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(entry.playerName).fontWeight(.semibold)
-                                    if let line = playerLine(entry) {
+                                    if let line = parentLine(entry) ?? playerLine(entry) {
                                         Text(line).font(.caption).foregroundStyle(SagePaint.secondaryText)
                                     }
                                 }
                                 Spacer(minLength: 0)
+                                EPChevron()
                             }
-                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .padding(.leading, 17).padding(.trailing, 16)
+                            .frame(maxWidth: .infinity, minHeight: 58, alignment: .leading)
+                            .overlay(alignment: .bottom) {
+                                Rectangle().fill(EP.line).frame(height: 1)
+                            }
                             .accessibilityElement(children: .combine)
                             .accessibilityIdentifier("todo.attendance.player.\(entry.bookingId)")
                         }
                     } header: { SageCopy { Text(TodoAttendanceCopy.players).epText(.secondary) } }
+                    .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+                    .listRowSeparator(.hidden)
                 }
             }
+            .listStyle(.plain)
         }
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .principal) {
-                VStack(spacing: 1) {
-                    Text(data.session.title).font(.headline).lineLimit(1)
-                    Text(TodoAttendanceCopy.subtitle(data.session)).font(.caption).foregroundStyle(SagePaint.secondaryText).lineLimit(1)
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isHeader)
-            }
-        }
+        .toolbar(.hidden, for: .navigationBar)
         .onAppear { seed(from: data) }
         .onChange(of: data.roster) { _, _ in seed(from: data) }
         .confirmationDialog(TodoAttendanceCopy.noShowTitle, isPresented: $confirmingNoShow, titleVisibility: .visible) {
@@ -162,18 +184,22 @@ struct TodoAttendanceScreen: View {
         let checked = present.contains(entry.bookingId)
         return Button { toggle(entry) } label: {
             HStack(spacing: 12) {
-                Avatar(name: entry.playerName, photoUrl: entry.photoUrl, size: 40)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(entry.playerName).fontWeight(.medium)
-                    if let who = entry.whoText, !who.isEmpty {
-                        Text(who).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
-                    }
-                }
-                Spacer(minLength: 0)
                 Image(systemName: checked ? "checkmark.square.fill" : "square")
-                    .font(.title3)
+                    .font(.system(size: 17))
                     .foregroundStyle(checked ? Color.accentColor : Color.secondary)
                     .accessibilityHidden(true)
+                if entry.photoUrl != nil {
+                    Avatar(name: entry.playerName, photoUrl: entry.photoUrl, size: 32)
+                } else {
+                    ZStack {
+                        Circle().fill(EP.tintMint)
+                        Text(ChatList.initials(entry.playerName)).font(.system(size: 32 * 0.36, weight: .semibold)).foregroundStyle(EP.ink)
+                    }
+                    .frame(width: 32, height: 32)
+                    .accessibilityHidden(true)
+                }
+                Text(entry.playerName).lineLimit(1)
+                Spacer(minLength: 0)
             }
             .frame(minHeight: 44).contentShape(Rectangle())
         }
@@ -186,6 +212,10 @@ struct TodoAttendanceScreen: View {
     private func toggle(_ entry: RosterEntry) {
         if present.contains(entry.bookingId) { present.remove(entry.bookingId) }
         else { present.insert(entry.bookingId) }
+    }
+
+    private func parentLine(_ entry: RosterEntry) -> String? {
+        entry.contactName.map { "Parent " + $0 }
     }
 
     private func playerLine(_ entry: RosterEntry) -> String? {
@@ -267,6 +297,7 @@ struct TodoAttendanceScreen: View {
 
 enum TodoAttendanceCopy {
     static let attendance = "ATTENDANCE"
+    static let selectAbsent = "Select anyone who was absent."
     static let workedOn = "WORKED ON"
     static let notes = "NOTES"
     static let players = "PLAYERS"

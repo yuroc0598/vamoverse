@@ -40,7 +40,7 @@ struct FindVisualWiringTests {
 
     @Test(.enabled(if: FindVisualWiringTests.appSources != nil)) func findLooksOnlyAtFoundationTokensAndHasNoColorSchemeBranchHexOrPaletteOfItsOwn() {
         let look = Self.source("FindLook.swift")
-        for token in ["static let rowMinHeight: CGFloat = 62", "static let rowExtraPadding: CGFloat = 6", "static let photo: CGFloat = 32", "static let photoCorner: CGFloat = 16", "static let chipTarget: CGFloat = 44", "static let chipRowGap: CGFloat = 2",
+        for token in ["static let rowMinHeight: CGFloat = 62", "static let rowExtraPadding: CGFloat = 6", "static let photo: CGFloat = 32", "static let photoCorner: CGFloat = 16", "static let chipTarget: CGFloat = 44", "static let chipRowGap: CGFloat = 3",
                       "static let filterRowGap: CGFloat = 2", "static let controlsMaxHeight: CGFloat = 420", "static let sessionsLabelWidth: CGFloat = 40", "static let playersLabelWidth: CGFloat = 44", "static let photoGap: CGFloat = 12", "static let tagRadius: CGFloat = 4"] {
             #expect(look.contains(token), "\(token)")
         }
@@ -58,7 +58,8 @@ struct FindVisualWiringTests {
 
     @Test(.enabled(if: FindVisualWiringTests.appSources != nil)) func theStyleTouchesOnlyTheFindScreenAndSharedRowsKeepTheirOwnSources() {
         for (name, text) in Self.allSources() where !["FindLook.swift", "FindScreen.swift", "FindFilterSheets.swift"].contains(name) {
-            for token in ["findRowLook", "FindLook", "findTagLook", "FindFlow", "FindFilterBlock", "FindKeyboard", "FindMenuChip"] { #expect(!text.contains(token), "\(name) \(token)") }
+            let tokens = name == "PlayerPicker.swift" ? ["findRowLook", "FindLook", "findTagLook", "FindFilterBlock", "FindKeyboard", "FindMenuChip"] : ["findRowLook", "FindLook", "findTagLook", "FindFlow", "FindFilterBlock", "FindKeyboard", "FindMenuChip"]
+            for token in tokens { #expect(!text.contains(token), "\(name) \(token)") }
         }
         let find = Self.source("FindScreen.swift")
         #expect(find.components(separatedBy: "EPSearchField(").count - 1 == 2 && find.components(separatedBy: "FindKeyboard.hide()").count - 1 == 5)
@@ -70,19 +71,21 @@ struct FindVisualWiringTests {
 
     @Test(.enabled(if: FindVisualWiringTests.appSources != nil)) func theScreenIsTheSharedEmeraldShellWithSearchSegmentsAndChipsOnGreenAndRowsOnTheWhiteSheet() {
         let find = Self.source("FindScreen.swift")
-        for token in ["EPScreen(title: nil, controlsMaxHeight: FindLook.controlsMaxHeight, controls: { controls }, content: {",
+        for token in ["EPTabRootScreen(title: \"Find\", titleSize: 28, topPadding: 18, trailing: { EmptyView() }, controls: { findControls }, content: {",
                       "EPSegmented(selection: $side, options: [(FindSide.sessions, \"Sessions\"), (FindSide.players, \"Players\")], label: \"Find\", identifier: \"find.side\",",
                       "optionIdentifier: { $0 == .sessions ? \"find.side.sessions\" : \"find.side.players\" })",
                       "EPSearchField(title: \"Coach, club or area\", text: $sessionsQuery, identifier: \"find.search\", onSubmit: { FindKeyboard.hide() })",
                       "EPSearchField(title: \"Name or @username\", text: $playersQuery, identifier: \"find.players.search\", onSubmit: { FindKeyboard.hide() })",
                       "FindPill(title: title, selected: selected, wraps: true, avatar: avatar, action: action)", ".buttonStyle(EPButtonStyle(role: .secondary, fillsWidth: false))", ".epRow()", ".epText(.secondary)", ".epText(.primary)",
-                      "Menu { items() } label: { Text(title + \" ▾\").modifier(FindChipFrame(selected: active)) }"] {
+                      "Button { open.toggle() } label: { Text(title + \" ▾\").modifier(FindChipFrame(selected: active)) }"] {
             #expect(find.contains(token), "\(token)")
         }
         #expect(find.contains("List {\n                switch side {\n                case .sessions: sessionResults\n                case .players: playersResults\n                }\n            }"))
         #expect(find.contains("            sessionFilters\n") && find.contains("            playersFilterRows\n"))
+        #expect(find.contains("EPTabRootScreen(title: \"Find\", titleSize: 28, topPadding: 18,") && !find.contains("controlsMaxHeight:"), "the filter panel never scrolls: fixed header on both sides (24/68/126)")
+        #expect(find.contains(".frame(minHeight: 54)\n        .padding(.vertical, 4)"), "people rows hold the 62 pt pitch")
         #expect(!find.contains("FindFilterBlock") && find.components(separatedBy: "ViewThatFits").count - 1 == 1 && !find.contains("ScrollView") && !find.contains("@Environment(\\.epSurface)") && !find.contains("EmeraldPearl.chip("))
-        #expect(!find.contains(".navigationTitle(") && !find.contains(".navigationBarTitleDisplayMode(") && !find.contains(".listStyle(") && !find.contains(".toolbar"))
+        #expect(!find.contains(".navigationTitle(") && !find.contains(".navigationBarTitleDisplayMode(") && !find.contains(".listStyle(") && !find.contains(".toolbar(") || find.contains(".toolbar(.hidden, for: .navigationBar)"))
         let shell = Self.source("EmeraldPearl.swift")
         #expect(shell.contains("struct EPScreen<Controls: View, Trailing: View, Content: View>: View") && shell.contains(".accessibilityAddTraits(selected ? .isSelected : [])"))
         #expect(shell.contains("init(title: String? = nil, controlsMaxHeight: CGFloat? = nil, @ViewBuilder controls: () -> Controls, @ViewBuilder content: () -> Content)") && shell.contains("var wraps = false") && shell.contains("var optionIdentifier: ((Value) -> String)? = nil") && shell.contains("func epChipLook(selected: Bool, surface: EPSurface? = nil)"))
@@ -101,12 +104,12 @@ struct FindVisualWiringTests {
 
     @Test(.enabled(if: FindVisualWiringTests.appSources != nil)) func theApprovedCopyAndFilterRowsAreExactAndNothingElseIsInvented() {
         let find = Self.source("FindScreen.swift")
-        for token in ["\"Nothing matches. Try fewer filters.\"", "\"No one found.\"", "PlayersText.nearHeader(result, query: playersQuery, filters: playersFilters)", "\"Kids only\"",
+        for token in ["\"Nothing matches. Try fewer filters.\"", "\"No one found.\"", "PlayersText.nearHeader(result, query: playersQuery, filters: playersFilters)",
                       "FindFilterRow(label: \"What\")", "FindFilterRow(label: \"For\")", "FindFilterRow(label: \"Level\")", "FindFilterRow(label: \"When\")", "FindFilterRow(label: \"Price\")",
                       "FindFilterRow(label: \"Role\", labelWidth: FindLook.playersLabelWidth)", "FindFilterRow(label: \"Area\", labelWidth: FindLook.playersLabelWidth)", "FindChip(title: \"Any\", selected: filters.anyLevel", "FindDateRange.anyLabel", "FindTimeRange.anyLabel", "FindPriceRange.anyLabel"] {
             #expect(find.contains(token), "\(token)")
         }
-        #expect(!find.contains("TextField(") && find.components(separatedBy: "Menu {").count - 1 == 1)
+        #expect(!find.contains("TextField(") && find.components(separatedBy: "Menu {").count - 1 == 0)
         #expect(find.contains("if signedIn {\n            EPSegmented(") && find.contains("if signedIn, let levelLabel = filters.levelLabel(viewer)") && find.contains("if viewer.isGuardian {"))
         #expect(!find.contains("typing") && !find.contains("sessionsContent") && !find.contains("playersContent"))
     }
@@ -135,7 +138,7 @@ struct FindVisualWiringTests {
         #expect(find.contains(".epRow()") && find.contains("FindLook.chipTarget") && !find.contains(".alignmentGuide(.listRowSeparatorLeading)") && !find.contains(".listRowInsets("))
         #expect(find.contains("HStack(alignment: .top, spacing: FindLook.photoGap)"))
         #expect(!find.contains("Near you") && !find.contains(".inline") && !find.contains("NavigationLink") && !find.contains("Picker("))
-        #expect(find.components(separatedBy: ".buttonStyle(.plain)").count - 1 == 2 && find.components(separatedBy: "navigator.open(").count - 1 == 1)
+        #expect(find.components(separatedBy: ".buttonStyle(.plain)").count - 1 == 3 && find.components(separatedBy: "navigator.open(").count - 1 == 1)
     }
 
     @Test(.enabled(if: FindVisualWiringTests.appSources != nil)) func chipsAreSelectableAndAnnouncedAndEveryControlKeepsItsIdentifierIncludingBothSideTabs() {

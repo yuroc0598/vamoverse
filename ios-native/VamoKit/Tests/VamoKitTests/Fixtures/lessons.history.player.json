@@ -6,7 +6,7 @@
         "playerId": "ply_b59fbf67d0ba44ac86a14fc6375e1a9a",
         "title": "Private",
         "kind": "private",
-        "dateText": "Tuesday, December 8",
+        "dateText": "Tue, Dec 8",
         "timeText": "11:12 AM – 12:12 PM",
         "paymentText": "",
         "hasRecap": true
@@ -16,7 +16,7 @@
         "playerId": "ply_b59fbf67d0ba44ac86a14fc6375e1a9a",
         "title": "Little Aces",
         "kind": "group",
-        "dateText": "Tuesday, December 8",
+        "dateText": "Tue, Dec 8",
         "timeText": "10:12 AM – 11:12 AM",
         "paymentText": "",
         "hasRecap": false
@@ -26,7 +26,7 @@
         "playerId": "ply_b59fbf67d0ba44ac86a14fc6375e1a9a",
         "title": "Paid hitting",
         "kind": "hitting",
-        "dateText": "Tuesday, December 8",
+        "dateText": "Tue, Dec 8",
         "timeText": "9:12 AM – 10:12 AM",
         "paymentText": "",
         "hasRecap": false

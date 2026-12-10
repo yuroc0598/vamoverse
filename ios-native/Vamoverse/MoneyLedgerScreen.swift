@@ -30,7 +30,7 @@ struct MoneyLedgerScreen: View {
                     let standalone = checks.rows.filter { $0.sharedOrder != true }
                     if !standalone.isEmpty {
                         Section {
-                            ForEach(standalone) { row in ClaimCheckRow(row: row, reload: refresh).epRow() }
+                            ForEach(standalone) { row in MoneyScreen.ClaimCheckRow(row: row, reload: refresh).epRow() }
                         } header: { SageCopy {
                             Text(checks.title).epText(.secondary)
                         } }
@@ -185,7 +185,7 @@ struct MoneyTotalsStrip: View {
 
     private func cell(_ label: String, _ cents: Int) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(VamoFormat.money(cents)).font(.system(size: amountSize, weight: .bold).monospacedDigit()).epText(.number)
+            Text(VamoFormat.money(cents)).font(.system(size: amountSize, weight: .bold).monospacedDigit()).epText(.primary)
             Text(label).font(.caption).epText(.secondary)
         }
         .environment(\.epSurface, .white)

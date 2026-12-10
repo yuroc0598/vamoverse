@@ -37,14 +37,14 @@ struct ChatVisualWiringTests {
         for token in ["static let rowAvatarSize: CGFloat = 48", "static let rowAvatarCorner: CGFloat = 7", "static let requestCorner: CGFloat = 7", "Color(hex: CalendarPaletteSpec.unread)", "Color(hex: CalendarPaletteSpec.composerIdleBorder)", "static let composerFieldIdentifier = \"conversation.composer\""] {
             #expect(look.contains(token), "\(token)")
         }
-        #expect(look.contains("ChatAvatar(thread: thread, size: scheme == .light ? ChatLook.rowAvatarSize : 44, corner: scheme == .light ? ChatLook.rowAvatarCorner : nil)"))
+        #expect(look.contains("ChatAvatar(thread: thread, size: scheme == .light ? ChatLook.rowAvatarSize : 44, corner: nil)"))
         #expect(look.contains("AvatarClipShape(corner: scheme == .light ? ChatLook.requestCorner : nil).fill(ep ? EP.tintMint : (scheme == .light ? CalendarPalette.tint : Color.accentColor.opacity(0.15)))"))
         #expect(look.contains("Image(systemName: \"person.2.fill\").foregroundStyle(ep ? EP.green : (scheme == .light ? CalendarPalette.accent : Color.accentColor))"))
         #expect(look.contains(".background(ep ? EP.red : (scheme == .light ? ChatLook.unread : Color.accentColor), in: Capsule())"))
         #expect(look.contains("content.fontWeight(unread > 0 ? .bold : (scheme == .light ? .semibold : .medium))"))
         #expect(look.contains("content.listRowSeparatorTint(scheme == .light ? CalendarPalette.line : nil)"))
         #expect(look.contains("content.background(scheme == .light && !ep ? CalendarPalette.quiet : Color.clear)"))
-        #expect(look.contains(".foregroundStyle(mine ? Color.white : (ep ? EP.ink : (scheme == .light ? CalendarPalette.ink : Color.primary)))"))
+        #expect(look.contains(".foregroundStyle(mine ? (ep ? EP.ink : Color.white) : (ep ? EP.ink : (scheme == .light ? CalendarPalette.ink : Color.primary)))"))
         #expect(look.contains("if mine { return scheme == .light ? CalendarPalette.accent : Color.accentColor }") && look.contains("return scheme == .light ? CalendarPalette.surface : Color(.secondarySystemBackground)"))
         #expect(look.contains("RoundedRectangle(cornerRadius: 16)") && !look.contains("cornerRadius: 18)\n            .overlay"))
         let field = Self.section(of: look, from: "struct ChatFieldLook: ViewModifier {", to: "struct ChatComposerBarLook")
@@ -66,7 +66,7 @@ struct ChatVisualWiringTests {
 
     @Test(.enabled(if: ChatVisualWiringTests.appSources != nil)) func theR4ListGeometryIsLightOnlyScaledAndLeavesEachDarkBranchTheOriginalValue() {
         let look = Self.source("ChatLook.swift")
-        for token in ["static let requestThumbSize: CGFloat = 39", "static let requestTextGap: CGFloat = 9", "static let rowSpacing: CGFloat = 11", "static let rowInsetVertical: CGFloat = 10", "static let rowInsetHorizontal: CGFloat = 14", "static let separatorLeading: CGFloat = 74", "static let titleSize: CGFloat = 15", "static let previewSize: CGFloat = 13", "static let timeSize: CGFloat = 11"] {
+        for token in ["static let requestThumbSize: CGFloat = 39", "static let requestTextGap: CGFloat = 9", "static let rowSpacing: CGFloat = 11", "static let rowInsetVertical: CGFloat = 10", "static let rowInsetHorizontal: CGFloat = 14", "static let separatorLeading: CGFloat = 17", "static let titleSize: CGFloat = 15", "static let previewSize: CGFloat = 13", "static let timeSize: CGFloat = 11"] {
             #expect(look.contains(token), "\(token)")
         }
         #expect(look.contains("@ScaledMetric(relativeTo: .body) private var size: CGFloat = ChatLook.titleSize") && look.contains("@ScaledMetric(relativeTo: .subheadline) private var size: CGFloat = ChatLook.previewSize") && look.contains("@ScaledMetric(relativeTo: .caption) private var size: CGFloat = ChatLook.timeSize"))
@@ -78,9 +78,10 @@ struct ChatVisualWiringTests {
         #expect(look.contains(".alignmentGuide(.listRowSeparatorLeading) { _ in ChatLook.separatorLeading }"))
         #expect(look.contains("if scheme == .light, #available(iOS 18.0, *) { content.navigationLinkIndicatorVisibility(.hidden) } else { content }"))
         let inbox = Self.source("InboxScreens.swift")
-        for token in ["HStack(spacing: scheme == .light ? ChatLook.rowSpacing : 12) {", ".frame(width: scheme == .light ? ChatLook.requestThumbSize : 44, height: scheme == .light ? ChatLook.requestThumbSize : 44)", ".padding(.trailing, scheme == .light ? ChatLook.requestTextGap : 0)", "if scheme != .light {\n                    Image(systemName: \"chevron.right\")", "HStack(alignment: .center, spacing: scheme == .light ? ChatLook.rowSpacing : 12) {", "Text(thread.title).chatRowTitleFont().chatNameWeight(unread: thread.unread).epText(.primary).lineLimit(2)", "Text(ChatList.preview(thread)).chatRowPreviewFont().foregroundStyle(ChatMutedStyle()).lineLimit(2)", "if let at = thread.lastMessageAt { ChatRowTime(at: at) }", ".accessibilityIdentifier(\"chat.row.\\(thread.id)\")\n        .chatRowIndicator()\n        .chatRowMetrics()", ".accessibilityIdentifier(\"chat.requests\")\n        .chatRowMetrics()"] {
+        for token in ["HStack(alignment: .center, spacing: scheme == .light ? ChatLook.rowSpacing : 12) {", "Text(thread.title).chatRowTitleFont().chatNameWeight(unread: thread.unread).epText(.primary).lineLimit(2)", "Text(ChatList.preview(thread)).chatRowPreviewFont().foregroundStyle(ChatMutedStyle()).lineLimit(2)", "if let at = thread.lastMessageAt { ChatRowTime(at: at) }", ".accessibilityIdentifier(\"chat.row.\\(thread.id)\")\n        .chatRowIndicator()\n        .chatRowMetrics()"] {
             #expect(inbox.contains(token), "\(token)")
         }
+        #expect(!inbox.contains("requestsRow(data.requests)") && !inbox.contains("\"chat.requests\""), "the Requests card is gone from the chat list: invitations live behind the + menu")
     }
 
     @Test(.enabled(if: ChatVisualWiringTests.appSources != nil)) func theHeaderSearchFieldKeepsTheSameSearchAndAnswerLogicClearAndIdentifiersAndTheChatListHasNoBandOrSearchable() {
@@ -91,14 +92,14 @@ struct ChatVisualWiringTests {
         #expect(band.contains("if scheme == .light {\n            content\n        } else {\n            content.searchable(text: $text, placement: .navigationBarDrawer(displayMode: .always), prompt: \"Search\")\n        }"))
         #expect(!band.contains("session.") && !band.contains("URL(") && !band.contains("photoUrl"))
         let inbox = Self.source("InboxScreens.swift")
-        for token in [".task(id: trimmed) { await runSearch() }", "Avatar(name: request.person.name, photoUrl: request.person.photoUrl, size: 44, corner: scheme == .light ? ChatLook.requestCorner : nil)", "Avatar(name: row.name, photoUrl: row.photoUrl, size: 44, corner: scheme == .light ? ChatLook.requestCorner : nil)", ".chatRequestButton(primary: true).frame(minHeight: 44).disabled(busy).accessibilityIdentifier(\"requests.accept.\\(id)\")", ".chatRequestButton(primary: false).frame(minHeight: 44).disabled(busy).accessibilityIdentifier(\"requests.decline.\\(id)\")", ".chatRequestButton(primary: true).disabled(busy).accessibilityIdentifier(\"request.accept\")", ".chatRequestButton(primary: false).disabled(busy).accessibilityIdentifier(\"request.decline\")", "model.answer(.accept, id, session: session, toasts: toasts)", "model.answer(.decline, id, session: session, toasts: toasts)"] {
+        for token in [".task(id: trimmed) { await runSearch() }", "Avatar(name: request.person.name, photoUrl: request.person.photoUrl, size: 31, corner: nil)", "Avatar(name: row.name, photoUrl: row.photoUrl, size: 44, corner: scheme == .light ? ChatLook.requestCorner : nil)", ".buttonStyle(ChatRequestActionStyle(primary: true)).frame(minHeight: 44).disabled(busy).accessibilityIdentifier(\"requests.accept.\\(id)\")", ".buttonStyle(ChatRequestActionStyle(primary: false)).frame(minHeight: 44).disabled(busy).accessibilityIdentifier(\"requests.decline.\\(id)\")", ".chatRequestButton(primary: true).disabled(busy).accessibilityIdentifier(\"request.accept\")", ".chatRequestButton(primary: false).disabled(busy).accessibilityIdentifier(\"request.decline\")", "model.answer(.accept, id, session: session, toasts: toasts)", "model.answer(.decline, id, session: session, toasts: toasts)"] {
             #expect(inbox.contains(token), "\(token)")
         }
         #expect(!inbox.contains(".searchable(") && !inbox.contains(".buttonStyle(.borderedProminent).frame(minHeight: 44)") && !inbox.contains("ChatSearchBand") && !inbox.contains(".chatSearch("))
-        #expect(inbox.contains("EPScreen(title: \"Chat\", trailing: { plusMenu }, controls: { searchField }, content: { threadList })"))
+        #expect(inbox.contains("EPTabRootScreen(title: \"Chat\", titleSize: 24, bottomPadding: 8, controlsTopPadding: 12, trailing: { plusMenu }, controls: { searchField }) { threadList }"))
         #expect(inbox.contains("EPSearchField(title: \"Search\", text: $query, identifier: \"chat.search\", focus: $searchFocused, onSubmit: { searchFocused = false }, clearIdentifier: \"chat.search.clear\", clearLabel: \"Clear\")\n            .textInputAutocapitalization(.never)\n            .autocorrectionDisabled()"), "the header field keeps the inner identifier, focus, submit, the shared Clear and the no-capitalization traits")
         #expect(!inbox.contains("Button { query = \"\" }") && inbox.contains("@FocusState private var searchFocused: Bool"), "no local Clear: the foundation field owns it")
-        #expect(inbox.contains("if let pinned = data.pinned { pinnedTodoRow(pinned) }\n                requestsRow(data.requests)"), "the pinned To do row sits above Requests and the ordinary chats")
+        #expect(inbox.contains("if let pinned = data.pinned { pinnedTodoRow(pinned) }\n                if !trimmed.isEmpty {"), "the pinned To do row sits above the ordinary chats with no Requests card between")
         #expect(inbox.contains("let pinned = (try? await session.api.run(.todoThread))?.pinned") && inbox.contains("ChatPinnedTodoRow(pinned: pinned) { navigator.open(AppLink.todo, isProvider: isProvider) }"))
         #expect(!inbox.contains("Section(\"Past\")") && !inbox.contains("sections.past"))
         let look = Self.source("ChatLook.swift")
@@ -118,10 +119,10 @@ struct ChatVisualWiringTests {
             #expect(!text.contains("corner:"), "\(name)")
         }
         #expect(Self.source("FindScreen.swift").components(separatedBy: "corner:").count - 1 == 2)
-        #expect(Self.source("PlayerProfileScreen.swift").components(separatedBy: "corner:").count - 1 == 1)
+        #expect(Self.source("PlayerProfileScreen.swift").components(separatedBy: "corner:").count - 1 == 0, "the profile avatar is a circle with no corner override")
         let inbox = Self.source("InboxScreens.swift")
         #expect(inbox.contains("var size: CGFloat = 44\n    var corner: CGFloat? = nil"))
-        #expect(inbox.components(separatedBy: "corner: corner").count - 1 == 2)
+        #expect(inbox.components(separatedBy: "corner: corner").count - 1 == 1, "generated 1:1 fallbacks are hard-circled tint; only the photo branch keeps the corner override")
         #expect(inbox.components(separatedBy: "ChatThreadThumb(thread: thread)").count - 1 == 1 && !inbox.contains("ChatRowAvatar(thread: thread)"))
         for other in ["CalendarDayGrid.swift", "CalendarAvailabilitySheet.swift", "FindScreen.swift", "CoachCalendar.swift", "TodoSection.swift", "HomeScreen.swift"] {
             for token in ["ChatLook", "ChatMutedStyle", "AvatarClipShape"] { #expect(!Self.source(other).contains(token), "\(other) \(token)") }
@@ -137,9 +138,10 @@ struct ChatVisualWiringTests {
             #expect(!inbox.contains(removed), "\(removed)")
         }
         #expect(!Self.source("ChatLook.swift").contains("ChatUnreadDot"))
-        for identifier in ["chat.plus", "chat.requests", "chat.empty", "chat.row.\\(thread.id)", "chat.swipe.", "conversation.composer", "chat.requested.\\(row.id)"] {
+        for identifier in ["chat.plus", "chat.empty", "chat.row.\\(thread.id)", "chat.swipe.", "conversation.composer", "chat.requested.\\(row.id)"] {
             #expect(inbox.contains("\"\(identifier)"), "\(identifier)")
         }
+        #expect(inbox.contains("chat.plus.\\(item"), "every + item, Invitations included, carries its label identifier")
         #expect(inbox.contains("let textBinding = Binding<String>(get: { draft.text }"))
         #expect(inbox.contains("MultilineField(label: \"Message\", placeholder: \"Message\", text: textBinding,"))
         #expect(inbox.contains("lines: 1...5, doneBar: false, identifier: \"conversation.composer\", focusRequest: focusRequest"))
@@ -149,7 +151,91 @@ struct ChatVisualWiringTests {
         #expect(!look.lowercased().contains("mosaic") && !look.contains("photoUrl") && !look.contains("URL(") && !look.contains("session."))
         #expect(!inbox.lowercased().contains("mosaic"))
         let thread = Self.section(of: inbox, from: "private func bubble(_ message: ChatMessage, threadKind: String) -> some View {", to: "@ViewBuilder\n    private func avatar(")
-        #expect(thread.contains(".chatBubbleLook(mine: message.mine)") && thread.contains("Text(message.displayText)") && thread.contains("if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(ChatMutedStyle()) }"))
+        #expect(thread.contains(".chatBubbleLook(mine: message.mine)") && thread.contains("Text(message.displayText)") && thread.contains("if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(SagePaint.secondaryText) }"))
         #expect(thread.contains("alignment: message.mine ? .trailing : .leading"))
+    }
+
+    @Test(.enabled(if: ChatVisualWiringTests.appSources != nil)) func theRequestRowHasACircleAvatarAndNoHairlineAndGroupFallbackIsATintCircle() {
+        let inbox = Self.source("InboxScreens.swift")
+        #expect(inbox.contains(".listRowSeparator(.hidden)"), "no hairline under the 23 request row")
+        #expect(inbox.contains(".padding(.vertical, 3)"), "the 119 row pitch is 74")
+        let thumb = Self.source("ChatThumb.swift")
+        #expect(thumb.contains("Circle().fill(EP.tintMint)") && thumb.contains("Image(systemName: \"person.2.fill\")") && !thumb.contains("ChatTileGrid"), "every group row is a tint circle with a glyph, never the photo mosaic")
+    }
+
+    @Test(.enabled(if: ChatVisualWiringTests.appSources != nil)) func theThreadHeaderLeadsWithBackAvatarAndTitleAndBookRendersTheFullPill() {
+        let inbox = Self.source("InboxScreens.swift")
+        #expect(inbox.contains("leadingCluster(thread: conversation.thread)") && inbox.contains("if let identity = DirectChat.identity(thread) {"), "the 15/113 title leads instead of centering")
+        #expect(inbox.contains("Text(ProviderBookEntry.label)\n                        .font(.subheadline.weight(.semibold))\n                        .foregroundStyle(EP.green)\n                        .padding(.horizontal, 6)"), "Book renders the full 61 pill")
+        #expect(inbox.contains("VStack(alignment: .leading, spacing: 2) {\n                    if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(SagePaint.secondaryText) }\n                    groupBubbleBody(message)"), "the group sender name sits inside the bubble")
+        #expect(inbox.contains(".accessibilityIdentifier(\"conversation.updatesToggle\")") && inbox.contains("Image(systemName: \"chevron.right\")"), "the updates row carries its chevron")
+        #expect(inbox.contains(".padding(.horizontal, 10)") && inbox.contains("struct ChatRequestActionStyle: ButtonStyle"), "Accept and Decline render 69 and 76 wide")
+        #expect(inbox.contains(".listRowSeparator(index == 0 ? .hidden : .automatic, edges: .top)"), "no separator between the To do and Requests rows")
+    }
+
+    @Test(.enabled(if: ChatVisualWiringTests.appSources != nil)) func invitationsSearchAndNewMessageWearTheLockedChrome() {
+        let invitations = Self.source("InvitationsScreen.swift")
+        #expect(invitations.contains("EPPageHeader(title: InvitationsCopy.title, back: { if let onBack { onBack() } else { navigator.pop() } })") && invitations.contains(".toolbar(.hidden, for: .navigationBar)"), "169 wears the F15 bar")
+        #expect(invitations.contains("Image(systemName: \"envelope\")") && invitations.contains("Text(InvitationsCopy.empty)") && invitations.contains("Text(InvitationsCopy.emptyHint)"), "171 draws its own empty state")
+        let search = Self.source("ChatSearchScreen.swift")
+        #expect(search.contains("EPPageHeader(title: ChatSearchCopy.title, back: { backToChat() })") && search.contains(".toolbar(.hidden, for: .navigationBar)"), "17 shows its Search in chat title")
+        let inbox = Self.source("InboxScreens.swift")
+        #expect(inbox.contains("TextField(PlayerPickerModel.searchPlaceholder, text: $query)") && inbox.contains("Text(PlayerPickerModel.studentTag)"), "173 searches with students tagged first")
+        #expect(inbox.contains("PlayerPickerModel.personSubtitle(area: contact.area, ntrp: contact.ntrp, roleLabel: contact.roleLabel)"), "173 rows show area · NTRP · role")
+        #expect(inbox.contains(".frame(height: 44)") && inbox.contains(".listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))") && inbox.contains(".listRowSeparatorTint(EP.line)"), "173 search is 44 tall at inset 16 with #e4e8e6 separators")
+        #expect(inbox.contains("InvitationsScreen(model: invitations, onBack: { showInvitations = false })") && inbox.contains("NewMessageScreen(onBack: { showNewMessage = false })"), "the Invitations and New message chevrons dismiss their isPresented screens")
+        let picker = Self.source("PlayerPicker.swift")
+        #expect(picker.contains("if multi && !chips.isEmpty {") && picker.range(of: "FindFlow(spacing: 6)")!.lowerBound < picker.range(of: "TextField(PlayerPickerModel.searchPlaceholder, text: $query)")!.lowerBound, "164 renders chips above the search field")
+    }
+}
+
+extension ChatVisualWiringTests {
+    @Test(.enabled(if: ChatVisualWiringTests.appSources != nil)) func plusMenuPopoverPickerMetricsAndTrailingGlass() {
+        let inbox = Self.source("InboxScreens.swift")
+        #expect(inbox.contains("Button { plusOpen = true }") && inbox.contains(".popover(isPresented: $plusOpen, attachmentAnchor: .point(.bottom), arrowEdge: .top)") && inbox.contains(".presentationCompactAdaptation(.popover)"), "the + opens the white popover card pinned below the button")
+        #expect(inbox.contains("controlsTopPadding: 0"), "the Chat search sits at the v63 height")
+        #expect(inbox.contains("NavigationLink(value: AppLink.conversation(id: thread.id))"), "a tap on a chat row navigates to the thread")
+        #expect(inbox.contains("case .newMessage: showNewMessage = true") && inbox.contains("case .newGroup: showNewGroup = true") && inbox.contains("case .invitations: beginInvitations()"), "a tap on a + menu row opens its destination")
+        #expect(inbox.contains(".listRowSeparator(.visible, edges: .bottom)"), "the To do row keeps its divider")
+        #expect(inbox.contains("@ToolbarContentBuilder") && inbox.contains("private func trailingCluster(thread: Conversation.Thread, openInvite: (() -> Void)?) -> some ToolbarContent"), "the trailing cluster hides the shared glass as ToolbarContent")
+        let picker = Self.source("PlayerPicker.swift")
+        #expect(picker.contains("size: 36)") && picker.contains(".frame(minHeight: 48)"), "rows pitch 56 with 36 avatars")
+        #expect(picker.contains(".frame(width: 20, height: 20)") && picker.contains("EP.headerMint, in: RoundedRectangle(cornerRadius: 12"), "20 check discs and the mint invite card")
+        let invitations = Self.source("InvitationsScreen.swift")
+        #expect(invitations.contains("InvitationsSectionHeader(title: InvitationsCopy.pending)") && invitations.contains("Text(title.uppercased())"), "169 headers are caps dark")
+        #expect(invitations.contains(".font(.system(size: 14, weight: .semibold))") && invitations.contains(".font(.system(size: 17))"), "171 empty title 14 semibold with a 17 subtitle")
+        #expect(invitations.contains(".frame(width: 81).frame(minHeight: 44)") && invitations.contains("HStack(spacing: 24)") && invitations.contains(".tint(SagePaint.destructive)"), "Decline 81 wide single-line with a 24 pair gap and the delete action destructive red")
+    }
+}
+
+extension ChatVisualWiringTests {
+    @Test(.enabled(if: ChatVisualWiringTests.appSources != nil)) func remindGreenGroupGrayAndDetailHeaders() {
+        let thread = Self.source("TodoThreadScreen.swift")
+        #expect(thread.contains(".foregroundStyle(role == .destructive ? EP.red : EP.green)"), "Remind is green, Decline stays red")
+        let detail = Self.source("TodoDetailScreen.swift")
+        #expect(detail.contains(".toolbar(.hidden, for: .navigationBar)"), "14 draws one header from the page bar")
+        let group = Self.source("GroupDetailsScreen.swift")
+        #expect(group.contains(".listStyle(.plain)"), "19 info rows stay compact without grouped padding")
+        #expect(group.contains(".sharedBackgroundVisibility(.hidden)"), "the Edit pill hides the shared glass")
+    }
+}
+
+extension ChatVisualWiringTests {
+    @Test(.enabled(if: ChatVisualWiringTests.appSources != nil)) func newMessagePickerWearsPageChromeAnd57Rows() {
+        let screen = Self.section(of: Self.source("InboxScreens.swift"), from: "struct NewMessageScreen: View {", to: "    private func start(_ contact: ChatContact)")
+        #expect(screen.contains("EPPageHeader(title: \"New message\", back: { if let onBack { onBack() } else { navigator.pop() } })"), "173 title leads after the back circle")
+        #expect(screen.contains(".toolbar(.hidden, for: .navigationBar)"), "173 draws one header")
+        #expect(screen.contains(".frame(width: 36, height: 36)"), "173 avatars are 36")
+        #expect(screen.contains(".frame(minHeight: 56).contentShape(Rectangle())"), "173 rows pitch 57")
+        #expect(screen.contains(".listRowInsets(EdgeInsets(top: 0, leading: 17, bottom: 0, trailing: 16))"), "173 separators inset 17")
+    }
+}
+
+extension ChatVisualWiringTests {
+    @Test(.enabled(if: ChatVisualWiringTests.appSources != nil)) func sharedSearchIs50WithMagnifierAndSage() {
+        let pearl = Self.source("EmeraldPearl.swift")
+        #expect(pearl.contains(".frame(minHeight: 50)"), "the shared search stands 50 tall")
+        #expect(pearl.contains("Image(systemName: \"magnifyingglass\")"), "the shared search opens with a magnifier")
+        #expect(pearl.contains("shape.strokeBorder(EP.sage, lineWidth: EmeraldPearl.Geometry.hairline)"), "the shared search rims sage")
     }
 }

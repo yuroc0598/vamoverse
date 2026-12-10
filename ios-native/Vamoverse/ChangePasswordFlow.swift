@@ -63,6 +63,7 @@ private struct PasswordVerifyPage: View {
     let model: PasswordStepUpModel
     let finish: () async -> Void
     @Environment(SessionStore.self) private var session
+    @Environment(Navigator.self) private var navigator
     @State private var revealed = false
 
     private var engine: PasswordStepUpEngine { model.engine }
@@ -73,61 +74,67 @@ private struct PasswordVerifyPage: View {
 
     var body: some View {
         let _ = model.tick
-        Form {
-            if engine.hasPassword {
-                Section {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Current password").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
-                        KeypadField(label: "Current password", placeholder: "Current password", text: Binding(get: { engine.currentPassword }, set: { engine.currentPassword = $0 }),
-                                alignment: .natural, keyboard: .default, contentType: .password, focusOnAppear: true, capitalization: .none, autocorrect: false,
-                                identifier: "password.current", secure: !revealed)
-                            .overlay(alignment: .trailing) { RevealButton(revealed: $revealed, identifier: "password.current.reveal") }
-                    }
-                    PasswordStepUpLines(engine: engine, line: engine.failureLine, identifier: "password.error")
-                }
-                Section {
-                    Button("Continue") { Task { await run { await engine.verifyPassword() } } }
-                        .buttonStyle(EPButtonStyle(role: .primary))
-                        .disabled(!engine.canVerifyPassword)
-                        .listRowBackground(Color.clear)
-                        .accessibilityIdentifier("password.verify")
-                    TimelineView(.periodic(from: .now, by: 1)) { _ in
-                        let waiting = engine.resendWait > 0
-                        Button { Task { await run { await engine.sendCode() } } } label: {
-                            if waiting {
-                                Text(engine.resendLabel)
-                            } else {
-                                Text(PasswordStepUp.fallbackLink).underline()
-                            }
+        VStack(spacing: 0) {
+            EPPageHeader(title: PasswordStepUp.verifyTitle, back: { navigator.pop() })
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    if engine.hasPassword {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Current password").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                            KeypadField(label: "Current password", placeholder: "", text: Binding(get: { engine.currentPassword }, set: { engine.currentPassword = $0 }),
+                                    alignment: .natural, keyboard: .default, contentType: .password, focusOnAppear: false, capitalization: .none, autocorrect: false,
+                                    identifier: "password.current", secure: !revealed)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .overlay(alignment: .trailing) { RevealButton(revealed: $revealed, identifier: "password.current.reveal") }
                         }
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(waiting || engine.isBusy ? SagePaint.secondaryText : EP.green)
-                            .disabled(!engine.canSendCode)
-                            .frame(minHeight: 44)
-                            .accessibilityIdentifier("password.fallback")
-                    }
-                    .listRowBackground(Color.clear)
-                }
-            } else {
-                Section {
-                    Text("We’ll text a code to the number on your account.")
-                        .font(.subheadline)
-                        .foregroundStyle(SagePaint.secondaryText)
-                    PasswordStepUpLines(engine: engine, line: engine.failureLine, identifier: "password.error")
-                }
-                Section {
-                    TimelineView(.periodic(from: .now, by: 1)) { _ in
-                        Button(engine.resendWait > 0 ? engine.resendLabel : PasswordStepUp.textMeACode) { Task { await run { await engine.sendCode() } } }
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 52)
+                        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(EP.white))
+                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1))
+                        PasswordStepUpLines(engine: engine, line: engine.failureLine, identifier: "password.error")
+                        Button { Task { await run { await engine.verifyPassword() } } } label: {
+                            Text("Continue").padding(.vertical, 3)
+                        }
                             .buttonStyle(EPButtonStyle(role: .primary))
-                            .disabled(!engine.canSendCode)
-                            .accessibilityIdentifier("password.sendCode")
+                            .disabled(!engine.canVerifyPassword)
+                            .accessibilityIdentifier("password.verify")
+                        TimelineView(.periodic(from: .now, by: 1)) { _ in
+                            let waiting = engine.resendWait > 0
+                            Button { Task { await run { await engine.sendCode() } } } label: {
+                                if waiting {
+                                    Text(engine.resendLabel)
+                                } else {
+                                    Text(PasswordStepUp.fallbackLink)
+                                }
+                            }
+                                .buttonStyle(PressUnderlineStyle())
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(waiting || engine.isBusy ? SagePaint.secondaryText : EP.green)
+                                .disabled(!engine.canSendCode)
+                                .frame(minHeight: 44)
+                                .accessibilityIdentifier("password.fallback")
+                        }
+                    } else {
+                        Text("We’ll text a code to the number on your account.")
+                            .font(.subheadline)
+                            .foregroundStyle(SagePaint.secondaryText)
+                        PasswordStepUpLines(engine: engine, line: engine.failureLine, identifier: "password.error")
+                        TimelineView(.periodic(from: .now, by: 1)) { _ in
+                            Button { Task { await run { await engine.sendCode() } } } label: {
+                                Text(engine.resendWait > 0 ? engine.resendLabel : PasswordStepUp.textMeACode).padding(.vertical, 3)
+                            }
+                                .buttonStyle(EPButtonStyle(role: .primary))
+                                .disabled(!engine.canSendCode)
+                                .accessibilityIdentifier("password.sendCode")
+                        }
                     }
-                    .listRowBackground(Color.clear)
                 }
+                .padding()
             }
+            .background(EP.white.ignoresSafeArea())
         }
-        .navigationTitle(PasswordStepUp.verifyTitle)
-        .navigationBarTitleDisplayMode(.inline)
+        .background(EP.white.ignoresSafeArea())
+        .toolbar(.hidden, for: .navigationBar)
         .navigationDestination(isPresented: shown) { PasswordNextPage(model: model, finish: finish) }
         .onChange(of: engine.failureLine) { _, line in announceFailure(line) }
         .onDisappear { if engine.step == .verify { engine.depart() } }
@@ -157,45 +164,53 @@ private struct PasswordNextPage: View {
 private struct PasswordCodePage: View {
     let model: PasswordStepUpModel
     @Environment(SessionStore.self) private var session
+    @Environment(Navigator.self) private var navigator
     @State private var justSent = false
 
     private var engine: PasswordStepUpEngine { model.engine }
 
     var body: some View {
         let _ = model.tick
-        Form {
-            Section {
-                if let phone = engine.phoneText {
-                    Text("Enter the code for \(phone)").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
-                } else {
-                    Text("Enter the code we texted you").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+        VStack(spacing: 0) {
+            EPPageHeader(title: PasswordStepUp.codeTitle, back: { navigator.pop() })
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 8) {
+                    if let phone = engine.phoneText {
+                        Text("Enter the code for \(phone)").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                    } else {
+                        Text("Enter the code we texted you").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                    }
+                    PasswordCodeBoxes(text: Binding(get: { engine.code }, set: { engine.code = String($0.filter(\.isNumber).prefix(PasswordStepUp.codeLength)) }))
+                    PasswordStepUpLines(engine: engine, line: engine.failureLine, identifier: "password.code.error")
                 }
-                PasswordCodeBoxes(text: Binding(get: { engine.code }, set: { engine.code = String($0.filter(\.isNumber).prefix(PasswordStepUp.codeLength)) }))
-                PasswordStepUpLines(engine: engine, line: engine.failureLine, identifier: "password.code.error")
-            }
-            Section {
-                Button("Continue") { Task { await run { await engine.verifyCode() } } }
+                Button { Task { await run { await engine.verifyCode() } } } label: {
+                    Text("Continue").padding(.vertical, 3)
+                }
                     .buttonStyle(EPButtonStyle(role: .primary))
                     .disabled(!engine.canVerifyCode)
-                    .listRowBackground(Color.clear)
                     .accessibilityIdentifier("password.codeContinue")
                 TimelineView(.periodic(from: .now, by: 1)) { _ in
+                    let waiting = engine.resendWait > 0
                     Button(engine.resendLabel) { Task { await run { await engine.sendCode() }; if engine.resendWait > 0 && engine.failureLine == nil { justSent = true } } }
-                        .buttonStyle(EPButtonStyle(role: .secondary))
+                        .buttonStyle(PasswordResendStyle())
+                        .foregroundStyle(waiting ? SagePaint.secondaryText : EP.green)
                         .disabled(!engine.canSendCode)
                         .accessibilityIdentifier("password.resend")
                 }
-                .listRowBackground(Color.clear)
-                if justSent {
-                    Text("Code sent.")
-                        .font(.footnote)
-                        .foregroundStyle(SagePaint.secondaryText)
-                        .accessibilityIdentifier("password.code.sent")
+                    if justSent {
+                        Text("Code sent.")
+                            .font(.footnote)
+                            .foregroundStyle(SagePaint.secondaryText)
+                            .accessibilityIdentifier("password.code.sent")
+                    }
                 }
+                .padding()
             }
+            .background(EP.white.ignoresSafeArea())
         }
-        .navigationTitle(PasswordStepUp.codeTitle)
-        .navigationBarTitleDisplayMode(.inline)
+        .background(EP.white.ignoresSafeArea())
+        .toolbar(.hidden, for: .navigationBar)
         .onChange(of: engine.failureLine) { _, line in announceFailure(line) }
     }
 
@@ -216,33 +231,45 @@ private struct PasswordNewPage: View {
 
     var body: some View {
         let _ = model.tick
-        Form {
-            Section {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("New password").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
-                    PasswordFieldRow(current: engine.newPassword, field: KeypadField(label: "New password", placeholder: "New password", text: Binding(get: { engine.newPassword }, set: { engine.newPassword = $0 }),
-                            alignment: .natural, keyboard: .default, contentType: .newPassword, focusOnAppear: true, capitalization: .none, autocorrect: false,
-                            identifier: "password.new", secure: !revealed))
-                        .overlay(alignment: .trailing) { RevealButton(revealed: $revealed, identifier: "password.new.reveal") }
+        VStack(spacing: 0) {
+            EPPageHeader(title: PasswordStepUp.newPasswordTitle, back: { navigator.pop() })
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("New password").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                        PasswordFieldRow(current: engine.newPassword, field: KeypadField(label: "New password", placeholder: "", text: Binding(get: { engine.newPassword }, set: { engine.newPassword = $0 }),
+                                alignment: .natural, keyboard: .default, contentType: .newPassword, focusOnAppear: false, capitalization: .none, autocorrect: false,
+                                identifier: "password.new", secure: !revealed))
+                            .overlay(alignment: .trailing) { RevealButton(revealed: $revealed, identifier: "password.new.reveal") }
+                    }
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 52)
+                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(EP.white))
+                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1))
+                    Text(PasswordStepUp.passwordHint).font(.footnote).foregroundStyle(SagePaint.secondaryText)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Confirm").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                        PasswordFieldRow(current: engine.confirmPassword, field: KeypadField(label: "Confirm", placeholder: "", text: Binding(get: { engine.confirmPassword }, set: { engine.confirmPassword = $0 }),
+                                alignment: .natural, keyboard: .default, contentType: .newPassword, focusOnAppear: false, capitalization: .none, autocorrect: false,
+                                identifier: "password.confirm", secure: !revealedConfirm))
+                            .overlay(alignment: .trailing) { RevealButton(revealed: $revealedConfirm, identifier: "password.confirm.reveal") }
+                    }
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 52)
+                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(EP.white))
+                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1))
+                    PasswordStepUpLines(engine: engine, line: engine.failureLine, identifier: "password.new.error")
+                    PasswordSaveRow(enabled: engine.canSave) { await save() }
+                    SageCopy {
+                        Text(PasswordStepUp.staySignedIn)
+                    }
                 }
-                Text(PasswordStepUp.passwordHint).font(.footnote).foregroundStyle(SagePaint.secondaryText)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Confirm").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
-                    PasswordFieldRow(current: engine.confirmPassword, field: KeypadField(label: "Confirm", placeholder: "Confirm", text: Binding(get: { engine.confirmPassword }, set: { engine.confirmPassword = $0 }),
-                            alignment: .natural, keyboard: .default, contentType: .newPassword, capitalization: .none, autocorrect: false,
-                            identifier: "password.confirm", secure: !revealedConfirm))
-                        .overlay(alignment: .trailing) { RevealButton(revealed: $revealedConfirm, identifier: "password.confirm.reveal") }
-                }
-                PasswordStepUpLines(engine: engine, line: engine.failureLine, identifier: "password.new.error")
+                .padding()
             }
-            Section {
-                PasswordSaveRow(enabled: engine.canSave) { await save() }
-            } footer: { SageCopy {
-                Text(PasswordStepUp.staySignedIn)
-            } }
+            .background(EP.white.ignoresSafeArea())
         }
-        .navigationTitle(PasswordStepUp.newPasswordTitle)
-        .navigationBarTitleDisplayMode(.inline)
+        .background(EP.white.ignoresSafeArea())
+        .toolbar(.hidden, for: .navigationBar)
         .onChange(of: engine.failureLine) { _, line in announceFailure(line) }
     }
 
@@ -266,6 +293,25 @@ private struct PasswordFieldRow: View {
     var body: some View { field }
 }
 
+private struct PressUnderlineStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.underline(configuration.isPressed)
+    }
+}
+
+private struct PasswordResendStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.subheadline.weight(.semibold))
+            .padding(.horizontal, 16)
+            .frame(maxWidth: .infinity, minHeight: 47)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(EP.tintMint))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(EP.green, lineWidth: 1))
+            .opacity(configuration.isPressed ? 0.7 : 1)
+            .contentShape(Rectangle())
+    }
+}
+
 private struct PasswordSaveRow: View {
     let enabled: Bool
     let save: () async -> Void
@@ -273,6 +319,7 @@ private struct PasswordSaveRow: View {
     var body: some View {
         Button("Save") { Task { await save() } }
             .buttonStyle(EPButtonStyle(role: .primary))
+            .frame(minHeight: 50)
             .disabled(!enabled)
             .listRowBackground(Color.clear)
             .accessibilityIdentifier("password.save")
@@ -281,26 +328,29 @@ private struct PasswordSaveRow: View {
 
 private struct PasswordCodeBoxes: View {
     @Binding var text: String
+    @State private var focused = false
 
     var body: some View {
-        let height = CGFloat(EmeraldPearl.Geometry.authFieldHeight)
+        let height: CGFloat = 52
         ZStack {
-            HStack(spacing: 8) {
+            HStack(spacing: 9) {
                 ForEach(0..<PasswordStepUp.codeLength, id: \.self) { index in
                     let digit = index < text.count ? String(Array(text)[index]) : ""
-                    let active = index == min(text.count, PasswordStepUp.codeLength - 1)
+                    let active = focused && index == min(text.count, PasswordStepUp.codeLength - 1)
                     let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    Text(digit).font(.title3.weight(.semibold)).monospacedDigit().frame(maxWidth: .infinity, minHeight: height)
+                    Text(digit).font(.title3.weight(.semibold)).monospacedDigit().frame(width: 52, height: 52)
                         .background(shape.fill(EP.white))
                         .overlay(shape.strokeBorder(active ? EP.green : EP.mint, lineWidth: active ? 2 : 1))
                 }
             }
             .accessibilityHidden(true)
             KeypadField(label: "Code", placeholder: "", text: $text, alignment: .natural, keyboard: .numberPad, contentType: .oneTimeCode,
-                        focusOnAppear: true, identifier: "password.code")
+                        focusOnAppear: true, identifier: "password.code", isFocused: $focused)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .opacity(0.011)
         }
         .frame(height: height)
+        .contentShape(Rectangle())
     }
 }
 

@@ -52,15 +52,30 @@ struct NotificationPreferenceToggleRow: View {
     let isOn: Bool
     let identifier: String
     let change: (Bool) -> Void
+    var minHeight: CGFloat = EmeraldPearl.Geometry.cardRowHeight
 
     var body: some View {
-        EPRowLabel(title: title) {
+        EPRowLabel(title: title, emphasis: true, minHeight: minHeight) {
             Toggle(title, isOn: Binding(get: { isOn }, set: change))
                 .labelsHidden()
                 .tint(EP.green)
+                .toggleStyle(EPToggleStyle(showLabel: false))
+                .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(identifier)
+    }
+}
+
+struct BorderlessCard<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.cardRadius, style: .continuous)
+        VStack(spacing: 0) { content }
+            .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
+            .background(shape.fill(EP.white))
+            .clipShape(shape)
     }
 }
 
@@ -75,7 +90,7 @@ struct NotificationPreferenceSections: View {
         if let preferences = store.preferences {
             VStack(alignment: .leading, spacing: 8) {
                 EPSectionHeading(NotificationPreferenceCopy.activityHeading)
-                EPGroupedCard {
+                BorderlessCard {
                     ForEach(NotificationActivity.allCases, id: \.rawValue) { row in
                         if row.rawValue > 0 { EPCardDivider() }
                         NotificationPreferenceToggleRow(title: row.title, isOn: row.isOn(in: preferences), identifier: "notifications.\(row.rawValue)") {
@@ -84,13 +99,13 @@ struct NotificationPreferenceSections: View {
                     }
                     EPCardDivider()
                     Button { reminders = true } label: {
-                        EPRowLabel(title: NotificationPreferenceCopy.remindersTitle) { EPChevron() }
+                        EPRowLabel(title: NotificationPreferenceCopy.remindersTitle, emphasis: true, minHeight: EmeraldPearl.Geometry.cardRowHeight) { EPChevron() }
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("notifications.reminders")
                     EPCardDivider()
                     Button { quiet = true } label: {
-                        EPRowLabel(title: NotificationPreferenceCopy.quietTitle, subtitle: preferences.quietSummary) { EPChevron() }
+                        EPRowLabel(title: NotificationPreferenceCopy.quietTitle, subtitle: preferences.quietSummary, emphasis: true, minHeight: EmeraldPearl.Geometry.cardRowHeight) { EPChevron() }
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("notifications.quietHours")
@@ -112,13 +127,16 @@ struct NotificationPreferenceSections: View {
 }
 
 struct NotificationRemindersScreen: View {
+    @Environment(\.dismiss) private var dismiss
     let store: NotificationPreferencesStore
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
 
     var body: some View {
-        let preferences = store.preferences ?? .defaults
-        EPScreen(title: NotificationPreferenceCopy.remindersTitle) {
+        EPPageScreen(title: nil, header: {
+            EPPageHeader(title: NotificationPreferenceCopy.remindersTitle, back: { dismiss() })
+        }) {
+            if let preferences = store.preferences {
             ScrollView {
                 EPGroupedCard {
                     NotificationPreferenceToggleRow(title: NotificationPreferenceCopy.reminder24hTitle, isOn: preferences.reminder24h, identifier: "reminders.24h") {
@@ -132,24 +150,37 @@ struct NotificationRemindersScreen: View {
                 .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
                 .padding(.vertical, 12)
             }
+            } else if store.loadFailed {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("I couldn’t load these settings.").font(.subheadline).epText(.secondary)
+                    Button("Try again") { Task { await store.load(session) } }
+                        .buttonStyle(EPButtonStyle(role: .outlined, fillsWidth: false))
+                        .accessibilityIdentifier("reminders.retry")
+                }
+                .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
+            }
         }
         .task { await store.load(session) }
+        .toolbar(.hidden, for: .navigationBar)
     }
 }
 
 struct NotificationQuietHoursScreen: View {
+    @Environment(\.dismiss) private var dismiss
     let store: NotificationPreferencesStore
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
 
     var body: some View {
-        let preferences = store.preferences ?? .defaults
-        EPScreen(title: NotificationPreferenceCopy.quietTitle) {
+        EPPageScreen(title: nil, header: {
+            EPPageHeader(title: NotificationPreferenceCopy.quietTitle, back: { dismiss() })
+        }) {
+            if let preferences = store.preferences {
             ScrollView {
                 EPGroupedCard {
-                    NotificationPreferenceToggleRow(title: NotificationPreferenceCopy.quietTitle, isOn: preferences.quietHours, identifier: "quiet.toggle") {
+                    NotificationPreferenceToggleRow(title: NotificationPreferenceCopy.quietTitle, isOn: preferences.quietHours, identifier: "quiet.toggle", change: {
                         store.set(NotificationPreferencesPatch(quietHours: $0), session: session, toasts: toasts)
-                    }
+                    }, minHeight: 49)
                     if preferences.quietHours {
                         EPCardDivider()
                         timeRow(NotificationPreferenceCopy.quietFromTitle, clock: preferences.quietFrom, identifier: "quiet.from") { NotificationPreferencesPatch(quietFrom: $0) }
@@ -160,18 +191,23 @@ struct NotificationQuietHoursScreen: View {
                 .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
                 .padding(.vertical, 12)
             }
+            } else if store.loadFailed {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("I couldn’t load these settings.").font(.subheadline).epText(.secondary)
+                    Button("Try again") { Task { await store.load(session) } }
+                        .buttonStyle(EPButtonStyle(role: .outlined, fillsWidth: false))
+                        .accessibilityIdentifier("quiet.retry")
+                }
+                .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
+            }
         }
         .task { await store.load(session) }
+        .toolbar(.hidden, for: .navigationBar)
     }
 
     private func timeRow(_ title: String, clock: String, identifier: String, patch: @escaping (String) -> NotificationPreferencesPatch) -> some View {
-        EPRowLabel(title: title) {
-            EPFieldBox {
-                DatePicker(title, selection: Binding(get: { Self.date(clock) }, set: { store.set(patch(Self.clock($0)), session: session, toasts: toasts) }), displayedComponents: .hourAndMinute)
-                    .labelsHidden()
-                    .accessibilityIdentifier(identifier)
-            }
-        }
+        FormDateTimeRow(label: title, selection: Binding(get: { Self.date(clock) }, set: { store.set(patch(Self.clock($0)), session: session, toasts: toasts) }),
+                        components: [.hourAndMinute], identifier: identifier, compact: true)
     }
 
     private static func date(_ clock: String) -> Date {

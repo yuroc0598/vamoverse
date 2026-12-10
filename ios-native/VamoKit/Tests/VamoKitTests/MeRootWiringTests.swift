@@ -30,18 +30,29 @@ struct MeRootWiringTests {
         #expect(header != nil && slug != nil && fallback != nil && header!.lowerBound < slug!.lowerBound && slug!.lowerBound < fallback!.lowerBound)
     }
 
-    @Test(.enabled(if: MeRootWiringTests.appSources != nil)) func lessonsAndPaidHittingOpenOnCurrentWithoutTheAvailabilityShortcutAndKeepPackagesPricesAndCancelRules() {
+    @Test(.enabled(if: MeRootWiringTests.appSources != nil)) func lessonsAndPaidHittingOpenOnCurrentWithoutTheAvailabilityShortcutAndKeepPackagesOnly() {
         let lessons = Self.source("LessonsScreen.swift")
         let current = lessons.range(of: "Text(\"Current\")")
         #expect(current != nil && !lessons.contains("When and where") && !lessons.contains("navigator.open(.coachCalendar(), isProvider: true)") && !lessons.contains("Set when I’m available"))
-        for token in ["LessonsPacksHost(hittingOnly: hitting)", "AppLink.prices", "AppLink.cancelRules", ".accessibilityIdentifier(\"me.prices\")", ".accessibilityIdentifier(\"me.cancelRules\")"] {
-            #expect(lessons.contains(token), "\(token)")
+        #expect(lessons.contains("LessonsPacksHost(hittingOnly: hitting)"))
+        for token in ["AppLink.prices", "AppLink.cancelRules", ".accessibilityIdentifier(\"me.prices\")", ".accessibilityIdentifier(\"me.cancelRules\")"] {
+            #expect(!lessons.contains(token), "\(token)")
         }
     }
 
     @Test(.enabled(if: MeRootWiringTests.appSources != nil)) func nameAndUsernameStayEditableFromProfile() {
         let settings = Self.source("SettingsScreens.swift")
         #expect(settings.contains("identifier: \"profile.name\"") && settings.contains("identifier: \"profile.username\"") && !settings.contains("NameSheet"))
+    }
+
+    @Test(.enabled(if: MeRootWiringTests.appSources != nil)) func theMeTabOffersProgressToPlayersAndJuniors() {
+        let me = Self.source("MeScreen.swift")
+        #expect(me.contains("case progress") && me.contains("case .progress: \"progress\""))
+        #expect(me.contains("if !account.isProvider {") && me.contains("out.append(.progress)"))
+        #expect(me.contains("NavigationLink(value: AppLink.myProgress) { MeHubLabel(title: \"Progress\", symbol: HubSymbol.progress) }"))
+        #expect(me.contains(".accessibilityIdentifier(\"me.progress\")"))
+        let look = Self.source("MeLook.swift")
+        #expect(look.contains("static let progress = \"chart.bar\""))
     }
 }
 
@@ -62,9 +73,9 @@ struct MeRootPolishWiringTests {
         let look = Self.source("MeLook.swift")
         #expect(look.contains("case \"lessons\": \"tennis.racket\"") && !look.contains("case \"lessons\": \"calendar\""))
         let me = Self.source("MeScreen.swift")
-        #expect(me.contains("MePortrait(name: data.details.displayName, photoUrl: data.details.photoUrl, size: EmeraldPearl.Geometry.avatarColumn)"))
+        #expect(me.contains("MePortrait(name: data.details.displayName, photoUrl: data.details.photoUrl, circular: true, size: EmeraldPearl.Geometry.avatarColumn)"))
         let settings = Self.source("SettingsScreens.swift")
-        #expect(settings.contains("PhotoButton(playerId: nil, name: details.displayName, photoUrl: details.photoUrl, size: 80, saved: reload)"))
+        #expect(settings.contains("PhotoButton(playerId: nil, name: details.displayName, photoUrl: details.photoUrl, size: 96, badge: false, saved: reload)"))
     }
 }
 

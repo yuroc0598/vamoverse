@@ -6,11 +6,12 @@ import { runAs } from '@/server/commands/run'
 import { CourtsManager } from '../../settings/business/business-forms'
 import { CertificationsManager } from '../../settings/business/certifications-form'
 import { BioForm } from './bio-form'
+import { HiddenSessions, VisibilityForm } from './visibility-form'
 
 export default async function PublicPageEdit() {
   const actor = await requireProviderPage()
   const run = runAs(actor)
-  const [settings, courts, certifications] = await Promise.all([run('provider.settings', {}), run('courts.list', {}), run('certifications.list', {})])
+  const [settings, courts, certifications, page] = await Promise.all([run('provider.settings', {}), run('courts.list', {}), run('certifications.list', {}), run('mypage.get', {})])
   const hittingOnly = settings.offersHitting && !settings.offersCoaching
   return (
     <div className="mx-auto max-w-2xl space-y-5">
@@ -27,6 +28,12 @@ export default async function PublicPageEdit() {
           <CertificationsManager certifications={certifications} />
         </Section>
       )}
+      <Section id="visibility" className="scroll-mt-20" title={C.visibility}>
+        <VisibilityForm showCredentials={page.showCredentials} showUpcoming={page.showUpcoming} />
+      </Section>
+      <Section id="hidden" className="scroll-mt-20" title={C.hiddenSessions}>
+        <HiddenSessions sessions={page.upcoming.filter((s) => s.hidden).map((s) => ({ id: s.id, title: s.title }))} />
+      </Section>
     </div>
   )
 }

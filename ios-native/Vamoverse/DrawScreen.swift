@@ -187,7 +187,7 @@ private struct ScheduleMatchSheet: View {
         NavigationStack {
             Form {
                 Toggle("Set a time", isOn: $hasTime)
-                if hasTime { DatePicker("Starts", selection: $when).environment(\.timeZone, TimeZone(identifier: timeZone) ?? .current) }
+                if hasTime { FormDateTimeRow(label: "Starts", selection: $when, components: [.date, .hourAndMinute]).environment(\.timeZone, TimeZone(identifier: timeZone) ?? .current) }
                 FormField("Court (optional)", text: $court, prompt: "Court 3", capitalization: .none, autocorrect: false)
             }
             .sagePush()

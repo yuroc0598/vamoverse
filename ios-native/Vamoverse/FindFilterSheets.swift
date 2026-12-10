@@ -5,6 +5,14 @@ enum FindSheet: String, Identifiable {
     case dates, times, price
 
     var id: String { rawValue }
+
+    var sheetHeight: CGFloat {
+        switch self {
+        case .dates: 542
+        case .times: 417
+        case .price: 313
+        }
+    }
 }
 
 struct FindFilterSheet: View {
@@ -23,27 +31,21 @@ struct FindFilterSheet: View {
 
 private struct FindSheetFrame<Content: View>: View {
     let title: String
-    @Environment(\.dismiss) private var dismiss
+    var height: CGFloat
     @ViewBuilder var content: () -> Content
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                HStack {
-                    Text(title).font(.headline).epText(.primary).accessibilityAddTraits(.isHeader)
-                    Spacer()
-                    Button("Close") { dismiss() }
-                        .font(.subheadline)
-                        .epText(.secondary)
-                        .accessibilityIdentifier("find.sheet.close")
-                }
+        VStack(spacing: 0) {
+            EPModalTitleBand(title: title)
+            ScrollView {
                 content()
+                    .padding(.horizontal, 20)
+                    .padding(.top, 16)
+                    .padding(.bottom, 20)
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 24)
-            .padding(.bottom, 20)
+            .frame(height: height - 51, alignment: .top)
         }
-        .presentationDetents([.large])
+        .frame(height: height)
     }
 }
 
@@ -80,7 +82,7 @@ struct FindDateSheet: View {
     }
 
     var body: some View {
-        FindSheetFrame(title: "Day") {
+        FindSheetFrame(title: "Day", height: 542) {
             FindQuickChips(options: [(FindDateRange.anyLabel, filters.dates == nil, { apply(nil) })] + FindDateRange.Quick.allCases.map { quick in
                 (quick.label, filters.dates?.quick == quick, { apply(FindDateRange.quick(quick, today: today)) })
             }, label: "Quick dates")
@@ -106,6 +108,7 @@ struct FindDateSheet: View {
                 .accessibilityIdentifier("find.dates.hint")
             Button("Apply dates") { apply(pick.range) }
                 .buttonStyle(EPButtonStyle(role: .primary))
+                .frame(minHeight: 49)
                 .disabled(!pick.canApply)
                 .accessibilityIdentifier("find.dates.apply")
         }
@@ -150,7 +153,7 @@ private struct FindDayCell: View {
                 }
                 .overlay {
                     if selected {
-                        RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(EP.sage, lineWidth: 1)
+                        RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(EP.green, lineWidth: 1)
                     }
                 }
                 .overlay { if date == today && !selected { RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(EP.hairline, lineWidth: 1) } }
@@ -164,6 +167,11 @@ private struct FindDayCell: View {
     }
 }
 
+private enum FindTimePick: String, Identifiable {
+    case from, to
+    var id: String { rawValue }
+}
+
 struct FindTimeSheet: View {
     @Binding var filters: FindFilters
     let today: String
@@ -171,15 +179,21 @@ struct FindTimeSheet: View {
     @State private var from: Date
     @State private var to: Date
     @State private var notice: String?
-    private let calendar = Calendar.current
+    @State private var picking: FindTimePick?
+    private var calendar: Calendar {
+        var calendar = Calendar.current
+        calendar.timeZone = Business.timeZone
+        return calendar
+    }
 
     init(filters: Binding<FindFilters>, today: String) {
         _filters = filters
         self.today = today
         let saved = filters.wrappedValue.times
-        let calendar = Calendar.current
-        _from = State(initialValue: FindTimeRange.date(minutes: saved?.fromMinutes ?? FindTimeRange.defaultFrom, on: Date(), calendar: calendar))
-        _to = State(initialValue: FindTimeRange.date(minutes: saved?.toMinutes ?? FindTimeRange.defaultTo, on: Date(), calendar: calendar))
+        var calendar = Calendar.current
+        calendar.timeZone = Business.timeZone
+        _from = State(initialValue: FindTimeRange.date(minutes: saved?.fromMinutes ?? FindTimeRange.defaultFrom, on: Business.now(), calendar: calendar))
+        _to = State(initialValue: FindTimeRange.date(minutes: saved?.toMinutes ?? FindTimeRange.defaultTo, on: Business.now(), calendar: calendar))
     }
 
     private func apply(_ range: FindTimeRange?) {
@@ -187,8 +201,35 @@ struct FindTimeSheet: View {
         dismiss()
     }
 
+    private static func boxClock(_ minutes: Int) -> String {
+        var hour = minutes / 60
+        let minute = minutes % 60
+        let suffix = hour >= 12 ? "PM" : "AM"
+        hour = hour % 12 == 0 ? 12 : hour % 12
+        return "\(hour < 10 ? "0" : "")\(hour):\(minute < 10 ? "0" : "")\(minute) \(suffix)"
+    }
+
+    private func timeBoxRow(title: String, minutes: Int, identifier: String, pick: @escaping () -> Void) -> some View {
+        HStack {
+            Text(title).font(.subheadline).epText(.primary)
+            Spacer()
+            Button(action: pick) {
+                HStack(spacing: 6) {
+                    Text(Self.boxClock(minutes)).font(.subheadline.weight(.medium)).epText(.primary)
+                    Image(systemName: "clock").font(.subheadline).epText(.primary).accessibilityHidden(true)
+                }
+                .padding(.horizontal, 4)
+                .padding(.vertical, 8)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(title) time")
+            .accessibilityIdentifier(identifier)
+        }
+        .frame(minHeight: 44)
+    }
+
     var body: some View {
-        FindSheetFrame(title: "Time") {
+        FindSheetFrame(title: "Time", height: 417) {
             FindQuickChips(options: [(FindTimeRange.anyLabel, filters.times == nil, { apply(nil) })] + FindTimeRange.Quick.allCases.map { quick in
                 (quick.label, filters.times?.quick == quick, { apply(FindTimeRange(quick)) })
             }, label: "Quick times")
@@ -208,18 +249,25 @@ struct FindTimeSheet: View {
                 .accessibilityIdentifier("find.times.shortcut")
             }
             VStack(spacing: 0) {
-                DatePicker("From", selection: $from, displayedComponents: .hourAndMinute)
-                    .frame(minHeight: 44)
-                    .accessibilityIdentifier("find.times.from")
+                timeBoxRow(title: "From", minutes: FindTimeRange.minutes(of: from, calendar: calendar), identifier: "find.times.from") { picking = .from }
                 Divider().overlay(EP.hairline)
-                DatePicker("To", selection: $to, displayedComponents: .hourAndMinute)
-                    .frame(minHeight: 44)
-                    .accessibilityIdentifier("find.times.to")
+                timeBoxRow(title: "To", minutes: FindTimeRange.minutes(of: to, calendar: calendar), identifier: "find.times.to") { picking = .to }
             }
             .padding(.horizontal, 12)
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(EP.hairline, lineWidth: 1))
             .onChange(of: from) { _, _ in notice = nil }
             .onChange(of: to) { _, _ in notice = nil }
+            .sheet(item: $picking) { target in
+                VStack(spacing: 12) {
+                    DatePicker(target == .from ? "From" : "To", selection: target == .from ? $from : $to, displayedComponents: .hourAndMinute)
+                        .datePickerStyle(.wheel)
+                        .labelsHidden()
+                    Button("Done") { picking = nil }
+                        .buttonStyle(EPButtonStyle(role: .primary))
+                        .accessibilityIdentifier("find.times.done")
+                }
+                .padding(20)
+                .epSheetPresentation(height: 320)
+            }
             if let notice {
                 Text(notice).font(.footnote).epText(.destructive).accessibilityIdentifier("find.times.error")
             }
@@ -230,6 +278,7 @@ struct FindTimeSheet: View {
                 }
             }
             .buttonStyle(EPButtonStyle(role: .primary))
+            .frame(minHeight: 49)
             .accessibilityIdentifier("find.times.apply")
         }
     }
@@ -248,7 +297,7 @@ struct FindPriceSheet: View {
     }
 
     var body: some View {
-        FindSheetFrame(title: "Price") {
+        FindSheetFrame(title: "Price", height: 313) {
             Text(FindPriceRange.text(low: low, high: high))
                 .font(.title3.weight(.semibold))
                 .epText(.primary)

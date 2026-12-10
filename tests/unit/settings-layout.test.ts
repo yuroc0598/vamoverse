@@ -3,7 +3,7 @@ import { canAddFirstChild, FIRST_CHILD_HREF, meGroupRows, privacyItems, settings
 
 const labels = {
   account: 'Account', profile: 'Profile', password: 'Password', privacy: 'Privacy', general: 'General', notifications: 'Notifications', calendarSync: 'Calendar sync',
-  addChild: 'Add child', termsPrivacy: 'Terms & privacy', helpHeading: 'Help', help: 'Help & support', signOut: 'Sign out', deleteAccount: 'Delete account',
+  addChild: 'Add my child', termsPrivacy: 'Terms & privacy', helpHeading: 'Help', help: 'Help & support', signOut: 'Sign out', deleteAccount: 'Delete account',
 }
 const row = (key: string) => ({ key })
 const keys = (items: { kind: string; key?: string }[]) => items.map((i) => (i.kind === 'link' ? i.key : i.kind))
@@ -129,7 +129,7 @@ describe('Me page rows', () => {
     expect(meGroupRows('family', [row('kid:1'), row('addChild')])).toHaveLength(2)
   })
 
-  it('moves only Start coaching out of Coaching, keeping Lessons, Students, Packages, Prices and Cancel rules', () => {
+  it('moves only Start coaching out of Coaching, keeping Lessons, Students, Packages, Prices and Cancellation rules', () => {
     const coaching = ['lessons', 'students', 'packages', 'prices', 'cancelRules'].map(row)
     expect(meGroupRows('coaching', coaching)).toEqual(coaching)
     expect(meGroupRows('coaching', [row('start')])).toEqual([])

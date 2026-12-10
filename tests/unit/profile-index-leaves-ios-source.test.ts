@@ -29,26 +29,30 @@ describe('Native Profile index and one-field leaves (r6)', () => {
     expect(index.match(/\bmobileRow\b/g)).toHaveLength(1)
     expect(index).not.toMatch(/FormField\(|KeypadField\(/)
     for (const [field, title] of [['name', 'Name'], ['username', 'Username'], ['city', 'City'], ['email', 'Email']]) expect(profile).toContain(`case .${field}: "${title}"`)
-    expect(leaf).toContain('EPScreen(title: nil, controls: {')
+    expect(leaf).toContain('EPPageScreen(title: nil, header: {')
     expect(leaf).toContain('Text(field.title)')
-    expect(leaf).toContain('.font(.largeTitle.weight(.bold))')
+    expect(leaf).toContain('.padding(.top, 36)')
+    expect(leaf).toContain('.toolbar(.hidden, for: .navigationBar)')
+    expect(leaf).not.toContain('.font(.largeTitle.weight(.bold))')
     expect(editor.match(/FormField\(|KeypadField\(/g)).toHaveLength(4)
   })
 
   it('pushes each leaf from a Profile-owned navigationDestination(item:) on the Form, never a NavigationLink(value:) with a private enum and never a new AppLink', () => {
     expect(profile).toContain('@State private var open: Field?')
+    expect(profile).toContain('@State private var ratingShown = false')
+    expect(profile).toContain('.navigationDestination(isPresented: $ratingShown) { if let me = data.me { RatingScreen(player: me, reload: reload) } }')
     expect(row).toContain('Button { open = field } label: {')
     expect(index).toContain('.navigationDestination(item: $open) { fieldLeaf($0) }')
-    expect(profile.match(/navigationDestination\(/g)).toHaveLength(3)
+    expect(profile.match(/navigationDestination\(/g)).toHaveLength(4)
     expect(index).toContain('.navigationDestination(isPresented: Binding(get: { mobileShown }, set: { shown in if !shown { closeMobile() } })) {\n            if let mobile { ChangeMobileEntryScreen(model: mobile, complete: { finishMobile() }, leaveToProfile: { finishMobile() }) }\n        }')
     expect(index.indexOf('.navigationDestination(item: $open)')).toBeLessThan(index.indexOf('.navigationDestination(isPresented: Binding(get: { mobileShown }'))
     expect(profile).not.toMatch(/AppLink\.(mobile|changeMobile|phone)/)
-    expect(profile.match(/NavigationLink\(value:/g)).toHaveLength(1)
-    expect(profile).toContain('NavigationLink(value: AppLink.rating) {')
+    expect(profile).not.toMatch(/NavigationLink\(value:/)
     expect(profile).not.toContain('family#add')
     expect(profile).not.toMatch(/NavigationLink\(value: (open|\.field|Field)/)
-    expect(profile).not.toMatch(/navigationBarBackButtonHidden|\.toolbar\s*\{/)
-    expect(settings).not.toContain('navigationBarBackButtonHidden')
+    expect(profile).not.toMatch(/\.toolbar\s*\{/)
+    expect(leaf).toContain('.navigationBarBackButtonHidden(true)')
+    expect(index).toContain('.navigationBarBackButtonHidden(true)')
   })
 
   it('keeps one live owner: leaves read the same drafts, lines and TextAutosave as the index, with no second owner, patch call or read', () => {
@@ -99,7 +103,7 @@ describe('Native Profile index and one-field leaves (r6)', () => {
     expect(row).toContain('.frame(minHeight: 62)')
   })
 
-  it('preserves the real Rating link, the Mobile row (opens the dedicated Change mobile destination only when there is a number, otherwise stays read-only) and Add a child, and keeps the username rule with the Username leaf', () => {
+  it('preserves the real Rating link, the Mobile row (opens the dedicated Change mobile destination only when there is a number, otherwise stays read-only) and Add my child, and keeps the username rule with the Username leaf', () => {
     expect(index).toContain('Text(ratingValue(me) ?? "Not set").font(.footnote).epText(.secondary).lineLimit(2)')
     expect(profile).toContain('private func ratingValue(_ player: Player) -> String?')
     expect(profile).toContain('if let value = player.utrSingles { return "UTR \\(digits(value))" }')
@@ -122,7 +126,7 @@ describe('Native Profile index and one-field leaves (r6)', () => {
     expect(profile).not.toContain('Add rating')
     expect(profile).not.toContain('Email (optional)')
     expect(editor).toContain('KeypadField(label: "Email", placeholder: "", text: draft(.email)')
-    expect(index).not.toMatch(/header:|Section\("/)
+    expect(index).not.toMatch(/Section\("/)
   })
 
   it('wires the shared focus ring to the real KeypadField focus without touching blur-save', () => {
@@ -135,19 +139,19 @@ describe('Native Profile index and one-field leaves (r6)', () => {
     expect(profile).not.toMatch(/FocusState|@FocusState|becomeFirstResponder|resignFirstResponder/)
   })
 
-  it('draws the portrait at 80pt with top and bottom inset (Snapshot 02 UX target)', () => {
-    expect(index).toContain('PhotoButton(playerId: nil, name: details.displayName, photoUrl: details.photoUrl, size: 80, saved: reload)')
+  it('draws the portrait at 96pt with top and bottom inset and no camera badge (frame-33 UX target)', () => {
+    expect(index).toContain('PhotoButton(playerId: nil, name: details.displayName, photoUrl: details.photoUrl, size: 96, badge: false, saved: reload)')
     expect(index).toContain('.padding(.top, 20)')
     expect(index).toContain('.padding(.bottom, 12)')
-    expect(index).not.toContain('size: 96')
+    expect(index).not.toContain('size: 80')
   })
 
-  it('is styled only through the shared Emerald & Pearl foundation: EPScreen shell, epRow, epText roles, the foundation field tokens, and no local colors, hexes or color-scheme overrides', () => {
+  it('is styled only through the shared Emerald & Pearl foundation: EPPageScreen shell, epRow, epText roles, the foundation field tokens, and no local colors, hexes or color-scheme overrides', () => {
     const saveLine = part(settings, 'private struct ProfileSaveLine', 'struct NotificationsSettingsScreen')
-    expect(index).toContain('EPScreen(title: nil, controls: {')
-    expect(leaf).toContain('EPScreen(title: nil, controls: {')
-    expect(index).toContain('Text("Profile")')
-    expect(index).toContain('.font(.largeTitle.weight(.bold))')
+    expect(index).toContain('EPPageScreen(title: nil, header: {')
+    expect(leaf).toContain('EPPageScreen(title: nil, header: {')
+    expect(index).toContain('EPPageHeader(title: "Profile"')
+    expect(index).not.toContain('.font(.largeTitle.weight(.bold))')
     expect(index.match(/\.epRow\(\)/g)!.length).toBeGreaterThanOrEqual(3)
     expect(part(profile, '    private func staticRow(', '    private func fieldRow(')).toContain('.epRow()')
     expect(row).toContain('.epRow()')

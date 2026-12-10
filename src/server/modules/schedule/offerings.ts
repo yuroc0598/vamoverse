@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { AGE_RANGE_MAX, AGE_RANGE_MIN, audienceForAgeRange } from '@/lib/age-range'
 import { BOOKING_COPY, ERROR_REASONS, MOVE_COPY, nameList, OFFERING_KINDS, PAY_METHOD_LABELS, SERIES_GAP_COPY, SERIES_MOVE_COPY, TIERS, type LevelSystem, type OfferingKind, type Tier } from '@/lib/format'
 import { CARD_TIMINGS, PAY_METHODS, type OfferingCardTiming, type PayMethod } from '@/lib/pay-methods'
 import { checkMethods } from '../payments/payhow'
@@ -32,6 +33,8 @@ export interface Offering {
   description: string | null
   discipline: 'singles' | 'doubles' | 'mens_doubles' | 'womens_doubles' | 'mixed_doubles' | null
   audience: 'adults' | 'juniors' | 'all'
+  ageMin: number | null
+  ageMax: number | null
   capacity: number
   priceCents: number
   methods: PayMethod[]
@@ -57,6 +60,7 @@ export interface Offering {
 }
 
 const OFFERING_COLUMNS = `o.id, o.provider_id AS "providerId", o.kind, o.title, o.description, o.discipline, o.audience,
+  o.age_min AS "ageMin", o.age_max AS "ageMax",
   o.capacity, o.price_cents AS "priceCents", o.pay_methods AS methods, o.card_timing AS "cardTiming", o.accepts_credits AS "acceptsCredits",
   o.level_system AS "levelSystem", o.level_min AS "levelMin", o.level_max AS "levelMax", o.level_tiers AS "levelTiers", o.visibility,
   o.court_id AS "courtId", o.location_name AS "locationName", o.location_note AS "locationNote", o.timezone,
@@ -79,6 +83,8 @@ const detailFields = {
   description: optionalText(2000),
   discipline: z.enum(['singles', 'doubles', 'mens_doubles', 'womens_doubles', 'mixed_doubles']).nullish().transform((v) => v ?? null),
   audience: z.enum(['adults', 'juniors', 'all']).default('adults'),
+  ageMin: z.number().int().min(AGE_RANGE_MIN).max(AGE_RANGE_MAX).nullish().transform((v) => v ?? null),
+  ageMax: z.number().int().min(AGE_RANGE_MIN).max(AGE_RANGE_MAX).nullish().transform((v) => v ?? null),
   capacity: z.number().int().min(1).max(40),
   priceCents: sessionPrice,
   methods: z.array(z.enum(PAY_METHODS)).max(PAY_METHODS.length).default([]),
@@ -118,6 +124,7 @@ async function validate(db: Db, provider: ProviderSettings, o: OfferingFields): 
   } else if (o.levelMin !== null || o.levelMax !== null) {
     throw fail.badRequest('Choose a rating system for the level range.')
   }
+  if (o.ageMin !== null && o.ageMax !== null && o.ageMin > o.ageMax) throw fail.badRequest('Minimum age is above the maximum.')
   if (o.audience !== 'adults' && provider.safetyStatus !== 'verified') {
     throw fail.forbidden('Sessions for juniors need a completed safety check (Settings → Coaching & paid hitting).')
   }
@@ -303,6 +310,7 @@ export async function busyBetween(db: Db, providerId: string, from: Date, to: Da
 export async function createOffering<T = null>(db: Db, providerId: string, raw: z.output<typeof offeringInput>, inSameTx?: (t: Db, offering: Offering) => Promise<T>, beforeInsert?: (t: Db) => Promise<void>): Promise<{ offering: Offering; sessionsCreated: number; eventOverlaps: EventOverlap[]; extra: T | null }> {
   const provider = await requireProvider(db, providerId)
   const input = { ...raw, ...(await checkMethods(db, providerId, raw.priceCents, raw.methods, raw.cardTiming)) }
+  input.audience = audienceForAgeRange(input.ageMin ?? null, input.ageMax ?? null, input.audience)
   await validate(db, provider, input)
   if (!input.repeatWeekdays && lastSlotStart(input, provider.timezone) <= businessNow().getTime()) {
     throw fail.badRequest(ERROR_REASONS.start_passed, { reason: 'start_passed' })
@@ -314,12 +322,13 @@ export async function createOffering<T = null>(db: Db, providerId: string, raw: 
       `INSERT INTO offerings (id, provider_id, kind, title, description, discipline, audience, capacity, price_cents,
          pay_methods, accepts_credits, level_system, level_min, level_max, visibility, court_id, location_name,
          location_note, timezone, start_date, start_time, duration_minutes, slots_per_day, repeat_weekdays,
-         repeat_every_weeks, end_date, level_tiers, card_timing)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28)`,
+         repeat_every_weeks, end_date, level_tiers, card_timing, age_min, age_max)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30)`,
       [id, providerId, input.kind, input.title, input.description, input.discipline, input.audience, input.capacity,
         input.priceCents, input.methods, input.acceptsCredits, input.levelSystem, input.levelMin, input.levelMax,
         input.visibility, input.courtId, input.locationName, input.locationNote, provider.timezone, input.startDate,
-        input.startTime, input.durationMinutes, input.slotsPerDay, input.repeatWeekdays, input.repeatEveryWeeks, input.endDate, input.levelTiers, input.cardTiming])
+        input.startTime, input.durationMinutes, input.slotsPerDay, input.repeatWeekdays, input.repeatEveryWeeks, input.endDate, input.levelTiers, input.cardTiming,
+        input.ageMin ?? null, input.ageMax ?? null])
     const offering = (await getOffering(t, id))!
     const today = todayIn(provider.timezone, businessNow())
     const sessionsCreated = await generateSessions(t, offering, today, addDays(today, GENERATION_HORIZON_DAYS))
@@ -344,6 +353,7 @@ export async function applyOfferingUpdate(t: Db, providerId: string, input: z.ou
   const { offeringId, ...changes } = input
   const merged = { ...current, ...Object.fromEntries(Object.entries(changes).filter(([, v]) => v !== undefined)) } as Offering
   const next = { ...merged, ...(await checkMethods(t, providerId, merged.priceCents, merged.methods, changes.cardTiming ?? merged.cardTiming)) }
+  next.audience = audienceForAgeRange(next.ageMin ?? null, next.ageMax ?? null, next.audience)
   await validate(t, provider, next)
   const scheduleChanged = SCHEDULE_KEYS.some((k) => JSON.stringify(next[k]) !== JSON.stringify(current[k]))
 
@@ -363,6 +373,7 @@ export async function applyOfferingUpdate(t: Db, providerId: string, input: z.ou
   const skipDays = await cancelledDays(t, current)
   await updateRow(t, 'offerings', offeringId, {
     title: next.title, description: next.description, discipline: next.discipline, audience: next.audience,
+    age_min: next.ageMin, age_max: next.ageMax,
     capacity: next.capacity, price_cents: next.priceCents, pay_methods: next.methods, card_timing: next.cardTiming, accepts_credits: next.acceptsCredits,
     level_system: next.levelSystem, level_min: next.levelMin, level_max: next.levelMax, level_tiers: next.levelTiers, visibility: next.visibility,
     court_id: next.courtId, location_name: next.locationName, location_note: next.locationNote, start_date: next.startDate,

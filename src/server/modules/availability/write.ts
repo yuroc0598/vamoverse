@@ -69,6 +69,7 @@ const MESSAGES: Record<string, string> = {
   stale_revision: 'Your calendar changed. Try again.',
   stale_fragment: 'This time changed. Try again.',
   target_not_active_on_date: 'This time is no longer there.',
+  target_past: 'That time has already passed.',
   day_unknown: 'This day can’t be changed right now.',
   start_passed: 'Pick a time that hasn’t passed.',
   court_unavailable: 'Pick a court.',
@@ -329,6 +330,7 @@ async function change(db: Db, providerId: string, kind: 'edit' | 'remove', input
     const read = await readAvailability(ctx.t, providerId, { from: ref.date, to: ref.date, role: ctx.role }, ctx.now)
     const day = read.days[0]
     if (day.state === 'unknown') throw refuse('conflict', 'day_unknown', 'none', MESSAGES.day_unknown, { unknownBecause: day.unknownBecause })
+    if (ref.date < todayIn(read.timezone, ctx.now)) throw refuse('conflict', 'target_past', 'none', MESSAGES.target_past, { date: ref.date })
     const occ = day.occurrences.find((o) => o.key === input.occurrenceRef)
     if (!occ) throw refuse('conflict', 'target_not_active_on_date', 'none', MESSAGES.target_not_active_on_date)
     const exact = occ.fragments.find((f) => Date.parse(f.startsAt) === visible.startsAt.getTime() && Date.parse(f.endsAt) === visible.endsAt.getTime())

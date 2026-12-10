@@ -39,7 +39,7 @@ struct FindCorrectionsWiringTests {
 
     @Test(.enabled(if: FindCorrectionsWiringTests.present)) func theProfileScreenReadsOnlyTheBoundedDisplayCommandAndShowsOnlyDisplayFacts() {
         let screen = Self.app("PlayerProfileScreen.swift")
-        for token in ["session.api.run(.playersProfile, PlayerProfileInput(userId: key.userId))", "Avatar(name: profile.name, photoUrl: profile.photoUrl, size: 72, corner: 12)", "PlayerProfileText.line(profile)",
+        for token in ["session.api.run(.playersProfile, PlayerProfileInput(userId: key.userId))", "Avatar(name: profile.name, photoUrl: profile.photoUrl, size: 58)", "Text(\"@\\(profile.username)\")", "EPPageHeader(title: \"Profile\", back: { dismiss() })",
                       "ProviderScreen(slug: slug, invite: nil, account: account)", "if let slug = profile.providerSlug {", "load.accept(profile, ticket: ticket, current: checkoutReadScope(session))",
                       "load.fail(PlayerProfileText.message(error), ticket: ticket, current: checkoutReadScope(session))", "if Task.isCancelled { return }", "session.handle(error)",
                       ".task(id: key) { await fetch(key) }", "if message != PlayerProfileText.unavailable {", "\"player.unavailable\"", "\"player.error\"", "\"player.profile\"", "\"player.loading\""] {
@@ -66,7 +66,7 @@ struct FindCorrectionsWiringTests {
     @Test(.enabled(if: FindCorrectionsWiringTests.present)) func playersRowsShowAChevronOnlyWithARealDestinationAndSessionRowsFollowTheWebLineOrder() {
         let find = Self.app("FindScreen.swift")
         for token in ["chevron: PlayersText.route(player) != nil", "if chevron {", "Image(systemName: \"chevron.right\")", ".accessibilityHidden(true)", "let shown = FindCardText.lines(card)",
-                      "title: shown.title, tag: shown.kidsOnly ? \"Kids only\" : nil, lines: lines(shown)", "if let type = shown.type, !type.isEmpty { out.append((type, true)) }",
+                      "title: shown.title, tag: nil, lines: lines(shown)", "if let type = shown.type, !type.isEmpty { out.append((type, true)) }",
                       "if !shown.facts.isEmpty { out.append((shown.facts, false)) }", "if let extra = shown.extra, !extra.isEmpty { out.append((extra, false)) }"] {
             #expect(find.contains(token), "\(token)")
         }
@@ -80,8 +80,9 @@ struct FindCorrectionsWiringTests {
         let look = Self.app("FindLook.swift")
         #expect(!find.contains(".findFilterRow()") && find.components(separatedBy: "FindFilterRow(").count - 1 == 8)
         #expect(find.contains("var labelWidth: CGFloat = FindLook.sessionsLabelWidth") && find.contains(".frame(minWidth: labelWidth, minHeight: FindLook.chipTarget, alignment: .leading)"))
+        #expect(find.contains(".font(.footnote.weight(.semibold))") && find.contains(".epText(.primary)") && find.components(separatedBy: "VStack(alignment: .leading, spacing: 3)").count - 1 == 2)
         #expect(find.components(separatedBy: "labelWidth: FindLook.playersLabelWidth").count - 1 == 3)
-        for token in ["static let chipTarget: CGFloat = 44", "static let chipRowGap: CGFloat = 2", "static let filterRowGap: CGFloat = 2", "static let controlsMaxHeight: CGFloat = 420", "static let sessionsLabelWidth: CGFloat = 40",
+        for token in ["static let chipTarget: CGFloat = 44", "static let chipRowGap: CGFloat = 3", "static let filterRowGap: CGFloat = 2", "static let controlsMaxHeight: CGFloat = 420", "static let sessionsLabelWidth: CGFloat = 40",
                       "static let playersLabelWidth: CGFloat = 44", "var spacing: CGFloat = 6", "y += rowHeight + rowSpacing"] {
             #expect(look.contains(token), "\(token)")
         }
@@ -111,7 +112,7 @@ struct FindCorrectionsWiringTests {
             let text = Self.app(name)
             for token in ["AsyncImage", "URL(string:", "systemName: \"person", "Image(\"", "sessionId", "eventId"] { #expect(!text.contains(token), "\(name) \(token)") }
         }
-        #expect(!find.contains("providerSlug") && Self.app("PlayerProfileScreen.swift").components(separatedBy: "providerSlug").count - 1 == 2)
+        #expect(!find.contains("providerSlug") && Self.app("PlayerProfileScreen.swift").components(separatedBy: "providerSlug").count - 1 == 1)
         for other in ["CoachCalendar.swift", "HomeScreen.swift", "MoneyScreen.swift", "MeScreen.swift", "InboxScreens.swift", "OfferingScreens.swift", "SettingsScreens.swift"] {
             let text = Self.app(other)
             for token in ["PlayerProfileScreen", "findFilterRow", "FindCardText", "PlayersText"] { #expect(!text.contains(token), "\(other) \(token)") }
@@ -134,7 +135,7 @@ struct FindCorrectionsWiringTests {
         #expect(find.components(separatedBy: "resetLocal()").count - 1 == 2 && find.components(separatedBy: "filters.reconciled(").count - 1 == 2)
         #expect(find.components(separatedBy: ".phase").count - 1 == find.components(separatedBy: ".phase(for: readScope)").count - 1)
         let profile = Self.app("PlayerProfileScreen.swift")
-        #expect(profile.components(separatedBy: ".phase(for: ").count - 1 == 2 && profile.components(separatedBy: ".phase").count - 1 == 2)
+        #expect(profile.components(separatedBy: ".phase(for: ").count - 1 == 1 && profile.components(separatedBy: ".phase").count - 1 == 1)
     }
 
     @Test(.enabled(if: FindCorrectionsWiringTests.present)) func everyReadIsFencedBeforeItsTicketBeginsAndBeforeItDispatchesSoAStaleTaskCannotSubmitAnOldQueryOrChild() {

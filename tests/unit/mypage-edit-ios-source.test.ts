@@ -1,0 +1,96 @@
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+
+const edit = readFileSync('ios-native/Vamoverse/MyPageEditScreen.swift', 'utf8')
+const kit = readFileSync('ios-native/VamoKit/Sources/VamoKit/MyPageEdit.swift', 'utf8')
+const appLink = readFileSync('ios-native/VamoKit/Sources/VamoKit/AppLink.swift', 'utf8')
+const navigator = readFileSync('ios-native/Vamoverse/Navigator.swift', 'utf8')
+const screen = readFileSync('ios-native/Vamoverse/MyPageScreen.swift', 'utf8')
+
+describe('Native Edit my page source contract', () => {
+  it('adds one .myPageEdit link on the web edit path and pushes the new screen from the Me stack', () => {
+    expect(appLink).toContain('    case myPageEdit\n')
+    expect(appLink).toContain('case .myPageEdit: "/me/my-page/edit"')
+    expect(navigator).toContain('case .myPageEdit: MyPageEditScreen()')
+    expect(navigator.match(/MyPageEditScreen\(\)/g)).toHaveLength(1)
+    expect(screen).toContain('NavigationLink(value: AppLink.myPageEdit) { pillLabel("Edit") }')
+    expect(screen).not.toContain('MyPageAboutSection(about: data.details.aboutMe)')
+  })
+
+  it('branches coach versus player on provider status, with the coach getting every section and the player only header plus About', () => {
+    expect(edit).toContain('if session.account?.isProvider == true {')
+    expect(edit).toContain('CoachMyPageEdit()')
+    expect(edit).toContain('PlayerMyPageEdit()')
+    expect(edit).toContain('MyPageEditCopy.lessons')
+    expect(edit).toContain('MyPageEditCopy.whereTeach')
+    expect(edit).toContain('MyPageEditCopy.credentials')
+    expect(edit).toContain('MyPageEditCopy.upcoming')
+    const player = edit.slice(edit.indexOf('private struct PlayerMyPageEdit'))
+    expect(player).not.toContain('MyPageEditCopy.lessons')
+    expect(player).not.toContain('MyPageEditCopy.whereTeach')
+    expect(player).not.toContain('MyPageEditCopy.credentials')
+    expect(player).not.toContain('MyPageEditCopy.upcoming')
+    expect(player).toContain('MyPageBioEditor(initial: account.aboutMe)')
+    expect(edit).toContain('MyPageBioEditor(initial: AboutMe.shown(settings.bio) ?? data.7.aboutMe)')
+    expect(player).toContain('MyPageEditCopy.photoName + (isPlayer ? ", @\\(account.username)" : "")')
+    expect(player).not.toContain('MePortrait(name: account.displayName')
+    expect(player).toContain('([MyPage.role(data.2)?.rawValue, level, account.city]')
+  })
+
+  it('shows the autosave topbar with a See-my-page escape, matching the mock frame', () => {
+    expect(edit).toContain('MyPageEditCopy.autosaved')
+    expect(edit).toContain('MyPageEditCopy.seeMyPage')
+    expect(edit).toContain('Button(MyPageEditCopy.seeMyPage) { navigator.pop() }')
+    expect(edit).toContain('.accessibilityIdentifier("mypageEdit.seeMyPage")')
+    expect(kit).toContain('public static let autosaved = "Changes save automatically."')
+    expect(kit).toContain('public static let seeMyPage = "See my page ›"')
+    expect(kit).toContain('public static let upcoming = "Upcoming · open spots"')
+    expect(kit).toContain('public static let sectionOff = "Off: not shown on my page."')
+  })
+
+  it('toggles Credentials and Upcoming through mypage.update and hides one session with the mock toast, never deleting it', () => {
+    expect(edit).toContain('session.api.run(.mypageGet)')
+    expect(edit).toContain('MyPageUpdateInput(showCredentials: showCredentials, showUpcoming: showUpcoming)')
+    expect(edit).toContain('MyPageUpdateInput(hideSessionId: id)')
+    expect(edit).toContain('MyPageUpdateInput(unhideSessionId: id)')
+    expect(edit).toContain('toasts.success(MyPageEditCopy.hiddenNote)')
+    expect(edit).toContain('removeLabel: hidden ? MyPageEditCopy.show : MyPageEditCopy.hide')
+    expect(edit).toContain('MyPageUpdateInput(hideEventId: event.id)')
+    expect(edit).toContain('MyPageUpdateInput(unhideEventId: event.id)')
+    expect(edit).toContain('.accessibilityIdentifier("mypageEdit.credsOff")')
+    expect(edit).toContain('.accessibilityIdentifier("mypageEdit.upcomingOff")')
+    expect(edit).toContain('MyPageSeries.groupedSessions(page.upcoming)')
+    expect(kit).toContain('public static let hiddenNote = "Hidden from my page. It stays on the calendar."')
+    expect(kit).toContain('public static var mypageGet: Self { .init("mypage.get") }')
+    expect(kit).toContain('public static var mypageUpdate: Self { .init("mypage.update") }')
+  })
+
+  it('edits items through the existing screens and removes only through reversible commands', () => {
+    expect(edit).toContain('navigator.open(.lessons(), isProvider: true)')
+    expect(edit).toContain('navigator.open(.packEditor(id: pack.id, hittingOnly:')
+    expect(edit).toContain('navigator.open(.calendarCourts, isProvider: true)')
+    expect(edit).toContain('navigator.open(.manageSession(id: group.manageId), isProvider: true)')
+    expect(edit).toContain('setOfferingHidden(offering, hidden: !hidden, reload: reload)')
+    expect(edit).toContain('MyPageUpdateInput(hideOfferingId: offering.id)')
+    expect(edit).toContain('MyPageUpdateInput(unhideOfferingId: offering.id)')
+    expect(edit).toContain('hiddenOfferingIds: page.hiddenOfferingIds')
+    expect(edit).toContain('session.api.run(.packagesDeactivate, PackageIdInput(packageId: pack.id))')
+    expect(edit).toContain('session.api.run(.courtsDelete, CourtIdInput(courtId: court.id))')
+    expect(edit).toContain('CertificationsSection(certifications: data.3, reload: reload, collapsed: true)')
+    expect(edit).not.toContain('offeringsArchive')
+    expect(edit).toContain('.accessibilityIdentifier("mypageEdit.addLesson")')
+    expect(edit).toContain('.accessibilityIdentifier("mypageEdit.addCourt")')
+  })
+
+  it('keeps the new flags null-safe on the old settings payload', () => {
+    const models = readFileSync('ios-native/VamoKit/Sources/VamoKit/ProviderModels.swift', 'utf8')
+    expect(models).toContain('public let showCredentials: Bool?')
+    expect(models).toContain('public let showUpcoming: Bool?')
+  })
+
+  it('reads the viewer About me on My page without new navigation', () => {
+    expect(screen.match(/NavigationLink/g)).toHaveLength(4)
+    expect(edit).toContain('struct MyPageAboutSection: View')
+    expect(edit).toContain('.accessibilityIdentifier("mypage.about")')
+  })
+})

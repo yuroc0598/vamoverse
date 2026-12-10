@@ -53,6 +53,7 @@ private struct EventForm: View {
     @State private var publishAfterSave = false
     @State private var confirmedMoveIn = false
     @State private var fieldError: FieldError?
+    @State private var showMoreOptions = false
 
     struct OptionDraft: Identifiable, Equatable {
         let id = UUID()
@@ -112,176 +113,178 @@ private struct EventForm: View {
     private var tz: String { detail?.event.timezone ?? defaults.timezone }
 
     var body: some View {
-        Form {
-            if isNew {
-                Picker("Type", selection: $d.kind) {
-                    Text(Labels.shared.eventKind("camp")).tag("camp")
-                    Text(Labels.shared.eventKind("match")).tag("match")
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+            if d.kind == "camp" {
+                campShortForm
+                campMoreOptions
+            } else {
+                VStack(alignment: .leading, spacing: 8) {
+                    FormField("Title", text: $d.title, prompt: d.kind == "match" ? "Fremont Junior Open" : "Junior Camp", capitalization: .words, identifier: "eventForm.title", boxed: true)
+                    FormField("Description (optional)", text: $d.description, multiline: true, boxed: true, multilineHeight: 65, lines: 2...8)
                 }
-                .pickerStyle(.segmented)
-                .accessibilityIdentifier("eventForm.kind")
-            }
-            Section {
-                FormField("Title", text: $d.title, prompt: d.kind == "match" ? "Fremont Junior Open" : "Junior Camp", capitalization: .words, identifier: "eventForm.title", boxed: true)
-                FormField("Description (optional)", text: $d.description, multiline: true, boxed: true)
-            }
-            Section(header: SageHeader("Who can sign up")) {
-                FormBoxedPicker(label: "For", selection: $d.audience) {
-                    ForEach(defaults.audiences) { choice in Text(audienceLabel(choice.value)).tag(choice.value).selectionDisabled(!choice.allowed) }
-                }
-                ForEach(defaults.audiences.filter { !$0.allowed }) { choice in
-                    if let message = choice.message { Text("\(audienceLabel(choice.value)): \(message)").font(.caption).foregroundStyle(SagePaint.secondaryText) }
-                }
-                HStack(spacing: 16) {
-                    FormField("Min age (optional)", text: $d.ageMin, keyboard: .numberPad, boxed: true)
-                    FormField("Max age (optional)", text: $d.ageMax, keyboard: .numberPad, boxed: true)
-                }
-                FormBoxedPicker(label: d.kind == "match" ? "\(VamoFormat.upperFirst(Labels.shared.eventNoun(d.kind))) level" : "Rating range", selection: $d.levelSystem) {
-                    Text("None").tag("")
-                    Text("UTR").tag("utr")
-                    Text("NTRP").tag("ntrp")
-                    Text("WTN").tag("wtn")
-                }
-                if !d.levelSystem.isEmpty {
-                    HStack(spacing: 16) {
-                        FormField("From", text: $d.levelMin, keyboard: .decimalPad, boxed: true)
-                        FormField("To", text: $d.levelMax, keyboard: .decimalPad, boxed: true)
+                VStack(alignment: .leading, spacing: 8) {
+                    SageHeader("WHO CAN SIGN UP")
+                    FormBoxedPicker(label: "For", selection: $d.audience, chevron: true) {
+                        ForEach(defaults.audiences) { choice in Text(audienceLabel(choice.value)).tag(choice.value).selectionDisabled(!choice.allowed) }
                     }
-                }
-                DisclosureGroup("Levels for players without a rating (optional)") {
-                    ForEach(tiers.filter { d.audience != "adults" || !$0.juniorsOnly }) { tier in
-                        Toggle(tier.label, isOn: Binding { d.levelTiers.contains(tier.value) } set: { on in
-                            if on { d.levelTiers.insert(tier.value) } else { d.levelTiers.remove(tier.value) }
-                        })
+                    ForEach(defaults.audiences.filter { !$0.allowed }) { choice in
+                        if let message = choice.message { Text("\(audienceLabel(choice.value)): \(message)").font(.caption).foregroundStyle(SagePaint.secondaryText) }
                     }
-                }
-            }
-            Section(header: SageHeader("Where")) {
-                FormBoxedPicker(label: "Court", selection: $d.courtId) {
-                    Text("Somewhere else").tag("")
-                    ForEach(defaults.courts) { Text($0.name).tag($0.id) }
-                }
-                if d.courtId.isEmpty { FormField("Place", text: $d.locationName, prompt: "Mitchell Park, courts 1–4", boxed: true) }
-                FormField("Location notes (optional)", text: $d.locationNote, prompt: "Meet at the clubhouse", boxed: true)
-            }
-            if isNew {
-                Section {
-                    HStack(spacing: 16) {
-                        FormBoxedDate(label: "First day", selection: $d.startDate)
-                        FormBoxedDate(label: "Last day", selection: $d.endDate, lowerBound: d.startDate)
+                    VStack(alignment: .leading, spacing: 8) {
+                        FormField("Min age (optional)", text: $d.ageMin, keyboard: .numberPad, boxed: true)
+                        FormField("Max age (optional)", text: $d.ageMax, keyboard: .numberPad, boxed: true)
                     }
-                    HStack {
-                        ForEach(0..<7, id: \.self) { day in
-                            let on = d.weekdays.contains(day)
-                            Button(String(Labels.shared.weekdays[day].prefix(2))) { if on { d.weekdays.remove(day) } else { d.weekdays.insert(day) } }
-                                .buttonStyle(.bordered).tint(on ? .accentColor : .secondary).font(.caption)
+                    FormBoxedPicker(label: d.kind == "match" ? "\(VamoFormat.upperFirst(Labels.shared.eventNoun(d.kind))) level" : "Rating range", selection: $d.levelSystem, chevron: true) {
+                        Text("None").tag("")
+                        Text("UTR").tag("utr")
+                        Text("NTRP").tag("ntrp")
+                        Text("WTN").tag("wtn")
+                    }
+                    if !d.levelSystem.isEmpty {
+                        HStack(spacing: 11) {
+                            FormField("From", text: $d.levelMin, keyboard: .decimalPad, boxed: true)
+                            FormField("To", text: $d.levelMax, keyboard: .decimalPad, boxed: true)
                         }
                     }
-                    HStack(spacing: 16) {
-                        FormBoxedDate(label: "Starts daily", selection: $d.startTime, components: .hourAndMinute)
-                        FormBoxedDate(label: "Ends daily", selection: $d.endTime, components: .hourAndMinute)
-                    }
-                } header: { SageCopy {
-                    Text("Days and times")
-                } } footer: { SageCopy {
-                    Text("\(campDates.count) days, \(tz) time.")
-                } }
-            }
-            Section {
-                Toggle("Free", isOn: $d.free)
-                if !d.free { PayMethodsFields(choices: defaults.methodChoices, methods: $d.methods) }
-                Stepper("Spots (per day): \(d.capacity)", value: $d.capacity, in: 1...defaults.limits.maxCapacity)
-            } header: { SageCopy {
-                Text("Price and spots")
-            } } footer: { SageCopy {
-                Text("Spots count per day: a whole-camp sign-up uses a spot every day.")
-            } }
-            ForEach($d.options) { $option in
-                Section {
-                    FormField("\(VamoFormat.upperFirst(Labels.shared.eventOptionNoun(d.kind))) name", text: $option.label, prompt: d.kind == "match" ? "Open singles" : "Whole camp, Week 1…", boxed: true)
-                    if d.kind == "match" {
-                        FormBoxedPicker(label: "Format", selection: $option.format) {
-                            Text(Labels.shared.divisionFormat("singles")).tag("singles")
-                            Text(Labels.shared.divisionFormat("doubles")).tag("doubles")
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    SageHeader("WHERE")
+                    CourtPicker(courtId: $d.courtId, place: $d.locationName, courts: defaults.courts.map(CourtOption.init), scope: "eventForm.court", labelCaps: false)
+                    FormField("Location notes (optional)", text: $d.locationNote, prompt: "Meet at the clubhouse", boxed: true)
+                }
+                if isNew {
+                    VStack(alignment: .leading, spacing: 8) {
+                        SageCopy {
+                            Text("Days and times")
                         }
-                        FormBoxedPicker(label: "Who", selection: $option.gender) {
-                            ForEach(["boys", "girls", "men", "women", "mixed", "open"], id: \.self) { Text(Labels.shared.divisionGender($0)).tag($0) }
-                        }
-                        Stepper("Players: \(option.divisionCapacity)", value: $option.divisionCapacity, in: 2...128, step: option.format == "doubles" ? 2 : 1)
                         HStack(spacing: 16) {
-                            FormField("Min age (optional)", text: $option.divAgeMin, keyboard: .numberPad, boxed: true)
-                            FormField("Max age (Dec 31)", text: $option.divAgeMax, keyboard: .numberPad, boxed: true)
+                            FormBoxedDate(label: "First day", selection: $d.startDate, compact: true)
+                            FormBoxedDate(label: "Last day", selection: $d.endDate, lowerBound: d.startDate, compact: true)
                         }
-                        FormBoxedPicker(label: "Rating (seeding uses it)", selection: $option.divLevelSystem) {
-                            Text("None").tag("")
-                            Text("UTR").tag("utr")
-                            Text("NTRP").tag("ntrp")
-                            Text("WTN").tag("wtn")
-                        }
-                        if !option.divLevelSystem.isEmpty {
-                            HStack(spacing: 16) {
-                                FormField("From", text: $option.divLevelMin, keyboard: .decimalPad, boxed: true)
-                                FormField("To", text: $option.divLevelMax, keyboard: .decimalPad, boxed: true)
+                        HStack {
+                            ForEach(0..<7, id: \.self) { day in
+                                let on = d.weekdays.contains(day)
+                                Button(String(Labels.shared.weekdays[day].prefix(2))) { if on { d.weekdays.remove(day) } else { d.weekdays.insert(day) } }
+                                    .buttonStyle(.bordered).tint(on ? .accentColor : .secondary).font(.caption)
                             }
                         }
-                    }
-                    if !d.free {
-                        let index = d.options.firstIndex { $0.id == option.id } ?? 0
-                        FormField("Price", text: $option.price, prompt: "$350", keyboard: .decimalPad, boxed: true)
-                        FieldErrorText(error: fieldError, field: "options.\(index).priceCents")
-                        Toggle("Early-bird price (optional)", isOn: $option.early)
-                        if option.early {
-                            FormField("Early-bird price (optional)", text: $option.earlyPrice, keyboard: .decimalPad, boxed: true)
-                            FieldErrorText(error: fieldError, field: "options.\(index).earlyPriceCents")
-                            FormBoxedDate(label: "Early bird until", selection: $option.earlyUntil)
+                        HStack(spacing: 16) {
+                            FormBoxedDate(label: "Starts daily", selection: $d.startTime, components: .hourAndMinute, compact: true)
+                            FormBoxedDate(label: "Ends daily", selection: $d.endTime, components: .hourAndMinute, compact: true)
+                        }
+                        SageCopy {
+                            Text("\(campDates.count) days, \(tz) time.")
                         }
                     }
-                    if d.kind == "camp" {
-                        FormField("Spots in this group (optional)", text: $option.groupCapacity, keyboard: .numberPad, boxed: true)
-                        FieldErrorText(error: fieldError, field: "options.\(d.options.firstIndex { $0.id == option.id } ?? 0).capacity")
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    SageCopy {
+                        Text("Price and spots")
                     }
-                    if isNew && d.kind == "camp" {
-                        Toggle("Every day of the camp", isOn: $option.allDays)
-                        if !option.allDays {
-                            HStack(spacing: 16) {
-                                FormBoxedDate(label: "From day (optional)", selection: $option.from)
-                                FormBoxedDate(label: "To day (optional)", selection: $option.to, lowerBound: option.from)
+                    Toggle("Free", isOn: $d.free)
+                        .toggleStyle(EPToggleStyle())
+                    if !d.free { PayMethodsFields(choices: defaults.methodChoices, methods: $d.methods) }
+                    Stepper("Spots (per day): \(d.capacity)", value: $d.capacity, in: 1...defaults.limits.maxCapacity)
+                    SageCopy {
+                        Text("Spots count per day: a whole-camp sign-up uses a spot every day.")
+                    }
+                }
+                ForEach($d.options) { $option in
+                    VStack(alignment: .leading, spacing: 8) {
+                        SageCopy {
+                            Text(VamoFormat.upperFirst(Labels.shared.eventOptionNoun(d.kind)))
+                        }
+                        FormField("\(VamoFormat.upperFirst(Labels.shared.eventOptionNoun(d.kind))) name", text: $option.label, prompt: d.kind == "match" ? "Open singles" : "Whole camp, Week 1…", boxed: true)
+                        if d.kind == "match" {
+                            FormBoxedPicker(label: "Format", selection: $option.format) {
+                                Text(Labels.shared.divisionFormat("singles")).tag("singles")
+                                Text(Labels.shared.divisionFormat("doubles")).tag("doubles")
+                            }
+                            FormBoxedPicker(label: "Who", selection: $option.gender) {
+                                ForEach(["boys", "girls", "men", "women", "mixed", "open"], id: \.self) { Text(Labels.shared.divisionGender($0)).tag($0) }
+                            }
+                            Stepper("Players: \(option.divisionCapacity)", value: $option.divisionCapacity, in: 2...128, step: option.format == "doubles" ? 2 : 1)
+                            HStack(spacing: 11) {
+                                FormField("Min age (optional)", text: $option.divAgeMin, keyboard: .numberPad, boxed: true)
+                                FormField("Max age (Dec 31)", text: $option.divAgeMax, keyboard: .numberPad, boxed: true)
+                            }
+                            FormBoxedPicker(label: "Rating (seeding uses it)", selection: $option.divLevelSystem) {
+                                Text("None").tag("")
+                                Text("UTR").tag("utr")
+                                Text("NTRP").tag("ntrp")
+                                Text("WTN").tag("wtn")
+                            }
+                            if !option.divLevelSystem.isEmpty {
+                                HStack(spacing: 11) {
+                                    FormField("From", text: $option.divLevelMin, keyboard: .decimalPad, boxed: true)
+                                    FormField("To", text: $option.divLevelMax, keyboard: .decimalPad, boxed: true)
+                                }
                             }
                         }
+                        if !d.free {
+                            let index = d.options.firstIndex { $0.id == option.id } ?? 0
+                            FormField("Price", text: $option.price, prompt: "$350", keyboard: .decimalPad, boxed: true)
+                            FieldErrorText(error: fieldError, field: "options.\(index).priceCents")
+                            Toggle("Early-bird price (optional)", isOn: $option.early)
+                                .toggleStyle(EPToggleStyle())
+                            if option.early {
+                                FormField("Early-bird price (optional)", text: $option.earlyPrice, keyboard: .decimalPad, boxed: true)
+                                FieldErrorText(error: fieldError, field: "options.\(index).earlyPriceCents")
+                                FormBoxedDate(label: "Early bird until", selection: $option.earlyUntil, compact: true)
+                            }
+                        }
+                        if d.kind == "camp" {
+                            FormField("Spots in this group (optional)", text: $option.groupCapacity, keyboard: .numberPad, boxed: true)
+                            FieldErrorText(error: fieldError, field: "options.\(d.options.firstIndex { $0.id == option.id } ?? 0).capacity")
+                        }
+                        if isNew && d.kind == "camp" {
+                            Toggle("Every day of the camp", isOn: $option.allDays)
+                                .toggleStyle(EPToggleStyle())
+                            if !option.allDays {
+                                HStack(spacing: 16) {
+                                    FormBoxedDate(label: "From day (optional)", selection: $option.from, compact: true)
+                                    FormBoxedDate(label: "To day (optional)", selection: $option.to, lowerBound: option.from, compact: true)
+                                }
+                            }
+                        }
+                        if d.options.count > 1 {
+                            Button(role: .destructive) { d.options.removeAll { $0.id == option.id } } label: { Text("Remove \(Labels.shared.eventOptionNoun(d.kind))").foregroundStyle(SagePaint.destructive) }
+                        }
                     }
-                    if d.options.count > 1 {
-                        Button(role: .destructive) { d.options.removeAll { $0.id == option.id } } label: { Text("Remove \(Labels.shared.eventOptionNoun(d.kind))").foregroundStyle(SagePaint.destructive) }
+                }
+                if d.options.count < defaults.limits.maxOptions {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Button(d.kind == "match" ? "Add a \(Labels.shared.eventOptionNoun(d.kind))" : "Add a \(Labels.shared.eventOptionNoun(d.kind)) (e.g. one week)") {
+                            d.options.append(OptionDraft(label: "", allDays: d.kind == "match", from: d.startDate, to: d.endDate))
+                        }
                     }
-                } header: { SageCopy {
-                    Text(VamoFormat.upperFirst(Labels.shared.eventOptionNoun(d.kind)))
-                } }
-            }
-            if d.options.count < defaults.limits.maxOptions {
-                Section {
-                    Button(d.kind == "match" ? "Add a \(Labels.shared.eventOptionNoun(d.kind))" : "Add a \(Labels.shared.eventOptionNoun(d.kind)) (e.g. one week)") {
-                        d.options.append(OptionDraft(label: "", allDays: d.kind == "match", from: d.startDate, to: d.endDate))
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    SageCopy {
+                        Text("Sign-ups and money back")
+                    }
+                    Toggle("Sign-up deadline (optional)", isOn: $d.hasDeadline)
+                        .toggleStyle(EPToggleStyle())
+                    if d.hasDeadline { FormBoxedDate(label: "Deadline", selection: $d.deadline, components: [.date, .hourAndMinute], compact: true) }
+                    Stepper("Full refund until (days before the first day): \(d.fullRefundDaysBefore)", value: $d.fullRefundDaysBefore, in: 0...60)
+                    Stepper("Money back after that (%): \(d.lateRefundPct)", value: $d.lateRefundPct, in: 0...100, step: 5)
+                    Toggle("Show in Find", isOn: $d.listed)
+                        .toggleStyle(EPToggleStyle())
+                    SageCopy {
+                        Text("No money goes back once the \(Labels.shared.eventNoun(d.kind)) starts. If it isn’t shown in Find, anyone with the link can still sign up.")
+                    }
+                }
+                if isNew {
+                    VStack(alignment: .leading, spacing: 8) {
+                        SageCopy {
+                            Text("Waiver (each parent or adult agrees when signing up)")
+                        }
+                        MultilineField(label: "Waiver", placeholder: "The waiver parents (or adult players) agree to at sign-up", text: $d.waiver, lines: 4...16)
                     }
                 }
             }
-            Section {
-                Toggle("Sign-up deadline (optional)", isOn: $d.hasDeadline)
-                if d.hasDeadline { FormBoxedDate(label: "Deadline", selection: $d.deadline, components: [.date, .hourAndMinute]) }
-                Stepper("Full refund until (days before the first day): \(d.fullRefundDaysBefore)", value: $d.fullRefundDaysBefore, in: 0...60)
-                Stepper("Money back after that (%): \(d.lateRefundPct)", value: $d.lateRefundPct, in: 0...100, step: 5)
-                Toggle("Show in Find", isOn: $d.listed)
-            } header: { SageCopy {
-                Text("Sign-ups and money back")
-            } } footer: { SageCopy {
-                Text("No money goes back once the \(Labels.shared.eventNoun(d.kind)) starts. If it isn’t shown in Find, anyone with the link can still sign up.")
-            } }
-            if isNew {
-                Section {
-                    MultilineField(label: "Waiver", placeholder: "The waiver parents (or adult players) agree to at sign-up", text: $d.waiver, lines: 4...16)
-                } header: { SageCopy {
-                    Text("Waiver (each parent or adult agrees when signing up)")
-                } }
-            }
-            Section {
+            VStack(alignment: .leading, spacing: 8) {
                 if isNew {
                     Button { startSave(publish: true) } label: { Text(saving ? "Saving…" : "Publish").frame(maxWidth: .infinity).transaction { $0.animation = nil } }
                         .buttonStyle(.borderedProminent)
@@ -293,7 +296,9 @@ private struct EventForm: View {
                     .disabled(saving || d.title.trimmingCharacters(in: .whitespaces).isEmpty)
                     .accessibilityIdentifier("eventForm.save")
             }
-            .listRowBackground(Color.clear)
+            }
+            .padding(.horizontal, 17)
+            .background(EP.white)
         }
         .environment(\.timeZone, TimeZone(identifier: tz) ?? .current)
         .environment(\.calendar, Zoned.calendar(tz))
@@ -331,6 +336,152 @@ private struct EventForm: View {
                 save()
             }
         }
+    }
+
+    @ViewBuilder
+    private var campShortForm: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SageHeader("CAMP")
+            FormField("Name", text: $d.title, prompt: d.kind == "match" ? "Fremont Junior Open" : "Junior Camp", capitalization: .words, identifier: "eventForm.title", boxed: true)
+            CourtPicker(courtId: $d.courtId, place: $d.locationName, courts: defaults.courts.map(CourtOption.init), scope: "eventForm.place", labelCaps: false)
+        }
+        if isNew {
+            VStack(alignment: .leading, spacing: 8) {
+                SageCopy {
+                    Text("SCHEDULE")
+                }
+                HStack(spacing: 16) {
+                    FormBoxedDate(label: "First day", selection: $d.startDate, compact: true)
+                    FormBoxedDate(label: "Last day", selection: $d.endDate, lowerBound: d.startDate, compact: true)
+                }
+                HStack(spacing: 16) {
+                    FormBoxedDate(label: "Starts daily", selection: $d.startTime, components: .hourAndMinute, compact: true)
+                    FormBoxedDate(label: "Ends daily", selection: $d.endTime, components: .hourAndMinute, compact: true)
+                }
+            }
+        }
+        VStack(alignment: .leading, spacing: 8) {
+            SageHeader("PLAYERS")
+            HStack(spacing: 11) {
+                FormField("Min age", text: $d.ageMin, keyboard: .numberPad, boxed: true)
+                FormField("Max age", text: $d.ageMax, keyboard: .numberPad, boxed: true)
+            }
+            FormBoxedPicker(label: d.kind == "match" ? "\(VamoFormat.upperFirst(Labels.shared.eventNoun(d.kind))) level" : "Level", selection: $d.levelSystem, chevron: true) {
+                Text(d.kind == "match" ? "None" : "Any level").tag("")
+                Text("UTR").tag("utr")
+                Text("NTRP").tag("ntrp")
+                Text("WTN").tag("wtn")
+            }
+            if !d.levelSystem.isEmpty {
+                HStack(spacing: 11) {
+                    FormField("From", text: $d.levelMin, keyboard: .decimalPad, boxed: true)
+                    FormField("To", text: $d.levelMax, keyboard: .decimalPad, boxed: true)
+                }
+            }
+        }
+        VStack(alignment: .leading, spacing: 8) {
+            SageCopy {
+                Text("PRICE")
+            }
+            Stepper("Spots (per day): \(d.capacity)", value: $d.capacity, in: 1...defaults.limits.maxCapacity)
+            Toggle("Free", isOn: $d.free)
+                .toggleStyle(EPToggleStyle())
+            if !d.free { PayMethodsFields(choices: defaults.methodChoices, methods: $d.methods) }
+            ForEach($d.options) { $option in
+                if !d.free {
+                    let index = d.options.firstIndex { $0.id == option.id } ?? 0
+                    FormField("Price", text: $option.price, prompt: "$350", keyboard: .decimalPad, boxed: true)
+                    FieldErrorText(error: fieldError, field: "options.\(index).priceCents")
+                }
+            }
+            SageCopy {
+                Text("Spots count per day: a whole-camp sign-up uses a spot every day.")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var campMoreOptions: some View {
+        DisclosureGroup("More options", isExpanded: $showMoreOptions) {
+            FormField("Description (optional)", text: $d.description, multiline: true, boxed: true)
+            SageHeader("Who can sign up")
+            FormBoxedPicker(label: "For", selection: $d.audience, chevron: true) {
+                ForEach(defaults.audiences) { choice in Text(audienceLabel(choice.value)).tag(choice.value).selectionDisabled(!choice.allowed) }
+            }
+            ForEach(defaults.audiences.filter { !$0.allowed }) { choice in
+                if let message = choice.message { Text("\(audienceLabel(choice.value)): \(message)").font(.caption).foregroundStyle(SagePaint.secondaryText) }
+            }
+            SageHeader("Where")
+            CourtPicker(courtId: $d.courtId, place: $d.locationName, courts: defaults.courts.map(CourtOption.init), scope: "eventForm.moreCourt", labelCaps: false)
+            FormField("Location notes (optional)", text: $d.locationNote, prompt: "Meet at the clubhouse", boxed: true)
+            if isNew {
+                HStack {
+                    ForEach(0..<7, id: \.self) { day in
+                        let on = d.weekdays.contains(day)
+                        Button(String(Labels.shared.weekdays[day].prefix(2))) { if on { d.weekdays.remove(day) } else { d.weekdays.insert(day) } }
+                            .buttonStyle(.bordered).tint(on ? .accentColor : .secondary).font(.caption)
+                    }
+                }
+                SageCopy {
+                    Text("\(campDates.count) days, \(tz) time.")
+                }
+            }
+            ForEach($d.options) { $option in
+                FormField("\(VamoFormat.upperFirst(Labels.shared.eventOptionNoun(d.kind))) name", text: $option.label, prompt: d.kind == "match" ? "Open singles" : "Whole camp, Week 1…", boxed: true)
+                if !d.free {
+                    let index = d.options.firstIndex { $0.id == option.id } ?? 0
+                    Toggle("Early-bird price (optional)", isOn: $option.early)
+                        .toggleStyle(EPToggleStyle())
+                    if option.early {
+                        FormField("Early-bird price (optional)", text: $option.earlyPrice, keyboard: .decimalPad, boxed: true)
+                        FieldErrorText(error: fieldError, field: "options.\(index).earlyPriceCents")
+                        FormBoxedDate(label: "Early bird until", selection: $option.earlyUntil, compact: true)
+                    }
+                }
+                if d.kind == "camp" {
+                    FormField("Spots in this group (optional)", text: $option.groupCapacity, keyboard: .numberPad, boxed: true)
+                    FieldErrorText(error: fieldError, field: "options.\(d.options.firstIndex { $0.id == option.id } ?? 0).capacity")
+                }
+                if isNew && d.kind == "camp" {
+                    Toggle("Every day of the camp", isOn: $option.allDays)
+                        .toggleStyle(EPToggleStyle())
+                    if !option.allDays {
+                        HStack(spacing: 16) {
+                            FormBoxedDate(label: "From day (optional)", selection: $option.from, compact: true)
+                            FormBoxedDate(label: "To day (optional)", selection: $option.to, lowerBound: option.from, compact: true)
+                        }
+                    }
+                }
+                if d.options.count > 1 {
+                    Button(role: .destructive) { d.options.removeAll { $0.id == option.id } } label: { Text("Remove \(Labels.shared.eventOptionNoun(d.kind))").foregroundStyle(SagePaint.destructive) }
+                }
+            }
+            if d.options.count < defaults.limits.maxOptions {
+                Button(d.kind == "match" ? "Add a \(Labels.shared.eventOptionNoun(d.kind))" : "Add a \(Labels.shared.eventOptionNoun(d.kind)) (e.g. one week)") {
+                    d.options.append(OptionDraft(label: "", allDays: d.kind == "match", from: d.startDate, to: d.endDate))
+                }
+            }
+            SageCopy {
+                Text("Sign-ups and money back")
+            }
+            Toggle("Sign-up deadline (optional)", isOn: $d.hasDeadline)
+                .toggleStyle(EPToggleStyle())
+            if d.hasDeadline { FormBoxedDate(label: "Deadline", selection: $d.deadline, components: [.date, .hourAndMinute], compact: true) }
+            Stepper("Full refund until (days before the first day): \(d.fullRefundDaysBefore)", value: $d.fullRefundDaysBefore, in: 0...60)
+            Stepper("Money back after that (%): \(d.lateRefundPct)", value: $d.lateRefundPct, in: 0...100, step: 5)
+            Toggle("Show in Find", isOn: $d.listed)
+                .toggleStyle(EPToggleStyle())
+            SageCopy {
+                Text("No money goes back once the \(Labels.shared.eventNoun(d.kind)) starts. If it isn’t shown in Find, anyone with the link can still sign up.")
+            }
+            if isNew {
+                SageCopy {
+                    Text("Waiver (each parent or adult agrees when signing up)")
+                }
+                MultilineField(label: "Waiver", placeholder: "The waiver parents (or adult players) agree to at sign-up", text: $d.waiver, lines: 4...16)
+            }
+        }
+        .accessibilityIdentifier("eventForm.moreOptions")
     }
 
     private func audienceLabel(_ value: String) -> String {

@@ -91,7 +91,7 @@ struct ChatRowSpecTests {
         #expect(direct.contains("if let author = ChatRowCopy.author(message) { Text(author).chatAuthorLook(mine: message.mine) }") && !direct.contains(".caption.weight(.semibold)"))
         #expect(!direct.contains("session.api") && !direct.contains("Task {") && !direct.contains("navigator.open(.") )
         let group = Self.section(of: inbox, from: "    private func bubble(_ message: ChatMessage, threadKind: String) -> some View {", to: "    private func directRows(_ conversation: Conversation) -> [ChatRow] {")
-        #expect(!group.contains("ChatRowWidth") && !group.contains("chatAuthorLook") && group.contains("if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(ChatMutedStyle()) }"))
+        #expect(!group.contains("ChatRowWidth") && !group.contains("chatAuthorLook") && group.contains("if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(EP.ink) }"))
         #expect(inbox.components(separatedBy: "GroupContext.live(").count - 1 == 6)
         #expect(inbox.contains("struct ConversationScreen: View {\n    let threadId: String\n    @Environment(SessionStore.self) private var session\n    @Environment(Toasts.self) private var toasts\n    @Environment(Navigator.self) private var navigator\n    @Environment(\\.colorScheme) private var scheme"))
     }

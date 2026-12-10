@@ -18,21 +18,28 @@ struct UX61CalendarLessonsTests {
 
     @Test(.enabled(if: UX61CalendarLessonsTests.present)) func gridGuttersAndHourHeightsMatchTheApprovedReference() {
         let grid = Self.source("CalendarDayGrid.swift")
-        #expect(grid.contains("static let dayGutter: CGFloat = 44") && grid.contains("static let weekGutter: CGFloat = 30") && grid.contains("static let weekHourHeight: CGFloat = 34") && grid.contains("static let weekColumn: CGFloat = 132"))
+        #expect(grid.contains("static let dayGutter: CGFloat = 44") && grid.contains("static let weekGutter: CGFloat = 45") && grid.contains("static let weekHourHeight: CGFloat = 34") && grid.contains("static let weekHeader: CGFloat = 44"))
         let readOnly = Self.source("CalendarReadOnlyViews.swift")
         #expect(readOnly.contains("static let gutter: CGFloat = 44") && readOnly.contains("static let weekGutter: CGFloat = 30") && readOnly.contains("static let weekHourHeight: CGFloat = 34"))
         #expect(!grid.contains("GridConstants.gutter") && !grid.contains("GridConstants.hourHeight") && !readOnly.contains("ReadOnlyGrid.hourHeight"))
         #expect(grid.contains("Text(entry.visibleLabel).font(.caption.weight(.semibold)).strikethrough(entry.cancelled).lineLimit(1)"), "Week titles stay one truncated line")
     }
 
+    @Test(.enabled(if: UX61CalendarLessonsTests.present)) func dayEntryRowsMatchTheApprovedReference() {
+        let grid = Self.source("CalendarDayGrid.swift")
+        #expect(grid.contains("RoundedRectangle(cornerRadius: 2).fill(EP.sage).frame(width: 4)"), "event blocks carry the sage leading strip")
+        #expect(grid.contains(".accessibilityIdentifier(\"calendar.gridWho\")") && !grid.contains("heightMinutes >= 60"), "the who avatar keeps its non-visual identifier; no separate attendee line")
+        #expect(grid.contains("if let tag = item?.payTag { PayTagView(tag: tag) }"), "the pay tag is kept and rides trailing")
+    }
+
     @Test(.enabled(if: UX61CalendarLessonsTests.present)) func calendarAddIsHiddenDirectOrAMenuByTheCountOfValidChoices() {
         let coach = Self.source("CoachCalendar.swift")
         let add = coach.components(separatedBy: "struct CoachAddMenu: View {").last?.components(separatedBy: "struct CoachCalendarMoreMenu: View {").first ?? ""
         for token in ["SingleActionChoice.resolve(count: items.count)", "case .hidden:\n            EmptyView()", "case .direct:\n            Button { navigator.open(items[0].link, isProvider: true) } label: { plusFace }",
-                      "(navigator.coachNav?.add ?? []).compactMap { item in link(item.key).map { (item.key, item.label, $0) } }", "case .menu:\n            Menu {", ".accessibilityHint(items[0].label)"] {
+                      "(navigator.coachNav?.add ?? []).compactMap { item in Self.link(item.key, date: date, time: time).map { (item.key, item.label, $0) } }", "case .menu:\n            Button { onMenuRequest(date, time) } label: { plusFace }", ".accessibilityHint(items[0].label)"] {
             #expect(add.contains(token), "\(token)")
         }
-        #expect(add.components(separatedBy: "navigator.open(").count - 1 == 2, "the direct button and the menu rows open the same existing links")
+        #expect(add.components(separatedBy: "navigator.open(").count - 1 == 1, "the direct button opens its link here; the menu rows open theirs from the root card")
     }
 
     @Test(.enabled(if: UX61CalendarLessonsTests.present)) func stopSeriesIsTheDirectSoleActionThatOpensTheExistingPreview() {
@@ -54,6 +61,24 @@ struct UX61CalendarLessonsTests {
     @Test(.enabled(if: UX61CalendarLessonsTests.present)) func theAddMenuLessonRouteOpensTheSingleLessonScreen() {
         let navigator = Self.source("Navigator.swift")
         #expect(navigator.contains("case .newLesson(let date, let time): SingleLessonScreen(initialDate: date, initialTime: time)"), "the + menu Lesson entry opens the single-lesson flow; series/group stay on OfferingForm")
+    }
+
+    @Test(.enabled(if: UX61CalendarLessonsTests.present)) func theLengthRowIsAPillThatOpensSixtyNinetyOneTwenty() {
+        let row = Self.source("FormLengthRow.swift")
+        #expect(row.contains("Text(\"Length\")") && row.contains("private var valueText: String { \"\\(selection) min\" }"))
+        #expect(row.contains("var options = [60, 90, 120]") && row.contains("Image(systemName: \"checkmark\")") && row.contains("EPCardDivider()"))
+        #expect(row.contains(".background(EP.white, in: RoundedRectangle(cornerRadius: 8, style: .continuous))") && row.contains(".strokeBorder(EP.hairline, lineWidth: 1)"))
+        let screen = Self.source("SingleLessonScreen.swift")
+        #expect(screen.contains("FormLengthRow(selection: $length, identifier: \"lessonForm.length\", labelWeight: .regular)"))
+        #expect(!screen.contains("EPSegmented(selection: $length"))
+    }
+
+    @Test(.enabled(if: UX61CalendarLessonsTests.present)) func theComposerIsAFullWidthScrollViewWithTheFoundationToggle() {
+        let screen = Self.source("SingleLessonScreen.swift")
+        #expect(screen.contains("ScrollView {") && screen.contains("VStack(alignment: .leading, spacing: 16) {"))
+        #expect(screen.contains(".padding(.horizontal, 17)") && screen.contains(".background(EP.white)"))
+        #expect(!screen.contains("Form {") && !screen.contains("Section {"))
+        #expect(screen.contains(".toggleStyle(EPToggleStyle())"))
     }
 
     private func blockEntry(_ start: String, _ end: String) -> GridBusyBlock {

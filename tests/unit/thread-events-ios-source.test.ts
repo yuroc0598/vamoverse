@@ -28,9 +28,10 @@ describe('15/113 updates-today summary + booking-recap rows', () => {
 
   it('keeps the band display-only with the agreed copy and identifiers', () => {
     expect(summary).toContain('updates today')
-    expect(summary).toContain('.accessibilityIdentifier("conversation.updatesToday")')
+    expect(summary).toContain('.accessibilityIdentifier("conversation.updatesToggle")')
     expect(summary).toContain('.accessibilityIdentifier("conversation.recap.\\(row.id)")')
-    expect(summary).not.toMatch(/Button|NavigationLink|onTapGesture/)
+    expect(summary).toContain('Image(systemName: "chevron.right")')
+    expect(summary).not.toMatch(/NavigationLink|onTapGesture/)
     expect(screen).toContain('try? await session.api.run(.messagesThreadEvents, ThreadEventsInput(threadId: threadId))')
   })
 })

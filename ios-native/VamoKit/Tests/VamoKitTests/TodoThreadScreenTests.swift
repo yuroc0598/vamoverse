@@ -42,7 +42,7 @@ struct TodoThreadScreenTests {
 
     @Test(.enabled(if: TodoThreadScreenTests.appSources != nil)) func theThreadAndDetailSitInTheFoundationShellWithoutOwnColorsNavigationOrComposer() {
         let thread = Self.source("TodoThreadScreen.swift"), detail = Self.source("TodoDetailScreen.swift")
-        #expect(thread.contains("EPScreen(title: TodoThreadCopy.title)") && detail.contains("EPScreen(title: TodoThreadCopy.detailsTitle)"))
+        #expect(thread.contains("EPPageHeader(title: TodoThreadCopy.title, back: { dismiss() })") && detail.contains("EPPageHeader(title: TodoThreadCopy.detailsTitle, back: { dismiss() })"))
         for (name, text) in [("TodoThreadScreen", thread), ("TodoDetailScreen", detail)] {
             for banned in ["preferredColorScheme", "NavigationLink", "NavigationStack", "Color(", "Color.", "#", "TextField", "EPSearchField", "EPChip", "EPSegmented", "UIColor"] { #expect(!text.contains(banned), "\(name) \(banned)") }
         }
@@ -56,7 +56,8 @@ struct TodoThreadScreenTests {
         let thread = Self.source("TodoThreadScreen.swift")
         #expect(thread.contains(".background(SagePaint.quietFill, in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.cardRadius, style: .continuous))"), "the tinted grouped card behind Open")
         #expect(thread.contains(".background(EP.green, in: RoundedRectangle(cornerRadius: 10, style: .continuous))") && thread.contains(".frame(minHeight: 36)"), "compact primary pills")
-        #expect(thread.contains(".foregroundStyle(role == .destructive ? EP.red : EP.green)"), "secondaries are plain text")
+        #expect(thread.contains(".foregroundStyle(role == .destructive || action.key == \"remind\" ? EP.red : EP.green)"), "secondaries are plain text with Remind in red")
+        #expect(thread.contains(".padding(.horizontal, item.kind == \"attendance\" ? 4 : 6)"), "Everyone came renders 113 wide and small buttons about 50")
         #expect(thread.contains("private var shownSecondary: TodoList.Action? { item.kind == \"attendance\" ? nil : item.secondary }"), "attendance rows show only Everyone came")
     }
 }

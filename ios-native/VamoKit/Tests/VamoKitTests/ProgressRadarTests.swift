@@ -81,10 +81,12 @@ struct ProgressRadarTests {
 
     @Test(.enabled(if: !ProgressRadarTests.source("ProgressRadarView.swift").isEmpty)) func theStudentShowsTheRadarAndSetLevelsOnlyForAProviderAndRefreshesAfterLessonWrites() {
         let student = Self.source("StudentScreen.swift")
-        for token in ["if let prepaid = student.prepaid, !prepaid.rows.isEmpty {", "PrepaidRowsView(prepaid: prepaid)", "try await api.run(.progressGet, ProgressInput(playerId: playerId))", "if let progress = data.progress, ProgressRadar.hasAnyLevel(progress.axes) {", "if progress.canSetLevel {", "changed: { _ in Task { await reload() } }", ".accessibilityIdentifier(\"student.setLevels\")"] {
+        for token in ["if let prepaid = student.prepaid, !prepaid.rows.isEmpty {", "PrepaidRowsView(prepaid: prepaid, showUseBy: false)", "try await api.run(.progressGet, ProgressInput(playerId: playerId))", "if let progress = data.progress, ProgressRadar.hasAnyLevel(progress.axes) {", "if progress.canSetLevel {", "changed: { _ in Task { await reload() } }", ".accessibilityIdentifier(\"student.setLevels\")"] {
             #expect(student.contains(token), "\(token)")
         }
         let view = Self.source("ProgressRadarView.swift")
+        #expect(view.contains("context.fill(shape, with: .color(EP.radarFill))") && view.contains("context.stroke(shape, with: .color(EP.green), lineWidth: 2)"), "uniform light polygon fill plus #4f7463 outline (frames 35/126)")
+        #expect(view.contains("dot.addArc(center: CGPoint(x: p.x, y: p.y), radius: 3") && !view.contains("tintMint"), "dark vertex dots, no mint highlight (frames 35/126)")
         #expect(view.contains("try await session.api.run(.progressSetLevel, ProgressSetLevelInput(playerId: playerId, skill: skill, tier: tier))") && view.contains(".disabled(busy || !progress.canSetLevel)"))
         let lesson = Self.source("LessonDetailScreen.swift")
         #expect(lesson.contains("refresh: true, { () async throws(APIError) in\n            try await session.api.run(.lessonsSetWorkedOn") && lesson.contains("refresh: true, { () async throws(APIError) in\n            try await session.api.run(.lessonsSetLevel"), "tagging a skill or setting a level refreshes the Student radar and history behind it")

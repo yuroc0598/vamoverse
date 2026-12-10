@@ -1439,7 +1439,7 @@ SCR.me = () => {
   const p = P(), pro = !!p.plus;
   let b = `<div style="display:flex;gap:14px;align-items:center">${photoBtn(p.name, true)}<div style="flex:1"><b style="font-size:18px">${esc(p.name)}</b><button class="p" style="display:block" ${on(() => toast('My rating: UTR, NTRP or WTN, or a level if I’m not rated.'))}>${esc(p.rating || (p.kids ? (p.kids.length ? 'Parent of ' + andList(p.kids.map(([n]) => firstName(n))) : 'Add my rating') : 'Add my rating'))} ›</button></div></div>`;
   if (pro) b += btns(btn('Public page', () => toast('My public page.'), 's'), btn('Share', () => toast('Share my page link.'), 's'));
-  if (p.kids) b += sec('Family') + listOf(p.kids.map(([n, s]) => row(n, s, () => photoSheet(n), { avatar: n })).concat([row('Add child', null, () => toast('Add a child: name, birth year, rating or level.'))]));
+  if (p.kids) b += sec('Family') + listOf(p.kids.map(([n, s]) => row(n, s, () => photoSheet(n), { avatar: n })).concat([row('Add child', null, () => toast('Add my child: name, birth year, rating or level.'))]));
   const earned = (S.pid === 'a' ? 1240 + (isDone('paid:ava') ? 35 : 0) + (isDone('paid:omar') ? 40 : 0) : S.pid === 's' ? 360 + (isDone('paid:kenh') ? 60 : 0) : 0).toLocaleString('en-US');
   const money = { a: `I pay $100 · I get paid $${earned} this month`, d: 'I need to pay $450 for Winter Junior Camp', m: 'To pay $115', s: `I get paid $${earned} this month`, np: 'Nothing to pay', nc: 'Set up payments' }[S.pid];
   b += listOf([row('Money', money, () => push({ s: 'money' }))]);
@@ -2379,7 +2379,7 @@ SCR.me = () => {
   if (famAt >= 0) head = head.slice(0, famAt);
   let add = '';
   if (me && lessonsOf(me)) add += listOf([row('Progress', `${lessonsOf(me)} lessons since Sep 1`, () => push({ s: 'progress', k: me })).replace('<div class="m">', radar(me, 40, false) + '<div class="m">')]);
-  if (p.kids) add += sec('Family') + listOf(p.kids.map(([n, st]) => { const k = Object.keys(STU).find((x) => STU[x].name === n && STU[x].parent === p.name); return row(n, st, () => push({ s: 'kid', k }), { avatar: n }).replace('<span class="arr" aria-hidden="true">›</span>', radar(k, 40, false)); }).concat([row('Add child', null, () => toast('Add a child: name, birth year, rating or level.'))]));
+  if (p.kids) add += sec('Family') + listOf(p.kids.map(([n, st]) => { const k = Object.keys(STU).find((x) => STU[x].name === n && STU[x].parent === p.name); return row(n, st, () => push({ s: 'kid', k }), { avatar: n }).replace('<span class="arr" aria-hidden="true">›</span>', radar(k, 40, false)); }).concat([row('Add child', null, () => toast('Add my child: name, birth year, rating or level.'))]));
   sp.body = head + add + tail;
   sp.note = 'Me: Progress sits right under my name (the small shape is my radar). Parents see each kid’s shape in Family; tap a kid for the full page.';
   return sp;
@@ -5831,7 +5831,7 @@ function r5Autofield(k){const [label,type]=r5Fields[k];return `<div class="r5-fo
 function r5CommitField(el,k){let value=el.value.trim();const before=r5FieldValue(k), pid=S.pid,p=P(),state=r5Role(),route=curScr(),account=accountOf();if(state.saving){el.value=before;r5SetStatusInline('Wait for the current update.',true);return;}if(k==='username')value=value.replace(/^@/,'').toLowerCase();const valid=k==='username'?/^[a-z0-9._]{3,20}$/.test(value)&&(value===before||!unameTaken(value)):k==='name'?!!value:k==='email'?(!value||/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)):value.length<=70;if(!valid){el.setAttribute('aria-invalid','true');r5SetStatusInline(k==='username'?'Enter an available username.':k==='email'?'Enter a valid email.':'Enter a name.',true);return;}el.removeAttribute('aria-invalid');if(value===before)return;state.saving=true;r5SetStatusInline('Updating…');const failed=r5.failNext;r5.failNext=false;
 setTimeout(()=>{state.saving=false;if(!failed){if(k==='name')S.myName[pid]=value;else if(k==='username'){for(const id of Object.keys(UNAME)){if(id===p.name||(id.startsWith(p.name+'|')&&UNAME[id]===before))UNAME[id]=value;}}else if(k==='rating')p.rating=value;else if(k==='email')account.email=value;else{account.city=value;CITY_SET[p.name]=value;}}state.status[r5StatusKey(route)]=failed?'Couldn’t update. My previous value is unchanged.':'Updated.';if(S.pid===pid&&curScr()===route){if(failed)el.value=before;else el.value=value;r5SetStatusInline(state.status[r5StatusKey(route)],failed);}},140);}
 const r5SettingsLink=(label,icon,screen)=>cleanLink(label,icon,()=>manageGo(screen));
-SCR.cleanSettings=()=>({title:'Settings',body:`<div class="clean-settings-screen">${r5Heading('Account')}${cleanBlock(r5SettingsLink('Profile','person','cleanProfile'),...(!P().kids&&accountOf()?[r5SettingsLink('Add a child','childAdd','r5AddChild')]:[]),r5SettingsLink('Password','key','r5Password'),r5SettingsLink('Privacy','privacy','r5Privacy'))}${r5Heading('General')}${cleanBlock(r5SettingsLink('Notifications','bell','manageNotifications'),r5SettingsLink('Calendar sync','calendarSync','manageSync'))}${r5Heading('Help')}${cleanHelpRows()}${cleanBlock(cleanLink('Sign out','exit',r7SignOutAlert),r5SettingsLink('Delete account','bin','r5Delete'))}</div>`});
+SCR.cleanSettings=()=>({title:'Settings',body:`<div class="clean-settings-screen">${r5Heading('Account')}${cleanBlock(r5SettingsLink('Profile','person','cleanProfile'),...(!P().kids&&accountOf()?[r5SettingsLink('Add my child','childAdd','r5AddChild')]:[]),r5SettingsLink('Password','key','r5Password'),r5SettingsLink('Privacy','privacy','r5Privacy'))}${r5Heading('General')}${cleanBlock(r5SettingsLink('Notifications','bell','manageNotifications'),r5SettingsLink('Calendar sync','calendarSync','manageSync'))}${r5Heading('Help')}${cleanHelpRows()}${cleanBlock(cleanLink('Sign out','exit',r7SignOutAlert),r5SettingsLink('Delete account','bin','r5Delete'))}</div>`});
 function r5ProfileRow(k){const html=row(r5Fields[k][0],r5FieldValue(k)||'Not set',()=>manageGo('r5EditProfile',{k}));return k==='name'?html.replace('<div class="m">','<div class="m" data-name-decorated>'):html;}
 // Step-up is account/flow scoped and in-memory only. Reuse the demo sign-in code component and cooldown, not sign-in's session change.
 const r7PasswordProofs=new WeakMap(),r7PasswordOtherDevices=new Map();
@@ -5875,10 +5875,10 @@ SCR.r7PasswordCode=r=>{
 function r7PasswordOtpInput(input){const r=curScr();if(r.s!=='r7PasswordCode')return;input.value=r5Digits(input.value).slice(0,6);r.code=input.value;r5OtpPaint(input);r5AuthSyncForm(input.form);}
 SCR.r7PasswordNew=r=>r7PasswordAllowed(r)?{title:'New password',body:r7PasswordForm(r,r5AuthPassword('r5-next-pwd','newPassword','New password','new-password')+para('Use at least 8 characters. A longer password is stronger.')+r5AuthPassword('r5-confirm-pwd','confirmPassword','Confirm','new-password'),'Save')+para('You’ll stay signed in here. Your other devices will be signed out.')}:{title:r7PasswordHeader,body:para('Verify your identity before changing your password.')+btn('Verify again',()=>{if(['r5Password','r7PasswordCode'].includes(S.stack.at(-2)?.s))back();else replace({s:'r5Password'});})};
 function r5MobileOpen(){const state=r5Role();state.mobile={number:'',code:'',error:'',readyAt:0,expires:0};manageGo('r5Mobile');r5Focus('r5-new-mobile');}
-SCR.cleanProfile=()=>{const n=P().name;return {title:'Profile',body:`<div class="r5-profile-photo"><button type="button" class="r5-avatar-button" aria-label="Profile photo" ${on(()=>r5PhotoSources(n))}>${photoAv(n,true)}</button></div>`+listOf(['name','username','city','rating'].map(r5ProfileRow).concat([row('Mobile',r5PhoneLabel(r5Phone(accountOf().phone)||accountOf().phone),r5MobileOpen),r5ProfileRow('email'),row('About me',r7AboutOf(n).replace(/\s+/g,' ').trim()||'Add a short intro',()=>manageGo('r7EditAbout')).replace('class="row"','class="row r7-about-preview" data-name-decorated')]))+(P().kids?listOf([row('Add a child',null,()=>manageGo('r5AddChild'))]):'')};};
+SCR.cleanProfile=()=>{const n=P().name;return {title:'Profile',body:`<div class="r5-profile-photo"><button type="button" class="r5-avatar-button" aria-label="Profile photo" ${on(()=>r5PhotoSources(n))}>${photoAv(n,true)}</button></div>`+listOf(['name','username','city','rating'].map(r5ProfileRow).concat([row('Mobile',r5PhoneLabel(r5Phone(accountOf().phone)||accountOf().phone),r5MobileOpen),r5ProfileRow('email'),row('About me',r7AboutOf(n).replace(/\s+/g,' ').trim()||'Add a short intro',()=>manageGo('r7EditAbout')).replace('class="row"','class="row r7-about-preview" data-name-decorated')]))+(P().kids?listOf([row('Add my child',null,()=>manageGo('r5AddChild'))]):'')};};
 SCR.r5EditProfile=({k})=>({title:r5Fields[k][0],body:r5Autofield(k)});
 SCR.manageAccount=SCR.cleanProfile;
-SCR.r5AddChild=()=>({title:'Add a child',body:`<form class="r5-form" onsubmit="event.preventDefault();r5AddChildSubmit(event.target);render()"><label for="r5-child-name">Name</label><input id="r5-child-name" name="name" maxlength="40" value="${esc(S.form.r5KidName||'')}" oninput="S.form.r5KidName=this.value"><label for="r5-child-year">Birth year</label><input id="r5-child-year" name="year" inputmode="numeric" maxlength="4" value="${esc(S.form.r5KidYear||'')}" oninput="S.form.r5KidYear=this.value"><p class="r5-error" role="status">${esc(S.form.r5KidError||'')}</p><button type="submit" class="btn">Continue</button></form>`});
+SCR.r5AddChild=()=>({title:'Add my child',body:`<form class="r5-form" onsubmit="event.preventDefault();r5AddChildSubmit(event.target);render()"><label for="r5-child-name">Name</label><input id="r5-child-name" name="name" maxlength="40" value="${esc(S.form.r5KidName||'')}" oninput="S.form.r5KidName=this.value"><label for="r5-child-year">Birth year</label><input id="r5-child-year" name="year" inputmode="numeric" maxlength="4" value="${esc(S.form.r5KidYear||'')}" oninput="S.form.r5KidYear=this.value"><p class="r5-error" role="status">${esc(S.form.r5KidError||'')}</p><button type="submit" class="btn">Continue</button></form>`});
 function r5AddChildSubmit(){const name=(S.form.r5KidName||'').trim(),year=Number(S.form.r5KidYear);if(!name||year<2008||year>2026){S.form.r5KidError='Enter a name and valid birth year.';return;}if(P().kids.some(([n])=>n===name)){S.form.r5KidError='That child is already listed.';return;}P().kids.push([name,String(2026-year)]);S.form.r5KidName=S.form.r5KidYear=S.form.r5KidError='';back();toast('Child added to Family.');}
 SCR.manageNotifications=()=>{const n=notifyOf();return {title:'Notifications',body:r5Heading('Delivery')+listOf([r5SettingsSwitch('Email',n.channels,2),r5SettingsSwitch('Text message',n.channels,1),r5SettingsSwitch('Push',n.channels,0)])+r5Heading('Activity')+listOf(notifyKinds.map((label,i)=>r5SettingsSwitch(label,n.topics,i)).concat([row('Reminders',null,()=>manageGo('manageReminders')),row('Quiet hours',n.quiet?'On':'Off',()=>manageGo('manageQuiet'))]))+r5Status()};};
 SCR.manageReminders=()=>({title:'Reminders',body:listOf(['24 hours before','2 hours before'].map((l,i)=>r5SettingsSwitch(l,notifyOf().reminders,i)))+r5Status()});
@@ -7423,7 +7423,7 @@ function r7RemoveInlineAvailability(spec,name,key=null){
       'Help & support':()=>settings('manageHelp'),'Contact us':()=>settings('manageHelp','r7SupportMessage'),
       'Terms & privacy':()=>settings('combinedTermsPrivacy'),'Read Terms':()=>settings('combinedTermsPrivacy',{s:'manageHelpPage',title:'Terms'}),
       'Read Privacy':()=>settings('combinedTermsPrivacy',{s:'manageHelpPage',title:'Privacy'}),
-      'Add a child':()=>settings('r5AddChild'),'Sign out':()=>{settings();r7SignOutAlert();},'Delete account':()=>settings('r5Delete'),
+      'Add my child':()=>settings('r5AddChild'),'Sign out':()=>{settings();r7SignOutAlert();},'Delete account':()=>settings('r5Delete'),
        'Delete account · confirm':()=>{settings('r5Delete');r7DeleteAlert();}
     },
     'Signed out':{
@@ -7662,5 +7662,1439 @@ function r7RemoveInlineAvailability(spec,name,key=null){
   render();
 })();
 </script>
+<script>/* overlay-a.js */
+/* overlay-a.js — 6.2 clickable mock: My page + Edit my page (Alex, Sam, Maya, Dave).
+ * Runs after the base mock's scripts. Overrides SCR.public / SCR.me / SCR.pro.
+ * Shared state: window.VV62 (Helper C adds openFindCourt). */
+window.VV62 = window.VV62 || {};
+(function () {
+  var VV = window.VV62;
+  VV.myPage = VV.myPage || {};
+
+  function mp(key) {
+    return VV.myPage[key] || (VV.myPage[key] = {
+      showCreds: true, showUpcoming: true, hiddenSess: [],
+      about: null, handle: null,
+    });
+  }
+  function ownKey() { return (typeof PKEY !== 'undefined' && PKEY[S.pid]) || null; }
+  function proOf(key) { return PROS.find(function (x) { return x.key === key; }); }
+
+  /* ---------- data helpers (all edits mutate in-memory mock data) ---------- */
+  function courtsOf(key) { return COURTS[key] || (COURTS[key] = []); }
+  function certsOf(p) {
+    return String(p.certs || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+  }
+  function setCerts(p, list) { p.certs = list.join(', '); }
+  function packsOf(key) {
+    try { return r7PacksFor(key).filter(function (p) { return p.active; }); }
+    catch (e) { return []; }
+  }
+  function sessOf(key) {
+    return SESS.filter(function (s) { return s.pro === key && mp(key).hiddenSess.indexOf(s.key) < 0; });
+  }
+  function personAbout() {
+    var st = mp('pid:' + S.pid);
+    if (st.about != null) return st.about;
+    if (S.pid === 'm') return 'I play doubles around Fremont and enjoy meeting people for a relaxed weekend hit.';
+    return 'Parent of Noah and Leo. I manage their tennis from here.';
+  }
+  function personHandle() {
+    if (S.pid === 'm') return '@mayachen';
+    return null;
+  }
+
+  /* ---------- small builders ---------- */
+  function headHTML(p, person) {
+    var name = p ? p.name : person.name;
+    var line = p ? [p.role, p.rating, p.area].filter(Boolean).join(' · ')
+      : [person.role, person.area || 'Fremont', person.rating].filter(Boolean).join(' · ');
+    var handle = (!p && personHandle()) ? '<div class="mp-handle">' + esc(personHandle()) + '</div>' : '';
+    return '<div class="mp-head"><button class="mp-photo" aria-label="Photo" '
+      + on(function () { photoSheet(name); }) + '>' + photoAv(name, true) + '</button>'
+      + '<div class="mp-head-t"><b data-name-decorated>' + esc(name) + '</b>' + handle
+      + '<small>' + esc(line) + '</small></div></div>';
+  }
+  function priceRows(p) {
+    return p.prices.map(function (pr) {
+      return '<div class="row"><div class="m"><b>' + esc(pr[0]) + '</b></div>'
+        + '<span class="mp-price">' + esc(pr[1]) + '</span></div>';
+    }).join('');
+  }
+  function packRows(key, withBuy) {
+    return packsOf(key).map(function (pk) {
+      return '<div class="row"><div class="m"><b data-name-decorated>' + esc(pk.name) + '</b>'
+        + '<small>' + esc(r7PackSummary(pk)) + ' · ' + esc(r7PackTerms(pk)) + '</small></div>'
+        + (withBuy ? '<button type="button" class="mini s" aria-label="Buy ' + esc(pk.name) + '" '
+          + on(function () { packSheet(key, pk.id); }) + '>Buy</button>' : '') + '</div>';
+    }).join('');
+  }
+  function lessonsBody(key, owner) {
+    var p = proOf(key);
+    return sec('Lessons and prices') + '<div class="list">' + priceRows(p) + packRows(key, !owner) + '</div>';
+  }
+  function courtsBody(key) {
+    var c = courtsOf(key);
+    if (!c.length) return '';
+    return sec('Where I teach') + listOf(c.map(function (name) {
+      return row(name, null, function () { r7OpenAvailability(key); }, {});
+    }));
+  }
+  function credsBody(p) {
+    var list = certsOf(p);
+    if (!mp(p.key).showCreds || !list.length) return '';
+    return sec('Credentials') + listOf(list.map(function (c) { return '<div class="row mp-static"><div class="m"><b>' + esc(c) + '</b></div></div>'; }));
+  }
+  function upcomingBody(key) {
+    var ss = sessOf(key);
+    if (!mp(key).showUpcoming || !ss.length) return '';
+    return sec('Upcoming · open spots') + listOf(ss.map(function (s) {
+      var sub = [s.when, s.left, s.price ? ('$' + s.price + ' per player') : null].filter(Boolean).join(' · ');
+      return row(s.title, sub, function () { r7OpenAvailability(key); }, {});
+    }));
+  }
+  function aboutBody(text) {
+    if (!text) return '';
+    return sec('About me') + para(text);
+  }
+
+  /* ---------- page screen ---------- */
+  function myPageScreen(key, owner, personPid) {
+    var p = key ? proOf(key) : null, person = PEOPLE[personPid || S.pid];
+    var about = p ? p.bio : personAbout();
+    var body = headHTML(p, person) + aboutBody(about);
+    if (p) body += lessonsBody(key, owner) + courtsBody(key) + credsBody(p) + upcomingBody(key);
+    var title = owner ? 'My page' : (p ? p.name.replace(/^(\S{2})/, '$1 ') : person.name);
+    var right;
+    if (owner) {
+      right = [['Share', function () { push({ s: 'invite2' }); }],
+        ['Edit', function () { push({ s: 'mypageEdit', key: key, pid: personPid || S.pid }); }]];
+    } else if (p) {
+      right = [['Book', function () { r7OpenAvailability(key); }],
+        ['Message ' + firstName(p.name), function () { openChatWith(key); }]];
+    }
+    return { title: title, body: body, right: right };
+  }
+
+  var oldPublic = SCR.public, oldProPage = SCR.pro, oldMe = SCR.me;
+  void oldPublic; void oldMe;
+  SCR.public = function (route) {
+    route = route || {};
+    var key = route.key || ownKey();
+    if (key && proOf(key)) return myPageScreen(key, true);
+    return myPageScreen(null, true, S.pid);
+  };
+  SCR.pro = function (route) {
+    var p = route && route.key && proOf(route.key);
+    if (!p) return oldProPage(route);
+    if (route.key === ownKey()) return myPageScreen(route.key, true);
+    return myPageScreen(route.key, false);
+  };
+
+  /* Keep the title bar free of auto-avatars (e.g. from "Message Alex"). */
+  var baseRender = render;
+  render = function () {
+    baseRender();
+    var stage = document.getElementById('stage');
+    var c0; try { c0 = curScr(); } catch (e) {} if (stage && c0 && (c0.s === 'pro' || c0.s === 'public' || c0.s === 'mypageEdit')) stage.querySelectorAll('.hd .row-lead-avatar').forEach(function (e) { e.remove(); });
+  };
+
+  /* Wrap topOptions (others wrap it too): public+Edit opens our Edit screen. */
+  var oldTopOptions = topOptions;
+  topOptions = function (cur, label, fn) {
+    if (cur && cur.s === 'public' && label === 'Edit') {
+      var key = cur.key || ownKey();
+      return [['Edit my page', function () { push({ s: 'mypageEdit', key: key, pid: S.pid }); }]];
+    }
+    return oldTopOptions(cur, label, fn);
+  };
+
+  /* ---------- edit rows ---------- */
+  function editRow(title, sub, onEdit, onRemove, removeLabel) {
+    return '<div class="row mp-edit"><div class="m"><b>' + esc(title) + '</b>'
+      + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</div>'
+      + '<span class="mp-edbtns">'
+      + (onEdit ? '<button type="button" class="mp-link" ' + on(onEdit) + '>Edit</button>' : '')
+      + (onRemove ? '<button type="button" class="mp-link del" ' + on(onRemove) + '>' + esc(removeLabel || 'Remove') + '</button>' : '')
+      + '</span></div>';
+  }
+  function addRow(label, fn) {
+    return '<button class="row mp-add" ' + on(fn) + '><div class="m"><b>' + esc(label) + '</b></div></button>';
+  }
+  function fieldSheet(title, label, value, ph, apply, rows) {
+    S.form.mpEdit = value;
+    sheet(function () {
+      return '<h3>' + esc(title) + '</h3>'
+        + '<div class="fld"><label>' + esc(label) + '</label>'
+        + (rows
+          ? '<textarea rows="4" oninput="S.form.mpEdit=this.value">' + esc(S.form.mpEdit || '') + '</textarea>'
+          : '<input type="text" value="' + esc(S.form.mpEdit || '') + '" placeholder="' + esc(ph || '') + '" oninput="S.form.mpEdit=this.value" onchange="S.form.mpEdit=this.value">')
+        + '</div>' + btn('Save', function () { apply(S.form.mpEdit || ''); S.ov = null; toast('Saved.'); });
+    });
+  }
+
+  /* ---------- edit screen ---------- */
+  function seclab(label, switchFn, isOn) {
+    return '<div class="mp-seclab"><span>' + esc(label) + '</span>'
+      + (switchFn ? '<button type="button" class="mp-sw" role="switch" aria-checked="' + (!!isOn)
+        + '" ' + on(switchFn) + '><span class="r5-switch" aria-hidden="true"></span></button>' : '')
+      + '</div>';
+  }
+  function mpcard(inner) { return '<div class="mp-card">' + inner + '</div>'; }
+  VV.setBio = function (key, v) { var p = proOf(key); if (p) p.bio = v; };
+  VV.setAbout = function (pid, v) { mp('pid:' + pid).about = v; };
+  function aboutBox(value, onInput) {
+    return '<div class="fld mp-about"><textarea rows="3" oninput="' + onInput + '">'
+      + esc(value || '') + '</textarea></div>';
+  }
+  SCR.mypageEdit = function (route) {
+    route = route || {};
+    var key = route.key || ownKey(), p = key && proOf(key);
+    var st = mp(key || ('pid:' + S.pid));
+    var person = PEOPLE[route.pid || S.pid];
+    var body = '<div class="mp-topbar"><span>Changes save automatically.</span>'
+      + '<button type="button" class="mp-link" ' + on(function () { back(); }) + '>See my page \u203a</button></div>';
+    if (p) {
+      body += seclab('Header')
+        + mpcard(editRow('Photo, name ' + p.name, null, function () { photoSheet(p.name); }, null)
+        + editRow([p.role, p.rating, p.area].filter(Boolean).join(' \u00b7 '), null,
+          function () {
+            S.form.mpRole = p.role; S.form.mpRating = p.rating; S.form.mpArea = p.area;
+            sheet(function () {
+              return '<h3>Role \u00b7 rating \u00b7 area</h3>'
+                + '<div class="fld"><label>Role</label><input type="text" value="' + esc(S.form.mpRole) + '" oninput="S.form.mpRole=this.value"></div>'
+                + '<div class="fld"><label>Rating</label><input type="text" value="' + esc(S.form.mpRating) + '" oninput="S.form.mpRating=this.value"></div>'
+                + '<div class="fld"><label>Area</label><input type="text" value="' + esc(S.form.mpArea) + '" oninput="S.form.mpArea=this.value"></div>'
+                + btn('Save', function () { p.role = S.form.mpRole; p.rating = S.form.mpRating; p.area = S.form.mpArea; S.ov = null; toast('Saved.'); });
+            });
+          }, null));
+      body += seclab('About me')
+        + aboutBox(p.bio, "VV62.setBio('" + key + "',this.value)");
+      body += seclab('Lessons and prices')
+        + mpcard(p.prices.map(function (pr, i) {
+          return editRow(pr[0] + ' \u00b7 ' + pr[1], null,
+            function () { push({ s: 'lessons' }); },
+            function () { p.prices.splice(i, 1); toast('Removed.'); });
+        }).join('')
+        + packsOf(key).map(function (pk) {
+          return editRow(pk.name + ' \u00b7 ' + r7PackSummary(pk), null,
+            function () { r7OpenPack(pk.id); },
+            function () { pk.active = false; toast('Removed.'); });
+        }).join('')
+        + addRow('+ Add a lesson type or pack', function () { push({ s: 'lessons' }); }));
+      body += seclab('Where I teach')
+        + mpcard(courtsOf(key).map(function (name, i) {
+          return editRow(name, null,
+            function () { fieldSheet('Rename court', 'Court', name, 'Court or park', function (v) { if (v) courtsOf(key)[i] = v; }); },
+            function () { courtsOf(key).splice(i, 1); toast('Removed.'); });
+        }).join('')
+        + addRow('+ Add a court', function () {
+          if (VV.openFindCourt) VV.openFindCourt(function (picked) {
+            if (picked && courtsOf(key).indexOf(picked) < 0) courtsOf(key).push(picked);
+            toast('Added to where I teach.');
+          });
+          else toast('Court search is not ready yet.');
+        }));
+      body += seclab('Credentials', function () { st.showCreds = !st.showCreds; }, st.showCreds)
+        + (st.showCreds ? mpcard(certsOf(p).map(function (c, i) {
+          return editRow(c, null,
+            function () { fieldSheet('Edit credential', 'Credential', c, '', function (v) { var l = certsOf(p); if (v) l[i] = v; setCerts(p, l); }); },
+            function () { var l = certsOf(p); l.splice(i, 1); setCerts(p, l); toast('Removed.'); });
+        }).join('')
+        + addRow('+ Add a credential', function () {
+          fieldSheet('Add a credential', 'Credential', '', 'USPTA Elite', function (v) { if (v) { var l = certsOf(p); l.push(v); setCerts(p, l); } });
+        })) : para('Off: not shown on my page.'));
+      body += seclab('Upcoming \u00b7 open spots', function () { st.showUpcoming = !st.showUpcoming; }, st.showUpcoming)
+        + (st.showUpcoming ? mpcard(sessOf(key).map(function (s) {
+          var sub = [s.when, s.left].filter(Boolean).join(' \u00b7 ');
+          return editRow(s.title, sub,
+            function () {
+              S.form.mpSTitle = s.title; S.form.mpSWhen = s.when; S.form.mpSPrice = String(s.price || '');
+              sheet(function () {
+                return '<h3>Edit session</h3>'
+                  + '<div class="fld"><label>Title</label><input type="text" value="' + esc(S.form.mpSTitle) + '" oninput="S.form.mpSTitle=this.value"></div>'
+                  + '<div class="fld"><label>When</label><input type="text" value="' + esc(S.form.mpSWhen) + '" oninput="S.form.mpSWhen=this.value"></div>'
+                  + '<div class="fld"><label>Price per player</label><input type="text" value="' + esc(S.form.mpSPrice) + '" oninput="S.form.mpSPrice=this.value"></div>'
+                  + btn('Save', function () { s.title = S.form.mpSTitle; s.when = S.form.mpSWhen; s.price = Number(S.form.mpSPrice) || 0; S.ov = null; toast('Saved.'); });
+              });
+            },
+            function () { st.hiddenSess.push(s.key); toast('Hidden from my page. It stays on the calendar.'); }, 'Hide');
+        }).join('')) : para('Off: not shown on my page.'));
+    } else {
+      /* player / parent: header + About me only */
+      var nm = person.name;
+      body += seclab('Header')
+        + mpcard(editRow('Photo, name' + (personHandle() && S.pid === 'm' ? ', ' + personHandle() : ''), null,
+          function () { photoSheet(nm); }, null)
+        + editRow([person.role, person.rating, person.area || 'Fremont'].filter(Boolean).join(' \u00b7 '), null,
+          function () {
+            S.form.mpPRating = person.rating || ''; S.form.mpPArea = person.area || 'Fremont';
+            sheet(function () {
+              return '<h3>Rating \u00b7 area</h3>'
+                + '<div class="fld"><label>Rating</label><input type="text" value="' + esc(S.form.mpPRating) + '" oninput="S.form.mpPRating=this.value"></div>'
+                + '<div class="fld"><label>Area</label><input type="text" value="' + esc(S.form.mpPArea) + '" oninput="S.form.mpPArea=this.value"></div>'
+                + btn('Save', function () { person.rating = S.form.mpPRating; person.area = S.form.mpPArea; S.ov = null; toast('Saved.'); });
+            });
+          }, null));
+      body += seclab('About me')
+        + aboutBox(personAbout(), "VV62.setAbout('" + S.pid + "',this.value)");
+    }
+    return { title: 'Edit my page', body: body };
+  };
+
+  /* ---------- css ---------- */
+  var css = '.mp-head{display:flex;gap:12px;align-items:center;padding:6px 0 2px}'
+    + '.mp-photo{background:none;border:0;padding:0;cursor:pointer}'
+    + '.mp-head-t b{font-size:19px;display:block}.mp-handle{color:#61686B;font-size:13px}'
+    + '.mp-head-t small{color:#61686B;font-size:13px}'
+    + '.mp-edit{align-items:center}.mp-edbtns{display:flex;gap:6px;flex:none;margin-left:8px}'
+    + '.mp-add b{color:#4F7463}'
+    + '.mp-price{color:#1D2124;font-size:14.5pt;flex:none;margin-left:8px}'
+    + '.mp-seclab{display:flex;align-items:center;justify-content:space-between;margin:18px 2px 6px}'
+    + '.mp-seclab>span{color:#61686B;font-size:12px;letter-spacing:.06em;font-weight:600}'
+    + '.mp-card{border:1px solid #E4E8E6;border-radius:12px;background:#fff;margin-bottom:4px}'
+    + '.mp-card>.row{border:0;border-radius:0}'
+    + '.mp-card>.row+.row{border-top:1px solid #E4E8E6}'
+    + '.mp-topbar{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#E8F6EF;border-radius:12px;padding:10px 12px}'
+    + '.mp-topbar>span{font-size:13px}'
+    + '.mp-link{background:none;border:0;padding:6px 2px;color:#4F7463;font-size:14px;font-weight:600;cursor:pointer;flex:none}'
+    + '.mp-link.del{color:#A7202D}'
+    + '.mp-sw{background:none;border:0;padding:4px;cursor:pointer}'
+    + '.mp-sw .r5-switch{background:#E4E8E6}'
+    + '.mp-sw[aria-checked="true"] .r5-switch{background:#4F7463;justify-content:flex-end}'
+    + '.mp-about textarea{border:1px solid #6F9986;border-radius:12px}';
+  var st = document.createElement('style');
+  st.textContent = css;
+  document.head.appendChild(st);
+})();
+
+</script>
+<script>/* overlay-b.js */
+// overlay-b.js — 6.2 clickable mock overlay, Helper B scope (Settings → Coaching + coach Calendar header).
+// Runs after the mock's scripts. Plain script (no modules). Redefines only what it needs.
+window.VV62 = window.VV62 || {};
+VV62.cx = VV62.cx || {}; // per-coach cancellation rules: key -> { free: 12|24|48, fee: 'Nothing'|'Half'|'Full' }
+
+(function () {
+  var style = document.createElement('style');
+  style.textContent = [
+    '.clean-setting-link .vv62-sub{display:block;font-size:12px;color:#61686B;font-weight:400;margin-top:1px;text-align:left}',
+    '.vv62-note{color:#61686B;font-size:13px;margin:0 0 10px;line-height:1.45}',
+    '.vv62-court{padding:10px 4px;border-bottom:1px solid #E4E8E6}',
+    '.vv62-court:last-child{border-bottom:0}',
+    '.vv62-court-top{display:flex;align-items:center;gap:8px}',
+    '.vv62-drag{flex:none;width:16px;height:12px;background:linear-gradient(#61686B,#61686B) 0 0/16px 2px no-repeat,linear-gradient(#61686B,#61686B) 0 5px/16px 2px no-repeat,linear-gradient(#61686B,#61686B) 0 10px/16px 2px no-repeat}',
+    '.vv62-court-name{flex:1;font-weight:600;min-width:0}',
+    '.vv62-court-actions{display:flex;align-items:center;gap:6px;margin-top:8px;flex-wrap:wrap}',
+    '.vv62-mini{flex:none;min-width:34px;height:30px;border:1px solid #E4E8E6;border-radius:8px;background:#fff;color:#4F7463;font-weight:700;font-size:13px;cursor:pointer;font-family:inherit}',
+    '.vv62-mini[disabled]{opacity:.3;cursor:default}',
+    '.vv62-add{background:none;border:0;padding:12px 4px;color:#4F7463;font-weight:700;font-size:15px;cursor:pointer;text-align:left;font-family:inherit}',
+    '.vv62-link{background:none;border:0;padding:4px 2px;color:#4F7463;font-weight:600;font-size:14px;cursor:pointer;flex:none}',
+    '.vv62-danger{color:#A7202D}'
+  ].join('\n');
+  document.head.appendChild(style);
+
+  function vv62CoachKey() { return (typeof PKEY !== 'undefined' && PKEY[S.pid]) || null; }
+  function vv62CancelRules(k) {
+    if (!VV62.cx[k]) VV62.cx[k] = { free: 24, fee: 'Full' };
+    return VV62.cx[k];
+  }
+  function vv62CourtsSub(k) { var c = COURTS[k] || []; return c.length ? c.join(', ') : 'Not set'; }
+  function vv62GapSub(k) { return ((typeof GAP !== 'undefined' && GAP[k]) || 0) + ' min'; }
+  function vv62CancelSub(k) { var r = vv62CancelRules(k); return 'Free up to ' + r.free + ' hours before \u00B7 ' + r.fee + ' late fee'; }
+
+  function vv62SettingsRow(label, sub, icon, screen) {
+    return '<button class="clean-setting-link" ' + on(function () { manageGo(screen); }) + '>' +
+      cleanIcon(icon) + '<span>' + esc(label) +
+      (sub ? '<small class="vv62-sub">' + esc(sub) + '</small>' : '') +
+      '</span><span class="clean-chevron" aria-hidden="true">\u203A</span></button>';
+  }
+
+  // 1. Settings → Coaching section between Account and General, coaches/paid hitters only.
+  var vv62SettingsBase = SCR.cleanSettings;
+  SCR.cleanSettings = function () {
+    var sp = vv62SettingsBase();
+    var k = vv62CoachKey();
+    if (!k) return sp;
+    var coaching = r5Heading('Coaching') + cleanBlock(
+      vv62SettingsRow('Home courts', vv62CourtsSub(k), 'tennisBall', 'vv62Courts'),
+      vv62SettingsRow('Time between lessons', vv62GapSub(k), 'sliders', 'vv62Gap'),
+      vv62SettingsRow('Cancellation rules', vv62CancelSub(k), 'document', 'vv62Cancel'));
+    var anchor = r5Heading('General');
+    sp.body = sp.body.replace(anchor, coaching + anchor);
+    return sp;
+  };
+
+  function vv62CourtRow(k, name, i) {
+    var list = COURTS[k], last = list.length - 1;
+    var up = '<button class="vv62-mini" aria-label="Move up"' +
+      (i > 0 ? ' ' + on(function () { var a = COURTS[k]; var t = a[i - 1]; a[i - 1] = a[i]; a[i] = t; }) : ' disabled') + '>Up</button>';
+    var down = '<button class="vv62-mini" aria-label="Move down"' +
+      (i < last ? ' ' + on(function () { var a = COURTS[k]; var t = a[i + 1]; a[i + 1] = a[i]; a[i] = t; }) : ' disabled') + '>Down</button>';
+    return '<div class="vv62-court"><div class="vv62-court-top"><span class="vv62-drag" aria-hidden="true"></span>' +
+      '<span class="vv62-court-name">' + esc(name) + '</span></div>' +
+      '<div class="vv62-court-actions">' + up + down +
+      '<button class="vv62-link" ' + on(function () { S.form.vv62CourtIdx = i; S.form.vv62CourtName = COURTS[k][i]; manageGo('vv62RenameCourt', { i: i }); }) + '>Rename</button>' +
+      '<button class="vv62-link vv62-danger" ' + on(function () { COURTS[k].splice(i, 1); toast('Court removed.'); }) + '>Remove</button></div></div>';
+  }
+
+  SCR.vv62Courts = function () {
+    var k = vv62CoachKey();
+    if (!k) return { title: 'Home courts', body: para('Home courts are for coaches.') };
+    if (!COURTS[k]) COURTS[k] = [];
+    var rows = COURTS[k].map(function (c, i) { return vv62CourtRow(k, c, i); }).join('');
+    return {
+      title: 'Home courts',
+      body: '<p class="vv62-note">These show first when I create a lesson or make time available.</p>' +
+        (rows ? '<div class="list">' + rows + '</div>' : para('I have no home courts yet.')) +
+        '<button class="vv62-add" ' + on(function () {
+          var f = window.VV62 && VV62.openFindCourt;
+          if (f) {
+            f(function (name) {
+              var n = String(name || '').trim();
+              if (n && COURTS[k].indexOf(n) === -1) { COURTS[k].push(n); toast('Added to my home courts.'); }
+            });
+          } else toast('Court search isn\u2019t ready yet.');
+        }) + '>+ Add a court</button>'
+    };
+  };
+
+  SCR.vv62RenameCourt = function (route) {
+    var k = vv62CoachKey(), i = route && route.i;
+    if (!k || i == null || !COURTS[k] || !COURTS[k][i]) return { title: 'Rename court', body: para('That court is gone.') };
+    if (S.form.vv62CourtIdx !== i) { S.form.vv62CourtIdx = i; S.form.vv62CourtName = COURTS[k][i]; }
+    return {
+      title: 'Rename court',
+      body: '<div class="fld"><label for="vv62-court-name">Court name</label>' +
+        '<input id="vv62-court-name" maxlength="80" value="' + esc(S.form.vv62CourtName || '') + '" oninput="S.form.vv62CourtName=this.value"></div>' +
+        '<div class="btns">' + btn('Rename', function () {
+          var n = (S.form.vv62CourtName || '').trim();
+          if (!n) return toast('I need to enter a court name.');
+          COURTS[k][i] = n; S.form.vv62CourtName = null; S.form.vv62CourtIdx = null; back(); toast('Court renamed.');
+        }) + btn('Cancel', function () { S.form.vv62CourtName = null; S.form.vv62CourtIdx = null; back(); }, 's') + '</div>'
+    };
+  };
+
+  SCR.vv62Gap = function () {
+    var k = vv62CoachKey();
+    if (!k) return { title: 'Time between lessons', body: '' };
+    return {
+      title: 'Time between lessons',
+      body: '<p class="vv62-note">Time I keep free between back-to-back lessons.</p>' +
+        r7ChoiceGroup('Time between lessons', [0, 15, 30].map(function (n) {
+          return r7Choice(n + ' min', (GAP[k] || 0) === n, function () { GAP[k] = n; });
+        }))
+    };
+  };
+
+  SCR.vv62Cancel = function () {
+    var k = vv62CoachKey();
+    if (!k) return { title: 'Cancellation rules', body: '' };
+    var r = vv62CancelRules(k);
+    return {
+      title: 'Cancellation rules',
+      body: '<p class="vv62-note">How late I allow free cancellation, and what I charge after that.</p>' +
+        sec('Free until') + r7ChoiceGroup('Free until', [12, 24, 48].map(function (h) {
+          return r7Choice(h + ' hours', r.free === h, function () { r.free = h; });
+        })) +
+        sec('Late fee') + r7ChoiceGroup('Late fee', ['Nothing', 'Half', 'Full'].map(function (f) {
+          return r7Choice(f, r.fee === f, function () { r.fee = f; });
+        }))
+    };
+  };
+
+  // 2. Coach Calendar header without ⋯. Courts + Time between lessons now live under
+  // Settings → Coaching; Calendar sync stays in Settings → General; Cancel day stays
+  // on the Day view. Removing the button retires the menu with it.
+  var vv62CalBase = SCR.cal;
+  SCR.cal = function (c) {
+    var sp = vv62CalBase(c);
+    if (typeof calDraftProvider === 'function' && calDraftProvider()) {
+      sp.right = (sp.right || []).filter(function (entry) { return entry[0] !== '\u22EF'; });
+    }
+    return sp;
+  };
+})();
+
+</script>
+<script>/* overlay-c.js */
+/* overlay-c.js — Helper C (6.2 clickable mock): court picker + Find a court.
+ * Runs after the mock's scripts. Redefines screens via wrapping; never edits index.html.
+ * Scope: VV62.openFindCourt sheet, home-court chips in New lesson / New camp /
+ * Tournament / Make available, Day shown as "Tue, Dec 7".
+ */
+(function () {
+  window.VV62 = window.VV62 || {};
+
+  /* ---------- court directory (Fremont area) ---------- */
+  VV62.courtDir = [
+    { name: 'Fremont Tennis Center', addr: 'Central Park, Fremont', mi: 0.8 },
+    { name: 'Central Park Courts', addr: 'Central Park, Fremont', mi: 1.2 },
+    { name: 'Mission Hills Park', addr: 'Mission Blvd, Fremont', mi: 2.1 },
+    { name: 'Los Cerritos Park Courts', addr: 'Los Cerritos, Fremont', mi: 2.8 },
+    { name: 'Irvington Community Park', addr: 'Irvington, Fremont', mi: 3.1 },
+    { name: 'Mission San Jose High courts', addr: 'Palm Ave, Fremont', mi: 3.4 },
+    { name: 'Mission Valley Racquet Club', addr: 'Mission Blvd, Fremont', mi: 4.0 },
+    { name: 'Newark Community Center Courts', addr: 'Newark Blvd, Newark', mi: 4.6 },
+  ];
+  VV62.sel = VV62.sel || {}; // per-screen picked court: lesson|camp|tourn|avail
+
+  /* ---------- css ---------- */
+  if (!VV62.cssDone) {
+    VV62.cssDone = true;
+    const st = document.createElement('style');
+    st.textContent = [
+      '.vv62-band{background:var(--r7-header);margin:-15px calc(-1*var(--r7-gutter,16px)) 12px;min-height:51px;display:flex;align-items:center;justify-content:space-between;padding:0 17px;border-bottom:1px solid var(--r7-line);font-size:17px;font-weight:700;}',
+      '.vv62-band button{border:0;background:none;font:inherit;color:var(--r7-ink);font-weight:500;font-size:15px;cursor:pointer;}',
+      '.vv62-search input{width:100%;min-height:44px;border:1px solid var(--r7-sage);border-radius:10px;padding:10px 12px;font:inherit;background:var(--r7-white);color:var(--r7-ink);}',
+      '.vv62-row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;background:none;padding:11px 12px;cursor:pointer;border-radius:12px;}',
+      '.vv62-row .t{flex:1;min-width:0;}',
+      '.vv62-row .t b{display:block;font-size:15px;}',
+      '.vv62-row .t small{display:block;color:#61686B;font-size:13px;}',
+      '.vv62-row .dist{font-size:13px;color:#61686B;flex:none;}',
+      '.vv62-row.sel{background:#EDF4EF;}',
+      'html[data-pb-look=after] #stage .phone .vv62-ck{flex:none;width:auto;height:auto;border-radius:0;background:none;color:#4f7463;font-size:18px;font-weight:700;display:inline-block;}',
+      '.vv62-map{border-radius:12px;border:1px solid var(--r7-line);overflow:hidden;margin:10px 0 4px;}',
+      '.vv62-chk{display:flex;align-items:center;gap:10px;font-size:15px;margin:12px 2px;cursor:pointer;}',
+      '.vv62-chk input{width:22px;height:22px;accent-color:var(--r7-primary);}',
+      '.vv62-day{display:flex;align-items:center;gap:8px;}',
+      '.vv62-day .fake{flex:1;border:1px solid var(--r7-sage);border-radius:10px;min-height:44px;display:flex;align-items:center;padding:10px 12px;background:var(--r7-white);}',
+      '.chips .chip.vv62-find{border-style:dashed;}',
+      '.vv62-courtchips{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0;}',
+      'html[data-pb-look=after] #stage .phone .vv62-courtchips > .chip:not(.on){border:1px solid #e4e8e6!important;background:var(--r7-white)!important;}',
+      'html[data-pb-look=after] #stage .phone .vv62-courtchips > .chip.vv62-find{border:1.5px dashed #6f9986!important;color:var(--r7-primary)!important;background:var(--r7-white)!important;}',
+
+
+    ].join('\n');
+    document.head.appendChild(st);
+  }
+
+  /* ---------- helpers ---------- */
+  const homeCourts = () => {
+    const k = (typeof PKEY !== 'undefined' && PKEY[S.pid]) || 'alex';
+    const h = (typeof COURTS !== 'undefined' && COURTS[k]) || [];
+    return h.length ? h : ['Fremont Tennis Center'];
+  };
+  // chips block; set(name) writes the court's value into the host form.
+  // freshKey changes when the host form resets (new ctx / new object).
+  VV62.selCtx = VV62.selCtx || {};
+  VV62.courtChips = (screen, current, set, freshKey) => {
+    const homes = homeCourts();
+    if (VV62.selCtx[screen] !== freshKey) { VV62.selCtx[screen] = freshKey; VV62.sel[screen] = null; }
+    let sel = VV62.sel[screen];
+    if (!sel) sel = (current && homes.includes(current)) ? current : (homes[0] || current);
+    VV62.sel[screen] = sel;
+    if (sel !== current) { try { set(sel); } catch (e) {} }
+    const list = homes.slice();
+    if (sel && !list.includes(sel)) list.push(sel); // picked non-home court stays a selected chip
+    const chip = (n) => `<button class="chip ${n === sel ? 'on' : ''}" ${on(() => { VV62.sel[screen] = n; set(n); })}>${esc(n)}</button>`;
+    const find = `<button class="chip vv62-find" ${on(() => VV62.openFindCourt((name) => { VV62.sel[screen] = name; set(name); }))}>Find a court…</button>`;
+    return `<div class="fld"><label>Court</label><div class="vv62-courtchips">${list.map(chip).join('')}${find}</div></div>`;
+  };
+
+  /* ---------- Find a court sheet ---------- */
+  const MAP_SVG = `<svg viewBox="0 0 356 132" width="100%" height="132" xmlns="http://www.w3.org/2000/svg"><rect width="356" height="132" fill="#F3F6F2"/><path d="M0 92 C60 80 90 112 150 104 C210 96 250 120 356 108 L356 132 L0 132Z" fill="#CFE3EC"/><rect x="230" y="18" width="70" height="44" rx="6" fill="#DCEFE3"/><path d="M0 40 H356" stroke="#fff" stroke-width="9"/><path d="M0 40 H356" stroke="#E2E6E3" stroke-width="1"/><path d="M120 0 V96" stroke="#fff" stroke-width="8"/><path d="M200 0 C205 40 215 70 236 132" stroke="#fff" stroke-width="7"/><path d="M0 70 H160" stroke="#fff" stroke-width="5"/><path d="M60 0 V80" stroke="#fff" stroke-width="4"/><path d="M300 0 V100" stroke="#fff" stroke-width="4"/><text x="236" y="44" font-size="9" fill="#61686B" font-family="sans-serif">Park</text><text x="20" y="122" font-size="9" fill="#5b7f92" font-family="sans-serif">Lake Elizabeth</text><g transform="translate(160,46)"><path d="M0 -20 C-9 -20 -13 -13 -13 -8 C-13 2 0 14 0 14 C0 14 13 2 13 -8 C13 -13 9 -20 0 -20Z" fill="#4F7463" stroke="#fff" stroke-width="2"/><circle cx="0" cy="-8" r="4.5" fill="#fff"/></g></svg>`;
+
+  VV62.openFindCourt = (onPick) => {
+    VV62.fc = { q: '', pick: null, addHome: true, onPick: onPick || null };
+    sheet(() => {
+      const f = VV62.fc;
+      const q = (f.q || '').trim().toLowerCase();
+      const hits = VV62.courtDir.filter((c) => !q || (c.name + ' ' + c.addr).toLowerCase().includes(q));
+      const rows = hits.length ? hits.map((c) => {
+        const sel = f.pick === c.name;
+        return `<button class="vv62-row ${sel ? 'sel' : ''}" ${on(() => { VV62.fc.pick = c.name; })}><span class="t"><b>${esc(c.name)}</b><small>${esc(c.addr)}</small></span><span class="dist">${c.mi.toFixed(1)} mi</span>${sel ? '<span class="vv62-ck">✓</span>' : ''}</button>`;
+      }).join('') : para('No courts by that name.');
+      const picked = VV62.courtDir.find((c) => c.name === f.pick);
+      const preview = picked
+        ? `<div class="vv62-map">${MAP_SVG}</div><label class="vv62-chk"><input type="checkbox" ${f.addHome ? 'checked' : ''} onchange="VV62.fc.addHome=this.checked"> Add to my home courts</label>${btn('Use this court', () => {
+            const k = (typeof PKEY !== 'undefined' && PKEY[S.pid]) || 'alex';
+            if (VV62.fc.addHome) { COURTS[k] = COURTS[k] || []; if (!COURTS[k].includes(picked.name)) COURTS[k] = COURTS[k].concat([picked.name]); }
+            const cb = VV62.fc.onPick;
+            S.ov = null;
+            if (cb) cb(picked.name);
+          })}`
+        : para('Tap a court to preview it.');
+      return `<div class="vv62-band"><b>Find a court</b></div>`
+        + `<div class="vv62-search"><input type="search" data-q placeholder="Name or address" value="${esc(f.q || '')}" oninput="VV62.fc.q=this.value;forRerender()"></div>`
+        + `<div style="margin-top:10px">${rows}</div>` + preview;
+    });
+  };
+
+  /* ---------- form patches ---------- */
+  // New lesson: chips for Where + stepper Day shown as "Tue, Dec 7".
+  const _form = SCR.form;
+  SCR.form = (c) => {
+    const sp = _form(c);
+    if (typeof sp.body === 'string') {
+      sp.body = sp.body.replace(
+        /<div class="fld"><label>Where<\/label><input[\s\S]*?<\/div>/,
+        () => VV62.courtChips('lesson', S.form.where, (n) => { S.form.where = n; }, S.form._ctx)
+      );
+      sp.body = sp.body.replace(
+        /<div class="fld"><label>Day<\/label><input[\s\S]*?<\/div>/,
+        () => {
+          const day = S.form.day || '2026-12-03';
+          const step = (d) => { const t = addD(day, d); S.form.day = t < '2026-11-30' ? '2026-11-30' : t > '2027-11-30' ? '2027-11-30' : t; };
+          return `<div class="fld"><label>Day</label><div class="vv62-day"><button class="mini s" ${on(() => step(-1))}>‹</button><div class="fake">${esc(dShort(day))}</div><button class="mini s" ${on(() => step(1))}>›</button></div></div>`;
+        }
+      );
+    }
+    return sp;
+  };
+
+  // New camp: chips for Place.
+  const _camp = SCR.createCamp;
+  SCR.createCamp = (route) => {
+    const sp = _camp(route);
+    if (typeof sp.body === 'string' && S.form.camp) {
+      sp.body = sp.body.replace(
+        /<label class="camp-field"><span>Place<\/span><input[\s\S]*?<\/label>/,
+        () => VV62.courtChips('camp', S.form.camp.place, (n) => { S.form.camp.place = n; }, S.form.camp)
+      );
+    }
+    return sp;
+  };
+
+  // Tournament: chips for the Where court select.
+  const _tourn = SCR.r7Tournament;
+  SCR.r7Tournament = () => {
+    const sp = _tourn();
+    if (typeof sp.body === 'string') {
+      sp.body = sp.body.replace(
+        /<div class="fld"><label for="r7-event-court">Court<\/label><select[\s\S]*?<\/select><\/div>/,
+        () => VV62.courtChips('tourn', VV62.sel.tourn, (n) => { VV62.sel.tourn = n; }, 'tourn')
+      );
+    }
+    return sp;
+  };
+
+  // Make available opened bare (no key/day) crashes in the base screen (host.name of
+  // undefined). Default to my own provider key + TODAY so push({s:'r7Availability'}) works.
+  const _r7a = SCR.r7Availability;
+  SCR.r7Availability = (route = {}) => {
+    const r = Object.assign({ key: (typeof PKEY !== 'undefined' && PKEY[S.pid]) || 'alex', day: TODAY }, route);
+    if (typeof PROS !== 'undefined' && !PROS.some((p) => p.key === r.key)) r.key = 'alex';
+    return _r7a(r);
+  };
+
+  // Make available sheet: chips for the Court select (courtField is closure-local).
+  const _sheet = sheet;
+  sheet = function (build) {
+    _sheet(() => {
+      const h = build();
+      if (typeof h !== 'string' || h.indexOf('cal-draft-court') < 0 || !S.form.calDraft) return h;
+      return h.replace(
+        /<div class="fld"><label for="cal-draft-court">Court<\/label><select[\s\S]*?<\/select><\/div>/,
+        () => VV62.courtChips('avail', S.form.calDraft.court, (n) => { S.form.calDraft.court = n; }, S.form.calDraft)
+      );
+    });
+  };
+})();
+
+</script>
+<script>/* overlay-a2.js */
+/* overlay-a2.js — 6.2 clickable mock: shared player picker.
+ * One component everywhere: Lesson For (forSheet), Invite (r7InviteOpen),
+ * Book-for sheet (r7BookAvailabilitySlot), New group (r5GroupPick/topNewGroup),
+ * New message (topNewMessage). Pre-typing: coach's students in chat-list
+ * order (players/parents: recent chats first). Typing: all players, coach's
+ * students first. Tapping picks (For fills; message opens thread; group toggles). */
+window.VV62 = window.VV62 || {};
+(function () {
+  var VV = window.VV62;
+  VV.pp = VV.pp || {};
+  VV.pickHandlers = VV.pickHandlers || {};
+
+  function ppState(id) { return VV.pp[id] || (VV.pp[id] = { q: '' }); }
+  function studentSet() { return new Set((typeof MY_FOR !== 'undefined' && MY_FOR[S.pid]) || []); }
+  function safeName(w) {
+    try { return (typeof r7InviteName === 'function' && STU[w]) ? r7InviteName(w) : w; }
+    catch (e) { return w; }
+  }
+  /* Chat-ordered person names, most recent first. */
+  VV.recentPeople = function () {
+    var out = [], seen = new Set();
+    try {
+      threadList().forEach(function (t) {
+        ((t.who || []).map(safeName)).concat([t.title]).forEach(function (n) {
+          if (n && !seen.has(n) && / /.test(String(n))) { seen.add(n); out.push(n); }
+        });
+      });
+    } catch (e) { /* chat unavailable */ }
+    return out;
+  };
+  function poolByName() {
+    var m = {};
+    try { playerPool().forEach(function (d) { m[d.n] = d; }); } catch (e) { /* no pool */ }
+    return m;
+  }
+  function subFor(name, pool) {
+    var d = pool[name];
+    if (d) { try { return playerSub(d); } catch (e) { return d.r || d.c || null; } }
+    return null;
+  }
+  VV.ppRerender = function () {
+    clearTimeout(VV._ppT);
+    VV._ppT = setTimeout(function () {
+      var a = document.activeElement, id = a && a.getAttribute && a.getAttribute('data-pp'), pos = a && a.selectionStart;
+      render();
+      if (id) {
+        var inp = document.querySelector('[data-pp="' + id + '"]');
+        if (inp) { inp.focus(); try { inp.setSelectionRange(pos, pos); } catch (e) { /* noop */ } }
+      }
+    }, 120);
+  };
+  /* cfg: {multi, isSelected(name), onlyNames[]} */
+  VV.pickerHTML = function (id, cfg) {
+    cfg = cfg || {};
+    var st = ppState(id), q = (st.q || '').trim().toLowerCase();
+    var pool = poolByName(), students = studentSet();
+    var names;
+    if (!q) {
+      var recent = VV.recentPeople();
+      if (students.size) {
+        var rs = recent.filter(function (n) { return students.has(n); });
+        var rest = Array.from(students).filter(function (n) { return rs.indexOf(n) < 0; }).sort();
+        names = rs.concat(rest);
+      } else {
+        names = recent;
+      }
+      if (cfg.onlyNames) names = names.filter(function (n) { return cfg.onlyNames.indexOf(n) >= 0; })
+        .concat(cfg.onlyNames.filter(function (n) { return names.indexOf(n) < 0; }));
+      else names = names.filter(function (n) { return pool[n] || students.has(n); });
+    } else {
+      names = Object.keys(pool).concat(Array.from(students)).filter(function (n, i, a) { return a.indexOf(n) === i; })
+        .filter(function (n) { return n.toLowerCase().indexOf(q) >= 0; })
+        .filter(function (n) { return !cfg.onlyNames || cfg.onlyNames.indexOf(n) >= 0; })
+        .sort(function (a, b) {
+          var sa = students.has(a) ? 0 : 1, sb = students.has(b) ? 0 : 1;
+          return sa - sb || (a < b ? -1 : 1);
+        });
+    }
+    var rows = names.map(function (n) {
+      var sub = subFor(n, pool);
+      if (cfg.multi) {
+        var sel = cfg.isSelected && cfg.isSelected(n);
+        return '<button type="button" class="row" ' + on(function () { VV.pickHandlers[id](n); }) + '>'
+          + av(n) + '<div class="m"><b>' + esc(n) + '</b>'
+          + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</div>'
+          + '<span class="mp-check' + (sel ? ' on' : '') + '" aria-hidden="true">' + (sel ? '✓' : '') + '</span></button>';
+      }
+      return row(n, sub, function () { VV.pickHandlers[id](n); }, { avatar: n });
+    }).join('');
+    return '<div class="fld"><input class="mp-pick" data-pp="' + id + '" type="search" placeholder="Search players"'
+      + ' value="' + esc(st.q || '') + '" oninput="VV62.pp[\'' + id + '\'].q=this.value;VV62.ppRerender()"></div>'
+      + (rows || para(q ? 'No one by that name.' : 'No one yet.'));
+  };
+
+  /* ---- 1. Lesson For ---- */
+  var oldForSheet = forSheet;
+  void oldForSheet;
+  forSheet = function () {
+    S.form._q = '';
+    sheet(function () {
+      var id = 'for';
+      VV.pickHandlers[id] = function (name) { pickFor(name); };
+      return '<h3>For</h3>' + VV.pickerHTML(id, {})
+        + sec('Someone new') + row('Find a player', null, function () { S.ov = null; S.findSide = 'players'; S.search = ''; goTab('find'); })
+        + row('Invite by phone', null, function () {
+          sheet(function () {
+            return '<h3>Invite by phone</h3><div class="fld"><input id="pp-phone" type="tel" inputmode="tel" placeholder="Phone number"></div>'
+              + btn('Send', function () {
+                var v = document.getElementById('pp-phone').value.replace(/\D/g, '');
+                if (v.length < 10) return keepToast('Enter a phone number.');
+                S.form._phone = v; pickFor(v);
+              });
+          });
+        });
+    });
+  };
+
+  /* ---- 2. Book for a student ---- */
+  var oldBookSlot = r7BookAvailabilitySlot;
+  r7BookAvailabilitySlot = function (route, slot) {
+    if (route.inviteFor || !route.forNames || route.forNames.length <= 1) { oldBookSlot(route, slot); return; }
+    sheet(function () {
+      var id = 'bookfor';
+      VV.pickHandlers[id] = function (n) {
+        S.ov = null;
+        oldBookSlot(Object.assign({}, route, { forNames: [n] }), slot);
+      };
+      return '<h3>Book for</h3>' + VV.pickerHTML(id, { onlyNames: route.forNames });
+    });
+  };
+
+  /* ---- 3. Invite ---- */
+  var oldInviteOpen = r7InviteOpen; window.__vvInviteBase = oldInviteOpen;
+  r7InviteOpen = function (keys, thread) {
+    var allowed = r7InviteTargets(keys);
+    if (allowed.length <= 1) { oldInviteOpen(keys, thread); return; }
+    sheet(function () {
+      var id = 'invitefor';
+      VV.pickHandlers[id] = function (n) {
+        var k = allowed.find(function (kk) { try { return r7InviteName(kk) === n; } catch (e) { return false; } });
+        if (k) oldInviteOpen([k], thread);
+      };
+      return '<h3>Invite for</h3>' + VV.pickerHTML(id, { onlyNames: allowed.map(function (k) { try { return r7InviteName(k); } catch (e) { return ''; } }) });
+    });
+  };
+
+  /* ---- 4a. New group (r5) ---- */
+  SCR.r5GroupPick = function () {
+    var d = r5GroupDraft(), ts = r5GroupEligible();
+    var id = 'r5group';
+    VV.pickHandlers[id] = function (n) {
+      d.people = d.people.includes(n) ? d.people.filter(function (x) { return x !== n; }) : d.people.concat([n]);
+      d.error = '';
+    };
+    return {
+      title: 'New group', sub: '1 of 2 · People',
+      body: r5GroupIntro() + sec('My connections · ' + d.people.length + ' selected')
+        + VV.pickerHTML(id, {
+          multi: true,
+          isSelected: function (n) { return d.people.includes(n); },
+          onlyNames: ts.map(function (t) { return t.title; }),
+        })
+        + '<div class="r5-error" role="status">' + esc(d.error) + '</div>'
+        + r5Actions(r5Button('Continue', r5ContinueGroup), r5Button('Cancel', r5GroupCancel, 's')),
+    };
+  };
+
+  /* ---- 4b. New group (top) ---- */
+  SCR.topNewGroup = function () {
+    var pids = reviewConnectionKey().filter(function (t) { return (t.who || []).length; });
+    var picks = S.form.reviewGroupPeople || (S.form.reviewGroupPeople = {}), byTitle = {};
+    pids.forEach(function (t) { byTitle[t.title] = t; });
+    var id = 'topgroup';
+    VV.pickHandlers[id] = function (n) { var t = byTitle[n]; if (t) picks[t.id] = !picks[t.id]; };
+    return {
+      title: 'New group',
+      body: fld('Name', S.form.reviewGroupName, 'Group name', 'reviewGroupName')
+        + VV.pickerHTML(id, {
+          multi: true,
+          isSelected: function (n) { var t = byTitle[n]; return !!(t && picks[t.id]); },
+          onlyNames: pids.map(function (t) { return t.title; }),
+        })
+        + btn('Create', function () {
+          var name = S.form.reviewGroupName.trim(), people = pids.filter(function (t) { return picks[t.id]; }).map(function (t) { return t.who[0]; });
+          if (!name || !people.length) return toast(!name ? 'Add a group name.' : 'Pick at least one connection.');
+          var t = { id: 'review-new-' + Date.now(), title: name, made: people, ann: false, msgs: [], kind: 'group', ownerPid: S.pid };
+          GRP.unshift(t); openT(t);
+        }),
+    };
+  };
+
+  /* ---- 5. New message ---- */
+  SCR.topNewMessage = function () {
+    var conns = reviewConnectionKey(), byTitle = {};
+    conns.forEach(function (t) { byTitle[t.title] = t; });
+    var id = 'newmsg';
+    VV.pickHandlers[id] = function (n) {
+      if (byTitle[n]) openT(Object.assign({}, byTitle[n], { kind: 'dm' }));
+      else messageStranger(n);
+    };
+    return { title: 'New message', body: VV.pickerHTML(id, {}) };
+  };
+
+  /* ---------- css ---------- */
+  var css = '.mp-pick{height:44px;border:1px solid #6F9986 !important;border-radius:12px}'
+    + '.mp-check{width:24px;height:24px;border-radius:50%;border:1.5px solid #6F9986;flex:none;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:14px}'
+    + '.mp-check.on{background:#4F7463;border-color:#4F7463}';
+  var st = document.createElement('style');
+  st.textContent = css;
+  document.head.appendChild(st);
+})();
+
+</script>
+<script>/* overlay-b2.js */
+// overlay-b2.js — 6.2 lesson-form tweaks (Helper B). Chain-wraps SCR.form / createCamp /
+// r7Tournament and post-processes the body HTML, so it composes with overlay-c
+// (court chips, day stepper) in either load order. Plain script, runs after the mock.
+window.VV62 = window.VV62 || {};
+
+(function () {
+  var AGE_MIN = 5, AGE_MAX = 18;
+
+  var style = document.createElement('style');
+  style.textContent = [
+    '.vv62-age{padding:2px}',
+    '.vv62-age-label{font-weight:700;margin:2px 0 4px}',
+    '.vv62-age-track{position:relative;height:6px;border-radius:3px;background:#6F9986;margin:18px 12px 10px;touch-action:none;cursor:pointer}',
+    '.vv62-age-fill{position:absolute;top:0;bottom:0;background:#4f7463;border-radius:3px}',
+    '.vv62-age-handle{position:absolute;top:50%;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;background:#fff;border:1px solid #e4e8e6;cursor:grab;padding:0;touch-action:none}',
+    '.vv62-age-scale{display:flex;justify-content:space-between;color:#61686B;font-size:12px;margin:0 12px}'
+  ].join('\n');
+  document.head.appendChild(style);
+
+  /* ---------- age state + label ---------- */
+  function vv62AgeState() {
+    if (!S.form.vv62Age) S.form.vv62Age = { lo: AGE_MIN, hi: AGE_MAX };
+    return S.form.vv62Age;
+  }
+  function vv62AgeLabel() {
+    var st = S.form.vv62Age || { lo: AGE_MIN, hi: AGE_MAX };
+    if (st.lo === AGE_MIN && st.hi === AGE_MAX) return 'All ages';
+    if (st.lo === st.hi) return st.lo === AGE_MAX ? '18+' : String(st.lo);
+    if (st.hi === AGE_MAX) return st.lo + '\u201318+';
+    return st.lo + '\u2013' + st.hi;
+  }
+  function vv62AgePct(v) { return ((v - AGE_MIN) / (AGE_MAX - AGE_MIN)) * 100; }
+
+  function vv62AgeSliderHTML() {
+    var st = vv62AgeState();
+    var lo = vv62AgePct(st.lo), hi = vv62AgePct(st.hi);
+    return '<div class="sec">Ages</div><div class="vv62-age" id="vv62-age">' +
+      '<div class="vv62-age-label" id="vv62-age-label">' + esc(vv62AgeLabel()) + '</div>' +
+      '<div class="vv62-age-track" id="vv62-age-track" ' + on(function (ev) { VV62.ageTrackTap(ev); }) + '>' +
+      '<div class="vv62-age-fill" id="vv62-age-fill" style="left:' + lo + '%;width:' + (hi - lo) + '%"></div>' +
+      '<button type="button" class="vv62-age-handle" id="vv62-age-lo" role="slider" aria-label="Minimum age" aria-valuemin="' + AGE_MIN + '" aria-valuemax="' + AGE_MAX + '" aria-valuenow="' + st.lo + '" style="left:' + lo + '%" onpointerdown="VV62.ageDown(event,\'lo\')"></button>' +
+      '<button type="button" class="vv62-age-handle" id="vv62-age-hi" role="slider" aria-label="Maximum age" aria-valuemin="' + AGE_MIN + '" aria-valuemax="' + AGE_MAX + '" aria-valuenow="' + st.hi + '" style="left:' + hi + '%" onpointerdown="VV62.ageDown(event,\'hi\')"></button>' +
+      '</div><div class="vv62-age-scale"><span>5</span><span>18+</span></div></div>';
+  }
+
+  function vv62AgePaint() {
+    var st = S.form.vv62Age;
+    var label = document.getElementById('vv62-age-label'), fill = document.getElementById('vv62-age-fill'),
+      lo = document.getElementById('vv62-age-lo'), hi = document.getElementById('vv62-age-hi');
+    if (!st || !label || !fill || !lo || !hi) return;
+    var lop = vv62AgePct(st.lo), hip = vv62AgePct(st.hi);
+    label.textContent = vv62AgeLabel();
+    fill.style.left = lop + '%'; fill.style.width = (hip - lop) + '%';
+    lo.style.left = lop + '%'; lo.setAttribute('aria-valuenow', st.lo);
+    hi.style.left = hip + '%'; hi.setAttribute('aria-valuenow', st.hi);
+  }
+
+  function vv62AgeCommit() {
+    if (typeof S !== 'undefined' && S.form) S.form._kids = (S.form.vv62Age.hi < AGE_MAX);
+    vv62AgePaint();
+  }
+
+  VV62.ageSet = function (lo, hi) {
+    lo = Math.max(AGE_MIN, Math.min(AGE_MAX, Math.round(lo)));
+    hi = Math.max(AGE_MIN, Math.min(AGE_MAX, Math.round(hi)));
+    if (lo > hi) { var t = lo; lo = hi; hi = t; }
+    vv62AgeState().lo = lo; vv62AgeState().hi = hi;
+    vv62AgeCommit();
+  };
+
+  VV62.ageTrackTap = function (ev) {
+    if (ev && ev.target && ev.target.closest && ev.target.closest('.vv62-age-handle')) return;
+    var track = document.getElementById('vv62-age-track');
+    if (!track || !S.form.vv62Age) return;
+    var r = track.getBoundingClientRect();
+    var v = Math.max(AGE_MIN, Math.min(AGE_MAX, Math.round(AGE_MIN + ((ev.clientX - r.left) / r.width) * (AGE_MAX - AGE_MIN))));
+    var st = S.form.vv62Age;
+    if (Math.abs(v - st.lo) <= Math.abs(v - st.hi)) st.lo = Math.min(v, st.hi);
+    else st.hi = Math.max(v, st.lo);
+    vv62AgeCommit();
+  };
+
+  VV62.ageDown = function (ev, which) {
+    if (ev) { ev.preventDefault(); if (ev.stopPropagation) ev.stopPropagation(); }
+    var track = document.getElementById('vv62-age-track');
+    if (!track || !S.form.vv62Age) return;
+    function valAt(clientX) {
+      var r = track.getBoundingClientRect();
+      return Math.max(AGE_MIN, Math.min(AGE_MAX, Math.round(AGE_MIN + ((clientX - r.left) / r.width) * (AGE_MAX - AGE_MIN))));
+    }
+    function move(e2) {
+      var st = S.form.vv62Age, v = valAt(e2.clientX);
+      if (which === 'lo') st.lo = Math.min(v, st.hi); else st.hi = Math.max(v, st.lo);
+      vv62AgeCommit();
+    }
+    function up() {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+    }
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+  };
+
+  /* ---------- shared post-processing ---------- */
+  function vv62EnsurePriceDecimal(body) {
+    return body
+      .replace(/<label>(Price(?: per player)?)<\/label><input (?![^>]*inputmode)/g, '<label>$1</label><input inputmode="decimal" ')
+      .replace('id="camp-price" type="number"', 'id="camp-price" type="text" inputmode="decimal"')
+      .replace('id="r7-event-price" type="number"', 'id="r7-event-price" type="text" inputmode="decimal"')
+      .replace('id="r7-event-early" type="number"', 'id="r7-event-early" type="text" inputmode="decimal"');
+  }
+
+  var AGES_RE = /<div class="sec">Ages<\/div><div class="seg r7-segmented" role="group">[\s\S]*?<\/div>/;
+
+  /* ---------- SCR.form: repeat OFF default + price + ages slider ---------- */
+  var vv62FormBase = SCR.form;
+  SCR.form = function (route) {
+    route = route || {};
+    var ctx = (route.key || '') + '|' + (route.forName || '');
+    var fresh = !S.form || S.form._ctx !== ctx || S.form._for === undefined;
+    var sp = vv62FormBase(route);
+    if (typeof sp.body === 'string') {
+      if (fresh && !route.key && S.form) {
+        S.form._repeat = false;
+        sp.body = sp.body.replace(
+          'class="row r7-repeat-toggle" role="switch" aria-checked="true"',
+          'class="row r7-repeat-toggle" role="switch" aria-checked="false"');
+      }
+      sp.body = vv62EnsurePriceDecimal(sp.body);
+      if (AGES_RE.test(sp.body)) {
+        vv62AgeState();
+        sp.body = sp.body.replace(AGES_RE, function () { return vv62AgeSliderHTML(); });
+      }
+    }
+    return sp;
+  };
+
+  /* ---------- camp + tournament: price decimal pad ---------- */
+  if (SCR.createCamp) {
+    var vv62CampBase = SCR.createCamp;
+    SCR.createCamp = function (route) {
+      var sp = vv62CampBase(route);
+      if (sp && typeof sp.body === 'string') sp.body = vv62EnsurePriceDecimal(sp.body);
+      return sp;
+    };
+  }
+  if (SCR.r7Tournament) {
+    var vv62TournBase = SCR.r7Tournament;
+    SCR.r7Tournament = function (route) {
+      var sp = vv62TournBase(route);
+      if (sp && typeof sp.body === 'string') sp.body = vv62EnsurePriceDecimal(sp.body);
+      return sp;
+    };
+  }
+})();
+
+</script>
+<script>/* overlay-ux.js */
+/* overlay-ux.js · 6.2 clickable mock · Chat + menu → Invitations (UX) */
+(function(){
+window.VV62 = window.VV62 || {};
+const V = window.VV62;
+V.invPast = V.invPast || {
+  a: [{ id:'p-ken', from:'Ken Ito', note:'Asked to join Adult Advanced Group (UTR 6–8).', status:'Accepted', date:'Nov 28' },
+      { id:'p-priya', from:'Priya Shah', note:'Wanted weekday private lessons.', status:'Declined', date:'Nov 21' }],
+  s: [{ id:'p-omar', from:'Omar Haddad', note:'Asked for a Sunday hit.', status:'Accepted', date:'Nov 22' }],
+  m: [{ id:'p-tina', from:'Tina Ruiz', note:'Wanted to rally after the clinic.', status:'Declined', date:'Nov 25' }],
+};
+const pendingOf = () => (REQ[S.pid] || []);
+const pastOf = () => (V.invPast[S.pid] = V.invPast[S.pid] || []);
+V.invUnanswered = () => pendingOf().length;
+
+const css = document.createElement('style');
+css.textContent = `
+.vv-dot{display:inline-block;width:10px;height:10px;border-radius:5px;background:#A7202D;border:2px solid #fff;vertical-align:middle}
+.top-plus .vv-dot{position:absolute;top:-1px;right:-1px}
+.top-plus{position:relative}
+.top-anchored-menu .vv-dot{margin-left:8px;border:0;width:9px;height:9px}
+.vv-inv-row{display:flex;align-items:center;gap:12px;padding:12px 0;min-height:64px;background:#fff}
+.vv-inv-row .vv-c{flex:1;min-width:0}.vv-inv-row .vv-c b{display:block;font-size:15px;color:var(--r7-ink)}
+.vv-inv-row .vv-c small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--r7-secondary);font-size:13px;line-height:1.3}
+.vv-inv-st{text-align:right;font-size:13px;color:var(--r7-secondary);white-space:nowrap}.vv-inv-st b{display:block;color:var(--r7-ink);font-size:13px}
+.vv-inv-list .swp{border-bottom:1px solid var(--r7-line)!important}
+.vv-inv-list .swR{padding:0 17px}
+.vv-inv-acts{display:flex;gap:8px;flex:none}
+.vv-empty{text-align:center;color:var(--r7-secondary);padding:120px 24px 0}.vv-empty b{display:block;color:var(--r7-ink);font-size:17px;margin:12px 0 4px}
+html[data-pb-look] #stage .phone .ep-sheet :is(button.mp-link,.mp-link,.mp-add,.mp-add button,.mp-topbar button,.mp-topbar a){--ep-fg:#4F7463!important;color:#4F7463!important;font-weight:700!important}
+html[data-pb-look] #stage .phone .ep-sheet :is(button.mp-link.del,.mp-link.del){--ep-fg:#A7202D!important;color:#A7202D!important}
+html[data-pb-look] #stage .phone .ep-sheet .mp-card{padding:0 12px!important}
+#stage .phone .mp-seclab>span{text-transform:uppercase!important;color:#61686B!important;font-weight:700!important;letter-spacing:.08em!important}
+.vv-inv-sec{padding:16px 17px 6px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--r7-secondary)}
+`;
+document.head.appendChild(css);
+
+/* 1 · Chat list: drop the Requests card */
+const chatBase = SCR.chat;
+SCR.chat = function(){
+  const p = chatBase.apply(this, arguments);
+  if (p && p.body) {
+    p.body = p.body.replace(/<div class="clean-chat-list">\s*<button class="row clean-chat-row request-main"[\s\S]*?<\/button>\s*<\/div>/, '');
+    p.body = p.body.replace(/<button class="row clean-chat-row request-main"[\s\S]*?<\/button>/g, '');
+  }
+  return p;
+};
+
+/* 2 · + menu: New message, New group (coaches), Invitations */
+const topBase = topOptions;
+topOptions = function(cur, label, fn){
+  if (cur.s === 'chat' && label === '+') {
+    const items = [['New message', () => push({ s:'topNewMessage' })]];
+    if (P().plus === 'coach') items.push(['New group', () => { S.form.reviewGroupName=''; S.form.reviewGroupPeople={}; (typeof r5GroupOpen==='function' ? r5GroupOpen() : push({ s:'topNewGroup' })); }]);
+    items.push(['Invitations', () => push({ s:'vvInvitations' })]);
+    return items;
+  }
+  return topBase(cur, label, fn);
+};
+const topRightBase = topRight;
+topRight = function(cur, spec){
+  let h = topRightBase(cur, spec);
+  if (cur.s === 'chat' && V.invUnanswered() > 0) {
+    h = h.replace(/(<button[^>]*class="ib top-plus[^"]*"[^>]*>)\+<\/button>/, '$1+<span class="vv-dot" aria-label="Unanswered invitations"></span></button>');
+    h = h.replace(/>Invitations</, '>Invitations<span class="vv-dot" aria-hidden="true"></span><');
+  }
+  return h;
+};
+
+/* 3 · Accept / Decline record into Past */
+const acceptBase = acceptReq, declineBase = declineReq;
+function record(id, status){
+  const r = pendingOf().find(x => x.id === id); if (!r) return;
+  pastOf().unshift({ id:'p-'+id, from:r.from, note:r.note, status, date:'Today' });
+}
+acceptReq = function(id){ record(id, 'Accepted'); return acceptBase(id); };
+declineReq = function(id){
+  record(id, 'Declined');
+  const onInv = curScr().s === 'vvInvitations';
+  const rq = REQ[S.pid] || [], r = rq.find(x => x.id === id); if (!r) return;
+  rq.splice(rq.indexOf(r), 1); S.ov = null;
+  if (!onInv && curScr().s === 'req') back();
+  toast('Declined. They aren’t told.');
+};
+function delInv(kind, id){
+  if (kind === 'p') { REQ[S.pid] = pendingOf().filter(x => x.id !== id); }
+  else { V.invPast[S.pid] = pastOf().filter(x => x.id !== id); }
+  S.swOpen = null; toast('Deleted.'); render();
+}
+
+/* 4 · Invitations page */
+function swipeRow(kind, id, inner){
+  const key = 'inv:' + kind + ':' + id, open = S.swOpen && S.swOpen.id === key ? S.swOpen.side : null;
+  const x = open === 'r' ? -88 : 0;
+  return `<div class="swp ${open ? 'act' : ''}" data-id="${esc(key)}"><button class="swA r del" ${on(() => delInv(kind, id))}>Delete</button><div class="swR" style="transform:translateX(${x}px)">${inner}</div></div>`;
+}
+SCR.vvInvitations = function(){
+  const pend = pendingOf(), past = pastOf();
+  if (!pend.length && !past.length) {
+    return { title:'Invitations', body:`<div class="vv-empty"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#6F9986" stroke-width="1.5" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 6l8.5 7 8.5-7"/></svg><b>No invitations</b>Invitations to connect or join will show here.</div>` };
+  }
+  const prow = r => swipeRow('p', r.id, `<div class="vv-inv-row" style="flex:1" data-name-decorated>${av(r.from)}<button class="vv-c" data-name-decorated style="text-align:left;border:0;background:none;padding:0;font:inherit;color:inherit" ${on(() => push({ s:'req', id:r.id }))}><b data-name-decorated>${esc(r.from)}</b>${r.note ? `<small>${esc(r.note)}</small>` : ''}</button><div class="vv-inv-acts">${mini('Accept', () => acceptReq(r.id))}${mini('Decline', () => declineReq(r.id), 's')}</div></div>`);
+  const drow = r => swipeRow('d', r.id, `<div class="vv-inv-row" style="flex:1" data-name-decorated>${av(r.from)}<div class="vv-c" data-name-decorated><b data-name-decorated>${esc(r.from)}</b>${r.note ? `<small>${esc(r.note)}</small>` : ''}</div><div class="vv-inv-st"><b>${esc(r.status)}</b>${esc(r.date)}</div></div>`);
+  let b = '<div class="vv-inv-list">';
+  b += `<div class="vv-inv-sec">Pending</div>` + (pend.length ? pend.map(prow).join('') : `<p class="p" style="padding:4px 17px 8px;color:var(--r7-secondary)">No pending invitations.</p>`);
+  if (past.length) b += `<div class="vv-inv-sec">Past</div>` + past.map(drow).join('');
+  b += '</div>';
+  return { title:'Invitations', body:b, flush:true };
+};
+})();
+/* visitor My page: the header block already names the coach; keep the bar title empty so Book | Message fit */
+(function(){ const proBase = SCR.pro; SCR.pro = function(){ const p = proBase.apply(this, arguments); if (p && (p.right||[]).some(r => r && r[0] === 'Book')) p.title = ''; return p; }; })();
+
+</script>
+<script>/* overlay-dt.js */
+/* overlay-dt.js · 6.2 · iOS-style date/time rows (label left, value pill right; inline month calendar / time wheel) */
+(function(){
+window.VV62 = window.VV62 || {};
+const V = window.VV62;
+V.dtOpen = null; V.dtMonth = {};
+const css = document.createElement('style');
+css.textContent = `
+.vvdt-group{border:1px solid var(--r7-line);border-radius:12px;background:#fff;margin:8px 0 14px;overflow:hidden}
+.vvdt-row{display:flex;align-items:center;justify-content:space-between;min-height:48px;padding:6px 12px;border-bottom:1px solid var(--r7-line);gap:12px}
+.vvdt-group>.vvdt-item:last-child>.vvdt-row{border-bottom:0}
+.vvdt-group>.vvdt-item:last-child>.vvdt-exp{border-top:1px solid var(--r7-line)}
+.vvdt-row>span{font-size:16px;color:var(--r7-ink)}
+#stage .phone button.vvdt-pill{flex:none;min-height:34px;height:34px;padding:0 12px;border-radius:8px;border:0;background:#EEF1F0;color:var(--r7-ink);font:inherit;font-size:16px;font-weight:500;cursor:pointer}
+#stage .phone button.vvdt-pill.open{color:#4F7463;background:#E8F6EF}
+.vvdt-exp{padding:10px 12px 12px;border-bottom:1px solid var(--r7-line)}
+.vvdt-cal-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.vvdt-cal-h b{font-size:16px}
+#stage .phone .vvdt-cal-h button{border:0;background:none;color:#4F7463;font-size:22px;width:36px;height:36px;border-radius:18px;cursor:pointer;min-height:0}
+.vvdt-wk,.vvdt-days{display:grid;grid-template-columns:repeat(7,1fr);text-align:center}
+.vvdt-wk span{font-size:12px;font-weight:600;color:#61686B;padding:4px 0}
+html[data-pb-look] #stage .phone .vvdt-days button,#stage .phone .vvdt-days button{display:grid;place-items:center;text-align:center;border:0;background:none;font:inherit;font-size:17px;height:40px;width:40px;margin:1px auto;border-radius:20px;color:var(--r7-ink);cursor:pointer;min-height:0;padding:0}
+#stage .phone .vvdt-days button.today{color:#4F7463;--ep-fg:#4F7463;font-weight:700}
+html[data-pb-look] #stage .phone .vvdt-days button.sel,#stage .phone .vvdt-days button.sel{background:#4F7463!important;color:#fff!important;--ep-fg:#fff!important;font-weight:700}
+#stage .phone .vvdt-days button:disabled{color:#C3C7C8;cursor:default}
+.vvdt-wheel{position:relative;display:flex;justify-content:center;gap:4px;height:180px;overflow:hidden}
+.vvdt-band{position:absolute;left:8px;right:8px;top:72px;height:36px;border-radius:8px;background:#EEF1F0;pointer-events:none}
+.vvdt-col{position:relative;width:76px;height:180px;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;padding:72px 0}
+.vvdt-col::-webkit-scrollbar{display:none}
+#stage .phone .vvdt-col button{display:block;width:100%;height:36px;min-height:0;border:0;background:none;font:inherit;font-size:20px;color:#9AA0A2;scroll-snap-align:center;cursor:pointer;padding:0}
+#stage .phone .vvdt-col button.sel{color:var(--r7-ink);font-weight:500}
+.vvdt-opts{display:flex;flex-direction:column}
+#stage .phone .vvdt-opts button{display:flex;justify-content:space-between;align-items:center;min-height:44px;border:0;background:none;font:inherit;font-size:16px;color:var(--r7-ink);padding:0 4px;cursor:pointer;border-bottom:1px solid var(--r7-line)}
+#stage .phone .vvdt-opts button:last-child{border-bottom:0}
+.vvdt-opts .ck{color:#4F7463;font-weight:700}
+.vvdt-hide{display:none!important}
+.camp-pair.vvdt-flat{display:block!important}
+.r7-settings-card .vvdt-group{border:0;border-top:1px solid var(--r7-line);border-radius:0;margin:0}
+`;
+document.head.appendChild(css);
+
+const WD = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], MO = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const MOL = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const pd = s => { const [y,m,d] = (s||'').split('-').map(Number); return y ? new Date(Date.UTC(y,m-1,d)) : null; };
+const iso = d => d.toISOString().slice(0,10);
+const fmtD = s => { const d = pd(s); return d ? `${WD[d.getUTCDay()]}, ${MO[d.getUTCMonth()]} ${d.getUTCDate()}` : 'Choose'; };
+const fmtT = s => { if (!s) return 'Choose'; let [h,m] = s.split(':').map(Number); const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12; return `${h}:${String(m).padStart(2,'0')} ${ap}`; };
+const today = () => (typeof TODAY !== 'undefined' ? TODAY : '2026-11-30');
+
+function setInput(inp, v){ inp.value = v; inp.dispatchEvent(new Event('input', { bubbles:true })); inp.dispatchEvent(new Event('change', { bubbles:true })); }
+
+function calendar(key, val, onPick){
+  const base = pd(V.dtMonth[key] || val || today());
+  const y = base.getUTCFullYear(), m = base.getUTCMonth();
+  const first = new Date(Date.UTC(y,m,1)).getUTCDay(), n = new Date(Date.UTC(y,m+1,0)).getUTCDate();
+  const box = document.createElement('div'); box.className = 'vvdt-exp';
+  box.innerHTML = `<div class="vvdt-cal-h"><b>${MOL[m]} ${y}</b><span><button type="button" data-nav="-1" aria-label="Previous month">‹</button><button type="button" data-nav="1" aria-label="Next month">›</button></span></div><div class="vvdt-wk">${['S','M','T','W','T','F','S'].map(x=>`<span>${x}</span>`).join('')}</div><div class="vvdt-days">${'<span></span>'.repeat(first)}${Array.from({length:n},(_,i)=>{const d=iso(new Date(Date.UTC(y,m,i+1)));return `<button type="button" data-d="${d}" class="${d===val?'sel':''} ${d===today()?'today':''}" ${d<today()?'disabled':''}>${i+1}</button>`;}).join('')}</div>`;
+  box.querySelectorAll('[data-nav]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); const nm = new Date(Date.UTC(y, m + Number(b.dataset.nav), 1)); V.dtMonth[key] = iso(nm); render(); }));
+  box.querySelectorAll('[data-d]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); V.dtOpen = null; onPick(b.dataset.d); }));
+  return box;
+}
+function wheel(val, onPick){
+  let [h,mi] = (val || '09:00').split(':').map(Number);
+  const ap = h >= 12 ? 'PM' : 'AM', h12 = h % 12 || 12;
+  const box = document.createElement('div'); box.className = 'vvdt-exp';
+  const col = (name, items, cur) => `<div class="vvdt-col" data-col="${name}">${items.map(x=>`<button type="button" data-v="${x}" class="${String(x)===String(cur)?'sel':''}">${x}</button>`).join('')}</div>`;
+  box.innerHTML = `<div class="vvdt-wheel"><div class="vvdt-band"></div>${col('h',[1,2,3,4,5,6,7,8,9,10,11,12],h12)}${col('m',['00','15','30','45'],String(mi).padStart(2,'0'))}${col('ap',['AM','PM'],ap)}</div>`;
+  const cur = { h:h12, m:String(mi).padStart(2,'0'), ap };
+  const commit = () => { let hh = Number(cur.h) % 12 + (cur.ap === 'PM' ? 12 : 0); onPick(`${String(hh).padStart(2,'0')}:${cur.m}`); };
+  box.querySelectorAll('.vvdt-col button').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); cur[b.parentElement.dataset.col] = b.dataset.v; commit(); }));
+  setTimeout(() => box.querySelectorAll('.vvdt-col').forEach(c => { const s = c.querySelector('.sel'); if (s) c.scrollTop = s.offsetTop - 72; }), 0);
+  return box;
+}
+function options(list, cur, onPick){
+  const box = document.createElement('div'); box.className = 'vvdt-exp';
+  box.innerHTML = `<div class="vvdt-opts">${list.map(x=>`<button type="button" data-v="${x}"><span>${x}</span>${x===cur?'<span class="ck">✓</span>':''}</button>`).join('')}</div>`;
+  box.querySelectorAll('button').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); V.dtOpen = null; onPick(b.dataset.v); }));
+  return box;
+}
+function item(key, label, value, mkExp){
+  const it = document.createElement('div'); it.className = 'vvdt-item';
+  const open = V.dtOpen === key;
+  it.innerHTML = `<div class="vvdt-row"><span>${label}</span><button type="button" class="vvdt-pill ${open?'open':''}" aria-expanded="${open}">${value}</button></div>`;
+  it.querySelector('.vvdt-pill').addEventListener('click', e => { e.stopPropagation(); V.dtOpen = open ? null : key; render(); });
+  if (open) it.appendChild(mkExp());
+  return it;
+}
+function groupAdjacent(root){
+  root.querySelectorAll('.vvdt-item').forEach(it => {
+    if (it.parentElement.classList.contains('vvdt-group')) return;
+    const g = document.createElement('div'); g.className = 'vvdt-group';
+    it.parentElement.insertBefore(g, it);
+    let n = it;
+    while (n) {
+      const nx = n.nextElementSibling;
+      if (n.classList.contains('vvdt-item')) g.appendChild(n);
+      else if (!(n.classList.contains('vvdt-hide') || n.dataset.vvdt)) break;
+      n = nx;
+    }
+  });
+}
+function screenKey(){ try { const c = curScr(); return (c.s || '') + ':' + (S.ov ? 'ov' : ''); } catch (e) { return ''; } }
+
+function transform(){
+  const stage = document.querySelector('#stage'); if (!stage) return;
+  const sk = screenKey();
+  if (V.dtScreen !== sk) { V.dtOpen = null; V.dtScreen = sk; }
+  // 1 · Day stepper (New lesson)
+  stage.querySelectorAll('.vv62-day').forEach(dayEl => {
+    const fld = dayEl.closest('.fld'); if (!fld || fld.dataset.vvdt) return; fld.dataset.vvdt = 1;
+    const val = S.form.day || '2026-12-03';
+    const it = item('form:day', 'Date', fmtD(val), () => calendar('form:day', val, d => { S.form.day = d; render(); }));
+    fld.replaceWith(it);
+  });
+  // 2 · native date/time inputs
+  stage.querySelectorAll('input[type=date], input[type=time]').forEach((inp, i) => {
+    const host = inp.closest('.fld, .camp-field, label') || inp.parentElement; if (!host || host.dataset.vvdt) return; host.dataset.vvdt = 1;
+    const lab = (host.querySelector('label, span') || {}).textContent || (inp.type === 'date' ? 'Date' : 'Time');
+    const key = 'in:' + (inp.id || (lab + i));
+    const isDate = inp.type === 'date';
+    const val = inp.value || (V['v:' + key] || '');
+    const it = item(key, lab.trim(), isDate ? fmtD(val) : fmtT(val), () => isDate
+      ? calendar(key, val, d => { V['v:' + key] = d; setInput(inp, d); render(); })
+      : wheel(val, t => { V['v:' + key] = t; setInput(inp, t); render(); }));
+    inp.classList.add('vvdt-hide');
+    host.parentElement.insertBefore(it, host);
+    host.classList.add('vvdt-hide');
+    const pair = host.closest('.camp-pair'); if (pair) pair.classList.add('vvdt-flat');
+  });
+  // 3 · Length segmented (New lesson) → row with options
+  stage.querySelectorAll('.sec').forEach(sec => {
+    if (sec.textContent.trim().toLowerCase() !== 'length' || sec.dataset.vvdt) return;
+    const seg = sec.nextElementSibling; if (!seg || !seg.classList.contains('seg')) return; sec.dataset.vvdt = 1;
+    const btns = [...seg.querySelectorAll('button')], cur = (btns.find(b => b.classList.contains('on')) || btns[0]).textContent.trim();
+    const it = item('form:len', 'Length', cur, () => options(btns.map(b => b.textContent.trim()), cur, v => { const b = btns.find(x => x.textContent.trim() === v); if (b) b.click(); else render(); }));
+    sec.classList.add('vvdt-hide'); seg.classList.add('vvdt-hide');
+    seg.parentElement.insertBefore(it, seg);
+  });
+  groupAdjacent(stage);
+}
+V.dtTransform = transform;
+const renderBase = render;
+render = function(){ const r = renderBase.apply(this, arguments); try { transform(); } catch (e) { console.error(e); } return r; };
+try { transform(); } catch (e) {}
+})();
+
+</script>
+<script>/* overlay-pk.js */
+/* overlay-pk.js · 6.2 · player picker per Yurong's spec (loads after overlay-a2.js) */
+(function(){
+var VV = window.VV62 = window.VV62 || {};
+VV.pp = VV.pp || {}; VV.pickHandlers = VV.pickHandlers || {};
+function st(id){ return VV.pp[id] || (VV.pp[id] = { q:'' }); }
+function students(){ return new Set((typeof MY_FOR !== 'undefined' && MY_FOR[S.pid]) || []); }
+function pool(){ var m = {}; try { playerPool().forEach(function(d){ m[d.n] = d; }); } catch(e){} try { DIR.forEach(function(d){ if (!m[d.n]) m[d.n] = d; }); } catch(e){} return m; }
+function digits(s){ return String(s||'').replace(/\D/g,''); }
+function fmtPhone(d){ d = d.slice(-10); return d.length === 10 ? '(' + d.slice(0,3) + ') ' + d.slice(3,6) + '-' + d.slice(6) : d; }
+/* demo phone numbers: stable per name */
+VV.phoneOf = function(n){ var h = 0; for (var i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) >>> 0; return '510' + String(2000000 + h % 7999999).slice(0,7); };
+function subOf(n, P0, isStu){
+  var d = P0[n];
+  if (isStu) { try { if (d) return playerSub(d); } catch(e){} }
+  if (!d) return null;
+  var area = d.c || d.area || d.at || '', rating = d.r || d.rating || '';
+  if (!area && !rating) { try { return playerSub(d); } catch(e){ return null; } }
+  return [area, rating].filter(Boolean).join(' · ');
+}
+var css = document.createElement('style');
+css.textContent = `
+.pk-search{height:44px;width:100%;border:1px solid #6F9986!important;border-radius:12px;padding:0 12px;font:inherit;font-size:16px;background:#fff;box-sizing:border-box}
+.pk-row{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 2px;border:0;border-bottom:1px solid var(--r7-line);background:none;font:inherit;color:var(--r7-ink);text-align:left;cursor:pointer}
+.pk-row .pk-m{flex:1;min-width:0}.pk-row .pk-m b{font-size:15.5px;font-weight:700}.pk-row .pk-m small{display:block;color:#61686B;font-size:13px;margin-top:1px}
+.pk-tag{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:#E8F6EF;color:#4F7463;font-size:11.5px;font-weight:700;vertical-align:2px}
+.pk-ck{width:24px;height:24px;border-radius:12px;border:1.5px solid #6F9986;flex:none;display:grid;place-items:center;color:#fff;font-size:14px;font-weight:700}
+html[data-pb-look] #stage .pk-ck.on,.pk-ck.on{background:#4F7463!important;border-color:#4F7463!important;color:#fff!important;--ep-fg:#fff!important}
+.pk-inv{width:40px;height:40px;border-radius:20px;background:#E8F6EF;display:grid;place-items:center;flex:none;color:#4F7463;font-size:18px}
+.pk-chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.pk-chip{display:inline-flex;align-items:center;gap:4px;height:32px;padding:0 4px 0 10px;border-radius:16px;background:#E8F6EF;color:#1D2124;font-size:14px;font-weight:600;border:0}
+.pk-chip button{border:0;background:none;color:#4F7463;font-size:16px;width:24px;height:24px;border-radius:12px;cursor:pointer;padding:0;min-height:0}
+.pk-more{display:inline-flex;align-items:center;height:32px;padding:0 10px;border-radius:16px;background:#fff;border:1px solid var(--r7-line);font-size:14px;font-weight:600;color:#4F7463}
+.pk-forbox{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-height:44px;width:100%;border:1px solid #6F9986;border-radius:12px;padding:5px 8px;background:#fff;box-sizing:border-box;cursor:pointer;text-align:left}
+.pk-forbox .ph{color:#61686B;font-size:16px;padding-left:4px}
+.pk-add{margin-top:12px}
+`;
+document.head.appendChild(css);
+
+VV.ppRerender = function(){ clearTimeout(VV._ppT); VV._ppT = setTimeout(function(){ var a = document.activeElement, id = a && a.getAttribute && a.getAttribute('data-pp'), pos = a && a.selectionStart; render(); if (id) { var i = document.querySelector('[data-pp="' + id + '"]'); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch(e){} } } }, 120); };
+
+/* cfg: {multi, isSelected(n), onPick(n), onInvite(phone), onlyNames[]} */
+VV.pickerHTML = function(id, cfg){
+  cfg = cfg || {};
+  var s = st(id), raw = (s.q || '').trim(), q = raw.toLowerCase(), qd = digits(raw), P0 = pool(), stu = students();
+  var names;
+  if (!raw) {
+    var recent = VV.recentPeople ? VV.recentPeople() : [];
+    if (stu.size) { var rs = recent.filter(function(n){ return stu.has(n); }); names = rs.concat(Array.from(stu).filter(function(n){ return rs.indexOf(n) < 0; })); }
+    else names = recent.filter(function(n){ return P0[n]; });
+    if (cfg.onlyNames) names = names.filter(function(n){ return cfg.onlyNames.indexOf(n) >= 0; }).concat(cfg.onlyNames.filter(function(n){ return names.indexOf(n) < 0; }));
+  } else {
+    var all = Object.keys(P0).concat(Array.from(stu)).filter(function(n, i, a){ return a.indexOf(n) === i; });
+    names = all.filter(function(n){ return (qd.length >= 3 && /^[\d\s()+-]+$/.test(raw)) ? VV.phoneOf(n).indexOf(qd) >= 0 : n.toLowerCase().indexOf(q) >= 0; })
+      .filter(function(n){ return !cfg.onlyNames || cfg.onlyNames.indexOf(n) >= 0; })
+      .sort(function(a, b){ return (stu.has(a) ? 0 : 1) - (stu.has(b) ? 0 : 1) || (a < b ? -1 : 1); });
+  }
+  VV.pickHandlers[id] = cfg.onPick;
+  var rows = names.map(function(n){
+    var isStu = stu.has(n), sub = subOf(n, P0, isStu), sel = cfg.multi && cfg.isSelected && cfg.isSelected(n);
+    return '<button type="button" class="pk-row" data-name-decorated ' + on(function(){ cfg.onPick(n); }) + '>' + av(n)
+      + '<span class="pk-m"><b data-name-decorated>' + esc(n) + '</b>' + (isStu ? '<span class="pk-tag">Student</span>' : '')
+      + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>'
+      + (cfg.multi ? '<span class="pk-ck' + (sel ? ' on' : '') + '" aria-hidden="true">' + (sel ? '✓' : '') + '</span>' : '') + '</button>';
+  }).join('');
+  if (raw && !names.length && qd.length >= 10 && cfg.onInvite) {
+    var ph = fmtPhone(qd);
+    rows = '<button type="button" class="pk-row" data-name-decorated ' + on(function(){ cfg.onInvite(ph); }) + '><span class="pk-inv">✉</span><span class="pk-m"><b data-name-decorated>Text an invite to ' + esc(ph) + '</b><small>They get a link to join Vamoverse</small></span></button>';
+  }
+  return '<input class="pk-search" data-pp="' + id + '" type="search" inputmode="search" placeholder="Search name or phone" value="' + esc(s.q || '') + '" oninput="VV62.pp[\'' + id + '\'].q=this.value;VV62.ppRerender()">'
+    + '<div class="pk-list">' + (rows || para(raw ? (qd.length >= 3 && qd.length < 10 ? 'Keep typing the phone number.' : 'No one by that name.') : 'No one yet.')) + '</div>';
+};
+
+/* ---- Lesson For: Private = single, Group = multi with chips + Add N ---- */
+function isGroup(){ return S.form && S.form._type === 'Group'; }
+forSheet = function(){
+  st('for').q = '';
+  if (!isGroup()) {
+    sheet(function(){
+      return '<h3>For</h3>' + VV.pickerHTML('for', {
+        onPick: function(n){ pickFor(n); },
+        onInvite: function(ph){ pickFor(ph); S.form._phone = digits(ph); toast('Invite text ready for ' + ph + '.'); }
+      });
+    });
+    return;
+  }
+  S.form._forDraft = (S.form._forMulti || []).slice();
+  sheet(function(){
+    var d = S.form._forDraft;
+    var toggle = function(n){ var i = d.indexOf(n); if (i >= 0) d.splice(i, 1); else d.push(n); };
+    var chips = d.length ? '<div class="pk-chips">' + d.map(function(n){ return '<span class="pk-chip">' + esc(firstName(n)) + '<button type="button" aria-label="Remove ' + esc(n) + '" ' + on(function(){ toggle(n); }) + '>×</button></span>'; }).join('') + '</div>' : '';
+    return '<h3>For</h3>' + chips + VV.pickerHTML('forg', {
+      multi: true, isSelected: function(n){ return d.indexOf(n) >= 0; }, onPick: toggle,
+      onInvite: function(ph){ if (d.indexOf(ph) < 0) d.push(ph); st('forg').q = ''; }
+    }) + '<div class="pk-add">' + btn(d.length ? 'Add ' + d.length : 'Add', function(){ if (!d.length) return keepToast('Pick at least one player.'); S.form._forMulti = d.slice(); S.form._for = d[0]; S.ov = null; }) + '</div>';
+  });
+};
+var formBase = SCR.form;
+SCR.form = function(c){
+  var f = S.form, grp = isGroup(), saved = f._for;
+  if (grp) f._for = '';
+  var p = formBase.apply(this, arguments);
+  if (grp) f._for = saved;
+  if (grp && p && p.body) {
+    var m = f._forMulti || [];
+    var chips = m.slice(0, 2).map(function(n){ return '<span class="pk-chip">' + esc(firstName(n)) + '<button type="button" aria-label="Remove ' + esc(n) + '" ' + on(function(){ f._forMulti = (f._forMulti || []).filter(function(x){ return x !== n; }); f._for = f._forMulti[0] || ''; return true; }) + '>×</button></span>'; }).join('')
+      + (m.length > 2 ? '<span class="pk-more">+' + (m.length - 2) + '</span>' : '');
+    var box = '<div class="pk-forbox" role="button" tabindex="0" ' + on(function(){ forSheet(); }) + '>' + (m.length ? chips : '<span class="ph">Search players</span>') + '</div>';
+    p.body = p.body.replace(/<button class="fake"[^>]*>Search a player<\/button>(\s*<button class="mini[^>]*>Clear<\/button>)?/, box);
+  }
+  return p;
+};
+/* chip × inside the For box must not open the picker */
+
+
+/* ---- other pickers: same search spec ---- */
+var bookBase = r7BookAvailabilitySlot;
+r7BookAvailabilitySlot = function(route, slot){
+  if (route.inviteFor || !route.forNames || route.forNames.length <= 1) return bookBase(route, slot);
+  st('bookfor').q = '';
+  sheet(function(){ return '<h3>Book for</h3>' + VV.pickerHTML('bookfor', { onlyNames: route.forNames, onPick: function(n){ S.ov = null; bookBase(Object.assign({}, route, { forNames:[n] }), slot); } }); });
+};
+var inviteBase = window.__vvInviteBase || r7InviteOpen;
+r7InviteOpen = function(keys, thread){
+  var allowed = r7InviteTargets(keys);
+  if (allowed.length <= 1) return inviteBase(keys, thread);
+  var nm = function(k){ try { return r7InviteName(k); } catch(e){ return ''; } };
+  st('invitefor').q = '';
+  sheet(function(){ return '<h3>Invite</h3>' + VV.pickerHTML('invitefor', { onlyNames: allowed.map(nm), onPick: function(n){ var k = allowed.find(function(x){ return nm(x) === n; }); if (k) inviteBase([k], thread); } }); });
+};
+SCR.r5GroupPick = function(){
+  var d = r5GroupDraft(), ts = r5GroupEligible();
+  var toggle = function(n){ d.people = d.people.includes(n) ? d.people.filter(function(x){ return x !== n; }) : d.people.concat([n]); d.error = ''; };
+  var chips = d.people.length ? '<div class="pk-chips">' + d.people.map(function(n){ return '<span class="pk-chip">' + esc(firstName(n)) + '<button type="button" aria-label="Remove ' + esc(n) + '" ' + on(function(){ toggle(n); }) + '>×</button></span>'; }).join('') + '</div>' : '';
+  return { title:'New group', sub:'1 of 2 · People', body: r5GroupIntro() + chips + VV.pickerHTML('r5group', { multi:true, onlyNames: ts.map(function(t){ return t.title; }), isSelected: function(n){ return d.people.includes(n); }, onPick: toggle })
+    + '<div class="r5-error" role="status">' + esc(d.error) + '</div>' + r5Actions(r5Button(d.people.length ? 'Continue with ' + d.people.length : 'Continue', r5ContinueGroup), r5Button('Cancel', r5GroupCancel, 's')) };
+};
+SCR.topNewGroup = function(){
+  var pids = reviewConnectionKey().filter(function(t){ return (t.who || []).length; }), picks = S.form.reviewGroupPeople || (S.form.reviewGroupPeople = {}), by = {};
+  pids.forEach(function(t){ by[t.title] = t; });
+  return { title:'New group', body: fld('Name', S.form.reviewGroupName, 'Group name', 'reviewGroupName') + VV.pickerHTML('topgroup', { multi:true, onlyNames: pids.map(function(t){ return t.title; }), isSelected: function(n){ return !!(by[n] && picks[by[n].id]); }, onPick: function(n){ if (by[n]) picks[by[n].id] = !picks[by[n].id]; } })
+    + btn('Create', function(){ var name = (S.form.reviewGroupName || '').trim(), people = pids.filter(function(t){ return picks[t.id]; }).map(function(t){ return t.who[0]; }); if (!name || !people.length) return toast(!name ? 'Add a group name.' : 'Pick at least one connection.'); var t = { id:'review-new-' + Date.now(), title:name, made:people, ann:false, msgs:[], kind:'group', ownerPid:S.pid }; GRP.unshift(t); openT(t); }) };
+};
+SCR.topNewMessage = function(){
+  var conns = reviewConnectionKey(), by = {};
+  conns.forEach(function(t){ by[t.title] = t; });
+  return { title:'New message', body: VV.pickerHTML('newmsg', { onPick: function(n){ if (by[n]) openT(Object.assign({}, by[n], { kind:'dm' })); else messageStranger(n); }, onInvite: function(ph){ st('newmsg').q = ''; toast('Invite text sent to ' + ph + '.'); } }) };
+};
+})();
+
+</script>
+<script>/* overlay-fin.js */
+/* overlay-fin.js · 6.2 · final pass: draw ✓ as an SVG check (font-independent) */
+(function(){
+var CK = '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" style="display:block"><path d="M3.2 8.4l3 3 6.6-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+function fix(){
+  var st = document.getElementById('stage'); if (!st) return;
+  st.querySelectorAll('span, i, b').forEach(function(e){
+    if (e.childElementCount === 0 && e.textContent.trim() === '✓') { e.innerHTML = CK; e.style.display = 'inline-grid'; e.style.placeItems = 'center'; }
+  });
+}
+var base = render;
+render = function(){ var r = base.apply(this, arguments); try { fix(); } catch(e){} return r; };
+try { fix(); } catch(e){}
+})();
+
+</script>
+<script>try{render()}catch(e){console.error(e)}</script>
 </body>
 </html>

@@ -4,11 +4,13 @@ import VamoKit
 struct CertificationsSection: View {
     let certifications: [Certification]
     let reload: @MainActor () async -> Void
+    var collapsed = false
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @Environment(\.openURL) private var openURL
     @State private var draft = Draft()
     @State private var saving = false
+    @State private var adding = false
 
     private static func copy(_ key: String) -> String { Labels.shared.certificationCopy(key) }
     private static var names: [String] { Labels.shared.certificationNames }
@@ -55,12 +57,13 @@ struct CertificationsSection: View {
                         }
                     }
                     Spacer()
-                    Button("Edit") { draft = Draft(c) }.font(.subheadline)
+                    Button("Edit") { draft = Draft(c); adding = true }.font(.subheadline)
                     Button("Remove") { Task { await remove(c) } }.font(.subheadline).disabled(saving)
                 }
                 .buttonStyle(.borderless)
                 .accessibilityIdentifier("certification.\(c.name)")
             }
+            if !collapsed || adding || draft.id != nil {
             Picker("Certification", selection: $draft.pick) {
                 ForEach(Self.names, id: \.self) { Text($0).tag($0) }
             }
@@ -72,17 +75,28 @@ struct CertificationsSection: View {
             FormField("Year earned", text: $draft.yearEarned, prompt: "2019", keyboard: .numberPad, identifier: "certification.year")
             Toggle("Expires", isOn: $draft.hasExpiry)
             if draft.hasExpiry {
-                DatePicker("Expires (optional)", selection: $draft.expiresOn, displayedComponents: .date)
+                FormDateTimeRow(label: "Expires (optional)", selection: $draft.expiresOn)
             }
             FormField("Link to proof (optional)", text: $draft.proofUrl, prompt: "https://", keyboard: .URL, capitalization: .none, autocorrect: false)
             HStack {
-                Button(draft.id == nil ? "Add certification" : "Save changes", action: save)
-                    .disabled(saving || draft.name.isEmpty || draft.year == nil)
-                    .accessibilityIdentifier("certification.save")
+                if collapsed && !adding && draft.id == nil {
+                    Button(MyPageEditCopy.addCredential) { adding = true }
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(EP.green)
+                        .accessibilityIdentifier("certification.add")
+                } else {
+                    Button(draft.id == nil ? "Add certification" : "Save changes", action: save)
+                        .disabled(saving || draft.name.isEmpty || draft.year == nil)
+                        .accessibilityIdentifier("certification.save")
+                }
                 if draft.id != nil {
                     Spacer()
-                    Button("Cancel") { draft = Draft() }.buttonStyle(.borderless)
+                    Button("Cancel") { draft = Draft(); adding = false }.buttonStyle(.borderless)
+                } else if adding {
+                    Spacer()
+                    Button("Cancel") { draft = Draft(); adding = false }.buttonStyle(.borderless)
                 }
+            }
             }
         } header: { SageCopy {
             Text(Self.copy("sectionTitle"))
@@ -103,6 +117,7 @@ struct CertificationsSection: View {
             if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.certificationsSave, input) }) != nil {
                 toasts.success("Certification saved")
                 draft = Draft()
+                adding = false
                 await reload()
             }
         }

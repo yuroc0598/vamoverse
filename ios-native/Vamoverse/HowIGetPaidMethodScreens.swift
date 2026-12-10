@@ -50,12 +50,14 @@ struct HowIGetPaidRows: View {
         case "venmo", "zelle":
             let kind: PayHowMethodEdit.Kind = row.id == "venmo" ? .venmo : .zelle
             Button(PayHowMethodEdit.editButton) { editing = kind }
-                .buttonStyle(EPButtonStyle(role: .secondary, fillsWidth: false))
+                .buttonStyle(EPButtonStyle(role: .secondary, fillsWidth: false, minHeight: 44))
+                .frame(minHeight: 44)
                 .accessibilityLabel("Edit \(HowIGetPaid.subtitleTitle(for: row.id))")
                 .accessibilityIdentifier("getpaid.\(row.id).edit")
         case "card":
             NavigationLink(value: AppLink.payouts(returned: false)) { Text(PayHowMethodEdit.editButton) }
-                .buttonStyle(EPButtonStyle(role: .secondary, fillsWidth: false))
+                .buttonStyle(EPButtonStyle(role: .secondary, fillsWidth: false, minHeight: 44))
+                .frame(minHeight: 44)
                 .accessibilityLabel("Edit Card")
                 .accessibilityIdentifier("getpaid.card.edit")
         case "cash":
@@ -83,12 +85,15 @@ struct HowIGetPaidRows: View {
 }
 
 struct PayMethodEditScreen: View {
+    @Environment(\.dismiss) private var dismiss
     let kind: PayHowMethodEdit.Kind
     let store: PaidSummaryStore
     @Environment(SessionStore.self) private var session
 
     var body: some View {
-        EPScreen(title: PayHowMethodEdit.title(kind)) {
+        EPPageScreen(title: nil, header: {
+            EPPageHeader(title: PayHowMethodEdit.title(kind), back: { dismiss() })
+        }) {
             Loaded(load: { () async throws(APIError) in try await session.api.run(.payHowGet) }) { paid, _ in
                 PayMethodEditForm(kind: kind, payHow: paid.payHow, store: store)
             }
@@ -104,6 +109,7 @@ private struct PayMethodEditForm: View {
     @Environment(\.dismiss) private var dismiss
     @State private var payHow: PayHow
     @State private var text: String
+    @FocusState private var handleFocused: Bool
     @State private var saving = false
     @State private var uploading = false
     @State private var picked: PhotosPickerItem?
@@ -126,8 +132,9 @@ private struct PayMethodEditForm: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 Text(PayHowMethodEdit.fieldLabel(kind)).font(.caption).epText(.primary)
-                EPFieldBox {
+                EPFieldBox(focused: handleFocused) {
                     TextField("", text: $text, prompt: Text(PayHowMethodEdit.fieldLabel(kind)))
+                        .focused($handleFocused)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .keyboardType(kind == .zelle ? .emailAddress : .default)
@@ -138,7 +145,7 @@ private struct PayMethodEditForm: View {
                     QRCodeView(text: qr, label: "\(kind.rawValue.capitalized) QR code").frame(width: 110, height: 110).accessibilityIdentifier("payHow.\(kind.rawValue).qr")
                 }
                 PhotosPicker(selection: $picked, matching: .images) {
-                    Label(uploading ? "…" : (qr == nil ? PayHowMethodEdit.uploadQR : PayHowMethodEdit.replaceQR), systemImage: "qrcode.viewfinder")
+                    Label(uploading ? "…" : PayHowMethodEdit.uploadQR, systemImage: "qrcode.viewfinder")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(EPButtonStyle(role: .outlined))
@@ -150,7 +157,7 @@ private struct PayMethodEditForm: View {
                         .accessibilityIdentifier("payHow.\(kind.rawValue).remove")
                 }
                 Button(PayHowMethodEdit.save) { Task { await save() } }
-                    .buttonStyle(EPButtonStyle(role: .primary))
+                    .buttonStyle(EPButtonStyle(role: .primary, minHeight: 44))
                     .disabled(!PayHowMethodEdit.changed(kind, text: text, payHow: payHow) || saving)
                     .accessibilityIdentifier("payHow.save")
             }

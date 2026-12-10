@@ -6,6 +6,7 @@ struct MoneyPaymentDetailID: Hashable, Identifiable {
 }
 
 struct MoneyPaymentDetailScreen: View {
+    @Environment(\.dismiss) private var dismiss
     let row: MoneyLedgerRow?
     let reload: @MainActor () async -> Void
     @Environment(SessionStore.self) private var session
@@ -69,7 +70,9 @@ struct MoneyPaymentDetailScreen: View {
                 .accessibilityIdentifier("money.detail")
             })
         } else {
-            EPScreen(title: MoneyPaymentDetail.title) {
+            EPPageScreen(title: nil, header: {
+            EPPageHeader(title: MoneyPaymentDetail.title, back: { dismiss() })
+        }) {
                 Text(MoneyPaymentDetail.gone).font(.subheadline).epText(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(EmeraldPearl.Geometry.sheetPadding)

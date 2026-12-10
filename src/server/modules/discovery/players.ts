@@ -33,6 +33,7 @@ export interface PlayerResult {
   city: string | null
   ratingText: string | null
   connection: ConnectionState
+  isStudent: boolean
   kids: { playerId: string; name: string; age: number | null }[]
 }
 
@@ -58,6 +59,12 @@ function phoneOf(query: string): string | null {
   }
 }
 
+function phoneDigitsOf(query: string): string | null {
+  if (!/^[\d\s()+.-]+$/.test(query)) return null
+  const digits = query.replace(/\D/g, '')
+  return digits.length >= 3 ? digits : null
+}
+
 const roleOf = (r: { offersCoaching: boolean | null; offersHitting: boolean | null }): PlayerRole =>
   r.offersCoaching && r.offersHitting ? 'both' : r.offersCoaching ? 'coach' : r.offersHitting ? 'hitter' : 'player'
 
@@ -74,8 +81,9 @@ export async function searchPlayers(db: Db, actor: Actor, query: string, options
   await enforceRateLimit(db, `players.search:${actor.userId}`, 30, 60)
   const text = query.trim()
   const phone = phoneOf(text)
+  const phoneDigits = phoneDigitsOf(text)
   const handle = /^@/.test(text) ? text.slice(1) : null
-  if (!phone && text.length === 1) return { results: [], phone: null, ...(options.nearMiles !== undefined ? { nearApplied: false, nearCity: null } : {}) }
+  if (!phone && !phoneDigits && text.length === 1) return { results: [], phone: null, ...(options.nearMiles !== undefined ? { nearApplied: false, nearCity: null } : {}) }
   const coach = Boolean(actor.providerId)
   const ownCity = (await maybeOne<{ city: string | null }>(db,
     `SELECT COALESCE(u.city, pr.home_area) AS city FROM users u LEFT JOIN providers pr ON pr.user_id = u.id WHERE u.id = $1`, [actor.userId]))?.city ?? null
@@ -95,7 +103,10 @@ export async function searchPlayers(db: Db, actor: Actor, query: string, options
      LEFT JOIN near ON near.key = ${CITY_KEY_SQL('place.home')}
      WHERE u.id <> $1 AND u.onboarded_at IS NOT NULL AND u.deleted_at IS NULL
        AND (NOT $14::boolean OR u.adult_confirmed_at IS NOT NULL)
-       AND (CASE WHEN $2::text IS NOT NULL THEN u.phone = $2 AND u.phone_verified_at IS NOT NULL
+       AND (CASE WHEN $2::text IS NOT NULL OR $15::text IS NOT NULL
+         THEN (($2::text IS NOT NULL AND u.phone = $2 AND u.phone_verified_at IS NOT NULL)
+           OR ($15::text IS NOT NULL AND $16::text IS NOT NULL AND u.phone LIKE '%' || $15 || '%' AND EXISTS (SELECT 1 FROM players pp JOIN clients cc ON cc.player_id = pp.id WHERE (pp.user_id = u.id OR pp.guardian_user_id = u.id) AND cc.provider_id = $16 AND cc.status = 'active' AND pp.removed_at IS NULL))
+           OR ($2::text IS NULL AND (u.display_name ILIKE '%' || $3 || '%' OR u.username ILIKE '%' || $3 || '%')))
          WHEN $8::boolean THEN u.username ILIKE $3::text || '%'
          WHEN $3 <> '' THEN u.display_name ILIKE '%' || $3 || '%' OR u.username ILIKE '%' || $3 || '%'
          ELSE true END)
@@ -105,11 +116,17 @@ export async function searchPlayers(db: Db, actor: Actor, query: string, options
        AND ($10::text IS NULL OR ($10 = 'low' AND pl.ntrp IS NOT NULL AND pl.ntrp <= 3.5) OR ($10 = 'high' AND pl.ntrp IS NOT NULL AND pl.ntrp >= 4.0))
        AND ($11::text IS NULL OR ${CITY_KEY_SQL('place.home')} = $11)
        AND ($12::float8 IS NULL OR (near.miles IS NOT NULL AND near.miles <= $12))
-     ORDER BY COALESCE(${CITY_KEY_SQL('place.home')} = $5::text, false) DESC, near.miles NULLS LAST, u.display_name, u.id LIMIT $13::int`,
-    [actor.userId, phone, like, coach, here, near.keys, near.miles, handle !== null, options.role ?? null, options.level ?? null, area, nearApplied ? options.nearMiles : null, options.limit ?? 20, options.adultOnly === true])
+     ORDER BY COALESCE(${CITY_KEY_SQL('place.home')} = $5::text, false) DESC, near.miles NULLS LAST, u.display_name COLLATE "C", u.id LIMIT $13::int`,
+    [actor.userId, phone, like, coach, here, near.keys, near.miles, handle !== null, options.role ?? null, options.level ?? null, area, nearApplied ? options.nearMiles : null, options.limit ?? 20, options.adultOnly === true, phoneDigits, actor.providerId ?? null])
   const kids = coach && !options.adultOnly && rows.length ? await db.query<{ guardian: string; playerId: string; name: string; age: number | null }>(
     `SELECT guardian_user_id AS guardian, id AS "playerId", display_name AS name, date_part('year', age(birth_date))::int AS age
      FROM players WHERE guardian_user_id = ANY($1) AND removed_at IS NULL ORDER BY display_name`, [rows.map((r) => r.userId)]) : []
+  const studentIds = actor.providerId && rows.length ? new Set((await db.query<{ id: string }>(
+    `SELECT DISTINCT u.id AS id FROM users u
+     JOIN players p ON p.user_id = u.id OR p.guardian_user_id = u.id
+     JOIN clients c ON c.player_id = p.id
+     WHERE c.provider_id = $1 AND c.status = 'active' AND p.removed_at IS NULL AND u.id = ANY($2)`,
+    [actor.providerId, rows.map((r) => r.userId)])).map((r) => r.id)) : new Set<string>()
   const states = await connectionStates(db, actor.userId, rows.map((r) => r.userId))
   return {
     phone, ...(options.nearMiles !== undefined ? { nearApplied, nearCity: nearApplied ? ownCity?.trim() || null : null } : {}),
@@ -118,6 +135,7 @@ export async function searchPlayers(db: Db, actor: Actor, query: string, options
       return {
         target: playerTarget(r), userId: r.userId, playerId: r.playerId, providerId: r.providerId, slug: r.slug, name: r.name, username: r.username, photoUrl: r.photoUrl,
         role, roleLabel: PLAYERS_COPY.roles[role], city: r.city, ratingText: ratingText(r), connection: states.get(r.userId) ?? null,
+        isStudent: studentIds.has(r.userId),
         kids: kids.filter((k) => k.guardian === r.userId).map(({ playerId, name, age }) => ({ playerId, name, age })),
       }
     }),

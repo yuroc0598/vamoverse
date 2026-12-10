@@ -38,7 +38,7 @@ struct SignInWiringTests {
         for token in ["PasswordField(label: SignInCopy.passwordLabel, identifier: \"signin.password\", contentType: .password", "Button(SignInCopy.forgot) { switchTo(.reset) }", "OutlineButton(title: SignInCopy.textCode, id: \"signin.textCode\") { switchTo(.code) }", "PrimaryButton(title: SignInCopy.signIn, id: \"signin.submit\", disabled: !flow.canLogin(passwordFilled: !password.isEmpty))", "PrimaryButton(title: SignInCopy.sendCode, id: \"signin.continue\", disabled: !flow.canSend)", "Text(SignInCopy.or)"] {
             #expect(phone.contains(token), "\(token)")
         }
-        #expect(view.contains("contentType: flow.intent == .login ? .username : .telephoneNumber") && view.contains("EPFieldPrefix(text: \"+1\")") && view.contains("format: formatPhone"))
+        #expect(view.contains("contentType: flow.intent == .login ? .username : .telephoneNumber") && view.contains("AuthPrefix()") && !view.contains("EPFieldPrefix") && view.contains("format: formatPhone"), "the +1 prefix is the auth-local 15pt ink unit with a 20pt sage divider")
         #expect(!view.contains("darkPrimary") && !view.contains("0x111827"), "the auth colors come from the shared Emerald & Pearl foundation, not a local palette")
         let footer = Self.section(of: view, from: "    private var footer: some View {", to: "    private func switchTo(")
         #expect(footer.contains("SignInCopy.newHere") && footer.contains("switchTo(.signUp)") && footer.contains("SignInCopy.haveAccount") && footer.contains("switchTo(.login)"))
@@ -53,9 +53,11 @@ struct SignInWiringTests {
         #expect(code.contains("Button { flow.editNumber() }") && code.contains("SignInCopy.resendIn(wait)"))
         #expect(!code.contains("signin.sentTo"), "the sent-to line is the hero subtitle, not part of the sheet")
         let hero = Self.section(of: page, from: "    private var subtitle: String? {", to: "    private var feedback: some View {")
-        #expect(hero.contains("SignInCopy.sentTo(SignInCopy.destination(sent))") && hero.contains(".accessibilityIdentifier(\"signin.sentTo\")"))
+        #expect(hero.contains("SignInCopy.sentTo(SignInCopy.destination(sent))"))
+        let authHero = Self.section(of: view, from: "private struct AuthHero: View {", to: "private struct BrandMark: View {")
+        #expect(authHero.contains(".accessibilityIdentifier(\"signin.sentTo\")"))
         let boxes = Self.section(of: view, from: "private struct CodeBoxes: View {", to: "private struct SignInPage: View {")
-        #expect(boxes.contains("keyboard: .numberPad, contentType: .oneTimeCode") && boxes.contains("format: SignInFlow.normalizeCode") && boxes.contains(".accessibilityHidden(true)"))
+        #expect(boxes.contains("keyboard: .numberPad, contentType: .oneTimeCode") && boxes.contains("format: SignInFlow.normalizeCode") && boxes.contains(".accessibilityHidden(true)") && boxes.contains(".frame(maxWidth: .infinity, maxHeight: .infinity)"), "taps anywhere on the 93 boxes reach the hidden field")
     }
 
     @Test(.enabled(if: SignInWiringTests.appSources != nil)) func everySessionEffectIsBoundToTheSignedOutGenerationAndNothingAutoRetries() {
@@ -96,39 +98,66 @@ struct SignInWiringTests {
     @Test(.enabled(if: SignInWiringTests.appSources != nil)) func theSignedOutNoticeTermsAndTheDevServerLineAreKept() {
         let view = Self.source("SignInView.swift")
         let outer = Self.section(of: view, from: "struct SignInView: View {", to: "private func auth(")
-        #expect(outer.contains("SignInPage(phone: session.retainedPhone.map(formatPhone) ?? \"\")") && outer.contains("appending(path: \"terms\")") && outer.contains("appending(path: \"privacy\")") && outer.contains("AppConfig.usesDevSignIn"))
+        #expect(outer.contains("SignInPage(phone: session.retainedPhone.map(formatPhone) ?? \"\", topInset: proxy.safeAreaInsets.top, minHeight: proxy.size.height)") && !outer.contains("appending(path: \"terms\")") && !outer.contains("appending(path: \"privacy\")") && outer.contains("AppConfig.usesDevSignIn"), "no Terms/Privacy row; the lane server line stays")
         #expect(!outer.contains("PhoneSignInForm"))
         let page = Self.section(of: view, from: "private struct SignInPage: View {", to: "struct SetPasswordScreen: View {")
-        #expect(page.contains("session.signedOutNotice") && page.contains("signin.notice\")") && page.contains("BrandMark()"), "the signed-out notice and the brand now live in the Emerald hero / white sheet")
+        #expect(page.contains("session.signedOutNotice") && page.contains("signin.notice\")") && page.contains("AuthHero(title: title, subtitle: subtitle, topInset: topInset, tall: isCodeStep)"), "the signed-out notice and the shared auth hero live on the page")
         #expect(page.contains("onChange(of: session.retainedPhone.map(formatPhone) ?? \"\", initial: true)") && page.contains("if flow.phone.isEmpty, !phone.isEmpty { flow.setPhone(phone) }"), "a late retained-phone prefill seeds flow state (typed text wins)")
         #expect(page.contains("private func switchTo(_ intent: SignInFlow.Intent)") && page.contains("flow.go(intent)"), "every nav button lands its flow transition")
         #expect(outer.contains("ScrollViewReader") && outer.contains(".id(\"signin.bottom\")") && outer.contains("keyboardWillShowNotification") && outer.contains("reader.scrollTo(\"signin.bottom\", anchor: .bottom)"), "the keyboard scrolls the primary into view")
-        #expect(!page.contains(".padding(.top, -16)") && page.contains("Button(SignInCopy.forgot) { switchTo(.reset) }"), "Forgot keeps its 44pt row on the natural stack gap so it can never overlap the eye")
+        #expect(!page.contains(".padding(.top, -16)") && page.contains("Button(SignInCopy.forgot) { switchTo(.reset) }") && !page.contains(".frame(minHeight: 44)\n                        .accessibilityIdentifier(\"signin.forgot\")"), "Forgot is a natural-height row 10pt under the field")
     }
 
     @Test(.enabled(if: SignInWiringTests.appSources != nil)) func theAuthScreensUseTheSharedEmeraldPearlHeroAndSheetAndNeverSetTheirOwnPaletteOrScheme() {
         let view = Self.source("SignInView.swift")
         let page = Self.section(of: view, from: "private struct SignInPage: View {", to: "struct SetPasswordScreen: View {")
-        #expect(page.contains("EPHero {") && page.contains("EPHeader(title: title, size: .auth)") && page.contains("EPSheet {") && page.contains(".epSheetPadding()"))
+        #expect(page.contains("AuthHero(title: title, subtitle: subtitle, topInset: topInset, tall: isCodeStep)") && page.contains("EPSheet {") && page.contains(".epSheetPadding()"))
+        let authHero = Self.section(of: view, from: "private struct AuthHero: View {", to: "private struct BrandMark: View {")
+        #expect(authHero.contains("EPHeader(title: title, size: .auth)"))
         let controls = Self.section(of: view, from: "private struct PrimaryButton: View {", to: "private struct PasswordField: View {")
         #expect(controls.contains(".buttonStyle(EPButtonStyle(role: .primary))") && controls.contains(".buttonStyle(EPButtonStyle(role: .outlined))") && !controls.contains("role: .secondary"))
-        #expect(page.contains("EPHeader(title: title, size: .auth)"))
+        #expect(authHero.contains("EPHeader(title: title, size: .auth)"))
         let box = Self.section(of: view, from: "private struct AuthFieldBox<Content: View>: View {", to: "private struct PrimaryButton: View {")
-        #expect(box.contains("EPFieldBox(size: .auth, focused: focused) {") && !box.contains("strokeBorder") && !box.contains("RoundedRectangle"), "the 52pt Pearl field with the solid Mint rim is the shared EPFieldBox")
+        #expect(box.contains("EPFieldBox(size: .auth, focused: focused) {") && !box.contains("strokeBorder") && !box.contains("RoundedRectangle"), "the 44pt auth field is the shared EPFieldBox")
         for forbidden in ["preferredColorScheme", "colorScheme", "Color(hex:", "Color.accentColor", ".foregroundStyle(.red)", ".quaternary"] { #expect(!view.contains(forbidden), "\(forbidden)") }
         #expect(view.contains(".epNavigationBar()") && view.contains("EPHairline()"))
         let page2 = Self.section(of: view, from: "private struct SignInPage: View {", to: "struct SetPasswordScreen: View {")
         let password = Self.section(of: view, from: "private struct PasswordField: View {", to: "private struct CodeBoxes: View {")
         #expect(password.contains("AuthFieldBox(label: label, focused: focused)") && password.contains("isFocused: $focused") && password.contains("Button { reveal.toggle(); toggles += 1; focused = false }") && password.contains(".id(toggles)") && password.contains("focusOnAppear: focus || toggles > 0"))
-        #expect(page2.contains("AuthFieldBox(label: SignInCopy.phoneLabel, focused: phoneFocused)") && page2.contains("isFocused: $phoneFocused") && page2.contains(".id(flow.focusToken)"))
+        #expect(page2.contains("AuthFieldBox(label: SignInCopy.phoneLabel, focused: phoneFocused, spacing: 10)") && page2.contains("isFocused: $phoneFocused") && page2.contains(".id(flow.focusToken)"))
         #expect(page2.contains("AuthFieldBox(label: SignInCopy.nameLabel, focused: nameFocused)") && page2.contains("isFocused: $nameFocused") && page2.contains("phoneFocused = false\n            nameFocused = false"))
         let boxes = Self.section(of: view, from: "private struct CodeBoxes: View {", to: "private struct SignInPage: View {")
         #expect(!boxes.contains("isFocused") && !boxes.contains("EPFieldBox"), "the code cells and the operative code input are unchanged")
         let screen = Self.section(of: view, from: "struct SetPasswordScreen: View {", to: "struct DifferentNumberButton: View {")
-        #expect(screen.contains("EPScreen(title: resetting ? SignInCopy.newPasswordTitle : auth(\"setPasswordTitle\", \"Choose a password\"))") && screen.contains("PrimaryButton(title: busy ? auth(\"working\", \"Please wait…\") : (resetting ? SignInCopy.setNewPassword : auth(\"savePassword\", \"Save password\")),"))
-        #expect(screen.contains("AuthFieldBox(label: auth(\"phoneLabel\", \"Mobile number\"))") && screen.contains("PasswordField(label: auth(\"newPasswordLabel\", \"Password\"), identifier: \"password.new\", contentType: .newPassword, text: $password,"), "Set password uses the shared 52pt auth field and eye toggle, not grouped Form rows")
+        #expect(screen.contains("AuthHero(title: resetting ? SignInCopy.newPasswordTitle : auth(\"setPasswordTitle\", \"Choose a password\"), subtitle: nil, topInset: proxy.safeAreaInsets.top)") && !screen.contains("EPScreen(title:") && screen.contains("PrimaryButton(title: busy ? auth(\"working\", \"Please wait…\") : (resetting ? SignInCopy.setNewPassword : auth(\"savePassword\", \"Save password\")),"), "97 carries the mint hero, not a nav title")
+        #expect(screen.contains("AuthFieldBox(label: auth(\"phoneLabel\", \"Mobile number\"))") && screen.contains("PasswordField(label: SignInCopy.newPasswordLabel, identifier: \"password.new\", contentType: .newPassword, text: $password,"), "the 97 label reads New password")
         #expect(!screen.contains("Form {") && screen.contains("ScrollView {") && screen.contains(".epSheetPadding()") && screen.contains("Text(error).font(.footnote).epText(.primary)"), "the approved r6 auth error is Ink on the white sheet")
         for id in ["password.new", "password.error", "password.save"] { #expect(screen.contains("\"\(id)\"")) }
         #expect(view.contains("signin.differentNumber"))
+    }
+
+    @Test(.enabled(if: SignInWiringTests.appSources != nil)) func the9197GeometryAndFocusMatchTheMock() {
+        let view = Self.source("SignInView.swift")
+        let screen = Self.section(of: view, from: "struct SetPasswordScreen: View {", to: "struct DifferentNumberButton: View {")
+        let outer = Self.section(of: view, from: "struct SignInView: View {", to: "private func auth(")
+        let page = Self.section(of: view, from: "private struct SignInPage: View {", to: "struct SetPasswordScreen: View {")
+        let authHero = Self.section(of: view, from: "private struct AuthHero: View {", to: "private struct BrandMark: View {")
+        #expect(view.contains("HStack(spacing: spacing) { content }") && view.contains(".fixedSize(horizontal: false, vertical: true)") && view.contains(".frame(height: CGFloat(EmeraldPearl.Geometry.authFieldHeight))"), "auth field rows are pinned to the 44pt box")
+        #expect(authHero.contains(".padding(.top, topInset)") && authHero.contains(".padding(.bottom, 16)") && authHero.contains("minHeight: tall ? 177 : 145"), "one shared hero starts at the safe-area bottom with hairlines at 145, 177 on code")
+        #expect(page.contains(".padding(.top, 17)") && page.contains(".padding(.bottom, 7)"), "sheet top 17, footer text 19 above the edge")
+        #expect(page.contains(".frame(minHeight: minHeight, alignment: .top)"), "the sheet stretches so the footer pins to the screen bottom")
+        #expect(outer.contains(".toolbar(.hidden, for: .navigationBar)"), "no nav bar steals layout height on the auth root")
+        #expect(screen.contains(".toolbar(.hidden, for: .navigationBar)"), "no nav bar steals layout height on 97")
+        #expect(page.contains("focusOnAppear: flow.focusToken > 0 || flow.intent == .code || flow.intent == .signUp"), "autofocus only on 92/94")
+        #expect(page.contains("focusOnAppear: false, capitalization: .words"), "95 opens with no focus")
+        #expect(view.contains("focus: false, onSubmit: { Task { await save() } }"), "96/97 open with no focus")
+        #expect(page.contains(".padding(.top, 10)") && page.contains(".padding(.top, 27)") && page.contains(".padding(.top, 16)") && page.contains(".padding(.top, 19)"), "91 rhythm 10/27/16/19")
+        #expect(page.contains(".font(.subheadline.weight(.bold))") && page.contains(".padding(.top, 6)"), "93 resend is bold with a 22pt Verify gap")
+        #expect(page.contains(".epText(flow.isBusy ? .secondary : .accent)"), "93 countdown reads primary green")
+        #expect(view.contains(".frame(width: 53, height: 53)") && view.contains("RoundedRectangle(cornerRadius: 8, style: .continuous)"), "93 code boxes are 53 squares")
+        #expect(view.contains(".frame(width: 44, height: 44)") && view.contains(".foregroundStyle(EP.ink)"), "the eye is 44pt ink")
+        #expect(page.contains(".font(.system(size: 14))") && page.contains(".fontWeight(.bold).epText(.accent)"), "the pinned footer is 14pt with a bold link")
+        #expect(authHero.contains(".overlay(alignment: .bottom) { Rectangle().fill(EP.hairline).frame(height: 1).accessibilityHidden(true) }"), "the hero ends in a hairline")
+        #expect(view.contains("private struct AuthHero: View {") && view.contains("minHeight: tall ? 177 : 145") && view.contains(".accessibilityIdentifier(\"signin.brandWord\")") && view.contains(".foregroundStyle(EP.ink)"), "one shared hero carries the ink brand, title and hairline")
     }
 }

@@ -43,7 +43,7 @@ struct SettingsPrivacyLayoutTests {
         #expect(me.components(separatedBy: "FindVisibilityRow(").count - 1 == 1 && !content.contains("FindVisibilityRow("), "one use, on the Privacy page (the unreachable general case no longer draws it)")
         #expect(!general.contains("startRow") && general.contains("settings.general.compactMap { item in") && general.contains("case .link(let entry): AnyView(SettingsLink(entry: entry))"))
         let row = Self.section(of: me, from: "private struct FindVisibilityRow: View {", to: "private struct FindVisibilityScreen: View {")
-        for token in ["EPRowLabel(title: \"Who can find me\", subtitle: current.label) { EPChevron() }", ".accessibilityLabel(\"Who can find me\")", ".accessibilityValue(current.label)",
+        for token in ["EPRowLabel(title: \"Who can find me\", subtitle: current.label, minHeight: 54) { EPChevron() }", ".accessibilityLabel(\"Who can find me\")", ".accessibilityValue(current.label)",
                       ".accessibilityIdentifier(\"me.findVisibility\")"] {
             #expect(row.contains(token), "\(token)")
         }
@@ -82,7 +82,7 @@ struct SettingsPrivacyLayoutTests {
         let me = Self.source("MeScreen.swift")
         let row = Self.section(of: me, from: "private struct ShowNameInNewGroupsRow: View {", to: "struct PhotoButton: View {")
         #expect(!row.isEmpty)
-        for token in ["EPRowLabel(title: \"Show my name and photo in new groups\")", "Toggle(\"Show my name and photo in new groups\", isOn: Binding(get: { choice.shown }, set: { pick($0) }))", ".disabled(choice.isSaving)",
+        for token in ["EPRowLabel(title: \"Show my name and photo in new groups\", minHeight: 58)", "Toggle(\"Show my name and photo in new groups\", isOn: Binding(get: { choice.shown }, set: { pick($0) }))", ".disabled(choice.isSaving)",
                       ".accessibilityIdentifier(\"me.showNameInNewGroups\")", ".onChange(of: current) { _, value in choice.sync(value) }",
                       "@State private var choice: OptimisticChoice<Bool>", "_choice = State(initialValue: OptimisticChoice(confirmed: current))",
                       "guard let token = choice.begin(value) else { return }", "SaveEffects.maySend(startedFor: viewer, current: meScope(session))",

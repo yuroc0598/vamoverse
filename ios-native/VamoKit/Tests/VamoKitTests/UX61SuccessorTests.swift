@@ -8,10 +8,10 @@ struct UX61SuccessorTests {
     }
 
     @Test func theHistoryFilterSplitsPrivateAndGroupAndTitlesTheSectionLikeFrame40() {
-        let rows = [Self.row("private"), Self.row("group"), Self.row("semi_private"), Self.row("hitting")]
-        #expect(LessonHistoryFilter.allCases.map(\.label) == ["All", "Private", "Group"])
-        #expect(LessonHistoryFilter.all.rows(rows).count == 4 && LessonHistoryFilter.privateLessons.rows(rows).map(\.kind) == ["private", "hitting"] && LessonHistoryFilter.group.rows(rows).map(\.kind) == ["group", "semi_private"])
-        #expect(LessonHistoryFilter.privateLessons.sectionTitle == "PRIVATE LESSONS" && LessonHistoryFilter.group.sectionTitle == "GROUP LESSONS" && LessonHistoryFilter.all.sectionTitle == "PAST LESSONS")
+        let rows = [Self.row("private"), Self.row("group"), Self.row("semi_private"), Self.row("hitting"), Self.row("camp")]
+        #expect(LessonHistoryFilter.allCases.map(\.label) == ["All", "Private", "Group", "Camps"])
+        #expect(LessonHistoryFilter.all.rows(rows).count == 5 && LessonHistoryFilter.privateLessons.rows(rows).map(\.kind) == ["private", "hitting"] && LessonHistoryFilter.group.rows(rows).map(\.kind) == ["group", "semi_private"] && LessonHistoryFilter.camps.rows(rows).map(\.kind) == ["camp"])
+        #expect(LessonHistoryFilter.privateLessons.sectionTitle == "PRIVATE LESSONS" && LessonHistoryFilter.group.sectionTitle == "GROUP LESSONS" && LessonHistoryFilter.camps.sectionTitle == "CAMPS" && LessonHistoryFilter.all.sectionTitle == "PAST LESSONS")
     }
 
     @Test func aRowShowsWorkedOnThenTheFirstRecapLineWhenTheServerSendsThemElseTheFacts() {
@@ -70,7 +70,7 @@ struct UX61SuccessorTests {
 
     @Test(.enabled(if: !UX61SuccessorTests.source("InviteSentScreen.swift").isEmpty)) func theScreensWireTheFilterIdentityRowsInviteSentAndBookBeforeMessage() {
         let lesson = Self.source("LessonDetailScreen.swift")
-        for token in ["Avatar(name: row.name, photoUrl: nil, size: 32).accessibilityHidden(true)", "@State private var filter: LessonHistoryFilter = .all", "Section(header: SageHeader(filter.sectionTitle)) {", "ForEach(LessonHistoryFilter.detailLines(row), id: \\.self) { line in", "Text(\"Lesson history\").font(.headline)", "if let subtitle { Text(subtitle).font(.caption).foregroundStyle(SagePaint.secondaryText) }", "Text(\"No past lessons match this filter.\")", "Text(\"No past lessons yet.\")"] {
+        for token in ["Avatar(name: row.name, photoUrl: nil, size: 32).accessibilityHidden(true)", "@State private var filter: LessonHistoryFilter = .all", "ForEach(LessonHistoryFilter.allCases) { option in", "ForEach(LessonHistoryFilter.detailLines(row).prefix(1), id: \\.self) { line in", "Text(\"Lesson history\").font(.headline)", "if let subtitle { Text(subtitle).font(.caption).foregroundStyle(SagePaint.secondaryText) }", "Text(\"No past lessons match this filter.\")", "Text(\"No past lessons yet.\")"] {
             #expect(lesson.contains(token), "\(token)")
         }
         let invite = Self.source("InviteSheet.swift")
@@ -78,13 +78,20 @@ struct UX61SuccessorTests {
         let book = Self.source("AvailabilityBookScreen.swift")
         #expect(book.contains("sent = InviteSent.make(player: invite.player, kind: request.kind ?? \"private\", slot: slot, zone: open.timezone)") && book.contains("InviteSentScreen(sent: sent, done: { invite?.done() })") && !book.contains("toasts.success(saved.message ?? InviteOptions.pending(invite.player))"))
         let sentScreen = Self.source("InviteSentScreen.swift")
-        #expect(sentScreen.contains("EPScreen(title: \"Invite sent\")") && sentScreen.contains(".accessibilityIdentifier(\"invite.sent.done\")"))
+        #expect(sentScreen.contains(".navigationTitle(\"Invite sent\")") && !sentScreen.contains("EPScreen(title:") && sentScreen.contains(".modifier(EPNavigationBar())") && sentScreen.contains(".accessibilityIdentifier(\"invite.sent.done\")"))
         let provider = Self.source("ProviderScreen.swift")
         let bookAt = provider.range(of: ".accessibilityIdentifier(\"provider.book\")")?.lowerBound
         let messageAt = provider.range(of: ".accessibilityIdentifier(\"provider.message\")")?.lowerBound
         let aboutAt = provider.range(of: "AboutMe.shown(provider.aboutMe)")?.lowerBound
         #expect(bookAt != nil && messageAt != nil && aboutAt != nil && bookAt! < messageAt! && messageAt! < aboutAt!, "Book, then a full-width Message, then the intro (frames 52/53)")
-        #expect(provider.contains(".buttonStyle(EPButtonStyle(role: .secondary))"))
+        #expect(!provider.contains(".background(Capsule().fill(EP.green))") && provider.contains(".background(Capsule().fill(Color.white))"), "Book white like Message, no filled pill (frame 144)")
+        #expect(!provider.contains("ToolbarItem"), "no toolbar glass on the visitor band (frame 144)")
         #expect(provider.contains("providerMessageLabel(provider.displayName)"), "frame 53 reads Message plus the coach first name")
+    }
+
+    @Test(.enabled(if: !UX61SuccessorTests.source("ProviderScreen.swift").isEmpty)) func thePublicPackRowsCarryNoCardFeeLine() {
+        let provider = Self.source("ProviderScreen.swift")
+        #expect(!provider.contains("feeLine"), "frame 52 shows no card-fee line under Buy")
+        #expect(provider.contains(".frame(minWidth: 51, minHeight: 44)") && provider.contains("Capsule().stroke(EP.green"), "frame 144 Buy is a white outline pill")
     }
 }

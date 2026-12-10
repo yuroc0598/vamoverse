@@ -324,6 +324,24 @@ export async function seedClinicThreadBackAndForth(): Promise<{ threadId: string
   return { threadId, posted }
 }
 
+export async function seedDaveBio(): Promise<void> {
+  const [dave] = await db.query<{ id: string }>(`SELECT id FROM users WHERE email = 'dave@demo.vamoverse.app'`)
+  if (!dave) throw new Error('Dave fixture stopped: dave@demo.vamoverse.app is missing; run the base seed first.')
+  const actor = (await loadActor(db, dave.id))!
+  await runAs(actor)('account.update', { aboutMe: 'Parent of Noah and Leo. I manage their tennis from here.' })
+}
+
+export async function seedSamBioCourts(): Promise<void> {
+  const [sam] = await db.query<{ id: string }>(`SELECT id FROM users WHERE email = 'sam@demo.vamoverse.app'`)
+  if (!sam) throw new Error('Sam fixture stopped: sam@demo.vamoverse.app is missing; run the base seed first.')
+  const actor = (await loadActor(db, sam.id))!
+  if (!actor.providerId) throw new Error('Sam fixture stopped: Sam is not a provider.')
+  await runAs(actor)('account.update', { aboutMe: 'Paid hitting partner in Fremont. UTR 10.5 singles. Bring your rally shoes.' })
+  for (const name of ['Fremont Tennis Center', 'Central Park Courts']) {
+    await runAs(actor)('courts.save', { name })
+  }
+}
+
 export async function seedRichStates(): Promise<{
   threadId: string; posted: number
   money: { openSessionId: string; paidSessionId: string }
@@ -349,6 +367,8 @@ export async function seedRichStates(): Promise<{
   const todo = await seedTodoMix()
   const junior = await seedJuniorStates()
   const social = await seedConnectionAndDirectThread()
+  await seedDaveBio()
+  await seedSamBioCourts()
   await seedStudentPhotos(stock.providerId)
   await seedGraceLevels(stock.providerId)
   return { ...thread, money, child, learning, camp, notify, todo, junior, social: { requestId: social.request.requestId, directThreadId: social.direct.threadId } }

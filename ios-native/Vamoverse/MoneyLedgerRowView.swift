@@ -85,7 +85,7 @@ struct MoneyLedgerRowView: View {
     private var amountBadge: some View {
         Text(row.amountText)
             .font(.subheadline.weight(.semibold).monospacedDigit())
-            .epText(.number)
+            .epText(.primary)
             .accessibilityLabel(Text(verbatim: isPending ? pendingAmountSpeech : row.amountText))
     }
 

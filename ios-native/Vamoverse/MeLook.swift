@@ -126,6 +126,9 @@ enum HubSymbol {
     static func symbol(forSettings id: String) -> String {
         switch id {
         case "settings.profile": "person"
+        case "settings.homeCourts": "figure.tennis"
+        case "settings.coachGap": "slider.horizontal.3"
+        case "settings.cancelRules": "doc.text"
         case "me.addChild": "person.badge.plus"
         case "me.notifications": "bell"
         case "me.calendarSync": "calendar"
@@ -142,5 +145,6 @@ enum HubSymbol {
     static let delete = "trash"
     static let settings = "gearshape"
     static let family = "person.3"
+    static let progress = "chart.bar"
 
 }

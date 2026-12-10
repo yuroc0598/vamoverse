@@ -31,7 +31,7 @@ struct CalendarMountedWiringTests {
         let screen = Self.source("CalendarDayGrid.swift")
         let coach = Self.source("CoachCalendar.swift")
         let noFlag = !screen.contains("CalendarGridFlag") && !screen.contains("VamoCalendarGrid") && !coach.contains("CalendarGridFlag")
-        let mountedUnconditionally = coach.contains("VStack(spacing: 0) {\n            EPGreenRegion {\n                VStack(alignment: .leading, spacing: 8) {\n                    coachHeader\n                    EPSegmented(selection: selection,") && coach.contains("case .day, .week:\n                CoachScopeHost(sides: sides, choice: $gridChoice) { projection in\n                    CalendarDayGridScreen(date: tab == .week ? CalendarDates.startOfWeek(current) : (dayDate ?? today), view: tab == .week ? .week : .day,\n                                          onDate: { anchor = $0 }, onSides: { read in if read != .loading { sides = read } })")
+        let mountedUnconditionally = coach.contains("VStack(spacing: 0) {\n            EPGreenRegion {\n                VStack(alignment: .leading, spacing: 8) {\n                    coachHeader\n                        .padding(.top, 21)\n                    EPSegmented(selection: selection,") && coach.contains("case .day, .week:\n                CoachScopeHost(sides: sides, choice: $gridChoice) { projection in\n                    CalendarDayGridScreen(date: tab == .week ? CalendarDates.startOfWeek(current) : (dayDate ?? today), view: tab == .week ? .week : .day,\n                                          onDate: { anchor = $0 }, onSides: { read in if read != .loading { sides = read } })")
         let oneMount = coach.components(separatedBy: "CalendarDayGridScreen(").count - 1 == 1
         let legacyListsGone = !coach.contains("TodayAndTomorrow") && !coach.contains("CalendarWeeksList") && !coach.contains("WeekCard")
         let dayThroughModel = screen.contains("switch model.renderDay(date) {") && screen.contains("case .useList:\n            fallbackList")
@@ -48,16 +48,16 @@ struct CalendarMountedWiringTests {
         #expect(noUncheckedLayout)
     }
 
-    @Test(.enabled(if: CalendarMountedWiringTests.appSources != nil)) func theWeekIsDrawnFromTheModelWithOneSharedGutterAndSidewaysScroll() {
+    @Test(.enabled(if: CalendarMountedWiringTests.appSources != nil)) func theWeekIsDrawnFromTheModelWithOneSharedGutterAndSevenStaticColumns() {
         let screen = Self.source("CalendarDayGrid.swift")
         let week = Self.section(of: screen, from: "struct WeekGridCanvas: View {", to: "struct CalendarDayGridScreen: View {")
-        let sharedGutterOutsideTheHorizontalScroll = week.contains("gutterColumn\n                    ScrollView(.horizontal, showsIndicators: true) {")
-        let oneColumnPerModelColumn = week.contains("ForEach(week.columns) { column in columnView(column) }")
+        let sharedGutterWithStaticColumns = week.contains("gutterColumn") && !week.contains("ScrollView(.horizontal")
+        let oneColumnPerModelColumn = week.contains("ForEach(week.columns) { column in columnView(column, width: columnWidth) }")
         let gutterFromModel = week.contains("ForEach(week.gutter, id: \\.wallMinute) { row in")
         let slotsFromModel = week.contains("if slot.free, slot.instants.count == 1, let start = slot.instants.first {")
         let controlsFromModel = week.contains("let canCreate = coachScope.editable && (column.day.controls.create == .enabled") && week.contains("let canChange = coachScope.editable && (column.day.controls.edit == .enabled || column.day.controls.remove == .enabled)")
         let sharedEntryView = week.contains("GridEntryView(entry: weekEntry.entry")
-        #expect(sharedGutterOutsideTheHorizontalScroll)
+        #expect(sharedGutterWithStaticColumns)
         #expect(oneColumnPerModelColumn)
         #expect(gutterFromModel)
         #expect(slotsFromModel)
@@ -118,7 +118,7 @@ struct CalendarMountedWiringTests {
         let refusalNeverClearsTheForm = !submit.contains("form = nil")
         let closesOnlyOnApplied = Self.section(of: screen, from: "case .applied:", to: "case .refused:").contains("closeSheet()")
         let backgroundInteractive = screen.contains(".presentationBackgroundInteraction(.enabled(upThrough: .medium))")
-        let blocksReachable = screen.contains(".presentationDetents(awaitingReselect ? [.medium] : [.medium, .large], selection: $sheetDetent)")
+        let blocksReachable = screen.contains(".epSheetPresentation(height: 534)")
             && screen.contains("return (current.kind == .edit || current.kind == .remove) && current.phase == .staleNeedsReselect")
             && screen.contains(".onChange(of: awaitingReselect) { _, waiting in\n            if waiting { sheetDetent = .medium }\n        }")
         #expect(reuse)
@@ -138,7 +138,7 @@ struct CalendarMountedWiringTests {
         let editRemoveGated = sheet.contains("if layout.controls.edit == .enabled {") && sheet.contains("if layout.controls.remove == .enabled {")
         let makeGated = screen.contains("if createEnabled(layout) {\n            actions.append(DayGridMenuAction(id: \"make\"")
         let routesToOfferViaSetupStep = screen.contains("AppLink.parse(\"/me/prices\")")
-        let repeatSelectionSpoken = sheet.contains(".accessibilityValue(form.repeatChoice == .once ? \"Once\" : \"Every week\")") && sheet.contains(".pickerStyle(.segmented)")
+        let repeatSelectionSpoken = sheet.contains(".accessibilityValue(form.repeatChoice == .once ? \"Once\" : \"Every week\")") && sheet.contains("EPSegmented(selection: Binding(get: { form.repeatChoice }, set: { _ = form.setRepeat($0) })")
         let removeUsesHeldFormOnlyWhenReady = sheet.contains("if removeReady || entry?.fragment?.recurrence != .weekly { remove(nil) } else { confirmingRemove = true }")
         #expect(inlineIsServerMessage)
         #expect(formLevelIsServerMessage)
@@ -148,6 +148,23 @@ struct CalendarMountedWiringTests {
         #expect(routesToOfferViaSetupStep)
         #expect(repeatSelectionSpoken)
         #expect(removeUsesHeldFormOnlyWhenReady)
+    }
+
+    @Test(.enabled(if: CalendarMountedWiringTests.appSources != nil)) func editTimeOpensTheEditorAndStaleSlotsShowTheInlineError() {
+        let screen = Self.source("CalendarDayGrid.swift")
+        let edit = Self.section(of: screen, from: "private func openEdit(", to: "private func removeReady(")
+        let removal = Self.section(of: screen, from: "private func removeTarget(", to: "private func routeToWhatIOffer()")
+        let cleared = Self.section(of: screen, from: "private func clearSheetState() {", to: "private func sheetDismissed() {")
+        let sheet = Self.source("CalendarAvailabilitySheet.swift")
+        let opensTheEditor = edit.contains("let built = CalendarForm.edit(date: day, entry: entry, targeting: fresh)") && edit.contains("form = built") && edit.contains("sheetMode = .edit")
+        let staleSlotShowsInlineError = edit.contains("editError = \"This time is no longer there.\"") && edit.contains("editError = nil") && removal.contains("editError = \"This time is no longer there.\"") && cleared.contains("editError = nil")
+        let errorReachesTheSummary = screen.contains("editError: editError") && sheet.contains("var editError: String? = nil") && sheet.contains("\"calendar.availableEdit.error\"")
+        let noSilentExits = !screen.contains("[diag167]")
+        #expect(!edit.isEmpty && !removal.isEmpty && !cleared.isEmpty)
+        #expect(opensTheEditor)
+        #expect(staleSlotShowsInlineError)
+        #expect(errorReachesTheSummary)
+        #expect(noSilentExits)
     }
 
     @Test(.enabled(if: CalendarMountedWiringTests.appSources != nil)) func theSheetFormIsRetainedUntilThePresentationHasEndedForSaveCancelAndInvalidation() {
@@ -183,7 +200,7 @@ struct CalendarMountedWiringTests {
         let week = Self.section(of: screen, from: "struct WeekGridCanvas: View {", to: "struct CalendarDayGridScreen: View {")
         let gatedByTheModelControl = actions.contains("if blockEnabled(layout) {\n            actions.append(DayGridMenuAction(id: \"block\", title: BlockCopy.title) { openBlock() })") && screen.contains("private func blockEnabled(_ layout: DayModelLayout) -> Bool { layout.blockControl == .enabled }")
         let neverTheAvailableControl = !actions.contains("createEnabled(layout), let") && !open.contains("controls.create")
-        let slotsOnlyWhenACreateOrBlockControlIsOn = candidates.contains("(createEnabled(layout) || blockEnabled(layout)) ? DayGridMetrics(layout: layout.layout).emptySlots(entries: layout.layout.entries, now: Date()) : []")
+        let slotsOnlyWhenACreateOrBlockControlIsOn = candidates.contains("(createEnabled(layout) || blockEnabled(layout)) ? DayGridMetrics(layout: layout.layout).emptySlots(entries: layout.layout.entries, now: Business.now()) : []")
         let weekSlotsFollowTheSameRule = week.contains("let canCreate = coachScope.editable && (column.day.controls.create == .enabled || column.day.blockControl == .enabled)")
         let opensFromTheSelectedSlotWithTheModelForm = open.contains("blockEnabled(layout)") && open.contains("selection.menuAction(current: scope)") && open.contains("CalendarForm.block(date: day, startingAt: target.start, layout: layout, targeting: fresh)") && open.contains("sheetMode = .block") && open.contains("presentedTarget = target")
         let noLegacyTimeOff = !screen.contains("timeOff") && !screen.contains("TimeOff") && !screen.contains("hours.set") && !screen.contains("blockTime")
@@ -203,7 +220,7 @@ struct CalendarMountedWiringTests {
         let submit = Self.section(of: screen, from: "private func submit() async {", to: "private var sheetBinding")
         let modelCopy = block.contains("BlockCopy.subtitle(date: form.date)") && block.contains("BlockCopy.onceLabel") && block.contains("BlockCopy.weeklyLabel") && block.contains("BlockCopy.justThisDay") && block.contains("BlockCopy.repeatSummary(date: form.date, until: form.until)") && block.contains("BlockCopy.untilLabel") && block.contains("BlockCopy.clearDate") && block.contains("BlockCopy.notePlaceholder") && block.contains("BlockCopy.action")
         let serverTextOnly = block.contains("form.errors[.start]?.message") && block.contains("form.errors[.end]?.message") && block.contains("form.errors[.recurrence]?.message") && block.contains("form.errors[.until]?.message") && block.contains("if let message = form.formError {")
-        let untilFromTheModel = block.contains("if form.repeatChoice == .everyWeek {") && block.contains("form.setUntil(form.firstEligibleUntil)") && block.contains("form.setUntil(nil)") && block.contains("in: untilRange")
+        let untilFromTheModel = block.contains("if form.repeatChoice == .everyWeek {") && block.contains("form.setUntil(form.firstEligibleUntil)") && block.contains("form.setUntil(nil)") && block.contains("lowerBound: untilRange.lowerBound")
         let saveFromTheModel = block.contains(".disabled(form.saveBlock(layout: layout) != nil)")
         let noteOnlyInALocalFieldAndTheModelSetter = block.contains("@State private var noteText = \"\"") && block.contains("TextField(BlockCopy.notePlaceholder, text: $noteText, prompt: Text(BlockCopy.notePlaceholder).foregroundStyle(SagePaint.secondaryText), axis: .vertical)") && block.contains("form.setNote(capped)")
         let noteLines = block.components(separatedBy: "\n").filter { $0.contains("noteText") }

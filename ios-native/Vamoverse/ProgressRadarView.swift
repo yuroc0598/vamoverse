@@ -33,8 +33,14 @@ struct ProgressRadarView: View {
                     index == 0 ? shape.move(to: CGPoint(x: p.x, y: p.y)) : shape.addLine(to: CGPoint(x: p.x, y: p.y))
                 }
                 shape.closeSubpath()
-                context.fill(shape, with: .color(EP.tintMint.opacity(0.9)))
+                context.fill(shape, with: .color(EP.radarFill))
                 context.stroke(shape, with: .color(EP.green), lineWidth: 2)
+                for (index, fraction) in ProgressRadar.fractions(axes).enumerated() {
+                    let p = ProgressRadar.point(index: index, count: axes.count, fraction: fraction, radius: radius, centerX: cx, centerY: cy)
+                    var dot = Path()
+                    dot.addArc(center: CGPoint(x: p.x, y: p.y), radius: 3, startAngle: .zero, endAngle: .degrees(360), clockwise: true)
+                    context.fill(dot, with: .color(EP.green))
+                }
             }
             .frame(width: size, height: size)
             ForEach(Array(axes.enumerated()), id: \.element.id) { index, axis in
@@ -61,8 +67,12 @@ struct SetLevelsScreen: View {
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @State private var busy = false
+    @Environment(Navigator.self) private var navigator
 
     var body: some View {
+        EPPageScreen(title: nil, header: {
+            EPPageHeader(title: ProgressRadar.setLevelsTitle, back: { navigator.pop() })
+        }) {
         List {
             ForEach(progress.axes) { axis in
                 HStack {
@@ -91,8 +101,7 @@ struct SetLevelsScreen: View {
                 }
             }
         }
-        .navigationTitle(ProgressRadar.setLevelsTitle)
-        .navigationBarTitleDisplayMode(.inline)
+        }
     }
 
     private func set(_ skill: String, _ tier: Int) async {

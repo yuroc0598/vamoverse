@@ -8,6 +8,7 @@ struct StudentScreen: View {
     @Environment(Navigator.self) private var navigator
 
     @State private var inviting = false
+    @State private var sentInvite: InviteSent?
     @State private var historyRow: LessonHistoryRow?
     @State private var historyAll = false
     @State private var levelsShown = false
@@ -29,47 +30,68 @@ struct StudentScreen: View {
             return Data(student: try await student.get(), timeZone: loaded.timezone, settings: loaded, progress: try? await progress.get())
         }) { data, reload in
             let student = data.student
-            List {
-                Section {
-                    HStack(alignment: .top, spacing: 12) {
-                        Avatar(name: student.playerName, photoUrl: student.photoUrl, size: 56)
-                        VStack(alignment: .leading, spacing: 4) {
+            EPPageScreen(title: nil, header: {
+                EPPageHeader(title: student.playerName, back: { navigator.pop() }, avatar: AnyView(Avatar(name: student.playerName, photoUrl: student.photoUrl, size: 26)))
+            }) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 4) {
                             Text(student.playerName).font(.title2.bold())
+                            if !student.junior, let handle = student.contactUsername { Text("@\(handle)").font(.subheadline).foregroundStyle(SagePaint.secondaryText) }
                             if let profile = StudentFamilies.profileLine(age: student.age, rating: student.ratingText) { Text(student.junior ? "\(profile) · parent \(student.contactName)" : profile).font(.subheadline).foregroundStyle(SagePaint.secondaryText) } else if student.junior { Text("Junior · parent \(student.contactName)").font(.subheadline).foregroundStyle(SagePaint.secondaryText) }
                             if let notPaid = student.notPaid { Text(notPaid.text).font(.subheadline.weight(.medium)).foregroundStyle(SagePaint.attention) }
-                        }
                     }
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("student.header")
                     if let target = student.threadTarget {
-                        Button { Task { await message(target.playerId) } } label: { Label("Message", systemImage: "message").frame(maxWidth: .infinity, minHeight: 44) }
-                            .buttonStyle(EPButtonStyle(role: .secondary))
-                            .accessibilityIdentifier("student.message")
+                        HStack(spacing: 8) {
+                            Button { Task { await message(target.playerId) } } label: { Text("Message").fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 48) }
+                                .buttonStyle(EPButtonStyle(role: .secondary))
+                                .accessibilityIdentifier("student.message")
+                            Button { inviting = true } label: { Text("Invite").fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 48) }
+                                .buttonStyle(EPButtonStyle(role: .primary))
+                                .accessibilityIdentifier("student.invite")
+                        }
+                    } else {
+                        Button { inviting = true } label: { Text("Invite").fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 48) }
+                            .buttonStyle(EPButtonStyle(role: .primary))
+                            .accessibilityIdentifier("student.invite")
                     }
-                    Button { inviting = true } label: { Text("Invite").fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 44) }
-                        .buttonStyle(EPButtonStyle(role: .primary))
-                        .accessibilityIdentifier("student.invite")
-                }
+                    }
+                    .padding(.horizontal, 17)
+                    .padding(.top, 12)
                 if let prepaid = student.prepaid, !prepaid.rows.isEmpty {
-                    Section(header: SageHeader(prepaid.title)) {
-                        PrepaidRowsView(prepaid: prepaid)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(prepaid.title.uppercased()).font(.system(size: 9)).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("student.prepaidHeader")
+                        PrepaidRowsView(prepaid: prepaid, showUseBy: false)
                     }
+                    .padding(.horizontal, 17)
+                    .padding(.top, 20)
                 }
                 if let progress = data.progress, ProgressRadar.hasAnyLevel(progress.axes) {
-                    Section(header: SageHeader(ProgressRadar.sectionTitle)) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(ProgressRadar.sectionTitle.uppercased()).font(.system(size: 11)).foregroundStyle(SagePaint.secondaryText)
                         ProgressRadarView(axes: progress.axes)
                         if progress.canSetLevel {
                             Button { levelsShown = true } label: {
-                                HStack { Text(ProgressRadar.setLevelsTitle).fontWeight(.semibold); Spacer(minLength: 8); RowChevron() }.frame(minHeight: 44).contentShape(Rectangle())
+                                Text(ProgressRadar.setLevelsTitle).fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 48)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(EPButtonStyle(role: .outlined))
                             .accessibilityIdentifier("student.setLevels")
                         }
                     }
+                    .padding(.horizontal, 17)
+                    .padding(.top, 20)
                 }
-                if let history = student.history { LessonHistorySection(rows: history, person: student.playerName, open: { historyRow = $0 }, seeAll: { historyAll = true }) }
+                if let history = student.history {
+                    LessonHistorySection(rows: history, person: student.playerName, open: { historyRow = $0 }, seeAll: { historyAll = true })
+                        .padding(.horizontal, 17)
+                        .padding(.top, 20)
+                }
                 if let rows = student.notPaid?.rows, !rows.isEmpty {
-                    Section(header: SageHeader(student.notPaid?.text ?? "")) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        SageHeader(student.notPaid?.text ?? "")
                         ForEach(rows) { row in
                             VStack(alignment: .leading, spacing: 6) {
                                 Text("\(row.title) · \(row.whenText)").font(.subheadline)
@@ -80,9 +102,12 @@ struct StudentScreen: View {
                             }
                         }
                     }
+                    .padding(.horizontal, 17)
+                    .padding(.top, 20)
                 }
                 if let coming = student.comingUp {
-                    Section(header: SageHeader(coming.title)) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        SageHeader(coming.title)
                         ForEach(coming.rows) { row in
                             VStack(alignment: .leading, spacing: 6) {
                                 NavigationLink(value: AppLink.manageSession(id: row.sessionId)) {
@@ -101,9 +126,12 @@ struct StudentScreen: View {
                             }
                         }
                     }
+                    .padding(.horizontal, 17)
+                    .padding(.top, 20)
                 }
                 if student.comingUp == nil {
-                Section(header: SageHeader("Lessons")) {
+                VStack(alignment: .leading, spacing: 8) {
+                    SageHeader("Lessons")
                     if student.lessons.isEmpty { Text(StudentFact.noUpcoming).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("student.noUpcoming") }
                     ForEach(student.lessons) { lesson in
                         if let sessionId = lesson.sessionId {
@@ -112,15 +140,18 @@ struct StudentScreen: View {
                             LessonLine(lesson: lesson)
                         }
                     }
-                }
+                    }
+                    .padding(.horizontal, 17)
+                    .padding(.top, 20)
                 }
                 if let last = student.lastSessionAt {
-                    Section {
                         Text(StudentFact.last(last, timeZone: data.timeZone)).accessibilityIdentifier("student.lastLesson")
-                    }
+                            .padding(.horizontal, 17)
+                            .padding(.top, 20)
                 }
                 if let paid = student.paid, !paid.rows.isEmpty {
-                    Section(header: SageHeader(paid.title)) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        SageHeader(paid.title)
                         ForEach(paid.rows) { row in
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("\(row.title) · \(row.whenText)").font(.subheadline)
@@ -129,9 +160,12 @@ struct StudentScreen: View {
                             }
                         }
                     }
+                    .padding(.horizontal, 17)
+                    .padding(.top, 20)
                 }
                 if !student.camps.isEmpty {
-                    Section(header: SageHeader(student.campsTitle ?? Labels.shared.find("events"))) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        SageHeader(student.campsTitle ?? Labels.shared.find("events"))
                         ForEach(student.camps) { camp in
                             NavigationLink(value: AppLink.manageEvent(id: camp.eventId, tab: "signups")) {
                                 VStack(alignment: .leading, spacing: 2) {
@@ -141,9 +175,12 @@ struct StudentScreen: View {
                             }
                         }
                     }
+                    .padding(.horizontal, 17)
+                    .padding(.top, 20)
                 }
                 if let groups = student.groups, !groups.isEmpty {
-                    Section(header: SageHeader("Groups")) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        SageHeader("Groups")
                         ForEach(groups) { group in
                             NavigationLink(value: AppLink.offering(id: group.id)) {
                                 Text(group.title).fontWeight(.medium)
@@ -152,8 +189,13 @@ struct StudentScreen: View {
                         Button { inviting = true } label: { Text("+ Add to a group").fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 44) }
                             .accessibilityIdentifier("student.addToGroup")
                     }
+                    .padding(.horizontal, 17)
+                    .padding(.top, 20)
                 }
-                Section { StudentNotesEditor(playerId: student.playerId, notes: student.notes, reload: reload) }
+                StudentNotesEditor(playerId: student.playerId, notes: student.notes, reload: reload)
+                    .padding(.horizontal, 17)
+                    .padding(.top, 20)
+                }
             }
             .refreshable { await reload() }
             .navigationDestination(item: $historyRow) { row in LessonDetailScreen(sessionId: row.sessionId, playerId: row.playerId).sagePush() }
@@ -161,8 +203,11 @@ struct StudentScreen: View {
             .navigationDestination(isPresented: $levelsShown) {
                 if let progress = data.progress { SetLevelsScreen(playerId: student.playerId, progress: progress, changed: { _ in Task { await reload() } }).sagePush() }
             }
-            .sheet(isPresented: $inviting) { InviteSheet(playerId: student.playerId, settings: data.settings, finished: { Task { await reload() } }) }
-            .navigationTitle(student.playerName)
+            .navigationDestination(isPresented: $inviting) { InviteSheet(playerId: student.playerId, settings: data.settings, finished: { Task { await reload() } }, onSent: { sentInvite = $0 }) }
+            .navigationDestination(item: $sentInvite) { sent in
+                InviteSentScreen(sent: sent, done: { sentInvite = nil; Task { await reload() } })
+            }
+            }
         }
         .navigationBarTitleDisplayMode(.inline)
     }

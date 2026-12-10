@@ -59,7 +59,7 @@ describe('adult QR Connect', () => {
     const { code } = await share(owner)
     await expect(as(viewer)('connections.request', { userId: owner.userId })).rejects.toMatchObject({ code: 'not_found' })
     expect(await as(viewer)('qr.resolve', { code })).toEqual({ available: true, name: owner.displayName, photoUrl, state: 'none' })
-    expect(await (as(owner)('connections.requests', {}))).toEqual({ incoming: [], outgoing: [] })
+    expect(await (as(owner)('connections.requests', {}))).toEqual({ incoming: [], outgoing: [], past: [] })
     expect(await requests()).toEqual([])
     expect(await Promise.all([as(viewer)('qr.connect', { code }), as(viewer)('qr.connect', { code })])).toEqual([{ state: 'sent' }, { state: 'sent' }])
     expect(await requests()).toEqual([{ sender: viewer.userId, recipient: owner.userId, status: 'pending', note: null }])

@@ -2,7 +2,7 @@ import Foundation
 
 /// One Terms or Privacy document shown from the Terms & privacy hub. The URL and title come from
 /// `MeLayout.legalURLs`; this type only decides whether the in-app browser sheet may present it.
-public struct LegalDocument: Identifiable, Equatable, Sendable {
+public struct LegalDocument: Identifiable, Hashable, Sendable {
     public let title: String
     public let url: URL
     public var id: URL { url }

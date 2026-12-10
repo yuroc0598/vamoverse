@@ -1,0 +1,150 @@
+import { readFileSync } from 'fs'
+import { describe, expect, it } from 'vitest'
+
+const picker = readFileSync('ios-native/Vamoverse/PlayerPicker.swift', 'utf8')
+const model = readFileSync('ios-native/VamoKit/Sources/VamoKit/PlayerPickerModel.swift', 'utf8')
+const lesson = readFileSync('ios-native/Vamoverse/SingleLessonScreen.swift', 'utf8')
+const manage = readFileSync('ios-native/Vamoverse/ManageSessionScreen.swift', 'utf8')
+const find = readFileSync('ios-native/VamoKit/Sources/VamoKit/PlayersFind.swift', 'utf8')
+const providers = readFileSync('ios-native/VamoKit/Sources/VamoKit/ProviderModels.swift', 'utf8')
+const adults = readFileSync('ios-native/VamoKit/Sources/VamoKit/AdultGroup.swift', 'utf8')
+const chats = readFileSync('ios-native/VamoKit/Sources/VamoKit/ChatList.swift', 'utf8')
+
+describe('unified player picker (mock overlay-pk.js)', () => {
+  it('searches name or phone in a 50pt sage-bordered field with a leading magnifier', () => {
+    expect(picker).toContain('PlayerPickerModel.searchPlaceholder')
+    expect(model).toContain('public static let searchPlaceholder = "Search name or phone"')
+    expect(picker).toContain('.frame(height: 50)')
+    expect(picker).toContain('strokeBorder(EP.sage, lineWidth: 1)')
+    expect(picker).toContain('Image(systemName: "magnifyingglass")')
+  })
+
+  it('renders 48pt rows with a bold 15.5pt name, a Student tag and a 13pt subtitle', () => {
+    expect(picker).toContain('.frame(minHeight: 48)')
+    expect(picker).toContain('.font(.system(size: 15.5, weight: .bold))')
+    expect(picker).toContain('PlayerPickerModel.studentTag')
+    expect(model).toContain('public static let studentTag = "Student"')
+    expect(picker).toContain('.background(EP.tintMint, in: Capsule())')
+    expect(picker).toContain('.foregroundStyle(EP.green)')
+    expect(picker).toContain('.font(.system(size: 13))')
+    expect(picker).toContain('Avatar(name: row.name, photoUrl: row.photoUrl, size: 36)')
+  })
+
+  it('multi-selects with a 20pt circle check and mint chips with a remove button', () => {
+    expect(picker).toContain('.frame(width: 20, height: 20)')
+    expect(picker).toContain('strokeBorder(EP.sage, lineWidth: 1.5)')
+    expect(picker).toContain('.frame(height: 32)')
+    expect(picker).toContain('.background(EP.tintMint, in: Capsule())')
+    expect(picker).toContain('identifier + ".chip."')
+    expect(picker).toContain('identifier + ".chipRemove."')
+  })
+
+  it('offers a text-an-invite row only for an unmatched 10-digit number', () => {
+    expect(model).toContain('public static let inviteTitlePrefix = "Text an invite to "')
+    expect(model).toContain('They get a link to join Vamoverse')
+    expect(picker).toContain('PlayerPickerModel.inviteTitlePrefix')
+    expect(picker).toContain('identifier + ".invite"')
+    expect(picker).toContain('guard typing, onInvitePhone != nil else { return nil }')
+  })
+
+  it('orders the pre-typing list by recent chat titles and typed results students-first', () => {
+    expect(model).toContain('orderedBeforeTyping(students:')
+    expect(model).toContain('mergedTyping(students:')
+    expect(picker).toContain('.messagesThreads')
+    expect(model).toContain('if $0.isStudent != $1.isStudent { return $0.isStudent }')
+  })
+
+  it('decodes the server isStudent flag and player id without breaking old payloads', () => {
+    expect(find).toContain('public let playerId: String?')
+    expect(find).toContain('public let isStudent: Bool?')
+    expect(find).toContain('decodeIfPresent(Bool.self, forKey: .isStudent)')
+    expect(model).toContain('result.isStudent ?? false')
+  })
+})
+
+describe('unified player picker call sites (payload contract kept)', () => {
+  it('picker rows match the locked pitch with 36 avatars, an 18 tag, 20 check discs and a mint invite card', () => {
+    expect(picker).toContain('Avatar(name: row.name, photoUrl: row.photoUrl, size: 36)')
+    expect(picker).toContain('.frame(minHeight: 48)')
+    expect(picker).toContain('.padding(.vertical, 2)')
+    expect(picker).toContain('.strokeBorder(EP.sage, lineWidth: 1.5)')
+    expect(picker).toContain('.frame(width: 20, height: 20)')
+    expect(picker).toContain('.font(.system(size: 12, weight: .bold))')
+    expect(picker).toContain('.background(EP.headerMint, in: RoundedRectangle(cornerRadius: 12, style: .continuous))')
+  })
+
+  it('lesson For keeps playerId/forPhone/forName on the same offering input', () => {
+    expect(lesson).toContain('PlayerPickerField(title: "For", placeholder: "Search a player"')
+    expect(lesson).toContain('identifier: "lessonForm.for"')
+    expect(lesson).toContain('input.playerId = !isGroup && !playerId.isEmpty ? playerId : nil')
+    expect(lesson).toContain('input.forPhone = invitePhone')
+    expect(lesson).toContain('input.forName = inviteName')
+    expect(lesson).toContain('PlayerPickerField(title: "For", placeholder: "Search players"')
+    expect(lesson).toContain('identifier: "lessonForm.forGroup"')
+  })
+
+  it('the For field opens a content-height sheet with a tappable focused search and an Add button', () => {
+    expect(picker).toContain('struct PlayerPickerField: View')
+    expect(picker).toContain('EPModalTitleBand(title: sheetTitle, close: onClose)')
+    expect(picker).toContain('.epSheetPresentation(height: sheetHeight)')
+    expect(picker).toContain('.contentShape(Rectangle())')
+    expect(picker).toContain('.focused($searchFocused)')
+    expect(picker).toContain('.onTapGesture { searchFocused = true }')
+    expect(picker).toContain('if autoFocus { searchFocused = true }')
+    expect(picker).toContain('Text("Add \\(addCount)")')
+    expect(picker).toContain('identifier + ".add"')
+    expect(picker).toContain('identifier + ".fieldChip."')
+    expect(model).toContain('public static func fieldChips(_ chips: [PickedPlayer])')
+    expect(model).toContain('public static func sheetHeight(rowUnits:')
+    expect(model).toContain('CGFloat(units) * 56 - 8')
+  })
+
+  it('group lessons multi-select and add the picked players after creation', () => {
+    expect(lesson).toContain('multi: true')
+    expect(lesson).toContain('groupPlayers')
+    expect(lesson).toContain('.bookingsAddPlayer, AddPlayerInput(sessionId: sessionId, playerId: pid, allFuture: false)')
+  })
+
+  it('session roster adds go through the same picker and the same addPlayer command', () => {
+    expect(manage).toContain('PlayerPicker(students: clients.map(PickedPlayer.init(student:))')
+    expect(manage).toContain('manage.addPlayer.picked')
+    expect(manage).toContain('.bookingsAddPlayer, input)')
+  })
+
+  it('picker subtitles join area, NTRP and role from decoded server keys', () => {
+    expect(model).toContain('public static func personSubtitle(area: String?, ntrp: Double?, roleLabel: String?)')
+    expect(model).toContain("joined(separator: \" · \")")
+    expect(providers).toContain('PlayerPickerModel.decodeNtrp(c, forKey: .ntrp)')
+    expect(adults).toContain('PlayerPickerModel.decodeNtrp(c, forKey: .ntrp)')
+    expect(chats).toContain('PlayerPickerModel.decodeNtrp(c, forKey: .ntrp)')
+    expect(providers).toContain('public let area: String?')
+    expect(providers).toContain('public let ntrp: Double?')
+    expect(providers).toContain('public let roleLabel: String?')
+    expect(find).toContain('decodeIfPresent(String.self, forKey: .area)')
+    expect(adults).toContain('public let roleLabel: String?')
+    expect(chats).toContain('public let roleLabel: String?')
+  })
+
+  it('open picker, type, select 2, Add 2, chips land on the form', () => {
+    expect(picker).toContain('Button { open = true }')
+    expect(picker).toContain('PlayerPickerModel.orderedBeforeTyping(students: students, recentTitles: titles)')
+    expect(picker).toContain('PlayerPickerModel.mergedTyping(students: students, server: serverRows, query: query)')
+    expect(lesson).toContain('chips: groupPlayers, onRemoveChip: toggleGroup')
+    expect(lesson).toContain('selected: Set(groupPlayers.map(\\.key))')
+    expect(picker).toContain('Text("Add \\(addCount)")')
+    expect(picker).toContain('onAdd: { onAdd?(); open = false }')
+    expect(lesson).toContain('onPick: toggleGroup, onToggle: toggleGroup, onAdd: {}')
+    expect(picker).toContain('identifier + ".fieldChip."')
+  })
+
+  it('the sheet opens unfocused with tap-to-focus, chips above search and Add applying the group selection', () => {
+    expect(picker).toContain('autoFocus: false')
+    expect(picker).toContain('if multi && !chips.isEmpty {')
+    expect(picker).toContain('showAdd: multi, addCount: selected.count')
+    expect(picker).toContain('onAdd: { onAdd?(); open = false }')
+    expect(picker).toContain('private var rowsBlock: some View')
+    expect(picker).toContain('ScrollView { rowsBlock }')
+    expect(lesson).toContain('multi: true, selected: Set(groupPlayers.map(\\.key))')
+    expect(lesson).toContain('onPick: toggleGroup, onToggle: toggleGroup, onAdd: {}')
+  })
+})

@@ -219,14 +219,18 @@ struct LinkDestination: View {
         case .todo: TodoThreadScreen()
         case .todoItem(let id): TodoDetailScreen(itemId: id)
         case .calendarCourts: if account.isProvider { CalendarCourtsScreen() } else { ContentUnavailableView(CoachCalendarChrome.courtsUnavailable, systemImage: "lock") }
+        case .coachingCourts: if account.isProvider { CoachingCourtsScreen() } else { ContentUnavailableView(CoachingChrome.courtsUnavailable, systemImage: "lock") }
+        case .renameCourt(let id): if account.isProvider { RenameCourtScreen(courtId: id) } else { ContentUnavailableView(CoachingChrome.courtsUnavailable, systemImage: "lock") }
+        case .coachingGap: if account.isProvider { CoachingGapScreen() } else { ContentUnavailableView(CoachingChrome.gapUnavailable, systemImage: "lock") }
         case .lessons: LessonsScreen(kind: "lessons")
         case .hitting: LessonsScreen(kind: "hitting")
         case .students: StudentsScreen(account: account)
         case .invite: InviteScreen()
         case .publicEdit: PublicPageEditScreen()
+        case .myPageEdit: MyPageEditScreen()
         case .prices: BusinessPartScreen(part: .prices)
         case .myPublicPage: MyPublicPageScreen(account: account)
-        case .cancelRules: BusinessPartScreen(part: .cancelRules)
+        case .cancelRules: CoachingCancelScreen()
         case .manageSession(let id): ManageSessionScreen(sessionId: id)
         case .newOffering(let kind, let date, let time): NewOfferingScreen(kind: kind, date: date, time: time)
         case .newLesson(let date, let time): SingleLessonScreen(initialDate: date, initialTime: time)

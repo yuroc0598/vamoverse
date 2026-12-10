@@ -11,9 +11,13 @@ struct MessagesScreen: View {
     @State private var deleting: MessageThread?
     @State private var showRequests = false
     @State private var requests: RequestsModel?
+    @State private var showInvitations = false
+    @State private var invitations: RequestsModel?
+    @State private var pendingInvitations = 0
     @State private var handoff = RequestsHandoff()
     @State private var showNewMessage = false
     @State private var showNewGroup = false
+    @State private var plusOpen = false
     @FocusState private var searchFocused: Bool
     @Environment(\.colorScheme) private var scheme
 
@@ -34,26 +38,37 @@ struct MessagesScreen: View {
     private var trimmed: String { query.trimmingCharacters(in: .whitespaces) }
 
     var body: some View {
-        EPScreen(title: "Chat", trailing: { plusMenu }, controls: { searchField }, content: { threadList })
+        EPTabRootScreen(title: "Chat", titleSize: 24, bottomPadding: 8, controlsTopPadding: 0, trailing: { plusMenu }, controls: { searchField }) { threadList }
         .onAppear { openRequestsFromQR() }
         .onChange(of: navigator.requestsFromQR) { _, _ in openRequestsFromQR() }
         .navigationDestination(isPresented: $showRequests) {
             if let requests { RequestsListScreen(model: requests).sagePush() }
+        }
+        .navigationDestination(isPresented: $showInvitations) {
+            if let invitations { InvitationsScreen(model: invitations, onBack: { showInvitations = false }).sagePush() }
         }
         .onChange(of: showRequests) { _, shown in
             requests?.setShown(shown)
             if !shown { handoff.markPopped(generation: handoff.pending?.generation ?? -1) }
             requests?.checkPresence(session)
         }
+        .onChange(of: showInvitations) { _, shown in
+            invitations?.setShown(shown)
+            if !shown { handoff.markPopped(generation: handoff.pending?.generation ?? -1) }
+            invitations?.checkPresence(session)
+        }
         .onChange(of: navigator.selected) { _, _ in requests?.checkPresence(session) }
         .onChange(of: session.account?.userId) { _, _ in requests?.checkPresence(session) }
         .onChange(of: requests?.leavingWith) { _, pending in if let pending { leaveRequests(pending) } }
+        .onChange(of: invitations?.leavingWith) { _, pending in if let pending { leaveInvitations(pending) } }
         .onChange(of: requests?.presence) { _, presence in if let presence { requestsPresenceChanged(presence) } }
+        .onChange(of: invitations?.presence) { _, presence in if let presence { invitationsPresenceChanged(presence) } }
         .onDisappear {
             requests?.checkPresence(session)
-            if !showRequests { handoff.cancel() }
+            invitations?.checkPresence(session)
+            if !showRequests && !showInvitations { handoff.cancel() }
         }
-        .navigationDestination(isPresented: $showNewMessage) { NewMessageScreen { threadId in open(threadId, closing: $showNewMessage) }.sagePush() }
+        .navigationDestination(isPresented: $showNewMessage) { NewMessageScreen(onBack: { showNewMessage = false }) { threadId in open(threadId, closing: $showNewMessage) }.sagePush() }
         .navigationDestination(isPresented: $showNewGroup) {
             NewGroupScreen(scope: NewGroupScope.live(userId: session.account?.userId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration),
                            opened: { threadId in open(threadId, closing: $showNewGroup) },
@@ -72,7 +87,6 @@ struct MessagesScreen: View {
         Loaded(load: load) { data, reload in
             List {
                 if let pinned = data.pinned { pinnedTodoRow(pinned) }
-                requestsRow(data.requests)
                 if !trimmed.isEmpty {
                     searchSections
                 } else {
@@ -83,6 +97,7 @@ struct MessagesScreen: View {
             .listStyle(.plain)
             .listRowSeparatorTint(EP.line)
             .onAppear { openHandoff() }
+            .onChange(of: data.requests?.incoming.count ?? 0, initial: true) { _, count in pendingInvitations = count }
             .task(id: trimmed) { await runSearch() }
             .onChange(of: session.dataVersion) { _, _ in if !trimmed.isEmpty { Task { await runSearch(quiet: true) } } }
             .alert(deleting.map(ChatList.deleteTitle) ?? "", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { thread in
@@ -96,45 +111,54 @@ struct MessagesScreen: View {
     }
 
     private var plusMenu: some View {
-        Menu {
-            ForEach(ChatPlusItem.items(), id: \.label) { item in
-                Button {
-                    switch item {
-                    case .newMessage: showNewMessage = true
-                    case .newGroup: showNewGroup = true
-                    }
-                } label: { Label(item.label, systemImage: item.systemImage) }
-            }
-        } label: {
-            Image(systemName: "plus").frame(minWidth: 44, minHeight: 44)
-        }
-        .accessibilityLabel("Add")
-        .accessibilityIdentifier("chat.plus")
-    }
-
-    private func requestsRow(_ requests: ConnectionRequests?) -> some View {
-        Button { beginRequests() } label: {
-            HStack(spacing: scheme == .light ? ChatLook.rowSpacing : 12) {
-                ChatRequestThumb()
-                .frame(width: scheme == .light ? ChatLook.requestThumbSize : 44, height: scheme == .light ? ChatLook.requestThumbSize : 44)
-                .padding(.trailing, scheme == .light ? ChatLook.requestTextGap : 0)
-                .accessibilityHidden(true)
-                Text(ChatList.requestsTitle(count: requests.map { $0.incoming.count })).chatRequestTitle().epText(.primary)
-                Spacer(minLength: 0)
-                if scheme != .light {
-                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
+        Button { plusOpen = true } label: {
+            ZStack(alignment: .topTrailing) {
+                EPHeaderCircleFace(systemName: "plus").frame(width: 44, height: 44)
+                if pendingInvitations > 0 {
+                    Circle().fill(SagePaint.destructive).frame(width: 10, height: 10)
+                        .overlay(Circle().stroke(.white, lineWidth: 2))
+                        .offset(x: 1, y: -1)
+                        .accessibilityLabel(InvitationsCopy.pendingDot)
                 }
             }
-            .frame(minHeight: scheme == .light ? ChatLook.requestThumbSize : 44)
-            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier("chat.requests")
-        .chatRowMetrics()
+        .accessibilityLabel("Add")
+        .accessibilityIdentifier("chat.plus")
+        .popover(isPresented: $plusOpen, attachmentAnchor: .point(.bottom), arrowEdge: .top) {
+            VStack(spacing: 0) {
+                ForEach(ChatPlusItem.items(), id: \.label) { item in
+                    Button {
+                        plusOpen = false
+                        switch item {
+                        case .newMessage: showNewMessage = true
+                        case .newGroup: showNewGroup = true
+                        case .invitations: beginInvitations()
+                        }
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: item.systemImage)
+                            Text(item.label)
+                            if item == .invitations, pendingInvitations > 0 {
+                                Circle().fill(SagePaint.destructive).frame(width: 9, height: 9)
+                                    .accessibilityLabel(InvitationsCopy.pendingDot)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("chat.plus.\(item.label.lowercased().replacingOccurrences(of: " ", with: "-"))")
+                }
+            }
+            .padding(.horizontal, 16).frame(minWidth: 280)
+            .presentationCompactAdaptation(.popover)
+        }
     }
 
     private func pinnedTodoRow(_ pinned: TodoThread.Pinned) -> some View {
         ChatPinnedTodoRow(pinned: pinned) { navigator.open(AppLink.todo, isProvider: isProvider) }
+            .listRowSeparator(.visible, edges: .bottom)
     }
 
     @ViewBuilder private func threadSections(_ sections: ChatSections) -> some View {
@@ -150,7 +174,7 @@ struct MessagesScreen: View {
     @ViewBuilder private func requestedSection(_ rows: [ChatList.RequestedRow]) -> some View {
         if !rows.isEmpty {
             Section(header: SageHeader(ChatList.requestedHeader)) {
-                ForEach(rows) { row in
+                ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                     HStack(spacing: 12) {
                         Avatar(name: row.name, photoUrl: row.photoUrl, size: 44, corner: scheme == .light ? ChatLook.requestCorner : nil)
                         Text(row.name).fontWeight(.medium).lineLimit(1)
@@ -160,6 +184,7 @@ struct MessagesScreen: View {
                     .frame(minHeight: 44)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("chat.requested.\(row.id)")
+                    .listRowSeparator(index == 0 ? .hidden : .automatic, edges: .top)
                 }
             }
         }
@@ -186,6 +211,7 @@ struct MessagesScreen: View {
                     if thread.muted { Image(systemName: "bell.slash.fill").font(.caption).foregroundStyle(ChatMutedStyle()).accessibilityLabel("Muted") }
                 }
             }
+            .padding(.vertical, 3)
             .frame(minHeight: 44)
         }
         .accessibilityIdentifier("chat.row.\(thread.id)")
@@ -326,10 +352,25 @@ struct MessagesScreen: View {
         showRequests = true
     }
 
+    private func beginInvitations() {
+        guard let userId = session.account?.userId else { return }
+        let model = RequestsModel()
+        model.start(userId: userId, signInGeneration: session.signInGeneration, navigator: navigator)
+        invitations = model
+        handoff.cancel()
+        showInvitations = true
+    }
+
     private func leaveRequests(_ pending: RequestsHandoff.Pending) {
         handoff.adopt(pending)
         handoff.requestPop(generation: pending.generation)
         showRequests = false
+    }
+
+    private func leaveInvitations(_ pending: RequestsHandoff.Pending) {
+        handoff.adopt(pending)
+        handoff.requestPop(generation: pending.generation)
+        showInvitations = false
     }
 
     private func requestsPresenceChanged(_ presence: RequestsPresence) {
@@ -341,6 +382,18 @@ struct MessagesScreen: View {
             handoff.cancel()
             showRequests = false
             requests = nil
+        }
+    }
+
+    private func invitationsPresenceChanged(_ presence: RequestsPresence) {
+        switch presence {
+        case .live: break
+        case .popped:
+            invitations = nil
+        case .leftChat, .signedOut:
+            handoff.cancel()
+            showInvitations = false
+            invitations = nil
         }
     }
 
@@ -436,6 +489,25 @@ final class RequestsModel {
         }
     }
 
+    func hide(_ id: String, session: SessionStore, toasts: Toasts) {
+        coordinator.hideInvitation(id)
+        let api = session.api
+        Task { [weak session, weak toasts] in
+            do throws(APIError) {
+                _ = try await api.run(.connectionsHideInvitation, ConnectionRequestInput(requestId: id))
+                guard let session, let toasts else { return }
+                toasts.success(InvitationsCopy.deleted)
+                session.dataChanged()
+                await self.load(session, quiet: true)
+            } catch {
+                guard let session, let toasts else { return }
+                session.handle(error)
+                toasts.error(error)
+                await self.load(session, quiet: true)
+            }
+        }
+    }
+
     private func finish(_ decision: RequestDecision, _ id: String, _ result: Result<String?, APIError>, _ ticket: RequestsFlow.Ticket, _ session: SessionStore, _ toasts: Toasts) {
         checkPresence(session)
         let user = now(session)
@@ -458,6 +530,30 @@ final class RequestsModel {
         if effects.dataChanged { session.dataChanged() }
         if effects.leave { leavingWith = coordinator.claimHandoff(generation: ticket.generation) }
         if effects.refreshBoard { Task { await self.load(session, quiet: true) } }
+    }
+}
+
+struct ChatRequestActionStyle: ButtonStyle {
+    let primary: Bool
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        let light = scheme == .light
+        let accent: Color = light ? EP.green : Color.accentColor
+        let fill: Color = light ? EP.green : Color.primary
+        let label: Color = primary ? (light ? Color.white : Color(.systemBackground)) : accent
+        configuration.label
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(label)
+            .padding(.horizontal, 10)
+            .frame(minHeight: EmeraldPearl.Geometry.buttonHeight)
+            .background(primary ? fill : Color.clear, in: RoundedRectangle(cornerRadius: 10))
+            .overlay {
+                if !primary { RoundedRectangle(cornerRadius: 10).strokeBorder(accent, lineWidth: 1.5) }
+            }
+            .opacity(configuration.isPressed ? 0.7 : (enabled ? 1 : 0.5))
+            .contentShape(Rectangle())
     }
 }
 
@@ -506,7 +602,7 @@ struct RequestsListScreen: View {
                 HStack(alignment: .center, spacing: 12) {
                     Button { selected = request.requestId } label: {
                         HStack(alignment: .top, spacing: 12) {
-                            Avatar(name: request.person.name, photoUrl: request.person.photoUrl, size: 44, corner: scheme == .light ? ChatLook.requestCorner : nil)
+                            Avatar(name: request.person.name, photoUrl: request.person.photoUrl, size: 31, corner: nil)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(request.person.name).fontWeight(.medium).foregroundStyle(.primary)
                                 if let note = request.note, !note.isEmpty { Text(note).font(.subheadline).foregroundStyle(SagePaint.secondaryText).lineLimit(2) }
@@ -520,6 +616,7 @@ struct RequestsListScreen: View {
                     .accessibilityIdentifier("requests.row.\(request.requestId)")
                     actionButtons(request.requestId)
                 }
+                .listRowSeparator(.hidden)
             }
         }
         .listStyle(.plain)
@@ -530,9 +627,9 @@ struct RequestsListScreen: View {
         let busy = model.board.isBusy(id)
         return HStack(spacing: 8) {
             Button(RequestsCopy.accept) { model.answer(.accept, id, session: session, toasts: toasts) }
-                .chatRequestButton(primary: true).frame(minHeight: 44).disabled(busy).accessibilityIdentifier("requests.accept.\(id)")
+                .buttonStyle(ChatRequestActionStyle(primary: true)).frame(minHeight: 44).disabled(busy).accessibilityIdentifier("requests.accept.\(id)")
             Button(RequestsCopy.decline) { model.answer(.decline, id, session: session, toasts: toasts) }
-                .chatRequestButton(primary: false).frame(minHeight: 44).disabled(busy).accessibilityIdentifier("requests.decline.\(id)")
+                .buttonStyle(ChatRequestActionStyle(primary: false)).frame(minHeight: 44).disabled(busy).accessibilityIdentifier("requests.decline.\(id)")
         }
         .controlSize(.small)
     }
@@ -582,38 +679,85 @@ struct RequestDetailScreen: View {
 }
 
 struct NewMessageScreen: View {
+    var onBack: (() -> Void)? = nil
     let opened: (String) -> Void
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
+    @Environment(Navigator.self) private var navigator
+    @State private var query = ""
 
     var body: some View {
-        Loaded(load: { () async throws(APIError) in NewMessage.entries(try await session.api.run(.messagesContacts)) }) { entries, reload in
+        EPPageScreen(title: nil, header: {
+            EPPageHeader(title: "New message", back: { if let onBack { onBack() } else { navigator.pop() } })
+        }) {
+            Group {
+        Loaded(load: { () async throws(APIError) in try await session.api.run(.messagesContacts) }) { contacts, reload in
+            let students = Set(contacts.students.map(\.username))
+            let rows = NewMessage.entries(contacts).filter { contact in
+                let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+                return q.isEmpty || contact.label.localizedCaseInsensitiveContains(q) || contact.username.localizedCaseInsensitiveContains(q)
+            }.sorted { students.contains($0.username) && !students.contains($1.username) }
             List {
-                if entries.isEmpty {
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.subheadline)
+                        .foregroundStyle(SagePaint.secondaryText)
+                        .accessibilityHidden(true)
+                    TextField(PlayerPickerModel.searchPlaceholder, text: $query)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                }
+                    .padding(.horizontal, 12)
+                    .frame(height: 44)
+                    .background(Color.white)
+                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(EP.line, lineWidth: 1))
+                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                    .listRowSeparator(.hidden)
+                    .accessibilityIdentifier("newmessage.search")
+                if rows.isEmpty {
                     Text(NewMessage.emptyText).foregroundStyle(SagePaint.secondaryText).frame(maxWidth: .infinity).padding(.vertical, 24)
                         .listRowSeparator(.hidden).accessibilityIdentifier("newmessage.empty")
                 }
-                ForEach(entries) { contact in
+                ForEach(rows) { contact in
                     Button { Task { await start(contact) } } label: {
                         HStack(spacing: 12) {
-                            Avatar(name: contact.label, photoUrl: nil, size: 44)
+                            ZStack {
+                                Circle().fill(EP.tintMint)
+                                Text(ChatList.initials(contact.label)).font(.system(size: 36 * 0.36, weight: .semibold)).foregroundStyle(EP.ink)
+                            }
+                            .frame(width: 36, height: 36)
+                            .accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(contact.label).fontWeight(.medium).foregroundStyle(.primary).lineLimit(2)
-                                Text("@\(contact.username)").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                                HStack(spacing: 0) {
+                                    Text(contact.label).fontWeight(.medium).foregroundStyle(.primary).lineLimit(2)
+                                    if students.contains(contact.username) {
+                                        Text(PlayerPickerModel.studentTag)
+                                            .font(.system(size: 11.5, weight: .bold))
+                                            .foregroundStyle(EP.green)
+                                            .padding(.horizontal, 8)
+                                            .padding(.vertical, 1)
+                                            .background(EP.tintMint, in: Capsule())
+                                            .padding(.leading, 6)
+                                    }
+                                }
+                                Text(PlayerPickerModel.personSubtitle(area: contact.area, ntrp: contact.ntrp, roleLabel: contact.roleLabel) ?? "@\(contact.username)").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
                             }
                             Spacer(minLength: 0)
                         }
-                        .frame(minHeight: 44).contentShape(Rectangle())
+                        .frame(minHeight: 56).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 17, bottom: 0, trailing: 16))
                     .accessibilityIdentifier("newmessage.row.\(contact.username)")
                 }
             }
             .listStyle(.plain)
+            .listRowSeparatorTint(EP.line)
             .refreshable { await reload() }
         }
-        .navigationTitle("New message")
-        .navigationBarTitleDisplayMode(.inline)
+            }
+            .toolbar(.hidden, for: .navigationBar)
+        }
     }
 
     private func start(_ contact: ChatContact) async {
@@ -632,8 +776,8 @@ struct ChatAvatar: View {
     var body: some View {
         if ChatList.usesGeneratedAvatar(thread) {
             ZStack {
-                AvatarClipShape(corner: corner).fill(Color(hue: ChatList.avatarHue(thread.id), saturation: 0.3, brightness: 0.92))
-                Text(ChatList.initials(thread.title)).font(.system(size: size * 0.36, weight: .semibold)).foregroundStyle(Color(hue: ChatList.avatarHue(thread.id), saturation: 0.6, brightness: 0.45))
+                Circle().fill(EP.tintMint)
+                Text(ChatList.initials(thread.title)).font(.system(size: size * 0.36, weight: .semibold)).foregroundStyle(EP.ink)
             }
             .frame(width: size, height: size)
             .accessibilityHidden(true)
@@ -672,23 +816,34 @@ private struct AliasCardSheet: View {
 
 private struct ThreadEventsSummary: View {
     let events: ThreadEvents
+    @State private var collapsed = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("\(events.todayCount) updates today" + (events.labels.isEmpty ? "" : " · " + events.labels.joined(separator: " · ")))
-                .font(.subheadline.weight(.semibold)).epText(.primary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityIdentifier("conversation.updatesToday")
-            ForEach(events.recap) { row in
+            Button { collapsed.toggle() } label: {
+                HStack(spacing: 4) {
+                    Text("\(events.todayCount) updates today" + (events.labels.isEmpty ? "" : " · " + events.labels.joined(separator: " · ")))
+                        .font(.subheadline.weight(.semibold)).epText(.primary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).epText(.secondary)
+                        .accessibilityHidden(true)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("conversation.updatesToggle")
+            if !collapsed {
+                ForEach(events.recap) { row in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(row.title).font(.subheadline.weight(.medium)).epText(.primary)
-                    Text("\(row.detail) · \(row.date)").font(.footnote).epText(.secondary)
+                    Text("\(row.detail) · \(row.date)").font(.footnote).epText(.primary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(12)
                 .background(SagePaint.infoFill, in: RoundedRectangle(cornerRadius: 12))
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("conversation.recap.\(row.id)")
+                }
             }
         }
         .padding(12)
@@ -774,6 +929,16 @@ struct ConversationScreen: View {
                 }
                 .navigationTitle(GroupChat.header(conversation.thread)?.title ?? conversation.thread.displayTitle)
                 .toolbar {
+                    #if compiler(>=6.2)
+                    if #available(iOS 26.0, *), scheme == .light {
+                        ToolbarItem(placement: .topBarLeading) { leadingCluster(thread: conversation.thread) }
+                            .sharedBackgroundVisibility(.hidden)
+                    } else {
+                        ToolbarItem(placement: .topBarLeading) { leadingCluster(thread: conversation.thread) }
+                    }
+                    #else
+                    ToolbarItem(placement: .topBarLeading) { leadingCluster(thread: conversation.thread) }
+                    #endif
                     if let header = GroupChat.header(conversation.thread) {
                         ToolbarItem(placement: .principal) { GroupTitleView(header: header) }
                         ToolbarItem(placement: .topBarTrailing) {
@@ -803,12 +968,6 @@ struct ConversationScreen: View {
                             }
                         }
                     }
-                    if let identity = DirectChat.identity(conversation.thread) {
-                        ToolbarItem(placement: .principal) { Button { showSettings = true } label: { DirectTitleView(identity: identity) }.buttonStyle(.plain).accessibilityIdentifier("conversation.title.details") }
-                    }
-                    if ChatPeerHeader.shows(conversation.thread, loaded: loadedContext, current: currentContext()) {
-                        ToolbarItem(placement: .topBarLeading) { peerAvatar(conversation.thread) }
-                    }
                     if DirectChat.isOneToOne(conversation.thread), !DirectChat.menu(conversation.thread, muted: muteState.value).isEmpty {
                         trailingCluster(thread: conversation.thread, openInvite: openInvite)
                     }
@@ -820,6 +979,7 @@ struct ConversationScreen: View {
             }
         }
         .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(true)
         .onChange(of: visible) { _, nowVisible in if !nowVisible { clearConversation() } }
         .sheet(item: $aliasCard, onDismiss: restoreFocus) { card in
             if card.context.accepts(currentContext()) {
@@ -852,7 +1012,7 @@ struct ConversationScreen: View {
                 }
             }
         }
-        .sheet(isPresented: $showInvite) {
+        .navigationDestination(isPresented: $showInvite) {
             if let playerId = invitePlayerId, let settings = inviteSettings {
                 InviteSheet(playerId: playerId, settings: settings, finished: {})
             }
@@ -923,12 +1083,14 @@ struct ConversationScreen: View {
         HStack(alignment: .top, spacing: 4) {
             if ChatProfileTap.showsAvatar(message, threadKind: threadKind) { avatar(message, threadKind: threadKind) }
             VStack(alignment: message.mine ? .trailing : .leading, spacing: 2) {
-                if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(ChatMutedStyle()) }
-                groupBubbleBody(message)
+                VStack(alignment: .leading, spacing: 2) {
+                    if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(SagePaint.secondaryText) }
+                    groupBubbleBody(message)
+                }
                     .padding(.horizontal, 12).padding(.vertical, 8)
                     .chatBubbleOrAnnouncementLook(mine: message.mine, announcement: message.isAnnouncement)
                     .contextMenu { pinMenu(message) }
-                Text(ChatMessageTime.text(message.createdAt, now: Date(), calendar: ChatMessageTime.calendar())).font(.caption2).foregroundStyle(ChatMutedStyle())
+                Text(ChatMessageTime.text(message.createdAt, now: Date(), calendar: ChatMessageTime.calendar())).font(.caption2).foregroundStyle(EP.ink)
             }
             if message.mine { groupOwnFace(message, threadKind: threadKind) }
         }
@@ -1030,7 +1192,7 @@ struct ConversationScreen: View {
                     .frame(minHeight: 44)
                     .accessibilityIdentifier("conversation.update.action")
             }
-            Text(ChatMessageTime.text(message.createdAt, now: Date(), calendar: ChatMessageTime.calendar())).font(.caption2).foregroundStyle(ChatMutedStyle())
+            Text(ChatMessageTime.text(message.createdAt, now: Date(), calendar: ChatMessageTime.calendar())).font(.caption2).foregroundStyle(EP.ink)
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .contain)
@@ -1047,22 +1209,9 @@ struct ConversationScreen: View {
                     }
                     .padding(.horizontal, 12).padding(.vertical, 8)
                     .chatBubbleLook(mine: message.mine)
-                    Text(ChatMessageTime.text(message.createdAt, now: Date(), calendar: ChatMessageTime.calendar())).font(.caption2).foregroundStyle(ChatMutedStyle())
+                    Text(ChatMessageTime.text(message.createdAt, now: Date(), calendar: ChatMessageTime.calendar())).font(.caption2).foregroundStyle(EP.ink)
                 }
-                if message.mine { ownFace(message, threadKind: threadKind) }
             }
-        }
-    }
-
-    @ViewBuilder
-    private func ownFace(_ message: ChatMessage, threadKind: String) -> some View {
-        switch ChatProfileTap.ownFace(message, threadKind: threadKind) {
-        case .none:
-            EmptyView()
-        case .generated(let name):
-            Avatar(name: name, photoUrl: nil, size: avatarSize).frame(minWidth: 44, minHeight: 44).accessibilityHidden(true)
-        case .photo(let name, let url):
-            Avatar(name: name, photoUrl: url, size: avatarSize).frame(minWidth: 44, minHeight: 44).accessibilityHidden(true)
         }
     }
 
@@ -1127,9 +1276,9 @@ struct ConversationScreen: View {
         case .none:
             EmptyView()
         case .generated(let name):
-            peerFace(Avatar(name: name, photoUrl: nil, size: avatarSize), thread: thread, current: current)
+            peerFace(Avatar(name: name, photoUrl: nil, size: 36), thread: thread, current: current)
         case .photo(let name, let url):
-            peerFace(Avatar(name: name, photoUrl: url, size: avatarSize), thread: thread, current: current)
+            peerFace(Avatar(name: name, photoUrl: url, size: 36), thread: thread, current: current)
         }
     }
 
@@ -1156,6 +1305,26 @@ struct ConversationScreen: View {
         return playerId
     }
 
+    private func leadingCluster(thread: Conversation.Thread) -> some View {
+                    HStack(spacing: 4) {
+                        Button { navigator.pop() } label: {
+                            Image(systemName: "chevron.left")
+                                .font(.body.weight(.semibold))
+                                .foregroundStyle(EP.green)
+                                .frame(width: 42, height: 42)
+                                .background(EP.white, in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Back")
+                        if ChatPeerHeader.shows(thread, loaded: loadedContext, current: currentContext()) {
+                            peerAvatar(thread)
+                        }
+                        if let identity = DirectChat.identity(thread) {
+                            Button { showSettings = true } label: { DirectTitleView(identity: identity) }.buttonStyle(.plain).accessibilityIdentifier("conversation.title.details")
+                        }
+                    }
+    }
+
     @ToolbarContentBuilder
     private func trailingCluster(thread: Conversation.Thread, openInvite: (() -> Void)?) -> some ToolbarContent {
         #if compiler(>=6.2)
@@ -1177,8 +1346,8 @@ struct ConversationScreen: View {
                     Text(ProviderBookEntry.label)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(EP.green)
-                        .padding(.horizontal, 16)
-                        .frame(minHeight: 44)
+                        .padding(.horizontal, 6)
+                        .frame(minWidth: 61, minHeight: 42)
                         .background(EP.white, in: Capsule())
                 }
                 .accessibilityIdentifier("conversation.book")
@@ -1692,16 +1861,10 @@ private struct NotificationsScreen: View {
     private var listBody: some View {
         List {
             if let setting = notify.value {
-                Section {
-                    ForEach(NotifyOptions.tierRows(setting)) { option in
-                        optionRow(option)
-                    }
-                }
+                optionsCard(NotifyOptions.tierRows(setting))
                 if choosingMute || setting.tier == .mute {
                     Section {
-                        ForEach(NotifyOptions.muteRows(setting)) { option in
-                            optionRow(option)
-                        }
+                        optionsCard(NotifyOptions.muteRows(setting))
                     } header: { SageCopy {
                         Text(NotifyCopy.mute).epText(.secondary)
                     } }
@@ -1711,11 +1874,28 @@ private struct NotificationsScreen: View {
         .onAppear { choosingMute = notify.value?.tier == .mute }
     }
 
+    private func optionsCard(_ options: [NotifyOption]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(Array(options.enumerated()), id: \.element.id) { index, option in
+                optionRow(option)
+                if index < options.count - 1 {
+                    Rectangle().fill(EP.hairline).frame(height: 1).accessibilityHidden(true)
+                }
+            }
+        }
+        .background(EP.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1))
+        .listRowInsets(EdgeInsets(top: 0, leading: 17, bottom: 0, trailing: 17))
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
+    }
+
     private func optionRow(_ option: NotifyOption) -> some View {
         Button { select(option) } label: {
             GroupChoiceLightLabel(title: option.label, selected: option.selected, hasChoice: option.choice != nil)
         }
         .buttonStyle(.plain)
+        .background(option.selected ? EP.tintMint : Color.clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .modifier(GroupChoiceRowLook(selected: option.selected))
         .disabled(pending)
         .accessibilityIdentifier("group.notify.\(option.id)")
@@ -1763,9 +1943,9 @@ private struct DirectMenuButton: View {
             Image(systemName: "ellipsis")
                 .font(.body.weight(.semibold))
                 .foregroundStyle(EP.green)
-                .frame(width: 44, height: 44)
-                .background(EP.white, in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.controlRadius, style: .continuous))
-                .contentShape(Rectangle())
+                .frame(width: 42, height: 42)
+                .background(EP.white, in: Circle())
+                .contentShape(Circle())
         }
             .buttonStyle(.plain)
             .accessibilityLabel("More").accessibilityIdentifier("direct.menu")
@@ -1822,9 +2002,9 @@ private struct DirectSettingsScreen: View {
         case .none:
             EmptyView()
         case .generated(let name):
-            Avatar(name: name, photoUrl: nil, size: 24).accessibilityHidden(true)
+            Avatar(name: name, photoUrl: nil, size: 36).accessibilityHidden(true)
         case .photo(let name, let url):
-            Avatar(name: name, photoUrl: url, size: 24).accessibilityHidden(true)
+            Avatar(name: name, photoUrl: url, size: 36).accessibilityHidden(true)
         }
     }
 
@@ -1852,7 +2032,43 @@ private struct DirectSettingsScreen: View {
         positions.actions[action].map { DirectSettingsPosition(isFirst: false, isLast: $0.isLast) }
     }
 
-    var body: some View { chatBody.chatScreen() }
+    var body: some View {
+        VStack(spacing: 0) {
+            headerBar
+            chatBody.chatScreen()
+        }
+    }
+
+    private var headerBar: some View {
+        HStack(spacing: 11) {
+            Button { navigator.pop() } label: {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(EP.text(.primary, on: .green))
+                    .frame(width: 42, height: 42)
+                    .background(Circle().fill(Color.white))
+                    .accessibilityHidden(true)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Back")
+            settingsPortrait
+            Text(confirmName)
+                .font(.system(size: 22, weight: .bold))
+                .foregroundStyle(EP.text(.primary, on: .green))
+                .lineLimit(1)
+        }
+        .padding(.leading, 11)
+        .padding(.trailing, 16)
+        .frame(maxWidth: .infinity, minHeight: 62, alignment: .leading)
+        .background(EP.hero)
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(EP.hairline)
+                .frame(height: 1)
+                .accessibilityHidden(true)
+        }
+        .accessibilityElement(children: .combine)
+    }
 
     private var chatBody: some View {
         let taskID = machine.activeID
@@ -1861,7 +2077,7 @@ private struct DirectSettingsScreen: View {
             if let slug = profileSlug {
                 Button { navigator.open(.provider(slug: slug), isProvider: session.account?.isProvider ?? false) } label: {
                     HStack(spacing: 0) {
-                        Text(GroupChatCopy.profile)
+                        Text(GroupChatCopy.profile).font(.body.bold()).foregroundStyle(EP.ink)
                         Spacer(minLength: 0)
                         Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(SagePaint.secondaryText).accessibilityHidden(true)
                     }
@@ -1876,15 +2092,17 @@ private struct DirectSettingsScreen: View {
             ForEach(DirectChat.settingsRows(thread, muted: mute.value), id: \.self) { row in
                 if case .mute(let muted) = row {
                     Toggle("Mute", isOn: Binding(get: { muted }, set: { tap($0) }))
+                        .font(.body.bold())
+                        .foregroundStyle(EP.ink)
                         .frame(minHeight: 44)
                         .disabled(machine.activeID != nil || actions.busy)
                         .accessibilityIdentifier("direct.settings.mute")
-                        .directSettingsRow(icon: DirectSettingsSpec.muteIcon, position: mutePosition)
+                        .directSettingsRow(icon: nil, position: mutePosition)
                 }
             }
             Button { showSearch = true } label: {
                 HStack(spacing: 0) {
-                    Text(ChatSearchCopy.title)
+                    Text(ChatSearchCopy.title).font(.body.bold()).foregroundStyle(EP.ink)
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(SagePaint.secondaryText).accessibilityHidden(true)
                 }
@@ -1897,11 +2115,12 @@ private struct DirectSettingsScreen: View {
             .directSettingsRow(icon: nil, position: searchPosition)
             ForEach(available, id: \.self) { action in
                 Button(role: action == .unblock ? nil : .destructive) { startAction(action) } label: {
-                    Label(DirectActionCopy.label(action), systemImage: DirectSettingsIcons.name(for: action, light: true))
-                        .directSettingsLabel()
-                        .foregroundStyle(action == .unblock ? EP.green : EP.red)
+                    Text(DirectActionCopy.label(action))
+                        .font(.body.bold())
+                        .foregroundStyle(action == .unblock ? EP.green : EP.ink)
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 }
+                .buttonStyle(.plain)
                 .disabled(machine.activeID != nil || actions.busy)
                 .accessibilityIdentifier("direct.settings.\(action.rawValue)")
                 .directSettingsRow(icon: nil, position: actionPosition(action))
@@ -1918,22 +2137,7 @@ private struct DirectSettingsScreen: View {
         .navigationDestination(isPresented: $showSearch) {
             ChatSearchScreen(threadId: threadId, context: liveContext, backToChat: { dismiss() }).sagePush()
         }
-        .navigationTitle(GroupChatCopy.settings)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            if let subtitle = DirectChat.settingsSubtitle(thread) {
-                ToolbarItem(placement: .principal) {
-                    HStack(spacing: 8) {
-                        settingsPortrait
-                        VStack(spacing: 1) {
-                            Text(GroupChatCopy.settings).font(.headline).foregroundStyle(EP.text(.primary, on: .green)).lineLimit(1)
-                            Text(subtitle).font(.caption).foregroundStyle(EP.text(.secondary, on: .green)).lineLimit(1).truncationMode(.tail)
-                        }
-                    }
-                    .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
-                }
-            }
-        }
+        .toolbar(.hidden, for: .navigationBar)
         .task(id: taskID) { await run(taskID) }
         .task(id: actionTaskID) { await runAction(actionTaskID) }
         .task(id: DirectChat.role(thread) == nil) { if DirectChat.role(thread) == nil { await reconcile(liveContext()) } }
@@ -2014,13 +2218,12 @@ private struct DirectTitleView: View {
     let identity: DirectChat.Identity
 
     var body: some View {
-        VStack(spacing: 1) {
-            Text(identity.name).font(.headline).foregroundStyle(EP.text(.primary, on: .green)).lineLimit(1).truncationMode(.tail)
+        VStack(alignment: .leading, spacing: 1) {
+            Text(identity.name).font(.system(size: 18, weight: .bold)).foregroundStyle(EP.text(.primary, on: .green)).lineLimit(1).truncationMode(.tail)
             if let handle = identity.handle {
                 Text(handle).font(.caption).foregroundStyle(EP.text(.secondary, on: .green)).lineLimit(1).truncationMode(.tail).accessibilityIdentifier("conversation.handle")
             }
         }
-        .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
         .accessibilityIdentifier("conversation.identity")
@@ -2102,8 +2305,7 @@ private struct MessageComposer: View, Equatable {
                     Text("Send")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(EP.white)
-                        .padding(.horizontal, 16)
-                        .frame(minHeight: 44)
+                        .frame(width: 56, height: 44)
                         .background(EP.green, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
                     .disabled(sending || draft.unverified)

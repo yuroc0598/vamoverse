@@ -1,35 +1,42 @@
-import SafariServices
 import SwiftUI
+import VamoKit
 
-/// The system browser sheet for one Terms or Privacy document. The system Done control dismisses the sheet and the
-/// presenting Terms & privacy hub is left exactly as it was. No account state, tab or route changes.
-struct LegalSafariSheet: UIViewControllerRepresentable {
-    let url: URL
-    let onDone: @MainActor () -> Void
+struct LegalDocumentScreen: View {
+    let document: LegalDocument
+    @Environment(\.dismiss) private var dismiss
 
-    func makeCoordinator() -> Coordinator { Coordinator(onDone: onDone) }
-
-    func makeUIViewController(context: Context) -> SFSafariViewController {
-        let configuration = SFSafariViewController.Configuration()
-        configuration.entersReaderIfAvailable = false
-        let controller = SFSafariViewController(url: url, configuration: configuration)
-        controller.dismissButtonStyle = .done
-        controller.delegate = context.coordinator
-        return controller
+    private var sections: [(label: String, text: String)] {
+        switch document.title {
+        case "Terms":
+            return [("Tour example", "No bookings or payments leave this tour. The live service terms are not shown here.")]
+        case "Privacy":
+            return [("Tour example", "Only synthetic names and activity appear in this draft. Kids are not searchable.")]
+        default:
+            return []
+        }
     }
 
-    func updateUIViewController(_ controller: SFSafariViewController, context: Context) {}
-
-    /// Deliberately not `@MainActor`: Swift 6 rejects an isolated conformance to `SFSafariViewControllerDelegate`. The delegate
-    /// method hands the local `@MainActor` closure to a main-actor task, so `onDone` always runs on the main actor.
-    final class Coordinator: NSObject, SFSafariViewControllerDelegate {
-        private let onDone: @MainActor () -> Void
-
-        init(onDone: @escaping @MainActor () -> Void) { self.onDone = onDone }
-
-        func safariViewControllerDidFinish(_ controller: SFSafariViewController) {
-            let done = onDone
-            Task { @MainActor in done() }
+    var body: some View {
+        EPPageScreen(title: nil, header: {
+            EPPageHeader(title: document.title, back: { dismiss() })
+        }) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    ForEach(Array(sections.enumerated()), id: \.offset) { _, section in
+                        VStack(alignment: .leading, spacing: 6) {
+                            EPSectionHeading(section.label)
+                            Text(section.text)
+                                .font(.subheadline)
+                                .epText(.primary)
+                                .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                }
+                .padding(.vertical, 12)
+            }
         }
+        .toolbar(.hidden, for: .navigationBar)
+        .accessibilityIdentifier("legal.document.\(document.title.lowercased())")
     }
 }

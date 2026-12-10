@@ -189,7 +189,7 @@ describe('the completed-lesson boundary is read from live state', () => {
 })
 
 describe('the coach writes', () => {
-  it('sets Worked on once the lesson is over, idempotently, and the player’s progress counts follow', async () => {
+  it('counts 1 lesson once the lesson is over, idempotently, and the player’s progress counts follow', async () => {
     const w = await world()
     const before = (await as(w.maya)('progress.get', { playerId: w.maya.playerId })).axes.find((a) => a.skill === 'serve')!.lessons
     const view = await as(w.coach)('lessons.setWorkedOn', { sessionId: w.priv, playerId: w.maya.playerId, skills: ['serve', 'footwork', 'serve'] })

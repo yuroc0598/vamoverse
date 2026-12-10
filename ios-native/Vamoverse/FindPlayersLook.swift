@@ -8,7 +8,7 @@ struct FindPlayersNearHeader: View {
     var body: some View {
         Text(text)
             .font(.footnote.weight(.semibold))
-            .epText(.secondary)
+            .epText(.primary)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("find.players.near")

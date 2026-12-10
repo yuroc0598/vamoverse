@@ -61,7 +61,7 @@ struct SettingsValueRoutesTests {
             #expect(me.contains(line), "\(line)")
         }
         let settingsScreen = Self.section(of: me, from: "struct SettingsScreen: View {", to: "private struct SettingsContent: View {")
-        #expect(settingsScreen.contains("SettingsContent(data: data, store: store, reload: { await store.refresh(session) })") && settingsScreen.contains(".navigationTitle(\"Settings\")") && settingsScreen.contains("let store: MeSnapshotStore"))
+        #expect(settingsScreen.contains("SettingsContent(data: data, store: store, reload: { await store.refresh(session) })") && settingsScreen.contains("EPPageHeader(title: \"Settings\", back: { dismiss() })") && settingsScreen.contains("let store: MeSnapshotStore"))
         let meScreen = Self.section(of: me, from: "struct MeScreen: View {", to: "@MainActor\nfunc meScope")
         #expect(meScreen.contains("private var store: MeSnapshotStore { navigator.meStore }"), "the one shared Me store")
         for name in ["MeScreen.swift", "SettingsScreens.swift"] { #expect(!Self.source(name).contains("NavigationLink {"), "\(name)") }
@@ -71,10 +71,18 @@ struct SettingsValueRoutesTests {
         let settings = Self.source("SettingsScreens.swift")
         let route = Self.section(of: settings, from: "struct RatingRoute: View {", to: "struct RatingScreen: View {")
         #expect(!route.isEmpty && route.contains("try await session.api.run(.familyList).first { $0.id == account.playerId }") && route.contains("reloadsOnDataChange: false"))
-        #expect(route.contains("RatingScreen(player: me, reload: reload)") && route.contains(".navigationTitle(\"Rating\")") && route.contains(".navigationBarTitleDisplayMode(.inline)"))
+        #expect(route.contains("RatingScreen(player: me, reload: reload)") && !route.contains(".navigationTitle("))
         let profile = Self.section(of: settings, from: "private struct ProfileForm: View {", to: "struct NotificationsSettingsScreen: View {")
-        #expect(profile.contains("if let me = data.me {\n                    NavigationLink(value: AppLink.rating) {") && profile.contains(".accessibilityIdentifier(\"profile.rating\")"))
+        #expect(profile.contains("if let me = data.me {\n                    Button { ratingShown = true } label: {") && profile.contains(".navigationDestination(isPresented: $ratingShown) { if let me = data.me { RatingScreen(player: me, reload: reload) } }") && profile.contains(".accessibilityIdentifier(\"profile.rating\")"))
         #expect(profile.contains("ratingValue(me) ?? \"Not set\""))
+    }
+
+    @Test(.enabled(if: SettingsValueRoutesTests.appSources != nil)) func theProfileEditorsUseThePageHeaderAndStartThirtySixBelowIt() {
+        let settings = Self.source("SettingsScreens.swift")
+        let leaf = Self.section(of: settings, from: "private func fieldLeaf(_ field: Field) -> some View {", to: "@ViewBuilder private func fieldEditor")
+        #expect(leaf.contains("EPPageHeader(title: field.title, back: { navigator.pop() })") && leaf.contains(".padding(.top, 36)") && !leaf.contains("largeTitle") && leaf.contains(".toolbar(.hidden, for: .navigationBar)"))
+        let rating = Self.section(of: settings, from: "struct RatingScreen: View {", to: "private struct ProfileForm: View {")
+        #expect(rating.contains("EPPageHeader(title: \"Rating\", back: { navigator.pop() })") && rating.contains(".padding(.top, 36)") && !rating.contains("largeTitle") && rating.contains(".toolbar(.hidden, for: .navigationBar)"))
     }
 
     @Test(.enabled(if: SettingsValueRoutesTests.appSources != nil)) func theTabAndSheetStacksStillRegisterTheSameOneAppLinkDestination() {

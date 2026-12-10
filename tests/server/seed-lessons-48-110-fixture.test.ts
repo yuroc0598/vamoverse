@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { Client } from 'pg'
 import { db, type Db } from '@/server/db'
 import { runAs } from '@/server/commands/run'
 import { loadActor, type Actor } from '@/server/modules/users/accounts'
@@ -47,6 +48,11 @@ beforeEach(async () => {
   vi.spyOn(db, 'query').mockImplementation(((sql: string, params?: unknown[]) => {
     return query(sql.replace(/\bnow\(\)/gi, `TIMESTAMPTZ '${REAL_NOW}'`), params)
   }) as Db['query'])
+  const clientQuery = Client.prototype.query
+  vi.spyOn(Client.prototype, 'query').mockImplementation((function (this: unknown, ...args: unknown[]) {
+    if (typeof args[0] === 'string') args[0] = args[0].replace(/\bnow\(\)/gi, `TIMESTAMPTZ '${REAL_NOW}'`)
+    return (clientQuery as (...a: unknown[]) => unknown).apply(this, args)
+  }) as unknown as typeof Client.prototype.query)
   await resetDb()
   expect(await seed()).toBe(true)
   vi.mocked(db.query).mockClear()

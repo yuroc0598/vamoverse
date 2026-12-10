@@ -142,7 +142,7 @@ async function playerCards(db: Db, actor: Actor): Promise<TodoCardX[]> {
      LEFT JOIN players p ON p.id = b.player_id
      WHERE (b.booked_by_user_id = $1 OR p.guardian_user_id = $1) AND s.status = 'scheduled' AND s.starts_at > now()
        AND (b.status IN ('invited','offered') OR (b.status = 'confirmed' AND b.moved_at IS NOT NULL AND b.move_answered_at IS NULL))
-     ORDER BY s.starts_at`, [actor.userId])
+     ORDER BY s.starts_at, b.created_at, b.player_name, b.id`, [actor.userId])
   const seriesKey = (b: (typeof mine)[number]) => `${b.offeringId}:${b.playerId}`
   const invitesBySeries = new Map<string, (typeof mine)[number][]>()
   for (const b of mine) if (b.status === 'invited' && b.playerId) invitesBySeries.set(seriesKey(b), [...(invitesBySeries.get(seriesKey(b)) ?? []), b])

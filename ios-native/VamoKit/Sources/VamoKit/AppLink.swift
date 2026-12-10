@@ -50,6 +50,9 @@ public enum AppLink: Hashable, Sendable {
     case calendarWeek(start: String)
     case calendarCourts
     case calendarGap
+    case coachingCourts
+    case coachingGap
+    case renameCourt(id: String)
     case cancelDay(date: String)
     case todo
     case todoItem(id: String)
@@ -63,6 +66,7 @@ public enum AppLink: Hashable, Sendable {
     case students
     case invite
     case publicEdit
+    case myPageEdit
     case prices
     case cancelRules
     case myPublicPage
@@ -158,6 +162,9 @@ public enum AppLink: Hashable, Sendable {
         case "onboarding": return .onboarding
         case "schedule": return .schedule
         case "calendar": return .coachCalendar(view: query["view"].flatMap { $0.isEmpty ? nil : $0 })
+        case "coachingCourts": return .coachingCourts
+        case "coachingGap": return .coachingGap
+        case "renameCourt": return params["id"].map { .renameCourt(id: $0) }
         case "calendarWeek": return params["start"].map { .calendarWeek(start: $0) }
         case "lessons": return .lessons(schedule: query["schedule"].flatMap { $0.isEmpty ? nil : $0 })
         case "hitting": return .hitting(schedule: query["schedule"].flatMap { $0.isEmpty ? nil : $0 })
@@ -170,6 +177,7 @@ public enum AppLink: Hashable, Sendable {
         case "crew": return .crew
         case "publicPage": return .myPublicPage
         case "publicPageEdit": return .publicEdit
+        case "myPageEdit": return .myPageEdit
         case "students": return .students
         case "invite": return .invite
         case "prices": return .prices
@@ -229,6 +237,9 @@ public enum AppLink: Hashable, Sendable {
         case .calendarWeek(let start): "/calendar/week/\(start)"
         case .calendarCourts: "/calendar"
         case .calendarGap: "/calendar"
+        case .coachingCourts: "/settings/coaching/courts"
+        case .coachingGap: "/settings/coaching/gap"
+        case .renameCourt(let id): "/settings/coaching/courts/\(id)/rename"
         case .cancelDay: "/calendar"
         case .todo, .todoItem: "/messages"
         case .lessons(let schedule): "/lessons" + (schedule.map { "?schedule=\($0)" } ?? "")
@@ -241,6 +252,7 @@ public enum AppLink: Hashable, Sendable {
         case .students: "/students"
         case .invite: "/crew"
         case .publicEdit: "/me/public-page"
+        case .myPageEdit: "/me/my-page/edit"
         case .prices: "/me/prices"
         case .cancelRules: "/me/cancel-rules"
         case .myPublicPage: "/me/public"

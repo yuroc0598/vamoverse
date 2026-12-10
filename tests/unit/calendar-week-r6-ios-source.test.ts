@@ -31,15 +31,15 @@ describe('Calendar Week: shared Sage & Mint grid ink', () => {
 })
 
 describe('Calendar Week: coach grid (WeekGridCanvas)', () => {
-  it('paints Hairline dividers, a white gutter and a Mint Tint Today header only inside the foundation, and keeps fallback colors otherwise', () => {
+  it('paints Hairline dividers, a white gutter and a plain two-line day header inside the foundation, and keeps fallback colors otherwise', () => {
     expect(week).toContain('@Environment(\\.epActive) private var epActive')
     expect(week).toContain('.foregroundStyle(GridInk.gutter(epActive))')
-    expect(week).toContain('Rectangle().fill(GridInk.line(epActive)).frame(width: GridConstants.weekColumn, height: 1)')
+    expect(week).toContain('Rectangle().fill(GridInk.line(epActive)).frame(width: width, height: 1)')
     expect(week).toContain('.background(epActive ? EP.white : Color.clear)')
     expect(week).toContain('if epActive { Rectangle().fill(EP.hairline).frame(width: 1).accessibilityHidden(true) }')
-    expect(week).toContain('private func headerFill(_ column: WeekColumn) -> Color { epActive && isToday(column) ? EP.tintMint : Color.clear }')
+    expect(week).toContain('Text(parts.dow)')
+    expect(week).toContain('Text(parts.day)')
     expect(week).toContain('return isToday(column) ? EP.green : EP.ink')
-    expect(week).toContain('.background(headerFill(column), in: RoundedRectangle(cornerRadius: 8))')
     expect(week).toContain('private func isToday(_ column: WeekColumn) -> Bool { column.day.day.frame.start <= now && now < column.day.day.frame.end }')
   })
 
@@ -49,9 +49,9 @@ describe('Calendar Week: coach grid (WeekGridCanvas)', () => {
     }
   })
 
-  it('keeps the shared gutter outside the sideways scroll, one column per model column, the shared entry view and the same accessibility identifiers', () => {
-    expect(week).toContain('gutterColumn\n                    ScrollView(.horizontal, showsIndicators: true) {')
-    expect(week).toContain('ForEach(week.columns) { column in columnView(column) }')
+  it('keeps the shared gutter outside any sideways scroll, one column per model column, the shared entry view and the same accessibility identifiers', () => {
+    expect(week).not.toContain('ScrollView(.horizontal')
+    expect(week).toContain('ForEach(week.columns) { column in columnView(column, width: columnWidth) }')
     expect(week).toContain('GridEntryView(entry: weekEntry.entry')
     for (const id of ['calendar.weekGrid', 'calendar.weekHeader']) expect(week).toContain(`"${id}"`)
     expect(week).toContain('.accessibilityAddTraits(.isHeader)')
@@ -72,7 +72,7 @@ describe('r6 Calendar Week: pushed route (CalendarWeekScreen)', () => {
   })
 
   it('keeps previous/next/title identifiers and labels, the 44pt targets, Cancel day, Add and the empty-day copy', () => {
-    for (const token of ['"Previous week"', '"Next week"', '"week.previous"', '"week.next"', '"week.title"', 'Labels.shared.coachCalendar("free")', 'CancelDayLink(date: day.date)', 'CoachAddMenu(date: start.date, time: start.time).textCase(nil)']) {
+    for (const token of ['"Previous week"', '"Next week"', '"week.previous"', '"week.next"', '"week.title"', 'Labels.shared.coachCalendar("free")', 'CancelDayLink(date: day.date)', 'CoachAddMenu(date: start.date, time: start.time)', '.textCase(nil)']) {
       expect(route, token).toContain(token)
     }
     expect(count(route, '.frame(width: 44, height: 44)')).toBe(2)
@@ -107,5 +107,27 @@ describe('Calendar Week: read-only roles (ReadOnlyWeekView)', () => {
       expect(readOnlyWeek.includes(banned), banned).toBe(false)
     }
     for (const id of ['calendar.readonly.weekGrid', 'calendar.week.day.', 'calendar.week.fallback.', 'calendar.week.empty']) expect(readOnlyWeek).toContain(id)
+  })
+
+  it('does not draw available occurrences the server marks past (409 target_past mirror)', () => {
+    const grid = read('CalendarDayGrid.swift')
+    const kit = readFileSync('ios-native/VamoKit/Sources/VamoKit/DayGridLayout.swift', 'utf8')
+    expect(kit).toContain('public enum GridLiveness')
+    expect(kit).toContain('public static func isLive(kind: GridEntryKind, start: Date, timeZoneId: String, now: Date) -> Bool')
+    expect(grid).toContain('GridLiveness.isLive(kind: $0.kind, start: $0.start, timeZoneId: model.timezone, now: Business.now())')
+    expect(grid).toContain('GridLiveness.isLive(kind: $0.entry.kind, start: $0.entry.start, timeZoneId: week.timezone, now: Business.now())')
+  })
+
+  it('builds Day empty-slot targets on the app clock like Week (fix-#2 Day dead-slot regression)', () => {
+    const grid = read('CalendarDayGrid.swift')
+    expect(grid).toContain('emptySlots(entries: layout.layout.entries, now: Business.now())')
+    expect(grid).not.toContain('emptySlots(entries: layout.layout.entries, now: Date())')
+  })
+
+  it('tightens the day header stack to the frame: no green bottom pads, 3pt strip gap, 8pt marks (fix-#5 01)', () => {
+    const grid = read('CalendarDayGrid.swift')
+    expect(grid).toContain('}, bottomPadding: 0)')
+    expect(grid).toContain('VStack(alignment: .leading, spacing: 3) {')
+    expect(read('CalendarWeekStrip.swift')).toContain('Text(hasMarks(day) ? "•" : " ").font(.system(size: 8))')
   })
 })

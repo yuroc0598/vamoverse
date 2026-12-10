@@ -23,6 +23,7 @@ private struct LessonDetailBody: View {
     @State private var draft: String
     @State private var busy = false
     @State private var pushed: LessonFooterPush?
+    @State private var selectedPlayer: String?
 
     init(initial: LessonPast) {
         self.initial = initial
@@ -33,7 +34,10 @@ private struct LessonDetailBody: View {
     private var coach: Bool { past.role == "coach" }
 
     var body: some View {
-        List {
+        EPPageScreen(title: nil, header: {
+            EPPageHeader(title: LessonDetail.title(past), back: { navigator.pop() }, subtitle: LessonDetail.subtitle(past))
+        }) {
+            List {
             Section {
                 ForEach(Array(LessonDetail.facts(past).enumerated()), id: \.offset) { _, fact in
                     HStack(alignment: .firstTextBaseline) {
@@ -41,23 +45,26 @@ private struct LessonDetailBody: View {
                         Spacer(minLength: 12)
                         Text(fact.value).font(.subheadline).multilineTextAlignment(.trailing)
                     }
-                    .frame(minHeight: 36)
+                    .frame(minHeight: 32)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("lesson.fact.\(fact.label.lowercased())")
                 }
             }
             if coach {
                 Section {
-                    NavigationLink(value: AppLink.manageSession(id: past.session.id)) {
-                        Text("Attendance").fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 44)
+                    Button { pushed = .manage } label: {
+                        Text("Attendance").frame(maxWidth: .infinity, minHeight: 44)
                     }
+                    .buttonStyle(EPButtonStyle(role: .outlined))
                     .accessibilityIdentifier("lesson.attendance")
+                    .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
                 }
             }
             if LessonDetail.showsRoster(past) {
                 Section(header: SageHeader("PLAYERS")) {
                     ForEach(past.roster ?? []) { row in
-                        NavigationLink(value: AppLink.student(id: row.playerId)) {
+                        Button { selectedPlayer = row.playerId } label: {
                             HStack(spacing: 12) {
                                 Avatar(name: row.name, photoUrl: nil, size: 32).accessibilityHidden(true)
                                 VStack(alignment: .leading, spacing: 0) {
@@ -72,10 +79,15 @@ private struct LessonDetailBody: View {
                                     Text(row.payment.text)
                                 }
                                 .font(.caption).foregroundStyle(SagePaint.secondaryText)
-                                RowChevron()
+                                RowChevron(color: Color(red: 0x84 / 255, green: 0x89 / 255, blue: 0x8c / 255))
                             }
+                            .padding(.horizontal, 16)
                             .frame(minHeight: 44)
+                            .contentShape(Rectangle())
                         }
+                        .buttonStyle(.plain)
+                        .listRowInsets(EdgeInsets(top: 7, leading: 0, bottom: 8, trailing: 0))
+                        .listRowSeparatorTint(EP.hairline)
                         .accessibilityIdentifier("lesson.player")
                     }
                 }
@@ -97,13 +109,15 @@ private struct LessonDetailBody: View {
                         .accessibilityIdentifier("lesson.edit")
                 }
             }
-            if let worked = past.workedOn, past.progressAvailable {
-                Section(header: SageHeader("WORKED ON")) {
-                    if past.mayEdit {
-                        AgendaFlow(spacing: 8) {
-                            ForEach(LessonDetail.skills, id: \.self) { skill in skillChip(skill, on: worked.skills.contains(skill)) }
-                        }
-                    } else if worked.skills.isEmpty {
+            if past.mayEdit {
+                Section(header: SageHeader("WORKED ON").font(.system(size: 8))) {
+                    AgendaFlow(spacing: 6) {
+                        ForEach(LessonDetail.skills, id: \.self) { skill in skillChip(skill, on: past.workedOn?.skills.contains(skill) ?? false) }
+                    }
+                }
+            } else if let worked = past.workedOn, past.progressAvailable {
+                Section(header: SageHeader("WORKED ON").font(.system(size: 8))) {
+                    if worked.skills.isEmpty {
                         Text("Nothing recorded.").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
                     } else {
                         Text(worked.skills.map(LessonDetail.skillLabel).joined(separator: " · ")).font(.subheadline).accessibilityIdentifier("lesson.workedOn")
@@ -158,14 +172,7 @@ private struct LessonDetailBody: View {
                 }
             }
         }
-        .navigationTitle(LessonDetail.title(past))
-        .toolbar {
-            ToolbarItem(placement: .principal) {
-                VStack(spacing: 0) {
-                    Text(LessonDetail.title(past)).font(.headline)
-                    Text(LessonDetail.subtitle(past)).font(.caption).foregroundStyle(SagePaint.secondaryText)
-                }
-            }
+        .environment(\.defaultMinListRowHeight, 0)
         }
         .navigationDestination(item: $pushed) { pushed in
             switch pushed {
@@ -173,6 +180,7 @@ private struct LessonDetailBody: View {
             case .manage: ManageSessionScreen(sessionId: past.session.id).sagePush()
             }
         }
+        .navigationDestination(item: $selectedPlayer) { playerId in StudentScreen(playerId: playerId).sagePush() }
         .task(id: draft) { await autosave() }
     }
 
@@ -187,9 +195,9 @@ private struct LessonDetailBody: View {
 
     private func skillChip(_ skill: String, on: Bool) -> some View {
         Button { Task { await setWorkedOn(LessonDetail.toggled(skill, in: past.workedOn?.skills ?? [])) } } label: {
-            Text(LessonDetail.skillLabel(skill)).font(.subheadline.weight(.semibold))
+            Text(LessonDetail.skillLabel(skill)).font(.system(size: 14, weight: .bold))
                 .foregroundStyle(on ? EP.white : EP.ink)
-                .padding(.horizontal, 14)
+                .padding(.horizontal, 12)
                 .frame(minHeight: 44)
                 .background(on ? EP.green : EP.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(on ? EP.green : EP.hairline, lineWidth: 1))
@@ -307,8 +315,10 @@ private struct LessonAddStudentScreen: View {
 }
 
 struct RowChevron: View {
+    var color: Color = SagePaint.secondaryText
+
     var body: some View {
-        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(SagePaint.secondaryText).accessibilityHidden(true)
+        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(color).accessibilityHidden(true)
     }
 }
 
@@ -320,7 +330,8 @@ struct LessonHistorySection: View {
     let seeAll: () -> Void
 
     var body: some View {
-        Section(header: SageHeader("HISTORY")) {
+        VStack(alignment: .leading, spacing: 0) {
+            SageHeader("HISTORY").font(.system(size: 11)).frame(maxWidth: .infinity, alignment: .leading)
             if rows.isEmpty {
                 Text("No past lessons yet.").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
                     .accessibilityIdentifier("student.history.empty")
@@ -330,6 +341,7 @@ struct LessonHistorySection: View {
                     HStack { LessonHistoryRowView(row: row, person: person); Spacer(minLength: 8); RowChevron() }.contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .padding(.vertical, 6)
                 .accessibilityIdentifier("student.history.row")
             }
             if rows.count > limit {
@@ -371,19 +383,13 @@ struct PlayerProgressSection: View {
     var body: some View {
         Group {
             if let progress, ProgressRadar.hasAnyLevel(progress.axes) {
-                Section(header: SageHeader(ProgressRadar.sectionTitle)) {
-                    ProgressRadarView(axes: progress.axes)
-                }
+                ProgressRadarView(axes: progress.axes)
             } else if failed {
-                Section(header: SageHeader(ProgressRadar.sectionTitle)) {
-                    Button("Couldn't load progress. Retry.") { retry += 1 }
-                        .accessibilityIdentifier("progress.retry")
-                }
+                Button("Couldn't load progress. Retry.") { retry += 1 }
+                    .accessibilityIdentifier("progress.retry")
             } else {
-                Section(header: SageHeader(ProgressRadar.sectionTitle)) {
-                    ProgressView().frame(minHeight: 44)
-                        .accessibilityIdentifier("progress.loading")
-                }
+                ProgressView().frame(minHeight: 44)
+                    .accessibilityIdentifier("progress.loading")
             }
         }
         .task(id: "\(playerId)#\(tick + retry)") {
@@ -407,7 +413,7 @@ struct LearnerHistorySection: View {
     @State private var showAll = false
 
     var body: some View {
-        Section(header: SageHeader("HISTORY")) {
+        Section(header: SageHeader("HISTORY").font(.system(size: 8)).frame(maxWidth: .infinity, alignment: .leading)) {
             if failed, rows == nil {
                 Button("Couldn't load history. Retry.") { retry += 1 }
                     .accessibilityIdentifier("history.retry")
@@ -421,6 +427,8 @@ struct LearnerHistorySection: View {
                         HStack { LessonHistoryRowView(row: row, person: person); Spacer(minLength: 8); RowChevron() }.contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+                    .listRowSeparatorTint(EP.hairline)
                     .accessibilityIdentifier("history.row")
                 }
                 if rows.count > limit {
@@ -453,17 +461,20 @@ struct LessonHistoryRowView: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Avatar(name: person, photoUrl: row.photoUrl, size: 32)
+            Image(systemName: KindStyle(LessonGlyph.styleKey(kind: row.kind, isEvent: false)).icon)
+                .font(.footnote.weight(.semibold)).foregroundStyle(EP.green)
+                .frame(width: 32, height: 32).background(EP.tintMint, in: Circle())
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
-                Text("\(row.dateText) · \(row.title)").font(.footnote.weight(.bold))
-                ForEach(LessonHistoryFilter.detailLines(row), id: \.self) { line in
+                Text("\(row.dateText) · \(row.title)").font(.footnote.weight(.bold)).lineLimit(1)
+                ForEach(LessonHistoryFilter.detailLines(row).prefix(1), id: \.self) { line in
                     Text(line).font(.footnote).foregroundStyle(SagePaint.secondaryText).lineLimit(1)
                 }
             }
         }
         .frame(minHeight: 44)
         .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("calendar.gridWho")
     }
 }
 
@@ -473,17 +484,21 @@ struct LessonHistoryListScreen: View {
     var subtitle: String? = nil
     @State private var filter: LessonHistoryFilter = .all
     @State private var selected: LessonHistoryRow?
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        List {
-            Section {
+        EPPageScreen(title: nil, header: {
+            EPPageHeader(title: "Lesson history", back: { dismiss() }, subtitle: subtitle)
+        }) {
+        ScrollView {
+            VStack(spacing: 0) {
                 HStack(spacing: 8) {
                     ForEach(LessonHistoryFilter.allCases) { option in
                         Button { filter = option } label: {
                             Text(option.label).font(.subheadline.weight(.semibold))
-                                .foregroundStyle(filter == option ? EP.white : EP.ink)
+                                .foregroundStyle(filter == option ? EP.white : SagePaint.secondaryText)
                                 .padding(.horizontal, 16)
-                                .frame(minHeight: 44)
+                                .frame(minHeight: 36)
                                 .background(filter == option ? EP.green : EP.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                                 .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(filter == option ? EP.green : EP.hairline, lineWidth: 1))
                         }
@@ -492,30 +507,29 @@ struct LessonHistoryListScreen: View {
                         .accessibilityIdentifier("history.filter.\(option.rawValue)")
                     }
                 }
-                .listRowSeparator(.hidden)
-            }
-            Section(header: SageHeader(filter.sectionTitle)) {
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                SageHeader(filter.sectionTitle).font(.system(size: 8)).frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.leading, 18)
+                    .padding(.top, 8)
                 if filter.rows(rows).isEmpty {
                     Text("No past lessons match this filter.").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
                         .accessibilityIdentifier("history.filter.empty")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.leading, 18)
                 }
-                ForEach(filter.rows(rows)) { row in
+                ForEach(Array(filter.rows(rows).enumerated()), id: \.element.id) { index, row in
+                    if index > 0 { Divider().overlay(EP.hairline) }
                     Button { selected = row } label: {
                         HStack { LessonHistoryRowView(row: row, person: person); Spacer(minLength: 8); RowChevron() }.contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 6)
                 }
+            }
             }
         }
         .navigationDestination(item: $selected) { row in LessonDetailScreen(sessionId: row.sessionId, playerId: row.playerId).sagePush() }
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .principal) {
-                VStack(spacing: 0) {
-                    Text("Lesson history").font(.headline)
-                    if let subtitle { Text(subtitle).font(.caption).foregroundStyle(SagePaint.secondaryText) }
-                }
-            }
-        }
     }
 }

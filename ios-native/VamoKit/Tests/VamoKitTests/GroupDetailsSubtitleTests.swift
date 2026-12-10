@@ -70,7 +70,7 @@ struct GroupDetailsSubtitleTests {
         let parts = screen.components(separatedBy: "private struct GroupDetailsTitleView: View {")
         #expect(parts.count == 2)
         let body = parts.last ?? ""
-        for token in ["VStack(spacing: 1) {", "Text(title).font(.headline).epText(.primary, surface: .green).lineLimit(1).truncationMode(.tail)",
+        for token in ["VStack(spacing: 1) {", "Text(title).font(.headline).epText(.primary, surface: .green).lineLimit(2).truncationMode(.tail)",
                       "Text(subtitle).font(.caption).epText(.secondary, surface: .green).lineLimit(1).truncationMode(.head).accessibilityIdentifier(\"details.subtitle\")",
                       ".frame(maxWidth: .infinity)", ".accessibilityElement(children: .combine)", ".accessibilityAddTraits(.isHeader)"] {
             #expect(body.contains(token), "\(token)")
@@ -86,7 +86,7 @@ struct GroupDetailsSubtitleTests {
         for token in ["fact(GroupDetailsCopy.plan, GroupPlanText.shown(details.plan))", "fact(GroupDetailsCopy.description, details.description ?? GroupDetailsCopy.noDescription)",
                       "Text(GroupDetailsCopy.noAnnouncements).epText(.secondary).accessibilityIdentifier(\"details.noAnnouncements\")",
                       "Text(GroupDetailsCopy.announcementLine(when: VamoFormat.dateTime(record.sentAt, timeZone: defaultTimeZone), pinned: record.pinned))",
-                      "FaceAvatar(face: member.face, size: 40)", ".accessibilityIdentifier(\"details.member\")"] {
+                      "FaceAvatar(face: member.face, size: 30)", ".accessibilityIdentifier(\"details.member\")"] {
             #expect(screen.contains(token), "\(token)")
         }
         #expect(!screen.contains("canEdit") && !screen.contains("Button(\"Edit\")"))

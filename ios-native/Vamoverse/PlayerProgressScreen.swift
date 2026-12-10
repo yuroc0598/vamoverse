@@ -16,24 +16,30 @@ func myPageLearnerContent(_ session: SessionStore) async -> Bool {
 
 struct PlayerProgressScreen: View {
     @Environment(SessionStore.self) private var session
+    @Environment(Navigator.self) private var navigator
     @State private var progress: PlayerProgress?
     @State private var history: [LessonHistoryRow]?
     @State private var selected: LessonHistoryRow?
     @State private var showAll = false
 
     var body: some View {
-        List {
-            if let axes = progress?.axes, ProgressRadar.hasAnyLevel(axes) {
-                Section(header: SageHeader(ProgressRadar.sectionTitle)) {
-                    ProgressRadarView(axes: axes)
+        EPPageScreen(title: nil, header: {
+            EPPageHeader(title: "Progress", back: { navigator.pop() })
+        }) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    if let axes = progress?.axes, ProgressRadar.hasAnyLevel(axes) {
+                        ProgressRadarView(axes: axes)
+                            .padding(.horizontal, 16)
+                    }
+                    if let rows = history, !rows.isEmpty {
+                        LessonHistorySection(rows: rows, person: session.account?.displayName ?? "", open: { selected = $0 }, seeAll: { showAll = true })
+                            .padding(.horizontal, 18)
+                    }
                 }
-            }
-            if let rows = history, !rows.isEmpty {
-                LessonHistorySection(rows: rows, person: session.account?.displayName ?? "", open: { selected = $0 }, seeAll: { showAll = true })
+                .padding(.vertical, 12)
             }
         }
-        .navigationTitle("Progress")
-        .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
         .accessibilityIdentifier("progress.screen")
         .navigationDestination(item: $selected) { row in LessonDetailScreen(sessionId: row.sessionId, playerId: row.playerId).sagePush() }

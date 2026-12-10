@@ -6,16 +6,6 @@ private struct GridViewport: Equatable {
     var height: CGFloat = 0
 }
 
-private struct GridHorizontalViewport: Equatable {
-    var offset: CGFloat = 0
-    var width: CGFloat = 0
-}
-
-private struct GridHorizontalOffsetKey: PreferenceKey {
-    static let defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
-}
-
 private struct GridOffsetKey: PreferenceKey {
     static let defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
@@ -23,10 +13,9 @@ private struct GridOffsetKey: PreferenceKey {
 
 private enum GridConstants {
     static let dayGutter: CGFloat = 44
-    static let weekGutter: CGFloat = 30
+    static let weekGutter: CGFloat = 45
     static let menuWidth: CGFloat = 220
     static let menuRow: CGFloat = 48
-    static let weekColumn: CGFloat = 132
     static let weekHeader: CGFloat = 44
     static let weekHourHeight: CGFloat = 34
     static let avatarSize: CGFloat = 24
@@ -94,6 +83,7 @@ struct GridEntryCard: View {
                 if (item.kind == "lesson" || item.kind == "booking"), let who = item.who, !who.isEmpty, !GridEntryCard.isCount(who) {
                     Avatar(name: who, photoUrl: item.photoUrl, size: GridConstants.avatarSize)
                         .accessibilityHidden(true)
+                        .accessibilityIdentifier("calendar.gridWho")
                 } else {
                     Image(systemName: KindStyle(item.kind).icon)
                     .font(.caption2.weight(.semibold))
@@ -104,20 +94,22 @@ struct GridEntryCard: View {
                 }
             }
             VStack(alignment: .leading, spacing: 1) {
-                HStack(spacing: 4) {
-                    Text(entry.visibleLabel).font(.caption.weight(.semibold)).strikethrough(entry.cancelled).lineLimit(1).foregroundStyle(epTitleInk)
-                    if let tag = item?.payTag { PayTagView(tag: tag) }
-                }
+                Text(entry.visibleLabel).font(.caption.weight(.semibold)).strikethrough(entry.cancelled).lineLimit(1).foregroundStyle(epTitleInk)
                 Text(GridTimeText.shortRange(of: entry, timeZoneId: timeZoneId)).font(.caption2).foregroundStyle(entry.cancelled ? EP.readable : (isAvailable || isTeaching ? EP.green : EP.readable)).lineLimit(1)
-                if entry.heightMinutes >= 60, let who = item?.who, !who.isEmpty {
-                    Text("· \(who)").font(.caption2).foregroundStyle(SagePaint.secondaryText).lineLimit(1)
-                        .accessibilityIdentifier("calendar.gridWho")
-                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if !isAvailable {
+                if let tag = item?.payTag { PayTagView(tag: tag) }
             }
         }
         .padding(.horizontal, 6).padding(.vertical, 3)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(isAvailable ? EP.white : EP.tintMint, in: shape)
+        .overlay {
+            if !isAvailable {
+                RoundedRectangle(cornerRadius: 2).fill(EP.sage).frame(width: 4).frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
         .overlay {
             if isAvailable {
                 shape.strokeBorder(EP.green, style: StrokeStyle(lineWidth: CalendarAvailableLook.lineWidth, dash: CalendarAvailableLook.dash.map { CGFloat($0) }))
@@ -357,7 +349,7 @@ struct DayGridCanvas: View {
 
     private func entryBlocks(width: CGFloat) -> some View {
         let contentWidth = max(0, width - GridConstants.dayGutter - 8)
-        return ForEach(layout.entries.filter { coachScope.keeps(kind: $0.kind, item: item($0.sourceId)) }) { entry in
+        return ForEach(layout.entries.filter { coachScope.keeps(kind: $0.kind, item: item($0.sourceId)) && GridLiveness.isLive(kind: $0.kind, start: $0.start, timeZoneId: model.timezone, now: Business.now()) }) { entry in
             let frame = metrics.frame(for: entry)
             let columnWidth = contentWidth / CGFloat(max(1, entry.columnCount))
             GridEntryView(entry: entry, item: item(entry.sourceId), timeZoneId: model.timezone, tappableAvailable: tappableAvailable, highlighted: highlighted,
@@ -402,7 +394,6 @@ struct WeekGridCanvas: View {
     let onDismissMenu: () -> Void
 
     @State private var viewport = GridViewport()
-    @State private var horizontal = GridHorizontalViewport()
     @Environment(\.coachScope) private var coachScope
     @Environment(\.epActive) private var epActive
 
@@ -414,40 +405,40 @@ struct WeekGridCanvas: View {
 
     private func isToday(_ column: WeekColumn) -> Bool { column.day.day.frame.start <= now && now < column.day.day.frame.end }
 
+    private func weekHeaderParts(_ date: Date) -> (dow: String, day: String) {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: week.timezone) ?? TimeZone(identifier: "America/Los_Angeles")!
+        let weekday = calendar.component(.weekday, from: date)
+        let day = calendar.component(.day, from: date)
+        return (["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][(weekday - 1 + 7) % 7], "\(day)")
+    }
+
+    private func compactWeekGutter(_ label: String) -> String {
+        let parts = label.split(separator: " ")
+        guard parts.count == 2, let meridiem = parts.last, (meridiem == "AM" || meridiem == "PM") else { return label }
+        return "\(parts[0])\(meridiem.prefix(1).lowercased())"
+    }
+
     private func headerInk(_ column: WeekColumn) -> Color {
         guard epActive else { return Color.primary }
         return isToday(column) ? EP.green : EP.ink
     }
 
-    private func headerFill(_ column: WeekColumn) -> Color { epActive && isToday(column) ? EP.tintMint : Color.clear }
-
     var body: some View {
         GeometryReader { outer in
+            let columnWidth = max(0, (outer.size.width - GridConstants.weekGutter - 6) / CGFloat(max(1, week.columns.count)))
             ScrollView(.vertical) {
-                HStack(alignment: .top, spacing: 0) {
-                    gutterColumn
-                    ScrollView(.horizontal, showsIndicators: true) {
-                        ZStack(alignment: .topLeading) {
-                            HStack(alignment: .top, spacing: 0) {
-                                ForEach(week.columns) { column in columnView(column) }
-                            }
-                            if menuTarget != nil, !menuActions.isEmpty {
-                                dismissLayer
-                                menu
-                            }
+                ZStack(alignment: .topLeading) {
+                    HStack(alignment: .top, spacing: 0) {
+                        gutterColumn
+                        HStack(alignment: .top, spacing: 0) {
+                            ForEach(week.columns) { column in columnView(column, width: columnWidth) }
                         }
-                        .frame(width: GridConstants.weekColumn * CGFloat(week.columns.count), height: totalHeight, alignment: .topLeading)
-                        .background(GeometryReader { proxy in
-                            Color.clear.preference(key: GridHorizontalOffsetKey.self, value: -proxy.frame(in: .named("weekgrid.hscroll")).minX)
-                        })
                     }
-                    .coordinateSpace(name: "weekgrid.hscroll")
-                    .onPreferenceChange(GridHorizontalOffsetKey.self) { horizontal.offset = $0 }
-                    .background(GeometryReader { proxy in
-                        Color.clear
-                            .onAppear { horizontal.width = proxy.size.width }
-                            .onChange(of: proxy.size.width) { _, width in horizontal.width = width }
-                    })
+                    if menuTarget != nil, !menuActions.isEmpty {
+                        dismissLayer
+                        menu(width: columnWidth)
+                    }
                 }
                 .frame(height: totalHeight)
                 .background(GeometryReader { proxy in
@@ -465,7 +456,7 @@ struct WeekGridCanvas: View {
         VStack(spacing: 0) {
             Color.clear.frame(height: GridConstants.weekHeader)
             ForEach(week.gutter, id: \.wallMinute) { row in
-                Text(row.label)
+                Text(compactWeekGutter(row.label))
                     .font(.caption2).foregroundStyle(GridInk.gutter(epActive))
                     .frame(width: GridConstants.weekGutter, height: GridConstants.weekHourHeight, alignment: .topTrailing)
                     .padding(.trailing, 6)
@@ -479,24 +470,25 @@ struct WeekGridCanvas: View {
         }
     }
 
-    private func headerText(_ column: WeekColumn) -> String {
-        VamoFormat.date(column.day.day.frame.start, timeZone: week.timezone)
-    }
-
-    private func columnView(_ column: WeekColumn) -> some View {
+    private func columnView(_ column: WeekColumn, width: CGFloat) -> some View {
         let canChange = coachScope.editable && (column.day.controls.edit == .enabled || column.day.controls.remove == .enabled)
         let canCreate = coachScope.editable && (column.day.controls.create == .enabled || column.day.blockControl == .enabled)
+        let parts = weekHeaderParts(column.day.day.frame.start)
         return ZStack(alignment: .topLeading) {
-            Text(headerText(column))
-                .font(.caption.weight(.semibold)).lineLimit(1)
-                .foregroundStyle(headerInk(column))
-                .frame(width: GridConstants.weekColumn - 6, height: GridConstants.weekHeader - 8)
-                .background(headerFill(column), in: RoundedRectangle(cornerRadius: 8))
-                .frame(width: GridConstants.weekColumn, height: GridConstants.weekHeader)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("calendar.weekHeader")
+            VStack(spacing: 0) {
+                Text(parts.dow)
+                    .font(.caption)
+                    .foregroundStyle(headerInk(column))
+                Text(parts.day)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(headerInk(column))
+            }
+            .frame(width: width - 6, height: GridConstants.weekHeader - 8)
+            .frame(width: width, height: GridConstants.weekHeader)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("calendar.weekHeader")
             ForEach(Array(week.gutter.enumerated()), id: \.offset) { index, _ in
-                Rectangle().fill(GridInk.line(epActive)).frame(width: GridConstants.weekColumn, height: 1)
+                Rectangle().fill(GridInk.line(epActive)).frame(width: width, height: 1)
                     .offset(y: y(index * 60))
             }
             if canCreate {
@@ -506,14 +498,14 @@ struct WeekGridCanvas: View {
                         if end > now {
                             let target = GridTarget(kind: .empty, id: nil, start: start, end: end)
                             GridSlotButton(target: target, selected: highlighted == target, timeZoneId: week.timezone, focusedTarget: focusedTarget) { onSlotTap(target) }
-                                .frame(width: GridConstants.weekColumn - 6, height: GridConstants.weekHourHeight - 2)
+                                .frame(width: width - 6, height: GridConstants.weekHourHeight - 2)
                                 .offset(x: 3, y: y(index * 60) + 1)
                         }
                     }
                 }
             }
-            ForEach(column.entries.filter { coachScope.keeps(kind: $0.entry.kind, item: item($0.entry.sourceId)) }) { weekEntry in
-                let columnWidth = (GridConstants.weekColumn - 6) / CGFloat(max(1, weekEntry.columnCount))
+            ForEach(column.entries.filter { coachScope.keeps(kind: $0.entry.kind, item: item($0.entry.sourceId)) && GridLiveness.isLive(kind: $0.entry.kind, start: $0.entry.start, timeZoneId: week.timezone, now: Business.now()) }) { weekEntry in
+                let columnWidth = (width - 6) / CGFloat(max(1, weekEntry.columnCount))
                 let height = max(CGFloat(DayGridMetrics.minimumEntryHeight), CGFloat(weekEntry.heightMinutes) / 60 * GridConstants.weekHourHeight)
                 GridEntryView(entry: weekEntry.entry, item: item(weekEntry.entry.sourceId), timeZoneId: week.timezone, tappableAvailable: canChange, highlighted: highlighted,
                               focusedTarget: focusedTarget, onAvailableTap: onAvailableTap)
@@ -521,7 +513,7 @@ struct WeekGridCanvas: View {
                     .offset(x: 3 + columnWidth * CGFloat(weekEntry.column), y: y(weekEntry.topMinutes) + 1)
             }
         }
-        .frame(width: GridConstants.weekColumn, height: totalHeight, alignment: .topLeading)
+        .frame(width: width, height: totalHeight, alignment: .topLeading)
         .accessibilityElement(children: .contain)
     }
 
@@ -534,15 +526,15 @@ struct WeekGridCanvas: View {
     }
 
     @ViewBuilder
-    private var menu: some View {
+    private func menu(width: CGFloat) -> some View {
         if let target = menuTarget, let columnIndex = week.columns.firstIndex(where: { $0.day.day.frame.start <= target.start && target.start < $0.day.day.frame.end }),
            let slotIndex = week.columns[columnIndex].slots.firstIndex(where: { $0.instants.contains(target.start) }) {
             let slotTop = Double(y(slotIndex * 60))
             let height = GridConstants.menuRow * Double(menuActions.count) + 8
             let placement = AnchoredMenu.place(slotTop: slotTop, slotBottom: slotTop + Double(GridConstants.weekHourHeight), menuHeight: height,
                                                visibleTop: viewport.offset, visibleBottom: viewport.offset + viewport.height)
-            let across = AnchoredMenu.placeHorizontally(slotLeft: Double(GridConstants.weekColumn) * Double(columnIndex), menuWidth: Double(GridConstants.menuWidth),
-                                                        visibleLeft: Double(horizontal.offset), visibleRight: Double(horizontal.offset + (horizontal.width > 0 ? horizontal.width : GridConstants.menuWidth + 16)))
+            let across = AnchoredMenu.placeHorizontally(slotLeft: Double(width) * Double(columnIndex), menuWidth: Double(GridConstants.menuWidth),
+                                                        visibleLeft: 0, visibleRight: Double(width) * Double(max(1, week.columns.count)))
             GridMenuView(actions: menuActions, menuFocused: menuFocused, width: CGFloat(across.width))
                 .offset(x: CGFloat(across.x), y: placement.y)
         }
@@ -564,6 +556,7 @@ struct CalendarDayGridScreen: View {
     @State private var role: AvailabilityRole?
     @State private var selection = GridSelection()
     @State private var form: CalendarForm?
+    @State private var editError: String?
     @State private var write = CalendarWriteSession()
     @State private var sheetMode: AvailabilitySheetMode = .summary
     @State private var sheetDetent: PresentationDetent = .medium
@@ -594,8 +587,8 @@ struct CalendarDayGridScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            EPGreenRegion {
-                VStack(alignment: .leading, spacing: 8) {
+            EPGreenRegion(content: {
+                VStack(alignment: .leading, spacing: 3) {
                     if view == .day {
                         CalendarWeekStrip(date: date, today: navigator.coachNav?.today ?? CalendarDates.phoneToday, hasMarks: { layout(for: $0)?.layout.entries.contains { $0.kind != .available } == true },
                                           hop: { CalendarDates.add($0, to: date) }, onDate: { setDate($0) })
@@ -603,7 +596,7 @@ struct CalendarDayGridScreen: View {
                     header
                     statusBar
                 }
-            }
+            }, bottomPadding: 0)
             EPSheet { content }
         }
         .task(id: scope) { await load() }
@@ -618,24 +611,28 @@ struct CalendarDayGridScreen: View {
             model.scopeChanged(current: current)
         }
         .sheet(isPresented: sheetBinding, onDismiss: sheetDismissed) {
-            if let target = effectiveTarget() {
-                AvailabilitySheet(mode: sheetMode, target: target, layout: dayOf(target).flatMap { layout(for: $0) }, form: $form, removeReady: removeReady(target),
-                                  edit: { openEdit(target) }, remove: { choice in Task { await removeTarget(target, choice: choice) } },
-                                  save: { Task { await submit() } }, routeToOffer: routeToWhatIOffer, done: { closeSheet() })
-                    .presentationDetents(awaitingReselect ? [.medium] : [.medium, .large], selection: $sheetDetent)
-                    .presentationBackgroundInteraction(.enabled(upThrough: .medium))
-            }
+            sheetContent
+        }
+    }
+
+    @ViewBuilder private var sheetContent: some View {
+        if let target = effectiveTarget() {
+            AvailabilitySheet(mode: sheetMode, target: target, layout: dayOf(target).flatMap { layout(for: $0) }, form: $form, removeReady: removeReady(target),
+                              edit: { openEdit(target) }, remove: { choice in Task { await removeTarget(target, choice: choice) } },
+                              save: { Task { await submit() } }, routeToOffer: routeToWhatIOffer, done: { closeSheet() }, editError: editError)
+                .epSheetPresentation(height: 534)
+                .presentationBackgroundInteraction(.enabled(upThrough: .medium))
         }
     }
 
     private var header: some View {
         HStack {
-            Button { move(-1) } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44) }
+            Button { move(-1) } label: { EPHeaderCircleFace(systemName: "chevron.left").frame(width: 44, height: 44) }
                 .accessibilityLabel(view == .day ? "Previous day" : "Previous week")
             Spacer()
             Text(title).font(.headline).foregroundStyle(EP.text(.primary, on: .green)).accessibilityAddTraits(.isHeader).accessibilityIdentifier("calendar.gridTitle")
             Spacer()
-            Button { move(1) } label: { Image(systemName: "chevron.right").frame(width: 44, height: 44) }
+            Button { move(1) } label: { EPHeaderCircleFace(systemName: "chevron.right").frame(width: 44, height: 44) }
                 .accessibilityLabel(view == .day ? "Next day" : "Next week")
         }
         .padding(.horizontal, -8)
@@ -661,7 +658,7 @@ struct CalendarDayGridScreen: View {
     private func changeEnabled(_ layout: DayModelLayout) -> Bool { layout.controls.edit == .enabled || layout.controls.remove == .enabled }
 
     private func candidates(_ layout: DayModelLayout) -> [GridTarget] {
-        (createEnabled(layout) || blockEnabled(layout)) ? DayGridMetrics(layout: layout.layout).emptySlots(entries: layout.layout.entries, now: Date()) : []
+        (createEnabled(layout) || blockEnabled(layout)) ? DayGridMetrics(layout: layout.layout).emptySlots(entries: layout.layout.entries, now: Business.now()) : []
     }
 
     private func targeting(_ layout: DayModelLayout) -> CalendarForm.Targeting? {
@@ -804,10 +801,17 @@ struct CalendarDayGridScreen: View {
     }
 
     private func openEdit(_ target: GridTarget) {
-        guard let day = dayOf(target), let layout = layout(for: day), let fresh = targeting(layout),
-              let entry = layout.layout.entries.first(where: { $0.fragment?.fragmentId == target.id }) else { return }
-        form = CalendarForm.edit(date: day, entry: entry, targeting: fresh)
-        sheetMode = form == nil ? .summary : .edit
+        guard let day = dayOf(target),
+              let layout = layout(for: day),
+              let fresh = targeting(layout),
+              let entry = layout.layout.entries.first(where: { $0.fragment?.fragmentId == target.id }),
+              let built = CalendarForm.edit(date: day, entry: entry, targeting: fresh) else {
+            editError = "This time is no longer there."
+            return
+        }
+        editError = nil
+        form = built
+        sheetMode = .edit
     }
 
     private func removeReady(_ target: GridTarget) -> Bool {
@@ -822,8 +826,12 @@ struct CalendarDayGridScreen: View {
         }
         guard let day = dayOf(target), let layout = layout(for: day), let fresh = targeting(layout),
               let entry = layout.layout.entries.first(where: { $0.fragment?.fragmentId == target.id }),
-              var removal = CalendarForm.remove(date: day, entry: entry, targeting: fresh) else { return }
+              var removal = CalendarForm.remove(date: day, entry: entry, targeting: fresh) else {
+            editError = "This time is no longer there."
+            return
+        }
         if let choice { _ = removal.setRepeat(choice) }
+        editError = nil
         form = removal
         sheetMode = .summary
         await submit()
@@ -886,6 +894,7 @@ struct CalendarDayGridScreen: View {
 
     private func clearSheetState() {
         form = nil
+        editError = nil
         sheetMode = .summary
         presentedTarget = nil
     }

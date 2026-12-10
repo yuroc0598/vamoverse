@@ -29,7 +29,7 @@ struct FindScreen: View {
     @State private var lastQuery = ""
     @State private var sheet: FindSheet?
 
-    private var today: String { FindCalendar.civilDate(now: Date(), timeZone: .current) }
+    private var today: String { FindCalendar.civilDate(now: Business.now(), timeZone: Business.timeZone) }
 
     private var signedIn: Bool { session.account != nil }
 
@@ -71,7 +71,7 @@ struct FindScreen: View {
     var body: some View {
         let key = runKey
         let scope = readScope
-        EPScreen(title: nil, controlsMaxHeight: FindLook.controlsMaxHeight, controls: { controls }, content: {
+        EPTabRootScreen(title: "Find", titleSize: 28, topPadding: 18, controlsTopPadding: 17, trailing: { EmptyView() }, controls: { findControls }, content: {
             List {
                 switch side {
                 case .sessions: sessionResults
@@ -81,7 +81,9 @@ struct FindScreen: View {
             .scrollDismissesKeyboard(.interactively)
         })
         .sheet(item: $sheet) { kind in
-            FindFilterSheet(kind: kind, filters: $filters, today: today).epModalSheet()
+            FindFilterSheet(kind: kind, filters: $filters, today: today)
+                .epModalSheet()
+                .epSheetPresentation(height: kind.sheetHeight)
         }
         .onChange(of: side) { _, _ in FindKeyboard.hide() }
         .onChange(of: FindBoundary.key(readScope)) { old, new in if FindBoundary.resets(from: old, to: new) { resetLocal() } }
@@ -89,13 +91,10 @@ struct FindScreen: View {
         .task(id: scope) { await loadFamily(scope) }
         .task(id: key) { await run(key) }
         .refreshable { await fetch(runKey) }
+        .toolbar(.hidden, for: .navigationBar)
     }
 
-    @ViewBuilder private var controls: some View {
-        Text("Find")
-            .font(.largeTitle.weight(.bold))
-            .epText(.primary)
-            .frame(maxWidth: .infinity, alignment: .leading)
+    @ViewBuilder private var findControls: some View {
         if signedIn {
             EPSegmented(selection: $side, options: [(FindSide.sessions, "Sessions"), (FindSide.players, "Players")], label: "Find", identifier: "find.side",
                         optionIdentifier: { $0 == .sessions ? "find.side.sessions" : "find.side.players" })
@@ -114,6 +113,7 @@ struct FindScreen: View {
 
     @ViewBuilder private var sessionFilters: some View {
         if case .ready(let viewer) = viewerState {
+            VStack(alignment: .leading, spacing: 3) {
             FindFilterRow(label: "What") {
                 ViewThatFits(in: .horizontal) {
                     whatChips(visible: 3)
@@ -147,6 +147,7 @@ struct FindScreen: View {
             FindFilterRow(label: "Price") {
                 FindSheetChip(title: filters.price?.label ?? FindPriceRange.anyLabel, active: filters.price != nil, name: "Price", identifier: "find.price") { open(.price) }
             }
+            }
         }
     }
 
@@ -162,8 +163,13 @@ struct FindScreen: View {
                 FindOneLineChip(title: what.label, selected: filters.what == what, identifier: "find.what.\(what.label)") { filters.what = what }
             }
             FindMenuChip(title: FindWhat.moreTitle(selected: filters.what, more: split.more), active: split.more.contains(filters.what), name: "More", identifier: "find.what.more") {
-                ForEach(split.more, id: \.self) { what in
-                    Button { filters.what = what } label: { if filters.what == what { Label(what.label, systemImage: "checkmark") } else { Text(what.label) } }
+                ForEach(Array(split.more.enumerated()), id: \.element) { index, what in
+                    Button { filters.what = what } label: {
+                        if filters.what == what { Label(what.label, systemImage: "checkmark") } else { Text(what.label) }
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+                    if index < split.more.count - 1 { Divider() }
                 }
             }
         }
@@ -196,6 +202,7 @@ struct FindScreen: View {
     }
 
     @ViewBuilder private var playersFilterRows: some View {
+        VStack(alignment: .leading, spacing: 3) {
         FindFilterRow(label: "Role", labelWidth: FindLook.playersLabelWidth) {
             ForEach(PlayersRole.allCases, id: \.self) { role in
                 FindChip(title: role.label, selected: playersFilters.role == role, identifier: "find.players.role.\(role.label)") { playersFilters.role = role }
@@ -210,6 +217,7 @@ struct FindScreen: View {
             ForEach(PlayersArea.allCases, id: \.self) { place in
                 FindChip(title: place.label, selected: playersFilters.area == place, identifier: "find.players.area.\(place.label)") { playersFilters.area = place }
             }
+        }
         }
     }
 
@@ -336,11 +344,23 @@ private struct FindMenuChip<Items: View>: View {
     let name: String
     let identifier: String
     @ViewBuilder var items: () -> Items
+    @State private var open = false
 
     var body: some View {
-        Menu { items() } label: { Text(title + " ▾").modifier(FindChipFrame(selected: active)) }
+        Button { open.toggle() } label: { Text(title + " ▾").modifier(FindChipFrame(selected: active)) }
+            .buttonStyle(.plain)
             .accessibilityLabel("\(name), \(title)")
             .accessibilityIdentifier(identifier)
+            .popover(isPresented: $open) {
+                VStack(alignment: .leading, spacing: 0) { items() }
+                    .font(.system(size: 17))
+                    .foregroundStyle(EP.ink)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 4)
+                    .frame(width: 156)
+                    .presentationBackground(EP.white)
+                    .presentationCompactAdaptation(.popover)
+            }
     }
 }
 
@@ -381,7 +401,7 @@ private struct FindFilterRow<Content: View>: View {
         HStack(alignment: .top, spacing: 10) {
             Text(label)
                 .font(.footnote.weight(.semibold))
-                .epText(.secondary)
+                .epText(.primary)
                 .fixedSize(horizontal: true, vertical: false)
                 .frame(minWidth: labelWidth, minHeight: FindLook.chipTarget, alignment: .leading)
             FindFlow { content() }
@@ -467,12 +487,12 @@ private struct FindRowBody: View {
             Avatar(name: name, photoUrl: photoUrl, size: FindLook.photo, corner: FindLook.photoCorner).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(title).font(.headline).epText(.primary)
+                    Text(title).font(.subheadline.weight(.bold)).epText(.primary)
                     if let tag { Text(tag).findTagLook() }
                 }
                 ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                     Text(line.0)
-                        .font(line.1 ? .caption.weight(.semibold) : .caption)
+                        .font(.caption)
                         .epText(.secondary)
                 }
             }
@@ -491,6 +511,7 @@ private struct FindRowBody: View {
                     .accessibilityHidden(true)
             }
         }
+        .frame(minHeight: 54)
         .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
     }
@@ -501,7 +522,7 @@ private struct FindSessionRow: View {
 
     var body: some View {
         let shown = FindCardText.lines(card)
-        FindRowBody(name: card.providerName, photoUrl: card.providerPhotoUrl, title: shown.title, tag: shown.kidsOnly ? "Kids only" : nil, lines: lines(shown), time: FindCardText.timeLines(card), status: FindCardText.status(card))
+        FindRowBody(name: card.providerName, photoUrl: card.providerPhotoUrl, title: shown.title, tag: nil, lines: lines(shown), time: FindCardText.timeLines(card), status: FindCardText.status(card))
     }
 
     private func lines(_ shown: FindCardText.Lines) -> [(String, Bool)] {
@@ -510,6 +531,7 @@ private struct FindSessionRow: View {
         if !shown.facts.isEmpty { out.append((shown.facts, false)) }
         if let extra = shown.extra, !extra.isEmpty { out.append((extra, false)) }
         if let needsOk = shown.needsOk, !needsOk.isEmpty { out.append((needsOk, false)) }
+        if shown.kidsOnly { out.append(("Kids only", false)) }
         return out
     }
 }

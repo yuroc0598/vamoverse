@@ -50,6 +50,19 @@ public struct GridEntry: Sendable, Equatable, Identifiable {
     public let fragment: GridFragmentInfo?
 }
 
+public enum GridLiveness {
+    public static func isLive(kind: GridEntryKind, start: Date, timeZoneId: String, now: Date) -> Bool {
+        guard kind == .available else { return true }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: timeZoneId) ?? .current
+        let from = calendar.dateComponents([.year, .month, .day], from: start)
+        let today = calendar.dateComponents([.year, .month, .day], from: now)
+        if from.year != today.year { return (from.year ?? 0) > (today.year ?? 0) }
+        if from.month != today.month { return (from.month ?? 0) > (today.month ?? 0) }
+        return (from.day ?? 0) >= (today.day ?? 0)
+    }
+}
+
 struct GridSource {
     let id: String
     let kind: GridEntryKind

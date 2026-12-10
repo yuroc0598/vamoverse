@@ -37,6 +37,11 @@ struct ChangeMobileWiringTests {
         #expect(!screens.contains("hasPassword ?") || screens.contains("engine.hasPassword"))
     }
 
+    @Test(.enabled(if: !ChangeMobileWiringTests.source("ChangeMobileScreens.swift").isEmpty)) func bothScreensHideTheSystemBarSoOnlyTheInlineBackShows() {
+        let screens = Self.source("ChangeMobileScreens.swift")
+        #expect(Self.count(".toolbar(.hidden, for: .navigationBar)", in: screens) == 2)
+    }
+
     @Test(.enabled(if: !ChangeMobileWiringTests.source("ChangeMobileScreens.swift").isEmpty)) func nothingSendsOrVerifiesWithoutAUserTapAndSignOutIsOnlyTheExplicitSignInAgainButton() {
         let screens = Self.source("ChangeMobileScreens.swift")
         #expect(Self.count("engine.start()", in: screens) == 1 && Self.count("engine.verify()", in: screens) == 1 && Self.count("engine.resend()", in: screens) == 1 && Self.count("engine.checkProfile()", in: screens) == 1)
@@ -62,7 +67,7 @@ struct ChangeMobileWiringTests {
         for literal in ["\"Send code\"", "\"Verify number\"", "\"Resend code\"", "\"Edit number\"", "\"Check Profile\"", "\"Try again later", "\"Code expired", "\"My mobile number", "\"Verification code\"", "\"New mobile number\"", "\"Current password\"", "\"Change mobile number\"", "\"Verify mobile number\""] {
             #expect(!screens.contains(literal), "\(literal)")
         }
-        #expect(screens.contains("ChangeMobileCopy.enter(sent.phoneText ?? formatPhone(sent.phone))") && screens.contains("ChangeMobileCopy.helper") && screens.contains("EPScreen(title: ChangeMobileCopy.verifyTitle)"))
+        #expect(screens.contains("ChangeMobileCopy.enter(sent.phoneText ?? formatPhone(sent.phone))") && screens.contains("ChangeMobileCopy.helper") && screens.contains("EPPageHeader(title: ChangeMobileCopy.verifyTitle, back: { dismiss() })"))
     }
 
     @Test(.enabled(if: !ChangeMobileWiringTests.source("ChangeMobileScreens.swift").isEmpty)) func theCodeFieldIsOneNumericOneTimeCodeInputAndPasswordIsSecureAndNeverPersisted() {        let screens = Self.source("ChangeMobileScreens.swift")
@@ -83,5 +88,15 @@ struct ChangeMobileWiringTests {
         #expect(screens.contains("ChangeMobileLines(engine: engine, line: engine.failureLine(context: .start), context: .start, action: .start, identifier: \"mobile.error\")"))
         #expect(screens.contains("ChangeMobileLines(engine: engine, line: engine.failureLine(context: .verify), context: .verify, action: .verify, identifier: \"mobile.verify.error\")"))
         #expect(screens.contains("if let line, let failure = engine.flow.failure {"))
+    }
+
+    @Test(.enabled(if: !ChangeMobileWiringTests.source("ChangeMobileScreens.swift").isEmpty)) func theSendButtonIsFortySevenAndVerifyStacksResendBelowTheWaitWithExpiredInInk() {
+        let screens = Self.source("ChangeMobileScreens.swift")
+        #expect(screens.contains(".frame(minHeight: 47)") && Self.count(".frame(minHeight: 47)", in: screens) == 1)
+        #expect(!screens.contains("HStack(spacing: 12)"))
+        let parts = screens.components(separatedBy: "\"mobile.resend.wait\"")
+        #expect(parts.count == 2 && parts[0].contains("\"mobile.verify\"") && parts[1].contains("Button(engine.resendLabel)"))
+        #expect(screens.contains("failure == .codeExpired ? .primary : .destructive"))
+        #expect(screens.contains("isFocused: $codeFocused)"))
     }
 }

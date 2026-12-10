@@ -76,6 +76,10 @@ public enum EmeraldPearl {
     public static let ink = EmeraldPearlTheme.textInk
     public static let muted = EmeraldPearlTheme.secondaryText
     public static let readable = muted
+    public static let iconPlain = EmeraldPearlTheme.iconPlain
+    public static let courtSelected = EmeraldPearlTheme.courtSelected
+    public static let radarWeb = EmeraldPearlTheme.radarWeb
+    public static let bookGreen = EmeraldPearlTheme.bookGreen
     public static let hairline = EmeraldPearlTheme.hairline
     public static let red = EmeraldPearlTheme.badgeRed
 
@@ -92,7 +96,7 @@ public enum EmeraldPearl {
     public static let tabBarUnselected = EPColor(muted)
 
     public enum Geometry {
-        public static let sheetTopRadius = 20.0
+        public static let sheetTopRadius = 0.0
         public static let sheetPadding = 16.0
         public static let headerPadding = 16.0
         public static let headerMinHeight = 62.0
@@ -100,7 +104,7 @@ public enum EmeraldPearl {
         public static let controlsBottom = 14.0
         public static let controlRadius = 12.0
         public static let chipRadius = 10.0
-        public static let buttonRadius = 10.0
+        public static let buttonRadius = 12.0
         public static let segmentRadius = 12.0
         public static let segmentButtonRadius = 9.0
         public static let segmentInset = 3.0
@@ -110,9 +114,10 @@ public enum EmeraldPearl {
         public static let buttonHeight = 44.0
         public static let buttonBorder = 1.5
         public static let fieldHeight = 44.0
-        public static let authFieldHeight = 52.0
+        public static let authFieldHeight = 44.0
         public static let fieldRadius = 10.0
-        public static let focusRing = 2.0
+        public static let authRadius = 12.0
+        public static let focusRing = 1.0
         public static let pageTitleSize = 28.0
         public static let authTitleSize = 34.0
         public static let hairline = 1.0
@@ -141,7 +146,7 @@ public enum EmeraldPearl {
         public static let actionTarget = 44.0
         public static let toastRadius = 14.0
         public static let toastBottomInset = 12.0
-        public static let toastMaxWidth = 330.0
+        public static let toastMaxWidth = 358.0
         public static let toastHorizontalPadding = 16.0
         public static let toastVerticalPadding = 10.0
     }
@@ -184,7 +189,7 @@ public enum EmeraldPearl {
 
     public static func fieldMetrics(_ size: EPFieldSize, on surface: EPSurface) -> (height: Double, radius: Double) {
         switch size {
-        case .auth: (Geometry.authFieldHeight, Geometry.controlRadius)
+        case .auth: (Geometry.authFieldHeight, Geometry.authRadius)
         case .standard: (Geometry.fieldHeight, surface == .green ? Geometry.controlRadius : Geometry.fieldRadius)
         }
     }
@@ -196,7 +201,7 @@ public enum EmeraldPearl {
     public static func placeholder(on surface: EPSurface) -> EPColor { EPColor(readable) }
 
     public static func fieldBoundary(on surface: EPSurface) -> EPColor {
-        surface == .green ? headerFieldBorder : fieldBorder
+        surface == .green ? EPColor(sage) : fieldBorder
     }
 
     public static func pressed(_ spec: EPControlSpec, on surface: EPSurface) -> EPControlSpec {

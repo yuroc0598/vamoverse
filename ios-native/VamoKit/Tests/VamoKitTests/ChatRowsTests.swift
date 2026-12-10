@@ -176,13 +176,15 @@ struct ChatRowsTests {
                       ".accessibilityIdentifier(\"conversation.updates\")", ".accessibilityValue(open ? \"Expanded\" : \"Collapsed\")", ".frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)",
                       "private func toggleRun(_ key: String) {\n        if openRuns.contains(key) { openRuns.remove(key) } else { openRuns.insert(key) }\n    }",
                       "if let author = ChatRowCopy.author(message) { Text(author).chatAuthorLook(mine: message.mine) }", "ChatMessageTime.text(message.createdAt, now: Date(), calendar: ChatMessageTime.calendar())",
-                      "if message.mine { ownFace(message, threadKind: threadKind) }", ".accessibilityHidden(true)"] {
+                      ".accessibilityHidden(true)"] {
             #expect(inbox.contains(token), "\(token)")
         }
+        #expect(!inbox.contains("if message.mine { ownFace(message, threadKind: threadKind) }") && !inbox.contains("private func ownFace("), "direct threads show no own avatar")
+        #expect(inbox.contains("font(.caption2).foregroundStyle(EP.ink)"), "bubble timestamps are ink")
         let direct = Self.section(of: inbox, from: "    private func directRows(_ conversation: Conversation) -> [ChatRow] {", to: "    @ViewBuilder\n    private func bubbleContent(_ message: ChatMessage) -> some View {")
         #expect(!direct.contains("Task {") && !direct.contains("session.api") && !direct.contains("pinMenu") && !direct.contains("contextMenu"))
         let group = Self.section(of: inbox, from: "    private func bubble(_ message: ChatMessage, threadKind: String) -> some View {", to: "    private func directRows(_ conversation: Conversation) -> [ChatRow] {")
-        #expect(group.contains(".chatBubbleOrAnnouncementLook(mine: message.mine, announcement: message.isAnnouncement)") && group.contains(".contextMenu { pinMenu(message) }") && group.contains("if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(ChatMutedStyle()) }"))
+        #expect(group.contains(".chatBubbleOrAnnouncementLook(mine: message.mine, announcement: message.isAnnouncement)") && group.contains(".contextMenu { pinMenu(message) }") && group.contains("if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(EP.ink) }"))
         let lookAt = group.range(of: ".chatBubbleOrAnnouncementLook(mine: message.mine, announcement: message.isAnnouncement)"), menuAt = group.range(of: ".contextMenu { pinMenu(message) }")
         #expect(lookAt != nil && menuAt != nil && (lookAt?.lowerBound ?? group.endIndex) < (menuAt?.lowerBound ?? group.startIndex), "the bubble-or-announcement look comes before the pin context menu")
         #expect(!group.contains(".chatBubbleLook(") && group.components(separatedBy: ".chatBubbleOrAnnouncementLook(").count - 1 == 1, "the group bubble uses only the bubble-or-announcement look, once")
@@ -199,8 +201,8 @@ struct ChatRowsTests {
     @Test(.enabled(if: ChatRowsTests.appSources != nil)) func theSettingsHeaderIsOneRowPortraitThenSettingsOverThePeerAndTheActionsAreUntouched() {
         let inbox = Self.inbox()
         let settings = Self.section(of: inbox, from: "private struct DirectSettingsScreen: View {", to: "private struct GroupTitleView: View {")
-        #expect(settings.contains("HStack(spacing: 8) {\n                        settingsPortrait\n                        VStack(spacing: 1) {\n                            Text(GroupChatCopy.settings).font(.headline).foregroundStyle(EP.text(.primary, on: .green)).lineLimit(1)"))
-        #expect(settings.contains("switch ChatPeerHeader.settingsFace(thread) {") && settings.contains("Avatar(name: name, photoUrl: url, size: 24).accessibilityHidden(true)"))
+        #expect(settings.contains("private var headerBar: some View {") && settings.contains("Text(confirmName)") && settings.contains(".font(.system(size: 22, weight: .bold))"), "16 wears the F15 bar with the large peer title")
+        #expect(settings.contains("switch ChatPeerHeader.settingsFace(thread) {") && settings.contains("Avatar(name: name, photoUrl: url, size: 36).accessibilityHidden(true)"), "the 16 header portrait is 36pt")
         for kept in ["Toggle(\"Mute\"", "ForEach(available, id: \\.self) { action in", "Button(DirectActionCopy.cancel, role: .cancel) { answer(false) }", ".task(id: actionTaskID) { await runAction(actionTaskID) }"] {
             #expect(settings.contains(kept), "\(kept)")
         }

@@ -77,7 +77,7 @@ struct PayHowMethodEditTests {
     @Test(.enabled(if: PayHowMethodEditTests.appSources != nil)) func howIGetPaidListsEachMethodWithItsOwnEditAndAJustCashToggleThatSendsOnlyCash() {
         let screens = Self.source("HowIGetPaidMethodScreens.swift")
         let main = Self.source("HowIGetPaidScreen.swift")
-        #expect(main.contains("EPScreen(title: \"How I get paid\")") && main.contains("HowIGetPaidRows(paid: paid, store: store)"))
+        #expect(main.contains("EPPageHeader(title: \"How I get paid\", back: { dismiss() })") && main.contains("HowIGetPaidRows(paid: paid, store: store)"))
         #expect(!main.contains("getpaid.edit"), "the shared Edit methods row is replaced by one Edit per method")
         #expect(screens.contains("Text(HowIGetPaid.subtitleTitle(for: row.id))"))
         #expect(screens.contains("case \"venmo\", \"zelle\":") && screens.contains("case \"card\":") && screens.contains("case \"cash\":"))
@@ -85,7 +85,7 @@ struct PayHowMethodEditTests {
         #expect(screens.contains("session.api.run(.payHowUpdateMethod, PayHowMethodInput(.cash(on)))"))
         #expect(screens.components(separatedBy: "PayHowMethodInput(.cash(").count - 1 == 1)
         #expect(screens.contains("await store.refresh(session)\n            cashOverride = nil"), "the toggle shows the server answer afterwards")
-        #expect(screens.contains("EPScreen(title: PayHowMethodEdit.title(kind))"))
+        #expect(screens.contains("EPPageHeader(title: PayHowMethodEdit.title(kind), back: { dismiss() })"))
         #expect(screens.contains("PayHowMethodInput(PayHowMethodEdit.change(kind, text: text))"))
         #expect(screens.contains(".disabled(!PayHowMethodEdit.changed(kind, text: text, payHow: payHow) || saving)"))
         #expect(screens.contains("Button(PayHowMethodEdit.removeQR)") && screens.contains("PhotosPicker(selection: $picked, matching: .images)"))

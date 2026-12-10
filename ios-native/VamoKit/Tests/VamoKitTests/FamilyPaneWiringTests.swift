@@ -19,7 +19,7 @@ struct FamilyPaneWiringTests {
         let family = Self.source("FamilyScreen.swift")
         for token in ["private enum Pane: Equatable {", "case child(String)", "Button { pane = .child(junior.id) } label: { kidRow(junior) }", ".accessibilityIdentifier(\"family.kid\")", ".accessibilityIdentifier(\"family.add\")",
                       ".navigationBarBackButtonHidden(shown != .index)", "Button { goBack() } label: { Label(\"Family\", systemImage: \"chevron.left\") }", ".accessibilityIdentifier(\"family.back\")",
-                      "AddJuniorSection(reload: reload, added: { addOpener = false; pane = .index })", "JuniorSection(junior: junior, reload: reload, removed: { pane = .index })"] {
+                      "AddJuniorSection(reload: reload, added: { addOpener = false; pane = .index })", "JuniorSection(junior: junior, tick: sectionTick, reload: reload, removed: { pane = .index })"] {
             #expect(family.contains(token), "\(token)")
         }
         #expect(!family.contains("NavigationLink"), "no pushed child route, so no child identifier travels in a link")
@@ -59,6 +59,6 @@ struct FamilyPaneWiringTests {
             #expect(family.contains(token), "\(token)")
         }
         #expect(family.contains(".onDisappear { if navigator.resume?.backAfterAddingChild == true { navigator.resume = nil } }"))
-        #expect(family.contains("PhotoButton(playerId: junior.id, name: junior.displayName, photoUrl: junior.photoUrl, size: 56, saved: reload)"))
+        #expect(family.contains("Avatar(name: junior.displayName, photoUrl: junior.photoUrl, size: 36)"))
     }
 }

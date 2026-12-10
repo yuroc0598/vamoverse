@@ -236,6 +236,7 @@ struct InputSamplesTests {
         Sample(.safetySubmit, SafetyInput(method: "usta_safe_play", reference: "123456")),
         Sample(.packagesSave, PackageInput(name: "10 privates", credits: 10, priceCents: 80000, validDays: nil, durationMinutes: 60, kinds: ["private"])),
         Sample(.packagesSave, PackageInput(id: "pkg_1", name: "10 privates", credits: 10, priceCents: 80000, validDays: 180, durationMinutes: 45, kinds: ["private"], active: false)),
+        Sample(.packagesDeactivate, PackageIdInput(packageId: "pkg_1")),
         Sample(.payoutsConnect, NoInput()),
         Sample(.payoutsRefresh, NoInput()),
         Sample(.devicesRegister, RegisterDeviceInput(token: deviceTokenHex(Data(repeating: 0xAB, count: 32)), environment: "sandbox")),

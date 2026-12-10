@@ -23,7 +23,7 @@ struct FindPlayersWiringTests {
 
     @Test(.enabled(if: FindPlayersWiringTests.appSources != nil)) func theNearHeaderIsAnAccessibilityHeaderWithAStableIdentifierAndTheServerDecidesWhenItShows() {
         let look = Self.source("FindPlayersLook.swift")
-        for token in ["struct FindPlayersNearHeader: View", ".font(.footnote.weight(.semibold))", ".epText(.secondary)", ".accessibilityAddTraits(.isHeader)", ".accessibilityIdentifier(\"find.players.near\")"] {
+        for token in ["struct FindPlayersNearHeader: View", ".font(.footnote.weight(.semibold))", ".epText(.primary)", ".accessibilityAddTraits(.isHeader)", ".accessibilityIdentifier(\"find.players.near\")"] {
             #expect(look.contains(token), "\(token)")
         }
         let find = Self.source("FindScreen.swift")

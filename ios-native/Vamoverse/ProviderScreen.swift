@@ -17,6 +17,7 @@ struct ProviderScreen: View {
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @Environment(Navigator.self) private var navigator
+    @Environment(\.dismiss) private var dismiss
     @Environment(\.visitorSignUp) private var visitorSignUp
     @State private var checkout: HostedPage?
     @State private var busy = false
@@ -32,100 +33,186 @@ struct ProviderScreen: View {
         Loaded(load: load) { data, reload in
             let provider = data.schedule.provider
             let isSelf = account?.providerId == provider.id
-            let packs = data.packages.filter { $0.durationMinutes != nil && $0.kinds == ["private"] }
-            List {
-                Section { header(provider, joined: data.joined || isSelf, isSelf: isSelf, reload: reload) }
-                if !packs.isEmpty && provider.acceptsPayments {
-                    Section(header: SageHeader("Packages")) {
-                        ForEach(packs) { pack in
-                            if let minutes = pack.durationMinutes { packageRow(pack, durationMinutes: minutes) }
+            if isSelf {
+                MyPageScreen(store: navigator.meStore)
+            } else {
+                visitor(provider: provider, data: data, reload: reload)
+            }
+        }
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func visitor(provider: PublicSchedule.Provider, data: Data, reload: @escaping @MainActor () async -> Void) -> some View {
+        let joined = data.joined
+        let canBook = ProviderBookEntry.shows(isSelf: false, offersCoaching: provider.offersCoaching, offersHitting: provider.offersHitting)
+        let canMessage = account != nil && joined
+        let lessons = lessonGroups(data.schedule.sessions)
+        return VStack(spacing: 0) {
+                band(provider: provider, canBook: canBook, canMessage: canMessage, isSelf: false)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 14) {
+                        header(provider, joined: joined, isSelf: false, reload: reload)
+                        if !lessons.isEmpty || (!data.packages.isEmpty && provider.acceptsPayments) {
+                            VStack(alignment: .leading, spacing: 0) {
+                                visitorLabel("Lessons and prices")
+                                ForEach(Array(lessons.enumerated()), id: \.element.id) { index, lesson in
+                                    if index > 0 { Divider() }
+                                    lessonRow(lesson)
+                                }
+                                if !data.packages.isEmpty && provider.acceptsPayments {
+                                    ForEach(Array(data.packages.enumerated()), id: \.element.id) { pindex, pack in
+                                        if !lessons.isEmpty || pindex > 0 { Divider() }
+                                        packRow(pack)
+                                    }
+                                }
+                            }
+                        }
+                        if let courts = data.schedule.courts, !courts.isEmpty {
+                            VStack(alignment: .leading, spacing: 0) {
+                                visitorLabel("Where I teach")
+                                ForEach(Array(courts.enumerated()), id: \.element.id) { index, court in
+                                    if index > 0 { Divider() }
+                                    Button { booking = true } label: {
+                                        HStack {
+                                            Text(court.name).font(.subheadline).frame(minHeight: 50, alignment: .leading)
+                                            Spacer(minLength: 8)
+                                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(SagePaint.secondaryText).accessibilityHidden(true)
+                                        }
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityIdentifier("provider.court.\(court.id)")
+                                }
+                            }
+                        }
+                        if let certifications = provider.certifications, !certifications.isEmpty {
+                            VStack(alignment: .leading, spacing: 0) {
+                                visitorLabel("Credentials")
+                                ForEach(certifications, id: \.self) { cert in
+                                    Text([cert.name, cert.level].compactMap { $0 }.joined(separator: " ")).font(.subheadline)
+                                        .frame(minHeight: 50, alignment: .leading)
+                                        .accessibilityIdentifier("provider.certification")
+                                }
+                            }
                         }
                     }
+                    .padding(17)
                 }
-                if let events = data.schedule.events, !events.isEmpty {
-                    Section(header: SageHeader("Camps and tournaments")) {
-                        ForEach(events) { event in NavigationLink(value: AppLink.event(id: event.id)) { EventRow(event: event) } }
-                    }
-                }
-                let inline = ProviderBookEntry.inlineSessions(data.schedule.sessions)
-                if inline.isEmpty && !ProviderBookEntry.shows(isSelf: isSelf, offersCoaching: provider.offersCoaching, offersHitting: provider.offersHitting) {
-                    Section(header: SageHeader("Book a lesson")) {
-                        ContentUnavailableView("No open lessons right now", systemImage: "calendar", description: Text("Check back soon, or message the coach after signing in."))
-                    }
-                }
-                ForEach(VamoFormat.groupByDay(inline), id: \.day) { group in
-                    Section(header: SageHeader(group.day)) {
-                        ForEach(group.sessions) { s in NavigationLink(value: AppLink.session(id: s.id)) { SessionRow(session: s, guardianBooked: s.guardianPillText) }.accessibilityIdentifier("session.row.\(s.id)") }
-                    }
-                }
+                .refreshable { await reload() }
             }
-            .refreshable { await reload() }
+            .toolbar(.hidden)
             .checkoutSession($checkout) { _ in Task { await reload() } }
             .navigationDestination(isPresented: $booking) {
                 AvailabilityBookScreen(slug: provider.slug, role: ProviderBookEntry.role(offersCoaching: provider.offersCoaching, offersHitting: provider.offersHitting))
                     .sagePush()
             }
-            .navigationTitle(provider.displayName)
-            .toolbar {
-                if isSelf {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        NavigationLink(value: AppLink.publicEdit) { Text("Edit").frame(minWidth: 44, minHeight: 44) }
-                            .accessibilityIdentifier("public.edit")
-                    }
+        }
+
+    private func visitorLabel(_ title: String) -> some View {
+        Text(title.uppercased())
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(CalendarMutedStyle())
+            .padding(.top, 10)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private func band(provider: PublicSchedule.Provider, canBook: Bool, canMessage: Bool, isSelf: Bool) -> some View {
+        HStack(spacing: 8) {
+            Button { dismiss() } label: {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(EP.text(.primary, on: .green))
+                    .frame(width: 42, height: 42)
+                    .background(Circle().fill(Color.white))
+                    .accessibilityHidden(true)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Back")
+            if isSelf {
+                Text("My page")
+                    .font(.system(size: 22, weight: .bold))
+                    .foregroundStyle(EP.text(.primary, on: .green))
+                    .lineLimit(1)
+                    .accessibilityIdentifier("epPageTitle")
+            }
+            Spacer(minLength: 8)
+            if isSelf {
+                ShareLink(item: session.api.baseURL.appending(path: "p/\(provider.slug)")) {
+                    Text("Share")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(EP.ink)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 7)
+                        .frame(minHeight: 42)
+                        .background(Capsule().fill(Color.white))
                 }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("mypage.share")
+            }
+            if canBook {
+                Button { booking = true } label: {
+                    Text(ProviderBookEntry.label)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(EP.ink)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 7)
+                        .frame(minHeight: 42)
+                        .background(Capsule().fill(Color.white))
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("provider.book")
+            }
+            if canMessage {
+                Button { Task { await message(provider.id) } } label: {
+                    Text(providerMessageLabel(provider.displayName))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(EP.ink)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 7)
+                        .frame(minHeight: 42)
+                        .background(Capsule().fill(Color.white))
+                }
+                .buttonStyle(.plain)
+                .disabled(busy)
+                .accessibilityIdentifier("provider.message")
             }
         }
-        .navigationBarTitleDisplayMode(.inline)
+        .padding(.leading, 11)
+        .padding(.trailing, 16)
+        .frame(maxWidth: .infinity, minHeight: 62, alignment: .leading)
+        .background(EP.hero)
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(EP.hairline)
+                .frame(height: 1)
+                .accessibilityHidden(true)
+        }
     }
 
     @ViewBuilder
     private func header(_ provider: PublicSchedule.Provider, joined: Bool, isSelf: Bool, reload: @escaping @MainActor () async -> Void) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 14) {
-                Avatar(name: provider.displayName, photoUrl: provider.avatarUrl, size: 64)
+                Avatar(name: provider.displayName, photoUrl: provider.avatarUrl, size: 56)
                     .accessibilityIdentifier("provider.photo")
-                Text(provider.displayName).font(.title2.bold())
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(provider.displayName).font(.system(size: 18, weight: .bold))
+                    Text(([provider.offersCoaching ? "Coach" : nil, provider.offersHitting ? "Hitting partner" : nil].compactMap { $0 }
+                        + [VamoFormat.levelSummary(ratings: provider.ratings, tier: provider.tier)].compactMap { $0 }
+                        + [provider.homeArea].compactMap { $0 }).joined(separator: " · "))
+                        .font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                }
             }
-            Text(([provider.offersCoaching ? "Tennis coach" : nil, provider.offersHitting ? "Hitting partner" : nil].compactMap { $0 }.joined(separator: " · "))
-                 + (provider.homeArea.map { " · \($0)" } ?? ""))
-                .font(.subheadline).foregroundStyle(SagePaint.secondaryText)
-            if ProviderBookEntry.shows(isSelf: isSelf, offersCoaching: provider.offersCoaching, offersHitting: provider.offersHitting) {
-                Button { booking = true } label: { Text(ProviderBookEntry.label).frame(maxWidth: .infinity, minHeight: 44) }
-                    .buttonStyle(EPButtonStyle(role: .primary))
-                    .accessibilityIdentifier("provider.book")
+            if let about = AboutMe.shown(provider.aboutMe) ?? AboutMe.shown(provider.bio) {
+                visitorLabel("About me")
+                    .accessibilityIdentifier("provider.aboutMeLabel")
+                Text(about).font(.subheadline).accessibilityIdentifier("provider.aboutMe")
             }
-            if !isSelf && account != nil && joined {
-                Button { Task { await message(provider.id) } } label: { Text(providerMessageLabel(provider.displayName)).frame(maxWidth: .infinity, minHeight: 44) }
-                    .buttonStyle(EPButtonStyle(role: .secondary))
-                    .disabled(busy)
-                    .accessibilityIdentifier("provider.message")
-            }
-            if let headline = provider.headline { Text(headline) }
-            if provider.offersHitting, let level = VamoFormat.levelSummary(ratings: provider.ratings, tier: provider.tier) {
-                Text("Plays \(level)").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
-            }
-            if provider.safetyVerified {
-                Label("Safety check completed", systemImage: "checkmark.shield").font(.subheadline).foregroundStyle(SagePaint.positive)
-            }
-            if let about = AboutMe.shown(provider.aboutMe) { Text(about).font(.subheadline).accessibilityIdentifier("provider.aboutMe") }
-            if let bio = provider.bio { Text(bio).font(.subheadline) }
-            if let certifications = provider.certifications, !certifications.isEmpty {
-                PublicCertificationsList(certifications: certifications)
-            }
-            HStack {
-                if let rate = provider.ratePrivateCents { chip("Private \(VamoFormat.money(rate))") }
-                if let rate = provider.rateHittingCents { chip("Hitting \(VamoFormat.money(rate))") }
-            }
-            Text(VamoFormat.policyLabel(windowHours: provider.cancelWindowHours, lateFeePct: provider.lateCancelFeePct, noShowPct: provider.noShowFeePct))
-                .font(.caption).foregroundStyle(SagePaint.secondaryText)
-            HStack(spacing: 10) {
-                ShareLink(item: session.api.baseURL.appending(path: "p/\(provider.slug)")) { Image(systemName: "square.and.arrow.up").tapTarget(alignment: .center) }
-                    .accessibilityLabel("Share")
-                if !isSelf && account == nil, invite != nil, let visitorSignUp {
+            if !isSelf {
+                if account == nil, invite != nil, let visitorSignUp {
                     Button(joinLabel(provider)) { visitorSignUp.start(Resume(link: .provider(slug: slug, invite: invite))) }
                         .buttonStyle(.borderedProminent)
                         .accessibilityIdentifier("provider.join")
-                } else if !isSelf && account != nil {
+                } else if account != nil {
                     if !joined, invite != nil {
                         Button(joinLabel(provider)) { Task { await join(provider.displayName, reload: reload) } }
                             .buttonStyle(.borderedProminent).disabled(busy)
@@ -133,8 +220,6 @@ struct ProviderScreen: View {
                     }
                 }
             }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
         }
         .padding(.vertical, 4)
     }
@@ -144,33 +229,80 @@ struct ProviderScreen: View {
         return Labels.shared.myCoaches("join", ["coach": first], fallback: "Join \(first)")
     }
 
-    private func chip(_ text: String) -> some View {
-        Text(text).font(.subheadline).padding(.horizontal, 10).padding(.vertical, 4).background(SagePaint.fill, in: RoundedRectangle(cornerRadius: 8))
+    private struct LessonGroup: Identifiable {
+        let id: String
+        let kind: String
+        let minutes: Int
+        let capacity: Int
+        let priceCents: Int
     }
 
-    private func packageRow(_ package: CreditPackage, durationMinutes: Int) -> some View {
-        HStack {
+    private func lessonGroups(_ sessions: [SessionView]) -> [LessonGroup] {
+        var seen: [String: SessionView] = [:]
+        var order: [String] = []
+        for s in sessions {
+            if seen[s.offeringId] == nil { order.append(s.offeringId) }
+            if (seen[s.offeringId]?.startsAt ?? s.startsAt) >= s.startsAt { seen[s.offeringId] = s }
+        }
+        return order.compactMap { id in
+            guard let s = seen[id] else { return nil }
+            let minutes = max(0, Int(s.endsAt.timeIntervalSince(s.startsAt) / 60))
+            return LessonGroup(id: id, kind: s.kind, minutes: minutes, capacity: s.capacity, priceCents: s.priceCents)
+        }
+    }
+
+    private func lessonRow(_ group: LessonGroup) -> some View {
+        let single = group.kind == "private" || group.kind == "hitting"
+        let kindWord: String
+        switch Labels.shared.presentedOfferingKind(group.kind) {
+        case "private": kindWord = "Private"
+        case "hitting": kindWord = "Paid hitting"
+        default: kindWord = "Group"
+        }
+        let title = single ? "\(kindWord) \(group.minutes) min" : "\(kindWord) · \(group.capacity) players"
+        let price = single ? VamoFormat.money(group.priceCents) : "\(VamoFormat.money(group.priceCents)) per player"
+        return HStack {
+            Text(title).fontWeight(.medium)
+            Spacer(minLength: 8)
+            Text(price)
+        }
+        .font(.subheadline)
+        .frame(minHeight: 50, alignment: .leading)
+        .accessibilityIdentifier("provider.lesson.\(group.id)")
+    }
+
+    private func packRow(_ pack: CreditPackage) -> some View {
+        HStack(alignment: .top, spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(package.name).fontWeight(.medium)
-                Text("\(package.credits) lessons · \(durationMinutes) min each"
-                     + (package.validDays.map { " · use within \($0) days" } ?? ""))
-                    .font(.caption).foregroundStyle(SagePaint.secondaryText)
-                Text("\(VamoFormat.money(package.priceCents)) \(Labels.shared.feeLine(package.processingFeeCents))")
+                Text(pack.name).fontWeight(.medium)
+                Text("\(PackText.publicSummary(pack)) · \(PackText.publicTerms(pack))")
                     .font(.caption).foregroundStyle(SagePaint.secondaryText)
             }
-            Spacer()
-            Button("Buy \(VamoFormat.money(package.priceCents))") {
+            Spacer(minLength: 8)
+            Button("Buy") {
                 if account == nil, let visitorSignUp { visitorSignUp.start(Resume(link: .provider(slug: slug, invite: invite))); return }
                 Task {
                     busy = true
                     defer { busy = false }
-                    if let link = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.packagesBuy, PackageIdInput(packageId: package.id)) }) {
+                    if let link = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.packagesBuy, PackageIdInput(packageId: pack.id)) }) {
                         checkout = HostedPage(url: link.checkoutUrl)
                     }
                 }
             }
-            .buttonStyle(.borderedProminent).controlSize(.small).disabled(busy)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(EP.green)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .frame(minWidth: 51, minHeight: 44)
+            .background(Capsule().fill(Color.white))
+            .overlay(Capsule().stroke(EP.green, lineWidth: 1))
+            .buttonStyle(.plain)
+            .disabled(busy)
+            .accessibilityIdentifier("packs.buy.\(pack.id)")
         }
+        .font(.subheadline)
+        .frame(minHeight: 50, alignment: .top)
+        .accessibilityIdentifier("packs.public.\(pack.id)")
     }
 
     private func join(_ name: String, reload: @escaping @MainActor () async -> Void) async {

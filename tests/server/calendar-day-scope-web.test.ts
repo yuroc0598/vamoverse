@@ -302,7 +302,7 @@ describe('inline status and Retry', () => {
     for (const word of ['>Free<', 'Available', 'aria-label="Add on']) expect(list).not.toContain(word)
   })
 
-  it('a failed availability read has no date-scoped write control: no Cancel day in the fallback, while the ordinary header Add, Courts and Time between lessons stay', async () => {
+  it('a failed availability read has no date-scoped write control: no Cancel day in the fallback, while the ordinary header Add stays and ⋯ stays retired', async () => {
     const { alex } = await world()
     const normal = await page(alex.userId, { view: 'day', date: D })
     expect(new Set(ofType(normal, CancelDay)).size).toBe(1)
@@ -312,7 +312,7 @@ describe('inline status and Retry', () => {
     expect(ofType(tree, CalendarStatus).map((s) => s.props.message)).toEqual(['Couldn’t load availability.'])
     const header = ofType(tree, CalendarActions)[0].props as unknown as { addItems: unknown[]; moreItems: { label: string }[] }
     expect(header.addItems.length).toBeGreaterThan(0)
-    expect(header.moreItems.map((m) => m.label)).toEqual(['Courts', 'Time between lessons'])
+    expect(header.moreItems).toEqual([])
   })
 
   it('the scoped fallback never says Free: an empty I play or I teach day says Nothing booked, and only All keeps the provider’s own wording', async () => {

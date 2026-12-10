@@ -24,28 +24,30 @@ struct PasswordPageWiringTests {
         let flow = Self.source("ChangePasswordFlow.swift")
         #expect(!flow.isEmpty && !Self.source("SettingsScreens.swift").contains("struct ChangePasswordScreen"))
         let verify = Self.section(of: flow, from: "private struct PasswordVerifyPage: View {", to: "private struct PasswordNextPage: View {")
-        #expect(verify.contains("identifier: \"password.current\"") && verify.contains("Button(\"Continue\") { Task { await run { await engine.verifyPassword() } } }") && verify.contains(".disabled(!engine.canVerifyPassword)") && verify.contains(".accessibilityIdentifier(\"password.verify\")"))
-        #expect(verify.contains("PasswordStepUp.fallbackLink") && verify.contains(".accessibilityIdentifier(\"password.fallback\")") && verify.contains(".navigationTitle(PasswordStepUp.verifyTitle)"))
+        #expect(verify.contains("identifier: \"password.current\"") && verify.contains("Button { Task { await run { await engine.verifyPassword() } } } label: {") && verify.contains(".disabled(!engine.canVerifyPassword)") && verify.contains(".accessibilityIdentifier(\"password.verify\")"))
+        #expect(verify.contains("PasswordStepUp.fallbackLink") && verify.contains(".accessibilityIdentifier(\"password.fallback\")") && verify.contains("EPPageHeader(title: PasswordStepUp.verifyTitle, back: { navigator.pop() })"), "75 wears the F15 header")
         #expect(verify.contains("Binding { engine.step != .verify } set: { if !$0 { engine.back() } }") && verify.contains(".onDisappear { if engine.step == .verify { engine.depart() } }"))
         let next = Self.section(of: flow, from: "private struct PasswordNextPage: View {", to: "private struct PasswordCodePage: View {")
         #expect(next.contains("case .code: PasswordCodePage(model: model)") && next.contains("case .newPassword: PasswordNewPage(model: model, finish: finish)") && next.contains("case .verify: Color.clear"))
         let page = Self.section(of: flow, from: "private struct PasswordNewPage: View {", to: "private struct RevealButton: View {")
         #expect(page.contains("identifier: \"password.new\"") && page.contains("identifier: \"password.confirm\"") && page.contains("PasswordSaveRow(enabled: engine.canSave) { await save() }"))
-        #expect(flow.contains("private struct PasswordSaveRow: View {") && flow.contains("Button(\"Save\") { Task { await save() } }") && flow.contains(".disabled(!enabled)") && flow.contains(".accessibilityIdentifier(\"password.save\")"), "frame 134 save row takes value inputs")
-        #expect(page.contains("PasswordStepUp.passwordHint") && page.contains("PasswordStepUp.staySignedIn") && page.contains(".navigationTitle(PasswordStepUp.newPasswordTitle)"))
+        #expect(page.contains("KeypadField(label: \"New password\"") && !page.contains("placeholder: \"New password\"") && !page.contains("placeholder: \"Confirm\""), "133 labels sit above, never inside")
+        #expect(flow.contains("private struct PasswordSaveRow: View {") && flow.contains("Button(\"Save\") { Task { await save() } }") && flow.contains(".frame(minHeight: 50)") && flow.contains(".disabled(!enabled)") && flow.contains(".accessibilityIdentifier(\"password.save\")"), "frame 134 save row takes value inputs at 50 tall")
+        #expect(page.contains("PasswordStepUp.passwordHint") && page.contains("PasswordStepUp.staySignedIn") && page.contains("EPPageHeader(title: PasswordStepUp.newPasswordTitle, back: { navigator.pop() })"), "133 wears the F15 header")
         #expect(!flow.contains("onSubmit") && !flow.contains("onEnd"), "no password or code is submitted by a keyboard action or on blur")
         let boxes = Self.section(of: flow, from: "private struct PasswordCodeBoxes: View {", to: "private struct RevealButton: View {")
         #expect(boxes.contains("ForEach(0..<PasswordStepUp.codeLength, id: \\.self)") && boxes.contains("identifier: \"password.code\"") && boxes.contains("contentType: .oneTimeCode") && boxes.contains(".accessibilityHidden(true)"), "six boxes over one accessible numeric field, as in the signed-out code step")
         #expect(page.contains("RevealButton(revealed: $revealed, identifier: \"password.new.reveal\")") && page.contains("RevealButton(revealed: $revealedConfirm, identifier: \"password.confirm.reveal\")"), "each password field has its own reveal control")
         let code = Self.section(of: flow, from: "private struct PasswordCodePage: View {", to: "private struct PasswordNewPage: View {")
-        #expect(code.contains("PasswordCodeBoxes(text: Binding(get: { engine.code }, set: { engine.code = String($0.filter(\\.isNumber).prefix(PasswordStepUp.codeLength)) }))") && code.contains(".disabled(!engine.canVerifyCode)") && code.contains("Button(engine.resendLabel) { Task { await run { await engine.sendCode() }; if engine.resendWait > 0 && engine.failureLine == nil { justSent = true } } }") && code.contains(".disabled(!engine.canSendCode)") && code.contains("TimelineView(.periodic(from: .now, by: 1))") && code.contains(".accessibilityIdentifier(\"password.resend\")"))
+        #expect(code.contains("PasswordCodeBoxes(text: Binding(get: { engine.code }, set: { engine.code = String($0.filter(\\.isNumber).prefix(PasswordStepUp.codeLength)) }))") && code.contains(".disabled(!engine.canVerifyCode)") && code.contains("Button(engine.resendLabel) { Task { await run { await engine.sendCode() }; if engine.resendWait > 0 && engine.failureLine == nil { justSent = true } } }") && code.contains(".buttonStyle(PasswordResendStyle())") && code.contains(".disabled(!engine.canSendCode)") && code.contains("TimelineView(.periodic(from: .now, by: 1))") && code.contains(".accessibilityIdentifier(\"password.resend\")"))
     }
 
     @Test(.enabled(if: PasswordPageWiringTests.appSources != nil)) func thePasswordFieldsCarryTheirLockedCaptionsAboveTheFields() {
         let flow = Self.source("ChangePasswordFlow.swift")
         let verify = Self.section(of: flow, from: "private struct PasswordVerifyPage: View {", to: "private struct PasswordNextPage: View {")
         #expect(verify.contains("Text(\"Current password\").font(.subheadline).foregroundStyle(SagePaint.secondaryText)"), "frame 131/75 caption")
-        #expect(verify.contains("Text(PasswordStepUp.fallbackLink).underline()"), "frame 131 link")
+        #expect(verify.contains("placeholder: \"\"") && verify.contains(".fixedSize(horizontal: false, vertical: true)"), "75 field carries no floating label and sizes to its ideal height")
+        #expect(verify.contains("Text(PasswordStepUp.fallbackLink)") && verify.contains(".buttonStyle(PressUnderlineStyle())"), "frame 131 link underlines only while pressed")
         let page = Self.section(of: flow, from: "private struct PasswordNewPage: View {", to: "private struct RevealButton: View {")
         #expect(page.contains("Text(\"New password\").font(.subheadline).foregroundStyle(SagePaint.secondaryText)"), "frame 133 caption")
         #expect(page.contains("Text(\"Confirm\").font(.subheadline).foregroundStyle(SagePaint.secondaryText)"), "frame 133 caption")
@@ -99,6 +101,25 @@ struct PasswordPageWiringTests {
 
     @Test func theResendCountdownUsesTheSharedWordingAndSignInKeepsItsDisabledCountdown() {
         #expect(SignInCopy.resendIn(30) == "Resend in 0:30" && SignInCopy.resendIn(9) == "Resend in 0:09" && SignInCopy.resendIn(75) == "Resend in 1:15" && SignInCopy.resendCode == "Resend code")
+    }
+
+    @Test(.enabled(if: PasswordPageWiringTests.appSources != nil)) func theVerifyAndCodePagesMatchTheMockChrome() {
+        let flow = Self.source("ChangePasswordFlow.swift")
+        let verify = Self.section(of: flow, from: "private struct PasswordVerifyPage: View {", to: "private struct PasswordNextPage: View {")
+        #expect(verify.contains("contentType: .password, focusOnAppear: false"), "75 opens with no focus")
+        #expect(verify.contains(".frame(minHeight: 52)") && verify.contains(".strokeBorder(EP.hairline, lineWidth: 1)"), "75 carries the bordered 52 box")
+        let code = Self.section(of: flow, from: "private struct PasswordCodePage: View {", to: "private struct PasswordNewPage: View {")
+        #expect(code.contains("ScrollView {") && code.contains(".background(EP.white.ignoresSafeArea())") && !code.contains("Form {"), "76 is a plain white page")
+        #expect(code.contains("EPPageHeader(title: PasswordStepUp.codeTitle, back: { navigator.pop() })") && code.contains(".toolbar(.hidden, for: .navigationBar)"), "76 wears the F15 header")
+        let page = Self.section(of: flow, from: "private struct PasswordNewPage: View {", to: "private struct PasswordCodeBoxes: View {")
+        #expect(page.components(separatedBy: ".frame(minHeight: 52)").count - 1 == 2 && page.components(separatedBy: ".strokeBorder(EP.hairline, lineWidth: 1)").count - 1 == 2, "133 carries two bordered 52 boxes")
+        #expect(!page.contains("Form {") && !page.contains("focusOnAppear: true"), "133 is a white page with no focus")
+        #expect(flow.contains("focusOnAppear: true, identifier: \"password.code\""), "76 focuses its code field on appear per the CTO ruling")
+        let boxes = Self.section(of: flow, from: "private struct PasswordCodeBoxes: View {", to: "private struct RevealButton: View {")
+        #expect(boxes.contains("HStack(spacing: 9)") && boxes.contains(".frame(width: 52, height: 52)") && boxes.contains("focusOnAppear: true"), "76 boxes are 52 by 52 at pitch 61 and focus on appear")
+        #expect(boxes.contains("isFocused: $focused") && boxes.contains("let active = focused && index =="), "the active box greens only while the field holds focus")
+        #expect(flow.contains("Text(\"Continue\").padding(.vertical, 3)") && flow.contains(".frame(maxWidth: .infinity, minHeight: 47)") && flow.contains(".fill(EP.tintMint)"), "Continues render 50 tall and Resend is a 47 tint box")
+        #expect(boxes.contains(".frame(maxWidth: .infinity, maxHeight: .infinity)") && boxes.contains(".contentShape(Rectangle())"), "taps anywhere on the box row reach the hidden field")
     }
 
     @Test(.enabled(if: PasswordPageWiringTests.appSources != nil)) func signInShowsTheDisabledResendCountdownThenEnablesResendCode() {

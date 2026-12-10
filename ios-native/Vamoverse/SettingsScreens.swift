@@ -79,8 +79,6 @@ struct RatingRoute: View {
                 ContentUnavailableView("Something went wrong", systemImage: "exclamationmark.triangle")
             }
         }
-        .navigationTitle("Rating")
-        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -88,6 +86,7 @@ struct RatingScreen: View {
     let player: Player
     let reload: @MainActor () async -> Void
     @Environment(SessionStore.self) private var session
+    @Environment(Navigator.self) private var navigator
     @Environment(Toasts.self) private var toasts
     @State private var text: String
     @State private var line: SaveLine = .idle
@@ -136,11 +135,8 @@ struct RatingScreen: View {
     }
 
     var body: some View {
-        EPScreen(title: nil, controls: {
-            Text("Rating")
-                .font(.largeTitle.weight(.bold))
-                .epText(.primary)
-                .frame(maxWidth: .infinity, alignment: .leading)
+        EPPageScreen(title: nil, header: {
+            EPPageHeader(title: "Rating", back: { navigator.pop() })
         }) {
             List {
                 VStack(alignment: .leading, spacing: 8) {
@@ -152,11 +148,14 @@ struct RatingScreen: View {
                     }
                     ProfileSaveLine(line: line, identifier: "profile.rating")
                 }
-                .padding(.vertical, 12)
+                .padding(.top, 36)
+                .padding(.bottom, 12)
                 .epRow()
                 .listRowSeparator(.hidden)
             }
         }
+        .navigationBarBackButtonHidden(true)
+        .toolbar(.hidden, for: .navigationBar)
         .onDisappear { save() }
     }
 
@@ -223,6 +222,7 @@ private struct ProfileForm: View {
     let reads: ReadSerial
     let reload: @MainActor () async -> Void
     @Environment(SessionStore.self) private var session
+    @Environment(Navigator.self) private var navigator
     @State private var gate = ReadGate<Field>()
     @State private var drafts: [Field: String] = [:]
     @State private var autosaves: [Field: TextAutosave] = [:]
@@ -231,6 +231,7 @@ private struct ProfileForm: View {
     @State private var leafShown = false
     @State private var filled = false
     @State private var open: Field?
+    @State private var ratingShown = false
     @State private var mobile: ChangeMobileModel?
     @State private var mobileShown = false
     @State private var scope: String?
@@ -265,16 +266,13 @@ private struct ProfileForm: View {
     }
 
     var body: some View {
-        EPScreen(title: nil, controls: {
-            Text("Profile")
-                .font(.largeTitle.weight(.bold))
-                .epText(.primary)
-                .frame(maxWidth: .infinity, alignment: .leading)
+        EPPageScreen(title: nil, header: {
+            EPPageHeader(title: "Profile", back: { navigator.pop() })
         }) {
             List {
                 HStack {
                     Spacer()
-                    PhotoButton(playerId: nil, name: details.displayName, photoUrl: details.photoUrl, size: 80, saved: reload)
+                    PhotoButton(playerId: nil, name: details.displayName, photoUrl: details.photoUrl, size: 96, badge: false, saved: reload)
                     Spacer()
                 }
                 .epRow()
@@ -285,13 +283,14 @@ private struct ProfileForm: View {
                 fieldRow(.username)
                 fieldRow(.city)
                 if let me = data.me {
-                    NavigationLink(value: AppLink.rating) {
+                    Button { ratingShown = true } label: {
                         HStack(spacing: 8) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Rating").font(.subheadline.weight(.semibold)).epText(.primary)
                                 Text(ratingValue(me) ?? "Not set").font(.footnote).epText(.secondary).lineLimit(2)
                             }
                             Spacer()
+                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).epText(.secondary).accessibilityHidden(true)
                         }
                         .frame(minHeight: 62)
                         .contentShape(Rectangle())
@@ -306,6 +305,8 @@ private struct ProfileForm: View {
             }
             .refreshable { await reload() }
         }
+        .navigationBarBackButtonHidden(true)
+        .toolbar(.hidden, for: .navigationBar)
         .onAppear {
             indexShown = true
             guard !filled else { return }
@@ -325,6 +326,7 @@ private struct ProfileForm: View {
             if current != scope { scope = nil }
         }
         .navigationDestination(item: $open) { fieldLeaf($0) }
+        .navigationDestination(isPresented: $ratingShown) { if let me = data.me { RatingScreen(player: me, reload: reload) } }
         .navigationDestination(isPresented: $aboutShown) { AboutMeScreen(initial: details.aboutMe, reload: reload) }
         .navigationDestination(isPresented: Binding(get: { mobileShown }, set: { shown in if !shown { closeMobile() } })) {
             if let mobile { ChangeMobileEntryScreen(model: mobile, complete: { finishMobile() }, leaveToProfile: { finishMobile() }) }
@@ -440,11 +442,8 @@ private struct ProfileForm: View {
     }
 
     private func fieldLeaf(_ field: Field) -> some View {
-        EPScreen(title: nil, controls: {
-            Text(field.title)
-                .font(.largeTitle.weight(.bold))
-                .epText(.primary)
-                .frame(maxWidth: .infinity, alignment: .leading)
+        EPPageScreen(title: nil, header: {
+            EPPageHeader(title: field.title, back: { navigator.pop() })
         }) {
             List {
                 VStack(alignment: .leading, spacing: 8) {
@@ -452,11 +451,14 @@ private struct ProfileForm: View {
                     fieldEditor(field)
                     ProfileSaveLine(line: line(field), identifier: "profile.\(field.key)")
                 }
-                .padding(.vertical, 12)
+                .padding(.top, 36)
+                .padding(.bottom, 12)
                 .epRow()
                 .listRowSeparator(.hidden)
             }
         }
+        .navigationBarBackButtonHidden(true)
+        .toolbar(.hidden, for: .navigationBar)
         .onAppear { leafShown = true }
         .onDisappear {
             leafShown = false
@@ -659,6 +661,7 @@ private struct ProfileSaveLine: View {
 }
 
 struct NotificationsSettingsScreen: View {
+    @Environment(\.dismiss) private var dismiss
     @Environment(SessionStore.self) private var session
     @State private var reads = ReadSerial()
 
@@ -668,7 +671,9 @@ struct NotificationsSettingsScreen: View {
     }
 
     var body: some View {
-        EPScreen(title: "Notifications") {
+        EPPageScreen(title: nil, header: {
+            EPPageHeader(title: "Notifications", back: { dismiss() })
+        }) {
             Loaded(load: { () async throws(APIError) in
                 let serial = reads.next()
                 let details = try await session.api.run(.accountGet)
@@ -716,9 +721,9 @@ private struct NotificationSwitches: View {
             VStack(alignment: .leading, spacing: 20) {
                 VStack(alignment: .leading, spacing: 8) {
                     EPSectionHeading(NotificationPreferenceCopy.deliveryHeading)
-                    EPGroupedCard {
+                    BorderlessCard {
                         VStack(alignment: .leading, spacing: 4) {
-                            EPRowLabel(title: "Email") {
+                            EPRowLabel(title: "Email", minHeight: EmeraldPearl.Geometry.cardRowHeight) {
                                 Toggle("Email", isOn: binding(.email))
                                     .labelsHidden()
                                     .tint(EP.green)
@@ -729,7 +734,7 @@ private struct NotificationSwitches: View {
                         }
                         EPCardDivider()
                         VStack(alignment: .leading, spacing: 4) {
-                            EPRowLabel(title: "Text message", subtitle: details.phone == nil ? "Sign in with your phone number to get texts." : nil) {
+                            EPRowLabel(title: "Text message", subtitle: details.phone == nil ? "Sign in with your phone number to get texts." : nil, minHeight: EmeraldPearl.Geometry.cardRowHeight) {
                                 Toggle("Text message", isOn: binding(.sms))
                                     .labelsHidden()
                                     .tint(EP.green)
@@ -740,7 +745,7 @@ private struct NotificationSwitches: View {
                         }
                         EPCardDivider()
                         VStack(alignment: .leading, spacing: 4) {
-                            EPRowLabel(title: "Push", subtitle: shown(.push) && pushCenter.status == .denied ? "Notifications are off for Vamoverse in iOS Settings." : nil) {
+                            EPRowLabel(title: "Push", subtitle: shown(.push) && pushCenter.status == .denied ? "Notifications are off for Vamoverse in iOS Settings." : nil, minHeight: EmeraldPearl.Geometry.cardRowHeight) {
                                 Toggle("Push", isOn: binding(.push))
                                     .labelsHidden()
                                     .tint(EP.green)
@@ -870,15 +875,21 @@ private struct NotificationSwitches: View {
 }
 
 struct DeleteAccountScreen: View {
+    @Environment(Navigator.self) private var navigator
+
     var body: some View {
-        ScrollView {
-            DeleteAccountSection()
-                .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
-                .padding(.top, 13)
+        EPPageScreen(title: nil, header: {
+            EPPageHeader(title: "Delete account", back: { navigator.pop() })
+        }) {
+            ScrollView {
+                DeleteAccountSection()
+                    .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
+                    .padding(.top, 13)
+            }
+            .background(EP.white)
         }
-        .background(EP.white)
-        .navigationTitle("Delete account")
-        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(true)
+        .toolbar(.hidden, for: .navigationBar)
     }
 }
 
@@ -950,20 +961,25 @@ struct PublicPageEditScreen: View {
 
 struct CalendarCourtsScreen: View {
     @Environment(SessionStore.self) private var session
+    @Environment(Navigator.self) private var navigator
 
     var body: some View {
         if session.account?.isProvider == true, let scope = checkoutScope(session) {
-            Loaded(load: { () async throws(APIError) in
-                try await session.api.run(.courtsList)
-            }, reloadsOnDataChange: false) { courts, reload in
-                Form {
-                    CourtsSection(courts: courts, reload: reload)
+            EPPageScreen(title: nil, header: {
+                EPPageHeader(title: CoachCalendarChrome.courtsTitle, back: { navigator.pop() })
+            }) {
+                Loaded(load: { () async throws(APIError) in
+                    try await session.api.run(.courtsList)
+                }, reloadsOnDataChange: false) { courts, reload in
+                    ScrollView {
+                        CourtsSection(courts: courts, reload: reload)
+                    }
+                    .refreshable { await reload() }
                 }
-                .refreshable { await reload() }
             }
             .id(scope)
-            .navigationTitle(CoachCalendarChrome.courtsTitle)
-            .navigationBarTitleDisplayMode(.inline)
+            .navigationBarBackButtonHidden(true)
+            .toolbar(.hidden, for: .navigationBar)
         } else {
             ContentUnavailableView(CoachCalendarChrome.courtsUnavailable, systemImage: "lock")
                 .navigationTitle(CoachCalendarChrome.courtsTitle)
@@ -1097,7 +1113,7 @@ enum BusinessPart: Hashable {
         switch self {
         case .all: "Coaching & paid hitting"
         case .prices: "Prices"
-        case .cancelRules: "Cancel rules"
+        case .cancelRules: "Cancellation rules"
         }
     }
 }
@@ -1241,63 +1257,61 @@ private struct CourtsSection: View {
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @State private var name = ""
-    @State private var address = ""
-    @State private var notes = ""
-    @State private var bookingUrl = ""
-    @State private var bookingNote = ""
     @State private var saving = false
-    @State private var adding = false
 
     var body: some View {
-        Section {
-            ForEach(courts) { court in
-                Button { Task { await setActive(court, !(court.active ?? true)) } } label: {
-                    HStack(spacing: 12) {
-                        Image(systemName: (court.active ?? true) ? "checkmark.square.fill" : "square")
-                            .font(.title3)
-                            .foregroundStyle((court.active ?? true) ? Color.accentColor : Color.secondary)
-                            .accessibilityHidden(true)
-                        Text(court.name).fontWeight(.medium)
-                        Spacer()
+        VStack(alignment: .leading, spacing: 0) {
+            EPGroupedCard {
+                ForEach(Array(courts.enumerated()), id: \.element.id) { index, court in
+                    if index > 0 { EPCardDivider() }
+                    Button { Task { await setActive(court, !(court.active ?? true)) } } label: {
+                        HStack(spacing: 12) {
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .fill(EP.white)
+                                .frame(width: 22, height: 22)
+                                .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(EP.ink, lineWidth: 1))
+                                .overlay {
+                                    if court.active ?? true {
+                                        Image(systemName: "checkmark")
+                                            .font(.footnote.weight(.bold))
+                                            .foregroundStyle(EP.ink)
+                                            .accessibilityHidden(true)
+                                    }
+                                }
+                            Text(court.name).fontWeight(.medium)
+                            Spacer()
+                        }
+                        .frame(minHeight: 42)
+                        .contentShape(Rectangle())
                     }
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("courts.check.\(court.id)")
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("courts.check.\(court.id)")
             }
-            if adding {
-                FormField("Court name", text: $name, prompt: "Mitchell Park, courts 1–4")
-                FormField("Address", text: $address)
-                FormField("Notes for players", text: $notes, prompt: "Park in the back lot")
-                FormField("Court booking link (optional)", text: $bookingUrl, prompt: "https://", keyboard: .URL, capitalization: .none, autocorrect: false)
-                FormField("When booking opens (optional)", text: $bookingNote, prompt: "7 days ahead at 8 AM")
-                Button("Add court", action: add).disabled(saving || name.trimmingCharacters(in: .whitespaces).isEmpty)
-                Button("Cancel") { adding = false }.buttonStyle(.borderless)
-                    .accessibilityIdentifier("courts.cancel")
-            } else {
-                Button { adding = true } label: {
-                    Text("Add a court").foregroundStyle(SagePaint.secondaryText).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
+            .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
+            FormField("Add a court", text: $name, identifier: "courts.name", boxed: true)
+                .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
+                .padding(.top, 12)
+            Button("Add court", action: add)
+                .buttonStyle(EPButtonStyle(role: .outlined))
+                .disabled(saving || name.trimmingCharacters(in: .whitespaces).isEmpty)
+                .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
+                .padding(.top, 8)
                 .accessibilityIdentifier("courts.add")
-            }
-        } header: { SageCopy {
-            Text("Your courts")
-        } } footer: { SageCopy {
-            Text("Save the courts you use so lessons, reminders, and directions are one tap.")
-        } }
+        }
+        .padding(.vertical, 12)
     }
 
     private func add() {
         saving = true
         Task {
             defer { saving = false }
-            let input = CourtInput(name: name, address: address, notes: notes, bookingUrl: bookingUrl, bookingNote: bookingNote)
+            let trimmed = name.trimmingCharacters(in: .whitespaces)
+            guard !trimmed.isEmpty else { return }
+            let input = CourtInput(name: trimmed, address: nil, notes: nil, bookingUrl: nil, bookingNote: nil, id: nil, active: nil)
             if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.courtsSave, input) }) != nil {
                 toasts.success("Court saved")
-                name = ""; address = ""; notes = ""; bookingUrl = ""; bookingNote = ""
-                adding = false
+                name = ""
                 await reload()
             }
         }
@@ -1380,7 +1394,7 @@ struct YouPayList: View {
                         }
                         ForEach(receipts) { ReceiptRow(receipt: $0) }
                     } else {
-                        PaymentRows(payments: data.payments, timeZone: defaultTimeZone, side: .player) { $0.providerName ?? "" }
+                        MoneyScreen.PaymentRows(payments: data.payments, timeZone: defaultTimeZone, side: .player) { $0.providerName ?? "" }
                     }
                 }
             }

@@ -15,10 +15,27 @@ public struct AdultGroupPerson: Decodable, Sendable, Equatable, Identifiable {
     public let name: String
     public let username: String?
     public let photoUrl: String?
+    public let area: String?
+    public let ntrp: Double?
+    public let roleLabel: String?
     public var id: String { userId }
 
-    public init(userId: String, name: String, username: String? = nil, photoUrl: String? = nil) {
+    public init(userId: String, name: String, username: String? = nil, photoUrl: String? = nil, area: String? = nil, ntrp: Double? = nil, roleLabel: String? = nil) {
         self.userId = userId; self.name = name; self.username = username; self.photoUrl = photoUrl
+        self.area = area; self.ntrp = ntrp; self.roleLabel = roleLabel
+    }
+
+    private enum Keys: String, CodingKey { case userId, name, username, photoUrl, area, ntrp, roleLabel }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        userId = try c.decode(String.self, forKey: .userId)
+        name = try c.decode(String.self, forKey: .name)
+        username = try c.decodeIfPresent(String.self, forKey: .username)
+        photoUrl = try c.decodeIfPresent(String.self, forKey: .photoUrl)
+        area = try c.decodeIfPresent(String.self, forKey: .area)
+        ntrp = PlayerPickerModel.decodeNtrp(c, forKey: .ntrp)
+        roleLabel = try c.decodeIfPresent(String.self, forKey: .roleLabel)
     }
 }
 

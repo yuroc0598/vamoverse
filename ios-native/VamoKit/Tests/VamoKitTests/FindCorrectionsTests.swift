@@ -19,23 +19,23 @@ struct FindCorrectionsTests {
     @Test func anOpenPrivateOrHittingSlotLeadsWithTheHostThenTypeAndSizeThenAvailableDateRangeAndPrice() {
         let lines = FindCardText.lines(Self.card(lessonKind: "private", title: "Private lesson", provider: "Alex Rivera", when: "Fri, Dec 4 · 5 PM", range: "Fri, Dec 4 · 5–6 PM", spots: "1 spot left",
                                                  price: "$80", type: "Private lesson · 1 player", availability: "open"))
-        #expect(lines.title == "Alex Rivera" && lines.type == "Private lesson · 1 player" && lines.facts == "Available · Fri, Dec 4 · 5–6 PM · $80" && lines.extra == nil)
+        #expect(lines.title == "Alex Rivera" && lines.type == "Private lesson · 1 player" && lines.facts == "Fri, Dec 4 · 5–6 PM · $80" && lines.extra == nil)
         let hitting = FindCardText.lines(Self.card(lessonKind: "hitting", provider: "Pat Lee", range: "Sat, Dec 5 · 9–10 AM", price: "$50", type: "Paid hitting · 1 player", availability: "open"))
-        #expect(hitting.title == "Pat Lee" && hitting.facts == "Available · Sat, Dec 5 · 9–10 AM · $50")
+        #expect(hitting.title == "Pat Lee" && hitting.facts == "Sat, Dec 5 · 9–10 AM · $50")
     }
 
     @Test func aFullSlotIsNeverPresentedAsAvailableAndKeepsItsKnownPrice() {
         let lines = FindCardText.lines(Self.card(lessonKind: "private", provider: "Alex Rivera", range: "Fri, Dec 4 · 5–6 PM", spots: "Full · waitlist", price: "$80", type: "Private lesson · 1 player", availability: "waitlist"))
-        #expect(lines.facts == "Full · waitlist · Fri, Dec 4 · 5–6 PM · $80" && !lines.facts.contains("Available"))
+        #expect(lines.facts == "Fri, Dec 4 · 5–6 PM · $80" && !lines.facts.contains("Available"))
     }
 
     @Test func aGroupOrCampKeepsItsTitleThenTypeAndSizeThenWhenAndLevelThenHostSpotsAndPrice() {
         let group = FindCardText.lines(Self.card(lessonKind: "group", title: "Tuesday clinic", level: "NTRP 3.0–3.5", spots: "3 spots left", price: "$40", type: "Group lesson · weekly · up to 8 players", availability: "open"))
-        #expect(group.title == "Tuesday clinic" && group.type == "Group lesson · weekly · up to 8 players" && group.facts == "Tue, Dec 8 · 4 PM · NTRP 3.0–3.5" && group.extra == "Coach Sam · 3 spots left · $40")
+        #expect(group.title == "Tuesday clinic" && group.type == "Group lesson · weekly · up to 8 players" && group.facts == "Tue, Dec 8 · 4 PM · NTRP 3.0–3.5" && group.extra == "Coach Sam · $40")
         let full = FindCardText.lines(Self.card(lessonKind: "group", title: "Tuesday clinic", spots: "Full · waitlist", price: "$40", availability: "waitlist"))
-        #expect(full.extra == "Coach Sam · Full · waitlist · $40" && !(full.extra ?? "").contains("Available"))
+        #expect(full.extra == "Coach Sam · $40" && !(full.extra ?? "").contains("Available"))
         let camp = FindCardText.lines(Self.card(kind: "camp", title: "Winter camp", when: "Dec 21–23", spots: "12 spots left", price: "from $200", type: "Camp · 3 days", kidsOnly: true, availability: "open", target: #"{"kind":"event","id":"evt_1"}"#))
-        #expect(camp.title == "Winter camp" && camp.type == "Camp · 3 days" && camp.facts == "Dec 21–23" && camp.extra == "Coach Sam · 12 spots left · from $200" && camp.kidsOnly)
+        #expect(camp.title == "Winter camp" && camp.type == "Camp · 3 days" && camp.facts == "Dec 21–23" && camp.extra == "Coach Sam · from $200" && camp.kidsOnly)
     }
 
     @Test func theDateFallsBackToTheWhenTextAndMissingPartsAreOmittedNotInvented() {
@@ -52,9 +52,9 @@ struct FindCorrectionsTests {
                      "Sun, Nov 1 · 1:30 AM GMT\u{2212}7 – 1:30 AM GMT\u{2212}8", "Sun, Nov 1 · 2:30–3:30 AM", "Sun, Mar 14 · 1:30–3:30 AM", "Sat, Dec 5 · 7 AM", "  Sat, Dec 5 · 7–8 AM  "]
         for text in cases {
             let slot = FindCardText.lines(Self.card(lessonKind: "private", provider: "Alex Rivera", range: "Sat, Dec 5 · 7:00 AM – 8:00 AM", price: "$60", type: "Private lesson · 1 player", availability: "open", occurrence: .some(text)))
-            #expect(slot.facts == "Available · \(text) · $60", "\(text)")
+            #expect(slot.facts == "\(text) · $60", "\(text)")
             let full = FindCardText.lines(Self.card(lessonKind: "hitting", provider: "Pat Lee", range: "Sat, Dec 5 · 7:00 AM – 8:00 AM", spots: "Full · waitlist", price: "$60", availability: "waitlist", occurrence: .some(text)))
-            #expect(full.facts == "Full · waitlist · \(text) · $60" && !full.facts.contains("7:00 AM"), "\(text)")
+            #expect(full.facts == "\(text) · $60" && !full.facts.contains("7:00 AM"), "\(text)")
         }
     }
 
@@ -64,30 +64,30 @@ struct FindCorrectionsTests {
          "link":"/s/ses_1","lessonKind":"private","typeText":"Private lesson · 1 player","timezone":"America/Los_Angeles","rangeText":"Sat, Dec 5 · 7:00 AM – 8:00 AM","occurrenceText":"Sat, Dec 5 · 7–8 AM","availability":"open",
          "target":{"kind":"session","id":"ses_1"}}
         """)
-        #expect(slot.occurrenceText == "Sat, Dec 5 · 7–8 AM" && FindCardText.lines(slot).facts == "Available · Sat, Dec 5 · 7–8 AM · $60" && FindCardText.lines(slot).title == "Alex Rivera")
+        #expect(slot.occurrenceText == "Sat, Dec 5 · 7–8 AM" && FindCardText.lines(slot).facts == "Sat, Dec 5 · 7–8 AM · $60" && FindCardText.lines(slot).title == "Alex Rivera")
         let camp = Self.parse(FindSessionCard.self, """
         {"kind":"camp","sessionId":null,"eventId":"evt_1","title":"Winter camp","providerName":"Coach Sam","whenText":"Dec 21–23","levelText":null,"kidsOnly":true,"spotsText":"12 spots left","priceText":"from $200","needsOk":null,
          "link":"/e/evt_1","lessonKind":null,"typeText":"Camp · 3 days","timezone":"America/Los_Angeles","rangeText":"Dec 21–23","occurrenceText":null,"availability":"open","dayCount":3,"target":{"kind":"event","id":"evt_1"}}
         """)
-        #expect(camp.occurrenceText == nil && FindCardText.lines(camp).facts == "Dec 21–23" && FindCardText.lines(camp).extra == "Coach Sam · 12 spots left · from $200")
+        #expect(camp.occurrenceText == nil && FindCardText.lines(camp).facts == "Dec 21–23" && FindCardText.lines(camp).extra == "Coach Sam · from $200")
     }
 
     @Test func aGroupOccurrenceUsesTheSameFieldInItsDateSlotAndKeepsLevelHostSpotsAndPrice() {
         let lines = FindCardText.lines(Self.card(lessonKind: "group", title: "Tuesday clinic", range: "Tue, Dec 8 · 4:00 PM – 5:00 PM", level: "NTRP 3.0–3.5", spots: "3 spots left", price: "$40", type: "Group lesson · weekly · up to 8 players",
                                                  availability: "open", occurrence: .some("Tue, Dec 8 · 4–5 PM")))
-        #expect(lines.facts == "Tue, Dec 8 · 4–5 PM · NTRP 3.0–3.5" && lines.extra == "Coach Sam · 3 spots left · $40" && lines.title == "Tuesday clinic")
+        #expect(lines.facts == "Tue, Dec 8 · 4–5 PM · NTRP 3.0–3.5" && lines.extra == "Coach Sam · $40" && lines.title == "Tuesday clinic")
     }
 
     @Test func aMissingNullBlankOrMalformedOccurrenceTextFallsBackToTheRangeThenTheWhenText() {
         func facts(_ occurrence: String??, range: String? = "Sat, Dec 5 · 7:00 AM – 8:00 AM") -> String {
             FindCardText.lines(Self.card(lessonKind: "private", provider: "Alex", when: "Sat, Dec 5 · 7 AM", range: range, price: "$60", availability: "open", occurrence: occurrence)).facts
         }
-        #expect(facts(.none) == "Available · Sat, Dec 5 · 7:00 AM – 8:00 AM · $60")
-        #expect(facts(.some(nil)) == "Available · Sat, Dec 5 · 7:00 AM – 8:00 AM · $60")
-        #expect(facts(.some("")) == "Available · Sat, Dec 5 · 7:00 AM – 8:00 AM · $60")
-        #expect(facts(.some("   ")) == "Available · Sat, Dec 5 · 7:00 AM – 8:00 AM · $60")
-        #expect(facts(.none, range: nil) == "Available · Sat, Dec 5 · 7 AM · $60")
-        #expect(facts(.some(nil), range: "") == "Available · Sat, Dec 5 · 7 AM · $60")
+        #expect(facts(.none) == "Sat, Dec 5 · 7:00 AM – 8:00 AM · $60")
+        #expect(facts(.some(nil)) == "Sat, Dec 5 · 7:00 AM – 8:00 AM · $60")
+        #expect(facts(.some("")) == "Sat, Dec 5 · 7:00 AM – 8:00 AM · $60")
+        #expect(facts(.some("   ")) == "Sat, Dec 5 · 7:00 AM – 8:00 AM · $60")
+        #expect(facts(.none, range: nil) == "Sat, Dec 5 · 7 AM · $60")
+        #expect(facts(.some(nil), range: "") == "Sat, Dec 5 · 7 AM · $60")
         let wrongType = Self.parse(FindSessionCard.self, """
         {"kind":"session","title":"T","providerName":"A","whenText":"Sat, Dec 5 · 7 AM","kidsOnly":false,"priceText":"$60","link":"/s/ses_1","occurrenceText":7,"target":{"kind":"session","id":"ses_1"}}
         """)
@@ -97,7 +97,7 @@ struct FindCorrectionsTests {
     @Test func campsAndTournamentsWithoutAnEndKeepTheirOwnDateText() {
         let camp = FindCardText.lines(Self.card(kind: "camp", title: "Winter camp", when: "Dec 21–23", spots: "12 spots left", price: "from $200", type: "Camp · 3 days", availability: "open", occurrence: .some(nil),
                                                 target: #"{"kind":"event","id":"evt_1"}"#))
-        #expect(camp.facts == "Dec 21–23" && camp.extra == "Coach Sam · 12 spots left · from $200")
+        #expect(camp.facts == "Dec 21–23" && camp.extra == "Coach Sam · from $200")
     }
 
     @Test func sessionRowsOpenOnlyASafeExplicitTargetAndFailClosedOtherwise() {
@@ -123,7 +123,7 @@ struct FindCorrectionsTests {
 
     @Test func aPlayersResultCarriesNoChildContactRelationshipOrIdentifierFieldsBeyondTheDisplayAndTarget() {
         let names = Set(Mirror(reflecting: Self.player(nil)).children.compactMap(\.label))
-        #expect(names == ["userId", "name", "username", "photoUrl", "role", "roleLabel", "city", "ratingText", "target"])
+        #expect(names == ["userId", "playerId", "name", "username", "photoUrl", "role", "roleLabel", "city", "ratingText", "isStudent", "target"])
         let profile = Self.parse(PlayerProfile.self, #"{"userId":"usr_2","playerId":"pl_2","name":"Maya","username":"maya","photoUrl":null,"role":"player","roleLabel":"Player","city":"Fremont","ratingText":"NTRP 3.5","connection":"connected","can":{"add":true,"message":true,"book":true},"kids":[{"name":"Kid"}],"target":{"kind":"adult","slug":null,"userId":"usr_2","href":"/players/usr_2"}}"#)
         #expect(Set(Mirror(reflecting: profile).children.compactMap(\.label)) == ["userId", "name", "username", "photoUrl", "roleLabel", "city", "ratingText", "target", "aboutMe"])
     }

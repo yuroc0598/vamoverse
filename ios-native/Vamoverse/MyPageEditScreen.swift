@@ -1,0 +1,522 @@
+import SwiftUI
+import VamoKit
+
+struct MyPageEditScreen: View {
+    @Environment(SessionStore.self) private var session
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(spacing: 0) {
+            EPPageHeader(title: MyPageEditCopy.title, back: { dismiss() })
+            Group {
+                if session.account?.isProvider == true {
+                    CoachMyPageEdit()
+                } else {
+                    PlayerMyPageEdit()
+                }
+            }
+        }
+        .toolbar(.hidden)
+    }
+}
+
+struct MyPageAboutSection: View {
+    let about: String?
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        if let about, !about.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(MyPageEditCopy.about).font(.caption.weight(.semibold)).foregroundStyle(CalendarMutedStyle())
+                Text(about).font(.subheadline).foregroundStyle(CalendarInkStyle())
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(scheme == .light ? Color(.systemBackground) : Color(.secondarySystemBackground)))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1))
+            .accessibilityIdentifier("mypage.about")
+        }
+    }
+}
+
+private struct MyPageTopBar: View {
+    @Environment(Navigator.self) private var navigator
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        HStack {
+            Text(MyPageEditCopy.autosaved).font(.subheadline).foregroundStyle(CalendarInkStyle())
+            Spacer(minLength: 8)
+            Button(MyPageEditCopy.seeMyPage) { navigator.pop() }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(EP.green)
+                .accessibilityIdentifier("mypageEdit.seeMyPage")
+        }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(scheme == .light ? Color(red: 0.91, green: 0.965, blue: 0.937) : Color.clear))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct MyPageSectionLabel: View {
+    let title: String
+    let isOn: Binding<Bool>?
+
+    var body: some View {
+        HStack {
+            Text(title.uppercased()).font(.caption.weight(.semibold)).foregroundStyle(CalendarMutedStyle())
+            Spacer(minLength: 8)
+            if let isOn {
+                Toggle(title, isOn: isOn).labelsHidden().tint(EP.green)
+                    .accessibilityIdentifier("mypageEdit.toggle.\(title)")
+            }
+        }
+        .padding(.horizontal, 2)
+        .padding(.top, 10)
+    }
+}
+
+private struct MyPageCard<Content: View>: View {
+    @Environment(\.colorScheme) private var scheme
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(spacing: 0) {
+            content
+        }
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(scheme == .light ? Color(.systemBackground) : Color(.secondarySystemBackground)))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1))
+    }
+}
+
+private struct MyPageEditRow: View {
+    let title: String
+    let sub: String?
+    let onEdit: (() -> Void)?
+    let onRemove: (() -> Void)?
+    let removeLabel: String
+    let editId: String
+    let removeId: String
+
+    var body: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.subheadline.weight(.medium)).foregroundStyle(CalendarInkStyle())
+                if let sub {
+                    Text(sub).font(.footnote).foregroundStyle(CalendarMutedStyle())
+                }
+            }
+            Spacer(minLength: 8)
+            if let onEdit {
+                Button(MyPageEditCopy.edit, action: onEdit)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(EP.green)
+                    .accessibilityIdentifier(editId)
+            }
+            if let onRemove {
+                Button(removeLabel, action: onRemove)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color(red: 0.655, green: 0.125, blue: 0.176))
+                    .accessibilityIdentifier(removeId)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 18)
+    }
+}
+
+private struct MyPageBioEditor: View {
+    let initial: String?
+    let save: @MainActor (String?) async -> Bool
+    @State private var draft: String
+    @State private var saved: String?
+
+    init(initial: String?, save: @escaping @MainActor (String?) async -> Bool) {
+        self.initial = initial
+        self.save = save
+        _draft = State(initialValue: initial ?? "")
+        _saved = State(initialValue: initial)
+    }
+
+    var body: some View {
+        TextEditor(text: $draft)
+            .frame(minHeight: 96)
+            .scrollContentBackground(.hidden)
+            .padding(8)
+            .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color(red: 0.435, green: 0.6, blue: 0.525), lineWidth: 1))
+            .accessibilityLabel(MyPageEditCopy.about)
+            .accessibilityIdentifier("mypageEdit.bio")
+            .onChange(of: draft) { _, text in
+                let clamped = AboutMe.clamp(text)
+                if clamped != text { draft = clamped }
+            }
+            .task(id: draft) {
+                guard AboutMe.shouldSave(draft: draft, saved: saved) else { return }
+                try? await Task.sleep(for: .milliseconds(AboutMe.autosaveDelayMilliseconds))
+                guard !Task.isCancelled else { return }
+                if await save(AboutMe.wire(draft)) { saved = AboutMe.wire(draft) }
+            }
+            .onDisappear {
+                let pending = draft
+                if AboutMe.shouldSave(draft: pending, saved: saved) { Task { if await save(AboutMe.wire(pending)) { saved = AboutMe.wire(pending) } } }
+            }
+    }
+}
+
+private struct CoachMyPageEdit: View {
+    @Environment(SessionStore.self) private var session
+    @Environment(Navigator.self) private var navigator
+    @Environment(Toasts.self) private var toasts
+    @State private var areaShown = false
+    @State private var area = ""
+
+    var body: some View {
+        Loaded(load: { () async throws(APIError) in
+            let page: MyPageState = try await session.api.run(.mypageGet)
+            let settings = try await session.api.run(.providerSettings)
+            let courts: [Court] = try await session.api.run(.courtsList)
+            let certs = try await session.api.run(.certificationsList)
+            let offerings: [Offering] = try await session.api.run(.offeringsList)
+            let packs: [OwnPackage] = try await session.api.run(.packagesList)
+            let pagePublic = try await session.api.run(.schedulePublic, SlugInput(slug: settings.slug))
+            return (page, settings, courts, certs, offerings, packs, pagePublic.events ?? [], pagePublic.provider)
+        }, reloadsOnDataChange: false) { data, reload in
+            let page = data.0
+            let settings = data.1
+            ScrollView {
+                VStack(alignment: .leading, spacing: 6) {
+                    MyPageTopBar()
+                    MyPageSectionLabel(title: MyPageEditCopy.header, isOn: nil)
+                    MyPageCard {
+                        Button { navigator.open(.account, isProvider: true) } label: {
+                            HStack(spacing: 12) {
+                                MePortrait(name: settings.displayName, photoUrl: nil, circular: true)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(MyPageEditCopy.photoName).font(.caption).foregroundStyle(CalendarMutedStyle())
+                                    Text(settings.displayName).font(.subheadline.weight(.medium)).foregroundStyle(CalendarInkStyle())
+                                }
+                                Spacer(minLength: 0)
+                                Text(MyPageEditCopy.edit).font(.subheadline.weight(.semibold)).foregroundStyle(EP.green)
+                            }
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 10)
+                        }
+                        .accessibilityIdentifier("mypageEdit.photoName")
+                        Divider().padding(.leading, 14)
+                        Button { area = settings.homeArea ?? ""; areaShown = true } label: {
+                            HStack {
+                                Text(coachLine(settings, provider: data.7)).font(.subheadline.weight(.medium)).foregroundStyle(CalendarInkStyle())
+                                Spacer(minLength: 0)
+                                Text(MyPageEditCopy.edit).font(.subheadline.weight(.semibold)).foregroundStyle(EP.green)
+                            }
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 10)
+                        }
+                        .accessibilityIdentifier("mypageEdit.roleArea")
+                    }
+                    MyPageSectionLabel(title: MyPageEditCopy.about, isOn: nil)
+                    MyPageBioEditor(initial: AboutMe.shown(settings.bio) ?? data.7.aboutMe) { text in
+                        var input = ProviderUpdateInput(settings)
+                        input.bio = text ?? ""
+                        guard await perform(session, toasts, refresh: false, { () async throws(APIError) in try await session.api.run(.providerUpdate, input) }) != nil else { return false }
+                        await reload()
+                        return true
+                    }
+                    MyPageSectionLabel(title: MyPageEditCopy.lessons, isOn: nil)
+                    MyPageCard {
+                        lessonRows(offerings: data.4, packs: data.5, settings: settings, hiddenOfferingIds: page.hiddenOfferingIds, reload: reload)
+                    }
+                    MyPageSectionLabel(title: MyPageEditCopy.whereTeach, isOn: nil)
+                    MyPageCard {
+                        courtRows(courts: data.2, reload: reload)
+                    }
+                    MyPageSectionLabel(title: MyPageEditCopy.credentials, isOn: Binding(get: { page.showCredentials }, set: { _ in Task { await setVisibility(showCredentials: !page.showCredentials, reload: reload) } }))
+                    if page.showCredentials {
+                        CertificationsSection(certifications: data.3, reload: reload, collapsed: true)
+                    } else {
+                        Text(MyPageEditCopy.sectionOff).font(.footnote).foregroundStyle(CalendarMutedStyle()).padding(.horizontal, 2)
+                            .accessibilityIdentifier("mypageEdit.credsOff")
+                    }
+                    MyPageSectionLabel(title: MyPageEditCopy.upcoming, isOn: Binding(get: { page.showUpcoming }, set: { _ in Task { await setVisibility(showUpcoming: !page.showUpcoming, reload: reload) } }))
+                    if page.showUpcoming {
+                        MyPageCard {
+                            upcomingGroups(page: page, reload: reload)
+                            upcomingEvents(events: data.6, hiddenIds: page.hiddenEventIds, reload: reload)
+                        }
+                    } else {
+                        Text(MyPageEditCopy.sectionOff).font(.footnote).foregroundStyle(CalendarMutedStyle()).padding(.horizontal, 2)
+                            .accessibilityIdentifier("mypageEdit.upcomingOff")
+                    }
+                }
+                .padding(16)
+            }
+            .navigationDestination(isPresented: $areaShown) {
+                Form {
+                    FormField(MyPageEditCopy.areaField, text: $area, identifier: "mypageEdit.area")
+                    Button(MyPageEditCopy.save) {
+                        Task {
+                            var input = ProviderUpdateInput(settings)
+                            input.homeArea = area.trimmingCharacters(in: .whitespacesAndNewlines)
+                            if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.providerUpdate, input) }) != nil {
+                                toasts.success(MyPageEditCopy.saved)
+                                areaShown = false
+                                await reload()
+                            }
+                        }
+                    }
+                    .accessibilityIdentifier("mypageEdit.saveArea")
+                }
+            }
+        }
+    }
+
+    private func coachLine(_ settings: ProviderSettings, provider: PublicSchedule.Provider?) -> String {
+        var roles: [String] = []
+        if settings.offersCoaching { roles.append("Coach") }
+        if settings.offersHitting { roles.append("Paid hitting") }
+        let level = provider.flatMap { VamoFormat.levelSummary(ratings: $0.ratings, tier: $0.tier) }
+        return ([roles.joined(separator: " · "), level, settings.homeArea].compactMap { $0 }.filter { !$0.isEmpty }).joined(separator: " · ")
+    }
+
+    @MainActor
+    private func setVisibility(showCredentials: Bool? = nil, showUpcoming: Bool? = nil, reload: @MainActor () async -> Void) async {
+        guard await perform(session, toasts, refresh: false, { () async throws(APIError) in
+            try await session.api.run(.mypageUpdate, MyPageUpdateInput(showCredentials: showCredentials, showUpcoming: showUpcoming))
+        }) != nil else { return }
+        await reload()
+    }
+
+    @ViewBuilder
+    private func lessonRows(offerings: [Offering], packs: [OwnPackage], settings: ProviderSettings, hiddenOfferingIds: [String], reload: @escaping @MainActor () async -> Void) -> some View {
+        ForEach(Array(offerings.enumerated()), id: \.element.id) { index, offering in
+            if index > 0 { Divider().padding(.leading, 14) }
+            let hidden = hiddenOfferingIds.contains(offering.id)
+            MyPageEditRow(title: "\(offering.title) · \(VamoFormat.money(offering.priceCents))", sub: nil,
+                onEdit: { navigator.open(.lessons(), isProvider: true) },
+                onRemove: { Task { await setOfferingHidden(offering, hidden: !hidden, reload: reload) } },
+                removeLabel: hidden ? MyPageEditCopy.show : MyPageEditCopy.remove,
+                editId: "mypageEdit.lessonEdit.\(offering.id)", removeId: "mypageEdit.lessonRemove.\(offering.id)")
+        }
+        ForEach(packs.filter { $0.active }) { pack in
+            Divider().padding(.leading, 14)
+            MyPageEditRow(title: "\(pack.name) · \(packSummary(pack))", sub: nil,
+                onEdit: { navigator.open(.packEditor(id: pack.id, hittingOnly: settings.offersHitting && !settings.offersCoaching), isProvider: true) },
+                onRemove: { Task { await removePack(pack, reload: reload) } },
+                removeLabel: MyPageEditCopy.remove,
+                editId: "mypageEdit.packEdit.\(pack.id)", removeId: "mypageEdit.packRemove.\(pack.id)")
+        }
+        Divider().padding(.leading, 14)
+        Button { navigator.open(.lessons(), isProvider: true) } label: {
+            Text(MyPageEditCopy.addLesson).font(.subheadline.weight(.semibold)).foregroundStyle(EP.green)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+        }
+        .accessibilityIdentifier("mypageEdit.addLesson")
+    }
+
+    @MainActor
+    private func setOfferingHidden(_ offering: Offering, hidden: Bool, reload: @MainActor () async -> Void) async {
+        let input = hidden ? MyPageUpdateInput(hideOfferingId: offering.id) : MyPageUpdateInput(unhideOfferingId: offering.id)
+        guard await perform(session, toasts, refresh: false, { () async throws(APIError) in
+            try await session.api.run(.mypageUpdate, input)
+        }) != nil else { return }
+        toasts.success(hidden ? MyPageEditCopy.hiddenNote : MyPageEditCopy.shownNote)
+        await reload()
+    }
+
+    private func packSummary(_ pack: OwnPackage) -> String {
+        PackText.summary(pack)
+    }
+
+
+    @MainActor
+    private func removePack(_ pack: OwnPackage, reload: @MainActor () async -> Void) async {
+        guard await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.packagesDeactivate, PackageIdInput(packageId: pack.id)) }) != nil else { return }
+        toasts.success(MyPageEditCopy.removed)
+        await reload()
+    }
+
+    @ViewBuilder
+    private func courtRows(courts: [Court], reload: @escaping @MainActor () async -> Void) -> some View {
+        ForEach(Array(courts.enumerated()), id: \.element.id) { index, court in
+            if index > 0 { Divider().padding(.leading, 14) }
+            MyPageEditRow(title: court.name, sub: nil,
+                onEdit: { navigator.open(.calendarCourts, isProvider: true) },
+                onRemove: { Task { await removeCourt(court, reload: reload) } },
+                removeLabel: MyPageEditCopy.remove,
+                editId: "mypageEdit.courtEdit.\(court.id)", removeId: "mypageEdit.courtRemove.\(court.id)")
+        }
+        if !courts.isEmpty { Divider().padding(.leading, 14) }
+        Button { navigator.open(.calendarCourts, isProvider: true) } label: {
+            Text(MyPageEditCopy.addCourt).font(.subheadline.weight(.semibold)).foregroundStyle(EP.green)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+        }
+        .accessibilityIdentifier("mypageEdit.addCourt")
+    }
+
+    @MainActor
+    private func removeCourt(_ court: Court, reload: @MainActor () async -> Void) async {
+        guard await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.courtsDelete, CourtIdInput(courtId: court.id)) }) != nil else { return }
+        toasts.success(MyPageEditCopy.removed)
+        await reload()
+    }
+
+    @ViewBuilder
+    private func upcomingGroups(page: MyPageState, reload: @escaping @MainActor () async -> Void) -> some View {
+        let groups = MyPageSeries.groupedSessions(page.upcoming)
+        if groups.isEmpty {
+            Text(MyPageEditCopy.sectionOff).font(.footnote).foregroundStyle(CalendarMutedStyle())
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+        }
+        ForEach(Array(groups.enumerated()), id: \.element.key) { index, group in
+            if index > 0 { Divider().padding(.leading, 14) }
+            let hidden = group.sessionIds.allSatisfy { page.hiddenSessionIds.contains($0) }
+            MyPageEditRow(title: group.title, sub: "\(group.pattern) · \(group.range) · \(group.spots)",
+                onEdit: { navigator.open(.manageSession(id: group.manageId), isProvider: true) },
+                onRemove: { Task { await setGroupHidden(group, hidden: !hidden, reload: reload) } },
+                removeLabel: hidden ? MyPageEditCopy.show : MyPageEditCopy.hide,
+                editId: "mypageEdit.sessionEdit.\(group.key)", removeId: "mypageEdit.sessionHide.\(group.key)")
+        }
+    }
+
+    @ViewBuilder
+    private func upcomingEvents(events: [EventCard], hiddenIds: [String], reload: @escaping @MainActor () async -> Void) -> some View {
+        ForEach(Array(events.enumerated()), id: \.element.id) { index, event in
+            Divider().padding(.leading, 14)
+            let hidden = hiddenIds.contains(event.id)
+            let range = MyPageSeries.dateRange(event.startDate, event.endDate)
+            let spots = event.spotsText ?? event.spotsLeft.map { $0 == 1 ? "1 spot left" : "\($0) spots left" } ?? ""
+            let sub = ([range, spots].compactMap { $0 }.filter { !$0.isEmpty }).joined(separator: " · ")
+            MyPageEditRow(title: event.title, sub: sub.isEmpty ? nil : sub,
+                onEdit: { navigator.open(.editEvent(id: event.id), isProvider: true) },
+                onRemove: { Task { await setEventHidden(event, hidden: !hidden, reload: reload) } },
+                removeLabel: hidden ? MyPageEditCopy.show : MyPageEditCopy.hide,
+                editId: "mypageEdit.eventEdit.\(event.id)", removeId: "mypageEdit.eventHide.\(event.id)")
+        }
+    }
+
+    @MainActor
+    private func setGroupHidden(_ group: MyPageUpcomingGroup, hidden: Bool, reload: @MainActor () async -> Void) async {
+        for id in group.sessionIds {
+            let input = hidden ? MyPageUpdateInput(hideSessionId: id) : MyPageUpdateInput(unhideSessionId: id)
+            guard await perform(session, toasts, refresh: false, { () async throws(APIError) in
+                try await session.api.run(.mypageUpdate, input)
+            }) != nil else { return }
+        }
+        toasts.success(hidden ? MyPageEditCopy.hiddenNote : MyPageEditCopy.shownNote)
+        await reload()
+    }
+
+    @MainActor
+    private func setEventHidden(_ event: EventCard, hidden: Bool, reload: @MainActor () async -> Void) async {
+        let input = hidden ? MyPageUpdateInput(hideEventId: event.id) : MyPageUpdateInput(unhideEventId: event.id)
+        guard await perform(session, toasts, refresh: false, { () async throws(APIError) in
+            try await session.api.run(.mypageUpdate, input)
+        }) != nil else { return }
+        toasts.success(hidden ? MyPageEditCopy.hiddenNote : MyPageEditCopy.shownNote)
+        await reload()
+    }
+
+    @MainActor
+    private func hideSession(_ item: MyPageSession, reload: @MainActor () async -> Void) async {
+        guard await perform(session, toasts, refresh: false, { () async throws(APIError) in
+            try await session.api.run(.mypageUpdate, MyPageUpdateInput(hideSessionId: item.id))
+        }) != nil else { return }
+        toasts.success(MyPageEditCopy.hiddenNote)
+        await reload()
+    }
+}
+
+private func memberHandle(account: AccountDetails) -> String {
+    "@\(account.username)"
+}
+
+private struct PlayerMyPageEdit: View {
+    @Environment(SessionStore.self) private var session
+    @Environment(Navigator.self) private var navigator
+    @Environment(Toasts.self) private var toasts
+    @State private var areaShown = false
+    @State private var area = ""
+
+    var body: some View {
+        Loaded(load: { () async throws(APIError) in
+            (try await session.api.run(.accountGet), try await session.api.run(.familyList, NoInput()), try await session.api.run(.meGet))
+        }, reloadsOnDataChange: false) { data, reload in
+            let account = data.0
+            let selfPlayer = data.1.first { $0.userId == session.account?.userId }
+            let isPlayer = selfPlayer != nil
+            let level = selfPlayer.flatMap { VamoFormat.levelSummary(ratings: $0.ratings, tier: $0.tier) }
+            let roleLine = ([MyPage.role(data.2)?.rawValue, level, account.city].compactMap { $0 }.filter { !$0.isEmpty }).joined(separator: " · ")
+            ScrollView {
+                VStack(alignment: .leading, spacing: 6) {
+                    MyPageTopBar()
+                    MyPageSectionLabel(title: MyPageEditCopy.header, isOn: nil)
+                    MyPageCard {
+                        Button { navigator.open(.account, isProvider: false) } label: {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(MyPageEditCopy.photoName + (isPlayer ? ", @\(account.username)" : "")).font(.caption).foregroundStyle(CalendarMutedStyle())
+                                    Text(account.displayName).font(.subheadline.weight(.medium)).foregroundStyle(CalendarInkStyle())
+                                }
+                                Spacer(minLength: 0)
+                                Text(MyPageEditCopy.edit).font(.subheadline.weight(.semibold)).foregroundStyle(EP.green)
+                            }
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 10)
+                        }
+                        .accessibilityIdentifier("mypageEdit.photoName")
+                        Divider().padding(.leading, 14)
+                        Button { area = account.city ?? ""; areaShown = true } label: {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    if isPlayer {
+                                        Text(memberHandle(account: account)).font(.caption).foregroundStyle(CalendarMutedStyle())
+                                    }
+                                    Text(roleLine).font(.subheadline.weight(.medium)).foregroundStyle(CalendarInkStyle())
+                                }
+                                Spacer(minLength: 0)
+                                Text(MyPageEditCopy.edit).font(.subheadline.weight(.semibold)).foregroundStyle(EP.green)
+                            }
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, isPlayer ? 10 : 17)
+                        }
+                        .accessibilityIdentifier("mypageEdit.area")
+                    }
+                    MyPageSectionLabel(title: MyPageEditCopy.about, isOn: nil)
+                    MyPageBioEditor(initial: account.aboutMe) { text in
+                        guard await perform(session, toasts, refresh: false, { () async throws(APIError) in
+                            try await session.api.run(.accountAboutMe, AboutMeInput(aboutMe: text))
+                        }) != nil else { return false }
+                        await reload()
+                        return true
+                    }
+                }
+                .padding(16)
+            }
+            .navigationDestination(isPresented: $areaShown) {
+                Form {
+                    FormField(MyPageEditCopy.areaField, text: $area, identifier: "mypageEdit.area")
+                    Button(MyPageEditCopy.save) {
+                        Task {
+                            let trimmed = area.trimmingCharacters(in: .whitespacesAndNewlines)
+                            let patch = AccountPatchInput(city: trimmed.isEmpty ? .clear : .set(trimmed))
+                            if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.accountPatch, patch) }) != nil {
+                                toasts.success(MyPageEditCopy.saved)
+                                areaShown = false
+                                await reload()
+                            }
+                        }
+                    }
+                    .accessibilityIdentifier("mypageEdit.saveArea")
+                }
+            }
+        }
+    }
+}

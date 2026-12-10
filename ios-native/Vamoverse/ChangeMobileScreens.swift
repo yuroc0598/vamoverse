@@ -31,7 +31,7 @@ private struct ChangeMobileLines: View {    let engine: ChangeMobileEngine
         if let line, let failure = engine.flow.failure {
             Text(line)
                 .font(.footnote)
-                .epText(ChangeMobileCopy.isWait(failure, context: engine.flow.unconfirmed ? .verify : context) ? .secondary : .destructive)
+                .epText(ChangeMobileCopy.isWait(failure, context: engine.flow.unconfirmed ? .verify : context) ? .secondary : (failure == .codeExpired ? .primary : .destructive))
                 .epRow()
                 .listRowSeparator(.hidden)
                 .accessibilityIdentifier(identifier)
@@ -60,6 +60,7 @@ private func announce(_ failure: ChangeMobileFailure?, context: ChangeMobileCopy
 }
 
 struct ChangeMobileEntryScreen: View {
+    @Environment(\.dismiss) private var dismiss
     let model: ChangeMobileModel
     let complete: @MainActor () -> Void
     let leaveToProfile: @MainActor () -> Void
@@ -88,7 +89,9 @@ struct ChangeMobileEntryScreen: View {
     }
 
     private var screen: some View {
-        EPScreen(title: ChangeMobileCopy.title) {
+        EPPageScreen(title: nil, header: {
+            EPPageHeader(title: ChangeMobileCopy.title, back: { dismiss() })
+        }) {
             List {
                 HStack(spacing: 8) {
                     Text(ChangeMobileCopy.currentLabel).epText(.primary)
@@ -108,7 +111,7 @@ struct ChangeMobileEntryScreen: View {
                 labelled(ChangeMobileCopy.numberLabel) {
                     EPFieldBox(focused: numberFocused) {
                         KeypadField(label: ChangeMobileCopy.numberLabel, placeholder: "", text: Binding(get: { engine.flow.draft }, set: { engine.setDraft($0) }),
-                                    alignment: .natural, keyboard: .phonePad, contentType: .telephoneNumber, focusOnAppear: true, capitalization: .none, autocorrect: false,
+                                    alignment: .natural, keyboard: .phonePad, contentType: .telephoneNumber, capitalization: .none, autocorrect: false,
                                     identifier: "mobile.new", format: formatPhone, isFocused: $numberFocused)
                     }
                 }
@@ -146,7 +149,7 @@ struct ChangeMobileEntryScreen: View {
                 } else {
                     Button(engine.startLabel) { Task { await act(await engine.start()) } }
                         .buttonStyle(EPButtonStyle(role: .primary))
-                        .frame(minHeight: 44)
+                        .frame(minHeight: 47)
                         .disabled(!engine.canStart)
                         .epRow()
                         .listRowSeparator(.hidden)
@@ -154,6 +157,7 @@ struct ChangeMobileEntryScreen: View {
                 }
             }
         }
+        .toolbar(.hidden, for: .navigationBar)
     }
 
     private func labelled<Field: View>(_ label: String, @ViewBuilder _ field: () -> Field) -> some View {
@@ -182,6 +186,7 @@ struct ChangeMobileEntryScreen: View {
 }
 
 struct ChangeMobileVerifyScreen: View {
+    @Environment(\.dismiss) private var dismiss
     let model: ChangeMobileModel
     let complete: @MainActor () -> Void
     @Environment(SessionStore.self) private var session
@@ -212,8 +217,11 @@ struct ChangeMobileVerifyScreen: View {
     }
 
     @ViewBuilder private var screen: some View {
+        Group {
         if let sent = engine.flow.sent {
-            EPScreen(title: ChangeMobileCopy.verifyTitle) {
+            EPPageScreen(title: nil, header: {
+                EPPageHeader(title: ChangeMobileCopy.verifyTitle, back: { dismiss() })
+            }) {
                 List {
                     Text(ChangeMobileCopy.enter(sent.phoneText ?? formatPhone(sent.phone)))
                         .epText(.primary)
@@ -249,19 +257,6 @@ struct ChangeMobileVerifyScreen: View {
                             .listRowSeparator(.hidden)
                             .accessibilityIdentifier("mobile.verify")
                     }
-                    HStack(spacing: 12) {
-                        Button(engine.resendLabel) { Task { await act(await engine.resend()) } }
-                            .buttonStyle(EPButtonStyle(role: .secondary))
-                            .disabled(!engine.canResend)
-                            .accessibilityIdentifier("mobile.resend")
-                        Button(ChangeMobileCopy.edit) { engine.edit() }
-                            .buttonStyle(EPButtonStyle(role: .secondary))
-                            .disabled(!engine.canEdit)
-                            .accessibilityIdentifier("mobile.edit")
-                    }
-                    .frame(minHeight: 44)
-                    .epRow()
-                    .listRowSeparator(.hidden)
                     if let wait = engine.resendWaitLine {
                         Text(wait)
                             .font(.footnote)
@@ -270,11 +265,27 @@ struct ChangeMobileVerifyScreen: View {
                             .listRowSeparator(.hidden)
                             .accessibilityIdentifier("mobile.resend.wait")
                     }
+                    Button(engine.resendLabel) { Task { await act(await engine.resend()) } }
+                        .buttonStyle(EPButtonStyle(role: .secondary))
+                        .frame(minHeight: 44)
+                        .disabled(!engine.canResend)
+                        .epRow()
+                        .listRowSeparator(.hidden)
+                        .accessibilityIdentifier("mobile.resend")
+                    Button(ChangeMobileCopy.edit) { engine.edit() }
+                        .buttonStyle(EPButtonStyle(role: .secondary))
+                        .frame(minHeight: 44)
+                        .disabled(!engine.canEdit)
+                        .epRow()
+                        .listRowSeparator(.hidden)
+                        .accessibilityIdentifier("mobile.edit")
                 }
             }
         } else {
             Color.clear
         }
+        }
+        .toolbar(.hidden, for: .navigationBar)
     }
 
     private func act(_ event: ChangeMobileEvent?) async {

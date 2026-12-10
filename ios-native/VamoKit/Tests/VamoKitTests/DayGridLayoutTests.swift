@@ -4,6 +4,7 @@ import Testing
 
 struct DayGridLayoutTests {
     private typealias D = CalendarTestData
+    private typealias P = AvailabilityPayloads
     private let normal = "2026-12-07"
 
     private func layout(_ date: String, items: [CalendarItem] = [], blocks: [CalendarBlock]? = []) throws -> DayGridLayout {
@@ -245,5 +246,29 @@ struct DayGridLayoutTests {
         let nan = GridBusyBlock(id: "blk_nan", startsAt: Date(timeIntervalSince1970: .nan), endsAt: huge, timeText: "x", weekly: false, repeatText: nil)
         let ids = try #require(DayGridLayout.make(date: normal, timeZoneId: D.zoneId, items: [], blocks: [nan, spanningEverything]))
         #expect(ids.busy.invalid == 1 && ids.entries.map(\.sourceId) == ["blk_all"])
+    }
+
+    @Test func anOccupiedSpanLinksASessionContainedInsideItEvenWithoutExactBounds() throws {
+        let f = P.frame(normal)
+        let read = try P.decode(P.read(days: [P.day(normal, occurrences: [P.occurrence("r:lnk@\(normal)", recurrence: "once", source: (P.at(normal, 9), P.at(normal, 12)), fragments: [P.fragment("frag_lnk", P.at(normal, 9), P.at(normal, 12))])], occupied: [P.occupied(P.at(normal, 9), P.at(normal, 12), day: f)])]))
+        guard case .known(let day)? = read.state(for: normal) else { Issue.record("expected known"); return }
+        let maya = try D.item("ses_maya", D.at(normal, 9, 30), D.at(normal, 10, 30), title: "Maya")
+        let sources = CalendarModel.sources(day: day, items: [maya])
+        let occupied = try #require(sources.first { $0.kind == .occupied })
+        #expect(occupied.sourceId == "ses_maya" && occupied.visible == "Maya")
+        let other = try D.item("ses_b", D.at(normal, 10, 45), D.at(normal, 11, 30), title: "Bo")
+        let ambiguous = CalendarModel.sources(day: day, items: [maya, other])
+        #expect(ambiguous.first { $0.kind == .occupied }?.sourceId == "")
+    }
+
+    @Test func pastAvailableOccurrencesAreNotLiveButEverythingElseDraws() {
+        let zone = D.zoneId
+        let now = D.at("2026-12-07", 12)
+        #expect(!GridLiveness.isLive(kind: .available, start: D.at("2026-12-06", 10), timeZoneId: zone, now: now))
+        #expect(GridLiveness.isLive(kind: .available, start: D.at("2026-12-07", 10), timeZoneId: zone, now: now))
+        #expect(GridLiveness.isLive(kind: .available, start: D.at("2026-12-08", 10), timeZoneId: zone, now: now))
+        #expect(GridLiveness.isLive(kind: .booked, start: D.at("2026-12-06", 10), timeZoneId: zone, now: now))
+        #expect(GridLiveness.isLive(kind: .busy, start: D.at("2026-12-06", 10), timeZoneId: zone, now: now))
+        #expect(GridLiveness.isLive(kind: .occupied, start: D.at("2026-12-06", 10), timeZoneId: zone, now: now))
     }
 }

@@ -8,6 +8,8 @@
 	<string>To show your lessons in your calendar.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>To show your lessons in your calendar.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>To show distances to nearby courts when you search.</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

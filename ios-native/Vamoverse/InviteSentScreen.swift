@@ -4,11 +4,14 @@ import VamoKit
 struct InviteSentScreen: View {
     let sent: InviteSent
     let done: @MainActor () -> Void
+    @Environment(Navigator.self) private var navigator
 
     var body: some View {
-        EPScreen(title: "Invite sent") {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
+        EPPageScreen(title: nil, header: {
+            EPPageHeader(title: "Invite sent", back: { navigator.pop() })
+        }) {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(sent.heading).font(.subheadline.weight(.bold)).accessibilityIdentifier("invite.sent.heading")
                         Text(sent.waiting).font(.subheadline).accessibilityIdentifier("invite.sent.waiting")
@@ -31,9 +34,9 @@ struct InviteSentScreen: View {
                     Button { done() } label: { Text(InviteSent.done).fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 44) }
                         .buttonStyle(EPButtonStyle(role: .primary))
                         .accessibilityIdentifier("invite.sent.done")
-                }
                 .padding(16)
             }
+        }
         }
     }
 }

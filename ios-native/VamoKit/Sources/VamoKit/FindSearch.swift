@@ -342,11 +342,10 @@ public enum FindCardText {
         let slot = card.lessonKind == "private" || card.lessonKind == "hitting"
         let when = whenText(card)
         if slot {
-            let full = card.availability == "waitlist"
-            return Lines(title: card.providerName, type: typeLine(card), facts: join([full ? card.spotsText : available, when, card.priceText]),
+            return Lines(title: card.providerName, type: typeLine(card), facts: join([when, card.priceText]),
                          extra: nil, needsOk: card.needsOk, kidsOnly: card.kidsOnly)
         }
-        let extra = join([card.providerName, card.spotsText, card.priceText])
+        let extra = join([card.providerName, card.priceText])
         return Lines(title: card.title, type: typeLine(card), facts: join([when, card.levelText]), extra: extra.isEmpty ? nil : extra, needsOk: card.needsOk, kidsOnly: card.kidsOnly)
     }
 

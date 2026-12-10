@@ -1,4 +1,4 @@
-import { CalendarDays, CircleHelp, Eye, Lock, Settings, ShieldCheck, UserRound, type LucideIcon } from 'lucide-react'
+import { CalendarDays, CircleHelp, Eye, Lock, MapPin, ScrollText, Settings, ShieldCheck, SlidersHorizontal, UserRound, type LucideIcon } from 'lucide-react'
 import { EmeraldPage } from '@/components/emerald/page'
 import { EpBackLink, EpList, EpRow, EpSection } from '@/components/me-settings/ep-parts'
 import { ME_COPY, ME_TABS_COPY, SETTINGS_PAGE_COPY as C } from '@/lib/format'
@@ -9,12 +9,18 @@ import { SignOutButton } from '../me/sign-out-button'
 const ICONS: Record<string, LucideIcon> = {
   profile: UserRound, notifications: Settings, privacy: Eye, password: ShieldCheck,
   calendarSync: CalendarDays, help: CircleHelp, legal: Lock, delete: ShieldCheck,
+  homeCourts: MapPin, coachGap: SlidersHorizontal, cancelRules: ScrollText,
 }
 
 const ICON_INK = '[&_svg]:!text-emerald-pearl-text-on-white'
 
 export default async function SettingsPage() {
-  await requireOnboarded()
+  const actor = await requireOnboarded()
+  const coaching = actor.providerId ? [
+    { kind: 'link', key: 'homeCourts', title: ME_COPY.homeCourts, href: '/settings/coaching/courts' },
+    { kind: 'link', key: 'coachGap', title: ME_COPY.coachGap, href: '/settings/coaching/gap' },
+    { kind: 'link', key: 'cancelRules', title: ME_COPY.cancelRules, href: '/me/cancel-rules' },
+  ] as SettingsItem[] : []
   const layout = settingsLayout({
     account: C.account, profile: C.profile, password: C.password, privacy: C.privacy, general: C.general, termsPrivacy: C.termsPrivacy, helpHeading: C.helpHeading, help: C.help,
     notifications: ME_COPY.notifications, calendarSync: ME_COPY.calendarSync, addChild: ME_COPY.addChild,
@@ -28,7 +34,17 @@ export default async function SettingsPage() {
   return (
     <EmeraldPage title={C.title} size="default" titleSize="default" back={<EpBackLink href="/me" label={ME_TABS_COPY.me} />}>
       <div data-settings-index className={ICON_INK}>
-        {layout.sections.filter((s) => s.items.length).map((s) => (
+        {layout.sections.filter((s) => s.key === 'account' && s.items.length).map((s) => (
+          <EpSection key={s.key} title={s.title ?? ''}>
+            <EpList>{s.items.map((i, n) => <li key={`${s.key}:${n}`}>{render(i)}</li>)}</EpList>
+          </EpSection>
+        ))}
+        {coaching.length > 0 && (
+          <EpSection key="coaching" title={ME_COPY.coaching}>
+            <EpList>{coaching.map((i, n) => <li key={`coaching:${n}`}>{render(i)}</li>)}</EpList>
+          </EpSection>
+        )}
+        {layout.sections.filter((s) => s.key !== 'account' && s.items.length).map((s) => (
           <EpSection key={s.key} title={s.title ?? ''}>
             <EpList>{s.items.map((i, n) => <li key={`${s.key}:${n}`}>{render(i)}</li>)}</EpList>
           </EpSection>

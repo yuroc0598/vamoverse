@@ -90,9 +90,9 @@ struct SettingsRegroupWiringTests {
     @Test(.enabled(if: SettingsRegroupWiringTests.appSources != nil)) func theAddAChildFormIsOneGroupedCardWithAPrimaryPillAndTheSameFieldsAndSubmit() {
         let family = Self.source("FamilyScreen.swift")
         let section = Self.section(of: family, from: "private struct AddJuniorSection: View {", to: "struct PlayerProfileForm: View {")
-        #expect(family.contains("case .add: \"Add a child\""))
-        #expect(section.contains("EPGroupedCard {") && section.contains("EPCardDivider()") && section.contains("EPFormRow {"))
-        for field in ["FormField(\"Junior’s name\", text: $name, contentType: .name, capitalization: .words)", "DatePicker(\"Birth date\", selection: $birthDate, in: ...Date.now, displayedComponents: .date)", "GenderPicker(selection: $gender)", "LevelFields(draft: $level, tiers: tiers)", ".accessibilityIdentifier(\"family.consent\")"] {
+        #expect(family.contains("case .add: \"Add my child\""))
+        #expect(section.contains("VStack(alignment: .leading, spacing: 12)") && section.contains("FormBoxedDate(label: \"Birth date\", selection: $birthDate, identifier: \"family.birthDate\")"))
+        for field in ["FormField(\"Junior’s name\", text: $name, contentType: .name, capitalization: .words, boxed: true)", "FormBoxedDate(label: \"Birth date\", selection: $birthDate, identifier: \"family.birthDate\")", "GenderPicker(selection: $gender)", "LevelFields(draft: $level, tiers: tiers)", ".accessibilityIdentifier(\"family.consent\")"] {
             #expect(section.contains(field), "\(field)")
         }
         #expect(section.contains("EPPrimaryButton(title: adding ? \"Adding…\" : \"Add junior\", identifier: \"family.addJunior\", enabled: !adding && level.invalidFields.isEmpty, action: add)"))
@@ -107,8 +107,15 @@ struct SettingsRegroupWiringTests {
         let settings = Self.source("SettingsScreens.swift")
         let screen = Self.section(of: settings, from: "struct DeleteAccountScreen: View {", to: "private struct DeleteAccountSection: View {")
         #expect(screen.contains("ScrollView {") && screen.contains(".padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)") && screen.contains(".padding(.top, 13)") && !screen.contains("Form {"))
+        #expect(screen.contains("EPPageScreen(title: nil, header: {") && screen.contains("EPPageHeader(title: \"Delete account\"") && screen.contains(".navigationBarBackButtonHidden(true)") && screen.contains(".toolbar(.hidden, for: .navigationBar)") && !screen.contains(".navigationTitle("))
         let section = Self.section(of: settings, from: "private struct DeleteAccountSection: View {", to: "struct PublicPageEditScreen: View {")
         #expect(section.contains("VStack(alignment: .leading, spacing: 14) {") && section.contains(".foregroundStyle(EP.text(.primary, on: .white))"))
+    }
+
+    @Test(.enabled(if: SettingsRegroupWiringTests.appSources != nil)) func thePlainRowIconsAreInkWhileDestructiveStaysRed() {
+        let control = Self.source("EPControls.swift")
+        let label = Self.section(of: control, from: "struct EPRowLabel<Trailing: View>: View {", to: "extension EPRowLabel where Trailing == EmptyView {")
+        #expect(label.contains("tint: role == .destructive ? EP.red : (iconStyle == .plain ? EP.iconPlain : EP.green)"))
     }
 
     @Test(.enabled(if: SettingsRegroupWiringTests.appSources != nil)) func theMeRowHeightFollowsTheRowMinimumNotTheAvatarColumnAndTheAddAChildCardIsCompact() {

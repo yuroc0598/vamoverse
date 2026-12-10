@@ -39,6 +39,12 @@ export default async function MyPage() {
             {rating && <p className={small}>{rating}</p>}
           </div>
         </div>
+        {account.aboutMe && (
+          <section aria-label={C.about} className="rounded-xl border bg-white p-3.5">
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{C.about}</h2>
+            <p className="mt-1 whitespace-pre-line text-sm">{account.aboutMe}</p>
+          </section>
+        )}
         <Link href={`/settings/profile?from=${MY_PAGE_ORIGIN}`} className={cn(outlined, compact && 'max-md:h-12')} data-log="myPage.edit">{C.edit}</Link>
         {startCoachingEligible(actor) && <Link href={START_COACHING_FROM_MY_PAGE} className={cn(outlined, compact && 'max-md:h-12')} data-log="myPage.startCoaching">{C.startCoaching}</Link>}
       </div>

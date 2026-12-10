@@ -57,7 +57,7 @@ struct CalendarMonthR6Tests {
         let month = Self.section(of: views, from: "struct AgendaMonthView: View {", to: "struct CalendarViewSwitch: View {")
         #expect(!month.isEmpty)
         for token in ["@Environment(\\.epActive) private var epActive", "enum Part { case all, header, grid }", "var part = Part.all", "var showsToday = true",
-                      "[EP.green, EP.ink, EP.ink, EP.readable][slot % 4]", "guard epActive else { return AgendaLook.dotColor(slot, light: light) }",
+                      "return EP.sage", "guard epActive else { return AgendaLook.dotColor(slot, light: light) }",
                       "private var cellHeight: CGFloat { epActive ? 52 : AgendaLook.target }", "epActive ? Font.caption2 : Font.caption.weight(.semibold)",
                       "epActive ? (cell.isToday ? EP.green : EP.ink)", "epActive ? (cell.isToday ? EP.tintMint : Color.clear)",
                       "(cell.isToday ? (light ? CalendarPalette.accent : Color.accentColor) : (light ? CalendarPalette.ink : Color.primary))",
