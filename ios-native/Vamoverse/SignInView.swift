@@ -268,9 +268,10 @@ private struct SignInPage: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            AuthHero(title: title, subtitle: subtitle, topInset: topInset, tall: isCodeStep)
-            EPSheet {
+        ScrollViewReader { stepReader in
+            VStack(spacing: 0) {
+                AuthHero(title: title, subtitle: subtitle, topInset: topInset, tall: isCodeStep)
+                EPSheet {
                 VStack(alignment: .leading, spacing: 16) {
                     if let notice = session.signedOutNotice {
                         Text(notice)
@@ -296,6 +297,9 @@ private struct SignInPage: View {
         }
         .frame(minHeight: minHeight, alignment: .top)
         .id("signin.top")
+        .onChange(of: flow.step) { _, _ in
+            withAnimation { stepReader.scrollTo("signin.top", anchor: .top) }
+        }
         .disabled(flow.isBusy)
         .onChange(of: session.retainedPhone.map(formatPhone) ?? "", initial: true) { _, phone in
             if flow.phone.isEmpty, !phone.isEmpty { flow.setPhone(phone) }
@@ -309,6 +313,7 @@ private struct SignInPage: View {
             default: anchored = nil
             }
             if let note = flow.notice { AccessibilityNotification.Announcement(note).post() }
+        }
         }
     }
 

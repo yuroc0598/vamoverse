@@ -147,6 +147,7 @@ struct SignInWiringTests {
         #expect(page.contains(".padding(.top, 17)") && page.contains(".padding(.bottom, 7)"), "sheet top 17, footer rides the min-height content")
         #expect(authHero.contains("VStack(alignment: .leading, spacing: 22)") && outer.contains("topInset: 17") && screen.contains("topInset: 17"), "brand 17-41, heading 73-101")
         #expect(outer.contains("keyboardWillHideNotification") && page.contains("signin.top"), "stale scroll offsets reset when the keyboard hides")
+        #expect(page.contains("onChange(of: flow.step)"), "stale scroll offsets reset on step change")
         #expect(page.contains(".frame(minHeight: minHeight, alignment: .top)"), "the sheet stretches so the footer pins to the screen bottom")
         #expect(outer.contains(".toolbar(.hidden, for: .navigationBar)"), "no nav bar steals layout height on the auth root")
         #expect(screen.contains(".toolbar(.hidden, for: .navigationBar)"), "no nav bar steals layout height on 97")
