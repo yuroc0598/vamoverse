@@ -133,7 +133,8 @@ struct StudentsScreen: View {
             EPPageScreen(title: nil, header: {
                 EPPageHeader(title: isHitterOnly ? "Players" : "Students", back: { navigator.pop() })
             }) {
-                HStack(spacing: 9) {
+                VStack(spacing: 0) {
+                    HStack(spacing: 9) {
                     Spacer()
                     Button(selecting ? "Done" : "Select") {
                         selecting.toggle()
@@ -158,7 +159,8 @@ struct StudentsScreen: View {
                 searchField
                 chipBar(chips)
                     .zIndex(1)
-            List {
+                }
+                List {
                 if selecting, selected.count > eligible.count {
                     Text("Some selected can't be messaged yet.").font(.footnote).foregroundStyle(SagePaint.secondaryText)
                         .accessibilityIdentifier("students.ineligible")

@@ -9,4 +9,10 @@ describe('Students More menu rows land on the 40pt pitch', () => {
     expect(screen).toContain('.frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)')
     expect(screen).not.toMatch(/moreOpen, chips\.count > 1[\s\S]{0,600}EP\.hairline/)
   })
+
+  it('paints the dropdown above the list with an explicit stack scope', () => {
+    expect(screen).toContain('VStack(spacing: 0) {')
+    expect(screen).toContain('chipBar(chips)')
+    expect(screen).toMatch(/chipBar\(chips\)\s*\.zIndex\(1\)/)
+  })
 })
