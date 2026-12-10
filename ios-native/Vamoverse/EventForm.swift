@@ -125,9 +125,7 @@ private struct EventForm: View {
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     SageHeader("WHO CAN SIGN UP")
-                    FormBoxedPicker(label: "For", selection: $d.audience, chevron: true) {
-                        ForEach(defaults.audiences) { choice in Text(audienceLabel(choice.value)).tag(choice.value).selectionDisabled(!choice.allowed) }
-                    }
+                    FormBoxedPicker(label: "For", selection: $d.audience, options: defaults.audiences.map { FormBoxedPicker<String>.Option(value: $0.value, label: audienceLabel($0.value), enabled: $0.allowed) })
                     ForEach(defaults.audiences.filter { !$0.allowed }) { choice in
                         if let message = choice.message { Text("\(audienceLabel(choice.value)): \(message)").font(.caption).foregroundStyle(SagePaint.secondaryText) }
                     }
@@ -135,12 +133,12 @@ private struct EventForm: View {
                         FormField("Min age (optional)", text: $d.ageMin, keyboard: .numberPad, boxed: true)
                         FormField("Max age (optional)", text: $d.ageMax, keyboard: .numberPad, boxed: true)
                     }
-                    FormBoxedPicker(label: d.kind == "match" ? "\(VamoFormat.upperFirst(Labels.shared.eventNoun(d.kind))) level" : "Rating range", selection: $d.levelSystem, chevron: true) {
-                        Text("None").tag("")
-                        Text("UTR").tag("utr")
-                        Text("NTRP").tag("ntrp")
-                        Text("WTN").tag("wtn")
-                    }
+                    FormBoxedPicker(label: d.kind == "match" ? "\(VamoFormat.upperFirst(Labels.shared.eventNoun(d.kind))) level" : "Rating range", selection: $d.levelSystem, options: [
+                        FormBoxedPicker<String>.Option(value: "", label: "None"),
+                        FormBoxedPicker<String>.Option(value: "utr", label: "UTR"),
+                        FormBoxedPicker<String>.Option(value: "ntrp", label: "NTRP"),
+                        FormBoxedPicker<String>.Option(value: "wtn", label: "WTN")
+                    ])
                     if !d.levelSystem.isEmpty {
                         HStack(spacing: 11) {
                             FormField("From", text: $d.levelMin, keyboard: .decimalPad, boxed: true)
@@ -197,24 +195,22 @@ private struct EventForm: View {
                         }
                         FormField("\(VamoFormat.upperFirst(Labels.shared.eventOptionNoun(d.kind))) name", text: $option.label, prompt: d.kind == "match" ? "Open singles" : "Whole camp, Week 1…", boxed: true)
                         if d.kind == "match" {
-                            FormBoxedPicker(label: "Format", selection: $option.format) {
-                                Text(Labels.shared.divisionFormat("singles")).tag("singles")
-                                Text(Labels.shared.divisionFormat("doubles")).tag("doubles")
-                            }
-                            FormBoxedPicker(label: "Who", selection: $option.gender) {
-                                ForEach(["boys", "girls", "men", "women", "mixed", "open"], id: \.self) { Text(Labels.shared.divisionGender($0)).tag($0) }
-                            }
+                            FormBoxedPicker(label: "Format", selection: $option.format, options: [
+                                FormBoxedPicker<String>.Option(value: "singles", label: Labels.shared.divisionFormat("singles")),
+                                FormBoxedPicker<String>.Option(value: "doubles", label: Labels.shared.divisionFormat("doubles"))
+                            ])
+                            FormBoxedPicker(label: "Who", selection: $option.gender, options: ["boys", "girls", "men", "women", "mixed", "open"].map { FormBoxedPicker<String>.Option(value: $0, label: Labels.shared.divisionGender($0)) })
                             Stepper("Players: \(option.divisionCapacity)", value: $option.divisionCapacity, in: 2...128, step: option.format == "doubles" ? 2 : 1)
                             HStack(spacing: 11) {
                                 FormField("Min age (optional)", text: $option.divAgeMin, keyboard: .numberPad, boxed: true)
                                 FormField("Max age (Dec 31)", text: $option.divAgeMax, keyboard: .numberPad, boxed: true)
                             }
-                            FormBoxedPicker(label: "Rating (seeding uses it)", selection: $option.divLevelSystem) {
-                                Text("None").tag("")
-                                Text("UTR").tag("utr")
-                                Text("NTRP").tag("ntrp")
-                                Text("WTN").tag("wtn")
-                            }
+                            FormBoxedPicker(label: "Rating (seeding uses it)", selection: $option.divLevelSystem, options: [
+                                FormBoxedPicker<String>.Option(value: "", label: "None"),
+                                FormBoxedPicker<String>.Option(value: "utr", label: "UTR"),
+                                FormBoxedPicker<String>.Option(value: "ntrp", label: "NTRP"),
+                                FormBoxedPicker<String>.Option(value: "wtn", label: "WTN")
+                            ])
                             if !option.divLevelSystem.isEmpty {
                                 HStack(spacing: 11) {
                                     FormField("From", text: $option.divLevelMin, keyboard: .decimalPad, boxed: true)
@@ -366,12 +362,12 @@ private struct EventForm: View {
                 FormField("Min age", text: $d.ageMin, keyboard: .numberPad, boxed: true)
                 FormField("Max age", text: $d.ageMax, keyboard: .numberPad, boxed: true)
             }
-            FormBoxedPicker(label: d.kind == "match" ? "\(VamoFormat.upperFirst(Labels.shared.eventNoun(d.kind))) level" : "Level", selection: $d.levelSystem, chevron: true) {
-                Text(d.kind == "match" ? "None" : "Any level").tag("")
-                Text("UTR").tag("utr")
-                Text("NTRP").tag("ntrp")
-                Text("WTN").tag("wtn")
-            }
+            FormBoxedPicker(label: d.kind == "match" ? "\(VamoFormat.upperFirst(Labels.shared.eventNoun(d.kind))) level" : "Level", selection: $d.levelSystem, options: [
+                FormBoxedPicker<String>.Option(value: "", label: d.kind == "match" ? "None" : "Any level"),
+                FormBoxedPicker<String>.Option(value: "utr", label: "UTR"),
+                FormBoxedPicker<String>.Option(value: "ntrp", label: "NTRP"),
+                FormBoxedPicker<String>.Option(value: "wtn", label: "WTN")
+            ])
             if !d.levelSystem.isEmpty {
                 HStack(spacing: 11) {
                     FormField("From", text: $d.levelMin, keyboard: .decimalPad, boxed: true)
@@ -405,9 +401,7 @@ private struct EventForm: View {
         DisclosureGroup("More options", isExpanded: $showMoreOptions) {
             FormField("Description (optional)", text: $d.description, multiline: true, boxed: true)
             SageHeader("Who can sign up")
-            FormBoxedPicker(label: "For", selection: $d.audience, chevron: true) {
-                ForEach(defaults.audiences) { choice in Text(audienceLabel(choice.value)).tag(choice.value).selectionDisabled(!choice.allowed) }
-            }
+            FormBoxedPicker(label: "For", selection: $d.audience, options: defaults.audiences.map { FormBoxedPicker<String>.Option(value: $0.value, label: audienceLabel($0.value), enabled: $0.allowed) })
             ForEach(defaults.audiences.filter { !$0.allowed }) { choice in
                 if let message = choice.message { Text("\(audienceLabel(choice.value)): \(message)").font(.caption).foregroundStyle(SagePaint.secondaryText) }
             }

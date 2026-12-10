@@ -77,10 +77,8 @@ describe('6.3 iOS-style date/time rows (compact pill + inline picker)', () => {
     expect(structBody).not.toContain('DatePicker(')
   })
 
-  it('offers an opt-in down chevron on boxed pickers without changing the default box (frame 07)', () => {
-    expect(components).toContain('var chevron = false')
+  it('draws a single down chevron on the boxed picker menu label (frame 07)', () => {
     expect(components).toContain('Image(systemName: "chevron.down")')
-    expect(components).toContain('.allowsHitTesting(false)')
   })
 
   it('formats pill values in VamoKit with the same strings the boxed rows always showed', () => {
