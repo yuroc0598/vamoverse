@@ -38,7 +38,7 @@ struct MessagesScreen: View {
     private var trimmed: String { query.trimmingCharacters(in: .whitespaces) }
 
     var body: some View {
-        EPTabRootScreen(title: "Chat", titleSize: 24, bottomPadding: 8, controlsTopPadding: 0, trailing: { plusMenu }, controls: { searchField }) { threadList }
+        EPTabRootScreen(title: "Chat", titleSize: 24, bottomPadding: 8, controlsTopPadding: 10, trailing: { plusMenu }, controls: { searchField }) { threadList }
         .onAppear { openRequestsFromQR() }
         .onChange(of: navigator.requestsFromQR) { _, _ in openRequestsFromQR() }
         .navigationDestination(isPresented: $showRequests) {
@@ -113,7 +113,7 @@ struct MessagesScreen: View {
     private var plusMenu: some View {
         Button { plusOpen = true } label: {
             ZStack(alignment: .topTrailing) {
-                EPHeaderCircleFace(systemName: "plus").frame(width: 44, height: 44)
+                EPHeaderCircleFace(systemName: "plus").frame(width: 43, height: 43)
                 if pendingInvitations > 0 {
                     Circle().fill(SagePaint.destructive).frame(width: 10, height: 10)
                         .overlay(Circle().stroke(.white, lineWidth: 2))
@@ -121,6 +121,7 @@ struct MessagesScreen: View {
                         .accessibilityLabel(InvitationsCopy.pendingDot)
                 }
             }
+            .frame(width: 43, height: 43)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Add")

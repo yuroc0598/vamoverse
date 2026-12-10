@@ -116,7 +116,7 @@ private struct AuthFieldBox<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
-            Text(label).font(.footnote.weight(.medium)).epText(.secondary)
+            Text(label).font(.footnote.weight(.medium)).epText(.primary)
             EPFieldBox(size: .auth, focused: focused) {
                 HStack(spacing: spacing) { content }
                     .fixedSize(horizontal: false, vertical: true)
@@ -346,7 +346,7 @@ private struct SignInPage: View {
                 .padding(.top, 10)
                 feedback
                 PrimaryButton(title: SignInCopy.signIn, id: "signin.submit", disabled: !flow.canLogin(passwordFilled: !password.isEmpty)) { await login() }
-                    .padding(.top, 27)
+                    .padding(.top, 19)
                 HStack(spacing: 12) {
                     EPHairline()
                     Text(SignInCopy.or).font(.footnote).epText(.secondary)
@@ -372,13 +372,13 @@ private struct SignInPage: View {
                 let wait = flow.resendWait(now: context.date)
                 HStack {
                     Button { Task { await resend() } } label: {
-                        Text(wait > 0 ? SignInCopy.resendIn(wait) : SignInCopy.resendCode).epText(flow.isBusy ? .secondary : .accent).frame(minHeight: 44)
+                        Text(wait > 0 ? SignInCopy.resendIn(wait) : SignInCopy.resendCode).epText(flow.isBusy ? .secondary : .accent).frame(minHeight: 44, alignment: .top)
                     }
                     .disabled(flow.isBusy || wait > 0)
                     .accessibilityFocused($anchored, equals: .resend)
                     .accessibilityIdentifier("signin.resend")
                     Spacer()
-                    Button { flow.editNumber() } label: { Text(SignInCopy.changeNumber).epText(.accent).frame(minHeight: 44) }.accessibilityIdentifier("signin.changeNumber")
+                    Button { flow.editNumber() } label: { Text(SignInCopy.changeNumber).epText(.accent).frame(minHeight: 44, alignment: .top) }.accessibilityIdentifier("signin.changeNumber")
                 }
                 .font(.subheadline.weight(.bold))
             }

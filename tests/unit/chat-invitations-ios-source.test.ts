@@ -22,7 +22,7 @@ describe('iOS chat invitations (6.3): the Requests card is gone, invitations liv
     expect(inbox).toContain('Circle().fill(SagePaint.destructive).frame(width: 9, height: 9)')
     expect(inbox).toContain('Button { plusOpen = true }')
     expect(inbox).toContain('.popover(isPresented: $plusOpen, attachmentAnchor: .point(.bottom), arrowEdge: .top)')
-    expect(inbox).toContain('controlsTopPadding: 0')
+    expect(inbox).toContain('controlsTopPadding: 10')
     expect(inbox).toContain('.presentationCompactAdaptation(.popover)')
     expect(inbox).toContain('ForEach(ChatPlusItem.items(), id: \\.label)')
     expect(inbox).toContain('case .newMessage: showNewMessage = true')
