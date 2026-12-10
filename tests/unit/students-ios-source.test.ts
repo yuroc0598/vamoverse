@@ -107,6 +107,7 @@ describe('Native student detail overflow frames', () => {
     expect(crew).toContain('.frame(width: 169)')
     expect(crew).toContain('.padding(.leading, 160)')
     expect(crew).toContain('Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(SagePaint.secondaryText)')
+    expect(crew).not.toContain('Rectangle().fill(EP.hairline).frame(height: 1)')
     expect(crew).toContain('.frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)')
     expect(crew).not.toContain('Menu {')
   })
