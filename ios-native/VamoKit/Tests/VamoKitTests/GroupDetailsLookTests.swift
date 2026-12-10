@@ -47,7 +47,7 @@ struct GroupDetailsLookTests {
                      "fact(GroupDetailsCopy.description, details.description ?? GroupDetailsCopy.noDescription)"] {
             #expect(details.contains(line), "\(line)")
         }
-        #expect(details.contains(".padding(.vertical, 4)\n            .listRowBackground(Color.clear)\n            .listRowSeparator(.hidden)"), "the 19 info rows are compact single lines with no separators")
+        #expect(details.contains(".padding(.vertical, 2)\n            .listRowBackground(Color.clear)\n            .listRowSeparator(.hidden)"), "the 19 info rows pitch 24-25 per the locked mock")
         let fact = Self.section(of: details, from: "    @ViewBuilder private func fact(", to: "    @ViewBuilder private func row(")
         #expect(fact.contains("switch GroupDetailsLook.FactLayout.of(light: true, accessibilitySize: typeSize.isAccessibilitySize) {"))
         #expect(fact.contains("case .sideBySide:") && fact.contains("case .stacked:"))

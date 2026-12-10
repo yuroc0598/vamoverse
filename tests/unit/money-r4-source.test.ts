@@ -108,8 +108,8 @@ describe('Money iOS already shows initials until a photo decodes and keeps the t
 
   it('shows the initials circle whenever no decoded image is available, and swaps in the photo only once it is decoded', () => {
     expect(avatar).toContain('if let url, let image = shown(for: url) {')
-    expect(avatar).toContain('Image(uiImage: image).resizable().scaledToFill()')
-    expect(avatar).toContain('} else {\n                placeholder\n            }')
+    expect(avatar).toContain('Image(uiImage: image).resizable().scaledToFill().frame(width: size, height: size).clipped()')
+    expect(avatar).toContain('} else {\n                placeholder.frame(width: size, height: size)\n            }')
     expect(avatar).toContain('Text(initials).font(.system(size: size * 0.36, weight: .semibold))')
     expect(avatar).toContain('guard let url else { return }')
     expect(avatar).toContain('if let image = await PhotoCache.shared.load(url) { loaded = EpochTagged((url, image), epoch: epoch) }')

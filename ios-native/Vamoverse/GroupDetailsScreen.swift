@@ -158,7 +158,7 @@ struct GroupDetailsScreen: View {
                 Text(value).multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true).lineLimit(1).frame(maxWidth: .infinity, alignment: .trailing)
             }
             .accessibilityElement(children: .combine)
-            .padding(.vertical, 4)
+            .padding(.vertical, 2)
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
             .listRowInsets(EdgeInsets(top: 0, leading: 17, bottom: 0, trailing: 17))
@@ -168,7 +168,7 @@ struct GroupDetailsScreen: View {
                 Text(value).fixedSize(horizontal: false, vertical: true)
             }
             .accessibilityElement(children: .combine)
-            .padding(.vertical, 4)
+            .padding(.vertical, 2)
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
             .listRowInsets(EdgeInsets(top: 0, leading: 17, bottom: 0, trailing: 17))

@@ -9,18 +9,20 @@ const find = readFileSync('ios-native/VamoKit/Sources/VamoKit/PlayersFind.swift'
 const providers = readFileSync('ios-native/VamoKit/Sources/VamoKit/ProviderModels.swift', 'utf8')
 const adults = readFileSync('ios-native/VamoKit/Sources/VamoKit/AdultGroup.swift', 'utf8')
 const chats = readFileSync('ios-native/VamoKit/Sources/VamoKit/ChatList.swift', 'utf8')
+const me = readFileSync('ios-native/Vamoverse/MeScreen.swift', 'utf8')
 
 describe('unified player picker (mock overlay-pk.js)', () => {
-  it('searches name or phone in a 50pt sage-bordered field with a leading magnifier', () => {
+  it('searches name or phone in a magnifier field: 44pt inset-17 in sheets, 50pt full-bleed inline', () => {
     expect(picker).toContain('PlayerPickerModel.searchPlaceholder')
     expect(model).toContain('public static let searchPlaceholder = "Search name or phone"')
-    expect(picker).toContain('.frame(height: 50)')
+    expect(picker).toContain('.frame(height: inSheet ? 44 : 50)')
+    expect(picker).toContain('.padding(.horizontal, inSheet ? 1 : 12)')
     expect(picker).toContain('strokeBorder(EP.sage, lineWidth: 1)')
     expect(picker).toContain('Image(systemName: "magnifyingglass")')
   })
 
-  it('renders 48pt rows with a bold 15.5pt name, a Student tag and a 13pt subtitle', () => {
-    expect(picker).toContain('.frame(minHeight: 48)')
+  it('renders 56pt rows with a bold 15.5pt name, a Student tag and a 13pt subtitle', () => {
+    expect(picker).toContain('.frame(minHeight: 56)')
     expect(picker).toContain('.font(.system(size: 15.5, weight: .bold))')
     expect(picker).toContain('PlayerPickerModel.studentTag')
     expect(model).toContain('public static let studentTag = "Student"')
@@ -65,7 +67,7 @@ describe('unified player picker (mock overlay-pk.js)', () => {
 describe('unified player picker call sites (payload contract kept)', () => {
   it('picker rows match the locked pitch with 36 avatars, an 18 tag, 20 check discs and a mint invite card', () => {
     expect(picker).toContain('Avatar(name: row.name, photoUrl: row.photoUrl, size: 36)')
-    expect(picker).toContain('.frame(minHeight: 48)')
+    expect(picker).toContain('.frame(minHeight: 56)')
     expect(picker).toContain('.padding(.vertical, 2)')
     expect(picker).toContain('.strokeBorder(EP.sage, lineWidth: 1.5)')
     expect(picker).toContain('.frame(width: 20, height: 20)')
@@ -111,14 +113,16 @@ describe('unified player picker call sites (payload contract kept)', () => {
     expect(manage).toContain('.bookingsAddPlayer, input)')
   })
 
-  it('picker subtitles join area, NTRP and role from decoded server keys', () => {
-    expect(model).toContain('public static func personSubtitle(area: String?, ntrp: Double?, roleLabel: String?)')
+  it('picker subtitles join area, NTRP, UTR and role from decoded server keys', () => {
+    expect(model).toContain('public static func personSubtitle(area: String?, ntrp: Double?, utr: Double? = nil, roleLabel: String?)')
+    expect(model).toContain('parts.append("UTR "')
     expect(model).toContain("joined(separator: \" · \")")
     expect(providers).toContain('PlayerPickerModel.decodeNtrp(c, forKey: .ntrp)')
     expect(adults).toContain('PlayerPickerModel.decodeNtrp(c, forKey: .ntrp)')
     expect(chats).toContain('PlayerPickerModel.decodeNtrp(c, forKey: .ntrp)')
     expect(providers).toContain('public let area: String?')
     expect(providers).toContain('public let ntrp: Double?')
+    expect(providers).toContain('public let utr: Double?')
     expect(providers).toContain('public let roleLabel: String?')
     expect(find).toContain('decodeIfPresent(String.self, forKey: .area)')
     expect(adults).toContain('public let roleLabel: String?')
@@ -146,5 +150,30 @@ describe('unified player picker call sites (payload contract kept)', () => {
     expect(picker).toContain('ScrollView { rowsBlock }')
     expect(lesson).toContain('multi: true, selected: Set(groupPlayers.map(\\.key))')
     expect(lesson).toContain('onPick: toggleGroup, onToggle: toggleGroup, onAdd: {}')
+  })
+
+  it('group mode offers the same phone-invite row and files it through the text-invite path', () => {
+    expect(lesson).toContain('identifier: "lessonForm.forGroup"')
+    expect(lesson).toContain('onPick: toggleGroup, onToggle: toggleGroup, onAdd: {},')
+    expect(lesson).toContain('if !invitePhone.isEmpty && (isGroup || playerId.isEmpty) {')
+    expect(lesson).toContain('input.forPhone = invitePhone')
+    expect(lesson).toContain('input.forName = inviteName')
+    expect(lesson.match(/if !invitePhone\.isEmpty \{/g)).toHaveLength(1)
+  })
+
+  it('single-select rows are split by hairlines and Add N is a 42pt button inset to 20', () => {
+    expect(picker).toContain('ForEach(Array(rows.enumerated()), id: \\.offset)')
+    expect(picker).toContain('if !multi, index < rows.count - 1 {')
+    expect(picker).toContain('.overlay(alignment: .bottom)')
+    expect(picker).toContain('Rectangle().fill(EP.hairline).frame(height: 1).padding(.leading, 2)')
+    expect(picker).toContain('Text("Add \\(addCount)").frame(maxWidth: .infinity, minHeight: 42)')
+    expect(picker).toContain('.padding(.top, 8)')
+    expect(picker).toContain('.padding(.horizontal, 4)')
+    expect(picker).toContain('identifier + ".add"')
+  })
+
+  it('avatars fill the 36pt circle in both the photo and the initials branch', () => {
+    expect(me).toContain('.scaledToFill().frame(width: size, height: size).clipped()')
+    expect(me).toContain('placeholder.frame(width: size, height: size)')
   })
 })

@@ -531,7 +531,7 @@ private struct ClientRow: View {
             }
         }
         .frame(minHeight: 44)
-        if !last { Divider().padding(.leading, 10).padding(.trailing, 26) }
+        if !last { Divider().padding(.horizontal, 12) }
         }
     }
 }

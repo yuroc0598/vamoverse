@@ -338,7 +338,7 @@ struct DirectSettingsRowLook: ViewModifier {
                 content
             }
             .frame(minHeight: minHeight)
-            .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: DirectSettingsSpec.rowInset))
+            .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 18))
             .listRowBackground(ep ? Color.clear : CalendarPalette.surface)
             .listRowSeparator(position?.isFirst == true ? .hidden : .automatic, edges: .top)
             .listRowSeparator(position?.isLast == true ? .hidden : .automatic, edges: .bottom)

@@ -958,9 +958,9 @@ struct Avatar: View {
     var body: some View {
         Group {
             if let url, let image = shown(for: url) {
-                Image(uiImage: image).resizable().scaledToFill()
+                Image(uiImage: image).resizable().scaledToFill().frame(width: size, height: size).clipped()
             } else {
-                placeholder
+                placeholder.frame(width: size, height: size)
             }
         }
         .frame(width: size, height: size)

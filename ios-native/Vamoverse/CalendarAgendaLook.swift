@@ -18,7 +18,6 @@ enum AgendaLook {
     static let dash: [CGFloat] = [5, 3]
     static let dot: CGFloat = 6
     static let chipBorder = Color(hex: CalendarPaletteSpec.agendaChipBorder)
-    /// r6 p. 1 flat List row: vertical padding inside the hairline-separated row.
     static let flatRowInset: CGFloat = 12
 
     static func fill(_ slot: Int, light: Bool) -> Color {
@@ -91,14 +90,29 @@ struct AgendaChipLook: ViewModifier {
     let selected: Bool
     @Environment(\.colorScheme) private var scheme
     @Environment(\.epActive) private var epActive
+    @Environment(\.epSurface) private var surface
 
     @ViewBuilder
     func body(content: Content) -> some View {
         if epActive {
-            content.lineLimit(1).epChipLook(selected: selected)
+            epChip(content)
         } else {
             legacy(content)
         }
+    }
+
+    @ViewBuilder
+    private func epChip(_ content: Content) -> some View {
+        let spec = EmeraldPearl.chip(selected: selected, on: surface)
+        let shape = RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.chipRadius, style: .continuous)
+        content
+            .font(.subheadline.weight(.medium))
+            .lineLimit(1)
+            .foregroundStyle(Color(ep: spec.foreground))
+            .padding(.horizontal, 12)
+            .frame(minHeight: 31)
+            .background(shape.fill(spec.fill.map { Color(ep: $0) } ?? Color.clear))
+            .contentShape(Rectangle())
     }
 
     @ViewBuilder

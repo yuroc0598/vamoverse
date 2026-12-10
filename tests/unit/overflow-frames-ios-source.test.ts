@@ -45,6 +45,19 @@ describe('Native overflow frames: calendar add menu and invite sent', () => {
     expect(calendar).toContain('{ date, time in menuRequest = CoachMenuRequest(date: date, time: time) }')
   })
 
+  it('lands the calendar header rows on the locked frames: chips 139, strip labels 188, date 231, grid 282 (01/115/98/99, 02, 03/102, 04)', () => {
+    const look = readFileSync('ios-native/Vamoverse/CalendarAgendaLook.swift', 'utf8')
+    expect(look).toContain('.frame(minHeight: 31)')
+    expect(look).not.toContain('epChipLook')
+    const host = readFileSync('ios-native/Vamoverse/CoachScopeHost.swift', 'utf8')
+    expect(host).toContain('.padding(.top, EmeraldPearl.Geometry.controlsGap)')
+    const day = readFileSync('ios-native/Vamoverse/CalendarDayGrid.swift', 'utf8')
+    expect(day).toContain('}, bottomPadding: view == .day ? 4 : 0)')
+    const views = readFileSync('ios-native/Vamoverse/CalendarAgendaViews.swift', 'utf8')
+    expect(views).toContain('EPGreenRegion(bottomPadding: 12)')
+    expect(views).toContain('EPGreenRegion(bottomPadding: 10)')
+  })
+
   it('drops the header bottom pad on the calendar green block so the chips row lands on the frame (fix-#5 01)', () => {
     expect(calendar).toContain('}, bottomPadding: 0)')
     expect(readFileSync('ios-native/Vamoverse/EmeraldPearl.swift', 'utf8')).toContain('.padding(.bottom, bottomPadding ?? EmeraldPearl.Geometry.controlsBottom)')

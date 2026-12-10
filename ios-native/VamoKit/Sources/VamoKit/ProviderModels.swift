@@ -170,6 +170,7 @@ public struct Client: Decodable, Sendable, Equatable, Identifiable {
     public let ratingText: String?
     public let area: String?
     public let ntrp: Double?
+    public let utr: Double?
     public let roleLabel: String?
     public let whoText: String?
     public let status: String
@@ -182,7 +183,7 @@ public struct Client: Decodable, Sendable, Equatable, Identifiable {
     public var id: String { playerId }
 
     private enum CodingKeys: String, CodingKey {
-        case playerId, playerName, photoUrl, junior, age, upcomingText, contactName, contactUsername, contactUserId, ratingText, area, ntrp, roleLabel, whoText
+        case playerId, playerName, photoUrl, junior, age, upcomingText, contactName, contactUsername, contactUserId, ratingText, area, ntrp, utr, roleLabel, whoText
         case status, notes, upcoming, lastSessionAt, nextSessionAt, owedCents, groups
     }
 
@@ -200,6 +201,7 @@ public struct Client: Decodable, Sendable, Equatable, Identifiable {
         ratingText = try c.decodeIfPresent(String.self, forKey: .ratingText)
         area = try c.decodeIfPresent(String.self, forKey: .area)
         ntrp = PlayerPickerModel.decodeNtrp(c, forKey: .ntrp)
+        utr = PlayerPickerModel.decodeNtrp(c, forKey: .utr)
         roleLabel = try c.decodeIfPresent(String.self, forKey: .roleLabel)
         whoText = try c.decodeIfPresent(String.self, forKey: .whoText)
         status = try c.decode(String.self, forKey: .status)

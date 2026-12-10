@@ -137,13 +137,14 @@ public struct FoundPerson: Decodable, Sendable, Equatable, Identifiable {
     public let playerId: String?
     public let area: String?
     public let ntrp: Double?
+    public let utr: Double?
     public let roleLabel: String?
     public let target: Target
     public var id: String { username }
 
     public var start: StartThreadInput? { target.start }
 
-    private enum Keys: String, CodingKey { case name, username, playerId, area, ntrp, roleLabel, target }
+    private enum Keys: String, CodingKey { case name, username, playerId, area, ntrp, utr, roleLabel, target }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
@@ -152,6 +153,7 @@ public struct FoundPerson: Decodable, Sendable, Equatable, Identifiable {
         playerId = try c.decodeIfPresent(String.self, forKey: .playerId)
         area = try c.decodeIfPresent(String.self, forKey: .area)
         ntrp = PlayerPickerModel.decodeNtrp(c, forKey: .ntrp)
+        utr = PlayerPickerModel.decodeNtrp(c, forKey: .utr)
         roleLabel = try c.decodeIfPresent(String.self, forKey: .roleLabel)
         target = try c.decode(Target.self, forKey: .target)
     }
@@ -293,12 +295,13 @@ public struct ChatContact: Decodable, Sendable, Equatable, Identifiable {
     public let username: String
     public let area: String?
     public let ntrp: Double?
+    public let utr: Double?
     public let roleLabel: String?
     public let target: ChatTarget
     public var id: String { username }
     public var start: StartThreadInput? { target.start }
 
-    private enum Keys: String, CodingKey { case label, username, area, ntrp, roleLabel, target }
+    private enum Keys: String, CodingKey { case label, username, area, ntrp, utr, roleLabel, target }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
@@ -306,6 +309,7 @@ public struct ChatContact: Decodable, Sendable, Equatable, Identifiable {
         username = try c.decode(String.self, forKey: .username)
         area = try c.decodeIfPresent(String.self, forKey: .area)
         ntrp = PlayerPickerModel.decodeNtrp(c, forKey: .ntrp)
+        utr = PlayerPickerModel.decodeNtrp(c, forKey: .utr)
         roleLabel = try c.decodeIfPresent(String.self, forKey: .roleLabel)
         target = try c.decode(ChatTarget.self, forKey: .target)
     }

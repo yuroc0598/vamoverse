@@ -111,12 +111,13 @@ private struct BrandMark: View {
 private struct AuthFieldBox<Content: View>: View {
     let label: String
     var focused = false
+    var darkLabel = false
     var spacing: CGFloat = 8
     @ViewBuilder let content: Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
-            Text(label).font(.footnote.weight(.medium)).epText(.primary)
+            Text(label).font(.footnote.weight(.medium)).epText(darkLabel ? .primary : .secondary)
             EPFieldBox(size: .auth, focused: focused) {
                 HStack(spacing: spacing) { content }
                     .fixedSize(horizontal: false, vertical: true)
@@ -394,7 +395,7 @@ private struct SignInPage: View {
 
     private var detailsStep: some View {
         VStack(alignment: .leading, spacing: 16) {
-            AuthFieldBox(label: SignInCopy.nameLabel, focused: nameFocused) {
+            AuthFieldBox(label: SignInCopy.nameLabel, focused: nameFocused, darkLabel: true) {
                 KeypadField(label: SignInCopy.nameLabel, placeholder: "", text: $name, alignment: .natural, keyboard: .default, contentType: .name,
                             focusOnAppear: false, capitalization: .words, identifier: "signin.name", isFocused: $nameFocused)
             }

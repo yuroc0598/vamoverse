@@ -152,7 +152,7 @@ struct MessagesScreen: View {
                     .accessibilityIdentifier("chat.plus.\(item.label.lowercased().replacingOccurrences(of: " ", with: "-"))")
                 }
             }
-            .padding(.horizontal, 16).frame(minWidth: 280)
+            .padding(.horizontal, 16).frame(minWidth: 205)
             .presentationCompactAdaptation(.popover)
         }
     }
@@ -1347,6 +1347,7 @@ struct ConversationScreen: View {
                         .foregroundStyle(EP.green)
                         .padding(.horizontal, 6)
                         .frame(minWidth: 61, minHeight: 42)
+                        .fixedSize(horizontal: true, vertical: true)
                         .background(EP.white, in: Capsule())
                 }
                 .accessibilityIdentifier("conversation.book")
@@ -1401,7 +1402,7 @@ struct ConversationScreen: View {
 
     private func groupHeader(_ conversation: Conversation) -> some View {
         ZStack(alignment: .trailing) {
-            EPPageHeader(title: GroupChat.header(conversation.thread)?.title ?? conversation.thread.displayTitle, back: { navigator.pop() }, subtitle: GroupChat.header(conversation.thread)?.subtitle, bandHeight: 61, backSize: 41, backLeading: 11, titleSize: 20, titleWeight: .semibold, gap: 12)
+            EPPageHeader(title: GroupChat.header(conversation.thread)?.title ?? conversation.thread.displayTitle, back: { navigator.pop() }, subtitle: GroupChat.header(conversation.thread)?.subtitle, bandHeight: 60, backSize: 41, backLeading: 11, titleSize: 20, titleWeight: .semibold, gap: 12)
             Button { menuOpen = true } label: {
                 Image(systemName: "ellipsis")
                     .font(.body.weight(.semibold))

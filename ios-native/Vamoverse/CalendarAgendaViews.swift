@@ -398,7 +398,16 @@ struct CoachAgendaHost: View {
         switch mode {
         case .list:
             VStack(spacing: 0) {
-                if scope.chips.count > 1 { EPGreenRegion { AgendaChipBar(scope: scope, choice: $choice) } }
+                if scope.chips.count > 1 {
+                    EPGreenRegion(bottomPadding: 12) { AgendaChipBar(scope: scope, choice: $choice) }
+                        .padding(.top, EmeraldPearl.Geometry.controlsGap)
+                        .overlay(alignment: .bottom) {
+                            Rectangle()
+                                .fill(EP.hairline)
+                                .frame(height: 1)
+                                .accessibilityHidden(true)
+                        }
+                }
                 EPSheet {
                     List {
                         AgendaSections(scope: scope, selected: selected, zone: snapshot.zone, notes: [:])
@@ -409,11 +418,18 @@ struct CoachAgendaHost: View {
             }
         case .month:
             VStack(spacing: 0) {
-                EPGreenRegion {
+                EPGreenRegion(bottomPadding: 10) {
                     VStack(alignment: .leading, spacing: 8) {
                         AgendaChipBar(scope: scope, choice: $choice)
                         AgendaMonthView(model: month, today: scope.today, anchor: snapshot.month, onMove: { monthDate = $0 }, onDate: onDate, showsToday: false, part: .header)
                     }
+                }
+                .padding(.top, EmeraldPearl.Geometry.controlsGap)
+                .overlay(alignment: .bottom) {
+                    Rectangle()
+                        .fill(EP.hairline)
+                        .frame(height: 1)
+                        .accessibilityHidden(true)
                 }
                 EPSheet {
                     ScrollView {

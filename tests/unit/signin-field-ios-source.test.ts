@@ -2,6 +2,7 @@ import { readFileSync } from 'fs'
 import { describe, expect, it } from 'vitest'
 
 const view = readFileSync('ios-native/Vamoverse/SignInView.swift', 'utf8')
+const flow = readFileSync('ios-native/Vamoverse/ChangePasswordFlow.swift', 'utf8')
 
 describe('iOS sign-in fields (F2): auth field rows are pinned to 44pt', () => {
   it('the auth roots paint mint edge to edge behind the status bar', () => {
@@ -21,9 +22,14 @@ describe('iOS sign-in fields (F2): auth field rows are pinned to 44pt', () => {
     expect(view).toContain('.fixedSize(horizontal: false, vertical: true)')
     expect(view).toContain('.frame(height: CGFloat(EmeraldPearl.Geometry.authFieldHeight))')
   })
-  it('auth labels are dark, the login button sits 19 under Forgot, resend rows pin text to the top (frames 91/93/95)', () => {
-    expect(view).toContain('Text(label).font(.footnote.weight(.medium)).epText(.primary)')
-    expect(view).toContain('{ await login() }\n                    .padding(.top, 19)')
-    expect(view.match(/\.frame\(minHeight: 44, alignment: \.top\)/g)).toHaveLength(2)
+  it('the footer pins 23 above the safe bottom and only the Name label is ink', () => {
+    expect(view.match(/\.padding\(\.bottom, 57\)/g)).toHaveLength(2)
+    expect(view).toContain('var darkLabel = false')
+    expect(view).toContain('.epText(darkLabel ? .primary : .secondary)')
+    expect(view).toContain('AuthFieldBox(label: SignInCopy.nameLabel, focused: nameFocused, darkLabel: true)')
+  })
+  it('133 keeps the hint on one line 20 below field 1', () => {
+    expect(flow).toContain('Text(PasswordStepUp.passwordHint).font(.footnote).foregroundStyle(SagePaint.secondaryText)')
+    expect(flow).toContain('.padding(.top, 20)')
   })
 })

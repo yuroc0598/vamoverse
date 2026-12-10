@@ -10,7 +10,7 @@ describe('05/105 single-lesson screen (#28)', () => {
   it('renders every locked field with stable identifiers', () => {
     for (const token of [
       'EPPageScreen(title: nil, header:',
-      'EPPageHeader(title: "New lesson", back: { dismiss() }, bandHeight: 60, backSize: 44, backLeading: 8, titleSize: 20, titleWeight: .semibold, gap: 12)',
+      'EPPageHeader(title: "New lesson", back: { dismiss() }, bandHeight: 60, backSize: 41, backLeading: 11, titleSize: 20, titleWeight: .semibold, gap: 12)',
       '.toolbar(.hidden, for: .navigationBar)',
       'EPSegmented(selection: $kind, options: [("private", "Private"), ("group", "Group")], label: "Type", identifier: "lessonForm.kind", buttonHeight: 44)',
       'PlayerPickerField(title: "For", placeholder: "Search a player",',

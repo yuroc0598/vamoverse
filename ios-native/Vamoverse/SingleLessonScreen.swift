@@ -9,7 +9,7 @@ struct SingleLessonScreen: View {
 
     var body: some View {
         EPPageScreen(title: nil, header: {
-            EPPageHeader(title: "New lesson", back: { dismiss() }, bandHeight: 60, backSize: 44, backLeading: 8, titleSize: 20, titleWeight: .semibold, gap: 12)
+            EPPageHeader(title: "New lesson", back: { dismiss() }, bandHeight: 60, backSize: 41, backLeading: 11, titleSize: 20, titleWeight: .semibold, gap: 12)
         }) {
             Loaded(load: { () async throws(APIError) in
                 (try await session.api.run(.providerSettings), try await session.api.run(.clientsList, ClientsListInput()), try await session.api.run(.courtsList))
@@ -91,7 +91,7 @@ private struct SingleLessonForm: View {
             repeatEveryWeeks: 1, endDate: nil,
             ageMin: ageLo, ageMax: ageHi)
         input.playerId = !isGroup && !playerId.isEmpty ? playerId : nil
-        if !isGroup && playerId.isEmpty && !invitePhone.isEmpty {
+        if !invitePhone.isEmpty && (isGroup || playerId.isEmpty) {
             guard !inviteName.trimmingCharacters(in: .whitespaces).isEmpty else { inviteNameMissing = true; return }
             inviteNameMissing = false
             input.forPhone = invitePhone
@@ -140,13 +140,6 @@ private struct SingleLessonForm: View {
                             invitePhone = digits
                             inviteNameMissing = false
                         })
-                    if !invitePhone.isEmpty {
-                        FormField("Name for text", text: $inviteName, prompt: "Their name", identifier: "lessonForm.forName", boxed: true, labelWeight: .regular)
-                        if inviteNameMissing {
-                            Text("Add their name for the text.").font(.caption).foregroundStyle(Color.red)
-                                .accessibilityIdentifier("lessonForm.forNameMissing")
-                        }
-                    }
                 }
             }
             if isGroup {
@@ -155,7 +148,19 @@ private struct SingleLessonForm: View {
                         chips: groupPlayers, onRemoveChip: toggleGroup,
                         students: clients.map(PickedPlayer.init(student:)),
                         multi: true, selected: Set(groupPlayers.map(\.key)), identifier: "lessonForm.forGroup",
-                        onPick: toggleGroup, onToggle: toggleGroup, onAdd: {})
+                        onPick: toggleGroup, onToggle: toggleGroup, onAdd: {},
+                        onInvitePhone: { digits in
+                            playerId = ""
+                            invitePhone = digits
+                            inviteNameMissing = false
+                        })
+                }
+            }
+            if !invitePhone.isEmpty {
+                FormField("Name for text", text: $inviteName, prompt: "Their name", identifier: "lessonForm.forName", boxed: true, labelWeight: .regular)
+                if inviteNameMissing {
+                    Text("Add their name for the text.").font(.caption).foregroundStyle(Color.red)
+                        .accessibilityIdentifier("lessonForm.forNameMissing")
                 }
             }
             VStack(spacing: 0) {

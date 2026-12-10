@@ -332,7 +332,7 @@ struct LessonHistorySection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SageHeader("HISTORY").font(.system(size: 12.5)).frame(maxWidth: .infinity, alignment: .leading)
+            SageHeader("HISTORY").font(.system(size: 11)).frame(maxWidth: .infinity, alignment: .leading)
             if rows.isEmpty {
                 Text("No past lessons yet.").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
                     .accessibilityIdentifier("student.history.empty")
@@ -481,7 +481,7 @@ struct LessonHistoryRowView: View {
 
 private func lessonHeaderDisc() -> AnyView {
     AnyView(
-        Image(systemName: "tennis.racket")
+        Image(systemName: "tennisball.fill")
             .font(.footnote.weight(.semibold)).foregroundStyle(Color.white)
             .frame(width: 25, height: 25).background(Color(hex: 0x6f9986), in: Circle())
             .accessibilityHidden(true)
@@ -498,7 +498,7 @@ struct LessonHistoryListScreen: View {
 
     var body: some View {
         EPPageScreen(title: nil, header: {
-            EPPageHeader(title: "Lesson history", back: { dismiss() }, subtitle: subtitle, avatar: lessonHeaderDisc())
+            EPPageHeader(title: "Lesson history", back: { dismiss() }, subtitle: subtitle ?? person, avatar: lessonHeaderDisc())
         }) {
         ScrollView {
             VStack(spacing: 0) {

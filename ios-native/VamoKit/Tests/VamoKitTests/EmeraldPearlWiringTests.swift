@@ -61,7 +61,7 @@ struct EmeraldPearlWiringTests {
         let packs = Self.source("PacksScreens.swift")
         #expect(packs.contains(".toggleStyle(EPToggleStyle(showLabel: false))"))
         let coaching = Self.source("CoachingSettings.swift")
-        #expect(coaching.contains("\"Quiet hours\", isOn:") && coaching.contains(".toggleStyle(EPToggleStyle())"))
+        #expect(coaching.contains("\"Quiet hours\", isOn:") && coaching.contains(".toggleStyle(EPToggleStyle(showLabel: false))"))
         let notes = Self.source("NotificationPreferenceScreens.swift")
         #expect(notes.contains("NotificationPreferenceToggleRow") && notes.contains(".toggleStyle(EPToggleStyle(showLabel: false))") && notes.contains(".frame(maxWidth: .infinity, alignment: .trailing)"))
         let form = Self.source("EventForm.swift")

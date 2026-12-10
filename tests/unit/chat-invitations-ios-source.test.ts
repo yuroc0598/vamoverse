@@ -74,4 +74,11 @@ describe('iOS chat invitations (6.3): the Requests card is gone, invitations liv
     expect(chatList).toContain('case invitations')
     expect(chatList).toContain('public let past: [Past]')
   })
+
+  it('the 15/113 Book pill holds its width inside the compressed toolbar cluster', () => {
+    expect(inbox).toContain('Text(ProviderBookEntry.label)')
+    expect(inbox).toContain('.frame(minWidth: 61, minHeight: 42)')
+    expect(inbox).toContain('.fixedSize(horizontal: true, vertical: true)')
+    expect(inbox).toContain('accessibilityIdentifier("conversation.book")')
+  })
 })

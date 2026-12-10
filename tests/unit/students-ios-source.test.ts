@@ -47,7 +47,7 @@ describe('Native Students and Players source contract', () => {
     expect(row).toContain('.frame(width: 30, height: 30)')
     expect(row).toContain('Avatar(name: name, photoUrl: photoUrl, size: 30)')
     expect(row).toContain('.listRowSeparator(.hidden)')
-    expect(row).toContain('Divider().padding(.leading, 10).padding(.trailing, 26)')
+    expect(row).toContain('Divider().padding(.horizontal, 12)')
     expect(row).toContain('if !last { Divider()')
     expect(crew).toContain('last: index == group.clients.count - 1')
     expect(row).toContain('Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(EP.ink)')
@@ -200,12 +200,17 @@ describe('Native student detail overflow frames', () => {
     expect(inviteFlow).toContain('seen.insert(row.id)')
   })
 
-  it('lays the thread info rows at the mock insets (frame 16)', () => {
-    const look = readFileSync('ios-native/Vamoverse/ChatLook.swift', 'utf8')
-    expect(look).toContain('.listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: DirectSettingsSpec.rowInset))')
+  it('lays the thread info rows at the mock insets (frame 16)', () => {    const look = readFileSync('ios-native/Vamoverse/ChatLook.swift', 'utf8')
+    expect(look).toContain('.listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 18))')
     expect(look).toContain('.alignmentGuide(.listRowSeparatorLeading) { _ in ChatLook.separatorLeading }')
     const inbox16 = readFileSync('ios-native/Vamoverse/InboxScreens.swift', 'utf8')
     expect(inbox16.match(/\.padding\(\.leading, 18\)/g)?.length).toBeGreaterThanOrEqual(4)
     expect(inbox16).not.toContain('DirectSettingsSpec.iconColumn + DirectSettingsSpec.iconGap')
+  })
+
+  it('draws a hairline between the credentials rows (frame 144)', () => {
+    const provider = readFileSync('ios-native/Vamoverse/ProviderScreen.swift', 'utf8')
+    expect(provider).toContain('ForEach(Array(certifications.enumerated()), id: \\.offset) { index, cert in')
+    expect(provider).toContain('if index > 0 { Divider() }')
   })
 })

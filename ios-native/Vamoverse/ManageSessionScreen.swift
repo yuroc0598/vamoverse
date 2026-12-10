@@ -343,30 +343,31 @@ private struct CompactSessionContent: View {
             }
             Group {
             ScrollView {
-                EPGroupedCard {
-                    factRow("Date", dateText, id: "compact.date", maxLines: 2)
-                    EPCardDivider()
+                VStack(spacing: 0) {
+                    factRow("Date", dateText, id: "compact.date", maxLines: 2, minHeight: 39)
+                    Divider().overlay(EP.hairline)
                     factRow("Time", timeText, id: "compact.time")
-                    EPCardDivider()
+                    Divider().overlay(EP.hairline)
                     factRow("Court", s.locationName ?? "—", id: "compact.court")
-                    EPCardDivider()
+                    Divider().overlay(EP.hairline)
                     factRow("Payment", player?.paymentText ?? "—", id: "compact.payment")
+                    Divider().overlay(EP.hairline)
                 }
-                .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
+                .padding(.horizontal, 17)
                 .padding(.top, 12)
-                VStack(spacing: 12) {
+                VStack(spacing: 9) {
                     if !s.isCancelled {
                         Button { Task { await messagePlayers() } } label: { Text("Message \(firstName)").fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 48) }
                             .buttonStyle(EPButtonStyle(role: .secondary, minHeight: 48))
                             .accessibilityIdentifier("compact.message")
                         HStack(spacing: 12) {
                             Button("Edit") { editing.toggle() }
-                                .buttonStyle(EPButtonStyle(role: .secondary, minHeight: 48))
-                                .frame(maxWidth: .infinity, minHeight: 48)
+                                .buttonStyle(EPButtonStyle(role: .secondary, minHeight: 47))
+                                .frame(maxWidth: .infinity, minHeight: 47)
                                 .accessibilityIdentifier("compact.edit")
                             Button("Move") { editing.toggle() }
-                                .buttonStyle(EPButtonStyle(role: .secondary, minHeight: 48))
-                                .frame(maxWidth: .infinity, minHeight: 48)
+                                .buttonStyle(EPButtonStyle(role: .secondary, minHeight: 47))
+                                .frame(maxWidth: .infinity, minHeight: 47)
                                 .accessibilityIdentifier("compact.move")
                         }
                         if s.actions.map({ $0.cancel || $0.rainOut }) ?? true {
@@ -386,13 +387,13 @@ private struct CompactSessionContent: View {
         .alert(alert ?? "", isPresented: Binding { alert != nil } set: { if !$0 { alert = nil } }) { Button("OK") {} }
     }
 
-    private func factRow(_ label: String, _ value: String, id: String, maxLines: Int = 1) -> some View {
+    private func factRow(_ label: String, _ value: String, id: String, maxLines: Int = 1, minHeight: CGFloat = 28) -> some View {
         HStack(alignment: .firstTextBaseline) {
             Text(label).font(.subheadline)
             Spacer(minLength: 12)
             Text(value).font(.subheadline).multilineTextAlignment(.trailing).lineLimit(maxLines)
         }
-        .frame(minHeight: 26)
+        .frame(minHeight: minHeight)
         .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(id)
@@ -576,12 +577,12 @@ private struct CancelSessionSection: View {
         if compact {
             HStack(spacing: 12) {
                 if canCancel {
-                    Button(role: .destructive) { confirm = .one } label: { Text("Cancel").frame(maxWidth: .infinity, minHeight: 44) }
+                    Button(role: .destructive) { confirm = .one } label: { Text("Cancel").frame(maxWidth: .infinity, minHeight: 47) }
                         .buttonStyle(CancelOutlineStyle())
                         .accessibilityIdentifier("compact.cancel")
                 }
                 if canRainOut {
-                    Button { confirm = .day } label: { Text("Cancel day").frame(maxWidth: .infinity, minHeight: 44) }
+                    Button { confirm = .day } label: { Text("Cancel day").frame(maxWidth: .infinity, minHeight: 47) }
                         .buttonStyle(CancelOutlineStyle())
                         .disabled(busy)
                         .accessibilityIdentifier("compact.cancelDay")

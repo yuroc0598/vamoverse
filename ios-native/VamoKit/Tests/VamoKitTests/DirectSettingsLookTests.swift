@@ -62,7 +62,7 @@ struct DirectSettingsLookTests {
         let row = Self.section(of: look, from: "struct DirectSettingsRowLook: ViewModifier {", to: "struct DirectSettingsLabelStyle: LabelStyle {")
         #expect(row.contains("if scheme == .light {") && row.hasSuffix("        } else {\n            content\n        }\n    }\n}\n\n"))
         #expect(row.contains(".frame(minHeight: minHeight)") && row.contains("@ScaledMetric(relativeTo: .body) private var minHeight = DirectSettingsSpec.rowMinHeight"))
-        #expect(row.contains(".listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: DirectSettingsSpec.rowInset))") && row.contains(".listRowBackground(ep ? Color.clear : CalendarPalette.surface)"))
+        #expect(row.contains(".listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 18))") && row.contains(".listRowBackground(ep ? Color.clear : CalendarPalette.surface)"))
         #expect(row.contains(".listRowSeparator(position?.isFirst == true ? .hidden : .automatic, edges: .top)") && row.contains(".listRowSeparator(position?.isLast == true ? .hidden : .automatic, edges: .bottom)"))
         #expect(row.contains(".alignmentGuide(.listRowSeparatorLeading) { _ in ChatLook.separatorLeading }"), "the 16 separators inset 17")
         #expect(row.contains("Image(systemName: icon)\n                        .foregroundStyle(ep ? EP.green : CalendarPalette.accent)\n                        .frame(width: DirectSettingsSpec.iconColumn)\n                        .accessibilityHidden(true)"))
