@@ -40,5 +40,6 @@ describe('iOS sign-in fields (F2): auth field rows are pinned to 44pt', () => {
   it('93 keeps the code boxes at digit height: the invisible keypad field cannot stretch the row (fix build #2)', () => {
     expect(view).toContain('format: SignInFlow.normalizeCode)')
     expect(view).toMatch(/identifier: "signin\.code", format: SignInFlow\.normalizeCode\)\s*\.frame\(maxWidth: \.infinity, maxHeight: 53\)/)
+    expect(view).toContain('.font(.subheadline.weight(.bold))\n            }\n            .padding(.top, 3)')
   })
 })

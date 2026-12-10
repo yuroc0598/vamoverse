@@ -398,7 +398,7 @@ private struct SignInPage: View {
                 }
                 .font(.subheadline.weight(.bold))
             }
-            .padding(.top, 6)
+            .padding(.top, 3)
         }
     }
 
