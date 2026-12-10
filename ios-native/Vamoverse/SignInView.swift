@@ -11,7 +11,7 @@ struct SignInView: View {
             ScrollViewReader { reader in
                 ScrollView {
                     VStack(spacing: 0) {
-                        SignInPage(phone: session.retainedPhone.map(formatPhone) ?? "", topInset: 17, minHeight: proxy.size.height)
+                        SignInPage(phone: session.retainedPhone.map(formatPhone) ?? "", topInset: 17, minHeight: proxy.size.height + proxy.safeAreaInsets.bottom)
                         legal.id("signin.bottom")
                     }
                 }
@@ -114,13 +114,12 @@ private struct BrandMark: View {
 private struct AuthFieldBox<Content: View>: View {
     let label: String
     var focused = false
-    var darkLabel = false
     var spacing: CGFloat = 8
     @ViewBuilder let content: Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
-            Text(label).font(.footnote.weight(.medium)).epText(darkLabel ? .primary : .secondary)
+            Text(label).font(.footnote.weight(.medium)).epText(.secondary)
             EPFieldBox(size: .auth, focused: focused) {
                 HStack(spacing: spacing) { content }
                     .fixedSize(horizontal: false, vertical: true)
@@ -353,12 +352,12 @@ private struct SignInPage: View {
                     Button(SignInCopy.forgot) { switchTo(.reset) }.font(.footnote.weight(.semibold)).epText(.accent)
                         .accessibilityIdentifier("signin.forgot")
                 }
-                .padding(.top, 6)
+                .padding(.top, 10)
                 if flow.message != nil || flow.notice != nil {
                     feedback
                 }
                 PrimaryButton(title: SignInCopy.signIn, id: "signin.submit", disabled: !flow.canLogin(passwordFilled: !password.isEmpty)) { await login() }
-                    .padding(.top, 19)
+                    .padding(.top, 27)
                 HStack(spacing: 12) {
                     EPHairline()
                     Text(SignInCopy.or).font(.footnote).epText(.secondary)
@@ -388,13 +387,13 @@ private struct SignInPage: View {
                 let wait = flow.resendWait(now: context.date)
                 HStack {
                     Button { Task { await resend() } } label: {
-                        Text(wait > 0 ? SignInCopy.resendIn(wait) : SignInCopy.resendCode).epText(flow.isBusy ? .secondary : .accent).frame(minHeight: 44, alignment: .top)
+                        Text(wait > 0 ? SignInCopy.resendIn(wait) : SignInCopy.resendCode).epText(flow.isBusy ? .secondary : .accent).frame(minHeight: 44)
                     }
                     .disabled(flow.isBusy || wait > 0)
                     .accessibilityFocused($anchored, equals: .resend)
                     .accessibilityIdentifier("signin.resend")
                     Spacer()
-                    Button { flow.editNumber() } label: { Text(SignInCopy.changeNumber).epText(.accent).frame(minHeight: 44, alignment: .top) }.accessibilityIdentifier("signin.changeNumber")
+                    Button { flow.editNumber() } label: { Text(SignInCopy.changeNumber).epText(.accent).frame(minHeight: 44) }.accessibilityIdentifier("signin.changeNumber")
                 }
                 .font(.subheadline.weight(.bold))
             }
@@ -404,7 +403,7 @@ private struct SignInPage: View {
 
     private var detailsStep: some View {
         VStack(alignment: .leading, spacing: 16) {
-            AuthFieldBox(label: SignInCopy.nameLabel, focused: nameFocused, darkLabel: true) {
+            AuthFieldBox(label: SignInCopy.nameLabel, focused: nameFocused) {
                 KeypadField(label: SignInCopy.nameLabel, placeholder: "", text: $name, alignment: .natural, keyboard: .default, contentType: .name,
                             focusOnAppear: false, capitalization: .words, identifier: "signin.name", isFocused: $nameFocused)
             }
@@ -548,7 +547,7 @@ struct SetPasswordScreen: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     }
                 }
-                .frame(minHeight: proxy.size.height, alignment: .top)
+                .frame(minHeight: proxy.size.height + proxy.safeAreaInsets.bottom, alignment: .top)
             }
             .scrollDismissesKeyboard(.interactively)
         }

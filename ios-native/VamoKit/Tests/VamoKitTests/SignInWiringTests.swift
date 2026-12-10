@@ -98,7 +98,7 @@ struct SignInWiringTests {
     @Test(.enabled(if: SignInWiringTests.appSources != nil)) func theSignedOutNoticeTermsAndTheDevServerLineAreKept() {
         let view = Self.source("SignInView.swift")
         let outer = Self.section(of: view, from: "struct SignInView: View {", to: "private func auth(")
-        #expect(outer.contains("SignInPage(phone: session.retainedPhone.map(formatPhone) ?? \"\", topInset: 17, minHeight: proxy.size.height)") && !outer.contains("appending(path: \"terms\")") && !outer.contains("appending(path: \"privacy\")") && outer.contains("AppConfig.usesDevSignIn"), "no Terms/Privacy row; the lane server line stays")
+        #expect(outer.contains("SignInPage(phone: session.retainedPhone.map(formatPhone) ?? \"\", topInset: 17, minHeight: proxy.size.height + proxy.safeAreaInsets.bottom)") && !outer.contains("appending(path: \"terms\")") && !outer.contains("appending(path: \"privacy\")") && outer.contains("AppConfig.usesDevSignIn"), "no Terms/Privacy row; the lane server line stays")
         #expect(!outer.contains("PhoneSignInForm"))
         let page = Self.section(of: view, from: "private struct SignInPage: View {", to: "struct SetPasswordScreen: View {")
         #expect(page.contains("session.signedOutNotice") && page.contains("signin.notice\")") && page.contains("AuthHero(title: title, subtitle: subtitle, topInset: topInset, tall: isCodeStep)"), "the signed-out notice and the shared auth hero live on the page")
