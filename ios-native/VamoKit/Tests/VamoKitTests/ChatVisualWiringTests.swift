@@ -151,7 +151,7 @@ struct ChatVisualWiringTests {
         #expect(!look.lowercased().contains("mosaic") && !look.contains("photoUrl") && !look.contains("URL(") && !look.contains("session."))
         #expect(!inbox.lowercased().contains("mosaic"))
         let thread = Self.section(of: inbox, from: "private func bubble(_ message: ChatMessage, threadKind: String) -> some View {", to: "@ViewBuilder\n    private func avatar(")
-        #expect(thread.contains(".chatBubbleLook(mine: message.mine)") && thread.contains("Text(message.displayText)") && thread.contains("if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(SagePaint.secondaryText) }"))
+        #expect(thread.contains(".chatBubbleLook(mine: message.mine)") && thread.contains("Text(message.displayText)") && thread.contains("if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(EP.ink) }"))
         #expect(thread.contains("alignment: message.mine ? .trailing : .leading"))
     }
 
@@ -167,7 +167,7 @@ struct ChatVisualWiringTests {
         let inbox = Self.source("InboxScreens.swift")
         #expect(inbox.contains("leadingCluster(thread: conversation.thread)") && inbox.contains("if let identity = DirectChat.identity(thread) {"), "the 15/113 title leads instead of centering")
         #expect(inbox.contains("Text(ProviderBookEntry.label)\n                        .font(.subheadline.weight(.semibold))\n                        .foregroundStyle(EP.green)\n                        .padding(.horizontal, 6)"), "Book renders the full 61 pill")
-        #expect(inbox.contains("VStack(alignment: .leading, spacing: 2) {\n                    if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(SagePaint.secondaryText) }\n                    groupBubbleBody(message)"), "the group sender name sits inside the bubble")
+        #expect(inbox.contains("VStack(alignment: .leading, spacing: 2) {\n                    if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(EP.ink) }\n                    groupBubbleBody(message)"), "the group sender name sits inside the bubble")
         #expect(inbox.contains(".accessibilityIdentifier(\"conversation.updatesToggle\")") && inbox.contains("Image(systemName: \"chevron.right\")"), "the updates row carries its chevron")
         #expect(inbox.contains(".padding(.horizontal, 10)") && inbox.contains("struct ChatRequestActionStyle: ButtonStyle"), "Accept and Decline render 69 and 76 wide")
         #expect(inbox.contains(".listRowSeparator(index == 0 ? .hidden : .automatic, edges: .top)"), "no separator between the To do and Requests rows")

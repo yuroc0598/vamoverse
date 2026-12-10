@@ -1094,7 +1094,7 @@ struct ConversationScreen: View {
             if ChatProfileTap.showsAvatar(message, threadKind: threadKind) { avatar(message, threadKind: threadKind) }
             VStack(alignment: message.mine ? .trailing : .leading, spacing: 2) {
                 VStack(alignment: .leading, spacing: 2) {
-                    if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(SagePaint.secondaryText) }
+                    if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(EP.ink) }
                     groupBubbleBody(message)
                 }
                     .padding(.horizontal, 12).padding(.vertical, 8)
