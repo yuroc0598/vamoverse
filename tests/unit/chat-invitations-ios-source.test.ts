@@ -2,6 +2,7 @@ import { readFileSync } from 'fs'
 import { describe, expect, it } from 'vitest'
 
 const inbox = readFileSync('ios-native/Vamoverse/InboxScreens.swift', 'utf8')
+const pearl = readFileSync('ios-native/Vamoverse/EmeraldPearl.swift', 'utf8')
 const invitations = readFileSync('ios-native/Vamoverse/InvitationsScreen.swift', 'utf8')
 const connections = readFileSync('ios-native/VamoKit/Sources/VamoKit/Connections.swift', 'utf8')
 const chatList = readFileSync('ios-native/VamoKit/Sources/VamoKit/ChatList.swift', 'utf8')
@@ -17,10 +18,10 @@ describe('iOS chat invitations (6.3): the Requests card is gone, invitations liv
     expect(inbox).toContain('case .invitations: beginInvitations()')
     expect(inbox).toContain('.navigationDestination(isPresented: $showInvitations)')
     expect(inbox).toContain('InvitationsScreen(model: invitations, onBack: { showInvitations = false })')
-    expect(inbox).toContain('Circle().fill(SagePaint.destructive).frame(width: 10, height: 10)')
-    expect(inbox).toContain('.overlay(Circle().stroke(.white, lineWidth: 2))')
+    expect(pearl).toContain('Circle().fill(SagePaint.destructive).frame(width: 10, height: 10)')
+    expect(pearl).toContain('.overlay(Circle().stroke(Color.white, lineWidth: 2))')
     expect(inbox).toContain('Circle().fill(SagePaint.destructive).frame(width: 9, height: 9)')
-    expect(inbox).toContain('Button { plusOpen = true }')
+    expect(inbox).toContain('EPHeaderDotButton(systemName: "plus", dot: pendingInvitations > 0, dotLabel: InvitationsCopy.pendingDot) { plusOpen = true }')
     expect(inbox).toContain('.popover(isPresented: $plusOpen, attachmentAnchor: .point(.bottom), arrowEdge: .top)')
     expect(inbox).toContain('controlsTopPadding: 10')
     expect(inbox).toContain('.presentationCompactAdaptation(.popover)')
@@ -87,8 +88,9 @@ describe('iOS chat invitations (6.3): the Requests card is gone, invitations liv
   })
 
   it('the 11/168 + button holds a fixed 43 circle inside the header row', () => {
-    expect(inbox).toContain('EPHeaderCircleFace(systemName: "plus").frame(width: 43, height: 43)')
-    expect(inbox).toContain('.fixedSize(horizontal: true, vertical: true)')
+    expect(pearl).toContain('struct EPHeaderDotButton: View {')
+    expect(pearl).toContain('.frame(width: 43, height: 43)')
+    expect(inbox).toContain('EPHeaderDotButton(systemName: "plus"')
     expect(inbox).toContain('accessibilityIdentifier("chat.plus")')
   })
 })

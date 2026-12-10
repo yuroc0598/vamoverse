@@ -111,20 +111,7 @@ struct MessagesScreen: View {
     }
 
     private var plusMenu: some View {
-        Button { plusOpen = true } label: {
-            ZStack(alignment: .topTrailing) {
-                EPHeaderCircleFace(systemName: "plus").frame(width: 43, height: 43)
-                if pendingInvitations > 0 {
-                    Circle().fill(SagePaint.destructive).frame(width: 10, height: 10)
-                        .overlay(Circle().stroke(.white, lineWidth: 2))
-                        .offset(x: 1, y: -1)
-                        .accessibilityLabel(InvitationsCopy.pendingDot)
-                }
-            }
-            .frame(width: 43, height: 43)
-            .fixedSize(horizontal: true, vertical: true)
-        }
-        .buttonStyle(.plain)
+        EPHeaderDotButton(systemName: "plus", dot: pendingInvitations > 0, dotLabel: InvitationsCopy.pendingDot) { plusOpen = true }
         .accessibilityLabel("Add")
         .accessibilityIdentifier("chat.plus")
         .popover(isPresented: $plusOpen, attachmentAnchor: .point(.bottom), arrowEdge: .top) {

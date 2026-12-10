@@ -878,6 +878,30 @@ private struct EPRow: ViewModifier {
     }
 }
 
+struct EPHeaderDotButton: View {
+    let systemName: String
+    var dot = false
+    var dotLabel: String? = nil
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            ZStack(alignment: .topTrailing) {
+                EPHeaderCircleFace(systemName: systemName)
+                if dot {
+                    Circle().fill(SagePaint.destructive).frame(width: 10, height: 10)
+                        .overlay(Circle().stroke(Color.white, lineWidth: 2))
+                        .padding(.top, 3).padding(.trailing, 3)
+                        .accessibilityLabel(dotLabel ?? "")
+                }
+            }
+            .frame(width: 43, height: 43)
+        }
+        .buttonStyle(.plain)
+        .contentShape(Circle())
+    }
+}
+
 struct EPHeaderCircleFace: View {
     let systemName: String
 
