@@ -745,6 +745,10 @@ struct NewMessageScreen: View {
                     }
                     .buttonStyle(.plain)
                     .listRowInsets(EdgeInsets(top: 0, leading: 17, bottom: 0, trailing: 16))
+                    .listRowSeparator(.hidden)
+                    .overlay(alignment: .bottom) {
+                        Rectangle().fill(EP.line).frame(height: 1).frame(maxWidth: .infinity)
+                    }
                     .accessibilityIdentifier("newmessage.row.\(contact.username)")
                 }
             }
