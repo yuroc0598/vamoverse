@@ -115,7 +115,7 @@ struct FormDateTimeRow: View {
         let hour24 = parts.hour ?? 9
         var hour12 = hour24 % 12
         if hour12 == 0 { hour12 = 12 }
-        return WheelTime(hour: hour12, minute: parts.minute ?? 0, period: hour24 < 12 ? 0 : 1)
+        return WheelTime(hour: hour12, minute: min(((parts.minute ?? 0) + 7) / 15, 3) * 15, period: hour24 < 12 ? 0 : 1)
     }
 
     private func writeWheel(_ value: WheelTime) {
@@ -150,7 +150,7 @@ struct FormDateTimeRow: View {
             .frame(maxWidth: .infinity)
             .accessibilityIdentifier(rowID + ".hour")
             Picker("Minute", selection: wheelMinute) {
-                ForEach(0...59, id: \.self) { minute in Text(String(format: "%02d", minute)).tag(minute) }
+                ForEach([0, 15, 30, 45], id: \.self) { minute in Text(String(format: "%02d", minute)).tag(minute) }
             }
             .pickerStyle(.wheel)
             .frame(maxWidth: .infinity)
@@ -400,7 +400,7 @@ struct FormDateTimeRow: View {
             let hour24 = parts.hour ?? 9
             var hour12 = hour24 % 12
             if hour12 == 0 { hour12 = 12 }
-            return WheelTime(hour: hour12, minute: parts.minute ?? 0, period: hour24 < 12 ? 0 : 1)
+            return WheelTime(hour: hour12, minute: min(((parts.minute ?? 0) + 7) / 15, 3) * 15, period: hour24 < 12 ? 0 : 1)
         }
 
         private var calendar: Calendar {
@@ -414,7 +414,7 @@ struct FormDateTimeRow: View {
             let hour24 = parts.hour ?? 9
             var hour12 = hour24 % 12
             if hour12 == 0 { hour12 = 12 }
-            return WheelTime(hour: hour12, minute: parts.minute ?? 0, period: hour24 < 12 ? 0 : 1)
+            return WheelTime(hour: hour12, minute: min(((parts.minute ?? 0) + 7) / 15, 3) * 15, period: hour24 < 12 ? 0 : 1)
         }
 
         private func write(_ value: WheelTime) {
@@ -436,7 +436,7 @@ struct FormDateTimeRow: View {
                     .padding(.horizontal, 22)
                 HStack(spacing: 1) {
                     WheelColumn(values: (1...12).map { "\($0)" }, index: Binding(get: { wheel.hour - 1 }, set: { wheel.hour = $0 + 1; write(wheel) }), label: rowID + ".hour")
-                    WheelColumn(values: (0...59).map { String(format: "%02d", $0) }, index: Binding(get: { wheel.minute }, set: { wheel.minute = $0; write(wheel) }), label: rowID + ".minute")
+                    WheelColumn(values: [0, 15, 30, 45].map { String(format: "%02d", $0) }, index: Binding(get: { wheel.minute / 15 }, set: { wheel.minute = $0 * 15; write(wheel) }), label: rowID + ".minute")
                     WheelColumn(values: ["AM", "PM"], index: Binding(get: { wheel.period }, set: { wheel.period = $0; write(wheel) }), label: rowID + ".period")
                     Spacer(minLength: 0)
                 }

@@ -147,7 +147,7 @@ private struct FindDayCell: View {
                 .foregroundStyle(selected ? EP.ink : (pickable && !outside ? EP.ink : Color.secondary))
                 .frame(maxWidth: .infinity, minHeight: 40)
                 .background {
-                    if selected {
+                    if selected || date == today {
                         RoundedRectangle(cornerRadius: 10, style: .continuous).fill(EP.tintMint)
                     }
                 }

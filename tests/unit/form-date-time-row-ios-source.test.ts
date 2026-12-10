@@ -154,7 +154,7 @@ describe('6.3 iOS-style date/time rows (compact pill + inline picker)', () => {
     expect(rows).toContain('RoundedRectangle(cornerRadius: 8, style: .continuous)')
     expect(rows).toContain('.fill(Color(hex: 0xEEF1F0))')
     expect(rows).toContain('WheelColumn(values: (1...12)')
-    expect(rows).toContain('WheelColumn(values: (0...59)')
+    expect(rows).toContain('WheelColumn(values: [0, 15, 30, 45]')
     expect(rows).toContain('label: rowID + ".hour"')
     expect(rows).toContain('label: rowID + ".minute"')
     expect(rows).toContain('label: rowID + ".period"')
@@ -166,6 +166,8 @@ describe('6.3 iOS-style date/time rows (compact pill + inline picker)', () => {
     expect(rows).toContain('self._centered = State(initialValue: index.wrappedValue)')
     expect(rows).toContain('init(selection: Binding<Date>, lowerBound: Date? = nil, upperBound: Date? = nil, rowID: String)')
     expect(rows).not.toContain('.onAppear { centered = index }')
+    expect(rows).toContain('ForEach([0, 15, 30, 45], id: \\.self)')
+    expect(rows.match(/minute: min\(\(\(parts\.minute \?\? 0\) \+ 7\) \/ 15, 3\) \* 15/g)).toHaveLength(3)
   })
 
   it('leaves the find time sheet on its pinned deferred-commit pattern', () => {
