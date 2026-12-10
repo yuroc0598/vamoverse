@@ -134,30 +134,30 @@ struct StudentsScreen: View {
                 .padding(.top, 12)
                 searchField
                 chipBar(chips)
-                }
-                .overlay(alignment: .bottomLeading) {
-                    if moreOpen, chips.count > 1 {
-                        VStack(spacing: 0) {
-                            ForEach(Array(chips.dropFirst()), id: \.id) { extra in
-                                Button { filter = .all; groupId = extra.id; moreOpen = false } label: {
-                                    HStack(spacing: 8) {
-                                        Text(extra.title).font(.subheadline).foregroundStyle(EP.ink)
-                                        Spacer(minLength: 8)
-                                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(SagePaint.secondaryText).accessibilityHidden(true)
+                Color.clear.frame(height: 0)
+                    .overlay(alignment: .topLeading) {
+                        if moreOpen, chips.count > 1 {
+                            VStack(spacing: 0) {
+                                ForEach(Array(chips.dropFirst()), id: \.id) { extra in
+                                    Button { filter = .all; groupId = extra.id; moreOpen = false } label: {
+                                        HStack(spacing: 8) {
+                                            Text(extra.title).font(.subheadline).foregroundStyle(EP.ink)
+                                            Spacer(minLength: 8)
+                                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(SagePaint.secondaryText).accessibilityHidden(true)
+                                        }
+                                        .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+                                        .padding(.horizontal, 12)
+                                        .contentShape(Rectangle())
                                     }
-                                    .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
-                                    .padding(.horizontal, 12)
-                                    .contentShape(Rectangle())
+                                    .buttonStyle(.plain)
+                                    .accessibilityIdentifier("students.more.\(extra.id)")
                                 }
-                                .buttonStyle(.plain)
-                                .accessibilityIdentifier("students.more.\(extra.id)")
                             }
+                            .frame(width: 169)
+                            .background(EP.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1))
+                            .padding(.leading, 160)
                         }
-                        .frame(width: 169)
-                        .background(EP.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1))
-                        .padding(.leading, 160)
-                        .offset(y: 8)
                     }
                 }
                 .zIndex(1)

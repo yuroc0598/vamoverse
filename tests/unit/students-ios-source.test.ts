@@ -39,8 +39,9 @@ describe('Native Students and Players source contract', () => {
   })
 
   it('floats the More dropdown above the List from the header scope so every row shows', () => {
-    expect(crew).toContain('chipBar(chips)\n                }\n                .overlay(alignment: .bottomLeading)')
-    expect(crew).toContain('.frame(height: 52)')
+    expect(crew).toContain('Color.clear.frame(height: 0)')
+    expect(crew).toContain('.overlay(alignment: .topLeading)')
+    expect(crew).not.toContain('.overlay(alignment: .bottomLeading)')
     expect(crew).toContain('if moreOpen, chips.count > 1')
   })
 
@@ -109,7 +110,7 @@ describe('Native student detail overflow frames', () => {
     expect(crew).toContain('private func chipBar(_ chips: [ClientGroup]) -> some View')
     expect(crew).toContain('                chipBar(chips)')
     expect(crew).toContain('Button { moreOpen.toggle() }')
-    expect(crew).toContain('.overlay(alignment: .bottomLeading)')
+    expect(crew).toContain('.overlay(alignment: .topLeading)')
     expect(crew).toContain('.frame(width: 169)')
     expect(crew).toContain('.padding(.leading, 160)')
     expect(crew).toContain('Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(SagePaint.secondaryText)')
