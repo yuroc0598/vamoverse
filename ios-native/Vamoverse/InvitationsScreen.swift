@@ -68,8 +68,7 @@ struct InvitationsScreen: View {
                             .listRowSeparator(.hidden).accessibilityIdentifier("invitations.noPending")
                     }
                     ForEach(pending) { request in
-                        InvitationSwipeRow(deleteId: "invitations.delete.\(request.requestId)") { model.hide(request.requestId, session: session, toasts: toasts) } content: {
-                            HStack(alignment: .center, spacing: 12) {
+                        InvitationSwipeRow(deleteId: "invitations.delete.\(request.requestId)") { model.hide(request.requestId, session: session, toasts: toasts) } content: {                            HStack(alignment: .center, spacing: 12) {
                                 Button { selected = request.requestId } label: {
                                     HStack(alignment: .top, spacing: 12) {
                                         Avatar(name: request.person.name, photoUrl: request.person.photoUrl, size: 44)
@@ -85,16 +84,25 @@ struct InvitationsScreen: View {
                                 .buttonStyle(.plain)
                                 .accessibilityIdentifier("invitations.row.\(request.requestId)")
                                 HStack(spacing: 24) {
-                                    Button(RequestsCopy.accept) { model.answer(.accept, request.requestId, session: session, toasts: toasts) }
-                                        .chatRequestButton(primary: true).frame(width: 78).frame(minHeight: 44).disabled(model.board.isBusy(request.requestId)).accessibilityIdentifier("invitations.accept.\(request.requestId)")
-                                    Button(RequestsCopy.decline) { model.answer(.decline, request.requestId, session: session, toasts: toasts) }
-                                        .chatRequestButton(primary: false).frame(width: 81).frame(minHeight: 44).disabled(model.board.isBusy(request.requestId)).accessibilityIdentifier("invitations.decline.\(request.requestId)")
+                                    Button { model.answer(.accept, request.requestId, session: session, toasts: toasts) } label: {
+                                        Text(RequestsCopy.accept).lineLimit(1)
+                                    }
+                                        .chatRequestButton(primary: true).frame(width: 78).frame(minHeight: 44)
+                                        .fixedSize(horizontal: true, vertical: false)
+                                        .disabled(model.board.isBusy(request.requestId)).accessibilityIdentifier("invitations.accept.\(request.requestId)")
+                                    Button { model.answer(.decline, request.requestId, session: session, toasts: toasts) } label: {
+                                        Text(RequestsCopy.decline).lineLimit(1)
+                                    }
+                                        .chatRequestButton(primary: false).frame(width: 81).frame(minHeight: 44)
+                                        .fixedSize(horizontal: true, vertical: false)
+                                        .disabled(model.board.isBusy(request.requestId)).accessibilityIdentifier("invitations.decline.\(request.requestId)")
                                 }
                                 .controlSize(.small)
                                 .fixedSize(horizontal: true, vertical: false)
                                 .layoutPriority(1)
                             }
                         }
+                        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
                     }
                 }
                 if !past.isEmpty {
@@ -118,6 +126,7 @@ struct InvitationsScreen: View {
                                 .accessibilityIdentifier("invitations.past.\(invitation.requestId)")
                             }
                         }
+                        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
                     }
                 }
             }
@@ -160,6 +169,7 @@ private struct InvitationSwipeRow<Content: View>: View {
                 .accessibilityIdentifier(deleteId)
             content
                 .background(EP.white)
+                .padding(.leading, 17).padding(.trailing, 18)
                 .offset(x: offset)
                 .gesture(
                     DragGesture(minimumDistance: 10)

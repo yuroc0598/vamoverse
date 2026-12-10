@@ -8,6 +8,7 @@ final class CoachContextStore {
     var loadedFor: String?
     var settings: ProviderSettings?
     var inviting = false
+    var inviteBook: InviteTargets.Player?
     var tick = 0
 
     func current(for userId: String) -> PlayerClientContext? { PlayerClientContextRules.isCurrent(loadedFor: loadedFor, userId: userId) ? context : nil }
@@ -17,6 +18,7 @@ final class CoachContextStore {
         loadedFor = nil
         settings = nil
         inviting = false
+        inviteBook = nil
     }
 }
 
@@ -86,11 +88,17 @@ struct CoachProfileActions: View {
                     .accessibilityIdentifier("player.message")
             }
             .padding(.horizontal, 16)
-            .navigationDestination(isPresented: $store.inviting) {
+            .sheet(isPresented: $store.inviting) {
                 if let settings = store.settings {
-                    InviteSheet(playerId: client.playerId, settings: settings, finished: { store.tick += 1 })
+                    InviteSheet(playerId: client.playerId, finished: { store.tick += 1 }, onPrivate: { store.inviteBook = $0 })
                 } else {
                     ProgressView().accessibilityIdentifier("player.invite.loading")
+                }
+            }
+            .navigationDestination(isPresented: Binding(get: { store.inviteBook != nil }, set: { if !$0 { store.inviteBook = nil } })) {
+                if let settings = store.settings, let book = store.inviteBook {
+                    AvailabilityBookScreen(slug: settings.slug, role: ProviderBookEntry.role(offersCoaching: settings.offersCoaching, offersHitting: settings.offersHitting), invite: InviteContext(player: book, coachName: settings.displayName, methods: settings.payHow.methodChoices.filter(\.allowed).map(\.value), done: { store.inviteBook = nil; store.tick += 1 }))
+                        .sagePush()
                 }
             }
         }
@@ -125,7 +133,7 @@ struct CoachProfilePrepaid: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 16)
-            .padding(.top, 18)
+            .padding(.top, 36)
             .accessibilityIdentifier("player.prepaid")
         }
     }

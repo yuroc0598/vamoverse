@@ -67,8 +67,7 @@ struct FindRangesWiringTests {
         #expect(sheets.contains("FindSheetFrame(title: \"Day\", height: 542)") && sheets.contains("FindSheetFrame(title: \"Time\", height: 417)") && sheets.contains("FindSheetFrame(title: \"Price\", height: 313)"), "ScrollView pinned below the 51 band so iOS 26 honors the detent")
         #expect(sheets.contains(".frame(height: height)"), "outer frame caps the sheet at h even if iOS 26 sizes to content (frames 27/28/29)")
         #expect(!sheets.contains(".stroke(EP.sage"), "no outline boxes on the From/To values (frame 28)")
-        #expect(sheets.contains("if selected || date == today"), "today cell carries the mint fill unselected (frame 27)")
-        #expect(sheets.components(separatedBy: ".frame(minHeight: 49)").count - 1 == 2, "Apply dates/time are 49 tall (frames 27/28); price rides the 44 token (frame 29)")
+        #expect(sheets.components(separatedBy: "EPButtonStyle(role: .primary, minHeight: 46)").count - 1 == 3 && !sheets.contains(".frame(minHeight: 49)"), "all three Apply fills render 46 (frames 27/28/29)")
         #expect(sheets.contains(".epSheetPresentation(height: 320)") && !sheets.contains("presentationDetents("), "every sheet rides the shared F9 modifier (no raw detents)")
         #expect(!sheets.contains("TextField(") && sheets.range(of: #"(^|[^A-Za-z])Slider\("#, options: .regularExpression) == nil)
     }

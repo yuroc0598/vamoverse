@@ -175,14 +175,15 @@ describe('6.3 iOS-style date/time rows (compact pill + inline picker)', () => {
     expect(find).toContain('"find.times.done"')
   })
 
-  it('pins the F9 content-height sheets and 49pt apply buttons', () => {
+  it('pins the F9 content-height sheets and 46pt apply fills', () => {
     const find = read('FindFilterSheets.swift')
     expect(find).toContain('case .dates: 542')
     expect(find).toContain('case .times: 417')
     expect(find).toContain('case .price: 313')
     expect(find).toContain('FindSheetFrame(title: "Price", height: 313)')
     expect(find).not.toContain('.stroke(EP.sage')
-    expect(find.match(/\.frame\(minHeight: 49\)/g)).toHaveLength(2)
+    expect(find.match(/EPButtonStyle\(role: \.primary, minHeight: 46\)/g)).toHaveLength(3)
+    expect(find).not.toContain('.frame(minHeight: 49)')
     expect(find).toContain('.epSheetPresentation(height: 320)')
     expect(find).not.toContain('presentationDetents(')
   })

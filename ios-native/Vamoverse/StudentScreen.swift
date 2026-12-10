@@ -8,6 +8,7 @@ struct StudentScreen: View {
     @Environment(Navigator.self) private var navigator
 
     @State private var inviting = false
+    @State private var inviteBook: InviteTargets.Player?
     @State private var sentInvite: InviteSent?
     @State private var historyRow: LessonHistoryRow?
     @State private var historyAll = false
@@ -203,7 +204,13 @@ struct StudentScreen: View {
             .navigationDestination(isPresented: $levelsShown) {
                 if let progress = data.progress { SetLevelsScreen(playerId: student.playerId, progress: progress, changed: { _ in Task { await reload() } }).sagePush() }
             }
-            .navigationDestination(isPresented: $inviting) { InviteSheet(playerId: student.playerId, settings: data.settings, finished: { Task { await reload() } }, onSent: { sentInvite = $0 }) }
+            .sheet(isPresented: $inviting) { InviteSheet(playerId: student.playerId, finished: { Task { await reload() } }, onPrivate: { inviteBook = $0 }) }
+            .navigationDestination(isPresented: Binding(get: { inviteBook != nil }, set: { if !$0 { inviteBook = nil } })) {
+                if let book = inviteBook {
+                    AvailabilityBookScreen(slug: data.settings.slug, role: ProviderBookEntry.role(offersCoaching: data.settings.offersCoaching, offersHitting: data.settings.offersHitting), invite: InviteContext(player: book, coachName: data.settings.displayName, methods: data.settings.payHow.methodChoices.filter(\.allowed).map(\.value), done: { inviteBook = nil; Task { await reload() } }, pushSent: { sentInvite = $0 }))
+                        .sagePush()
+                }
+            }
             .navigationDestination(item: $sentInvite) { sent in
                 InviteSentScreen(sent: sent, done: { sentInvite = nil; Task { await reload() } })
             }

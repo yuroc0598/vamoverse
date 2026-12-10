@@ -869,6 +869,7 @@ struct ConversationScreen: View {
     @State private var showDetails = false
     @State private var showSearch = false
     @State private var showInvite = false
+    @State private var inviteBook: InviteTargets.Player?
     @State private var invitePlayerId: String?
     @State private var inviteSettings: ProviderSettings?
     @State private var pins: GroupRecordPage<PinRecord>?
@@ -1015,9 +1016,15 @@ struct ConversationScreen: View {
                 }
             }
         }
-        .navigationDestination(isPresented: $showInvite) {
-            if let playerId = invitePlayerId, let settings = inviteSettings {
-                InviteSheet(playerId: playerId, settings: settings, finished: {})
+        .sheet(isPresented: $showInvite) {
+            if let playerId = invitePlayerId {
+                InviteSheet(playerId: playerId, finished: {}, onPrivate: { inviteBook = $0 })
+            }
+        }
+        .navigationDestination(isPresented: Binding(get: { inviteBook != nil }, set: { if !$0 { inviteBook = nil } })) {
+            if let settings = inviteSettings, let book = inviteBook {
+                AvailabilityBookScreen(slug: settings.slug, role: ProviderBookEntry.role(offersCoaching: settings.offersCoaching, offersHitting: settings.offersHitting), invite: InviteContext(player: book, coachName: settings.displayName, methods: settings.payHow.methodChoices.filter(\.allowed).map(\.value), done: { inviteBook = nil }))
+                    .sagePush()
             }
         }
         .task {

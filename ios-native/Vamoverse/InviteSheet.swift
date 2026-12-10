@@ -3,16 +3,14 @@ import VamoKit
 
 struct InviteSheet: View {
     let playerId: String
-    let settings: ProviderSettings
     let finished: @MainActor () -> Void
-    var onSent: (@MainActor (InviteSent) -> Void)? = nil
+    var onPrivate: (@MainActor (InviteTargets.Player) -> Void)? = nil
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @Environment(\.dismiss) private var dismiss
     @State private var targets: InviteTargets?
     @State private var failure: APIError?
     @State private var busy = false
-    @State private var privateOpen = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -35,6 +33,7 @@ struct InviteSheet: View {
                     }
                 }
         }
+        .epSheetPresentation(height: 370)
         .task { await load() }
     }
 
@@ -59,18 +58,13 @@ struct InviteSheet: View {
             .padding(.horizontal, 17)
             .padding(.vertical, 8)
         }
-        .navigationDestination(isPresented: $privateOpen) {
-            AvailabilityBookScreen(slug: settings.slug, role: ProviderBookEntry.role(offersCoaching: settings.offersCoaching, offersHitting: settings.offersHitting),
-                                   invite: InviteContext(player: targets.player, coachName: settings.displayName, methods: settings.payHow.methodChoices.filter(\.allowed).map(\.value), done: { dismiss(); finished() }, pushSent: onSent.map { handler in { @MainActor sent in dismiss(); handler(sent) } }))
-                .sagePush()
-        }
     }
 
     @ViewBuilder
     private func rowButton(_ row: InviteOptions.Row, _ player: InviteTargets.Player) -> some View {
         switch row.kind {
         case .privateTime:
-            Button { privateOpen = true } label: { rowLabel(row, symbol: "tennis.racket") }
+            Button { dismiss(); onPrivate?(player) } label: { rowLabel(row, symbol: "tennis.racket") }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("invite.private")
         case .group(let sessionId):
