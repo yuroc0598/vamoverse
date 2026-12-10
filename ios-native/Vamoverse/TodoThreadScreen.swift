@@ -206,7 +206,7 @@ struct TodoThreadActionLine: View {
         Button(action.label) { tap(action) }
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(EP.white)
-            .padding(.horizontal, item.kind == "attendance" ? 6 : 14)
+            .padding(.horizontal, item.kind == "attendance" ? 6 : 10)
             .frame(minHeight: 36)
             .background(EP.green, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .accessibilityIdentifier("todo.\(item.kind).\(action.key)")
@@ -215,7 +215,7 @@ struct TodoThreadActionLine: View {
     private func textButton(_ action: TodoList.Action, role: EPButtonRole) -> some View {
         Button(action.label) { tap(action) }
             .font(.subheadline.weight(.semibold))
-            .foregroundStyle(role == .destructive || action.key == "remind" ? EP.red : EP.green)
+            .foregroundStyle(role == .destructive ? EP.red : EP.green)
             .frame(minHeight: 36)
             .accessibilityIdentifier("todo.\(item.kind).\(action.key)")
     }

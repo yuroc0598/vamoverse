@@ -72,23 +72,26 @@ struct TodoAttendanceScreen: View {
                     }
                 } header: { SageCopy { VStack(alignment: .leading, spacing: 2) { Text(TodoAttendanceCopy.attendance).epText(.secondary); Text(TodoAttendanceCopy.selectAbsent).font(.subheadline).epText(.secondary) } } }
                 Section {
-                    HStack(spacing: 8) {
-                        Button { Task { await save(data, reload: reload) } } label: {
-                            Text(TodoAttendanceCopy.save).padding(.horizontal, 8).padding(.vertical, 2)
-                        }
-                            .buttonStyle(EPButtonStyle(role: .primary))
-                            .frame(maxWidth: .infinity, minHeight: 47)
-                            .disabled(saving)
-                            .accessibilityIdentifier("todo.attendance.save")
-                        if let action = everyoneAction {
-                            Button { Task { await runEveryone(action, reload: reload) } } label: {
-                                Text(action.label).padding(.horizontal, 8).padding(.vertical, 2)
+                    GeometryReader { geo in
+                        HStack(spacing: 8) {
+                            Button { Task { await save(data, reload: reload) } } label: {
+                                Text(TodoAttendanceCopy.save).padding(.horizontal, 8).padding(.vertical, 2)
                             }
-                                .buttonStyle(EPButtonStyle(role: .secondary))
-                                .frame(maxWidth: .infinity, minHeight: 47)
-                                .accessibilityIdentifier("todo.attendance.everyone")
+                                .buttonStyle(EPButtonStyle(role: .primary))
+                                .frame(width: (geo.size.width - 8) / 2, minHeight: 47)
+                                .disabled(saving)
+                                .accessibilityIdentifier("todo.attendance.save")
+                            if let action = everyoneAction {
+                                Button { Task { await runEveryone(action, reload: reload) } } label: {
+                                    Text(action.label).padding(.horizontal, 8).padding(.vertical, 2)
+                                }
+                                    .buttonStyle(EPButtonStyle(role: .secondary))
+                                    .frame(width: (geo.size.width - 8) / 2, minHeight: 47)
+                                    .accessibilityIdentifier("todo.attendance.everyone")
+                            }
                         }
                     }
+                    .frame(minHeight: 47)
                 }
                 .listRowInsets(EdgeInsets(top: 0, leading: 17, bottom: 0, trailing: 17))
                 .listRowSeparator(.hidden)

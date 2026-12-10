@@ -211,7 +211,7 @@ extension ChatVisualWiringTests {
 extension ChatVisualWiringTests {
     @Test(.enabled(if: ChatVisualWiringTests.appSources != nil)) func remindGreenGroupGrayAndDetailHeaders() {
         let thread = Self.source("TodoThreadScreen.swift")
-        #expect(thread.contains(".foregroundStyle(role == .destructive || action.key == \"remind\" ? EP.red : EP.green)"), "Remind is red, Decline stays red")
+        #expect(thread.contains(".foregroundStyle(role == .destructive ? EP.red : EP.green)"), "Remind is green, Decline stays red")
         let detail = Self.source("TodoDetailScreen.swift")
         #expect(detail.contains(".toolbar(.hidden, for: .navigationBar)"), "14 draws one header from the page bar")
         let group = Self.source("GroupDetailsScreen.swift")
