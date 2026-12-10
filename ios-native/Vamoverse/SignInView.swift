@@ -140,7 +140,7 @@ private struct AuthPrefix: View {
             Rectangle()
                 .fill(Color(ep: EmeraldPearl.fieldBoundary(on: .white)))
                 .frame(width: EmeraldPearl.Geometry.hairline, height: 20)
-                .padding(.trailing, 10)
+                .padding(.trailing, 23)
                 .accessibilityHidden(true)
         }
         .fixedSize()
