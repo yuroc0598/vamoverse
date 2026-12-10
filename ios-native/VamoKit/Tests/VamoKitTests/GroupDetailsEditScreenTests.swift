@@ -90,7 +90,9 @@ struct GroupDetailsEditScreenTests {
         #expect(!save.contains("api.run") && !save.contains("session.api"))
         #expect(screen.contains(".frame(minHeight: 44)"))
         #expect(Self.count(of: "problemLine(", in: screen) == 5)
-        #expect(screen.contains("MultilineField(label: GroupDetailsEditCopy.description, text: $draft.description, lines: 2...6, identifier: \"edit.description\")\n                        .frame(minHeight: 66)"), "the 100 description box is 67 tall")
+        #expect(screen.contains("fieldBox(GroupDetailsEditCopy.description, minHeight: 66)"), "the 100 Description box is 66")
+        #expect(screen.contains("fieldBox(GroupDetailsEditCopy.plan, minHeight: 66)"), "the 100 Plan box is 66")
+        #expect(screen.contains("field().frame(minHeight: minHeight, alignment: .topLeading)"), "the min height sits on the box content before the chrome")
         #expect(screen.contains("Text(label).font(.footnote).epText(.primary)"), "the 100 labels are regular ink")
     }
 }
