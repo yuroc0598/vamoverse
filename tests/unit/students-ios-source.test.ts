@@ -47,7 +47,7 @@ describe('Native Students and Players source contract', () => {
     expect(row).toContain('.frame(width: 30, height: 30)')
     expect(row).toContain('Avatar(name: name, photoUrl: photoUrl, size: 30)')
     expect(row).toContain('.listRowSeparator(.hidden)')
-    expect(row).toContain('EPCardDivider().padding(.horizontal, 12)')
+    expect(row).toContain('EPCardDivider().padding(.horizontal, 8)')
     expect(row).toContain('if !last { EPCardDivider()')
     expect(crew).toContain('last: index == group.clients.count - 1')
     expect(row).toContain('Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(EP.ink)')

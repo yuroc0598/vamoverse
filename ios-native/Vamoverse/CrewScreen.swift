@@ -533,7 +533,7 @@ private struct ClientRow: View {
             }
         }
         .frame(minHeight: 44)
-        if !last { EPCardDivider().padding(.horizontal, 12) }
+        if !last { EPCardDivider().padding(.horizontal, 8) }
         }
     }
 }
