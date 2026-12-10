@@ -72,7 +72,8 @@ describe('unified player picker call sites (payload contract kept)', () => {
     expect(picker).toContain('.strokeBorder(EP.sage, lineWidth: 1.5)')
     expect(picker).toContain('.frame(width: 20, height: 20)')
     expect(picker).toContain('.font(.system(size: 12, weight: .bold))')
-    expect(picker).toContain('.background(EP.headerMint, in: RoundedRectangle(cornerRadius: 12, style: .continuous))')
+    expect(picker).toContain('identifier + ".invite"')
+    expect(picker).not.toContain('EP.headerMint')
   })
 
   it('lesson For keeps playerId/forPhone/forName on the same offering input', () => {

@@ -245,14 +245,12 @@ struct PlayerPicker: View {
                     if let sub = row.subtitle {
                         Text(sub)
                             .font(.system(size: 13))
-                            .foregroundStyle(.primary)
+                            .foregroundStyle(SagePaint.secondaryText)
                     }
                 }
                 Spacer(minLength: 8)
             }
             .frame(minHeight: 40)
-            .padding(8)
-            .background(EP.headerMint, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
