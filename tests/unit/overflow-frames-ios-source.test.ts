@@ -39,6 +39,11 @@ describe('Native overflow frames: calendar add menu and invite sent', () => {
     expect(calendar).toContain('accessibilityIdentifier("calendar.add.\\(item.key)")')
   })
 
+  it('defaults New lesson to the viewed day by tagging the header + with the current anchor (functional 5, frames 01/115/98/99)', () => {
+    expect(calendar).toContain('CoachAddMenu(date: tab == .week ? CalendarDates.startOfWeek(current) : current, framed: true)')
+    expect(calendar).toContain('{ date, time in menuRequest = CoachMenuRequest(date: date, time: time) }')
+  })
+
   it('drops the header bottom pad on the calendar green block so the chips row lands on the frame (fix-#5 01)', () => {
     expect(calendar).toContain('}, bottomPadding: 0)')
     expect(readFileSync('ios-native/Vamoverse/EmeraldPearl.swift', 'utf8')).toContain('.padding(.bottom, bottomPadding ?? EmeraldPearl.Geometry.controlsBottom)')

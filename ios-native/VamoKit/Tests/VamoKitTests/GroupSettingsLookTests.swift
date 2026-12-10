@@ -90,7 +90,7 @@ struct GroupSettingsLookTests {
 
     @Test(.enabled(if: GroupSettingsLookTests.appSources != nil)) func notificationsKeepEveryTierMuteRowDisclosureAndRoutingAndOnlyGainTheLightLook() {
         let inbox = Self.source("InboxScreens.swift")
-        let notifications = Self.section(of: inbox, from: "private struct NotificationsScreen: View {", to: "private struct DirectMenuButton: View {")
+        let notifications = Self.section(of: inbox, from: "struct NotificationsScreen: View {", to: "private struct DirectMenuButton: View {")
         #expect(!notifications.isEmpty)
         for token in ["optionsCard(NotifyOptions.tierRows(setting))", "if choosingMute || setting.tier == .mute {", "optionsCard(NotifyOptions.muteRows(setting))",
                       "ForEach(Array(options.enumerated()), id: \\.element.id) { index, option in",

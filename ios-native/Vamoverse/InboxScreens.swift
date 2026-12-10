@@ -78,7 +78,7 @@ struct MessagesScreen: View {
     }
 
     private var searchField: some View {
-        EPSearchField(title: "Search", text: $query, identifier: "chat.search", focus: $searchFocused, onSubmit: { searchFocused = false }, clearIdentifier: "chat.search.clear", clearLabel: "Clear")
+        EPSearchField(title: "Search", text: $query, identifier: "chat.search", focus: $searchFocused, onSubmit: { searchFocused = false }, clearIdentifier: "chat.search.clear", clearLabel: "Clear", border: EP.hairline, height: 43)
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
     }
@@ -699,10 +699,6 @@ struct NewMessageScreen: View {
             }.sorted { students.contains($0.username) && !students.contains($1.username) }
             List {
                 HStack(spacing: 8) {
-                    Image(systemName: "magnifyingglass")
-                        .font(.subheadline)
-                        .foregroundStyle(SagePaint.secondaryText)
-                        .accessibilityHidden(true)
                     TextField(PlayerPickerModel.searchPlaceholder, text: $query)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
@@ -710,7 +706,7 @@ struct NewMessageScreen: View {
                     .padding(.horizontal, 12)
                     .frame(height: 44)
                     .background(Color.white)
-                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(EP.line, lineWidth: 1))
+                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(EP.sage, lineWidth: 1))
                     .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
                     .listRowSeparator(.hidden)
                     .accessibilityIdentifier("newmessage.search")
@@ -1843,7 +1839,7 @@ private struct PostingScreen: View {
     }
 }
 
-private struct NotificationsScreen: View {
+struct NotificationsScreen: View {
     let threadId: String
     @Binding var notify: NotifyState
     @Binding var mute: MuteState

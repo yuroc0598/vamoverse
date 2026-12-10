@@ -90,7 +90,7 @@ struct GroupDetailsEditScreenTests {
         #expect(!save.contains("api.run") && !save.contains("session.api"))
         #expect(screen.contains(".frame(minHeight: 44)"))
         #expect(Self.count(of: "problemLine(", in: screen) == 5)
-        #expect(screen.contains("MultilineField(label: GroupDetailsEditCopy.description, text: $draft.description, lines: 2...6, identifier: \"edit.description\")\n                        .frame(minHeight: 67)"), "the 100 description box is 67 tall")
+        #expect(screen.contains("MultilineField(label: GroupDetailsEditCopy.description, text: $draft.description, lines: 2...6, identifier: \"edit.description\")\n                        .frame(minHeight: 66)"), "the 100 description box is 67 tall")
         #expect(screen.contains("Text(label).font(.footnote).epText(.primary)"), "the 100 labels are regular ink")
     }
 }

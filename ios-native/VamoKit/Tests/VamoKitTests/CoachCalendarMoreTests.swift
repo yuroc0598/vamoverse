@@ -48,7 +48,7 @@ struct CoachCalendarMoreTests {
         let coach = Self.source("CoachCalendar.swift")
         let screen = Self.section(of: coach, from: "struct CoachCalendarScreen: View {", to: "struct CalendarWeekScreen: View {")
         let header = screen.range(of: "    private var coachHeader: some View {").map { String(screen[$0.lowerBound...]).components(separatedBy: "\n    }\n")[0] } ?? ""
-        let order = ["Text(headerTitle)", "if showsToday {", "EPTodayPill(action: goToday)", "CoachAddMenu(framed: true)", ".fixedSize()"].compactMap { header.range(of: $0)?.lowerBound }
+        let order = ["Text(headerTitle)", "if showsToday {", "EPTodayPill(action: goToday)", "CoachAddMenu(date:", ".fixedSize()"].compactMap { header.range(of: $0)?.lowerBound }
         #expect(order.count == 5 && order == order.sorted())
         #expect(coach.components(separatedBy: "CoachCalendarMoreMenu").count - 1 == 1, "the ⋯ menu survives only as an unreferenced EmptyView stub")
         #expect(!header.contains("ellipsis") && !header.contains("calendar.more"))

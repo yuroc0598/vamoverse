@@ -215,7 +215,7 @@ describe('iOS group Settings wires only the existing member and coach controls t
 
   it('shows one Who can send messages row with the current value and a chevron on Settings, and keeps the two choices, their gates and the setMode call on a titled screen that goes back to Settings', () => {
     const settings = inbox.slice(inbox.indexOf('private struct GroupSettingsScreen'), inbox.indexOf('private struct PostingScreen'))
-    const posting = inbox.slice(inbox.indexOf('private struct PostingScreen'), inbox.indexOf('private struct NotificationsScreen'))
+    const posting = inbox.slice(inbox.indexOf('private struct PostingScreen'), inbox.indexOf('struct NotificationsScreen'))
     expect(settings).toContain('if PostingGate.capable(canSetMode: GroupChat.canSetMode(thread), accepted: accepted), !denied { postingRow }')
     expect(settings).toContain('GroupSettingsRowLabel(title: GroupChatCopy.whoCanSend, summary: shownMode.map { GroupChatCopy.postingValue($0) })')
     const rowLabel = settingsLook.slice(settingsLook.indexOf('struct GroupSettingsRowLabel'))

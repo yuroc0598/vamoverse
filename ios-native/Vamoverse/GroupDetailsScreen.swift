@@ -98,6 +98,9 @@ struct GroupDetailsScreen: View {
                 fact(GroupDetailsCopy.description, details.description ?? GroupDetailsCopy.noDescription)
             }
             Section {
+                DetailsNotificationsRow(threadId: threadId, context: context)
+            }
+            Section {
                 if announcements.items.isEmpty {
                     Text(GroupDetailsCopy.noAnnouncements).epText(.secondary).accessibilityIdentifier("details.noAnnouncements")
                         .frame(minHeight: 44, alignment: .leading)
@@ -568,5 +571,39 @@ private struct GroupDetailsTitleView: View {
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
+    }
+}
+
+private struct DetailsNotificationsRow: View {
+    let threadId: String
+    let context: @MainActor () -> GroupContext
+    @Environment(SessionStore.self) private var session
+    @State private var notify = NotifyState()
+    @State private var mute = MuteState()
+    @State private var open = false
+
+    var body: some View {
+        Group {
+            if let setting = notify.value, NotifyOptions.available(oneToOne: false, setting: setting) {
+                Button { open = true } label: {
+                    LocalPushLabel { GroupSettingsRowLabel(title: NotifyCopy.title, summary: NotifyOptions.summary(setting)) }
+                }
+                .buttonStyle(.plain)
+                .epRow()
+                .accessibilityIdentifier("details.notifications")
+                .navigationDestination(isPresented: $open) {
+                    NotificationsScreen(threadId: threadId, notify: $notify, mute: $mute, context: context, reconcile: { _ in await reload() })
+                }
+            }
+        }
+        .task { await reload() }
+    }
+
+    private func reload() async {
+        let muteToken = mute.begin()
+        let notifyToken = notify.begin()
+        guard let fresh = try? await session.api.run(.messagesRead, ThreadIdInput(threadId: threadId)), !Task.isCancelled else { return }
+        _ = mute.read(fresh.thread.muted, token: muteToken)
+        _ = notify.read(fresh.thread.notify, token: notifyToken)
     }
 }

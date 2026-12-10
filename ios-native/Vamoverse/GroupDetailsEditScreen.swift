@@ -43,7 +43,7 @@ struct GroupDetailsEditScreen: View {
                 problemLine(.place)
                 fieldBox(GroupDetailsEditCopy.description) {
                     MultilineField(label: GroupDetailsEditCopy.description, text: $draft.description, lines: 2...6, identifier: "edit.description")
-                        .frame(minHeight: 67)
+                        .frame(minHeight: 66)
                 }
                 problemLine(.description)
                 fieldBox(GroupDetailsEditCopy.plan) {

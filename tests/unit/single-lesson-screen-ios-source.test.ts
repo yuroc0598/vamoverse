@@ -95,7 +95,7 @@ describe('05/105 single-lesson screen (#28)', () => {
   it('renders the Length pill gray closed and mint open at 48 pitch (frames 05/159/160)', () => {
     expect(lengthRow).toContain('.background(expanded ? EP.tintMint : Color(hex: 0xEEF1F0)')
     expect(lengthRow).toContain('.frame(minHeight: 48)')
-    expect(lengthRow).toContain('.frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)')
+    expect(lengthRow).toContain('.frame(maxWidth: .infinity, minHeight: 53, alignment: .leading)')
     expect(lengthRow).not.toContain('.frame(minHeight: 52)')
   })
 

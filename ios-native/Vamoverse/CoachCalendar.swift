@@ -315,7 +315,7 @@ struct CoachCalendarScreen: View {
                 EPTodayPill(action: goToday)
                     .fixedSize()
             }
-            CoachAddMenu(framed: true) { _, _ in menuRequest = CoachMenuRequest(date: nil, time: nil) }.fixedSize()
+            CoachAddMenu(date: tab == .week ? CalendarDates.startOfWeek(current) : current, framed: true) { date, time in menuRequest = CoachMenuRequest(date: date, time: time) }.fixedSize()
         }
         .frame(minHeight: CoachCalendarChrome.target)
     }
