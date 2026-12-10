@@ -38,6 +38,12 @@ describe('Native Students and Players source contract', () => {
     expect(crew).toContain('.frame(minHeight: 44)')
   })
 
+  it('floats the More dropdown above the List from the header scope so every row shows', () => {
+    expect(crew).toContain('chipBar(chips)\n                }\n                .zIndex(1)')
+    expect(crew).not.toContain('chipBar(chips)\n                    .zIndex(1)')
+    expect(crew).toContain('if moreOpen, chips.count > 1')
+  })
+
   it('draws each roster row as one full-width button with the portrait, the name, the next or last lesson fact and a dark chevron, and nothing else', () => {
     const row = crew.slice(crew.indexOf('private struct ClientRow'), crew.indexOf('private struct ContactPicker'))
     expect(row).toContain('navigator.open(AppLink.student(id: client.playerId)')

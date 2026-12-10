@@ -158,8 +158,8 @@ struct StudentsScreen: View {
                 .padding(.top, 12)
                 searchField
                 chipBar(chips)
-                    .zIndex(1)
                 }
+                .zIndex(1)
                 List {
                 if selecting, selected.count > eligible.count {
                     Text("Some selected can't be messaged yet.").font(.footnote).foregroundStyle(SagePaint.secondaryText)

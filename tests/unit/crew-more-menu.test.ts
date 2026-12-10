@@ -13,6 +13,7 @@ describe('Students More menu rows land on the 40pt pitch', () => {
   it('paints the dropdown above the list with an explicit stack scope', () => {
     expect(screen).toContain('VStack(spacing: 0) {')
     expect(screen).toContain('chipBar(chips)')
-    expect(screen).toMatch(/chipBar\(chips\)\s*\.zIndex\(1\)/)
+    expect(screen).not.toMatch(/chipBar\(chips\)\s*\.zIndex\(1\)/)
+    expect(screen).toContain('.zIndex(1)')
   })
 })
