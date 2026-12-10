@@ -6,9 +6,10 @@ import { z } from 'zod'
 import { command } from '../../commands/define'
 import { tx } from '../../db'
 import { certificationInput, deleteCertification, listCertifications, saveCertification } from './certifications'
-import { courtInput, deleteCourt, listCourts, saveCourt } from './courts'
+import { courtInput, courtsReorderInput, deleteCourt, listCourts, reorderCourts, saveCourt } from './courts'
 import { listPendingSafety, reviewSafetyCheck, safetySubmission, submitSafetyCheck } from './safety'
 import { createProvider, providerSetupInput, providerUpdateInput, requireProvider, updateProvider } from './profile'
+import { getMyPageVisibility, hideMyPageEvent, hideMyPageOffering, hideMyPageSession, listMyPageUpcoming, unhideMyPageEvent, unhideMyPageOffering, unhideMyPageSession, updateMyPageVisibility } from './mypage'
 import { getPayHow } from '../payments/payhow'
 import { busyBetween, defaultStart, usualStart } from '../schedule/offerings'
 
@@ -122,15 +123,15 @@ export const providerCommands = {
   }),
 
   'courts.list': command({
-    summary: 'List your regular courts.',
+    summary: 'List your home courts in your manual order.',
     access: 'provider',
     mutates: false,
     input: z.object({ activeOnly: z.boolean().optional() }),
-    run: ({ actor, db }, { activeOnly }) => listCourts(db, actor.providerId, { activeOnly: activeOnly ?? false }),
+    run: ({ actor, db }, { activeOnly }) => listCourts(db, actor.providerId, { activeOnly: activeOnly ?? false, order: 'manual' }),
   }),
 
   'courts.save': command({
-    summary: 'Add or edit one of your courts (name, address, notes, booking link, booking window note).',
+    summary: 'Add or edit one of your courts (name, address, notes, booking link, booking window note, map location).',
     access: 'provider',
     mutates: true,
     input: courtInput,
@@ -146,6 +147,14 @@ export const providerCommands = {
       await deleteCourt(db, actor.providerId, courtId)
       return { deleted: true }
     },
+  }),
+
+  'courts.reorder': command({
+    summary: 'Reorder your home courts: send every court id once, in the new order. The order is used for your home courts in Settings and wherever courts are picked.',
+    access: 'provider',
+    mutates: true,
+    input: courtsReorderInput,
+    run: ({ actor, db }, { courtIds }) => reorderCourts(db, actor.providerId, courtIds),
   }),
 
   'certifications.list': command({
@@ -203,6 +212,46 @@ export const providerCommands = {
     run: async ({ actor, db }, { providerId, approve }) => {
       await reviewSafetyCheck(db, actor.userId, providerId, approve)
       return { reviewed: true }
+    },
+  }),
+
+  'mypage.get': command({
+    summary: 'Your My page state for Edit my page: whether the Credentials and Upcoming sections show, the ids of upcoming sessions hidden from the page (they stay on the calendar), and your upcoming public sessions, newest last, each marked hidden or not. Past sessions are never listed.',
+    access: 'provider',
+    mutates: false,
+    input: z.object({}),
+    run: async ({ actor, db }) => {
+      const prefs = await getMyPageVisibility(db, actor.providerId)
+      return { ...prefs, upcoming: await listMyPageUpcoming(db, actor.providerId) }
+    },
+  }),
+
+  'mypage.update': command({
+    summary: 'Edit your My page: show or hide the Credentials section (showCredentials), show or hide the Upcoming section (showUpcoming), or hide one upcoming session, camp, or lesson series from the page or show it again (hideSessionId, unhideSessionId, hideEventId, unhideEventId, hideOfferingId, unhideOfferingId; hidden rows stay bookable on the calendar). Stopping a series lives in Lessons management (offerings.archive), not here. Only the fields you send change.',
+    access: 'provider',
+    mutates: true,
+    input: z.object({
+      showCredentials: z.boolean().optional(),
+      showUpcoming: z.boolean().optional(),
+      hideSessionId: z.string().optional(),
+      unhideSessionId: z.string().optional(),
+      hideEventId: z.string().optional(),
+      unhideEventId: z.string().optional(),
+      hideOfferingId: z.string().optional(),
+      unhideOfferingId: z.string().optional(),
+    }),
+    run: async ({ actor, db }, input) => {
+      if (input.showCredentials !== undefined || input.showUpcoming !== undefined) {
+        await updateMyPageVisibility(db, actor.providerId, { showCredentials: input.showCredentials, showUpcoming: input.showUpcoming })
+      }
+      if (input.hideSessionId !== undefined) await hideMyPageSession(db, actor.providerId, input.hideSessionId)
+      if (input.unhideSessionId !== undefined) await unhideMyPageSession(db, actor.providerId, input.unhideSessionId)
+      if (input.hideEventId !== undefined) await hideMyPageEvent(db, actor.providerId, input.hideEventId)
+      if (input.unhideEventId !== undefined) await unhideMyPageEvent(db, actor.providerId, input.unhideEventId)
+      if (input.hideOfferingId !== undefined) await hideMyPageOffering(db, actor.providerId, input.hideOfferingId)
+      if (input.unhideOfferingId !== undefined) await unhideMyPageOffering(db, actor.providerId, input.unhideOfferingId)
+      const prefs = await getMyPageVisibility(db, actor.providerId)
+      return { ...prefs, upcoming: await listMyPageUpcoming(db, actor.providerId) }
     },
   }),
 }

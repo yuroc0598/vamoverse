@@ -1,3 +1,4 @@
+import UIKit
 import SwiftUI
 import UIKit
 import VamoKit
@@ -18,8 +19,13 @@ enum EP {
     static let pearl = Color(hex: EmeraldPearl.pearl)
     static let ink = Color(hex: EmeraldPearl.ink)
     static let red = Color(hex: EmeraldPearl.red)
+    static let iconPlain = Color(hex: EmeraldPearl.iconPlain)
+    static let courtSelected = Color(hex: EmeraldPearl.courtSelected)
+    static let radarWeb = Color(hex: EmeraldPearl.radarWeb)
+    static let bookGreen = Color(hex: EmeraldPearl.bookGreen)
     static let readable = Color(hex: EmeraldPearl.readable)
     static let hairline = Color(hex: EmeraldPearl.hairline)
+    static let radarFill = Color(hex: 0xE2EBE7)
     static let line = Color(ep: EmeraldPearl.line)
     static let hero = headerMint
 
@@ -227,6 +233,7 @@ struct EPHeader: View {
 
 struct EPGreenRegion<Content: View>: View {
     @ViewBuilder let content: Content
+    var bottomPadding: CGFloat? = nil
 
     var body: some View {
         content
@@ -236,8 +243,233 @@ struct EPGreenRegion<Content: View>: View {
             .foregroundStyle(EP.text(.primary, on: .green))
             .tint(EP.ink)
             .padding(.horizontal, EmeraldPearl.Geometry.headerPadding)
-            .padding(.bottom, EmeraldPearl.Geometry.controlsBottom)
+            .padding(.bottom, bottomPadding ?? EmeraldPearl.Geometry.controlsBottom)
             .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+struct EPPageHeader: View {
+    let title: String
+    let back: () -> Void
+    var avatar: AnyView? = nil
+    var subtitle: String? = nil
+    var headerHeight: CGFloat? = nil
+
+    var body: some View {
+        HStack(spacing: avatar == nil ? 11 : 9) {
+            Button(action: back) {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(EP.text(.primary, on: .green))
+                    .frame(width: 42, height: 42)
+                    .background(Circle().fill(Color.white))
+                    .accessibilityHidden(true)
+            }
+            .buttonStyle(.plain)
+            .contentShape(Circle())
+            .accessibilityLabel("Back")
+            .accessibilityIdentifier("epPageBack")
+            if let avatar {
+                avatar
+                    .frame(width: 26, height: 26)
+                    .clipShape(Circle())
+                    .accessibilityHidden(true)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.system(size: 22, weight: .bold))
+                    .foregroundStyle(EP.text(.primary, on: .green))
+                    .lineLimit(1)
+                    .accessibilityIdentifier("epPageTitle")
+                if let subtitle {
+                    Text(subtitle)
+                        .font(.system(size: 13))
+                        .foregroundStyle(EP.text(.secondary, on: .green))
+                        .lineLimit(1)
+                        .accessibilityIdentifier("epPageSubtitle")
+                }
+            }
+        }
+        .padding(.leading, 11)
+        .padding(.trailing, 16)
+        .frame(maxWidth: .infinity, minHeight: headerHeight ?? 62, alignment: .leading)
+        .background(EP.hero)
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(EP.hairline)
+                .frame(height: 1)
+                .accessibilityHidden(true)
+        }
+        .accessibilityElement(children: .contain)
+    }
+}
+
+struct EPTabRootHeader<Trailing: View, Controls: View>: View {
+    let title: String
+    var titleSize: CGFloat = 24
+    var topPadding: CGFloat = 13
+    var bottomPadding: CGFloat = EmeraldPearl.Geometry.controlsBottom
+    var controlsTopPadding: CGFloat = 0
+    var controlsMaxHeight: CGFloat? = nil
+    @ViewBuilder var trailing: () -> Trailing
+    @ViewBuilder var controls: () -> Controls
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 12) {
+                Text(title)
+                    .font(.system(size: titleSize, weight: .bold))
+                    .foregroundStyle(EP.text(.primary, on: .green))
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("epTabTitle")
+                Spacer(minLength: 12)
+                trailing()
+            }
+            .padding(.leading, 19)
+            .padding(.trailing, 16)
+            .padding(.top, topPadding)
+            controlsBlock
+                .padding(.top, controlsTopPadding)
+        }
+        .background(EP.hero)
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(EP.hairline)
+                .frame(height: 1)
+                .accessibilityHidden(true)
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    @ViewBuilder private var controlsBlock: some View {
+        let stack = VStack(alignment: .leading, spacing: EmeraldPearl.Geometry.controlsGap) { controls() }
+        Group {
+            if let controlsMaxHeight {
+                ViewThatFits(in: .vertical) {
+                    stack
+                    ScrollView { stack }.scrollBounceBehavior(.basedOnSize)
+                }
+                .frame(maxHeight: controlsMaxHeight)
+            } else {
+                stack
+            }
+        }
+        .padding(.horizontal, EmeraldPearl.Geometry.headerPadding)
+        .padding(.bottom, bottomPadding)
+        .environment(\.epSurface, .green)
+        .environment(\.epActive, true)
+        .environment(\.colorScheme, .light)
+        .foregroundStyle(EP.text(.primary, on: .green))
+        .tint(EP.ink)
+    }
+}
+
+struct EPTabRootScreen<Trailing: View, Controls: View, Content: View>: View {
+    let title: String
+    var titleSize: CGFloat = 24
+    var topPadding: CGFloat = 13
+    var bottomPadding: CGFloat = EmeraldPearl.Geometry.controlsBottom
+    var controlsTopPadding: CGFloat = 0
+    var controlsMaxHeight: CGFloat? = nil
+    @ViewBuilder var trailing: () -> Trailing
+    @ViewBuilder var controls: () -> Controls
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        VStack(spacing: 0) {
+            EPTabRootHeader(title: title, titleSize: titleSize, topPadding: topPadding, bottomPadding: bottomPadding, controlsTopPadding: controlsTopPadding, controlsMaxHeight: controlsMaxHeight, trailing: trailing, controls: controls)
+            EPSheet { content() }
+        }
+        .tint(EP.ink)
+        .background(EP.hero.ignoresSafeArea())
+        .modifier(EPNavigationBar())
+        .modifier(EPTitle(title: nil))
+        .toolbar(.hidden, for: .navigationBar)
+    }
+}
+
+struct EPPageScreen<Header: View, Content: View>: View {
+    let title: String?
+    @ViewBuilder let header: () -> Header
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header()
+            EPSheet { content() }
+        }
+        .tint(EP.ink)
+        .background(EP.hero.ignoresSafeArea())
+        .modifier(EPNavigationBar())
+        .modifier(EPTitle(title: title))
+        .toolbar(.hidden, for: .navigationBar)
+        .modifier(EPSwipeBack())
+    }
+}
+
+private struct EPSwipeBack: ViewModifier {
+    func body(content: Content) -> some View {
+        content.background(EPSwipeBackHost().allowsHitTesting(false))
+    }
+}
+
+private final class EPSwipeBackGate: NSObject, UIGestureRecognizerDelegate {
+    weak var controller: UINavigationController?
+
+    func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        (controller?.viewControllers.count ?? 0) > 1
+    }
+}
+
+private struct EPSwipeBackHost: UIViewRepresentable {
+    final class State {
+        weak var controller: UINavigationController?
+        var originalDelegate: (any UIGestureRecognizerDelegate)?
+        var gate: EPSwipeBackGate?
+        var installed = false
+    }
+
+    func makeCoordinator() -> State { State() }
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.isUserInteractionEnabled = false
+        DispatchQueue.main.async { MainActor.assumeIsolated { Self.attach(view, state: context.coordinator) } }
+        return view
+    }
+
+    func updateUIView(_ view: UIView, context: Context) {}
+
+    static func dismantleUIView(_ view: UIView, coordinator: State) {
+        MainActor.assumeIsolated {
+            if let controller = coordinator.controller, let gate = coordinator.gate, let recognizer = controller.interactivePopGestureRecognizer, recognizer.delegate === gate {
+                recognizer.delegate = coordinator.originalDelegate
+            }
+            coordinator.controller = nil
+            coordinator.originalDelegate = nil
+            coordinator.gate = nil
+            coordinator.installed = false
+        }
+    }
+
+    @MainActor private static func attach(_ view: UIView, state: State) {
+        var responder = view.next
+        while let current = responder {
+            if let controller = current as? UINavigationController {
+                state.controller = controller
+                let gate = EPSwipeBackGate()
+                gate.controller = controller
+                state.gate = gate
+                if let recognizer = controller.interactivePopGestureRecognizer, !state.installed {
+                    state.originalDelegate = recognizer.delegate
+                    recognizer.delegate = gate
+                    recognizer.isEnabled = true
+                    state.installed = true
+                }
+                return
+            }
+            responder = current.next
+        }
     }
 }
 
@@ -263,6 +495,7 @@ private struct EPButtonBody: View {
     let role: EPButtonRole
     let surface: EPSurface?
     let fillsWidth: Bool
+    var minHeight: CGFloat = EmeraldPearl.Geometry.buttonHeight
     @Environment(\.epSurface) private var inherited
     @Environment(\.isEnabled) private var enabled
 
@@ -272,9 +505,9 @@ private struct EPButtonBody: View {
         let spec = configuration.isPressed && enabled ? EmeraldPearl.pressed(base, on: resolved) : base
         let shape = RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.buttonRadius, style: .continuous)
         configuration.label
-            .font(.body.weight(.semibold))
+            .font(.system(size: 16, weight: .semibold))
             .foregroundStyle(Color(ep: spec.foreground))
-            .frame(maxWidth: fillsWidth ? .infinity : nil, minHeight: EmeraldPearl.Geometry.buttonHeight)
+            .frame(maxWidth: fillsWidth ? .infinity : nil, minHeight: minHeight)
             .padding(.horizontal, 16)
             .background(shape.fill(spec.fill.map { Color(ep: $0) } ?? Color.clear))
             .overlay(shape.strokeBorder(spec.border.map { Color(ep: $0) } ?? Color.clear, lineWidth: EmeraldPearl.Geometry.buttonBorder))
@@ -286,9 +519,10 @@ struct EPButtonStyle: ButtonStyle {
     var role: EPButtonRole = .primary
     var surface: EPSurface? = nil
     var fillsWidth = true
+    var minHeight: CGFloat = EmeraldPearl.Geometry.buttonHeight
 
     func makeBody(configuration: Configuration) -> some View {
-        EPButtonBody(configuration: configuration, role: role, surface: surface, fillsWidth: fillsWidth)
+        EPButtonBody(configuration: configuration, role: role, surface: surface, fillsWidth: fillsWidth, minHeight: minHeight)
     }
 }
 
@@ -361,6 +595,7 @@ struct EPChip: View {
 struct EPSegmentBody: View {
     let configuration: ButtonStyleConfiguration
     let selected: Bool
+    var buttonHeight: CGFloat? = nil
     @Environment(\.epSurface) private var surface
 
     var body: some View {
@@ -370,7 +605,7 @@ struct EPSegmentBody: View {
         configuration.label
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(Color(ep: spec.foreground))
-            .frame(maxWidth: .infinity, minHeight: EmeraldPearl.Geometry.segmentButtonHeight)
+            .frame(maxWidth: .infinity, minHeight: buttonHeight ?? EmeraldPearl.Geometry.segmentButtonHeight)
             .background(shape.fill(spec.fill.map { Color(ep: $0) } ?? Color.clear))
             .contentShape(shape)
     }
@@ -381,6 +616,7 @@ struct EPSegmented<Value: Hashable>: View {
     let options: [(value: Value, label: String)]
     var label: String? = nil
     var identifier: String? = nil
+    var buttonHeight: CGFloat? = nil
     var optionIdentifier: ((Value) -> String)? = nil
     @Environment(\.epSurface) private var surface
 
@@ -389,7 +625,7 @@ struct EPSegmented<Value: Hashable>: View {
             ForEach(options.indices, id: \.self) { index in
                 let option = options[index]
                 Button { selection = option.value } label: { Text(option.label).lineLimit(1) }
-                    .buttonStyle(EPSegmentStyle(selected: selection == option.value))
+                    .buttonStyle(EPSegmentStyle(selected: selection == option.value, buttonHeight: buttonHeight))
                     .accessibilityAddTraits(selection == option.value ? .isSelected : [])
                     .accessibilityIdentifier(optionIdentifier?(option.value) ?? "")
                     .padding(.vertical, EmeraldPearl.Geometry.segmentInset)
@@ -410,9 +646,10 @@ struct EPSegmented<Value: Hashable>: View {
 
 struct EPSegmentStyle: ButtonStyle {
     let selected: Bool
+    var buttonHeight: CGFloat? = nil
 
     func makeBody(configuration: Configuration) -> some View {
-        EPSegmentBody(configuration: configuration, selected: selected)
+        EPSegmentBody(configuration: configuration, selected: selected, buttonHeight: buttonHeight)
     }
 }
 
@@ -492,7 +729,10 @@ struct EPSearchField: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.controlRadius, style: .continuous)
         HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass").foregroundStyle(Color(ep: EmeraldPearl.placeholder(on: .green))).accessibilityHidden(true)
+            Image(systemName: "magnifyingglass")
+                .font(.subheadline)
+                .foregroundStyle(SagePaint.secondaryText)
+                .accessibilityHidden(true)
             field
             if let clearIdentifier, !text.isEmpty {
                 Button { text = "" } label: {
@@ -508,9 +748,9 @@ struct EPSearchField: View {
             }
         }
         .padding(.horizontal, 12)
-        .frame(minHeight: EmeraldPearl.Geometry.fieldHeight)
+        .frame(minHeight: 50)
         .background(shape.fill(EP.white))
-        .overlay(shape.strokeBorder(Color(ep: EmeraldPearl.fieldBoundary(on: .green)), lineWidth: EmeraldPearl.Geometry.hairline))
+        .overlay(shape.strokeBorder(EP.sage, lineWidth: EmeraldPearl.Geometry.hairline))
     }
 
     @ViewBuilder private var field: some View {
@@ -521,6 +761,38 @@ struct EPSearchField: View {
             .accessibilityLabel(title)
             .accessibilityIdentifier(identifier ?? "")
         if let focus { base.focused(focus) } else { base }
+    }
+}
+
+struct EPToggleStyle: ToggleStyle {
+    var showLabel = true
+    func makeBody(configuration: Configuration) -> some View {
+        Button(action: { configuration.isOn.toggle() }) {
+            HStack {
+                if showLabel {
+                    configuration.label
+                        .font(.system(size: 17))
+                        .foregroundStyle(EP.text(.primary, on: .white))
+                    Spacer(minLength: 8)
+                }
+                RoundedRectangle(cornerRadius: 15.5, style: .continuous)
+                .fill(configuration.isOn ? EP.green : EP.line)
+                .frame(width: 51, height: 31)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 15.5, style: .continuous)
+                        .strokeBorder(configuration.isOn ? EP.green : Color.clear, lineWidth: 1)
+                )
+                .overlay(alignment: configuration.isOn ? .trailing : .leading) {
+                    Circle()
+                        .fill(Color.white)
+                        .frame(width: 25, height: 25)
+                        .padding(2)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("epToggle")
     }
 }
 
@@ -596,12 +868,74 @@ private struct EPRow: ViewModifier {
     }
 }
 
+struct EPHeaderCircleFace: View {
+    let systemName: String
+
+    var body: some View {
+        Image(systemName: systemName)
+            .font(.body.weight(.semibold))
+            .foregroundStyle(EP.green)
+            .frame(width: 42, height: 42)
+            .background(Circle().fill(Color.white))
+            .overlay(Circle().strokeBorder(EP.hairline, lineWidth: 1))
+            .contentShape(Circle())
+            .accessibilityHidden(true)
+    }
+}
+
+struct EPTodayPill: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text("Today")
+                .font(.subheadline.weight(.bold))
+                .foregroundStyle(EP.green)
+                .frame(minWidth: 71, minHeight: 43)
+                .background(Capsule().fill(Color.white))
+                .overlay(Capsule().strokeBorder(EP.hairline, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("calendar.today")
+    }
+}
+
+struct EPModalTitleBand: View {
+    let title: String
+    var close: (() -> Void)? = nil
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        HStack {
+            Text(title)
+                .font(.headline)
+                .foregroundStyle(EP.text(.primary, on: .green))
+                .accessibilityIdentifier("epSheetTitle")
+            Spacer(minLength: 12)
+            Button("Close") { if let close { close() } else { dismiss() } }
+                .font(.headline.weight(.bold))
+                .foregroundStyle(EP.green)
+                .accessibilityIdentifier("epSheetClose")
+        }
+        .padding(.horizontal, 16)
+        .frame(maxWidth: .infinity, minHeight: 51, alignment: .leading)
+        .background(EP.hero)
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(EP.hairline)
+                .frame(height: 1)
+                .accessibilityHidden(true)
+        }
+        .accessibilityElement(children: .contain)
+    }
+}
+
 private struct EPModalSheet: ViewModifier {
     func body(content: Content) -> some View {
         content
             .presentationBackground(EP.white)
             .presentationCornerRadius(EmeraldPearl.Geometry.modalRadius)
-            .presentationDragIndicator(.visible)
+            .presentationDragIndicator(.hidden)
             .environment(\.epSurface, .white)
             .environment(\.epActive, true)
             .environment(\.colorScheme, .light)
@@ -695,7 +1029,7 @@ private struct EPTabBarButton: View {
                 .padding(.horizontal, 5)
                 .frame(minWidth: 18, minHeight: 18)
                 .background(Capsule().fill(EP.red))
-                .offset(x: 14, y: -6)
+                .offset(x: 10, y: 0)
                 .accessibilityHidden(true)
         }
     }

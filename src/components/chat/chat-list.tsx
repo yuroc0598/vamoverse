@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { BellOff, Users } from 'lucide-react'
+import { BellOff } from 'lucide-react'
 import { toast } from 'sonner'
 import { Avatar } from '@/components/avatar'
 import { EmeraldPage } from '@/components/emerald/page'
@@ -19,10 +19,16 @@ import type { CommandOutput } from '@/server/commands/registry'
 
 type Thread = CommandOutput<'messages.threads'>[number]
 type Requests = CommandOutput<'connections.requests'>
+type PastInvitation = Requests['past'][number]
 type Found = CommandOutput<'messages.search'>
 type View = 'chat' | 'requests'
 
-const REQUESTS_HREF = '/messages?view=requests'
+const invitationDate = (value: string | Date) => {
+  const at = value instanceof Date ? value : new Date(value)
+  const now = new Date()
+  if (at.toDateString() === now.toDateString()) return 'Today'
+  return at.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+}
 
 export function ChatList({ threads, requests, timeZone, view, title, actions, pin }: { threads: Thread[]; requests: Requests; timeZone: string; view: View; title?: string; actions?: React.ReactNode; pin?: React.ReactNode }) {
   const router = useRouter()
@@ -87,24 +93,45 @@ export function ChatList({ threads, requests, timeZone, view, title, actions, pi
   }
 
   const requestRows = requests.incoming.map((r) => (
-    <li key={r.requestId} className={cn(EP.row, 'flex items-center gap-3 py-3')}>
-      <Link href={`/messages/requests/${r.requestId}`} className="flex min-w-0 flex-1 items-center gap-3" data-log="chat.openRequest">
-        <Avatar name={r.person.name} photoUrl={r.person.photoUrl} size={44} shape="square" />
-        <span className="min-w-0">
-          <span className="block truncate text-sm font-medium">{r.person.name}</span>
-          <span className={cn('line-clamp-2 text-xs', EP.text.secondary)}>{r.note ?? `@${r.person.username} · ${r.person.roleLabel}`}</span>
+    <SwipeRow key={r.requestId} left={null} tone="emerald"
+      right={{ key: 'delete', label: CHAT_LABELS.delete, tone: 'danger', run: () => run(`hide-${r.requestId}`, () => call('connections.hideInvitation', { requestId: r.requestId }), C.deleted) }}>
+      <div className={cn(EP.row, 'flex items-center gap-3 py-3')}>
+        <Link href={`/messages/requests/${r.requestId}`} className="flex min-w-0 flex-1 items-center gap-3" data-log="chat.openRequest">
+          <Avatar name={r.person.name} photoUrl={r.person.photoUrl} size={44} shape="square" />
+          <span className="min-w-0">
+            <span className="block truncate text-sm font-medium">{r.person.name}</span>
+            <span className={cn('line-clamp-2 text-xs', EP.text.secondary)}>{r.note ?? `@${r.person.username} · ${r.person.roleLabel}`}</span>
+          </span>
+        </Link>
+        <span className="flex shrink-0 gap-2">
+          <EpButton surface="sheet" variant="primary" className="min-h-9 px-3 text-sm" disabled={busy !== null} data-log="request.accept"
+            onClick={() => run(r.requestId, async () => { const { threadId } = await call('connections.accept', { requestId: r.requestId }); router.push(`/messages/${threadId}`) })}>{CONNECT_COPY.accept}</EpButton>
+          <EpButton surface="sheet" variant="secondary" className="min-h-9 px-3 text-sm" disabled={busy !== null} data-log="request.decline"
+            onClick={() => run(r.requestId, () => call('connections.decline', { requestId: r.requestId }), C.declined)}>{CONNECT_COPY.decline}</EpButton>
         </span>
-      </Link>
-      <span className="flex shrink-0 gap-2">
-        <EpButton surface="sheet" variant="primary" className="min-h-9 px-3 text-sm" disabled={busy !== null} data-log="request.accept"
-          onClick={() => run(r.requestId, async () => { const { threadId } = await call('connections.accept', { requestId: r.requestId }); router.push(`/messages/${threadId}`) })}>{CONNECT_COPY.accept}</EpButton>
-        <EpButton surface="sheet" variant="secondary" className="min-h-9 px-3 text-sm" disabled={busy !== null} data-log="request.decline"
-          onClick={() => run(r.requestId, () => call('connections.decline', { requestId: r.requestId }), C.declined)}>{CONNECT_COPY.decline}</EpButton>
-      </span>
-    </li>
+      </div>
+    </SwipeRow>
+  ))
+
+  const pastRows = (requests.past ?? []).map((r: PastInvitation) => (
+    <SwipeRow key={r.requestId} left={null} tone="emerald"
+      right={{ key: 'delete', label: CHAT_LABELS.delete, tone: 'danger', run: () => run(`hide-${r.requestId}`, () => call('connections.hideInvitation', { requestId: r.requestId }), C.deleted) }}>
+      <div className={cn(EP.row, 'flex items-center gap-3 py-3')}>
+        <Avatar name={r.person.name} photoUrl={r.person.photoUrl} size={44} shape="square" />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-medium">{r.person.name}</span>
+          {r.note && <span className={cn('line-clamp-2 text-xs', EP.text.secondary)}>{r.note}</span>}
+        </span>
+        <span className={cn('flex shrink-0 flex-col items-end gap-0.5 text-xs', EP.text.secondary)}>
+          <span className={cn('text-[13px] font-medium', EP.text.title)}>{r.status === 'accepted' ? CONNECT_COPY.accepted : CONNECT_COPY.declined}</span>
+          <span>{invitationDate(r.decidedAt)}</span>
+        </span>
+      </div>
+    </SwipeRow>
   ))
 
   const shownView: View = view
+  const past = requests.past ?? []
 
   return (
     <EmeraldPage
@@ -143,18 +170,22 @@ export function ChatList({ threads, requests, timeZone, view, title, actions, pi
         </>
       ) : (
         <>
-          {shownView === 'chat' && (
-            <Link href={REQUESTS_HREF} data-log="chat.requestsRow"
-              className={cn(EP.pearlStrip, 'mb-3 flex w-full items-center gap-3 text-left', EP.focusOnSheet)}>
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center text-emerald-pearl-emerald-green"><Users className="h-5 w-5" aria-hidden /></span>
-              <span className="min-w-0 flex-1 text-[15px] font-semibold leading-[1.35]">{C.requestsRow.replace('{n}', String(requests.incoming.length))}</span>
-            </Link>
+          {shownView === 'requests' && requests.incoming.length === 0 && past.length === 0 && requests.outgoing.length === 0 && (
+            <div className="py-16 text-center">
+              <p className={cn('text-[17px] font-semibold', EP.text.title)}>{C.noInvitations}</p>
+              <p className={cn('mt-1 text-sm', EP.text.secondary)}>{C.invitationsHint}</p>
+            </div>
           )}
-          {shownView === 'requests' && requests.incoming.length === 0 && <p className={cn('py-3 text-sm', EP.text.secondary)}>{C.noRequests}</p>}
-          {shownView === 'requests' && requests.incoming.length > 0 && (
-            <section aria-label={C.requests}>
-              <EpSectionHeading>{C.requests}</EpSectionHeading>
-              <ul>{requestRows}</ul>
+          {shownView === 'requests' && (requests.incoming.length > 0 || past.length > 0 || requests.outgoing.length > 0) && (
+            <section aria-label={C.pending}>
+              <EpSectionHeading>{C.pending}</EpSectionHeading>
+              {requests.incoming.length > 0 ? <ul>{requestRows}</ul> : <p className={cn('py-3 text-sm', EP.text.secondary)}>{C.noPending}</p>}
+            </section>
+          )}
+          {shownView === 'requests' && past.length > 0 && (
+            <section aria-label={C.past}>
+              <EpSectionHeading>{C.past}</EpSectionHeading>
+              <ul>{pastRows}</ul>
             </section>
           )}
           {shownView === 'requests' && requests.outgoing.length > 0 && (

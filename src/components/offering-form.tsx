@@ -3,6 +3,8 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { CheckboxField, ChoiceGroup, MoneyField, SelectField, TextAreaField, TextField } from '@/components/ui/field'
+import { AgeRangeField } from '@/components/age-range-field'
+import { AGE_RANGE_MAX, AGE_RANGE_MIN, audienceForAgeRange } from '@/lib/age-range'
 import { CommandError, call, callConfirmingOverlap } from '@/lib/client/api'
 import type { CommandInput } from '@/server/commands/registry'
 import { toast } from 'sonner'
@@ -10,6 +12,7 @@ import { JUNIOR_TIERS, KIND_LABELS, SELECTABLE_KINDS, presentedKind, OFFERING_CO
 import type { OfferingCardTiming as CardTiming, PayMethod } from '@/lib/pay-methods'
 import type { PayHow } from '@/server/modules/payments/payhow'
 import { PayMethodsField } from '@/components/pay-methods-field'
+import { CourtChipPicker } from '@/components/court-chip-picker'
 import { StickyActions } from '@/components/sticky-actions'
 import { weekdayOf } from '@/lib/time'
 import { cn } from '@/lib/utils'
@@ -55,7 +58,8 @@ export function OfferingForm({ settings, courts, offering, today, start, initial
     levelMax: offering?.levelMax?.toString() ?? '',
     levelTiers: (offering?.levelTiers ?? []) as Tier[],
     discipline: offering?.discipline ?? '',
-    audience: offering?.audience ?? 'adults',
+    ageMin: offering?.ageMin ?? null,
+    ageMax: offering?.ageMax ?? null,
     visibility: offering?.visibility ?? 'public',
     courtId: offering?.courtId ?? courts[0]?.id ?? '',
     locationName: offering?.locationName ?? '',
@@ -66,6 +70,7 @@ export function OfferingForm({ settings, courts, offering, today, start, initial
   const oneOnOne = form.kind === 'private' || form.kind === 'hitting'
   const canPickFor = !offering && form.repeat !== 'slots' && form.kind !== 'group'
   const studentName = canPickFor && form.playerId ? students.find((x) => x.id === form.playerId)?.name ?? null : null
+  const audience = audienceForAgeRange(form.ageMin, form.ageMax, offering?.audience ?? 'adults')
   const [publishing, setPublishing] = useState(false)
   const [moving, setMoving] = useState<{ text: string; input: CommandInput<'offerings.move'>; form: typeof form } | null>(null)
   const createConfirmingOverlap = async (input: CommandInput<'offerings.create'>) => {
@@ -92,7 +97,7 @@ export function OfferingForm({ settings, courts, offering, today, start, initial
     const num = (v: string) => (v.trim() === '' ? null : Number(v))
     const payload = {
       title: form.title.trim() || KIND_LABELS[form.kind], description: form.description || null,
-      discipline: (form.discipline || null) as Offering['discipline'], audience: form.audience,
+      discipline: (form.discipline || null) as Offering['discipline'], audience, ageMin: form.ageMin, ageMax: form.ageMax,
       capacity: form.repeat === 'slots' ? 1 : form.capacity,
       priceCents: form.free ? 0 : form.priceCents ?? 0, methods: form.free ? [] : form.methods,
       cardTiming: !form.free && form.methods.includes('card') ? form.cardTiming : null,
@@ -233,16 +238,17 @@ export function OfferingForm({ settings, courts, offering, today, start, initial
             <legend className="text-sm font-medium">Levels for players without a rating (optional)</legend>
             <p className="text-xs text-muted-foreground">Players with a matching rating or one of these levels book straight away; others ask and you approve.</p>
             <div className="flex flex-wrap gap-x-4 gap-y-1">
-              {TIERS.filter((t) => form.audience !== 'adults' || !JUNIOR_TIERS.includes(t)).map((t) => (
+              {TIERS.filter((t) => audience !== 'adults' || !JUNIOR_TIERS.includes(t)).map((t) => (
                 <CheckboxField key={t} label={TIER_LABELS[t]} checked={form.levelTiers.includes(t)}
                   onChange={(e) => set('levelTiers', e.target.checked ? [...form.levelTiers, t] : form.levelTiers.filter((x) => x !== t))} />
               ))}
             </div>
           </fieldset>
           {!(canPickFor && form.playerId) && (
-            <SelectField label={LESSON_FOR_COPY.whoFor} value={form.audience} onChange={(e) => set('audience', e.target.value as typeof form.audience)}
+            <AgeRangeField label={LESSON_FOR_COPY.whoFor}
               hint={settings.safetyStatus !== 'verified' ? 'Kids’ lessons unlock after your safety check.' : undefined}
-              options={[{ value: 'adults', label: 'Adults' }, { value: 'juniors', label: 'Kids' }, { value: 'all', label: 'Adults and kids' }]} />
+              min={form.ageMin ?? AGE_RANGE_MIN} max={form.ageMax ?? AGE_RANGE_MAX}
+              onChange={(ageMin, ageMax) => setForm((f) => ({ ...f, ageMin, ageMax }))} />
           )}
           <SelectField label="Who can see it" value={form.visibility} onChange={(e) => set('visibility', e.target.value as typeof form.visibility)} options={[
             { value: 'public', label: 'Anyone with my page link' },
@@ -255,8 +261,7 @@ export function OfferingForm({ settings, courts, offering, today, start, initial
 
       <fieldset className="space-y-4 rounded-xl border p-4">
         <legend className="px-1 text-sm font-semibold">Where</legend>
-        <SelectField label="Where" value={form.courtId} onChange={(e) => set('courtId', e.target.value)}
-          options={[...courts.map((c) => ({ value: c.id, label: c.name })), { value: '', label: 'Somewhere else' }]} />
+        <CourtChipPicker courts={courts} courtId={form.courtId} onChange={(courtId) => set('courtId', courtId)} />
         {!form.courtId && <TextField label="Location" placeholder="Fremont Tennis Center" value={form.locationName} onChange={(e) => set('locationName', e.target.value)} />}
         <TextField label="Note for players (optional)" placeholder="Bring water; balls provided" value={form.locationNote} onChange={(e) => set('locationNote', e.target.value)} />
       </fieldset>

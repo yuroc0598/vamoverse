@@ -30,7 +30,7 @@ struct DirectMoreBackingTests {
     @Test(.enabled(if: !DirectMoreBackingTests.inbox.isEmpty)) func onlyTheLightSchemeAsksForTheHiddenBackingAndNothingElseInTheAppGainsTheModifier() {
         let inbox = Self.inbox
         #expect(inbox.contains("trailingCluster(thread: conversation.thread, openInvite: openInvite)"))
-        #expect(inbox.components(separatedBy: "trailingCluster(thread: conversation.thread").count - 1 == 1 && inbox.components(separatedBy: "sharedBackgroundVisibility").count - 1 == 1)
+        #expect(inbox.components(separatedBy: "trailingCluster(thread: conversation.thread").count - 1 == 1 && inbox.components(separatedBy: "leadingCluster(thread: conversation.thread)").count - 1 == 3 && inbox.components(separatedBy: "sharedBackgroundVisibility").count - 1 == 2, "leading and trailing clusters hide the glass; nothing else gains the modifier")
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Vamoverse", isDirectory: true)
         let names = (try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? []
         #expect(!names.isEmpty)
@@ -43,13 +43,16 @@ struct DirectMoreBackingTests {
     @Test(.enabled(if: !DirectMoreBackingTests.inbox.isEmpty)) func theMenuButtonItsTargetLabelIdsPopoverAndTheGroupAndLeadingItemsAreUnchanged() {
         let inbox = Self.inbox
         let more = Self.section(of: inbox, from: "private struct DirectMenuButton: View {", to: "private struct DirectSettingsScreen: View {")
-        #expect(more.contains("Button { open = true } label: {\n            Image(systemName: \"ellipsis\")\n                .font(.body.weight(.semibold))\n                .foregroundStyle(EP.green)\n                .frame(width: 44, height: 44)"))
+        #expect(more.contains("Button { open = true } label: {\n            Image(systemName: \"ellipsis\")\n                .font(.body.weight(.semibold))\n                .foregroundStyle(EP.green)\n                .frame(width: 42, height: 42)\n                .background(EP.white, in: Circle())"))
         #expect(more.contains(".accessibilityLabel(\"More\").accessibilityIdentifier(\"direct.menu\")") && more.contains(".popover(isPresented: $open) {") && more.contains(".presentationCompactAdaptation(.popover)"))
         #expect(more.contains("Button { open = false; openSearch() } label: {") && more.contains("Button { open = false; openSettings() } label: {") && more.contains("direct.menu.search") && more.contains("direct.menu.settings"))
         for filled in ["Capsule", "glassEffect", "sharedBackgroundVisibility"] { #expect(!more.contains(filled), "\(filled)") }
-        let group = Self.section(of: inbox, from: "ToolbarItem(placement: .principal) { GroupTitleView(header: header) }", to: "if let identity = DirectChat.identity(conversation.thread) {")
+        let group = Self.section(of: inbox, from: "ToolbarItem(placement: .principal) { GroupTitleView(header: header) }", to: "if DirectChat.isOneToOne(conversation.thread), !DirectChat.menu(conversation.thread, muted: muteState.value).isEmpty {")
         #expect(group.contains("Button { menuOpen = true } label: { Image(systemName: \"ellipsis\").foregroundStyle(EP.text(.primary, on: .green)).frame(width: 44, height: 44).contentShape(Rectangle()) }") && !group.contains("DirectMoreToolbar") && !group.contains("sharedBackgroundVisibility"))
-        #expect(inbox.contains("ToolbarItem(placement: .topBarLeading) { peerAvatar(conversation.thread) }") && inbox.contains("ToolbarItem(placement: .principal) { Button { showSettings = true } label: { DirectTitleView(identity: identity) }.buttonStyle(.plain).accessibilityIdentifier(\"conversation.title.details\") }"))
+        #expect(inbox.contains("HStack(spacing: 4) {") && inbox.contains("Button { showSettings = true } label: { DirectTitleView(identity: identity) }.buttonStyle(.plain).accessibilityIdentifier(\"conversation.title.details\")"), "the direct title leads with back and avatar")
+        #expect(inbox.contains("VStack(alignment: .leading, spacing: 1) {") && inbox.contains("Text(identity.name).font(.system(size: 18, weight: .bold))"), "the direct title leads under the avatar (frame 15/113)")
+        let actions = Self.section(of: inbox, from: "ForEach(available, id: \\.self) { action in", to: ".directSettingsList()")
+        #expect(!actions.isEmpty && actions.contains("Button(role: action == .unblock ? nil : .destructive)") && actions.contains(".buttonStyle(.plain)"), "Block/Report keep ink through the plain style (frame 16)")
         #expect(inbox.components(separatedBy: "GroupContext.live(").count - 1 == 6)
     }
 }

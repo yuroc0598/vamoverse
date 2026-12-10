@@ -141,41 +141,53 @@ public struct PlayerTarget: Decodable, Sendable, Equatable {
 
 public struct FindPlayerResult: Decodable, Sendable, Equatable, Identifiable {
     public let userId: String
+    public let playerId: String?
     public let name: String
     public let username: String
     public let photoUrl: String?
     public let role: String
     public let roleLabel: String
     public let city: String?
+    public let area: String?
+    public let ntrp: Double?
     public let ratingText: String?
+    public let isStudent: Bool?
     public let target: PlayerTarget?
 
     public var id: String { userId }
 
-    private enum Keys: String, CodingKey { case userId, name, username, photoUrl, role, roleLabel, city, ratingText, target }
+    private enum Keys: String, CodingKey { case userId, playerId, name, username, photoUrl, role, roleLabel, city, area, ntrp, ratingText, isStudent, target }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
         userId = try c.decode(String.self, forKey: .userId)
+        playerId = try c.decodeIfPresent(String.self, forKey: .playerId)
         name = try c.decode(String.self, forKey: .name)
         username = try c.decode(String.self, forKey: .username)
         photoUrl = try c.decodeIfPresent(String.self, forKey: .photoUrl)
         role = try c.decode(String.self, forKey: .role)
         roleLabel = try c.decode(String.self, forKey: .roleLabel)
         city = try c.decodeIfPresent(String.self, forKey: .city)
+        area = try c.decodeIfPresent(String.self, forKey: .area)
+        ntrp = PlayerPickerModel.decodeNtrp(c, forKey: .ntrp)
         ratingText = try c.decodeIfPresent(String.self, forKey: .ratingText)
+        isStudent = try c.decodeIfPresent(Bool.self, forKey: .isStudent)
         target = (try? c.decodeIfPresent(PlayerTarget.self, forKey: .target)) ?? nil
     }
 
-    public init(userId: String, name: String, username: String, photoUrl: String?, role: String, roleLabel: String, city: String?, ratingText: String?, target: PlayerTarget?) {
+    public init(userId: String, name: String, username: String, photoUrl: String?, role: String, roleLabel: String, city: String?, ratingText: String?, target: PlayerTarget?, playerId: String? = nil, isStudent: Bool? = nil, area: String? = nil, ntrp: Double? = nil) {
         self.userId = userId
+        self.playerId = playerId
         self.name = name
         self.username = username
         self.photoUrl = photoUrl
         self.role = role
         self.roleLabel = roleLabel
         self.city = city
+        self.area = area
+        self.ntrp = ntrp
         self.ratingText = ratingText
+        self.isStudent = isStudent
         self.target = target
     }
 }

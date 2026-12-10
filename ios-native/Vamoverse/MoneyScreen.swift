@@ -6,6 +6,7 @@ struct MoneyScreen: View {
     var month: String?
     var host: MoneyHost = .money(month: nil)
     @Environment(SessionStore.self) private var session
+    @Environment(Navigator.self) private var navigator
 
     init(isProvider: Bool = true, month: String? = nil, host: MoneyHost = .money(month: nil)) {
         self.isProvider = isProvider
@@ -20,23 +21,24 @@ struct MoneyScreen: View {
     }
 
     var body: some View {
-        Group {
-            if host == .payments {
-                YouPayList()
-            } else if let month, isProvider {
-                YouGetPaidList(month: month == "" ? nil : month)
-            } else {
-                MoneyLedgerScreen(entryHost: isProvider ? host : nil)
-                    .id(session.signInGeneration)
+        EPPageScreen(title: nil, header: {
+            EPPageHeader(title: Labels.shared.moneyPage("title", fallback: "Money"), back: { navigator.pop() })
+        }) {
+            Group {
+                if host == .payments {
+                    YouPayList()
+                } else if let month, isProvider {
+                    YouGetPaidList(month: month == "" ? nil : month)
+                } else {
+                    MoneyLedgerScreen(entryHost: isProvider ? host : nil)
+                        .id(session.signInGeneration)
+                }
+            }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if isProvider, !showsLedger { HowIGetPaidEntry(host: host) }
             }
         }
-        .safeAreaInset(edge: .top, spacing: 0) {
-            if isProvider, !showsLedger { HowIGetPaidEntry(host: host) }
-        }
-        .navigationTitle(Labels.shared.moneyPage("title", fallback: "Money"))
-        .navigationBarTitleDisplayMode(.inline)
     }
-}
 
 struct YouGetPaidList: View {
     @Environment(Navigator.self) private var navigator
@@ -309,4 +311,6 @@ struct RowLink<Label: View>: View {
         .foregroundStyle(.primary)
         .accessibilityAddTraits(.isLink)
     }
+}
+
 }

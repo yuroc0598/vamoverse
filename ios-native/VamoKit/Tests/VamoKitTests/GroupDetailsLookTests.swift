@@ -35,7 +35,7 @@ struct GroupDetailsLookTests {
     @Test func theAnnounceButtonTokensAreTheDeepSageFillWithWhiteInkAndAtLeastAFortyFourPointTarget() {
         #expect(GroupDetailsLook.announceFill == EmeraldPearl.green && GroupDetailsLook.announceInk == EmeraldPearl.white)
         #expect(GroupDetailsLook.announceMinHeight >= 44 && GroupDetailsLook.announceMinWidth >= 44)
-        #expect(GroupDetailsLook.announceHorizontalPadding == 16 && GroupDetailsLook.announceCorner == 10 && GroupDetailsLook.factGap == 16)
+        #expect(GroupDetailsLook.announceHorizontalPadding == 10 && GroupDetailsLook.announceCorner == 10 && GroupDetailsLook.factGap == 16)
         #expect(GroupLookSpec.contrast(GroupDetailsLook.announceInk, GroupDetailsLook.announceFill) >= 5.2)
     }
 
@@ -47,6 +47,7 @@ struct GroupDetailsLookTests {
                      "fact(GroupDetailsCopy.description, details.description ?? GroupDetailsCopy.noDescription)"] {
             #expect(details.contains(line), "\(line)")
         }
+        #expect(details.contains(".padding(.vertical, 4)\n            .listRowBackground(Color.clear)\n            .listRowSeparator(.hidden)"), "the 19 info rows are compact single lines with no separators")
         let fact = Self.section(of: details, from: "    @ViewBuilder private func fact(", to: "    @ViewBuilder private func row(")
         #expect(fact.contains("switch GroupDetailsLook.FactLayout.of(light: true, accessibilitySize: typeSize.isAccessibilitySize) {"))
         #expect(fact.contains("case .sideBySide:") && fact.contains("case .stacked:"))
@@ -81,7 +82,7 @@ struct GroupDetailsLookTests {
         let details = Self.source("GroupDetailsScreen.swift")
         for token in [".navigationTitle(details?.title ?? GroupDetailsCopy.details)", ".navigationBarTitleDisplayMode(.inline)", ".refreshable { await load() }",
                       "ContentUnavailableView(\"Something went wrong\"", "ProgressView()", "if let target = GroupRecords.jumpTarget(record.jump) {",
-                      "ForEach(Array(details.members.enumerated()), id: \\.offset) { _, member in", "FaceAvatar(face: member.face, size: 40)", "Text(member.label.trimmingCharacters(in: .whitespacesAndNewlines)).fontWeight(.semibold)", "Text(member.me ? GroupDetailsCopy.you : GroupDetailsCopy.coach).font(.caption).foregroundStyle(SagePaint.secondaryText)",
+                      "ForEach(Array(details.members.enumerated()), id: \\.offset) { _, member in", "FaceAvatar(face: member.face, size: 30)", ".frame(maxWidth: .infinity, minHeight: 61, alignment: .leading)", "Text(member.label.trimmingCharacters(in: .whitespacesAndNewlines)).fontWeight(.semibold)", "Text(member.me ? GroupDetailsCopy.you : GroupDetailsCopy.coach).font(.caption).foregroundStyle(SagePaint.secondaryText)",
                       "Text(GroupMembers.heading(details)).accessibilityIdentifier(\"details.members.heading\")", "if let footer = GroupMembers.footer(details) {",
                       "Text(GroupDetailsCopy.noAnnouncements).epText(.secondary).accessibilityIdentifier(\"details.noAnnouncements\")"] {
             #expect(details.contains(token), "\(token)")

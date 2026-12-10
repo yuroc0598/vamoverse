@@ -103,7 +103,7 @@ describe('Me: r4 light profile band and flat groups', () => {
     expect(m).not.toContain('>Public page<')
     expect(m).not.toContain('>Packages<')
     expect(m).not.toContain('>Prices<')
-    expect(m).not.toContain('>Cancel rules<')
+    expect(m).not.toContain('>Cancellation rules<')
     expect(m).toContain('>Settings<')
     expect((m.match(/<svg/g) ?? []).length).toBeGreaterThanOrEqual(5)
   })
@@ -121,7 +121,7 @@ describe('Me: r4 light profile band and flat groups', () => {
     expect(rows(await html(dave.userId))).toEqual([['/money', 'Money'], ['/settings/family', 'Family'], ['/settings', 'Settings']])
   })
 
-  it('Lessons and Paid hitting open with When and where → Calendar before Current, and keep Packages, Prices and Cancel rules', async () => {
+  it('Lessons and Paid hitting open with When and where → Calendar before Current, and keep Packages, Prices and Cancellation rules', async () => {
     const coach = await makeProvider('Alex Rivera')
     const hitter = await makeProvider('Sam Okafor', { coaching: false, hitting: true })
     const { default: LessonsPage } = await import('@/app/(app)/lessons/page')

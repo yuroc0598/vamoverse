@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import VamoKit
 
 enum CalendarDates {
@@ -48,7 +49,18 @@ struct AddMenuCopy {
     }
 
     static func icon(for key: String, fallback: String) -> String {
-        key == "lesson" ? "figure.tennis" : fallback
+        switch key {
+        case "lesson": return Self.lessonIconName
+        case "hitting": return "tennisball"
+        case "camp": return "tent"
+        case "tournament": return "trophy"
+        default: return fallback.replacingOccurrences(of: ".fill", with: "")
+        }
+    }
+
+    private static var lessonIconName: String {
+        if UIImage(systemName: "tennis.racket") != nil { return "tennis.racket" }
+        return "figure.tennis"
     }
 }
 
@@ -152,34 +164,62 @@ struct CalendarItemRow: View {
     }
 }
 
+struct CoachMenuRequest {
+    var date: String?
+    var time: String?
+}
+
+fileprivate var coachMenuCardTop: CGFloat {
+    21 + CoachCalendarChrome.target + 17 + CGFloat(EmeraldPearl.Geometry.segmentButtonHeight + 2 * EmeraldPearl.Geometry.segmentInset) - 4
+}
+
+struct CoachAddMenuCard: View {
+    let items: [(key: String, label: String, link: AppLink)]
+    var onPick: (AppLink) -> Void
+    var onDismiss: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(items.enumerated()), id: \.element.key) { index, item in
+                Button {
+                    onDismiss()
+                    onPick(item.link)
+                } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: AddMenuCopy.icon(for: item.key, fallback: KindStyle(item.key == "lesson" ? "lesson" : item.key).icon))
+                            .font(.body)
+                            .foregroundStyle(EP.ink)
+                            .frame(width: 24)
+                            .accessibilityHidden(true)
+                        Text(AddMenuCopy.label(for: item.key, fallback: item.label))
+                            .font(.subheadline)
+                            .foregroundStyle(EP.text(.primary, on: .white))
+                        Spacer(minLength: 24)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 42, alignment: .leading)
+                    .padding(.horizontal, 12)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("calendar.add.\(item.key)")
+            }
+        }
+        .frame(width: 242)
+        .background(EP.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1))
+    }
+}
+
 struct CoachAddMenu: View {
     var date: String? = nil
     var time: String? = nil
     var framed = false
+    var onMenuRequest: ((String?, String?)) -> Void
     @Environment(Navigator.self) private var navigator
     @Environment(\.colorScheme) private var scheme
     @Environment(\.epActive) private var epActive
 
-    @ViewBuilder private var plusFace: some View {
-        if framed && epActive {
-            Image(systemName: "plus").font(.body.weight(.semibold))
-                .foregroundStyle(EP.green)
-                .frame(width: CoachCalendarChrome.target, height: CoachCalendarChrome.target)
-                .background(EP.white, in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.controlRadius, style: .continuous))
-                .contentShape(Rectangle())
-        } else if framed {
-            let light = scheme == .light
-            Image(systemName: "plus").font(.body.weight(.semibold))
-                .foregroundStyle(light ? Color(hex: CoachCalendarChrome.plusGlyph) : Color.accentColor)
-                .frame(width: CoachCalendarChrome.target, height: CoachCalendarChrome.target)
-                .background(light ? Color(hex: CoachCalendarChrome.plusFill) : Color.accentColor.opacity(0.15), in: RoundedRectangle(cornerRadius: CoachCalendarChrome.plusRadius))
-                .contentShape(Rectangle())
-        } else {
-            Image(systemName: "plus").frame(width: 44, height: 44).contentShape(Rectangle())
-        }
-    }
-
-    private func link(_ key: String) -> AppLink? {
+    static func link(_ key: String, date: String?, time: String?) -> AppLink? {
         switch key {
         case "lesson": .newLesson(date: date, time: time)
         case "hitting": .newOffering(kind: "hitting", date: date, time: time)
@@ -189,8 +229,29 @@ struct CoachAddMenu: View {
         }
     }
 
+    static func items(navigator: Navigator, date: String?, time: String?) -> [(key: String, label: String, link: AppLink)] {
+        (navigator.coachNav?.add ?? []).filter { ["lesson", "camp", "tournament"].contains($0.key) }.compactMap { item in Self.link(item.key, date: date, time: time).map { (item.key, item.label, $0) } }
+    }
+
+    private func link(_ key: String) -> AppLink? { Self.link(key, date: date, time: time) }
+
     private var choices: [(key: String, label: String, link: AppLink)] {
-        (navigator.coachNav?.add ?? []).compactMap { item in link(item.key).map { (item.key, item.label, $0) } }
+        Self.items(navigator: navigator, date: date, time: time)
+    }
+
+    @ViewBuilder private var plusFace: some View {
+        if framed && epActive {
+            EPHeaderCircleFace(systemName: "plus")
+        } else if framed {
+            let light = scheme == .light
+            Image(systemName: "plus").font(.body.weight(.semibold))
+                .foregroundStyle(light ? EP.green : Color.accentColor)
+                .frame(width: CoachCalendarChrome.target, height: CoachCalendarChrome.target)
+                .background(light ? EP.white : Color.accentColor.opacity(0.15), in: RoundedRectangle(cornerRadius: CoachCalendarChrome.plusRadius))
+                .contentShape(Rectangle())
+        } else {
+            Image(systemName: "plus").frame(width: 44, height: 44).contentShape(Rectangle())
+        }
     }
 
     var body: some View {
@@ -204,56 +265,17 @@ struct CoachAddMenu: View {
                 .accessibilityHint(items[0].label)
                 .accessibilityIdentifier(date.map { "calendar.add.\($0)" } ?? "calendar.add")
         case .menu:
-            Menu {
-                ForEach(items, id: \.key) { item in
-                    Button { navigator.open(item.link, isProvider: true) } label: { Label(AddMenuCopy.label(for: item.key, fallback: item.label), systemImage: AddMenuCopy.icon(for: item.key, fallback: KindStyle(item.key == "lesson" ? "lesson" : item.key).icon)) }
-                }
-            } label: {
-                plusFace
-            }
-            .accessibilityLabel(date == nil ? "Add" : "Add on \(date ?? "")")
-            .accessibilityIdentifier(date.map { "calendar.add.\($0)" } ?? "calendar.add")
+            Button { onMenuRequest((date, time)) } label: { plusFace }
+                .buttonStyle(.plain)
+                .accessibilityLabel(date == nil ? "Add" : "Add on \(date ?? "")")
+                .accessibilityIdentifier(date.map { "calendar.add.\($0)" } ?? "calendar.add")
         }
     }
 }
 
 struct CoachCalendarMoreMenu: View {
-    @Environment(Navigator.self) private var navigator
-    @Environment(SessionStore.self) private var session
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.epActive) private var epActive
-
-    private var allowed: Bool {
-        CoachCalendarChrome.showsMore(isProvider: session.account?.isProvider, confirmed: session.confirmedGeneration == session.signInGeneration)
-    }
-
     var body: some View {
-        if allowed {
-            Menu {
-                Button { openCourts() } label: { Text(CoachCalendarChrome.courtsLabel) }
-                    .accessibilityIdentifier("calendar.more.courts")
-                Button { openGap() } label: { Text(CoachCalendarChrome.gapLabel) }
-                    .accessibilityIdentifier("calendar.more.gap")
-            } label: {
-                Image(systemName: "ellipsis").font(.body.weight(.semibold))
-                    .foregroundStyle(epActive || scheme == .light ? EP.green : Color.accentColor)
-                    .frame(width: CoachCalendarChrome.target, height: CoachCalendarChrome.target)
-                    .background(epActive || scheme == .light ? EP.white : Color.clear, in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.controlRadius, style: .continuous))
-                    .contentShape(Rectangle())
-            }
-            .accessibilityLabel(CoachCalendarChrome.moreLabel)
-            .accessibilityIdentifier("calendar.more")
-        }
-    }
-
-    private func openCourts() {
-        guard allowed else { return }
-        navigator.open(.calendarCourts, isProvider: true)
-    }
-
-    private func openGap() {
-        guard allowed else { return }
-        navigator.open(.calendarGap, isProvider: true)
+        EmptyView()
     }
 }
 
@@ -265,6 +287,7 @@ struct CoachCalendarScreen: View {
     @State private var anchor: String?
     @State private var monthAnchor: String?
     @State private var todayStamp = 0
+    @State private var menuRequest: CoachMenuRequest?
     @State private var sides = CoachSidesRead.loading
     @State private var gridChoice = CalendarChipChoice()
     @Environment(Navigator.self) private var navigator
@@ -288,12 +311,10 @@ struct CoachCalendarScreen: View {
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("calendar.heading")
             if showsToday {
-                Button { goToday() } label: { Text("Today").font(.subheadline.weight(.semibold)).frame(minWidth: CoachCalendarChrome.target, minHeight: CoachCalendarChrome.target).contentShape(Rectangle()) }
+                EPTodayPill(action: goToday)
                     .fixedSize()
-                    .accessibilityIdentifier("calendar.today")
             }
-            CoachCalendarMoreMenu().fixedSize()
-            CoachAddMenu(framed: true).fixedSize()
+            CoachAddMenu(framed: true) { _, _ in menuRequest = CoachMenuRequest(date: nil, time: nil) }.fixedSize()
         }
         .frame(minHeight: CoachCalendarChrome.target)
     }
@@ -329,12 +350,20 @@ struct CoachCalendarScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            EPGreenRegion {
-                VStack(alignment: .leading, spacing: 8) {
+            EPGreenRegion(content: {
+                VStack(alignment: .leading, spacing: 17) {
                     coachHeader
+                        .padding(.top, 21)
                     EPSegmented(selection: selection, options: CalendarViewTab.allCases.map { (value: $0, label: $0.label) }, label: "View", identifier: "calendar.view",
                                 optionIdentifier: { "calendar.view.\($0.rawValue)" })
+                        .padding(.horizontal, 2)
                 }
+            }, bottomPadding: 0)
+            .overlay(alignment: .bottom) {
+                Rectangle()
+                    .fill(EP.hairline)
+                    .frame(height: 1)
+                    .accessibilityHidden(true)
             }
             switch tab {
             case .list:
@@ -352,6 +381,22 @@ struct CoachCalendarScreen: View {
                                           onDate: { anchor = $0 }, onSides: { read in if read != .loading { sides = read } })
                         .id(gridIdentity)
                         .environment(\.coachScope, projection)
+                }
+            }
+        }
+        .overlay(alignment: .topTrailing) {
+            if let req = menuRequest {
+                ZStack(alignment: .topTrailing) {
+                    Color.clear
+                        .frame(width: 2000, height: 2000)
+                        .contentShape(Rectangle())
+                        .onTapGesture { menuRequest = nil }
+                    CoachAddMenuCard(
+                        items: CoachAddMenu.items(navigator: navigator, date: req.date, time: req.time),
+                        onPick: { navigator.open($0, isProvider: true) },
+                        onDismiss: { menuRequest = nil }
+                    )
+                    .offset(y: coachMenuCardTop)
                 }
             }
         }
@@ -373,7 +418,9 @@ struct CoachCalendarScreen: View {
 struct CalendarWeekScreen: View {
     let start: String
     @State private var shown: String?
+    @State private var menuRequest: CoachMenuRequest?
     @Environment(SessionStore.self) private var session
+    @Environment(Navigator.self) private var navigator
 
     private var week: String { shown ?? start }
 
@@ -383,13 +430,13 @@ struct CalendarWeekScreen: View {
         }) { data, reload in
             EPScreen(controls: {
                 HStack {
-                    Button { shown = CalendarDates.add(-7, to: week) } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44).contentShape(Rectangle()) }
+                    Button { shown = CalendarDates.add(-7, to: week) } label: { EPHeaderCircleFace(systemName: "chevron.left").frame(width: 44, height: 44).contentShape(Rectangle()) }
                         .accessibilityLabel("Previous week")
                         .accessibilityIdentifier("week.previous")
                     Spacer()
                     Text(data.title).font(.headline).epText(.primary).accessibilityIdentifier("week.title")
                     Spacer()
-                    Button { shown = CalendarDates.add(7, to: week) } label: { Image(systemName: "chevron.right").frame(width: 44, height: 44).contentShape(Rectangle()) }
+                    Button { shown = CalendarDates.add(7, to: week) } label: { EPHeaderCircleFace(systemName: "chevron.right").frame(width: 44, height: 44).contentShape(Rectangle()) }
                         .accessibilityLabel("Next week")
                         .accessibilityIdentifier("week.next")
                 }
@@ -406,13 +453,29 @@ struct CalendarWeekScreen: View {
                                 Text(day.title).fontWeight(day.isToday ? .bold : .regular).epText(day.isToday ? .accent : .secondary)
                                 Spacer()
                                 if !day.items.isEmpty, day.date >= data.today { CancelDayLink(date: day.date) }
-                                if day.canAdd == true, let start = day.addStart { CoachAddMenu(date: start.date, time: start.time).textCase(nil) }
+                                if day.canAdd == true, let start = day.addStart { CoachAddMenu(date: start.date, time: start.time) { date, time in menuRequest = CoachMenuRequest(date: date, time: time) }.textCase(nil) }
                             }
                         } }
                     }
                 }
                 .refreshable { await reload() }
             })
+        }
+        .overlay(alignment: .topTrailing) {
+            if let req = menuRequest {
+                ZStack(alignment: .topTrailing) {
+                    Color.clear
+                        .frame(width: 2000, height: 2000)
+                        .contentShape(Rectangle())
+                        .onTapGesture { menuRequest = nil }
+                    CoachAddMenuCard(
+                        items: CoachAddMenu.items(navigator: navigator, date: req.date, time: req.time),
+                        onPick: { navigator.open($0, isProvider: true) },
+                        onDismiss: { menuRequest = nil }
+                    )
+                    .offset(y: coachMenuCardTop)
+                }
+            }
         }
         .id(week)
         .epNavigationBar()

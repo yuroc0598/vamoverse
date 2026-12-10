@@ -44,7 +44,7 @@ describe('learning states (recap, About me, packs, Dec 7 availability)', () => {
       expect(row.workedOnText).toBeTruthy()
       expect(row.recapPreview).not.toContain('\n')
     }
-    const dec7 = hist.history.find((r) => r.title === 'Private lesson' && r.dateText === 'Monday, December 7' && r.timeText === '5:00 PM – 6:00 PM')
+    const dec7 = hist.history.find((r) => r.title === 'Private lesson' && r.dateText === 'Mon, Dec 7' && r.timeText === '5:00 PM – 6:00 PM')
     expect(dec7?.recapPreview ?? null).toBeNull()
 
     expect(((await as(maya)('account.get', {})) as unknown as { aboutMe: string | null }).aboutMe).toBeTruthy()

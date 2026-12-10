@@ -15,13 +15,37 @@ describe('Native Settings source contract', () => {
     expect(body).toContain('SettingsNavRow(link: .legal,')
   })
 
-  it('gives Help and Terms & privacy an icon, and leaves the legal and Contact us screens as they were', () => {
+  it('gives Help and Terms & privacy an icon, and leaves the legal rows and Contact us copy as they were (F15 page headers)', () => {
     expect(me).toContain('SettingsNavRow(link: .help, title: "Help & support", symbol: HubSymbol.help, identifier: "me.help")')
     expect(me).toContain('SettingsNavRow(link: .legal, title: "Terms & privacy", symbol: HubSymbol.legal, identifier: "me.legal")')
-    expect(me).toContain('EPRowLabel(title: "Who can find me", subtitle: current.label) { EPChevron() }')
+    expect(me).toContain('EPRowLabel(title: "Who can find me", subtitle: current.label, minHeight: 54) { EPChevron() }')
     expect(me).toContain('ForEach(Array(LegalDocument.documents(base: session.api.baseURL).enumerated()), id: \\.element.id)')
-    expect(readFileSync('ios-native/Vamoverse/HelpSupportScreens.swift', 'utf8')).toContain('EPScreen(title: ContactUsCopy.title)')
+    expect(readFileSync('ios-native/Vamoverse/HelpSupportScreens.swift', 'utf8')).toContain('EPPageHeader(title: ContactUsCopy.title, back: { dismiss() })')
     expect(look).toContain('struct HubLabel: View')
+  })
+
+  it('renders Contact us in a hairline card and spaces the sections to the r7 frame (82)', () => {
+    const help = readFileSync('ios-native/Vamoverse/HelpSupportScreens.swift', 'utf8')
+    expect(help).toContain('VStack(alignment: .leading, spacing: 18) {')
+    expect(help).toContain('VStack(alignment: .leading, spacing: 10) {')
+    expect(help).toContain('.padding(.top, 32)')
+    expect(help).toContain('EPRowLabel(title: ContactUsCopy.rowTitle, symbol: "envelope", iconStyle: .plain, emphasis: true, minHeight: EmeraldPearl.Geometry.cardRowHeight) { EPChevron() }')
+    expect(help).toContain('.accessibilityIdentifier("help.contactUs")')
+    expect(help).not.toContain('EPCardDivider()')
+    expect(help).toContain('RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.cardRadius, style: .continuous).strokeBorder(EP.hairline, lineWidth: EmeraldPearl.Geometry.hairline)')
+    expect(help).toContain('.padding(.horizontal, 25)')
+    expect(help).toContain('.frame(minHeight: 131)')
+    expect(help).toContain('.buttonStyle(EPButtonStyle(role: .primary, minHeight: 45))')
+    const pearl = readFileSync('ios-native/Vamoverse/EmeraldPearl.swift', 'utf8')
+    expect(pearl).toContain('var minHeight: CGFloat = EmeraldPearl.Geometry.buttonHeight')
+    expect(pearl).toContain('.frame(maxWidth: fillsWidth ? .infinity : nil, minHeight: minHeight)')
+  })
+
+  it('draws plain row glyphs light to match the 58 outline icons', () => {
+    const controls = readFileSync('ios-native/Vamoverse/EPControls.swift', 'utf8')
+    const plain = controls.slice(controls.indexOf('case .plain:'), controls.indexOf('struct EPRowLabel'))
+    expect(plain).toContain('.fontWeight(.light)')
+    expect(plain).toContain('.foregroundStyle(tint)')
   })
 
   it('shows Sign out and then Delete account as icon rows in one separate group at the very bottom', () => {
@@ -36,7 +60,15 @@ describe('Native Settings source contract', () => {
     expect(group.match(/EPCardRows\(/g)).toHaveLength(1)
     expect(body.indexOf('EPCardHeading(title: "Help")')).toBeLessThan(groupStart)
     expect(me).toContain('.accessibilityIdentifier("settings.signOut")')
+    expect(me).toContain('subtitle: subtitle ?? (entry.id == "settings.profile" ? nil : entry.detail)')
     expect(me).toContain('.accessibilityIdentifier("me.\\(row.key)")')
+  })
+
+  it('summarizes the saved cancellation rules under Cancellation rules (frames 106/130)', () => {
+    expect(me).toContain('SettingsLink(entry: entry, subtitle: entry.id == "settings.cancelRules" ? cancelSubtitle : nil)')
+    expect(me).toContain('static func cancelSummary(window: Int, fee: Int) -> String')
+    expect(me).toContain('try await session.api.run(.providerSettings)')
+    expect(me).toContain('.task { await loadProviderSettings() }')
   })
 
   it('asks Sign out? in a native alert with the exact copy and a visible Cancel, signs out once only from the destructive confirm, and cancelling leaves the session alone', () => {
@@ -76,7 +108,10 @@ describe('Native Settings source contract', () => {
 
   it('shows the current visibility value on the Who can find me row (r7 frame 73) and keeps the chooser page with its selected mark and the saved state', () => {
     const row = me.slice(me.indexOf('private struct FindVisibilityRow'))
-    expect(row).toContain('EPRowLabel(title: "Who can find me", subtitle: current.label) { EPChevron() }')
+    expect(row).toContain('EPRowLabel(title: "Who can find me", subtitle: current.label, minHeight: 54) { EPChevron() }')
+    expect(row).toContain('EPRowLabel(title: option.label, minHeight: 44) {')
+    expect(row).toContain('EPRowLabel(title: "Show my name and photo in new groups", minHeight: 58) {')
+    expect(me).toContain('EPRowLabel(title: "Read \\(document.title.lowercased())", minHeight: 48) { EPChevron() }')
     expect(row).toContain('if option == shown {\n                                    Image(systemName: "checkmark")')
     expect(row).toContain('ForEach(Array(FindVisibility.allCases.enumerated()), id: \\.element) { index, option in')
     expect(row).toContain('.accessibilityValue(current.label)')
@@ -100,19 +135,20 @@ describe('Native Settings source contract', () => {
     expect(look).toContain('case "start": "paperplane"')
   })
 
-  it('no longer offers Add a child inside Settings → Profile (the Settings index carries the one eligible link)', () => {
+  it('no longer offers Add my child inside Settings → Profile (the Settings index carries the one eligible link)', () => {
     const settings = readFileSync('ios-native/Vamoverse/SettingsScreens.swift', 'utf8')
     const account = settings.slice(settings.indexOf('struct ProfileScreen'), settings.indexOf('struct PasswordSecurityScreen'))
     expect(account).toContain('hasChildren: family.contains { $0.isJunior }')
     expect(account).not.toContain('profile.addChild')
     expect(account).not.toContain('HubLabel(title: "Add a child"')
+    expect(account).not.toContain('HubLabel(title: "Add my child"')
     expect(account).not.toContain('family#add')
     expect(account).not.toMatch(/AppLink\.family\([^)]*kid:/)
   })
 
   it('draws the Who can find me title in the primary role on the shared Emerald row, with one chevron, while the other rows and the icon are unchanged', () => {
     const row = me.slice(me.indexOf('private struct FindVisibilityRow'), me.indexOf('private struct FindVisibilityScreen'))
-    expect(row).toContain('EPRowLabel(title: "Who can find me", subtitle: current.label) { EPChevron() }')
+    expect(row).toContain('EPRowLabel(title: "Who can find me", subtitle: current.label, minHeight: 54) { EPChevron() }')
     expect(row).not.toContain('HubLabel(')
     expect(row).not.toContain('chevron.up.chevron.down')
     expect((row.match(/EPChevron\(\)/g) ?? []).length).toBe(1)
@@ -135,9 +171,11 @@ describe('Native Settings source contract', () => {
     const screen = me.slice(me.indexOf('struct SettingsScreen: View'), me.indexOf('private struct SettingsContent'))
     const body = me.slice(me.indexOf('private struct SettingsContent'), me.indexOf('struct PrivacyScreen'))
     const heading = readFileSync('ios-native/Vamoverse/EPControls.swift', 'utf8')
-    expect(screen).toContain('EPScreen {\n            Group {')
+    expect(screen).toContain('EPPageScreen(title: nil, header: {')
+    expect(screen).toContain('EPPageHeader(title: "Settings", back: { dismiss() }, headerHeight: 66)')
+    expect(readFileSync('ios-native/Vamoverse/EmeraldPearl.swift', 'utf8')).toContain('var headerHeight: CGFloat? = nil')
     expect(screen).toContain('SettingsContent(data: data, store: store, reload: { await store.refresh(session) })')
-    expect(screen).toContain('.navigationTitle("Settings")')
+    expect(screen).toContain('.toolbar(.hidden, for: .navigationBar)')
     expect(screen).not.toMatch(/preferredColorScheme|Color\(hex|Color\(red/)
     expect(body).not.toContain('.meListStyle()')
     expect(body).not.toMatch(/preferredColorScheme|Color\(hex|Color\(red|\.listRowBackground|\.background\(/)
@@ -149,5 +187,13 @@ describe('Native Settings source contract', () => {
     expect(body).toContain('.refreshable { await reload() }')
     for (const id of ['me.privacy', 'me.password', 'me.help', 'me.legal']) expect(body).toContain(`identifier: "${id}"`)
     expect(me).toContain('.accessibilityIdentifier(identifier)')
+  })
+
+  it('offers Progress on the Me tab to players and juniors (UX 42)', () => {
+    expect(me).toContain('NavigationLink(value: AppLink.myProgress) { MeHubLabel(title: "Progress", symbol: HubSymbol.progress) }')
+    expect(me).toContain('.accessibilityIdentifier("me.progress")')
+    expect(me).toContain('if !account.isProvider {')
+    expect(me).toContain('out.append(.progress)')
+    expect(readFileSync('ios-native/Vamoverse/MeLook.swift', 'utf8')).toContain('static let progress = "chart.bar"')
   })
 })

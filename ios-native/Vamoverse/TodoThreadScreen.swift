@@ -2,6 +2,7 @@ import SwiftUI
 import VamoKit
 
 struct TodoThreadScreen: View {
+    @Environment(\.dismiss) private var dismiss
     @Environment(SessionStore.self) private var session
     @Environment(\.scenePhase) private var scenePhase
     @State private var gate = TodoReadGate<TodoThread>()
@@ -14,7 +15,9 @@ struct TodoThreadScreen: View {
     }
 
     var body: some View {
-        EPScreen(title: TodoThreadCopy.title) {
+        EPPageScreen(title: nil, header: {
+            EPPageHeader(title: TodoThreadCopy.title, back: { dismiss() })
+        }) {
             content
         }
         .task { await load() }
@@ -32,6 +35,7 @@ struct TodoThreadScreen: View {
         if let thread = gate.value(for: scope) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
+                    openLabel(thread)
                     openCard(thread)
                     doneSection(thread)
                 }
@@ -52,15 +56,18 @@ struct TodoThreadScreen: View {
         }
     }
 
+    private func openLabel(_ thread: TodoThread) -> some View {
+        HStack(spacing: 8) {
+            Text(TodoThreadCopy.open).font(.system(size: 15, weight: .bold)).epText(.primary)
+            Text("\(thread.count)").font(.system(size: 13, weight: .semibold)).epText(.secondary)
+                .accessibilityLabel("\(thread.count) open")
+        }
+        .frame(minHeight: 44, alignment: .leading)
+        .accessibilityIdentifier("todo.count")
+    }
+
     @ViewBuilder private func openCard(_ thread: TodoThread) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 8) {
-                Text(TodoThreadCopy.open).font(.system(size: 15, weight: .bold)).epText(.primary)
-                Text("\(thread.count)").font(.system(size: 13, weight: .semibold)).epText(.secondary)
-                    .accessibilityLabel("\(thread.count) open")
-            }
-            .frame(minHeight: 44, alignment: .leading)
-            .accessibilityIdentifier("todo.count")
             if thread.open.isEmpty {
                 Text(TodoThreadCopy.empty).font(.system(size: 14)).epText(.secondary)
                     .padding(.vertical, 12)
@@ -97,9 +104,14 @@ struct TodoThreadScreen: View {
                     .accessibilityIdentifier("todo.done.empty")
                     .epRow()
             }
-            ForEach(thread.done) { item in
-                TodoThreadRow(item: item, reload: load).epRow()
+            VStack(spacing: 0) {
+                ForEach(thread.done) { item in
+                    TodoThreadRow(item: item, reload: load)
+                }
             }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 4)
+            .background(SagePaint.quietFill, in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.cardRadius, style: .continuous))
         }
     }
 
@@ -194,7 +206,7 @@ struct TodoThreadActionLine: View {
         Button(action.label) { tap(action) }
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(EP.white)
-            .padding(.horizontal, 16)
+            .padding(.horizontal, item.kind == "attendance" ? 4 : 6)
             .frame(minHeight: 36)
             .background(EP.green, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .accessibilityIdentifier("todo.\(item.kind).\(action.key)")

@@ -140,7 +140,7 @@ struct AvailabilityBookTests {
         }
 
         let provider = Self.source("ProviderScreen.swift")
-        #expect(provider.contains("ProviderBookEntry.inlineSessions(data.schedule.sessions)") && provider.contains(".accessibilityIdentifier(\"provider.book\")") && provider.contains("AvailabilityBookScreen(slug: provider.slug, role: ProviderBookEntry.role("))
+        #expect(provider.contains("lessonGroups(data.schedule.sessions)") && provider.contains(".accessibilityIdentifier(\"provider.book\")") && provider.contains("AvailabilityBookScreen(slug: provider.slug, role: ProviderBookEntry.role("))
         #expect(!provider.contains("VamoFormat.groupByDay(data.schedule.sessions)"), "private and hitting times are no longer listed inline")
     }
 
@@ -160,7 +160,7 @@ struct AvailabilityBookTests {
         let screen = Self.source("AvailabilityBookScreen.swift")
         for token in ["kindTitle", ".accessibilityIdentifier(\"book.kind\")", ".accessibilityIdentifier(\"book.when\")",
                       ".accessibilityIdentifier(\"book.price\")", ".accessibilityIdentifier(\"book.total\")",
-                      ".navigationTitle(invite != nil ? \"Confirm\" : kindTitle)"] {
+                      "EPModalTitleBand(title: invite != nil ? \"Confirm\" : kindTitle)", ".epSheetPresentation(height: 405)"] {
             #expect(screen.contains(token), "\(token)")
         }
     }

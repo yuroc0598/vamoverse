@@ -23,7 +23,7 @@ struct MeR6WiringTests {
     @Test(.enabled(if: MeR6WiringTests.appSources != nil)) func theMeRootIsTheFoundationShellWithTheMeTitleAndNoOwnBackgroundOrSchemeBranch() {
         let me = Self.source("MeScreen.swift")
         let screen = Self.section(of: me, from: "struct MeScreen: View {", to: "@MainActor\n    static func load")
-        #expect(screen.contains("EPScreen(title: \"Me\") {") && screen.contains("Loaded(load: { () async throws(APIError) in"))
+        #expect(screen.contains("EPTabRootScreen(title: \"Me\", titleSize: 22, topPadding: 22, bottomPadding: 19,") && screen.contains("Loaded(load: { () async throws(APIError) in"))
         #expect(!screen.contains(".navigationTitle(") && !screen.contains("preferredColorScheme"), "EPScreen owns the inline Me title; the screen does not set a second one")
         let list = Self.section(of: me, from: "private struct MeList: View {", to: "struct MeShareScreen: View {")
         #expect(!list.contains(".meListStyle()") && !list.contains("CalendarPalette") && !list.contains("CalendarInkStyle") && !list.contains("CalendarMutedStyle"))
@@ -57,7 +57,7 @@ struct MeR6WiringTests {
     @Test(.enabled(if: MeR6WiringTests.appSources != nil)) func theHeaderKeepsEveryDestinationIdentifierAndHintAndTheQRIsMaskedByNothingNewlyRendered() {
         let me = Self.source("MeScreen.swift")
         let header = Self.section(of: me, from: "private var header: some View {", to: "@ViewBuilder\n    private func sectioned")
-        for token in ["MePortrait(name: data.details.displayName, photoUrl: data.details.photoUrl, size: EmeraldPearl.Geometry.avatarColumn)", "NavigationLink(value: AppLink.myPage) { nameBlock }", "NavigationLink(value: link) { nameBlock }", "NavigationLink(value: AppLink.account) { nameBlock }", ".accessibilityIdentifier(\"me.name\")", ".accessibilityIdentifier(\"me.share\")", ".accessibilityIdentifier(\"me.adultQR\")", ".accessibilityLabel(\"Share my page\")", ".accessibilityLabel(\"Share my QR\")", ".accessibilityIdentifier(\"me.header\")", ".meQRLook()", ".padding(.vertical, 14)"] {
+        for token in ["MePortrait(name: data.details.displayName, photoUrl: data.details.photoUrl, circular: true, size: EmeraldPearl.Geometry.avatarColumn)", "NavigationLink(value: AppLink.myPage) { nameBlock }", "NavigationLink(value: link) { nameBlock }", "NavigationLink(value: AppLink.account) { nameBlock }", ".accessibilityIdentifier(\"me.name\")", ".accessibilityIdentifier(\"me.share\")", ".accessibilityIdentifier(\"me.adultQR\")", ".accessibilityLabel(\"Share my page\")", ".accessibilityLabel(\"Share my QR\")", ".accessibilityIdentifier(\"me.header\")", ".meQRLook()", ".padding(.vertical, 14)"] {
             #expect(header.contains(token), "\(token)")
         }
         #expect(me.contains("Image(systemName: \"qrcode\").font(.title3).frame(width: 44, height: 44).contentShape(Rectangle())"))

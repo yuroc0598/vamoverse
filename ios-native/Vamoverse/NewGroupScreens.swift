@@ -47,10 +47,18 @@ struct NewGroupScreen: View {
             }
             if draft.step == .name, !draft.fixed {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button { draft.back() } label: { Image(systemName: "chevron.backward").frame(minWidth: 44, minHeight: 44) }
-                        .disabled(draft.isCreating)
-                        .accessibilityLabel("Back")
-                        .accessibilityIdentifier("newgroup.back")
+                    Button { draft.back() } label: {
+                        Image(systemName: "chevron.backward")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(EP.ink)
+                            .frame(width: 40, height: 40)
+                            .background(Circle().fill(Color.white))
+                            .accessibilityHidden(true)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(draft.isCreating)
+                    .accessibilityLabel("Back")
+                    .accessibilityIdentifier("newgroup.back")
                 }
             }
         }
@@ -93,18 +101,11 @@ struct NewGroupScreen: View {
                         Text(AdultGroupCopy.empty).foregroundStyle(SagePaint.secondaryText).frame(maxWidth: .infinity).padding(.vertical, 24)
                             .accessibilityIdentifier("newgroup.empty")
                     } else {
-                        HStack {
-                            Text(AdultGroupCopy.connectionsHeader).font(.caption.weight(.semibold)).foregroundStyle(SagePaint.secondaryText)
-                            Spacer(minLength: 0)
-                            Text(AdultGroupCopy.selected(draft.selectedCount)).font(.caption).foregroundStyle(SagePaint.secondaryText)
-                                .accessibilityIdentifier("newgroup.count")
-                        }
-                        EPGroupedCard {
-                            ForEach(draft.people) { person in
-                                if person.id != draft.people.first?.id { EPCardDivider() }
-                                personRow(person)
-                            }
-                        }
+                        PlayerPicker(students: draft.people.map(PickedPlayer.init(person:)), multi: true,
+                                     selected: Set(draft.selected.map { "user:" + $0 }),
+                                     identifier: "newgroup.picker",
+                                     onPick: { pick in if let id = pick.userId { draft.toggle(id) } },
+                                     onToggle: { pick in if let id = pick.userId { draft.toggle(id) } })
                     }
                 }
                 if let text = draft.noticeText {
@@ -124,26 +125,6 @@ struct NewGroupScreen: View {
         }
     }
 
-    private func personRow(_ person: AdultGroupPerson) -> some View {
-        let chosen = draft.isSelected(person.userId)
-        return Button { draft.toggle(person.userId) } label: {
-            HStack(spacing: 12) {
-                Image(systemName: chosen ? "checkmark.square.fill" : "square")
-                    .font(.title3)
-                    .foregroundStyle(chosen ? Color.accentColor : Color.secondary)
-                    .accessibilityHidden(true)
-                Avatar(name: person.name, photoUrl: person.photoUrl, size: 44)
-                Text(person.name).fontWeight(.medium).foregroundStyle(.primary).lineLimit(1)
-                Spacer(minLength: 0)
-            }
-            .frame(minHeight: 44).contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(draft.isLocked)
-        .accessibilityAddTraits(chosen ? .isSelected : [])
-        .accessibilityIdentifier("newgroup.row.\(person.userId)")
-    }
-
     private var namePage: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
@@ -151,7 +132,10 @@ struct NewGroupScreen: View {
                     Text(AdultGroupCopy.nameHeader).font(.caption.weight(.semibold)).foregroundStyle(SagePaint.secondaryText)
                     Text(AdultGroupCopy.groupNameLabel).font(.subheadline.weight(.semibold))
                     TextField(AdultGroupCopy.groupNameLabel, text: Binding(get: { draft.name }, set: { draft.setName($0) }), prompt: Text(AdultGroupCopy.groupNamePrompt).foregroundStyle(SagePaint.secondaryText))
-                        .textFieldStyle(.roundedBorder)
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 43)
+                        .background(Color.white)
+                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(EP.line, lineWidth: 1))
                         .focused($nameFocused)
                         .submitLabel(.done)
                         .disabled(draft.isLocked)
@@ -180,7 +164,7 @@ struct NewGroupScreen: View {
                         .accessibilityIdentifier("newgroup.cancel")
                 }
             }
-            .padding()
+            .padding(.horizontal, 17)
         }
         .scrollDismissesKeyboard(.interactively)
     }

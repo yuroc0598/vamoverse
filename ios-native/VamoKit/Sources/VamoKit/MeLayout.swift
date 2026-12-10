@@ -3,11 +3,13 @@ import Foundation
 public struct SettingsEntry: Sendable, Equatable, Identifiable {
     public let id: String
     public let title: String
+    public let detail: String?
     public let path: String
 
-    public init(id: String, title: String, path: String) {
+    public init(id: String, title: String, path: String, detail: String? = nil) {
         self.id = id
         self.title = title
+        self.detail = detail
         self.path = path
     }
 }
@@ -20,6 +22,7 @@ public struct SettingsLayout: Sendable, Equatable {
 
     public let top: [MePage.Row]
     public let account: [SettingsEntry]
+    public let coaching: [SettingsEntry]
     public let addChild: SettingsEntry?
     public let privacy: [Item]
     public let general: [Item]
@@ -27,16 +30,22 @@ public struct SettingsLayout: Sendable, Equatable {
     public let delete: MePage.Row?
 
     static let handled: Set<String> = ["profile", "account", "notifications", "calendarSync"]
+    static let coachingKeys: Set<String> = ["homeCourts", "coachGap", "cancelRules"]
 
     init(_ page: MePage, placed: Set<String> = []) {
         let all = page.groups.flatMap(\.rows)
         signOut = all.first(where: MeLayout.isSignOut)
         delete = all.first(where: MeLayout.isDelete)
         func entry(_ key: String, id: String, title: String) -> SettingsEntry? {
-            all.first { $0.key == key && $0.path != nil }.flatMap { row in row.path.map { SettingsEntry(id: id, title: title, path: $0) } }
+            all.first { $0.key == key && $0.path != nil }.flatMap { row in row.path.map { SettingsEntry(id: id, title: title, path: $0, detail: row.detail) } }
         }
         account = [
             entry("profile", id: "settings.profile", title: "Profile"),
+        ].compactMap { $0 }
+        coaching = [
+            entry("homeCourts", id: "settings.homeCourts", title: "Home courts"),
+            entry("coachGap", id: "settings.coachGap", title: "Time between lessons"),
+            entry("cancelRules", id: "settings.cancelRules", title: "Cancellation rules"),
         ].compactMap { $0 }
         privacy = [Item.visibility]
         general = [
@@ -44,11 +53,11 @@ public struct SettingsLayout: Sendable, Equatable {
             entry("calendarSync", id: "me.calendarSync", title: "Calendar sync").map(Item.link),
         ].compactMap { $0 }
         let settingsRows = page.groups.first { $0.key == "settings" }?.rows ?? []
-        addChild = settingsRows.first { $0.key == "addChild" && $0.path != nil }.flatMap { row in row.path.map { SettingsEntry(id: "me.addChild", title: "Add a child", path: $0) } }
+        addChild = settingsRows.first { $0.key == "addChild" && $0.path != nil }.flatMap { row in row.path.map { SettingsEntry(id: "me.addChild", title: "Add my child", path: $0) } }
         let start = all.first { $0.key == "start" && !placed.contains("start") }
         var seen = placed.union(["start"])
         var rest: [MePage.Row] = []
-        for row in settingsRows where !MeLayout.isSignOut(row) && !MeLayout.isDelete(row) && !Self.handled.contains(row.key) {
+        for row in settingsRows where !MeLayout.isSignOut(row) && !MeLayout.isDelete(row) && !Self.handled.contains(row.key) && !Self.coachingKeys.contains(row.key) {
             if seen.insert(row.key).inserted { rest.append(row) }
         }
         top = (start.map { [$0] } ?? []) + rest.filter { $0.key == "addChild" } + rest.filter { $0.key != "addChild" }

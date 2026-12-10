@@ -41,6 +41,26 @@ struct GroupDetailsScreen: View {
                 ToolbarItem(placement: .principal) { GroupDetailsTitleView(title: details?.title ?? GroupDetailsCopy.details, subtitle: subtitle).frame(maxWidth: GroupDetailsLook.titleMaxWidth) }
             }
             if let details, let opened = loadedFor, GroupDetailsEdit.offered(details, loaded: opened, current: context()) {
+                #if compiler(>=6.2)
+                if #available(iOS 26.0, *) {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button { push = .edit } label: {
+                            Text(GroupDetailsEditCopy.edit)
+                        }
+                        .buttonStyle(EPButtonStyle(role: .secondary, surface: .green, fillsWidth: false))
+                        .accessibilityIdentifier("details.edit")
+                    }
+                    .sharedBackgroundVisibility(.hidden)
+                } else {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button { push = .edit } label: {
+                            Text(GroupDetailsEditCopy.edit)
+                        }
+                        .buttonStyle(EPButtonStyle(role: .secondary, surface: .green, fillsWidth: false))
+                        .accessibilityIdentifier("details.edit")
+                    }
+                }
+                #else
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { push = .edit } label: {
                         Text(GroupDetailsEditCopy.edit)
@@ -48,6 +68,7 @@ struct GroupDetailsScreen: View {
                     .buttonStyle(EPButtonStyle(role: .secondary, surface: .green, fillsWidth: false))
                     .accessibilityIdentifier("details.edit")
                 }
+                #endif
             }
         }
         .task(id: context()) { await load() }
@@ -88,7 +109,7 @@ struct GroupDetailsScreen: View {
                 }
             } header: { SageCopy {
                 HStack {
-                    Text(GroupDetailsCopy.announcements).font(.subheadline.weight(.semibold)).epText(.primary)
+                    Text(GroupDetailsCopy.announcements).font(.subheadline.weight(.semibold)).epText(.secondary).textCase(.uppercase)
                     Spacer()
                     if GroupRecords.canAnnounce(details) {
                         Button { push = .announce } label: {
@@ -103,7 +124,7 @@ struct GroupDetailsScreen: View {
             Section {
                 ForEach(Array(details.members.enumerated()), id: \.offset) { _, member in
                     HStack(spacing: 12) {
-                        FaceAvatar(face: member.face, size: 40)
+                        FaceAvatar(face: member.face, size: 30)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(member.label.trimmingCharacters(in: .whitespacesAndNewlines)).fontWeight(.semibold)
                             if member.me || member.coach {
@@ -111,17 +132,18 @@ struct GroupDetailsScreen: View {
                             }
                         }
                     }
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .frame(maxWidth: .infinity, minHeight: 61, alignment: .leading)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("details.member")
                     .epRow()
                 }
             } header: { SageCopy {
-                Text(GroupMembers.heading(details)).accessibilityIdentifier("details.members.heading").font(.subheadline.weight(.semibold)).epText(.primary)
+                Text(GroupMembers.heading(details)).accessibilityIdentifier("details.members.heading").font(.subheadline.weight(.semibold)).epText(.secondary).textCase(.uppercase)
             } } footer: { SageCopy {
                 if let footer = GroupMembers.footer(details) { Text(footer).epText(.secondary).accessibilityIdentifier("details.members.footer") }
             } }
         }
+        .listStyle(.plain)
         .refreshable { await load() }
     }
 
@@ -130,19 +152,21 @@ struct GroupDetailsScreen: View {
         case .sideBySide:
             HStack(alignment: .firstTextBaseline, spacing: GroupDetailsLook.factGap) {
                 Text(label).font(.subheadline).epText(.secondary).fixedSize(horizontal: true, vertical: false).layoutPriority(1)
-                Text(value).multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .trailing)
+                Text(value).multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true).lineLimit(1).frame(maxWidth: .infinity, alignment: .trailing)
             }
             .accessibilityElement(children: .combine)
-            .padding(.vertical, 10)
-            .epRow()
+            .padding(.vertical, 4)
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
         case .stacked:
             VStack(alignment: .leading, spacing: 2) {
                 Text(label).font(.caption).epText(.secondary)
                 Text(value).fixedSize(horizontal: false, vertical: true)
             }
             .accessibilityElement(children: .combine)
-            .padding(.vertical, 10)
-            .epRow()
+            .padding(.vertical, 4)
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
         }
     }
 
@@ -434,7 +458,7 @@ struct AnchoredMessagesScreen: View {
 
     private func bubble(_ message: ChatMessage, anchor: Bool) -> some View {
         VStack(alignment: message.mine ? .trailing : .leading, spacing: 2) {
-            if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(SagePaint.secondaryText) }
+            if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(EP.ink) }
             Group {
                 if message.isAnnouncement {
                     VStack(alignment: .leading, spacing: GroupLookSpec.announcementLabelGap) {
@@ -538,7 +562,7 @@ private struct GroupDetailsTitleView: View {
 
     var body: some View {
         VStack(spacing: 1) {
-            Text(title).font(.headline).epText(.primary, surface: .green).lineLimit(1).truncationMode(.tail)
+            Text(title).font(.headline).epText(.primary, surface: .green).lineLimit(2).truncationMode(.tail)
             Text(subtitle).font(.caption).epText(.secondary, surface: .green).lineLimit(1).truncationMode(.head).accessibilityIdentifier("details.subtitle")
         }
         .frame(maxWidth: .infinity)

@@ -79,7 +79,7 @@
           },
           {
             "key": "cancelRules",
-            "title": "Cancel rules",
+            "title": "Cancellation rules",
             "detail": null,
             "path": "/me/cancel-rules",
             "action": null
@@ -92,7 +92,7 @@
         "rows": [
           {
             "key": "addChild",
-            "title": "Add child",
+            "title": "Add my child",
             "detail": null,
             "path": "/settings/family#add",
             "action": null

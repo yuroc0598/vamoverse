@@ -8,9 +8,9 @@ struct SingleLessonScreen: View {
 
     var body: some View {
         Loaded(load: { () async throws(APIError) in
-            (try await session.api.run(.providerSettings), try await session.api.run(.clientsList, ClientsListInput()))
+            (try await session.api.run(.providerSettings), try await session.api.run(.clientsList, ClientsListInput()), try await session.api.run(.courtsList))
         }, reloadsOnDataChange: false) { data, _ in
-            SingleLessonForm(timezone: data.0.timezone, clients: data.1, initialDate: initialDate, initialTime: initialTime)
+            SingleLessonForm(timezone: data.0.timezone, clients: data.1, courts: data.2, initialDate: initialDate, initialTime: initialTime)
         }
         .navigationTitle("New lesson")
         .navigationBarTitleDisplayMode(.inline)
@@ -20,6 +20,7 @@ struct SingleLessonScreen: View {
 private struct SingleLessonForm: View {
     let timezone: String
     let clients: [Client]
+    let courts: [Court]
     var initialDate: String? = nil
     var initialTime: String? = nil
     @Environment(SessionStore.self) private var session
@@ -27,15 +28,20 @@ private struct SingleLessonForm: View {
     @Environment(Navigator.self) private var navigator
     @Environment(\.dismiss) private var dismiss
     @State private var kind = "private"
-    @State private var playerSearch = ""
     @State private var playerId = ""
-    @State private var day = Date()
-    @State private var starts = Date()
+    @State private var invitePhone = ""
+    @State private var inviteName = ""
+    @State private var inviteNameMissing = false
+    @State private var groupPlayers: [PickedPlayer] = []
+    @State private var day = Business.now()
+    @State private var starts = Business.now()
     @State private var length = 60
-    @State private var repeatWeekly = true
+    @State private var repeatWeekly = false
     @State private var price = ""
+    @State private var courtId = ""
     @State private var levelSystem = ""
-    @State private var audience = "adults"
+    @State private var ageLo = AgeRange.min
+    @State private var ageHi = AgeRange.max
     @State private var players = ""
     @State private var locationName = ""
     @State private var saving = false
@@ -43,12 +49,15 @@ private struct SingleLessonForm: View {
     @State private var appliedInitial = false
 
     private var isGroup: Bool { kind == "group" }
-    private var matches: [Client] {
-        let q = playerSearch.trimmingCharacters(in: .whitespaces).lowercased()
-        guard !q.isEmpty else { return [] }
-        return clients.filter { $0.playerId != playerId && ($0.playerName.lowercased().contains(q) || $0.contactName.lowercased().contains(q)) }
-    }
     private var picked: Client? { clients.first { $0.playerId == playerId } }
+
+    private func toggleGroup(_ pick: PickedPlayer) {
+        if let index = groupPlayers.firstIndex(where: { $0.key == pick.key }) {
+            groupPlayers.remove(at: index)
+        } else {
+            groupPlayers.append(pick)
+        }
+    }
 
     private func cents(_ text: String) -> Int? {
         let cleaned = text.replacingOccurrences(of: "$", with: "").replacingOccurrences(of: ",", with: "").trimmingCharacters(in: .whitespaces)
@@ -64,24 +73,37 @@ private struct SingleLessonForm: View {
         let weekday = Zoned.calendar(timezone).component(.weekday, from: start) - 1
         var input = OfferingInput(
             kind: kind, title: isGroup ? "Group lesson" : "Private lesson",
-            description: nil, discipline: nil, audience: audience,
+            description: nil, discipline: nil, audience: AgeRange.audience(lo: ageLo, hi: ageHi, fallback: "adults"),
             capacity: isGroup ? (Int(players) ?? 4) : 1,
             priceCents: cents(price) ?? 0, methods: [], cardTiming: nil,
             acceptsCredits: false,
             levelSystem: levelSystem.isEmpty ? nil : levelSystem,
             levelMin: nil, levelMax: nil,
-            visibility: "public", courtId: nil,
-            locationName: locationName.isEmpty ? nil : locationName, locationNote: nil,
+            visibility: "public", courtId: courtId.isEmpty ? nil : courtId,
+            locationName: courtId.isEmpty && !locationName.isEmpty ? locationName : nil, locationNote: nil,
             startDate: dayString, startTime: timeString, durationMinutes: length,
             slotsPerDay: 1,
             repeatWeekdays: repeatWeekly ? [weekday] : nil,
-            repeatEveryWeeks: 1, endDate: nil)
+            repeatEveryWeeks: 1, endDate: nil,
+            ageMin: ageLo, ageMax: ageHi)
         input.playerId = !isGroup && !playerId.isEmpty ? playerId : nil
+        if !isGroup && playerId.isEmpty && !invitePhone.isEmpty {
+            guard !inviteName.trimmingCharacters(in: .whitespaces).isEmpty else { inviteNameMissing = true; return }
+            inviteNameMissing = false
+            input.forPhone = invitePhone
+            input.forName = inviteName.trimmingCharacters(in: .whitespaces)
+        }
         saving = true
         Task {
             defer { saving = false }
             do throws(APIError) {
                 let result: OfferingSaved = try await session.api.run(.offeringsCreate, input)
+                if isGroup, let sessionId = result.sessionId {
+                    for pick in groupPlayers {
+                        guard let pid = pick.playerId else { continue }
+                        _ = try? await session.api.run(.bookingsAddPlayer, AddPlayerInput(sessionId: sessionId, playerId: pid, allFuture: false))
+                    }
+                }
                 if let sessionId = result.sessionId {
                     navigator.open(.session(id: sessionId), isProvider: session.account?.isProvider ?? false)
                 } else {
@@ -95,62 +117,64 @@ private struct SingleLessonForm: View {
     }
 
     var body: some View {
-        Form {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
             Text("Type").font(.caption).foregroundStyle(SagePaint.secondaryText).textCase(.uppercase)
-            Picker("Type", selection: $kind) {
-                Text("Private").tag("private")
-                Text("Group").tag("group")
-            }
-            .pickerStyle(.segmented)
-            .accessibilityIdentifier("lessonForm.kind")
+            EPSegmented(selection: $kind, options: [("private", "Private"), ("group", "Group")], label: "Type", identifier: "lessonForm.kind", buttonHeight: 37)
             if !isGroup {
-                Section {
-                    FormField("For", text: $playerSearch, prompt: "Search a player", identifier: "lessonForm.for", boxed: true)
-                    if let picked {
-                        Button { playerId = ""; playerSearch = "" } label: {
-                            HStack {
-                                Text(picked.playerName).foregroundStyle(.primary)
-                                Spacer()
-                                Image(systemName: "xmark.circle.fill").foregroundStyle(Color.secondary)
-                            }
+                Group {
+                    PlayerPickerField(title: "For", placeholder: "Search a player",
+                        text: picked?.playerName ?? (invitePhone.isEmpty ? "" : "Text an invite to " + PickedPlayer.formatInvitePhone(invitePhone)),
+                        students: clients.map(PickedPlayer.init(student:)), identifier: "lessonForm.for",
+                        onPick: { pick in
+                            playerId = pick.playerId ?? ""
+                            invitePhone = ""
+                            inviteName = ""
+                            inviteNameMissing = false
+                        }, onInvitePhone: { digits in
+                            playerId = ""
+                            invitePhone = digits
+                            inviteNameMissing = false
+                        })
+                    if !invitePhone.isEmpty {
+                        FormField("Name for text", text: $inviteName, prompt: "Their name", identifier: "lessonForm.forName", boxed: true, labelWeight: .regular)
+                        if inviteNameMissing {
+                            Text("Add their name for the text.").font(.caption).foregroundStyle(Color.red)
+                                .accessibilityIdentifier("lessonForm.forNameMissing")
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("lessonForm.forPicked")
-                    }
-                    ForEach(matches.prefix(5)) { client in
-                        Button { playerId = client.playerId; playerSearch = client.playerName } label: {
-                            HStack {
-                                Text(client.playerName).foregroundStyle(.primary)
-                                Spacer()
-                                Text(client.contactName).font(.caption).foregroundStyle(SagePaint.secondaryText)
-                            }
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("lessonForm.for.\(client.playerName)")
                     }
                 }
             }
-            Section {
-                FormBoxedDate(label: "Day", selection: $day, identifier: "lessonForm.day")
-                FormBoxedDate(label: "Starts", selection: $starts, components: .hourAndMinute, identifier: "lessonForm.starts")
-                if pastStart {
-                    Text("Pick a time in the future.").font(.caption).foregroundStyle(Color.red)
-                        .accessibilityIdentifier("lessonForm.pastStart")
+            if isGroup {
+                Group {
+                    PlayerPickerField(title: "For", placeholder: "Search players",
+                        chips: groupPlayers, onRemoveChip: toggleGroup,
+                        students: clients.map(PickedPlayer.init(student:)),
+                        multi: true, selected: Set(groupPlayers.map(\.key)), identifier: "lessonForm.forGroup",
+                        onPick: toggleGroup, onToggle: toggleGroup, onAdd: {})
                 }
             }
-            Text("Length").font(.caption).foregroundStyle(SagePaint.secondaryText).textCase(.uppercase)
-            Picker("Length", selection: $length) {
-                Text("60 min").tag(60)
-                Text("90 min").tag(90)
-                Text("120 min").tag(120)
+            VStack(spacing: 0) {
+                FormBoxedDate(label: "Date", selection: $day, identifier: "lessonForm.day", labelWeight: .regular, compact: true, inCard: true, smallCalendar: true)
+                Rectangle().fill(EP.hairline).frame(height: EmeraldPearl.Geometry.hairline)
+                    .accessibilityHidden(true)
+                FormBoxedDate(label: "Starts", selection: $starts, components: .hourAndMinute, identifier: "lessonForm.starts", labelWeight: .regular, compact: true, inCard: true, customWheel: true)
+                Rectangle().fill(EP.hairline).frame(height: EmeraldPearl.Geometry.hairline)
+                    .accessibilityHidden(true)
+                FormLengthRow(selection: $length, identifier: "lessonForm.length", labelWeight: .regular, inCard: true)
             }
-            .pickerStyle(.segmented)
-            .accessibilityIdentifier("lessonForm.length")
-            Section {
+            .background(EP.white, in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.cardRadius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.cardRadius, style: .continuous).strokeBorder(EP.hairline, lineWidth: EmeraldPearl.Geometry.hairline))
+            if pastStart {
+                Text("Pick a time in the future.").font(.caption).foregroundStyle(Color.red)
+                    .accessibilityIdentifier("lessonForm.pastStart")
+            }
+            Group {
                 Toggle("Repeat weekly", isOn: $repeatWeekly)
+                    .toggleStyle(EPToggleStyle())
                     .accessibilityIdentifier("lessonForm.repeat")
-                FormField(isGroup ? "Price per player" : "Price", text: $price, keyboard: .decimalPad, identifier: "lessonForm.price", boxed: true)
-                FormBoxedPicker(label: "Level", selection: $levelSystem, identifier: "lessonForm.level") {
+                FormField(isGroup ? "Price per player" : "Price", text: $price, keyboard: .decimalPad, identifier: "lessonForm.price", boxed: true, labelWeight: .regular)
+                LessonPickerRow(label: "Level", selection: $levelSystem, identifier: "lessonForm.level", labelWeight: .regular, display: { $0.isEmpty ? "Any level" : $0.uppercased() }) {
                     Text("Any level").tag("")
                     Text("UTR").tag("utr")
                     Text("NTRP").tag("ntrp")
@@ -158,28 +182,26 @@ private struct SingleLessonForm: View {
                 }
             }
             Text("Ages").font(.caption).foregroundStyle(SagePaint.secondaryText).textCase(.uppercase)
-            Picker("Ages", selection: $audience) {
-                Text("Adults").tag("adults")
-                Text("Kids only").tag("juniors")
-            }
-            .pickerStyle(.segmented)
-            .accessibilityIdentifier("lessonForm.ages")
+            AgeRangeSlider(lo: $ageLo, hi: $ageHi)
             if isGroup {
-                Section {
-                    FormField("Players", text: $players, keyboard: .numberPad, identifier: "lessonForm.players", boxed: true)
+                Group {
+                    FormField("Players", text: $players, keyboard: .numberPad, identifier: "lessonForm.players", boxed: true, labelWeight: .regular)
                 }
             }
-            Section {
-                FormField("Where", text: $locationName, prompt: "Court or address", identifier: "lessonForm.where", boxed: true)
+            Group {
+                CourtPicker(courtId: $courtId, place: $locationName, courts: courts.map(CourtOption.init), scope: "lessonForm.where", labelCaps: false)
             }
-            Section {
-                Button { submit() } label: { Text(saving ? "Creating…" : "Create lesson").frame(maxWidth: .infinity) }
+            Group {
+                Button { submit() } label: { Text(saving ? "Publishing…" : "Publish").frame(maxWidth: .infinity) }
                     .buttonStyle(.borderedProminent)
                     .controlSize(.large)
                     .disabled(saving)
                     .accessibilityIdentifier("lessonForm.submit")
             }
+            }
+            .padding(.horizontal, 17)
         }
+        .background(EP.white)
         .onAppear { applyInitial() }
     }
 
@@ -190,6 +212,8 @@ private struct SingleLessonForm: View {
             day = at
             starts = at
         } else if let initialDate, let at = Zoned.date(initialDate, "12:00", timeZone: timezone) {
+            day = at
+        } else if initialDate == nil, let today = navigator.coachNav?.today, let at = Zoned.date(today, "12:00", timeZone: timezone) {
             day = at
         }
     }

@@ -118,7 +118,7 @@ describe('availability.days with the fixture business clock', () => {
     expect(gapDays).toBe('skipped-entry')
     const occ = shown.days[0].occurrences.find((o) => o.key.startsWith('r:'))!
     const remove = await as(c)('availability.remove', { occurrenceRef: occ.key, scope: 'once', visible: { startsAt: at('2026-12-07', '15:00').toISOString(), endsAt: at('2026-12-07', '16:00').toISOString() }, revision } as never).then(() => 'written', (e: { status?: number; details?: { reason?: string } }) => `${e.status}:${e.details?.reason}`)
-    expect(remove).toBe('409:target_not_active_on_date')
+    expect(remove).toBe('409:target_past')
     expect(await db.query(`SELECT 1 FROM provider_hours WHERE starts_on = '2026-12-07'`)).toHaveLength(0)
     expect((await read(c, '2026-12-07', '2026-12-07')).days[0].occupied).toHaveLength(2)
   })

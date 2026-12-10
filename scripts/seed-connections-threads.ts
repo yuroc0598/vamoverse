@@ -1,6 +1,6 @@
 import { runAs } from '../src/server/commands/run'
 import { paymentsMode } from '../src/server/config'
-import { fixtureBusinessNow } from '../src/server/business-clock'
+import { businessNow, fixtureBusinessNow } from '../src/server/business-clock'
 import { db } from '../src/server/db'
 import { loadActor } from '../src/server/modules/users/accounts'
 import { unreadCount } from '../src/server/modules/messaging/messages'
@@ -43,8 +43,8 @@ export async function seedPendingConnectionRequest(): Promise<{ requestId: strin
   const stock = await stockAlexIds()
   const leeId = await userIdOf(LEE)
   const [open] = await db.query<{ id: string }>(
-    `SELECT id FROM connection_requests WHERE from_user_id = $1 AND to_user_id = $2 AND status IN ('pending', 'declined') AND created_at > now() - interval '30 days'`,
-    [leeId, stock.userId])
+    `SELECT id FROM connection_requests WHERE from_user_id = $1 AND to_user_id = $2 AND status IN ('pending', 'declined') AND created_at > $3::timestamptz`,
+    [leeId, stock.userId, new Date(businessNow().getTime() - 30 * 86_400_000)])
   if (open) return { requestId: open.id, posted: false }
   const lee = (await loadActor(db, leeId))!
   const answered = await runAs(lee)('account.setLevel', { playsTennis: true, level: { ntrp: 3 } }) as { phoneVerified: boolean; next: string; needsRatingOrTier: boolean }
@@ -53,6 +53,7 @@ export async function seedPendingConnectionRequest(): Promise<{ requestId: strin
   }
   const sent = await runAs((await loadActor(db, leeId))!)('connections.request', { userId: stock.userId, note: REQUEST_NOTE }) as { state: string; requestId: string }
   if (sent.state !== 'sent' || !sent.requestId) throw new Error('Connection fixture stopped: Lee’s request to Alex did not report sent.')
+  await db.query(`UPDATE connection_requests SET created_at = $2 WHERE id = $1`, [sent.requestId, businessNow()])
   return { requestId: sent.requestId, posted: true }
 }
 

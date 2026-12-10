@@ -21,7 +21,10 @@ struct ChatSearchScreen: View {
     var body: some View { chatBody.chatScreen() }
 
     @ViewBuilder private var chatBody: some View {
-        List {
+        EPPageScreen(title: nil, header: {
+            EPPageHeader(title: ChatSearchCopy.title, back: { backToChat() })
+        }) {
+            List {
             Section {
                 Text(ChatSearchCopy.menu).font(.footnote.weight(.medium)).epText(.secondary)
                     .accessibilityHidden(true)
@@ -43,8 +46,7 @@ struct ChatSearchScreen: View {
             .listRowSeparator(.hidden)
             content
         }
-        .navigationTitle(ChatSearchCopy.title)
-        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .navigationBar)
         .navigationDestination(item: $push) { push in
             switch push {
             case .hit(let messageId):
@@ -52,6 +54,7 @@ struct ChatSearchScreen: View {
             }
         }
         .onChange(of: context()) { _, _ in push = nil; clearIfStale() }
+        }
     }
 
     @ViewBuilder
@@ -195,7 +198,7 @@ struct SearchHitWindowScreen: View {
 
     private func bubble(_ message: ChatMessage, anchor: Bool) -> some View {
         VStack(alignment: message.mine ? .trailing : .leading, spacing: 2) {
-            if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(SagePaint.secondaryText) }
+            if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(EP.ink) }
             Text(message.displayText)
                 .padding(.horizontal, 12).padding(.vertical, 8)
                 .background(message.mine ? Color.accentColor.opacity(0.18) : SagePaint.bubble, in: RoundedRectangle(cornerRadius: 16))

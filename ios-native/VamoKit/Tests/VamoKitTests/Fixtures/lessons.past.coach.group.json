@@ -10,7 +10,7 @@
       "startsAt": "2026-12-08T18:12:56.383Z",
       "endsAt": "2026-12-08T19:12:56.383Z",
       "timeZone": "America/Los_Angeles",
-      "dateText": "Tuesday, December 8",
+      "dateText": "Tue, Dec 8",
       "timeText": "10:12 AM – 11:12 AM",
       "court": {
         "name": null,
@@ -94,7 +94,7 @@
           "setAt": null,
           "setByText": null,
           "lessons": 0,
-          "lessonsText": "Not worked on yet"
+          "lessonsText": "No lessons yet"
         },
         {
           "skill": "backhand",
@@ -105,7 +105,7 @@
           "setAt": null,
           "setByText": null,
           "lessons": 0,
-          "lessonsText": "Not worked on yet"
+          "lessonsText": "No lessons yet"
         },
         {
           "skill": "serve",
@@ -116,7 +116,7 @@
           "setAt": null,
           "setByText": null,
           "lessons": 0,
-          "lessonsText": "Not worked on yet"
+          "lessonsText": "No lessons yet"
         },
         {
           "skill": "return",
@@ -127,7 +127,7 @@
           "setAt": null,
           "setByText": null,
           "lessons": 0,
-          "lessonsText": "Not worked on yet"
+          "lessonsText": "No lessons yet"
         },
         {
           "skill": "volley",
@@ -138,7 +138,7 @@
           "setAt": null,
           "setByText": null,
           "lessons": 0,
-          "lessonsText": "Not worked on yet"
+          "lessonsText": "No lessons yet"
         },
         {
           "skill": "footwork",
@@ -149,7 +149,7 @@
           "setAt": null,
           "setByText": null,
           "lessons": 0,
-          "lessonsText": "Not worked on yet"
+          "lessonsText": "No lessons yet"
         },
         {
           "skill": "strategy",
@@ -160,7 +160,7 @@
           "setAt": null,
           "setByText": null,
           "lessons": 0,
-          "lessonsText": "Not worked on yet"
+          "lessonsText": "No lessons yet"
         },
         {
           "skill": "mental",
@@ -171,7 +171,7 @@
           "setAt": null,
           "setByText": null,
           "lessons": 0,
-          "lessonsText": "Not worked on yet"
+          "lessonsText": "No lessons yet"
         }
       ],
       "tiers": [

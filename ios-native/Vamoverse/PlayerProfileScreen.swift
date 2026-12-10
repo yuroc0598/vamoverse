@@ -5,17 +5,13 @@ struct PlayerProfileScreen: View {
     let userId: String
     let account: Account
     @Environment(SessionStore.self) private var session
+    @Environment(\.dismiss) private var dismiss
     @State private var load = FindLoad<PlayerProfile>()
     @State private var coach = CoachContextStore()
 
     private struct LoadKey: Equatable {
         let userId: String
         let scope: ReadScope
-    }
-
-    private var title: String {
-        if case .loaded(let profile) = load.phase(for: checkoutReadScope(session)), profile.providerSlug == nil { return profile.name }
-        return "Find"
     }
 
     var body: some View {
@@ -37,19 +33,23 @@ struct PlayerProfileScreen: View {
                 }
             }
         }
-        .navigationTitle(title)
-        .navigationBarTitleDisplayMode(.inline)
         .task(id: key) { await fetch(key) }
         .coachProfileContext(coach, userId: userId, account: account)
     }
 
     private func content(_ profile: PlayerProfile) -> some View {
+        EPPageScreen(title: nil, header: {
+            EPPageHeader(title: "Profile", back: { dismiss() })
+        }) {
         ScrollView {
             HStack(alignment: .center, spacing: 16) {
-                Avatar(name: profile.name, photoUrl: profile.photoUrl, size: 72, corner: 12).accessibilityHidden(true)
+                Avatar(name: profile.name, photoUrl: profile.photoUrl, size: 58).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(profile.name).font(.title3.weight(.bold)).accessibilityIdentifier("player.name")
-                    Text(PlayerProfileText.line(profile)).font(.subheadline).foregroundStyle(CalendarMutedStyle()).accessibilityIdentifier("player.line")
+                    if !profile.username.isEmpty {
+                        Text("@\(profile.username)").font(.subheadline).foregroundStyle(CalendarMutedStyle()).accessibilityIdentifier("player.handle")
+                    }
+                    Text([profile.city, profile.ratingText, profile.roleLabel].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")).font(.subheadline).foregroundStyle(CalendarMutedStyle()).accessibilityIdentifier("player.line")
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -65,6 +65,8 @@ struct PlayerProfileScreen: View {
             }
             CoachProfilePrepaid(store: coach, userId: userId)
         }
+        }
+        .toolbar(.hidden, for: .navigationBar)
     }
 
     private func failed(_ message: String) -> some View {

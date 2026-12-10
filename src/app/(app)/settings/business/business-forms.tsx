@@ -92,18 +92,34 @@ export function CourtsManager({ courts }: { courts: Court[] }) {
   const router = useRouter()
   const save = useCommand('courts.save', { success: 'Court saved' })
   const remove = useCommand('courts.delete')
+  const reorder = useCommand('courts.reorder')
   const [form, setForm] = useState(EMPTY_COURT)
   const set = (key: keyof typeof EMPTY_COURT) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [key]: e.target.value })
+  const move = async (index: number, delta: -1 | 1) => {
+    const ids = courts.map((c) => c.id)
+    const j = index + delta
+    if (j < 0 || j >= ids.length) return
+    const [id] = ids.splice(index, 1)
+    ids.splice(j, 0, id)
+    if (await reorder.run({ courtIds: ids })) router.refresh()
+  }
   return (
     <div className="space-y-4">
       {courts.length > 0 && (
         <ul className="divide-y rounded-xl border">
-          {courts.map((court) => (
+          {courts.map((court, index) => (
             <li key={court.id} className="flex items-start justify-between gap-3 p-3 text-sm">
               <div>
                 <div className="font-medium">{court.name}</div>
                 {court.address && <div className="text-muted-foreground">{court.address}</div>}
                 {court.bookingNote && <div className="text-xs text-muted-foreground">Booking: {court.bookingNote}</div>}
+                <div className="mt-1 flex items-center gap-1">
+                  <Button variant="ghost" size="sm" disabled={reorder.pending || index === 0} aria-label={`Move ${court.name} up`}
+                    onClick={() => void move(index, -1)}>Up</Button>
+                  <Button variant="ghost" size="sm" disabled={reorder.pending || index === courts.length - 1} aria-label={`Move ${court.name} down`}
+                    onClick={() => void move(index, 1)}>Down</Button>
+                  <Button variant="ghost" size="sm" asChild><a href={`/settings/coaching/courts/${court.id}/rename`}>Rename</a></Button>
+                </div>
               </div>
               <Button variant="ghost" size="sm" disabled={remove.pending}
                 onClick={async () => { if (await remove.run({ courtId: court.id })) router.refresh() }}>Remove</Button>

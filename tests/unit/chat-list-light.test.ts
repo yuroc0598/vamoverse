@@ -135,13 +135,12 @@ describe('Chat list: r4 light rows', () => {
     expect(html([thread({ swipeLeft: 'delete' })])).toContain('Delete')
   })
 
-  it('the search is the r6 green field with a search icon in the header controls; the Requests entry is a Pearl strip without a chevron', () => {
+  it('the search is the r6 green field with a search icon in the header controls; the Requests card is gone from the chat list', () => {
     const m = html([thread()])
     expect(m).toContain('<div role="search">')
     expect(m).toContain('lucide-search')
     expect(m).toMatch(/class="min-h-11 w-full rounded-xl border border-white\/\[0\.48\] bg-emerald-pearl-deep-emerald\/30 py-\[7px\] pl-10 pr-2\.5[^"]*"[^>]*id="chat-search"/)
-    expect(m).toContain('href="/messages?view=requests"')
-    expect(m).toMatch(/min-h-11 rounded-\[10px\] bg-emerald-pearl-pearl-white[^"]*mb-3 flex w-full items-center gap-3/)
+    expect(m).not.toContain('/messages?view=requests')
     expect(m).not.toContain('lucide-chevron-right')
   })
 
@@ -161,22 +160,21 @@ describe('Chat list: r4 light rows', () => {
     expect(req).toContain('Sam Okafor')
   })
 
-  it('the pin slot puts the BE1 To do entry first in the sheet, above the Requests strip and every thread row, and is absent when not passed', () => {
+  it('the pin slot puts the BE1 To do entry first in the sheet, above every thread row, and is absent when not passed', () => {
     const withPin = renderToStaticMarkup(createElement(ChatList, { threads: [thread()] as never, requests: requests as never, timeZone: 'America/Los_Angeles', view: 'chat', pin: createElement('a', { id: 'todo-pin', href: '/messages/todo' }, 'To do') }))
     const at = (needle: string) => withPin.indexOf(needle)
     expect(at('id="todo-pin"')).toBeGreaterThan(-1)
-    expect(at('id="todo-pin"')).toBeLessThan(at('href="/messages?view=requests"'))
-    expect(at('href="/messages?view=requests"')).toBeLessThan(at('href="/messages/cnv_1"'))
+    expect(at('id="todo-pin"')).toBeLessThan(at('href="/messages/cnv_1"'))
     expect(withPin.match(/id="todo-pin"/g)).toHaveLength(1)
     expect(html([thread()])).not.toContain('todo-pin')
     expect(withPin).not.toContain('>Past<')
   })
 
-  it('the Chat and Requests pages hand the title and the New menu to the shared Emerald page', async () => {
+  it('the Chat and Requests pages hand the title and the New menu with the pending count to the shared Emerald page', async () => {
     const { readFileSync } = await import('fs')
     const page = readFileSync('src/app/(app)/messages/page.tsx', 'utf8')
     expect(page).toContain('title={requestsView ? CHAT_LIST_COPY.requests : ME_TABS_COPY.chat}')
-    expect(page).toContain('actions={requestsView ? undefined : <NewMenu groups={adultGroupsCreationEnabled()} />}')
+    expect(page).toContain('<NewMenu groups={adultGroupsCreationEnabled()} pendingInvitations={requests.incoming.length} />')
     expect(page).not.toContain('PageTitle')
   })
 

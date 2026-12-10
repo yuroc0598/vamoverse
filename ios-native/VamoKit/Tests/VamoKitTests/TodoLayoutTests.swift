@@ -29,6 +29,14 @@ struct TodoLayoutTests {
         #expect(TodoLayout.heading(cardCount: -1, coach: false) == "To do" && TodoLayout.heading(cardCount: -1, coach: true) == "To do", "no negative count is ever rendered")
     }
 
+    @Test(.enabled(if: TodoLayoutTests.appSources != nil)) func theOpenLabelSitsAboveTheCardAndSmallButtonsRemindAndDoneMatchTheMock() {
+        let screen = Self.source("TodoThreadScreen.swift")
+        #expect(screen.contains("openLabel(thread)\n                    openCard(thread)"), "the 12 Open label sits on white above the card")
+        #expect(screen.contains(".padding(.horizontal, item.kind == \"attendance\" ? 4 : 6)"), "Everyone came renders 113 wide and small buttons about 50")
+        #expect(screen.contains("action.key == \"remind\" ? EP.red : EP.green"), "Remind renders red")
+        #expect(screen.contains(".background(SagePaint.quietFill, in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.cardRadius, style: .continuous))"), "done rows sit in a card")
+    }
+
     @Test(.enabled(if: TodoLayoutTests.appSources != nil)) func noRoleKeepsTheDottedCountAndTheHeadingStillComesFromTheSameActionableCount() throws {
         var kit = URL(fileURLWithPath: #filePath)
         for _ in 0..<3 { kit.deleteLastPathComponent() }

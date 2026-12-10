@@ -23,6 +23,7 @@ import { presentedKind, type OfferingKind } from '@/lib/format'
 import { formatMoney, INVITE_COPY, MESSAGE_COPY, lessonWhat, studentComingUpTitle, markPaidConfirm, notPaidAmount, paymentLabel, ROSTER_STATUS_LABELS, STUDENT_COPY, upcomingText } from '@/lib/format'
 import { whoText } from '../bookings/owed'
 import { ratingText, type Level } from './people'
+import { PICKER_GUARDIAN_SQL, PICKER_PROVIDER_SQL, PICKER_ROLE_SQL, type PickerRoleLabel } from './picker-display'
 import { regDaysSql } from '../events/coverage'
 import { coachLessonHistory, type HistoryRow } from '../progress/lessons'
 
@@ -35,6 +36,9 @@ export interface Client {
   contactName: string
   contactUsername: string
   ratingText: string | null
+  area: string | null
+  ntrp: string | null
+  roleLabel: PickerRoleLabel
   photoUrl: string | null
   status: 'active' | 'archived'
   source: string
@@ -53,12 +57,13 @@ export const BOOKED_SQL = (provider: string, player: string) => `(
   OR EXISTS (SELECT 1 FROM event_registrations er WHERE er.provider_id = ${provider} AND er.player_id = ${player} AND er.status NOT IN ('held','expired','declined')))`
 
 export async function listClients(db: Db, providerId: string, opts: { search?: string; includeArchived?: boolean; playerId?: string; booked?: boolean } = {}): Promise<Client[]> {
-  const rows = await db.query<Omit<Client, 'upcoming' | 'upcomingText' | 'whoText' | 'ratingText'> & Level & { upcomingLessons: number; upcomingCamps: number; upcomingTournaments: number }>(
+  const rows = await db.query<Omit<Client, 'upcoming' | 'upcomingText' | 'whoText' | 'ratingText' | 'ntrp'> & Level & { upcomingLessons: number; upcomingCamps: number; upcomingTournaments: number }>(
     `SELECT p.id AS "playerId", p.display_name AS "playerName", p.guardian_user_id IS NOT NULL AS junior,
        p.utr_singles AS "utrSingles", p.utr_doubles AS "utrDoubles", p.ntrp, p.wtn, p.utr_profile_id AS "utrProfileId", p.tier,
        ${COACH_PHOTO_SQL('c.provider_id', 'p')} AS "photoUrl",
        CASE WHEN p.birth_date IS NOT NULL THEN date_part('year', age(p.birth_date))::int END AS age,
-       u.id AS "contactUserId", u.display_name AS "contactName", u.username AS "contactUsername",
+       u.id AS "contactUserId", u.display_name AS "contactName", u.username AS "contactUsername", u.city AS area,
+       ${PICKER_ROLE_SQL(PICKER_PROVIDER_SQL('u.id'), 'p.guardian_user_id IS NOT NULL', PICKER_GUARDIAN_SQL('u.id'))},
        CASE WHEN p.removed_at IS NULL THEN c.status ELSE 'archived' END AS status, c.source, c.notes,
        (SELECT count(*) FROM bookings b JOIN sessions s ON s.id = b.session_id
          WHERE b.player_id = p.id AND b.provider_id = c.provider_id AND s.starts_at > now() AND s.status = 'scheduled' AND b.status = 'confirmed')::int AS "upcomingLessons",
@@ -94,12 +99,15 @@ export async function listClients(db: Db, providerId: string, opts: { search?: s
      ORDER BY b.player_id, o.title, o.id`, [providerId, rows.map((r) => r.playerId), businessNow()]) : []
   const groupsOf = new Map<string, { offeringId: string; title: string }[]>()
   for (const m of membership) groupsOf.set(m.playerId, [...(groupsOf.get(m.playerId) ?? []), { offeringId: m.offeringId, title: m.title }])
-  return rows.map(({ upcomingLessons, upcomingCamps, upcomingTournaments, utrSingles, utrDoubles, ntrp, wtn, utrProfileId, tier, ...c }) => ({
+  return rows.map(({ upcomingLessons, upcomingCamps, upcomingTournaments, utrSingles, utrDoubles, ntrp, wtn, utrProfileId, tier, ...c }) => {
+    const rated = ratingText({ utrSingles, utrDoubles, ntrp, wtn, utrProfileId, tier })
+    return {
     ...c, groups: groupsOf.get(c.playerId) ?? [],
-    ratingText: ratingText({ utrSingles, utrDoubles, ntrp, wtn, utrProfileId, tier }), whoText: whoText(c.playerName, c.junior ? c.contactName : null),
+    ratingText: rated, ntrp: rated, whoText: whoText(c.playerName, c.junior ? c.contactName : null),
     upcoming: upcomingLessons + upcomingCamps + upcomingTournaments,
     upcomingText: upcomingText({ lessons: upcomingLessons, camps: upcomingCamps, tournaments: upcomingTournaments }),
-  }))
+    }
+  })
 }
 
 type MarkPaidWays = { markPaidMethods: OutsideMethod[]; markPaidMethod: OutsideMethod | null }

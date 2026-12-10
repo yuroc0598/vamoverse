@@ -86,7 +86,7 @@ struct CoachProfileActions: View {
                     .accessibilityIdentifier("player.message")
             }
             .padding(.horizontal, 16)
-            .sheet(isPresented: $store.inviting) {
+            .navigationDestination(isPresented: $store.inviting) {
                 if let settings = store.settings {
                     InviteSheet(playerId: client.playerId, settings: settings, finished: { store.tick += 1 })
                 } else {
@@ -120,11 +120,12 @@ struct CoachProfilePrepaid: View {
     var body: some View {
         if let prepaid = PlayerClientContextRules.prepaid(store.current(for: userId)) {
             VStack(alignment: .leading, spacing: 8) {
-                SageHeader(prepaid.title).font(.footnote.weight(.bold)).accessibilityAddTraits(.isHeader)
-                PrepaidRowsView(prepaid: prepaid)
+                SageHeader(prepaid.title).font(.caption.weight(.semibold)).textCase(.uppercase).accessibilityAddTraits(.isHeader)
+                PrepaidRowsView(prepaid: prepaid, showUseBy: false)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 16)
+            .padding(.top, 36)
             .accessibilityIdentifier("player.prepaid")
         }
     }

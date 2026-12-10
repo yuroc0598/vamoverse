@@ -95,9 +95,9 @@ struct SagePaintCallerTests {
             ("MoneyLedgerRowView.swift", ["EPIconSlot(symbol: \"person.2\", style: .circle, size: size)"]),
             ("MoneyLedgerScreen.swift", [".background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(EP.white))"]),
             ("SettingsScreens.swift", ["foregroundStyle(SagePaint.attention).accessibilityIdentifier(identifier + \".unconfirmed\")", "foregroundStyle(SagePaint.error).accessibilityIdentifier(identifier + \".error\")", "foregroundStyle(SagePaint.positive)"]),
-            ("FamilyScreen.swift", ["foregroundStyle(SagePaint.positive)", "foregroundStyle(SagePaint.destructive)"]),
-            ("ProviderScreen.swift", ["foregroundStyle(SagePaint.positive)", ".background(SagePaint.fill, in: RoundedRectangle(cornerRadius: 8))"]),
-            ("CrewScreen.swift", [".background(SagePaint.quietFill, in: RoundedRectangle(cornerRadius: 8))", "foregroundStyle(SagePaint.error)"]),
+            ("FamilyScreen.swift", ["foregroundStyle(SagePaint.positive)", ".buttonStyle(EPButtonStyle(role: .destructive))"]),
+            ("ProviderScreen.swift", [".buttonStyle(EPButtonStyle(role: .primary", ".buttonStyle(EPButtonStyle(role: .secondary"]),
+            ("CrewScreen.swift", [".background(EP.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))", "foregroundStyle(SagePaint.error)"]),
             ("PaymentViews.swift", [".background(SagePaint.successFill, in: RoundedRectangle(cornerRadius: 10))", ".background(SagePaint.warningFill, in: RoundedRectangle(cornerRadius: 10))", "foregroundStyle(SagePaint.link)"]),
             ("EventSignup.swift", [".listRowBackground(SagePaint.successFill)", "foregroundStyle(SagePaint.attention)", "foregroundStyle(SagePaint.positive)"]),
             ("Components.swift", [".tint(SagePaint.destructive)", ".background(SagePaint.card, in: RoundedRectangle(cornerRadius: 16))", ".background(SagePaint.noteFill, in: RoundedRectangle(cornerRadius: 8))"]),
@@ -119,10 +119,10 @@ struct SagePaintCallerTests {
         #expect(strip.contains(".foregroundStyle(chosen ? EP.white : EP.ink)") && strip.contains(".background(chosen ? EP.sage : Color.clear,"))
         #expect(!strip.contains("EP.lime"))
         let coach = Self.source("CoachCalendar.swift")
-        #expect(coach.contains(".foregroundStyle(epActive || scheme == .light ? EP.green :") && coach.contains(".background(epActive || scheme == .light ? EP.white : Color.clear, in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.controlRadius, style: .continuous))"))
+        #expect(coach.contains("EPHeaderCircleFace(systemName: \"plus\")") && coach.contains("if framed && epActive") && coach.contains(".background(light ? EP.white : Color.accentColor.opacity(0.15)"))
         let inbox = Self.source("InboxScreens.swift")
         let direct = inbox.components(separatedBy: "private struct DirectMenuButton: View {").last?.components(separatedBy: "private struct DirectSettingsScreen: View {").first ?? ""
-        #expect(direct.contains(".foregroundStyle(EP.green)") && direct.contains(".background(EP.white, in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.controlRadius, style: .continuous))") && !direct.contains("strokeBorder"))
+        #expect(direct.contains(".foregroundStyle(EP.green)") && direct.contains(".background(EP.white, in: Circle())") && !direct.contains("strokeBorder"))
         #expect(Self.source("LessonsScreen.swift").contains(".epNavigationBar()\n        .tint(EP.ink)"))
         let band = Self.source("ChatSearchBand.swift")
         #expect(band.contains(".background(EP.headerMint)") && band.contains(".strokeBorder(EP.green, lineWidth: 1)") && band.contains(".foregroundStyle(EP.readable)"), "the search input keeps a functional Deep Sage rim on Header Mint")
@@ -136,7 +136,9 @@ struct SagePaintCallerTests {
         let details = Self.source("GroupDetailsScreen.swift")
         #expect(details.contains(".foregroundStyle(EP.readable)") && details.contains("Rectangle().fill(Color(hex: GroupLookSpec.announcementDivider)).frame(height: 1)") && !details.contains("Rectangle().fill(EP.sage)") && !details.contains("announcementLabel))"))
         let thumb = Self.source("ChatThumb.swift")
-        #expect(thumb.contains(".background(EP.tintMint,") && thumb.contains(".fill(EP.hairline)"))
+        #expect(thumb.contains("Circle().fill(EP.tintMint)"))
+        #expect(thumb.contains("person.2.fill"))
+        #expect(!thumb.contains("Color(hex"))
     }
 
     @Test(.enabled(if: SagePaintCallerTests.present)) func theSuccessToastAndTheStatusBadgeUseThePrimaryGreenAndTheBadgeRed() {
@@ -184,7 +186,7 @@ struct SagePaintCallerTests {
     @Test(.enabled(if: SagePaintCallerTests.present)) func theFixedHourGuttersAreWhiteCanvasWhileTodayAndLessonBlocksKeepMintTint() {
         let grid = Self.source("CalendarDayGrid.swift")
         #expect(grid.contains("        .frame(width: GridConstants.weekGutter + 6)\n        .background(epActive ? EP.white : Color.clear)"))
-        #expect(grid.contains(".background(isAvailable ? EP.white : EP.tintMint, in: shape)") && grid.contains("epActive && isToday(column) ? EP.tintMint : Color.clear"))
+        #expect(grid.contains(".background(isAvailable ? EP.white : EP.tintMint, in: shape)") && grid.contains("isToday(column) ? EP.green : EP.ink"))
         let readOnly = Self.source("CalendarReadOnlyViews.swift")
         #expect(readOnly.contains("            .frame(width: ReadOnlyGrid.weekGutter)\n            .background(epActive ? EP.white : Color.clear)"))
         #expect(readOnly.contains(".background(EP.tintMint, in: shape)") && readOnly.contains("epActive && isToday ? EP.tintMint : Color.clear"))

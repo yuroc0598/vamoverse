@@ -18,7 +18,7 @@ enum ChatLook {
     static let rowSpacing: CGFloat = 11
     static let rowInsetVertical: CGFloat = 10
     static let rowInsetHorizontal: CGFloat = 14
-    static let separatorLeading: CGFloat = 74
+    static let separatorLeading: CGFloat = 17
     static let titleSize: CGFloat = 15
     static let previewSize: CGFloat = 13
     static let timeSize: CGFloat = 11
@@ -42,7 +42,7 @@ struct ChatRowAvatar: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        ChatAvatar(thread: thread, size: scheme == .light ? ChatLook.rowAvatarSize : 44, corner: scheme == .light ? ChatLook.rowAvatarCorner : nil)
+        ChatAvatar(thread: thread, size: scheme == .light ? ChatLook.rowAvatarSize : 44, corner: nil)
     }
 }
 
@@ -342,7 +342,7 @@ struct DirectSettingsRowLook: ViewModifier {
             .listRowBackground(ep ? Color.clear : CalendarPalette.surface)
             .listRowSeparator(position?.isFirst == true ? .hidden : .automatic, edges: .top)
             .listRowSeparator(position?.isLast == true ? .hidden : .automatic, edges: .bottom)
-            .alignmentGuide(.listRowSeparatorLeading) { _ in CGFloat(DirectSettingsSpec.separatorLeading) }
+            .alignmentGuide(.listRowSeparatorLeading) { _ in ChatLook.separatorLeading }
         } else {
             content
         }
@@ -377,14 +377,14 @@ struct ChatBubbleLook: ViewModifier {
     @Environment(\.epActive) private var ep
 
     private var fill: Color {
-        if ep { return mine ? EP.green : EP.tintMint }
+        if ep { return EP.tintMint }
         if mine { return scheme == .light ? CalendarPalette.accent : Color.accentColor }
         return scheme == .light ? CalendarPalette.surface : Color(.secondarySystemBackground)
     }
 
     func body(content: Content) -> some View {
         content
-            .foregroundStyle(mine ? Color.white : (ep ? EP.ink : (scheme == .light ? CalendarPalette.ink : Color.primary)))
+            .foregroundStyle(mine ? (ep ? EP.ink : Color.white) : (ep ? EP.ink : (scheme == .light ? CalendarPalette.ink : Color.primary)))
             .background(fill, in: RoundedRectangle(cornerRadius: 16))
             .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(scheme == .light && !mine && !ep ? CalendarPalette.line : Color.clear, lineWidth: 1))
     }

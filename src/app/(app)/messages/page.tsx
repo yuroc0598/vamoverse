@@ -20,7 +20,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
       timeZone={timeZone}
       view={requestsView ? 'requests' : 'chat'}
       title={requestsView ? CHAT_LIST_COPY.requests : ME_TABS_COPY.chat}
-      actions={requestsView ? undefined : <NewMenu groups={adultGroupsCreationEnabled()} />}
+      actions={requestsView ? undefined : <NewMenu groups={adultGroupsCreationEnabled()} pendingInvitations={requests.incoming.length} />}
       pin={todo ? <TodoPin pinned={todo.pinned} timeZone={timeZone} /> : null}
     />
   )

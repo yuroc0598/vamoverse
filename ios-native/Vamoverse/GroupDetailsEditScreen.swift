@@ -43,10 +43,12 @@ struct GroupDetailsEditScreen: View {
                 problemLine(.place)
                 fieldBox(GroupDetailsEditCopy.description) {
                     MultilineField(label: GroupDetailsEditCopy.description, text: $draft.description, lines: 2...6, identifier: "edit.description")
+                        .frame(minHeight: 67)
                 }
                 problemLine(.description)
                 fieldBox(GroupDetailsEditCopy.plan) {
                     MultilineField(label: GroupDetailsEditCopy.plan, text: $draft.plan, lines: 2...6, identifier: "edit.plan")
+                        .frame(minHeight: 66)
                 }
                 problemLine(.plan)
                 if let notice {
@@ -74,7 +76,7 @@ struct GroupDetailsEditScreen: View {
 
     private func fieldBox<Field: View>(_ label: String, @ViewBuilder _ field: () -> Field) -> some View {
         VStack(alignment: .leading, spacing: 7) {
-            Text(label).font(.footnote.weight(.medium)).epText(.secondary)
+            Text(label).font(.footnote).epText(.primary)
             EPFieldBox { field() }
         }
     }

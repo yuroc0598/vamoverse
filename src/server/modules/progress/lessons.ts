@@ -71,7 +71,7 @@ const LESSON_SQL = (lock: string) => `
 const notFound = () => fail.notFound('Lesson')
 
 const whenTexts = (startsAt: Date, endsAt: Date, timezone: string) => ({
-  dateText: formatDateTime(startsAt, timezone, { weekday: 'long', month: 'long', day: 'numeric', hour: undefined, minute: undefined }),
+  dateText: formatDateTime(startsAt, timezone, { weekday: 'short', month: 'short', day: 'numeric', hour: undefined, minute: undefined }),
   timeText: `${formatTime(startsAt, timezone)} – ${formatTime(endsAt, timezone)}`,
 })
 const loadRow = (db: Db, sessionId: string, playerId: string, lock = '') => maybeOne<LessonRow>(db, LESSON_SQL(lock), [sessionId, playerId])

@@ -18,7 +18,7 @@ struct MeScreen: View {
     }
 
     var body: some View {
-        EPScreen(title: "Me") {
+        EPTabRootScreen(title: "Me", titleSize: 22, topPadding: 22, bottomPadding: 19, trailing: { EmptyView() }, controls: { EmptyView() }) {
             Loaded(load: { () async throws(APIError) in
                 try await store.load(session)
             }) { _, reload in
@@ -127,12 +127,14 @@ private struct MeList: View {
     private enum Entry: Identifiable {
         case family
         case row(MePage.Row)
+        case progress
         case settings
 
         var id: String {
             switch self {
             case .family: "family"
             case .row(let row): row.id
+            case .progress: "progress"
             case .settings: "settings"
             }
         }
@@ -148,6 +150,9 @@ private struct MeList: View {
                 out.append(contentsOf: rows.map { Entry.row($0) })
             }
         }
+        if !account.isProvider {
+            out.append(.progress)
+        }
         out.append(.settings)
         return out
     }
@@ -160,6 +165,9 @@ private struct MeList: View {
                 .accessibilityIdentifier("me.family")
         case .row(let row):
             MeRow(row: row, hub: true, hittingAlone: hittingAlone)
+        case .progress:
+            NavigationLink(value: AppLink.myProgress) { MeHubLabel(title: "Progress", symbol: HubSymbol.progress) }
+                .accessibilityIdentifier("me.progress")
         case .settings:
             NavigationLink(value: AppLink.settingsHub) { MeHubLabel(title: "Settings", symbol: HubSymbol.settings) }
                 .accessibilityIdentifier("me.settings")
@@ -191,7 +199,7 @@ private struct MeList: View {
 
     private var header: some View {
         HStack(spacing: EmeraldPearl.Geometry.avatarColumnGap) {
-            MePortrait(name: data.details.displayName, photoUrl: data.details.photoUrl, size: EmeraldPearl.Geometry.avatarColumn)
+            MePortrait(name: data.details.displayName, photoUrl: data.details.photoUrl, circular: true, size: EmeraldPearl.Geometry.avatarColumn)
             VStack(alignment: .leading, spacing: 4) {
                 if !account.isProvider {
                     NavigationLink(value: AppLink.myPage) { nameBlock }
@@ -289,9 +297,12 @@ struct MeShareScreen: View {
 struct SettingsScreen: View {
     let store: MeSnapshotStore
     @Environment(SessionStore.self) private var session
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        EPScreen {
+        EPPageScreen(title: nil, header: {
+            EPPageHeader(title: "Settings", back: { dismiss() }, headerHeight: 66)
+        }) {
             Group {
                 if let data = store.visible(for: meScope(session)) {
                     SettingsContent(data: data, store: store, reload: { await store.refresh(session) })
@@ -300,9 +311,8 @@ struct SettingsScreen: View {
                 }
             }
         }
+        .toolbar(.hidden, for: .navigationBar)
         .task { await store.refresh(session) }
-        .navigationTitle("Settings")
-        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -311,6 +321,7 @@ private struct SettingsContent: View {
     let store: MeSnapshotStore
     let reload: @MainActor () async -> Void
     @Environment(SessionStore.self) private var session
+    @State private var providerSettings: ProviderSettings?
 
     private var settings: SettingsLayout { MeLayout(data.page).settings }
     private var topRows: [MePage.Row] { settings.top.filter { $0.key != "addChild" && $0.key != "start" } }
@@ -330,6 +341,35 @@ private struct SettingsContent: View {
             case .visibility: nil
             }
         }
+    }
+
+    private var coachingRows: [AnyView] {
+        settings.coaching.map { entry in
+            AnyView(SettingsLink(entry: entry, subtitle: entry.id == "settings.cancelRules" ? cancelSubtitle : nil))
+        }
+    }
+
+    static func cancelSummary(window: Int, fee: Int) -> String {
+        let feeText: String
+        switch fee {
+        case 0: feeText = "No late fee"
+        case 50: feeText = "Half late fee"
+        case 100: feeText = "Full late fee"
+        default: feeText = "\(fee)% late fee"
+        }
+        return "Free up to \(window) hours before · \(feeText)"
+    }
+
+    private var cancelSubtitle: String? {
+        guard let settings = providerSettings else { return nil }
+        return Self.cancelSummary(window: settings.cancelWindowHours, fee: settings.lateCancelFeePct)
+    }
+
+    private func loadProviderSettings() async {
+        guard session.account?.isProvider == true else { return }
+        do throws(APIError) {
+            providerSettings = try await session.api.run(.providerSettings)
+        } catch {}
     }
 
     private var helpRows: [AnyView] {
@@ -352,6 +392,10 @@ private struct SettingsContent: View {
                 }
                 EPCardHeading(title: "Account", first: topRows.isEmpty)
                 EPCardRows(rows: accountRows)
+                if !coachingRows.isEmpty {
+                    EPCardHeading(title: "Coaching")
+                    EPCardRows(rows: coachingRows)
+                }
                 if !generalRows.isEmpty {
                     EPCardHeading(title: "General")
                     EPCardRows(rows: generalRows)
@@ -365,15 +409,19 @@ private struct SettingsContent: View {
             .padding(.bottom, 24)
         }
         .refreshable { await reload() }
+        .task { await loadProviderSettings() }
     }
 }
 
 struct PrivacyScreen: View {
     let store: MeSnapshotStore
     @Environment(SessionStore.self) private var session
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        EPScreen(title: "Privacy") {
+        EPPageScreen(title: nil, header: {
+            EPPageHeader(title: "Privacy", back: { dismiss() })
+        }) {
             Group {
                 if let data = store.visible(for: meScope(session)) {
                     PrivacyContent(data: data, store: store, reload: { await store.refresh(session) })
@@ -382,6 +430,7 @@ struct PrivacyScreen: View {
                 }
             }
         }
+        .toolbar(.hidden, for: .navigationBar)
         .task { await store.refresh(session) }
     }
 }
@@ -426,10 +475,11 @@ private struct SettingsNavRow: View {
     let title: String
     let symbol: String
     let identifier: String
+    var subtitle: String? = nil
 
     var body: some View {
         NavigationLink(value: link) {
-            EPRowLabel(title: title, symbol: symbol, iconStyle: .plain, leadingColumn: EmeraldPearl.Geometry.cardIconColumn, emphasis: true, minHeight: EmeraldPearl.Geometry.cardRowHeight, iconGlyph: EmeraldPearl.Geometry.cardGlyphSize, iconAlignment: .leading) { EPChevron() }
+            EPRowLabel(title: title, subtitle: subtitle, symbol: symbol, iconStyle: .plain, leadingColumn: EmeraldPearl.Geometry.cardIconColumn, emphasis: true, minHeight: EmeraldPearl.Geometry.cardRowHeight, iconGlyph: EmeraldPearl.Geometry.cardGlyphSize, iconAlignment: .leading) { EPChevron() }
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(identifier)
@@ -438,24 +488,28 @@ private struct SettingsNavRow: View {
 
 private struct SettingsLink: View {
     let entry: SettingsEntry
+    var subtitle: String? = nil
 
     var body: some View {
-        SettingsNavRow(link: AppLink.parse(entry.path), title: entry.title, symbol: HubSymbol.symbol(forSettings: entry.id), identifier: entry.id)
+        SettingsNavRow(link: AppLink.parse(entry.path), title: entry.title, symbol: HubSymbol.symbol(forSettings: entry.id), identifier: entry.id, subtitle: subtitle ?? (entry.id == "settings.profile" ? nil : entry.detail))
     }
 }
 
 struct LegalScreen: View {
     @Environment(SessionStore.self) private var session
+    @Environment(\.dismiss) private var dismiss
     @State private var reading: LegalDocument?
 
     var body: some View {
-        EPScreen(title: "Terms & privacy") {
+        EPPageScreen(title: nil, header: {
+            EPPageHeader(title: "Terms & privacy", back: { dismiss() })
+        }) {
             ScrollView {
                 EPGroupedCard {
                     ForEach(Array(LegalDocument.documents(base: session.api.baseURL).enumerated()), id: \.element.id) { index, document in
                         if index > 0 { EPCardDivider() }
-                        Button { if document.opensInSheet { reading = document } } label: {
-                            EPRowLabel(title: "Read \(document.title.lowercased())") { EPChevron() }
+                        Button { reading = document } label: {
+                            EPRowLabel(title: "Read \(document.title.lowercased())", minHeight: 48) { EPChevron() }
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("legal.\(document.title.lowercased())")
@@ -465,10 +519,9 @@ struct LegalScreen: View {
                 .padding(.vertical, 12)
             }
         }
-        .sheet(item: $reading) { document in
-            LegalSafariSheet(url: document.url) { reading = nil }
-                .id(document.id)
-                .ignoresSafeArea()
+        .toolbar(.hidden, for: .navigationBar)
+        .navigationDestination(item: $reading) { document in
+            LegalDocumentScreen(document: document)
         }
     }
 }
@@ -574,7 +627,7 @@ private struct FindVisibilityRow: View {
 
     var body: some View {
         Button(action: open) {
-            EPRowLabel(title: "Who can find me", subtitle: current.label) { EPChevron() }
+            EPRowLabel(title: "Who can find me", subtitle: current.label, minHeight: 54) { EPChevron() }
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Who can find me")
@@ -588,6 +641,7 @@ private struct FindVisibilityScreen: View {
     let confirmed: (FindVisibility, String?) -> Void
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
+    @Environment(\.dismiss) private var dismiss
     @State private var choice: OptimisticChoice<FindVisibility>
     @State private var visible = true
 
@@ -599,13 +653,15 @@ private struct FindVisibilityScreen: View {
 
     var body: some View {
         let shown = choice.shown
-        EPScreen(title: "Who can find me") {
+        EPPageScreen(title: nil, header: {
+            EPPageHeader(title: "Who can find me", back: { dismiss() })
+        }) {
             ScrollView {
                 EPGroupedCard {
                     ForEach(Array(FindVisibility.allCases.enumerated()), id: \.element) { index, option in
                         if index > 0 { EPCardDivider() }
                         Button { pick(option) } label: {
-                            EPRowLabel(title: option.label) {
+                            EPRowLabel(title: option.label, minHeight: 44) {
                                 if option == shown {
                                     Image(systemName: "checkmark").font(.footnote.weight(.bold)).epText(.accent).accessibilityHidden(true)
                                 }
@@ -624,6 +680,7 @@ private struct FindVisibilityScreen: View {
         .onChange(of: current) { _, value in choice.sync(value) }
         .onAppear { visible = true }
         .onDisappear { visible = false }
+        .toolbar(.hidden, for: .navigationBar)
     }
 
     private func pick(_ value: FindVisibility) {
@@ -668,7 +725,7 @@ private struct ShowNameInNewGroupsRow: View {
     }
 
     var body: some View {
-        EPRowLabel(title: "Show my name and photo in new groups") {
+        EPRowLabel(title: "Show my name and photo in new groups", minHeight: 58) {
             Toggle("Show my name and photo in new groups", isOn: Binding(get: { choice.shown }, set: { pick($0) }))
                 .labelsHidden()
                 .tint(EP.green)
@@ -724,6 +781,7 @@ struct PhotoButton: View {
     var size: CGFloat = 64
     var corner: CGFloat? = nil
     var outline: Color? = nil
+    var badge = true
     let saved: @MainActor () async -> Void
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
@@ -744,13 +802,15 @@ struct PhotoButton: View {
                 .overlay { if let outline { AvatarClipShape(corner: corner).stroke(outline, lineWidth: 1) } }
                 .overlay { if busy { ProgressView() } }
                 .overlay(alignment: .bottomTrailing) {
-                    Image(systemName: "camera.fill")
-                        .font(.system(size: max(10, size * 0.18)))
-                        .foregroundStyle(.white)
-                        .padding(max(4, size * 0.08))
-                        .background(Circle().fill(Color.accentColor))
-                        .overlay(Circle().stroke(Color(.systemBackground), lineWidth: 2))
-                        .accessibilityHidden(true)
+                    if badge {
+                        Image(systemName: "camera.fill")
+                            .font(.system(size: max(10, size * 0.18)))
+                            .foregroundStyle(.white)
+                            .padding(max(4, size * 0.08))
+                            .background(Circle().fill(Color.accentColor))
+                            .overlay(Circle().stroke(Color(.systemBackground), lineWidth: 2))
+                            .accessibilityHidden(true)
+                    }
                 }
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(AvatarClipShape(corner: corner))

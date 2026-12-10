@@ -21,11 +21,16 @@ struct LearnerHistoryTests {
         let lesson = Self.source("LessonDetailScreen.swift")
         for token in ["struct MyPageHistorySection: View {", "if let playerId = session.account?.playerId {\n            LearnerHistorySection(playerId: playerId, person: session.account?.displayName ?? \"\")", "struct PlayerProgressSection: View {", "try await session.api.run(.progressGet, ProgressInput(playerId: playerId))", "ProgressRadarView(axes: progress.axes)", "struct LearnerHistorySection: View {", "try await api.run(.lessonsHistory, LessonsHistoryInput(playerId: playerId))", "if let rows {", "if rows.isEmpty {", "Text(\"No past lessons yet.\")",
                       "LessonHistoryRowView(row: row, person: person)", "LessonHistoryListScreen(rows: rows ?? [], person: person).sagePush()", "LessonDetailScreen(sessionId: row.sessionId, playerId: row.playerId).sagePush()",
-                      "Avatar(name: person, photoUrl: row.photoUrl, size: 32)",
+                      "KindStyle(LessonGlyph.styleKey(kind: row.kind, isEvent: false)).icon",
                       ".navigationDestination(item: $selected)", ".navigationDestination(isPresented: $showAll)", ".task(id: \"\\(playerId)#\\(tick + retry)\") {", "history.retry", "progress.retry", "history.loading", "progress.loading"] {
             #expect(lesson.contains(token), "\(token)")
         }
         #expect(!lesson.contains("toasts.error(error)"), "a refused learner read hides the optional section instead of erroring")
+    }
+
+    @Test(.enabled(if: !LearnerHistoryTests.source("LessonDetailScreen.swift").isEmpty)) func theHistoryRowKeepsItsWhoIdentifierOnTheTintedIcon() {
+        let lesson = Self.source("LessonDetailScreen.swift")
+        #expect(lesson.contains(".accessibilityIdentifier(\"calendar.gridWho\")"), "R11: the who id survives the avatar-to-icon change")
     }
 
     @Test(.enabled(if: !LearnerHistoryTests.source("MyPageScreen.swift").isEmpty)) func thePlayerPageAndTheGuardianChildPaneMountOnlyTheirOwnHistory() {
@@ -37,9 +42,10 @@ struct LearnerHistoryTests {
         let lesson = Self.source("LessonDetailScreen.swift")
         #expect(lesson.contains("if let playerId = session.account?.playerId {\n            LearnerHistorySection(playerId: playerId, person: session.account?.displayName ?? \"\")"), "frame 42 history gates only on the account playerId, never on provider")
         let family = Self.source("FamilyScreen.swift")
-        #expect(family.contains("LearnerHistorySection(playerId: junior.id, person: junior.displayName, tick: sectionTick)"), "frame 41 reads that child only")
-        #expect(family.contains("PlayerProgressSection(playerId: junior.id, tick: sectionTick)"), "frame 41 shows that child radar")
-        #expect(family.range(of: "LearnerHistorySection(playerId: junior.id, person: junior.displayName, tick: sectionTick)")!.lowerBound < family.range(of: "JuniorSection(junior: junior")!.lowerBound, "frame 41 orders history before the form")
+        #expect(family.contains("JuniorSection(junior: junior, tick: sectionTick"), "frame 41 mounts one child block")
+        #expect(family.contains("LearnerHistorySection(playerId: junior.id, person: junior.displayName, tick: tick)"), "frame 41 history is the shared section")
+        #expect(!family.contains("PlayerProgressSection(playerId: junior.id"), "frame 41 mounts one radar (no second radar)")
+        #expect(family.components(separatedBy: "LearnerHistorySection(playerId: junior.id").count - 1 == 1, "frame 41 mounts one history section")
         #expect(!my.contains("LessonsHistoryInput(playerId:") && !family.contains("LessonsHistoryInput(playerId:"), "the mounts pass ids; only the section calls the command")
     }
 }

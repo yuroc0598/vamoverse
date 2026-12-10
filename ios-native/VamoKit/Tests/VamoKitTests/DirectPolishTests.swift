@@ -38,8 +38,8 @@ struct DirectPolishTests {
     @Test(.enabled(if: !DirectPolishTests.source("InboxScreens.swift").isEmpty)) func theMoreTriggerIsTheR6WhiteOutlinedTileWithTheSameTargetAndNoSystemButtonBacking() {
         let inbox = Self.source("InboxScreens.swift")
         let more = Self.section(of: inbox, from: "private struct DirectMenuButton: View {", to: "private struct DirectSettingsScreen: View {")
-        #expect(more.contains(".foregroundStyle(EP.green)") && more.contains(".frame(width: 44, height: 44)"), "Deep Sage glyph in a 44pt target")
-        #expect(more.contains(".background(EP.white, in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.controlRadius, style: .continuous))"), "white tile")
+        #expect(more.contains(".foregroundStyle(EP.green)") && more.contains(".frame(width: 42, height: 42)"), "Deep Sage glyph in a 42pt circle")
+        #expect(more.contains(".background(EP.white, in: Circle())"), "white circle")
         #expect(!more.contains("strokeBorder") && more.contains(".buttonStyle(.plain)"), "no decorative rim; the plain style keeps the explicit colors")
         for filled in [".buttonStyle(.bordered", ".buttonStyle(.borderedProminent", "Capsule", ".fill(", "glassEffect"] { #expect(!more.contains(filled), "\(filled)") }
     }
@@ -48,12 +48,14 @@ struct DirectPolishTests {
         let inbox = Self.source("InboxScreens.swift")
         let title = Self.section(of: inbox, from: "private struct DirectTitleView: View {", to: "private struct GroupTitleView: View {")
         #expect(!title.contains("Image(") && !title.contains("chevron") && !title.contains("Label(") && !title.contains("Text(\">\")"))
-        #expect(title.contains("Text(identity.name).font(.headline)"))
+        #expect(title.contains("Text(identity.name).font(.system(size: 18, weight: .bold))"))
     }
 
-    @Test(.enabled(if: !DirectPolishTests.source("ChatLook.swift").isEmpty)) func theIncomingBubbleIsAlreadyWhiteWithTheThinNeutralBorderInLightAndKeepsTheDarkOriginalAndOutgoingUnchanged() {
+    @Test(.enabled(if: !DirectPolishTests.source("ChatLook.swift").isEmpty)) func theIncomingBubbleIsAlreadyWhiteWithTheThinNeutralBorderInLightAndKeepsTheDarkOriginalWhileOutgoingIsTintWithInkOnEmerald() {
         let look = Self.source("ChatLook.swift")
         let bubble = Self.section(of: look, from: "struct ChatBubbleLook: ViewModifier {", to: "struct ChatFieldLook: ViewModifier {")
+        #expect(bubble.contains("if ep { return EP.tintMint }"), "outgoing and incoming bubbles are tint on Emerald Pearl surfaces")
+        #expect(bubble.contains("mine ? (ep ? EP.ink : Color.white)"), "outgoing text is ink on Emerald Pearl surfaces")
         #expect(bubble.contains("if mine { return scheme == .light ? CalendarPalette.accent : Color.accentColor }"))
         #expect(bubble.contains(".overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(scheme == .light && !mine && !ep ? CalendarPalette.line : Color.clear, lineWidth: 1))"))
         #expect(bubble.contains(".background(fill, in: RoundedRectangle(cornerRadius: 16))"))

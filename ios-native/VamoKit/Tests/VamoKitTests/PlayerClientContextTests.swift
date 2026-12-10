@@ -76,7 +76,7 @@ struct PlayerClientContextTests {
         let host = Self.source("CoachProfileContext.swift")
         for token in ["guard PlayerClientContextRules.mayRead(isProvider: account.isProvider, signedIn: session.account != nil) else { store.clear(); return }", "try await api.run(.playersClientContext, PlayerClientContextInput(userId: userId))",
                       "if let client = store.current(for: userId)?.client {", "Button { Task { await openInvite() } }", "private func openInvite() async {", "if store.settings != nil { store.inviting = true }", "if let settings = store.settings {\n                    InviteSheet(playerId: client.playerId, settings: settings, finished: { store.tick += 1 })", "InviteSheet(playerId: client.playerId, settings: settings, finished: { store.tick += 1 })", "try await session.api.run(.messagesStart, StartThreadInput(playerId: playerId))",
-                      ".onChange(of: scenePhase) { _, phase in if phase == .active { store.tick += 1 } }", ".onChange(of: userId) { _, _ in store.clear() }", "} catch {\n            if Task.isCancelled { return }\n            store.clear()\n        }", "PrepaidRowsView(prepaid: prepaid)"] {
+                      ".onChange(of: scenePhase) { _, phase in if phase == .active { store.tick += 1 } }", ".onChange(of: userId) { _, _ in store.clear() }", "} catch {\n            if Task.isCancelled { return }\n            store.clear()\n        }", "PrepaidRowsView(prepaid: prepaid, showUseBy: false)"] {
             #expect(host.contains(token), "\(token)")
         }
         let screen = Self.source("PlayerProfileScreen.swift")
@@ -86,6 +86,6 @@ struct PlayerClientContextTests {
         #expect(invite != nil && about != nil && prepaid != nil && invite! < about! && about! < prepaid!, "Invite and Message, public intro, PREPAID")
         #expect(screen.contains(".coachProfileContext(coach, userId: userId, account: account)") && !screen.contains("playersClientContext") && !host.contains("toasts.error"))
         #expect(host.range(of: ".accessibilityIdentifier(\"player.invite\")")!.lowerBound < host.range(of: ".accessibilityIdentifier(\"player.message\")")!.lowerBound)
-        #expect(Self.source("StudentScreen.swift").contains("PrepaidRowsView(prepaid: prepaid)") && Self.source("PrepaidRowsView.swift").contains(".accessibilityIdentifier(\"student.prepaid\")"))
+        #expect(Self.source("StudentScreen.swift").contains("PrepaidRowsView(prepaid: prepaid, showUseBy: false)") && Self.source("PrepaidRowsView.swift").contains(".accessibilityIdentifier(\"student.prepaid\")"))
     }
 }

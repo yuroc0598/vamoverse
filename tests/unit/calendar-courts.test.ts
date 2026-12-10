@@ -45,14 +45,19 @@ describe('the Calendar → Courts link and its way back', () => {
     expect(calendarCourtsReturnHref({ view: 7, date: null, who: {} }, TODAY)).toBe('/calendar')
   })
 
-  it('is a Web-only route, with the More menu pointing at it and nothing left pointing at Where you teach', () => {
+  it('Courts and Time between lessons live in Settings → Coaching now: no Calendar ⋯ entry points at them', () => {
     const routes = readFileSync('src/lib/app-routes.ts', 'utf8')
     expect(routes).toContain("'/calendar/gap', '/calendar/courts', ")
     expect(routes.match(/'\/calendar\/courts'/g)).toHaveLength(1)
     const calendar = readFileSync('src/app/(app)/calendar/page.tsx', 'utf8')
-    expect(calendar).toContain("import { calendarCourtsHref } from '@/lib/calendar-courts'")
-    expect(calendar).toContain('{ href: calendarCourtsHref(state), label: COACH_CALENDAR_COPY.courts }, { href: calendarGapHref(state), label: COACH_CALENDAR_COPY.gap }')
+    expect(calendar).not.toContain("from '@/lib/calendar-courts'")
+    expect(calendar).not.toContain("from '@/lib/calendar-gap'")
+    expect(calendar).toContain('moreItems={[]}')
     expect(calendar).not.toContain('public-page#courts')
+    const settings = readFileSync('src/app/(app)/settings/page.tsx', 'utf8')
+    expect(settings).toContain('/settings/coaching/courts')
+    expect(settings).toContain('/settings/coaching/gap')
+    expect(settings).toContain('/me/cancel-rules')
     const page = readFileSync('src/app/(app)/calendar/courts/page.tsx', 'utf8')
     expect(page).toContain('await requireProviderPage()')
     expect(page).toContain("run('courts.list', {})")

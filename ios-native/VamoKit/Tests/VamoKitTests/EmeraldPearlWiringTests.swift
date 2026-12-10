@@ -32,6 +32,51 @@ struct EmeraldPearlWiringTests {
         #expect(bar.contains(".toolbarBackground(EP.hero, for: .navigationBar)") && bar.contains(".toolbarBackground(.visible, for: .navigationBar)") && bar.contains(".toolbarColorScheme(.light, for: .navigationBar)"))
     }
 
+    @Test(.enabled(if: EmeraldPearlWiringTests.appSources != nil)) func theToggleStyleRendersItsLabelBesideTheFiftyOneByThirtyOneSwitch() {
+        let file = Self.source("EmeraldPearl.swift")
+        let style = Self.section(of: file, from: "struct EPToggleStyle: ToggleStyle {", to: "struct EPCheck: View {")
+        #expect(style.contains("configuration.label") && style.contains(".font(.system(size: 17))") && style.contains(".frame(width: 51, height: 31)"))
+    }
+
+    @Test(.enabled(if: EmeraldPearlWiringTests.appSources != nil)) func pushedPagesHideTheSystemBarAndRestoreTheSwipeBack() {
+        let file = Self.source("EmeraldPearl.swift")
+        let page = Self.section(of: file, from: "struct EPPageScreen<Header: View, Content: View>: View {", to: "struct EPHero<Content: View>: View {")
+        #expect(page.contains(".toolbar(.hidden, for: .navigationBar)") && file.contains("interactivePopGestureRecognizer?.delegate = nil"))
+    }
+
+    @Test(.enabled(if: EmeraldPearlWiringTests.appSources != nil)) func theToastHugsItsMessageUnderTheScreenMinusThirtyTwoCap() {
+        let file = Self.source("Toasts.swift")
+        let sys = Self.source("EmeraldPearlSystem.swift")
+        #expect(!file.contains(".frame(maxWidth: .infinity)") && file.contains(".lineLimit(2)") && sys.contains("toastMaxWidth = 358.0"))
+    }
+
+    @Test(.enabled(if: EmeraldPearlWiringTests.appSources != nil)) func thePageBackStaysTappableUnderTheSwipeBackHost() {
+        let file = Self.source("EmeraldPearl.swift")
+        let head = Self.section(of: file, from: "struct EPPageHeader: View {", to: "struct EPPageScreen<")
+        #expect(head.contains(".contentShape(Circle())") && head.contains(".accessibilityIdentifier(\"epPageBack\")") && file.contains("EPSwipeBackHost().allowsHitTesting(false)"))
+        #expect(file.contains("view.isUserInteractionEnabled = false") && file.contains("gestureRecognizerShouldBegin") && file.contains("viewControllers.count ?? 0) > 1") && file.contains("recognizer.delegate = coordinator.originalDelegate"))
+    }
+
+    @Test(.enabled(if: EmeraldPearlWiringTests.appSources != nil)) func wrappedToggleRowsHideTheStyleLabelWhileBareTogglesKeepIt() {
+        let packs = Self.source("PacksScreens.swift")
+        #expect(packs.contains(".toggleStyle(EPToggleStyle(showLabel: false))"))
+        let coaching = Self.source("CoachingSettings.swift")
+        #expect(coaching.contains("\"Quiet hours\", isOn:") && coaching.contains(".toggleStyle(EPToggleStyle())"))
+        let notes = Self.source("NotificationPreferenceScreens.swift")
+        #expect(notes.contains("NotificationPreferenceToggleRow") && notes.contains(".toggleStyle(EPToggleStyle(showLabel: false))") && notes.contains(".frame(maxWidth: .infinity, alignment: .trailing)"))
+        let form = Self.source("EventForm.swift")
+        #expect(form.contains("Toggle(\"Free\"") && !form.contains("showLabel: false"))
+    }
+
+    @Test(.enabled(if: EmeraldPearlWiringTests.appSources != nil)) func tabRootScreensHideTheSystemNavigationBar() {
+        let file = Self.source("EmeraldPearl.swift")
+        let root = Self.section(of: file, from: "struct EPTabRootScreen<Trailing: View, Controls: View, Content: View>: View {", to: "struct EPPageScreen<Header: View, Content: View>: View {")
+        #expect(root.contains(".toolbar(.hidden, for: .navigationBar)"))
+        let me = Self.source("MeScreen.swift")
+        let root = Self.section(of: me, from: "struct MeScreen: View {", to: "@MainActor")
+        #expect(!root.contains(".navigationBarTitleDisplayMode("))
+    }
+
     @Test(.enabled(if: EmeraldPearlWiringTests.appSources != nil)) func controlStylesResolveTheirColorsFromTheSurfaceThroughTheSpec() {
         let file = Self.source("EmeraldPearl.swift")
         #expect(file.contains("EmeraldPearl.button(role, on: resolved, enabled: enabled)") && file.contains("EmeraldPearl.chip(selected: selected, on: resolved)") && file.contains("EmeraldPearl.segment(selected: selected)") && file.contains("EmeraldPearl.pressed(base, on: resolved)") && file.contains(".frame(minHeight: EmeraldPearl.chipHeight(on: resolved))") && !file.contains(".opacity(configuration.isPressed"))
@@ -68,8 +113,8 @@ struct EmeraldPearlWiringTests {
 
     @Test(.enabled(if: EmeraldPearlWiringTests.appSources != nil)) func theAppearanceIsOwnedByTheFoundationAndKeypadFieldReadsItFromTheEnvironment() {
         let file = Self.source("EmeraldPearl.swift")
-        #expect(file.components(separatedBy: ".environment(\\.colorScheme, .light)").count - 1 == 5 && !file.contains(".environment(\\.colorScheme, .dark)"))
-        #expect(!file.contains("preferredColorScheme") && file.components(separatedBy: ".environment(\\.epActive, true)").count - 1 == 6)
+        #expect(file.components(separatedBy: ".environment(\\.colorScheme, .light)").count - 1 == 6 && !file.contains(".environment(\\.colorScheme, .dark)"))
+        #expect(!file.contains("preferredColorScheme") && file.components(separatedBy: ".environment(\\.epActive, true)").count - 1 == 7)
         #expect(file.contains("func applyEmeraldPearl(surface: EPSurface, placeholder: String?)") && file.contains("EmeraldPearl.text(.primary, on: surface)") && file.contains("EmeraldPearl.placeholder(on: surface)"))
         let components = Self.source("Components.swift")
         #expect(components.contains("if context.environment.epActive { field.applyEmeraldPearl(surface: context.environment.epSurface, placeholder: placeholder) }"))
@@ -111,7 +156,7 @@ struct EmeraldPearlWiringTests {
         let segmented = Self.section(of: file, from: "struct EPSegmented<Value: Hashable>: View {", to: "struct EPSegmentStyle: ButtonStyle {")
         #expect(segmented.contains("RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.segmentRadius, style: .continuous).fill(EP.white)"))
         let search = Self.section(of: file, from: "struct EPSearchField: View {", to: "struct EPCheck: View {")
-        #expect(search.contains(".background(shape.fill(EP.white))") && search.contains("EmeraldPearl.fieldBoundary(on: .green)"))
+        #expect(search.contains(".background(shape.fill(EP.white))") && search.contains(".overlay(shape.strokeBorder(EP.hairline, lineWidth: EmeraldPearl.Geometry.hairline))"))
         let prefix = Self.section(of: file, from: "struct EPFieldPrefix: View {", to: "struct EPField: View {")
         #expect(prefix.contains("Rectangle().fill(EP.hairline).frame(width: EmeraldPearl.Geometry.hairline)") && !prefix.contains("fieldBoundary"), "the prefix divider is decorative, so it is a Hairline and not a functional boundary")
         let pinned = Self.section(of: file, from: "private struct EPPinnedBar: ViewModifier {", to: "private struct EPComposerBar: ViewModifier {")

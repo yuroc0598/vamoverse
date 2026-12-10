@@ -6,6 +6,7 @@ struct InviteContext {
     let coachName: String
     let methods: [PayMethod]
     let done: @MainActor () -> Void
+    var pushSent: (@MainActor (InviteSent) -> Void)? = nil
 }
 
 struct AvailabilityBookScreen: View {
@@ -13,6 +14,7 @@ struct AvailabilityBookScreen: View {
     var role: String? = nil
     var transport: (any AvailabilityBookTransport)? = nil
     var invite: InviteContext? = nil
+    @Environment(\.dismiss) private var dismiss
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @Environment(Navigator.self) private var navigator
@@ -52,37 +54,47 @@ struct AvailabilityBookScreen: View {
         step = .pay
     }
 
+    private var headerAvatar: AnyView? {
+        if let invite { AnyView(Avatar(name: invite.player.displayName, photoUrl: nil, size: 26)) }
+        else if let open { AnyView(Avatar(name: open.provider.name, photoUrl: open.provider.photoUrl, size: 26)) }
+        else { nil }
+    }
+
+    private var headerSubtitle: String? {
+        if let invite { InviteOptions.availabilityTitle(invite.player, coach: invite.coachName) }
+        else { open?.provider.name }
+    }
+
     var body: some View {
-        Group {
-            if let open {
-                content(open)
-            } else if let failure {
-                ContentUnavailableView {
-                    Label(failure.code == "network" ? "Can’t reach Vamoverse" : "Something went wrong", systemImage: "exclamationmark.triangle")
-                } description: {
-                    Text(failure.message)
-                } actions: {
-                    Button("Try again") { Task { await load(from: nil) } }.buttonStyle(.borderedProminent)
-                }
-            } else {
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-        }
-        .navigationTitle(AvailabilityBook.screenTitle)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .principal) {
-                VStack(spacing: 0) {
-                    Text(AvailabilityBook.screenTitle).font(.headline)
-                    if let invite { Text(InviteOptions.availabilityTitle(invite.player, coach: invite.coachName)).font(.caption).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("invite.subtitle") }
-                    else if let name = open?.provider.name { Text(name).font(.caption).foregroundStyle(SagePaint.secondaryText) }
+        VStack(spacing: 0) {
+            EPPageHeader(title: AvailabilityBook.screenTitle, back: { dismiss() }, avatar: headerAvatar, subtitle: headerSubtitle)
+            Group {
+                if let open {
+                    content(open)
+                } else if let failure {
+                    ContentUnavailableView {
+                        Label(failure.code == "network" ? "Can’t reach Vamoverse" : "Something went wrong", systemImage: "exclamationmark.triangle")
+                    } description: {
+                        Text(failure.message)
+                    } actions: {
+                        Button("Try again") { Task { await load(from: nil) } }.buttonStyle(.borderedProminent)
+                    }
+                } else {
+                    ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
         }
+        .toolbar(.hidden)
         .task { await load(from: nil) }
         .onChange(of: confirming) { old, new in if old != nil && new == nil { Task { await load(from: nil) } } }
         .navigationDestination(item: $sent) { sent in
             InviteSentScreen(sent: sent, done: { invite?.done() })
+        }
+        .onChange(of: sent) { _, new in
+            if let new, let push = invite?.pushSent {
+                sent = nil
+                push(new)
+            }
         }
         .sheet(item: $confirming) { slot in
             if let open { confirmation(slot, open) }
@@ -152,7 +164,7 @@ struct AvailabilityBookScreen: View {
                 Text(day.topLabel).font(.caption2.weight(.semibold))
                 Text("\(day.dayNumber)").font(.footnote.weight(.bold))
             }
-            .foregroundStyle(on ? EP.white : EP.ink)
+            .foregroundStyle(on ? EP.white : SagePaint.secondaryText)
             .frame(width: 46, height: 52)
             .background(on ? EP.green : EP.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(on ? EP.green : EP.hairline, lineWidth: 1))
@@ -195,8 +207,11 @@ struct AvailabilityBookScreen: View {
     }
 
     private func confirmation(_ slot: OpenAvailability.Slot, _ open: OpenAvailability) -> some View {
-        NavigationStack {
-            List {
+        VStack(spacing: 0) {
+            NavigationStack {
+                VStack(spacing: 0) {
+                    EPModalTitleBand(title: invite != nil ? "Confirm" : kindTitle)
+                    List {
                 Section {
                     VStack(alignment: .leading, spacing: 4) {
                         if let invite {
@@ -258,49 +273,54 @@ struct AvailabilityBookScreen: View {
                 }
                 if invite == nil && step == .who {
                     Section(header: SageHeader("Price")) {
-                        HStack {
-                            Text("Price").font(.subheadline)
-                            Spacer(minLength: 8)
-                            Text(slot.priceText).font(.subheadline.weight(.bold))
-                        }
-                        .accessibilityElement(children: .combine)
-                        .accessibilityIdentifier("book.price")
-                        HStack {
-                            Text("Total").font(.subheadline.weight(.semibold))
-                            Spacer(minLength: 8)
-                            if step == .pay, let total = chosen?.totalCents {
-                                Text(VamoFormat.money(total)).font(.subheadline.weight(.semibold))
-                            } else {
-                                Text(slot.priceText).font(.subheadline.weight(.semibold))
+                        EPGroupedCard {
+                            HStack {
+                                Text("Price").font(.subheadline)
+                                Spacer(minLength: 8)
+                                Text(slot.priceText).font(.subheadline.weight(.bold))
                             }
+                            .accessibilityElement(children: .combine)
+                            .accessibilityIdentifier("book.price")
+                            EPCardDivider()
+                            HStack {
+                                Text("Total").font(.subheadline.weight(.semibold))
+                                Spacer(minLength: 8)
+                                if step == .pay, let total = chosen?.totalCents {
+                                    Text(VamoFormat.money(total)).font(.subheadline.weight(.semibold))
+                                } else {
+                                    Text(slot.priceText).font(.subheadline.weight(.semibold))
+                                }
+                            }
+                            .accessibilityElement(children: .combine)
+                            .accessibilityIdentifier("book.total")
                         }
-                        .accessibilityElement(children: .combine)
-                        .accessibilityIdentifier("book.total")
                     }
                 }
-                Section {
+                VStack(spacing: 8) {
                     if invite == nil && step == .pay {
                         Button { step = .who } label: { Text("Back").frame(maxWidth: .infinity) }
                             .buttonStyle(.bordered)
                             .accessibilityIdentifier("book.back")
                     }
-                    Button { if invite != nil { sendInvite(slot, open) } else if step == .who { next() } else { book(slot) } } label: { Text(pending ? (invite != nil ? "Inviting…" : "Booking…") : (invite != nil ? "Invite" : step == .who ? "Next" : "Book")).frame(maxWidth: .infinity) }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.large)
+                    Button { if invite != nil { sendInvite(slot, open) } else if step == .who { next() } else { book(slot) } } label: { Text(pending ? (invite != nil ? "Inviting…" : "Booking…") : (invite != nil ? "Invite" : step == .who ? "Next" : "Book")).frame(maxWidth: .infinity, minHeight: 44) }
+                        .buttonStyle(EPButtonStyle(role: .primary, minHeight: 47))
                         .disabled(pending || (invite == nil && ((step == .who && (family.count > 1 && playerId == nil)) || (step == .pay && !visitor && needsChoice) || slotTaken)))
                         .accessibilityIdentifier(invite != nil ? "invite.submit" : (step == .who ? "book.next" : "book.submit"))
                 }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .background(EP.white)
             }
             .sagePush()
-            .navigationTitle(invite != nil ? "Confirm" : kindTitle)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(invite != nil ? "Cancel" : "Close") { confirming = nil } } }
+            .toolbar(.hidden, for: .navigationBar)
             .task(id: slot.slotToken) {
                 guard invite == nil else { return }
                 slotQuote = try? await session.api.run(.slotQuote, SlotQuoteInput(slotToken: slot.slotToken))
             }
+            }
+            }
         }
-        .presentationDetents([.medium, .large])
+        .epSheetPresentation(height: 405)
     }
 
     private func load(from: String?) async {

@@ -213,6 +213,6 @@ struct ChatListTests {
     }
 
     @Test func thePlusMenuOffersNewMessage() {
-        #expect(ChatPlusItem.items() == [.newMessage, .newGroup] && ChatPlusItem.newMessage.label == "New message")
+        #expect(ChatPlusItem.items() == [.newMessage, .newGroup, .invitations] && ChatPlusItem.newMessage.label == "New message")
     }
 }

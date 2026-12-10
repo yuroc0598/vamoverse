@@ -1,0 +1,147 @@
+import SwiftUI
+import VamoKit
+
+struct InvitationsScreen: View {
+    let model: RequestsModel
+    var onBack: (() -> Void)? = nil
+    @Environment(SessionStore.self) private var session
+    @Environment(Toasts.self) private var toasts
+    @Environment(Navigator.self) private var navigator
+    @State private var selected: String?
+
+    var body: some View {
+        EPPageScreen(title: nil, header: {
+            EPPageHeader(title: InvitationsCopy.title, back: { if let onBack { onBack() } else { navigator.pop() } })
+        }) {
+            Group {
+                if !model.loaded {
+                    if let failure = model.loadFailure {
+                        ContentUnavailableView {
+                            Label("Something went wrong", systemImage: "exclamationmark.triangle")
+                        } description: {
+                            Text(failure)
+                        } actions: {
+                            Button("Try again") { Task { await model.load(session) } }.buttonStyle(.borderedProminent)
+                        }
+                    } else {
+                        ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                } else {
+                    list
+                }
+            }
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(item: $selected) { id in RequestDetailScreen(model: model, requestId: id).sagePush() }
+            .onChange(of: model.board.incoming.map(\.requestId)) { _, ids in
+                if let id = selected, !ids.contains(id), !model.board.wasAnsweredHere(id) { selected = nil }
+            }
+            .task { await model.load(session) }
+            .onDisappear { model.checkPresence(session) }
+        }
+    }
+
+    private var list: some View {
+        let pending = model.board.incoming
+        let past = model.board.past
+        return List {
+            if pending.isEmpty && past.isEmpty {
+                VStack(spacing: 8) {
+                    Image(systemName: "envelope")
+                        .font(.system(size: 34, weight: .light))
+                        .foregroundStyle(EP.green)
+                        .accessibilityHidden(true)
+                    Text(InvitationsCopy.empty)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(EP.ink)
+                    Text(InvitationsCopy.emptyHint)
+                        .font(.system(size: 17))
+                        .foregroundStyle(SagePaint.secondaryText)
+                        .multilineTextAlignment(.center)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .listRowSeparator(.hidden)
+                .accessibilityIdentifier("invitations.empty")
+            } else {
+                Section(header: InvitationsSectionHeader(title: InvitationsCopy.pending)) {
+                    if pending.isEmpty {
+                        Text(InvitationsCopy.noPending).foregroundStyle(SagePaint.secondaryText)
+                            .listRowSeparator(.hidden).accessibilityIdentifier("invitations.noPending")
+                    }
+                    ForEach(pending) { request in
+                        HStack(alignment: .center, spacing: 12) {
+                            Button { selected = request.requestId } label: {
+                                HStack(alignment: .top, spacing: 12) {
+                                    Avatar(name: request.person.name, photoUrl: request.person.photoUrl, size: 44)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(request.person.name).fontWeight(.medium).foregroundStyle(.primary)
+                                        if let note = request.note, !note.isEmpty { Text(note).font(.subheadline).foregroundStyle(SagePaint.secondaryText).lineLimit(2) }
+                                        else { Text(RequestsList.detail(request.person)).font(.subheadline).foregroundStyle(SagePaint.secondaryText) }
+                                    }
+                                    Spacer(minLength: 0)
+                                }
+                                .frame(minHeight: 64).contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("invitations.row.\(request.requestId)")
+                            HStack(spacing: 24) {
+                                Button(RequestsCopy.accept) { model.answer(.accept, request.requestId, session: session, toasts: toasts) }
+                                    .chatRequestButton(primary: true).frame(minHeight: 44).disabled(model.board.isBusy(request.requestId)).accessibilityIdentifier("invitations.accept.\(request.requestId)")
+                                Button(RequestsCopy.decline) { model.answer(.decline, request.requestId, session: session, toasts: toasts) }
+                                    .chatRequestButton(primary: false).frame(width: 81).frame(minHeight: 44).disabled(model.board.isBusy(request.requestId)).accessibilityIdentifier("invitations.decline.\(request.requestId)")
+                            }
+                            .controlSize(.small)
+                        }
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            Button("Delete", role: .destructive) { model.hide(request.requestId, session: session, toasts: toasts) }
+                                .tint(SagePaint.destructive)
+                                .accessibilityIdentifier("invitations.delete.\(request.requestId)")
+                        }
+                    }
+                }
+                if !past.isEmpty {
+                    Section(header: InvitationsSectionHeader(title: InvitationsCopy.past)) {
+                        ForEach(past) { invitation in
+                            HStack(alignment: .center, spacing: 12) {
+                                Avatar(name: invitation.person.name, photoUrl: invitation.person.photoUrl, size: 44)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(invitation.person.name).fontWeight(.medium).foregroundStyle(.primary)
+                                    if let note = invitation.note, !note.isEmpty { Text(note).font(.subheadline).foregroundStyle(SagePaint.secondaryText).lineLimit(2) }
+                                }
+                                Spacer(minLength: 0)
+                                VStack(alignment: .trailing, spacing: 2) {
+                                    Text(invitation.status.capitalized).font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                                    Text(Self.decidedText(invitation.decidedAt)).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                                }
+                            }
+                            .frame(minHeight: 64)
+                            .accessibilityElement(children: .combine)
+                            .accessibilityIdentifier("invitations.past.\(invitation.requestId)")
+                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                Button("Delete", role: .destructive) { model.hide(invitation.requestId, session: session, toasts: toasts) }
+                                    .tint(SagePaint.destructive)
+                                    .accessibilityIdentifier("invitations.delete.\(invitation.requestId)")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .listStyle(.plain)
+        .refreshable { await model.load(session, quiet: true) }
+    }
+
+    private static func decidedText(_ date: Date) -> String {
+        if Calendar.current.isDateInToday(date) { return "Today" }
+        let formatter = DateFormatter()
+        formatter.setLocalizedDateFormatFromTemplate("MMMd")
+        return formatter.string(from: date)
+    }
+}
+
+private struct InvitationsSectionHeader: View {
+    let title: String
+
+    var body: some View {
+        Text(title.uppercased()).font(.footnote.weight(.semibold)).foregroundStyle(.primary)
+    }
+}

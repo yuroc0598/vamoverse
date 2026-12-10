@@ -48,21 +48,21 @@ describe('the first-child entry lives in Settings → Profile, only for adults w
       const profile = await html(who.userId, ProfilePage)
       expect(profile).toContain('href="/settings/family?from=profile#add"')
       expect(profile).not.toContain('href="/settings/family#add"')
-      expect(profile).toContain('>Add a child<')
+      expect(profile).toContain('>Add my child<')
     }
   })
 
-  it('an adult who has not confirmed adulthood is not offered Add a child, even with no children', async () => {
+  it('an adult who has not confirmed adulthood is not offered Add my child, even with no children', async () => {
     const player = await makeUser('Maya Chen')
-    expect(await html(player.userId, ProfilePage)).toContain('>Add a child<')
+    expect(await html(player.userId, ProfilePage)).toContain('>Add my child<')
     await db.query(`UPDATE users SET adult_confirmed_at = NULL WHERE id = $1`, [player.userId])
     const profile = await html(player.userId, ProfilePage)
     expect(profile).not.toContain('/settings/family#add')
     expect(profile).not.toContain('/settings/family?from=profile')
-    expect(profile).not.toContain('Add a child')
+    expect(profile).not.toContain('Add my child')
   })
 
-  it('a parent with a child sees no Add a child link in Settings or Profile', async () => {
+  it('a parent with a child sees no Add my child link in Settings or Profile', async () => {
     const dave = await makeUser('Dave Kim')
     await as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: `${new Date().getUTCFullYear() - 10}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } } as never)
     for (const page of [await html(dave.userId), await html(dave.userId, ProfilePage)]) {

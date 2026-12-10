@@ -34,7 +34,7 @@ private struct ManageSessionContent: View {
     private var s: SessionView { data.session }
     private var scheduled: Bool { s.status == "scheduled" }
     private var isCompact: Bool {
-        s.kind == "private" && (s.oneTime ?? false) && s.status == "scheduled" && s.endsAt > Business.now()
+        s.kind == "private" && s.status == "scheduled"
     }
 
     var body: some View {
@@ -257,12 +257,23 @@ struct AddStudent: View {
         if clients.isEmpty {
             Text("Add students in Students to book them here.").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
         } else {
-            Picker("Add a student", selection: $playerId) {
-                Text("Choose").tag("")
-                ForEach(clients) { Text($0.pickerName).tag($0.playerId) }
-            }
-            .accessibilityIdentifier("manage.addPlayer.picker")
+            PlayerPicker(students: clients.map(PickedPlayer.init(student:)), identifier: "manage.addPlayer", onPick: { pick in
+                if let pid = pick.playerId, clients.contains(where: { $0.playerId == pid }) {
+                    playerId = pid
+                }
+            })
             .onChange(of: clients) { _, now in if !now.contains(where: { $0.playerId == playerId }) { playerId = "" } }
+            if let picked = clients.first(where: { $0.playerId == playerId }) {
+                Button { playerId = "" } label: {
+                    HStack {
+                        Text(picked.playerName).foregroundStyle(.primary)
+                        Spacer()
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(Color.secondary)
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("manage.addPlayer.picked")
+            }
             if !oneTime { Toggle("Every week", isOn: $allFuture).accessibilityIdentifier("manage.addPlayer.weekly") }
             Button("Add", action: add).disabled(adding || playerId.isEmpty).accessibilityIdentifier("manage.addPlayer.add")
         }
@@ -330,37 +341,44 @@ private struct CompactSessionContent: View {
                     if s.isCancelled { StatusBadge(text: "Cancelled", variant: "error").accessibilityIdentifier("compact.cancelled") }
                 }
             }
-            List {
-            Section {
-                factRow("Date", dateText, id: "compact.date")
-                factRow("Time", timeText, id: "compact.time")
-                factRow("Court", s.locationName ?? "—", id: "compact.court")
-                factRow("Payment", player?.paymentText ?? "—", id: "compact.payment")
-            }
-            if !s.isCancelled {
-                Section {
-                    Button { Task { await messagePlayers() } } label: { Text("Message \(firstName)").fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 44) }
-                        .buttonStyle(EPButtonStyle(role: .secondary))
-                        .accessibilityIdentifier("compact.message")
-                        .listRowSeparator(.hidden)
-                    HStack(spacing: 12) {
-                        Button("Edit") { editing.toggle() }
-                            .buttonStyle(EPButtonStyle(role: .secondary))
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                            .accessibilityIdentifier("compact.edit")
-                        Button("Move") { editing.toggle() }
-                            .buttonStyle(EPButtonStyle(role: .secondary))
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                            .accessibilityIdentifier("compact.move")
+            Group {
+            ScrollView {
+                EPGroupedCard {
+                    factRow("Date", dateText, id: "compact.date")
+                    EPCardDivider()
+                    factRow("Time", timeText, id: "compact.time")
+                    EPCardDivider()
+                    factRow("Court", s.locationName ?? "—", id: "compact.court")
+                    EPCardDivider()
+                    factRow("Payment", player?.paymentText ?? "—", id: "compact.payment")
+                }
+                .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
+                .padding(.top, 12)
+                VStack(spacing: 12) {
+                    if !s.isCancelled {
+                        Button { Task { await messagePlayers() } } label: { Text("Message \(firstName)").fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 48) }
+                            .buttonStyle(EPButtonStyle(role: .secondary, minHeight: 48))
+                            .accessibilityIdentifier("compact.message")
+                        HStack(spacing: 12) {
+                            Button("Edit") { editing.toggle() }
+                                .buttonStyle(EPButtonStyle(role: .secondary, minHeight: 48))
+                                .frame(maxWidth: .infinity, minHeight: 48)
+                                .accessibilityIdentifier("compact.edit")
+                            Button("Move") { editing.toggle() }
+                                .buttonStyle(EPButtonStyle(role: .secondary, minHeight: 48))
+                                .frame(maxWidth: .infinity, minHeight: 48)
+                                .accessibilityIdentifier("compact.move")
+                        }
+                        if s.actions.map({ $0.cancel || $0.rainOut }) ?? true {
+                            CancelSessionSection(session: s, reload: reload, alert: { alert = $0 }, compact: true)
+                        }
                     }
-                    .listRowSeparator(.hidden)
-                    if s.actions.map({ $0.cancel || $0.rainOut }) ?? true {
-                        CancelSessionSection(session: s, reload: reload, alert: { alert = $0 }, compact: true)
+                    if editing && (s.actions?.change ?? true) {
+                        EditSessionSection(session: s, reload: reload) { alert = $0 }
                     }
                 }
-                if editing && (s.actions?.change ?? true) {
-                    EditSessionSection(session: s, reload: reload) { alert = $0 }
-                }
+                .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
+                .padding(.vertical, 12)
             }
             }
         }
@@ -372,9 +390,10 @@ private struct CompactSessionContent: View {
         HStack(alignment: .firstTextBaseline) {
             Text(label).font(.subheadline)
             Spacer(minLength: 12)
-            Text(value).font(.subheadline).multilineTextAlignment(.trailing)
+            Text(value).font(.subheadline).multilineTextAlignment(.trailing).lineLimit(1)
         }
-        .frame(minHeight: 36)
+        .frame(minHeight: 26)
+        .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(id)
     }
@@ -408,8 +427,8 @@ private struct EditSessionSection: View {
 
     var body: some View {
         Section {
-            DatePicker("Date", selection: $start, displayedComponents: .date)
-            DatePicker("Time", selection: $start, displayedComponents: .hourAndMinute).accessibilityIdentifier("manage.time")
+            FormDateTimeRow(label: "Date", selection: $start)
+            FormDateTimeRow(label: "Time", selection: $start, components: [.hourAndMinute]).accessibilityIdentifier("manage.time")
             Stepper("Minutes: \(duration)", value: $duration, in: 15...480, step: 15)
             Stepper("Spots: \(capacity)", value: $capacity, in: 1...40)
             Picker("Court booking", selection: $courtStatus) {

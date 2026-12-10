@@ -5,6 +5,7 @@ struct InviteSheet: View {
     let playerId: String
     let settings: ProviderSettings
     let finished: @MainActor () -> Void
+    var onSent: (@MainActor (InviteSent) -> Void)? = nil
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @Environment(\.dismiss) private var dismiss
@@ -14,56 +15,71 @@ struct InviteSheet: View {
     @State private var privateOpen = false
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if let targets {
-                    list(targets)
-                } else if let failure {
-                    ContentUnavailableView {
-                        Label("Something went wrong", systemImage: "exclamationmark.triangle")
-                    } description: {
-                        Text(failure.message)
-                    } actions: {
-                        Button("Try again") { Task { await load() } }.buttonStyle(.borderedProminent)
+        VStack(spacing: 0) {
+            VStack(spacing: 0) {
+                EPModalTitleBand(title: targets.map { InviteOptions.heading($0.player) } ?? "Invite")
+                    Group {
+                        if let targets {
+                            list(targets)
+                        } else if let failure {
+                            ContentUnavailableView {
+                                Label("Something went wrong", systemImage: "exclamationmark.triangle")
+                            } description: {
+                                Text(failure.message)
+                            } actions: {
+                                Button("Try again") { Task { await load() } }.buttonStyle(.borderedProminent)
+                            }
+                        } else {
+                            ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                        }
                     }
-                } else {
-                    ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-            }
-            .navigationTitle(targets.map { InviteOptions.heading($0.player) } ?? "Invite")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() }.accessibilityIdentifier("invite.close") } }
-            .sagePush()
         }
         .task { await load() }
     }
 
     private func list(_ targets: InviteTargets) -> some View {
         let rows = InviteOptions.rows(targets)
-        return List {
-            if rows.isEmpty {
-                Text(InviteOptions.empty(targets.player)).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("invite.empty")
-            }
-            ForEach(rows) { row in
-                switch row.kind {
-                case .privateTime:
-                    Button { privateOpen = true } label: { rowLabel(row, symbol: "tennis.racket") }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("invite.private")
-                case .group(let sessionId):
-                    Button { Task { await add(sessionId, targets.player) } } label: { rowLabel(row, symbol: "person.2") }
-                        .buttonStyle(.plain)
-                        .disabled(busy)
-                        .accessibilityIdentifier("invite.group")
-                case .event:
-                    EmptyView()
+        return ScrollView {
+            VStack(spacing: 0) {
+                if rows.isEmpty {
+                    Text(InviteOptions.empty(targets.player)).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("invite.empty")
+                        .frame(maxWidth: .infinity).padding()
+                } else {
+                    VStack(spacing: 0) {
+                        ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                            if index > 0 { Divider().padding(.horizontal, 16) }
+                            rowButton(row, targets.player)
+                        }
+                    }
+                    .background(Color.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1))
                 }
             }
+            .padding(.horizontal, 17)
+            .padding(.vertical, 8)
         }
         .navigationDestination(isPresented: $privateOpen) {
             AvailabilityBookScreen(slug: settings.slug, role: ProviderBookEntry.role(offersCoaching: settings.offersCoaching, offersHitting: settings.offersHitting),
-                                   invite: InviteContext(player: targets.player, coachName: settings.displayName, methods: settings.payHow.methodChoices.filter(\.allowed).map(\.value), done: { dismiss(); finished() }))
+                                   invite: InviteContext(player: targets.player, coachName: settings.displayName, methods: settings.payHow.methodChoices.filter(\.allowed).map(\.value), done: { dismiss(); finished() }, pushSent: onSent.map { handler in { @MainActor sent in dismiss(); handler(sent) } }))
                 .sagePush()
+        }
+    }
+
+    @ViewBuilder
+    private func rowButton(_ row: InviteOptions.Row, _ player: InviteTargets.Player) -> some View {
+        switch row.kind {
+        case .privateTime:
+            Button { privateOpen = true } label: { rowLabel(row, symbol: "tennis.racket") }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("invite.private")
+        case .group(let sessionId):
+            Button { Task { await add(sessionId, player) } } label: { rowLabel(row, symbol: "person.2") }
+                .buttonStyle(.plain)
+                .disabled(busy)
+                .accessibilityIdentifier("invite.group")
+        case .event:
+            EmptyView()
         }
     }
 
@@ -78,7 +94,8 @@ struct InviteSheet: View {
             Spacer(minLength: 8)
             Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(SagePaint.secondaryText).accessibilityHidden(true)
         }
-        .frame(minHeight: 44)
+        .frame(minHeight: 55)
+        .padding(.horizontal, 16)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }

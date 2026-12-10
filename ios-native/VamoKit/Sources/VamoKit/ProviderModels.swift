@@ -31,6 +31,8 @@ public struct ProviderSettings: Decodable, Sendable, Equatable {
     public let stripeAccountId: String?
     public let safetyStatus: String
     public let payHow: PayHow
+    public let showCredentials: Bool?
+    public let showUpcoming: Bool?
 
     public func rate(for kind: String) -> Int? {
         switch kind {
@@ -116,6 +118,8 @@ public struct Offering: Decodable, Sendable, Equatable, Identifiable, Hashable {
     public let description: String?
     public let discipline: String?
     public let audience: String
+    public let ageMin: Int?
+    public let ageMax: Int?
     public let capacity: Int
     public let priceCents: Int
     public let methods: [PayMethod]
@@ -164,6 +168,9 @@ public struct Client: Decodable, Sendable, Equatable, Identifiable {
     public let contactUsername: String?
     public let contactUserId: String?
     public let ratingText: String?
+    public let area: String?
+    public let ntrp: Double?
+    public let roleLabel: String?
     public let whoText: String?
     public let status: String
     public let notes: String?
@@ -175,7 +182,7 @@ public struct Client: Decodable, Sendable, Equatable, Identifiable {
     public var id: String { playerId }
 
     private enum CodingKeys: String, CodingKey {
-        case playerId, playerName, photoUrl, junior, age, upcomingText, contactName, contactUsername, contactUserId, ratingText, whoText
+        case playerId, playerName, photoUrl, junior, age, upcomingText, contactName, contactUsername, contactUserId, ratingText, area, ntrp, roleLabel, whoText
         case status, notes, upcoming, lastSessionAt, nextSessionAt, owedCents, groups
     }
 
@@ -191,6 +198,9 @@ public struct Client: Decodable, Sendable, Equatable, Identifiable {
         contactUsername = try c.decodeIfPresent(String.self, forKey: .contactUsername)
         contactUserId = try c.decodeIfPresent(String.self, forKey: .contactUserId)
         ratingText = try c.decodeIfPresent(String.self, forKey: .ratingText)
+        area = try c.decodeIfPresent(String.self, forKey: .area)
+        ntrp = PlayerPickerModel.decodeNtrp(c, forKey: .ntrp)
+        roleLabel = try c.decodeIfPresent(String.self, forKey: .roleLabel)
         whoText = try c.decodeIfPresent(String.self, forKey: .whoText)
         status = try c.decode(String.self, forKey: .status)
         notes = try c.decodeIfPresent(String.self, forKey: .notes)
@@ -237,6 +247,10 @@ public struct Court: Decodable, Sendable, Equatable, Identifiable {
     public let bookingUrl: String?
     public let bookingNote: String?
     public let active: Bool?
+    public let latitude: Double?
+    public let longitude: Double?
+    public let placeId: String?
+    public let sortOrder: Int?
 }
 
 public struct MoneySummary: Decodable, Sendable, Equatable {

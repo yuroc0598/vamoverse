@@ -119,11 +119,9 @@ struct GuardianPillTests {
     @Test(.enabled(if: GuardianPillTests.appSources != nil)) func theOverrideExistsOnlyAtTheProviderProfileCallSiteAndEverySessionRowKeepsItsGenericFallbackChain() {
         var users: [String] = []
         for (name, text) in Self.allAppSources() where text.contains("guardianBooked") || text.contains("guardianPillText") || text.contains("mineChild") { users.append(name) }
-        #expect(users == ["Components.swift", "ProviderScreen.swift"])
+        #expect(users == ["Components.swift"])
         let provider = Self.appSource("ProviderScreen.swift")
-        #expect(provider.components(separatedBy: "guardianBooked:").count - 1 == 1)
-        #expect(provider.contains("SessionRow(session: s, guardianBooked: s.guardianPillText)"))
-        #expect(provider.components(separatedBy: "SessionRow(").count - 1 == 1)
+        #expect(!provider.contains("guardianBooked") && !provider.contains("SessionRow(") && !provider.contains("guardianPillText"))
         let components = Self.appSource("Components.swift")
         #expect(components.contains("init(session: SessionView, showPrice: Bool = true, typeLine: String? = nil, guardianBooked: String? = nil) {"))
         #expect(components.contains("StatusBadge(text: guardianBooked ?? mine?.text ?? session.statusLabel ??"))

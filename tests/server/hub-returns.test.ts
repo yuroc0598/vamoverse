@@ -53,7 +53,7 @@ const cancelRules = async (userId: string, params: Params) => { await signIn(use
 const payouts = async (userId: string, params: Params) => { await signIn(userId); request.pathname = '/settings/payouts'; return renderToStaticMarkup(await draw(PayoutsPage, params)) }
 const payoutsComposed = async (userId: string, params: Params) => { await signIn(userId); request.pathname = '/settings/payouts'; return renderToStaticMarkup(SettingsLayout({ children: await draw(PayoutsPage, params) }) as ReactElement) }
 
-const PAGES: [string, (userId: string, params: Params) => Promise<string>][] = [['Prices', prices], ['Cancel rules', cancelRules], ['Packages', payoutsComposed]]
+const PAGES: [string, (userId: string, params: Params) => Promise<string>][] = [['Prices', prices], ['Cancellation rules', cancelRules], ['Packages', payoutsComposed]]
 
 describe('the Paid hitting and Lessons hubs link their tools with their own origin', () => {
   it('Lessons carries /lessons and Paid hitting carries /hitting on exactly the three tool rows, and no other link changes', async () => {
@@ -71,7 +71,7 @@ describe('the Paid hitting and Lessons hubs link their tools with their own orig
   })
 })
 
-describe('Prices, Cancel rules and Packages return to the hub that opened them', () => {
+describe('Prices, Cancellation rules and Packages return to the hub that opened them', () => {
   it('shows exactly one Back to Paid hitting from the Paid hitting hub, with that label and route', async () => {
     const hitter = await makeProvider('Sam Okafor', { coaching: false, hitting: true })
     for (const [name, render] of PAGES) {
@@ -142,7 +142,7 @@ describe('Prices, Cancel rules and Packages return to the hub that opened them',
     expect(renderToStaticMarkup(SettingsBack() as ReactElement)).toBe('')
   })
 
-  it('Prices and Cancel rules keep their headings and forms with an origin', async () => {
+  it('Prices and Cancellation rules keep their headings and forms with an origin', async () => {
     const hitter = await makeProvider('Sam Okafor', { coaching: false, hitting: true })
     const pricesPlain = await prices(hitter.userId, {})
     const pricesFrom = await prices(hitter.userId, { from: '/hitting' })
@@ -151,6 +151,6 @@ describe('Prices, Cancel rules and Packages return to the hub that opened them',
     const rulesFrom = await cancelRules(hitter.userId, { from: '/hitting' })
     expect(rulesFrom.replace(hubBackMarkup('/hitting', 'Paid hitting'), toMe)).toBe(rulesPlain)
     expect(pricesPlain).toContain('>Prices<')
-    expect(rulesPlain).toContain('>Cancel rules<')
+    expect(rulesPlain).toContain('>Cancellation rules<')
   })
 })

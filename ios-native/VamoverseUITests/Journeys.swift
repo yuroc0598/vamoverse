@@ -2381,7 +2381,7 @@ final class Journeys: XCTestCase {
         XCTAssertFalse(app.staticTexts["Cancellation policy"].exists || app.staticTexts["Business settings"].exists, "only prices")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         scrolledTo(app.buttons["me.cancelRules"], in: app).tap()
-        XCTAssertTrue(app.navigationBars["Cancel rules"].waitForExistence(timeout: 15), "a short Cancel rules page")
+        XCTAssertTrue(app.navigationBars["Cancellation rules"].waitForExistence(timeout: 15), "a short Cancellation rules page")
         XCTAssertTrue(app.buttons["business.save"].waitForExistence(timeout: 15) && app.buttons["business.save"].isHittable, "Save on screen")
         XCTAssertFalse(app.staticTexts["Business settings"].exists, "only the cancel rules")
         app.buttons["business.save"].tap()
@@ -2525,5 +2525,22 @@ final class Journeys: XCTestCase {
         save.tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 20), "Save returns to Settings")
         XCTAssertEqual(toastText(app), "Password updated", "the changed toast")
+    }
+
+    @MainActor
+    func test84_CoachEditTimeOpensTheEditor() throws {
+        let app = launch(as: "alex@demo.vamoverse.app")
+        let tab = app.buttons["tab.calendar"]
+        guard tab.waitForExistence(timeout: 20) else { throw XCTSkip("no Calendar tab for the coach seed") }
+        tab.tap()
+        let slot = app.buttons.matching(identifier: "calendar.gridItem").firstMatch
+        guard slot.waitForExistence(timeout: 20) else { throw XCTSkip("no available slot in the seed") }
+        slot.tap()
+        let edit = app.buttons["calendar.availableEdit"]
+        guard edit.waitForExistence(timeout: 10) else { throw XCTSkip("no Edit time pill for the slot") }
+        XCTAssertTrue(edit.isHittable, "the Edit time pill is hittable")
+        edit.tap()
+        XCTAssertTrue(app.buttons["calendar.form.save"].waitForExistence(timeout: 10), "the edit form opens with Save")
+        XCTAssertTrue(app.buttons["calendar.form.start"].exists, "the Start row of the editor")
     }
 }

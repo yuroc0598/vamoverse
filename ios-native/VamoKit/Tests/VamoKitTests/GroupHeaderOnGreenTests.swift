@@ -27,7 +27,7 @@ struct GroupHeaderOnGreenTests {
 
     @Test(.enabled(if: !GroupHeaderOnGreenTests.source("InboxScreens.swift").isEmpty)) func theGroupMenuTriggerIsWhiteOnGreenAndTheWhitePopoverKeepsItsOwnInk() {
         let inbox = Self.source("InboxScreens.swift")
-        let group = Self.section(of: inbox, from: "ToolbarItem(placement: .principal) { GroupTitleView(header: header) }", to: "if let identity = DirectChat.identity(conversation.thread)")
+        let group = Self.section(of: inbox, from: "ToolbarItem(placement: .principal) { GroupTitleView(header: header) }", to: "if DirectChat.isOneToOne(conversation.thread)")
         #expect(group.contains("Button { menuOpen = true } label: { Image(systemName: \"ellipsis\").foregroundStyle(EP.text(.primary, on: .green)).frame(width: 44, height: 44).contentShape(Rectangle()) }"))
         let popover = Self.section(of: group, from: ".popover(isPresented: $menuOpen) {", to: ".presentationCompactAdaptation(.popover)")
         #expect(!popover.isEmpty && !popover.contains("on: .green") && !popover.contains("EP.text("))
@@ -37,7 +37,7 @@ struct GroupHeaderOnGreenTests {
     @Test(.enabled(if: !GroupHeaderOnGreenTests.source("GroupDetailsScreen.swift").isEmpty)) func theGroupDetailsTitleIsWhiteOnTheGreenHeaderLikeItsSubtitle() {
         let details = Self.source("GroupDetailsScreen.swift")
         let title = Self.section(of: details, from: "private struct GroupDetailsTitleView: View {", to: "\n}\n")
-        #expect(title.contains("Text(title).font(.headline).epText(.primary, surface: .green).lineLimit(1).truncationMode(.tail)"))
+        #expect(title.contains("Text(title).font(.headline).epText(.primary, surface: .green).lineLimit(2).truncationMode(.tail)"))
         #expect(title.contains("Text(subtitle).font(.caption).epText(.secondary, surface: .green)"))
         #expect(!title.contains(".foregroundStyle(.secondary)") && !title.contains(".foregroundStyle(.primary)"))
     }

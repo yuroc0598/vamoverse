@@ -38,6 +38,12 @@ struct InviteFlowTests {
         #expect(InviteOptions.heading(t.player) == "Invite Maya to..." && InviteOptions.pending(t.player) == "Invited Maya." && InviteOptions.availabilityTitle(t.player, coach: "Alex Rivera") == "Invite Maya · Alex Rivera")
     }
 
+    @Test func duplicateGroupOfferingsCollapseToOneRowSoForEachIdsStayUnique() throws {
+        let dup = Self.targetsJSON.replacingOccurrences(of: #"{"offeringId":"off_2","title":"Stale Group","subtitle":"No next session","nextSessionId":null,"nextStartsAt":null,"eligible":true}"#, with: #"{"offeringId":"off_1","title":"Adult Advanced Group","subtitle":"Next · Mon, Nov 30 · 7 PM","nextSessionId":"ses_1","nextStartsAt":"2026-12-01T03:00:00.000Z","eligible":true}"#)
+        let rows = InviteOptions.rows(try Self.targets(dup))
+        #expect(rows.map(\.id) == ["private", "off_1"])
+    }
+
     @Test func aPlayerWithNoPrivateOfferHidesThePrivateRowAndAnEmptyListSaysSo() throws {
         let none = Self.targetsJSON.replacingOccurrences(of: #""available":true,"reason":null,"lengthMinutes":60,"priceText":"$90""#, with: #""available":false,"reason":"not_offered","lengthMinutes":null,"priceText":null"#)
         let t = try Self.targets(none)
@@ -99,10 +105,16 @@ struct InviteFlowTests {
     @Test(.enabled(if: !InviteFlowTests.source("InviteSheet.swift").isEmpty)) func theStudentInviteOpensTheSheetAndThePrivateRowReusesTheSharedAvailabilityScreen() {
         let student = Self.source("StudentScreen.swift")
         #expect(student.contains("StudentFamilies.profileLine(age: student.age, rating: student.ratingText)") && student.contains(".buttonStyle(EPButtonStyle(role: .secondary))") && student.contains(".accessibilityIdentifier(\"student.invite\")") && student.contains("InviteSheet(playerId: student.playerId, settings: data.settings") && student.contains(".buttonStyle(EPButtonStyle(role: .primary))"))
+        #expect(student.contains("HStack(spacing: 8) {"), "Message and Invite sit side by side (frames 35/126)")
+        #expect(student.contains("Text(ProgressRadar.setLevelsTitle).fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 48)"), "Set levels is a full-width bordered button (frames 35/126)")
         let sheet = Self.source("InviteSheet.swift")
         for token in ["try await session.api.run(.invitesTargets, InviteTargetsInput(playerId: playerId))", "InviteOptions.rows(targets)", "AvailabilityBookScreen(slug: settings.slug", "invite: InviteContext(player: targets.player", "try await session.api.run(.bookingsAddPlayer, AddPlayerInput(sessionId: sessionId, playerId: player.id, allFuture: false))", ".accessibilityIdentifier(\"invite.private\")", ".accessibilityIdentifier(\"invite.group\")"] {
             #expect(sheet.contains(token), "\(token)")
         }
+        #expect(sheet.contains("RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1)"), "rows in one bordered card (frames 36/127)")
+        #expect(sheet.contains("EPModalTitleBand(title: targets.map { InviteOptions.heading($0.player) } ?? \"Invite\")") && sheet.contains(".epSheetPresentation(height: 370)") && sheet.contains(".toolbar(.hidden, for: .navigationBar)"), "F9 band + content height (frames 36/127)")
+        #expect(sheet.contains(".frame(minHeight: 55)"), "row pitch 55 (frames 36/127)")
+        #expect(sheet.contains("rowButton(row, targets.player)"), "shared row builder keeps invite.private/group ids")
         let book = Self.source("AvailabilityBookScreen.swift")
         for token in ["try await session.api.run(.offeringsCreate, request)", "InviteOffering.input(slot: slot, open: open, player: invite.player, methods: invite.methods)", "if invite != nil {\n            confirming = slot\n            return\n        }", "if invite == nil && step == .who {", "InviteOptions.availabilityTitle(invite.player, coach: invite.coachName)"] {
             #expect(book.contains(token), "\(token)")

@@ -38,8 +38,8 @@ struct LessonsPacksHost: View {
                 ProgressView().frame(maxWidth: .infinity).epRow().accessibilityLabel("Loading").accessibilityIdentifier("packs.loading")
             }
         } header: { SageCopy {
-            Text(PackText.heading).font(.subheadline.weight(.bold)).epText(.primary).textCase(.uppercase)
-        } }
+            Text(PackText.heading).font(.subheadline.weight(.bold)).textCase(.uppercase).foregroundStyle(SagePaint.secondaryText).padding(.leading, -9.5)
+        }.frame(maxWidth: .infinity, alignment: .leading).background(EP.white) }
         .onAppear { Task { await load() } }
     }
 
@@ -102,6 +102,18 @@ private struct PackListRow: View {
     }
 }
 
+private struct PackBox<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        content
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .padding(.horizontal, 12)
+            .background(EP.white, in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.fieldRadius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.fieldRadius, style: .continuous).strokeBorder(Color(ep: EmeraldPearl.fieldBorder), lineWidth: 1))
+    }
+}
+
 struct PackEditorScreen: View {
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
@@ -124,12 +136,20 @@ struct PackEditorScreen: View {
     private var exists: Bool { !draft.isNew || savedOnce }
 
     var body: some View {
-        List {
-            Section {
-                FormField("Name", text: $draft.name, prompt: PackDraft.defaultName)
-                    .accessibilityIdentifier("packs.name")
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+            Group {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Name").font(.subheadline).epText(.primary)
+                    PackBox {
+                        KeypadField(label: "Name", placeholder: PackDraft.defaultName, text: $draft.name, alignment: .natural, keyboard: .default)
+                            .accessibilityLabel("Name")
+                    }
+                }
+                .accessibilityIdentifier("packs.name")
+                EPHairline()
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Lesson type").font(.subheadline.weight(.semibold)).epText(.secondary)
+                    Text("Lesson type").font(.subheadline).epText(.primary)
                     HStack(spacing: 6) {
                         ForEach(PackKind.allCases, id: \.self) { kind in
                             FindPill(title: kind.label, selected: draft.kinds.contains(kind), wraps: true) { draft.toggle(kind) }
@@ -139,17 +159,17 @@ struct PackEditorScreen: View {
                     .accessibilityElement(children: .contain)
                     .accessibilityLabel("Lesson type")
                 }
-                .epRow()
+                EPHairline()
                 if PackKinds.needsDuration(draft.kinds) {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("Length").font(.subheadline.weight(.semibold)).epText(.secondary)
+                        Text("Length").font(.subheadline).epText(.primary)
                         EPSegmented(selection: $draft.lengthMinutes, options: draft.lengthOptions.map { ($0, "\($0) min") }, label: "Length", identifier: "packs.length",
                                     optionIdentifier: { "packs.length.\($0)" })
                     }
-                    .epRow()
+                    EPHairline()
                 }
                 HStack {
-                    Text("Number of lessons").font(.subheadline.weight(.semibold)).epText(.secondary)
+                    Text("Number of lessons").font(.subheadline).epText(.primary)
                     Spacer()
                     HStack(spacing: 4) {
                         Button { draft.setLessons(draft.lessons - 1) } label: {
@@ -171,41 +191,52 @@ struct PackEditorScreen: View {
                     }
                     .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1))
                 }
-                    .epRow()
                     .accessibilityIdentifier("packs.lessons")
+                EPHairline()
                 VStack(alignment: .leading, spacing: 4) {
-                    LabeledContent("Price") { KeypadField(label: "Price", text: $draft.priceText) }
-                        .accessibilityIdentifier("packs.price")
+                    Text("Price").font(.subheadline).epText(.primary)
+                    PackBox {
+                        KeypadField(label: "Price", text: $draft.priceText, alignment: .natural)
+                            .accessibilityLabel("Price")
+                    }
+                    .accessibilityIdentifier("packs.price")
                     Text(draft.perLessonHint).font(.footnote).epText(.secondary).accessibilityIdentifier("packs.perLesson")
                     FieldErrorText(error: fieldError, field: "priceCents")
                 }
-                .epRow()
+                EPHairline()
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Valid for").font(.subheadline.weight(.semibold)).epText(.secondary)
+                    Text("Valid for").font(.subheadline).epText(.primary)
                     EPSegmented(selection: $draft.validDays, options: draft.validityOptions.map { ($0.days, $0.label) }, label: "Valid for", identifier: "packs.valid",
                                 optionIdentifier: { "packs.valid.\($0.map(String.init) ?? "none")" })
                 }
-                .epRow()
-                Toggle(PackText.showOnProfile, isOn: $draft.active)
-                    .epRow()
-                    .accessibilityIdentifier("packs.visibility")
+                EPHairline()
+                HStack {
+                    Text(PackText.showOnProfile).font(.subheadline).epText(.primary)
+                    Spacer(minLength: 8)
+                    Toggle(PackText.showOnProfile, isOn: $draft.active)
+                        .labelsHidden()
+                        .toggleStyle(EPToggleStyle(showLabel: false))
+                        .accessibilityIdentifier("packs.visibility")
+                }
+                EPHairline()
                 Text(PackText.status(isNew: draft.isNew, savedOnce: savedOnce, notice: notice))
                     .font(.footnote)
                     .epText(.secondary)
-                    .epRow()
-                    .listRowSeparator(.hidden)
                     .accessibilityAddTraits(.updatesFrequently)
                     .accessibilityIdentifier("packs.status")
             }
             if exists && draft.active {
-                Section {
+                Group {
                     Button(role: .destructive) { confirmingHide = true } label: {
                         Text(PackText.hideAction).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     }
-                    .epRow()
                     .accessibilityIdentifier("packs.hide")
                 }
             }
+        }
+        .padding(.leading, 17)
+        .padding(.trailing, 17)
+        .padding(.top, 8)
         }
         .epNavigationBar()
         .tint(EP.ink)
@@ -294,7 +325,7 @@ struct ProviderPacksSection: View {
             Section {
                 ForEach(packs) { pack in row(pack) }
             } header: { SageCopy {
-                Text(PackText.heading).font(.subheadline.weight(.bold)).epText(.primary).textCase(.uppercase)
+                Text(PackText.heading).font(.subheadline.weight(.bold)).textCase(.uppercase).foregroundStyle(SagePaint.secondaryText).padding(.leading, -9.5)
                     .background { Color.clear.checkoutSession($checkout) { _ in Task { await onPurchased() } } }
             } }
         }

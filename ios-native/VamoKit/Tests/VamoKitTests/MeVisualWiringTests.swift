@@ -50,7 +50,7 @@ struct MeVisualWiringTests {
         #expect(look.contains("var circular = false"))
         #expect(look.contains("corner: scheme == .light && !circular ? MeLook.portraitCorner : nil)"))
         #expect(look.contains("if circular {\n                        Circle().stroke(CalendarPalette.line, lineWidth: 1)\n                    } else {\n                        AvatarClipShape(corner: MeLook.portraitCorner).stroke(CalendarPalette.line, lineWidth: 1)"))
-        #expect(Self.source("MyPageScreen.swift").contains("MePortrait(name: data.details.displayName, photoUrl: data.details.photoUrl, circular: true)"))
+        #expect(Self.source("MyPageScreen.swift").contains("MePortrait(name: name, photoUrl: photoUrl, circular: true, size: 59)"))
         #expect(look.contains("Avatar(name: name, photoUrl: photoUrl,") && !look.contains("PhotoButton") && !look.contains("camera"), "the Me portrait is a plain portrait: no camera badge, no edit action")
         let list = Self.section(of: look, from: "struct MeListStyle: ViewModifier {", to: "struct MeNameFont")
         for token in ["let light = scheme == .light", ".scrollContentBackground(light ? .hidden : .automatic)", ".background(light ? CalendarPalette.quiet : Color.clear)", ".listSectionSpacing(light ? .compact : .default)", ".listRowSeparatorTint(light ? CalendarPalette.line : nil)"] {
@@ -70,7 +70,8 @@ struct MeVisualWiringTests {
 
     @Test(.enabled(if: MeVisualWiringTests.appSources != nil)) func theStyleTouchesOnlyMeMyPageAndSettingsAndPhotoButtonDefaultsKeepEveryOtherCallerUnchanged() {
         for (name, text) in Self.allSources() where !["MeLook.swift", "MeScreen.swift"].contains(name) {
-            let forbidden = name == "MyPageScreen.swift" ? ["meQRLook", "MeLook"] : ["meListStyle", "meNameFont", "meQRLook", "MePortrait", "MeLook"]
+            let forbidden: [String]
+            if name == "MyPageScreen.swift" { forbidden = ["meQRLook", "MeLook"] } else if name == "MyPageEditScreen.swift" { forbidden = ["meListStyle", "meNameFont", "meQRLook", "MeLook"] } else { forbidden = ["meListStyle", "meNameFont", "meQRLook", "MePortrait", "MeLook"] }
             for token in forbidden { #expect(!text.contains(token), "\(name) \(token)") }
         }
         let myPage = Self.source("MyPageScreen.swift")
@@ -85,7 +86,7 @@ struct MeVisualWiringTests {
             #expect(!page.isEmpty && page.components(separatedBy: ".meListStyle()").count - 1 == count, "\(start)")
         }
         #expect(me.components(separatedBy: ".meQRLook()").count - 1 == 1 && me.components(separatedBy: ".meNameFont()").count - 1 == 1 && me.components(separatedBy: "MePortrait(").count - 1 == 1)
-        #expect(me.contains("    var size: CGFloat = 64\n    var corner: CGFloat? = nil\n    var outline: Color? = nil\n    let saved: @MainActor () async -> Void"))
+        #expect(me.contains("    var size: CGFloat = 64\n    var corner: CGFloat? = nil\n    var outline: Color? = nil\n    var badge = true\n    let saved: @MainActor () async -> Void"))
         #expect(me.contains("Avatar(name: name, photoUrl: photoUrl, size: size, corner: corner)") && me.contains(".contentShape(AvatarClipShape(corner: corner))"))
         #expect(me.contains(".overlay { if let outline { AvatarClipShape(corner: corner).stroke(outline, lineWidth: 1) } }"))
         for other in ["CalendarDayGrid.swift", "CalendarAvailabilitySheet.swift", "CoachCalendar.swift", "HomeScreen.swift", "InboxScreens.swift", "FindScreen.swift"] {
@@ -102,7 +103,7 @@ struct MeVisualWiringTests {
         #expect(!me.contains("editingName") && me.contains(".navigationDestination(isPresented: $showingShare) {"))
         #expect(me.contains("Text(\"Sign out\")") || me.contains("settings.signOut") )
         let header = Self.section(of: me, from: "private var header: some View {", to: "@ViewBuilder\n    private func sectioned")
-        #expect(header.contains("MePortrait(name: data.details.displayName, photoUrl: data.details.photoUrl, size: EmeraldPearl.Geometry.avatarColumn)") && !header.contains("Avatar(") && !header.contains("PhotoButton"))
+        #expect(header.contains("MePortrait(name: data.details.displayName, photoUrl: data.details.photoUrl, circular: true, size: EmeraldPearl.Geometry.avatarColumn)") && !header.contains("Avatar(") && !header.contains("PhotoButton"))
         #expect(me.contains("Text(data.details.displayName).meNameFont().epText(.primary)") && me.contains("Text(\"@\\(data.details.username)\").font(.subheadline).epText(.secondary)"))
     }
 }

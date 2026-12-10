@@ -78,7 +78,7 @@ export async function toPayRead(db: Db, userId: string): Promise<{ toPay: ToPay 
        b.pay_method AS method, b.payment_status AS status, b.status AS state, u.display_name AS coach, (p.user_id = $1 OR b.player_id IS NULL) AS self, b.player_id AS "playerId", (p.guardian_user_id = $1) AS managed
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id
      JOIN providers pr ON pr.id = b.provider_id JOIN users u ON u.id = pr.user_id LEFT JOIN players p ON p.id = b.player_id
-     WHERE (b.booked_by_user_id = $1 OR p.guardian_user_id = $1) AND (${OWED_SQL}) AND ${PLAYER_OWES_SQL} ORDER BY s.starts_at`, [userId])
+     WHERE (b.booked_by_user_id = $1 OR p.guardian_user_id = $1) AND (${OWED_SQL}) AND ${PLAYER_OWES_SQL} ORDER BY s.starts_at, b.created_at, (${unclaimedSql('b', OWED_AMOUNT_SQL, PLAYER_OWES_SQL)} <= 0), b.order_position, b.player_name, b.id`, [userId])
   const camps = await db.query<{ id: string; orderId: string | null; playerName: string; title: string; label: string; dates: string[]; amountCents: number; method: string | null; status: string; coach: string; firstAt: Date | null; dueAt: Date | null; timezone: string; claimCents: number | null; sentMethod: string | null; notArrived: boolean; acceptedMethods: string[]; self: boolean; playerId: string | null; managed: boolean }>(
     `SELECT r.id, r.order_id AS "orderId", r.player_name AS "playerName", e.title, o.label, e.timezone,
        (SELECT min(d.starts_at) FROM event_days d WHERE d.id = ANY(${regDaysSql('r', 'o')}) AND d.status = 'scheduled') AS "firstAt",

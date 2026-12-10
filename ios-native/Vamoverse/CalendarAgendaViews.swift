@@ -218,10 +218,9 @@ struct AgendaMonthView: View {
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 2), count: 7)
     private let weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 
-    /// r6 p. 4 dot inks: I teach Emerald, my own and the first child Ink, the second child the secondary gray.
     private func dot(_ slot: Int) -> Color {
         guard epActive else { return AgendaLook.dotColor(slot, light: light) }
-        return [EP.green, EP.ink, EP.ink, EP.readable][slot % 4]
+        return EP.sage
     }
 
     private var cellHeight: CGFloat { epActive ? 52 : AgendaLook.target }

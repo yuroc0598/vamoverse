@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { command } from '../../commands/define'
-import { acceptRequest, blockRequest, declineRequest, listRequests, requestConnection } from './connections'
+import { acceptRequest, blockRequest, declineRequest, hideInvitation, listRequests, requestConnection } from './connections'
 
 const requestInput = z.object({ requestId: z.string() })
 
@@ -60,5 +60,13 @@ export const connectionCommands = {
       await blockRequest(db, actor, requestId, { reason: reason ?? null })
       return { reported: true, blocked: true }
     },
+  }),
+
+  'connections.hideInvitation': command({
+    summary: 'Delete an invitation from your Invitations list only. Pending invitations stop showing to you (answering still works from the request itself), past ones stay until you delete them, and the other person is never affected.',
+    access: 'user',
+    mutates: true,
+    input: requestInput,
+    run: ({ actor, db }, { requestId }) => hideInvitation(db, actor, requestId),
   }),
 }

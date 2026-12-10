@@ -46,36 +46,64 @@ struct AvailabilityFormView: View {
 
     private var frame: DayFrame? { DayFrame.make(date: form.date, timeZoneId: layout.timezone) }
 
-    private var courtSelection: Binding<String?> {
+    private var courtSelection: Binding<String> {
         Binding(
             get: {
                 switch form.court {
                 case .explicit(let id): id
-                case .defaultCourt: layout.courts.list.first?.id
-                case .needsChoice: nil
+                case .defaultCourt: layout.courts.list.first?.id ?? ""
+                case .needsChoice: ""
                 }
             },
-            set: { id in if let id { form.setCourt(.explicit(id)) } })
+            set: { id in form.setCourt(id.isEmpty ? .needsChoice : .explicit(id)) })
     }
 
+    @State private var courtPlace = ""
+
     var body: some View {
-        Form {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
             if let frame {
-                Section {
+                Group {
                     Text(VamoFormat.date(frame.start, timeZone: layout.timezone)).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
-                    AvailabilityInstantField(title: "Start", value: form.start, frame: frame, zoneId: layout.timezone, includesDayEnd: false,
-                                             error: form.errors[.start]?.message, identifier: "calendar.form.start") { form.setStart($0) }
-                    AvailabilityInstantField(title: "End", value: form.end, frame: frame, zoneId: layout.timezone, includesDayEnd: true,
-                                             error: form.errors[.end]?.message, identifier: "calendar.form.end") { form.setEnd($0) }
+                    VStack(alignment: .leading, spacing: 0) {
+                    VStack(alignment: .leading, spacing: 0) {
+                    FormDateTimeRow(label: "Start", selection: Binding(get: { form.start ?? frame.start }, set: { form.setStart($0) }),
+                                    components: [.hourAndMinute], lowerBound: frame.start,
+                                    upperBound: frame.end.addingTimeInterval(-AvailabilityInstantChoices.stepSeconds),
+                                    identifier: "calendar.form.start", labelWeight: .regular, compact: true)
+                        .environment(\.timeZone, TimeZone(identifier: layout.timezone) ?? .current)
+                        .accessibilityHint(form.errors[.start]?.message ?? "")
+                    if let message = form.errors[.start]?.message {
+                        Text(message).font(.caption).foregroundStyle(SagePaint.error).accessibilityHidden(true).accessibilityIdentifier("calendar.form.start.error")
+                    }
+                    }
+                    .padding(.leading, 14)
+                    .padding(.trailing, 26)
+                    Rectangle().fill(EP.hairline).frame(height: EmeraldPearl.Geometry.hairline).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 0) {
+                    FormDateTimeRow(label: "End", selection: Binding(get: { form.end ?? AvailabilityInstantChoices.defaultEnd(start: form.start ?? frame.start, minutes: nil, dayEnd: frame.end) }, set: { form.setEnd($0) }),
+                                    components: [.hourAndMinute], lowerBound: frame.start, upperBound: frame.end,
+                                    identifier: "calendar.form.end", labelWeight: .regular, compact: true)
+                        .environment(\.timeZone, TimeZone(identifier: layout.timezone) ?? .current)
+                        .accessibilityHint(form.errors[.end]?.message ?? "")
+                    if let message = form.errors[.end]?.message {
+                        Text(message).font(.caption).foregroundStyle(SagePaint.error).accessibilityHidden(true).accessibilityIdentifier("calendar.form.end.error")
+                    }
+                    }
+                    .padding(.leading, 14)
+                    .padding(.trailing, 26)
+                    }
+                    .background(
+                        RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.cardRadius, style: .continuous).fill(EP.white)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.cardRadius, style: .continuous).strokeBorder(EP.hairline, lineWidth: EmeraldPearl.Geometry.hairline)
+                    )
                     VStack(alignment: .leading, spacing: 4) {
-                        Picker("Court", selection: courtSelection) {
-                            if form.court == .needsChoice { Text("").tag(String?.none) }
-                            ForEach(layout.courts.list) { court in Text(court.name).tag(Optional(court.id)) }
-                        }
-                        .pickerStyle(.menu)
-                        .disabled(layout.courts.list.isEmpty)
-                        .accessibilityHint(form.errors[.court]?.message ?? form.courtPrompt(layout: layout) ?? "")
-                        .accessibilityIdentifier("calendar.form.court")
+                        CourtPicker(courtId: courtSelection, place: $courtPlace,
+                                    courts: layout.courts.list.map { CourtOption(id: $0.id, name: $0.name) }, scope: "calendar.form.court", labelCaps: false)
+                            .accessibilityHint(form.errors[.court]?.message ?? form.courtPrompt(layout: layout) ?? "")
                         if let message = form.errors[.court]?.message {
                             Text(message).font(.caption).foregroundStyle(SagePaint.error).accessibilityHidden(true).accessibilityIdentifier("calendar.form.court.error")
                         } else if let prompt = form.courtPrompt(layout: layout) {
@@ -83,12 +111,9 @@ struct AvailabilityFormView: View {
                         }
                     }
                     VStack(alignment: .leading, spacing: 4) {
-                        Picker("Repeat", selection: Binding(get: { form.repeatChoice }, set: { _ = form.setRepeat($0) })) {
-                            ForEach(form.repeatChoices, id: \.self) { choice in
-                                Text(choice == .once ? "Once" : "Every week").tag(choice)
-                            }
-                        }
-                        .pickerStyle(.segmented)
+                        EPSegmented(selection: Binding(get: { form.repeatChoice }, set: { _ = form.setRepeat($0) }),
+                                    options: form.repeatChoices.map { ($0, $0 == .once ? "Once" : "Every week") },
+                                    label: "Repeat", identifier: "calendar.form.repeat")
                         .accessibilityValue(form.repeatChoice == .once ? "Once" : "Every week")
                         .accessibilityHint(form.errors[.recurrence]?.message ?? "")
                         .accessibilityIdentifier("calendar.form.repeat")
@@ -99,20 +124,26 @@ struct AvailabilityFormView: View {
                 }
             }
             if let message = form.formError {
-                Section {
+                Group {
                     Text(message).foregroundStyle(SagePaint.error).accessibilityIdentifier("calendar.form.formError")
                     if form.routeToOffer {
                         Button("What I offer", action: routeToOffer).accessibilityIdentifier("calendar.form.routeToOffer")
                     }
                 }
             }
-            Section {
+            Group {
                 Button("Save", action: save)
+                    .buttonStyle(EPButtonStyle(role: .primary, minHeight: 46))
+                    .frame(height: 46)
                     .disabled(form.saveBlock(layout: layout) != nil)
                     .accessibilityHint(form.courtPrompt(layout: layout) ?? "")
                     .accessibilityIdentifier("calendar.form.save")
             }
+            }
+            .padding(.horizontal, 17)
+            .padding(.vertical, 12)
         }
+        .background(EP.white)
     }
 }
 
@@ -170,7 +201,7 @@ struct BlockFormView: View {
                                 Button(BlockCopy.untilLabel) { _ = form.setUntil(form.firstEligibleUntil) }
                                     .accessibilityIdentifier("calendar.block.untilAdd")
                             } else {
-                                DatePicker(BlockCopy.untilLabel, selection: untilDate, in: untilRange, displayedComponents: .date)
+                                FormDateTimeRow(label: BlockCopy.untilLabel, selection: untilDate, lowerBound: untilRange.lowerBound)
                                     .environment(\.timeZone, TimeZone(identifier: layout.timezone) ?? .current)
                                     .accessibilityHint(form.errors[.until]?.message ?? "")
                                     .accessibilityIdentifier("calendar.block.until")
@@ -217,9 +248,9 @@ struct AvailabilitySheet: View {
     let save: () -> Void
     let routeToOffer: () -> Void
     let done: () -> Void
+    var editError: String? = nil
 
     @State private var confirmingRemove = false
-    @AccessibilityFocusState private var titleFocused: Bool
 
     private var entry: GridEntry? { layout?.layout.entries.first { $0.fragment?.fragmentId == target.id } }
 
@@ -233,7 +264,8 @@ struct AvailabilitySheet: View {
     }
 
     var body: some View {
-        NavigationStack {
+        VStack(spacing: 0) {
+            EPModalTitleBand(title: title, close: done)
             Group {
                 if let layout {
                     if let binding = Binding($form), mode != .summary {
@@ -250,15 +282,7 @@ struct AvailabilitySheet: View {
                 }
             }
             .sagePush()
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .principal) {
-                    Text(title).font(.headline).accessibilityAddTraits(.isHeader).accessibilityFocused($titleFocused)
-                }
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: done) }
-            }
         }
-        .onAppear { titleFocused = true }
         .accessibilityIdentifier("calendar.availabilitySheet")
     }
 
@@ -272,6 +296,9 @@ struct AvailabilitySheet: View {
             }
             if let message = form?.formError {
                 Text(message).foregroundStyle(SagePaint.error).accessibilityIdentifier("calendar.form.formError")
+            }
+            if let editError {
+                Text(editError).font(.caption).foregroundStyle(SagePaint.error).accessibilityIdentifier("calendar.availableEdit.error")
             }
             if layout.controls.edit == .enabled {
                 Button("Edit time", action: edit).buttonStyle(.bordered).frame(maxWidth: .infinity).accessibilityIdentifier("calendar.availableEdit")

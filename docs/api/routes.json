@@ -354,6 +354,21 @@
       "target": "native"
     },
     {
+      "pattern": "/settings/coaching/courts",
+      "screen": "coachingCourts",
+      "target": "native"
+    },
+    {
+      "pattern": "/settings/coaching/courts/:id/rename",
+      "screen": "renameCourt",
+      "target": "native"
+    },
+    {
+      "pattern": "/settings/coaching/gap",
+      "screen": "coachingGap",
+      "target": "native"
+    },
+    {
       "pattern": "/settings/payouts",
       "screen": "settingsPayouts",
       "target": "native",

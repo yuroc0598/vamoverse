@@ -151,7 +151,7 @@ struct OnboardingScreen: View {
                         keyboard: .default, contentType: .givenName, capitalization: .words, identifier: "setup.kid.\(index).name")
             fieldError("kids.\(index).displayName")
             if let date = kid.wrappedValue.birthDate {
-                DatePicker(copy("kidBirth", "Birth date"), selection: Binding { date } set: { kid.wrappedValue.birthDate = $0 }, in: ...Date.now, displayedComponents: .date)
+                FormDateTimeRow(label: copy("kidBirth", "Birth date"), selection: Binding { date } set: { kid.wrappedValue.birthDate = $0 }, upperBound: .now)
                     .accessibilityIdentifier("setup.kid.\(index).birth")
             } else {
                 Button(copy("addBirth", "Add birth date")) { kid.wrappedValue.birthDate = KidDraft.defaultBirthDate }

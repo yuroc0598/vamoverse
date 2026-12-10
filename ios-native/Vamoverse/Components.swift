@@ -710,6 +710,7 @@ struct KeypadField: UIViewRepresentable {
     var autocorrect = true
     var identifier: String? = nil
     var secure = false
+    var font: UIFont? = nil
     var onSubmit: (@MainActor () -> Void)? = nil
     var onEnd: (@MainActor () -> Void)? = nil
     var format: (@MainActor (String) -> String)? = nil
@@ -729,7 +730,7 @@ struct KeypadField: UIViewRepresentable {
         field.autocorrectionType = autocorrect ? .default : .no
         field.accessibilityIdentifier = identifier
         field.textAlignment = alignment
-        field.font = .preferredFont(forTextStyle: .body)
+        field.font = font ?? .preferredFont(forTextStyle: .body)
         field.adjustsFontForContentSizeCategory = true
         field.accessibilityLabel = label
         field.text = text
@@ -985,10 +986,13 @@ struct FormField: View {
     var format: (@MainActor (String) -> String)?
     var onEnd: (@MainActor () -> Void)?
     var boxed = false
+    var labelWeight: Font.Weight = .semibold
+    var multilineHeight: CGFloat? = nil
+    var lines: ClosedRange<Int> = 3...8
 
     init(_ label: String, text: Binding<String>, prompt: String = "", multiline: Bool = false, keyboard: UIKeyboardType = .default, hint: String? = nil,
          contentType: UITextContentType? = nil, capitalization: UITextAutocapitalizationType = .sentences, autocorrect: Bool = true, identifier: String? = nil,
-         format: (@MainActor (String) -> String)? = nil, onEnd: (@MainActor () -> Void)? = nil, boxed: Bool = false) {
+         format: (@MainActor (String) -> String)? = nil, onEnd: (@MainActor () -> Void)? = nil, boxed: Bool = false, labelWeight: Font.Weight = .semibold, multilineHeight: CGFloat? = nil, lines: ClosedRange<Int> = 3...8) {
         self.label = label
         self._text = text
         self.prompt = prompt
@@ -1002,18 +1006,21 @@ struct FormField: View {
         self.format = format
         self.onEnd = onEnd
         self.boxed = boxed
+        self.labelWeight = labelWeight
+        self.multilineHeight = multilineHeight
+        self.lines = lines
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             if boxed {
-                Text(label).font(.subheadline.weight(.semibold))
+                Text(label).font(.system(size: 14, weight: labelWeight)).foregroundStyle(EP.text(.primary, on: .white))
             } else {
                 Text(label).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
             }
             Group {
                 if multiline {
-                    MultilineField(label: label, placeholder: prompt, text: $text, identifier: identifier)
+                    MultilineField(label: label, placeholder: prompt, text: $text, lines: lines, identifier: identifier)
                 } else {
                     KeypadField(label: label, placeholder: prompt, text: $text, alignment: .natural, keyboard: keyboard, contentType: contentType,
                                 capitalization: capitalization, autocorrect: autocorrect, identifier: identifier, onEnd: onEnd, format: format)
@@ -1021,7 +1028,7 @@ struct FormField: View {
             }
             .keyboardType(keyboard)
             .accessibilityLabel(label)
-            .modifier(FormBoxedChrome(boxed: boxed, multiline: multiline))
+            .modifier(FormBoxedChrome(boxed: boxed, multiline: multiline, multilineHeight: multilineHeight))
             if let hint { Text(hint).font(.caption).foregroundStyle(SagePaint.secondaryText).fixedSize(horizontal: false, vertical: true) }
         }
     }
@@ -1030,14 +1037,15 @@ struct FormField: View {
 private struct FormBoxedChrome: ViewModifier {
     let boxed: Bool
     let multiline: Bool
+    var multilineHeight: CGFloat? = nil
 
     func body(content: Content) -> some View {
         if boxed {
             content
-                .frame(maxWidth: .infinity, minHeight: multiline ? 96 : 44, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: multilineHeight ?? (multiline ? 96 : 44), alignment: .leading)
                 .padding(.horizontal, 12)
-                .background(EP.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1))
+                .background(EP.white, in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.fieldRadius, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.fieldRadius, style: .continuous).strokeBorder(Color(ep: EmeraldPearl.fieldBorder), lineWidth: 1))
         } else {
             content
         }
@@ -1048,19 +1056,31 @@ struct FormBoxedPicker<SelectionValue: Hashable, Content: View>: View {
     let label: String
     @Binding var selection: SelectionValue
     var identifier: String? = nil
+    var labelWeight: Font.Weight = .semibold
+    var chevron = false
     @ViewBuilder var content: () -> Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.subheadline.weight(.semibold))
+            Text(label).font(.system(size: 14, weight: labelWeight)).foregroundStyle(EP.text(.primary, on: .white))
             Picker(label, selection: $selection) { content() }
                 .pickerStyle(.menu)
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 .padding(.horizontal, 12)
-                .background(EP.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1))
+                .background(EP.white, in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.fieldRadius, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.fieldRadius, style: .continuous).strokeBorder(Color(ep: EmeraldPearl.fieldBorder), lineWidth: 1))
                 .accessibilityLabel(label)
                 .accessibilityIdentifier(identifier ?? label)
+                .overlay(alignment: .trailing) {
+                    if chevron {
+                        Image(systemName: "chevron.down")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(EP.text(.primary, on: .white))
+                            .padding(.trailing, 12)
+                            .accessibilityHidden(true)
+                            .allowsHitTesting(false)
+                    }
+                }
         }
     }
 }
@@ -1071,25 +1091,14 @@ struct FormBoxedDate: View {
     var components: DatePickerComponents = [.date]
     var lowerBound: Date? = nil
     var identifier: String? = nil
+    var labelWeight: Font.Weight = .semibold
+    var compact = false
+    var inCard = false
+    var smallCalendar = false
+    var customWheel = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.subheadline.weight(.semibold))
-            Group {
-                if let lowerBound {
-                    DatePicker("", selection: $selection, in: lowerBound..., displayedComponents: components)
-                } else {
-                    DatePicker("", selection: $selection, displayedComponents: components)
-                }
-            }
-            .datePickerStyle(.compact)
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .padding(.horizontal, 12)
-            .background(EP.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1))
-            .accessibilityLabel(label)
-            .accessibilityIdentifier(identifier ?? label)
-        }
+        FormDateTimeRow(label: label, selection: $selection, components: components, lowerBound: lowerBound, identifier: identifier, labelWeight: labelWeight, compact: compact, inCard: inCard, smallCalendar: smallCalendar, customWheel: customWheel)
     }
 }
 

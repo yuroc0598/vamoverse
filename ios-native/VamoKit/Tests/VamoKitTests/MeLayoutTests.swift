@@ -37,7 +37,7 @@ struct MeLayoutTests {
     @Test func decodesOldAndNewServerShapes() throws {
         let old = try page(#"{"groups":[\#(group("you", "You", [row("profile", "Dave")]))]}"#)
         #expect(old.groups[0].heading == nil)
-        let new = try page(#"{"groups":[\#(group("family", "Family", heading: "Family", [row("addChild", "Add child")]))]}"#)
+        let new = try page(#"{"groups":[\#(group("family", "Family", heading: "Family", [row("addChild", "Add my child")]))]}"#)
         #expect(new.groups[0].heading == "Family")
         let none = try page(#"{"groups":[\#(group("money", "Money", heading: .some(nil), [row("money", "Money")]))]}"#)
         #expect(none.groups[0].heading == nil)
@@ -73,19 +73,19 @@ struct MeLayoutTests {
     @Test func startCoachingAndTheFirstChildPathLeadSettings() throws {
         let player = try make([
             group("coaching", "Coaching", [row("start", "Start coaching", path: "/settings/business?welcome=1")]),
-            serverSettings(extra: [row("addChild", "Add child", path: "/settings/family#add")]),
+            serverSettings(extra: [row("addChild", "Add my child", path: "/settings/family#add")]),
         ]).settings
         #expect(player.top.map(\.key) == ["start", "addChild"])
         #expect(player.top.map(\.path) == ["/settings/business?welcome=1", "/settings/family#add"])
         #expect(player.account.isEmpty)
-        #expect(player.addChild == SettingsEntry(id: "me.addChild", title: "Add a child", path: "/settings/family#add"))
+        #expect(player.addChild == SettingsEntry(id: "me.addChild", title: "Add my child", path: "/settings/family#add"))
         #expect(player.general.map { item -> String in if case .link(let entry) = item { return entry.id } else { return "visibility" } } == ["me.notifications", "me.calendarSync"])
     }
 
     @Test func parentsKeepAddChildInFamilyAndNotInSettings() throws {
         let layout = try make([
             group("you", "You", [row("profile", "Dave", path: "/settings/account#profile")]),
-            group("family", "Family", heading: "Family", [row("kid:ply_1", "Mia", path: "/settings/family#ply_1"), row("addChild", "Add child", path: "/settings/family#add")]),
+            group("family", "Family", heading: "Family", [row("kid:ply_1", "Mia", path: "/settings/family#ply_1"), row("addChild", "Add my child", path: "/settings/family#add")]),
             serverSettings(),
         ])
         #expect(layout.blocks.map(\.heading) == ["Family"])
@@ -126,7 +126,7 @@ struct MeLayoutTests {
     @Test func theRootOrdersMoneyThenTheRoleRowsThenFamilyWhateverOrderTheServerSends() throws {
         let parent = try make([
             group("you", "You", [row("profile", "Dave", path: "/settings/account#profile")]),
-            group("family", "Family", heading: "Family", [row("kid:ply_1", "Mia", path: "/settings/family#ply_1"), row("addChild", "Add child", path: "/settings/family#add")]),
+            group("family", "Family", heading: "Family", [row("kid:ply_1", "Mia", path: "/settings/family#ply_1"), row("addChild", "Add my child", path: "/settings/family#add")]),
             group("money", "Money", [row("money", "Money", path: "/money")]),
             group("coaching", "Coaching", [row("start", "Start coaching", path: "/settings/business?welcome=1")]),
             serverSettings(),
@@ -184,7 +184,7 @@ struct MeLayoutTests {
         let layout = try make([
             group("coaching", "Coaching", [row("lessons", "Lessons", path: "/lessons"), row("lessons", "Lessons again", path: "/other"), row("start", "Start coaching", path: "/s1")]),
             group("money", "Money", [row("lessons", "Lessons third", path: "/third"), row("money", "Money", path: "/money")]),
-            serverSettings(extra: [row("start", "Start coaching", path: "/s2"), row("addChild", "Add child", path: "/a1"), row("addChild", "Add child", path: "/a2"), row("futureRow", "Future", path: "/f1"), row("futureRow", "Future again", path: "/f2")]),
+            serverSettings(extra: [row("start", "Start coaching", path: "/s2"), row("addChild", "Add my child", path: "/a1"), row("addChild", "Add my child", path: "/a2"), row("futureRow", "Future", path: "/f1"), row("futureRow", "Future again", path: "/f2")]),
         ])
         #expect(layout.blocks.flatMap { $0.rows.map(\.key) } == ["lessons", "money"])
         #expect(layout.blocks[0].rows[0].path == "/lessons")
@@ -193,7 +193,7 @@ struct MeLayoutTests {
     }
 
     @Test func addChildLeadsTheRemainingSettingsRowsWhichKeepTheirOriginalOrder() throws {
-        let top = try make([serverSettings(extra: [row("f1", "One", path: "/1"), row("addChild", "Add child", path: "/a"), row("f2", "Two", path: "/2"), row("f3", "Three", path: "/3")])]).settings.top
+        let top = try make([serverSettings(extra: [row("f1", "One", path: "/1"), row("addChild", "Add my child", path: "/a"), row("f2", "Two", path: "/2"), row("f3", "Three", path: "/3")])]).settings.top
         #expect(top.map(\.key) == ["addChild", "f1", "f2", "f3"])
         let without = try make([serverSettings(extra: [row("f3", "Three", path: "/3"), row("f1", "One", path: "/1"), row("f2", "Two", path: "/2")])]).settings.top
         #expect(without.map(\.key) == ["f3", "f1", "f2"])
@@ -229,12 +229,12 @@ struct MeLayoutTests {
     }
 
     @Test func addChildIsOfferedInSettingsOnlyWhenTheServerListsItThereAndNeverForParents() throws {
-        let player = try make([group("you", "You", [row("profile", "Dave", path: "/settings/account#profile")]), serverSettings(extra: [row("addChild", "Add child", path: "/settings/family#add")])]).settings
-        #expect(player.addChild == SettingsEntry(id: "me.addChild", title: "Add a child", path: "/settings/family#add"))
+        let player = try make([group("you", "You", [row("profile", "Dave", path: "/settings/account#profile")]), serverSettings(extra: [row("addChild", "Add my child", path: "/settings/family#add")])]).settings
+        #expect(player.addChild == SettingsEntry(id: "me.addChild", title: "Add my child", path: "/settings/family#add"))
         #expect(player.account.map(\.title) == ["Profile"])
         let parent = try make([
             group("you", "You", [row("profile", "Dave", path: "/settings/account#profile")]),
-            group("family", "Family", heading: "Family", [row("kid:ply_1", "Mia", path: "/settings/family#ply_1"), row("addChild", "Add child", path: "/settings/family#add")]),
+            group("family", "Family", heading: "Family", [row("kid:ply_1", "Mia", path: "/settings/family#ply_1"), row("addChild", "Add my child", path: "/settings/family#add")]),
             serverSettings(),
         ]).settings
         #expect(parent.addChild == nil)

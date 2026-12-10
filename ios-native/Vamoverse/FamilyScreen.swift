@@ -46,7 +46,7 @@ private struct FamilyHub: View {
     private var title: String {
         switch shown {
         case .index: "Family"
-        case .add: "Add a child"
+        case .add: "Add my child"
         case .child(let id): juniors.first { $0.id == id }?.displayName ?? "Family"
         }
     }
@@ -85,29 +85,35 @@ private struct FamilyHub: View {
                     }
                 }
                 Section {
-                    Button { pane = .add } label: { HubLabel(title: "Add child", symbol: "person.badge.plus") }
+                    Button { pane = .add } label: { HubLabel(title: "Add my child", symbol: "person.badge.plus") }
                         .accessibilityIdentifier("family.add")
                 }
             }
             .refreshable { await reload() }
         case .add:
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    if welcome { welcomeNote }
-                    AddJuniorSection(reload: reload, added: { addOpener = false; pane = .index })
+            EPPageScreen(title: nil, header: {
+                EPPageHeader(title: "Add my child", back: { goBack() })
+            }) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        if welcome { welcomeNote }
+                        AddJuniorSection(reload: reload, added: { addOpener = false; pane = .index })
+                    }
+                    .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
+                    .padding(.vertical, 12)
                 }
-                .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
-                .padding(.vertical, 12)
+                .refreshable { await reload() }
             }
-            .refreshable { await reload() }
         case .child(let id):
             if let junior = juniors.first(where: { $0.id == id }) {
-                Form {
-                    PlayerProgressSection(playerId: junior.id, tick: sectionTick)
-                    LearnerHistorySection(playerId: junior.id, person: junior.displayName, tick: sectionTick)
-                    JuniorSection(junior: junior, reload: reload, removed: { pane = .index })
-                }
+                EPPageScreen(title: nil, header: {
+                    EPPageHeader(title: junior.displayName, back: { pane = .index }, avatar: AnyView(Avatar(name: junior.displayName, photoUrl: junior.photoUrl, size: 26)))
+                }) {
+                    Form {
+                        JuniorSection(junior: junior, tick: sectionTick, reload: reload, removed: { pane = .index })
+                    }
                     .refreshable { sectionTick += 1; await reload() }
+                }
             }
         }
     }
@@ -153,6 +159,7 @@ private struct FamilyHub: View {
 
 private struct JuniorSection: View {
     let junior: Player
+    var tick = 0
     let reload: @MainActor () async -> Void
     var removed: () -> Void = {}
     @Environment(SessionStore.self) private var session
@@ -161,21 +168,23 @@ private struct JuniorSection: View {
     @State private var removing = false
     @State private var refused: String?
     @State private var refusedTitle: String?
+    @State private var progress: PlayerProgress?
+    @State private var editing = false
 
     private var first: String { String(junior.displayName.split(separator: " ").first ?? Substring(junior.displayName)) }
 
     var body: some View {
-        Section {
-            HStack(spacing: 12) {
-                PhotoButton(playerId: junior.id, name: junior.displayName, photoUrl: junior.photoUrl, size: 56, saved: reload)
-                Text("Only \(first)’s coaches see this photo.").font(.caption).foregroundStyle(SagePaint.secondaryText)
+        if let axes = progress?.axes, ProgressRadar.hasAnyLevel(axes) {
+            Section {
+                ProgressRadarView(axes: axes)
             }
-            PlayerProfileForm(player: junior, showName: true, hidesRatingPromptWhenLevelSet: true, saved: reload)
-        } header: { SageCopy {
-            HStack {
-                Text(junior.displayName)
-                Spacer()
-                Button {
+        }
+        LearnerHistorySection(playerId: junior.id, person: junior.displayName, tick: tick)
+        Section {
+            Button { editing = true } label: { Text("Edit").frame(maxWidth: .infinity, minHeight: 44) }
+                .buttonStyle(EPButtonStyle(role: .outlined))
+                .accessibilityIdentifier("family.edit")
+            Button {
                     let n = junior.upcomingCount ?? 0
                     if n > 0 {
                         refusedTitle = nil
@@ -188,11 +197,12 @@ private struct JuniorSection: View {
                     } else {
                         confirmRemove = true
                     }
-                } label: { Text("Remove").foregroundStyle(SagePaint.destructive).tapTarget(alignment: .trailing) }
-                    .font(.subheadline).textCase(nil).disabled(removing)
+                } label: { Text("Remove").frame(maxWidth: .infinity, minHeight: 48) }
+                    .buttonStyle(EPButtonStyle(role: .destructive))
+                    .overlay(RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.buttonRadius, style: .continuous).strokeBorder(EP.green, lineWidth: EmeraldPearl.Geometry.buttonBorder))
+                    .disabled(removing)
                     .accessibilityIdentifier("family.remove")
-            }
-        } }
+        }
         .alert("Remove \(first)?", isPresented: $confirmRemove) {
             Button("Back", role: .cancel) {}
             Button("Remove", role: .destructive) { Task { await remove() } }
@@ -204,6 +214,15 @@ private struct JuniorSection: View {
         } message: {
             Text(refused ?? "")
         }
+        .task { await loadKid() }
+        .navigationDestination(isPresented: $editing) { JuniorEditScreen(junior: junior, saved: reload) }
+    }
+
+    @MainActor
+    private func loadKid() async {
+        let progressResult = await attempt { () async throws(APIError) in try await session.api.run(.progressGet, ProgressInput(playerId: junior.id)) }
+        guard !Task.isCancelled else { return }
+        if case .success(let fetched) = progressResult { progress = fetched }
     }
 
     private func remove() async {
@@ -244,20 +263,14 @@ private struct AddJuniorSection: View {
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(EP.text(.secondary, on: .white))
                 .accessibilityAddTraits(.isHeader)
-            EPGroupedCard {
-                EPFormRow { FormField("Junior’s name", text: $name, contentType: .name, capitalization: .words) }
-                EPCardDivider()
-                EPFormRow { DatePicker("Birth date", selection: $birthDate, in: ...Date.now, displayedComponents: .date) }
-                EPCardDivider()
-                EPFormRow { GenderPicker(selection: $gender) }
-                EPCardDivider()
-                EPFormRow { LevelFields(draft: $level, tiers: tiers) }
-                EPCardDivider()
-                EPFormRow {
-                    Toggle(Labels.shared.onboardingCopy("kidConsent", ["name": childName.isEmpty ? Labels.shared.onboardingCopy("thisChild", fallback: "this child") : childName],
-                                                        fallback: "I’m \(childName.isEmpty ? "this child" : childName)’s parent or legal guardian"), isOn: $consent)
-                        .accessibilityIdentifier("family.consent")
-                }
+            VStack(alignment: .leading, spacing: 12) {
+                FormField("Junior’s name", text: $name, contentType: .name, capitalization: .words, boxed: true)
+                FormBoxedDate(label: "Birth date", selection: $birthDate, identifier: "family.birthDate")
+                GenderPicker(selection: $gender)
+                LevelFields(draft: $level, tiers: tiers)
+                Toggle(Labels.shared.onboardingCopy("kidConsent", ["name": childName.isEmpty ? Labels.shared.onboardingCopy("thisChild", fallback: "this child") : childName],
+                                                    fallback: "I’m \(childName.isEmpty ? "this child" : childName)’s parent or legal guardian"), isOn: $consent)
+                    .accessibilityIdentifier("family.consent")
             }
             EPPrimaryButton(title: adding ? "Adding…" : "Add junior", identifier: "family.addJunior", enabled: !adding && level.invalidFields.isEmpty, action: add)
             SageCopy {
@@ -319,7 +332,7 @@ struct PlayerProfileForm: View {
                 Text(level).font(.subheadline).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("profile.level")
             }
             if player.isJunior {
-                DatePicker("Birth date", selection: $birthDate, in: ...Date.now, displayedComponents: .date).frame(minHeight: 44)
+                FormDateTimeRow(label: "Birth date", selection: $birthDate, upperBound: .now).frame(minHeight: 44)
                     .onChange(of: birthDate) { _, _ in request(.birthDate) }
             }
             GenderPicker(selection: $gender)

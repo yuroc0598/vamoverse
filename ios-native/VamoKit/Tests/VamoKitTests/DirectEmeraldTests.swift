@@ -18,21 +18,21 @@ struct DirectEmeraldTests {
     @Test(.enabled(if: !DirectEmeraldTests.source("InboxScreens.swift").isEmpty)) func theDirectHeaderAndMenuUseExplicitGreenSurfaceColorsThatDoNotDependOnTheInheritedScheme() {
         let inbox = Self.source("InboxScreens.swift")
         let title = Self.section(of: inbox, from: "private struct DirectTitleView: View {", to: "private struct GroupTitleView: View {")
-        #expect(title.contains("Text(identity.name).font(.headline).foregroundStyle(EP.text(.primary, on: .green))"), "white name on the green header")
+        #expect(title.contains("Text(identity.name).font(.system(size: 18, weight: .bold)).foregroundStyle(EP.text(.primary, on: .green))"), "18pt bold peer name on the green header")
         #expect(title.contains("Text(handle).font(.caption).foregroundStyle(EP.text(.secondary, on: .green))"), "soft white handle, never the dark-on-green system secondary")
         #expect(!title.contains(".foregroundStyle(.secondary)"))
         let menu = Self.section(of: inbox, from: "private struct DirectMenuButton: View {", to: "private struct DirectSettingsScreen: View {")
         #expect(menu.contains(".foregroundStyle(EP.ink)") && menu.contains(".presentationBackground(EP.white)") && menu.contains(".tint(EP.green)"), "the popover is a white surface with Ink rows and Emerald tint")
         let settings = Self.section(of: inbox, from: "private struct DirectSettingsScreen: View {", to: "private struct DirectTitleView: View {")
-        #expect(settings.contains("Text(GroupChatCopy.settings).font(.headline).foregroundStyle(EP.text(.primary, on: .green))") && settings.contains("Text(subtitle).font(.caption).foregroundStyle(EP.text(.secondary, on: .green))"))
+        #expect(settings.contains("Text(confirmName)") && !settings.contains("Text(GroupChatCopy.settings).font(.headline)"), "the bar shows the peer name, not a Settings title")
     }
 
-    @Test(.enabled(if: !DirectEmeraldTests.source("InboxScreens.swift").isEmpty)) func theDirectSettingsScreenIsWrappedOnceByTheSharedShellAndKeepsRedForDestructiveActions() {
+    @Test(.enabled(if: !DirectEmeraldTests.source("InboxScreens.swift").isEmpty)) func theDirectSettingsScreenIsWrappedOnceByTheSharedShellAndInksBlockReport() {
         let inbox = Self.source("InboxScreens.swift")
         let settings = Self.section(of: inbox, from: "private struct DirectSettingsScreen: View {", to: "private struct DirectTitleView: View {")
-        #expect(settings.components(separatedBy: "var body: some View { chatBody.chatScreen() }").count - 1 == 1)
+        #expect(settings.contains("headerBar\n            chatBody.chatScreen()"), "the F15 bar sits over the shared shell")
         #expect(settings.contains("private var chatBody: some View {"))
-        #expect(settings.contains(".foregroundStyle(action == .unblock ? EP.green : EP.red)"), "Unblock is an Emerald action; Block and Report stay red")
+        #expect(settings.contains(".foregroundStyle(action == .unblock ? EP.green : EP.ink)"), "Unblock is an Emerald action; Block and Report are ink")
         #expect(!settings.contains("preferredColorScheme") && !settings.contains("func chatScreen"), "the shared wrapper is declared by its owner, not here")
         let look = Self.source("ChatLook.swift")
         #expect(look.components(separatedBy: "func chatScreen() -> some View").count - 1 == 1, "exactly one declaration of the shared wrapper")

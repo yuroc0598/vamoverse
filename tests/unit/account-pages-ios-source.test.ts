@@ -58,7 +58,7 @@ describe('Native account pages source contract', () => {
     expect(settings).not.toContain('struct ChangePasswordScreen')
   })
 
-  it('lists Profile, Add a child, Password and Privacy under Account and Notifications then Calendar sync under General, with Help, then Sign out and Delete account in one separate group and no Account or security row', () => {
+  it('lists Profile, Add my child, Password and Privacy under Account and Notifications then Calendar sync under General, with Help, then Sign out and Delete account in one separate group and no Account or security row', () => {
     expect(layout).toContain('account = [\n            entry("profile", id: "settings.profile", title: "Profile"),\n        ].compactMap { $0 }')
     expect(layout).toContain('addChild = settingsRows.first { $0.key == "addChild" && $0.path != nil }')
     expect(layout).toContain('general = [\n            entry("notifications", id: "me.notifications", title: "Notifications").map(Item.link),\n            entry("calendarSync", id: "me.calendarSync", title: "Calendar sync").map(Item.link),\n        ].compactMap { $0 }')
@@ -82,7 +82,7 @@ describe('Native account pages source contract', () => {
   })
 
   it('moves the two existing privacy controls, unchanged, onto their own Privacy page', () => {
-    expect(privacy).toContain('EPScreen(title: "Privacy")')
+    expect(privacy).toContain('EPPageHeader(title: "Privacy", back: { dismiss() })')
     expect(privacy).toContain('ForEach(Array(settings.privacy.enumerated()), id: \\.offset)')
     expect(privacy).toContain('case .visibility: FindVisibilityRow(current: data.details.findVisibility) { choosingVisibility = true }')
     expect(privacy).toContain('FindVisibilityScreen(current: data.details.findVisibility) { value, savedFor in store.confirmFindVisibility(value, viewer: savedFor) }')
@@ -95,7 +95,7 @@ describe('Native account pages source contract', () => {
 
   it('draws Profile as a large centered photo, then an index of Name, Username, City, Rating, Mobile, Email and About me rows, with no Add a child link (it lives in Settings), no Save control and no password row', () => {
     order(profile, ['PhotoButton(playerId: nil', 'fieldRow(.name)', 'fieldRow(.username)', 'fieldRow(.city)', 'profile.rating', '                mobileRow\n', 'fieldRow(.email)', 'aboutMeRow', 'profile.row.aboutMe'])
-    expect(profile).toContain('PhotoButton(playerId: nil, name: details.displayName, photoUrl: details.photoUrl, size: 80, saved: reload)')
+    expect(profile).toContain('PhotoButton(playerId: nil, name: details.displayName, photoUrl: details.photoUrl, size: 96, badge: false, saved: reload)')
     expect(profile.match(/KeypadField\(label: "Name"/g)).toHaveLength(1)
     expect(profile).not.toContain('Profile details')
     expect(profile).toContain('identifier: "profile.name", onEnd: { commit(.name) }, isFocused: focus(.name))')
@@ -105,7 +105,7 @@ describe('Native account pages source contract', () => {
     expect(profile).toContain('    @ViewBuilder private var mobileRow: some View {\n        let value = details.phoneText ?? details.phone ?? ""\n        let shown = mobileLine(phone: details.phone, text: value)\n        if let phone = details.phone, !phone.isEmpty {\n            Button { openMobile(phone: phone, text: value) } label: {')
     expect(profile).toContain('staticRow(ChangeMobileCopy.profileRow, shown)\n                .accessibilityIdentifier("account.phone")')
     expect(profile).not.toContain('staticRow("Mobile"')
-    expect(profile).toContain('NavigationLink(value: AppLink.rating) {')
+    expect(profile).toContain('Button { ratingShown = true } label: {')
     expect(profile).toContain('Text(ratingValue(me) ?? "Not set").font(.footnote).epText(.secondary).lineLimit(2)')
     expect(profile).not.toContain('ChangePasswordScreen()')
     expect(profile).not.toContain('account.changePassword')
@@ -113,9 +113,8 @@ describe('Native account pages source contract', () => {
     expect(profile).not.toMatch(/Toggle\(|\bButton\(|PlayerProfileForm|Mobile verif|Verified|Not verified/)
     expect(rating).toContain('KeypadField(label: "Rating", text: $text')
     expect(rating).toContain('session.api.run(.playersUpdate, input)')
-    expect(rating).toContain('EPScreen(title: nil, controls: {')
-    expect(rating).toContain('Text("Rating")')
-    expect(rating).toContain('.font(.largeTitle.weight(.bold))')
+    expect(rating).toContain('EPPageScreen(title: nil, header: {')
+    expect(rating).toContain('EPPageHeader(title: "Rating", back: { navigator.pop() })')
     expect(settings.match(/PlayerProfileForm\(/g)).toBeNull()
     expect(settings.match(/ChangePasswordScreen\(\)/g)).toBeNull()
   })
@@ -200,6 +199,8 @@ describe('Native account pages source contract', () => {
     expect(notifications.match(/Toggle\(/g)).toHaveLength(3)
     for (const id of ['account.notifyEmail', 'account.notifySms', 'account.notifyPush']) expect(notifications).toContain(`.accessibilityIdentifier("${id}")`)
     expect(notifications).toContain('Toggle("Email", isOn: binding(.email))')
+    expect(notifications).toContain('BorderlessCard {')
+    expect(notifications.match(/minHeight: EmeraldPearl.Geometry.cardRowHeight/g)).toHaveLength(3)
     expect(notifications).toContain('EPRowLabel(title: "Text message"')
     expect(notifications).toContain('EPRowLabel(title: "Push"')
     expect(notifications).toContain('NotificationPreferenceSections(store: preferences)')
@@ -227,7 +228,8 @@ describe('Native account pages source contract', () => {
     expect(kit('PasswordStepUp.swift')).toContain('PasswordChangeInput(proof: held.proof, password: password)')
     expect(kit('PasswordStepUp.swift').match(/\.accountChangePassword,/g)).toHaveLength(1)
     expect(del).toContain('DeleteAccountSection()')
-    expect(del).toContain('.navigationTitle("Delete account")')
+    expect(del).toContain('EPPageHeader(title: "Delete account"')
+    expect(del).toContain('.toolbar(.hidden, for: .navigationBar)')
     expect(section).toContain('Button(role: .destructive) { typed = ""; asking = true } label: {\n                Text("Delete my account")\n                    .font(.subheadline.weight(.semibold))\n                    .foregroundStyle(SagePaint.destructive)')
     expect(section).toContain('.alert("Delete my account?", isPresented: $asking) {')
     expect(section).toContain('TextField("Type DELETE to continue", text: $typed)')
@@ -264,7 +266,7 @@ describe('Native account pages source contract', () => {
     expect(config).toContain('INFOPLIST_KEY_NSCameraUsageDescription = Take a profile photo.')
     expect(components).toContain('var onEnd: (@MainActor () -> Void)? = nil')
     expect(components).toContain('field.addTarget(context.coordinator, action: #selector(Coordinator.ended(_:)), for: .editingDidEnd)')
-    expect(readFileSync('ios-native/Vamoverse/FamilyScreen.swift', 'utf8')).toContain('PhotoButton(playerId: junior.id, name: junior.displayName, photoUrl: junior.photoUrl, size: 56, saved: reload)')
+    expect(readFileSync('ios-native/Vamoverse/JuniorEditScreen.swift', 'utf8')).toContain('PhotoButton(playerId: junior.id, name: junior.displayName, photoUrl: junior.photoUrl, size: 56, saved: saved)')
   })
   it('N1: compares and sends the email the way the server stores it, trimmed and lowercased, so an uncertain save is never judged against the typed case', () => {
     expect(fields).toContain('public static func normalizedEmail(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }')

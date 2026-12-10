@@ -188,7 +188,7 @@ extension Command where Input == LessonsHistoryInput, Output == LessonsHistory {
 }
 
 public enum LessonHistoryFilter: String, CaseIterable, Sendable, Identifiable {
-    case all, privateLessons, group
+    case all, privateLessons, group, camps
 
     public var id: String { rawValue }
 
@@ -197,6 +197,7 @@ public enum LessonHistoryFilter: String, CaseIterable, Sendable, Identifiable {
         case .all: "All"
         case .privateLessons: "Private"
         case .group: "Group"
+        case .camps: "Camps"
         }
     }
 
@@ -205,6 +206,7 @@ public enum LessonHistoryFilter: String, CaseIterable, Sendable, Identifiable {
         case .all: "PAST LESSONS"
         case .privateLessons: "PRIVATE LESSONS"
         case .group: "GROUP LESSONS"
+        case .camps: "CAMPS"
         }
     }
 
@@ -213,6 +215,7 @@ public enum LessonHistoryFilter: String, CaseIterable, Sendable, Identifiable {
         case .all: true
         case .privateLessons: row.kind == "private" || row.kind == "hitting"
         case .group: row.kind == "group" || row.kind == "semi_private"
+        case .camps: row.kind == "camp"
         }
     }
 

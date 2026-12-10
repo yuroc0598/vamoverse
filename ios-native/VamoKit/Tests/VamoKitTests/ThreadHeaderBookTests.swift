@@ -25,11 +25,23 @@ struct ThreadHeaderBookTests {
         #expect(inbox.contains("guard DirectChat.isOneToOne(thread), thread.coach == false,"), "coach is the viewer flag: Book shows for the family viewer, not the coach")
         #expect(inbox.contains("case .provider(let slug)? = peer.profile, ChatProfileTap.isSafeSlug(slug) else { return nil }"))
         #expect(inbox.contains("HStack(spacing: 8) {") && inbox.contains("trailingCluster(thread: conversation.thread, openInvite: openInvite)"), "Book shares the single trailing slot with the menu")
+        #expect(inbox.contains(".frame(minWidth: 61, minHeight: 42)"), "Book pill is 61 by 42")
+    }
+
+    @Test(.enabled(if: ThreadHeaderBookTests.appSources != nil)) func theDirectHeaderChromeMatchesTheMockSizes() {
+        let inbox = Self.source("InboxScreens.swift")
+        #expect(inbox.contains(".navigationBarBackButtonHidden(true)"), "the system back is replaced by the white circle")
+        #expect(inbox.contains("Image(systemName: \"chevron.left\")") && inbox.contains("Button { navigator.pop() }"), "the white circle pops the Navigator stack")
+        #expect(inbox.contains("Text(identity.name).font(.system(size: 18, weight: .bold))"), "the peer title is 18pt bold")
+        #expect(inbox.contains("peerFace(Avatar(name: name, photoUrl: nil, size: 36), thread: thread, current: current)") && inbox.contains("peerFace(Avatar(name: name, photoUrl: url, size: 36), thread: thread, current: current)"), "the header avatar is 36pt")
+        let look = Self.source("ChatLook.swift")
+        #expect(look.contains("if ep { return EP.tintMint }") && look.contains("mine ? (ep ? EP.ink : Color.white)"), "outgoing bubbles are tint with ink text on Emerald Pearl surfaces")
     }
 
     @Test(.enabled(if: ThreadHeaderBookTests.appSources != nil)) func theComposerSendsWithAFilledTextPill() {
         let inbox = Self.source("InboxScreens.swift")
         #expect(inbox.contains("Text(\"Send\")\n                        .font(.subheadline.weight(.semibold))"))
+        #expect(inbox.contains(".frame(width: 56, height: 44)"), "Send is 56 by 44")
         #expect(inbox.contains(".background(EP.green, in: RoundedRectangle(cornerRadius: 12, style: .continuous))"))
         #expect(!inbox.contains("arrow.up.circle.fill"), "no arrow icon in the thread composer")
     }

@@ -72,10 +72,15 @@ public enum InviteOptions {
 
     public static func rows(_ targets: InviteTargets) -> [Row] {
         var rows: [Row] = []
-        if targets.private.available { rows.append(Row(id: "private", kind: .privateTime, title: "Private lesson", subtitle: privateSubtitle)) }
+        var seen = Set<String>()
+        func append(_ row: Row) {
+            guard seen.insert(row.id).inserted else { return }
+            rows.append(row)
+        }
+        if targets.private.available { append(Row(id: "private", kind: .privateTime, title: "Private lesson", subtitle: privateSubtitle)) }
         for group in targets.groups where group.eligible {
             guard let sessionId = group.nextSessionId else { continue }
-            rows.append(Row(id: group.offeringId, kind: .group(sessionId: sessionId), title: group.title, subtitle: group.subtitle))
+            append(Row(id: group.offeringId, kind: .group(sessionId: sessionId), title: group.title, subtitle: group.subtitle))
         }
         return rows
     }

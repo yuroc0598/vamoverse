@@ -89,12 +89,15 @@ struct HowIGetPaidEntry: View {
 }
 
 struct HowIGetPaidScreen: View {
+    @Environment(\.dismiss) private var dismiss
     let host: MoneyHost
     @State private var store = PaidSummaryStore()
     @Environment(SessionStore.self) private var session
 
     var body: some View {
-        EPScreen(title: "How I get paid") {
+        EPPageScreen(title: nil, header: {
+            EPPageHeader(title: "How I get paid", back: { dismiss() })
+        }) {
             Group {
                 switch store.presentation(session) {
                 case .hidden:

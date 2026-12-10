@@ -137,8 +137,8 @@ describe('the real Calendar route', () => {
     expect(day.at(-1)).toBe('bookings')
     for (const tree of [await page(player.userId, {}), await page(c.userId, { view: 'week', date: D })]) expect(findDeep(tree, Segments)[0].props).toMatchObject({ light: true, full: true })
     const coachHeader = findDeep(await page(c.userId, { view: 'list' }), CalendarActions)[0].props as unknown as { today: string | null; moreItems: unknown[]; addItems: unknown[] }
-    expect(coachHeader.moreItems).toEqual([{ href: expect.stringMatching(/^\/calendar\/courts\?view=list&date=\d{4}-\d{2}-\d{2}$/), label: 'Courts' }, { href: expect.stringMatching(/^\/calendar\/gap\?view=list&date=\d{4}-\d{2}-\d{2}$/), label: 'Time between lessons' }])
-    expect((coachHeader as unknown as { moreLook?: string }).moreLook).toBe('coach')
+    expect(coachHeader.moreItems).toEqual([])
+    expect((coachHeader as unknown as { moreLook?: string }).moreLook).toBeUndefined()
     expect(coachHeader.today).toBeNull()
     expect(findDeep(await page(player.userId, {}), CalendarActions)).toHaveLength(0)
   })

@@ -237,7 +237,8 @@ public struct CalendarModel: Sendable, Equatable {
         var sources: [GridSource] = []
         let live = items.filter { !$0.cancelled }
         for (index, span) in day.occupied.enumerated() {
-            let matches = live.filter { $0.startsAt == span.start && $0.endsAt == span.end }
+            let exact = live.filter { $0.startsAt == span.start && $0.endsAt == span.end }
+            let matches = exact.count == 1 ? exact : live.filter { $0.startsAt >= span.start && $0.endsAt <= span.end }
             if matches.count == 1, let item = matches.first {
                 sources.append(GridSource(id: "occupied:\(index):\(item.id)", kind: .occupied, sourceId: item.id, start: span.start, end: span.end, cancelled: false, timeText: item.timeText,
                                           visible: item.title, accessible: "\(item.title), \(item.timeText)", startOffset: span.startOffset, endOffset: span.endOffset))

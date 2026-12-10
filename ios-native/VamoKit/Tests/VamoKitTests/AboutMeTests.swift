@@ -72,11 +72,14 @@ struct AboutMeTests {
             #expect(seg.contains(".frame(minHeight: 62)"), "\(row) height")
         }
         #expect(profile.contains("ratingValue(me) ?? \"Not set\").font(.footnote).epText(.secondary).lineLimit(2)"))
-        #expect(profile.contains("PhotoButton(playerId: nil, name: details.displayName, photoUrl: details.photoUrl, size: 80, saved: reload)"))
+        #expect(profile.contains("PhotoButton(playerId: nil, name: details.displayName, photoUrl: details.photoUrl, size: 96, badge: false, saved: reload)"))
         #expect(profile.contains(".padding(.top, 20)") && profile.contains(".padding(.bottom, 12)"))
         let screen = Self.source("AboutMeScreen.swift")
         #expect(screen.contains("Text(AboutMe.title).font(.footnote.weight(.medium))"))
-        #expect(screen.contains("TextEditor(text: $draft)\n                        .frame(minHeight: 142)"))
+        #expect(screen.contains("TextEditor(text: $draft)\n                        .frame(minHeight: 138)"), "textarea 154 pt incl. padding (frame 59)")
+        #expect(screen.contains(".strokeBorder(EP.sage, lineWidth: 1)"), "unfocused sage border (frame 59)")
+        #expect(screen.contains("}\n            .padding(.top, 19)"), "content top 36 pt below the header (frame 59)")
+        #expect(screen.contains("EPPageScreen(title: nil, header: {") && screen.contains("EPPageHeader(title: AboutMe.title, back: { dismiss() })") && screen.contains(".toolbar(.hidden, for: .navigationBar)") && !screen.contains(".largeTitle"), "F15 header, large title gone (frame 59)")
         #expect(screen.contains("AboutMe.counter(draft)") && screen.contains("AboutMe.caption") && !screen.contains(".accessibilityIdentifier(\"aboutMe.visibility\")"))
     }
 }

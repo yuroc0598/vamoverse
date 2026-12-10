@@ -7,7 +7,7 @@ enum FindLook {
     static let photo: CGFloat = 32
     static let photoCorner: CGFloat = 16
     static let chipTarget: CGFloat = 44
-    static let chipRowGap: CGFloat = 2
+    static let chipRowGap: CGFloat = 3
     static let filterRowGap: CGFloat = 2
     static let controlsMaxHeight: CGFloat = 420
     static let sessionsLabelWidth: CGFloat = 40

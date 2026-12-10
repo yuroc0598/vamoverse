@@ -9,13 +9,16 @@ struct CalendarScreen: View {
     @State private var choosing: CalendarSyncProvider?
     @State private var sheet: ProviderFeedLink?
     @State private var disconnecting: CalendarSyncProvider?
+    @Environment(Navigator.self) private var navigator
 
     var body: some View {
-        EPScreen(title: "Calendar sync") {
+        EPPageScreen(title: nil, header: {
+            EPPageHeader(title: "Calendar sync", back: { navigator.pop() })
+        }) {
             ScrollView {
                 EPGroupedCard {
-                    ForEach(CalendarSyncProvider.allCases) { provider in
-                        if provider != .apple { EPCardDivider() }
+                    ForEach(Array(CalendarSyncProvider.allCases.enumerated()), id: \.element) { index, provider in
+                        if index > 0 { EPCardDivider() }
                         providerRow(provider)
                     }
                 }
@@ -44,6 +47,8 @@ struct CalendarScreen: View {
         } message: {
             Text(CalendarSyncCopy.disconnectMessage)
         }
+        .navigationBarBackButtonHidden(true)
+        .toolbar(.hidden, for: .navigationBar)
     }
 
     private func reload() async {
@@ -80,24 +85,39 @@ struct CalendarScreen: View {
                 .frame(width: 24)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(provider.title).font(.subheadline.weight(.semibold)).epText(.primary)
-                Text(subtitle(provider)).font(.caption).epText(.secondary)
+                Text(provider.title).font(.subheadline.weight(.bold)).epText(.primary).lineLimit(1)
+                Text(subtitle(provider)).font(.caption).epText(.secondary).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if isConnected(provider) {
-                Button(CalendarSyncCopy.switch) { Task { await connect(provider) } }
-                    .buttonStyle(EPButtonStyle(role: .secondary, fillsWidth: false))
-                    .accessibilityIdentifier("calendar.\(provider.rawValue).switch")
-                Button(CalendarSyncCopy.disconnect) { disconnecting = provider }
-                    .buttonStyle(EPButtonStyle(role: .secondary, fillsWidth: false))
-                    .accessibilityIdentifier("calendar.\(provider.rawValue).disconnect")
+                if provider != .apple {
+                    Button(CalendarSyncCopy.switch) { Task { await connect(provider) } }
+                        .buttonStyle(EPButtonStyle(role: .secondary, fillsWidth: false))
+                        .accessibilityIdentifier("calendar.\(provider.rawValue).switch")
+                }
+                Button { disconnecting = provider } label: {
+                    Text(CalendarSyncCopy.disconnect)
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(EP.green)
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 44)
+                        .overlay(RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.buttonRadius, style: .continuous).strokeBorder(EP.green, lineWidth: EmeraldPearl.Geometry.buttonBorder))
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("calendar.\(provider.rawValue).disconnect")
             } else {
-                Button(CalendarSyncCopy.connect) { Task { await connect(provider) } }
-                    .buttonStyle(EPButtonStyle(role: .secondary, fillsWidth: false))
-                    .accessibilityIdentifier("calendar.\(provider.rawValue).connect")
+                Button { Task { await connect(provider) } } label: {
+                    Text(CalendarSyncCopy.connect)
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(EP.green)
+                        .frame(width: 73, height: 43)
+                        .overlay(RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.buttonRadius, style: .continuous).strokeBorder(EP.green, lineWidth: EmeraldPearl.Geometry.buttonBorder))
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("calendar.\(provider.rawValue).connect")
             }
         }
-        .padding(.vertical, 10)
+        .frame(minHeight: 61)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("calendar.\(provider.rawValue)")
     }
@@ -137,6 +157,7 @@ struct CalendarScreen: View {
 }
 
 private struct CalendarChooseScreen: View {
+    @Environment(\.dismiss) private var dismiss
     let provider: CalendarSyncProvider
     let calendars: [CalendarDeviceCalendar]
     let activeTitle: String?
@@ -144,13 +165,16 @@ private struct CalendarChooseScreen: View {
     let pick: (CalendarDeviceCalendar) async -> Void
 
     var body: some View {
-        EPScreen(title: CalendarSyncCopy.chooseCalendar) {
+        EPPageScreen(title: nil, header: {
+            EPPageHeader(title: CalendarSyncCopy.chooseCalendar, back: { dismiss() })
+        }) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(provider.title)
                         .font(.subheadline)
                         .epText(.secondary)
                         .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
+                        .accessibilityIdentifier("calendar.choose.subtitle")
                     EPGroupedCard {
                         if calendars.isEmpty {
                             Text(CalendarSyncCopy.noCalendars)
@@ -191,6 +215,7 @@ private struct CalendarChooseScreen: View {
 }
 
 private struct CalendarSubscribeSheet: View {
+    @Environment(\.dismiss) private var dismiss
     let provider: CalendarSyncProvider
     let link: ProviderFeedLink
     let done: () async -> Void
@@ -201,7 +226,9 @@ private struct CalendarSubscribeSheet: View {
     }
 
     var body: some View {
-        EPScreen(title: provider.title) {
+        EPPageScreen(title: nil, header: {
+            EPPageHeader(title: provider.title, back: { dismiss() })
+        }) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     Text(instruction)

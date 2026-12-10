@@ -18,7 +18,7 @@ public enum GroupDetailsLook {
     public static let announceInk = EmeraldPearl.white
     public static let announceMinHeight = 44.0
     public static let announceMinWidth = 44.0
-    public static let announceHorizontalPadding = 16.0
+    public static let announceHorizontalPadding = 10.0
     public static let announceCorner = 10.0
 
     public static let titleMaxWidth = 200.0

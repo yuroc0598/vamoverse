@@ -19,8 +19,8 @@ struct AdultGroupPresentationTests {
     }
 
     @Test func theNewGroupMenuEntryIsOnByDefaultAndTheExistingItemIsUnchanged() {
-        #expect(ChatPlusItem.items() == [.newMessage, .newGroup], "New message stays the first peer and New group is the second")
-        #expect(ChatPlusItem.items(newGroup: false) == [.newMessage], "the flag still gates only the new entry")
+        #expect(ChatPlusItem.items() == [.newMessage, .newGroup, .invitations], "New message stays the first peer, New group the second, Invitations last")
+        #expect(ChatPlusItem.items(newGroup: false) == [.newMessage, .invitations], "the flag still gates only the new entry")
         #expect(ChatPlusItem.newGroup.label == "New group" && ChatPlusItem.newMessage.label == "New message", "labels")
         #expect(ChatPlusItem.newMessage.systemImage == "bubble.left", "the existing icon is unchanged")
         #expect(ChatPlusItem.newGroup.systemImage == "person.2", "the New group icon")
@@ -118,7 +118,7 @@ struct NewGroupWiringTests {
         #expect(screen.contains("Button(AdultGroupCopy.retry) { retry() }"), "Retry is the only unknown-outcome action")
         #expect(screen.contains("                    if draft.isUncertain {\n                        Button(AdultGroupCopy.retry) { retry() }"), "Retry shows only for an unknown outcome")
         #expect(screen.contains("                    } else {\n                        Button(AdultGroupCopy.createLabel) { create() }"), "Create shows otherwise")
-        #expect(Self.count(of: ".disabled(draft.isLocked)", in: screen) == 2, "rows and the name field lock with the draft")
+        #expect(Self.count(of: ".disabled(draft.isLocked)", in: screen) == 1, "the name field locks with the draft")
         let stale = Self.section(of: screen, from: "private func dropIfStale()", to: "private var picker")
         #expect(stale.contains("guard !draft.accepts(currentScope()) else { return }\n        draft.cancel()\n        cancelled()"), "a changed account leaves the flow")
         #expect(Self.count(of: "dropIfStale()", in: screen) == 4, "user, sign-in and confirmed generation all drop a stale draft")
@@ -126,11 +126,13 @@ struct NewGroupWiringTests {
 
     @Test(.enabled(if: NewGroupWiringTests.appSources != nil)) func thePickerAndNamePagesFollowTheApprovedFrames() {
         let screen = Self.source("NewGroupScreens.swift")
-        for token in ["AdultGroupCopy.stepPeople", "AdultGroupCopy.stepName", "AdultGroupCopy.pickerHelper", "AdultGroupCopy.connectionsHeader", "AdultGroupCopy.nameHeader", "AdultGroupCopy.groupNamePrompt", "AdultGroupCopy.newGroup"] {
+        for token in ["AdultGroupCopy.stepPeople", "AdultGroupCopy.stepName", "AdultGroupCopy.pickerHelper", "AdultGroupCopy.nameHeader", "AdultGroupCopy.groupNamePrompt", "AdultGroupCopy.newGroup"] {
             #expect(screen.contains(token), "uses the shared copy")
         }
-        #expect(screen.contains("checkmark.square.fill") && screen.contains("\"square\""), "the checkbox comes first")
-        #expect(screen.contains("EPGroupedCard") && screen.contains("EPCardDivider()"), "people sit in one grouped card")
+        #expect(screen.contains("PlayerPicker(students: draft.people.map(PickedPlayer.init(person:)), multi: true,"), "21 wires the shared picker")
+        #expect(screen.contains("selected: Set(draft.selected.map") && screen.contains("identifier: \"newgroup.picker\""), "the draft selection drives the picker")
+        #expect(screen.contains("onToggle: { pick in if let id = pick.userId { draft.toggle(id) } }"), "toggles stay on the draft")
+        #expect(!screen.contains("personRow(person)"), "the bespoke rows are gone")
         #expect(!screen.contains("safeAreaInset"), "the actions stay in the scroll flow")
         #expect(screen.contains("Button(AdultGroupCopy.continueLabel) { draft.continueToName() }\n                        .buttonStyle(EPButtonStyle(role: .primary))"), "Continue is a full-width primary action")
     }
@@ -138,6 +140,9 @@ struct NewGroupWiringTests {
     @Test(.enabled(if: NewGroupWiringTests.appSources != nil)) func studentsSelectOpensTheNameStepWithFixedMembersAndTheThreadMenuGainsInvite() {
         let crew = Self.source("CrewScreen.swift")
         #expect(crew.contains(".accessibilityIdentifier(\"students.select\")") && crew.contains(".accessibilityIdentifier(\"students.message\")") && crew.contains("fixedUserIds: eligible") && crew.contains(".navigationDestination(isPresented: $messaging)"), "Select mode names the group with the eligible contacts")
+        #expect(crew.contains("NavigationLink(value: AppLink.invite) { Text(\"Invite\") }\n                        .font(.subheadline.weight(.semibold))"), "Invite is a pill matching Select (frames 34/122)")
+        #expect(crew.contains(".overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(EP.sage, lineWidth: 1))"), "boxed search field (frames 34/122)")
+        #expect(crew.contains("Text(header).font(.subheadline.weight(.bold)).foregroundStyle(EP.ink)"), "family headers #1d2124 (frames 34/122)")
         let screen = Self.source("NewGroupScreens.swift")
         #expect(screen.contains("init(scope: NewGroupScope, fixedUserIds: Set<String>") && screen.contains("if draft.step == .name, !draft.fixed"), "fixed members start on the name step with no picker to return to")
         let inbox = Self.source("InboxScreens.swift")

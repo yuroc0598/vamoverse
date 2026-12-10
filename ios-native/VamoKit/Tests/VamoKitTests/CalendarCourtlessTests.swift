@@ -184,8 +184,8 @@ struct CalendarCourtlessSourceTests {
         #expect(sheet.contains("} else if let prompt = form.courtPrompt(layout: layout) {\n                            Text(prompt).font(.caption).foregroundStyle(SagePaint.error).accessibilityIdentifier(\"calendar.form.court.prompt\")"))
         let promptLine = sheet.components(separatedBy: "\n").filter { $0.contains("calendar.form.court.prompt") }
         #expect(promptLine.count == 1 && promptLine.allSatisfy { !$0.contains("accessibilityHidden") }, "the prompt stays in the accessibility tree as ordinary static text")
-        #expect(sheet.contains("Button(\"Save\", action: save)\n                    .disabled(form.saveBlock(layout: layout) != nil)\n                    .accessibilityHint(form.courtPrompt(layout: layout) ?? \"\")\n                    .accessibilityIdentifier(\"calendar.form.save\")"))
-        #expect(sheet.contains(".disabled(layout.courts.list.isEmpty)") && sheet.contains(".accessibilityIdentifier(\"calendar.form.court\")") && sheet.contains("\"calendar.form.court.error\""))
+        #expect(sheet.contains("Button(\"Save\", action: save)\n                    .buttonStyle(EPButtonStyle(role: .primary))\n                    .disabled(form.saveBlock(layout: layout) != nil)\n                    .accessibilityHint(form.courtPrompt(layout: layout) ?? \"\")\n                    .accessibilityIdentifier(\"calendar.form.save\")"))
+        #expect(sheet.contains("CourtPicker(courtId: courtSelection, place: $courtPlace,") && sheet.contains("scope: \"calendar.form.court\"") && sheet.contains("\"calendar.form.court.error\"") && !sheet.contains("Picker(\"Court\", selection:"), "Court menu converted to chips; scoped identifiers; error id kept")
         #expect(sheet.contains(".disabled(form.saveBlock(layout: layout) != nil)") && sheet.components(separatedBy: "courtPrompt(").count - 1 == 3)
     }
 

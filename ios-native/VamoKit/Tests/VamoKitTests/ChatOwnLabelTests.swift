@@ -38,24 +38,24 @@ struct ChatOwnLabelTests {
 
     @Test(.enabled(if: ChatOwnLabelTests.appSources != nil)) func theOwnDirectBubbleRendersNoLabelAndKeepsAlignmentTimestampAndFace() {
         let inbox = Self.source("InboxScreens.swift")
-        let direct = Self.section(of: inbox, from: "    private func directBubble(", to: "    @ViewBuilder\n    private func ownFace(")
+        let direct = Self.section(of: inbox, from: "    private func directBubble(", to: "    @ViewBuilder\n    private func bubbleContent(")
         #expect(!direct.isEmpty)
         #expect(direct.contains("if let author = ChatRowCopy.author(message) { Text(author).chatAuthorLook(mine: message.mine) }"))
         #expect(!direct.contains("ChatRowCopy.me") && !direct.contains("Text(ChatRowCopy"))
         #expect(direct.contains("VStack(alignment: message.mine ? .trailing : .leading, spacing: 2) {"))
-        #expect(direct.contains("Text(ChatMessageTime.text(message.createdAt, now: Date(), calendar: ChatMessageTime.calendar())).font(.caption2).foregroundStyle(ChatMutedStyle())"))
-        #expect(direct.contains("if message.mine { ownFace(message, threadKind: threadKind) }") && direct.contains("if !message.mine { avatar(message, threadKind: threadKind) }"))
+        #expect(direct.contains("Text(ChatMessageTime.text(message.createdAt, now: Date(), calendar: ChatMessageTime.calendar())).font(.caption2).foregroundStyle(EP.ink)"))
+        #expect(!direct.contains("ownFace(message, threadKind: threadKind)") && direct.contains("if !message.mine { avatar(message, threadKind: threadKind) }"), "direct threads show no own avatar")
         #expect(direct.contains(".chatBubbleLook(mine: message.mine)") && direct.contains("bubbleContent(message)"))
     }
 
-    @Test(.enabled(if: ChatOwnLabelTests.appSources != nil)) func theOwnGroupBubbleRendersNoLabelAndTheIncomingAuthorLineIsUnchanged() {
+    @Test(.enabled(if: ChatOwnLabelTests.appSources != nil)) func theOwnGroupBubbleRendersNoLabelAndTheIncomingAuthorLineIsInk() {
         let inbox = Self.source("InboxScreens.swift")
         let body = Self.section(of: inbox, from: "    private func groupBubbleBody(", to: "    @ViewBuilder\n    private func groupOwnFace(")
         #expect(body.contains("bubbleContent(message)") && !body.contains("Text(") && !body.contains("ChatRowCopy") && !body.contains("message.mine"))
         let bubble = Self.section(of: inbox, from: "    private func bubble(_ message: ChatMessage, threadKind: String) -> some View {", to: "    @ViewBuilder\n    private func groupRow(")
-        #expect(bubble.contains("if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(ChatMutedStyle()) }") && bubble.components(separatedBy: "Text(message.senderName)").count - 1 == 1)
+        #expect(bubble.contains("if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(EP.ink) }") && bubble.components(separatedBy: "Text(message.senderName)").count - 1 == 1)
         #expect(bubble.contains("groupBubbleBody(message)") && bubble.contains(".chatBubbleOrAnnouncementLook(mine: message.mine, announcement: message.isAnnouncement)"))
-        #expect(bubble.contains("Text(ChatMessageTime.text(message.createdAt, now: Date(), calendar: ChatMessageTime.calendar())).font(.caption2).foregroundStyle(ChatMutedStyle())"))
+        #expect(bubble.contains("Text(ChatMessageTime.text(message.createdAt, now: Date(), calendar: ChatMessageTime.calendar())).font(.caption2).foregroundStyle(EP.ink)"))
         #expect(bubble.contains("if message.mine { groupOwnFace(message, threadKind: threadKind) }") && bubble.contains("VStack(alignment: message.mine ? .trailing : .leading, spacing: 2) {"))
     }
 

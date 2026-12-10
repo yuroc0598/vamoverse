@@ -267,6 +267,7 @@ public struct PublicSchedule: Decodable, Sendable, Equatable {
         public let id: String
         public let slug: String
         public let displayName: String
+        public let username: String?
         public let avatarUrl: String?
         public let offersCoaching: Bool
         public let offersHitting: Bool
@@ -287,9 +288,15 @@ public struct PublicSchedule: Decodable, Sendable, Equatable {
         public let aboutMe: String?
     }
 
+    public struct PublicCourt: Decodable, Sendable, Equatable, Identifiable {
+        public let id: String
+        public let name: String
+    }
+
     public let provider: Provider
     public let sessions: [SessionView]
     public let events: [EventCard]?
+    public let courts: [PublicCourt]?
 }
 
 public struct CreditPackage: Decodable, Sendable, Equatable, Identifiable {

@@ -226,11 +226,20 @@ struct OfferingForm<Header: View>: View {
         var levelTiers: Set<String> = []
         var discipline = ""
         var audience = "adults"
+        var ageMin: Int?
+        var ageMax: Int?
         var visibility = "public"
         var courtId = ""
         var locationName = ""
         var locationNote = ""
         var playerId = ""
+
+        mutating func setAge(lo: Int, hi: Int) {
+            let clamped = AgeRange.clamp(lo: lo, hi: hi)
+            ageMin = clamped.lo
+            ageMax = clamped.hi
+            audience = AgeRange.audience(lo: clamped.lo, hi: clamped.hi, fallback: audience)
+        }
     }
 
     private var kinds: [String] {
@@ -361,8 +370,8 @@ struct OfferingForm<Header: View>: View {
                 .accessibilityIdentifier("offering.slots")
             }
             if form.repeatMode == "slots" { Text("Players pick a time inside your window").font(.caption).foregroundStyle(SagePaint.secondaryText) }
-            DatePicker(form.repeatMode == "once" ? "Date" : "Starting", selection: $form.startDate, displayedComponents: .date)
-            DatePicker(form.repeatMode == "slots" ? "First slot starts" : "Start time", selection: $form.startTime, displayedComponents: .hourAndMinute)
+            FormDateTimeRow(label: form.repeatMode == "once" ? "Date" : "Starting", selection: $form.startDate)
+            FormDateTimeRow(label: form.repeatMode == "slots" ? "First slot starts" : "Start time", selection: $form.startTime, components: [.hourAndMinute])
             if pastStart && form.repeatMode == "once" {
                 Text("Pick a time that hasn’t passed yet.").font(.caption).foregroundStyle(SagePaint.error).accessibilityIdentifier("offering.pastStart")
             }
@@ -388,7 +397,7 @@ struct OfferingForm<Header: View>: View {
                     }
                 }
                 Toggle("Ends (optional)", isOn: $form.hasEnd)
-                if form.hasEnd { DatePicker("Ends on", selection: $form.endDate, displayedComponents: .date) }
+                if form.hasEnd { FormDateTimeRow(label: "Ends on", selection: $form.endDate) }
             }
         }
     }
@@ -460,11 +469,10 @@ struct OfferingForm<Header: View>: View {
                 }
                 .accessibilityIdentifier("offering.levelTiers")
             }
-            Picker("For", selection: $form.audience) {
-                Text("Adults").tag("adults")
-                Text("Juniors").tag("juniors")
-                Text("Adults and juniors").tag("all")
-            }
+            AgeRangeSlider(
+                lo: Binding(get: { form.ageMin ?? AgeRange.min }, set: { form.setAge(lo: $0, hi: form.ageMax ?? AgeRange.max) }),
+                hi: Binding(get: { form.ageMax ?? AgeRange.max }, set: { form.setAge(lo: form.ageMin ?? AgeRange.min, hi: $0) }),
+                identifier: "offering.ages")
             Picker("Who can see it", selection: $form.visibility) {
                 Text("Anyone with my page link").tag("public")
                 Text("Only my students").tag("clients")
@@ -483,11 +491,7 @@ struct OfferingForm<Header: View>: View {
 
     private var whereSection: some View {
         Section(header: SageHeader("Where")) {
-            Picker("Where", selection: $form.courtId) {
-                ForEach(courts) { Text($0.name).tag($0.id) }
-                Text("Somewhere else").tag("")
-            }
-            if form.courtId.isEmpty { FormField("Place", text: $form.locationName, prompt: "Fremont Tennis Center") }
+            CourtPicker(courtId: $form.courtId, place: $form.locationName, courts: courts.map(CourtOption.init), scope: "offeringForm.court")
             FormField("Note for players (optional)", text: $form.locationNote, prompt: "Bring water; balls provided")
         }
     }
@@ -521,7 +525,7 @@ struct OfferingForm<Header: View>: View {
             form.free = o.priceCents == 0; form.methods = o.methods; form.cardTiming = o.cardTiming ?? "at_booking"
             form.levelSystem = o.levelSystem ?? ""; form.levelMin = o.levelMin.map(number) ?? ""; form.levelMax = o.levelMax.map(number) ?? ""
             form.levelTiers = Set(o.levelTiers ?? [])
-            form.discipline = o.discipline ?? ""; form.audience = o.audience; form.visibility = o.visibility
+            form.discipline = o.discipline ?? ""; form.audience = o.audience; form.ageMin = o.ageMin; form.ageMax = o.ageMax; form.visibility = o.visibility
             form.courtId = o.courtId ?? ""; form.locationName = o.locationName ?? ""; form.locationNote = o.locationNote ?? ""
         } else {
             let kind = initialKind.map { Labels.shared.presentedOfferingKind($0) }.flatMap { kinds.contains($0) ? $0 : nil } ?? kinds.first ?? "group"
@@ -580,7 +584,8 @@ struct OfferingForm<Header: View>: View {
             slotsPerDay: form.repeatMode == "slots" ? form.slotsPerDay : 1,
             repeatWeekdays: form.repeatMode == "once" ? nil : form.repeatWeekdays.sorted(),
             repeatEveryWeeks: form.repeatEveryWeeks,
-            endDate: form.repeatMode != "once" && form.hasEnd ? Zoned.strings(form.endDate, timeZone: tz).date : nil)
+            endDate: form.repeatMode != "once" && form.hasEnd ? Zoned.strings(form.endDate, timeZone: tz).date : nil,
+            ageMin: form.ageMin, ageMax: form.ageMax)
         var request = input
         request.playerId = canPickStudent && !form.playerId.isEmpty ? form.playerId : nil
         if offering == nil && form.repeatMode == "once", let start = Zoned.date(day, time, timeZone: tz), start <= .now {

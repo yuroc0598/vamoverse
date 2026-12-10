@@ -74,7 +74,7 @@ struct SecondaryTextAuditTests {
         #expect(settings.contains("SageCopy {\n                Text(\"Payment records are kept for accounting, without your details.\")\n                    .font(.footnote)") && settings.contains(".font(.subheadline)\n                .foregroundStyle(EP.text(.primary, on: .white))"), "Delete description (Ink, as in frame 89) and footer")
         let calendar = Self.source("CalendarScreen.swift")
         #expect(calendar.contains("Text(subtitle(provider)).font(.caption).epText(.secondary)"), "Calendar sync provider status")
-        #expect(calendar.contains("Text(provider.title).font(.subheadline.weight(.semibold)).epText(.primary)") && calendar.contains("Text(instruction)") && calendar.contains(".epText(.secondary)"), "Calendar provider rows, sheet instructions")
+        #expect(calendar.contains("Text(provider.title).font(.subheadline.weight(.bold)).epText(.primary)") && calendar.contains("Text(instruction)") && calendar.contains(".epText(.secondary)"), "Calendar provider rows, sheet instructions")
         #expect(calendar.contains("Button(CalendarSyncCopy.disconnect, role: .destructive)"), "Disconnect stays destructive")
     }
 

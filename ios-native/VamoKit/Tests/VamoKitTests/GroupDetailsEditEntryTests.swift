@@ -48,6 +48,6 @@ struct GroupDetailsEditEntryTests {
         #expect(screen.contains("ToolbarItem(placement: .principal) { GroupDetailsTitleView("))
         #expect(screen.contains(".frame(maxWidth: GroupDetailsLook.titleMaxWidth)"), "the long title is capped so Edit stays out of the toolbar overflow menu")
         #expect(Self.count(of: "AnnounceScreen(", in: screen) == 1)
-        #expect(Self.count(of: ".toolbar {", in: screen) == 1 && Self.count(of: "ToolbarItem(", in: screen) == 2)
+        #expect(Self.count(of: ".toolbar {", in: screen) == 1 && Self.count(of: "ToolbarItem(", in: screen) == 4, "one bar; the trailing entry renders per-glass branches")
     }
 }

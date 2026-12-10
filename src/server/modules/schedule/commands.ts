@@ -20,6 +20,8 @@ import { postGroupLessonMoved } from '../messaging/group-events'
 import { createThreadRowsInTx, settleAliases } from '../messaging/messages'
 import { getPlayer } from '../users/players'
 import { requirePublicProvider } from '../providers/profile'
+import { listCourts } from '../providers/courts'
+import { myPagePublicFilter } from '../providers/mypage'
 import { eventCards, myEventStates } from '../events/lists'
 import { archiveOffering, stopPreview } from './stop'
 import { bookedIn, changeText, movePreview } from './move-preview'
@@ -375,14 +377,19 @@ export const scheduleCommands = {
     run: async ({ actor, db }, { slug }) => {
       const provider = await requirePublicProvider(db, slug)
       const { openTimes, canTakeBookings } = await setupFlow(db, provider.id)
-      const listed = (await listPublicSessions(db, provider.id)).filter((s) => canTakeBookings || s.priceCents === 0)
+      const pagePrefs = await myPagePublicFilter(db, provider.id)
+      if (!pagePrefs.showCredentials) provider.certifications = []
+      const listed = pagePrefs.showUpcoming
+        ? (await listPublicSessions(db, provider.id)).filter((s) => (canTakeBookings || s.priceCents === 0) && !pagePrefs.hidden.has(s.id))
+        : []
       const states = actor ? await mySessionStates(db, actor.userId, listed.map((s) => s.id)) : null
       const children = actor ? await mineChildNames(db, actor.userId, listed.map((s) => s.id)) : null
       const sessions = states ? listed.map((s) => ({ ...s, mine: states.get(s.id) ?? null, mineChild: children?.get(s.id) ?? null })) : listed
-      const cards = canTakeBookings ? await eventCards(db, provider.id) : []
+      const cards = canTakeBookings ? (await eventCards(db, provider.id)).filter((e) => !pagePrefs.hiddenEvents.has(e.id)) : []
       const eventStates = actor ? await myEventStates(db, actor.userId, cards.map((e) => e.id)) : null
       const events = eventStates ? cards.map((e) => ({ ...e, mine: eventStates.get(e.id) ?? null })) : cards
-      return { provider, openTimes, canTakeBookings, sessions, events, signedOutNote: actor ? null : BOOKING_COPY.signedOutNote }
+      const courts = (await listCourts(db, provider.id, { activeOnly: true })).map((c) => ({ id: c.id, name: c.name }))
+      return { provider, openTimes, canTakeBookings, sessions, events, courts, signedOutNote: actor ? null : BOOKING_COPY.signedOutNote }
     },
   }),
 }

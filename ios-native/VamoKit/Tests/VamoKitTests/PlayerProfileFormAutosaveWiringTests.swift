@@ -38,8 +38,8 @@ struct PlayerProfileFormAutosaveWiringTests {
     @Test(.enabled(if: PlayerProfileFormAutosaveWiringTests.appSources != nil)) func everyOtherCallerKeepsItsManualSaveAndItsContinueStepUnchanged() {
         #expect(Self.source("EventSignup.swift").contains("Form { PlayerProfileForm(player: player) { addingLevel = nil; await refresh() } }"))
         #expect(Self.source("SessionScreen.swift").contains("Form { PlayerProfileForm(player: player, showName: false) { addingLevel = nil; await reload() } }"))
-        #expect(Self.source("FamilyScreen.swift").contains("PlayerProfileForm(player: junior, showName: true, hidesRatingPromptWhenLevelSet: true, saved: reload)"))
-        for name in ["EventSignup.swift", "SessionScreen.swift", "FamilyScreen.swift"] {
+        #expect(Self.source("JuniorEditScreen.swift").contains("PlayerProfileForm(player: junior, showName: true, hidesRatingPromptWhenLevelSet: true, saved: saved)"))
+        for name in ["EventSignup.swift", "SessionScreen.swift", "JuniorEditScreen.swift"] {
             let text = Self.source(name)
             #expect(Self.count(of: "autosave: true", in: text) == 0 && Self.count(of: "autosave:", in: text) == 0, "\(name)")
         }

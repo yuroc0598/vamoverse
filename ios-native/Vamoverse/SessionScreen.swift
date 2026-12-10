@@ -10,9 +10,13 @@ struct SessionScreen: View {
     let sessionId: String
     var entry: SessionEntry = .page
     @Environment(SessionStore.self) private var session
+    @Environment(\.dismiss) private var dismiss
     @State private var showOptions = false
 
     var body: some View {
+        EPPageScreen(title: nil, header: {
+            EPPageHeader(title: "Session details", back: { dismiss() })
+        }) {
         Loaded(load: { () async throws(APIError) in try await session.api.run(.sessionsView, SessionIdInput(sessionId: sessionId)) }) { page, reload in
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
@@ -21,28 +25,23 @@ struct SessionScreen: View {
                             .accessibilityAddTraits(.isHeader)
                             .accessibilityIdentifier("session.titleHeading")
                     }
-                    Card {
-                        HStack(alignment: .top) {
-                            if entry == .find {
+                    if entry == .find {
+                        Card {
+                            HStack(alignment: .top) {
                                 Spacer()
-                            } else {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    NavigationLink(value: AppLink.provider(slug: page.session.providerSlug)) { Text(page.session.providerName).font(.subheadline) }
-                                    Text(page.session.title).font(.title2.bold())
-                                }
-                                Spacer()
+                                ShareLink(item: session.api.baseURL.appending(path: "s/\(page.session.id)")) { Image(systemName: "square.and.arrow.up") }
+                                    .accessibilityLabel("Share")
                             }
-                            ShareLink(item: session.api.baseURL.appending(path: "s/\(page.session.id)")) { Image(systemName: "square.and.arrow.up") }
-                                .accessibilityLabel("Share")
+                            if page.session.isCancelled {
+                                StatusBadge(text: "Cancelled" + (page.session.cancelReason.map { ": \($0)" } ?? ""), variant: "error")
+                            }
+                            findRows(page.session)
                         }
+                    } else {
                         if page.session.isCancelled {
                             StatusBadge(text: "Cancelled" + (page.session.cancelReason.map { ": \($0)" } ?? ""), variant: "error")
                         }
-                        if entry == .find {
-                            findRows(page.session)
-                        } else {
-                            SessionDetails(session: page.session)
-                        }
+                        findRows(page.session)
                     }
                     if page.isOwner {
                         NavigationLink(value: AppLink.manageSession(id: page.session.id)) { linkCard("Manage this \(Labels.shared.offeringNoun(page.session.kind))") }
@@ -58,13 +57,10 @@ struct SessionScreen: View {
                             }
                             .accessibilityIdentifier(active.id == page.listedBookings.first?.id ? "session.existingBooking" : "session.existingBooking.\(active.id)")
                         }
-                        if entry == .find && page.showsBookPanel {
+                        if page.showsBookPanel {
                             Button { showOptions = true } label: { Text("See booking options").frame(maxWidth: .infinity, minHeight: 44) }
                                 .buttonStyle(EPButtonStyle(role: .primary))
                                 .accessibilityIdentifier("session.bookingOptions")
-                        } else if page.showsBookPanel {
-                            BookPanel(page: page, reload: reload)
-                                .id(page.listedBookings.map(\.id))
                         } else if page.listedBookings.isEmpty {
                             if let busy = page.busyText {
                                 Text(busy).font(.subheadline).foregroundStyle(SagePaint.secondaryText).frame(maxWidth: .infinity).accessibilityIdentifier("session.busy")
@@ -79,22 +75,27 @@ struct SessionScreen: View {
             .background(SagePaint.page.ignoresSafeArea())
             .refreshable { await reload() }
             .navigationDestination(isPresented: $showOptions) { BookPanel(page: page, reload: reload) }
+            }
         }
-        .navigationTitle(entry == .find ? "Session details" : "")
-        .navigationBarTitleDisplayMode(.inline)
     }
 
     private func findRows(_ session: SessionView) -> some View {
         VStack(alignment: .leading, spacing: 0) {
+            if entry == .page {
+                findRow(label: "What", id: "what") { Text(session.title) }
+            }
             findRow(label: "When", id: "when") { Text(VamoFormat.sessionRange(start: session.startsAt, end: session.endsAt, timeZone: session.timezone)) }
             NavigationLink(value: AppLink.provider(slug: session.providerSlug)) {
-                HStack(alignment: .firstTextBaseline) {
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
                     Text("With").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
-                    Spacer(minLength: 12)
-                    Avatar(name: session.providerName, photoUrl: nil, size: 32).accessibilityHidden(true)
-                    Text(session.providerName).font(.subheadline.weight(.medium)).multilineTextAlignment(.trailing)
+                        .frame(width: 56, alignment: .leading)
+                    Spacer(minLength: 8)
+                    HStack(spacing: 8) {
+                        Avatar(name: session.providerName, photoUrl: nil, size: 32).accessibilityHidden(true)
+                        Text(session.providerName).font(.subheadline.weight(.medium))
+                    }
                 }
-                .frame(minHeight: 44)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -103,20 +104,29 @@ struct SessionScreen: View {
                 findRow(label: "Place", id: "place") { PlaceLink(name: session.locationName, address: session.locationAddress) }
             }
             findRow(label: "Price", id: "price") { Text(VamoFormat.priceLabel(cents: session.priceCents, methods: session.methods)) }
+            if session.priceCents > 0 {
+                Text(VamoFormat.policyLabel(windowHours: session.cancelWindowHours, lateFeePct: session.lateCancelFeePct, noShowPct: session.noShowFeePct))
+                    .font(.caption).foregroundStyle(SagePaint.secondaryText)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, 6)
+                    .accessibilityIdentifier("session.row.policy")
+            }
         }
     }
 
     private func findRow<Content: View>(label: String, id: String, @ViewBuilder value: () -> Content) -> some View {
-        HStack(alignment: .firstTextBaseline) {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
             Text(label).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
-            Spacer(minLength: 12)
-            value().font(.subheadline.weight(.medium)).multilineTextAlignment(.trailing)
+                .frame(width: 56, alignment: .leading)
+            Spacer(minLength: 8)
+            value().font(.subheadline.weight(.medium))
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .multilineTextAlignment(.trailing)
         }
-        .frame(minHeight: 36)
+        .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("session.row.\(id)")
     }
-
     private func linkCard(_ text: String) -> some View {
         Card { Text(text).fontWeight(.medium).frame(maxWidth: .infinity) }
     }

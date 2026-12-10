@@ -29,18 +29,13 @@ struct GroupChoiceLightLabel: View {
 
     var body: some View {
         HStack(spacing: GroupSettingsLook.rowGap) {
-            switch GroupSettingsLook.mark(light: true, hasChoice: hasChoice, selected: selected) {
-            case .none: EmptyView()
-            case .empty: GroupChoiceMarkView(selected: false)
-            case .selected: GroupChoiceMarkView(selected: true)
-            }
             Text(title)
             Spacer()
-            if GroupSettingsLook.trailingCheck(light: true, hasChoice: hasChoice, selected: selected) {
-                Image(systemName: "checkmark").foregroundStyle(Color.accentColor)
+            if selected {
+                Image(systemName: "checkmark").foregroundStyle(EP.ink).accessibilityHidden(true)
             }
         }
-        .frame(minHeight: GroupSettingsLook.rowMinHeight)
+        .frame(minHeight: 44)
         .contentShape(Rectangle())
     }
 }
@@ -60,11 +55,16 @@ struct GroupChoiceRowLook: ViewModifier {
                         .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding / 2))
                     : AnyView(Color.clear)
             )
-        } else if GroupSettingsLook.highlighted(light: scheme == .light, selected: selected) {
-            content.listRowBackground(
-                Color(hex: GroupSettingsLook.selectedFill)
-                    .overlay(Rectangle().strokeBorder(Color(hex: GroupSettingsLook.selectedBorder), lineWidth: GroupSettingsLook.selectedBorderWidth))
-            )
+        } else if scheme == .light {
+            content
+                .listRowInsets(EdgeInsets(top: 0, leading: 17, bottom: 0, trailing: 17))
+                .listRowBackground(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(EP.white)
+                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1))
+                        .padding(.horizontal, 17)
+                )
+                .listRowSeparator(.hidden)
         } else {
             content
         }
@@ -100,17 +100,19 @@ struct GroupSettingsShell<Content: View>: View {
     let groupTitle: String?
     @ViewBuilder let content: Content
 
+    @Environment(\.dismiss) private var dismiss
+
     var body: some View {
         if let groupTitle, let subtitle = GroupSettingsLook.subtitle(title: groupTitle, light: true) {
-            EPScreen(title: title, controls: {
-                Text(subtitle)
-                    .font(.subheadline)
-                    .epText(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityIdentifier("group.settings.subtitle")
-            }, content: { content })
+            EPPageScreen(title: nil, header: {
+                EPPageHeader(title: title, back: { dismiss() }, subtitle: subtitle)
+            }) { content }
+            .toolbar(.hidden, for: .navigationBar)
         } else {
-            EPScreen(title: title) { content }
+            EPPageScreen(title: nil, header: {
+                EPPageHeader(title: title, back: { dismiss() })
+            }) { content }
+            .toolbar(.hidden, for: .navigationBar)
         }
     }
 }

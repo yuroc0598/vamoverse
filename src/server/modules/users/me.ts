@@ -18,6 +18,20 @@ function levelText(p: Level | null): string | null {
   return parts.length ? parts.join(' · ') : p.tier ? TIER_LABELS[p.tier] : null
 }
 
+function feeLabel(pct: number | null): string | null {
+  if (pct == null) return null
+  if (pct === 100) return 'Full'
+  if (pct === 50) return 'Half'
+  if (pct === 0) return 'Nothing'
+  return `${pct}%`
+}
+
+function cancelDetail(windowHours: number | null, feePct: number | null): string | null {
+  if (windowHours == null) return null
+  const fee = feeLabel(feePct)
+  return fee == null ? `Free up to ${windowHours} hours before` : `Free up to ${windowHours} hours before · ${fee} late fee`
+}
+
 const row = (key: string, title: string, path: string | null, detail: string | null = null, action: Row['action'] = null): Row => ({ key, title, detail, path, action })
 
 const LEVEL_COLUMNS = `utr_singles::float AS "utrSingles", utr_doubles::float AS "utrDoubles", ntrp::float AS ntrp, wtn::float AS wtn, tier`
@@ -25,8 +39,9 @@ const LEVEL_COLUMNS = `utr_singles::float AS "utrSingles", utr_doubles::float AS
 export async function mePage(db: Db, actor: Actor): Promise<{ groups: Group[] }> {
   const me = await maybeOne<Level & { name: string }>(db, `SELECT display_name AS name, ${LEVEL_COLUMNS} FROM players WHERE id = $1`, [actor.playerId])
   const provider = actor.providerId
-    ? await maybeOne<{ slug: string; coaching: boolean; hitting: boolean; students: number }>(db,
-      `SELECT pr.slug, pr.offers_coaching AS coaching, pr.offers_hitting AS hitting,
+    ? await maybeOne<{ slug: string; coaching: boolean; hitting: boolean; students: number; gapMinutes: number | null; cancelWindowHours: number | null; lateCancelFeePct: number | null }>(db,
+      `SELECT pr.slug, pr.offers_coaching AS coaching, pr.offers_hitting AS hitting, pr.gap_minutes AS "gapMinutes",
+         pr.cancel_window_hours AS "cancelWindowHours", pr.late_cancel_fee_pct AS "lateCancelFeePct",
          (SELECT count(*)::int FROM clients c WHERE c.provider_id = pr.id AND ${BOOKED_SQL('c.provider_id', 'c.player_id')}) AS students
        FROM providers pr WHERE pr.id = $1`, [actor.providerId])
     : null
@@ -58,11 +73,23 @@ export async function mePage(db: Db, actor: Actor): Promise<{ groups: Group[] }>
     ]
     : [row('start', M.startCoaching, '/settings/business?welcome=1')]
 
+  const courtNames = actor.providerId
+    ? await db.query<{ name: string }>(`SELECT name FROM courts WHERE provider_id = $1 ORDER BY sort_order, name, id`, [actor.providerId])
+    : []
+  const courtsDetail = courtNames.length ? courtNames.map((c) => c.name).join(', ') : null
+
   const settings: Row[] = [
     ...(kids.length ? [] : [row('addChild', M.addChild, '/settings/family#add')]),
     row('notifications', M.notifications, '/settings/account#notifications'),
     row('calendarSync', M.calendarSync, '/settings/calendar'),
     row('account', M.account, '/settings/account#account'),
+    ...(provider
+      ? [
+        row('homeCourts', M.homeCourts, '/settings/coaching/courts', courtsDetail),
+        row('coachGap', M.coachGap, '/settings/coaching/gap', provider.gapMinutes == null ? null : `${provider.gapMinutes} min`),
+        row('cancelRules', M.cancelRules, '/me/cancel-rules', cancelDetail(provider.cancelWindowHours, provider.lateCancelFeePct)),
+      ]
+      : []),
     row('signOut', M.signOut, null, null, 'signOut'),
     row('delete', M.deleteAccount, '/settings/account#delete'),
   ]

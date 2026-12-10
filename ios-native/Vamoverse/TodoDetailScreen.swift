@@ -2,6 +2,7 @@ import SwiftUI
 import VamoKit
 
 struct TodoDetailScreen: View {
+    @Environment(\.dismiss) private var dismiss
     let itemId: String
     @Environment(SessionStore.self) private var session
     @Environment(\.scenePhase) private var scenePhase
@@ -21,8 +22,11 @@ struct TodoDetailScreen: View {
             if let item = visible, item.kind == "attendance", let sessionId = TodoAttendanceCopy.sessionId(for: item) {
                 TodoAttendanceScreen(sessionId: sessionId, item: item)
             } else {
-                EPScreen(title: TodoThreadCopy.detailsTitle) {
+                EPPageScreen(title: nil, header: {
+            EPPageHeader(title: TodoThreadCopy.detailsTitle, back: { dismiss() })
+        }) {
                     content
+                        .toolbar(.hidden, for: .navigationBar)
                 }
             }
         }

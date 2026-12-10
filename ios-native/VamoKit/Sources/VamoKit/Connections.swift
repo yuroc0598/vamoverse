@@ -17,6 +17,7 @@ public struct ConnectionReportInput: Encodable, Sendable {
 
 public struct ConnectionAccepted: Decodable, Sendable, Equatable { public let threadId: String }
 public struct ConnectionDeclined: Decodable, Sendable, Equatable { public let declined: Bool }
+public struct ConnectionHidden: Decodable, Sendable, Equatable { public let hidden: Bool }
 public struct ConnectionBlocked: Decodable, Sendable, Equatable { public let blocked: Bool }
 public struct ConnectionReported: Decodable, Sendable, Equatable {
     public let reported: Bool
@@ -27,12 +28,17 @@ extension Command where Input == ConnectionRequestInput, Output == ConnectionAcc
 extension Command where Input == ConnectionRequestInput, Output == ConnectionDeclined { public static var connectionsDecline: Self { .init("connections.decline") } }
 extension Command where Input == ConnectionRequestInput, Output == ConnectionBlocked { public static var connectionsBlock: Self { .init("connections.block") } }
 extension Command where Input == ConnectionReportInput, Output == ConnectionReported { public static var connectionsReport: Self { .init("connections.report") } }
+extension Command where Input == ConnectionRequestInput, Output == ConnectionHidden { public static var connectionsHideInvitation: Self { .init("connections.hideInvitation") } }
 
 public enum RequestsList {
     public static func incomingCount(_ requests: ConnectionRequests?) -> Int { requests?.incoming.count ?? 0 }
 
     public static func removing(_ requestId: String, from requests: ConnectionRequests) -> ConnectionRequests {
-        ConnectionRequests(incoming: requests.incoming.filter { $0.requestId != requestId }, outgoing: requests.outgoing)
+        ConnectionRequests(incoming: requests.incoming.filter { $0.requestId != requestId }, outgoing: requests.outgoing, past: requests.past)
+    }
+
+    public static func removingInvitation(_ requestId: String, from requests: ConnectionRequests) -> ConnectionRequests {
+        ConnectionRequests(incoming: requests.incoming.filter { $0.requestId != requestId }, outgoing: requests.outgoing, past: requests.past.filter { $0.requestId != requestId })
     }
 
     public static func detail(_ person: ConnectionPerson) -> String {
@@ -56,6 +62,17 @@ public enum RequestsCopy {
     }
 }
 
+public enum InvitationsCopy {
+    public static let title = "Invitations"
+    public static let pending = "Pending"
+    public static let past = "Past"
+    public static let empty = "No invitations"
+    public static let emptyHint = "Invitations to connect or join will show here."
+    public static let noPending = "No pending invitations."
+    public static let deleted = "Deleted."
+    public static let pendingDot = "Unanswered invitations"
+}
+
 public struct RequestsBoard: Sendable, Equatable {
     public enum Failure: Sendable, Equatable {
         case gone
@@ -70,6 +87,7 @@ public struct RequestsBoard: Sendable, Equatable {
     public init(requests: ConnectionRequests? = nil) { self.requests = requests }
 
     public var incoming: [ConnectionRequests.Incoming] { requests?.incoming ?? [] }
+    public var past: [ConnectionRequests.Past] { requests?.past ?? [] }
     public var count: Int { incoming.count }
 
     public func isBusy(_ id: String) -> Bool { inFlight.contains(id) }
@@ -117,6 +135,12 @@ public struct RequestsBoard: Sendable, Equatable {
     private mutating func remove(_ id: String) {
         guard let requests else { return }
         self.requests = RequestsList.removing(id, from: requests)
+        generation += 1
+    }
+
+    public mutating func removeInvitation(_ id: String) {
+        guard let requests else { return }
+        self.requests = RequestsList.removingInvitation(id, from: requests)
         generation += 1
     }
 }
@@ -277,6 +301,7 @@ public struct RequestsCoordinator: Sendable, Equatable {
         }
     }
 
+    public mutating func hideInvitation(_ id: String) { board.removeInvitation(id) }
     public mutating func beginAnswer(_ id: String, _ ticket: RequestsFlow.Ticket, now: SessionNow) -> Bool {
         guard flow.isFlowLive(ticket, now: now) else { return false }
         return board.begin(id)

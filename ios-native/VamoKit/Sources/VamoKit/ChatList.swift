@@ -135,10 +135,26 @@ public struct FoundPerson: Decodable, Sendable, Equatable, Identifiable {
     public let name: String
     public let username: String
     public let playerId: String?
+    public let area: String?
+    public let ntrp: Double?
+    public let roleLabel: String?
     public let target: Target
     public var id: String { username }
 
     public var start: StartThreadInput? { target.start }
+
+    private enum Keys: String, CodingKey { case name, username, playerId, area, ntrp, roleLabel, target }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        name = try c.decode(String.self, forKey: .name)
+        username = try c.decode(String.self, forKey: .username)
+        playerId = try c.decodeIfPresent(String.self, forKey: .playerId)
+        area = try c.decodeIfPresent(String.self, forKey: .area)
+        ntrp = PlayerPickerModel.decodeNtrp(c, forKey: .ntrp)
+        roleLabel = try c.decodeIfPresent(String.self, forKey: .roleLabel)
+        target = try c.decode(Target.self, forKey: .target)
+    }
 }
 
 public struct ChatSearchResult: Decodable, Sendable, Equatable {
@@ -190,8 +206,34 @@ public struct ConnectionRequests: Decodable, Sendable, Equatable {
         public let sentAt: Date
         public var id: String { requestId }
     }
+    public struct Past: Decodable, Sendable, Equatable, Identifiable {
+        public let requestId: String
+        public let person: ConnectionPerson
+        public let note: String?
+        public let status: String
+        public let direction: String
+        public let decidedAt: Date
+        public var id: String { requestId }
+    }
     public let incoming: [Incoming]
     public let outgoing: [Outgoing]
+    public let past: [Past]
+
+    public init(incoming: [Incoming], outgoing: [Outgoing], past: [Past] = []) {
+        self.incoming = incoming
+        self.outgoing = outgoing
+        self.past = past
+    }
+}
+
+extension ConnectionRequests {
+    private enum CodingKeys: String, CodingKey { case incoming, outgoing, past }
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        incoming = try c.decode([Incoming].self, forKey: .incoming)
+        outgoing = try c.decode([Outgoing].self, forKey: .outgoing)
+        past = try c.decodeIfPresent([Past].self, forKey: .past) ?? []
+    }
 }
 
 extension Command where Input == ChatSearchInput, Output == ChatSearchResult { public static var messagesSearch: Self { .init("messages.search") } }
@@ -249,9 +291,24 @@ extension MessageThread {
 public struct ChatContact: Decodable, Sendable, Equatable, Identifiable {
     public let label: String
     public let username: String
+    public let area: String?
+    public let ntrp: Double?
+    public let roleLabel: String?
     public let target: ChatTarget
     public var id: String { username }
     public var start: StartThreadInput? { target.start }
+
+    private enum Keys: String, CodingKey { case label, username, area, ntrp, roleLabel, target }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        label = try c.decode(String.self, forKey: .label)
+        username = try c.decode(String.self, forKey: .username)
+        area = try c.decodeIfPresent(String.self, forKey: .area)
+        ntrp = PlayerPickerModel.decodeNtrp(c, forKey: .ntrp)
+        roleLabel = try c.decodeIfPresent(String.self, forKey: .roleLabel)
+        target = try c.decode(ChatTarget.self, forKey: .target)
+    }
 }
 
 public struct ChatContacts: Decodable, Sendable, Equatable {
@@ -272,11 +329,13 @@ public enum NewMessage {
 public enum ChatPlusItem: Sendable, Equatable {
     case newMessage
     case newGroup
+    case invitations
 
     public var label: String {
         switch self {
         case .newMessage: "New message"
         case .newGroup: AdultGroupCopy.newGroup
+        case .invitations: "Invitations"
         }
     }
 
@@ -284,10 +343,11 @@ public enum ChatPlusItem: Sendable, Equatable {
         switch self {
         case .newMessage: "bubble.left"
         case .newGroup: "person.2"
+        case .invitations: "envelope"
         }
     }
 
-    public static func items(newGroup: Bool = AdultGroupsFeature.newGroupEntry) -> [ChatPlusItem] { newGroup ? [.newMessage, .newGroup] : [.newMessage] }
+    public static func items(newGroup: Bool = AdultGroupsFeature.newGroupEntry) -> [ChatPlusItem] { (newGroup ? [.newMessage, .newGroup] : [.newMessage]) + [.invitations] }
 }
 
 extension Command where Input == NoInput, Output == ChatContacts { public static var messagesContacts: Self { .init("messages.contacts") } }

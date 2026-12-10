@@ -47,5 +47,6 @@ struct ChatPinnedTodoRow: View {
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("chat.todo")
         .epRow()
+        .listRowInsets(EdgeInsets(top: 0, leading: 17, bottom: 0, trailing: EmeraldPearl.Geometry.sheetPadding))
     }
 }

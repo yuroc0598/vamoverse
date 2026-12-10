@@ -92,8 +92,10 @@ struct GroupSettingsLookTests {
         let inbox = Self.source("InboxScreens.swift")
         let notifications = Self.section(of: inbox, from: "private struct NotificationsScreen: View {", to: "private struct DirectMenuButton: View {")
         #expect(!notifications.isEmpty)
-        for token in ["ForEach(NotifyOptions.tierRows(setting)) { option in", "if choosingMute || setting.tier == .mute {", "ForEach(NotifyOptions.muteRows(setting)) { option in",
+        for token in ["optionsCard(NotifyOptions.tierRows(setting))", "if choosingMute || setting.tier == .mute {", "optionsCard(NotifyOptions.muteRows(setting))",
+                      "ForEach(Array(options.enumerated()), id: \\.element.id) { index, option in",
                       "Button { select(option) } label: {", ".disabled(pending)", ".accessibilityIdentifier(\"group.notify.\\(option.id)\")",
+                      ".background(EP.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))", ".strokeBorder(EP.hairline, lineWidth: 1)", "Rectangle().fill(EP.hairline).frame(height: 1)",
                       ".accessibilityAddTraits(option.selected ? .isSelected : [])", "GroupChoiceLightLabel(title: option.label, selected: option.selected, hasChoice: option.choice != nil)",
                       ".buttonStyle(.plain)", ".modifier(GroupChoiceRowLook(selected: option.selected))",
                       "guard let choice = option.choice else {", "choosingMute.toggle()", "guard !option.selected, !pending else { return }", ".onAppear { choosingMute = notify.value?.tier == .mute }",
@@ -128,7 +130,7 @@ struct GroupSettingsLookTests {
     @Test(.enabled(if: GroupSettingsLookTests.appSources != nil)) func theThreeGroupSettingsScreensSitInTheEmeraldShellWithTheGroupTitleInTheHeaderAndReadableRows() {
         let views = Self.source("GroupSettingsLookViews.swift")
         let shell = Self.section(of: views, from: "struct GroupSettingsShell<Content: View>: View {", to: "\n}\n")
-        #expect(shell.contains("EPScreen(title: title, controls: {") && shell.contains(".epText(.secondary)") && shell.contains(".accessibilityIdentifier(\"group.settings.subtitle\")") && shell.contains("EPScreen(title: title) { content }"), "the group title sits under the screen title on the green header; the pushed screens have only the title")
+        #expect(shell.contains("EPPageHeader(title: title, back: { dismiss() }, subtitle: subtitle)") && shell.contains("EPPageHeader(title: title, back: { dismiss() })"), "the group title sits under the screen title on the green header; the pushed screens have only the title")
         #expect(shell.contains("GroupSettingsLook.subtitle(title: groupTitle, light: true)"), "the subtitle is still the trimmed real group title and never empty")
         let inbox = Self.source("InboxScreens.swift")
         let screens = Self.section(of: inbox, from: "private struct GroupSettingsScreen: View {", to: "private struct DirectMenuButton: View {")
@@ -155,5 +157,12 @@ struct GroupSettingsLookTests {
         #expect(Self.filesContaining("GroupSettingsRowLabel") == ["GroupSettingsLookViews.swift", "InboxScreens.swift"])
         #expect(Self.filesContaining("GroupSettingsLook.") == ["GroupSettingsLookViews.swift"])
         #expect(!Self.source("GroupDetailsScreen.swift").contains("GroupSettingsLook") && !Self.source("GroupDetailsScreen.swift").contains("GroupChoice"))
+    }
+}
+
+extension GroupSettingsLookTests {
+    @Test(.enabled(if: GroupSettingsLookTests.appSources != nil)) func settingsShellHidesTheSystemBar() {
+        let shell = Self.source("GroupSettingsLookViews.swift")
+        #expect(shell.components(separatedBy: ".toolbar(.hidden, for: .navigationBar)").count - 1 == 2, "both shell branches draw one header")
     }
 }

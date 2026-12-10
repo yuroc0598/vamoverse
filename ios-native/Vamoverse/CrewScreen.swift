@@ -14,6 +14,7 @@ struct StudentsScreen: View {
     @State private var messaging = false
     @State private var filter: StudentFamilies.Filter = .all
     @State private var groupId: String? = nil
+    @State private var moreOpen = false
 
     struct Data: Sendable {
         let clients: [Client]
@@ -24,7 +25,6 @@ struct StudentsScreen: View {
 
     private var searchField: some View {
         HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass").foregroundStyle(SagePaint.secondaryText).accessibilityHidden(true)
             TextField(isHitterOnly ? "Search players or parents" : "Search students or parents", text: $search, prompt: Text(isHitterOnly ? "Search players or parents" : "Search students or parents").foregroundStyle(SagePaint.secondaryText))
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
@@ -37,12 +37,12 @@ struct StudentsScreen: View {
                     .accessibilityIdentifier("students.search.clear")
             }
         }
-        .padding(.horizontal, 10)
+        .padding(.horizontal, 12)
         .frame(minHeight: 44)
-        .background(SagePaint.quietFill, in: RoundedRectangle(cornerRadius: 8))
-        .padding(.horizontal, 16)
+        .background(EP.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(EP.sage, lineWidth: 1))
+        .padding(.horizontal, 17)
         .padding(.vertical, 8)
-        .background(.bar)
     }
 
     private func chip(_ title: String, id: String, selected: Bool, action: @escaping () -> Void) -> some View {
@@ -57,6 +57,63 @@ struct StudentsScreen: View {
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier(id)
+    }
+
+    private func chipBar(_ chips: [ClientGroup]) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                chip("All", id: "students.filter.all", selected: groupId == nil && filter == .all) { filter = .all; groupId = nil }
+                chip("Not paid", id: "students.filter.notPaid", selected: groupId == nil && filter == .notPaid) { filter = .notPaid; groupId = nil }
+                if let first = chips.first {
+                    chip(first.title, id: "students.filter.group", selected: groupId == first.id) { filter = .all; groupId = first.id }
+                }
+                if chips.count > 1 {
+                    Button { moreOpen.toggle() } label: {
+                        HStack(spacing: 4) {
+                            Text("More").font(.subheadline.weight(.semibold))
+                            Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
+                        }
+                        .foregroundStyle(chips.dropFirst().contains { groupId == $0.id } ? EP.white : EP.ink)
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 44)
+                        .background(chips.dropFirst().contains { groupId == $0.id } ? EP.green : EP.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("students.more")
+                }
+            }
+            .padding(.horizontal, 17)
+            .padding(.vertical, 4)
+        }
+        .background(EP.white)
+        .overlay(alignment: .topLeading) {
+            if moreOpen, chips.count > 1 {
+                VStack(spacing: 0) {
+                    ForEach(Array(chips.dropFirst().enumerated()), id: \.element.id) { index, extra in
+                        if index > 0 { Rectangle().fill(EP.hairline).frame(height: 1).padding(.horizontal, 12) }
+                        Button { filter = .all; groupId = extra.id; moreOpen = false } label: {
+                            HStack(spacing: 8) {
+                                Text(extra.title).font(.subheadline).foregroundStyle(EP.ink)
+                                Spacer(minLength: 8)
+                                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(SagePaint.secondaryText).accessibilityHidden(true)
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+                            .padding(.horizontal, 12)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("students.more.\(extra.id)")
+                    }
+                }
+                .frame(width: 169)
+                .background(EP.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1))
+                .padding(.leading, 160)
+                .offset(y: 52)
+            }
+        }
+        .onChange(of: groupId) { _, _ in moreOpen = false }
+        .onChange(of: filter) { _, _ in moreOpen = false }
     }
 
     var body: some View {
@@ -74,50 +131,48 @@ struct StudentsScreen: View {
                 guard let client = byId[id], let userId = client.contactUserId else { return nil }
                 return userId
             })
+            EPPageScreen(title: nil, header: {
+                EPPageHeader(title: isHitterOnly ? "Players" : "Students", back: { navigator.pop() })
+            }) {
+                HStack(spacing: 9) {
+                    Spacer()
+                    Button(selecting ? "Done" : "Select") {
+                        selecting.toggle()
+                        if !selecting { selected = []; messaging = false }
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(EP.green)
+                    .frame(minWidth: 71, minHeight: 43)
+                    .background(EP.white, in: Capsule())
+                    .overlay(Capsule().strokeBorder(EP.hairline, lineWidth: 1))
+                    .accessibilityIdentifier("students.select")
+                    NavigationLink(value: AppLink.invite) { Text("Invite") }
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(EP.green)
+                        .frame(minWidth: 70, minHeight: 43)
+                        .background(EP.white, in: Capsule())
+                        .overlay(Capsule().strokeBorder(EP.hairline, lineWidth: 1))
+                        .accessibilityIdentifier("students.invite")
+                }
+                .padding(.horizontal, 17)
+                .padding(.top, 12)
+                searchField
+                chipBar(chips)
+                    .zIndex(1)
             List {
                 if selecting, selected.count > eligible.count {
                     Text("Some selected can't be messaged yet.").font(.footnote).foregroundStyle(SagePaint.secondaryText)
                         .accessibilityIdentifier("students.ineligible")
-                }
-                Section {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            chip("All", id: "students.filter.all", selected: groupId == nil && filter == .all) { filter = .all; groupId = nil }
-                            chip("Not paid", id: "students.filter.notPaid", selected: groupId == nil && filter == .notPaid) { filter = .notPaid; groupId = nil }
-                            if let first = chips.first {
-                                chip(first.title, id: "students.filter.group", selected: groupId == first.id) { filter = .all; groupId = first.id }
-                            }
-                            if chips.count > 1 {
-                                Menu {
-                                    ForEach(chips.dropFirst()) { extra in
-                                        Button(extra.title) { filter = .all; groupId = extra.id }
-                                    }
-                                } label: {
-                                    HStack(spacing: 4) {
-                                        Text("More").font(.subheadline.weight(.semibold))
-                                        Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
-                                    }
-                                    .foregroundStyle(chips.dropFirst().contains { groupId == $0.id } ? EP.white : EP.ink)
-                                    .padding(.horizontal, 14)
-                                    .frame(minHeight: 44)
-                                    .background(chips.dropFirst().contains { groupId == $0.id } ? EP.green : EP.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityIdentifier("students.more")
-                            }
-                        }
-                    }
-                    .listRowSeparator(.hidden)
                 }
                 if shown.isEmpty {
                     Text(data.clients.isEmpty ? (isHitterOnly ? "No players yet." : "No students yet.") : "No one matches.").foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("students.empty")
                 }
                 ForEach(groups) { group in
                     Section {
-                        ForEach(group.clients) { client in ClientRow(client: client, timeZone: data.timeZone, selecting: selecting, chosen: selected.contains(client.playerId)) { toggle(client.playerId) } }
+                        ForEach(Array(group.clients.enumerated()), id: \.element.playerId) { index, client in ClientRow(client: client, timeZone: data.timeZone, selecting: selecting, chosen: selected.contains(client.playerId), last: index == group.clients.count - 1) { toggle(client.playerId) } }
                     } header: { SageCopy {
                         if let header = group.header {
-                            Text(header).font(.subheadline.weight(.bold)).textCase(nil).accessibilityIdentifier("students.family")
+                            Text(header).font(.subheadline.weight(.bold)).foregroundStyle(EP.ink).textCase(nil).accessibilityIdentifier("students.family")
                         }
                     } }
                 }
@@ -140,27 +195,10 @@ struct StudentsScreen: View {
                                cancelled: { messaging = false })
                     .sagePush()
             }
-        }
-        .safeAreaInset(edge: .top, spacing: 0) { searchField }
-        .onChange(of: session.signInGeneration) { _, _ in search = "" }
-        .task { isHitterOnly = (try? await session.api.run(.providerSettings)).map { !$0.offersCoaching } ?? false }
-        .navigationTitle(isHitterOnly ? "Players" : "Students")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                HStack(spacing: 8) {
-                    Button(selecting ? "Done" : "Select") {
-                        selecting.toggle()
-                        if !selecting { selected = []; messaging = false }
-                    }
-                    .font(.subheadline.weight(.semibold))
-                    .padding(.horizontal, 14).padding(.vertical, 7)
-                    .background(SagePaint.quietFill, in: Capsule())
-                    .accessibilityIdentifier("students.select")
-                    NavigationLink(value: AppLink.invite) { Text("Invite") }.accessibilityIdentifier("students.invite")
-                }
             }
         }
+        .onChange(of: session.signInGeneration) { _, _ in search = "" }
+        .task { isHitterOnly = (try? await session.api.run(.providerSettings)).map { !$0.offersCoaching } ?? false }
     }
 
     private func toggle(_ playerId: String) {
@@ -170,6 +208,7 @@ struct StudentsScreen: View {
 
 struct InviteScreen: View {
     @Environment(SessionStore.self) private var session
+    @Environment(Navigator.self) private var navigator
 
     struct Data: Sendable {
         let page: InvitePage
@@ -180,10 +219,12 @@ struct InviteScreen: View {
         Loaded(load: { () async throws(APIError) in
             Data(page: try await session.api.run(.invitesPage), settings: try await session.api.run(.providerSettings))
         }) { data, reload in
-            InviteContent(data: data, reload: reload)
+            EPPageScreen(title: nil, header: {
+                EPPageHeader(title: "Invite", back: { navigator.pop() })
+            }) {
+                InviteContent(data: data, reload: reload)
+            }
         }
-        .navigationTitle("Invite")
-        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -445,29 +486,37 @@ private struct ClientRow: View {
     let timeZone: String
     var selecting = false
     var chosen = false
+    var last = false
     var toggle: () -> Void = {}
+    @Environment(Navigator.self) private var navigator
+    @Environment(SessionStore.self) private var session
 
     var body: some View {
         if selecting {
             Button { toggle() } label: { content }
                 .buttonStyle(.plain)
+                .listRowSeparator(.hidden)
                 .accessibilityAddTraits(chosen ? .isSelected : [])
                 .accessibilityIdentifier("student.select.\(client.playerId)")
         } else {
-            NavigationLink(value: AppLink.student(id: client.playerId)) { content }
+            Button { navigator.open(AppLink.student(id: client.playerId), isProvider: session.account?.isProvider ?? false) } label: { content }
+                .buttonStyle(.plain)
+                .listRowSeparator(.hidden)
+                .accessibilityAddTraits(.isLink)
                 .accessibilityIdentifier("student.\(client.playerName)")
         }
     }
 
     private var content: some View {
-        HStack(spacing: 12) {
+        VStack(spacing: 0) {
+            HStack(spacing: 12) {
             if selecting {
                 Image(systemName: chosen ? "checkmark.square.fill" : "square")
                     .font(.title3)
                     .foregroundStyle(chosen ? Color.accentColor : Color.secondary)
                     .accessibilityHidden(true)
             }
-            Avatar(name: client.playerName, photoUrl: client.photoUrl, size: 36)
+            StudentRowAvatar(name: client.playerName, photoUrl: client.photoUrl)
             VStack(alignment: .leading, spacing: 2) {
                 Text(client.playerName).font(.subheadline.weight(.bold)).lineLimit(1)
                 if let line = StudentFamilies.profileLine(client) {
@@ -478,8 +527,30 @@ private struct ClientRow: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            if !selecting {
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(EP.ink).accessibilityHidden(true)
+            }
         }
         .frame(minHeight: 44)
+        if !last { Divider().padding(.leading, 10).padding(.trailing, 26) }
+        }
+    }
+}
+
+private struct StudentRowAvatar: View {
+    let name: String
+    let photoUrl: String?
+
+    var body: some View {
+        if photoUrl == nil {
+            ZStack {
+                Circle().fill(EP.tintMint)
+                Image(systemName: "person.fill").font(.system(size: 15, weight: .semibold)).foregroundStyle(EP.green)
+            }
+            .frame(width: 30, height: 30).accessibilityHidden(true)
+        } else {
+            Avatar(name: name, photoUrl: photoUrl, size: 30)
+        }
     }
 }
 
