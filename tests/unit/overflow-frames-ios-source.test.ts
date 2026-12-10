@@ -58,6 +58,13 @@ describe('Native overflow frames: calendar add menu and invite sent', () => {
     expect(views).toContain('}, bottomPadding: 10)')
   })
 
+  it('hugs the selected day tile to its content instead of filling the strip row (01 tile 35x32)', () => {
+    const strip = readFileSync('ios-native/Vamoverse/CalendarWeekStrip.swift', 'utf8')
+    expect(strip).toContain('.padding(.horizontal, 6)')
+    expect(strip).toContain('.padding(.vertical, 2)')
+    expect(strip).toContain('.background(chosen ? EP.green : Color.clear')
+  })
+
   it('drops the header bottom pad on the calendar green block so the chips row lands on the frame (fix-#5 01)', () => {
     expect(calendar).toContain('}, bottomPadding: 0)')
     expect(readFileSync('ios-native/Vamoverse/EmeraldPearl.swift', 'utf8')).toContain('.padding(.bottom, bottomPadding ?? EmeraldPearl.Geometry.controlsBottom)')
