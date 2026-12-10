@@ -12,12 +12,12 @@ const chats = readFileSync('ios-native/VamoKit/Sources/VamoKit/ChatList.swift', 
 const me = readFileSync('ios-native/Vamoverse/MeScreen.swift', 'utf8')
 
 describe('unified player picker (mock overlay-pk.js)', () => {
-  it('searches name or phone in a magnifier field: 44pt inset-17 in sheets, 50pt full-bleed inline', () => {
+  it('searches name or phone in a magnifier field: 44pt inset-17 sage in sheets, 50pt full-bleed gray inline', () => {
     expect(picker).toContain('PlayerPickerModel.searchPlaceholder')
     expect(model).toContain('public static let searchPlaceholder = "Search name or phone"')
     expect(picker).toContain('.frame(height: inSheet ? 44 : 50)')
     expect(picker).toContain('.padding(.horizontal, inSheet ? 1 : 12)')
-    expect(picker).toContain('strokeBorder(EP.sage, lineWidth: 1)')
+    expect(picker).toContain('strokeBorder(inSheet ? EP.sage : EP.line, lineWidth: 1)')
     expect(picker).toContain('Image(systemName: "magnifyingglass")')
   })
 

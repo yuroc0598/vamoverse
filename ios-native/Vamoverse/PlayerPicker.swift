@@ -103,7 +103,7 @@ struct PlayerPicker: View {
             .padding(.horizontal, inSheet ? 1 : 12)
             .frame(height: inSheet ? 44 : 50)
             .background(Color.white)
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(EP.sage, lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(inSheet ? EP.sage : EP.line, lineWidth: 1))
             .contentShape(Rectangle())
             .focused($searchFocused)
             .onTapGesture { searchFocused = true }
