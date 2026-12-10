@@ -69,3 +69,12 @@ describe('Native settings-family strict-layout source contract', () => {
     expect(readFileSync('ios-native/Vamoverse/JuniorEditScreen.swift', 'utf8')).toContain('PhotoButton(playerId: junior.id, name: junior.displayName, photoUrl: junior.photoUrl, size: 56, saved: saved)')
   })
 })
+
+describe('New group mounts the EPPageHeader route per step (frames 21/117, 22)', () => {
+  it('shows each step in an EPPageScreen with the shared leading header', () => {
+    expect(picker).toContain('EPPageScreen(title: AdultGroupCopy.pickerTitle, header: {')
+    expect(picker).toContain('EPPageScreen(title: AdultGroupCopy.nameTitle, header: {')
+    expect(picker).toContain('EPPageHeader(title: AdultGroupCopy.newGroup, back: { cancel() }, subtitle: AdultGroupCopy.stepPeople')
+    expect(picker).toContain('EPPageHeader(title: AdultGroupCopy.newGroup, back: { if draft.step == .name, !draft.fixed { draft.back() } else { cancel() } }, subtitle: AdultGroupCopy.stepName')
+  })
+})

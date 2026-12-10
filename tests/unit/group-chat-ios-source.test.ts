@@ -250,3 +250,15 @@ describe('iOS group Settings wires only the existing member and coach controls t
     expect(posting).not.toMatch(/navigator|\.dismiss\(\)|toasts|session\./)
   })
 })
+
+describe('iOS group thread mounts the EPPageHeader route (frames 18/114)', () => {
+  const thread = readFileSync('ios-native/Vamoverse/InboxScreens.swift', 'utf8')
+  it('routes a loaded visible group thread to groupPage, whose header is the shared EPPageHeader carrying the thread title', () => {
+    expect(thread).toContain('if let conversation, visible, GroupChat.isGroup(conversation.thread) {')
+    expect(thread).toContain('groupPage(conversation)')
+    const page = thread.slice(thread.indexOf('private func groupPage('), thread.indexOf('private func groupHeader('))
+    expect(page).toContain('EPPageScreen(title: nil, header: {')
+    const header = thread.slice(thread.indexOf('private func groupHeader('), thread.indexOf('private func requestInvite('))
+    expect(header).toContain('EPPageHeader(title: GroupChat.header(conversation.thread)?.title ?? conversation.thread.displayTitle, back: { navigator.pop() }')
+  })
+})
