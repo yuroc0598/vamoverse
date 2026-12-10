@@ -125,7 +125,7 @@ struct CoachProfilePrepaid: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 16)
-            .padding(.top, 44)
+            .padding(.top, 18)
             .accessibilityIdentifier("player.prepaid")
         }
     }
