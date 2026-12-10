@@ -60,7 +60,6 @@ struct NotificationPreferenceToggleRow: View {
                 .labelsHidden()
                 .tint(EP.green)
                 .toggleStyle(EPToggleStyle(showLabel: false))
-                .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(identifier)

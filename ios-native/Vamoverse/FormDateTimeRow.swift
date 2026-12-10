@@ -362,6 +362,7 @@ struct FormDateTimeRow: View {
             }
             .scrollTargetBehavior(.viewAligned)
             .scrollPosition(id: $centered)
+            .task { centered = nil; centered = index }
             .frame(width: 84, height: Self.height)
             .onChange(of: centered) { _, value in if let value, value != index { index = value } }
             .onChange(of: index) { _, value in if value != centered { centered = value } }

@@ -23,7 +23,7 @@ describe('Native settings-family strict-layout source contract', () => {
     expect(prefs.match(/EPGroupedCard {/g)).toHaveLength(2)
     expect(prefs).toContain('identifier: "quiet.toggle", change:')
     expect(prefs).toContain('.toggleStyle(EPToggleStyle(showLabel: false))')
-    expect(prefs).toContain('.frame(maxWidth: .infinity, alignment: .trailing)')
+    expect(prefs).not.toContain('.frame(maxWidth: .infinity, alignment: .trailing)')
     expect(prefs).toContain('}, minHeight: 49)')
     expect(prefs).toContain('FormDateTimeRow(label: title, selection: Binding(get: { Self.date(clock) }, set: { store.set(patch(Self.clock($0)), session: session, toasts: toasts) }),')
     expect(prefs).toContain('components: [.hourAndMinute], identifier: identifier, compact: true)')

@@ -162,6 +162,7 @@ describe('6.3 iOS-style date/time rows (compact pill + inline picker)', () => {
     const rows = read('FormDateTimeRow.swift')
     expect(rows).toContain('self._wheel = State(initialValue: Self.initialWheel(for: selection.wrappedValue))')
     expect(rows).toContain('self._centered = State(initialValue: index.wrappedValue)')
+    expect(rows).toContain('.task { centered = nil; centered = index }')
     expect(rows).toContain('init(selection: Binding<Date>, lowerBound: Date? = nil, upperBound: Date? = nil, rowID: String)')
     expect(rows).not.toContain('.onAppear { centered = index }')
     expect(rows).toContain('ForEach([0, 15, 30, 45], id: \\.self)')
