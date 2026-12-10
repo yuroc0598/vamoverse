@@ -79,17 +79,29 @@ private struct ToastLayer: View {
     let toasts: Toasts
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            if let toast = toasts.current {
-                ToastView(toast: toast, dismiss: { toasts.dismiss() }, act: { toasts.runAction() })
-                    .padding(.horizontal)
-                    .padding(.bottom, EmeraldPearl.Geometry.toastBottomInset)
-                    .ignoresSafeArea(.container, edges: .bottom)
-                    .transition(.offset(y: 16).combined(with: .opacity))
-                    .id(toast.id)
+        GeometryReader { geo in
+            ZStack(alignment: .bottom) {
+                if let toast = toasts.current {
+                    ToastView(toast: toast, dismiss: { toasts.dismiss() }, act: { toasts.runAction() })
+                        .padding(.horizontal)
+                        .padding(.bottom, EmeraldPearl.Geometry.toastBottomInset)
+                        .offset(y: Self.dockDrop(parentBottom: geo.frame(in: .global).maxY))
+                        .transition(.offset(y: 16).combined(with: .opacity))
+                        .id(toast.id)
+                }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         }
         .animation(.snappy, value: toasts.current)
+    }
+
+    private static func dockDrop(parentBottom: CGFloat) -> CGFloat {
+        let screenH = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap(\.windows)
+            .first(where: \.isKeyWindow)?.bounds.height ?? 0
+        guard screenH > 0 else { return 0 }
+        return max(0, screenH - parentBottom + EmeraldPearl.Geometry.toastBottomInset - 13)
     }
 }
 

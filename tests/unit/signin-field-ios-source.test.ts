@@ -31,7 +31,7 @@ describe('iOS sign-in fields (F2): auth field rows are pinned to 44pt', () => {
   })
   it('133 keeps the hint on one line 20 below field 1', () => {
     expect(flow).toContain('Text(PasswordStepUp.passwordHint).font(.footnote).foregroundStyle(SagePaint.secondaryText)')
-    expect(flow).toContain('.padding(.top, 20)')
+    expect(flow).toContain('.padding(.top, 16)')
   })
   it('91 lands Forgot 10 below the password box and the button 27 below Forgot (fix build #1)', () => {
     expect(view).toMatch(/Button\(SignInCopy\.forgot\)[\s\S]{0,200}\.padding\(\.top, 6\)/)

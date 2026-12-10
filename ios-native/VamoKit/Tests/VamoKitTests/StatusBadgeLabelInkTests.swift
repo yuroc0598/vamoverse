@@ -70,9 +70,10 @@ struct StatusBadgeLabelInkTests {
     @Test(.enabled(if: !StatusBadgeLabelInkTests.source("ManageSessionScreen.swift").isEmpty)) func theUpcomingPrivateLessonGetsTheCompactSummaryPlusActions() {
         let manage = Self.source("ManageSessionScreen.swift")
         #expect(manage.contains("s.kind == \"private\" && s.status == \"scheduled\""), "frame 08/141 compact gate (one-time bookings open the compact page; series lessons open the series page)")
-        #expect(manage.contains("factRow(\"Date\", dateText, id: \"compact.date\")") && manage.contains("factRow(\"Time\", timeText, id: \"compact.time\")") && manage.contains("factRow(\"Court\", s.locationName") && manage.contains("factRow(\"Payment\", player?.paymentText"), "frame 08/141 key-value rows")
+        #expect(manage.contains("factRow(\"Date\", dateText, id: \"compact.date\")") && manage.contains("factRow(\"Time\", timeText, id: \"compact.time\", minHeight: 26)") && manage.contains("factRow(\"Court\", s.locationName") && manage.contains("factRow(\"Payment\", player?.paymentText"), "frame 08/141 key-value rows")
         #expect(manage.contains(".accessibilityIdentifier(\"compact.message\")") && manage.contains(".accessibilityIdentifier(\"compact.edit\")") && manage.contains(".accessibilityIdentifier(\"compact.move\")"), "frame 08/141 Message/Edit/Move")
         #expect(manage.contains("Avatar(name: player?.playerName ?? s.title, photoUrl: player?.photoUrl, size: 44)"), "frame 08/141 header avatar")
         #expect(manage.contains("EPHero {") && manage.contains(".epNavigationBar()") && manage.contains("CancelSessionSection(session: s, reload: reload, alert: { alert = $0 }, compact: true)") && manage.contains("CancelOutlineStyle") && manage.contains(".accessibilityIdentifier(\"compact.cancelDay\")"), "R4-1 green header band plus outlined red Cancel buttons")
+        #expect(manage.components(separatedBy: "Divider().overlay(EP.hairline)").count - 1 == 5, "header bottom hairline plus four row hairlines")
     }
 }

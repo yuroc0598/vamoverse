@@ -15,12 +15,12 @@ struct LessonHeaderDiscTests {
         return (try? String(contentsOf: root.appendingPathComponent(name), encoding: .utf8)) ?? ""
     }
 
-    @Test(.enabled(if: LessonHeaderDiscTests.appSources != nil)) func theLessonHeadersUseTheSageLessonDisc() {
+    @Test(.enabled(if: LessonHeaderDiscTests.appSources != nil)) func theLessonHeadersUseTheStudentAvatar() {
         let screen = Self.source("LessonDetailScreen.swift")
-        for token in ["private func lessonHeaderDisc() -> AnyView", "Image(systemName: \"tennisball.fill\")", "Color(hex: 0x6f9986)",
-                      "avatar: lessonHeaderDisc()"] {
+        for token in ["Avatar(name: past.participant.name, photoUrl: nil, size: 26)",
+                      "Avatar(name: person, photoUrl: rows.first?.photoUrl, size: 26)"] {
             #expect(screen.contains(token), "\(token)")
         }
-        #expect(screen.components(separatedBy: "avatar: lessonHeaderDisc()").count - 1 == 2)
+        #expect(!screen.contains("lessonHeaderDisc"), "ball disc removed")
     }
 }
