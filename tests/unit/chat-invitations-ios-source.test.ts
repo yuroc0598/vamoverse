@@ -81,4 +81,10 @@ describe('iOS chat invitations (6.3): the Requests card is gone, invitations liv
     expect(inbox).toContain('.fixedSize(horizontal: true, vertical: true)')
     expect(inbox).toContain('accessibilityIdentifier("conversation.book")')
   })
+
+  it('the 11/168 + button holds a fixed 43 circle inside the header row', () => {
+    expect(inbox).toContain('EPHeaderCircleFace(systemName: "plus").frame(width: 43, height: 43)')
+    expect(inbox).toContain('.fixedSize(horizontal: true, vertical: true)')
+    expect(inbox).toContain('accessibilityIdentifier("chat.plus")')
+  })
 })

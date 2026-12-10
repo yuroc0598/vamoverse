@@ -122,6 +122,7 @@ struct MessagesScreen: View {
                 }
             }
             .frame(width: 43, height: 43)
+            .fixedSize(horizontal: true, vertical: true)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Add")
