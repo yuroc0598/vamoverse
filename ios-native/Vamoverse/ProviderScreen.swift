@@ -153,7 +153,7 @@ struct ProviderScreen: View {
                 Button { booking = true } label: {
                     Text(ProviderBookEntry.label)
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(EP.green)
+                        .foregroundStyle(EP.ink)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 7)
                         .frame(minHeight: 42)
@@ -166,7 +166,7 @@ struct ProviderScreen: View {
                 Button { Task { await message(provider.id) } } label: {
                     Text(providerMessageLabel(provider.displayName))
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(EP.green)
+                        .foregroundStyle(EP.ink)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 7)
                         .frame(minHeight: 42)
