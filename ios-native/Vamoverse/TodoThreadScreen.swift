@@ -62,7 +62,7 @@ struct TodoThreadScreen: View {
             Text("\(thread.count)").font(.system(size: 13, weight: .semibold)).epText(.secondary)
                 .accessibilityLabel("\(thread.count) open")
         }
-        .frame(minHeight: 44, alignment: .leading)
+        .frame(minHeight: 20, alignment: .leading)
         .accessibilityIdentifier("todo.count")
     }
 
@@ -206,7 +206,7 @@ struct TodoThreadActionLine: View {
         Button(action.label) { tap(action) }
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(EP.white)
-            .padding(.horizontal, item.kind == "attendance" ? 4 : 6)
+            .padding(.horizontal, item.kind == "attendance" ? 6 : 14)
             .frame(minHeight: 36)
             .background(EP.green, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .accessibilityIdentifier("todo.\(item.kind).\(action.key)")
@@ -215,7 +215,7 @@ struct TodoThreadActionLine: View {
     private func textButton(_ action: TodoList.Action, role: EPButtonRole) -> some View {
         Button(action.label) { tap(action) }
             .font(.subheadline.weight(.semibold))
-            .foregroundStyle(role == .destructive ? EP.red : EP.green)
+            .foregroundStyle(role == .destructive || action.key == "remind" ? EP.red : EP.green)
             .frame(minHeight: 36)
             .accessibilityIdentifier("todo.\(item.kind).\(action.key)")
     }

@@ -885,7 +885,9 @@ struct ConversationScreen: View {
         let visible = ChatRead.visible(loaded: loadedContext, current: currentContext())
         let openInvite: (() -> Void)? = conversation.flatMap { invitePeerId($0.thread) }.map { pid in { requestInvite(playerId: pid) } }
         return Group {
-            if let conversation, visible {
+            if let conversation, visible, GroupChat.isGroup(conversation.thread) {
+                groupPage(conversation)
+            } else if let conversation, visible {
                 VStack(spacing: 0) {
                     if GroupChat.isGroup(conversation.thread), let pins, pinsFor?.accepts(currentContext()) == true {
                         PinBarView(pins: pins, index: $pinIndex, pinsContext: pinsFor, current: { currentContext() }, stillShown: { pinsFor?.accepts(currentContext()) == true })
@@ -1349,6 +1351,86 @@ struct ConversationScreen: View {
                 .accessibilityIdentifier("conversation.book")
             }
             DirectMenuButton(openSearch: { showSearch = true }, openSettings: { showSettings = true }, openInvite: openInvite)
+        }
+    }
+
+    private func groupPage(_ conversation: Conversation) -> some View {
+        EPPageScreen(title: nil, header: {
+            groupHeader(conversation)
+        }) {
+            VStack(spacing: 0) {
+                if GroupChat.isGroup(conversation.thread), let pins, pinsFor?.accepts(currentContext()) == true {
+                    PinBarView(pins: pins, index: $pinIndex, pinsContext: pinsFor, current: { currentContext() }, stillShown: { pinsFor?.accepts(currentContext()) == true })
+                }
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        LazyVStack(spacing: 8) {
+                            if conversation.messages.isEmpty { Text("Say hello 👋").foregroundStyle(SagePaint.secondaryText).padding(.top, 40) }
+                            if DirectChat.isOneToOne(conversation.thread) {
+                                ForEach(directRows(conversation)) { directRow($0, threadKind: conversation.thread.kind) }
+                            } else {
+                                ForEach(conversation.messages) { groupRow($0, threadKind: conversation.thread.kind) }
+                            }
+                            Color.clear.frame(height: 1).id("bottom")
+                        }
+                        .padding()
+                    }
+                    .chatThreadBackground()
+                    .onAppear { proxy.scrollTo("bottom") }
+                    .onChange(of: conversation.messages.count) { _, _ in withAnimation { proxy.scrollTo("bottom") } }
+                }
+                if DirectChat.isOneToOne(conversation.thread), let events = threadEvents, events.todayCount > 0 {
+                    ThreadEventsSummary(events: events)
+                }
+                switch DirectChat.footer(conversation.thread) {
+                case .composer:
+                    MessageComposer(threadId: threadId, group: GroupChat.isGroup(conversation.thread), liveContext: { currentContext() }) { await refresh() }.equatable()
+                case .restricted(let text):
+                    Text(text)
+                        .font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .padding(.horizontal).padding(.vertical, 8)
+                        .background(.bar)
+                        .accessibilityIdentifier("conversation.restricted")
+                }
+            }
+        }
+    }
+
+    private func groupHeader(_ conversation: Conversation) -> some View {
+        ZStack(alignment: .trailing) {
+            EPPageHeader(title: GroupChat.header(conversation.thread)?.title ?? conversation.thread.displayTitle, back: { navigator.pop() }, subtitle: GroupChat.header(conversation.thread)?.subtitle)
+            Button { menuOpen = true } label: {
+                Image(systemName: "ellipsis")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(EP.text(.primary, on: .green))
+                    .frame(width: 44, height: 44)
+                    .background(EP.white, in: Circle())
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Chat menu")
+            .accessibilityIdentifier("group.menu")
+            .popover(isPresented: $menuOpen) {
+                VStack(spacing: 0) {
+                    Button { menuOpen = false; showSearch = true } label: {
+                        Label(ChatSearchCopy.menu, systemImage: "magnifyingglass").frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("group.menu.search")
+                    Button { menuOpen = false; showDetails = true } label: {
+                        Text(GroupDetailsCopy.details).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("group.menu.details")
+                    Button { menuOpen = false; showSettings = true } label: {
+                        Label(GroupChatCopy.settings, systemImage: "gearshape").frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("group.menu.settings")
+                }
+                .padding(.horizontal, 16).frame(minWidth: 220)
+                .presentationCompactAdaptation(.popover)
+            }
+            .padding(.trailing, 20)
         }
     }
 
@@ -2078,7 +2160,7 @@ private struct DirectSettingsScreen: View {
                         Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(SagePaint.secondaryText).accessibilityHidden(true)
                     }
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    .padding(.leading, DirectSettingsSpec.iconColumn + DirectSettingsSpec.iconGap)
+                    .padding(.leading, 18)
                 }
                 .buttonStyle(.plain)
                 .disabled(machine.activeID != nil || actions.busy)
@@ -2091,6 +2173,7 @@ private struct DirectSettingsScreen: View {
                         .font(.body.bold())
                         .foregroundStyle(EP.ink)
                         .frame(minHeight: 44)
+                        .padding(.leading, 18)
                         .disabled(machine.activeID != nil || actions.busy)
                         .accessibilityIdentifier("direct.settings.mute")
                         .directSettingsRow(icon: nil, position: mutePosition)
@@ -2103,7 +2186,7 @@ private struct DirectSettingsScreen: View {
                     Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(SagePaint.secondaryText).accessibilityHidden(true)
                 }
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                .padding(.leading, DirectSettingsSpec.iconColumn + DirectSettingsSpec.iconGap)
+                .padding(.leading, 18)
             }
             .buttonStyle(.plain)
             .disabled(machine.activeID != nil || actions.busy)
@@ -2115,6 +2198,7 @@ private struct DirectSettingsScreen: View {
                         .font(.body.bold())
                         .foregroundStyle(action == .unblock ? EP.green : EP.ink)
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .padding(.leading, 18)
                 }
                 .buttonStyle(.plain)
                 .disabled(machine.activeID != nil || actions.busy)

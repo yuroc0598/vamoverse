@@ -8,7 +8,7 @@ import { newId } from '../src/server/ids'
 import { PLAYERS_COPY } from '../src/lib/format'
 import { canSee } from '../src/server/modules/discovery/players'
 import { ensureActor, loadActor, type Actor } from '../src/server/modules/users/accounts'
-import { claimUsername } from '../src/server/modules/users/usernames'
+import { claimUsername, setUsername } from '../src/server/modules/users/usernames'
 import { mentionRef } from '../src/server/modules/messaging/mentions'
 import { postSystemMessage } from '../src/server/modules/messaging/system'
 import { simulate } from '../src/server/modules/payments/simulator'
@@ -83,6 +83,7 @@ export async function seed(): Promise<boolean> {
   const lee = await account(newId('usr'), 'lee@demo.vamoverse.app', 'Lee Park', '+14155550106')
   await db.query(`UPDATE users SET onboarded_at = now(), adult_confirmed_at = now() WHERE id = $1`, [lee.userId])
   await tx((t) => claimUsername(t, lee.userId, 'Lee Park'))
+  await tx((t) => setUsername(t, alex.userId, 'alexrivera.tennis'))
   await db.query(`UPDATE users u SET city = v.city FROM (VALUES ('alex', 'San Jose'), ('sam', 'Fremont'), ('maya', 'Palo Alto'), ('sarah', 'San Mateo'),
     ('dave', 'Mountain View'), ('ken', 'San Francisco'), ('lee', 'Oakland')) v(name, city) WHERE u.email = v.name || '@demo.vamoverse.app'`)
   await account(newId('usr'), 'newbie@demo.vamoverse.app', 'Nico Newbie', '+14155550108')

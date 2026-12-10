@@ -11,7 +11,7 @@ struct SignInView: View {
             ScrollViewReader { reader in
                 ScrollView {
                     VStack(spacing: 0) {
-                        SignInPage(phone: session.retainedPhone.map(formatPhone) ?? "", topInset: proxy.safeAreaInsets.top, minHeight: proxy.size.height)
+                        SignInPage(phone: session.retainedPhone.map(formatPhone) ?? "", topInset: 17, minHeight: proxy.size.height)
                         legal.id("signin.bottom")
                     }
                 }
@@ -65,7 +65,7 @@ private struct AuthHero: View {
     var tall = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 30) {
             BrandMark()
             VStack(alignment: .leading, spacing: 6) {
                 EPHeader(title: title, size: .auth)
@@ -286,7 +286,7 @@ private struct SignInPage: View {
                 }
                 .epSheetPadding()
                 .padding(.top, 17)
-                .padding(.bottom, 7)
+                .padding(.bottom, 57)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
         }
@@ -486,7 +486,7 @@ struct SetPasswordScreen: View {
         GeometryReader { proxy in
             ScrollView {
                 VStack(spacing: 0) {
-                    AuthHero(title: resetting ? SignInCopy.newPasswordTitle : auth("setPasswordTitle", "Choose a password"), subtitle: nil, topInset: proxy.safeAreaInsets.top)
+                    AuthHero(title: resetting ? SignInCopy.newPasswordTitle : auth("setPasswordTitle", "Choose a password"), subtitle: nil, topInset: 17)
                     EPSheet {
                         VStack(alignment: .leading, spacing: 16) {
                             if !resetting {
@@ -526,7 +526,7 @@ struct SetPasswordScreen: View {
                         }
                         .epSheetPadding()
                         .padding(.top, 17)
-                        .padding(.bottom, 7)
+                        .padding(.bottom, 57)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     }
                 }

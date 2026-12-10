@@ -50,7 +50,7 @@ struct TodoAttendanceScreen: View {
     @ViewBuilder
     private func attendanceBody(_ data: Data, reload: @MainActor @escaping () async -> Void) -> some View {
         EPPageScreen(title: nil, header: {
-            EPPageHeader(title: data.session.title, back: { dismiss() })
+            EPPageHeader(title: data.session.title, back: { dismiss() }, subtitle: TodoAttendanceCopy.subtitle(data.session))
         }) {
             List {
                 Section {
@@ -68,6 +68,7 @@ struct TodoAttendanceScreen: View {
                     ForEach(data.roster) { entry in
                         attendanceRow(entry)
                             .listRowSeparator(.hidden)
+                            .listRowInsets(EdgeInsets(top: 0, leading: 17, bottom: 0, trailing: 17))
                     }
                 } header: { SageCopy { VStack(alignment: .leading, spacing: 2) { Text(TodoAttendanceCopy.attendance).epText(.secondary); Text(TodoAttendanceCopy.selectAbsent).font(.subheadline).epText(.secondary) } } }
                 Section {
@@ -75,7 +76,7 @@ struct TodoAttendanceScreen: View {
                         Button { Task { await save(data, reload: reload) } } label: {
                             Text(TodoAttendanceCopy.save).padding(.horizontal, 8).padding(.vertical, 2)
                         }
-                            .buttonStyle(EPButtonStyle(role: .primary, fillsWidth: false))
+                            .buttonStyle(EPButtonStyle(role: .primary))
                             .frame(maxWidth: .infinity, minHeight: 47)
                             .disabled(saving)
                             .accessibilityIdentifier("todo.attendance.save")
@@ -83,7 +84,7 @@ struct TodoAttendanceScreen: View {
                             Button { Task { await runEveryone(action, reload: reload) } } label: {
                                 Text(action.label).padding(.horizontal, 8).padding(.vertical, 2)
                             }
-                                .buttonStyle(EPButtonStyle(role: .secondary, fillsWidth: false))
+                                .buttonStyle(EPButtonStyle(role: .secondary))
                                 .frame(maxWidth: .infinity, minHeight: 47)
                                 .accessibilityIdentifier("todo.attendance.everyone")
                         }
@@ -122,6 +123,13 @@ struct TodoAttendanceScreen: View {
                                     .padding(.leading, 5)
                                     .accessibilityHidden(true)
                             }
+                        }
+                        .overlay(alignment: .bottomTrailing) {
+                            Image(systemName: "arrow.down.right")
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(SagePaint.secondaryText)
+                                .padding(8)
+                                .accessibilityHidden(true)
                         }
                     }
                     Text(TodoAttendanceCopy.noteHelper)
@@ -189,13 +197,13 @@ struct TodoAttendanceScreen: View {
                     .foregroundStyle(checked ? Color.accentColor : Color.secondary)
                     .accessibilityHidden(true)
                 if entry.photoUrl != nil {
-                    Avatar(name: entry.playerName, photoUrl: entry.photoUrl, size: 32)
+                    Avatar(name: entry.playerName, photoUrl: entry.photoUrl, size: 22)
                 } else {
                     ZStack {
                         Circle().fill(EP.tintMint)
-                        Text(ChatList.initials(entry.playerName)).font(.system(size: 32 * 0.36, weight: .semibold)).foregroundStyle(EP.ink)
+                        Text(ChatList.initials(entry.playerName)).font(.system(size: 22 * 0.36, weight: .semibold)).foregroundStyle(EP.ink)
                     }
-                    .frame(width: 32, height: 32)
+                    .frame(width: 22, height: 22)
                     .accessibilityHidden(true)
                 }
                 Text(entry.playerName).lineLimit(1)

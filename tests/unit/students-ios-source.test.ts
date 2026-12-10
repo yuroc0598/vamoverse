@@ -199,4 +199,13 @@ describe('Native student detail overflow frames', () => {
     expect(inviteSheet.match(/navigationDestination\(isPresented: \$privateOpen\)/g)?.length).toBe(1)
     expect(inviteFlow).toContain('seen.insert(row.id)')
   })
+
+  it('lays the thread info rows at the mock insets (frame 16)', () => {
+    const look = readFileSync('ios-native/Vamoverse/ChatLook.swift', 'utf8')
+    expect(look).toContain('.listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: DirectSettingsSpec.rowInset))')
+    expect(look).toContain('.alignmentGuide(.listRowSeparatorLeading) { _ in ChatLook.separatorLeading }')
+    const inbox16 = readFileSync('ios-native/Vamoverse/InboxScreens.swift', 'utf8')
+    expect(inbox16.match(/\.padding\(\.leading, 18\)/g)?.length).toBeGreaterThanOrEqual(4)
+    expect(inbox16).not.toContain('DirectSettingsSpec.iconColumn + DirectSettingsSpec.iconGap')
+  })
 })

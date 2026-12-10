@@ -161,6 +161,7 @@ struct GroupDetailsScreen: View {
             .padding(.vertical, 4)
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets(top: 0, leading: 17, bottom: 0, trailing: 17))
         case .stacked:
             VStack(alignment: .leading, spacing: 2) {
                 Text(label).font(.caption).epText(.secondary)
@@ -170,6 +171,7 @@ struct GroupDetailsScreen: View {
             .padding(.vertical, 4)
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets(top: 0, leading: 17, bottom: 0, trailing: 17))
         }
     }
 

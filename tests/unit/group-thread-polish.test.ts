@@ -109,7 +109,7 @@ describe('native Group thread uses the r6 sheet without a doubled strip border',
     const thread = inbox.slice(inbox.indexOf('struct ConversationScreen'), inbox.indexOf('struct GroupSettingsScreen'))
     expect(thread).toContain('var body: some View { chatBody.chatScreen() }')
     expect(thread).not.toContain('ChatHeaderDivider()')
-    expect(thread.match(/PinBarView\(pins:/g) ?? []).toHaveLength(1)
+    expect(thread.match(/PinBarView\(pins:/g) ?? []).toHaveLength(2)
     expect(thread).toContain('if GroupChat.isGroup(conversation.thread), let pins, pinsFor?.accepts(currentContext()) == true {\n                        PinBarView(')
     const strip = details.slice(details.indexOf('struct PinBarView'))
     expect(strip).not.toContain('.overlay(alignment: .top)')
