@@ -219,7 +219,7 @@ private struct CodeBoxes: View {
             .accessibilityHidden(true)
             KeypadField(label: SignInCopy.codeLabel, placeholder: "", text: $text, alignment: .natural, keyboard: .numberPad, contentType: .oneTimeCode,
                         focusOnAppear: true, identifier: "signin.code", format: SignInFlow.normalizeCode)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .frame(maxWidth: .infinity, maxHeight: 53)
                 .opacity(0.011)
         }
         .contentShape(Rectangle())
@@ -353,12 +353,12 @@ private struct SignInPage: View {
                     Button(SignInCopy.forgot) { switchTo(.reset) }.font(.footnote.weight(.semibold)).epText(.accent)
                         .accessibilityIdentifier("signin.forgot")
                 }
-                .padding(.top, 6)
+                .padding(.top, 3)
                 if flow.message != nil || flow.notice != nil {
                     feedback
                 }
                 PrimaryButton(title: SignInCopy.signIn, id: "signin.submit", disabled: !flow.canLogin(passwordFilled: !password.isEmpty)) { await login() }
-                    .padding(.top, 19)
+                    .padding(.top, 15)
                 HStack(spacing: 12) {
                     EPHairline()
                     Text(SignInCopy.or).font(.footnote).epText(.secondary)

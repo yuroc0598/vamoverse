@@ -24,6 +24,8 @@ describe('Native settings-family strict-layout source contract', () => {
     expect(prefs).toContain('identifier: "quiet.toggle", change:')
     expect(prefs).toContain('.toggleStyle(EPToggleStyle(showLabel: false))')
     expect(prefs).not.toContain('.frame(maxWidth: .infinity, alignment: .trailing)')
+    expect(prefs).toContain('.frame(width: 51)')
+    expect(prefs).toContain('.padding(.trailing, 16)')
     expect(prefs).toContain('}, minHeight: 49)')
     expect(prefs).toContain('FormDateTimeRow(label: title, selection: Binding(get: { Self.date(clock) }, set: { store.set(patch(Self.clock($0)), session: session, toasts: toasts) }),')
     expect(prefs).toContain('components: [.hourAndMinute], identifier: identifier, compact: true)')
