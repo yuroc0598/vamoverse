@@ -85,15 +85,15 @@ struct InvitationsScreen: View {
                                 .accessibilityIdentifier("invitations.row.\(request.requestId)")
                                 HStack(spacing: 24) {
                                     Button { model.answer(.accept, request.requestId, session: session, toasts: toasts) } label: {
-                                        Text(RequestsCopy.accept).lineLimit(1)
+                                        Text(RequestsCopy.accept).lineLimit(1).fixedSize(horizontal: true, vertical: false)
                                     }
-                                        .chatRequestButton(primary: true).frame(width: 78).frame(minHeight: 44)
+                                        .chatRequestButton(primary: true).frame(minWidth: 78).frame(minHeight: 44)
                                         .fixedSize(horizontal: true, vertical: false)
                                         .disabled(model.board.isBusy(request.requestId)).accessibilityIdentifier("invitations.accept.\(request.requestId)")
                                     Button { model.answer(.decline, request.requestId, session: session, toasts: toasts) } label: {
-                                        Text(RequestsCopy.decline).lineLimit(1)
+                                        Text(RequestsCopy.decline).lineLimit(1).fixedSize(horizontal: true, vertical: false)
                                     }
-                                        .chatRequestButton(primary: false).frame(width: 81).frame(minHeight: 44)
+                                        .chatRequestButton(primary: false).frame(minWidth: 81).frame(minHeight: 44)
                                         .fixedSize(horizontal: true, vertical: false)
                                         .disabled(model.board.isBusy(request.requestId)).accessibilityIdentifier("invitations.decline.\(request.requestId)")
                                 }
@@ -166,6 +166,7 @@ private struct InvitationSwipeRow<Content: View>: View {
                 .frame(width: InvitationDeleteMetrics.width, height: InvitationDeleteMetrics.height)
                 .background(SagePaint.destructive)
                 .padding(.trailing, InvitationDeleteMetrics.margin)
+                .opacity(offset == 0 ? 0 : 1)
                 .accessibilityIdentifier(deleteId)
             content
                 .background(EP.white)

@@ -5,8 +5,8 @@ const screen = readFileSync('ios-native/Vamoverse/InvitationsScreen.swift', 'utf
 
 describe('Invitations 169/170/171', () => {
   it('keeps Accept and Decline on one fixed line (169)', () => {
-    expect(screen).toContain('.chatRequestButton(primary: true).frame(width: 78)')
-    expect(screen).toContain('.chatRequestButton(primary: false).frame(width: 81)')
+    expect(screen).toContain('.chatRequestButton(primary: true).frame(minWidth: 78)')
+    expect(screen).toContain('.chatRequestButton(primary: false).frame(minWidth: 81)')
     expect(screen).toContain('HStack(spacing: 24)')
     expect(screen).toContain('Text(RequestsCopy.accept).lineLimit(1)')
     expect(screen).toContain('Text(RequestsCopy.decline).lineLimit(1)')
