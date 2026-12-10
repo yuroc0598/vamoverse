@@ -24,6 +24,14 @@ describe('Lessons/Packs strict frames', () => {
     expect(packs.match(/\.padding\(\.leading, -9\.5\)/g)?.length).toBe(2)
   })
 
+  it('keeps the pack editor labels free of leading padding (they share the boxes inset)', () => {
+    for (const label of ['Text("Name")', 'Text("Lesson type")', 'Text("Price")', 'Text("Valid for")', 'Text(PackText.showOnProfile)']) {
+      const line = packs.split('\n').find((l) => l.includes(label))
+      expect(line).toBeDefined()
+      expect(line).not.toContain('padding')
+    }
+  })
+
   it('keeps the pack editor edge-relative at 17pt with a single toggle label', () => {
     expect(packs).toContain('.toggleStyle(EPToggleStyle(showLabel: false))')
     expect(packs).toContain('}\n        }\n        .padding(.leading, 17)\n        .padding(.trailing, 17)\n        .padding(.top, 8)')

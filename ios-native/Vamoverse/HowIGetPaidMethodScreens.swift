@@ -49,13 +49,15 @@ struct HowIGetPaidRows: View {
         switch row.id {
         case "venmo", "zelle":
             let kind: PayHowMethodEdit.Kind = row.id == "venmo" ? .venmo : .zelle
-            Button(PayHowMethodEdit.editButton) { editing = kind }
+            Button { editing = kind } label: {
+                Text(PayHowMethodEdit.editButton).frame(minHeight: 44)
+            }
                 .buttonStyle(EPButtonStyle(role: .secondary, fillsWidth: false, minHeight: 44))
                 .frame(minHeight: 44)
                 .accessibilityLabel("Edit \(HowIGetPaid.subtitleTitle(for: row.id))")
                 .accessibilityIdentifier("getpaid.\(row.id).edit")
         case "card":
-            NavigationLink(value: AppLink.payouts(returned: false)) { Text(PayHowMethodEdit.editButton) }
+            NavigationLink(value: AppLink.payouts(returned: false)) { Text(PayHowMethodEdit.editButton).frame(minHeight: 44) }
                 .buttonStyle(EPButtonStyle(role: .secondary, fillsWidth: false, minHeight: 44))
                 .frame(minHeight: 44)
                 .accessibilityLabel("Edit Card")

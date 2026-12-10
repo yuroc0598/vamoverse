@@ -89,8 +89,7 @@ struct StudentsScreen: View {
         .overlay(alignment: .topLeading) {
             if moreOpen, chips.count > 1 {
                 VStack(spacing: 0) {
-                    ForEach(Array(chips.dropFirst().enumerated()), id: \.element.id) { index, extra in
-                        if index > 0 { Rectangle().fill(EP.hairline).frame(height: 1).padding(.horizontal, 12) }
+                    ForEach(Array(chips.dropFirst()), id: \.id) { extra in
                         Button { filter = .all; groupId = extra.id; moreOpen = false } label: {
                             HStack(spacing: 8) {
                                 Text(extra.title).font(.subheadline).foregroundStyle(EP.ink)
