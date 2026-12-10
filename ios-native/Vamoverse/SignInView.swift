@@ -114,12 +114,13 @@ private struct BrandMark: View {
 private struct AuthFieldBox<Content: View>: View {
     let label: String
     var focused = false
+    var darkLabel = false
     var spacing: CGFloat = 8
     @ViewBuilder let content: Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
-            Text(label).font(.footnote.weight(.medium)).epText(.secondary)
+            Text(label).font(.footnote.weight(.medium)).epText(darkLabel ? .primary : .secondary)
             EPFieldBox(size: .auth, focused: focused) {
                 HStack(spacing: spacing) { content }
                     .fixedSize(horizontal: false, vertical: true)
@@ -352,12 +353,12 @@ private struct SignInPage: View {
                     Button(SignInCopy.forgot) { switchTo(.reset) }.font(.footnote.weight(.semibold)).epText(.accent)
                         .accessibilityIdentifier("signin.forgot")
                 }
-                .padding(.top, 10)
+                .padding(.top, 6)
                 if flow.message != nil || flow.notice != nil {
                     feedback
                 }
                 PrimaryButton(title: SignInCopy.signIn, id: "signin.submit", disabled: !flow.canLogin(passwordFilled: !password.isEmpty)) { await login() }
-                    .padding(.top, 27)
+                    .padding(.top, 19)
                 HStack(spacing: 12) {
                     EPHairline()
                     Text(SignInCopy.or).font(.footnote).epText(.secondary)
@@ -387,13 +388,13 @@ private struct SignInPage: View {
                 let wait = flow.resendWait(now: context.date)
                 HStack {
                     Button { Task { await resend() } } label: {
-                        Text(wait > 0 ? SignInCopy.resendIn(wait) : SignInCopy.resendCode).epText(flow.isBusy ? .secondary : .accent).frame(minHeight: 44)
+                        Text(wait > 0 ? SignInCopy.resendIn(wait) : SignInCopy.resendCode).epText(flow.isBusy ? .secondary : .accent).frame(minHeight: 44, alignment: .top)
                     }
                     .disabled(flow.isBusy || wait > 0)
                     .accessibilityFocused($anchored, equals: .resend)
                     .accessibilityIdentifier("signin.resend")
                     Spacer()
-                    Button { flow.editNumber() } label: { Text(SignInCopy.changeNumber).epText(.accent).frame(minHeight: 44) }.accessibilityIdentifier("signin.changeNumber")
+                    Button { flow.editNumber() } label: { Text(SignInCopy.changeNumber).epText(.accent).frame(minHeight: 44, alignment: .top) }.accessibilityIdentifier("signin.changeNumber")
                 }
                 .font(.subheadline.weight(.bold))
             }
@@ -403,7 +404,7 @@ private struct SignInPage: View {
 
     private var detailsStep: some View {
         VStack(alignment: .leading, spacing: 16) {
-            AuthFieldBox(label: SignInCopy.nameLabel, focused: nameFocused) {
+            AuthFieldBox(label: SignInCopy.nameLabel, focused: nameFocused, darkLabel: true) {
                 KeypadField(label: SignInCopy.nameLabel, placeholder: "", text: $name, alignment: .natural, keyboard: .default, contentType: .name,
                             focusOnAppear: false, capitalization: .words, identifier: "signin.name", isFocused: $nameFocused)
             }
