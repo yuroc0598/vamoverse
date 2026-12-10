@@ -133,4 +133,14 @@ describe('court picker everywhere (#court-picker)', () => {
     const release = readFileSync('ios-native/Config/Info-Release.plist', 'utf8')
     for (const plist of [debug, release]) expect(plist).toContain('NSLocationWhenInUseUsageDescription')
   })
+
+  it('shows row distances like "1.2 mi" once a device location exists (166 accepted: simulator has none)', () => {
+    for (const token of [
+      'var distanceText: String?',
+      '"%.1f mi"',
+      'requestWhenInUseAuthorization()',
+      'origin.map { location.distance(from: $0) / 1609.344 }',
+      'if let distance = result.distanceText',
+    ]) expect(picker, token).toContain(token)
+  })
 })

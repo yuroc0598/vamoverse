@@ -88,7 +88,7 @@ struct ProviderScreen: View {
                             VStack(alignment: .leading, spacing: 0) {
                                 visitorLabel("Credentials")
                                 ForEach(Array(certifications.enumerated()), id: \.offset) { index, cert in
-                                    if index > 0 { Rectangle().fill(EP.hairline).frame(height: 1) }
+                                    if index > 0 { Divider() }
                                     Text([cert.name, cert.level].compactMap { $0 }.joined(separator: " ")).font(.subheadline)
                                         .frame(minHeight: 50, alignment: .leading)
                                         .accessibilityIdentifier("provider.certification")
