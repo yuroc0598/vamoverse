@@ -172,6 +172,7 @@ struct TodoAttendanceScreen: View {
                 }
             }
             .listStyle(.plain)
+            .environment(\.defaultMinListRowHeight, 44)
         }
         .toolbar(.hidden, for: .navigationBar)
         .onAppear { seed(from: data) }

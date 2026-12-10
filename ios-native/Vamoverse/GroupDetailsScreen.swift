@@ -147,6 +147,7 @@ struct GroupDetailsScreen: View {
             } }
         }
         .listStyle(.plain)
+        .environment(\.defaultMinListRowHeight, 20)
         .refreshable { await load() }
     }
 
