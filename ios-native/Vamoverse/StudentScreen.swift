@@ -71,7 +71,7 @@ struct StudentScreen: View {
                 }
                 if let progress = data.progress, ProgressRadar.hasAnyLevel(progress.axes) {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(ProgressRadar.sectionTitle.uppercased()).font(.system(size: 11)).foregroundStyle(SagePaint.secondaryText)
+                        Text(ProgressRadar.sectionTitle.uppercased()).font(.system(size: 12.5)).foregroundStyle(SagePaint.secondaryText)
                         ProgressRadarView(axes: progress.axes)
                         if progress.canSetLevel {
                             Button { levelsShown = true } label: {

@@ -116,7 +116,7 @@ describe('Native student detail overflow frames', () => {
   })
 
   it('labels the progress section in small caps gray like prepaid (frame 35)', () => {
-    expect(detail).toContain('Text(ProgressRadar.sectionTitle.uppercased()).font(.system(size: 11))')
+    expect(detail).toContain('Text(ProgressRadar.sectionTitle.uppercased()).font(.system(size: 12.5))')
     expect(detail).not.toContain('SageHeader(ProgressRadar.sectionTitle)')
   })
 
@@ -153,6 +153,10 @@ describe('Native student detail overflow frames', () => {
     expect(inbox).not.toContain('.sheet(isPresented: $showInvite)')
     const pearl = readFileSync('ios-native/Vamoverse/EmeraldPearl.swift', 'utf8')
     expect(pearl).toMatch(/Button\("Close"\)[\s\S]{0,120}\.foregroundStyle\(EP\.green\)/)
+    const book = readFileSync('ios-native/Vamoverse/AvailabilityBookScreen.swift', 'utf8')
+    expect(book).toContain('.navigationDestination(item: $confirming) { slot in')
+    expect(book).not.toContain('.sheet(item: $confirming)')
+    expect(book).not.toContain('NavigationStack {')
   })
 
   it('renders Message and Invite as text-only 48pt side-by-side buttons on 17pt margins (frame 35)', () => {

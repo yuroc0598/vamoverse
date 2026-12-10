@@ -332,7 +332,7 @@ struct LessonHistorySection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SageHeader("HISTORY").font(.system(size: 11)).frame(maxWidth: .infinity, alignment: .leading)
+            SageHeader("HISTORY").font(.system(size: 12.5)).frame(maxWidth: .infinity, alignment: .leading)
             if rows.isEmpty {
                 Text("No past lessons yet.").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
                     .accessibilityIdentifier("student.history.empty")

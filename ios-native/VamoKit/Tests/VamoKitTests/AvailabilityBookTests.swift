@@ -160,7 +160,7 @@ struct AvailabilityBookTests {
         let screen = Self.source("AvailabilityBookScreen.swift")
         for token in ["kindTitle", ".accessibilityIdentifier(\"book.kind\")", ".accessibilityIdentifier(\"book.when\")",
                       ".accessibilityIdentifier(\"book.price\")", ".accessibilityIdentifier(\"book.total\")",
-                      "EPModalTitleBand(title: invite != nil ? \"Confirm\" : kindTitle)", ".epSheetPresentation(height: 405)"] {
+                      "EPModalTitleBand(title: invite != nil ? \"Confirm\" : kindTitle)"] {
             #expect(screen.contains(token), "\(token)")
         }
     }

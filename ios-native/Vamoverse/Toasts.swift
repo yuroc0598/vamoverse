@@ -84,6 +84,7 @@ private struct ToastLayer: View {
                 ToastView(toast: toast, dismiss: { toasts.dismiss() }, act: { toasts.runAction() })
                     .padding(.horizontal)
                     .padding(.bottom, EmeraldPearl.Geometry.toastBottomInset)
+                    .ignoresSafeArea(.container, edges: .bottom)
                     .transition(.offset(y: 16).combined(with: .opacity))
                     .id(toast.id)
             }
