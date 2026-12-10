@@ -161,11 +161,11 @@ describe('unified player picker call sites (payload contract kept)', () => {
     expect(lesson.match(/if !invitePhone\.isEmpty \{/g)).toHaveLength(1)
   })
 
-  it('single-select rows are split by hairlines and Add N is a 42pt button inset to 20', () => {
+  it('single- and group-select rows are split by full-width hairlines and Add N is a 42pt button inset to 20', () => {
     expect(picker).toContain('ForEach(Array(rows.enumerated()), id: \\.offset)')
-    expect(picker).toContain('if !multi, index < rows.count - 1 {')
+    expect(picker).toContain('if index < rows.count - 1 {')
     expect(picker).toContain('.overlay(alignment: .bottom)')
-    expect(picker).toContain('Rectangle().fill(EP.hairline).frame(height: 1).padding(.leading, 2)')
+    expect(picker).toContain('Rectangle().fill(EP.hairline).frame(height: 1).padding(.leading, -28).padding(.trailing, -16)')
     expect(picker).toContain('Text("Add \\(addCount)").frame(maxWidth: .infinity, minHeight: 42)')
     expect(picker).toContain('.padding(.top, 8)')
     expect(picker).toContain('.padding(.horizontal, 4)')

@@ -64,8 +64,8 @@ struct PlayerPicker: View {
         ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
             rowButton(row)
                 .overlay(alignment: .bottom) {
-                    if !multi, index < rows.count - 1 {
-                        Rectangle().fill(EP.hairline).frame(height: 1).padding(.leading, 2)
+                    if index < rows.count - 1 {
+                        Rectangle().fill(EP.hairline).frame(height: 1).padding(.leading, -28).padding(.trailing, -16)
                     }
                 }
         }
