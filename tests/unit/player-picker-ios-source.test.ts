@@ -127,6 +127,9 @@ describe('unified player picker call sites (payload contract kept)', () => {
     expect(providers).toContain('public let roleLabel: String?')
     expect(find).toContain('decodeIfPresent(String.self, forKey: .area)')
     expect(adults).toContain('public let roleLabel: String?')
+    expect(adults).toContain('public let isStudent: Bool?')
+    expect(adults).toContain('decodeIfPresent(Bool.self, forKey: .isStudent)')
+    expect(model).toContain('isStudent: person.isStudent ?? false')
     expect(chats).toContain('public let roleLabel: String?')
   })
 

@@ -113,6 +113,10 @@ struct PlayerPickerTests {
         let utrPerson = try VamoJSON.decoder().decode(AdultGroupPerson.self, from: Data(#"{"userId":"u10","name":"Sam O","area":"Fremont","utr":10.5}"#.utf8))
         #expect(utrPerson.utr == 10.5)
         #expect(PickedPlayer(person: utrPerson).subtitle == "Fremont · UTR 10.5")
+        let student = try VamoJSON.decoder().decode(AdultGroupPerson.self, from: Data(#"{"userId":"u11","name":"Maya L","area":"Palo Alto","ntrp":3.5,"roleLabel":"Player","isStudent":true}"#.utf8))
+        #expect(student.isStudent == true)
+        #expect(PickedPlayer(person: student).isStudent == true)
+        #expect(PickedPlayer(person: student).subtitle == "Palo Alto · NTRP 3.5 · Player")
         let found = try VamoJSON.decoder().decode(FoundPerson.self, from: Data(#"{"name":"Sam O","username":"sam","roleLabel":"Player","target":{"kind":"adult","userId":"u9"}}"#.utf8))
         #expect(found.area == nil && found.ntrp == nil && found.roleLabel == "Player")
     }

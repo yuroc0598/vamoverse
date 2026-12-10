@@ -40,7 +40,7 @@ public struct PickedPlayer: Equatable, Sendable, Identifiable {
     public init(person: AdultGroupPerson) {
         self.init(key: "user:" + person.userId, playerId: nil, userId: person.userId, name: person.name,
                   subtitle: PlayerPickerModel.personSubtitle(area: person.area, ntrp: person.ntrp, utr: person.utr, roleLabel: person.roleLabel),
-                  photoUrl: person.photoUrl, isStudent: false)
+                  photoUrl: person.photoUrl, isStudent: person.isStudent ?? false)
     }
 
     public static func invite(digits: String) -> PickedPlayer {
