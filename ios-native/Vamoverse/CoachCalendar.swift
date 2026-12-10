@@ -205,9 +205,10 @@ struct CoachAddMenuCard: View {
             }
         }
         .padding(.vertical, 4)
-        .frame(width: 242)
+        .frame(width: 205)
         .background(EP.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1))
+        .padding(.trailing, 29)
     }
 }
 

@@ -127,7 +127,7 @@ struct CoachCalendarMoreTests {
         #expect(coach.contains("AddMenuCopy.label(for: item.key, fallback: item.label)"), "frame 101 labels map by key, server copy stays the fallback")
         #expect(coach.contains("@State private var menuRequest: CoachMenuRequest?") && coach.contains("struct CoachAddMenuCard: View"), "frame 101 menu is a screen-root overlay driven by hoisted state, not a header-local overlay")
         #expect(coach.contains("CoachAddMenuCard(") && coach.contains("onMenuRequest(date, time)") && coach.contains(".offset(y: coachMenuCardTop)"))
-        #expect(coach.contains(".frame(width: 242)") && !coach.contains("showingMenu"), "the 242pt card survives; no header-local menu state remains")
+        #expect(coach.contains(".frame(width: 205)") && coach.contains(".padding(.trailing, 29)") && !coach.contains("showingMenu"), "the 205pt card sits 29 in from the trailing edge; no header-local menu state remains")
         #expect(coach.contains("onPick: { navigator.open($0, isProvider: true) }"), "the root card opens the same existing links")
         #expect(coach.contains(".frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)"))
         #expect(coach.contains("HStack(spacing: 7) {"))
