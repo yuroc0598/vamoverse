@@ -245,7 +245,7 @@ private struct PasswordNewPage: View {
                         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(EP.white))
                         .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1))
                     Text(PasswordStepUp.passwordHint).font(.footnote).foregroundStyle(SagePaint.secondaryText)
-                        .padding(.top, 16)
+                        .padding(.top, 12)
                     Text("Confirm").font(.footnote).foregroundStyle(SagePaint.secondaryText)
                         .padding(.top, 19)
                     PasswordFieldRow(current: engine.confirmPassword, field: KeypadField(label: "Confirm", placeholder: "", text: Binding(get: { engine.confirmPassword }, set: { engine.confirmPassword = $0 }),

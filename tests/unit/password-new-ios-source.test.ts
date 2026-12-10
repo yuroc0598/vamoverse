@@ -19,7 +19,7 @@ describe('133 new password (r7 locked frame 133)', () => {
 
   it('stacks label, field, hint, label, field, Save and note at the mock gaps (frame 133)', () => {
     expect(flow).toContain('VStack(alignment: .leading, spacing: 0) {')
-    expect(flow).toContain('.padding(.top, 16)')
+    expect(flow).toContain('.padding(.top, 12)')
     expect(flow).toContain('.padding(.top, 19)')
     expect(flow).toContain('.padding(.top, 2)')
     expect(flow).toContain('.padding(.top, 25)')
