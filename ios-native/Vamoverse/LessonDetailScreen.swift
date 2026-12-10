@@ -58,6 +58,7 @@ private struct LessonDetailBody: View {
                     }
                     .buttonStyle(EPButtonStyle(role: .outlined))
                     .accessibilityIdentifier("lesson.attendance")
+                    .padding(.horizontal, 19)
                     .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
                 }
             }
@@ -509,7 +510,7 @@ struct LessonHistoryListScreen: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
-                SageHeader(filter.sectionTitle).font(.system(size: 8)).frame(maxWidth: .infinity, alignment: .leading)
+                SageHeader(filter.sectionTitle).font(.system(size: 9)).frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.leading, 18)
                     .padding(.top, 8)
                 if filter.rows(rows).isEmpty {

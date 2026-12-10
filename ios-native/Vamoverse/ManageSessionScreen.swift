@@ -344,7 +344,7 @@ private struct CompactSessionContent: View {
             Group {
             ScrollView {
                 EPGroupedCard {
-                    factRow("Date", dateText, id: "compact.date")
+                    factRow("Date", dateText, id: "compact.date", maxLines: 2)
                     EPCardDivider()
                     factRow("Time", timeText, id: "compact.time")
                     EPCardDivider()
@@ -386,11 +386,11 @@ private struct CompactSessionContent: View {
         .alert(alert ?? "", isPresented: Binding { alert != nil } set: { if !$0 { alert = nil } }) { Button("OK") {} }
     }
 
-    private func factRow(_ label: String, _ value: String, id: String) -> some View {
+    private func factRow(_ label: String, _ value: String, id: String, maxLines: Int = 1) -> some View {
         HStack(alignment: .firstTextBaseline) {
             Text(label).font(.subheadline)
             Spacer(minLength: 12)
-            Text(value).font(.subheadline).multilineTextAlignment(.trailing).lineLimit(1)
+            Text(value).font(.subheadline).multilineTextAlignment(.trailing).lineLimit(maxLines)
         }
         .frame(minHeight: 26)
         .padding(.vertical, 2)
