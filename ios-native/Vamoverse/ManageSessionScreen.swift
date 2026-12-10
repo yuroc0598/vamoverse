@@ -305,7 +305,7 @@ private struct CancelOutlineStyle: ButtonStyle {
             .foregroundStyle(EP.red)
             .frame(maxWidth: .infinity, minHeight: EmeraldPearl.Geometry.buttonHeight)
             .background(shape.fill(Color.clear))
-            .overlay(shape.strokeBorder(EP.red, lineWidth: EmeraldPearl.Geometry.buttonBorder))
+            .overlay(shape.strokeBorder(EP.sage, lineWidth: EmeraldPearl.Geometry.buttonBorder))
             .contentShape(shape)
             .opacity(enabled ? 1 : 0.4)
     }
@@ -341,17 +341,16 @@ private struct CompactSessionContent: View {
                     if s.isCancelled { StatusBadge(text: "Cancelled", variant: "error").accessibilityIdentifier("compact.cancelled") }
                 }
             }
-            Divider().overlay(EP.hairline)
             Group {
             ScrollView {
                 VStack(spacing: 0) {
                     factRow("Date", dateText, id: "compact.date", maxLines: 2, minHeight: 39)
                     Divider().overlay(EP.hairline)
-                    factRow("Time", timeText, id: "compact.time", minHeight: 26)
+                    factRow("Time", timeText, id: "compact.time")
                     Divider().overlay(EP.hairline)
-                    factRow("Court", s.locationName ?? "—", id: "compact.court", minHeight: 26)
+                    factRow("Court", s.locationName ?? "—", id: "compact.court")
                     Divider().overlay(EP.hairline)
-                    factRow("Payment", player?.paymentText ?? "—", id: "compact.payment", minHeight: 26)
+                    factRow("Payment", player?.paymentText ?? "—", id: "compact.payment")
                     Divider().overlay(EP.hairline)
                 }
                 .padding(.horizontal, 17)
@@ -360,7 +359,6 @@ private struct CompactSessionContent: View {
                     if !s.isCancelled {
                         Button { Task { await messagePlayers() } } label: { Text("Message \(firstName)").fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 48) }
                             .buttonStyle(EPButtonStyle(role: .secondary, minHeight: 48))
-                            .frame(maxWidth: .infinity, minHeight: 48)
                             .accessibilityIdentifier("compact.message")
                         HStack(spacing: 12) {
                             Button("Edit") { editing.toggle() }

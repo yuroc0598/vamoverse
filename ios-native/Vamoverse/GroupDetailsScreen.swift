@@ -599,6 +599,7 @@ private struct DetailsNotificationsRow: View {
             }
         }
         .task { await reload() }
+        .onAppear { Task { await reload() } }
     }
 
     private func reload() async {

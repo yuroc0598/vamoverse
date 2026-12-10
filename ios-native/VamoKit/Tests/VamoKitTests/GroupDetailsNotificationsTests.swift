@@ -20,6 +20,7 @@ struct GroupDetailsNotificationsTests {
         for token in ["DetailsNotificationsRow(threadId: threadId, context: context)",
                       "GroupSettingsRowLabel(title: NotifyCopy.title, summary: NotifyOptions.summary(setting))",
                       ".accessibilityIdentifier(\"details.notifications\")",
+                      ".onAppear { Task { await reload() } }",
                       "NotificationsScreen(threadId: threadId, notify: $notify, mute: $mute, context: context, reconcile:"] {
             #expect(details.contains(token), "\(token)")
         }
