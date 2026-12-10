@@ -5,15 +5,19 @@ struct SingleLessonScreen: View {
     var initialDate: String? = nil
     var initialTime: String? = nil
     @Environment(SessionStore.self) private var session
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        Loaded(load: { () async throws(APIError) in
-            (try await session.api.run(.providerSettings), try await session.api.run(.clientsList, ClientsListInput()), try await session.api.run(.courtsList))
-        }, reloadsOnDataChange: false) { data, _ in
-            SingleLessonForm(timezone: data.0.timezone, clients: data.1, courts: data.2, initialDate: initialDate, initialTime: initialTime)
+        EPPageScreen(title: nil, header: {
+            EPPageHeader(title: "New lesson", back: { dismiss() })
+        }) {
+            Loaded(load: { () async throws(APIError) in
+                (try await session.api.run(.providerSettings), try await session.api.run(.clientsList, ClientsListInput()), try await session.api.run(.courtsList))
+            }, reloadsOnDataChange: false) { data, _ in
+                SingleLessonForm(timezone: data.0.timezone, clients: data.1, courts: data.2, initialDate: initialDate, initialTime: initialTime)
+            }
         }
-        .navigationTitle("New lesson")
-        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .navigationBar)
     }
 }
 
@@ -120,7 +124,7 @@ private struct SingleLessonForm: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
             Text("Type").font(.caption).foregroundStyle(SagePaint.secondaryText).textCase(.uppercase)
-            EPSegmented(selection: $kind, options: [("private", "Private"), ("group", "Group")], label: "Type", identifier: "lessonForm.kind", buttonHeight: 37)
+            EPSegmented(selection: $kind, options: [("private", "Private"), ("group", "Group")], label: "Type", identifier: "lessonForm.kind", buttonHeight: 44)
             if !isGroup {
                 Group {
                     PlayerPickerField(title: "For", placeholder: "Search a player",

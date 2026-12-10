@@ -35,7 +35,7 @@ private struct LessonDetailBody: View {
 
     var body: some View {
         EPPageScreen(title: nil, header: {
-            EPPageHeader(title: LessonDetail.title(past), back: { navigator.pop() }, subtitle: LessonDetail.subtitle(past))
+            EPPageHeader(title: LessonDetail.title(past), back: { navigator.pop() }, subtitle: LessonDetail.subtitle(past), avatar: lessonHeaderDisc())
         }) {
             List {
             Section {
@@ -479,6 +479,15 @@ struct LessonHistoryRowView: View {
     }
 }
 
+private func lessonHeaderDisc() -> AnyView {
+    AnyView(
+        Image(systemName: "tennis.racket")
+            .font(.footnote.weight(.semibold)).foregroundStyle(Color.white)
+            .frame(width: 25, height: 25).background(Color(hex: 0x6f9986), in: Circle())
+            .accessibilityHidden(true)
+    )
+}
+
 struct LessonHistoryListScreen: View {
     let rows: [LessonHistoryRow]
     let person: String
@@ -489,7 +498,7 @@ struct LessonHistoryListScreen: View {
 
     var body: some View {
         EPPageScreen(title: nil, header: {
-            EPPageHeader(title: "Lesson history", back: { dismiss() }, subtitle: subtitle)
+            EPPageHeader(title: "Lesson history", back: { dismiss() }, subtitle: subtitle, avatar: lessonHeaderDisc())
         }) {
         ScrollView {
             VStack(spacing: 0) {
