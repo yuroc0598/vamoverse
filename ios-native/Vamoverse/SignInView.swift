@@ -344,7 +344,9 @@ private struct SignInPage: View {
                         .accessibilityIdentifier("signin.forgot")
                 }
                 .padding(.top, 10)
-                feedback
+                if flow.message != nil || flow.notice != nil {
+                    feedback
+                }
                 PrimaryButton(title: SignInCopy.signIn, id: "signin.submit", disabled: !flow.canLogin(passwordFilled: !password.isEmpty)) { await login() }
                     .padding(.top, 19)
                 HStack(spacing: 12) {
@@ -357,7 +359,9 @@ private struct SignInPage: View {
                     .padding(.top, 19)
                 }
             } else {
-                feedback
+                if flow.message != nil || flow.notice != nil {
+                    feedback
+                }
                 PrimaryButton(title: SignInCopy.sendCode, id: "signin.continue", disabled: !flow.canSend) { await send() }
             }
         }
@@ -366,7 +370,9 @@ private struct SignInPage: View {
     private func codeStep(_ sent: PhoneCodeSent) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             CodeBoxes(text: Binding(get: { flow.code }, set: { flow.setCode($0) })).id(flow.focusToken)
-            feedback
+            if flow.message != nil || flow.notice != nil {
+                feedback
+            }
             PrimaryButton(title: SignInCopy.verify, id: "signin.verify", disabled: !flow.canVerify) { await verify() }
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 let wait = flow.resendWait(now: context.date)
@@ -394,7 +400,9 @@ private struct SignInPage: View {
             }
             PasswordField(label: SignInCopy.passwordLabel, identifier: "signin.newPassword", contentType: .newPassword, text: $newPassword,
                           onSubmit: { Task { await complete() } })
-            feedback
+            if flow.message != nil || flow.notice != nil {
+                feedback
+            }
             PrimaryButton(title: SignInCopy.createAccount, id: "signin.create",
                           disabled: !flow.canComplete(nameFilled: !name.trimmingCharacters(in: .whitespaces).isEmpty, passwordFilled: !newPassword.isEmpty)) { await complete() }
         }

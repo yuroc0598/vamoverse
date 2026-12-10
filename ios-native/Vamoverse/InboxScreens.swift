@@ -1401,7 +1401,7 @@ struct ConversationScreen: View {
 
     private func groupHeader(_ conversation: Conversation) -> some View {
         ZStack(alignment: .trailing) {
-            EPPageHeader(title: GroupChat.header(conversation.thread)?.title ?? conversation.thread.displayTitle, back: { navigator.pop() }, subtitle: GroupChat.header(conversation.thread)?.subtitle)
+            EPPageHeader(title: GroupChat.header(conversation.thread)?.title ?? conversation.thread.displayTitle, back: { navigator.pop() }, subtitle: GroupChat.header(conversation.thread)?.subtitle, bandHeight: 61, backSize: 41, backLeading: 11, titleSize: 20, titleWeight: .semibold, gap: 12)
             Button { menuOpen = true } label: {
                 Image(systemName: "ellipsis")
                     .font(.body.weight(.semibold))

@@ -17,7 +17,7 @@ struct LessonHeaderDiscTests {
 
     @Test(.enabled(if: LessonHeaderDiscTests.appSources != nil)) func theLessonHeadersUseTheSageLessonDisc() {
         let screen = Self.source("LessonDetailScreen.swift")
-        for token in ["private func lessonHeaderDisc() -> AnyView", "Image(systemName: \"tennis.racket\")", "Color(hex: 0x6f9986)",
+        for token in ["private func lessonHeaderDisc() -> AnyView", "Image(systemName: \"tennisball.fill\")", "Color(hex: 0x6f9986)",
                       "avatar: lessonHeaderDisc()"] {
             #expect(screen.contains(token), "\(token)")
         }

@@ -50,7 +50,7 @@ struct TodoAttendanceScreen: View {
     @ViewBuilder
     private func attendanceBody(_ data: Data, reload: @MainActor @escaping () async -> Void) -> some View {
         EPPageScreen(title: nil, header: {
-            EPPageHeader(title: data.session.title, back: { dismiss() }, subtitle: TodoAttendanceCopy.subtitle(data.session))
+            EPPageHeader(title: data.session.title, back: { dismiss() }, subtitle: TodoAttendanceCopy.subtitle(data.session), bandHeight: 61, backSize: 41, backLeading: 11, titleSize: 20, titleWeight: .semibold, gap: 12)
         }) {
             List {
                 Section {

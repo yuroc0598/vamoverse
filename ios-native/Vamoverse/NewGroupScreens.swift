@@ -31,13 +31,13 @@ struct NewGroupScreen: View {
             switch draft.step {
             case .picker:
                 EPPageScreen(title: AdultGroupCopy.pickerTitle, header: {
-                    EPPageHeader(title: AdultGroupCopy.newGroup, back: { cancel() }, subtitle: AdultGroupCopy.stepPeople)
+                    EPPageHeader(title: AdultGroupCopy.newGroup, back: { cancel() }, subtitle: AdultGroupCopy.stepPeople, bandHeight: 61, backSize: 41, backLeading: 11, titleSize: 20, titleWeight: .semibold, gap: 12)
                 }) {
                     picker
                 }
             case .name:
                 EPPageScreen(title: AdultGroupCopy.nameTitle, header: {
-                    EPPageHeader(title: AdultGroupCopy.newGroup, back: { if draft.step == .name, !draft.fixed { draft.back() } else { cancel() } }, subtitle: AdultGroupCopy.stepName)
+                    EPPageHeader(title: AdultGroupCopy.newGroup, back: { if draft.step == .name, !draft.fixed { draft.back() } else { cancel() } }, subtitle: AdultGroupCopy.stepName, bandHeight: 61, backSize: 41, backLeading: 11, titleSize: 20, titleWeight: .semibold, gap: 12)
                 }) {
                     namePage
                 }

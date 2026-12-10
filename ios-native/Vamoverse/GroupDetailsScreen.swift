@@ -47,7 +47,7 @@ struct GroupDetailsScreen: View {
                         Button { push = .edit } label: {
                             Text(GroupDetailsEditCopy.edit)
                         }
-                        .buttonStyle(EPButtonStyle(role: .secondary, surface: .green, fillsWidth: false))
+                        .buttonStyle(EPButtonStyle(role: .secondary, surface: .green, fillsWidth: false, hPadding: 13))
                         .accessibilityIdentifier("details.edit")
                     }
                     .sharedBackgroundVisibility(.hidden)
@@ -56,7 +56,7 @@ struct GroupDetailsScreen: View {
                         Button { push = .edit } label: {
                             Text(GroupDetailsEditCopy.edit)
                         }
-                        .buttonStyle(EPButtonStyle(role: .secondary, surface: .green, fillsWidth: false))
+                        .buttonStyle(EPButtonStyle(role: .secondary, surface: .green, fillsWidth: false, hPadding: 13))
                         .accessibilityIdentifier("details.edit")
                     }
                 }
