@@ -6,7 +6,7 @@ public struct InviteTargetsInput: Encodable, Sendable, Equatable {
 }
 
 public struct InviteTargets: Decodable, Sendable, Equatable {
-    public struct Player: Decodable, Sendable, Equatable {
+    public struct Player: Decodable, Sendable, Equatable, Hashable {
         public let id: String
         public let displayName: String
         public let isChild: Bool

@@ -95,8 +95,8 @@ struct CoachProfileActions: View {
                     ProgressView().accessibilityIdentifier("player.invite.loading")
                 }
             }
-            .navigationDestination(isPresented: Binding(get: { store.inviteBook != nil }, set: { if !$0 { store.inviteBook = nil } })) {
-                if let settings = store.settings, let book = store.inviteBook {
+            .navigationDestination(item: $store.inviteBook) { book in
+                if let settings = store.settings {
                     AvailabilityBookScreen(slug: settings.slug, role: ProviderBookEntry.role(offersCoaching: settings.offersCoaching, offersHitting: settings.offersHitting), invite: InviteContext(player: book, coachName: settings.displayName, methods: settings.payHow.methodChoices.filter(\.allowed).map(\.value), done: { store.inviteBook = nil; store.tick += 1 }))
                         .sagePush()
                 }

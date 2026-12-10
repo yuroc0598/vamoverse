@@ -1009,8 +1009,8 @@ struct ConversationScreen: View {
                 InviteSheet(playerId: playerId, finished: {}, onPrivate: { inviteBook = $0 })
             }
         }
-        .navigationDestination(isPresented: Binding(get: { inviteBook != nil }, set: { if !$0 { inviteBook = nil } })) {
-            if let settings = inviteSettings, let book = inviteBook {
+        .navigationDestination(item: $inviteBook) { book in
+            if let settings = inviteSettings {
                 AvailabilityBookScreen(slug: settings.slug, role: ProviderBookEntry.role(offersCoaching: settings.offersCoaching, offersHitting: settings.offersHitting), invite: InviteContext(player: book, coachName: settings.displayName, methods: settings.payHow.methodChoices.filter(\.allowed).map(\.value), done: { inviteBook = nil }))
                     .sagePush()
             }
