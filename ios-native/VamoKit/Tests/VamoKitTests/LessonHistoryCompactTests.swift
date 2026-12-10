@@ -24,6 +24,7 @@ struct LessonHistoryCompactTests {
         #expect(screen.contains("Text(\"Attendance\").frame(maxWidth: .infinity, minHeight: 44)"))
         #expect(screen.contains(".buttonStyle(EPButtonStyle(role: .outlined))"))
         #expect(screen.contains(".accessibilityIdentifier(\"lesson.attendance\")"))
+        #expect(screen.contains(".listRowSeparator(.hidden)"), "shares the facts section so the row spans the proven full width")
     }
 
     @Test func theHistorySectionsKeepASeeAllRow() {

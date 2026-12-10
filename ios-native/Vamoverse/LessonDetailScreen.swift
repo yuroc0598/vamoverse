@@ -50,16 +50,16 @@ private struct LessonDetailBody: View {
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("lesson.fact.\(fact.label.lowercased())")
                 }
-            }
-            if coach {
-                Section {
+                if coach {
                     Button { pushed = .manage } label: {
                         Text("Attendance").frame(maxWidth: .infinity, minHeight: 44)
                     }
                     .buttonStyle(EPButtonStyle(role: .outlined))
                     .accessibilityIdentifier("lesson.attendance")
                     .padding(.horizontal, 19)
+                    .padding(.top, 12)
                     .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+                    .listRowSeparator(.hidden)
                 }
             }
             if LessonDetail.showsRoster(past) {
