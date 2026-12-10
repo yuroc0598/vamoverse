@@ -9,7 +9,7 @@ struct SingleLessonScreen: View {
 
     var body: some View {
         EPPageScreen(title: nil, header: {
-            EPPageHeader(title: "New lesson", back: { dismiss() })
+            EPPageHeader(title: "New lesson", back: { dismiss() }, bandHeight: 60, backSize: 44, backLeading: 8, titleSize: 20, titleWeight: .semibold, gap: 12)
         }) {
             Loaded(load: { () async throws(APIError) in
                 (try await session.api.run(.providerSettings), try await session.api.run(.clientsList, ClientsListInput()), try await session.api.run(.courtsList))

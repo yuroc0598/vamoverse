@@ -10,7 +10,7 @@ describe('05/105 single-lesson screen (#28)', () => {
   it('renders every locked field with stable identifiers', () => {
     for (const token of [
       'EPPageScreen(title: nil, header:',
-      'EPPageHeader(title: "New lesson", back:',
+      'EPPageHeader(title: "New lesson", back: { dismiss() }, bandHeight: 60, backSize: 44, backLeading: 8, titleSize: 20, titleWeight: .semibold, gap: 12)',
       '.toolbar(.hidden, for: .navigationBar)',
       'EPSegmented(selection: $kind, options: [("private", "Private"), ("group", "Group")], label: "Type", identifier: "lessonForm.kind", buttonHeight: 44)',
       'PlayerPickerField(title: "For", placeholder: "Search a player",',
@@ -92,10 +92,10 @@ describe('05/105 single-lesson screen (#28)', () => {
     expect(screen).toContain('scope: "lessonForm.where", labelCaps: false)')
   })
 
-  it('renders the Length pill gray closed and mint open, options at 54 pitch (frames 05/159/160)', () => {
+  it('renders the Length pill gray closed and mint open at 48 pitch (frames 05/159/160)', () => {
     expect(lengthRow).toContain('.background(expanded ? EP.tintMint : Color(hex: 0xEEF1F0)')
     expect(lengthRow).toContain('.frame(minHeight: 48)')
-    expect(lengthRow).toContain('.frame(maxWidth: .infinity, minHeight: 53, alignment: .leading)')
+    expect(lengthRow).toContain('.frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)')
     expect(lengthRow).not.toContain('.frame(minHeight: 52)')
   })
 
