@@ -52,7 +52,7 @@ const range = z.object({
 async function applySessionUpdate(t: Db, providerId: string, input: z.output<typeof sessionUpdateInput>, opts: { allowMove?: boolean } = {}) {
   const before = await lockSession(t, input.sessionId)
   const result = await updateSession(t, providerId, input, opts)
-  if (result.moved) await checkOverlaps(t, providerId, [result.session.id], input)
+  if (result.moved) await checkOverlaps(t, providerId, [result.session.id], { ...input, allowBookedOverlap: input.allowOverlap })
   if (result.moved) await refreshOfferDeadlines(t, result.session)
   const notified = result.moved ? await notifySessionMoved(t, result.session, before.startsAt) : 0
   if (result.moved) await postGroupLessonMoved(t, result.session, before.startsAt)

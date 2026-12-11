@@ -85,4 +85,44 @@ describe('session move overlap override', () => {
     const [row] = await db.query<{ startsAt: Date }>(`SELECT starts_at AS "startsAt" FROM sessions WHERE id = $1`, [c])
     expect(row.startsAt.toISOString()).toBe('2026-12-04T17:15:00.000Z')
   })
+
+  it('a paid hitting session previews the clash then moves with the override', async () => {
+    clock(DEC1)
+    const sam = await makeProvider('Sam Rivera', { coaching: true, hitting: true })
+    await verifySafety(sam)
+    const maya = await makeUser('Maya Chen')
+    const zoe = await makeUser('Zoe Patel')
+    const mk = async (kind: string, title: string, start: string, end: string) => {
+      const r = await makeSeries(sam, { kind, title, capacity: 1, audience: 'all', methods: ['cash'], priceCents: 9000, startTime: '09:00' })
+      const id = (r.sessionIds as string[])[0]
+      await db.query(`UPDATE sessions SET starts_at = $2, ends_at = $3 WHERE id = $1`, [id, start, end])
+      return id
+    }
+    const h = await mk('hitting', 'Hitting', '2026-12-04 11:00:00-08', '2026-12-04 12:00:00-08')
+    const p = await mk('private', 'Private P', '2026-12-04 09:30:00-08', '2026-12-04 10:30:00-08')
+    const hb = await as(maya)('bookings.create', { sessionId: h, method: 'cash' }) as unknown as { booking: { id: string } }
+    await as(sam)('bookings.markPaid', { bookingId: hb.booking.id })
+    await as(zoe)('bookings.create', { sessionId: p, method: 'cash' })
+    // Preview first (the booked-mover path), without the override: the clash.
+    await expect(as(sam)('sessions.movePreview', { sessionId: h, startTime: '09:15' })).rejects.toMatchObject({ code: 'conflict' })
+    const preview = await as(sam)('sessions.movePreview', { sessionId: h, startTime: '09:15', allowOverlap: true }) as unknown as { moved: boolean }
+    expect(preview).toBeTruthy()
+    await as(sam)('sessions.move', { sessionId: h, startTime: '09:15', allowOverlap: true })
+    const [row] = await db.query<{ startsAt: Date }>(`SELECT starts_at AS "startsAt" FROM sessions WHERE id = $1`, [h])
+    expect(row.startsAt.toISOString()).toBe('2026-12-04T17:15:00.000Z')
+    const threadId = (await db.query<{ id: string }>(`SELECT id FROM conversations WHERE provider_id = $1 AND direct_user_id = $2 AND kind = 'direct'`, [sam.providerId, maya.userId]))[0].id
+    const kinds = await db.query<{ kind: string }>(`SELECT DISTINCT update_kind AS kind FROM messages WHERE conversation_id = $1 AND kind = 'update'`, [threadId])
+    expect(kinds.map((r) => r.kind)).toContain('booking_moved')
+  })
+
+  it('a series move onto a booked day still refuses with the override (boundary)', async () => {
+    const { coach, b } = await world()
+    const r = await makeSeries(coach, { kind: 'private', title: 'Moving', capacity: 1, audience: 'all', methods: ['cash'], priceCents: 9000, startTime: '09:30', startDate: '2026-12-11' })
+    const movingId = (r.sessionIds as string[])[0]
+    void movingId
+    const offeringId = (await db.query<{ offeringId: string }>(`SELECT offering_id AS "offeringId" FROM sessions WHERE id = $1`, [movingId]))[0].offeringId
+    void b
+    // B is Fri Dec 4 09:30 booked by Zoe; move the empty Friday series onto it.
+    await expect(as(coach)('offerings.move', { offeringId, repeatWeekdays: [5], startDate: '2026-12-04', allowOverlap: true })).rejects.toMatchObject({ code: 'conflict' })
+  })
 })
