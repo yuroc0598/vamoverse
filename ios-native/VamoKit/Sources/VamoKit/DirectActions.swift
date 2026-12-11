@@ -73,6 +73,34 @@ extension Command where Input == ThreadActionInput, Output == ThreadReportResult
     public static var messagesReport: Self { .init("messages.report") }
 }
 
+public struct UpdateAnswerInput: Encodable, Sendable, Equatable {
+    public let bookingId: String
+    public init(bookingId: String) { self.bookingId = bookingId }
+}
+
+public struct MoveAnswerInput: Encodable, Sendable, Equatable {
+    public let bookingId: String
+    public let answer: String
+    public init(bookingId: String, answer: String = "ok") { self.bookingId = bookingId; self.answer = answer }
+}
+
+public struct UpdateAnswerResult: Decodable, Sendable, Equatable {
+    public let message: String?
+    public init(from decoder: any Decoder) throws {
+        message = try? decoder.container(keyedBy: Keys.self).decodeIfPresent(String.self, forKey: .message)
+    }
+    private enum Keys: String, CodingKey { case message }
+}
+
+extension Command where Input == UpdateAnswerInput, Output == UpdateAnswerResult {
+    public static var bookingsMarkPaid: Self { .init("bookings.markPaid") }
+    public static var bookingsCancel: Self { .init("bookings.cancel") }
+    public static var moneyRemind: Self { .init("money.remind") }
+}
+extension Command where Input == MoveAnswerInput, Output == UpdateAnswerResult {
+    public static var bookingsMoveAnswer: Self { .init("bookings.moveAnswer") }
+}
+
 public struct DirectActionMachine: Sendable, Equatable {
     public enum Phase: Sendable, Equatable {
         case idle

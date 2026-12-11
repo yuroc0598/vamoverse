@@ -36,22 +36,28 @@ public enum ChatMessageTime {
 
 public struct UpdateAction: Sendable, Equatable, Decodable {
     public let label: String
-    public let path: String
+    public let path: String?
 
     private enum CodingKeys: String, CodingKey { case label, path }
 
-    init(label: String, path: String) { self.label = label; self.path = path }
+    init(label: String, path: String?) { self.label = label; self.path = path }
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         guard let label = try c.decodeIfPresent(String.self, forKey: .label),
-              !label.isEmpty, label == label.trimmingCharacters(in: .whitespacesAndNewlines),
-              let path = try c.decodeIfPresent(String.self, forKey: .path),
-              path.hasPrefix("/"), !path.hasPrefix("//"), !path.contains(where: \.isWhitespace) else {
-            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "update action needs an exact label and a root-relative path"))
+              !label.isEmpty, label == label.trimmingCharacters(in: .whitespacesAndNewlines) else {
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "update action needs an exact label"))
         }
-        self.label = label
-        self.path = path
+        if let path = try c.decodeIfPresent(String.self, forKey: .path) {
+            guard path.hasPrefix("/"), !path.hasPrefix("//"), !path.contains(where: \.isWhitespace) else {
+                throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "update action needs a root-relative path"))
+            }
+            self.label = label
+            self.path = path
+        } else {
+            self.label = label
+            self.path = nil
+        }
     }
 
     public static func make(kind: String?, title: String?, label: String?, path: String?) -> UpdateAction? {
@@ -60,9 +66,12 @@ public struct UpdateAction: Sendable, Equatable, Decodable {
             guard let text, !text.isEmpty, text == text.trimmingCharacters(in: .whitespacesAndNewlines) else { return nil }
             return text
         }
-        guard filled(kind), filled(title), let label = exact(label), let path = exact(path) else { return nil }
-        guard path.hasPrefix("/"), !path.hasPrefix("//"), !path.contains(where: \.isWhitespace) else { return nil }
-        return UpdateAction(label: label, path: path)
+        guard filled(kind), filled(title), let label = exact(label) else { return nil }
+        if let path {
+            guard let exactPath = exact(path), exactPath.hasPrefix("/"), !exactPath.hasPrefix("//"), !exactPath.contains(where: \.isWhitespace) else { return nil }
+            return UpdateAction(label: label, path: exactPath)
+        }
+        return UpdateAction(label: label, path: nil)
     }
 }
 
@@ -154,6 +163,7 @@ public enum ChatRowCopy {
     public static let me = "Me"
 
     public static let paymentRemindKind = "payment_remind"
+    public static let bookingMovedKind = "booking_moved"
     public static let dayPlanKind = "camp_day_plan"
     public static let dayPlanLabel = "Day plan"
     public static let paymentSentKind = "payment_sent"
@@ -174,27 +184,28 @@ public enum ChatRowCopy {
 
     public static func dayPlanLink(_ message: ChatMessage) -> AppLink? {
         guard UpdateRuns.isTypedUpdate(message), message.updateKind == dayPlanKind, let action = message.updateAction,
-              action.label == dayPlanLabel else { return nil }
-        let parts = action.path.split(separator: "/").map(String.init)
+              action.label == dayPlanLabel, let path = action.path else { return nil }
+        let parts = path.split(separator: "/").map(String.init)
         guard parts.count >= 2, parts[0] == "events", !parts[1].isEmpty else { return nil }
         if parts.count >= 4, parts[2] == "days", !parts[3].isEmpty { return .eventDay(eventId: parts[1], dayId: parts[3]) }
         return .event(id: parts[1], option: nil, partner: nil)
     }
 
     public static func recapLink(_ action: UpdateAction) -> AppLink? {
-        if action.path == viewPaymentPath { return .money(month: nil) }
-        if action.path == viewInvitePath { return .invite }
-        if action.label == viewBookingLabel, action.path.hasPrefix(viewBookingPathPrefix) {
-            let id = String(action.path.dropFirst(viewBookingPathPrefix.count))
+        guard let path = action.path else { return nil }
+        if path == viewPaymentPath { return .money(month: nil) }
+        if path == viewInvitePath { return .invite }
+        if action.label == viewBookingLabel, path.hasPrefix(viewBookingPathPrefix) {
+            let id = String(path.dropFirst(viewBookingPathPrefix.count))
             guard !id.isEmpty, !id.contains("/"), !id.contains(where: \.isWhitespace) else { return nil }
             return .manageSession(id: id)
         }
-        if action.path.hasPrefix(viewLessonPathPrefix) {
-            let id = String(action.path.dropFirst(viewLessonPathPrefix.count))
+        if path.hasPrefix(viewLessonPathPrefix) {
+            let id = String(path.dropFirst(viewLessonPathPrefix.count))
             guard !id.isEmpty, !id.contains("/"), !id.contains(where: \.isWhitespace) else { return nil }
             return .session(id: id)
         }
-        let dayParts = action.path.split(separator: "/").map(String.init)
+        let dayParts = path.split(separator: "/").map(String.init)
         if dayParts.count == 4, dayParts[0] == "events", dayParts[2] == "days", !dayParts[1].isEmpty, !dayParts[3].isEmpty {
             return .eventAttendance(eventId: dayParts[1], dayId: dayParts[3])
         }

@@ -826,6 +826,66 @@ struct AliasCardSheet: View {
     }
 }
 
+private struct UpdateAnswerButtons: View {
+    let kind: String?
+    let bookingId: String?
+    let first: UpdateAction?
+    let second: UpdateAction?
+    let firstId: String
+    let secondId: String
+    let tall: Bool
+    @Environment(SessionStore.self) private var session
+    @Environment(Toasts.self) private var toasts
+    @State private var answering = false
+
+    private func canAnswer(second: Bool) -> Bool {
+        guard let kind, bookingId != nil else { return false }
+        switch (kind, second) {
+        case (ChatRowCopy.paymentSentKind, _), (ChatRowCopy.bookingMovedKind, _): return true
+        default: return false
+        }
+    }
+
+    private func runAnswer(second: Bool) async {
+        guard let kind, let bookingId else { return }
+        answering = true
+        defer { answering = false }
+        let result: UpdateAnswerResult?
+        switch (kind, second) {
+        case (ChatRowCopy.paymentSentKind, false):
+            result = await perform(session, toasts, refresh: true) { () async throws(APIError) in
+                try await session.api.run(.bookingsMarkPaid, UpdateAnswerInput(bookingId: bookingId)) }
+        case (ChatRowCopy.paymentSentKind, true):
+            result = await perform(session, toasts, refresh: true) { () async throws(APIError) in
+                try await session.api.run(.moneyRemind, UpdateAnswerInput(bookingId: bookingId)) }
+        case (ChatRowCopy.bookingMovedKind, false):
+            result = await perform(session, toasts, refresh: true) { () async throws(APIError) in
+                try await session.api.run(.bookingsMoveAnswer, MoveAnswerInput(bookingId: bookingId)) }
+        case (ChatRowCopy.bookingMovedKind, true):
+            result = await perform(session, toasts, refresh: true) { () async throws(APIError) in
+                try await session.api.run(.bookingsCancel, UpdateAnswerInput(bookingId: bookingId)) }
+        default: result = nil
+        }
+        if let result { toasts.success(result.message ?? "Done.") }
+    }
+
+    @ViewBuilder
+    private func slot(_ action: UpdateAction?, second: Bool, id: String) -> some View {
+        if let action, action.path == nil, canAnswer(second: second) {
+            Button(action.label) { Task { await runAnswer(second: second) } }
+                .font(.footnote.weight(.semibold))
+                .frame(minHeight: tall ? 44 : nil)
+                .disabled(answering)
+                .accessibilityIdentifier(id)
+        }
+    }
+
+    var body: some View {
+        slot(first, second: false, id: firstId)
+        slot(second, second: true, id: secondId)
+    }
+}
+
 private struct ThreadEventsSummary: View {
     let events: ThreadEvents
     @Environment(Navigator.self) private var navigator
@@ -867,6 +927,8 @@ private struct ThreadEventsSummary: View {
                             .font(.footnote.weight(.semibold))
                             .accessibilityIdentifier("conversation.recap.secondAction.\(row.id)")
                     }
+                    UpdateAnswerButtons(kind: row.kind, bookingId: row.bookingId, first: row.action, second: row.secondAction,
+                                        firstId: "conversation.recap.answer.\(row.id)", secondId: "conversation.recap.secondAnswer.\(row.id)", tall: false)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(12)
@@ -1248,6 +1310,8 @@ struct ConversationScreen: View {
                     .frame(minHeight: 44)
                     .accessibilityIdentifier("conversation.update.secondAction")
             }
+            UpdateAnswerButtons(kind: message.updateKind, bookingId: message.updateBookingId, first: message.updateAction, second: message.secondAction,
+                                firstId: "conversation.update.answer", secondId: "conversation.update.secondAnswer", tall: true)
             Text(ChatMessageTime.text(message.createdAt, now: Date(), calendar: ChatMessageTime.calendar())).font(.caption2).foregroundStyle(EP.ink)
             if message.updateKind == ChatRowCopy.paymentSentKind || message.updateKind == ChatRowCopy.paymentReceivedKind {
                 Text("Only I can see this").font(.caption2).foregroundStyle(SagePaint.secondaryText)

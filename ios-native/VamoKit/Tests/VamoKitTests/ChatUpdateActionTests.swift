@@ -198,4 +198,13 @@ struct ChatUpdateActionTests {
         #expect(!root.contains(".money") && root.contains("default: nil"))
         #expect(navigator.contains("paths[selected, default: []].append(link)"))
     }
+
+    @Test func aNullPathActionSurvivesAsAWriteCommandWithNoNavigationLink() throws {
+        let message = try decode(row(update: #"{"kind":"payment_sent","title":"Payment","action":{"label":"Got it","path":null},"secondAction":{"label":"Remind","path":null},"bookingId":"bkg1"}"#))
+        #expect(message.updateAction == UpdateAction(label: "Got it", path: nil))
+        #expect(message.secondAction == UpdateAction(label: "Remind", path: nil))
+        #expect(message.updateBookingId == "bkg1")
+        #expect(ChatRowCopy.actionLink(message) == nil)
+        #expect(ChatRowCopy.recapLink(message.secondAction!) == nil)
+    }
 }
