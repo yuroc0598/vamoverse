@@ -48,9 +48,9 @@ struct GroupPlanAnnouncementWiringTests {
         #expect(row.contains("Text(GroupDetailsCopy.announcementLine(when: VamoFormat.dateTime(record.sentAt, timeZone: defaultTimeZone), pinned: record.pinned))"))
         #expect(row.contains(".frame(minHeight: AnnouncementRowLook.minHeight)"))
         #expect(row.contains("if let target = GroupRecords.jumpTarget(record.jump) {"))
-        #expect(row.contains("Button { push = .anchor(target) } label: { LocalPushLabel { line } }"))
-        #expect(Self.count(of: "NavigationLink", in: row) == 0 && Self.count(of: "push = .anchor(", in: row) == 1 && Self.count(of: "AnchoredMessagesScreen(", in: row) == 0)
-        #expect(Self.count(of: "AnchoredMessagesScreen(", in: details) == 1 && details.contains("        case .anchor(let target):\n            AnchoredMessagesScreen(threadId: threadId, messageId: target, context: context)"))
+        #expect(row.contains("Button { navigator.open(.conversation(id: threadId, anchor: target), isProvider: session.account?.isProvider ?? false) } label: { LocalPushLabel { line } }"))
+        #expect(Self.count(of: "NavigationLink", in: row) == 0 && !row.contains("push = .anchor(") && !row.contains("AnchoredMessagesScreen("))
+        #expect(!details.contains("AnchoredMessagesScreen(") && !details.contains("case .anchor(let target):"))
         #expect(row.contains("} else {\n            line.accessibilityIdentifier(\"details.announcement.\\(record.id)\")"))
         #expect(Self.count(of: "details.announcement.", in: row) == 2)
     }

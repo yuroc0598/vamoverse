@@ -4,7 +4,6 @@ import VamoKit
 private enum GroupDetailsPush: Hashable {
     case edit
     case announce
-    case anchor(String)
 }
 
 struct GroupDetailsScreen: View {
@@ -87,8 +86,6 @@ struct GroupDetailsScreen: View {
             }
         case .announce:
             AnnounceScreen(threadId: threadId, context: context) { change in await posted(change) }
-        case .anchor(let target):
-            AnchoredMessagesScreen(threadId: threadId, messageId: target, context: context)
         }
     }
 
@@ -222,7 +219,7 @@ struct GroupDetailsScreen: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .frame(minHeight: AnnouncementRowLook.minHeight)
         if let target = GroupRecords.jumpTarget(record.jump) {
-            Button { push = .anchor(target) } label: { LocalPushLabel { line } }
+            Button { navigator.open(.conversation(id: threadId, anchor: target), isProvider: session.account?.isProvider ?? false) } label: { LocalPushLabel { line } }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("details.announcement.\(record.id)")
                 .epRow()
@@ -358,19 +355,6 @@ struct AnnouncementLabel: View {
     }
 }
 
-struct AnchoredBubbleFill: ViewModifier {
-    let mine: Bool
-    let announcement: Bool
-
-    func body(content: Content) -> some View {
-        if announcement {
-            content.modifier(AnnouncementBubbleLook())
-        } else {
-            content.background(mine ? Color.accentColor.opacity(0.18) : SagePaint.bubble, in: RoundedRectangle(cornerRadius: 16))
-        }
-    }
-}
-
 struct RecordAvatar: View {
     let author: GroupRecordAuthor
     let size: CGFloat
@@ -460,81 +444,6 @@ struct PinnedMessageScreen: View {
                     .frame(minHeight: 44)
                     .accessibilityIdentifier("pinned.back")
             }
-        }
-    }
-}
-
-struct AnchoredMessagesScreen: View {
-    let threadId: String
-    let messageId: String
-    let context: @MainActor () -> GroupContext
-    @Environment(SessionStore.self) private var session
-    @State private var window: AnchoredWindow?
-    @State private var loadedFor: GroupContext?
-    @State private var failed: APIError?
-
-    var body: some View { chatBody.chatScreen() }
-
-    @ViewBuilder private var chatBody: some View {
-        Group {
-            if let window, loadedFor?.accepts(context()) == true {
-                ScrollViewReader { proxy in
-                    ScrollView {
-                        LazyVStack(spacing: 8) {
-                            ForEach(window.messages) { message in
-                                bubble(message, anchor: message.id == window.anchorId).id(message.id)
-                            }
-                        }
-                        .padding()
-                    }
-                    .onAppear { proxy.scrollTo(window.anchorId, anchor: .center) }
-                }
-            } else if let failed {
-                ContentUnavailableView("Something went wrong", systemImage: "exclamationmark.triangle", description: Text(failed.message))
-            } else {
-                ProgressView()
-            }
-        }
-        .navigationTitle(GroupDetailsCopy.announcements)
-        .navigationBarTitleDisplayMode(.inline)
-        .task(id: context()) { await load() }
-    }
-
-    private func bubble(_ message: ChatMessage, anchor: Bool) -> some View {
-        VStack(alignment: message.mine ? .trailing : .leading, spacing: 2) {
-            if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(EP.ink) }
-            Group {
-                if message.isAnnouncement {
-                    VStack(alignment: .leading, spacing: GroupLookSpec.announcementLabelGap) {
-                        AnnouncementLabel()
-                        Text(message.displayText)
-                    }
-                } else {
-                    Text(message.displayText)
-                }
-            }
-                .padding(.horizontal, 12).padding(.vertical, 8)
-                .modifier(AnchoredBubbleFill(mine: message.mine, announcement: message.isAnnouncement))
-                .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(anchor ? Color.accentColor : Color.clear, lineWidth: 2))
-        }
-        .frame(maxWidth: .infinity, alignment: message.mine ? .trailing : .leading)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier(anchor ? "anchored.anchor" : "anchored.message")
-    }
-
-    private func load() async {
-        let started = context()
-        guard started.userId != nil else { return }
-        do {
-            let fresh = try await session.api.run(.messagesReadAround, ReadAroundInput(threadId: threadId, messageId: messageId))
-            guard !Task.isCancelled, started.accepts(context()) else { return }
-            window = fresh
-            loadedFor = started
-            failed = nil
-        } catch {
-            guard !Task.isCancelled, started.accepts(context()) else { return }
-            session.handle(error)
-            if window == nil { failed = error }
         }
     }
 }

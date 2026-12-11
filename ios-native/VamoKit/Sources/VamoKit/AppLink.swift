@@ -22,7 +22,7 @@ public enum AppLink: Hashable, Sendable {
     case sessionFromFind(id: String)
     case booking(id: String, token: String?)
     case messages
-    case conversation(id: String)
+    case conversation(id: String, anchor: String? = nil)
     case notifications
     case settings
     case settingsHub
@@ -211,7 +211,7 @@ public enum AppLink: Hashable, Sendable {
         case .sessionFromFind(let id): "/s/\(id)"
         case .booking(let id, let token): "/b/\(id)" + (token.map { "?t=\($0)" } ?? "")
         case .messages: "/messages"
-        case .conversation(let id): "/messages/\(id)"
+        case .conversation(let id, _): "/messages/\(id)"
         case .notifications: "/notifications"
         case .settings: "/settings"
         case .settingsHub: "/settings"

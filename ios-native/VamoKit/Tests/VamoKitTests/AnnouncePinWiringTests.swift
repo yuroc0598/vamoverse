@@ -74,18 +74,17 @@ struct AnnouncePinWiringTests {
         #expect(details.contains("Button(GroupDetailsCopy.announce) { endEditingThen { Task { await send() } } }") && details.contains(".disabled(busy)"))
     }
 
-    @Test(.enabled(if: AnnouncePinWiringTests.appSources != nil)) func theJumpIsAReadOnlyBoundedWindowThatNeverMarksReadNeverWritesAndExistsOnlyForAServerJumpTarget() {
+    @Test(.enabled(if: AnnouncePinWiringTests.appSources != nil)) func theJumpOpensTheGroupChatAnchoredOnTheMessage() {
         let details = Self.source("GroupDetailsScreen.swift")
-        let window = Self.section(of: details, from: "struct AnchoredMessagesScreen: View {", to: "\nstruct PinBarView")
-        #expect(!window.isEmpty && window.contains(".messagesReadAround, ReadAroundInput(threadId: threadId, messageId: messageId)"))
-        for forbidden in [".messagesRead,", "messagesMarkUnread", "messagesSend", "MessageComposer", "MultilineField", "while ", "Task.sleep", "markRead", "session.dataChanged()"] {
-            #expect(!window.contains(forbidden), "\(forbidden)")
-        }
-        #expect(details.contains("if let target = GroupRecords.jumpTarget(record.jump) {") && details.contains("AnchoredMessagesScreen(threadId: threadId, messageId: target, context: context)"))
-        #expect(Self.count(of: "AnchoredMessagesScreen(", in: details) == 1)
+        #expect(details.contains("if let target = GroupRecords.jumpTarget(record.jump) {"))
+        #expect(details.contains("navigator.open(.conversation(id: threadId, anchor: target), isProvider: session.account?.isProvider ?? false)"))
+        #expect(!details.contains("AnchoredMessagesScreen"))
+        #expect(!details.contains("push = .anchor("))
         let inbox = Self.source("InboxScreens.swift")
-        #expect(!inbox.contains("AnchoredMessagesScreen") && !Self.section(of: details, from: "struct PinBarView: View {", to: "\n}\n").contains("AnchoredMessagesScreen"))
-        #expect(window.contains("proxy.scrollTo(window.anchorId, anchor: .center)"))
+        #expect(inbox.contains("var anchorMessageId: String? = nil"))
+        #expect(inbox.contains("proxy.scrollTo(anchor, anchor: .center)"))
+        #expect(inbox.contains(".messagesReadAround, ReadAroundInput(threadId: threadId, messageId: anchor)"))
+        #expect(!inbox.contains("AnchoredMessagesScreen"))
     }
 
     @Test(.enabled(if: AnnouncePinWiringTests.appSources != nil)) func theThreadShowsThePinBarOnlyForAGroupInTheLiveContextAndOffersPinAndUnpinOnlyToAServerCoachOnPinnableMessages() {

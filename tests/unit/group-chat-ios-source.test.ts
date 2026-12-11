@@ -12,7 +12,7 @@ describe('iOS pin strip and full pinned record show the projected author', () =>
     expect(bar.indexOf('RecordAvatar(author: pin.author, size: GroupLookSpec.pinAvatarSize)')).toBeLessThan(bar.indexOf('Text(pin.displayText)'))
     expect(bar).toContain('.accessibilityLabel("\\(pin.label): \\(pin.displayString)")')
     expect(bar).toContain('GroupDetailsCopy.nextPin(index: shown, count: count)')
-    const full = details.slice(details.indexOf('struct PinnedMessageScreen'), details.indexOf('struct AnchoredMessagesScreen'))
+    const full = details.slice(details.indexOf('struct PinnedMessageScreen'), details.indexOf('struct PinBarView'))
     expect(full).toContain('RecordAvatar(author: record.author, size: 32)')
     expect(full.indexOf('RecordAvatar(author: record.author, size: 32)')).toBeLessThan(full.indexOf('Text(record.author.label)'))
     expect(full).toContain('Button(GroupDetailsCopy.backToChat) { dismiss() }')
@@ -38,15 +38,14 @@ describe('the Announcement label sits inside the group bubble on Web and iOS', (
   const page = readFileSync('src/app/(app)/messages/[id]/page.tsx', 'utf8')
   const model = readFileSync('ios-native/VamoKit/Sources/VamoKit/PlayerModels.swift', 'utf8')
 
-  it('renders the same label in the thread bubble and the anchored window, above the text and inside the bubble, with mention styling and the pin menu untouched', () => {
+  it('renders the same label in the thread bubble, above the text and inside the bubble, with mention styling and the pin menu untouched', () => {
     const bubble = inbox.slice(inbox.indexOf('private func bubble(_ message: ChatMessage, threadKind: String)'), inbox.indexOf('private func avatar(_ message: ChatMessage'))
     expect(bubble).toContain('VStack(alignment: .leading, spacing: 2) {\n                    if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(EP.ink) }\n                    groupBubbleBody(message)\n                }\n                    .padding(.horizontal, 12).padding(.vertical, 8)\n                    .chatBubbleOrAnnouncementLook(mine: message.mine, announcement: message.isAnnouncement)\n                    .contextMenu { pinMenu(message) }')
     const content = inbox.slice(inbox.indexOf('private func bubbleContent(_ message: ChatMessage)'), inbox.indexOf('private func avatar(_ message: ChatMessage'))
     expect(content).toContain('if message.isAnnouncement {\n            VStack(alignment: .leading, spacing: GroupLookSpec.announcementLabelGap) {\n                AnnouncementLabel()\n                Text(message.displayText)\n            }\n        } else {\n            Text(message.displayText)\n        }')
-    const anchored = details.slice(details.indexOf('private func bubble(_ message: ChatMessage, anchor: Bool)'), details.indexOf('private func load() async', details.indexOf('struct AnchoredMessagesScreen')))
-    expect(anchored).toContain('if message.isAnnouncement {')
-    expect(anchored.indexOf('AnnouncementLabel()')).toBeLessThan(anchored.indexOf('Text(message.displayText)'))
-    expect(anchored).toContain('} else {\n                    Text(message.displayText)\n                }')
+    const label = details.slice(details.indexOf('struct AnnouncementLabel: View {'), details.indexOf('struct RecordAvatar: View {'))
+    expect(label).toContain('Text(GroupDetailsCopy.announcementLabel)')
+    expect(label.indexOf('Text(GroupDetailsCopy.announcementLabel)')).toBeLessThan(label.indexOf('.accessibilityIdentifier("message.announcementLabel")'))
     expect(details).toContain('Text(GroupDetailsCopy.announcementLabel)')
     expect(details).toContain('.accessibilityIdentifier("message.announcementLabel")')
   })
@@ -94,7 +93,7 @@ describe('the pinned record freezes its opening context and also needs the live 
     expect(bar).toContain('.navigationDestination(isPresented: $presented) {')
     expect(bar).toContain('PinnedMessageScreen(record: GroupRecords.pin(withId: id, in: pins), accepts: { context.accepts(current()) && stillShown() })')
     expect(bar).not.toContain('NavigationLink')
-    const full = details.slice(details.indexOf('struct PinnedMessageScreen'), details.indexOf('struct AnchoredMessagesScreen'))
+    const full = details.slice(details.indexOf('struct PinnedMessageScreen'), details.indexOf('struct PinBarView'))
     expect(full).toContain('let record: PinRecord?')
     expect(full).toContain('if let record, accepts() { content(record) } else { Color.clear.onAppear { dismiss() } }')
   })
@@ -278,5 +277,27 @@ describe('iOS direct thread header shows the handle and a 59 Book pill (frames 1
     const row = inbox.slice(inbox.indexOf('private func clusterRow('), inbox.indexOf('private func requestInvite('))
     expect(row).toContain('.frame(minWidth: 59, minHeight: 42)')
     expect(row).toContain('accessibilityIdentifier("conversation.book")')
+  })
+})
+
+describe('iOS announcement row tap opens the group thread anchored on the message, not the bubbles screen', () => {
+  const inbox = readFileSync('ios-native/Vamoverse/InboxScreens.swift', 'utf8')
+  const navigator = readFileSync('ios-native/Vamoverse/Navigator.swift', 'utf8')
+  const link = readFileSync('ios-native/VamoKit/Sources/VamoKit/AppLink.swift', 'utf8')
+
+  it('routes the Details row to the conversation link with the jump target as anchor', () => {
+    expect(details).toContain('navigator.open(.conversation(id: threadId, anchor: target), isProvider: session.account?.isProvider ?? false)')
+    expect(details).not.toContain('AnchoredMessagesScreen')
+    expect(details).not.toContain('push = .anchor(')
+    expect(link).toContain('case conversation(id: String, anchor: String? = nil)')
+    expect(navigator).toContain('case .conversation(let id, let anchor): ConversationScreen(threadId: id, anchorMessageId: anchor)')
+  })
+
+  it('centers the anchored message in the live thread, loading its window when it is not in the latest read', () => {
+    expect(inbox).toContain('var anchorMessageId: String? = nil')
+    expect(inbox).toContain('proxy.scrollTo(anchor, anchor: .center)')
+    expect(inbox).toContain('.messagesReadAround, ReadAroundInput(threadId: threadId, messageId: anchor)')
+    expect(inbox).toContain('merged.sort { $0.createdAt < $1.createdAt }')
+    expect(inbox).not.toContain('AnchoredMessagesScreen')
   })
 })

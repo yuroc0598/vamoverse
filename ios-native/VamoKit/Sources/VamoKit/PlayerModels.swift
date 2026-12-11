@@ -454,6 +454,11 @@ public struct Conversation: Decodable, Sendable, Equatable {
 
     public let thread: Thread
     public let messages: [ChatMessage]
+
+    public init(thread: Thread, messages: [ChatMessage]) {
+        self.thread = thread
+        self.messages = messages
+    }
 }
 
 public enum ChatShownAs: String, Sendable, Equatable {

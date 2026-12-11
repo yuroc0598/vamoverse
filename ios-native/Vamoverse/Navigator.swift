@@ -191,7 +191,7 @@ struct LinkDestination: View {
         case .sessionFromFind(let id): SessionScreen(sessionId: id, entry: .find)
         case .booking(let id, let token): BookingScreen(bookingId: id, token: token)
         case .messages: MessagesScreen()
-        case .conversation(let id): ConversationScreen(threadId: id)
+        case .conversation(let id, let anchor): ConversationScreen(threadId: id, anchorMessageId: anchor)
         case .settings: MeScreen(account: account)
         case .settingsHub: SettingsScreen(store: navigator.meStore)
         case .help: HelpScreen()

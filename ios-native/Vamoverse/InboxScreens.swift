@@ -976,6 +976,7 @@ private struct ThreadEventsSummary: View {
 
 struct ConversationScreen: View {
     let threadId: String
+    var anchorMessageId: String? = nil
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @Environment(Navigator.self) private var navigator
@@ -1002,6 +1003,7 @@ struct ConversationScreen: View {
     @State private var pinIndex = 0
     @State private var openRuns: Set<String> = []
     @State private var loadedContext: GroupContext?
+    @State private var jumpedAnchor = false
     @State private var readSucceeded = true
     @State private var aliasCard: AliasCard?
     @State private var threadEvents: ThreadEvents?
@@ -1028,15 +1030,15 @@ struct ConversationScreen: View {
                                 if DirectChat.isOneToOne(conversation.thread) {
                                     ForEach(directRows(conversation)) { directRow($0, threadKind: conversation.thread.kind) }
                                 } else {
-                                    ForEach(conversation.messages) { groupRow($0, threadKind: conversation.thread.kind) }
+                                    ForEach(conversation.messages) { groupRow($0, threadKind: conversation.thread.kind).id($0.id) }
                                 }
                                 Color.clear.frame(height: 1).id("bottom")
                             }
                             .padding()
                         }
                         .chatThreadBackground()
-                        .onAppear { proxy.scrollTo("bottom") }
-                        .onChange(of: conversation.messages.count) { _, _ in withAnimation { proxy.scrollTo("bottom") } }
+                        .onAppear { settle(proxy) }
+                        .onChange(of: conversation.messages.count) { _, _ in settle(proxy) }
                     }
                     if DirectChat.isOneToOne(conversation.thread), let events = threadEvents, events.todayCount >= 2 {
                         ThreadEventsSummary(events: events, lines: todayUpdates(conversation), coachSide: coachSide, openLine: { message, link in activateUpdate(message.id, expecting: link, rendered: loadedContext) })
@@ -1575,15 +1577,15 @@ struct ConversationScreen: View {
                             if DirectChat.isOneToOne(conversation.thread) {
                                 ForEach(directRows(conversation)) { directRow($0, threadKind: conversation.thread.kind) }
                             } else {
-                                ForEach(conversation.messages) { groupRow($0, threadKind: conversation.thread.kind) }
+                                ForEach(conversation.messages) { groupRow($0, threadKind: conversation.thread.kind).id($0.id) }
                             }
                             Color.clear.frame(height: 1).id("bottom")
                         }
                         .padding()
                     }
                     .chatThreadBackground()
-                    .onAppear { proxy.scrollTo("bottom") }
-                    .onChange(of: conversation.messages.count) { _, _ in withAnimation { proxy.scrollTo("bottom") } }
+                    .onAppear { settle(proxy) }
+                    .onChange(of: conversation.messages.count) { _, _ in settle(proxy) }
                 }
                 if DirectChat.isOneToOne(conversation.thread), let events = threadEvents, events.todayCount >= 2 {
                     ThreadEventsSummary(events: events, lines: todayUpdates(conversation), coachSide: coachSide, openLine: { message, link in activateUpdate(message.id, expecting: link, rendered: loadedContext) })
@@ -1716,6 +1718,35 @@ struct ConversationScreen: View {
 
     private func currentContext() -> GroupContext {
         GroupContext.live(userId: session.account?.userId, threadId: threadId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration)
+    }
+
+    private func settle(_ proxy: ScrollViewProxy) {
+        guard let anchor = anchorMessageId, !jumpedAnchor else {
+            withAnimation { proxy.scrollTo("bottom") }
+            return
+        }
+        if conversation?.messages.contains(where: { $0.id == anchor }) == true {
+            jumpedAnchor = true
+            proxy.scrollTo(anchor, anchor: .center)
+        } else {
+            Task { await loadAnchor(proxy, anchor) }
+        }
+    }
+
+    private func loadAnchor(_ proxy: ScrollViewProxy, _ anchor: String) async {
+        guard !jumpedAnchor, let current = conversation, !Task.isCancelled else { return }
+        guard let window = try? await session.api.run(.messagesReadAround, ReadAroundInput(threadId: threadId, messageId: anchor)),
+              !Task.isCancelled else { return }
+        var seen = Set(current.messages.map(\.id))
+        var merged = current.messages
+        for message in window.messages where seen.insert(message.id).inserted { merged.append(message) }
+        merged.sort { $0.createdAt < $1.createdAt }
+        if merged.contains(where: { $0.id == anchor }) {
+            conversation = Conversation(thread: current.thread, messages: merged)
+        } else {
+            jumpedAnchor = true
+            proxy.scrollTo("bottom")
+        }
     }
 
     private func refreshAccepted(initiatedBy initiating: GroupContext) async -> Bool {
