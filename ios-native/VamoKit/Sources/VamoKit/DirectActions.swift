@@ -81,7 +81,8 @@ public struct UpdateAnswerInput: Encodable, Sendable, Equatable {
 public struct MoveAnswerInput: Encodable, Sendable, Equatable {
     public let bookingId: String
     public let answer: String
-    public init(bookingId: String, answer: String = "ok") { self.bookingId = bookingId; self.answer = answer }
+    public let token: String?
+    public init(bookingId: String, answer: String = "ok", token: String? = nil) { self.bookingId = bookingId; self.answer = answer; self.token = token }
 }
 
 public struct UpdateAnswerResult: Decodable, Sendable, Equatable {

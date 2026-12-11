@@ -538,7 +538,7 @@ private struct BookingContent: View {
     }
 
     private func answerMove() async {
-        guard let result = await perform(session, toasts, { () async throws(APIError) in
+        guard let result: UpdateAnswerResult = await perform(session, toasts, { () async throws(APIError) in
             try await session.api.run(.bookingsMoveAnswer, MoveAnswerInput(bookingId: booking.id, token: token))
         }) else { return }
         toasts.success(result.message ?? "Thanks. See you then.")
