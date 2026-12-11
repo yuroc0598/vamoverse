@@ -24,3 +24,30 @@ describe('edit page find-a-court (277a)', () => {
     expect(screen).toContain('mypageEdit.courtRemove.')
   })
 })
+
+describe('coaching home-courts find sheet (285 follow-up)', () => {
+  it('empty-state and populated add opens the shared find sheet, no name field', () => {
+    const coaching = app('CoachingSettings.swift')
+    expect(coaching).toContain('Button("+ Add a court") { finding = true }')
+    expect(coaching).toContain('FindCourtSheet(scope: "coaching"')
+    expect(coaching).toContain('accessibilityIdentifier("coaching.courts.find")')
+    expect(coaching).not.toContain('identifier: "coaching.courts.name"')
+    expect(coaching).not.toContain('accessibilityIdentifier("coaching.courts.add")')
+  })
+})
+
+describe('find sheet search + preview (277a follow-up)', () => {
+  it('search field filters by name and address with mock empty text', () => {
+    const picker = app('CourtPicker.swift')
+    expect(picker).toContain('prompt: "Name or address"')
+    expect(picker).toContain('($0.name + " " + $0.address).lowercased().contains(q)')
+    expect(picker).toContain('"No courts by that name."')
+    expect(picker).toContain('ForEach(visible)')
+  })
+  it('picking scrolls the map preview into view', () => {
+    const picker = app('CourtPicker.swift')
+    expect(picker).toContain('ScrollViewReader { proxy in')
+    expect(picker).toContain('proxy.scrollTo("findcourt.picked", anchor: .top)')
+    expect(picker).toContain('.id("findcourt.picked")')
+  })
+})

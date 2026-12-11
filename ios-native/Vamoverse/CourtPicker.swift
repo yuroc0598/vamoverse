@@ -269,19 +269,27 @@ struct FindCourtSheet: View {
     @State private var addHome = true
     @State private var saving = false
     @State private var camera = MapCameraPosition.automatic
+    @State private var query = ""
+
+    private var visible: [FoundCourt] {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !q.isEmpty else { return finder.results }
+        return finder.results.filter { ($0.name + " " + $0.address).lowercased().contains(q) }
+    }
 
     private var picked: FoundCourt? { finder.results.first(where: { $0.id == pickedId }) }
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
+                ScrollViewReader { proxy in
                 List {
                     if finder.searching && finder.results.isEmpty {
                         Text("Searching…").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
-                    } else if finder.results.isEmpty {
-                        Text("No courts nearby.").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                    } else if visible.isEmpty {
+                        Text(query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "No courts nearby." : "No courts by that name.").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
                     } else {
-                        ForEach(finder.results) { result in
+                        ForEach(visible) { result in
                             Button {
                                 pickedId = result.id
                                 camera = .region(MKCoordinateRegion(center: result.coordinate, latitudinalMeters: 800, longitudinalMeters: 800))
@@ -321,6 +329,7 @@ struct FindCourtSheet: View {
                         }
                         .mapStyle(.standard)
                         .frame(height: 132)
+                        .id("findcourt.picked")
                         .clipShape(RoundedRectangle(cornerRadius: 12))
                         .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(EP.line, lineWidth: 1))
                         .padding(.top, 10)
@@ -356,6 +365,11 @@ struct FindCourtSheet: View {
                     }
                 }
                 .listStyle(.plain)
+                .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name or address")
+                .onChange(of: pickedId) { _, id in
+                    if id != nil { proxy.scrollTo("findcourt.picked", anchor: .top) }
+                }
+                }
             }
             .navigationTitle("Find a court")
             .navigationBarTitleDisplayMode(.inline)
