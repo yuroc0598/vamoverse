@@ -78,7 +78,7 @@ private struct ManageSessionContent: View {
             }
             if scheduled {
                 if s.actions?.change ?? true { EditSessionSection(session: s, reload: reload) { alert = $0 } }
-                if s.actions.map({ $0.cancel || $0.rainOut }) ?? true { CancelSessionSection(session: s, reload: reload) { alert = $0 } }
+                if s.actions.map({ $0.cancel || $0.rainOut }) ?? true { CancelSessionSection(session: s, roster: data.roster, reload: reload) { alert = $0 } }
             }
         }
         .alert(alert ?? "", isPresented: Binding { alert != nil } set: { if !$0 { alert = nil } }) { Button("OK") {} }
@@ -359,7 +359,7 @@ private struct CompactSessionContent: View {
                                 .accessibilityIdentifier("compact.move")
                         }
                         if s.actions.map({ $0.cancel || $0.rainOut }) ?? true {
-                            CancelSessionSection(session: s, reload: reload, alert: { alert = $0 }, compact: true)
+                            CancelSessionSection(session: s, roster: data.roster, reload: reload, alert: { alert = $0 }, compact: true)
                         }
                     }
                     if editing && (s.actions?.change ?? true) {
@@ -560,17 +560,15 @@ private struct EditSessionSection: View {
 
 private struct CancelSessionSection: View {
     let session: SessionView
+    let roster: [RosterEntry]
     let reload: @MainActor () async -> Void
     let alert: (String) -> Void
     var compact = false
     @Environment(SessionStore.self) private var store
     @Environment(Toasts.self) private var toasts
     @Environment(Navigator.self) private var navigator
-    @State private var reason = ""
-    @State private var confirm: Confirm?
+    @State private var confirming = false
     @State private var busy = false
-
-    enum Confirm { case one, day }
 
     private var day: String { Zoned.strings(session.startsAt, timeZone: session.timezone).date }
     private var canCancel: Bool { session.actions?.cancel ?? true }
@@ -578,37 +576,39 @@ private struct CancelSessionSection: View {
     private var restOfDay: Bool { session.started == true }
     private var rainOutLabel: String { Labels.shared.session(restOfDay ? "cancelRestOfToday" : "rainOut") }
 
+    private var copy: CancelCopy {
+        let zone = session.timezone
+        let booked = roster.filter { !["cancelled", "late_cancelled", "declined"].contains($0.status) }
+        return SessionCancelCopy.make(SessionCancelCopy.rosterInput(
+            lessons: [CancelCopyLesson(title: session.title, timeText: SessionCancelCopy.shortTime(session.startsAt, timeZone: zone))],
+            dateShort: VamoFormat.date(session.startsAt, timeZone: zone),
+            roster: booked.map { RosterCancelRow(name: $0.playerName, paymentStatus: $0.paymentStatus) },
+            isDay: false))
+    }
+
     var body: some View {
         if compact {
             HStack(spacing: 12) {
                 if canCancel {
-                    Button(role: .destructive) { confirm = .one } label: { Text("Cancel").frame(maxWidth: .infinity, minHeight: 47) }
+                    Button(role: .destructive) { confirming = true } label: { Text("Cancel").frame(maxWidth: .infinity, minHeight: 47) }
                         .buttonStyle(CancelOutlineStyle())
                         .accessibilityIdentifier("compact.cancel")
                 }
                 if canRainOut {
-                    Button { confirm = .day } label: { Text("Cancel day").frame(maxWidth: .infinity, minHeight: 47) }
+                    Button { navigator.open(.cancelDay(date: day), isProvider: true) } label: { Text("Cancel day").frame(maxWidth: .infinity, minHeight: 47) }
                         .buttonStyle(CancelOutlineStyle())
                         .disabled(busy)
                         .accessibilityIdentifier("compact.cancelDay")
                 }
             }
             .listRowSeparator(.hidden)
-            .sheet(isPresented: Binding { confirm != nil } set: { if !$0 { confirm = nil } }) {
-                ReasonSheet(title: confirm == .day ? (session.rainOutConfirm ?? (restOfDay ? "Cancel your lessons later on \(day)?" : "Cancel ALL your lessons on \(day)?")) : session.cancelConfirm ?? "Cancel this \(Labels.shared.offeringNoun(session.kind)) and tell everyone?",
-                            confirmLabel: confirm == .day ? rainOutLabel : "Cancel this \(Labels.shared.offeringNoun(session.kind))",
-                            text: $reason) {
-                    let which = confirm
-                    confirm = nil
-                    Task { await cancel(which) }
-                }
-            }
+            .sheet(isPresented: $confirming) { cancelSheet }
         } else {
         Section {
-            if canCancel { Button(role: .destructive) { confirm = .one } label: { Text("Cancel this \(Labels.shared.offeringNoun(session.kind))").foregroundStyle(SagePaint.destructive).frame(minHeight: 44) }.disabled(busy) }
+            if canCancel { Button(role: .destructive) { confirming = true } label: { Text("Cancel this \(Labels.shared.offeringNoun(session.kind))").foregroundStyle(SagePaint.destructive).frame(minHeight: 44) }.disabled(busy) }
             if canRainOut {
                 if restOfDay {
-                    Button { confirm = .day } label: { Text(rainOutLabel).frame(minHeight: 44) }.disabled(busy).accessibilityIdentifier("manage.cancelDay")
+                    Button { navigator.open(.cancelDay(date: day), isProvider: true) } label: { Text(rainOutLabel).frame(minHeight: 44) }.disabled(busy).accessibilityIdentifier("manage.cancelDay")
                 } else {
                     NavigationLink(value: AppLink.cancelDay(date: Zoned.strings(session.startsAt, timeZone: session.timezone).date)) { Text(rainOutLabel).frame(minHeight: 44) }
                         .disabled(busy).accessibilityIdentifier("manage.cancelDay")
@@ -616,32 +616,24 @@ private struct CancelSessionSection: View {
             }
         } header: { SageCopy {
             Text("Cancel")
-                .sheet(isPresented: Binding { confirm != nil } set: { if !$0 { confirm = nil } }) {
-                    ReasonSheet(title: confirm == .day ? (session.rainOutConfirm ?? (restOfDay ? "Cancel your lessons later on \(day)?" : "Cancel ALL your lessons on \(day)?")) : session.cancelConfirm ?? "Cancel this \(Labels.shared.offeringNoun(session.kind)) and tell everyone?",
-                                confirmLabel: confirm == .day ? rainOutLabel : "Cancel this \(Labels.shared.offeringNoun(session.kind))",
-                                text: $reason) {
-                        let which = confirm
-                        confirm = nil
-                        Task { await cancel(which) }
-                    }
-                }
+                .sheet(isPresented: $confirming) { cancelSheet }
         } }
         }
     }
 
-    private func cancel(_ which: Confirm?) async {
+    private var cancelSheet: some View {
+        CoachCancelDialog(title: copy.title, message: copy.body, confirmLabel: copy.confirm) {
+            confirming = false
+            Task { await cancelOne() }
+        }
+    }
+
+    private func cancelOne() async {
         busy = true
         defer { busy = false }
-        let reasonText = reason.isEmpty ? nil : reason
-        if which == .day {
-            guard let result = await perform(store, toasts, { () async throws(APIError) in try await store.api.run(.sessionsCancelDay, CancelDayInput(date: day, reason: reasonText)) }) else { return }
-            toasts.alert = result.message ?? "Cancelled \(result.cancelled) lessons. \(result.notified) players told."
-            await reload()
-        } else {
-            guard let result = await perform(store, toasts, { () async throws(APIError) in try await store.api.run(.sessionsCancel, CancelSessionInput(sessionId: session.id, reason: reasonText)) }) else { return }
-            alert(result.message ?? "Cancelled. \(result.notified) notified.")
-            await reload()
-        }
+        guard let result = await perform(store, toasts, { () async throws(APIError) in try await store.api.run(.sessionsCancel, CancelSessionInput(sessionId: session.id, reason: nil)) }) else { return }
+        alert(result.message ?? "Cancelled. \(result.notified) notified.")
+        await reload()
     }
 }
 

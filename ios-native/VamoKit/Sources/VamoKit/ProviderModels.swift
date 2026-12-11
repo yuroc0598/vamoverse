@@ -524,12 +524,75 @@ public struct DayCancelPreview: Decodable, Sendable, Equatable {
         public let method: PayMethod
         public let amountText: String
     }
+    public struct Lesson: Decodable, Sendable, Equatable {
+        public let title: String
+        public let timeText: String
+    }
+    public struct CardRefunds: Decodable, Sendable, Equatable {
+        public let count: Int
+    }
     public let dayText: String
     public let lessons: Int
     public let campDays: Int
     public let items: [Item]
     public let directRefunds: [DirectRefund]
     public let text: String
+    public let dateShort: String?
+    public let dayLessons: [Lesson]?
+    public let told: Int?
+    public let toldNames: [String]?
+    public let names: [String]?
+    public let cardRefunds: CardRefunds?
+    public let cardCount: Int?
+    public let directCount: Int?
+    public let unpaidNames: [String]?
+
+    private enum Keys: String, CodingKey {
+        case dayText, lessons, campDays, items, directRefunds, text, dateShort, dayLessons,
+             told, toldNames, names, cardRefunds, cardCount, directCount, unpaidNames
+    }
+
+    public init(dayText: String, lessons: Int, campDays: Int, items: [Item], directRefunds: [DirectRefund], text: String,
+                dateShort: String?, dayLessons: [Lesson]?, told: Int?, toldNames: [String]?, names: [String]?,
+                cardRefunds: CardRefunds?, cardCount: Int?, directCount: Int?, unpaidNames: [String]?) {
+        self.dayText = dayText
+        self.lessons = lessons
+        self.campDays = campDays
+        self.items = items
+        self.directRefunds = directRefunds
+        self.text = text
+        self.dateShort = dateShort
+        self.dayLessons = dayLessons
+        self.told = told
+        self.toldNames = toldNames
+        self.names = names
+        self.cardRefunds = cardRefunds
+        self.cardCount = cardCount
+        self.directCount = directCount
+        self.unpaidNames = unpaidNames
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        dayText = (try? c.decodeIfPresent(String.self, forKey: .dayText)) ?? ""
+        let count = (try? c.decodeIfPresent(Int.self, forKey: .lessons)) ?? nil
+        let lines = (try? c.decodeIfPresent([Lesson].self, forKey: .lessons)) ?? nil
+            ?? (try? c.decodeIfPresent([Lesson].self, forKey: .dayLessons)) ?? nil
+        lessons = count ?? lines?.count ?? 0
+        dayLessons = lines
+        campDays = (try? c.decodeIfPresent(Int.self, forKey: .campDays)) ?? 0
+        items = (try? c.decodeIfPresent([Item].self, forKey: .items)) ?? []
+        directRefunds = (try? c.decodeIfPresent([DirectRefund].self, forKey: .directRefunds)) ?? []
+        text = (try? c.decodeIfPresent(String.self, forKey: .text)) ?? ""
+        dateShort = (try? c.decodeIfPresent(String.self, forKey: .dateShort)) ?? nil
+        told = (try? c.decodeIfPresent(Int.self, forKey: .told)) ?? nil
+        toldNames = (try? c.decodeIfPresent([String].self, forKey: .toldNames)) ?? nil
+        names = (try? c.decodeIfPresent([String].self, forKey: .names)) ?? nil
+        cardRefunds = (try? c.decodeIfPresent(CardRefunds.self, forKey: .cardRefunds)) ?? nil
+        cardCount = (try? c.decodeIfPresent(Int.self, forKey: .cardCount)) ?? nil
+        directCount = (try? c.decodeIfPresent(Int.self, forKey: .directCount)) ?? nil
+        unpaidNames = (try? c.decodeIfPresent([String].self, forKey: .unpaidNames)) ?? nil
+    }
 }
 
 public struct DayCancelDone: Decodable, Sendable, Equatable {

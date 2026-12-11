@@ -1,0 +1,124 @@
+import Foundation
+import Testing
+@testable import VamoKit
+
+struct SessionCancelCopyTests {
+    @Test func groupSessionCancelMatchesTheMock() {
+        let copy = SessionCancelCopy.make(CancelCopyInput(
+            lessons: [CancelCopyLesson(title: "3.5 Doubles Clinic", timeText: "6 PM")],
+            dateShort: "Wed, Dec 9",
+            told: 6,
+            toldNames: ["Maya", "Ken", "Sam"],
+            cardCount: 4,
+            directCount: 1,
+            unpaidNames: ["Omar"],
+            isDay: false
+        ))
+        #expect(copy.title == "Cancel 3.5 Doubles Clinic on Wed, Dec 9?")
+        #expect(copy.body == "3.5 Doubles Clinic at 6 PM. 6 players will be told. 4 paid by card get a full refund. 1 paid by Venmo or Zelle: I’ll need to send the refund myself. Omar hadn’t paid yet, so there’s nothing to refund.")
+        #expect(copy.confirm == "Cancel")
+    }
+
+    @Test func privateLessonCancelMatchesTheMock() {
+        let copy = SessionCancelCopy.make(CancelCopyInput(
+            lessons: [CancelCopyLesson(title: "Private lesson", timeText: "5 PM")],
+            dateShort: "Mon, Dec 7",
+            told: 1,
+            toldNames: ["Maya"],
+            cardCount: 1,
+            directCount: 0,
+            unpaidNames: [],
+            isDay: false
+        ))
+        #expect(copy.title == "Cancel Private lesson on Mon, Dec 7?")
+        #expect(copy.body == "Private lesson at 5 PM. 1 player will be told: Maya. 1 paid by card gets a full refund.")
+        #expect(copy.confirm == "Cancel")
+    }
+
+    @Test func cancelDayMatchesTheMock() {
+        let copy = SessionCancelCopy.make(CancelCopyInput(
+            lessons: [CancelCopyLesson(title: "Private lesson", timeText: "5 PM"), CancelCopyLesson(title: "3.5 Doubles Clinic", timeText: "6 PM")],
+            dateShort: "Mon, Dec 7",
+            told: 8,
+            toldNames: ["Maya", "Ken", "Sam"],
+            cardCount: 6,
+            directCount: 2,
+            unpaidNames: [],
+            isDay: true
+        ))
+        #expect(copy.title == "Cancel everything on Mon, Dec 7?")
+        #expect(copy.body == "Private lesson at 5 PM and 3.5 Doubles Clinic at 6 PM. 8 players will be told. 6 paid by card get a full refund. 2 paid by Venmo or Zelle: I’ll need to send the refund myself.")
+        #expect(copy.confirm == "Cancel day")
+    }
+
+    @Test func toldNamesInlineOnlyUpToThree() {
+        let two = SessionCancelCopy.make(CancelCopyInput(
+            lessons: [CancelCopyLesson(title: "3.5 Doubles Clinic", timeText: "6 PM")],
+            dateShort: "Wed, Dec 9",
+            told: 2,
+            toldNames: ["Maya", "Ken"],
+            cardCount: 2,
+            directCount: 0,
+            unpaidNames: [],
+            isDay: false
+        ))
+        #expect(two.body == "3.5 Doubles Clinic at 6 PM. 2 players will be told: Maya and Ken. 2 paid by card get a full refund.")
+        let three = SessionCancelCopy.make(CancelCopyInput(
+            lessons: [CancelCopyLesson(title: "3.5 Doubles Clinic", timeText: "6 PM")],
+            dateShort: "Wed, Dec 9",
+            told: 3,
+            toldNames: ["Maya", "Ken", "Sam"],
+            cardCount: 0,
+            directCount: 3,
+            unpaidNames: [],
+            isDay: false
+        ))
+        #expect(three.body == "3.5 Doubles Clinic at 6 PM. 3 players will be told: Maya, Ken and Sam. 3 paid by Venmo or Zelle: I’ll need to send the refund myself.")
+    }
+
+    @Test func emptyRosterSaysNoOneIsBooked() {
+        let copy = SessionCancelCopy.make(CancelCopyInput(
+            lessons: [CancelCopyLesson(title: "Private lesson", timeText: "5 PM")],
+            dateShort: "Mon, Dec 7",
+            told: 0,
+            toldNames: [],
+            cardCount: 0,
+            directCount: 0,
+            unpaidNames: [],
+            isDay: false
+        ))
+        #expect(copy.body == "Private lesson at 5 PM. No one is booked yet.")
+    }
+
+    @Test func rosterMapsToMockGroups() {
+        let roster = [
+            RosterCancelRow(name: "Maya Chen", paymentStatus: "paid"),
+            RosterCancelRow(name: "Ken Ito", paymentStatus: "paid"),
+            RosterCancelRow(name: "Sarah Patel", paymentStatus: "paid"),
+            RosterCancelRow(name: "Dave Kim", paymentStatus: "paid"),
+            RosterCancelRow(name: "Leo Kim", paymentStatus: "paid_external"),
+            RosterCancelRow(name: "Omar Haddad", paymentStatus: "due"),
+        ]
+        let input = SessionCancelCopy.rosterInput(
+            lessons: [CancelCopyLesson(title: "3.5 Doubles Clinic", timeText: "6 PM")],
+            dateShort: "Wed, Dec 9",
+            roster: roster,
+            isDay: false
+        )
+        #expect(input.told == 6)
+        #expect(input.cardCount == 4)
+        #expect(input.directCount == 1)
+        #expect(input.unpaidNames == ["Omar"])
+        let copy = SessionCancelCopy.make(input)
+        #expect(copy.title == "Cancel 3.5 Doubles Clinic on Wed, Dec 9?")
+        #expect(copy.body == "3.5 Doubles Clinic at 6 PM. 6 players will be told. 4 paid by card get a full refund. 1 paid by Venmo or Zelle: I’ll need to send the refund myself. Omar hadn’t paid yet, so there’s nothing to refund.")
+        #expect(copy.confirm == "Cancel")
+    }
+
+    @Test func unpaidNamesJoinWithAnd() {
+        #expect(SessionCancelCopy.andList(["Omar"]) == "Omar")
+        #expect(SessionCancelCopy.andList(["Maya", "Ken"]) == "Maya and Ken")
+        #expect(SessionCancelCopy.andList(["Maya", "Ken", "Sam"]) == "Maya, Ken and Sam")
+        #expect(SessionCancelCopy.firstName("  Maya Chen ") == "Maya")
+    }
+}
