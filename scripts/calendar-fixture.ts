@@ -402,10 +402,14 @@ export async function seedSamHitting90(): Promise<{ morningId: string; eveningId
   if (!s) throw new Error('Sam-hitting fixture stopped: sam@demo.vamoverse.app is missing.')
   const sam = (await loadActor(db, s.userId)) as ProviderActor
   const hitter = runAs(sam)
-  await hitter('courts.save', { name: 'Fremont Tennis Center' })
-  const [court] = await db.query<{ id: string }>(`SELECT id FROM courts WHERE provider_id = $1 AND name = 'Fremont Tennis Center' ORDER BY created_at LIMIT 1`, [s.id])
+  let [court] = await db.query<{ id: string }>(`SELECT id FROM courts WHERE provider_id = $1 AND name = 'Fremont Tennis Center' ORDER BY created_at LIMIT 1`, [s.id])
+  if (!court) {
+    await hitter('courts.save', { name: 'Fremont Tennis Center' })
+    ;[court] = await db.query<{ id: string }>(`SELECT id FROM courts WHERE provider_id = $1 AND name = 'Fremont Tennis Center' ORDER BY created_at LIMIT 1`, [s.id])
+  }
   if (!court) throw new Error('Sam-hitting fixture stopped: the Fremont Tennis Center court is missing.')
-  await hitter('payHow.update', { venmoHandle: 'sam-okafor' })
+  const [how] = await db.query<{ venmo: string | null }>(`SELECT venmo_handle AS venmo FROM providers WHERE id = $1`, [s.id])
+  if (!how?.venmo) await hitter('payHow.update', { venmoHandle: 'sam-okafor' })
   const want = [
     { date: '2026-12-03', time: '18:00' },
     { date: '2026-12-05', time: '09:00' },
@@ -554,6 +558,65 @@ export async function seedMayaPrivateOffer(): Promise<{ sessionId: string; booki
   return { sessionId: session.id, bookingId }
 }
 
+export async function seedSamPastHitting(): Promise<{ sessionId: string; bookingId: string }> {
+  assertCalendarFixtureEnv()
+  const [s] = await db.query<{ id: string; userId: string }>(
+    `SELECT pr.id AS id, u.id AS "userId" FROM providers pr JOIN users u ON u.id = pr.user_id WHERE lower(u.email) = 'sam@demo.vamoverse.app'`)
+  if (!s) throw new Error('Sam-past fixture stopped: sam@demo.vamoverse.app is missing.')
+  const sam = (await loadActor(db, s.userId)) as ProviderActor
+  const hitter = runAs(sam)
+  let [court] = await db.query<{ id: string }>(`SELECT id FROM courts WHERE provider_id = $1 AND name = 'Fremont Tennis Center' ORDER BY created_at LIMIT 1`, [s.id])
+  if (!court) {
+    await hitter('courts.save', { name: 'Fremont Tennis Center' })
+    ;[court] = await db.query<{ id: string }>(`SELECT id FROM courts WHERE provider_id = $1 AND name = 'Fremont Tennis Center' ORDER BY created_at LIMIT 1`, [s.id])
+  }
+  if (!court) throw new Error('Sam-past fixture stopped: the Fremont Tennis Center court is missing.')
+  const [how] = await db.query<{ venmo: string | null }>(`SELECT venmo_handle AS venmo FROM providers WHERE id = $1`, [s.id])
+  if (!how?.venmo) await hitter('payHow.update', { venmoHandle: 'sam-okafor' })
+  let [session] = await db.query<{ id: string }>(
+    `SELECT s.id FROM sessions s JOIN offerings o ON o.id = s.offering_id
+     WHERE o.provider_id = $1 AND o.kind = 'hitting' AND o.duration_minutes = 90
+       AND (s.starts_at AT TIME ZONE 'America/Los_Angeles')::text LIKE '2026-11-21 09:00%'`, [s.id])
+  if (!session) {
+    const created = await hitter('offerings.create', { holidays: 'keep',
+      kind: 'hitting', title: 'Paid hitting', capacity: 1, priceCents: 6000, methods: ['card', 'venmo'], audience: 'adults',
+      courtId: court.id, startDate: '2026-12-06', startTime: '09:00', durationMinutes: 90, allowOverlap: true })
+    const offeringId = (created as unknown as { offering: { id: string } }).offering.id
+    await db.query(
+      `UPDATE sessions SET starts_at = (DATE '2026-11-21' + time '09:00') AT TIME ZONE 'America/Los_Angeles',
+        ends_at = (DATE '2026-11-21' + time '10:30') AT TIME ZONE 'America/Los_Angeles', updated_at = now()
+       WHERE offering_id = $1 AND status = 'scheduled'`, [offeringId])
+    session = { id: (await db.query<{ id: string }>(
+      `SELECT s.id FROM sessions s WHERE s.offering_id = $1 AND s.status = 'scheduled' ORDER BY s.starts_at LIMIT 1`, [offeringId]))[0].id }
+  }
+  const [k] = await db.query<{ id: string }>(`SELECT id FROM users WHERE lower(email) = 'ken.calendar@demo.vamoverse.app'`)
+  if (!k) throw new Error('Sam-past fixture stopped: Ken is missing.')
+  const [kenPlayer] = await db.query<{ id: string }>(
+    `SELECT p.id FROM players p JOIN users u ON u.id = p.user_id WHERE u.id = $1 AND p.guardian_user_id IS NULL`, [k.id])
+  const kenPlayerId = kenPlayer?.id ?? (await db.query<{ id: string }>(
+    `SELECT id FROM players WHERE guardian_user_id = $1 AND display_name = 'Kai Ito'`, [k.id]))[0]?.id
+  if (!kenPlayerId) throw new Error('Sam-past fixture stopped: Ken has no player record.')
+  const [singleOffering] = await db.query<{ id: string }>(`SELECT offering_id AS id FROM sessions WHERE id = $1`, [session.id])
+  const [ex] = await db.query<{ id: string }>(
+    `SELECT id FROM bookings WHERE session_id = $1 AND player_id = $2 AND status <> 'cancelled'`, [session.id, kenPlayerId])
+  let bookingId = ex?.id
+  if (!bookingId) {
+    bookingId = newId('bkg')
+    await db.query(
+      `INSERT INTO bookings (id, session_id, offering_id, provider_id, player_id, player_name, booked_by_user_id,
+         status, price_cents, payment_status, pay_method, paid_external_at, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, 'Ken Ito', $6, 'confirmed', 6000, 'paid_external', 'venmo',
+         (DATE '2026-11-21' + time '10:30') AT TIME ZONE 'America/Los_Angeles', now(), now())`,
+      [bookingId, session.id, singleOffering.id, s.id, kenPlayerId, k.id])
+  }
+  const [row] = await db.query<{ st: string; ps: string; pay: string | null }>(
+    `SELECT status AS st, payment_status AS ps, pay_method AS pay FROM bookings WHERE id = $1`, [bookingId])
+  if (row.st !== 'confirmed' || row.ps !== 'paid_external' || row.pay !== 'venmo') {
+    throw new Error('Sam-past fixture stopped: Ken’s Nov 21 hitting is not confirmed paid-Venmo.')
+  }
+  return { sessionId: session.id, bookingId }
+}
+
 export const FRESH_PLAYER = { name: 'Priya Shah', email: 'priya@demo.vamoverse.app', phone: '+14155550410' }
 export const FRESH_COACH = { name: 'Nina Alvarez', email: 'nina@demo.vamoverse.app', phone: '+14155550411' }
 
@@ -602,6 +665,7 @@ export async function seedRichStates(): Promise<{
   cardioDue: { sessionId: string; bookingId: string }
   privateOffer: { sessionId: string; bookingId: string }
   samHitting: { morningId: string; eveningId: string }
+  samPast: { sessionId: string; bookingId: string }
   money: { openSessionId: string; paidSessionId: string }
   child: { guardianId: string; quinnId: string; robinId: string }
   learning: { noted: number }
@@ -622,6 +686,7 @@ export async function seedRichStates(): Promise<{
   const cardioDue = await seedMayaCardioDue()
   const privateOffer = await seedMayaPrivateOffer()
   const samHitting = await seedSamHitting90()
+  const samPast = await seedSamPastHitting()
   const money = await seedMoneyStates()
   const child = await seedManagedChild()
   const learning = await seedLearningStates()
@@ -634,7 +699,7 @@ export async function seedRichStates(): Promise<{
   await seedSamBioCourts()
   await seedStudentPhotos(stock.providerId)
   await seedGraceLevels(stock.providerId)
-  return { ...thread, fresh, invites, cardioDue, privateOffer, samHitting, money, child, learning, camp, notify, todo, junior, social: { requestId: social.request.requestId, directThreadId: social.direct.threadId } }
+  return { ...thread, fresh, invites, cardioDue, privateOffer, samHitting, samPast, money, child, learning, camp, notify, todo, junior, social: { requestId: social.request.requestId, directThreadId: social.direct.threadId } }
 }
 
 // Synthetic 1x1 grayscale JPEG avatar, self-contained in the seed database (no external URL).

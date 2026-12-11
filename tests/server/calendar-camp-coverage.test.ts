@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/server/db'
 import { seed } from '../../scripts/seed-data'
-import { seedCalendarFixture, seedCampDayPlan, seedClinicAnnouncements, seedCoachMovedLesson, seedConnectionInvites, seedFreshAccounts, seedSamHitting90, seedJuniorCampInvite, seedMayaCardioDue, seedMayaPrivateOffer, seedSamPackAndPhoto, seedSummerCampThread, seedWinterJuniorCamp } from '../../scripts/calendar-fixture'
+import { seedCalendarFixture, seedCampDayPlan, seedClinicAnnouncements, seedCoachMovedLesson, seedConnectionInvites, seedFreshAccounts, seedSamHitting90, seedJuniorCampInvite, seedMayaCardioDue, seedMayaPrivateOffer, seedSamPackAndPhoto, seedSamPastHitting, seedSummerCampThread, seedWinterJuniorCamp } from '../../scripts/calendar-fixture'
 import { resetDb } from '../helpers/db'
 
 function env() {
@@ -200,5 +200,20 @@ describe('camp coverage fixtures (build #10, frames 180/196/197/203-206)', () =>
     expect(row.price).toBe(9000)
     expect(row.ps).not.toMatch(/paid/)
     expect(new Date(row.offer).getTime()).toBeGreaterThan(Date.now())
+  }, 300_000)
+
+  it('seeds Sam past hitting: Ken Nov 21 confirmed paid-Venmo', async () => {
+    env()
+    expect(await seedCalendarFixture()).toBe(true)
+    const { sessionId, bookingId } = await seedSamPastHitting()
+    const [session] = await db.query<{ at: string }>(
+      `SELECT to_char(starts_at AT TIME ZONE 'America/Los_Angeles', 'YYYY-MM-DD HH24:MI') AS at FROM sessions WHERE id = $1`, [sessionId])
+    expect(session.at).toBe('2026-11-21 09:00')
+    const [row] = await db.query<{ st: string; ps: string; pay: string | null; price: number }>(
+      `SELECT status AS st, payment_status AS ps, pay_method AS pay, price_cents AS price FROM bookings WHERE id = $1`, [bookingId])
+    expect(row).toMatchObject({ st: 'confirmed', ps: 'paid_external', pay: 'venmo', price: 6000 })
+    const settled = await snapshot()
+    await seedSamPastHitting()
+    expect(await snapshot()).toEqual(settled)
   }, 300_000)
 })
