@@ -116,7 +116,7 @@ struct PlayerPicker: View {
                 Button { onAdd?() } label: {
                     Text("Add \(addCount)").frame(maxWidth: .infinity, minHeight: 42)
                 }
-                .buttonStyle(EPButtonStyle(role: .primary))
+                .buttonStyle(EPButtonStyle(role: .primary, minHeight: 42))
                 .disabled(addCount == 0)
                 .padding(.top, 8)
                 .padding(.horizontal, 4)

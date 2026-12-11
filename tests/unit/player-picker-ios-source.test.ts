@@ -186,6 +186,7 @@ describe('unified player picker call sites (payload contract kept)', () => {
     expect(picker).toContain('.padding(.horizontal, inSheet ? 16 : 0)')
     expect(picker).toContain('.padding(.horizontal, inSheet ? 1 : 12)')
     expect(picker).toContain('Text("Add \\(addCount)").frame(maxWidth: .infinity, minHeight: 42)')
+    expect(picker).toContain('.buttonStyle(EPButtonStyle(role: .primary, minHeight: 42))')
     expect(picker).toContain('.padding(.top, 8)')
     expect(picker).toContain('.padding(.horizontal, 4)')
     expect(picker).toContain('identifier + ".add"')
