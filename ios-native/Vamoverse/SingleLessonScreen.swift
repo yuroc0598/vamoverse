@@ -70,6 +70,12 @@ private struct SingleLessonForm: View {
         return Double(cleaned).map { Int(($0 * 100).rounded()) }
     }
 
+    private func clearErrors() {
+        publishError = nil
+        pastStart = false
+        inviteNameMissing = false
+    }
+
     private func submit() {
         guard !saving else { return }
         publishError = nil
@@ -231,16 +237,16 @@ private struct SingleLessonForm: View {
         }
         .background(EP.white)
         .onAppear { applyInitial() }
-        .onChange(of: day) { publishError = nil }
-        .onChange(of: starts) { publishError = nil }
-        .onChange(of: length) { publishError = nil }
-        .onChange(of: repeatWeekly) { publishError = nil }
-        .onChange(of: playerId) { publishError = nil }
-        .onChange(of: invitePhone) { publishError = nil }
-        .onChange(of: groupPlayers) { publishError = nil }
-        .onChange(of: kind) { publishError = nil }
-        .onChange(of: price) { publishError = nil }
-        .onChange(of: inviteName) { publishError = nil }
+        .onChange(of: day) { clearErrors() }
+        .onChange(of: starts) { clearErrors() }
+        .onChange(of: length) { clearErrors() }
+        .onChange(of: repeatWeekly) { clearErrors() }
+        .onChange(of: playerId) { clearErrors() }
+        .onChange(of: invitePhone) { clearErrors() }
+        .onChange(of: groupPlayers) { clearErrors() }
+        .onChange(of: kind) { clearErrors() }
+        .onChange(of: price) { clearErrors() }
+        .onChange(of: inviteName) { clearErrors() }
     }
 
     private func applyInitial() {

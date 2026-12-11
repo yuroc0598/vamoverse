@@ -47,6 +47,15 @@ describe('05/105 single-lesson screen (#28)', () => {
     expect(screen).not.toMatch(/^\s*Section \{$/m)
   })
 
+  it('clears every local error flag through one clearErrors on every change', () => {
+    expect(screen).toContain('private func clearErrors()')
+    expect(screen).toContain('pastStart = false')
+    expect(screen).toContain('inviteNameMissing = false')
+    for (const st of ['day', 'starts', 'length', 'repeatWeekly', 'kind', 'price', 'playerId', 'invitePhone', 'inviteName', 'groupPlayers']) {
+      expect(screen).toContain(`.onChange(of: ${st}) { clearErrors() }`)
+    }
+  })
+
   it('clears the publish banner from the form-owned state every picker writes to', () => {
     expect(screen).toContain('FormBoxedDate(label: "Date", selection: $day')
     expect(screen).toContain('FormBoxedDate(label: "Starts", selection: $starts')
@@ -62,15 +71,15 @@ describe('05/105 single-lesson screen (#28)', () => {
     expect(screen).toContain('try await session.api.run(.offeringsCreate, input)')
     expect(screen).toContain('slotsPerDay: 1')
     expect(screen).toContain('input.playerId = !isGroup && !playerId.isEmpty ? playerId : nil')
-    expect(screen).toContain('.onChange(of: day) { publishError = nil }')
-    expect(screen).toContain('.onChange(of: starts) { publishError = nil }')
-    expect(screen).toContain('.onChange(of: length) { publishError = nil }')
-    expect(screen).toContain('.onChange(of: kind) { publishError = nil }')
-    expect(screen).toContain('.onChange(of: price) { publishError = nil }')
-    expect(screen).toContain('.onChange(of: playerId) { publishError = nil }')
-    expect(screen).toContain('.onChange(of: invitePhone) { publishError = nil }')
-    expect(screen).toContain('.onChange(of: inviteName) { publishError = nil }')
-    expect(screen).toContain('.onChange(of: groupPlayers) { publishError = nil }')
+    expect(screen).toContain('.onChange(of: day) { clearErrors() }')
+    expect(screen).toContain('.onChange(of: starts) { clearErrors() }')
+    expect(screen).toContain('.onChange(of: length) { clearErrors() }')
+    expect(screen).toContain('.onChange(of: kind) { clearErrors() }')
+    expect(screen).toContain('.onChange(of: price) { clearErrors() }')
+    expect(screen).toContain('.onChange(of: playerId) { clearErrors() }')
+    expect(screen).toContain('.onChange(of: invitePhone) { clearErrors() }')
+    expect(screen).toContain('.onChange(of: inviteName) { clearErrors() }')
+    expect(screen).toContain('.onChange(of: groupPlayers) { clearErrors() }')
     expect(screen).toContain('publishError = error.plainMessage')
     expect(screen).toContain('.accessibilityIdentifier("lessonForm.publishError")')
     expect(screen).toContain("Couldn't add \\(failed.joined(separator: \", \")) to the session.")
