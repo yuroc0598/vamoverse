@@ -944,7 +944,7 @@ struct ConversationScreen: View {
                                             }
                                             .accessibilityIdentifier("group.menu.search")
                                             Button { menuOpen = false; showDetails = true } label: {
-                                                Text(GroupDetailsCopy.details).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                                Label(GroupDetailsCopy.details, systemImage: "info.circle").frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                                             }
                                             .accessibilityIdentifier("group.menu.details")
                                             Button { menuOpen = false; showSettings = true } label: {
@@ -1420,7 +1420,7 @@ struct ConversationScreen: View {
                     }
                     .accessibilityIdentifier("group.menu.search")
                     Button { menuOpen = false; showDetails = true } label: {
-                        Text(GroupDetailsCopy.details).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        Label(GroupDetailsCopy.details, systemImage: "info.circle").frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     }
                     .accessibilityIdentifier("group.menu.details")
                     Button { menuOpen = false; showSettings = true } label: {
