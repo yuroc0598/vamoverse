@@ -51,7 +51,7 @@ export interface ThreadPhotoTile { photoUrl: string | null }
 
 export const THREAD_TILE_CAP = 4
 
-export interface Message { id: string; mentionsMe: boolean; mentionSpans?: MentionSpan[]; isAnnouncement?: true; kind: 'text' | 'system'; body: string; createdAt: Date; mine: boolean; fromCoach: boolean; senderName: string; senderUsername: string | null; senderPhotoUrl: string | null; system: { kind: 'booked' | 'joined' } | null; update: { kind: ChatUpdateKind; title: string; action: { label: string; path: string } | null } | null; senderShownAs: ShownAs | null; senderProfile: ProfileTarget | null }
+export interface Message { id: string; sentVia: string | null; mentionsMe: boolean; mentionSpans?: MentionSpan[]; isAnnouncement?: true; kind: 'text' | 'system'; body: string; createdAt: Date; mine: boolean; fromCoach: boolean; senderName: string; senderUsername: string | null; senderPhotoUrl: string | null; system: { kind: 'booked' | 'joined' } | null; update: { kind: ChatUpdateKind; title: string; action: { label: string; path: string } | null } | null; senderShownAs: ShownAs | null; senderProfile: ProfileTarget | null }
 
 interface Person { playerId: string; name: string }
 
@@ -461,11 +461,11 @@ export function memberLabel(viewerHost: boolean, s: Shown): string {
 export const memberPhoto = (viewerHost: boolean, s: Shown) => (visible(viewerHost, s) ? s.photoUrl : null)
 const memberUsername = (viewerHost: boolean, s: Shown) => (visible(viewerHost, s) ? s.username ?? null : null)
 
-export type MessageRow = { mentionsMe: boolean; id: string; kind: 'text' | 'system' | 'update'; body: string; senderUserId: string | null; createdAt: Date; mine: boolean; host: boolean; showName: boolean; alias: string | null; name: string | null; username: string | null; photoUrl: string | null; systemKind: 'booked' | 'joined' | null; updateKind: ChatUpdateKind | null; updateTitle: string | null }
+export type MessageRow = { mentionsMe: boolean; id: string; kind: 'text' | 'system' | 'update'; body: string; senderUserId: string | null; sentVia: string | null; createdAt: Date; mine: boolean; host: boolean; showName: boolean; alias: string | null; name: string | null; username: string | null; photoUrl: string | null; systemKind: 'booked' | 'joined' | null; updateKind: ChatUpdateKind | null; updateTitle: string | null }
 
 export const MESSAGE_COLUMNS_SQL = `EXISTS (SELECT 1 FROM chat_message_mentions mmm WHERE mmm.message_id = m.id AND mmm.mentioned_user_id = $2) AS "mentionsMe", m.id, m.kind, m.body, m.sender_user_id AS "senderUserId", m.created_at AS "createdAt", COALESCE(m.sender_user_id = $2, false) AS mine,
        COALESCE(${HOST_SQL('m.sender_user_id')}, false) AS host, COALESCE(sm.show_name, false) AS "showName", sm.alias, u.display_name AS name, u.username,
-       u.avatar_url AS "photoUrl", m.system_kind AS "systemKind", m.update_kind AS "updateKind", m.title AS "updateTitle"`
+       u.avatar_url AS "photoUrl", m.system_kind AS "systemKind", m.update_kind AS "updateKind", m.title AS "updateTitle", m.sent_via AS "sentVia"`
 
 export const MESSAGE_JOINS_SQL = `FROM messages m JOIN conversations c ON c.id = m.conversation_id LEFT JOIN providers pr ON pr.id = c.provider_id
        LEFT JOIN users u ON u.id = m.sender_user_id LEFT JOIN conversation_members sm ON sm.conversation_id = m.conversation_id AND sm.user_id = m.sender_user_id`
@@ -487,7 +487,7 @@ export async function presentMessages(db: Db, actor: Actor, convo: Convo, rows: 
   return rows.map((r) => {
     const shown = { ...r, name: r.name ?? '' }
     return {
-      id: r.id, mentionsMe: r.mentionsMe, ...(spans.has(r.id) ? { mentionSpans: spans.get(r.id) } : {}), ...(announced.has(r.id) ? { isAnnouncement: true as const } : {}), kind: r.kind === 'text' ? 'text' : 'system', body: r.body, createdAt: r.createdAt, mine: r.mine, fromCoach: r.host,
+      id: r.id, sentVia: r.mine ? (r.sentVia ?? null) : null, mentionsMe: r.mentionsMe, ...(spans.has(r.id) ? { mentionSpans: spans.get(r.id) } : {}), ...(announced.has(r.id) ? { isAnnouncement: true as const } : {}), kind: r.kind === 'text' ? 'text' : 'system', body: r.body, createdAt: r.createdAt, mine: r.mine, fromCoach: r.host,
       senderName: r.kind !== 'text' ? '' : direct ? shown.name : memberLabel(viewerHost, shown),
       senderUsername: r.kind !== 'text' ? null : direct ? (faceOk(r) ? r.username : null) : memberUsername(viewerHost, shown),
       senderPhotoUrl: r.kind !== 'text' ? null : direct ? (faceOk(r) ? r.photoUrl : null) : memberPhoto(viewerHost, shown),
@@ -587,7 +587,7 @@ export async function sendMessage(db: Db, actor: Actor, conversationId: string, 
       })
     }
     const sent = (await mentionSpansFor(t, conversationId, actor.userId, host, [{ key: id, messageId: id, body }])).get(id)
-    return { id, mentionsMe: false, ...(sent ? { mentionSpans: sent } : {}), kind: 'text' as const, body, createdAt: new Date(), mine: true, fromCoach: host, senderName: actor.displayName, senderUsername: actor.username, senderPhotoUrl: me.photoUrl, system: null, update: null, senderShownAs: 'real' as const, senderProfile: null }
+    return { id, mentionsMe: false, ...(sent ? { mentionSpans: sent } : {}), kind: 'text' as const, body, createdAt: new Date(), mine: true, sentVia: null, fromCoach: host, senderName: actor.displayName, senderUsername: actor.username, senderPhotoUrl: me.photoUrl, system: null, update: null, senderShownAs: 'real' as const, senderProfile: null }
   })
 }
 
