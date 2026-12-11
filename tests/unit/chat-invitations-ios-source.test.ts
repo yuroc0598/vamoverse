@@ -93,4 +93,14 @@ describe('iOS chat invitations (6.3): the Requests card is gone, invitations liv
     expect(inbox).toContain('EPHeaderDotButton(systemName: "plus"')
     expect(inbox).toContain('accessibilityIdentifier("chat.plus")')
   })
+
+  it('the + menu defers nothing and fails audibly: unique rows, stable identifiers, no silent guard', () => {
+    expect(inbox).toContain('ForEach(ChatPlusItem.items(), id: \\.label)')
+    expect(inbox).not.toContain('pendingPlus')
+    expect(inbox).toContain('toasts.error(APIError(code: "signed_out", message: InvitationsCopy.unavailable, status: 401))')
+    expect(connections).toContain('public static let unavailable = "Sign in to view invitations."')
+    expect(inbox).toContain('accessibilityIdentifier("chat.plus.\\(item.label.lowercased().replacingOccurrences(of: " ", with: "-"))")')
+    expect(chatList).toContain('case .newMessage: "New message"')
+    expect(chatList).toContain('case .invitations: "Invitations"')
+  })
 })

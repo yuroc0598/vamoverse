@@ -80,6 +80,7 @@ public enum InvitationsCopy {
     public static let noPending = "No pending invitations."
     public static let deleted = "Deleted."
     public static let pendingDot = "Unanswered invitations"
+    public static let unavailable = "Sign in to view invitations."
 }
 
 public struct RequestsBoard: Sendable, Equatable {

@@ -356,7 +356,10 @@ struct MessagesScreen: View {
     }
 
     private func beginRequests() {
-        guard let userId = session.account?.userId else { return }
+        guard let userId = session.account?.userId else {
+            toasts.error(APIError(code: "signed_out", message: InvitationsCopy.unavailable, status: 401))
+            return
+        }
         let model = RequestsModel()
         model.start(userId: userId, signInGeneration: session.signInGeneration, navigator: navigator)
         requests = model
@@ -365,7 +368,10 @@ struct MessagesScreen: View {
     }
 
     private func beginInvitations() {
-        guard let userId = session.account?.userId else { return }
+        guard let userId = session.account?.userId else {
+            toasts.error(APIError(code: "signed_out", message: InvitationsCopy.unavailable, status: 401))
+            return
+        }
         let model = RequestsModel()
         model.start(userId: userId, signInGeneration: session.signInGeneration, navigator: navigator)
         invitations = model
