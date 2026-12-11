@@ -158,6 +158,21 @@ describe('6.5 Calendar List first-row spacing (build #8)', () => {
     expect(views).toContain('ForEach(Array(days.enumerated()), id: \\.element.id) { index, day in')
     expect(views).toContain('.padding(.top, 0).padding(.bottom, index == 0 ? -8 : 0).background(EP.white)')
     expect(views).not.toContain('epRowInset - 8')
-    expect(views).toContain('EdgeInsets(top: epActive ? 0 : 4, leading: 16, bottom: epActive ? 0 : 4, trailing: 16)')
+    expect(views).toContain('EdgeInsets(top: epActive ? 0 : 4, leading: 16, bottom: epActive ? rowBottomPad : 4, trailing: 16)')
+  })
+})
+
+describe('6.5 Calendar List row pitch (build #9)', () => {
+  it('adds List-only bottom spacing so pitch lands on the mock, first item unmoved', () => {
+    const views = read('CalendarAgendaViews.swift')
+    expect(views).toContain('var rowBottomPad: CGFloat = 0')
+    expect(views).toContain('bottom: epActive ? rowBottomPad : 4')
+    expect(views).toContain('notes: [:], rowBottomPad: 15)')
+  })
+  it('leaves the shared row surface and header cuts untouched', () => {
+    const views = read('CalendarAgendaViews.swift')
+    expect(views).toContain('.padding(.bottom, index == 0 ? -8 : 0)')
+    expect(views).not.toContain('epRowInset - ')
+    expect(views).not.toContain('epRowInset+')
   })
 })

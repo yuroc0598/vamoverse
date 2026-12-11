@@ -168,6 +168,7 @@ struct AgendaSections: View {
     let selected: String
     let zone: String
     let notes: [String: [String]]
+    var rowBottomPad: CGFloat = 0
     @Environment(\.colorScheme) private var scheme
     @Environment(\.epActive) private var epActive
 
@@ -183,7 +184,7 @@ struct AgendaSections: View {
                     } else {
                         ForEach(day.items) { item in
                             AgendaRow(item: item, zone: zone, notes: notes[item.id] ?? [])
-                                .listRowInsets(EdgeInsets(top: epActive ? 0 : 4, leading: 16, bottom: epActive ? 0 : 4, trailing: 16))
+                                .listRowInsets(EdgeInsets(top: epActive ? 0 : 4, leading: 16, bottom: epActive ? rowBottomPad : 4, trailing: 16))
                                 .listRowSeparator(.hidden)
                                 .listRowBackground(Color.clear)
                         }
@@ -407,7 +408,7 @@ struct CoachAgendaHost: View {
                 }
                 EPSheet {
                     List {
-                        AgendaSections(scope: scope, selected: selected, zone: snapshot.zone, notes: [:])
+                        AgendaSections(scope: scope, selected: selected, zone: snapshot.zone, notes: [:], rowBottomPad: 15)
                     }
                     .listStyle(.plain)
                     .padding(.top, -16)
