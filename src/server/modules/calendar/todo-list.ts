@@ -167,9 +167,19 @@ async function playerCards(db: Db, actor: Actor): Promise<TodoCardX[]> {
         text: T.offered.replace('{title}', b.title).replace('{when}', when(b.startsAt, b.timezone)).replace('{time}', b.offerUntil ? formatTime(b.offerUntil, b.timezone) : ''),
         actions: [open('confirm', T.confirm, path)] })
     } else if (b.moved) {
+      const movedOneOnOne = b.kind === 'private' || b.kind === 'hitting'
+      const movedKid = first(b.playerName || '')
+      const movedWeekday = new Intl.DateTimeFormat('en-US', { timeZone: b.timezone, weekday: 'long' }).format(new Date(b.startsAt))
+      const movedItem = movedOneOnOne
+        ? (b.self ? 'my lesson' : `${movedKid}’s lesson`)
+        : (b.self ? `my ${movedWeekday} group` : `${movedKid}’s ${movedWeekday} group`)
+      const movedTo = movedOneOnOne
+        ? `${shortTime(b.startsAt, b.timezone)} ${formatDateTime(b.startsAt, b.timezone, { hour: undefined, minute: undefined })}`
+        : shortTime(b.startsAt, b.timezone)
+      const movedWhose = b.self ? TODO_THREAD_COPY.your : T.kids.replace('{kid}', movedKid)
       cards.push({ id: `move:${b.id}`, kind: 'move_ok', badge: true, path, person: person(b.coach, b.coachPhoto),
-        r6: { title: TODO_THREAD_COPY.moved.replace('{whose}', b.self ? TODO_THREAD_COPY.your : T.kids.replace('{kid}', first(b.playerName || ''))), context: `${b.title} · ${movedWhen(b.movedFrom, b.startsAt, b.timezone)}` },
-        text: T.moved.replace('{coach}', first(b.coach)).replace('{whose}', b.self ? T.my : b.playerName ? T.kids.replace('{kid}', first(b.playerName)) : T.theirs).replace('{title}', b.title).replace('{when}', movedWhen(b.movedFrom, b.startsAt, b.timezone)),
+        r6: { title: (movedOneOnOne ? TODO_THREAD_COPY.moved : TODO_THREAD_COPY.movedGroup).replace('{whose}', movedWhose), context: `${b.title} · ${movedWhen(b.movedFrom, b.startsAt, b.timezone)}` },
+        text: T.moved.replace('{coach}', first(b.coach)).replace('{whose}', b.self ? T.my : b.playerName ? T.kids.replace('{kid}', first(b.playerName)) : T.theirs).replace('{item}', movedItem).replace('{when}', movedTo),
         actions: [run('ok', T.ok, 'bookings.moveAnswer', { bookingId: b.id, answer: 'ok' }), open('cant', T.cantGo, path, 'secondary')] })
     }
   }

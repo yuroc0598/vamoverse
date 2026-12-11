@@ -175,7 +175,7 @@ describe('todo.list', () => {
     await as(r.alex)('sessions.move', { sessionId: r.own.sessionIds[0], startTime: '15:00' })
     const todo = await as(r.dave)('todo.list', {})
     const card = todo.cards.find((c) => c.kind === 'move_ok')!
-    expect(card).toMatchObject({ badge: true, text: expect.stringMatching(/^Alex moved my Adult Clinic to 3 PM\. Can I make it\?$/), path: `/b/${r.ownBooking.id}` })
+    expect(card).toMatchObject({ badge: true, text: expect.stringMatching(/^Alex moved my Wednesday group to 3 PM\. Can I make it\?$/), path: `/b/${r.ownBooking.id}` })
     expect(card.actions.map((a) => [a.label, a.command ?? a.path])).toEqual([['OK', 'bookings.moveAnswer'], ['Can’t make it', `/b/${r.ownBooking.id}`]])
     expect((await as(r.dave)('bookings.get', { bookingId: r.ownBooking.id })).moveAsk).toMatchObject({ okLabel: 'OK', cantLabel: 'Can’t go', text: expect.stringMatching(/^Alex moved your Adult Clinic from [A-Z][a-z]{2} 5 to 3 PM\. Can you make it\?$/) })
     expect(todo.badge).toBe(todo.cards.filter((c) => c.badge).length)
@@ -213,7 +213,7 @@ describe('todo.list', () => {
     const personLed = family.cards.filter((c) => c.kind === 'pay' || c.kind === 'move_ok')
     expect(personLed.map((c) => c.kind).sort()).toEqual(['move_ok', 'pay'])
     for (const card of personLed) expect(card.person).toEqual({ name: 'Alex', photoUrl: '/api/photos/alex.jpg' })
-    expect(family.cards.find((c) => c.kind === 'move_ok')!.text).toBe(`Alex moved my Adult Clinic to 3 PM. Can I make it?`)
+    expect(family.cards.find((c) => c.kind === 'move_ok')!.text).toBe(`Alex moved my Wednesday group to 3 PM. Can I make it?`)
     await as(r.dave)('bookings.markSent', { bookingId: r.miaBooking.id, method: 'venmo' })
     const coach = await as(r.alex)('todo.list', {})
     const claim = coach.cards.find((c) => c.kind === 'claim')!
