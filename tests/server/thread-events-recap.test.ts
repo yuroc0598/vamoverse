@@ -36,13 +36,14 @@ describe('threadEvents recap covers every kind row-for-row', () => {
     const w = await world()
     await post(w, 'booking_confirmed', 't1', 'family', CONFIRM, w.bookingId)
     await post(w, 'booking_moved', 't1', 'coach',
-      { item: 'a private lesson', coach: 'Thread Coach', from: '9', to: '10 AM', day: 'Sun, Jan 10', mine: 'my lesson' }, w.bookingId)
+      { item: 'a private lesson', coach: 'Thread Coach', from: '9', to: '10 AM', day: 'Sun, Jan 10', date: ' Sun, Jan 10', mine: 'my lesson' }, w.bookingId)
     await post(w, 'payment_sent', 't1', 'family',
       { family: 'Thread Fan', item: 'private lesson', amount: '$90', method: 'Cash', coach: 'Thread Coach' }, w.bookingId)
     const seen = await as(w.family)('messages.threadEvents', { threadId: w.threadId }) as unknown as {
       todayCount: number; labels: string[]; recap: { id: string; kind: string; title: string; detail: string; date: string; action: { label: string; path: string | null } | null; secondAction: { label: string; path: string | null } | null; bookingId: string | null }[] }
     expect(seen.todayCount).toBe(3)
     expect(seen.labels).toEqual(['lesson booked', 'lesson moved', 'payment sent'])
+    expect(seen.labels).toHaveLength(seen.todayCount)
     expect(seen.recap).toHaveLength(3)
     expect(seen.recap.map((r) => r.kind)).toEqual(['booking_confirmed', 'booking_moved', 'payment_sent'])
     expect(seen.recap[0]).toMatchObject({
@@ -68,6 +69,7 @@ describe('threadEvents recap covers every kind row-for-row', () => {
       todayCount: number; labels: string[]; recap: { kind: string; title: string }[] }
     expect(seen.todayCount).toBe(2)
     expect(seen.labels).toEqual(['camp invite', 'payment reminder'])
+    expect(seen.labels).toHaveLength(seen.todayCount)
     expect(seen.recap.map((r) => [r.kind, r.title])).toEqual([['invite', 'Invite'], ['payment_remind', 'Payment']])
   })
 

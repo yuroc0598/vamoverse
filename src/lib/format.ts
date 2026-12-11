@@ -624,8 +624,8 @@ export interface ChatUpdateCopy {
 export const CHAT_UPDATE_COPY: Record<ChatUpdateKind, ChatUpdateCopy> = {
   booking_confirmed: { scope: 'direct', title: 'Booking confirmed', actors: ['coach', 'family', 'system'], required: ['family', 'item', 'coach', 'when'],
     coach: { text: '{family} booked {item} for {when}.' }, others: { text: '{item} with {coach} is booked for {when}.', self: 'I booked {item} with {coach} for {when}.' } },
-  booking_moved: { scope: 'direct', title: 'Lesson moved', actors: ['coach'], required: ['item', 'coach', 'from', 'to', 'day', 'mine'], optional: { headline: '' },
-    coach: { text: 'I moved {item} from {from} to {to} on {day}.', self: 'I moved {item} from {from} to {to} on {day}.' }, others: { text: '{coach} moved {mine} to {to} {day}. Can I make it?' } },
+  booking_moved: { scope: 'direct', title: 'Lesson moved', actors: ['coach'], required: ['item', 'coach', 'from', 'to', 'day', 'mine'], optional: { headline: '', date: '' },
+    coach: { text: 'I moved {item} from {from} to {to} on {day}.', self: 'I moved {item} from {from} to {to} on {day}.' }, others: { text: '{coach} moved {mine} to {to}{date}. Can I make it?' } },
   booking_cancelled: { scope: 'direct', title: 'Lesson cancelled', actors: ['coach'], required: ['item', 'coach', 'when', 'mine'],
     coach: { text: 'I cancelled {item} on {when}.' }, others: { text: '{coach} cancelled {mine} on {when}.' } },
   invite: { scope: 'direct', title: 'Invite', actors: ['coach'], required: ['family', 'item', 'coach'], optional: { headline: '' },

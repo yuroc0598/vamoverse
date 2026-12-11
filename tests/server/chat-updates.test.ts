@@ -6,10 +6,11 @@ import { CHAT_UPDATE_COPY, CHAT_UPDATE_KINDS, type ChatUpdateKind } from '@/lib/
 import { newId } from '@/server/ids'
 import { oneToOneThread, unreadCount } from '@/server/modules/messaging/messages'
 import { postUpdate, renderUpdate, type PostUpdateInput } from '@/server/modules/messaging/updates'
+import { postBookingMovedUpdate } from '@/server/modules/bookings/booking-updates'
 import { UPDATE_VISIBLE_SQL } from '@/server/modules/messaging/visibility'
 import { resetDb } from '../helpers/db'
 import { identityLeaks } from '../helpers/mentions'
-import { makeProvider, makeSeries, makeUser } from '../helpers/factories'
+import { makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
 import { as } from '../helpers/run'
 import type { Actor } from '@/server/modules/users/accounts'
 import type { ProviderActor } from '@/server/commands/define'
@@ -36,7 +37,7 @@ async function world(): Promise<World> {
 const directMoved = (w: World, transition: string): PostUpdateInput => ({
   kind: 'booking_moved', eventKey: `booking_moved:bkg_1:${transition}`, actor: 'coach',
   target: { direct: { providerId: w.coach.providerId, familyUserId: w.maya.userId } },
-  params: { item: 'Leo’s private lesson', coach: 'Alex', from: '5 PM', to: '6 PM', day: 'Thu, Dec 3', mine: 'Leo’s lesson' }, subject: { type: 'booking', id: 'bkg_1' },
+  params: { item: 'Leo’s private lesson', coach: 'Alex', from: '5 PM', to: '6 PM', day: 'Thu, Dec 3', date: ' Thu, Dec 3', mine: 'Leo’s lesson' }, subject: { type: 'booking', id: 'bkg_1' },
 })
 const groupMoved = (w: World, transition: string): PostUpdateInput => ({
   kind: 'lesson_moved', eventKey: `lesson_moved:ses_1:${transition}`, actor: 'coach', target: { conversationId: w.group }, recipients: 'all',
@@ -48,6 +49,31 @@ const rows = (conversationId: string) => db.query<{ audience: string; recipient:
 const seenBy = async (who: Actor, threadId: string) => (await as(who)('messages.read', { threadId })).messages.filter((m) => m.update)
 
 describe('the typed writer', () => {
+  it('family side of a group move uses the kid possessive weekday group with no from and no date', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    await verifySafety(coach)
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { capacity: 4, audience: 'juniors' })
+    const dave = await makeUser('Dave Kim')
+    const noahId = (await as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: '2016-03-01', guardianConsent: true, level: { tier: 'green_ball' } }) as unknown as { id: string }).id
+    const booked = await as(dave)('bookings.create', { sessionId, playerIds: [noahId], method: 'venmo' }) as unknown as { booking: { id: string } }
+    const threadId = (await as(dave)('messages.start', { providerId: coach.providerId })).threadId
+    const [sess] = await db.query<{ startsAt: Date; timezone: string }>(
+      `SELECT s.starts_at AS "startsAt", o.timezone FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE s.id = $1`, [sessionId])
+    const lite = { id: booked.booking.id, providerId: coach.providerId, playerId: noahId, playerName: 'Noah Kim', bookedByUserId: dave.userId }
+    const session = { providerId: coach.providerId, providerName: 'Alex Rivera', kind: 'group' as const, title: 'Clinic', startsAt: sess.startsAt, timezone: sess.timezone }
+    const from = new Date(new Date(sess.startsAt).getTime() - 3600_000)
+    expect(await postBookingMovedUpdate(db, lite, session, from)).toBe(true)
+    const bodies = await db.query<{ audience: string; body: string }>(
+      `SELECT audience, body FROM messages WHERE conversation_id = $1 AND kind = 'update' AND update_kind = 'booking_moved' ORDER BY created_at`, [threadId])
+    const at = new Date(sess.startsAt)
+    const weekday = new Intl.DateTimeFormat('en-US', { timeZone: sess.timezone, weekday: 'long' }).format(at)
+    const time = new Intl.DateTimeFormat('en-US', { timeZone: sess.timezone, hour: 'numeric', minute: '2-digit' }).format(at).replace(/[ ‪‬]/g, ' ').replace(':00 ', ' ')
+    expect(bodies).toHaveLength(2)
+    expect(bodies[1]).toMatchObject({ audience: 'others', body: `Alex moved Noah’s ${weekday} group to ${time}. Can I make it?` })
+    expect(bodies[1].body).not.toMatch(/from|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec/)
+    expect(bodies[0].body).toMatch(/^I moved Clinic from .* to .* on .*\.$/)
+  })
+
   it('posts one row per audience in a direct thread, each bound to its own recipient, with the actor choosing wording only', async () => {
     const w = await world()
     expect(await postUpdate(db, directMoved(w, 't1'))).toEqual({ posted: ['coach', 'others'], skipped: null })

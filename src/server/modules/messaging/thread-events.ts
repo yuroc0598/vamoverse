@@ -37,6 +37,21 @@ const whenText = (startsAt: Date, timeZone: string): string =>
 const shortDate = (startsAt: Date, timeZone: string): string =>
   formatDateTime(startsAt, timeZone, { weekday: undefined, hour: undefined, minute: undefined })
 
+const SHORT_LABELS: Record<string, string> = {
+  booking_confirmed: 'lesson booked',
+  booking_moved: 'lesson moved', lesson_moved: 'lesson moved',
+  invite: 'camp invite',
+  booking_cancelled: 'lesson cancelled', lesson_cancelled: 'lesson cancelled',
+  payment_remind: 'payment reminder',
+  payment_sent: 'payment sent', payment_received: 'payment sent',
+  dispute: 'payment not received',
+  refund: 'refund sent',
+  waitlist: 'waitlist update',
+  court_changed: 'court changed',
+  camp_day_cancelled: 'camp day cancelled',
+  camp_day_plan: 'day plan posted',
+}
+
 export async function threadEvents(db: Db, actor: Actor, threadId: string, at?: Date | null): Promise<ThreadEvents> {
   const [convo] = await db.query<{ providerId: string; kind: string; timezone: string }>(
     `SELECT c.provider_id AS "providerId", c.kind, pr.timezone FROM conversations c JOIN providers pr ON pr.id = c.provider_id WHERE c.id = $1`, [threadId])
@@ -52,22 +67,7 @@ export async function threadEvents(db: Db, actor: Actor, threadId: string, at?: 
      WHERE m.conversation_id = $1 AND m.kind = 'update' AND ${UPDATE_VISIBLE_SQL('m', '$2', 'c', 'pr')}
        AND (m.created_at AT TIME ZONE $4)::date = ($3::timestamptz AT TIME ZONE $4)::date
      ORDER BY m.created_at`, [threadId, actor.userId, ref, viewerTz])
-  const labels: string[] = []
-  const has = (kind: string): boolean => rows.some((r) => r.updateKind === kind)
-  if (has('booking_confirmed')) labels.push('lesson booked')
-  if (has('booking_moved') || has('lesson_moved')) labels.push('lesson moved')
-  if (has('invite')) labels.push('camp invite')
-  if (has('booking_cancelled') || has('lesson_cancelled')) labels.push('lesson cancelled')
-  const reminders = rows.filter((r) => r.updateKind === 'payment_remind').length
-  if (reminders === 1) labels.push('payment reminder')
-  else if (reminders > 1) labels.push(`payment reminder +${reminders}`)
-  if (has('payment_sent') || has('payment_received')) labels.push('payment sent')
-  if (has('dispute')) labels.push('payment not received')
-  if (has('refund')) labels.push('refund sent')
-  if (has('waitlist')) labels.push('waitlist update')
-  if (has('court_changed')) labels.push('court changed')
-  if (has('camp_day_cancelled')) labels.push('camp day cancelled')
-  if (has('camp_day_plan')) labels.push('day plan posted')
+  const labels: string[] = rows.map((r) => SHORT_LABELS[r.updateKind] ?? r.updateKind)
   const recap: ThreadEventRecap[] = []
   for (const row of rows) {
     if (row.updateKind === 'booking_confirmed') {

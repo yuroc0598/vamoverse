@@ -39,7 +39,9 @@ describe('messages.threadEvents', () => {
     const seen = await as(family)('messages.threadEvents', { threadId }) as unknown as {
       todayCount: number; labels: string[]; recap: { id: string; title: string; detail: string; date: string }[] }
     expect(seen.todayCount).toBe(5)
-    expect(seen.labels).toEqual(['lesson booked', 'lesson cancelled', 'payment reminder +2'])
+    // 233: one short label per today-visible update, in time order, no dedupe, no cap.
+    expect(seen.labels).toEqual(['lesson booked', 'lesson booked', 'payment reminder', 'payment reminder', 'lesson cancelled'])
+    expect(seen.labels).toHaveLength(seen.todayCount)
     expect(seen.recap).toHaveLength(5)
     expect(seen.recap[0]).toMatchObject({
       title: 'I booked a private lesson with Thread Coach', detail: 'Sun, Jan 10, 10 AM', date: 'Jan 10',

@@ -47,7 +47,7 @@ const human = (w: W, at: string, body: string) =>
   db.query(`INSERT INTO messages (id, conversation_id, sender_user_id, body, created_at) VALUES ($1, $2, $3, $4, $5)`, [newId('msg'), w.direct, w.coach.userId, body, at])
 const update = async (w: W, key: string, at: string) => {
   await postUpdate(db, { kind: 'booking_moved', eventKey: `booking_moved:${key}:t1`, actor: 'coach', target: { direct: { providerId: w.coach.providerId, familyUserId: w.maya.userId } },
-    params: { item: `Lesson ${key}`, coach: 'Alex', from: '5 PM', to: '6 PM', day: 'Thu, Dec 3', mine: 'My lesson' }, subject: { type: 'booking', id: key } })
+    params: { item: `Lesson ${key}`, coach: 'Alex', from: '5 PM', to: '6 PM', day: 'Thu, Dec 3', date: ' Thu, Dec 3', mine: 'My lesson' }, subject: { type: 'booking', id: key } })
   await db.query(`UPDATE messages SET created_at = $2 WHERE conversation_id = $3 AND event_key = $1`, [`booking_moved:${key}:t1`, at, w.direct])
 }
 

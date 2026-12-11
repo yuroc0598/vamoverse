@@ -32,6 +32,9 @@ const when = (startsAt: Date, timezone: string): string => `${dated(new Date(sta
 const shortDay = (at: Date, timezone: string): string =>
   new Intl.DateTimeFormat('en-US', { timeZone: timezone, weekday: 'short' }).format(new Date(at))
 
+const fullWeekday = (at: Date, timezone: string): string =>
+  new Intl.DateTimeFormat('en-US', { timeZone: timezone, weekday: 'long' }).format(new Date(at))
+
 const KIND_NOUN: Partial<Record<OfferingKind, string>> = { private: 'private lesson', hitting: 'paid hitting' }
 
 // "a private lesson" / "paid hitting" / "Leo’s private lesson"; named offerings keep their title.
@@ -96,11 +99,16 @@ export async function postBookingMovedUpdate(
   const { familyUserId, kid, isJunior } = await parties(t, booking)
   const words = movedWording(new Date(from), new Date(session.startsAt), session.timezone)
   const oneOnOne = session.kind === 'private' || session.kind === 'hitting'
+  const newStart = new Date(session.startsAt)
+  const date = oneOnOne ? ` ${dated(newStart, session.timezone)}` : ''
+  const mine = oneOnOne
+    ? (isJunior ? `${kid}’s lesson` : 'my lesson')
+    : (isJunior ? `${kid}’s ${fullWeekday(newStart, session.timezone)} group` : `my ${fullWeekday(newStart, session.timezone)} group`)
   const r = await postUpdate(t, {
     kind: 'booking_moved', eventKey: `booking_moved:${booking.id}:to${new Date(session.startsAt).getTime()}`, actor: 'coach',
     target: { direct: { providerId: session.providerId, familyUserId } },
-    params: { item: lessonItem(session.kind, session.title, kid, isJunior), coach: first(session.providerName), from: words.from, to: words.to,
-      day: dated(new Date(session.startsAt), session.timezone), mine: oneOnOne ? (isJunior ? `${kid}’s lesson` : 'my lesson') : lessonItem(session.kind, session.title, kid, isJunior),
+    params: { item: lessonItem(session.kind, session.title, kid, isJunior), coach: first(session.providerName), from: words.from, to: words.to, date,
+      day: dated(new Date(session.startsAt), session.timezone), mine,
       headline: session.kind === 'hitting' ? 'Hitting moved' : `${shortDay(from, session.timezone)} lesson moved` },
     subject: { type: 'booking', id: booking.id },
   })
