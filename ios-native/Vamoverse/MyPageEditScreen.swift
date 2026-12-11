@@ -196,6 +196,7 @@ private struct CoachMyPageEdit: View {
     @State private var area = ""
     @State private var role = ""
     @State private var rating = ""
+    @State private var renameCourt: Court?
 
     static func flagsDefault(_ settings: ProviderSettings) -> String {
         switch (settings.offersCoaching, settings.offersHitting) {
@@ -276,6 +277,9 @@ private struct CoachMyPageEdit: View {
                     MyPageSectionLabel(title: MyPageEditCopy.whereTeach, isOn: nil)
                     MyPageCard {
                         courtRows(courts: data.2, reload: reload)
+                    }
+                    .sheet(item: $renameCourt) { court in
+                        RenameCourtSheet(court: court) { await reload() }
                     }
                     MyPageSectionLabel(title: MyPageEditCopy.credentials, isOn: Binding(get: { page.showCredentials }, set: { _ in Task { await setVisibility(showCredentials: !page.showCredentials, reload: reload) } }))
                     if page.showCredentials {
@@ -404,7 +408,7 @@ private struct CoachMyPageEdit: View {
         ForEach(Array(courts.enumerated()), id: \.element.id) { index, court in
             if index > 0 { Divider().padding(.leading, 14) }
             MyPageEditRow(title: court.name, sub: nil,
-                onEdit: { navigator.open(.calendarCourts, isProvider: true) },
+                onEdit: { renameCourt = court },
                 onRemove: { Task { await removeCourt(court, reload: reload) } },
                 removeLabel: MyPageEditCopy.remove,
                 editId: "mypageEdit.courtEdit.\(court.id)", removeId: "mypageEdit.courtRemove.\(court.id)")
@@ -425,6 +429,56 @@ private struct CoachMyPageEdit: View {
         toasts.success(MyPageEditCopy.removed)
         await reload()
     }
+
+private struct RenameCourtSheet: View {
+    let court: Court
+    let reload: @MainActor () async -> Void
+    @Environment(SessionStore.self) private var session
+    @Environment(Toasts.self) private var toasts
+    @Environment(\.dismiss) private var dismiss
+    @State private var name: String
+    @State private var saving = false
+
+    init(court: Court, reload: @escaping @MainActor () async -> Void) {
+        self.court = court
+        self.reload = reload
+        _name = State(initialValue: court.name)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                FormField("Court", text: $name, prompt: "Court or park", identifier: "mypageEdit.courtName")
+                Section {
+                    Button(saving ? "Saving…" : "Save", action: save)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .disabled(saving)
+                        .transaction { $0.animation = nil }
+                        .accessibilityIdentifier("mypageEdit.courtRename.save")
+                }
+            }
+            .navigationTitle(CoachingChrome.renameTitle)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+            }
+        }
+    }
+
+    private func save() {
+        guard let input = CourtRename.renameInput(court: court, name: name) else { dismiss(); return }
+        saving = true
+        Task {
+            defer { saving = false }
+            if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.courtsSave, input) }) != nil {
+                await reload()
+                dismiss()
+            }
+        }
+    }
+}
 
     @ViewBuilder
     private func upcomingGroups(page: MyPageState, reload: @escaping @MainActor () async -> Void) -> some View {
