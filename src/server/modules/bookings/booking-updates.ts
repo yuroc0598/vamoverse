@@ -107,7 +107,7 @@ export async function postBookingMovedUpdate(
   const r = await postUpdate(t, {
     kind: 'booking_moved', eventKey: `booking_moved:${booking.id}:to${new Date(session.startsAt).getTime()}`, actor: 'coach',
     target: { direct: { providerId: session.providerId, familyUserId } },
-    params: { item: lessonItem(session.kind, session.title, kid, isJunior), coach: first(session.providerName), from: words.from, to: words.to, date,
+    params: { item: lessonItem(session.kind, session.title, kid, isJunior), coach: first(session.providerName), from: words.from, to: clock(newStart, session.timezone), date,
       day: dated(new Date(session.startsAt), session.timezone), mine,
       headline: session.kind === 'hitting' ? 'Hitting moved' : `${shortDay(from, session.timezone)} lesson moved` },
     subject: { type: 'booking', id: booking.id },

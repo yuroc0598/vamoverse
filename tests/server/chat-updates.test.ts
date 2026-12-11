@@ -74,6 +74,58 @@ describe('the typed writer', () => {
     expect(bodies[0].body).toMatch(/^I moved Clinic from .* to .* on .*\.$/)
   })
 
+  it('a cross-day private move never doubles the date on either side', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { kind: 'private', capacity: 1, title: 'Private lesson' })
+    const maya = await makeUser('Maya Chen')
+    await as(maya)('bookings.create', { sessionId, method: 'venmo' })
+    const threadId = (await as(maya)('messages.start', { providerId: coach.providerId })).threadId
+    const [sess] = await db.query<{ startsAt: Date }>(`SELECT s.starts_at AS "startsAt" FROM sessions s WHERE s.id = $1`, [sessionId])
+    const later = new Date(new Date(sess.startsAt).getTime() + 2 * 86_400_000).toISOString().slice(0, 10)
+    await as(coach)('sessions.move', { sessionId, date: later, startTime: '12:00' })
+    const bodies = await db.query<{ audience: string; body: string }>(
+      `SELECT audience, body FROM messages WHERE conversation_id = $1 AND kind = 'update' AND update_kind = 'booking_moved' ORDER BY created_at`, [threadId])
+    expect(bodies).toHaveLength(2)
+    const family = bodies.find((b) => b.audience === 'others')!.body
+    expect(family).toMatch(/^Alex moved my lesson to \d{1,2}(:\d{2})? (AM|PM) \w+, \w+ \d{1,2}\. Can I make it\?$/)
+    expect(family).not.toMatch(/(Mon|Tue|Wed|Thu|Fri|Sat|Sun).*\1/)
+    const side = bodies.find((b) => b.audience === 'coach')!.body
+    expect(side).toMatch(/^I moved .* from .* to \d{1,2}(:\d{2})? (AM|PM) on \w+, \w+ \d{1,2}\.$/)
+  })
+
+  it('an unanswered move carries OK / Can\u2019t make it answer actions for the asked viewer, parent or self', async () => {
+    const setup = async (junior: boolean) => {
+      const coach = await makeProvider('Alex Rivera')
+      if (junior) await verifySafety(coach)
+      const { sessionIds: [sessionId] } = await makeSeries(coach, { kind: 'private', capacity: 1, title: 'Private lesson', ...(junior ? { audience: 'juniors' } : {}) })
+      const dave = await makeUser('Dave Kim')
+      const player = junior
+        ? (await as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: '2016-03-01', guardianConsent: true, level: { tier: 'green_ball' } }) as unknown as { id: string }).id
+        : null
+      const booked = await as(dave)('bookings.create', { sessionId, ...(player ? { playerIds: [player] } : {}), method: 'venmo' }) as unknown as { booking: { id: string } }
+      const threadId = (await as(dave)('messages.start', { providerId: coach.providerId })).threadId
+      await as(coach)('sessions.move', { sessionId, startTime: '15:00' })
+      return { coach, dave, threadId, bookingId: booked.booking.id }
+    }
+    for (const junior of [true, false]) {
+      const { dave, threadId, bookingId } = await setup(junior)
+      const inline = (await as(dave)('messages.read', { threadId })).messages.filter((m) => m.update).map((m) => m.update!)
+      const moved = inline.find((u) => u.kind === 'booking_moved')!
+      expect(moved.bookingId).toBe(bookingId)
+      expect(moved.action).toEqual({ label: 'OK', path: null })
+      expect(moved.secondAction).toEqual({ label: 'Can\u2019t make it', path: null })
+      const recap = await as(dave)('messages.threadEvents', { threadId }) as unknown as {
+        recap: { kind: string; action: unknown; secondAction: unknown; bookingId: string }[] }
+      const child = recap.recap.find((r) => r.kind === 'booking_moved')!
+      expect(child.bookingId).toBe(bookingId)
+      expect(child.action).toEqual({ label: 'OK', path: null })
+      expect(child.secondAction).toEqual({ label: 'Can\u2019t make it', path: null })
+      await as(dave)('bookings.moveAnswer', { bookingId, answer: 'ok' })
+      const after = (await as(dave)('messages.read', { threadId })).messages.filter((m) => m.update).map((m) => m.update!)
+      expect(after.find((u) => u.kind === 'booking_moved')!.action).toEqual({ label: 'View booking', path: expect.stringMatching(/^\/sessions\//) })
+    }
+  })
+
   it('posts one row per audience in a direct thread, each bound to its own recipient, with the actor choosing wording only', async () => {
     const w = await world()
     expect(await postUpdate(db, directMoved(w, 't1'))).toEqual({ posted: ['coach', 'others'], skipped: null })

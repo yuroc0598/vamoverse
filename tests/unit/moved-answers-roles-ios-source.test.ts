@@ -16,6 +16,8 @@ describe('Moved answers render for every viewer role (P1)', () => {
 
   it('keys answers off kind and null-path only, with no viewer or role gate', () => {
     expect(inbox).toContain('action.path == nil, canAnswer(second: second)')
-    expect(inbox).not.toContain('isProvider ?')
+    const gate = inbox.match(/private func canAnswer\(second: Bool\) -> Bool \{[\s\S]*?\n    \}/)?.[0] ?? ''
+    expect(gate).not.toBe('')
+    expect(gate).not.toMatch(/isProvider|coachSide|account/)
   })
 })
