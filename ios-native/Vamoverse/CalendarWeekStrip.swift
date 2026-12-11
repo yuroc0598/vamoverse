@@ -24,7 +24,7 @@ struct CalendarWeekStrip: View {
                         .foregroundStyle(chosen ? EP.white : EP.ink)
                         .padding(.horizontal, 6)
                         .padding(.top, 7)
-                        .padding(.bottom, 1)
+                        .frame(height: 32, alignment: .top)
                         .background(chosen ? EP.green : Color.clear, in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.chipRadius, style: .continuous))
                         Text(hasMarks(day) ? "•" : " ").font(.system(size: 8)).accessibilityHidden(true)
                             .foregroundStyle(EP.ink)
