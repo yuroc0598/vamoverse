@@ -1367,7 +1367,19 @@ export async function seedClinicAnnouncements(): Promise<{ threadId: string; pos
   const [upcoming] = await db.query<{ id: string }>(
     `SELECT id FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND starts_at > now()`, [offering.id])
   if (!upcoming) {
-    await runAs(alex)('offerings.addDate', { offeringId: offering.id, date: '2026-12-16', allowOverlap: true })
+    // Later lane states may have booked over Dec 16 (e.g. RichStates books Ladder Group there);
+    // walk forward to the first Wednesday the coach can actually add.
+    let added = false
+    for (const date of ['2026-12-16', '2026-12-23', '2026-12-30', '2027-01-06']) {
+      try {
+        await runAs(alex)('offerings.addDate', { offeringId: offering.id, date, allowOverlap: true })
+        added = true
+        break
+      } catch (error) {
+        if (!(error instanceof Error) || !error.message.includes('already have')) throw error
+      }
+    }
+    if (!added) throw new Error('Clinic-announcement fixture stopped: no upcoming Wednesday fits the clinic.')
   }
   const { threadId } = await runAs(alex)('messages.start', { offeringId: offering.id })
   const have = new Set((await db.query<{ body: string }>(`SELECT body FROM messages WHERE conversation_id = $1`, [threadId])).map((m) => m.body))
