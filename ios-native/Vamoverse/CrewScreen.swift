@@ -183,37 +183,32 @@ struct StudentsScreen: View {
                 .onPreferenceChange(MoreCardTopKey.self) { moreCardTop = $0 }
                 .overlay {
                     if moreOpen, chips.count > 1 {
-                        GeometryReader { screen in
-                            VStack(spacing: 0) {
-                                Spacer().frame(height: moreCardTop)
-                                HStack(spacing: 0) {
-                                    Spacer().frame(width: 160)
-                                    ScrollView {
-                                        VStack(spacing: 0) {
-                                            ForEach(Array(chips.dropFirst()), id: \.id) { extra in
-                                                Button { filter = .all; groupId = extra.id; moreOpen = false } label: {
-                                                    HStack(spacing: 8) {
-                                                        Text(extra.title).font(.subheadline).foregroundStyle(EP.ink)
-                                                        Spacer(minLength: 8)
-                                                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(SagePaint.secondaryText).accessibilityHidden(true)
-                                                    }
-                                                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                                                    .padding(.horizontal, 12)
-                                                    .contentShape(Rectangle())
-                                                }
-                                                .buttonStyle(.plain)
-                                                .accessibilityIdentifier("students.more.\(extra.id)")
+                        VStack(spacing: 0) {
+                            Spacer().frame(height: moreCardTop)
+                            HStack(spacing: 0) {
+                                Spacer().frame(width: 160)
+                                VStack(spacing: 0) {
+                                    ForEach(Array(chips.dropFirst()), id: \.id) { extra in
+                                        Button { filter = .all; groupId = extra.id; moreOpen = false } label: {
+                                            HStack(spacing: 8) {
+                                                Text(extra.title).font(.subheadline).foregroundStyle(EP.ink)
+                                                Spacer(minLength: 8)
+                                                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(SagePaint.secondaryText).accessibilityHidden(true)
                                             }
+                                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                            .padding(.horizontal, 12)
+                                            .contentShape(Rectangle())
                                         }
+                                        .buttonStyle(.plain)
+                                        .accessibilityIdentifier("students.more.\(extra.id)")
                                     }
-                                    .frame(width: 169)
-                                    .frame(maxHeight: max(220, screen.size.height - moreCardTop - screen.safeAreaInsets.bottom - 8))
-                                    .background(EP.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1))
-                                    Spacer(minLength: 0)
                                 }
-                                Spacer()
+                                .frame(width: 169)
+                                .background(EP.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1))
+                                Spacer(minLength: 0)
                             }
+                            Spacer()
                         }
                     }
                 }
