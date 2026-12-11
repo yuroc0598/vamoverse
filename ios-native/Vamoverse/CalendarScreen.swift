@@ -90,11 +90,9 @@ struct CalendarScreen: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if isConnected(provider) {
-                if provider != .apple {
-                    Button(CalendarSyncCopy.switch) { Task { await connect(provider) } }
-                        .buttonStyle(EPButtonStyle(role: .secondary, fillsWidth: false))
-                        .accessibilityIdentifier("calendar.\(provider.rawValue).switch")
-                }
+                Button(CalendarSyncCopy.switch) { Task { await connect(provider) } }
+                    .buttonStyle(EPButtonStyle(role: .secondary, fillsWidth: false))
+                    .accessibilityIdentifier("calendar.\(provider.rawValue).switch")
                 Button { disconnecting = provider } label: {
                     Text(CalendarSyncCopy.disconnect)
                         .font(.system(size: 15, weight: .semibold))
