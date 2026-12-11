@@ -125,7 +125,10 @@ private struct AuthFieldBox<Content: View>: View {
             EPFieldBox(size: .auth, focused: focused) {
                 HStack(spacing: spacing) { content }
                     .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .frame(height: CGFloat(EmeraldPearl.Geometry.authFieldHeight))
+                    .contentShape(Rectangle())
+                    .onTapGesture { tapFocus?.wrappedValue = true }
             }
             .modifier(TapToFocus(focus: tapFocus))
         }
@@ -148,6 +151,7 @@ private struct AuthPrefix: View {
         }
         .fixedSize()
         .accessibilityHidden(true)
+        .allowsHitTesting(false)
     }
 }
 

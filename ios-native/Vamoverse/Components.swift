@@ -800,7 +800,10 @@ struct KeypadField: UIViewRepresentable {
         init(text: Binding<String>) { self.text = text }
         private func focusChanged() {
             guard focus?.wrappedValue == true, view?.isFirstResponder == false else { return }
-            view?.becomeFirstResponder()
+            DispatchQueue.main.async { [weak self] in
+                guard let view = self?.view, !view.isFirstResponder else { return }
+                view.becomeFirstResponder()
+            }
         }
         @objc func began(_ field: UITextField) {
             focus?.wrappedValue = true
@@ -985,7 +988,7 @@ struct TapToFocus: ViewModifier {
     func body(content: Content) -> some View {
         if let focus {
             content
-                .frame(minHeight: 44, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 .contentShape(Rectangle())
                 .onTapGesture { focus.wrappedValue = true }
         } else {
@@ -1052,10 +1055,10 @@ struct FormField: View {
             }
             .keyboardType(keyboard)
             .accessibilityLabel(label)
-            .modifier(TapToFocus(focus: tapFocus))
             .modifier(FormBoxedChrome(boxed: boxed, multiline: multiline, multilineHeight: multilineHeight))
             if let hint { Text(hint).font(.caption).foregroundStyle(SagePaint.secondaryText).fixedSize(horizontal: false, vertical: true) }
         }
+        .modifier(TapToFocus(focus: tapFocus))
     }
 }
 
