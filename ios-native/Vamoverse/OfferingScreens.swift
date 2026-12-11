@@ -192,6 +192,7 @@ struct OfferingForm<Header: View>: View {
     @State private var overlap: String?
     @State private var overlapChoices: OverlapChoices?
     @State private var overlapRequest: OfferingInput?
+    @State private var overlapMove = false
     @State private var moveRequest: OfferingInput?
     @State private var movePrompt: String?
     @State private var eventClash: String?
@@ -331,7 +332,7 @@ struct OfferingForm<Header: View>: View {
                 Button(skip) {
                     guard var request = overlapRequest else { return }
                     request.skipEventDays = true
-                    send(request)
+                    send(request, move: overlapMove)
                 }
             }
             Button(eventClashCancel ?? "Pick another time", role: .cancel) {}
@@ -642,17 +643,18 @@ struct OfferingForm<Header: View>: View {
     private func resendHolidays(_ choice: String) {
         guard var request = overlapRequest else { return }
         request.holidays = choice
-        send(request)
+        send(request, move: overlapMove)
     }
 
     private func retry(removeEmpty: Bool) {
         guard var request = overlapRequest else { return }
         request.allowOverlap = true
         request.removeEmpty = removeEmpty ? true : nil
-        send(request)
+        send(request, move: overlapMove)
     }
 
     private func send(_ request: OfferingInput, move: Bool = false) {
+        overlapMove = move
         saving = true
         fieldError = nil
         Task {
