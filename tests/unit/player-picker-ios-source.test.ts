@@ -17,7 +17,7 @@ describe('unified player picker (mock overlay-pk.js)', () => {
     expect(picker).toContain('PlayerPickerModel.searchPlaceholder')
     expect(model).toContain('public static let searchPlaceholder = "Search name or phone"')
     expect(picker).toContain('.frame(height: inSheet ? 44 : 50)')
-    expect(picker).toContain('.padding(.horizontal, inSheet ? 1 : 12)')
+    expect(picker).toContain('.padding(.horizontal, inSheet ? 17 : 12)')
     expect(picker).toContain('strokeBorder(inSheet ? EP.sage : EP.line, lineWidth: 1)')
     expect(picker).toContain('Image(systemName: "magnifyingglass")')
   })
@@ -168,14 +168,18 @@ describe('unified player picker call sites (payload contract kept)', () => {
     expect(lesson.match(/if !invitePhone\.isEmpty \{/g)).toHaveLength(1)
   })
 
-  it('single- and group-select rows are split by full-width hairlines and Add N is a 42pt button inset to 20', () => {
+  it('single- and group-select rows are split by body-width hairlines outside the padded content and Add N is a 42pt button inset to 20', () => {
     expect(picker).toContain('ForEach(Array(rows.enumerated()), id: \\.offset)')
     expect(picker).toContain('if index < rows.count - 1 {')
-    expect(picker).toContain('Rectangle().fill(EP.hairline).frame(height: 1).padding(.leading, -28).padding(.trailing, -16)')
+    expect(picker).toContain("Rectangle().fill(EP.hairline).frame(height: 1)\n            }")
     expect(picker).not.toContain('.overlay(alignment: .bottom)')
+    expect(picker).not.toContain('-28')
+    expect(picker).toContain('.padding(.leading, inSheet ? 28 : 0)')
+    expect(picker).toContain('.padding(.trailing, inSheet ? 16 : 0)')
+    expect(picker).toContain('.padding(.horizontal, inSheet ? 17 : 12)')
     expect(picker).toContain('Text("Add \\(addCount)").frame(maxWidth: .infinity, minHeight: 42)')
     expect(picker).toContain('.padding(.top, 8)')
-    expect(picker).toContain('.padding(.horizontal, 4)')
+    expect(picker).toContain('.padding(.horizontal, inSheet ? 20 : 4)')
     expect(picker).toContain('identifier + ".add"')
   })
 

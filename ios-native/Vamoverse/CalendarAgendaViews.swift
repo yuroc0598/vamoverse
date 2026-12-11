@@ -191,7 +191,7 @@ struct AgendaSections: View {
                 } header: { SageCopy {
                     if epActive {
                         Text(day.title).font(.footnote.weight(.bold)).foregroundStyle(EP.ink).textCase(nil).accessibilityAddTraits(.isHeader)
-                            .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8).background(EP.white)
+                            .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 0).background(EP.white)
                     } else {
                         Text(day.title).font(.subheadline.weight(.semibold)).textCase(nil).accessibilityAddTraits(.isHeader)
                     }

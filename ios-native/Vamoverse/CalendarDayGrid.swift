@@ -737,6 +737,7 @@ struct CalendarDayGridScreen: View {
                            focusedTarget: $focusedTarget, menuFocused: $menuFocused,
                            onSlotTap: { slotTapped($0) }, onAvailableTap: { availableTapped($0) },
                            onDismissMenu: { selection.dismissMenu(current: scope) })
+            .padding(.top, 14)
         case .useList:
             weekFallbackList
         }
