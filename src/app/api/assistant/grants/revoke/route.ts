@@ -4,8 +4,11 @@ import { resolveAuth } from '@/server/auth/session'
 import { fail } from '@/server/errors'
 import { errorResponse, isSameOrigin, requestMeta, requireSameSite } from '@/server/http'
 import { revokeAssistantGrant } from '@/server/mcp/oauth/revoke'
+import { connectorOffResponse } from '@/server/modules/connect/flag'
 
-export async function POST(req: NextRequest): Promise<NextResponse> {
+export async function POST(req: NextRequest): Promise<Response> {
+  const off = connectorOffResponse()
+  if (off) return off
   const meta = requestMeta(req)
   try {
     if (!isSameOrigin(req)) throw fail.forbidden('Cross-site request blocked.')

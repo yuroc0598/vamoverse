@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NextRequest } from 'next/server'
 import { db } from '@/server/db'
 import { dropOAuthAuthCache } from '@/server/mcp/oauth/instance'
@@ -8,7 +8,8 @@ import { mintOAuthToken, minorOAuthToken } from './mcp-oauth-mint'
 import { POST } from '@/app/api/mcp/[transport]/route'
 import { GET as wellKnown } from '@/app/.well-known/oauth-protected-resource/api/mcp/route'
 
-beforeEach(async () => { dropOAuthAuthCache(); await resetDb() })
+afterEach(() => { vi.unstubAllEnvs() })
+beforeEach(async () => { vi.stubEnv('VAMO_CONNECTOR', '1'); dropOAuthAuthCache(); await resetDb() })
 
 const post = (body: unknown, headers: Record<string, string> = {}) =>
   POST(new NextRequest('http://localhost:3000/api/mcp', {

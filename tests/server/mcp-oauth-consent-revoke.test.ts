@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createSession, revokeSession } from '@/server/auth/sessions'
 import { db } from '@/server/db'
 import { verifyToken } from '@/server/mcp/auth'
@@ -21,7 +21,9 @@ import {
   registeredClient,
 } from './mcp-oauth-helpers'
 
+afterEach(() => { vi.unstubAllEnvs() })
 beforeEach(async () => {
+  vi.stubEnv('VAMO_CONNECTOR', '1')
   dropOAuthAuthCache()
   await resetDb()
 })

@@ -7,6 +7,7 @@ import { getOAuthAuth } from '@/server/mcp/oauth/instance'
 import { consentBlockFor } from '@/server/mcp/oauth/minor'
 import { revokeAssistantGrant } from '@/server/mcp/oauth/revoke'
 import { resolveOAuthToken } from '@/server/mcp/oauth/tokens'
+import { connectorOffResponse } from '@/server/modules/connect/flag'
 
 function delegate(req: NextRequest, body: string): Promise<Response> {
   return getOAuthAuth().handler(
@@ -22,6 +23,8 @@ function delegate(req: NextRequest, body: string): Promise<Response> {
 }
 
 export async function POST(req: NextRequest): Promise<Response> {
+  const off = connectorOffResponse()
+  if (off) return off
   const rawBody = await req.text()
   const contentType = req.headers.get('content-type') ?? ''
   if (!contentType.toLowerCase().includes('application/x-www-form-urlencoded')) {

@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createSession } from '@/server/auth/sessions'
 import { db } from '@/server/db'
 import { dropOAuthAuthCache } from '@/server/mcp/oauth/instance'
@@ -29,6 +29,7 @@ vi.mock('next/headers', () => ({
 }))
 
 beforeEach(async () => {
+  vi.stubEnv('VAMO_CONNECTOR', '1')
   dropOAuthAuthCache()
   await resetDb()
   jar.appToken = null
@@ -55,6 +56,8 @@ function jsonRequest(path: string, body: unknown, cookie = ''): NextRequest {
     body: JSON.stringify(body),
   })
 }
+
+afterEach(() => { vi.unstubAllEnvs() })
 
 describe('mcp oauth routes', () => {
   it('bridges an app session to a login session and back to authorize', async () => {

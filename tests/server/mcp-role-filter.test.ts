@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NextRequest } from 'next/server'
 import { db } from '@/server/db'
 import { newId } from '@/server/ids'
@@ -8,7 +8,8 @@ import { makeProvider, makeUser } from '../helpers/factories'
 import { mintOAuthToken } from './mcp-oauth-mint'
 import { POST } from '@/app/api/mcp/[transport]/route'
 
-beforeEach(async () => { dropOAuthAuthCache(); await resetDb() })
+afterEach(() => { vi.unstubAllEnvs() })
+beforeEach(async () => { vi.stubEnv('VAMO_CONNECTOR', '1'); dropOAuthAuthCache(); await resetDb() })
 
 async function listTools(token: string): Promise<string[]> {
   const headers = { 'content-type': 'application/json', accept: 'application/json, text/event-stream', authorization: `Bearer ${token}` }

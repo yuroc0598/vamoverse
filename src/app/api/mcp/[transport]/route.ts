@@ -19,6 +19,7 @@ import { hitterToolRoles, registerHitterTools } from '@/server/mcp/tools/hitter'
 import { parentToolDefs, registerParentTools } from '@/server/mcp/tools/parent'
 import { playerToolDefs, registerPlayerTools } from '@/server/mcp/tools/player'
 import { oauthTokenSource } from '@/server/mcp/oauth/tokens'
+import { connectorOffResponse } from '@/server/modules/connect/flag'
 
 export const MCP_RESOURCE_METADATA_PATH = '/.well-known/oauth-protected-resource/api/mcp'
 
@@ -81,6 +82,8 @@ function registerTools(server: McpServer) {
 const dispatch = createMcpHandler(registerTools)
 
 async function guarded(req: Request): Promise<Response> {
+  const off = connectorOffResponse()
+  if (off) return off
   const auth = (req as AuthedRequest).auth
   if (!auth) return dispatch(req)
   const actor = await loadActor(db, auth.userId)
@@ -103,10 +106,16 @@ const authed = withMcpAuth(guarded, verifyAdapter(db, oauthTokenSource(db)), {
   resourceMetadataPath: MCP_RESOURCE_METADATA_PATH,
 })
 
-export async function POST(req: Request) {
+export async function mcpApiHandler(req: Request): Promise<Response> {
+  const off = connectorOffResponse()
+  if (off) return off
   return authed(req)
 }
 
+export async function POST(req: Request) {
+  return mcpApiHandler(req)
+}
+
 export async function GET(req: Request) {
-  return authed(req)
+  return mcpApiHandler(req)
 }

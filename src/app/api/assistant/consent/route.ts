@@ -5,8 +5,11 @@ import { fail } from '@/server/errors'
 import { errorResponse, isSameOrigin, requestMeta, requireSameSite } from '@/server/http'
 import { approveAssistantConsent, denyAssistantConsent } from '@/server/mcp/oauth/consent'
 import { getOAuthClient } from '@/server/mcp/oauth/grants'
+import { connectorOffResponse } from '@/server/modules/connect/flag'
 
-export async function GET(req: NextRequest): Promise<NextResponse> {
+export async function GET(req: NextRequest): Promise<Response> {
+  const off = connectorOffResponse()
+  if (off) return off
   const meta = requestMeta(req)
   try {
     const auth = await resolveAuth()
@@ -21,7 +24,9 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   }
 }
 
-export async function POST(req: NextRequest): Promise<NextResponse> {
+export async function POST(req: NextRequest): Promise<Response> {
+  const off = connectorOffResponse()
+  if (off) return off
   const meta = requestMeta(req)
   try {
     if (!isSameOrigin(req)) throw fail.forbidden('Cross-site request blocked.')

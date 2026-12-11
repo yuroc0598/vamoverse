@@ -4,8 +4,11 @@ import { resolveAuth } from '@/server/auth/session'
 import { appUrl } from '@/server/config'
 import { OAUTH_BASE_PATH } from '@/server/mcp/oauth/config'
 import { createOAuthLoginSession, ensureOAuthUser, oauthSessionCookie } from '@/server/mcp/oauth/users'
+import { connectorOffResponse } from '@/server/modules/connect/flag'
 
-export async function GET(req: NextRequest): Promise<NextResponse> {
+export async function GET(req: NextRequest): Promise<Response> {
+  const off = connectorOffResponse()
+  if (off) return off
   const incoming = new URL(req.url)
   const authorizeUrl = `${appUrl()}${OAUTH_BASE_PATH}/oauth2/authorize${incoming.search}`
   const auth = await resolveAuth()

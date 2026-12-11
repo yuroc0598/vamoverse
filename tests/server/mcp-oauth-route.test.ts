@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NextRequest } from 'next/server'
 import { db } from '@/server/db'
 import { dropOAuthAuthCache } from '@/server/mcp/oauth/instance'
@@ -8,7 +8,8 @@ import { makeProvider, makeUser } from '../helpers/factories'
 import { POST } from '@/app/api/mcp/[transport]/route'
 import { mintOAuthToken, minorOAuthToken } from './mcp-oauth-mint'
 
-beforeEach(async () => { dropOAuthAuthCache(); await resetDb() })
+afterEach(() => { vi.unstubAllEnvs() })
+beforeEach(async () => { vi.stubEnv('VAMO_CONNECTOR', '1'); dropOAuthAuthCache(); await resetDb() })
 
 const headersFor = (token: string, extra: Record<string, string> = {}) => ({
   'content-type': 'application/json',

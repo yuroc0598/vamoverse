@@ -4,8 +4,11 @@ import { resolveAuth } from '@/server/auth/session'
 import { fail } from '@/server/errors'
 import { errorResponse, requestMeta } from '@/server/http'
 import { listAssistantGrants } from '@/server/mcp/oauth/grants'
+import { connectorOffResponse } from '@/server/modules/connect/flag'
 
-export async function GET(req: NextRequest): Promise<NextResponse> {
+export async function GET(req: NextRequest): Promise<Response> {
+  const off = connectorOffResponse()
+  if (off) return off
   const meta = requestMeta(req)
   try {
     const auth = await resolveAuth()
