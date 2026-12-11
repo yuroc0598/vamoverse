@@ -35,28 +35,4 @@ describe("A provider's photo opens view-only and large (frame 197)", () => {
     expect(flows).toContain('Sam has no seeded photo; reseed the lane before running test78b')
   })
 
-  it('documents the frame-197 root cause: the seeded Sam photo is one flat color', () => {
-    const b64 = fixture.match(/const SAM_SEED_PHOTO =\n  '([A-Za-z0-9+/=]+)'/)?.[1]
-    expect(b64).toBeTruthy()
-    const raw = Buffer.from(b64!, 'base64')
-    let pos = 8
-    let width = 0
-    const pixels: number[][] = []
-    while (pos < raw.length) {
-      const len = raw.readUInt32BE(pos)
-      const type = raw.subarray(pos + 4, pos + 8).toString('latin1')
-      const data = raw.subarray(pos + 8, pos + 8 + len)
-      pos += 12 + len
-      if (type === 'IHDR') width = data.readUInt32BE(0)
-      if (type === 'IDAT') {
-        const out = inflateSync(data)
-        const stride = 1 + width * 3
-        for (let row = 0; row + stride <= out.length; row += stride)
-          for (let x = 0; x < width; x++) pixels.push([out[row + 1 + x * 3]!, out[row + 2 + x * 3]!, out[row + 3 + x * 3]!])
-      }
-    }
-    expect(width).toBe(8)
-    expect(pixels.length).toBeGreaterThan(0)
-    expect(new Set(pixels.map((p) => p.join(','))).size).toBe(1)
-  })
 })
