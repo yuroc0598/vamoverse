@@ -334,12 +334,14 @@ private struct BookingContent: View {
                 if let order = detail.order {
                     Text("\(order.playersText) · \(order.totalText)").font(.subheadline.weight(.medium)).accessibilityIdentifier("booking.order")
                 }
-                if how.method == nil, let quote = detail.payByCard {
-                    PayByCardButton(quote: quote) { Task { await payBalance() } }
+                if how.payNow {
+                    Button { Task { await payBalance() } } label: { Text("Pay \(VamoFormat.money(balance > 0 ? balance : how.amountCents))").frame(maxWidth: .infinity) }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("booking.payBalance")
+                } else {
+                    HowToPayCard(how: how, othersBehindDisclosure: true, sentShownAbove: how.sent != nil && detail.headline.tone == "wait",
+                                 inlineNotice: visibleClaimNotice, directPayEnabled: false) { await markSent($0, order: detail.order) }
                 }
-                HowToPayCard(how: how, othersBehindDisclosure: true, sentShownAbove: how.sent != nil && detail.headline.tone == "wait",
-                             anotherWay: how.method != nil ? detail.payByCard.map { quote in AnyView(PayByCardButton(quote: quote) { Task { await payBalance() } }) } : nil,
-                             inlineNotice: visibleClaimNotice) { await markSent($0, order: detail.order) }
             } else if balance > 0 && detail.access != "provider" {
                 if let quote = detail.payByCard {
                     PayByCardButton(quote: quote) { Task { await payBalance() } }

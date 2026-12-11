@@ -283,6 +283,18 @@ private struct BookPanel: View {
                         prepaid = false
                     }, showsFee: false)
                 }
+                if !creditPays, let chosen {
+                    if chosen.method == "card", chosen.processingFeeCents > 0 {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Card fee \(VamoFormat.money(chosen.processingFeeCents))").font(.caption).foregroundStyle(SagePaint.secondaryText)
+                            Text("Total \(VamoFormat.money(chosen.totalCents))").font(.subheadline.weight(.semibold))
+                        }
+                        .accessibilityIdentifier("book.pay.total")
+                    } else {
+                        Text("Total \(VamoFormat.money(chosen.totalCents))").font(.subheadline.weight(.semibold))
+                            .accessibilityIdentifier("book.pay.total")
+                    }
+                }
             }
         }
     }

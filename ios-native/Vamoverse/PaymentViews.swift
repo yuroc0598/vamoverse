@@ -170,6 +170,7 @@ struct HowToPayCard: View {
     var sentShownAbove = false
     var anotherWay: AnyView? = nil
     var inlineNotice: String? = nil
+    var directPayEnabled = true
     let markSent: (PayMethod) async -> Void
     @Environment(\.openURL) private var openURL
     @Environment(Toasts.self) private var toasts
@@ -247,7 +248,7 @@ struct HowToPayCard: View {
                 Divider()
                 methodBlock(method)
             }
-            if how.payNow && collapse, let chosen = order.first {
+            if how.payNow && collapse, directPayEnabled, let chosen = order.first {
                 if how.canMarkSent && chosen != "cash" {
                     sentButton(chosen, id: ClaimNoticeAnchor.primary)
                     noticeLine(below: ClaimNoticeAnchor.primary)
@@ -269,7 +270,7 @@ struct HowToPayCard: View {
             } else if let anotherWay {
                 anotherWay
             }
-            if !(how.payNow && collapse) && showsIPaid {
+            if directPayEnabled, !(how.payNow && collapse) && showsIPaid {
                 Divider()
                 Button {
                     if sendable.count == 1 { send(sendable[0], from: ClaimNoticeAnchor.primary) } else { choosingSentMethod = true }

@@ -356,13 +356,15 @@ struct RegistrationScreen: View {
                         if let order = d.order {
                             Text("\(order.playersText) · \(order.totalText)").font(.subheadline.weight(.medium)).accessibilityIdentifier("registration.order")
                         }
-                        if how.method == nil, let quote = d.payByCard {
-                            PayByCardButton(quote: quote, id: "registration.payBalance") { Task { await pay(.eventsPayBalance, title: d.event.title, subtitle: balancePaySubtitle(d)) } }
+                        if how.payNow {
+                            Button { Task { await pay(.eventsPayBalance, title: d.event.title, subtitle: balancePaySubtitle(d)) } } label: { Text("Pay \(VamoFormat.money(d.balanceDueCents > 0 ? d.balanceDueCents : how.amountCents))").frame(maxWidth: .infinity) }
+                                .buttonStyle(.borderedProminent)
+                                .accessibilityIdentifier("registration.payBalance")
+                        } else {
+                            HowToPayCard(how: how, othersBehindDisclosure: true, directPayEnabled: false) { await markSent($0, order: d.order, reload) }
+                                .listRowInsets(EdgeInsets())
+                                .listRowBackground(Color.clear)
                         }
-                        HowToPayCard(how: how, othersBehindDisclosure: true,
-                                     anotherWay: how.method != nil ? d.payByCard.map { quote in AnyView(PayByCardButton(quote: quote, id: "registration.payBalance") { Task { await pay(.eventsPayBalance, title: d.event.title, subtitle: balancePaySubtitle(d)) } }) } : nil) { await markSent($0, order: d.order, reload) }
-                            .listRowInsets(EdgeInsets())
-                            .listRowBackground(Color.clear)
                     } else if d.balanceDueCents > 0 {
                         if let quote = d.payByCard {
                             PayByCardButton(quote: quote, id: "registration.payBalance") { Task { await pay(.eventsPayBalance, title: d.event.title, subtitle: balancePaySubtitle(d)) } }
