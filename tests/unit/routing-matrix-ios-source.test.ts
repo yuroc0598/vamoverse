@@ -20,4 +20,8 @@ describe('Update-action routing matrix (#13)', () => {
     expect(inbox).toContain('try await session.api.run(.bookingsDeclineInvite, BookingInput(bookingId: bookingId))')
     expect(inbox).toContain('toasts.success("I declined.")')
   })
+
+  it('collapses lesson invites as "invite" and camp invites as "camp invite"', () => {
+    expect(inbox).toContain('ChatRowCopy.updateShortLabel($0.updateKind, bookingId: $0.updateBookingId)')
+  })
 })
