@@ -18,8 +18,8 @@ describe("1:1 Settings clean room (release 6.5 #246/246b)", () => {
   it('renders Settings title + name, icon rows and switch buttons with no Toggle and no wrappers', () => {
     const start = inbox.indexOf('private struct DirectSettingsScreen: View')
     const screen = inbox.slice(start, inbox.indexOf('private struct ', start + 1))
-    expect(screen).toContain('Text("Settings").font(.headline)')
-    expect(screen).toContain('Text(confirmName).font(.subheadline)')
+    expect(screen).toContain('Text("Settings").font(.system(size: 28, weight: .bold))')
+    expect(screen).toContain('Text(confirmName).font(.system(size: 13))')
     expect(screen).toContain('Image(systemName: "bell.slash")')
     expect(screen).toContain('Image(systemName: action == .report ? "flag" : "checkmark.shield")')
     expect(screen).toContain('.buttonStyle(.borderless)')

@@ -2449,6 +2449,7 @@ private struct DirectSettingsScreen: View {
                             .accessibilityLabel("Mute")
                     }
                     .frame(maxWidth: .infinity, minHeight: 53, alignment: .leading)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
                     .accessibilityIdentifier("direct.settings.mute")
                     .onAppear { muteFlip.reseed(muted) }
                     .onChange(of: muted) { _, next in muteFlip.reseed(next) }
@@ -2465,6 +2466,7 @@ private struct DirectSettingsScreen: View {
                     .frame(maxWidth: .infinity, minHeight: 53, alignment: .leading)
                 }
                 .buttonStyle(.borderless)
+                .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
                 .accessibilityIdentifier("direct.settings.\(action.rawValue)")
             }
         }
@@ -2472,8 +2474,8 @@ private struct DirectSettingsScreen: View {
         .toolbar {
             ToolbarItem(placement: .principal) {
                 VStack(spacing: 0) {
-                    Text("Settings").font(.headline)
-                    Text(confirmName).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                    Text("Settings").font(.system(size: 28, weight: .bold)).foregroundStyle(EP.ink)
+                    Text(confirmName).font(.system(size: 13)).foregroundStyle(SagePaint.secondaryText).lineLimit(1)
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel("Settings for \(confirmName)")
@@ -2586,9 +2588,9 @@ private struct ReportReasonScreen: View {
                 dismiss()
             } label: {
                 HStack {
-                    Text(reason.rawValue)
+                    Text(reason.rawValue).font(.system(size: 15)).foregroundStyle(EP.ink)
                     Spacer(minLength: 0)
-                    Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary).accessibilityHidden(true)
+                    Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(SagePaint.secondaryText).accessibilityHidden(true)
                 }
                 .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
             }

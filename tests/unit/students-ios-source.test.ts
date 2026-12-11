@@ -225,7 +225,8 @@ describe('Native student detail overflow frames', () => {
     expect(look).toContain('.listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 18))')
     expect(look).toContain('.alignmentGuide(.listRowSeparatorLeading) { _ in ChatLook.separatorLeading }')
     const inbox16 = readFileSync('ios-native/Vamoverse/InboxScreens.swift', 'utf8')
-    expect(inbox16.match(/\.padding\(\.leading, 18\)/g)?.length).toBeGreaterThanOrEqual(3)
+    expect(inbox16.match(/HStack\(spacing: 14\)/g)?.length).toBeGreaterThanOrEqual(2)
+    expect(inbox16).toContain('.frame(width: 22)')
     expect(inbox16).not.toContain('DirectSettingsSpec.iconColumn + DirectSettingsSpec.iconGap')
   })
 
