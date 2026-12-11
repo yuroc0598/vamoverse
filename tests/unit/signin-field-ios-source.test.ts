@@ -34,7 +34,7 @@ describe('iOS sign-in fields (F2): auth field rows are pinned to 44pt', () => {
     expect(flow).toContain('.padding(.top, 12)')
   })
   it('91 lands Forgot 10 below the password box and the button 27 below Forgot (fix build #2)', () => {
-    expect(view).toMatch(/Button\(SignInCopy\.forgot\)[\s\S]{0,200}\.padding\(\.top, 3\)/)
+    expect(view).toMatch(/Button\(SignInCopy\.forgot\)[\s\S]{0,200}\.padding\(\.top, 6\.5\)/)
     expect(view).toContain('{ await login() }\n                    .padding(.top, 15)')
   })
   it('93 keeps the code boxes at digit height: the invisible keypad field cannot stretch the row (fix build #2)', () => {

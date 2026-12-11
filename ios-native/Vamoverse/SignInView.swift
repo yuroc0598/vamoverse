@@ -353,7 +353,7 @@ private struct SignInPage: View {
                     Button(SignInCopy.forgot) { switchTo(.reset) }.font(.footnote.weight(.semibold)).epText(.accent)
                         .accessibilityIdentifier("signin.forgot")
                 }
-                .padding(.top, 3)
+                .padding(.top, 6.5)
                 if flow.message != nil || flow.notice != nil {
                     feedback
                 }
