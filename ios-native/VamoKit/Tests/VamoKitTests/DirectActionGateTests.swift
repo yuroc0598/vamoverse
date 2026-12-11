@@ -19,11 +19,12 @@ struct DirectActionGateTests {
         #expect(!DirectActionGate.contextValid(userId: ""))
     }
 
-    @Test(.enabled(if: !DirectActionGateTests.source("InboxScreens.swift").isEmpty)) func blockRowCannotLieEnabledAndTheDialogStaysOnThePushedSettings() {
+    @Test(.enabled(if: !DirectActionGateTests.source("InboxScreens.swift").isEmpty)) func blockRowStaysTappableWithoutAConfirmedContextAndSaysSoWhileItRevalidates() {
         let inbox = Self.source("InboxScreens.swift")
         #expect(inbox.contains("private var contextValid: Bool { DirectActionGate.contextValid(userId: liveContext().userId) }"))
-        #expect(inbox.contains(".disabled(machine.activeID != nil || actions.busy || !contextValid)"))
-        #expect(inbox.contains("if available.contains(action) && !contextValid {\n                Task { await session.reload() }\n            }"))
+        #expect(inbox.contains(".disabled(machine.activeID != nil || actions.busy)"))
+        #expect(inbox.contains("if available.contains(action) && !contextValid {\n                toasts.warn(\"That didn’t go through — please try again.\")\n                Task { await session.reload() }\n            }"))
+        #expect(inbox.contains(".task(id: contextValid) { if !contextValid { await session.reload() } }"))
         #expect(inbox.contains("if !contextValid {\n            Task { await session.reload() }\n            return\n        }"))
         #expect(inbox.contains(".navigationDestination(isPresented: $showSettings)"))
         #expect(inbox.contains("DirectSettingsScreen(threadId: threadId, thread: conversation.thread, mute: $muteState)"))

@@ -5,11 +5,14 @@ const inbox = readFileSync('ios-native/Vamoverse/InboxScreens.swift', 'utf8')
 const gate = readFileSync('ios-native/VamoKit/Sources/VamoKit/DirectActionGate.swift', 'utf8')
 
 describe("1:1 Settings Block opens its confirm and binds the block command (release 6.5 #246)", () => {
-  it('never leaves the Block row enabled on an invalid action context, and revalidates instead of dying silently', () => {
+  it('keeps the Block row tappable on an invalid action context, says so out loud, and revalidates instead of dying silently', () => {
     expect(inbox).toContain('private var contextValid: Bool { DirectActionGate.contextValid(userId: liveContext().userId) }')
-    expect(inbox).toContain('.disabled(machine.activeID != nil || actions.busy || !contextValid)')
+    expect(inbox).toContain('.disabled(machine.activeID != nil || actions.busy)')
+    expect(inbox.match(/\.disabled\(machine\.activeID != nil \|\| actions\.busy \|\| !contextValid\)/g)).toHaveLength(1)
     expect(inbox).toContain('if available.contains(action) && !contextValid {')
+    expect(inbox).toContain('toasts.warn("That didn’t go through — please try again.")')
     expect(inbox).toContain('Task { await session.reload() }')
+    expect(inbox).toContain('.task(id: contextValid) { if !contextValid { await session.reload() } }')
     expect(inbox).toContain('if !contextValid {\n            Task { await session.reload() }\n            return\n        }')
     expect(gate).toContain('public static func contextValid(userId: String?) -> Bool')
   })
@@ -25,5 +28,12 @@ describe("1:1 Settings Block opens its confirm and binds the block command (rele
     expect(inbox).toContain('Button(asking.map(DirectActionCopy.label) ?? "", role: .destructive) { answer(true) }')
     expect(inbox).toContain('case .block: _ = try await session.api.run(.messagesBlock, ThreadActionInput(threadId: threadId))')
     expect(inbox).toContain('toasts.success(DirectActionCopy.done(dispatch.action))')
+  })
+
+  it('shows the family-side mock copy on the person Block dialog (246b)', () => {
+    const actions = readFileSync('ios-native/VamoKit/Sources/VamoKit/DirectActions.swift', 'utf8')
+    expect(actions).toContain('private static let personConsequence = "They can’t message me, book with me or join my groups."')
+    expect(actions).toContain('case (.block, .person): personConsequence')
+    expect(actions).toContain('case (.report, .person): "This sends a report and blocks \\(name). \\(personConsequence)"')
   })
 })

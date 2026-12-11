@@ -2509,7 +2509,7 @@ private struct DirectSettingsScreen: View {
                         .padding(.leading, 18)
                 }
                 .buttonStyle(.plain)
-                .disabled(machine.activeID != nil || actions.busy || !contextValid)
+                .disabled(machine.activeID != nil || actions.busy)
                 .accessibilityIdentifier("direct.settings.\(action.rawValue)")
                 .directSettingsRow(icon: nil, position: actionPosition(action))
             }
@@ -2519,6 +2519,7 @@ private struct DirectSettingsScreen: View {
         .task(id: taskID) { await run(taskID) }
         .task(id: actionTaskID) { await runAction(actionTaskID) }
         .task(id: DirectChat.role(thread) == nil) { if DirectChat.role(thread) == nil { await reconcile(liveContext()) } }
+        .task(id: contextValid) { if !contextValid { await session.reload() } }
     }
 
     private func liveContext() -> GroupContext {
@@ -2533,6 +2534,7 @@ private struct DirectSettingsScreen: View {
         case .run: break
         case .none:
             if available.contains(action) && !contextValid {
+                toasts.warn("That didn’t go through — please try again.")
                 Task { await session.reload() }
             }
         }

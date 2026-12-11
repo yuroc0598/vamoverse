@@ -33,7 +33,7 @@ public enum DirectActionCopy {
     }
 
     private static let coachConsequence = "They won’t be able to message you or make new bookings with you. This may cancel pending bookings or registrations, with refunds where applicable."
-    private static let personConsequence = "You won’t be able to find or message each other."
+    private static let personConsequence = "They can’t message me, book with me or join my groups."
 
     public static func message(_ action: DirectAction, name: String, role: DirectRole) -> String? {
         switch (action, role) {

@@ -3,6 +3,25 @@ import Testing
 @testable import VamoKit
 
 struct DirectActionsTests {
+    private static let appSources: URL? = {
+        var directory = URL(fileURLWithPath: #filePath)
+        for _ in 0..<4 { directory.deleteLastPathComponent() }
+        let candidate = directory.appendingPathComponent("Vamoverse", isDirectory: true)
+        return FileManager.default.fileExists(atPath: candidate.appendingPathComponent("InboxScreens.swift").path) ? candidate : nil
+    }()
+
+    private static func appSource(_ name: String) -> String {
+        guard let root = appSources else { return "" }
+        return (try? String(contentsOf: root.appendingPathComponent(name), encoding: .utf8)) ?? ""
+    }
+
+    @Test(.enabled(if: DirectActionsTests.appSources != nil)) func theBlockRowStaysTappableWithoutAConfirmedContextAndSaysSoWhileItRevalidates() {
+        let inbox = Self.appSource("InboxScreens.swift")
+        #expect(inbox.contains(".disabled(machine.activeID != nil || actions.busy)"))
+        #expect(inbox.contains("toasts.warn(\"That didn’t go through — please try again.\")"))
+        #expect(inbox.contains(".task(id: contextValid) { if !contextValid { await session.reload() } }"))
+    }
+
     private func thread(kind: String = "direct", coach: Bool? = false, canBlock: Bool? = nil, iBlocked: Bool? = nil, title: String = "Alex Rivera") -> Conversation.Thread {
         Conversation.Thread(id: "cnv_1", title: title, kind: kind, muted: false, coach: coach, canBlock: canBlock, iBlocked: iBlocked)
     }
@@ -69,10 +88,24 @@ struct DirectActionsTests {
         #expect(DirectActionCopy.cancel == "Cancel")
     }
 
-    @Test func personToPersonMessagesAreTheMutualFindAndMessageWordingAndReportSaysItBlocks() {
-        #expect(DirectActionCopy.message(.block, name: "Maya Chen", role: .person) == "You won’t be able to find or message each other.")
-        #expect(DirectActionCopy.message(.report, name: "Maya Chen", role: .person) == "This sends a report and blocks Maya Chen. You won’t be able to find or message each other.")
+    @Test func personMessagesAreTheFamilySideMockCopyAndReportSaysItBlocks() {
+        #expect(DirectActionCopy.message(.block, name: "Maya Chen", role: .person) == "They can’t message me, book with me or join my groups.")
+        #expect(DirectActionCopy.message(.report, name: "Maya Chen", role: .person) == "This sends a report and blocks Maya Chen. They can’t message me, book with me or join my groups.")
         #expect(DirectActionCopy.message(.unblock, name: "Maya Chen", role: .person) == nil)
+    }
+
+    @Test func aTapWithoutAConfirmedUserIdIssuesNothingAndLeavesTheMachineIdle() {
+        var machine = DirectActionMachine()
+        let avail: [DirectAction] = [.block, .report]
+        let unconfirmed = GroupContext(userId: nil, threadId: "cnv_1", signInGeneration: 1)
+        let blocked = (machine.tap(.block, available: avail, context: unconfirmed) == .none)
+        #expect(blocked)
+        #expect(machine.phase == .idle && machine.initiating == nil && !machine.busy)
+        let reported = (machine.tap(.report, available: avail, context: unconfirmed) == .none)
+        #expect(reported)
+        let unblocked = (machine.tap(.unblock, available: [.unblock], context: unconfirmed) == .none)
+        #expect(unblocked)
+        #expect(machine.phase == .idle)
     }
 
     @Test func coachToFamilyMessagesNameTheBookingAndRefundConsequenceAndReportSaysItBlocks() {
