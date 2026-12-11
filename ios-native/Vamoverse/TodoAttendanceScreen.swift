@@ -72,25 +72,23 @@ struct TodoAttendanceScreen: View {
                     }
                 } header: { SageCopy { VStack(alignment: .leading, spacing: 2) { Text(TodoAttendanceCopy.attendance).epText(.secondary); Text(TodoAttendanceCopy.selectAbsent).font(.subheadline).epText(.secondary) } } }
                 Section {
-                    GeometryReader { geo in
-                        HStack(spacing: 8) {
-                            Button { Task { await save(data, reload: reload) } } label: {
-                                Text(TodoAttendanceCopy.save).padding(.horizontal, 8).padding(.vertical, 2)
+                    HStack(spacing: 8) {
+                        Button { Task { await save(data, reload: reload) } } label: {
+                            Text(TodoAttendanceCopy.save).padding(.horizontal, 8).padding(.vertical, 2)
+                                .frame(maxWidth: .infinity)
+                        }
+                            .buttonStyle(EPButtonStyle(role: .primary))
+                            .frame(minHeight: 47)
+                            .disabled(saving)
+                            .accessibilityIdentifier("todo.attendance.save")
+                        if let action = everyoneAction {
+                            Button { Task { await runEveryone(action, reload: reload) } } label: {
+                                Text(action.label).padding(.horizontal, 8).padding(.vertical, 2)
+                                    .frame(maxWidth: .infinity)
                             }
-                                .buttonStyle(EPButtonStyle(role: .primary))
-                                .frame(width: (geo.size.width - 8) / 2)
-                                .frame(minHeight: 47)
-                                .disabled(saving)
-                                .accessibilityIdentifier("todo.attendance.save")
-                            if let action = everyoneAction {
-                                Button { Task { await runEveryone(action, reload: reload) } } label: {
-                                    Text(action.label).padding(.horizontal, 8).padding(.vertical, 2)
-                                }
-                                    .buttonStyle(EPButtonStyle(role: .secondary))
-                                    .frame(width: (geo.size.width - 8) / 2)
-                                .frame(minHeight: 47)
-                                    .accessibilityIdentifier("todo.attendance.everyone")
-                            }
+                                .buttonStyle(EPButtonStyle(role: .secondary))
+                            .frame(minHeight: 47)
+                                .accessibilityIdentifier("todo.attendance.everyone")
                         }
                     }
                     .frame(minHeight: 47)
