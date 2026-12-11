@@ -10260,13 +10260,29 @@
       "name": "packages.buy",
       "access": "user",
       "mutates": true,
-      "summary": "Get the checkout link to buy a package.",
+      "summary": "Buy a package with a pay method: card returns hosted checkout, anything else records the order with that method and activates the pack.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "packageId": {
             "type": "string"
+          },
+          "method": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "card",
+                  "venmo",
+                  "zelle",
+                  "cash"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -10302,6 +10318,24 @@
         },
         "required": [
           "slug"
+        ]
+      }
+    },
+    {
+      "name": "packages.quote",
+      "access": "user",
+      "mutates": false,
+      "summary": "A pack with its pay options, the suggested method and the coach’s pay details, for the shared Pay sheet.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "packageId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "packageId"
         ]
       }
     },
@@ -10986,6 +11020,17 @@
               {
                 "type": "string",
                 "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "roleLabel": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
               },
               {
                 "type": "null"

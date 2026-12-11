@@ -6,6 +6,7 @@ import { optionalText, sessionPrice, timeZone } from '../../schemas'
 import type { Actor } from '../users/accounts'
 import { listPublicCertifications, type PublicCertification } from './certifications'
 import type { Tier } from '@/lib/format'
+import { FIND_CARD_COPY } from '@/lib/format'
 import { playerRatings, type Rating } from '../users/players'
 
 export interface ProviderSettings {
@@ -17,6 +18,7 @@ export interface ProviderSettings {
   offersHitting: boolean
   headline: string | null
   bio: string | null
+  roleLabel: string | null
   homeArea: string | null
   timezone: string
   ratePrivateCents: number | null
@@ -41,6 +43,7 @@ export interface ProviderSettings {
 
 const PROVIDER_COLUMNS = `pr.id, pr.user_id AS "userId", pr.slug, u.display_name AS "displayName",
   pr.offers_coaching AS "offersCoaching", pr.offers_hitting AS "offersHitting", pr.headline, pr.bio,
+  pr.role_label AS "roleLabel",
   pr.home_area AS "homeArea", pr.timezone, pr.rate_private_cents AS "ratePrivateCents",
   pr.rate_semi_private_cents AS "rateSemiPrivateCents", pr.rate_group_cents AS "rateGroupCents",
   pr.rate_hitting_cents AS "rateHittingCents", pr.private_minutes AS "privateMinutes", pr.hitting_minutes AS "hittingMinutes",
@@ -103,6 +106,7 @@ export const providerUpdateInput = z.object({
   offersHitting: z.boolean().optional(),
   headline: optionalText(120).optional(),
   bio: optionalText(2000).optional(),
+  roleLabel: optionalText(40).optional(),
   homeArea: optionalText(120).optional(),
   timezone: timeZone.optional(),
   ratePrivateCents: sessionPrice.nullish(),
@@ -125,7 +129,7 @@ export async function updateProvider(db: Db, providerId: string, input: z.output
   try {
     await updateRow(db, 'providers', providerId, {
       slug: input.slug, offers_coaching: input.offersCoaching, offers_hitting: input.offersHitting,
-      headline: input.headline, bio: input.bio, home_area: input.homeArea, timezone: input.timezone,
+      headline: input.headline, bio: input.bio, role_label: input.roleLabel, home_area: input.homeArea, timezone: input.timezone,
       rate_private_cents: input.ratePrivateCents, rate_semi_private_cents: input.rateSemiPrivateCents,
       rate_group_cents: input.rateGroupCents, rate_hitting_cents: input.rateHittingCents,
       private_minutes: input.privateMinutes, hitting_minutes: input.hittingMinutes,
@@ -149,6 +153,7 @@ export interface PublicProvider {
   offersHitting: boolean
   headline: string | null
   bio: string | null
+  roleLabel: string
   homeArea: string | null
   aboutMe: string | null
   timezone: string
@@ -164,10 +169,17 @@ export interface PublicProvider {
   tier: Tier | null
 }
 
+export function defaultProviderRoleLabel(offersCoaching: boolean, offersHitting: boolean): string {
+  if (offersCoaching && offersHitting) return FIND_CARD_COPY.both
+  if (offersCoaching) return FIND_CARD_COPY.coach
+  return FIND_CARD_COPY.hitter
+}
+
 async function getPublicProvider(db: Db, slug: string): Promise<PublicProvider | null> {
-  const row = await maybeOne<Omit<PublicProvider, 'certifications' | 'ratings'> & Parameters<typeof playerRatings>[0]>(db,
+  const row = await maybeOne<Omit<PublicProvider, 'certifications' | 'ratings' | 'roleLabel'> & { roleLabel: string | null } & Parameters<typeof playerRatings>[0]>(db,
     `SELECT pr.id, pr.slug, u.display_name AS "displayName", u.username AS "username", u.avatar_url AS "avatarUrl",
        pr.offers_coaching AS "offersCoaching", pr.offers_hitting AS "offersHitting", pr.headline, pr.bio,
+       pr.role_label AS "roleLabel",
        pr.home_area AS "homeArea", u.about_me AS "aboutMe", pr.timezone, pr.rate_private_cents AS "ratePrivateCents",
        pr.rate_hitting_cents AS "rateHittingCents", pr.cancel_window_hours AS "cancelWindowHours",
        pr.late_cancel_fee_pct AS "lateCancelFeePct", pr.no_show_fee_pct AS "noShowFeePct",
@@ -175,8 +187,8 @@ async function getPublicProvider(db: Db, slug: string): Promise<PublicProvider |
        pl.utr_singles AS "utrSingles", pl.utr_doubles AS "utrDoubles", pl.ntrp, pl.wtn, pl.utr_profile_id AS "utrProfileId", pl.tier
      FROM providers pr JOIN users u ON u.id = pr.user_id LEFT JOIN players pl ON pl.user_id = pr.user_id WHERE pr.slug = $1`, [slug.toLowerCase()])
   if (!row) return null
-  const { utrSingles, utrDoubles, ntrp, wtn, utrProfileId, ...provider } = row
-  return { ...provider, ratings: playerRatings({ utrSingles, utrDoubles, ntrp, wtn, utrProfileId }), certifications: await listPublicCertifications(db, row.id) }
+  const { utrSingles, utrDoubles, ntrp, wtn, utrProfileId, roleLabel, ...provider } = row
+  return { ...provider, roleLabel: roleLabel ?? defaultProviderRoleLabel(row.offersCoaching, row.offersHitting), ratings: playerRatings({ utrSingles, utrDoubles, ntrp, wtn, utrProfileId }), certifications: await listPublicCertifications(db, row.id) }
 }
 
 export async function requirePublicProvider(db: Db, slug: string): Promise<PublicProvider> {
