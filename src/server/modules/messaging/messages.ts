@@ -53,7 +53,7 @@ export interface ThreadPhotoTile { photoUrl: string | null }
 
 export const THREAD_TILE_CAP = 4
 
-export interface Message { id: string; sentVia: string | null; mentionsMe: boolean; mentionSpans?: MentionSpan[]; isAnnouncement?: true; kind: 'text' | 'system'; body: string; createdAt: Date; mine: boolean; fromCoach: boolean; senderName: string; senderUsername: string | null; senderPhotoUrl: string | null; system: { kind: 'booked' | 'joined' } | null; update: { kind: ChatUpdateKind; title: string; action: { label: string; path: string } | null; secondAction: { label: string; path: string } | null; bookingId: string | null } | null; senderShownAs: ShownAs | null; senderProfile: ProfileTarget | null }
+export interface Message { id: string; sentVia: string | null; mentionsMe: boolean; mentionSpans?: MentionSpan[]; isAnnouncement?: true; kind: 'text' | 'system'; body: string; createdAt: Date; mine: boolean; fromCoach: boolean; senderName: string; senderUsername: string | null; senderPhotoUrl: string | null; system: { kind: 'booked' | 'joined' } | null; update: { kind: ChatUpdateKind; title: string; action: { label: string; path: string | null } | null; secondAction: { label: string; path: string | null } | null; bookingId: string | null } | null; senderShownAs: ShownAs | null; senderProfile: ProfileTarget | null }
 
 interface Person { playerId: string; name: string }
 
@@ -530,12 +530,19 @@ export const MESSAGE_COLUMNS_SQL = `EXISTS (SELECT 1 FROM chat_message_mentions 
 export const MESSAGE_JOINS_SQL = `FROM messages m JOIN conversations c ON c.id = m.conversation_id LEFT JOIN providers pr ON pr.id = c.provider_id
        LEFT JOIN users u ON u.id = m.sender_user_id LEFT JOIN conversation_members sm ON sm.conversation_id = m.conversation_id AND sm.user_id = m.sender_user_id`
 
-type UpdateButtons = { action: { label: string; path: string } | null; secondAction: { label: string; path: string } | null }
+type UpdateButton = { label: string; path: string | null }
+type UpdateButtons = { action: UpdateButton | null; secondAction: UpdateButton | null }
 
-async function resolveUpdateButtons(db: Db, kind: ChatUpdateKind, subjectType: string | null, subjectId: string | null): Promise<UpdateButtons> {
+async function resolveUpdateButtons(db: Db, kind: ChatUpdateKind, subjectType: string | null, subjectId: string | null, messageId: string): Promise<UpdateButtons> {
   const secondAction = CHAT_UPDATE_SECOND_ACTIONS[kind] ?? null
   const fallback = CHAT_UPDATE_ACTIONS[kind] ?? null
-  const done = (action: UpdateButtons['action']): UpdateButtons => ({ action, secondAction })
+  const done = (action: UpdateButtons['action'], second: UpdateButtons['secondAction'] = secondAction): UpdateButtons => ({ action, secondAction: second })
+  if (kind === 'payment_sent') {
+    const [row] = await db.query<{ audience: string }>(`SELECT audience FROM messages WHERE id = $1`, [messageId])
+    return row?.audience === 'coach'
+      ? { action: { label: 'Got it', path: null }, secondAction: { label: 'Remind', path: null } }
+      : done({ label: 'View payment', path: '/money' }, null)
+  }
   if (!subjectId) return done(fallback)
   if (subjectType === 'booking' && (kind === 'booking_confirmed' || kind === 'booking_moved' || kind === 'booking_cancelled')) {
     const [s] = await db.query<{ id: string }>(`SELECT session_id AS id FROM bookings WHERE id = $1`, [subjectId])
@@ -572,7 +579,7 @@ export async function presentMessages(db: Db, actor: Actor, convo: Convo, rows: 
   const buttons = new Map<string, UpdateButtons>()
   await Promise.all(rows
     .filter((r) => r.kind === 'update' && r.updateKind && r.updateTitle)
-    .map(async (r) => { buttons.set(r.id, await resolveUpdateButtons(db, r.updateKind!, r.subjectType, r.subjectId)) }))
+    .map(async (r) => { buttons.set(r.id, await resolveUpdateButtons(db, r.updateKind!, r.subjectType, r.subjectId, r.id)) }))
   return rows.map((r) => {
     const shown = { ...r, name: r.name ?? '' }
     return {
