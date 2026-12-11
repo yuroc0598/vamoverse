@@ -325,6 +325,11 @@ private struct BookingContent: View {
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("booking.calendar")
             }
+            if detail.session.kind != "private" {
+                Button { Task { await messageGroup() } } label: { Label("Group chat", systemImage: "bubble.left.and.bubble.right").frame(maxWidth: .infinity) }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("booking.groupChat")
+            }
             if canReschedule {
                 Button { Task { await openReschedule() } } label: { Text("Reschedule").frame(maxWidth: .infinity) }
                     .buttonStyle(.bordered)
@@ -477,6 +482,12 @@ private struct BookingContent: View {
 
     private func message(_ providerId: String) async {
         if let started = await run({ () async throws(APIError) in try await session.api.run(.messagesStart, StartThreadInput(providerId: providerId)) }) {
+            navigator.open(.conversation(id: started.threadId), isProvider: session.account?.isProvider ?? false)
+        }
+    }
+
+    private func messageGroup() async {
+        if let started = await run({ () async throws(APIError) in try await session.api.run(.messagesStart, StartThreadInput(offeringId: detail.session.offeringId)) }) {
             navigator.open(.conversation(id: started.threadId), isProvider: session.account?.isProvider ?? false)
         }
     }
