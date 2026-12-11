@@ -265,6 +265,7 @@ private struct MeList: View {
 struct MeShareScreen: View {
     let share: MePage.Row.Share
     @Environment(Toasts.self) private var toasts
+    @State private var textInvite = false
 
     var body: some View {
         List {
@@ -287,8 +288,12 @@ struct MeShareScreen: View {
                     ShareLink(item: url, message: Text(share.text)) { Text("Share").frame(minHeight: 44, alignment: .leading) }
                         .accessibilityIdentifier("me.share.send")
                 }
+                Button("Text invite") { textInvite = true }
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("share.textInvite")
             }
         }
+        .sheet(isPresented: $textInvite) { TextInviteSheet() }
         .navigationTitle("Share my page")
         .navigationBarTitleDisplayMode(.inline)
     }
