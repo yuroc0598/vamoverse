@@ -626,6 +626,45 @@ public struct RegistrationInput: Encodable, Sendable {
     public init(registrationId: String, token: String? = nil) { self.registrationId = registrationId; self.token = token }
 }
 
+public struct EventsQuoteInput: Encodable, Sendable, Equatable {
+    public let eventId: String
+    public let optionId: String
+    public let playerIds: [String]
+    public init(eventId: String, optionId: String, playerIds: [String]) { self.eventId = eventId; self.optionId = optionId; self.playerIds = playerIds }
+}
+
+public struct EventQuote: Decodable, Sendable, Equatable {
+    public struct Event: Decodable, Sendable, Equatable {
+        public let id: String
+        public let title: String
+    }
+    public struct Option: Decodable, Sendable, Equatable {
+        public let id: String
+        public let label: String
+        public let priceCents: Int
+    }
+    public let event: Event
+    public let option: Option
+    public let playerCount: Int
+    public let payOptions: [PayOption]
+    public let suggestedMethod: PayMethod?
+    public let payHow: PackPayHow?
+
+    private enum Keys: String, CodingKey { case event, option, playerCount, payOptions, suggestedMethod, payHow }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        event = try c.decode(Event.self, forKey: .event)
+        option = try c.decode(Option.self, forKey: .option)
+        playerCount = (try? c.decodeIfPresent(Int.self, forKey: .playerCount)) ?? 0
+        payOptions = (try? c.decodeIfPresent([PayOption].self, forKey: .payOptions)) ?? []
+        suggestedMethod = (try? c.decodeIfPresent(PayMethod.self, forKey: .suggestedMethod)) ?? nil
+        payHow = (try? c.decodeIfPresent(PackPayHow.self, forKey: .payHow)) ?? nil
+    }
+}
+
+extension Command where Input == EventsQuoteInput, Output == EventQuote { public static var eventsQuote: Self { .init("events.quote") } }
+
 public struct RegistrationDetail: Decodable, Sendable, Equatable {
     public struct CancelTerms: Decodable, Sendable, Equatable {
         public let refundCents: Int

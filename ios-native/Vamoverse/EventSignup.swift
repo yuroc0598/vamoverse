@@ -11,6 +11,7 @@ struct EventSignUpSheet: View {
     @State private var playerIds: [String]
     @State private var options: [String: String] = [:]
     @State private var photoConsent: Bool?
+    @State private var signupPay: EventSignupPay?
     @State private var agree = false
     @State private var signature = ""
     @State private var addingLevel: Player?
@@ -51,6 +52,14 @@ struct EventSignUpSheet: View {
         payOptions.count == 1 ? payOptions[0] : payOptions.first { $0.method == method }
     }
     private var anyWaitlist: Bool { members.contains { m in m.options.first { $0.optionId == options[m.playerId] }?.waitlist == true } }
+    private var singleOptionId: String? {
+        let ids = Set(entries.map(\.optionId))
+        return ids.count == 1 ? ids.first : nil
+    }
+    private var usesPaySheet: Bool {
+        !free && !anyWaitlist && !members.isEmpty && entries.count == members.count && singleOptionId != nil
+            && entries.allSatisfy { $0.partnerCode == nil && $0.lookingForPartner == nil }
+    }
     private var quoteInput: OrderQuoteInput? {
         guard !free, !entries.isEmpty, entries.count == members.count else { return nil }
         return OrderQuoteInput(eventId: page.event.id, entries: entries.map { OrderEntry(playerId: $0.playerId, optionId: $0.optionId) }, method: payWith?.method)
@@ -92,7 +101,7 @@ struct EventSignUpSheet: View {
                             Text("Each player signs up and pays. After signing up you get a link to send your partner; the organizers pair anyone still looking before the draw.")
                         } }
                     }
-                    if !free && !payOptions.isEmpty {
+                    if !free && !payOptions.isEmpty && !usesPaySheet {
                         Section(header: SageHeader("How I’ll pay")) {
                             if payOptions.count > 1 {
                                 PayOptionPicker(options: payOptions, selection: Binding { method ?? "" } set: { method = $0 }, showsFee: false)
@@ -138,6 +147,12 @@ struct EventSignUpSheet: View {
                         .sagePush()
                         .navigationTitle(player.displayName)
                         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { addingLevel = nil } } }
+                }
+            }
+            .sheet(item: $signupPay) { pay in
+                PackPaySheet(source: .signup(pay), paid: {}, checkout: { _ in }) { result in
+                    requestId = UUID().uuidString
+                    done(result)
                 }
             }
             .onAppear {
@@ -224,13 +239,13 @@ struct EventSignUpSheet: View {
         let register = Labels.shared.eventCopy("register", fallback: "Register")
         guard entries.count == members.count else { return register }
         if anyWaitlist { return "Join the waitlist" }
-        guard !free, let pay = payWith, pay.method == "card", let quote else { return register }
+        guard !usesPaySheet, !free, let pay = payWith, pay.method == "card", let quote else { return register }
         return "\(Labels.shared.eventCopy("registerAndPay", fallback: "Register and pay")) \(quote.totalText)"
     }
 
     private var ready: Bool {
         guard !members.isEmpty, entries.count == members.count, photoConsent != nil, !members.contains(where: \.needsRatingOrTier) else { return false }
-        if !free && payOptions.count > 1 && payWith == nil { return false }
+        if !usesPaySheet, !free && payOptions.count > 1 && payWith == nil { return false }
         if page.waiver != nil { return agree && !signature.trimmingCharacters(in: .whitespaces).isEmpty }
         return true
     }
@@ -243,6 +258,13 @@ struct EventSignUpSheet: View {
         guard let photoConsent else { return }
         let waiver = page.waiver.map { RegisterInput.Waiver(waiverId: $0.id, signatureName: signature.trimmingCharacters(in: .whitespaces)) }
         let input = RegisterInput(eventId: page.event.id, requestId: requestId, method: free ? nil : payWith?.method, photoConsent: photoConsent, waiver: waiver, entries: entries)
+        if usesPaySheet {
+            let names = ListFormatter.localizedString(byJoining: members.map(\.displayName))
+            let host = page.hosts.first?.name.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let first = host.split(separator: " ").first.map(String.init) ?? host
+            signupPay = EventSignupPay(title: page.event.title, subtitle: names.isEmpty ? nil : names, payeeFirst: first, input: input)
+            return
+        }
         saving = true
         Task {
             defer { saving = false }
@@ -318,7 +340,7 @@ struct RegistrationScreen: View {
                     if d.registration.paymentStatus == "charging" {
                         Text("Charging your card…").font(.subheadline).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("registration.charging")
                     } else if d.access == "owner" && ["held", "offered"].contains(d.registration.status) {
-                        Button(d.registration.status == "offered" ? "Take the spot and pay" : "Pay to confirm") { Task { await pay(.eventsCheckout, title: d.event.title, subtitle: "\(d.registration.playerName) · \(d.groupLine ?? d.registration.optionLabel)") } }
+                        Button(d.registration.status == "offered" ? "Take the spot and pay" : "Pay to confirm") { Task { await pay(.eventsCheckout, title: d.event.title, subtitle: balancePaySubtitle(d)) } }
                             .buttonStyle(.borderedProminent).accessibilityIdentifier("registration.pay")
                     }
                     if d.registration.paymentStatus == "charging" {
@@ -327,15 +349,15 @@ struct RegistrationScreen: View {
                             Text("\(order.playersText) · \(order.totalText)").font(.subheadline.weight(.medium)).accessibilityIdentifier("registration.order")
                         }
                         if how.method == nil, let quote = d.payByCard {
-                            PayByCardButton(quote: quote, id: "registration.payBalance") { Task { await pay(.eventsPayBalance, title: d.event.title, subtitle: "\(d.registration.playerName) · \(d.groupLine ?? d.registration.optionLabel)") } }
+                            PayByCardButton(quote: quote, id: "registration.payBalance") { Task { await pay(.eventsPayBalance, title: d.event.title, subtitle: balancePaySubtitle(d)) } }
                         }
                         HowToPayCard(how: how, othersBehindDisclosure: true,
-                                     anotherWay: how.method != nil ? d.payByCard.map { quote in AnyView(PayByCardButton(quote: quote, id: "registration.payBalance") { Task { await pay(.eventsPayBalance, title: d.event.title, subtitle: "\(d.registration.playerName) · \(d.groupLine ?? d.registration.optionLabel)") } }) } : nil) { await markSent($0, order: d.order, reload) }
+                                     anotherWay: how.method != nil ? d.payByCard.map { quote in AnyView(PayByCardButton(quote: quote, id: "registration.payBalance") { Task { await pay(.eventsPayBalance, title: d.event.title, subtitle: balancePaySubtitle(d)) } }) } : nil) { await markSent($0, order: d.order, reload) }
                             .listRowInsets(EdgeInsets())
                             .listRowBackground(Color.clear)
                     } else if d.balanceDueCents > 0 {
                         if let quote = d.payByCard {
-                            PayByCardButton(quote: quote, id: "registration.payBalance") { Task { await pay(.eventsPayBalance, title: d.event.title, subtitle: "\(d.registration.playerName) · \(d.groupLine ?? d.registration.optionLabel)") } }
+                            PayByCardButton(quote: quote, id: "registration.payBalance") { Task { await pay(.eventsPayBalance, title: d.event.title, subtitle: balancePaySubtitle(d)) } }
                         } else {
                             Text("\(VamoFormat.money(d.balanceDueCents)) left to pay. Please pay by cash, Venmo or Zelle.").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
                         }
@@ -427,6 +449,10 @@ struct RegistrationScreen: View {
     private func pay(_ command: Command<RegistrationInput, CheckoutLink>, title: String, subtitle: String) async {
         let kind: BalancePay.Kind = command.name == "events.checkout" ? .eventCheckout : .eventBalance
         paySheet = .balance(BalancePay(title: title, subtitle: subtitle, kind: kind, ref: registrationId, token: token))
+    }
+
+    private func balancePaySubtitle(_ d: RegistrationDetail) -> String {
+        "\(d.registration.playerName) · \(d.groupLine ?? d.registration.optionLabel)"
     }
 
     private func markSent(_ method: PayMethod, order: OrderSummary?, _ reload: @escaping @MainActor () async -> Void) async {

@@ -76,3 +76,24 @@ struct BalancePayQuoteTests {
         #expect(BalancePayQuote.ordered(methods: ["card", "venmo"], suggested: "venmo") == ["venmo", "card"])
     }
 }
+
+struct EventQuoteTests {
+    @Test func theCampQuoteDecodesTheSharedOptionShape() throws {
+        func decode<T: Decodable>(_ type: T.Type, _ object: [String: Any]) throws -> T {
+            try VamoJSON.decoder().decode(type, from: JSONSerialization.data(withJSONObject: object))
+        }
+        let quote = try decode(EventQuote.self, ["event": ["id": "evt_1", "title": "Winter Junior Camp"],
+                                                  "option": ["id": "opt_1", "label": "Full week", "priceCents": 22500],
+                                                  "playerCount": 2,
+                                                  "payOptions": [["method": "card", "priceCents": 45000, "processingFeeCents": 1350, "totalCents": 46350, "cardTiming": "at_booking"],
+                                                                 ["method": "venmo", "priceCents": 45000, "processingFeeCents": 0, "totalCents": 45000, "cardTiming": NSNull()]],
+                                                  "suggestedMethod": "venmo",
+                                                  "payHow": ["venmoHandle": "alex-tennis", "venmoQr": NSNull(), "zelleQr": NSNull(), "zelleContact": NSNull(), "takesCash": false,
+                                                             "methodChoices": [["value": "card", "allowed": true]]]])
+        #expect(quote.event.title == "Winter Junior Camp" && quote.option.label == "Full week" && quote.playerCount == 2)
+        #expect(quote.payOptions.map(\.method) == ["card", "venmo"] && quote.suggestedMethod == "venmo")
+        #expect(quote.payOptions.first?.totalCents == 46350 && quote.payHow?.venmoHandle == "alex-tennis")
+        let bare = try decode(EventQuote.self, ["event": ["id": "evt_1", "title": "Camp"], "option": ["id": "opt_1", "label": "Day", "priceCents": 9000]])
+        #expect(bare.playerCount == 0 && bare.payOptions.isEmpty && bare.suggestedMethod == nil && bare.payHow == nil)
+    }
+}

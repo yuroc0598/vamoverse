@@ -11,13 +11,25 @@ struct BalancePay: Identifiable, Sendable, Equatable {
     var id: String { "\(kind.rawValue):\(ref)" }
 }
 
+struct EventSignupPay: Identifiable, Sendable {
+    let title: String
+    let subtitle: String?
+    let payeeFirst: String
+    let input: RegisterInput
+    var id: String { "signup:\(input.eventId):\(input.requestId)" }
+    var optionId: String? { input.entries.first?.optionId }
+    var playerIds: [String] { input.entries.map(\.playerId) }
+}
+
 enum PaySheetSource: Identifiable, Sendable {
     case pack(pack: CreditPackage, coachFirst: String)
     case balance(BalancePay)
+    case signup(EventSignupPay)
     var id: String {
         switch self {
         case .pack(let pack, _): return "pack:\(pack.id)"
         case .balance(let pay): return pay.id
+        case .signup(let pay): return pay.id
         }
     }
 }
@@ -26,6 +38,7 @@ struct PackPaySheet: View {
     let source: PaySheetSource
     let paid: @MainActor () async -> Void
     let checkout: @MainActor (URL) -> Void
+    var onSignup: ((Registered) -> Void)?
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @Environment(\.dismiss) private var dismiss
@@ -36,10 +49,11 @@ struct PackPaySheet: View {
     @State private var failed = false
     @State private var showingVenmoQr = false
 
-    init(source: PaySheetSource, paid: @MainActor @escaping () async -> Void, checkout: @MainActor @escaping (URL) -> Void) {
+    init(source: PaySheetSource, paid: @MainActor @escaping () async -> Void, checkout: @MainActor @escaping (URL) -> Void, onSignup: ((Registered) -> Void)? = nil) {
         self.source = source
         self.paid = paid
         self.checkout = checkout
+        self.onSignup = onSignup
     }
 
     init(pack: CreditPackage, coachFirst: String, paid: @MainActor @escaping () async -> Void, checkout: @MainActor @escaping (URL) -> Void) {
@@ -178,6 +192,12 @@ struct PackPaySheet: View {
                 if quote == nil, pay.kind == .bookingCheckout || pay.kind == .eventCheckout {
                     await legacyCardCheckout(pay)
                 }
+            case .signup(let pay):
+                guard let optionId = pay.optionId, !pay.playerIds.isEmpty else { failed = true; return }
+                let fresh = try await session.api.run(.eventsQuote, EventsQuoteInput(eventId: pay.input.eventId, optionId: optionId, playerIds: pay.playerIds))
+                quote = PaySheetQuote(title: pay.title, subtitle: pay.subtitle, amountCents: fresh.option.priceCents * max(fresh.playerCount, 1), payeeFirst: pay.payeeFirst, payOptions: fresh.payOptions, suggestedMethod: fresh.suggestedMethod, payHow: fresh.payHow)
+                method = fresh.suggestedMethod ?? fresh.payOptions.first?.method
+                if quote?.payOptions.isEmpty == true { failed = true }
             }
             if quote == nil, failed == false, method == nil {
                 switch source {
@@ -259,6 +279,17 @@ struct PackPaySheet: View {
                 } else {
                     _ = try await session.api.run(.eventsMarkSent, EventMarkSentInput(registrationId: pay.ref, token: pay.token, method: method))
                     await success(PackPay.doneMessage(method: method, coachFirst: quote?.payeeFirst ?? "", amountCents: chosen?.priceCents ?? quote?.amountCents ?? 0, serverMessage: nil))
+                }
+            case .signup(let pay):
+                let base = pay.input
+                let result = try await session.api.run(.eventsRegister, RegisterInput(eventId: base.eventId, requestId: base.requestId, method: method, photoConsent: base.photoConsent, waiver: base.waiver, entries: base.entries))
+                dismiss()
+                if let signup = onSignup {
+                    signup(result)
+                } else if let url = result.checkoutUrl {
+                    checkout(url)
+                } else {
+                    await success(PackPay.doneMessage(method: method, coachFirst: quote?.payeeFirst ?? "", amountCents: chosen?.priceCents ?? quote?.amountCents ?? 0, serverMessage: result.message))
                 }
             }
         } catch {
