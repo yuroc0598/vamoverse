@@ -533,7 +533,7 @@ export const MESSAGE_JOINS_SQL = `FROM messages m JOIN conversations c ON c.id =
 type UpdateButton = { label: string; path: string | null }
 type UpdateButtons = { action: UpdateButton | null; secondAction: UpdateButton | null }
 
-async function resolveUpdateButtons(db: Db, kind: ChatUpdateKind, subjectType: string | null, subjectId: string | null, messageId: string): Promise<UpdateButtons> {
+export async function resolveUpdateButtons(db: Db, kind: ChatUpdateKind, subjectType: string | null, subjectId: string | null, messageId: string): Promise<UpdateButtons> {
   const secondAction = CHAT_UPDATE_SECOND_ACTIONS[kind] ?? null
   const fallback = CHAT_UPDATE_ACTIONS[kind] ?? null
   const done = (action: UpdateButtons['action'], second: UpdateButtons['secondAction'] = secondAction): UpdateButtons => ({ action, secondAction: second })
