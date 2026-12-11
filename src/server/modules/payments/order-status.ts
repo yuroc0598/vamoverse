@@ -248,7 +248,9 @@ function actionsOf(group: PendingMember[], whole: boolean, orderLive: number, mo
       : lead.state === 'sent' || whole ? null
         : markPaidConfirm(lead.player, memberCents(lead), lead.kind === 'booking' && lead.startsAt ? lessonWhat(lead.title, lead.startsAt, lead.providerZone) : lead.eventTitle)
     const input = pinned ? { ...target, ledgerSnapshot: orderPaymentSnapshot(lead.orderId!, amountCents, group.map((m) => m.id)) } : target
-    out.push({ key: 'gotIt', command: `${ns}.markPaid`, input, methods: ways, defaultMethod, confirm })
+    out.push(lead.state === 'sent'
+      ? { key: 'gotIt', command: `${ns}.markPaid`, input, confirm }
+      : { key: 'gotIt', command: `${ns}.markPaid`, input, methods: ways, defaultMethod, confirm })
   }
   if ((whole ? money && everyone(group, (m) => !m.early && m.baseCents > 0 && canRemindNow(m)) : !lead.orderId && !lead.early && canRemindNow(lead))) {
     out.push({ key: 'remind', command: 'money.remind', input: target })

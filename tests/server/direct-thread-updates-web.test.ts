@@ -47,7 +47,7 @@ const human = (w: W, at: string, body: string) =>
   db.query(`INSERT INTO messages (id, conversation_id, sender_user_id, body, created_at) VALUES ($1, $2, $3, $4, $5)`, [newId('msg'), w.direct, w.coach.userId, body, at])
 const update = async (w: W, key: string, at: string) => {
   await postUpdate(db, { kind: 'booking_moved', eventKey: `booking_moved:${key}:t1`, actor: 'coach', target: { direct: { providerId: w.coach.providerId, familyUserId: w.maya.userId } },
-    params: { item: `Lesson ${key}`, coach: 'Alex', from: '5 PM', to: '6 PM', day: 'Thu, Dec 3' }, subject: { type: 'booking', id: key } })
+    params: { item: `Lesson ${key}`, coach: 'Alex', from: '5 PM', to: '6 PM', day: 'Thu, Dec 3', mine: 'My lesson' }, subject: { type: 'booking', id: key } })
   await db.query(`UPDATE messages SET created_at = $2 WHERE conversation_id = $3 AND event_key = $1`, [`booking_moved:${key}:t1`, at, w.direct])
 }
 
@@ -74,7 +74,7 @@ describe('typed update runs in a 1:1', () => {
       expect(strips(html)).toEqual(['3 updates Jun 10, 2025 · Lesson moved, Lesson moved, Lesson moved ›', '2 updates Jun 12, 2025 · Lesson moved, Lesson moved ›'])
       expect(html.match(/aria-expanded="false" data-log="chat\.updates"/g)).toHaveLength(2)
       expect(html).not.toMatch(/Lesson bkg_[abcef]/)
-      expect(html).toContain('Lesson bkg_d')
+      expect(html).toContain(viewer.userId === w.coach.userId ? 'I moved Lesson bkg_d from 5 PM to 6 PM on Thu, Dec 3.' : 'Alex moved My lesson to 6 PM Thu, Dec 3. Can I make it?')
       expect(html).toContain('Welcome Maya')
       expect(html).toContain('See you there')
     }

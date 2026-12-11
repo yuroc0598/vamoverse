@@ -59,6 +59,8 @@ describe('seedRichStates composes world, clinic thread, Money and managed child'
     expect(byDate['2026-12-09']).toEqual([
       ['10:00 – 11:00 AM', 'Card checkout lesson', 'Maya Chen', 'pending', false, null, 'Fremont Tennis Center', 'teach'],
       ['12:00 – 1:00 PM', 'Card paid lesson', 'Maya Chen', 'confirmed', false, null, 'Fremont Tennis Center', 'teach'],
+      // Build #11 seed drop: Dec-9 5–6 PM open private (272 reschedule slot).
+      ['5:00 – 6:00 PM', 'Private lesson', 'No one booked yet', 'unbooked', false, null, 'Fremont Tennis Center', 'teach'],
       ['6:00 – 7:30 PM', '3.5 Doubles Clinic', '6 of 8', 'confirmed', false, null, 'Fremont Tennis Center', 'teach'],
     ])
     expect(byDate['2026-12-10']).toEqual([

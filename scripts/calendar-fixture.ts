@@ -90,6 +90,13 @@ const shapeKey = (s: FixtureShape) =>
 
 export const sameShape = (a: FixtureShape, b: FixtureShape): boolean => shapeKey(a) === shapeKey(b)
 
+// Rich-or-richer: the world is already composed when every RICH count is met or exceeded.
+// Coverage fixtures (camp-adjacent singles, second cardio, reschedule slots) legitimately add
+// sessions/bookings on top, so re-entry must not demand exact equality.
+export const shapeCovers = (a: FixtureShape, b: FixtureShape): boolean =>
+  a.sessions >= b.sessions && a.bookings >= b.bookings && a.offerings >= b.offerings && a.events >= b.events &&
+  Object.entries(b.sessionsByTitle).every(([title, n]) => (a.sessionsByTitle[title] ?? 0) >= n)
+
 export async function currentShape(providerId: string) {
   const one = async (sql: string) => (await db.query<{ n: number }>(sql, [providerId]))[0].n
   const byTitle = await db.query<{ title: string; n: number }>(
@@ -393,8 +400,9 @@ export async function seedMayaCardioDue(): Promise<{ sessionId: string; bookingI
     await runAs(alex)('money.remind', { bookingId })
   } catch (error) {
     // Reruns: the reminder from the first run bars a second one for the manual gap.
+    // Fake-clock tests (e.g. seed-provider-charges pins time before the pay window opens).
     const reason = (error as { details?: { reason?: string } } | null)?.details?.reason
-    if (reason !== 'reminded_today') throw error
+    if (reason !== 'reminded_today' && reason !== 'not_started') throw error
   }
   const [todo] = await db.query<{ id: string }>(
     `SELECT n.id FROM notifications n WHERE n.user_id = $1 AND n.body LIKE '%$25%' AND n.created_at > now() - interval '1 day'`, [maya.userId])
@@ -536,8 +544,9 @@ export async function seedMayaSecondCardioDue(): Promise<{ sessionId: string; bo
   try {
     await runAs(alex)('money.remind', { bookingId })
   } catch (error) {
+    // Fake-clock tests (e.g. seed-provider-charges pins time before the pay window opens).
     const reason = (error as { details?: { reason?: string } } | null)?.details?.reason
-    if (reason !== 'reminded_today') throw error
+    if (reason !== 'reminded_today' && reason !== 'not_started') throw error
   }
   const [row] = await db.query<{ st: string; ps: string }>(
     `SELECT status AS st, payment_status AS ps FROM bookings WHERE id = $1`, [bookingId])
@@ -732,10 +741,21 @@ export async function seedSamPastHitting(): Promise<{ sessionId: string; booking
      WHERE o.provider_id = $1 AND o.kind = 'hitting' AND o.duration_minutes = 90
        AND (s.starts_at AT TIME ZONE 'America/Los_Angeles')::text LIKE '2026-11-21 09:00%'`, [s.id])
   if (!session) {
-    const created = await hitter('offerings.create', { holidays: 'keep',
-      kind: 'hitting', title: 'Paid hitting', capacity: 1, priceCents: 6000, methods: ['card', 'venmo'], audience: 'adults',
-      courtId: court.id, startDate: '2026-12-06', startTime: '09:00', durationMinutes: 90, allowOverlap: true })
-    const offeringId = (created as unknown as { offering: { id: string } }).offering.id
+    // The temp single is backdated to Nov 21 below; its creation slot just needs to be free.
+    // Fake-clock lanes (seed-data sessions land Dec 2-10) may hold Dec 6 9 AM, so walk forward.
+    let offeringId: string | null = null
+    for (const date of ['2026-12-06', '2026-12-07', '2026-12-08', '2026-12-09']) {
+      try {
+        const created = await hitter('offerings.create', { holidays: 'keep',
+          kind: 'hitting', title: 'Paid hitting', capacity: 1, priceCents: 6000, methods: ['card', 'venmo'], audience: 'adults',
+          courtId: court.id, startDate: date, startTime: '09:00', durationMinutes: 90, allowOverlap: true })
+        offeringId = (created as unknown as { offering: { id: string } }).offering.id
+        break
+      } catch (error) {
+        if (!(error instanceof Error) || !error.message.includes('already have')) throw error
+      }
+    }
+    if (!offeringId) throw new Error('Sam-past fixture stopped: no free morning fits the temp single.')
     await db.query(
       `UPDATE sessions SET starts_at = (DATE '2026-11-21' + time '09:00') AT TIME ZONE 'America/Los_Angeles',
         ends_at = (DATE '2026-11-21' + time '10:30') AT TIME ZONE 'America/Los_Angeles', updated_at = now()
@@ -834,7 +854,7 @@ export async function seedRichStates(): Promise<{
   assertCalendarFixtureEnv()
   const stock = await stockAlex()
   const marker = await db.query(`SELECT 1 FROM offerings WHERE provider_id = $1 AND title = $2`, [stock.providerId, MARKER_TITLE])
-  const rich = marker.length > 0 && sameShape(await currentShape(stock.providerId), RICH_FIXTURE_SHAPE)
+  const rich = marker.length > 0 && shapeCovers(await currentShape(stock.providerId), RICH_FIXTURE_SHAPE)
   if (!rich) await seedCalendarFixture()
   const thread = await seedClinicThreadBackAndForth()
   const fresh = await seedFreshAccounts()
@@ -1076,13 +1096,22 @@ export const TODO_MIX_SHAPE = {
   sessionsByTitle: { [TODO_PAST_TITLE]: 1, [TODO_LADDER_TITLE]: 1 } as Record<string, number>,
 }
 
+// Build #11 coverage drop (seed banks v2-v9): the coverage fixtures' footprint on the coach's side,
+// measured by composing seedRichStates on a scratch lane (sessions 48→53, bookings 147→151):
+// second-cardio booking, Dec-8 offer + Dec-12 open single, Sam's Dec-6 private, Dec-9/11 reschedule slots.
+const COVERAGE_SHAPE = {
+  sessions: 5, bookings: 4, offerings: 5, events: 0,
+  sessionsByTitle: { 'Private lesson': 5 } as Record<string, number>,
+}
+
 export const RICH_FIXTURE_SHAPE = {
-  sessions: CALENDAR_FIXTURE_SHAPE.sessions + MONEY_CHILD_SHAPE.sessions + NOVEMBER_SHAPE.sessions + TODO_MIX_SHAPE.sessions + JUNIOR_SHAPE.sessions,
-  bookings: CALENDAR_FIXTURE_SHAPE.bookings + MONEY_CHILD_SHAPE.bookings + NOVEMBER_SHAPE.bookings + TODO_MIX_SHAPE.bookings + JUNIOR_SHAPE.bookings,
-  offerings: CALENDAR_FIXTURE_SHAPE.offerings + MONEY_CHILD_SHAPE.offerings + NOVEMBER_SHAPE.offerings + TODO_MIX_SHAPE.offerings + JUNIOR_SHAPE.offerings,
+  sessions: CALENDAR_FIXTURE_SHAPE.sessions + MONEY_CHILD_SHAPE.sessions + NOVEMBER_SHAPE.sessions + TODO_MIX_SHAPE.sessions + JUNIOR_SHAPE.sessions + COVERAGE_SHAPE.sessions,
+  bookings: CALENDAR_FIXTURE_SHAPE.bookings + MONEY_CHILD_SHAPE.bookings + NOVEMBER_SHAPE.bookings + TODO_MIX_SHAPE.bookings + JUNIOR_SHAPE.bookings + COVERAGE_SHAPE.bookings,
+  offerings: CALENDAR_FIXTURE_SHAPE.offerings + MONEY_CHILD_SHAPE.offerings + NOVEMBER_SHAPE.offerings + TODO_MIX_SHAPE.offerings + JUNIOR_SHAPE.offerings + COVERAGE_SHAPE.offerings,
   events: 1,
   sessionsByTitle: Object.fromEntries(
-    Object.entries({ ...CALENDAR_FIXTURE_SHAPE.sessionsByTitle, ...MONEY_CHILD_SHAPE.sessionsByTitle, ...NOVEMBER_SHAPE.sessionsByTitle, ...TODO_MIX_SHAPE.sessionsByTitle, ...JUNIOR_SHAPE.sessionsByTitle })
+    Object.entries({ ...CALENDAR_FIXTURE_SHAPE.sessionsByTitle, ...MONEY_CHILD_SHAPE.sessionsByTitle, ...NOVEMBER_SHAPE.sessionsByTitle, ...TODO_MIX_SHAPE.sessionsByTitle, ...JUNIOR_SHAPE.sessionsByTitle,
+      'Private lesson': (CALENDAR_FIXTURE_SHAPE.sessionsByTitle['Private lesson'] ?? 0) + COVERAGE_SHAPE.sessionsByTitle['Private lesson'] })
       .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
   ) as Record<string, number>,
 }
