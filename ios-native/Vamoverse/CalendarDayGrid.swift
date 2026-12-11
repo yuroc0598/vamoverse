@@ -151,6 +151,7 @@ struct GridEntryView: View {
     let highlighted: GridTarget?
     let focusedTarget: AccessibilityFocusState<GridTarget?>.Binding
     let onAvailableTap: (GridTarget) -> Void
+    var onOpenSession: ((CalendarItem) -> Void)? = nil
 
     private var availableTarget: GridTarget? {
         guard entry.kind == .available, let fragment = entry.fragment else { return nil }
@@ -173,7 +174,12 @@ struct GridEntryView: View {
                 card.accessibilityElement(children: .ignore).accessibilityLabel(spoken).accessibilityIdentifier("calendar.gridAvailable")
             }
         case .booked, .occupied:
-            if let link = item?.appLink {
+            if let item, item.open, item.link.sessionId != nil, let open = onOpenSession {
+                Button { open(item) } label: { card }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(spoken)
+                    .accessibilityIdentifier("calendar.gridOpenAvailable")
+            } else if let link = item?.appLink {
                 NavigationLink(value: link) { card }
                     .buttonStyle(.plain)
                     .accessibilityLabel(spoken)
@@ -253,6 +259,7 @@ struct DayGridCanvas: View {
     let menuFocused: AccessibilityFocusState<Bool>.Binding
     let onSlotTap: (GridTarget) -> Void
     let onAvailableTap: (GridTarget) -> Void
+    var onOpenSession: ((CalendarItem) -> Void)? = nil
     let onDismissMenu: () -> Void
 
     @State private var viewport = GridViewport()
@@ -353,7 +360,7 @@ struct DayGridCanvas: View {
             let frame = metrics.frame(for: entry)
             let columnWidth = contentWidth / CGFloat(max(1, entry.columnCount))
             GridEntryView(entry: entry, item: item(entry.sourceId), timeZoneId: model.timezone, tappableAvailable: tappableAvailable, highlighted: highlighted,
-                          focusedTarget: focusedTarget, onAvailableTap: onAvailableTap)
+                          focusedTarget: focusedTarget, onAvailableTap: onAvailableTap, onOpenSession: onOpenSession)
                 .frame(width: max(0, columnWidth - 3), height: max(0, frame.height - 2), alignment: .topLeading)
                 .offset(x: GridConstants.dayGutter + 4 + columnWidth * CGFloat(entry.column), y: frame.top + 1)
         }
@@ -391,6 +398,7 @@ struct WeekGridCanvas: View {
     let menuFocused: AccessibilityFocusState<Bool>.Binding
     let onSlotTap: (GridTarget) -> Void
     let onAvailableTap: (GridTarget) -> Void
+    var onOpenSession: ((CalendarItem) -> Void)? = nil
     let onDismissMenu: () -> Void
 
     @State private var viewport = GridViewport()
@@ -508,7 +516,7 @@ struct WeekGridCanvas: View {
                 let columnWidth = (width - 6) / CGFloat(max(1, weekEntry.columnCount))
                 let height = max(CGFloat(DayGridMetrics.minimumEntryHeight), CGFloat(weekEntry.heightMinutes) / 60 * GridConstants.weekHourHeight)
                 GridEntryView(entry: weekEntry.entry, item: item(weekEntry.entry.sourceId), timeZoneId: week.timezone, tappableAvailable: canChange, highlighted: highlighted,
-                              focusedTarget: focusedTarget, onAvailableTap: onAvailableTap)
+                              focusedTarget: focusedTarget, onAvailableTap: onAvailableTap, onOpenSession: onOpenSession)
                     .frame(width: max(0, columnWidth - 3), height: max(0, height - 2), alignment: .topLeading)
                     .offset(x: 3 + columnWidth * CGFloat(weekEntry.column), y: y(weekEntry.topMinutes) + 1)
             }
@@ -561,6 +569,7 @@ struct CalendarDayGridScreen: View {
     @State private var sheetMode: AvailabilitySheetMode = .summary
     @State private var sheetDetent: PresentationDetent = .medium
     @State private var presentedTarget: GridTarget?
+    @State private var openItem: CalendarItem?
     @AccessibilityFocusState private var focusedTarget: GridTarget?
     @AccessibilityFocusState private var menuFocused: Bool
 
@@ -618,6 +627,9 @@ struct CalendarDayGridScreen: View {
         }
         .sheet(isPresented: sheetBinding, onDismiss: sheetDismissed) {
             sheetContent
+        }
+        .sheet(item: $openItem) { item in
+            AvailableSessionSheet(item: item, done: { openItem = nil })
         }
     }
 
@@ -718,7 +730,7 @@ struct CalendarDayGridScreen: View {
                 DayGridCanvas(model: layout, gutter: gutter, item: { model.item(id: $0) }, candidates: coachScope.editable ? candidates(layout) : [], tappableAvailable: coachScope.editable && changeEnabled(layout),
                               highlighted: selection.highlighted, menuTarget: selection.stage == .menu ? selection.target : nil, menuActions: selectionMenuActions(),
                               focusedTarget: $focusedTarget, menuFocused: $menuFocused,
-                              onSlotTap: { slotTapped($0) }, onAvailableTap: { availableTapped($0) },
+                              onSlotTap: { slotTapped($0) }, onAvailableTap: { availableTapped($0) }, onOpenSession: { openItem = $0 },
                               onDismissMenu: { selection.dismissMenu(current: scope) })
             } else {
                 fallbackList
@@ -735,7 +747,7 @@ struct CalendarDayGridScreen: View {
             WeekGridCanvas(week: week, item: { model.item(id: $0) }, now: Business.now(), highlighted: selection.highlighted,
                            menuTarget: selection.stage == .menu ? selection.target : nil, menuActions: selectionMenuActions(),
                            focusedTarget: $focusedTarget, menuFocused: $menuFocused,
-                           onSlotTap: { slotTapped($0) }, onAvailableTap: { availableTapped($0) },
+                           onSlotTap: { slotTapped($0) }, onAvailableTap: { availableTapped($0) }, onOpenSession: { openItem = $0 },
                            onDismissMenu: { selection.dismissMenu(current: scope) })
             .padding(.top, 14)
         case .useList:

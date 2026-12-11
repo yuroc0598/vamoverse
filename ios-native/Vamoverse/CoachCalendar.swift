@@ -155,13 +155,100 @@ struct CalendarItemCard: View {
 
 struct CalendarItemRow: View {
     let item: CalendarItem
+    @State private var showOpen = false
 
     var body: some View {
-        if let link = item.appLink {
+        if item.open, item.link.sessionId != nil {
+            Button { showOpen = true } label: { CalendarItemCard(item: item) }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("calendar.openAvailable")
+                .sheet(isPresented: $showOpen) {
+                    AvailableSessionSheet(item: item, done: { showOpen = false })
+                }
+        } else if let link = item.appLink {
             NavigationLink(value: link) { CalendarItemCard(item: item) }
         } else {
             CalendarItemCard(item: item)
         }
+    }
+}
+
+struct AvailableSessionSheet: View {
+    let item: CalendarItem
+    let done: () -> Void
+    @Environment(SessionStore.self) private var session
+    @Environment(Toasts.self) private var toasts
+    @State private var view: SessionView?
+    @State private var editing = false
+    @State private var start = Date()
+    @State private var end = Date()
+    @State private var saving = false
+
+    private var line: String {
+        [item.dayText, item.timeText].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            EPModalTitleBand(title: "Available", close: done)
+            VStack(alignment: .leading, spacing: 12) {
+                Text(line).font(.headline).accessibilityIdentifier("calendar.openAvailable.line")
+                if view?.oneTime != true { Text("Every week").foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("calendar.openAvailable.weekly") }
+                Button("Edit time") { editing = true }
+                    .buttonStyle(.bordered).frame(maxWidth: .infinity)
+                    .accessibilityIdentifier("calendar.openAvailable.edit")
+                Button(role: .destructive) { Task { await remove() } } label: { Text("Remove").foregroundStyle(SagePaint.destructive) }
+                    .buttonStyle(.bordered).frame(maxWidth: .infinity)
+                    .accessibilityIdentifier("calendar.openAvailable.remove")
+                Spacer()
+            }
+            .padding()
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .accessibilityIdentifier("calendar.openAvailableSheet")
+        .task { await load() }
+        .sheet(isPresented: $editing) {
+            VStack(spacing: 0) {
+                EPModalTitleBand(title: "Edit time", close: { editing = false })
+                Form {
+                    FormDateTimeRow(label: "Start", selection: $start)
+                    FormDateTimeRow(label: "End", selection: $end)
+                    Button(saving ? "Saving…" : "Save") { Task { await save() } }.disabled(saving)
+                        .accessibilityIdentifier("calendar.openAvailable.save")
+                }
+            }
+            .epSheetPresentation(height: 420)
+        }
+    }
+
+    private func load() async {
+        guard let sid = item.link.sessionId else { return }
+        if let got = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.sessionsGet, SessionIdInput(sessionId: sid)) }) {
+            view = got
+            start = got.startsAt
+            end = got.endsAt
+        }
+    }
+
+    private func save() async {
+        guard let v = view, let sid = item.link.sessionId else { return }
+        saving = true
+        defer { saving = false }
+        let local = Zoned.strings(start, timeZone: v.timezone)
+        let minutes = max(15, Int(end.timeIntervalSince(start) / 60))
+        let input = UpdateSessionInput(sessionId: sid, date: local.date, startTime: local.time, durationMinutes: minutes, capacity: v.capacity,
+                                       note: v.note, courtStatus: v.courtStatus ?? "unknown", courtConfirmation: v.courtConfirmation)
+        guard await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.sessionsUpdate, input) }) != nil else { return }
+        session.dataChanged()
+        editing = false
+        done()
+    }
+
+    private func remove() async {
+        guard let sid = item.link.sessionId else { return }
+        guard await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.sessionsCancel, CancelSessionInput(sessionId: sid, reason: nil)) }) != nil else { return }
+        session.dataChanged()
+        done()
     }
 }
 
