@@ -1,6 +1,6 @@
 import { logger } from '@/lib/logger'
 import { inTransaction, maybeOne, tx, type Db } from '../../db'
-import { fail } from '../../errors'
+import { fail, AppError } from '../../errors'
 import { businessNow } from '../../business-clock'
 import { newId } from '../../ids'
 import { enqueue } from '../notifications/outbox'
@@ -905,7 +905,24 @@ export async function offeringThread(db: Db, providerId: string, offeringId: str
 }
 
 export async function startOfferingThread(db: Db, actor: Actor, offeringId: string): Promise<string> {
-  if (actor.providerId) return offeringThread(db, actor.providerId, offeringId)
+  if (actor.providerId) {
+    try {
+      return await offeringThread(db, actor.providerId, offeringId)
+    } catch (e) {
+      // A private (non-group) offering has no group thread: resolve the
+      // booked participant's 1:1 instead. Nothing booked → keep not_found.
+      if (!(e instanceof AppError) || e.code !== 'not_found') throw e
+      const [bk] = await db.query<{ playerId: string }>(
+        `SELECT b.player_id AS "playerId" FROM bookings b JOIN sessions s ON s.id = b.session_id
+         WHERE s.offering_id = $1 AND s.provider_id = $2 AND b.player_id IS NOT NULL
+           AND b.status NOT IN ('cancelled', 'expired', 'declined')
+         ORDER BY s.starts_at, b.created_at, b.id LIMIT 1`,
+        [offeringId, actor.providerId],
+      )
+      if (!bk) throw e
+      return startWithClient(db, { ...actor, providerId: actor.providerId }, bk.playerId)
+    }
+  }
   const [row] = await db.query<{ providerId: string; coachUserId: string }>(
     `SELECT o.provider_id AS "providerId", pr.user_id AS "coachUserId" FROM offerings o JOIN providers pr ON pr.id = o.provider_id
      WHERE o.id = $1 AND ${GROUP_OFFERING('o')} AND EXISTS (
