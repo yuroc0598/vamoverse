@@ -42,7 +42,7 @@ struct MoneyRowActionBar: View {
             Button(SentConfirmCopy.confirm) { if let pending = confirmingSent { confirmingSent = nil; Task { await run(pending.action, method: pending.method) } } }
             Button(SentConfirmCopy.back, role: .cancel) {}
         } message: {
-            Text(SentConfirmCopy.message(amount: VamoFormat.money(row.amountCents), coachName: row.person))
+            Text(SentConfirmCopy.message(amount: VamoFormat.money(abs(row.amountCents)), coachName: row.person))
         }
     }
 

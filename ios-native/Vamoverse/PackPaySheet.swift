@@ -88,7 +88,7 @@ struct PackPaySheet: View {
                                 Button(SentConfirmCopy.confirm) { Task { guard let method else { return }; await payConfirmed(method: method) } }
                                 Button(SentConfirmCopy.back, role: .cancel) {}
                             } message: {
-                                Text(SentConfirmCopy.message(amount: VamoFormat.money(quote.amountCents), coachName: quote.payeeFirst))
+                                Text(SentConfirmCopy.message(amount: VamoFormat.money(abs(quote.amountCents)), coachName: quote.payeeFirst))
                             }
                     } else if failed {
                         Text("Something went wrong").font(.headline)

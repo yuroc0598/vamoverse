@@ -2,6 +2,7 @@ import { readFileSync } from 'fs'
 import { describe, expect, it } from 'vitest'
 
 const inbox = readFileSync('ios-native/Vamoverse/InboxScreens.swift', 'utf8')
+const kit = (file: string) => readFileSync(`ios-native/VamoKit/Sources/VamoKit/${file}`, 'utf8')
 
 describe('Group update lines render payload buttons (235)', () => {
   it('renders navigation buttons and answers in the group neutral line, like the 1:1 cell', () => {

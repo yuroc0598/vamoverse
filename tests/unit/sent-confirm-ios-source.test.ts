@@ -29,6 +29,11 @@ describe('Report-a-payment confirm dialog (216)', () => {
 
   it('confirms ledger I-paid taps with the row amount and person', () => {
     expect(ledger).toContain('confirmingSent = SentConfirmation(action: action, method: method)')
-    expect(ledger).toContain('SentConfirmCopy.message(amount: VamoFormat.money(row.amountCents), coachName: row.person)')
+    expect(ledger).toContain('SentConfirmCopy.message(amount: VamoFormat.money(abs(row.amountCents)), coachName: row.person)')
+  })
+
+  it('uses the absolute amount in both confirm dialogs (no stray dash)', () => {
+    expect(ledger).toContain('VamoFormat.money(abs(row.amountCents))')
+    expect(sheet).toContain('VamoFormat.money(abs(quote.amountCents))')
   })
 })
