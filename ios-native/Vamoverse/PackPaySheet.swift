@@ -85,7 +85,7 @@ struct PackPaySheet: View {
                             .frame(maxWidth: .infinity)
                             .accessibilityIdentifier("packs.pay.confirm")
                             .confirmationDialog(SentConfirmCopy.title, isPresented: $confirmingSent, titleVisibility: .visible) {
-                                Button(SentConfirmCopy.confirm) { Task { await payConfirmed() } }
+                                Button(SentConfirmCopy.confirm) { Task { guard let method else { return }; await payConfirmed(method: method) } }
                                 Button(SentConfirmCopy.back, role: .cancel) {}
                             } message: {
                                 Text(SentConfirmCopy.message(amount: VamoFormat.money(quote.amountCents), coachName: quote.payeeFirst))
@@ -258,7 +258,7 @@ struct PackPaySheet: View {
     private func pay() async {
         guard let method, !busy else { return }
         if needsSentConfirm { confirmingSent = true; return }
-        await payConfirmed()
+        await payConfirmed(method: method)
     }
 
     private var needsSentConfirm: Bool {
@@ -267,7 +267,7 @@ struct PackPaySheet: View {
         return false
     }
 
-    private func payConfirmed() async {
+    private func payConfirmed(method: PayMethod) async {
         busy = true
         defer { busy = false }
         do throws(APIError) {

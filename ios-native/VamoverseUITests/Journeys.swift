@@ -2321,8 +2321,8 @@ final class Journeys: XCTestCase {
         let photo = app.buttons["photo.mine"]
         XCTAssertTrue(photo.waitForExistence(timeout: 10), "your photo in Profile")
         photo.tap()
-        let library = app.buttons["Photo library"]
-        XCTAssertTrue(library.waitForExistence(timeout: 5), "Photo library is offered directly")
+        let library = app.buttons["Choose from library"]
+        XCTAssertTrue(library.waitForExistence(timeout: 5), "Choose from library is offered directly")
         XCTAssertTrue(app.buttons["Take photo"].exists || app.buttons["Camera unavailable"].exists, "Camera is offered beside it")
         XCTAssertFalse(app.staticTexts["Your photo"].exists, "no Your photo title")
         XCTAssertFalse(app.buttons["Remove photo"].exists, "nothing to remove yet")
@@ -2341,7 +2341,7 @@ final class Journeys: XCTestCase {
         photo.tap()
         let remove = app.buttons["Remove photo"]
         XCTAssertTrue(remove.waitForExistence(timeout: 5), "Remove photo")
-        XCTAssertTrue(app.buttons["Photo library"].exists, "Photo library")
+        XCTAssertTrue(app.buttons["Choose from library"].exists, "Choose from library")
         remove.tap()
         let confirm = app.alerts.firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 5), "asks first")

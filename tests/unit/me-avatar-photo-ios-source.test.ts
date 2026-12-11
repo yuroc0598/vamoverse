@@ -12,9 +12,9 @@ describe('iOS Me tab avatar opens the shared My photo sheet', () => {
 
   it('reuses the shared sheet rows for the account photo', () => {
     const photo = me.slice(me.indexOf('struct PhotoButton: View {'), me.indexOf('private struct AvatarKey'))
-    expect(photo).toContain('ForEach(PhotoSourceRows.rows(hasPhoto: photoUrl != nil, cameraAvailable: Self.cameraAvailable), id: \\.self) { row in')
-    expect(photo).toContain('Button("Take photo") { takePhoto() }')
-    expect(photo).toContain('Button("Choose from library") { picking = true }')
-    expect(photo).toContain('.confirmationDialog(mine ? "My photo" : "\\(first)’s photo", isPresented: $choosing, titleVisibility: .visible) {')
+    expect(photo).toContain('.sheet(isPresented: $choosing) {')
+    expect(photo).toContain('let rows = PhotoSourceRows.rows(hasPhoto: photoUrl != nil, cameraAvailable: Self.cameraAvailable)')
+    expect(photo).toContain('Button("Take photo") { dismissThen { takePhoto() } }')
+    expect(photo).toContain('Button("Choose from library") { dismissThen { picking = true } }')
   })
 })

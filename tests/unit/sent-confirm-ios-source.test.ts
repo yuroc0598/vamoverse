@@ -24,7 +24,7 @@ describe('Report-a-payment confirm dialog (216)', () => {
   it('confirms PackPaySheet non-card balance sends, leaving card checkout and cash direct', () => {
     expect(sheet).toContain('if needsSentConfirm { confirmingSent = true; return }')
     expect(sheet).toContain('guard method != "card", method != "cash" else { return false }')
-    expect(sheet).toContain('Button(SentConfirmCopy.confirm) { Task { await payConfirmed() } }')
+    expect(sheet).toContain('Button(SentConfirmCopy.confirm) { Task { guard let method else { return }; await payConfirmed(method: method) } }')
   })
 
   it('confirms ledger I-paid taps with the row amount and person', () => {

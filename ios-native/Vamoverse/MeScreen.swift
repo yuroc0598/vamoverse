@@ -842,29 +842,22 @@ struct PhotoButton: View {
         .disabled(busy)
         .accessibilityLabel(mine ? "Profile photo" : "\(first)’s photo")
         .accessibilityIdentifier(mine ? "photo.mine" : "photo.kid")
-        .confirmationDialog(mine ? "My photo" : "\(first)’s photo", isPresented: $choosing, titleVisibility: .visible) {
-            ForEach(PhotoSourceRows.rows(hasPhoto: photoUrl != nil, cameraAvailable: Self.cameraAvailable), id: \.self) { row in
-                switch row {
-                case .takePhoto:
-                    Button("Take photo") { takePhoto() }
-                        .disabled(cameraOff)
-                case .cameraUnavailable:
-                    Button("Camera unavailable") {}
-                        .disabled(true)
-                case .chooseFromLibrary:
-                    Button("Choose from library") { picking = true }
-                case .remove:
-                    Button(Labels.shared.photoCopy("remove", fallback: "Remove photo"), role: .destructive) { confirmRemove = true }
-                case .cancel:
-                    Button("Cancel", role: .cancel) {}
+        .sheet(isPresented: $choosing) {
+            VStack(spacing: 0) {
+                Text(mine ? "My photo" : "\(first)’s photo")
+                    .font(.headline)
+                    .padding(.top, 20)
+                    .accessibilityAddTraits(.isHeader)
+                photoSheetNote
+                let rows = PhotoSourceRows.rows(hasPhoto: photoUrl != nil, cameraAvailable: Self.cameraAvailable)
+                ForEach(Array(rows.enumerated()), id: \.element) { index, row in
+                    if index > 0 { Divider() }
+                    photoSheetRow(row)
                 }
             }
-        } message: {
-            if mine {
-                if cameraOff { Text("Camera access is off.") }
-            } else {
-                Text("Only \(first)’s coaches see it.")
-            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 24)
+            .presentationDetents([.medium])
         }
         .fullScreenCover(isPresented: $camera) {
             CameraPicker(onImage: { image in
@@ -882,6 +875,71 @@ struct PhotoButton: View {
         .alert(mine ? "Remove your photo?" : "Remove \(first)’s photo?", isPresented: $confirmRemove) {
             Button("Back", role: .cancel) {}
             Button("Remove", role: .destructive) { Task { await remove() } }
+        }
+    }
+
+    @ViewBuilder
+    private var photoSheetNote: some View {
+        if mine {
+            if cameraOff {
+                Text("Camera access is off.")
+                    .font(.footnote)
+                    .foregroundStyle(SagePaint.secondaryText)
+                    .padding(.top, 4)
+            }
+        } else {
+            Text("Only \(first)’s coaches see it.")
+                .font(.footnote)
+                .foregroundStyle(SagePaint.secondaryText)
+                .padding(.top, 4)
+        }
+    }
+
+    @ViewBuilder
+    private func photoSheetRow(_ row: PhotoSourceRow) -> some View {
+        switch row {
+        case .takePhoto:
+            Button("Take photo") { dismissThen { takePhoto() } }
+                .disabled(cameraOff)
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .contentShape(Rectangle())
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("photo.source.takePhoto")
+        case .cameraUnavailable:
+            Button("Camera unavailable") {}
+                .disabled(true)
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .contentShape(Rectangle())
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("photo.source.cameraUnavailable")
+        case .chooseFromLibrary:
+            Button("Choose from library") { dismissThen { picking = true } }
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .contentShape(Rectangle())
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("photo.source.chooseFromLibrary")
+        case .remove:
+            Button(Labels.shared.photoCopy("remove", fallback: "Remove photo"), role: .destructive) { dismissThen { confirmRemove = true } }
+                .foregroundStyle(SagePaint.destructive)
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .contentShape(Rectangle())
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("photo.source.remove")
+        case .cancel:
+            Button("Cancel", role: .cancel) { choosing = false }
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .contentShape(Rectangle())
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("photo.source.cancel")
+        }
+    }
+
+    private func dismissThen(_ work: @escaping @MainActor () -> Void) {
+        choosing = false
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !Task.isCancelled else { return }
+            work()
         }
     }
 
