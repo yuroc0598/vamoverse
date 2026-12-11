@@ -85,9 +85,9 @@ export async function checkOverlaps(t: Db, providerId: string, sessionIds: strin
      FROM sessions o JOIN offerings oo ON oo.id = o.offering_id WHERE o.id = ANY($1) ORDER BY o.starts_at`, [ids, businessNow()])
   const when = (c: Clash) => `${timeRangeText(c.startsAt, c.endsAt, c.timezone)} on ${formatDateTime(c.startsAt, c.timezone, { hour: undefined, minute: undefined })}`
   const booked = clashes.find((c) => c.names) ?? clashes.find((c) => c.people)
-  // allowBookedOverlap is set only by the single-session move/update path from
-  // the coach's explicit "Move anyway"; series create/move keeps refusing booked
-  // clashes per the pass-two pin.
+  // allowBookedOverlap is set from the coach's explicit "Move anyway" by the
+  // single-session move/update path and the series move path; series
+  // create/update keeps refusing booked clashes per the pass-two pin.
   if (booked && !choice.allowBookedOverlap) throw fail.conflict(`You already have ${booked.title}${booked.names ? ` with ${booked.names}` : ''} at ${when(booked)}. ${OVERLAP_COPY.pickAnother}`, { reason: 'overlap_booked', sessionId: booked.id })
   const removable = clashes.filter((c) => !c.started)
   if (!choice.allowOverlap) {

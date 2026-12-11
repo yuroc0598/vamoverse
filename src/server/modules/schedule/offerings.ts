@@ -10,7 +10,7 @@ import { fail } from '../../errors'
 import { newId } from '../../ids'
 import { isoDate, optionalText, sessionPrice, updateShape, wallTime } from '../../schemas'
 import { getCourt } from '../providers/courts'
-import { postGroupCourtChanged } from '../messaging/group-events'
+import { postGroupCourtChanged, postGroupLessonMoved } from '../messaging/group-events'
 import { OPEN_SQL, OPEN_STATUSES } from '../bookings/status'
 
 const LIVE_BOOKING_SQL = `('held','invited','confirmed','offered','attended','no_show')`
@@ -422,6 +422,13 @@ export async function applyOfferingUpdate(t: Db, providerId: string, input: z.ou
       }
     }
     for (const id of moved) await refreshOfferDeadlines(t, await lockSession(t, id))
+    for (const id of moved) {
+      const [g] = await t.query<{ id: string; offeringId: string; title: string; providerName: string; timezone: string; startsAt: Date }>(
+        `SELECT s.id, s.offering_id AS "offeringId", o.title, u.display_name AS "providerName", o.timezone, s.starts_at AS "startsAt"
+         FROM sessions s JOIN offerings o ON o.id = s.offering_id JOIN providers pr ON pr.id = s.provider_id JOIN users u ON u.id = pr.user_id
+         WHERE s.id = $1`, [id])
+      if (g) await postGroupLessonMoved(t, g, movedFrom.get(id)!)
+    }
     const ids = moved
     const from = await seriesFrom(t, ids, current.timezone)
     const days = next.repeatWeekdays?.length ? `${daysText(next.repeatWeekdays, false)} ` : ''

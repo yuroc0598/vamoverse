@@ -364,7 +364,7 @@ export const scheduleCommands = {
         const sessionIds = (await t.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND starts_at > $2::timestamptz`, [input.offeringId, businessNow()])).map((r) => r.id)
         const booked = await bookedIn(t, sessionIds)
         const before = await firstStartOf(t, input.offeringId)
-        await applyOfferingUpdate(t, actor.providerId, input, { allowOverlap, removeEmpty, skipEventDays, holidays }, { allowMove: true })
+        await applyOfferingUpdate(t, actor.providerId, input, { allowOverlap, allowBookedOverlap: allowOverlap, removeEmpty, skipEventDays, holidays }, { allowMove: true })
         const same = before ? await maybeOne<{ startsAt: Date; timezone: string }>(t, `SELECT s.starts_at AS "startsAt", o.timezone FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE s.id = $1 AND s.status = 'scheduled'`, [before.id]) : null
         const after = same ?? await firstStartOf(t, input.offeringId)
         const cancelled = (await t.query<{ id: string }>(`SELECT id FROM sessions WHERE id = ANY($1) AND status = 'cancelled'`, [sessionIds])).map((r) => r.id)
@@ -379,7 +379,7 @@ export const scheduleCommands = {
     mutates: true,
     input: offeringMoveInput,
     run: async ({ actor, db }, { allowOverlap, removeEmpty, skipEventDays, holidays, ...input }) => {
-      const { effects, told, ...result } = await updateOffering(db, actor.providerId, input, { allowOverlap, removeEmpty, skipEventDays, holidays }, { allowMove: true })
+      const { effects, told, ...result } = await updateOffering(db, actor.providerId, input, { allowOverlap, allowBookedOverlap: allowOverlap, removeEmpty, skipEventDays, holidays }, { allowMove: true })
       await runEffects(db, effects)
       return { ...result, message: told.length ? fill(result.timeChanged ? TOLD_COPY.savedToldTime : TOLD_COPY.savedTold, toldWho(told)) : TOLD_COPY.saved }
     },

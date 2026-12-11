@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/server/db'
+import { daysFromToday, weekdayOf } from '@/lib/time'
 import { resetDb } from '../helpers/db'
-import { makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
+import { forceBooking, makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
 import { as } from '../helpers/run'
 
 // 227 'Move anyway': the booked-clash 409 must open on the coach's explicit
@@ -115,14 +116,65 @@ describe('session move overlap override', () => {
     expect(kinds.map((r) => r.kind)).toContain('booking_moved')
   })
 
-  it('a series move onto a booked day still refuses with the override (boundary)', async () => {
-    const { coach, b } = await world()
-    const r = await makeSeries(coach, { kind: 'private', title: 'Moving', capacity: 1, audience: 'all', methods: ['cash'], priceCents: 9000, startTime: '09:30', startDate: '2026-12-11' })
-    const movingId = (r.sessionIds as string[])[0]
-    void movingId
-    const offeringId = (await db.query<{ offeringId: string }>(`SELECT offering_id AS "offeringId" FROM sessions WHERE id = $1`, [movingId]))[0].offeringId
-    void b
-    // B is Fri Dec 4 09:30 booked by Zoe; move the empty Friday series onto it.
-    await expect(as(coach)('offerings.move', { offeringId, repeatWeekdays: [5], startDate: '2026-12-04', allowOverlap: true })).rejects.toMatchObject({ code: 'conflict' })
+})
+
+describe('series move overlap override', () => {
+  // Series day-changes detach booked sessions; the "move anyway" path is the
+  // time-only move on an invite-visibility series (moveBooked branch): booked
+  // sessions move in place. Same wall-clock day for both sides.
+  const setup = async () => {
+    clock(DEC1)
+    const coach = await makeProvider('Alex Rivera', { coaching: true })
+    await verifySafety(coach)
+    const [maya, dave, zoe] = await Promise.all([makeUser('Maya Chen'), makeUser('Dave Kim'), makeUser('Zoe Patel')])
+    const day = daysFromToday(4)
+    const g = await makeSeries(coach, { kind: 'group', title: 'Saturday Clinic', capacity: 4, audience: 'all', visibility: 'invite', methods: ['cash'], priceCents: 9000, startTime: '18:00', startDate: day })
+    const g1 = g.sessionIds[0]
+    await db.query(`UPDATE sessions SET starts_at = $2, ends_at = $3 WHERE id = $1`, [g1, `${day} 18:00:00-08`, `${day} 19:00:00-08`])
+    await forceBooking(g1, maya as never)
+    await forceBooking(g1, dave as never)
+    const bk = await makeSeries(coach, { kind: 'private', title: 'Booked private', capacity: 1, audience: 'all', methods: ['cash'], priceCents: 9000, startTime: '09:30', startDate: day })
+    const b1 = bk.sessionIds[0]
+    await db.query(`UPDATE sessions SET starts_at = $2, ends_at = $3 WHERE id = $1`, [b1, `${day} 09:30:00-08`, `${day} 10:30:00-08`])
+    await as(zoe)('bookings.create', { sessionId: b1, method: 'cash' })
+    const move = { offeringId: g.offering.id, startTime: '09:30' }
+    return { coach, maya, dave, g, g1, day, move }
+  }
+
+  it('no override → 409 overlap_booked naming the lesson and time', async () => {
+    const { coach, move } = await setup()
+    await expect(as(coach)('offerings.movePreview', { ...move })).rejects.toMatchObject({ code: 'conflict' })
+    const err = await as(coach)('offerings.move', { ...move }).catch((e) => e)
+    expect(err).toMatchObject({ code: 'conflict' })
+    expect((err as { details?: { reason?: string } }).details?.reason).toBe('overlap_booked')
+    expect(String((err as Error).message)).toMatch(/Booked private with Zoe Patel/)
+  })
+
+  it('coach override → moved with the group line and both families told', async () => {
+    const { coach, maya, dave, g, g1, day, move } = await setup()
+    const flagged = { ...move, allowOverlap: true }
+    const preview = await as(coach)('offerings.movePreview', { ...flagged }) as unknown as { moved?: boolean } | unknown
+    expect(preview).toBeTruthy()
+    await as(coach)('offerings.move', { ...flagged })
+    const [row] = await db.query<{ startsAt: Date }>(`SELECT starts_at AS "startsAt" FROM sessions WHERE id = $1`, [g1])
+    expect(row.startsAt.toISOString()).toBe(new Date(`${day}T09:30:00-08:00`).toISOString())
+    const [thread] = await db.query<{ id: string }>(`SELECT id FROM conversations WHERE kind = 'offering' AND offering_id = $1`, [g.offering.id])
+    expect(thread?.id).toBeTruthy()
+    const [line] = await db.query<{ title: string; body: string }>(
+      `SELECT title, body FROM messages WHERE conversation_id = $1 AND kind = 'update' AND update_kind = 'lesson_moved' ORDER BY created_at DESC LIMIT 1`, [thread.id])
+    expect(line.title).toBe('Lesson moved')
+    expect(line.body).toMatch(/moved/)
+    expect(line.body).toMatch(/Saturday Clinic/)
+    const told = await db.query<{ userId: string }>(`SELECT DISTINCT user_id AS "userId" FROM notifications WHERE user_id IN ($1, $2) AND kind = 'session.moved'`, [maya.userId, dave.userId])
+    expect(told.map((r) => r.userId).sort()).toEqual([dave.userId, maya.userId].sort())
+  })
+
+  it('series override as non-coach is refused at the access layer', async () => {
+    clock(DEC1)
+    const coach = await makeProvider('Alex Rivera', { coaching: true })
+    await verifySafety(coach)
+    const maya = await makeUser('Maya Chen')
+    const g = await makeSeries(coach, { kind: 'group', title: 'Saturday Clinic', capacity: 4, audience: 'all', methods: ['cash'], priceCents: 9000, startTime: '18:00', startDate: daysFromToday(4) })
+    await expect(as(maya)('offerings.move', { offeringId: g.offering.id, repeatWeekdays: [5], startDate: daysFromToday(4), allowOverlap: true })).rejects.toThrow()
   })
 })

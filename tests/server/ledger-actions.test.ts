@@ -168,6 +168,16 @@ describe('whole orders: one row, the exact order command, payer or manager autho
     await expect(as(coach)('money.remind', { orderId })).rejects.toMatchObject({ details: { reason: 'reminded_today' } })
   })
 
+  it('member order follows the booking arrangement, not insertion luck: reversed player order reminds reversed', async () => {
+    const w = await world()
+    const sessionId = await w.lesson({ kind: 'group', capacity: 4, priceCents: 4000 })
+    const booked = await as(w.dave)('bookings.create', { sessionId, playerIds: [w.leo, w.noah], method: 'venmo', requestId: 'req-ledger-actions-rev' })
+    await startSession(sessionId)
+    await as(w.coach)('money.remind', { orderId: booked.order!.id })
+    const notices = await db.query<{ body: string }>(`SELECT body FROM notifications WHERE user_id = $1 AND kind = 'payment.reminder'`, [w.dave.userId])
+    expect(notices).toEqual([{ body: 'Leo and Noah · $80.' }])
+  })
+
   it('rejects a changed total without settling or closing a checkout, then accepts a fresh confirmation', async () => {
     const { coach, dave, noah, leo, lesson } = await world()
     const sessionId = await lesson({ kind: 'group', capacity: 4, priceCents: 4000, methods: ['venmo', 'card'] })
