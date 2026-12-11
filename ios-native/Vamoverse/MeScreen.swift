@@ -837,7 +837,7 @@ struct PhotoButton: View {
         .disabled(busy)
         .accessibilityLabel(mine ? "Profile photo" : "\(first)’s photo")
         .accessibilityIdentifier(mine ? "photo.mine" : "photo.kid")
-        .confirmationDialog(mine ? "" : "\(first)’s photo", isPresented: $choosing, titleVisibility: mine ? .hidden : .visible) {
+        .confirmationDialog(mine ? "My photo" : "\(first)’s photo", isPresented: $choosing, titleVisibility: .visible) {
             ForEach(PhotoSourceRows.rows(hasPhoto: photoUrl != nil, cameraAvailable: Self.cameraAvailable), id: \.self) { row in
                 switch row {
                 case .takePhoto:

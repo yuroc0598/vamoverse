@@ -20,7 +20,7 @@ describe('Today button always visible (build #9)', () => {
   it('no gating helper remains in VamoKit', () => {
     expect(kit('CoachCalendarChrome.swift')).not.toContain('showsToday')
   })
-  it('List tap stays a no-op (the List inherently shows from today)', () => {
-    expect(app('CoachCalendar.swift')).toContain('case .list: break')
+  it('List Today scrolls back to the first section (scrollToken)', () => {
+    expect(app('CoachCalendar.swift')).toContain('case .list: todayStamp += 1')
   })
 })

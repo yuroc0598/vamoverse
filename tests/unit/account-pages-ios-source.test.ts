@@ -246,7 +246,7 @@ describe('Native account pages source contract', () => {
   })
 
   it('asks for Camera or Choose from library directly on the account photo, keeps child photos and the separate Remove confirmation, and handles denial without a second prompt', () => {
-    expect(photo).toContain('.confirmationDialog(mine ? "" : "\\(first)’s photo", isPresented: $choosing, titleVisibility: mine ? .hidden : .visible) {')
+    expect(photo).toContain('.confirmationDialog(mine ? "My photo" : "\\(first)’s photo", isPresented: $choosing, titleVisibility: .visible) {')
     expect(photo).toContain('.accessibilityLabel(mine ? "Profile photo" : "\\(first)’s photo")')
     expect(photo).toContain('Button("Take photo") { takePhoto() }')
     expect(photo).toContain('Button("Camera unavailable") {}')

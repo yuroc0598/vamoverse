@@ -197,6 +197,7 @@ struct AgendaSections: View {
                         Text(day.title).font(.subheadline.weight(.semibold)).textCase(nil).accessibilityAddTraits(.isHeader)
                     }
                 } }
+                .id("agenda.section.\(index)")
             }
         }
     }
@@ -338,6 +339,7 @@ struct CoachAgendaHost: View {
     @Binding var choice: CalendarChipChoice
     @Binding var monthDate: String?
     let onDate: (String) -> Void
+    var scrollToken: Int = 0
 
     @Environment(SessionStore.self) private var session
     @Environment(\.scenePhase) private var scenePhase
@@ -407,12 +409,19 @@ struct CoachAgendaHost: View {
                         }
                 }
                 EPSheet {
-                    List {
-                        AgendaSections(scope: scope, selected: selected, zone: snapshot.zone, notes: [:], rowBottomPad: 15)
+                    ScrollViewReader { proxy in
+                        List {
+                            AgendaSections(scope: scope, selected: selected, zone: snapshot.zone, notes: [:], rowBottomPad: 15)
+                        }
+                        .listStyle(.plain)
+                        .padding(.top, -16)
+                        .refreshable { await load(loadKey) }
+                        .onChange(of: scrollToken) { _, _ in
+                            if !scope.visibleItems(selected).isEmpty {
+                                proxy.scrollTo("agenda.section.0", anchor: .top)
+                            }
+                        }
                     }
-                    .listStyle(.plain)
-                    .padding(.top, -16)
-                    .refreshable { await load(loadKey) }
                 }
             }
         case .month:

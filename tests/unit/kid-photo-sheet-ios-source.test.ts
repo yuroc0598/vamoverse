@@ -21,6 +21,6 @@ describe('iOS kid photo sheet offers take, library and remove from the kid avata
     const junior = family.slice(family.indexOf('private struct JuniorSection: View {'), family.indexOf('private struct AddJuniorSection'))
     expect(junior).toContain('PhotoButton(playerId: junior.id, name: junior.displayName, photoUrl: junior.photoUrl, size: 56, saved: reload)')
     expect(junior).toContain('Text("Only \\(first)’s coaches see this photo.")')
-    expect(me).toContain('.confirmationDialog(mine ? "" : "\\(first)’s photo", isPresented: $choosing, titleVisibility: mine ? .hidden : .visible) {')
+    expect(me).toContain('.confirmationDialog(mine ? "My photo" : "\\(first)’s photo", isPresented: $choosing, titleVisibility: .visible) {')
   })
 })

@@ -322,7 +322,7 @@ struct CoachCalendarScreen: View {
 
     private func goToday() {
         switch tab {
-        case .list: break
+        case .list: todayStamp += 1
         case .day, .week:
             dayDate = today
             anchor = today
@@ -360,7 +360,7 @@ struct CoachCalendarScreen: View {
             }
             switch tab {
             case .list:
-                CoachAgendaHost(mode: .list, choice: $choice, monthDate: $monthAnchor, onDate: { _ in })
+                CoachAgendaHost(mode: .list, choice: $choice, monthDate: $monthAnchor, onDate: { _ in }, scrollToken: todayStamp)
             case .month:
                 CoachAgendaHost(mode: .month, choice: $choice, monthDate: $monthAnchor, onDate: { date in
                     anchor = date

@@ -62,7 +62,7 @@ struct SettingsSignOutConfirmationTests {
     @Test(.enabled(if: SettingsSignOutConfirmationTests.appSources != nil)) func theOnlyConfirmationDialogsLeftInMeScreenBelongToTheOtherRowsAndTheSignOutRowIsNoneOfThem() {
         let me = Self.source("MeScreen.swift")
         #expect(Self.count(of: ".confirmationDialog(", in: me) == 1)
-        #expect(me.contains(".confirmationDialog(mine ? \"\" : \"\\(first)’s photo\", isPresented: $choosing, titleVisibility: mine ? .hidden : .visible) {"))
+        #expect(me.contains(".confirmationDialog(mine ? \"My photo\" : \"\\(first)’s photo\", isPresented: $choosing, titleVisibility: .visible) {"))
     }
 
     @Test(.enabled(if: SettingsSignOutConfirmationTests.appSources != nil)) func theSessionSignOutPathAndTheOtherEntriesAreUntouched() {

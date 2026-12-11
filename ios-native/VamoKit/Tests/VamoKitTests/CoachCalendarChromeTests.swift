@@ -56,7 +56,7 @@ struct CoachCalendarChromeTests {
         let coach = Self.source("CoachCalendar.swift")
         let screen = Self.section(of: coach, from: "struct CoachCalendarScreen: View {", to: "struct CalendarWeekScreen: View {")
         let today = Self.section(of: screen, from: "    private func goToday() {", to: "    private var selection: Binding<CalendarViewTab> {")
-        #expect(today.contains("case .list: break") && today.contains("dayDate = today\n            anchor = today\n            todayStamp += 1") && today.contains("case .month: monthAnchor = nil"))
+        #expect(today.contains("case .list: todayStamp += 1") && today.contains("dayDate = today\n            anchor = today\n            todayStamp += 1") && today.contains("case .month: monthAnchor = nil"))
         #expect(!today.contains("choice.reset()") && !today.contains("choice ="))
         let views = Self.source("CalendarAgendaViews.swift")
         #expect(!views.contains("showsToday") && views.contains("onDate: onDate, part: .header)") && views.contains("onDate: onDate, part: .grid)") && views.contains("@Binding var monthDate: String?"))
