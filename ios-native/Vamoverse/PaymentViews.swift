@@ -175,6 +175,7 @@ struct HowToPayCard: View {
     @Environment(Toasts.self) private var toasts
     @State private var showingVenmoQr = false
     @State private var choosingSentMethod = false
+    @State private var pendingSentMethod: PayMethod?
     @State private var busy = false
     @State private var sentFrom = ClaimNoticeAnchor.primary
     @State private var othersExpanded = false
@@ -288,6 +289,12 @@ struct HowToPayCard: View {
                 Button(Labels.shared.payMethod(method)) { send(method, from: ClaimNoticeAnchor.primary) }
             }
         }
+        .confirmationDialog(SentConfirmCopy.title, isPresented: Binding { pendingSentMethod != nil } set: { if !$0 { pendingSentMethod = nil } }, titleVisibility: .visible) {
+            Button(SentConfirmCopy.confirm) { confirmSent() }
+            Button(SentConfirmCopy.back, role: .cancel) {}
+        } message: {
+            Text(SentConfirmCopy.message(amount: amount, coachName: how.payeeName))
+        }
     }
 
     private func venmoBlock(_ venmo: HowToPay.Venmo) -> some View {
@@ -323,6 +330,12 @@ struct HowToPayCard: View {
 
     private func send(_ method: PayMethod, from id: String) {
         sentFrom = id
+        pendingSentMethod = method
+    }
+
+    private func confirmSent() {
+        guard let method = pendingSentMethod else { return }
+        pendingSentMethod = nil
         busy = true
         Task {
             await markSent(method)

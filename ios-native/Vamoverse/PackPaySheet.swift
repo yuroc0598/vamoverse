@@ -47,6 +47,7 @@ struct PackPaySheet: View {
     @State private var method: PayMethod?
     @State private var busy = false
     @State private var failed = false
+    @State private var confirmingSent = false
     @State private var showingVenmoQr = false
 
     init(source: PaySheetSource, paid: @MainActor @escaping () async -> Void, checkout: @MainActor @escaping (URL) -> Void, onSignup: ((Registered) -> Void)? = nil) {
@@ -83,6 +84,12 @@ struct PackPaySheet: View {
                             .disabled(busy || method == nil)
                             .frame(maxWidth: .infinity)
                             .accessibilityIdentifier("packs.pay.confirm")
+                            .confirmationDialog(SentConfirmCopy.title, isPresented: $confirmingSent, titleVisibility: .visible) {
+                                Button(SentConfirmCopy.confirm) { Task { await payConfirmed() } }
+                                Button(SentConfirmCopy.back, role: .cancel) {}
+                            } message: {
+                                Text(SentConfirmCopy.message(amount: VamoFormat.money(quote.amountCents), coachName: quote.payeeFirst))
+                            }
                     } else if failed {
                         Text("Something went wrong").font(.headline)
                         Button("Retry") { Task { await load() } }
@@ -250,6 +257,17 @@ struct PackPaySheet: View {
 
     private func pay() async {
         guard let method, !busy else { return }
+        if needsSentConfirm { confirmingSent = true; return }
+        await payConfirmed()
+    }
+
+    private var needsSentConfirm: Bool {
+        guard method != "card", method != "cash" else { return false }
+        if case .balance = source { return true }
+        return false
+    }
+
+    private func payConfirmed() async {
         busy = true
         defer { busy = false }
         do throws(APIError) {

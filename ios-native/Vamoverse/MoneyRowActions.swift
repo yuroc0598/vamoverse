@@ -15,6 +15,12 @@ struct MoneyRowActionBar: View {
     @State private var bookingPage: HostedPage?
     @State private var checkoutPage: HostedPage?
     @State private var paySheet: PaySheetSource?
+    @State private var confirmingSent: SentConfirmation?
+
+    private struct SentConfirmation {
+        let action: MoneyLedgerAction
+        let method: String?
+    }
 
     var body: some View {
         let actions = row.actions.compactMap(rowAction) + (messageAction.map { [$0] } ?? [])
@@ -31,6 +37,12 @@ struct MoneyRowActionBar: View {
                     checkoutPage = HostedPage(url: url)
                 }
             }
+        }
+        .confirmationDialog(SentConfirmCopy.title, isPresented: Binding { confirmingSent != nil } set: { if !$0 { confirmingSent = nil } }, titleVisibility: .visible) {
+            Button(SentConfirmCopy.confirm) { if let pending = confirmingSent { confirmingSent = nil; Task { await run(pending.action, method: pending.method) } } }
+            Button(SentConfirmCopy.back, role: .cancel) {}
+        } message: {
+            Text(SentConfirmCopy.message(amount: VamoFormat.money(row.amountCents), coachName: row.person))
         }
     }
 
@@ -59,11 +71,16 @@ struct MoneyRowActionBar: View {
             return RowAction(id: action.key, label: label, role: role, emphasis: emphasis, confirm: confirm ?? .init(title: label, yes: label),
                              choices: methods.filter { seen.insert($0).inserted }.map { method in
                 RowAction.Choice(label: moneyMethodLabel(method), preferred: method == action.defaultMethod) {
-                    await run(action, method: method)
+                    await sendOrConfirm(action, method: method)
                 }
             }) {}
         }
-        return RowAction(id: action.key, label: label, role: role, emphasis: emphasis, confirm: confirm) { await run(action) }
+        return RowAction(id: action.key, label: label, role: role, emphasis: emphasis, confirm: confirm) { await sendOrConfirm(action) }
+    }
+
+    private func sendOrConfirm(_ action: MoneyLedgerAction, method: String? = nil) async {
+        guard action.key == "iPaid" else { await run(action, method: method); return }
+        confirmingSent = SentConfirmation(action: action, method: method)
     }
 
     private func run(_ action: MoneyLedgerAction, method: String? = nil) async {

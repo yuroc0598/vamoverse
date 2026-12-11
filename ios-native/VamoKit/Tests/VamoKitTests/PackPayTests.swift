@@ -2,6 +2,15 @@ import Foundation
 import Testing
 @testable import VamoKit
 
+struct SentConfirmCopyTests {
+    @Test func theReportDialogCopyMatchesTheMock() {
+        #expect(SentConfirmCopy.title == "Report a payment?")
+        #expect(SentConfirmCopy.confirm == "Report payment")
+        #expect(SentConfirmCopy.back == "Back")
+        #expect(SentConfirmCopy.message(amount: "$25", coachName: "Alex") == "Confirm that you sent $25 outside Vamoverse. Alex still needs to confirm receipt.")
+    }
+}
+
 struct PackPayTests {
     @Test func theConfirmButtonNamesTheCardTotalAndTheInAppHandoffForTheRest() {
         #expect(PackPay.confirmLabel(method: "card", totalCents: 80000) == "Pay $800")
