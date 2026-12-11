@@ -598,6 +598,64 @@ export async function cancelEventDay(t: Db, event: EventRow, dayId: string, reas
   return { notified: regs.length, refundedCents, owedReducedCents, directRefunds, refundsLine: refundsLine(refundedCents, directRefunds), effects }
 }
 
+export interface SignupDayCancelOutcome {
+  dayId: string; dayLabel: string; shareCents: number; feeKeptCents: number; refundedCents: number
+  priceAfterCents: number; remainingDays: number; wholeCancelled: boolean; rule: string; refundLine: string; summary: string; effects: Effects
+}
+
+export async function cancelSignupDay(t: Db, regId: string, dayId: string): Promise<SignupDayCancelOutcome> {
+  const { event, reg } = await lockRegistration(t, regId)
+  if (!['held', 'confirmed', 'offered'].includes(reg.status)) throw fail.conflict('This sign-up can’t change days any more.', { reason: 'not_cancellable' })
+  const day = await maybeOne<{ startsAt: Date; status: string }>(t, `SELECT starts_at AS "startsAt", status FROM event_days WHERE id = $1 AND event_id = $2`, [dayId, event.id])
+  if (!day) throw fail.notFound('Day')
+  if (day.status !== 'scheduled') throw fail.conflict('That day is already cancelled.', { reason: 'day_cancelled' })
+  if (new Date(day.startsAt).getTime() <= businessNow().getTime()) throw fail.conflict('That day has already started.', { reason: 'started' })
+  if (!reg.dayIds.includes(dayId)) throw fail.badRequest('That day isn’t part of this sign-up.', { reason: 'not_included' })
+  const remaining = reg.dayIds.filter((d) => d !== dayId)
+  const dayLabel = formatDateTime(day.startsAt, event.timezone, { hour: undefined, minute: undefined })
+  if (!remaining.length) {
+    const span = await eventSpan(t, event.id)
+    const terms = cancelTermsFor(reg, event, span?.firstStartsAt ?? null)
+    const done = await cancelRegistration(t, regId)
+    const after = (await getRegistration(t, regId))!
+    return {
+      dayId, dayLabel, shareCents: reg.priceCents, feeKeptCents: Math.max(0, reg.priceCents - (terms?.refundCents ?? 0)),
+      refundedCents: terms?.refundCents ?? 0, priceAfterCents: after.priceCents, remainingDays: 0, wholeCancelled: true,
+      rule: 'Last remaining day: the whole sign-up is cancelled.', refundLine: terms?.summary ?? done.summary, summary: done.summary, effects: done.effects,
+    }
+  }
+  const scheduled = await t.query<{ id: string }>(`SELECT id FROM event_days WHERE event_id = $1 AND status = 'scheduled'`, [event.id])
+  const active = Math.max(1, scheduled.filter((d) => reg.dayIds.includes(d.id)).length)
+  const share = Math.round(reg.priceCents / active)
+  const pct = refundPctFor(event, day.startsAt)
+  const dayRefund = Math.round((share * pct) / 100)
+  const feeKept = share - dayRefund
+  const effects = noEffects()
+  const settled = await settleToPrice(t, reg, Math.max(0, reg.priceCents - share + feeKept), effects)
+  const claim = sentClaimOf(reg)
+  const claimBack = claimBackFor(claim, pct)
+  await t.query(`UPDATE event_registrations SET day_ids = $2, updated_at = now() WHERE id = $1`, [regId, remaining])
+  const after = (await getRegistration(t, regId))!
+  let money = ''
+  if (settled.refundedCents) money = ` ${formatMoney(settled.refundedCents)} is on its way back to you.`
+  else if (reg.status === 'held' || reg.status === 'offered') money = ` The price is now ${formatMoney(after.priceCents)}.`
+  else if (feeKept) money = ` Late cancellation: ${formatMoney(feeKept)} kept.`
+  else money = ` You now pay ${formatMoney(share)} less.`
+  const rule = pct >= 100 ? 'Free cancellation.' : `Late cancellation: ${formatMoney(feeKept)} kept (${100 - pct}% of the day’s share).`
+  const refundLine = settled.refundedCents ? `${formatMoney(settled.refundedCents)} back to your card.` : money.trim()
+  await owesBack(t, reg, settled.outsideBackCents, claim, claimBack, `${dayLabel} cancelled`)
+  await notifyHosts(t, event, 'event.signup_cancelled', `${reg.playerName} cancelled ${dayLabel} (${event.title})`,
+    `${dayLabel}: ${reg.playerName} cancelled one camp day.${money}`, { link: `/events/${event.id}?tab=signups`, dedupe: `event.signup_day_cancelled:${regId}:${dayId}` })
+  await notifyBooker(t, reg, 'event.day_cancelled', `${event.title}: ${dayLabel} is cancelled`,
+    `${reg.playerName} · ${dayLabel}.${money}`, `event.signup_day_cancelled:${regId}:${dayId}:family`)
+  const summary = `${dayLabel} cancelled.${money}`
+  return {
+    dayId, dayLabel, shareCents: share, feeKeptCents: feeKept, refundedCents: settled.refundedCents,
+    priceAfterCents: after.priceCents, remainingDays: remaining.length, wholeCancelled: false,
+    rule, refundLine, summary, effects,
+  }
+}
+
 export async function cancelWholeEvent(t: Db, event: EventRow, reason: string | null): Promise<{ notified: number; refundedCents: number; directRefunds: DirectRefund[]; refundsLine: string; effects: Effects }> {
   if (event.status !== 'published') throw fail.conflict('Only a published event can be cancelled. Delete a draft instead.', { reason: 'not_allowed' })
   await t.query(`UPDATE events SET status = 'cancelled', cancel_reason = $2, updated_at = now() WHERE id = $1`, [event.id, reason])

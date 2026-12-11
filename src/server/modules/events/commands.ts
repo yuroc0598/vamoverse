@@ -33,8 +33,8 @@ import { campQuote, campQuoteInput } from './quote'
 import { MAX_ORDER_PLAYERS, orderSummary } from '../payments/orders'
 import { registrationPath } from './links'
 import {
-  admitRegistration, cancelEventDay, cancelRegistration, cancelWholeEvent, getRegistration, moveRegistration, promoteEventWaitlist, moveTargets, register, registerOrder, registrationView, removeRegistration,
-  requireRegistration, settleOutside, unsettleOutside, changeRegistrationPaidMethod, markRegistrationNotPaid, withdrawRegistration, type DirectRefund,
+  admitRegistration, cancelEventDay, cancelRegistration, cancelSignupDay, cancelWholeEvent, getRegistration, moveRegistration, promoteEventWaitlist, moveTargets, register, registerOrder, registrationView, removeRegistration,
+  requireRegistration, settleOutside, unsettleOutside, changeRegistrationPaidMethod, markRegistrationNotPaid, withdrawRegistration, type DirectRefund, type SignupDayCancelOutcome,
 } from './registrations'
 import { attendanceFor, listRegistrations, markAttendance, myRegistrations, registrationAccess, registrationDetail, registrationsCsv } from './signups'
 import { markRegistrationSent, registrationRefundSent } from './sent'
@@ -91,8 +91,8 @@ async function partnerInvite(db: Db, eventId: string, code: string | null | unde
 
 interface CancelOutcome { notified: number; refundedCents: number; directRefunds: DirectRefund[]; refundsLine: string }
 
-class PreviewRollback extends Error {
-  constructor(readonly outcome: CancelOutcome) { super('preview') }
+class PreviewRollback<T = CancelOutcome> extends Error {
+  constructor(readonly outcome: T) { super('preview') }
 }
 
 async function previewCancel(run: (t: Db, event: EventRow) => Promise<CancelOutcome>, eventId: string) {
@@ -455,6 +455,38 @@ export const eventCommands = {
       return withEffects(db, async (t) => {
         const done = await cancelRegistration(t, registrationId)
         return { result: { registration: await registrationView(t, registrationId), summary: done.summary }, effects: done.effects }
+      })
+    },
+  }),
+
+  'events.cancelSignupDayPreview': command({
+    summary: 'What cancelling one camp day of a sign-up would do, before confirming: the day’s share, the rule and the refund line.',
+    access: 'user',
+    mutates: false,
+    input: z.object({ registrationId: z.string(), dayId: z.string(), token: z.string().max(64).nullish() }),
+    run: async ({ actor, db }, { registrationId, dayId, token }) => {
+      if (await registrationAccess(db, actor, registrationId, token) !== 'owner') throw fail.forbidden('Only the family can cancel; the organizer removes sign-ups.', { reason: 'not_allowed' })
+      try {
+        await tx(async (t) => { throw new PreviewRollback(await cancelSignupDay(t, registrationId, dayId)) })
+      } catch (e) {
+        if (!(e instanceof PreviewRollback)) throw e
+        const o: SignupDayCancelOutcome = e.outcome as unknown as SignupDayCancelOutcome
+        return { dayId: o.dayId, dayLabel: o.dayLabel, shareCents: o.shareCents, feeKeptCents: o.feeKeptCents, refundedCents: o.refundedCents, priceAfterCents: o.priceAfterCents, remainingDays: o.remainingDays, wholeCancelled: o.wholeCancelled, rule: o.rule, refundLine: o.refundLine, summary: o.summary }
+      }
+      throw fail.conflict('Could not preview.')
+    },
+  }),
+
+  'events.cancelSignupDay': command({
+    summary: 'Cancel one camp day of a sign-up: that day’s share back per the refund rule, the rest of the days stay; cancelling the last remaining day cancels the whole sign-up.',
+    access: 'user',
+    mutates: true,
+    input: z.object({ registrationId: z.string(), dayId: z.string(), token: z.string().max(64).nullish() }),
+    run: async ({ actor, db }, { registrationId, dayId, token }) => {
+      if (await registrationAccess(db, actor, registrationId, token) !== 'owner') throw fail.forbidden('Only the family can cancel; the organizer removes sign-ups.', { reason: 'not_allowed' })
+      return withEffects(db, async (t) => {
+        const done = await cancelSignupDay(t, registrationId, dayId)
+        return { result: { registration: await registrationView(t, registrationId), dayId: done.dayId, dayLabel: done.dayLabel, shareCents: done.shareCents, feeKeptCents: done.feeKeptCents, refundedCents: done.refundedCents, priceAfterCents: done.priceAfterCents, remainingDays: done.remainingDays, wholeCancelled: done.wholeCancelled, rule: done.rule, refundLine: done.refundLine, summary: done.summary }, effects: done.effects }
       })
     },
   }),

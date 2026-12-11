@@ -3569,6 +3569,72 @@
       }
     },
     {
+      "name": "events.cancelSignupDay",
+      "access": "user",
+      "mutates": true,
+      "summary": "Cancel one camp day of a sign-up: that day’s share back per the refund rule, the rest of the days stay; cancelling the last remaining day cancels the whole sign-up.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "registrationId": {
+            "type": "string"
+          },
+          "dayId": {
+            "type": "string"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "registrationId",
+          "dayId"
+        ]
+      }
+    },
+    {
+      "name": "events.cancelSignupDayPreview",
+      "access": "user",
+      "mutates": false,
+      "summary": "What cancelling one camp day of a sign-up would do, before confirming: the day’s share, the rule and the refund line.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "registrationId": {
+            "type": "string"
+          },
+          "dayId": {
+            "type": "string"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "registrationId",
+          "dayId"
+        ]
+      }
+    },
+    {
       "name": "events.changePaid",
       "access": "user",
       "mutates": true,
