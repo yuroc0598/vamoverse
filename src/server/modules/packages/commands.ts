@@ -10,7 +10,7 @@ import { suggestedMethod } from '../bookings/invite-texts'
 import { createCheckoutPayment, openCheckout } from '../payments/core'
 import { getPayHow, payOptionsFor } from '../payments/payhow'
 import { requirePublicProvider } from '../providers/profile'
-import { activatePurchase, createPurchase, getPackage, listPackages, listPurchases, lockPackageForSale, packageInput, savePackage } from './packages'
+import { activatePurchase, createPurchase, deletePackage, getPackage, listPackages, listPurchases, lockPackageForSale, packageInput, savePackage } from './packages'
 
 export const packageCommands = {
   'packages.list': command({
@@ -37,6 +37,14 @@ export const packageCommands = {
     run: async ({ db }, { slug }) => listPackages(db, (await requirePublicProvider(db, slug)).id, { activeOnly: true }),
   }),
 
+  'packages.delete': command({
+    summary: 'Delete a pack: it goes off sale and disappears from the pack lists; buyers keep their credits.',
+    access: 'provider',
+    mutates: true,
+    input: z.object({ packageId: z.string() }),
+    run: ({ actor, db }, { packageId }) => deletePackage(db, actor.providerId, packageId),
+  }),
+
   'packages.quote': command({
     summary: 'A pack with its pay options, the suggested method and the coach’s pay details, for the shared Pay sheet.',
     access: 'user',
@@ -45,7 +53,7 @@ export const packageCommands = {
     input: z.object({ packageId: z.string() }),
     run: async ({ actor, db }, { packageId }) => {
       const pkg = await getPackage(db, packageId)
-      if (!pkg || !pkg.active) throw fail.notFound('Package')
+      if (!pkg || !pkg.active || pkg.deletedAt) throw fail.notFound('Package')
       const how = await getPayHow(db, pkg.providerId)
       const methods = how.methodChoices.filter((c) => c.allowed).map((c) => c.value)
       const takesCards = how.methodChoices.some((c) => c.value === 'card' && c.allowed)
@@ -68,7 +76,7 @@ export const packageCommands = {
       const payMethod = (method ?? 'card') as PayMethod
       const sold = await tx(async (t) => {
         const pkg = await lockPackageForSale(t, packageId)
-        if (!pkg || !pkg.active) throw fail.notFound('Package')
+        if (!pkg || !pkg.active || pkg.deletedAt) throw fail.notFound('Package')
         if (payMethod !== 'card') {
           const how = await getPayHow(t, pkg.providerId)
           if (!how.methodChoices.some((c) => c.value === payMethod && c.allowed)) {

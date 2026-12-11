@@ -10428,6 +10428,24 @@
       }
     },
     {
+      "name": "packages.delete",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Delete a pack: it goes off sale and disappears from the pack lists; buyers keep their credits.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "packageId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "packageId"
+        ]
+      }
+    },
+    {
       "name": "packages.list",
       "access": "provider",
       "mutates": false,
