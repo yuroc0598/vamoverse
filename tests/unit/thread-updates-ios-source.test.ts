@@ -37,4 +37,8 @@ describe('thread update strip + recap actions (build #9)', () => {
     expect(screen).toContain('if message.updateKind == ChatRowCopy.paymentSentKind || message.updateKind == ChatRowCopy.paymentReceivedKind {')
     expect(screen).toContain('Text("Only I can see this")')
   })
+
+  it('renders the inline second action through the same tap verification', () => {
+    expect(screen).toContain('.accessibilityIdentifier("conversation.update.secondAction")')
+  })
 })

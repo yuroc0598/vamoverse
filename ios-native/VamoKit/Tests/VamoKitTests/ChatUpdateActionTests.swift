@@ -15,6 +15,27 @@ struct ChatUpdateActionTests {
         #expect(ChatRowCopy.actionLink(message) == .money(month: nil))
     }
 
+    @Test func everyWiredRecapPathAlsoResolvesInline() throws {
+        let booking = try decode(row(update: #"{"kind":"booking_confirmed","title":"Booking","action":{"label":"View booking","path":"/sessions/ses1"}}"#))
+        #expect(ChatRowCopy.actionLink(booking) == .manageSession(id: "ses1"))
+        let lesson = try decode(row(update: #"{"kind":"booking_moved","title":"Lesson moved","action":{"label":"View lesson","path":"/s/ses2"}}"#))
+        #expect(ChatRowCopy.actionLink(lesson) == .session(id: "ses2"))
+        let invite = try decode(row(update: #"{"kind":"invite","title":"Invite","action":{"label":"View invite","path":"/crew"}}"#))
+        #expect(ChatRowCopy.actionLink(invite) == .invite)
+        let day = try decode(row(update: #"{"kind":"camp_plan","title":"Day plan","action":{"label":"Day plan","path":"/events/ev1/days/d2"}}"#))
+        #expect(ChatRowCopy.actionLink(day) == .eventAttendance(eventId: "ev1", dayId: "d2"))
+        let unwired = try decode(row(update: #"{"kind":"booking_moved","title":"Lesson moved","action":{"label":"OK","path":"/nowhere"}}"#))
+        #expect(unwired.updateAction == UpdateAction(label: "OK", path: "/nowhere") && ChatRowCopy.actionLink(unwired) == nil)
+    }
+
+    @Test func aSecondActionDecodesOnInlineRowsBesideTheFirst() throws {
+        let message = try decode(row(update: #"{"kind":"payment_sent","title":"Payment","action":{"label":"View payment","path":"/money"},"secondAction":{"label":"Check payment","path":"/money"}}"#))
+        #expect(message.secondAction == UpdateAction(label: "Check payment", path: "/money"))
+        #expect(ChatRowCopy.recapLink(message.secondAction!) == .money(month: nil))
+        let plain = try decode(row(update: #"{"kind":"payment_remind","title":"Payment","action":{"label":"View payment","path":"/money"}}"#))
+        #expect(plain.secondAction == nil)
+    }
+
     @Test func noActionMeansNoLinkAndAnActionNeverComesFromTheBodyOrATextRow() throws {
         #expect(try decode(row(update: #"{"kind":"booking_moved","title":"Lesson moved","action":null}"#)).updateAction == nil)
         #expect(try decode(row(update: #"{"kind":"booking_moved","title":"Lesson moved"}"#)).updateAction == nil)

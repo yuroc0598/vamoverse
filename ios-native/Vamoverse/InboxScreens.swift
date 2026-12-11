@@ -1202,6 +1202,12 @@ struct ConversationScreen: View {
                     .frame(minHeight: 44)
                     .accessibilityIdentifier("conversation.update.action")
             }
+            if let second = message.secondAction, let secondLink = ChatRowCopy.recapLink(second) {
+                Button(second.label) { activateUpdate(message.id, expecting: secondLink, rendered: rendered) }
+                    .font(.footnote.weight(.semibold))
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("conversation.update.secondAction")
+            }
             Text(ChatMessageTime.text(message.createdAt, now: Date(), calendar: ChatMessageTime.calendar())).font(.caption2).foregroundStyle(EP.ink)
             if message.updateKind == ChatRowCopy.paymentSentKind || message.updateKind == ChatRowCopy.paymentReceivedKind {
                 Text("Only I can see this").font(.caption2).foregroundStyle(SagePaint.secondaryText)

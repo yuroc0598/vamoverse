@@ -164,9 +164,10 @@ public enum ChatRowCopy {
     public static let viewInvitePath = "/crew"
 
     public static func actionLink(_ message: ChatMessage) -> AppLink? {
-        guard UpdateRuns.isTypedUpdate(message), message.updateKind == paymentRemindKind, let action = message.updateAction,
-              action.label == viewPaymentLabel, action.path == viewPaymentPath else { return nil }
-        return .money(month: nil)
+        if UpdateRuns.isTypedUpdate(message), message.updateKind == paymentRemindKind, let action = message.updateAction,
+              action.label == viewPaymentLabel, action.path == viewPaymentPath { return .money(month: nil) }
+        if let action = message.updateAction { return recapLink(action) }
+        return nil
     }
 
     public static func recapLink(_ action: UpdateAction) -> AppLink? {
@@ -191,8 +192,10 @@ public enum ChatRowCopy {
 
     public static func tapLink(messageId: String, expecting: AppLink, in messages: [ChatMessage], threadKind: String, rendered: GroupContext?, loaded: GroupContext?, current: GroupContext, readSucceeded: Bool) -> AppLink? {
         guard readSucceeded, ChatList.oneToOneKinds.contains(threadKind), let rendered, rendered.accepts(current), ChatRead.visible(loaded: loaded, current: current),
-              let message = messages.first(where: { $0.id == messageId }), let link = actionLink(message), link == expecting else { return nil }
-        return link
+              let message = messages.first(where: { $0.id == messageId }) else { return nil }
+        let links = [actionLink(message), message.secondAction.flatMap(recapLink)].compactMap { $0 }
+        guard links.contains(expecting) else { return nil }
+        return expecting
     }
 
     public static func author(_ message: ChatMessage) -> String? {
