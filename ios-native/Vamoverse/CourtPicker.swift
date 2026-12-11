@@ -54,7 +54,17 @@ final class CourtFinder: NSObject, ObservableObject, CLLocationManagerDelegate {
             manager.requestWhenInUseAuthorization()
             manager.requestLocation()
         }
+        applyMockLocationIfPresent()
         search()
+    }
+
+    private func applyMockLocationIfPresent() {
+        guard userLocation == nil else { return }
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "-VamoMockLocation"), i + 1 < args.endIndex else { return }
+        let parts = args[i + 1].split(separator: ",").compactMap { Double($0) }
+        guard parts.count == 2 else { return }
+        userLocation = CLLocation(latitude: parts[0], longitude: parts[1])
     }
 
     func search() {
@@ -294,7 +304,8 @@ private struct FindCourtSheet: View {
                                     }
                                 }
                                 .frame(minHeight: 38)
-                                .padding(.horizontal, 12)
+                                .padding(.leading, 29)
+                                .padding(.trailing, 29)
                                 .padding(.vertical, 11)
                                 .background(pickedId == result.id ? EP.courtSelected : Color.clear, in: RoundedRectangle(cornerRadius: 12))
                             }

@@ -50,7 +50,7 @@ export function pushMode(): 'apns' | 'log' | 'off' {
   return apnsConfig() ? 'apns' : isProduction() ? 'off' : 'log'
 }
 
-export function secret(name: 'AUTH_SECRET' | 'CRON_SECRET' | 'LINK_SECRET'): string {
+export function secret(name: 'AUTH_SECRET' | 'CRON_SECRET' | 'LINK_SECRET' | 'MCP_DRAFT_SECRET'): string {
   const value = env(name)
   if (value) return value
   if (isProduction()) throw new Error(`${name} is required in production`)

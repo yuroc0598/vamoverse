@@ -515,6 +515,17 @@ private struct MoreCardTopKey: PreferenceKey {
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }
 
+private extension View {
+    @ViewBuilder
+    func hideSystemLinkIndicator() -> some View {
+        if #available(iOS 18.4, *) {
+            self.navigationLinkIndicatorVisibility(.hidden)
+        } else {
+            self
+        }
+    }
+}
+
 private struct ClientRow: View {
     let client: Client
     let timeZone: String
@@ -535,6 +546,7 @@ private struct ClientRow: View {
         } else {
             NavigationLink(value: AppLink.student(id: client.playerId)) { content }
                 .buttonStyle(.plain)
+                .hideSystemLinkIndicator()
                 .listRowSeparator(.hidden)
                 .accessibilityAddTraits(.isLink)
                 .accessibilityIdentifier("student.\(client.playerName)")

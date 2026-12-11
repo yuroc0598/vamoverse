@@ -63,11 +63,9 @@ struct PlayerPicker: View {
         }
         ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
             rowButton(row)
-                .overlay(alignment: .bottom) {
-                    if index < rows.count - 1 {
-                        Rectangle().fill(EP.hairline).frame(height: 1).padding(.leading, -28).padding(.trailing, -16)
-                    }
-                }
+            if index < rows.count - 1 {
+                Rectangle().fill(EP.hairline).frame(height: 1).padding(.leading, -28).padding(.trailing, -16)
+            }
         }
         if let invite {
             inviteButton(invite)
@@ -217,7 +215,7 @@ struct PlayerPicker: View {
                     .accessibilityHidden(true)
                 }
             }
-            .frame(minHeight: 56)
+            .frame(height: 56)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

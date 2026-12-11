@@ -114,6 +114,8 @@ export async function revokeSession(db: Db, token: string, deviceToken: string |
     const session = await presentedSession(t, token)
     if (!session) return
     if (!session.revoked) await t.query(`UPDATE auth_sessions SET revoked_at = now() WHERE id = $1`, [session.id])
+    const { clearOAuthLoginSessions } = await import('../mcp/oauth/users')
+    await clearOAuthLoginSessions(t, session.userId)
     if (deviceToken) {
       await t.query(`DELETE FROM devices WHERE token = $1 AND user_id = $2 AND (registration_session = $3 OR registration_session IS NULL)`, [deviceToken, session.userId, session.id])
     }
@@ -123,6 +125,8 @@ export async function revokeSession(db: Db, token: string, deviceToken: string |
 export async function revokeUserSessions(db: Db, userId: string, keepToken: string | null = null): Promise<void> {
   await db.query(`UPDATE auth_sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL AND access_hash IS DISTINCT FROM $2`,
     [userId, keepToken ? tokenHash(keepToken) : null])
+  const { clearOAuthLoginSessions } = await import('../mcp/oauth/users')
+  await clearOAuthLoginSessions(db, userId)
   await db.query(`DELETE FROM devices WHERE user_id = $1`, [userId])
 }
 

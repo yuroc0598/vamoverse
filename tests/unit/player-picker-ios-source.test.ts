@@ -10,6 +10,7 @@ const providers = readFileSync('ios-native/VamoKit/Sources/VamoKit/ProviderModel
 const adults = readFileSync('ios-native/VamoKit/Sources/VamoKit/AdultGroup.swift', 'utf8')
 const chats = readFileSync('ios-native/VamoKit/Sources/VamoKit/ChatList.swift', 'utf8')
 const me = readFileSync('ios-native/Vamoverse/MeScreen.swift', 'utf8')
+const emerald = readFileSync('ios-native/Vamoverse/EmeraldPearl.swift', 'utf8')
 
 describe('unified player picker (mock overlay-pk.js)', () => {
   it('searches name or phone in a magnifier field: 44pt inset-17 sage in sheets, 50pt full-bleed gray inline', () => {
@@ -22,7 +23,7 @@ describe('unified player picker (mock overlay-pk.js)', () => {
   })
 
   it('renders 56pt rows with a bold 15.5pt name, a Student tag and a 13pt subtitle', () => {
-    expect(picker).toContain('.frame(minHeight: 56)')
+    expect(picker).toContain('.frame(height: 56)')
     expect(picker).toContain('.font(.system(size: 15.5, weight: .bold))')
     expect(picker).toContain('PlayerPickerModel.studentTag')
     expect(model).toContain('public static let studentTag = "Student"')
@@ -69,7 +70,7 @@ describe('unified player picker (mock overlay-pk.js)', () => {
 describe('unified player picker call sites (payload contract kept)', () => {
   it('picker rows match the locked pitch with 36 avatars, an 18 tag, 20 check discs and a mint invite card', () => {
     expect(picker).toContain('Avatar(name: row.name, photoUrl: row.photoUrl, size: 36)')
-    expect(picker).toContain('.frame(minHeight: 56)')
+    expect(picker).toContain('.frame(height: 56)')
     expect(picker).toContain('.padding(.vertical, 2)')
     expect(picker).toContain('.strokeBorder(EP.sage, lineWidth: 1.5)')
     expect(picker).toContain('.frame(width: 20, height: 20)')
@@ -170,8 +171,8 @@ describe('unified player picker call sites (payload contract kept)', () => {
   it('single- and group-select rows are split by full-width hairlines and Add N is a 42pt button inset to 20', () => {
     expect(picker).toContain('ForEach(Array(rows.enumerated()), id: \\.offset)')
     expect(picker).toContain('if index < rows.count - 1 {')
-    expect(picker).toContain('.overlay(alignment: .bottom)')
     expect(picker).toContain('Rectangle().fill(EP.hairline).frame(height: 1).padding(.leading, -28).padding(.trailing, -16)')
+    expect(picker).not.toContain('.overlay(alignment: .bottom)')
     expect(picker).toContain('Text("Add \\(addCount)").frame(maxWidth: .infinity, minHeight: 42)')
     expect(picker).toContain('.padding(.top, 8)')
     expect(picker).toContain('.padding(.horizontal, 4)')
@@ -181,5 +182,10 @@ describe('unified player picker call sites (payload contract kept)', () => {
   it('avatars fill the 36pt circle in both the photo and the initials branch', () => {
     expect(me).toContain('.scaledToFill().frame(width: size, height: size).clipped()')
     expect(me).toContain('placeholder.frame(width: size, height: size)')
+  })
+
+  it('the sheet band paints an exact 51pt with the background after the frame', () => {
+    expect(emerald).toContain('.frame(maxWidth: .infinity, minHeight: 51, maxHeight: 51, alignment: .leading)')
+    expect(emerald).toContain('.background(EP.hero)')
   })
 })

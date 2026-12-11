@@ -401,6 +401,12 @@
       "screen": "safari",
       "target": "safari",
       "public": true
+    },
+    {
+      "pattern": "/oauth/consent",
+      "screen": "safari",
+      "target": "safari",
+      "public": true
     }
   ],
   "webOnly": [

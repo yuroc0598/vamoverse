@@ -231,6 +231,16 @@ private struct SingleLessonForm: View {
         }
         .background(EP.white)
         .onAppear { applyInitial() }
+        .onChange(of: day) { publishError = nil }
+        .onChange(of: starts) { publishError = nil }
+        .onChange(of: length) { publishError = nil }
+        .onChange(of: repeatWeekly) { publishError = nil }
+        .onChange(of: playerId) { publishError = nil }
+        .onChange(of: invitePhone) { publishError = nil }
+        .onChange(of: groupPlayers) { publishError = nil }
+        .onChange(of: kind) { publishError = nil }
+        .onChange(of: price) { publishError = nil }
+        .onChange(of: inviteName) { publishError = nil }
     }
 
     private func applyInitial() {

@@ -21,6 +21,11 @@ struct VamoverseApp: App {
                 .toastOverlay(toasts)
                 .onAppear {
                     ActivitySetup.start()
+                    #if targetEnvironment(simulator) && VAMO_FIXTURE_CLOCK
+                    if let warning = AppClock.launchWarning {
+                        toasts.warn(warning)
+                    }
+                    #endif
                     appDelegate.session = session
                     appDelegate.navigator = navigator
                     navigator.checkoutScopeProvider = { [session] in checkoutReadScope(session) }
