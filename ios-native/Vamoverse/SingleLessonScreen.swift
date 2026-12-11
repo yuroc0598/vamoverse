@@ -14,7 +14,7 @@ struct SingleLessonScreen: View {
             Loaded(load: { () async throws(APIError) in
                 (try await session.api.run(.providerSettings), try await session.api.run(.clientsList, ClientsListInput()), try await session.api.run(.courtsList))
             }, reloadsOnDataChange: false) { data, _ in
-                SingleLessonForm(timezone: data.0.timezone, clients: data.1, courts: data.2, initialDate: initialDate, initialTime: initialTime)
+                SingleLessonForm(timezone: data.0.timezone, payHow: data.0.payHow, clients: data.1, courts: data.2, initialDate: initialDate, initialTime: initialTime)
             }
         }
         .toolbar(.hidden, for: .navigationBar)
@@ -23,6 +23,7 @@ struct SingleLessonScreen: View {
 
 private struct SingleLessonForm: View {
     let timezone: String
+    let payHow: PayHow
     let clients: [Client]
     let courts: [Court]
     var initialDate: String? = nil
@@ -79,7 +80,7 @@ private struct SingleLessonForm: View {
             kind: kind, title: isGroup ? "Group lesson" : "Private lesson",
             description: nil, discipline: nil, audience: AgeRange.audience(lo: ageLo, hi: ageHi, fallback: "adults"),
             capacity: isGroup ? (Int(players) ?? 4) : 1,
-            priceCents: cents(price) ?? 0, methods: [], cardTiming: nil,
+            priceCents: cents(price) ?? 0, methods: (cents(price) ?? 0) > 0 ? payHow.methodChoices.filter(\.allowed).map(\.value) : [], cardTiming: nil,
             acceptsCredits: false,
             levelSystem: levelSystem.isEmpty ? nil : levelSystem,
             levelMin: nil, levelMax: nil,

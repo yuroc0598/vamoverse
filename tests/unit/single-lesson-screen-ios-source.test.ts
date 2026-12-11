@@ -51,6 +51,8 @@ describe('05/105 single-lesson screen (#28)', () => {
     expect(screen).toContain('try await session.api.run(.offeringsCreate, input)')
     expect(screen).toContain('slotsPerDay: 1')
     expect(screen).toContain('input.playerId = !isGroup && !playerId.isEmpty ? playerId : nil')
+    expect(screen).toContain('payHow.methodChoices.filter(\\.allowed).map(\\.value)')
+    expect(screen).not.toContain('methods: [], cardTiming: nil')
     expect(screen).toContain('navigator.open(.session(id: sessionId)')
     expect(screen).toContain('start > Business.now()')
     expect(screen).toContain('var initialDate: String? = nil')
