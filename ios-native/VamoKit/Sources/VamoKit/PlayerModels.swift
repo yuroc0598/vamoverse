@@ -227,6 +227,13 @@ public struct BookingDetail: Decodable, Sendable, Equatable {
     public let prepaidLessonsLeft: Int?
     public let rescheduledFrom: String?
     public let rescheduledBy: String?
+    public let moveAsk: MoveAsk?
+
+    public struct MoveAsk: Decodable, Sendable, Equatable {
+        public let text: String
+        public let okLabel: String
+        public let cantLabel: String
+    }
 }
 
 public struct SessionPage: Decodable, Sendable, Equatable {

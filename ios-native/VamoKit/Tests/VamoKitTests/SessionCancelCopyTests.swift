@@ -147,3 +147,25 @@ struct SessionCancelCopyTests {
         return (try? String(contentsOf: directory.appendingPathComponent("Vamoverse", isDirectory: true).appendingPathComponent(name), encoding: .utf8)) ?? ""
     }
 }
+
+struct CampDayCancelTests {
+    @Test func theDayDialogUsesTheSharedCampCopy() {
+        #expect(SessionCancelCopy.playerTitle(kind: "camp") == "Cancel this camp day?")
+        #expect(SessionCancelCopy.playerConfirm(kind: "camp") == "Cancel day")
+        #expect(SessionCancelCopy.campDayMessage(rule: "Free cancellation.", refundLine: "$90 back to your card.") == "Free cancellation. $90 back to your card.")
+        #expect(SessionCancelCopy.campDayMessage(rule: "", refundLine: "You now pay $90 less.") == "You now pay $90 less.")
+        #expect(SessionCancelCopy.campDayCancelToast(hostName: "Alex Rivera") == "Cancelled. Alex is told.")
+    }
+
+    @Test func theDayPreviewDecodesTheServerOutcome() throws {
+        func decode(_ object: [String: Any]) throws -> SignupDayCancel {
+            try VamoJSON.decoder().decode(SignupDayCancel.self, from: JSONSerialization.data(withJSONObject: object))
+        }
+        let preview = try decode(["dayId": "day_1", "dayLabel": "Mon, Dec 21", "shareCents": 9000, "feeKeptCents": 0, "refundedCents": 9000,
+                                   "priceAfterCents": 36000, "remainingDays": 4, "wholeCancelled": false,
+                                   "rule": "Free cancellation.", "refundLine": "$90 back to your card.", "summary": "Mon, Dec 21 cancelled."])
+        #expect(preview.dayLabel == "Mon, Dec 21" && preview.shareCents == 9000 && !preview.wholeCancelled)
+        #expect(preview.registration == nil)
+        #expect(SessionCancelCopy.campDayMessage(rule: preview.rule, refundLine: preview.refundLine) == "Free cancellation. $90 back to your card.")
+    }
+}

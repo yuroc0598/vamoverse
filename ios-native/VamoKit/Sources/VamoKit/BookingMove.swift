@@ -65,6 +65,21 @@ extension Command where Input == MoveBookingInput, Output == MoveBookingResult {
     public static var bookingsMove: Self { .init("bookings.move") }
 }
 
+public struct MoveAnswerInput: Encodable, Sendable, Equatable {
+    public let bookingId: String
+    public let answer: String
+    public let token: String?
+    public init(bookingId: String, token: String? = nil) { self.bookingId = bookingId; self.answer = "ok"; self.token = token }
+}
+
+public struct MoveAnswerResult: Decodable, Sendable, Equatable {
+    public let message: String?
+}
+
+extension Command where Input == MoveAnswerInput, Output == MoveAnswerResult {
+    public static var bookingsMoveAnswer: Self { .init("bookings.moveAnswer") }
+}
+
 public enum BookingReschedule: Sendable {
     public static func coachFirst(_ name: String) -> String {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)

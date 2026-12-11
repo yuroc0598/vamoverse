@@ -291,6 +291,8 @@ struct RegistrationScreen: View {
     @Environment(Toasts.self) private var toasts
     @State private var checkout: HostedPage?
     @State private var paySheet: PaySheetSource?
+    @State private var dayPreview: SignupDayCancel?
+    @State private var previewingDay: String?
     @State private var confirmCancel = false
     @State private var busy = false
     @State private var another: EventPublic?
@@ -379,10 +381,42 @@ struct RegistrationScreen: View {
                 }
                 Section(header: SageHeader("Days")) {
                     ForEach(d.days) { day in
-                        HStack {
-                            Text(VamoFormat.sessionRange(start: day.startsAt, end: day.endsAt, timeZone: d.event.timezone)).font(.subheadline)
-                                .strikethrough(day.status == "cancelled")
-                            if day.status == "cancelled" { StatusBadge(text: "Cancelled", variant: "error") }
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                Text(VamoFormat.sessionRange(start: day.startsAt, end: day.endsAt, timeZone: d.event.timezone)).font(.subheadline)
+                                    .strikethrough(day.status == "cancelled")
+                                if day.status == "cancelled" { StatusBadge(text: "Cancelled", variant: "error") }
+                                Spacer(minLength: 0)
+                                if canCancelDay(d, day) {
+                                    if previewingDay == day.id {
+                                        ProgressView().controlSize(.small)
+                                            .accessibilityIdentifier("registration.dayCancelling.\(day.id)")
+                                    } else {
+                                        Button("Cancel", role: .destructive) { Task { await previewDayCancel(day, d.event.title, reload) } }
+                                            .buttonStyle(.bordered).controlSize(.small)
+                                            .disabled(busy)
+                                            .accessibilityIdentifier("registration.dayCancel.\(day.id)")
+                                    }
+                                }
+                            }
+                            if let preview = dayPreview, preview.dayId == day.id {
+                                Card {
+                                    Text(SessionCancelCopy.playerTitle(kind: "camp")).font(.headline)
+                                        .accessibilityIdentifier("registration.dayCancelTitle")
+                                    Text(SessionCancelCopy.campDayMessage(rule: preview.rule, refundLine: preview.refundLine))
+                                        .font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                                        .accessibilityIdentifier("registration.dayCancelRule")
+                                    HStack {
+                                        Button(role: .destructive) { Task { await cancelDay(preview, hostName: d.hosts.first?.name ?? "", reload) } } label: { Text(SessionCancelCopy.playerConfirm(kind: "camp")).frame(maxWidth: .infinity) }
+                                            .buttonStyle(.borderedProminent)
+                                            .disabled(busy)
+                                            .accessibilityIdentifier("registration.dayCancelConfirm")
+                                        Button { dayPreview = nil } label: { Text("Back").frame(maxWidth: .infinity) }
+                                            .buttonStyle(.bordered)
+                                            .accessibilityIdentifier("registration.dayCancelBack")
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -453,6 +487,34 @@ struct RegistrationScreen: View {
 
     private func balancePaySubtitle(_ d: RegistrationDetail) -> String {
         "\(d.registration.playerName) · \(d.groupLine ?? d.registration.optionLabel)"
+    }
+
+    private func canCancelDay(_ d: RegistrationDetail, _ day: EventDayView) -> Bool {
+        d.access == "owner" && ["held", "confirmed", "offered"].contains(d.registration.status) && day.status == "scheduled" && day.canCancel
+    }
+
+    private func previewDayCancel(_ day: EventDayView, _ title: String, _ reload: @escaping @MainActor () async -> Void) async {
+        previewingDay = day.id
+        defer { previewingDay = nil }
+        busy = true
+        defer { busy = false }
+        if let preview = await perform(session, toasts, { () async throws(APIError) in
+            try await session.api.run(.eventsCancelSignupDayPreview, SignupDayCancelInput(registrationId: registrationId, dayId: day.id, token: token))
+        }) {
+            dayPreview = preview
+        }
+    }
+
+    private func cancelDay(_ preview: SignupDayCancel, hostName: String, _ reload: @escaping @MainActor () async -> Void) async {
+        busy = true
+        defer { busy = false }
+        if await perform(session, toasts, { () async throws(APIError) in
+            try await session.api.run(.eventsCancelSignupDay, SignupDayCancelInput(registrationId: registrationId, dayId: preview.dayId, token: token))
+        }) != nil {
+            dayPreview = nil
+            toasts.success(SessionCancelCopy.campDayCancelToast(hostName: hostName))
+            await reload()
+        }
     }
 
     private func markSent(_ method: PayMethod, order: OrderSummary?, _ reload: @escaping @MainActor () async -> Void) async {

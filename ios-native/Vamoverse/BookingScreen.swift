@@ -118,6 +118,23 @@ private struct BookingContent: View {
                         .background(SagePaint.infoFill, in: RoundedRectangle(cornerRadius: 12))
                         .accessibilityIdentifier("booking.movedFrom")
                 }
+                if let ask = detail.moveAsk {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(ask.text)
+                            .font(.subheadline)
+                            .accessibilityIdentifier("booking.moveAsk")
+                        HStack(spacing: 12) {
+                            Button { Task { await answerMove() } } label: { Text(ask.okLabel).frame(maxWidth: .infinity) }
+                                .buttonStyle(EPButtonStyle(role: .primary))
+                                .accessibilityIdentifier("booking.moveOk")
+                            Button { confirmCancel = true } label: { Text(ask.cantLabel).frame(maxWidth: .infinity) }
+                                .buttonStyle(EPButtonStyle(role: .secondary))
+                                .accessibilityIdentifier("booking.moveCant")
+                        }
+                    }
+                    .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(SagePaint.infoFill, in: RoundedRectangle(cornerRadius: 12))
+                }
                 Card {
                     NavigationLink(value: AppLink.provider(slug: detail.session.providerSlug)) { Text(detail.session.providerName).font(.subheadline).tapTarget() }
                     Text(detail.session.title).font(.title3.bold())
@@ -518,6 +535,14 @@ private struct BookingContent: View {
     private var moveConfirmBody: String {
         guard selectedTarget != nil else { return "" }
         return BookingReschedule.confirmBody(currentDay: VamoFormat.date(detail.session.startsAt, timeZone: detail.session.timezone), isPaid: detail.paidCents > 0, coach: rescheduleCoach)
+    }
+
+    private func answerMove() async {
+        guard let result = await perform(session, toasts, { () async throws(APIError) in
+            try await session.api.run(.bookingsMoveAnswer, MoveAnswerInput(bookingId: booking.id, token: token))
+        }) else { return }
+        toasts.success(result.message ?? "Thanks. See you then.")
+        await reload()
     }
 
     private func openReschedule() async {

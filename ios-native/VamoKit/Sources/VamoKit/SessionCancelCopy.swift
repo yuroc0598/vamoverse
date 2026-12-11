@@ -86,6 +86,18 @@ public enum SessionCancelCopy {
         return "Cancel lesson"
     }
 
+    public static func campDayMessage(rule: String, refundLine: String) -> String {
+        let rule = rule.trimmingCharacters(in: .whitespacesAndNewlines)
+        let refund = refundLine.trimmingCharacters(in: .whitespacesAndNewlines)
+        if rule.isEmpty { return refund }
+        if refund.isEmpty || rule.contains(refund) { return rule }
+        return "\(rule) \(refund)"
+    }
+
+    public static func campDayCancelToast(hostName: String) -> String {
+        "Cancelled. \(firstName(hostName)) is told."
+    }
+
     public static func rosterInput(lessons: [CancelCopyLesson], dateShort: String, roster: [RosterCancelRow], isDay: Bool) -> CancelCopyInput {        let card = roster.filter { $0.paymentStatus == "paid" }.count
         let direct = roster.filter { $0.paymentStatus == "paid_external" }.count
         let unpaid = roster.filter { $0.paymentStatus != "paid" && $0.paymentStatus != "paid_external" }.map { firstName($0.name) }
