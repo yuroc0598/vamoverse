@@ -51,6 +51,7 @@ private struct SingleLessonForm: View {
     @State private var locationName = ""
     @State private var saving = false
     @State private var pastStart = false
+    @State private var publishError: String? = nil
     @State private var appliedInitial = false
 
     private var isGroup: Bool { kind == "group" }
@@ -71,6 +72,7 @@ private struct SingleLessonForm: View {
 
     private func submit() {
         guard !saving else { return }
+        publishError = nil
         let dayString = Zoned.strings(day, timeZone: timezone).date
         let timeString = Zoned.strings(starts, timeZone: timezone).time
         guard let start = Zoned.date(dayString, timeString, timeZone: timezone), start > Business.now() else { pastStart = true; return }
@@ -104,9 +106,19 @@ private struct SingleLessonForm: View {
             do throws(APIError) {
                 let result: OfferingSaved = try await session.api.run(.offeringsCreate, input)
                 if isGroup, let sessionId = result.sessionId {
+                    var failed: [String] = []
                     for pick in groupPlayers {
                         guard let pid = pick.playerId else { continue }
-                        _ = try? await session.api.run(.bookingsAddPlayer, AddPlayerInput(sessionId: sessionId, playerId: pid, allFuture: false))
+                        do throws(APIError) {
+                            _ = try await session.api.run(.bookingsAddPlayer, AddPlayerInput(sessionId: sessionId, playerId: pid, allFuture: false))
+                        } catch {
+                            failed.append(pick.name)
+                        }
+                    }
+                    if !failed.isEmpty {
+                        let message = "Couldn't add \(failed.joined(separator: ", ")) to the session."
+                        publishError = message
+                        toasts.error(APIError(code: "add_player", message: message, status: 0))
                     }
                 }
                 if let sessionId = result.sessionId {
@@ -116,6 +128,7 @@ private struct SingleLessonForm: View {
                 }
             } catch {
                 session.handle(error)
+                publishError = error.plainMessage
                 toasts.error(error)
             }
         }
@@ -208,6 +221,10 @@ private struct SingleLessonForm: View {
                     .controlSize(.large)
                     .disabled(saving)
                     .accessibilityIdentifier("lessonForm.submit")
+                if let publishError {
+                    Text(publishError).font(.caption).foregroundStyle(Color.red)
+                        .accessibilityIdentifier("lessonForm.publishError")
+                }
             }
             }
             .padding(.horizontal, 17)
