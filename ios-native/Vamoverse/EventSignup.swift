@@ -3,6 +3,7 @@ import VamoKit
 
 struct EventSignUpSheet: View {
     let page: EventPublic
+    let optionId: String?
     let done: (_ registered: Registered) -> Void
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
@@ -23,8 +24,9 @@ struct EventSignUpSheet: View {
     @State private var quote: OrderQuote?
     @State private var requestId = UUID().uuidString
 
-    init(page: EventPublic, partnerCode: String? = nil, playerIds: [String] = [], done: @escaping (_ registered: Registered) -> Void) {
+    init(page: EventPublic, partnerCode: String? = nil, playerIds: [String] = [], optionId: String? = nil, done: @escaping (_ registered: Registered) -> Void) {
         self.page = page
+        self.optionId = optionId
         self.done = done
         _family = State(initialValue: page.family)
         _partnerCode = State(initialValue: partnerCode ?? "")
@@ -230,6 +232,10 @@ struct EventSignUpSheet: View {
 
     private func pickDefault(_ member: EventPublic.FamilyMember) {
         guard options[member.playerId] == nil else { return }
+        if let optionId, member.options.contains(where: { $0.optionId == optionId && ($0.eligible || $0.waitlist) }) {
+            options[member.playerId] = optionId
+            return
+        }
         let open = page.options.filter { option in member.options.contains { $0.optionId == option.id && ($0.eligible || $0.waitlist) } }
         if page.options.count == 1 || open.count == 1 { options[member.playerId] = (page.options.count == 1 ? page.options[0] : open[0]).id }
     }

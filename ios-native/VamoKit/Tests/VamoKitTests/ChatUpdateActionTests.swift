@@ -207,4 +207,11 @@ struct ChatUpdateActionTests {
         #expect(ChatRowCopy.actionLink(message) == nil)
         #expect(ChatRowCopy.recapLink(message.secondAction!) == nil)
     }
+
+    @Test func aCampInviteEventPathResolvesToThePublicEventPageWithItsOption() throws {
+        #expect(ChatRowCopy.recapLink(UpdateAction(label: "View invite", path: "/events/ev1?option=op2")) == .event(id: "ev1", option: "op2", partner: nil))
+        #expect(ChatRowCopy.recapLink(UpdateAction(label: "View invite", path: "/events/ev1")) == .event(id: "ev1", option: nil, partner: nil))
+        #expect(ChatRowCopy.recapLink(UpdateAction(label: "View invite", path: "/events/ev1?tab=signups")) == nil)
+        #expect(ChatRowCopy.recapLink(UpdateAction(label: "View invite", path: "/crew")) == .invite)
+    }
 }

@@ -184,6 +184,10 @@ struct AvailableSessionSheet: View {
     @State private var end = Date()
     @State private var saving = false
     @State private var confirmingRemove = false
+    @State private var courts: [Court] = []
+    @State private var courtId = ""
+    @State private var courtPlace = ""
+    @State private var repeatWeekly = false
 
     private var line: String {
         [item.dayText, item.timeText].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
@@ -212,6 +216,7 @@ struct AvailableSessionSheet: View {
         .task { await load() }
         .confirmationDialog("Remove available time?", isPresented: $confirmingRemove, titleVisibility: .visible) {
             Button("Just this time", role: .destructive) { Task { await remove() } }
+            Button("Every week", role: .destructive) { Task { await removeSeries() } }
             Button("Back", role: .cancel) {}
         }
         .sheet(isPresented: $editing) {
@@ -220,6 +225,14 @@ struct AvailableSessionSheet: View {
                 Form {
                     FormDateTimeRow(label: "Start", selection: $start)
                     FormDateTimeRow(label: "End", selection: $end)
+                    CourtPicker(courtId: $courtId, place: $courtPlace,
+                                courts: courts.map(CourtOption.init), scope: "calendar.openAvailable.court", labelCaps: false)
+                        .accessibilityIdentifier("calendar.openAvailable.court")
+                    Picker("Repeat", selection: Binding(get: { repeatWeekly ? "weekly" : "once" }, set: { repeatWeekly = $0 == "weekly" })) {
+                        Text("Once").tag("once")
+                        Text("Every week").tag("weekly")
+                    }
+                    .accessibilityIdentifier("calendar.openAvailable.repeat")
                     Button(saving ? "Saving…" : "Save") { Task { await save() } }.disabled(saving)
                         .accessibilityIdentifier("calendar.openAvailable.save")
                 }
@@ -234,6 +247,10 @@ struct AvailableSessionSheet: View {
             view = got
             start = got.startsAt
             end = got.endsAt
+            repeatWeekly = got.oneTime != true
+        }
+        if let list = await perform(session, toasts, refresh: false, { () async throws(APIError) in try await session.api.run(.courtsList) }) {
+            courts = list
         }
     }
 
@@ -243,8 +260,10 @@ struct AvailableSessionSheet: View {
         defer { saving = false }
         let local = Zoned.strings(start, timeZone: v.timezone)
         let minutes = max(15, Int(end.timeIntervalSince(start) / 60))
-        let input = UpdateSessionInput(sessionId: sid, date: local.date, startTime: local.time, durationMinutes: minutes, capacity: v.capacity,
+        var input = UpdateSessionInput(sessionId: sid, date: local.date, startTime: local.time, durationMinutes: minutes, capacity: v.capacity,
                                        note: v.note, courtStatus: v.courtStatus ?? "unknown", courtConfirmation: v.courtConfirmation)
+        input.courtId = courtId.isEmpty ? nil : courtId
+        input.repeatChoice = repeatWeekly ? "every_week" : "once"
         guard await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.sessionsUpdate, input) }) != nil else { return }
         session.dataChanged()
         editing = false
@@ -254,6 +273,13 @@ struct AvailableSessionSheet: View {
     private func remove() async {
         guard let sid = item.link.sessionId else { return }
         guard await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.sessionsCancel, CancelSessionInput(sessionId: sid, reason: nil)) }) != nil else { return }
+        session.dataChanged()
+        done()
+    }
+
+    private func removeSeries() async {
+        guard let sid = item.link.sessionId else { return }
+        guard await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.sessionsRemoveSeries, RemoveSeriesInput(sessionId: sid)) }) != nil else { return }
         session.dataChanged()
         done()
     }

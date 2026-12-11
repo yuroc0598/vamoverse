@@ -25,3 +25,12 @@ describe('open Available block sheet (271)', () => {
     expect(coach).toContain('.confirmationDialog("Remove available time?", isPresented: $confirmingRemove')
     expect(coach).toContain('Button("Just this time", role: .destructive)')
   })
+
+  it('the Edit sheet carries court, Once/Every week and Remove Every week', () => {
+    expect(coach).toContain('CourtPicker(courtId: $courtId, place: $courtPlace,')
+    expect(coach).toContain('.accessibilityIdentifier("calendar.openAvailable.court")')
+    expect(coach).toContain('.accessibilityIdentifier("calendar.openAvailable.repeat")')
+    expect(coach).toContain('input.repeatChoice = repeatWeekly ? "every_week" : "once"')
+    expect(coach).toContain('try await session.api.run(.sessionsRemoveSeries, RemoveSeriesInput(sessionId: sid))')
+    expect(coach).toContain('Button("Every week", role: .destructive)')
+  })

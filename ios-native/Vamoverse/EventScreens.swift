@@ -55,6 +55,7 @@ struct EventRow: View {
 
 struct EventScreen: View {
     let eventId: String
+    var optionId: String? = nil
     var partnerCode: String? = nil
     @Environment(SessionStore.self) private var session
     @Environment(Navigator.self) private var navigator
@@ -137,7 +138,7 @@ struct EventScreen: View {
                             .accessibilityIdentifier("event.signup")
                         if let note = page.signedOutNote { Text(note).font(.caption).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("event.signedOutNote") }
                     } else if page.viewer.eligible {
-                        Button { signingUp = SignUpRequest(page: page) } label: { Text(page.waitlistOpen && !page.open ? "Join the waitlist" : Labels.shared.eventCopy("register", fallback: "Register")).fontWeight(.semibold) }
+                        Button { signingUp = SignUpRequest(page: page, optionId: optionId) } label: { Text(page.waitlistOpen && !page.open ? "Join the waitlist" : Labels.shared.eventCopy("register", fallback: "Register")).fontWeight(.semibold) }
                             .accessibilityIdentifier("event.signup")
                     } else if let message = page.viewer.message ?? page.closedReason {
                         Text(message).font(.subheadline).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("event.closed")
@@ -178,7 +179,7 @@ struct EventScreen: View {
                     navigator.open(link, isProvider: session.account?.isProvider ?? false)
                 }
             }) { request in
-                EventSignUpSheet(page: request.page, partnerCode: partnerCode, playerIds: request.playerIds) { result in
+                EventSignUpSheet(page: request.page, partnerCode: partnerCode, playerIds: request.playerIds, optionId: request.optionId) { result in
                     registered = result
                     signingUp = nil
                 }
@@ -581,5 +582,6 @@ private struct EventManageContent: View {
 private struct SignUpRequest: Identifiable {
     let page: EventPublic
     var playerIds: [String] = []
+    var optionId: String? = nil
     var id: String { page.id }
 }

@@ -205,11 +205,23 @@ public enum ChatRowCopy {
             guard !id.isEmpty, !id.contains("/"), !id.contains(where: \.isWhitespace) else { return nil }
             return .session(id: id)
         }
-        let dayParts = path.split(separator: "/").map(String.init)
-        if dayParts.count == 4, dayParts[0] == "events", dayParts[2] == "days", !dayParts[1].isEmpty, !dayParts[3].isEmpty {
-            return .eventAttendance(eventId: dayParts[1], dayId: dayParts[3])
+        return eventLink(path: path)
+    }
+
+    public static func eventLink(path: String) -> AppLink? {
+        let core = path.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
+        guard core.count <= 2, let clean = core.first, !clean.isEmpty else { return nil }
+        let query = core.count == 2 ? core[1] : ""
+        let items = query.split(separator: "&").map(String.init)
+        if items.contains(where: { $0 == "tab" || $0.hasPrefix("tab=") }) { return nil }
+        let option = items.first(where: { $0.hasPrefix("option=") }).map { String($0.dropFirst("option=".count)) }
+            .flatMap { $0.isEmpty || $0.contains("/") || $0.contains(where: \.isWhitespace) ? nil : $0 }
+        let parts = clean.split(separator: "/").map(String.init)
+        if parts.count == 4, parts[0] == "events", parts[2] == "days", !parts[1].isEmpty, !parts[3].isEmpty, core.count == 1 {
+            return .eventAttendance(eventId: parts[1], dayId: parts[3])
         }
-        return nil
+        guard parts.count == 2, parts[0] == "events", !parts[1].isEmpty else { return nil }
+        return .event(id: parts[1], option: option, partner: nil)
     }
 
     public static func tapLink(messageId: String, expecting: AppLink, in messages: [ChatMessage], threadKind: String, rendered: GroupContext?, loaded: GroupContext?, current: GroupContext, readSucceeded: Bool) -> AppLink? {

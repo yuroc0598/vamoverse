@@ -27,7 +27,8 @@ describe('thread update strip + recap actions (build #9)', () => {
     expect(rows).toContain('public static func recapLink(_ action: UpdateAction) -> AppLink?')
     expect(rows).toContain('return .manageSession(id: id)')
     expect(rows).toContain('return .session(id: id)')
-    expect(rows).toContain('return .eventAttendance(eventId: dayParts[1], dayId: dayParts[3])')
+    expect(rows).toContain('return .eventAttendance(eventId: parts[1], dayId: parts[3])')
+    expect(rows).toContain('return .event(id: parts[1], option: option, partner: nil)')
     expect(screen).toContain('.accessibilityIdentifier("conversation.recap.secondAction.\\(row.id)")')
   })
 

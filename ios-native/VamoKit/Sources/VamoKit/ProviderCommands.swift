@@ -35,13 +35,15 @@ public struct UpdateSessionInput: Encodable, Sendable {
     public let courtConfirmation: String?
     public var allowOverlap: Bool?
     public var removeEmpty: Bool?
+    public var courtId: String?
+    public var repeatChoice: String?
 
     public init(sessionId: String, date: String, startTime: String, durationMinutes: Int, capacity: Int, note: String?, courtStatus: String, courtConfirmation: String?) {
         self.sessionId = sessionId; self.date = date; self.startTime = startTime; self.durationMinutes = durationMinutes
         self.capacity = capacity; self.note = note; self.courtStatus = courtStatus; self.courtConfirmation = courtConfirmation
     }
 
-    private enum Keys: String, CodingKey { case sessionId, date, startTime, durationMinutes, capacity, note, courtStatus, courtConfirmation, allowOverlap, removeEmpty }
+    private enum Keys: String, CodingKey { case sessionId, date, startTime, durationMinutes, capacity, note, courtStatus, courtConfirmation, allowOverlap, removeEmpty, courtId, repeatChoice = "repeat" }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: Keys.self)
@@ -55,6 +57,8 @@ public struct UpdateSessionInput: Encodable, Sendable {
         try c.encode(courtConfirmation, forKey: .courtConfirmation)
         try c.encodeIfPresent(allowOverlap, forKey: .allowOverlap)
         try c.encodeIfPresent(removeEmpty, forKey: .removeEmpty)
+        try c.encodeIfPresent(courtId, forKey: .courtId)
+        try c.encodeIfPresent(repeatChoice, forKey: .repeatChoice)
     }
 }
 
@@ -706,6 +710,17 @@ extension Command where Input == UpdateSessionInput, Output == MovePreview { pub
 extension Command where Input == UpdateSessionInput, Output == Notified { public static var sessionsMove: Self { .init("sessions.move") } }
 extension Command where Input == BookingInput, Output == AdmitResult { public static var bookingsAdmit: Self { .init("bookings.admit") } }
 extension Command where Input == CancelSessionInput, Output == DayCancelled { public static var sessionsCancel: Self { .init("sessions.cancel") } }
+
+public struct RemoveSeriesInput: Encodable, Sendable {
+    public let sessionId: String
+    public init(sessionId: String) { self.sessionId = sessionId }
+}
+
+public struct RemoveSeriesResult: Decodable, Sendable, Equatable {
+    public let cancelledIds: [String]?
+}
+
+extension Command where Input == RemoveSeriesInput, Output == RemoveSeriesResult { public static var sessionsRemoveSeries: Self { .init("sessions.removeSeries") } }
 extension Command where Input == CancelDayInput, Output == DayCancelled { public static var sessionsCancelDay: Self { .init("sessions.cancelDay") } }
 extension Command where Input == DayInput, Output == DayCancelPreview { public static var dayCancelPreview: Self { .init("day.cancelPreview") } }
 extension Command where Input == CancelDayInput, Output == DayCancelDone { public static var dayCancel: Self { .init("day.cancel") } }
