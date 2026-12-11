@@ -29,4 +29,10 @@ describe('fixture-clock launch warning (6.5 false-Calendar-P0 guard)', () => {
     const toasts = read('Toasts.swift')
     expect(toasts).toContain('func warn(_ message: String, seconds: Int = 30)')
   })
+
+  it('shows the full warning text wrapped with an accessibility label', () => {
+    const toasts = read('Toasts.swift')
+    expect(toasts).toContain('.lineLimit(4)')
+    expect(toasts).toContain('.accessibilityLabel(toast.message)')
+  })
 })

@@ -123,7 +123,8 @@ private struct ToastView: View {
                     Text(toast.message)
                         .font(.system(size: 14, weight: .semibold))
                         .multilineTextAlignment(.center)
-                        .lineLimit(2)
+                        .lineLimit(4)
+                        .accessibilityLabel(toast.message)
                 }
             }
             .buttonStyle(.plain)
