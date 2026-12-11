@@ -362,15 +362,13 @@ final class Journeys: XCTestCase {
     @MainActor
     func test05_CoachAddsStudent() {
         let app = launch(as: "alex@demo.vamoverse.app", open: "/sessions/\(env("VAMO_SESSION_ID"))")
-        let picker = app.buttons["manage.addPlayer.picker"]
-        XCTAssertTrue(picker.waitForExistence(timeout: 20), "the add-a-student picker")
-        scrolledTo(picker, in: app).tap()
-        let sarah = app.buttons["Sarah Patel"]
-        XCTAssertTrue(sarah.waitForExistence(timeout: 5), "Sarah in the picker")
-        sarah.tap()
+        XCTAssertTrue(app.buttons["Message players"].waitForExistence(timeout: 20), "the session screen")
+        let search = scrolledTo(app.textFields["manage.addPlayer.search"], in: app)
+        XCTAssertTrue(search.exists, "the add-a-student search")
+        search.tap()
         let weekly = app.switches["manage.addPlayer.weekly"]
         if weekly.exists, (weekly.value as? String) == "1" { weekly.tap() }
-        scrolledTo(app.buttons["manage.addPlayer.add"], in: app).tap()
+        scrolledTo(app.buttons["manage.addPlayer.row.Sarah Patel"], in: app).tap()
         let message = toastText(app)
         XCTAssertTrue(message.hasPrefix("Added "), "toast: \(message)")
     }
@@ -939,17 +937,15 @@ final class Journeys: XCTestCase {
     @MainActor
     func test28_CoachMakesWeeklyRegular() {
         let app = launch(as: "alex@demo.vamoverse.app", open: "/sessions/\(env("VAMO_SESSION_ID"))")
-        let picker = app.buttons["manage.addPlayer.picker"]
-        XCTAssertTrue(picker.waitForExistence(timeout: 20), "the add-a-student picker")
-        scrolledTo(picker, in: app).tap()
-        let sarah = app.buttons["Sarah Patel"]
-        XCTAssertTrue(sarah.waitForExistence(timeout: 5), "Sarah in the picker")
-        sarah.tap()
+        XCTAssertTrue(app.buttons["Message players"].waitForExistence(timeout: 20), "the session screen")
+        let search = scrolledTo(app.textFields["manage.addPlayer.search"], in: app)
+        XCTAssertTrue(search.exists, "the add-a-student search")
+        search.tap()
         let weekly = scrolledTo(app.switches["manage.addPlayer.weekly"], in: app)
         let weeklySwitch = weekly.switches.firstMatch.exists ? weekly.switches.firstMatch : weekly
         if (weeklySwitch.value as? String) != "1" { weeklySwitch.tap() }
         waitFor(weeklySwitch, named: "Every week", "value == %@", "1", timeout: 5)
-        scrolledTo(app.buttons["manage.addPlayer.add"], in: app).tap()
+        scrolledTo(app.buttons["manage.addPlayer.row.Sarah Patel"], in: app).tap()
         let message = toastText(app)
         XCTAssertTrue(message.hasPrefix("Added ") && message.contains(" lessons"), "a weekly regular is booked into more than one week: \(message)")
     }
@@ -1442,17 +1438,15 @@ final class Journeys: XCTestCase {
     @MainActor
     func test49_CoachAddsJuniorEveryWeek() {
         let app = launch(as: "alex@demo.vamoverse.app", open: "/sessions/\(env("VAMO_SESSION_ID"))")
-        let picker = app.buttons["manage.addPlayer.picker"]
-        XCTAssertTrue(picker.waitForExistence(timeout: 20), "the add-a-student picker")
-        scrolledTo(picker, in: app).tap()
-        let leo = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Leo Kim")).firstMatch
-        XCTAssertTrue(leo.waitForExistence(timeout: 5), "Leo in the picker")
-        leo.tap()
+        XCTAssertTrue(app.buttons["Message players"].waitForExistence(timeout: 20), "the session screen")
+        let search = scrolledTo(app.textFields["manage.addPlayer.search"], in: app)
+        XCTAssertTrue(search.exists, "the add-a-student search")
+        search.tap()
         let weekly = scrolledTo(app.switches["manage.addPlayer.weekly"], in: app)
         let weeklySwitch = weekly.switches.firstMatch.exists ? weekly.switches.firstMatch : weekly
         if (weeklySwitch.value as? String) != "1" { weeklySwitch.tap() }
         waitFor(weeklySwitch, named: "Every week", "value == %@", "1", timeout: 5)
-        scrolledTo(app.buttons["manage.addPlayer.add"], in: app).tap()
+        scrolledTo(app.buttons["manage.addPlayer.row.Leo Kim"], in: app).tap()
         let message = toastText(app)
         XCTAssertTrue(message.hasPrefix("Added ") && message.contains(" lessons"), "Leo is added to every week: \(message)")
     }

@@ -113,7 +113,7 @@ describe('unified player picker call sites (payload contract kept)', () => {
 
   it('session roster adds go through the same picker and the same addPlayer command', () => {
     expect(manage).toContain('PlayerPicker(students: clients.map(PickedPlayer.init(student:))')
-    expect(manage).toContain('manage.addPlayer.picked')
+    expect(manage).toContain('onPick: { pick in\n                add(pick)\n            }')
     expect(manage).toContain('.bookingsAddPlayer, input)')
   })
 

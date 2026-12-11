@@ -251,47 +251,32 @@ struct AddStudent: View {
     let alert: (String) -> Void
     @Environment(SessionStore.self) private var store
     @Environment(Toasts.self) private var toasts
-    @State private var playerId = ""
     @State private var allFuture = false
-    @State private var adding = false
+    @State private var addingId = ""
 
     var body: some View {
         if clients.isEmpty {
             Text("Add students in Students to book them here.").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
         } else {
             PlayerPicker(students: clients.map(PickedPlayer.init(student:)), identifier: "manage.addPlayer", onPick: { pick in
-                if let pid = pick.playerId, clients.contains(where: { $0.playerId == pid }) {
-                    playerId = pid
-                }
+                add(pick)
             }, revealRowsOnFocus: true)
-            .onChange(of: clients) { _, now in if !now.contains(where: { $0.playerId == playerId }) { playerId = "" } }
-            if let picked = clients.first(where: { $0.playerId == playerId }) {
-                Button { playerId = "" } label: {
-                    HStack {
-                        Text(picked.playerName).foregroundStyle(.primary)
-                        Spacer()
-                        Image(systemName: "xmark.circle.fill").foregroundStyle(Color.secondary)
-                    }
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("manage.addPlayer.picked")
-            }
             if !oneTime { Toggle("Every week", isOn: $allFuture).accessibilityIdentifier("manage.addPlayer.weekly") }
-            Button("Add", action: add).disabled(adding || playerId.isEmpty).accessibilityIdentifier("manage.addPlayer.add")
         }
     }
 
-    private func add() {
-        adding = true
+    private func add(_ pick: PickedPlayer) {
+        guard let pid = pick.playerId, clients.contains(where: { $0.playerId == pid }), addingId.isEmpty else { return }
+        addingId = pid
         Task {
-            defer { adding = false }
-            let input = AddPlayerInput(sessionId: sessionId, playerId: playerId, allFuture: !oneTime && allFuture)
+            defer { addingId = "" }
+            let input = AddPlayerInput(sessionId: sessionId, playerId: pid, allFuture: !oneTime && allFuture)
             guard let result = await perform(store, toasts, { () async throws(APIError) in try await store.api.run(.bookingsAddPlayer, input) }) else { return }
             let skipped = result.results.filter { $0.status == "skipped" }.count
             if let message = result.message {
                 toasts.success(message)
             } else {
-                alert("Added to \(result.added) lesson\(result.added == 1 ? "" : "s").\(skipped > 0 ? " \(skipped) skipped (full or not eligible)." : "")")
+                alert(SessionAddStudent.addedSummary(added: result.added, skipped: skipped))
             }
             await reload()
         }
