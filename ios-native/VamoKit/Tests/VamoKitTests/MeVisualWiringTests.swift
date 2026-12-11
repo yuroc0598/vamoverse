@@ -85,7 +85,7 @@ struct MeVisualWiringTests {
             let page = Self.section(of: me, from: start, to: end)
             #expect(!page.isEmpty && page.components(separatedBy: ".meListStyle()").count - 1 == count, "\(start)")
         }
-        #expect(me.components(separatedBy: ".meQRLook()").count - 1 == 1 && me.components(separatedBy: ".meNameFont()").count - 1 == 1 && me.components(separatedBy: "MePortrait(").count - 1 == 1)
+        #expect(me.components(separatedBy: ".meQRLook()").count - 1 == 1 && me.components(separatedBy: ".meNameFont()").count - 1 == 1 && me.components(separatedBy: "MePortrait(").count - 1 == 0)
         #expect(me.contains("    var size: CGFloat = 64\n    var corner: CGFloat? = nil\n    var outline: Color? = nil\n    var badge = true\n    let saved: @MainActor () async -> Void"))
         #expect(me.contains("Avatar(name: name, photoUrl: photoUrl, size: size, corner: corner)") && me.contains(".contentShape(AvatarClipShape(corner: corner))"))
         #expect(me.contains(".overlay { if let outline { AvatarClipShape(corner: corner).stroke(outline, lineWidth: 1) } }"))
@@ -103,7 +103,7 @@ struct MeVisualWiringTests {
         #expect(!me.contains("editingName") && me.contains(".navigationDestination(isPresented: $showingShare) {"))
         #expect(me.contains("Text(\"Sign out\")") || me.contains("settings.signOut") )
         let header = Self.section(of: me, from: "private var header: some View {", to: "@ViewBuilder\n    private func sectioned")
-        #expect(header.contains("MePortrait(name: data.details.displayName, photoUrl: data.details.photoUrl, circular: true, size: EmeraldPearl.Geometry.avatarColumn)") && !header.contains("Avatar(") && !header.contains("PhotoButton"))
+        #expect(header.contains("PhotoButton(playerId: nil, name: data.details.displayName, photoUrl: data.details.photoUrl, size: EmeraldPearl.Geometry.avatarColumn, saved: reload)") && !header.contains("Avatar(") && !header.contains("MePortrait"))
         #expect(me.contains("Text(data.details.displayName).meNameFont().epText(.primary)") && me.contains("Text(\"@\\(data.details.username)\").font(.subheadline).epText(.secondary)"))
     }
 }

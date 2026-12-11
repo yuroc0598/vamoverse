@@ -511,9 +511,22 @@ private struct EditSessionSection: View {
         Task {
             let input = self.input
             if capacity > session.capacity {
-                guard let preview = await perform(store, toasts, refresh: false, { () async throws(APIError) in try await store.api.run(.sessionsUpdatePreview, input) }) else { saving = false; return }
-                if let text = preview.text {
-                    moveIn = text
+                do throws(APIError) {
+                    let preview = try await store.api.run(.sessionsUpdatePreview, input)
+                    if let text = preview.text {
+                        moveIn = text
+                        saving = false
+                        return
+                    }
+                } catch {
+                    if SessionMoveClash.isClash(reason: error.reason) {
+                        clashInput = input
+                        clashMove = false
+                        clashMessage = error.message
+                    } else {
+                        store.handle(error)
+                        toasts.error(error)
+                    }
                     saving = false
                     return
                 }

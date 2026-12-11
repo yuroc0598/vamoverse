@@ -162,10 +162,9 @@ describe('unified player picker call sites (payload contract kept)', () => {
   it('group mode offers the same phone-invite row and files it through the text-invite path', () => {
     expect(lesson).toContain('identifier: "lessonForm.forGroup"')
     expect(lesson).toContain('onPick: toggleGroup, onToggle: toggleGroup,')
-    expect(lesson).toContain('if !invitePhone.isEmpty && (isGroup || playerId.isEmpty) {')
+    expect(lesson).toContain('if !isGroup, !invitePhone.isEmpty {')
     expect(lesson).toContain('input.forPhone = invitePhone')
     expect(lesson).toContain('input.forName = inviteName')
-    expect(lesson.match(/if !invitePhone\.isEmpty \{/g)).toHaveLength(1)
   })
 
   it('single- and group-select rows are split by sheet-width hairlines from a full-bleed ScrollView and Add N is a 46pt button inset to 17', () => {

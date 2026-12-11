@@ -79,7 +79,7 @@ struct MeRootPolishWiringTests {
         let look = Self.source("MeLook.swift")
         #expect(look.contains("case \"lessons\": \"tennis.racket\"") && !look.contains("case \"lessons\": \"calendar\""))
         let me = Self.source("MeScreen.swift")
-        #expect(me.contains("MePortrait(name: data.details.displayName, photoUrl: data.details.photoUrl, circular: true, size: EmeraldPearl.Geometry.avatarColumn)"))
+        #expect(me.contains("PhotoButton(playerId: nil, name: data.details.displayName, photoUrl: data.details.photoUrl, size: EmeraldPearl.Geometry.avatarColumn, saved: reload)"))
         let settings = Self.source("SettingsScreens.swift")
         #expect(settings.contains("PhotoButton(playerId: nil, name: details.displayName, photoUrl: details.photoUrl, size: 96, badge: false, saved: reload)"))
     }

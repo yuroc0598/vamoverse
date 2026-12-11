@@ -56,6 +56,10 @@ export async function callConfirmingOverlap<N extends CommandName>(name: N, inpu
         const picked = await choose(error.message, (error.details?.choices ?? {}) as Partial<Record<'remove' | 'keep' | 'cancel', string>>, ['remove', 'keep', 'cancel'])
         if (picked !== 'remove' && picked !== 'keep') return undefined
         next = { ...next, allowOverlap: true, removeEmpty: picked === 'remove' }
+      } else if (error.reason === 'overlap_booked') {
+        const picked = await choose(error.message, { move: 'Move anyway', cancel: 'Back' }, ['move', 'cancel'], 'I’m busy then')
+        if (picked !== 'move') return undefined
+        next = { ...next, allowOverlap: true }
       } else return fail(error)
     }
   }

@@ -15,6 +15,7 @@ struct CoachMoveSheet: View {
     @State private var clashMessage: String?
     @State private var movePrompt: String?
     @State private var retried = false
+    @State private var clashSeries = false
 
     init(session: SessionView, kids: Bool = false, reload: @escaping @MainActor () async -> Void) {
         self.session = session
@@ -61,11 +62,19 @@ struct CoachMoveSheet: View {
                 Button(SessionMoveClash.moveAnyway) {
                     retried = true
                     clashMessage = nil
-                    Task { await commit(overlap: true) }
+                    Task {
+                        if clashSeries {
+                            clashSeries = false
+                            await commitSeries(overlap: true)
+                        } else {
+                            await commit(overlap: true)
+                        }
+                    }
                 }
                 .accessibilityIdentifier("move.anyway")
                 Button(SessionMoveClash.back, role: .cancel) {
                     clashMessage = nil
+                    clashSeries = false
                 }
             } message: {
                 Text(clashMessage ?? "")
@@ -87,6 +96,7 @@ struct CoachMoveSheet: View {
         clashMessage = nil
         movePrompt = nil
         retried = false
+        clashSeries = false
         Task {
             if scope == "all" && series {
                 await previewSeries()
@@ -139,9 +149,21 @@ struct CoachMoveSheet: View {
     }
 
     private func previewSeries() async {
-        guard let preview = await perform(store, toasts, refresh: false, { () async throws(APIError) in try await store.api.run(.offeringsMoveDatesPreview, seriesInput) }) else { saving = false; return }
-        if !preview.text.isEmpty {
-            movePrompt = preview.text
+        do throws(APIError) {
+            let preview = try await store.api.run(.offeringsMoveDatesPreview, seriesInput)
+            if !preview.text.isEmpty {
+                movePrompt = preview.text
+                saving = false
+                return
+            }
+        } catch {
+            if SessionMoveClash.isClash(reason: error.reason) {
+                clashSeries = true
+                clashMessage = error.message
+            } else {
+                store.handle(error)
+                toasts.error(error)
+            }
             saving = false
             return
         }

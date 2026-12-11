@@ -100,7 +100,7 @@ private struct SingleLessonForm: View {
             repeatEveryWeeks: 1, endDate: nil,
             ageMin: ageLo, ageMax: ageHi)
         input.playerId = !isGroup && !playerId.isEmpty ? playerId : nil
-        if !invitePhone.isEmpty && (isGroup || playerId.isEmpty) {
+        if !isGroup, !invitePhone.isEmpty {
             guard !inviteName.trimmingCharacters(in: .whitespaces).isEmpty else { inviteNameMissing = true; return }
             inviteNameMissing = false
             input.forPhone = invitePhone
@@ -119,6 +119,17 @@ private struct SingleLessonForm: View {
                             _ = try await session.api.run(.bookingsAddPlayer, AddPlayerInput(sessionId: sessionId, playerId: pid, allFuture: false))
                         } catch {
                             failed.append(pick.name)
+                        }
+                    }
+                    let phoneChips = groupPlayers.filter(\.isPhoneInvite)
+                    if !phoneChips.isEmpty {
+                        do throws(APIError) {
+                            let sent = try await session.api.run(.invitesText, TextInvitesInput(people: phoneChips.map {
+                                TextInvitesInput.Person(name: nil, phone: $0.key.replacingOccurrences(of: "phone:", with: ""))
+                            }))
+                            toasts.success(sent.message)
+                        } catch {
+                            failed.append(contentsOf: phoneChips.map(\.name))
                         }
                     }
                     if !failed.isEmpty {
@@ -170,14 +181,18 @@ private struct SingleLessonForm: View {
                         multi: true, selected: Set(groupPlayers.map(\.key)), identifier: "lessonForm.forGroup",
                         onPick: toggleGroup, onToggle: toggleGroup,
                         onInvitePhone: { digits in
-                            playerId = ""
-                            invitePhone = digits
+                            let chip = PickedPlayer.invite(digits: digits)
+                            if !groupPlayers.contains(where: { $0.key == chip.key }) {
+                                groupPlayers.append(chip)
+                            }
+                            invitePhone = ""
+                            inviteName = ""
                             inviteNameMissing = false
                         },
                         onAdd: {})
                 }
             }
-            if !invitePhone.isEmpty {
+            if !isGroup, !invitePhone.isEmpty {
                 FormField("Name for text", text: $inviteName, prompt: "Their name", identifier: "lessonForm.forName", boxed: true, labelWeight: .regular)
                 if inviteNameMissing {
                     Text("Add their name for the text.").font(.caption).foregroundStyle(Color.red)

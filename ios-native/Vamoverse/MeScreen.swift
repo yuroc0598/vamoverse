@@ -199,7 +199,7 @@ private struct MeList: View {
 
     private var header: some View {
         HStack(spacing: EmeraldPearl.Geometry.avatarColumnGap) {
-            MePortrait(name: data.details.displayName, photoUrl: data.details.photoUrl, circular: true, size: EmeraldPearl.Geometry.avatarColumn)
+            PhotoButton(playerId: nil, name: data.details.displayName, photoUrl: data.details.photoUrl, size: EmeraldPearl.Geometry.avatarColumn, saved: reload)
             VStack(alignment: .leading, spacing: 4) {
                 if !account.isProvider {
                     NavigationLink(value: AppLink.myPage) { nameBlock }
