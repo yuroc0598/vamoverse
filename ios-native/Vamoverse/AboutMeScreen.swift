@@ -4,14 +4,16 @@ import VamoKit
 struct AboutMeScreen: View {
     let initial: String?
     let reload: @MainActor () async -> Void
+    let close: (@MainActor () -> Void)?
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @Environment(\.dismiss) private var dismiss
     @State private var draft: String
     @State private var saved: String?
 
-    init(initial: String?, reload: @escaping @MainActor () async -> Void) {
+    init(initial: String?, reload: @escaping @MainActor () async -> Void, close: (@MainActor () -> Void)? = nil) {
         self.initial = initial
+        self.close = close
         self.reload = reload
         _draft = State(initialValue: initial ?? "")
         _saved = State(initialValue: initial)
@@ -19,7 +21,7 @@ struct AboutMeScreen: View {
 
     var body: some View {
         EPPageScreen(title: nil, header: {
-            EPPageHeader(title: AboutMe.title, back: { dismiss() })
+            EPPageHeader(title: AboutMe.title, back: { if let close { close() } else { dismiss() } })
         }) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {

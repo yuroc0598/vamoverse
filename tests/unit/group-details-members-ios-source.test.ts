@@ -28,6 +28,15 @@ describe('iOS group Details members open profiles from the photo button', () => 
     expect(tap).toContain('"Open profile: \\(member.label.trimmingCharacters(in: .whitespacesAndNewlines))"')
   })
 
+  it('makes the whole member row the tap target (body + name, not just the avatar)', () => {
+    const row = details.slice(details.indexOf('private func memberRow('), details.indexOf('private func memberFace('))
+    expect(row).toContain('if GroupMemberTap.isTappable(member) {')
+    expect(row).toContain('Button { openMember(member) } label: { body }')
+    expect(row).toContain('.contentShape(Rectangle())')
+    expect(row).toContain('.accessibilityLabel(GroupMemberTap.openLabel(for: member))')
+    expect(row).toContain('.accessibilityIdentifier("details.member")')
+  })
+
   it('renders each tappable member photo as a button with the mock label and a stable id, pushing the existing route or the nickname card', () => {
     const face = details.slice(details.indexOf('private func memberFace('), details.indexOf('private func openMember('))
     expect(face).toContain('Button { openMember(member) } label: {')

@@ -126,19 +126,7 @@ struct GroupDetailsScreen: View {
             } }
             Section {
                 ForEach(Array(details.members.enumerated()), id: \.offset) { index, member in
-                    HStack(spacing: 12) {
-                        memberFace(index: index, member: member)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(member.label.trimmingCharacters(in: .whitespacesAndNewlines)).fontWeight(.semibold)
-                            if member.me || member.coach {
-                                Text(member.me ? GroupDetailsCopy.you : GroupDetailsCopy.coach).font(.caption).foregroundStyle(SagePaint.secondaryText)
-                            }
-                        }
-                        .accessibilityElement(children: .combine)
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 61, alignment: .leading)
-                    .accessibilityIdentifier("details.member")
-                    .epRow()
+                    memberRow(index: index, member: member)
                 }
             } header: { SageCopy {
                 Text(GroupMembers.heading(details)).accessibilityIdentifier("details.members.heading").font(.subheadline.weight(.semibold)).epText(.secondary).textCase(.uppercase)
@@ -151,8 +139,32 @@ struct GroupDetailsScreen: View {
         .refreshable { await load() }
     }
 
-    @ViewBuilder private func memberFace(index: Int, member: GroupDetailsMember) -> some View {
+    @ViewBuilder private func memberRow(index: Int, member: GroupDetailsMember) -> some View {
+        let body = HStack(spacing: 12) {
+            memberFace(index: index, member: member, standalone: GroupMemberTap.isTappable(member))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(member.label.trimmingCharacters(in: .whitespacesAndNewlines)).fontWeight(.semibold)
+                if member.me || member.coach {
+                    Text(member.me ? GroupDetailsCopy.you : GroupDetailsCopy.coach).font(.caption).foregroundStyle(SagePaint.secondaryText)
+                }
+            }
+            .accessibilityElement(children: .combine)
+        }
+        .frame(maxWidth: .infinity, minHeight: 61, alignment: .leading)
+        .contentShape(Rectangle())
+        .accessibilityIdentifier("details.member")
+        .epRow()
         if GroupMemberTap.isTappable(member) {
+            Button { openMember(member) } label: { body }
+                .buttonStyle(.plain)
+                .accessibilityLabel(GroupMemberTap.openLabel(for: member))
+        } else {
+            body
+        }
+    }
+
+    @ViewBuilder private func memberFace(index: Int, member: GroupDetailsMember, standalone: Bool = true) -> some View {
+        if standalone, GroupMemberTap.isTappable(member) {
             Button { openMember(member) } label: {
                 FaceAvatar(face: member.face, size: 30)
                     .frame(minWidth: 44, minHeight: 44)

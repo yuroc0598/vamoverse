@@ -90,7 +90,7 @@ struct ChangeMobileEntryScreen: View {
 
     private var screen: some View {
         EPPageScreen(title: nil, header: {
-            EPPageHeader(title: ChangeMobileCopy.title, back: { dismiss() })
+            EPPageHeader(title: ChangeMobileCopy.title, back: { leaveToProfile() })
         }) {
             List {
                 HStack(spacing: 8) {

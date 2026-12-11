@@ -95,7 +95,9 @@ private struct ManageSessionContent: View {
     }
 
     private func messagePlayers() async {
-        if let started = await perform(store, toasts, { () async throws(APIError) in try await store.api.run(.messagesStart, StartThreadInput(offeringId: s.offeringId)) }) {
+        let players = data.roster.filter { !["cancelled", "late_cancelled", "declined"].contains($0.status) }.compactMap(\.playerId)
+        let target = MessageStartTarget.input(kind: s.kind, offeringId: s.offeringId, bookedPlayerIds: players)
+        if let started = await perform(store, toasts, { () async throws(APIError) in try await store.api.run(.messagesStart, target) }) {
             navigator.open(.conversation(id: started.threadId), isProvider: true)
         }
     }
@@ -398,7 +400,9 @@ private struct CompactSessionContent: View {
     }
 
     private func messagePlayers() async {
-        if let started = await perform(store, toasts, { () async throws(APIError) in try await store.api.run(.messagesStart, StartThreadInput(offeringId: s.offeringId)) }) {
+        let players = data.roster.filter { !["cancelled", "late_cancelled", "declined"].contains($0.status) }.compactMap(\.playerId)
+        let target = MessageStartTarget.input(kind: s.kind, offeringId: s.offeringId, bookedPlayerIds: players)
+        if let started = await perform(store, toasts, { () async throws(APIError) in try await store.api.run(.messagesStart, target) }) {
             navigator.open(.conversation(id: started.threadId), isProvider: true)
         }
     }

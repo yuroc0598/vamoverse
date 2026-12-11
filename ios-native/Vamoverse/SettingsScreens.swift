@@ -85,6 +85,7 @@ struct RatingRoute: View {
 struct RatingScreen: View {
     let player: Player
     let reload: @MainActor () async -> Void
+    let close: (@MainActor () -> Void)?
     @Environment(SessionStore.self) private var session
     @Environment(Navigator.self) private var navigator
     @Environment(Toasts.self) private var toasts
@@ -93,9 +94,10 @@ struct RatingScreen: View {
     private let initialText: String
     private let initialKind: RatingKind
 
-    init(player: Player, reload: @escaping @MainActor () async -> Void) {
+    init(player: Player, reload: @escaping @MainActor () async -> Void, close: (@MainActor () -> Void)? = nil) {
         self.player = player
         self.reload = reload
+        self.close = close
         let shown = Self.display(player)
         _text = State(initialValue: shown.text)
         initialText = shown.text
@@ -136,7 +138,7 @@ struct RatingScreen: View {
 
     var body: some View {
         EPPageScreen(title: nil, header: {
-            EPPageHeader(title: "Rating", back: { navigator.pop() })
+            EPPageHeader(title: "Rating", back: { if let close { close() } else { navigator.pop() } })
         }) {
             List {
                 VStack(alignment: .leading, spacing: 8) {
@@ -326,8 +328,8 @@ private struct ProfileForm: View {
             if current != scope { scope = nil }
         }
         .navigationDestination(item: $open) { fieldLeaf($0) }
-        .navigationDestination(isPresented: $ratingShown) { if let me = data.me { RatingScreen(player: me, reload: reload) } }
-        .navigationDestination(isPresented: $aboutShown) { AboutMeScreen(initial: details.aboutMe, reload: reload) }
+        .navigationDestination(isPresented: $ratingShown) { if let me = data.me { RatingScreen(player: me, reload: reload, close: { ratingShown = false }) } }
+        .navigationDestination(isPresented: $aboutShown) { AboutMeScreen(initial: details.aboutMe, reload: reload, close: { aboutShown = false }) }
         .navigationDestination(isPresented: Binding(get: { mobileShown }, set: { shown in if !shown { closeMobile() } })) {
             if let mobile { ChangeMobileEntryScreen(model: mobile, complete: { finishMobile() }, leaveToProfile: { finishMobile() }) }
         }
@@ -443,7 +445,7 @@ private struct ProfileForm: View {
 
     private func fieldLeaf(_ field: Field) -> some View {
         EPPageScreen(title: nil, header: {
-            EPPageHeader(title: field.title, back: { navigator.pop() })
+            EPPageHeader(title: field.title, back: { open = nil })
         }) {
             List {
                 VStack(alignment: .leading, spacing: 8) {

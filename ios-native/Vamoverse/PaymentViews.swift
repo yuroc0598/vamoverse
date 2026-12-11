@@ -331,6 +331,7 @@ struct HowToPayCard: View {
 
     private func send(_ method: PayMethod, from id: String) {
         sentFrom = id
+        choosingSentMethod = false
         pendingSentMethod = method
     }
 

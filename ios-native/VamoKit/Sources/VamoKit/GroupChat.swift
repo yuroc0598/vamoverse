@@ -73,6 +73,7 @@ public enum GroupChatCopy {
     public static let showNameConfirmTitle = "Show my name and photo?"
     public static let showNameConfirmMessage = "Members see my name and photo, not a child’s."
     public static let showNameConfirmButton = "Show"
+    public static let notApplied = "Couldn’t update that — please try again."
     public static let showNameParentWarning = "Other parents may work out which kids are mine."
     public static let whoCanSend = "Who can send messages"
     public static let everyone = "Everyone"
