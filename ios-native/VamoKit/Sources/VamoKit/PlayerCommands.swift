@@ -224,7 +224,62 @@ public struct TextInvitesResult: Decodable, Sendable, Equatable {
 
 extension Command where Input == NoInput, Output == InvitePage { public static var invitesPage: Self { .init("invites.page") } }
 extension Command where Input == TextInvitesInput, Output == TextInvitesResult { public static var invitesText: Self { .init("invites.text") } }
-extension Command where Input == PackageIdInput, Output == CheckoutLink { public static var packagesBuy: Self { .init("packages.buy") } }
+public struct PackageQuoteInput: Encodable, Sendable, Equatable {
+    public let packageId: String
+
+    public init(packageId: String) { self.packageId = packageId }
+}
+
+public struct PackageQuote: Decodable, Sendable, Equatable {
+    public struct Package: Decodable, Sendable, Equatable {
+        public let id: String
+        public let name: String
+        public let credits: Int
+        public let priceCents: Int
+        public let durationMinutes: Int?
+        public let kinds: [String]
+        public let validDays: Int?
+    }
+
+    public let package: Package
+    public let payOptions: [PayOption]
+    public let suggestedMethod: PayMethod?
+    public let payHow: PackPayHow?
+}
+
+public struct PackPayHow: Decodable, Sendable, Equatable {
+    public struct Choice: Decodable, Sendable, Equatable {
+        public let value: PayMethod
+        public let allowed: Bool
+    }
+
+    public let venmoHandle: String?
+    public let venmoQr: String?
+    public let zelleQr: String?
+    public let zelleContact: String?
+    public let takesCash: Bool
+    public let methodChoices: [Choice]
+}
+
+public struct PackageBuyInput: Encodable, Sendable, Equatable {
+    public let packageId: String
+    public let method: PayMethod?
+
+    public init(packageId: String, method: PayMethod? = nil) { self.packageId = packageId; self.method = method }
+}
+
+public struct PackageBuyResult: Decodable, Sendable, Equatable {
+    public let purchase: PackPurchaseRef?
+    public let checkoutUrl: URL?
+    public let message: String?
+}
+
+public struct PackPurchaseRef: Decodable, Sendable, Equatable {
+    public let id: String
+}
+
+extension Command where Input == PackageQuoteInput, Output == PackageQuote { public static var packagesQuote: Self { .init("packages.quote") } }
+extension Command where Input == PackageBuyInput, Output == PackageBuyResult { public static var packagesBuy: Self { .init("packages.buy") } }
 extension Command where Input == NoInput, Output == [PackagePurchase] { public static var creditsMine: Self { .init("credits.mine") } }
 extension Command where Input == NoInput, Output == [MyCoach] { public static var coachesMine: Self { .init("coaches.mine") } }
 extension Command where Input == NoInput, Output == [MessageThread] { public static var messagesThreads: Self { .init("messages.threads") } }

@@ -1,6 +1,7 @@
 "use client"
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
+import { toast } from 'sonner'
 import { useCommand } from '@/lib/client/api'
 import { FEE_COPY, formatMoney, MY_COACHES_COPY } from '@/lib/format'
 import type { Package } from '@/server/modules/packages/packages'
@@ -33,7 +34,9 @@ export function PackageList({ packages, signedIn, slug }: { packages: Package[];
           <Button size="sm" className="h-11" disabled={buy.pending} onClick={async () => {
             if (!signedIn) return router.push(`/login?next=/p/${slug}`)
             const result = await buy.run({ packageId: p.id })
-            if (result) window.location.assign(result.checkoutUrl)
+            if (!result) return
+            if (result.checkoutUrl) window.location.assign(result.checkoutUrl)
+            else if (result.message) toast.success(result.message)
           }}>Buy {formatMoney(p.totalCents)}</Button>
         </li>
       ))}

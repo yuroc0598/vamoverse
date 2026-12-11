@@ -359,8 +359,8 @@ struct ProviderPacksSection: View {
         Task {
             busy = true
             defer { busy = false }
-            if let link = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.packagesBuy, PackageIdInput(packageId: pack.id)) }) {
-                checkout = HostedPage(url: link.checkoutUrl)
+            if let result = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.packagesBuy, PackageBuyInput(packageId: pack.id)) }) {
+                if let url = result.checkoutUrl { checkout = HostedPage(url: url) }
             }
         }
     }

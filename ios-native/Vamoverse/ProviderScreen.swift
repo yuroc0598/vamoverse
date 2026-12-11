@@ -22,6 +22,7 @@ struct ProviderScreen: View {
     @State private var checkout: HostedPage?
     @State private var busy = false
     @State private var booking = false
+    @State private var payPack: CreditPackage?
 
     struct Data: Sendable {
         let schedule: PublicSchedule
@@ -102,6 +103,9 @@ struct ProviderScreen: View {
             }
             .toolbar(.hidden)
             .checkoutSession($checkout) { _ in Task { await reload() } }
+            .sheet(item: $payPack) { pack in
+                PackPaySheet(pack: pack, coachFirst: providerFirstName(provider.displayName), paid: { await reload() }, checkout: { checkout = HostedPage(url: $0) })
+            }
             .navigationDestination(isPresented: $booking) {
                 AvailabilityBookScreen(slug: provider.slug, role: ProviderBookEntry.role(offersCoaching: provider.offersCoaching, offersHitting: provider.offersHitting))
                     .sagePush()
@@ -282,13 +286,7 @@ struct ProviderScreen: View {
             Spacer(minLength: 8)
             Button("Buy") {
                 if account == nil, let visitorSignUp { visitorSignUp.start(Resume(link: .provider(slug: slug, invite: invite))); return }
-                Task {
-                    busy = true
-                    defer { busy = false }
-                    if let link = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.packagesBuy, PackageIdInput(packageId: pack.id)) }) {
-                        checkout = HostedPage(url: link.checkoutUrl)
-                    }
-                }
+                payPack = pack
             }
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(EP.green)

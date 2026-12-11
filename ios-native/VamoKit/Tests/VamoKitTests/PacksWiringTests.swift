@@ -43,7 +43,7 @@ struct PacksWiringTests {
             #expect(packs.contains(token), "\(token)")
         }
         #expect(!packs.contains("NavigationLink {"))
-        for token in ["session.api.run(.packagesList, NoInput())", "session.api.run(.packSave, input)", "session.api.run(.packagesBuy, PackageIdInput(packageId: pack.id))"] { #expect(packs.contains(token), "\(token)") }
+        for token in ["session.api.run(.packagesList, NoInput())", "session.api.run(.packSave, input)", "session.api.run(.packagesBuy, PackageBuyInput(packageId: pack.id))"] { #expect(packs.contains(token), "\(token)") }
         #expect(!packs.contains("packagesSave") && !packs.contains("packages.delete"))
     }
 
