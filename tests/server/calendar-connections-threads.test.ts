@@ -87,7 +87,20 @@ describe('connection request + Maya–Alex direct thread', () => {
     const events = await as(coachActor)('messages.threadEvents', { threadId: direct.threadId })
     expect(events.todayCount).toBe(1)
     expect(events.labels).toEqual(['payment reminder'])
-    expect(events.recap).toEqual([])
+    // 231/233: recap carries one child per today-visible update (all kinds),
+    // matching todayCount/labels — 'payment reminder' is a recap label per the mock.
+    // Same thread (rows scope by conversation_id); the 2 DB rows are the two
+    // viewer sides of one remind event, the coach sees one.
+    expect(events.recap).toEqual([{
+      id: expect.any(String),
+      kind: 'payment_remind',
+      title: 'Payment',
+      detail: 'I reminded Maya to pay $150 for Winter Break Camp.',
+      date: 'Nov 30',
+      action: { label: 'View payment', path: '/money' },
+      secondAction: null,
+      bookingId: null,
+    }])
 
     const remind2 = await seedCampPaymentReminder()
     expect(remind2.registrationId).toBe(remind.registrationId)

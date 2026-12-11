@@ -17,8 +17,8 @@ const OPTION_ONLY: Record<string, { tokens: string[]; why: string }> = {
   },
   'src/server/modules/events/views.ts': { tokens: ['o.day_ids'], why: 'listOptions returns an option’s own days; its seatsLeft is computed from the per-day seatsTaken that follows the registration expression' },
   'src/server/modules/events/registrations.ts': {
-    tokens: ['o.day_ids', 'r.day_ids', 'r.day_ids'],
-    why: 'admitSize is the option-level waitlist cap (a chosen-day registration is never waitlisted); the two r.day_ids are refuseSelectedDayCancellation reading the registration column',
+    tokens: ['day_ids', 'o.day_ids', 'r.day_ids', 'r.day_ids'],
+    why: 'admitSize is the option-level waitlist cap (a chosen-day registration is never waitlisted); the two r.day_ids are refuseSelectedDayCancellation reading the registration column; the bare day_ids is cancelSignupDay persisting the remaining days after a per-day cancel (CTO 206)',
   },
 }
 
