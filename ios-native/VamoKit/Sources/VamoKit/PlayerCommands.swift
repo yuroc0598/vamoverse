@@ -134,13 +134,11 @@ public struct PlayerIdInput: Encodable, Sendable {
 }
 
 public struct AddJuniorInput: Encodable, Sendable {
-    public let displayName: String
-    public let birthDate: String
-    public let gender: String?
-    public let level: LevelInput?
+    public let name: String
+    public let birthYear: Int
     public let guardianConsent: Bool
-    public init(displayName: String, birthDate: String, gender: String?, level: LevelInput?, guardianConsent: Bool) {
-        self.displayName = displayName; self.birthDate = birthDate; self.gender = gender; self.level = level; self.guardianConsent = guardianConsent
+    public init(name: String, birthYear: Int, guardianConsent: Bool) {
+        self.name = name; self.birthYear = birthYear; self.guardianConsent = guardianConsent
     }
 }
 

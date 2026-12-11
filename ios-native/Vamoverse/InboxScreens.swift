@@ -2198,6 +2198,8 @@ private struct DirectSettingsScreen: View {
 
     private var confirmName: String { DirectChat.settingsSubtitle(thread) ?? thread.title }
 
+    private var contextValid: Bool { DirectActionGate.contextValid(userId: liveContext().userId) }
+
     private var profileSlug: String? {
         guard DirectChat.isOneToOne(thread), let peer = thread.peer, peer.shownAs == .real,
               case .provider(let slug)? = peer.profile, ChatProfileTap.isSafeSlug(slug) else { return nil }
@@ -2221,6 +2223,13 @@ private struct DirectSettingsScreen: View {
             headerBar
             chatBody.chatScreen()
         }
+        .alert(asking.flatMap { DirectActionCopy.title($0, name: confirmName) } ?? "", isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } })) {
+            Button(asking.map(DirectActionCopy.label) ?? "", role: .destructive) { answer(true) }
+            Button(DirectActionCopy.cancel, role: .cancel) { answer(false) }
+        } message: {
+            if let asking, let role = DirectChat.role(thread), let text = DirectActionCopy.message(asking, name: confirmName, role: role) { Text(text) }
+        }
+        .onDisappear { actions.reset(); asking = nil }
     }
 
     private var headerBar: some View {
@@ -2280,7 +2289,7 @@ private struct DirectSettingsScreen: View {
                         .foregroundStyle(EP.ink)
                         .frame(minHeight: 44)
                         .padding(.leading, 18)
-                        .disabled(machine.activeID != nil || actions.busy)
+                        .disabled(machine.activeID != nil || actions.busy || !contextValid)
                         .accessibilityIdentifier("direct.settings.mute")
                         .directSettingsRow(icon: nil, position: mutePosition)
                 }
@@ -2294,19 +2303,12 @@ private struct DirectSettingsScreen: View {
                         .padding(.leading, 18)
                 }
                 .buttonStyle(.plain)
-                .disabled(machine.activeID != nil || actions.busy)
+                .disabled(machine.activeID != nil || actions.busy || !contextValid)
                 .accessibilityIdentifier("direct.settings.\(action.rawValue)")
                 .directSettingsRow(icon: nil, position: actionPosition(action))
             }
         }
         .directSettingsList()
-        .alert(asking.flatMap { DirectActionCopy.title($0, name: confirmName) } ?? "", isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } })) {
-            Button(asking.map(DirectActionCopy.label) ?? "", role: .destructive) { answer(true) }
-            Button(DirectActionCopy.cancel, role: .cancel) { answer(false) }
-        } message: {
-            if let asking, let role = DirectChat.role(thread), let text = DirectActionCopy.message(asking, name: confirmName, role: role) { Text(text) }
-        }
-        .onDisappear { actions.reset(); asking = nil }
         .toolbar(.hidden, for: .navigationBar)
         .task(id: taskID) { await run(taskID) }
         .task(id: actionTaskID) { await runAction(actionTaskID) }
@@ -2322,7 +2324,11 @@ private struct DirectSettingsScreen: View {
         if actions.confirming != nil && asking == nil { actions.reset() }
         switch actions.tap(action, available: available, context: liveContext(), muteBusy: machine.activeID != nil) {
         case .confirm(let wanted): asking = wanted
-        case .run, .none: break
+        case .run: break
+        case .none:
+            if available.contains(action) && !contextValid {
+                Task { await session.reload() }
+            }
         }
     }
 
@@ -2359,6 +2365,10 @@ private struct DirectSettingsScreen: View {
 
     private func tap(_ wanted: Bool) {
         guard !actions.busy else { return }
+        if !contextValid {
+            Task { await session.reload() }
+            return
+        }
         _ = machine.tap(wanted, context: GroupContext.live(userId: session.account?.userId, threadId: threadId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration))
     }
 

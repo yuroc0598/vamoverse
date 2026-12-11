@@ -62,8 +62,11 @@ describe('Native settings-family strict-layout source contract', () => {
   it('draws the Add-a-child fields in the boxed style with no card', () => {
     const add = family.slice(family.indexOf('private struct AddJuniorSection'), family.indexOf('struct PlayerProfileForm'))
     expect(add).toContain('FormField("Junior’s name", text: $name, contentType: .name, capitalization: .words, boxed: true)')
-    expect(add).toContain('FormBoxedDate(label: "Birth date", selection: $birthDate, identifier: "family.birthDate")')
-    expect(add).not.toContain('EPGroupedCard')
+    expect(add).toContain('FormField("Birth year", text: $year, keyboard: .numberPad, boxed: true)')
+    expect(add).not.toContain('FormBoxedDate(label: "Birth date"')
+    expect(add).not.toContain('GenderPicker(selection: $gender)')
+    expect(add).not.toContain('LevelFields(draft: $level')
+    expect(add).toContain('.accessibilityIdentifier("family.consent")')
     expect(add).not.toContain('EPCardDivider')
     expect(add).toContain('.accessibilityIdentifier("family.consent")')
     expect(readFileSync('ios-native/Vamoverse/JuniorEditScreen.swift', 'utf8')).toContain('PhotoButton(playerId: junior.id, name: junior.displayName, photoUrl: junior.photoUrl, size: 56, saved: saved)')
