@@ -183,8 +183,7 @@ struct PackPaySheet: View {
             switch source {
             case .pack(let pack, let coachFirst):
                 let fresh = try await session.api.run(.packagesQuote, PackageQuoteInput(packageId: pack.id))
-                let payee = coachFirst
-                quote = PaySheetQuote(title: "\(pack.name) with \(coachFirst)", subtitle: PackText.publicSummary(pack), amountCents: pack.priceCents, payeeFirst: payee, payOptions: fresh.payOptions, suggestedMethod: fresh.suggestedMethod, payHow: fresh.payHow)
+                quote = PackPayQuote.map(packName: pack.name, coachFirst: coachFirst, summary: PackText.publicSummary(pack), priceCents: pack.priceCents, quote: fresh)
                 method = fresh.suggestedMethod ?? fresh.payOptions.first?.method
             case .balance(let pay):
                 quote = try await balanceQuote(pay)
@@ -195,7 +194,7 @@ struct PackPaySheet: View {
             case .signup(let pay):
                 guard let optionId = pay.optionId, !pay.playerIds.isEmpty else { failed = true; return }
                 let fresh = try await session.api.run(.eventsQuote, EventsQuoteInput(eventId: pay.input.eventId, optionId: optionId, playerIds: pay.playerIds))
-                quote = PaySheetQuote(title: pay.title, subtitle: pay.subtitle, amountCents: fresh.option.priceCents * max(fresh.playerCount, 1), payeeFirst: pay.payeeFirst, payOptions: fresh.payOptions, suggestedMethod: fresh.suggestedMethod, payHow: fresh.payHow)
+                quote = PackPayQuote.mapSignup(title: pay.title, subtitle: pay.subtitle, payeeFirst: pay.payeeFirst, quote: fresh)
                 method = fresh.suggestedMethod ?? fresh.payOptions.first?.method
                 if quote?.payOptions.isEmpty == true { failed = true }
             }

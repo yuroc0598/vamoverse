@@ -71,4 +71,27 @@ describe('iOS pack Buy opens the in-app Pay sheet instead of a web checkout', ()
     expect(provider).not.toContain('session.api.run(.packagesBuy')
     expect(provider).toContain('.accessibilityIdentifier("packs.buy.\\(pack.id)")')
   })
+  it('routes every pay entry through the one shared sheet model with the same title, methods and card fee', () => {
+    const sheet = view('PackPaySheet.swift')
+    expect(sheet).toContain('Text(quote.title).font(.headline)')
+    expect(sheet).toContain('if let subtitle = quote.subtitle {')
+    expect(sheet).toContain('Text(VamoFormat.money(quote.amountCents)).font(.title3.bold())')
+    expect(sheet).toContain('quote = PackPayQuote.map(packName: pack.name, coachFirst: coachFirst, summary: PackText.publicSummary(pack), priceCents: pack.priceCents, quote: fresh)')
+    expect(sheet).toContain('quote = PackPayQuote.mapSignup(title: pay.title, subtitle: pay.subtitle, payeeFirst: pay.payeeFirst, quote: fresh)')
+    expect(sheet).toContain('return BalancePayQuote.make(title: pay.title, subtitle: pay.subtitle')
+    expect(pay).toContain('public static func map(packName: String, coachFirst: String, summary: String?, priceCents: Int, quote: PackageQuote) -> PaySheetQuote {')
+    expect(pay).toContain('public static func mapSignup(title: String, subtitle: String?, payeeFirst: String, quote: EventQuote) -> PaySheetQuote {')
+    expect(pay).toContain('public static func make(title: String, subtitle: String?, amountCents: Int, payeeName: String, payByCard: PayByCard?, how: HowToPay?) -> PaySheetQuote?')
+    const entries: [string, string][] = [
+      ['ProviderScreen.swift', 'PackPaySheet(pack: pack, coachFirst:'],
+      ['PacksScreens.swift', 'paySheet = .pack(pack: pack, coachFirst:'],
+      ['MoneyRowActions.swift', 'paySheet = .balance(BalancePay('],
+      ['BookingScreen.swift', 'kind: .bookingBalance, ref: detail.booking.id'],
+      ['BookingScreen.swift', 'kind: .bookingCheckout, ref: detail.booking.id'],
+      ['EventSignup.swift', '? .eventCheckout : .eventBalance'],
+      ['EventSignup.swift', 'signupPay = EventSignupPay('],
+    ]
+    for (const [file, token] of entries) expect(view(file)).toContain(token)
+    expect(view('PacksScreens.swift')).not.toContain('session.api.run(.packagesBuy')
+  })
 })

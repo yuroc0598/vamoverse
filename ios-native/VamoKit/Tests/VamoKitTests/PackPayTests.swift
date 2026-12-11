@@ -97,3 +97,42 @@ struct EventQuoteTests {
         #expect(bare.playerCount == 0 && bare.payOptions.isEmpty && bare.suggestedMethod == nil && bare.payHow == nil)
     }
 }
+
+struct SharedPaySheetModelTests {
+    private func cardOptions(price: Int, fee: Int) -> [String: Any] {
+        ["method": "card", "priceCents": price, "processingFeeCents": fee, "totalCents": price + fee, "cardTiming": NSNull(), "timingText": NSNull()]
+    }
+
+    private func decode<T: Decodable>(_ type: T.Type, _ object: [String: Any]) throws -> T {
+        try VamoJSON.decoder().decode(type, from: JSONSerialization.data(withJSONObject: object))
+    }
+
+    private func checkInvariants(_ quote: PaySheetQuote) {
+        #expect(!quote.payOptions.isEmpty && !quote.title.isEmpty && !quote.payeeFirst.isEmpty)
+        #expect(quote.payOptions.map(\.method).contains(quote.suggestedMethod ?? ""))
+        #expect(quote.payOptions.allSatisfy { $0.totalCents == $0.priceCents + $0.processingFeeCents })
+    }
+
+    @Test func packBalanceAndSignupBuildTheSameSheetModel() throws {
+        let packQuote = try decode(PackageQuote.self, ["package": ["id": "pkg_1", "name": "10 private lessons", "credits": 10, "priceCents": 80000, "durationMinutes": NSNull(), "kinds": [], "validDays": NSNull()],
+                                                        "payOptions": [cardOptions(price: 80000, fee: 2400)], "suggestedMethod": "card",
+                                                        "payHow": ["venmoHandle": "alex-tennis", "venmoQr": NSNull(), "zelleQr": NSNull(), "zelleContact": NSNull(), "takesCash": true,
+                                                                   "methodChoices": [["value": "card", "allowed": true]]]])
+        let pack = PackPayQuote.map(packName: "10 private lessons", coachFirst: "Alex", summary: "10 credits", priceCents: 80000, quote: packQuote)
+        #expect(pack.title == "10 private lessons with Alex" && pack.amountCents == 80000)
+        checkInvariants(pack)
+        let eventQuote = try decode(EventQuote.self, ["event": ["id": "evt_1", "title": "Winter Junior Camp"],
+                                                       "option": ["id": "opt_1", "label": "Full week", "priceCents": 22500], "playerCount": 2,
+                                                       "payOptions": [cardOptions(price: 45000, fee: 1350)], "suggestedMethod": "card",
+                                                       "payHow": ["venmoHandle": "alex-tennis", "venmoQr": NSNull(), "zelleQr": NSNull(), "zelleContact": NSNull(), "takesCash": false,
+                                                                  "methodChoices": [["value": "card", "allowed": true]]]])
+        let signup = PackPayQuote.mapSignup(title: "Winter Junior Camp", subtitle: "Noah and Leo", payeeFirst: "Alex", quote: eventQuote)
+        #expect(signup.amountCents == 45000)
+        checkInvariants(signup)
+        let card = PayByCard(amountCents: 45000, processingFeeCents: 1350, totalCents: 46350)
+        let balance = BalancePayQuote.make(title: "Winter Junior Camp", subtitle: "Noah and Leo", amountCents: 45000, payeeName: "Alex Rivera", payByCard: card, how: nil)!
+        #expect(balance.amountCents == signup.amountCents && balance.payOptions.map(\.method) == signup.payOptions.map(\.method))
+        #expect(balance.payOptions.first?.totalCents == signup.payOptions.first?.totalCents)
+        checkInvariants(balance)
+    }
+}

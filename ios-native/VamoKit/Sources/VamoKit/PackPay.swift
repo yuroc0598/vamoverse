@@ -67,3 +67,15 @@ public enum BalancePayQuote {
         return PaySheetQuote(title: title, subtitle: subtitle, amountCents: amountCents, payeeFirst: first, payOptions: options, suggestedMethod: methods.first, payHow: payHow)
     }
 }
+
+public enum PackPayQuote {
+    public static func map(packName: String, coachFirst: String, summary: String?, priceCents: Int, quote: PackageQuote) -> PaySheetQuote {
+        PaySheetQuote(title: "\(packName) with \(coachFirst)", subtitle: summary, amountCents: priceCents, payeeFirst: coachFirst,
+                      payOptions: quote.payOptions, suggestedMethod: quote.suggestedMethod, payHow: quote.payHow)
+    }
+
+    public static func mapSignup(title: String, subtitle: String?, payeeFirst: String, quote: EventQuote) -> PaySheetQuote {
+        PaySheetQuote(title: title, subtitle: subtitle, amountCents: quote.option.priceCents * max(quote.playerCount, 1), payeeFirst: payeeFirst,
+                      payOptions: quote.payOptions, suggestedMethod: quote.suggestedMethod, payHow: quote.payHow)
+    }
+}

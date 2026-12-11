@@ -316,6 +316,7 @@ struct ProviderPacksSection: View {
     @Environment(Toasts.self) private var toasts
     @Environment(\.visitorSignUp) private var visitorSignUp
     @State private var checkout: HostedPage?
+    @State private var paySheet: PaySheetSource?
     @State private var busy = false
 
     private var isSelf: Bool { session.account?.providerId == provider.id }
@@ -328,6 +329,11 @@ struct ProviderPacksSection: View {
                 Text(PackText.heading).font(.subheadline.weight(.bold)).textCase(.uppercase).foregroundStyle(SagePaint.secondaryText).padding(.leading, -9.5)
                     .background { Color.clear.checkoutSession($checkout) { _ in Task { await onPurchased() } } }
             } }
+            .sheet(item: $paySheet) { source in
+                PackPaySheet(source: source, paid: { await onPurchased() }) { url in
+                    checkout = HostedPage(url: url)
+                }
+            }
         }
     }
 
@@ -356,12 +362,8 @@ struct ProviderPacksSection: View {
             visitorSignUp.start(Resume(link: .provider(slug: provider.slug, invite: invite)))
             return
         }
-        Task {
-            busy = true
-            defer { busy = false }
-            if let result = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.packagesBuy, PackageBuyInput(packageId: pack.id)) }) {
-                if let url = result.checkoutUrl { checkout = HostedPage(url: url) }
-            }
-        }
+        let trimmed = provider.displayName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let first = trimmed.split(separator: " ").first.map(String.init) ?? trimmed
+        paySheet = .pack(pack: pack, coachFirst: first)
     }
 }
