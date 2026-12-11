@@ -833,6 +833,11 @@ private struct ThreadEventsSummary: View {
                             .font(.footnote.weight(.semibold))
                             .accessibilityIdentifier("conversation.recap.action.\(row.id)")
                     }
+                    if let second = row.secondAction, let secondLink = ChatRowCopy.recapLink(second) {
+                        Button(second.label) { navigator.open(secondLink, isProvider: session.account?.isProvider ?? false) }
+                            .font(.footnote.weight(.semibold))
+                            .accessibilityIdentifier("conversation.recap.secondAction.\(row.id)")
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(12)

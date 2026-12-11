@@ -160,6 +160,8 @@ public enum ChatRowCopy {
     public static let viewPaymentPath = "/money"
     public static let viewBookingLabel = "View booking"
     public static let viewBookingPathPrefix = "/sessions/"
+    public static let viewLessonPathPrefix = "/s/"
+    public static let viewInvitePath = "/crew"
 
     public static func actionLink(_ message: ChatMessage) -> AppLink? {
         guard UpdateRuns.isTypedUpdate(message), message.updateKind == paymentRemindKind, let action = message.updateAction,
@@ -169,10 +171,20 @@ public enum ChatRowCopy {
 
     public static func recapLink(_ action: UpdateAction) -> AppLink? {
         if action.path == viewPaymentPath { return .money(month: nil) }
+        if action.path == viewInvitePath { return .invite }
         if action.label == viewBookingLabel, action.path.hasPrefix(viewBookingPathPrefix) {
             let id = String(action.path.dropFirst(viewBookingPathPrefix.count))
             guard !id.isEmpty, !id.contains("/"), !id.contains(where: \.isWhitespace) else { return nil }
             return .manageSession(id: id)
+        }
+        if action.path.hasPrefix(viewLessonPathPrefix) {
+            let id = String(action.path.dropFirst(viewLessonPathPrefix.count))
+            guard !id.isEmpty, !id.contains("/"), !id.contains(where: \.isWhitespace) else { return nil }
+            return .session(id: id)
+        }
+        let dayParts = action.path.split(separator: "/").map(String.init)
+        if dayParts.count == 4, dayParts[0] == "events", dayParts[2] == "days", !dayParts[1].isEmpty, !dayParts[3].isEmpty {
+            return .eventAttendance(eventId: dayParts[1], dayId: dayParts[3])
         }
         return nil
     }

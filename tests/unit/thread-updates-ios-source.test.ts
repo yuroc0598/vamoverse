@@ -26,6 +26,9 @@ describe('thread update strip + recap actions (build #9)', () => {
     expect(screen).toContain('.accessibilityIdentifier("conversation.recap.action.\\(row.id)")')
     expect(rows).toContain('public static func recapLink(_ action: UpdateAction) -> AppLink?')
     expect(rows).toContain('return .manageSession(id: id)')
+    expect(rows).toContain('return .session(id: id)')
+    expect(rows).toContain('return .eventAttendance(eventId: dayParts[1], dayId: dayParts[3])')
+    expect(screen).toContain('.accessibilityIdentifier("conversation.recap.secondAction.\\(row.id)")')
   })
 
   it('notes payment-sent lines as visible only to the viewer', () => {

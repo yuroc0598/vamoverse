@@ -29,7 +29,19 @@ struct ThreadEventsTests {
         #expect(ChatRowCopy.recapLink(UpdateAction(label: "Check payment", path: "/money")) == .money(month: nil))
         #expect(ChatRowCopy.recapLink(UpdateAction(label: "View booking", path: "/sessions/abc123")) == .manageSession(id: "abc123"))
         #expect(ChatRowCopy.recapLink(UpdateAction(label: "View booking", path: "/sessions/")) == nil)
-        #expect(ChatRowCopy.recapLink(UpdateAction(label: "View booking", path: "/bookings/9")) == nil)
+        #expect(ChatRowCopy.recapLink(UpdateAction(label: "View lesson", path: "/s/ses9")) == .session(id: "ses9"))
+        #expect(ChatRowCopy.recapLink(UpdateAction(label: "View lesson", path: "/sessions/ses9")) == nil)
+        #expect(ChatRowCopy.recapLink(UpdateAction(label: "View invite", path: "/crew")) == .invite)
+        #expect(ChatRowCopy.recapLink(UpdateAction(label: "Day plan", path: "/events/ev1/days/d2")) == .eventAttendance(eventId: "ev1", dayId: "d2"))
+        #expect(ChatRowCopy.recapLink(UpdateAction(label: "Day plan", path: "/events/ev1")) == nil)
+        #expect(ChatRowCopy.recapLink(UpdateAction(label: "OK", path: "/nowhere")) == nil)
+    }
+
+    @Test func aSecondActionDecodesBesideTheFirst() throws {
+        let json = #"{"todayCount":2,"labels":[],"recap":[{"id":"r1","title":"Payment sent","detail":"Maya paid $35","date":"Today","action":{"label":"View payment","path":"/money"},"secondAction":{"label":"Check payment","path":"/money"}}]}"#
+        let decoded = try VamoJSON.decoder().decode(ThreadEvents.self, from: Data(json.utf8))
+        #expect(decoded.recap[0].action == UpdateAction(label: "View payment", path: "/money"))
+        #expect(decoded.recap[0].secondAction == UpdateAction(label: "Check payment", path: "/money"))
     }
 
     @Test func aSingleUpdateStaysInlineAndTwoOrMoreCollapse() throws {
