@@ -207,7 +207,6 @@ struct AgendaMonthView: View {
     let anchor: String
     let onMove: (String) -> Void
     let onDate: (String) -> Void
-    var showsToday = true
     var part = Part.all
     @Environment(\.colorScheme) private var scheme
     @Environment(\.epActive) private var epActive
@@ -264,10 +263,8 @@ struct AgendaMonthView: View {
             Spacer(minLength: 0)
             Text(model.title).font(.headline).accessibilityAddTraits(.isHeader).accessibilityIdentifier("calendar.month.title")
             Spacer(minLength: 0)
-            if showsToday {
-                Button { onMove(today) } label: { Text("Today").font(.subheadline.weight(.semibold)).frame(minHeight: AgendaLook.target).padding(.horizontal, 8).contentShape(Rectangle()) }
-                    .accessibilityIdentifier("calendar.month.today")
-            }
+            Button { onMove(today) } label: { Text("Today").font(.subheadline.weight(.semibold)).frame(minHeight: AgendaLook.target).padding(.horizontal, 8).contentShape(Rectangle()) }
+                .accessibilityIdentifier("calendar.month.today")
             if CalendarAgenda.inRange(next, today: today) {
                 Button { onMove(next) } label: { Image(systemName: "chevron.right").frame(width: AgendaLook.target, height: AgendaLook.target).contentShape(Rectangle()) }
                     .accessibilityLabel("Later")
@@ -422,7 +419,7 @@ struct CoachAgendaHost: View {
                 EPGreenRegion(content: {
                     VStack(alignment: .leading, spacing: 8) {
                         AgendaChipBar(scope: scope, choice: $choice)
-                        AgendaMonthView(model: month, today: scope.today, anchor: snapshot.month, onMove: { monthDate = $0 }, onDate: onDate, showsToday: false, part: .header)
+                        AgendaMonthView(model: month, today: scope.today, anchor: snapshot.month, onMove: { monthDate = $0 }, onDate: onDate, part: .header)
                     }
                 }, bottomPadding: 10)
                 .padding(.top, EmeraldPearl.Geometry.controlsGap)
@@ -434,7 +431,7 @@ struct CoachAgendaHost: View {
                 }
                 EPSheet {
                     ScrollView {
-                        AgendaMonthView(model: month, today: scope.today, anchor: snapshot.month, onMove: { monthDate = $0 }, onDate: onDate, showsToday: false, part: .grid)
+                        AgendaMonthView(model: month, today: scope.today, anchor: snapshot.month, onMove: { monthDate = $0 }, onDate: onDate, part: .grid)
                     }
                     .refreshable { await load(loadKey) }
                 }

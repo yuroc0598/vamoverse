@@ -312,10 +312,8 @@ struct CoachCalendarScreen: View {
                 .layoutPriority(1)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("calendar.heading")
-            if showsToday {
-                EPTodayPill(action: goToday)
-                    .fixedSize()
-            }
+            EPTodayPill(action: goToday)
+                .fixedSize()
             CoachAddMenu(date: tab == .week ? CalendarDates.startOfWeek(current) : current, framed: true) { date, time in menuRequest = CoachMenuRequest(date: date, time: time) }.fixedSize()
         }
         .frame(minHeight: CoachCalendarChrome.target)
@@ -326,8 +324,6 @@ struct CoachCalendarScreen: View {
     private var current: String { anchor ?? dayDate ?? today }
 
     private var gridIdentity: String { "\(tab == .week ? "week" : "day:\(dayDate ?? today)"):\(todayStamp)" }
-
-    private var showsToday: Bool { CoachCalendarChrome.showsToday(tab: tab, current: current, monthAnchor: monthAnchor, today: today) }
 
     private func goToday() {
         switch tab {

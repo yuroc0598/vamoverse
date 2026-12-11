@@ -20,13 +20,4 @@ public enum CoachCalendarChrome {
     public static let gapUnavailable = "Time between lessons isn’t available here."
 
     public static func showsMore(isProvider: Bool?, confirmed: Bool) -> Bool { confirmed && isProvider == true }
-
-    public static func showsToday(tab: CalendarViewTab, current: String, monthAnchor: String?, today: String) -> Bool {
-        switch tab {
-        case .list: false
-        case .day: current != today
-        case .week: AgendaWeek.start(of: current) != AgendaWeek.start(of: today)
-        case .month: monthAnchor.map { CalendarAgenda.monthStart($0) != CalendarAgenda.monthStart(today) } ?? false
-        }
-    }
 }
