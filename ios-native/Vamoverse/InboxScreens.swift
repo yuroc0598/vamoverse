@@ -1315,7 +1315,7 @@ struct ConversationScreen: View {
     private func stripText(_ run: UpdateRun) -> some View {
         ChatUpdateStripText(
             when: UpdateRuns.label(count: run.messages.count, day: run.day, now: Date(), calendar: ChatMessageTime.calendar()),
-            titles: " · " + UpdateRuns.summary(run.messages.compactMap(\.updateTitle))
+            titles: " · " + UpdateRuns.summary(run.messages.compactMap { ChatRowCopy.updateShortLabel($0.updateKind) ?? $0.updateTitle })
         )
     }
 

@@ -7,7 +7,7 @@ const screen = readFileSync('ios-native/Vamoverse/InboxScreens.swift', 'utf8')
 
 describe('thread update strip + recap actions (build #9)', () => {
   it('renders the collapsed strip with today count and labels', () => {
-    expect(screen).toContain('Text("\\(events.todayCount) updates today"')
+    expect(screen).toContain('Text(events.collapsedSummary)')
     expect(screen).toContain('.accessibilityIdentifier("conversation.updatesToggle")')
   })
 

@@ -9,7 +9,7 @@ const summary = inbox.slice(inbox.indexOf('private struct ThreadEventsSummary'),
 
 describe('chat system-update strip (collapsed + expansion)', () => {
   it('renders the collapsed strip with today count, labels and disclosure toggle', () => {
-    expect(summary).toContain('updates today')
+    expect(summary).toContain('Text(events.collapsedSummary)')
     expect(summary).toContain('.accessibilityIdentifier("conversation.updatesToggle")')
     expect(summary).toContain('collapsed.toggle()')
   })

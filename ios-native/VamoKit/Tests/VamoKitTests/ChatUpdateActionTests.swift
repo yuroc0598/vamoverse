@@ -214,4 +214,23 @@ struct ChatUpdateActionTests {
         #expect(ChatRowCopy.recapLink(UpdateAction(label: "View invite", path: "/events/ev1?tab=signups")) == nil)
         #expect(ChatRowCopy.recapLink(UpdateAction(label: "View invite", path: "/crew")) == .invite)
     }
+
+    @Test func updateShortLabelsMirrorTheServerLabelTable() throws {
+        #expect(ChatRowCopy.updateShortLabel("booking_confirmed") == "lesson booked")
+        #expect(ChatRowCopy.updateShortLabel("booking_moved") == "lesson moved")
+        #expect(ChatRowCopy.updateShortLabel("lesson_moved") == "lesson moved")
+        #expect(ChatRowCopy.updateShortLabel("invite") == "camp invite")
+        #expect(ChatRowCopy.updateShortLabel("booking_cancelled") == "lesson cancelled")
+        #expect(ChatRowCopy.updateShortLabel("payment_remind") == "payment reminder")
+        #expect(ChatRowCopy.updateShortLabel("payment_sent") == "payment sent")
+        #expect(ChatRowCopy.updateShortLabel("payment_received") == "payment sent")
+        #expect(ChatRowCopy.updateShortLabel("dispute") == "payment not received")
+        #expect(ChatRowCopy.updateShortLabel("refund") == "refund sent")
+        #expect(ChatRowCopy.updateShortLabel("waitlist") == "waitlist update")
+        #expect(ChatRowCopy.updateShortLabel("court_changed") == "court changed")
+        #expect(ChatRowCopy.updateShortLabel("camp_day_cancelled") == "camp day cancelled")
+        #expect(ChatRowCopy.updateShortLabel("camp_day_plan") == "day plan posted")
+        #expect(ChatRowCopy.updateShortLabel("nope") == nil)
+        #expect(ChatRowCopy.updateShortLabel(nil) == nil)
+    }
 }

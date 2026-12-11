@@ -175,6 +175,24 @@ public enum ChatRowCopy {
     public static let viewLessonPathPrefix = "/s/"
     public static let viewInvitePath = "/crew"
 
+    public static func updateShortLabel(_ kind: String?) -> String? {
+        switch kind {
+        case "booking_confirmed": return "lesson booked"
+        case "booking_moved", "lesson_moved": return "lesson moved"
+        case "invite": return "camp invite"
+        case "booking_cancelled", "lesson_cancelled": return "lesson cancelled"
+        case "payment_remind": return "payment reminder"
+        case "payment_sent", "payment_received": return "payment sent"
+        case "dispute": return "payment not received"
+        case "refund": return "refund sent"
+        case "waitlist": return "waitlist update"
+        case "court_changed": return "court changed"
+        case "camp_day_cancelled": return "camp day cancelled"
+        case "camp_day_plan": return "day plan posted"
+        default: return nil
+        }
+    }
+
     public static func actionLink(_ message: ChatMessage) -> AppLink? {
         if UpdateRuns.isTypedUpdate(message), message.updateKind == paymentRemindKind, let action = message.updateAction,
               action.label == viewPaymentLabel, action.path == viewPaymentPath { return .money(month: nil) }
