@@ -15,6 +15,11 @@ describe('iOS todo attendance footer (14): two equal halves with an 8pt gap', ()
     expect(todo).toContain('Text(TodoAttendanceCopy.save).padding(.horizontal, 8).padding(.vertical, 2)')
     expect(todo).toContain('Text(action.label).padding(.horizontal, 8).padding(.vertical, 2)')
     expect(todo.match(/\.frame\(maxWidth: \.infinity\)/g)?.length ?? 0).toBeGreaterThanOrEqual(2)
-    expect(todo).toContain('.frame(minHeight: 47)')
+    expect(todo).toContain('.frame(minHeight: 48)')
+  })
+
+  it('the style paints the full 48pt height (its own minHeight, not the default 44)', () => {
+    expect(todo).toContain('EPButtonStyle(role: .primary, minHeight: 48)')
+    expect(todo).toContain('EPButtonStyle(role: .secondary, minHeight: 48)')
   })
 })

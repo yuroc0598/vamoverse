@@ -77,8 +77,8 @@ struct TodoAttendanceScreen: View {
                             Text(TodoAttendanceCopy.save).padding(.horizontal, 8).padding(.vertical, 2)
                                 .frame(maxWidth: .infinity)
                         }
-                            .buttonStyle(EPButtonStyle(role: .primary))
-                            .frame(minHeight: 47)
+                            .buttonStyle(EPButtonStyle(role: .primary, minHeight: 48))
+                            .frame(minHeight: 48)
                             .disabled(saving)
                             .accessibilityIdentifier("todo.attendance.save")
                         if let action = everyoneAction {
@@ -86,12 +86,12 @@ struct TodoAttendanceScreen: View {
                                 Text(action.label).padding(.horizontal, 8).padding(.vertical, 2)
                                     .frame(maxWidth: .infinity)
                             }
-                                .buttonStyle(EPButtonStyle(role: .secondary))
-                            .frame(minHeight: 47)
+                                .buttonStyle(EPButtonStyle(role: .secondary, minHeight: 48))
+                            .frame(minHeight: 48)
                                 .accessibilityIdentifier("todo.attendance.everyone")
                         }
                     }
-                    .frame(minHeight: 47)
+                    .frame(minHeight: 48)
                 }
                 .listRowInsets(EdgeInsets(top: 0, leading: 17, bottom: 0, trailing: 17))
                 .listRowSeparator(.hidden)
