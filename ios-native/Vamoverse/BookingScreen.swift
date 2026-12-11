@@ -345,6 +345,9 @@ private struct BookingContent: View {
             if canCancel && status != "invited" {
                 Card {
                     if confirmCancel {
+                        Text(SessionCancelCopy.playerTitle(kind: detail.session.kind))
+                            .font(.headline)
+                            .accessibilityIdentifier("booking.cancelTitle")
                         Text(cancelSentence)
                             .font(.subheadline)
                             .fixedSize(horizontal: false, vertical: true)

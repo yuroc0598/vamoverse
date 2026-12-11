@@ -121,4 +121,29 @@ struct SessionCancelCopyTests {
         #expect(SessionCancelCopy.andList(["Maya", "Ken", "Sam"]) == "Maya, Ken and Sam")
         #expect(SessionCancelCopy.firstName("  Maya Chen ") == "Maya")
     }
+
+    @Test func playerCancelTitlesMatchTheMock() {
+        #expect(SessionCancelCopy.playerTitle(kind: "hitting") == "Cancel this paid hitting session?")
+        #expect(SessionCancelCopy.playerTitle(kind: "private") == "Cancel this lesson?")
+        #expect(SessionCancelCopy.playerTitle(kind: "group") == "Cancel this lesson?")
+        #expect(SessionCancelCopy.playerTitle(kind: "camp") == "Cancel this camp day?")
+    }
+
+    @Test func playerCancelConfirmsMatchTheMock() {
+        #expect(SessionCancelCopy.playerConfirm(kind: "hitting") == "Cancel session")
+        #expect(SessionCancelCopy.playerConfirm(kind: "private") == "Cancel lesson")
+        #expect(SessionCancelCopy.playerConfirm(kind: "camp") == "Cancel day")
+    }
+
+    @Test func bookingScreenRoutesPlayerCancelThroughTheBuilder() {
+        let booking = Self.source("BookingScreen.swift")
+        #expect(booking.contains("SessionCancelCopy.playerTitle(kind: detail.session.kind)"))
+        #expect(booking.contains(".accessibilityIdentifier(\"booking.cancelTitle\")"))
+    }
+
+    private static func source(_ name: String) -> String {
+        var directory = URL(fileURLWithPath: #filePath)
+        for _ in 0..<4 { directory.deleteLastPathComponent() }
+        return (try? String(contentsOf: directory.appendingPathComponent("Vamoverse", isDirectory: true).appendingPathComponent(name), encoding: .utf8)) ?? ""
+    }
 }

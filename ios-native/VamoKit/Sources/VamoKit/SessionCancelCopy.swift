@@ -60,8 +60,7 @@ public enum SessionCancelCopy {
         return names.dropLast().joined(separator: ", ") + " and " + names.last!
     }
 
-    public static func shortTime(_ date: Date, timeZone: String) -> String {
-        var calendar = Calendar(identifier: .gregorian)
+    public static func shortTime(_ date: Date, timeZone: String) -> String {        var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: timeZone) ?? .current
         let parts = calendar.dateComponents([.hour, .minute], from: date)
         let hour = parts.hour ?? 0
@@ -69,6 +68,22 @@ public enum SessionCancelCopy {
         let hour12 = hour % 12 == 0 ? 12 : hour % 12
         let period = hour < 12 ? "AM" : "PM"
         return minute == 0 ? "\(hour12) \(period)" : "\(hour12):\(minute < 10 ? "0" : "")\(minute) \(period)"
+    }
+
+    public static func playerWhat(kind: String) -> String {
+        if kind == "camp" { return "camp day" }
+        if kind == "hitting" { return "paid hitting session" }
+        return "lesson"
+    }
+
+    public static func playerTitle(kind: String) -> String {
+        "Cancel this \(playerWhat(kind: kind))?"
+    }
+
+    public static func playerConfirm(kind: String) -> String {
+        if kind == "camp" { return "Cancel day" }
+        if kind == "hitting" { return "Cancel session" }
+        return "Cancel lesson"
     }
 
     public static func rosterInput(lessons: [CancelCopyLesson], dateShort: String, roster: [RosterCancelRow], isDay: Bool) -> CancelCopyInput {        let card = roster.filter { $0.paymentStatus == "paid" }.count
