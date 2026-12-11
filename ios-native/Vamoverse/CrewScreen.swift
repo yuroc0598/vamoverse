@@ -74,10 +74,10 @@ struct StudentsScreen: View {
                             Text("More").font(.subheadline.weight(.semibold))
                             Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
                         }
-                        .foregroundStyle(chips.dropFirst().contains { groupId == $0.id } ? EP.white : EP.ink)
+                        .foregroundStyle((chips.dropFirst().contains { groupId == $0.id } || filter == .lapsed) ? EP.white : EP.ink)
                         .padding(.horizontal, 14)
                         .frame(minHeight: 44)
-                        .background(chips.dropFirst().contains { groupId == $0.id } ? EP.green : EP.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .background((chips.dropFirst().contains { groupId == $0.id } || filter == .lapsed) ? EP.green : EP.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("students.more")
@@ -202,6 +202,18 @@ struct StudentsScreen: View {
                                         .buttonStyle(.plain)
                                         .accessibilityIdentifier("students.more.\(extra.id)")
                                     }
+                                    Button { filter = .lapsed; groupId = nil; moreOpen = false } label: {
+                                        HStack(spacing: 8) {
+                                            Text(StudentFamilies.Filter.lapsed.label).font(.subheadline).foregroundStyle(EP.ink)
+                                            Spacer(minLength: 8)
+                                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(SagePaint.secondaryText).accessibilityHidden(true)
+                                        }
+                                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                        .padding(.horizontal, 12)
+                                        .contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityIdentifier("students.filter.lapsed")
                                 }
                                 .frame(width: 169)
                                 .background(EP.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))

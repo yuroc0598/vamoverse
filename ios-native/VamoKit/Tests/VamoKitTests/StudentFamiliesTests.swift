@@ -42,7 +42,7 @@ struct StudentFamiliesTests {
     }
 
     @Test func theFiltersSelectNotPaidAndSearchStillNarrows() {
-        #expect(StudentFamilies.Filter.allCases.map(\.label) == ["All", "Not paid"])
+        #expect(StudentFamilies.Filter.allCases.map(\.label) == ["All", "Not paid", "Not back in 30+ days"])
         #expect(StudentFamilies.shown(Self.roster, filter: .notPaid, query: "").flatMap(\.clients).map(\.playerId) == ["noah"])
         #expect(StudentFamilies.shown(Self.roster, filter: .all, query: "ito").flatMap(\.clients).map(\.playerId).sorted() == ["ben", "ethan"])
         #expect(StudentFamilies.shown(Self.roster, filter: .all, query: "").flatMap(\.clients).count == 6)
@@ -65,7 +65,19 @@ struct StudentFamiliesTests {
         let noah = Self.roster[0]
         #expect(StudentFamilies.profileLine(noah) == "13 · UTR 4.5" && StudentFamilies.profileLine(Self.roster[5]) == "NTRP 3.5")
         #expect(StudentFamilies.scheduleLine(noah, timeZone: "America/Los_Angeles") == "Next: Tue, Dec 1, 4:30 PM · Last: Nov 28" || StudentFamilies.scheduleLine(noah, timeZone: "America/Los_Angeles")?.hasPrefix("Next: ") == true)
-        #expect(StudentFamilies.scheduleLine(Self.roster[5], timeZone: "America/Los_Angeles") == "Last: Nov 23")
+        #expect(StudentFamilies.scheduleLine(Self.roster[5], timeZone: "America/Los_Angeles") == "Nothing booked · Last: Nov 23")
+    }
+
+    @Test func lapsedMeansNoUpcomingAndALastSessionOlderThan30Days() {
+        let now = ISO8601DateFormatter().date(from: "2026-11-30T00:00:00Z")!
+        let olivia = Self.client("olivia", "Olivia Martinez", junior: false, age: 29, contact: "Olivia Martinez", handle: nil, rating: "NTRP 3.5", next: nil, last: "2026-10-14T18:00:00.000Z")
+        #expect(StudentFamilies.isLapsed(olivia, now: now), "47 days since the last lesson with nothing upcoming")
+        #expect(!StudentFamilies.isLapsed(Self.roster[5], now: now), "Maya's last lesson was 7 days ago")
+        #expect(!StudentFamilies.isLapsed(Self.roster[0], now: now), "Noah has a next lesson")
+        let never = Self.client("new", "New Kid", junior: true, age: 8, contact: "Ann Fox", handle: nil, rating: nil, next: nil, last: nil)
+        #expect(!StudentFamilies.isLapsed(never, now: now), "no last session means not lapsed")
+        #expect(StudentFamilies.scheduleLine(olivia, timeZone: "America/Los_Angeles") == "Nothing booked · Last: Oct 14")
+        #expect(StudentFamilies.shown(Self.roster + [olivia], filter: .lapsed, query: "", now: now).flatMap(\.clients).map(\.playerId) == ["olivia"])
     }
 
     @Test func theLessonsIdentityGlyphMapsRawOfferingKindsAndNotTheFallback() {
