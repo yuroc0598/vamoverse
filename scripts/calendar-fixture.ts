@@ -8,6 +8,7 @@ import { db, tx } from '../src/server/db'
 import { newId } from '../src/server/ids'
 import { addClient } from '../src/server/modules/clients/clients'
 import { postUpdate } from '../src/server/modules/messaging/updates'
+import { postBookingMovedUpdate } from '../src/server/modules/bookings/booking-updates'
 import { simulate } from '../src/server/modules/payments/simulator'
 import { ensureActor, loadActor, type Actor } from '../src/server/modules/users/accounts'
 import { devPrepare } from '../src/server/modules/users/auth'
@@ -1579,6 +1580,22 @@ export async function seedCoachMovedLesson(): Promise<{ sessionId: string; booki
   if (check.from === null || !check.from.includes('16:00')) {
     throw new Error('Moved-lesson fixture stopped: the move does not record the 4 PM start.')
   }
+  // Frame 256: post the move through the product's moved path so Dave's thread with Alex carries
+  // "Alex moved Noah's Tuesday group to 4:30 PM. Can I make it?" (deduped by event key on reruns).
+  const [lite] = await db.query<{ id: string; providerId: string; playerId: string | null; playerName: string; bookedBy: string }>(
+    `SELECT id, provider_id AS "providerId", player_id AS "playerId", player_name AS "playerName", booked_by_user_id AS "bookedBy"
+     FROM bookings WHERE id = $1`, [booking.id])
+  const [coachName] = await db.query<{ name: string }>(
+    `SELECT display_name AS name FROM users WHERE id = $1`, [a.userId])
+  const [times] = await db.query<{ starts: string; movedFrom: string | null }>(
+    `SELECT starts_at AS starts, moved_from AS "movedFrom" FROM sessions s JOIN bookings b ON b.session_id = s.id WHERE b.id = $1`, [booking.id])
+  await tx(async (t) => {
+    await postBookingMovedUpdate(t,
+      { id: lite.id, providerId: lite.providerId, playerId: lite.playerId, playerName: lite.playerName, bookedByUserId: lite.bookedBy },
+      { providerId: a.id, providerName: coachName?.name ?? 'Alex', kind: 'group', title: 'Junior Development (10–14)',
+        startsAt: new Date(times.starts), timezone: 'America/Los_Angeles' } as Parameters<typeof postBookingMovedUpdate>[2],
+      new Date(times.movedFrom ?? (check.from as string)))
+  })
   return { sessionId: session.id, bookingId: booking.id }
 }
 

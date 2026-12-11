@@ -314,5 +314,16 @@ describe('camp coverage fixtures (build #10, frames 180/196/197/203-206)', () =>
       `SELECT moved_by_coach AS moved, move_answered_at::text AS answered FROM bookings WHERE id = $1`, [healed.bookingId])
     expect(check.moved).toBe(true)
     expect(check.answered).toBeNull()
+    const [move] = await db.query<{ body: string }>(
+      `SELECT m.body FROM messages m JOIN conversations c ON c.id = m.conversation_id
+       JOIN conversation_members m1 ON m1.conversation_id = c.id JOIN users u1 ON u1.id = m1.user_id
+       JOIN conversation_members m2 ON m2.conversation_id = c.id JOIN users u2 ON u2.id = m2.user_id
+       WHERE c.kind = 'direct' AND u1.email = 'dave@demo.vamoverse.app' AND u2.email = 'alex@demo.vamoverse.app'
+         AND m.update_kind = 'booking_moved' AND m.body LIKE '%Can I make it?%'`)
+    expect(move?.body).toContain('4:30 PM')
+    expect(move?.body).toMatch(/Can I make it\?/)
+    const settled = await snapshot()
+    await seedCoachMovedLesson()
+    expect(await snapshot()).toEqual(settled)
   }, 300_000)
 })

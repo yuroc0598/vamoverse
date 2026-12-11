@@ -900,17 +900,11 @@ private struct ThreadEventsSummary: View {
     @Environment(SessionStore.self) private var session
     @State private var collapsed = false
 
-    private var summary: String {
-        let text = Array(events.labels.prefix(3)).joined(separator: " · ")
-        guard events.labels.count > 3 else { return text }
-        return text + " +\(events.labels.count - 3)"
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Button { collapsed.toggle() } label: {
                 HStack(spacing: 4) {
-                    Text("\(events.todayCount) updates today" + (summary.isEmpty ? "" : " · " + summary))
+                    Text(events.collapsedSummary)
                         .font(.subheadline.weight(.semibold)).epText(.primary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Image(systemName: collapsed ? "chevron.right" : "minus").font(.footnote.weight(.semibold)).epText(.secondary)

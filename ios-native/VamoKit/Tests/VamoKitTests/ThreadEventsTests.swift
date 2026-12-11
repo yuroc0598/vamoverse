@@ -68,4 +68,12 @@ struct ThreadEventsTests {
         #expect(screen.contains("if message.updateKind == ChatRowCopy.paymentSentKind || message.updateKind == ChatRowCopy.paymentReceivedKind {"))
         #expect(screen.contains("Text(\"Only I can see this\")"))
     }
+
+    @Test func theCollapsedRowShowsTheFirstThreeLabelsThenTheOverflowCount() {
+        let labels = ["lesson booked"] + Array(repeating: "payment sent", count: 33)
+        let events = ThreadEvents(todayCount: 34, labels: labels, recap: [])
+        #expect(events.collapsedSummary == "34 updates today · lesson booked, payment sent, payment sent +31")
+        #expect(ThreadEvents(todayCount: 2, labels: ["camp invite", "refund sent"], recap: []).collapsedSummary == "2 updates today · camp invite, refund sent")
+        #expect(ThreadEvents(todayCount: 2, labels: [], recap: []).collapsedSummary == "2 updates today")
+    }
 }

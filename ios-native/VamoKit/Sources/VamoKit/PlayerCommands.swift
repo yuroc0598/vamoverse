@@ -106,6 +106,12 @@ public struct ThreadEvents: Decodable, Sendable, Equatable {
     public let todayCount: Int
     public let labels: [String]
     public let recap: [ThreadEventRecap]
+
+    public var collapsedSummary: String {
+        let shown = Array(labels.prefix(3)).joined(separator: ", ")
+        let tail = labels.count > 3 ? " +\(labels.count - 3)" : ""
+        return "\(todayCount) updates today" + (shown.isEmpty ? "" : " · " + shown) + tail
+    }
 }
 
 public struct SendMessageInput: Encodable, Sendable {
