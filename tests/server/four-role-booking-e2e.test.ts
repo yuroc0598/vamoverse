@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/server/db'
+import { todoCards } from '@/server/modules/calendar/todo-list'
 import { resetDb } from '../helpers/db'
 import { connectPayouts, inviteCode, makeProvider, makeSeries, makeUser, payCheckout, verifySafety } from '../helpers/factories'
 import { as } from '../helpers/run'
@@ -252,6 +253,97 @@ describe('four-role booking e2e', () => {
     expect(reg.status).not.toBe('cancelled')
     const notes = await db.query<{ kind: string }>(`SELECT kind FROM notifications WHERE user_id IN ($1, $2) AND kind IN ('event.day_cancelled', 'event.signup_cancelled')`, [maya.userId, coach.userId])
     expect(notes.map((n) => n.kind).sort()).toEqual(['event.day_cancelled', 'event.signup_cancelled'])
+  })
+
+  it('camp day cancel refunds the day share per payment state; the last day falls through to whole cancel', async () => {
+    const { coach, maya, dave } = await world()
+    const created = await as(coach)('events.create', {
+      title: 'Winter Break Camp', audience: 'all', methods: ['cash', 'venmo'], capacity: 10,
+      schedule: { startDate: '2026-12-21', endDate: '2026-12-24', startTime: '09:00', endTime: '12:00' },
+      refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 },
+      options: [{ label: 'Whole camp', priceCents: 40000 }],
+    } as never) as unknown as { event: { id: string } }
+    await as(coach)('events.publish', { eventId: created.event.id })
+    const view = await as(coach)('events.get', { eventId: created.event.id }) as unknown as { options: { id: string }[]; days: { id: string }[] }
+    expect(view.days).toHaveLength(4)
+
+    // Unpaid: a $100 share comes off what is owed, nothing is sent back.
+    const free = await as(maya)('events.register', { eventId: created.event.id, optionId: view.options[0].id, playerId: maya.playerId!, photoConsent: true, method: 'cash' }) as unknown as { registration: { id: string } }
+    const freePreview = await as(maya)('events.cancelSignupDayPreview', { registrationId: free.registration.id, dayId: view.days[0].id }) as unknown as { rule: string; refundLine: string; shareCents: number; feeKeptCents: number; refundedCents: number; remainingDays: number }
+    expect(freePreview).toMatchObject({ shareCents: 10000, feeKeptCents: 0, refundedCents: 0, remainingDays: 3 })
+    expect(freePreview.rule.length).toBeGreaterThan(0)
+    const freeDone = await as(maya)('events.cancelSignupDay', { registrationId: free.registration.id, dayId: view.days[0].id }) as unknown as { remainingDays: number; priceAfterCents: number }
+    expect(freeDone).toMatchObject({ remainingDays: 3, priceAfterCents: 30000 })
+    const freeNotes = await db.query<{ kind: string; body: string }>(`SELECT kind, body FROM notifications WHERE user_id = $1 AND kind = 'event.day_cancelled' ORDER BY created_at DESC LIMIT 1`, [maya.userId])
+    expect(freeNotes[0].body).toMatch(/\$100/)
+
+    // Paid: the $100 share is refunded, and the coach is told to send it back.
+    const paid = await as(dave)('events.register', { eventId: created.event.id, optionId: view.options[0].id, playerId: dave.playerId!, photoConsent: true, method: 'venmo' }) as unknown as { registration: { id: string } }
+    await as(dave)('events.markSent', { registrationId: paid.registration.id, method: 'venmo' })
+    await as(coach)('events.markPaid', { registrationId: paid.registration.id })
+    const paidPreview = await as(dave)('events.cancelSignupDayPreview', { registrationId: paid.registration.id, dayId: view.days[1].id }) as unknown as { shareCents: number; refundedCents: number; refundLine: string }
+    expect(paidPreview).toMatchObject({ shareCents: 10000, refundedCents: 0 })
+    expect(paidPreview.refundLine).toMatch(/send your \$100 back/)
+    await as(dave)('events.cancelSignupDay', { registrationId: paid.registration.id, dayId: view.days[1].id })
+    // The $100 is recorded as owed back (no auto-refund for external payments) …
+    const [due] = await db.query<{ amountCents: number }>(`SELECT amount_cents AS "amountCents" FROM refunds_due WHERE registration_id = $1 ORDER BY created_at DESC LIMIT 1`, [paid.registration.id])
+    expect(due?.amountCents).toBe(10000)
+    // … and both lines say the coach sends it back, never "pay $100 less".
+    const coachNotes = await db.query<{ kind: string; body: string }>(`SELECT kind, body FROM notifications WHERE user_id = $1 AND kind = 'event.signup_cancelled' ORDER BY created_at DESC LIMIT 1`, [coach.userId])
+    expect(coachNotes[0].body).toMatch(/send your \$100 back/)
+    expect(coachNotes[0].body).not.toMatch(/pay \$100 less/)
+    const paidFamily = await db.query<{ body: string }>(`SELECT body FROM notifications WHERE user_id = $1 AND kind = 'event.day_cancelled' ORDER BY created_at DESC LIMIT 1`, [dave.userId])
+    expect(paidFamily[0].body).toMatch(/send your \$100 back/)
+
+    // Last remaining day: the whole signup cancels.
+    await as(dave)('events.cancelSignupDay', { registrationId: paid.registration.id, dayId: view.days[2].id })
+    await as(dave)('events.cancelSignupDay', { registrationId: paid.registration.id, dayId: view.days[3].id })
+    const last = await as(dave)('events.cancelSignupDay', { registrationId: paid.registration.id, dayId: view.days[0].id }) as unknown as { wholeCancelled: boolean }
+    expect(last.wholeCancelled).toBe(true)
+    const [reg] = await db.query<{ status: string }>(`SELECT status FROM event_registrations WHERE id = $1`, [paid.registration.id])
+    expect(reg.status).toBe('cancelled')
+  })
+
+  it('camp invite posts the invite line and To-do card; signup claims it and clears the card', async () => {
+    clock(DEC1)
+    const coach = await makeProvider('Alex Rivera', { coaching: true })
+    await verifySafety(coach)
+    await as(coach)('payHow.update', { venmoHandle: 'alex-tennis' })
+    const made = await as(coach)('events.create', {
+      title: 'Junior Camp', audience: 'juniors', methods: ['venmo'], capacity: 4,
+      schedule: { startDate: '2026-12-28', endDate: '2026-12-30', startTime: '09:00', endTime: '12:00' },
+      refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 },
+      options: [{ label: 'Mon-Wed', priceCents: 27000 }],
+    } as never) as unknown as { event: { id: string } }
+    await as(coach)('events.publish', { eventId: made.event.id })
+    const eventId = made.event.id
+    const optionId = (await as(coach)('events.get', { eventId })).options[0].id as string
+    const dave = await makeUser('Dave Kim')
+    const leo = (await as(dave)('family.addJunior', {
+      displayName: 'Leo Kim', birthDate: '2015-04-01', guardianConsent: true, level: { tier: 'green_ball' as const },
+    })).id as string
+    const { requestId } = await as(dave)('connections.request', { userId: coach.userId, note: 'Hi' }) as unknown as { requestId: string }
+    await as(coach)('connections.accept', { requestId })
+
+    const invite = await as(coach)('events.inviteToOption', { eventId, optionId, playerId: leo }) as unknown as { registrationId: string }
+    const [reg] = await db.query<{ status: string }>(`SELECT status FROM event_registrations WHERE id = $1`, [invite.registrationId])
+    expect(reg.status).toBe('invited')
+    const lines = await db.query<{ body: string; title: string }>(
+      `SELECT m.body, m.title FROM messages m WHERE m.update_kind = 'invite' AND m.subject_type = 'registration' AND m.subject_id = $1 ORDER BY m.body`, [invite.registrationId])
+    expect(lines.map((x) => x.body)).toEqual([
+      'Alex invited me to Junior Camp for Leo.',
+      'I invited Dave to Junior Camp for Leo.',
+    ])
+    const cards = (await todoCards(db, dave)).filter((k) => k.kind === 'event_invite')
+    expect(cards).toHaveLength(1)
+    expect(cards[0]).toMatchObject({ id: `event_invite:${invite.registrationId}`, path: `/events/${eventId}?option=${optionId}`, badge: true })
+
+    const signed = await as(dave)('events.register', { eventId, optionId, playerId: leo, photoConsent: true, method: 'venmo' } as never) as unknown as { registration: { id: string } }
+    expect(signed.registration.id).toBe(invite.registrationId)
+    const [after] = await db.query<{ status: string }>(`SELECT status FROM event_registrations WHERE id = $1`, [invite.registrationId])
+    expect(['held', 'confirmed']).toContain(after.status)
+    const cleared = (await todoCards(db, dave)).filter((k) => k.kind === 'event_invite')
+    expect(cleared).toHaveLength(0)
   })
 })
 

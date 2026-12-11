@@ -150,7 +150,7 @@ async function cancelledDays(db: Db, offering: Pick<Offering, 'id' | 'timezone'>
     .map((c) => zonedParts(new Date(c.startsAt), offering.timezone).date))
 }
 
-async function generateSessions(db: Db, offering: Offering, from: string, through: string, skipDays?: Set<string>): Promise<number> {
+export async function generateSessions(db: Db, offering: Offering, from: string, through: string, skipDays?: Set<string>): Promise<number> {
   const now = businessNow().getTime()
   const skip = skipDays ?? await cancelledDays(db, offering)
   const keptDays = new Set((await db.query<{ startsAt: Date }>(

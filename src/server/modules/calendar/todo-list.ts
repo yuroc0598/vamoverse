@@ -183,6 +183,21 @@ async function playerCards(db: Db, actor: Actor): Promise<TodoCardX[]> {
       text: T.offered.replace('{title}', r.title).replace('{when}', r.startsAt ? when(r.startsAt, r.timezone) : '').replace('{time}', r.offerUntil ? formatTime(r.offerUntil, r.timezone) : ''),
       actions: [open('confirm', T.confirm, `/r/${r.id}`)] })
   }
+  const invitedSignups = await db.query<{ id: string; eventId: string; optionId: string; title: string; playerName: string; self: boolean; coach: string; coachPhoto: string | null }>(
+    `SELECT r.id, r.event_id AS "eventId", r.option_id AS "optionId", e.title, r.player_name AS "playerName",
+       (p.user_id = $1 OR (r.player_id IS NULL AND r.booked_by_user_id = $1)) AS self,
+       u.display_name AS coach, u.avatar_url AS "coachPhoto"
+     FROM event_registrations r JOIN events e ON e.id = r.event_id JOIN providers pr ON pr.id = r.provider_id JOIN users u ON u.id = pr.user_id
+     LEFT JOIN players p ON p.id = r.player_id
+     WHERE (r.booked_by_user_id = $1 OR p.guardian_user_id = $1) AND r.status = 'invited' AND e.status = 'published'
+     ORDER BY r.created_at, r.player_name, r.id`, [actor.userId])
+  for (const r of invitedSignups) {
+    const path = `/events/${r.eventId}?option=${r.optionId}`
+    const text = r.self ? `${r.coach} invited me to ${r.title}.` : `${r.coach} invited me to ${r.title} for ${first(r.playerName)}.`
+    cards.push({ id: `event_invite:${r.id}`, kind: 'event_invite', badge: true, path, person: person(r.coach, r.coachPhoto),
+      r6: { title: `${first(r.coach)} invited ${r.self ? 'you' : first(r.playerName)} to ${r.title}`, context: r.title },
+      text, actions: [open('signup', 'Sign up', path)] })
+  }
   const { toPay, solo, regMembers } = await toPayRead(db, actor.userId)
   const owed = (toPay?.items ?? []).filter((item) => !item.waiting && !item.atCourt)
   const generic = await genericTitles(db, owed.flatMap((i) => (i.bookingId ? [i.bookingId] : [])))

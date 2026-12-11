@@ -4373,6 +4373,32 @@
       }
     },
     {
+      "name": "events.inviteToOption",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Invite a player to a camp option: holds a spot as an invited registration that the family signs up through the camp page.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string"
+          },
+          "optionId": {
+            "type": "string"
+          },
+          "playerId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "eventId",
+          "optionId",
+          "playerId"
+        ]
+      }
+    },
+    {
       "name": "events.leave",
       "access": "user",
       "mutates": true,
@@ -11519,6 +11545,16 @@
               }
             ]
           },
+          "courtId": {
+            "type": "string"
+          },
+          "repeat": {
+            "type": "string",
+            "enum": [
+              "once",
+              "every_week"
+            ]
+          },
           "allowOverlap": {
             "default": false,
             "type": "boolean"
@@ -11600,6 +11636,16 @@
               }
             ]
           },
+          "courtId": {
+            "type": "string"
+          },
+          "repeat": {
+            "type": "string",
+            "enum": [
+              "once",
+              "every_week"
+            ]
+          },
           "allowOverlap": {
             "default": false,
             "type": "boolean"
@@ -11607,6 +11653,24 @@
           "removeEmpty": {
             "default": false,
             "type": "boolean"
+          }
+        },
+        "required": [
+          "sessionId"
+        ]
+      }
+    },
+    {
+      "name": "sessions.removeSeries",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Remove every future week of an open repeating block (open sessions only; refuses when any future week has bookings).",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string"
           }
         },
         "required": [
@@ -11672,7 +11736,7 @@
       "name": "sessions.update",
       "access": "provider",
       "mutates": true,
-      "summary": "Edit one session: move it (booked players are told), change duration/capacity/price, add a note, or record the court booking.",
+      "summary": "Edit one session: move it (booked players are told), change duration/capacity/price, add a note, record the court booking, or — for an open block with no bookings — change its court or switch it between Once and Every week.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -11733,6 +11797,16 @@
               {
                 "type": "null"
               }
+            ]
+          },
+          "courtId": {
+            "type": "string"
+          },
+          "repeat": {
+            "type": "string",
+            "enum": [
+              "once",
+              "every_week"
             ]
           },
           "allowOverlap": {
@@ -11814,6 +11888,16 @@
               {
                 "type": "null"
               }
+            ]
+          },
+          "courtId": {
+            "type": "string"
+          },
+          "repeat": {
+            "type": "string",
+            "enum": [
+              "once",
+              "every_week"
             ]
           },
           "allowOverlap": {

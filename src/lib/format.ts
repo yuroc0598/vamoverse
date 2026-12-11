@@ -628,7 +628,7 @@ export const CHAT_UPDATE_COPY: Record<ChatUpdateKind, ChatUpdateCopy> = {
     coach: { text: 'I moved {item} from {from} to {to} on {day}.', self: 'I moved {item} from {from} to {to} on {day}.' }, others: { text: '{coach} moved {mine} to {to} {day}. Can I make it?' } },
   booking_cancelled: { scope: 'direct', title: 'Lesson cancelled', actors: ['coach'], required: ['item', 'coach', 'when', 'mine'],
     coach: { text: 'I cancelled {item} on {when}.' }, others: { text: '{coach} cancelled {mine} on {when}.' } },
-  invite: { scope: 'direct', title: 'Invite', actors: ['coach'], required: ['family', 'item', 'coach'],
+  invite: { scope: 'direct', title: 'Invite', actors: ['coach'], required: ['family', 'item', 'coach'], optional: { headline: '' },
     coach: { text: 'I invited {family} to {item}.' }, others: { text: '{coach} invited me to {item}.' } },
   payment_remind: { scope: 'direct', title: 'Payment', actors: ['coach'], required: ['family', 'item', 'coach', 'amount'],
     coach: { text: 'I reminded {family} to pay {amount} for {item}.' }, others: { text: '{coach} reminded me to pay {amount} for {item}.' } },

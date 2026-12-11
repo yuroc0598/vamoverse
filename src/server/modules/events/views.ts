@@ -386,7 +386,7 @@ export function eligibilityFor(e: LimitSource & Partial<Pick<Limits, 'gender' | 
 
 export interface RegistrationView {
   id: string; eventId: string; optionId: string; optionLabel: string; playerId: string | null; playerName: string
-  status: 'held' | 'confirmed' | 'waitlisted' | 'offered' | 'cancelled' | 'expired' | 'declined' | 'withdrawn'
+  status: 'held' | 'confirmed' | 'waitlisted' | 'offered' | 'cancelled' | 'expired' | 'declined' | 'withdrawn' | 'invited'
   payMethod: PayMethod | null; priceCents: number; processingFeeCents: number; paymentStatus: string; holdExpiresAt: Date | null; offerExpiresAt: Date | null
   waitlistedAt: Date | null; waiverVersion: number | null; photoConsent: boolean; createdAt: Date
 }

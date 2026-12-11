@@ -30,7 +30,7 @@ import { bookedIn, changeText, movePreview } from './move-preview'
 import { cancelDay, dayCancelDoneText } from './day-cancel'
 import { addDateBack, applyOfferingUpdate, createOffering, listOfferings, type Offering, offeringInput, offeringUpdateInput, requireOwnOffering, seriesGaps, updateOffering } from './offerings'
 import { inviteText, seriesStatuses, emptyInviteDates, sessionWho } from './series-status'
-import { listOfferingSessions, listProviderSessions, listPublicSessions, managedSession, mineChildNames, mySessionStates, sessionUpdateInput, updateSession } from './sessions'
+import { listOfferingSessions, listProviderSessions, listPublicSessions, managedSession, mineChildNames, mySessionStates, removeSeries, sessionUpdateInput, updateSession } from './sessions'
 import { focusView, offeringFocus } from '../progress/progress'
 import { holdForPhone, inviteToLessons, playerWithPhone, textInvite } from './phone-invites'
 import { normalizePhone } from '../users/accounts'
@@ -298,11 +298,19 @@ export const scheduleCommands = {
   }),
 
   'sessions.update': command({
-    summary: 'Edit one session: move it (booked players are told), change duration/capacity/price, add a note, or record the court booking.',
+    summary: 'Edit one session: move it (booked players are told), change duration/capacity/price, add a note, record the court booking, or — for an open block with no bookings — change its court or switch it between Once and Every week.',
     access: 'provider',
     mutates: true,
     input: sessionUpdateInput,
     run: ({ actor }, input) => tx((t) => applySessionUpdate(t, actor.providerId, input)),
+  }),
+
+  'sessions.removeSeries': command({
+    summary: 'Remove every future week of an open repeating block (open sessions only; refuses when any future week has bookings).',
+    access: 'provider',
+    mutates: true,
+    input: z.object({ sessionId: z.string() }),
+    run: ({ actor }, input) => tx((t) => removeSeries(t, actor.providerId, input.sessionId)),
   }),
 
   'sessions.updatePreview': command({

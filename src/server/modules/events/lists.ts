@@ -66,7 +66,7 @@ export async function eventSchedule(db: Db, actor: Actor, from: Date, to: Date):
     `SELECT DISTINCT ON (d.id) e.id AS "eventId", d.id AS "dayId", e.kind, e.title, d.starts_at AS "startsAt", d.ends_at AS "endsAt", e.timezone,
        d.status, COALESCE(h.role, 'attendee') AS role,
        CASE WHEN h.role IS NOT NULL THEN (SELECT count(*) FROM event_registrations r2 JOIN event_options o2 ON o2.id = r2.option_id
-         WHERE o2.event_id = e.id AND d.id = ANY(${regDaysSql('r2', 'o2')}) AND r2.status IN ('held','confirmed','offered'))::int END AS "seatsTaken",
+         WHERE o2.event_id = e.id AND d.id = ANY(${regDaysSql('r2', 'o2')}) AND r2.status IN ('held','confirmed','offered','invited'))::int END AS "seatsTaken",
        COALESCE(c.name, e.location_name) AS "locationName",
        d.plan, d.plan_skills AS "planSkills", d.plan_note AS "planNote"
      FROM event_days d JOIN events e ON e.id = d.event_id LEFT JOIN courts c ON c.id = e.court_id

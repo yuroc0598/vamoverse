@@ -19,7 +19,10 @@ import { cancelOpenCheckouts, createCheckoutPayment, requestRefund } from '../pa
 import type { Effects } from '../bookings/engine'
 import type { Actor } from '../users/accounts'
 import { assertJuniorBookable } from '../users/guardians'
-import { requireManagedPlayer } from '../users/players'
+import { getPlayer, requireManagedPlayer } from '../users/players'
+import { requireConnectedPlayer } from '../connections/connections'
+import { requireCanReach } from '../clients/blocks'
+import { postUpdate } from '../messaging/updates'
 import { eventSpan, getEventRow, refuseUnfinishedPricing, requireEventRow, REG_OPEN_SQL, REG_SEAT_SQL, type EventRow } from './events'
 import { registrationPath } from './links'
 import { entryForCode, newPartnerCode, onEntryClosing, pairRegistrations, pairWaitingPartner } from './pairing'
@@ -109,15 +112,18 @@ export async function register(t: Db, actor: Actor, input: RegisterInput, ip: st
   const option = options.find((o) => o.id === input.optionId)
   if (!option) throw fail.notFound('Option')
   const player = await requireManagedPlayer(t, actor, input.playerId)
-  const existing = await maybeOne<{ id: string; status: string }>(t,
-    `SELECT id, status FROM event_registrations WHERE option_id = $1 AND player_id = $2 AND status IN ${REG_OPEN_SQL}`, [option.id, player.id])
-  if (existing) {
+  const existing = await maybeOne<{ id: string; status: string; bookedBy: string }>(t,
+    `SELECT id, status, booked_by_user_id AS "bookedBy" FROM event_registrations WHERE option_id = $1 AND player_id = $2 AND status IN ${REG_OPEN_SQL}`, [option.id, player.id])
+  const claimId = existing?.status === 'invited'
+    && (existing.bookedBy === actor.userId || player.userId === actor.userId) ? existing.id : null
+  if (existing?.status === 'invited' && !claimId) throw fail.forbidden('This invite was sent to another family member.', { reason: 'invite_not_yours' })
+  if (existing && !claimId) {
     const pending = await maybeOne<{ id: string }>(t, `SELECT id FROM payments WHERE registration_id = $1 AND status = 'pending' AND mode = 'checkout'`, [existing.id])
     return { registrationId: existing.id, paymentId: pending?.id ?? null, message: 'Already signed up.', status: 'existing' }
   }
   try { await assertJuniorBookable(t, player) } catch { throw fail.forbidden(INELIGIBLE_MESSAGES.consent_missing, { reason: 'consent_missing' }) }
   const ageDate = event.kind === 'match' && span ? `${span.startDate.slice(0, 4)}-12-31` : span?.startDate ?? null
-  const eligibility = eligibilityFor(limitsFor(event, option), player, { ageOnDate: ageDate, seatsLeft: option.seatsLeft, open: true, alreadyRegistered: false, what: event.kind === 'match' ? 'division' : 'camp' })
+  const eligibility = eligibilityFor(limitsFor(event, option), player, { ageOnDate: ageDate, seatsLeft: option.seatsLeft + (claimId ? 1 : 0), open: true, alreadyRegistered: false, what: event.kind === 'match' ? 'division' : 'camp' })
   if (!eligibility.eligible) throw fail.forbidden(eligibility.message ?? 'Not eligible.', { reason: eligibility.reason ?? 'not_eligible', playerId: player.id })
   const doubles = option.division?.format === 'doubles'
   if (input.partner && !doubles) throw fail.badRequest('Partners are only for doubles divisions.', { reason: 'partner_invalid' })
@@ -132,9 +138,19 @@ export async function register(t: Db, actor: Actor, input: RegisterInput, ip: st
   const waitlist = eligibility.waitlist
   const status = waitlist ? 'waitlisted' : choice.payMethod === 'card' ? 'held' : 'confirmed'
   const paymentStatus = choice.payMethod ? 'due' : 'none'
-  const id = newId('reg')
+  const id = claimId ?? newId('reg')
   const looking = Boolean(input.partner && 'lookingForPartner' in input.partner)
-  await t.query(
+  if (claimId) {
+    const claimed = await t.query(
+      `UPDATE event_registrations SET status = $2, pay_method = $3, price_cents = $4, payment_status = $5,
+         hold_expires_at = $6, waitlisted_at = $7, photo_consent = $8, waiver_id = $9, waiver_signature_name = $10,
+         waiver_agreed_by_user_id = $11, waiver_agreed_at = $12, waiver_ip = $13, offer_expires_at = NULL, updated_at = now()
+       WHERE id = $1 AND status = 'invited' RETURNING id`,
+      [claimId, status, choice.payMethod, price, paymentStatus,
+        status === 'held' ? new Date(businessNow().getTime() + HOLD_MS) : null, waitlist ? businessNow() : null, input.photoConsent,
+        waiver?.id ?? null, waiver ? input.waiver!.signatureName : null, waiver ? actor.userId : null, waiver ? businessNow() : null, waiver ? ip : null])
+    if (!claimed.length) throw fail.conflict('This invite is no longer open.', { reason: 'invite_closed' })
+  } else await t.query(
     `INSERT INTO event_registrations (id, event_id, option_id, provider_id, player_id, player_name, booked_by_user_id, status, pay_method, price_cents,
        payment_status, hold_expires_at, waitlisted_at, photo_consent, waiver_id, waiver_signature_name, waiver_agreed_by_user_id, waiver_agreed_at, waiver_ip,
        looking_for_partner, partner_invite_code, waiting_partner_registration_id, order_id, fee_share_cents, order_position)
@@ -161,6 +177,54 @@ export async function register(t: Db, actor: Actor, input: RegisterInput, ip: st
   const message = waitlist ? `Full right now, so you’re on the waitlist. Nothing is charged unless a spot opens, and we’ll let you know the moment one does.${partnerOf ? ' You’ll be paired with your partner when you get a spot, if they’re still free.' : ''}`
     : status === 'held' ? 'Complete payment to confirm the spot.' : `${player.displayName} is signed up.${paired ? ' Partner confirmed.' : ''}`
   return { registrationId: id, paymentId, message, status }
+}
+
+const INVITE_CONFIRM_BEFORE_MS = 24 * 3_600_000
+
+export interface InviteToOptionInput { eventId: string; optionId: string; playerId: string }
+
+export async function inviteToOption(t: Db, actor: Actor, input: InviteToOptionInput): Promise<{ registrationId: string; expiresAt: Date }> {
+  const event = await requireEventRow(t, input.eventId, { forUpdate: true })
+  if (event.kind !== 'camp') throw fail.forbidden('Invites are for camps.', { reason: 'event_not_camp' })
+  if (event.creatorProviderId !== actor.providerId) throw fail.forbidden('Only the camp organizer can invite.', { reason: 'not_organizer' })
+  const options = await listOptions(t, event)
+  const option = options.find((o) => o.id === input.optionId)
+  if (!option) throw fail.notFound('Option')
+  const player = await getPlayer(t, input.playerId)
+  if (!player) throw fail.notFound('Player')
+  await requireConnectedPlayer(t, actor.providerId, player.id)
+  await requireCanReach(t, actor.providerId, player.userId ?? player.guardianUserId!)
+  const span0 = await eventSpan(t, event.id)
+  const eligibility = eligibilityFor(limitsFor(event, option), player, { ageOnDate: span0?.startDate ?? null, seatsLeft: option.seatsLeft, open: true, alreadyRegistered: false, what: 'camp' })
+  if (!eligibility.eligible) throw fail.forbidden(eligibility.message ?? 'Not eligible.', { reason: eligibility.reason ?? 'not_eligible', playerId: player.id })
+  const dupe = await maybeOne<{ status: string }>(t,
+    `SELECT status FROM event_registrations WHERE option_id = $1 AND player_id = $2 AND status IN ${REG_OPEN_SQL}`, [option.id, player.id])
+  if (dupe?.status === 'invited') throw fail.conflict('Already invited.', { reason: 'already_invited' })
+  if (dupe) throw fail.conflict('Already signed up.', { reason: 'already_registered' })
+  const now = businessNow().getTime()
+  const start = span0 ? new Date(span0.firstStartsAt).getTime() : now + 7 * 86_400_000
+  const dayBefore = start - INVITE_CONFIRM_BEFORE_MS
+  const expiresAt = new Date(Math.min(start, dayBefore >= now + HOLD_MS ? dayBefore : Math.max(now + HOLD_MS, start - 2 * 3_600_000)))
+  const familyUserId = player.guardianUserId ?? player.userId!
+  const [family] = await t.query<{ name: string }>(`SELECT display_name AS name FROM users WHERE id = $1`, [familyUserId])
+  const [coach] = await t.query<{ name: string }>(`SELECT u.display_name AS name FROM providers pr JOIN users u ON u.id = pr.user_id WHERE pr.id = $1`, [event.creatorProviderId])
+  const kid = firstName(player.displayName)
+  const isJunior = Boolean(player.guardianUserId)
+  const id = newId('reg')
+  await t.query(
+    `INSERT INTO event_registrations (id, event_id, option_id, provider_id, player_id, player_name, booked_by_user_id, status, pay_method, price_cents,
+       payment_status, hold_expires_at, waitlisted_at, photo_consent, waiver_id, waiver_signature_name, waiver_agreed_by_user_id, waiver_agreed_at, waiver_ip,
+       looking_for_partner, partner_invite_code, waiting_partner_registration_id, order_id, fee_share_cents, order_position, offer_expires_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,'invited',NULL,$8,'none',NULL,NULL,false,NULL,NULL,NULL,NULL,NULL,false,NULL,NULL,NULL,NULL,NULL,$9)`,
+    [id, event.id, option.id, event.creatorProviderId, player.id, player.displayName, familyUserId, option.currentPriceCents, expiresAt])
+  await postUpdate(t, {
+    kind: 'invite', eventKey: `invite:${id}:invited`, actor: 'coach',
+    target: { direct: { providerId: event.creatorProviderId, familyUserId } },
+    params: { family: firstName(family?.name ?? player.displayName), item: isJunior ? `${event.title} for ${kid}` : event.title,
+      coach: firstName(coach?.name ?? ''), headline: 'Camp invite' },
+    subject: { type: 'registration', id },
+  })
+  return { registrationId: id, expiresAt }
 }
 
 export async function promoteEventWaitlist(t: Db, event: EventRow): Promise<void> {
@@ -428,12 +492,12 @@ async function closeWithRefund(t: Db, event: EventRow, reg: RegistrationRow, ref
 
 export async function removeRegistration(t: Db, id: string, refund: Refund, byUserId: string): Promise<{ reg: RegistrationRow; refundedCents: number; message: string; effects: Effects }> {
   const { event, reg } = await lockRegistration(t, id)
-  if (!['held', 'confirmed', 'waitlisted', 'offered', 'withdrawn'].includes(reg.status)) throw fail.conflict('This sign-up is already closed.', { reason: 'already_closed' })
+  if (!['held', 'confirmed', 'waitlisted', 'offered', 'withdrawn', 'invited'].includes(reg.status)) throw fail.conflict('This sign-up is already closed.', { reason: 'already_closed' })
   const effects = noEffects()
   const { refundedCents: refunded, baseCents, directBackCents, askBack: back } = await closeWithRefund(t, event, reg, refund, byUserId, `${reg.playerName} was removed.`, `${id}:removed`, effects, 'Removed')
   const money = refunded ? `${formatMoney(refunded)} is on its way back to you.${back}` : back ? back.trim() : 'No refund.'
   await notifyBooker(t, reg, 'event.removed', `${reg.playerName} was removed from ${event.title}`, money, `event.removed:${id}`)
-  if (['held', 'confirmed', 'offered'].includes(reg.status)) await promoteEventWaitlist(t, event)
+  if (['held', 'confirmed', 'offered', 'invited'].includes(reg.status)) await promoteEventWaitlist(t, event)
   const payer = (await maybeOne<{ name: string }>(t, `SELECT u.display_name AS name FROM users u WHERE u.id = $1`, [reg.bookedByUserId]))?.name ?? reg.playerName
   const message = refundResultText({ name: reg.playerName, cardBackCents: refunded, baseCents, directBackCents, payer, method: reg.payMethod })
   return { reg: (await getRegistration(t, id))!, refundedCents: refunded, message, effects }
@@ -509,13 +573,13 @@ export async function letGoHeldRegistration(t: Db, userId: string, id: string): 
 
 export async function expireRegistrationHolds(db: Db, tx: <T>(fn: (t: Db) => Promise<T>) => Promise<T>): Promise<number> {
   const due = await db.query<{ id: string }>(
-    `SELECT id FROM event_registrations WHERE (status = 'held' AND hold_expires_at < $1::timestamptz) OR (status = 'offered' AND offer_expires_at < $1::timestamptz) LIMIT 500`, [businessNow()])
+    `SELECT id FROM event_registrations WHERE (status = 'held' AND hold_expires_at < $1::timestamptz) OR (status = 'offered' AND offer_expires_at < $1::timestamptz) OR (status = 'invited' AND offer_expires_at < $1::timestamptz) LIMIT 500`, [businessNow()])
   await forEachIsolated(due, 'events.expire_hold_failed', (r) => r.id, async ({ id }) => {
     await tx(async (t) => {
       const { event, reg } = await lockRegistration(t, id)
       const rows = await t.query(
         `UPDATE event_registrations SET status = 'expired', hold_expires_at = NULL, offer_expires_at = NULL, updated_at = now()
-         WHERE id = $1 AND ((status = 'held' AND hold_expires_at < $2::timestamptz) OR (status = 'offered' AND offer_expires_at < $2::timestamptz)) RETURNING id`, [id, businessNow()])
+         WHERE id = $1 AND ((status = 'held' AND hold_expires_at < $2::timestamptz) OR (status = 'offered' AND offer_expires_at < $2::timestamptz) OR (status = 'invited' AND offer_expires_at < $2::timestamptz)) RETURNING id`, [id, businessNow()])
       if (!rows.length) return
       await cancelPendingCheckouts(t, id)
       await onEntryClosing(t, id)
@@ -640,7 +704,8 @@ export async function cancelSignupDay(t: Db, regId: string, dayId: string): Prom
   if (settled.refundedCents) money = ` ${formatMoney(settled.refundedCents)} is on its way back to you.`
   else if (reg.status === 'held' || reg.status === 'offered') money = ` The price is now ${formatMoney(after.priceCents)}.`
   else if (feeKept) money = ` Late cancellation: ${formatMoney(feeKept)} kept.`
-  else money = ` You now pay ${formatMoney(share)} less.`
+  else if (!settled.outsideBackCents && !claimBack) money = ` You now pay ${formatMoney(share)} less.`
+  money += `${askBack(event, settled.outsideBackCents, reg.payMethod)}${claim && claimBack ? ` ${claimPreviewText(event.creatorName, claim, claimBack)}` : ''}`
   const rule = pct >= 100 ? 'Free cancellation.' : `Late cancellation: ${formatMoney(feeKept)} kept (${100 - pct}% of the day’s share).`
   const refundLine = settled.refundedCents ? `${formatMoney(settled.refundedCents)} back to your card.` : money.trim()
   await owesBack(t, reg, settled.outsideBackCents, claim, claimBack, `${dayLabel} cancelled`)

@@ -33,7 +33,7 @@ import { campQuote, campQuoteInput } from './quote'
 import { MAX_ORDER_PLAYERS, orderSummary } from '../payments/orders'
 import { registrationPath } from './links'
 import {
-  admitRegistration, cancelEventDay, cancelRegistration, cancelSignupDay, cancelWholeEvent, getRegistration, moveRegistration, promoteEventWaitlist, moveTargets, register, registerOrder, registrationView, removeRegistration,
+  admitRegistration, cancelEventDay, cancelRegistration, cancelSignupDay, cancelWholeEvent, getRegistration, inviteToOption, moveRegistration, promoteEventWaitlist, moveTargets, register, registerOrder, registrationView, removeRegistration,
   requireRegistration, settleOutside, unsettleOutside, changeRegistrationPaidMethod, markRegistrationNotPaid, withdrawRegistration, type DirectRefund, type SignupDayCancelOutcome,
 } from './registrations'
 import { attendanceFor, listRegistrations, markAttendance, myRegistrations, registrationAccess, registrationDetail, registrationsCsv } from './signups'
@@ -709,6 +709,15 @@ export const eventCommands = {
         return { result: { notified: done.notified, refundedCents: done.refundedCents, owedReducedCents: done.owedReducedCents, directRefunds: done.directRefunds, summary }, effects: done.effects }
       })
     },
+  }),
+
+  'events.inviteToOption': command({
+    summary: 'Invite a player to a camp option: holds a spot as an invited registration that the family signs up through the camp page.',
+    access: 'provider',
+    mutates: true,
+    assistant: false,
+    input: z.object({ eventId: z.string(), optionId: z.string(), playerId: z.string() }),
+    run: async ({ actor, db }, input) => tx((t) => inviteToOption(t, actor, input)),
   }),
 
   'events.postDayPlan': command({

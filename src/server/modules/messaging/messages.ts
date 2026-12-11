@@ -555,6 +555,11 @@ export async function resolveUpdateButtons(db: Db, kind: ChatUpdateKind, subject
   if (subjectType === 'session' && (kind === 'lesson_moved' || kind === 'lesson_cancelled' || kind === 'court_changed')) {
     return done({ label: 'View lesson', path: `/s/${subjectId}` })
   }
+  if (subjectType === 'registration' && kind === 'invite') {
+    const [r] = await db.query<{ eventId: string; optionId: string }>(
+      `SELECT event_id AS "eventId", option_id AS "optionId" FROM event_registrations WHERE id = $1`, [subjectId])
+    return done(r ? { label: 'View invite', path: `/events/${r.eventId}?option=${r.optionId}` } : fallback)
+  }
   if (subjectType === 'event_day' && (kind === 'camp_day_cancelled' || kind === 'camp_day_plan')) {
     const [e] = await db.query<{ id: string }>(`SELECT event_id AS id FROM event_days WHERE id = $1`, [subjectId])
     const label = kind === 'camp_day_plan' ? 'Day plan' : 'View day'
