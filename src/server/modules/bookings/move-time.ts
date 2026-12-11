@@ -1,6 +1,7 @@
 import { formatMoney, PICK_TIME_COPY } from '@/lib/format'
 import { formatDateTime } from '@/lib/time'
 import type { Db } from '../../db'
+import { businessNow } from '../../business-clock'
 import { fail } from '../../errors'
 import { isClientUser } from '../clients/clients'
 import { SESSION_SELECT, type SessionView } from '../schedule/sessions'
@@ -21,7 +22,7 @@ function deadlineOf(booking: Booking, session: SessionView): Date {
 }
 
 function tooLate(booking: Booking, session: SessionView): boolean {
-  return deadlineOf(booking, session).getTime() <= Date.now()
+  return deadlineOf(booking, session).getTime() <= businessNow().getTime()
 }
 
 async function canSee(db: Db, session: SessionView, userId: string): Promise<boolean> {
@@ -33,11 +34,11 @@ async function canSee(db: Db, session: SessionView, userId: string): Promise<boo
 async function openTimes(db: Db, booking: Booking, from: SessionView, player: Player | null, onlyId?: string): Promise<SessionView[]> {
   const rows = await db.query<SessionView>(
     `${SESSION_SELECT} WHERE s.provider_id = $1 AND o.kind = $2 AND s.status = 'scheduled' AND s.id <> $3 AND s.price_cents = $4
-       AND s.starts_at > now() AND s.starts_at < now() + make_interval(days => $5) AND ($6::text IS NULL OR s.id = $6)
+       AND s.starts_at > $9::timestamptz AND s.starts_at < $9::timestamptz + make_interval(days => $5) AND ($6::text IS NULL OR s.id = $6)
        AND NOT EXISTS (SELECT 1 FROM bookings x WHERE x.session_id = s.id AND x.status IN ${SEAT_SQL}
          AND ((x.player_id IS NOT NULL AND x.player_id = $7) OR (x.player_id IS NULL AND x.booked_by_user_id = $8)))
      ORDER BY s.starts_at LIMIT 200`,
-    [booking.providerId, from.kind, from.id, booking.priceCents, LOOK_AHEAD_DAYS, onlyId ?? null, booking.playerId, booking.bookedByUserId])
+    [booking.providerId, from.kind, from.id, booking.priceCents, LOOK_AHEAD_DAYS, onlyId ?? null, booking.playerId, booking.bookedByUserId, businessNow()])
   const out: SessionView[] = []
   for (const s of rows) {
     if (s.seatsTaken >= s.capacity) continue

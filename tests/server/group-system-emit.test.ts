@@ -60,8 +60,8 @@ describe('a real single-session move posts one generated line to the people it a
     const mayaSees = await seenBy(w.maya, w.thread)
     expect(mayaSees).toHaveLength(1)
     expect(mayaSees[0]).toMatchObject({ kind: 'system', mine: false, mentionsMe: false, senderName: '', senderUsername: null, senderPhotoUrl: null, senderShownAs: null, senderProfile: null, system: null,
-      body: `Alex moved ${day}’s Clinic from 6 to 7:30 PM.`, update: { kind: 'lesson_moved', title: 'Lesson moved', action: null } })
-    expect(Object.keys(mayaSees[0].update!).sort()).toEqual(['action', 'kind', 'title'])
+      body: `Alex moved ${day}’s Clinic from 6 to 7:30 PM.`, update: { kind: 'lesson_moved', title: 'Lesson moved', action: { label: 'View lesson', path: expect.stringMatching(/^\/s\//) } } })
+    expect(Object.keys(mayaSees[0].update!).sort()).toEqual(['action', 'bookingId', 'kind', 'secondAction', 'title'])
     const at = new Date(mayaSees[0].createdAt).getTime()
     expect(at).toBeGreaterThanOrEqual(clockBefore - 5_000)
     expect(at).toBeLessThanOrEqual(clockAfter + 5_000)
@@ -140,7 +140,7 @@ describe('a real coach cancel posts one generated line and never the free-text r
       const read = await seenBy(w.maya, w.thread)
       expect(JSON.stringify(read)).not.toMatch(/Rain|Okafor|Dave|Leo|3pm/)
       expect(read.map((m) => m.body)).toEqual([`Alex cancelled ${day}’s Clinic.`])
-      expect(read[0]).toMatchObject({ kind: 'system', senderName: '', senderUsername: null, senderPhotoUrl: null, update: { kind: 'lesson_cancelled', title: 'Lesson cancelled', action: null } })
+      expect(read[0]).toMatchObject({ kind: 'system', senderName: '', senderUsername: null, senderPhotoUrl: null, update: { kind: 'lesson_cancelled', title: 'Lesson cancelled', action: { label: 'View lesson', path: expect.stringMatching(/^\/s\//) } } })
       expect(await visibleTo(w.tom, w.thread)).toEqual([])
       expect((await noticeKinds()).filter((k) => k === 'session.cancelled')).toHaveLength(2)
     }
@@ -212,7 +212,7 @@ describe('a real camp-day cancel posts one generated line to the registered adul
     expect(JSON.stringify(await db.query(`SELECT * FROM messages WHERE kind = 'update'`))).not.toMatch(/Rain|Okafor|Noah|Ivy|Leo|\$/)
     const seen = await seenBy(dave, thread)
     expect(seen).toHaveLength(1)
-    expect(seen[0]).toMatchObject({ kind: 'system', senderName: '', update: { kind: 'camp_day_cancelled', title: 'Camp cancelled', action: null } })
+    expect(seen[0]).toMatchObject({ kind: 'system', senderName: '', update: { kind: 'camp_day_cancelled', title: 'Camp cancelled', action: { label: 'View day', path: expect.stringMatching(/^\/events\//) } } })
     expect(await visibleTo(erin, thread)).toEqual([])
     expect(await visibleTo(host, thread)).toEqual([])
     expect((await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM messages WHERE kind = 'update' AND update_kind <> 'camp_day_cancelled'`))[0].n).toBe(0)

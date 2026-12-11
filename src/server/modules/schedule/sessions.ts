@@ -232,7 +232,7 @@ export const sessionUpdateInput = z.object({
 export async function updateSession(db: Db, providerId: string, input: z.output<typeof sessionUpdateInput>, opts: { allowMove?: boolean } = {}): Promise<{ session: SessionView; moved: boolean }> {
   const current = await requireOwnSession(db, providerId, input.sessionId)
   if (current.status !== 'scheduled') throw fail.conflict('This session is no longer scheduled.')
-  if (current.started) throw fail.conflict('This session has started, so it can’t be changed.', { reason: 'session_started' })
+  if (new Date(current.startsAt).getTime() <= businessNow().getTime()) throw fail.conflict('This session has started, so it can’t be changed.', { reason: 'session_started' })
   if (input.priceCents && !current.methods.length) throw fail.badRequest('Choose the ways to pay for the series first.', { reason: 'no_payment_method' })
   if (input.priceCents === 0 && current.methods.length) throw fail.badRequest(ERROR_REASONS.price_required, { reason: 'price_required' })
   const local = zonedParts(new Date(current.startsAt), current.timezone)
@@ -240,7 +240,7 @@ export async function updateSession(db: Db, providerId: string, input: z.output<
   const duration = input.durationMinutes ?? Math.round((new Date(current.endsAt).getTime() - new Date(current.startsAt).getTime()) / 60_000)
   const endsAt = new Date(startsAt.getTime() + duration * 60_000)
   const moved = startsAt.getTime() !== new Date(current.startsAt).getTime() || endsAt.getTime() !== new Date(current.endsAt).getTime()
-  if (moved && startsAt.getTime() <= Date.now()) throw fail.badRequest('Pick a time in the future.')
+  if (moved && startsAt.getTime() <= businessNow().getTime()) throw fail.badRequest('Pick a time in the future.')
   if (moved && !opts.allowMove && await maybeOne(db, `SELECT 1 FROM bookings WHERE session_id = $1 AND status = ANY($2)`, [current.id, OPEN_STATUSES])) {
     throw fail.conflict(MOVE_COPY.needPreview, { reason: 'move_needed', preview: 'session', id: current.id })
   }
