@@ -6,9 +6,9 @@ const sheet = readFileSync('ios-native/Vamoverse/CoachMoveSheet.swift', 'utf8')
 const form = readFileSync('ios-native/Vamoverse/OfferingScreens.swift', 'utf8')
 
 describe('227 Move-anyway resends allowOverlap on the same operation', () => {
-  it('server respects allowOverlap on overlap_booked', () => {
+  it('server respects the command-scoped booked-overlap override on overlap_booked', () => {
     const overlap = readFileSync('src/server/modules/schedule/overlap.ts', 'utf8')
-    expect(overlap).toContain('if (booked && !choice.allowOverlap)')
+    expect(overlap).toContain('if (booked && !choice.allowBookedOverlap)')
   })
 
   it('edit-section clash retry keeps the move flag', () => {

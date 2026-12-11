@@ -233,6 +233,17 @@ struct ChatUpdateActionTests {
         #expect(ChatRowCopy.updateShortLabel("nope") == nil)
         #expect(ChatRowCopy.updateShortLabel(nil) == nil)
     }
+
+    @Test func movedAnswersSurviveForEveryViewerRole() throws {
+        let update = #"{"kind":"booking_moved","title":"Lesson moved","action":{"label":"OK","path":null},"secondAction":{"label":"Can't make it","path":null},"bookingId":"bkg9"}"#
+        for mine in [true, false] {
+            let message = try decode(#"{"id":"m9","senderName":"","body":"Alex moved my lesson","createdAt":"2026-12-04T18:00:00Z","mine":\#(mine),"kind":"system","update":\#(update)}"#)
+            #expect(message.updateKind == "booking_moved" && message.updateBookingId == "bkg9")
+            #expect(message.updateAction == UpdateAction(label: "OK", path: nil))
+            #expect(message.secondAction == UpdateAction(label: "Can't make it", path: nil))
+            #expect(ChatRowCopy.actionLink(message) == nil)
+        }
+    }
 }
 
 struct AnsweredUpdateLineTests {

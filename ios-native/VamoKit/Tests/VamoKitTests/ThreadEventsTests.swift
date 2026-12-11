@@ -33,7 +33,7 @@ struct ThreadEventsTests {
         #expect(ChatRowCopy.recapLink(UpdateAction(label: "View lesson", path: "/sessions/ses9")) == nil)
         #expect(ChatRowCopy.recapLink(UpdateAction(label: "View invite", path: "/crew")) == .invite)
         #expect(ChatRowCopy.recapLink(UpdateAction(label: "Day plan", path: "/events/ev1/days/d2")) == .eventAttendance(eventId: "ev1", dayId: "d2"))
-        #expect(ChatRowCopy.recapLink(UpdateAction(label: "Day plan", path: "/events/ev1")) == nil)
+        #expect(ChatRowCopy.recapLink(UpdateAction(label: "Day plan", path: "/events/ev1")) == .event(id: "ev1", option: nil, partner: nil))
         #expect(ChatRowCopy.recapLink(UpdateAction(label: "OK", path: "/nowhere")) == nil)
     }
 
@@ -61,6 +61,16 @@ struct ThreadEventsTests {
         let screen = (try? String(contentsOf: Self.screens.appendingPathComponent("InboxScreens.swift"), encoding: .utf8)) ?? ""
         #expect(screen.components(separatedBy: "events.todayCount >= 2").count == 3, "both strip gates collapse at two or more")
         #expect(!screen.contains("todayCount > 0"), "no zero-gate remains")
+    }
+
+    @Test func aMovedRecapRowKeepsKindBookingIdAndBothNullPathAnswers() throws {
+        let movedRow = #"{"id":"r4","title":"Lesson moved","detail":"Alex moved my lesson","date":"Today","kind":"booking_moved","bookingId":"bkg9","action":{"label":"OK","path":null},"secondAction":{"label":"Can't make it","path":null}}"#
+        let decoded = try Self.events(movedRow)
+        guard let row = decoded.recap.first else { Issue.record("expected a recap row"); return }
+        #expect(row.kind == "booking_moved" && row.bookingId == "bkg9")
+        #expect(row.action == UpdateAction(label: "OK", path: nil))
+        #expect(row.secondAction == UpdateAction(label: "Can't make it", path: nil))
+        #expect(ChatRowCopy.recapLink(row.action!) == nil)
     }
 
     @Test func aPaymentSentLineCarriesTheOnlyICanSeeThisNote() {
