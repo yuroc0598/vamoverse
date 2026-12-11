@@ -136,11 +136,11 @@ private struct AuthPrefix: View {
             Text("+1")
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(EP.ink)
-                .padding(.leading, 2)
+                .padding(.leading, 15)
             Rectangle()
                 .fill(Color(ep: EmeraldPearl.fieldBoundary(on: .white)))
                 .frame(width: EmeraldPearl.Geometry.hairline, height: 20)
-                .padding(.trailing, 23)
+                .padding(.trailing, 10)
                 .accessibilityHidden(true)
         }
         .fixedSize()
