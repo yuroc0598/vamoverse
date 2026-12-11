@@ -72,11 +72,17 @@ export async function moveTargets(db: Db, booking: Booking, session: SessionView
   }
 }
 
-export async function moveToTime(t: Db, bookingId: string, sessionId: string): Promise<{ booking: Booking; message: string }> {
+export async function moveToTime(t: Db, bookingId: string, sessionId: string): Promise<{ booking: Booking; message: string; rescheduledFrom: string | null; rescheduledBy: 'family' | 'coach' | null }> {
   const first = await requireBooking(t, bookingId)
   await t.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [first.providerId])
   const current = await requireBooking(t, bookingId)
-  if (current.sessionId === sessionId) return { booking: current, message: PICK_TIME_COPY.alreadyThere }
+  if (current.sessionId === sessionId) {
+    const sess = await lockSession(t, sessionId)
+    const [prev] = await t.query<{ from: Date | null }>(`SELECT moved_from AS "from" FROM bookings WHERE id = $1`, [bookingId])
+    return { booking: current, message: PICK_TIME_COPY.alreadyThere,
+      rescheduledFrom: prev?.from ? formatDateTime(new Date(prev.from), sess.timezone, { hour: undefined, minute: undefined }) : null,
+      rescheduledBy: prev?.from ? (current.movedByCoach ? 'coach' : 'family') : null }
+  }
   if (current.sessionId !== first.sessionId) throw fail.conflict(PICK_TIME_COPY.gone, { reason: 'time_unavailable' })
   const [a, b] = [current.sessionId, sessionId].sort()
   const locked = new Map([[a, await lockSession(t, a)], [b, await lockSession(t, b)]])
@@ -89,11 +95,12 @@ export async function moveToTime(t: Db, bookingId: string, sessionId: string): P
   const player = booking.playerId ? await getPlayer(t, booking.playerId) : null
   if (!(await openTimes(t, booking, from, player, sessionId)).length) throw fail.conflict(PICK_TIME_COPY.gone, { reason: 'time_unavailable' })
   await t.query(
-    `UPDATE bookings SET session_id = $2, offering_id = $3, moved_by_coach = false, moved_at = NULL, move_answered_at = NULL, move_reminded_at = NULL, updated_at = now() WHERE id = $1`,
-    [booking.id, to.id, to.offeringId])
+    `UPDATE bookings SET session_id = $2, offering_id = $3, moved_by_coach = false, moved_at = NULL, move_answered_at = NULL, move_reminded_at = NULL, moved_from = $4, updated_at = now() WHERE id = $1`,
+    [booking.id, to.id, to.offeringId, from.startsAt])
   await promoteWaitlist(t, from)
   const whenTo = formatDateTime(to.startsAt, to.timezone)
   await notifyProvider(t, to, 'booking.moved_by_player', PICK_TIME_COPY.coachTitle.replace('{name}', booking.playerName).replace('{when}', whenTo),
     PICK_TIME_COPY.coachBody.replace('{title}', from.title).replace('{when}', formatDateTime(from.startsAt, from.timezone)), `booking.moved_by_player:${booking.id}:${to.id}`)
-  return { booking: (await requireBooking(t, booking.id))!, message: PICK_TIME_COPY.done.replace('{when}', whenTo).replace('{coach}', firstName(from.providerName)) }
+  return { booking: (await requireBooking(t, booking.id))!, message: PICK_TIME_COPY.done.replace('{when}', whenTo).replace('{coach}', firstName(from.providerName)),
+    rescheduledFrom: formatDateTime(from.startsAt, from.timezone, { hour: undefined, minute: undefined }), rescheduledBy: 'family' as const }
 }

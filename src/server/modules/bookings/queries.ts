@@ -51,6 +51,8 @@ export interface BookingDetail {
   orderStatus: OrderStatus | null
   hold: HeldNotice | null
   moveAsk: { text: string; okLabel: string; cantLabel: string } | null
+  rescheduledFrom: string | null
+  rescheduledBy: 'family' | 'coach' | null
   session: SessionView
   playerName: string
   pendingPayment: boolean
@@ -98,6 +100,15 @@ async function orderOwed(db: Db, booking: Booking): Promise<{ cents: number; pla
 
 const chosenPriceText = (b: Pick<Booking, 'status' | 'priceCents' | 'payMethod' | 'paymentStatus'>) => (b.status !== 'invited' && b.priceCents > 0 && (b.payMethod || b.paymentStatus === 'credit')
   ? `${formatMoney(b.priceCents)} · ${b.paymentStatus === 'credit' ? BOOKING_COPY.packagePaid : PAY_METHOD_LABELS[b.payMethod!]}` : null)
+
+async function rescheduledFor(db: Db, booking: Pick<Booking, 'id' | 'movedByCoach'>, timezone: string): Promise<Pick<BookingDetail, 'rescheduledFrom' | 'rescheduledBy'>> {
+  const moved = await maybeOne<{ from: Date | null }>(db, `SELECT moved_from AS "from" FROM bookings WHERE id = $1`, [booking.id])
+  if (!moved?.from) return { rescheduledFrom: null, rescheduledBy: null }
+  return {
+    rescheduledFrom: formatDateTime(new Date(moved.from), timezone, { hour: undefined, minute: undefined }),
+    rescheduledBy: booking.movedByCoach ? 'coach' : 'family',
+  }
+}
 
 async function moveAskFor(db: Db, booking: Booking, session: SessionView, access: string): Promise<BookingDetail['moveAsk']> {
   if (access === 'provider' || booking.status !== 'confirmed' || new Date(session.startsAt).getTime() <= Date.now()) return null
@@ -197,6 +208,7 @@ export async function getBookingDetail(db: Db, actor: Actor, bookingId: string, 
     paidCents: paid?.n ?? 0,
     hold: access !== 'provider' && booking.status === 'held' ? await heldFor(db, 'booking_id', booking.id, booking.holdExpiresAt ?? null, session!.timezone, playerIsBooker ? null : booking.playerName.trim().split(/\s+/)[0]) : null,
     moveAsk: await moveAskFor(db, booking, session!, access),
+    ...(await rescheduledFor(db, booking, session!.timezone)),
     booking, session: session!, playerName: order ? order.playersText : booking.playerName, pendingPayment: Boolean(pending), refundedCents: payment?.n ?? 0, access,
     cancelTerms: open ? cancellationTerms(booking, session!, { byProvider: access === 'provider', claim: sentClaimOf((await claimFor(db, 'bookings', booking.id))!), ...(await bookingCard(db, booking.id)) }) : null,
     headline,
