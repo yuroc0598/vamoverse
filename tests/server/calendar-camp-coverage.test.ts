@@ -262,6 +262,15 @@ describe('camp coverage fixtures (build #10, frames 180/196/197/203-206)', () =>
       `SELECT b.status AS st, u.email AS who FROM bookings b JOIN players p ON p.id = b.player_id JOIN users u ON u.id = p.user_id WHERE b.id = $1`, [bookingId])
     expect(row.st).toBe('confirmed')
     expect(row.who).toBe('sam@demo.vamoverse.app')
+    const slots = await db.query<{ at: string; booked: number }>(
+      `SELECT to_char(s.starts_at AT TIME ZONE 'America/Los_Angeles', 'YYYY-MM-DD HH24:MI') AS at,
+         (SELECT count(*) FROM bookings WHERE session_id = s.id AND status <> 'cancelled') AS booked
+       FROM sessions s JOIN offerings o ON o.id = s.offering_id
+       JOIN providers pr ON pr.id = o.provider_id JOIN users u ON u.id = pr.user_id
+       WHERE lower(u.email) = 'alex@demo.vamoverse.app' AND o.kind = 'private' AND o.price_cents = 9000
+         AND ((s.starts_at AT TIME ZONE 'America/Los_Angeles')::text LIKE '2026-12-09 17:00%' OR (s.starts_at AT TIME ZONE 'America/Los_Angeles')::text LIKE '2026-12-11 16:00%')`)
+    expect(slots.map((x) => x.at).sort()).toEqual(['2026-12-09 17:00', '2026-12-11 16:00'])
+    expect(slots.every((x) => Number(x.booked) === 0)).toBe(true)
     const settled = await snapshot()
     await seedSamBooksAlexPrivate()
     expect(await snapshot()).toEqual(settled)

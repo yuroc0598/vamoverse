@@ -581,6 +581,21 @@ export async function seedSamBooksAlexPrivate(): Promise<{ sessionId: string; bo
     const booked = await runAs(sam)('bookings.create', { sessionId: session.id, method: 'venmo' })
     bookingId = (booked as unknown as { booking: { id: string } }).booking.id
   }
+  // Frame 272 top-up: Alex keeps explicit open private times (Dec 9 5-6 PM, Dec 11 4-5 PM, $90)
+  // so Sam's Reschedule lists options instead of "no other availability".
+  const [ftcSlot] = await db.query<{ id: string }>(
+    `SELECT id FROM courts WHERE provider_id = $1 ORDER BY created_at LIMIT 1`, [a.id])
+  for (const slot of [{ date: '2026-12-09', time: '17:00' }, { date: '2026-12-11', time: '16:00' }]) {
+    const [slotSession] = await db.query<{ id: string }>(
+      `SELECT s.id FROM sessions s JOIN offerings o ON o.id = s.offering_id
+       WHERE o.provider_id = $1 AND o.kind = 'private' AND o.price_cents = 9000 AND s.status = 'scheduled'
+         AND (s.starts_at AT TIME ZONE 'America/Los_Angeles')::text LIKE '${slot.date} ${slot.time}%'`, [a.id])
+    if (!slotSession) {
+      await runAs(alex)('offerings.create', { holidays: 'keep',
+        kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['card', 'venmo'],
+        audience: 'all', courtId: ftcSlot?.id, startDate: slot.date, startTime: slot.time, durationMinutes: 60, allowOverlap: true })
+    }
+  }
   const [open] = await db.query<{ n: string }>(
     `SELECT count(*) AS n FROM sessions s JOIN offerings o ON o.id = s.offering_id
      WHERE o.provider_id = $1 AND s.status = 'scheduled' AND s.starts_at > now() AND s.id <> $2
