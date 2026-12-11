@@ -64,8 +64,8 @@ describe('iOS chat invitations (6.3): the Requests card is gone, invitations liv
 
   it('the thread toolbar hides the iOS 26 shared glass on both clusters and the To do row keeps its divider', () => {
     expect(inbox).toContain('@ToolbarContentBuilder')
-    expect(inbox).toContain('private func trailingCluster(thread: Conversation.Thread, openInvite: (() -> Void)?) -> some ToolbarContent')
-    expect(inbox).toContain('ToolbarItem(placement: .topBarTrailing) { clusterRow(thread: thread, openInvite: openInvite) }')
+    expect(inbox).toContain('private func trailingCluster(thread: Conversation.Thread) -> some ToolbarContent')
+    expect(inbox).toContain('ToolbarItem(placement: .topBarTrailing) { clusterRow(thread: thread) }')
     expect(inbox).toContain('.listRowSeparator(.visible, edges: .bottom)')
   })
 
