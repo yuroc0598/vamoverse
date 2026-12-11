@@ -13,8 +13,8 @@ function usable(value: string | null | undefined): string {
   return (value ?? '').replace(CONTROL, ' ').replace(/\s+/g, ' ').trim().slice(0, UPDATE_VALUE_MAX).trim()
 }
 
-const clock = (at: Date, timeZone: string) => formatTime(at, timeZone).replace(/[\u202f\u00a0]/g, ' ').replace(':00 ', ' ')
-const dated = (at: Date, timeZone: string) => formatDateTime(at, timeZone, { hour: undefined, minute: undefined })
+export const clock = (at: Date, timeZone: string) => formatTime(at, timeZone).replace(/[\u202f\u00a0]/g, ' ').replace(':00 ', ' ')
+export const dated = (at: Date, timeZone: string) => formatDateTime(at, timeZone, { hour: undefined, minute: undefined })
 
 function dayLabel(at: Date, timeZone: string, weekday: 'short' | 'long', now = new Date()): string {
   const ahead = at.getTime() - now.getTime()

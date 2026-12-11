@@ -171,7 +171,7 @@ describe('F1–F12 walked through the server', () => {
     expect(sysbodies).toHaveLength(3)
     expect(sysbodies[0]).toContain('joined through')
     expect(sysbodies[1]).toBe('Alex invited me to Private lesson.')
-    expect(sysbodies[2]).toMatch(/^I booked Private lesson with Alex for /)
+    expect(sysbodies[2]).toMatch(/^I booked a private lesson with Alex for /)
   })
 
   it('F7: a stranger finds Alex in Players, asks to connect with a note, Alex accepts and replies with a link, and the stranger books', async () => {

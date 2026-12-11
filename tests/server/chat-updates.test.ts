@@ -36,7 +36,7 @@ async function world(): Promise<World> {
 const directMoved = (w: World, transition: string): PostUpdateInput => ({
   kind: 'booking_moved', eventKey: `booking_moved:bkg_1:${transition}`, actor: 'coach',
   target: { direct: { providerId: w.coach.providerId, familyUserId: w.maya.userId } },
-  params: { item: 'Leo’s private lesson', coach: 'Alex', from: '5 PM', to: '6 PM', day: 'Thu, Dec 3' }, subject: { type: 'booking', id: 'bkg_1' },
+  params: { item: 'Leo’s private lesson', coach: 'Alex', from: '5 PM', to: '6 PM', day: 'Thu, Dec 3', mine: 'Leo’s lesson' }, subject: { type: 'booking', id: 'bkg_1' },
 })
 const groupMoved = (w: World, transition: string): PostUpdateInput => ({
   kind: 'lesson_moved', eventKey: `lesson_moved:ses_1:${transition}`, actor: 'coach', target: { conversationId: w.group }, recipients: 'all',
@@ -55,8 +55,11 @@ describe('the typed writer', () => {
     expect([coachRow.audience, coachRow.recipient]).toEqual(['coach', w.coach.userId])
     expect([familyRow.audience, familyRow.recipient]).toEqual(['others', w.maya.userId])
     expect(coachRow.body).toBe('I moved Leo’s private lesson from 5 PM to 6 PM on Thu, Dec 3.')
-    expect(familyRow.body).toBe('Alex moved Leo’s private lesson from 5 PM to 6 PM on Thu, Dec 3. Can I make it?')
+    expect(familyRow.body).toBe('Alex moved Leo’s lesson to 6 PM Thu, Dec 3. Can I make it?')
     expect([coachRow.title, familyRow.title]).toEqual(['Lesson moved', 'Lesson moved'])
+    await postUpdate(db, { ...directMoved(w, 'titled'), eventKey: 'booking_moved:bkg_1:titled',
+      params: { ...directMoved(w, 'titled').params, headline: 'Thu lesson moved' } })
+    expect((await rows(w.direct)).slice(2).map((r) => r.title)).toEqual(['Thu lesson moved', 'Thu lesson moved'])
     const confirmed = (actor: 'coach' | 'family' | 'system') => renderUpdate('booking_confirmed', actor, { family: 'Dave', item: 'Leo’s private lesson', coach: 'Alex', when: 'Thu 5 PM' })
     expect(confirmed('family')).toMatchObject({ coach: 'Dave booked Leo’s private lesson for Thu 5 PM.', others: 'I booked Leo’s private lesson with Alex for Thu 5 PM.' })
     expect(confirmed('coach').others).toBe('Leo’s private lesson with Alex is booked for Thu 5 PM.')
@@ -188,7 +191,7 @@ describe('viewer-safe reads', () => {
     expect(JSON.stringify(threads)).not.toMatch(/Can I make it|PM/)
     expect((await seenBy(w.coach, w.direct)).map((m) => m.body)).toEqual(['I moved Leo’s private lesson from 5 PM to 6 PM on Thu, Dec 3.'])
     const mayaSees = await seenBy(w.maya, w.direct)
-    expect(mayaSees.map((m) => m.body)).toEqual(['Alex moved Leo’s private lesson from 5 PM to 6 PM on Thu, Dec 3. Can I make it?'])
+    expect(mayaSees.map((m) => m.body)).toEqual(['Alex moved Leo’s lesson to 6 PM Thu, Dec 3. Can I make it?'])
     expect((await seenBy(w.coach, w.group)).map((m) => m.body)).toEqual(['I moved Wed’s Clinic from 3:30 PM to 4:30 PM.'])
     expect((await seenBy(w.sam, w.group)).map((m) => m.body)).toEqual(['Alex moved Wed’s Clinic from 3:30 PM to 4:30 PM.'])
     expect(mayaSees[0]).toMatchObject({ kind: 'system', mine: false, senderName: '', senderUsername: null, senderPhotoUrl: null, update: { kind: 'booking_moved', title: 'Lesson moved', action: { label: 'View booking', path: '/sessions' } } })

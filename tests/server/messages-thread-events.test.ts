@@ -29,7 +29,7 @@ async function world() {
   await postUpdate(db, { kind: 'payment_remind', eventKey: `payment_remind:${bookingId}:t2`, actor: 'coach', target,
     params: { family: 'Thread Fan', item: 'a private lesson', coach: 'Thread Coach', amount: '$90' }, subject: { type: 'booking', id: bookingId } })
   await postUpdate(db, { kind: 'booking_cancelled', eventKey: `booking_cancelled:${bookingId}:t1`, actor: 'coach', target,
-    params: { item: 'a private lesson', coach: 'Thread Coach', when: 'Thu, Jan 10, 10 AM' }, subject: { type: 'booking', id: bookingId } })
+    params: { item: 'a private lesson', mine: 'my private lesson', coach: 'Thread Coach', when: 'Thu, Jan 10, 10 AM' }, subject: { type: 'booking', id: bookingId } })
   return { coach, family, threadId, bookingId }
 }
 

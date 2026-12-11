@@ -54,7 +54,7 @@ export function renderUpdate(kind: ChatUpdateKind, actor: ChatUpdateActor, param
     const mine = (audience === 'coach' && actor === 'coach') || (audience === 'others' && actor === 'family')
     return fill(mine && copy.self ? copy.self : copy.text, filled)
   }
-  const out = { title: def.title, coach: line('coach'), others: line('others') }
+  const out = { title: params.headline?.trim() ? params.headline.trim() : def.title, coach: line('coach'), others: line('others') }
   if ([out.coach, out.others].some((text) => text !== null && (text.length < 1 || text.length > UPDATE_BODY_MAX))) throw new Error(`update ${kind} renders outside the allowed length`)
   return out
 }

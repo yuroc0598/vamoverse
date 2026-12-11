@@ -41,7 +41,7 @@ export async function markBookingSent(t: Db, bookingId: string, method: SentMeth
     body: `${owed.sessionTitle}, ${day(owed)}. Check your ${PAY_METHOD_LABELS[method]} and mark it paid.`,
     link: `/sessions/${owed.sessionId}`, dedupeKey: `payment.sent:${bookingId}:${new Date(sentAt).getTime()}`,
   })
-  await postPaymentSentUpdate(t, booking, { providerId: owed.providerId, providerName: owed.providerName, title: owed.sessionTitle }, owed.amountCents, method)
+  await postPaymentSentUpdate(t, booking, { providerId: owed.providerId, providerName: owed.providerName, kind: owed.sessionKind, title: owed.sessionTitle }, owed.amountCents, method)
 }
 
 export async function bookingRefundSent(t: Db, providerId: string, bookingId: string, byUserId: string, refundId?: string): Promise<boolean> {

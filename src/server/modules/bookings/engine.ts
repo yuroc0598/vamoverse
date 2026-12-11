@@ -1062,7 +1062,7 @@ export async function markPaidExternally(t: Db, providerId: string, bookingId: s
     await notifyBooker(t, booking, 'payment.received', `Payment received: ${session.title}`,
       CLAIMS_COPY.gotIt.replace('{coach}', firstName(session.providerName)).replace('{amount}', formatMoney(owed.cents)).replace('{method}', PAY_METHOD_LABELS[how as 'venmo']).replace('{what}', session.title), `payment.got:${receiptId}`)
   }
-  await postPaymentReceivedUpdate(t, booking, session, owed.cents, String(receiptId).replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 60) || 'receipt')
+  await postPaymentReceivedUpdate(t, booking, session, owed.cents)
   return (await getBooking(t, bookingId))!
 }
 

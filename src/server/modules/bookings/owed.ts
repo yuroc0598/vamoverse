@@ -1,4 +1,4 @@
-import { formatMoney, PAYMENT_REMINDER_COPY } from '@/lib/format'
+import { formatMoney, PAYMENT_REMINDER_COPY, type OfferingKind } from '@/lib/format'
 import type { PayMethod } from '@/lib/pay-methods'
 import { addDays, formatDateTime, formatTime, zonedParts, zonedToUtc } from '@/lib/time'
 import { maybeOne, type Db } from '../../db'
@@ -69,6 +69,7 @@ export interface OwedBooking extends ClaimColumns {
   playerName: string
   payerName: string | null
   sessionTitle: string
+  sessionKind: OfferingKind
   startsAt: Date
   endsAt: Date
   timezone: string
@@ -90,7 +91,7 @@ const EARLY_CARD_SQL = `(b.payment_status = 'due' AND b.card_timing = 'day_befor
 const OWED_SELECT = `
   SELECT b.id AS "bookingId", b.session_id AS "sessionId", o.pay_methods AS "acceptedMethods", ${claimColumns('b')}, b.provider_id AS "providerId", b.booked_by_user_id AS "bookedByUserId", b.player_name AS "playerName",
     CASE WHEN pl.guardian_user_id IS NOT NULL THEN ub.display_name END AS "payerName",
-    o.title AS "sessionTitle", s.starts_at AS "startsAt", s.ends_at AS "endsAt", o.timezone, u.display_name AS "providerName",
+    o.title AS "sessionTitle", o.kind AS "sessionKind", s.starts_at AS "startsAt", s.ends_at AS "endsAt", o.timezone, u.display_name AS "providerName",
     ${OWED_AMOUNT_SQL} AS "amountCents", b.pay_method AS "payMethod", b.card_timing AS "cardTiming", b.payment_status AS "paymentStatus", b.status, pr.cancel_window_hours AS "cancelWindowHours",
     ${PLAYER_OWES_SQL} AS "playerOwes",
     ((${PLAYER_OWES_SQL} OR ${EARLY_CARD_SQL}) AND pr.charges_enabled AND pr.stripe_account_id IS NOT NULL AND 'card' = ANY(o.pay_methods)) AS "canPayByCard",
@@ -162,7 +163,7 @@ export async function remindNow(db: Db, providerId: string, bookingId: string, b
     [id, bookingId, byUserId])
   await send(db, owed, `unpaid-manual:${id}`)
   const lite = { id: bookingId, providerId: owed.providerId, playerId: null, playerName: owed.playerName, bookedByUserId: owed.bookedByUserId }
-  const session = { providerId: owed.providerId, providerName: owed.providerName, title: owed.sessionTitle }
+  const session = { providerId: owed.providerId, providerName: owed.providerName, kind: owed.sessionKind, title: owed.sessionTitle, startsAt: owed.startsAt, timezone: owed.timezone }
   const familyName = owed.payerName ?? owed.playerName
   const suffix = id.replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 60) || 'manual'
   await postPaymentRemindUpdate(db, lite, session, owed.amountCents, suffix, familyName)
