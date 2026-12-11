@@ -499,6 +499,61 @@ export async function seedConnectionInvites(): Promise<{ lenaRequestId: string; 
   return { lenaRequestId, leeRequestId }
 }
 
+export async function seedMayaPrivateOffer(): Promise<{ sessionId: string; bookingId: string }> {
+  // The wall clock makes inviteExpiry land in the past for December sessions (BE2's sweep owns the
+  // product fix); the seed pins the offer open for 12h from seed time, like Ren's refreshed hold.
+  // The mock 5 PM start overlaps booked Junior Development, which commands refuse; the session is
+  // created at 6 PM and shifted to the mock time, and the invited row is written directly because
+  // addPlayer also refuses while Alex coaches through the slot.
+  assertCalendarFixtureEnv()
+  const [a] = await db.query<{ id: string; userId: string }>(
+    `SELECT pr.id AS id, u.id AS "userId" FROM providers pr JOIN users u ON u.id = pr.user_id WHERE lower(u.email) = 'alex@demo.vamoverse.app'`)
+  if (!a) throw new Error('Private-offer fixture stopped: the stock coach alex@demo.vamoverse.app is missing.')
+  const alex = (await loadActor(db, a.userId)) as ProviderActor
+  const coach = runAs(alex)
+  const [court] = await db.query<{ id: string }>(`SELECT id FROM courts WHERE provider_id = $1 AND name = 'Fremont Tennis Center' ORDER BY created_at LIMIT 1`,
+    [a.id])
+  if (!court) throw new Error('Private-offer fixture stopped: the Fremont Tennis Center court is missing.')
+  let [session] = await db.query<{ id: string }>(
+    `SELECT s.id FROM sessions s JOIN offerings o ON o.id = s.offering_id
+     WHERE o.provider_id = $1 AND o.kind = 'private' AND o.price_cents = 9000 AND s.status = 'scheduled'
+       AND (s.starts_at AT TIME ZONE 'America/Los_Angeles')::text LIKE '2026-12-08 17:00%'`, [a.id])
+  if (!session) {
+    const created = await coach('offerings.create', { holidays: 'keep', kind: 'private', title: 'Private lesson',
+      capacity: 1, priceCents: 9000, methods: ['card', 'venmo', 'zelle'], audience: 'all', courtId: court.id,
+      startDate: '2026-12-08', startTime: '18:00', durationMinutes: 60, allowOverlap: true })
+    const offeringId = (created as unknown as { offering: { id: string } }).offering.id
+    await db.query(
+      `UPDATE sessions SET starts_at = (DATE '2026-12-08' + time '17:00') AT TIME ZONE 'America/Los_Angeles',
+        ends_at = (DATE '2026-12-08' + time '18:00') AT TIME ZONE 'America/Los_Angeles', updated_at = now()
+       WHERE offering_id = $1 AND status = 'scheduled'`, [offeringId])
+    session = { id: (await db.query<{ id: string }>(
+      `SELECT s.id FROM sessions s WHERE s.offering_id = $1 AND s.status = 'scheduled' ORDER BY s.starts_at LIMIT 1`, [offeringId]))[0].id }
+  }
+  const [m] = await db.query<{ id: string }>(`SELECT id FROM users WHERE lower(email) = 'maya@demo.vamoverse.app'`)
+  if (!m) throw new Error('Private-offer fixture stopped: Maya is missing.')
+  const [mayaPlayer] = await db.query<{ id: string }>(`SELECT id FROM players WHERE user_id = $1`, [m.id])
+  if (!mayaPlayer) throw new Error('Private-offer fixture stopped: Maya has no player record.')
+  const [singleOffering] = await db.query<{ id: string }>(`SELECT offering_id AS id FROM sessions WHERE id = $1`, [session.id])
+  const [ex] = await db.query<{ id: string }>(
+    `SELECT id FROM bookings WHERE session_id = $1 AND player_id = $2 AND status <> 'cancelled'`, [session.id, mayaPlayer.id])
+  let bookingId = ex?.id
+  if (!bookingId) {
+    bookingId = newId('bkg')
+    await db.query(
+      `INSERT INTO bookings (id, session_id, offering_id, provider_id, player_id, player_name, booked_by_user_id,
+         status, price_cents, payment_status, offer_expires_at, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, 'Maya Chen', $6, 'invited', 9000, 'due', now() + interval '12 hours', now(), now())`,
+      [bookingId, session.id, singleOffering.id, a.id, mayaPlayer.id, m.id])
+  }
+  const [row] = await db.query<{ st: string; ps: string; price: number; offer: string | null }>(
+    `SELECT status AS st, payment_status AS ps, price_cents AS price, offer_expires_at::text AS offer FROM bookings WHERE id = $1`, [bookingId])
+  if (row.price !== 9000 || row.ps === 'paid' || row.ps === 'paid_external' || !row.offer) {
+    throw new Error('Private-offer fixture stopped: Maya’s Dec 8 offer is not an open $90 due offer.')
+  }
+  return { sessionId: session.id, bookingId }
+}
+
 export const FRESH_PLAYER = { name: 'Priya Shah', email: 'priya@demo.vamoverse.app', phone: '+14155550410' }
 export const FRESH_COACH = { name: 'Nina Alvarez', email: 'nina@demo.vamoverse.app', phone: '+14155550411' }
 
@@ -545,6 +600,7 @@ export async function seedRichStates(): Promise<{
   fresh: { playerId: string; coachProviderId: string }
   invites: { lenaRequestId: string; leeRequestId: string }
   cardioDue: { sessionId: string; bookingId: string }
+  privateOffer: { sessionId: string; bookingId: string }
   samHitting: { morningId: string; eveningId: string }
   money: { openSessionId: string; paidSessionId: string }
   child: { guardianId: string; quinnId: string; robinId: string }
@@ -564,6 +620,7 @@ export async function seedRichStates(): Promise<{
   const fresh = await seedFreshAccounts()
   const invites = await seedConnectionInvites()
   const cardioDue = await seedMayaCardioDue()
+  const privateOffer = await seedMayaPrivateOffer()
   const samHitting = await seedSamHitting90()
   const money = await seedMoneyStates()
   const child = await seedManagedChild()
@@ -577,7 +634,7 @@ export async function seedRichStates(): Promise<{
   await seedSamBioCourts()
   await seedStudentPhotos(stock.providerId)
   await seedGraceLevels(stock.providerId)
-  return { ...thread, fresh, invites, cardioDue, samHitting, money, child, learning, camp, notify, todo, junior, social: { requestId: social.request.requestId, directThreadId: social.direct.threadId } }
+  return { ...thread, fresh, invites, cardioDue, privateOffer, samHitting, money, child, learning, camp, notify, todo, junior, social: { requestId: social.request.requestId, directThreadId: social.direct.threadId } }
 }
 
 // Synthetic 1x1 grayscale JPEG avatar, self-contained in the seed database (no external URL).

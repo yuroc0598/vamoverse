@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/server/db'
 import { seed } from '../../scripts/seed-data'
-import { seedCalendarFixture, seedCampDayPlan, seedClinicAnnouncements, seedCoachMovedLesson, seedConnectionInvites, seedFreshAccounts, seedSamHitting90, seedJuniorCampInvite, seedMayaCardioDue, seedSamPackAndPhoto, seedSummerCampThread, seedWinterJuniorCamp } from '../../scripts/calendar-fixture'
+import { seedCalendarFixture, seedCampDayPlan, seedClinicAnnouncements, seedCoachMovedLesson, seedConnectionInvites, seedFreshAccounts, seedSamHitting90, seedJuniorCampInvite, seedMayaCardioDue, seedMayaPrivateOffer, seedSamPackAndPhoto, seedSummerCampThread, seedWinterJuniorCamp } from '../../scripts/calendar-fixture'
 import { resetDb } from '../helpers/db'
 
 function env() {
@@ -189,5 +189,16 @@ describe('camp coverage fixtures (build #10, frames 180/196/197/203-206)', () =>
       `SELECT payment_status AS ps, sent_method AS sent FROM bookings WHERE session_id = $1 AND status <> 'cancelled'`, [eveningId])
     expect(ken.ps).not.toMatch(/paid/)
     expect(ken.sent).toBe('venmo')
+  }, 300_000)
+
+  it('offers Maya a $90 Dec 8 private, open with Pay due', async () => {
+    env()
+    expect(await seedCalendarFixture()).toBe(true)
+    const { bookingId } = await seedMayaPrivateOffer()
+    const [row] = await db.query<{ st: string; ps: string; price: number; offer: string }>(
+      `SELECT status AS st, payment_status AS ps, price_cents AS price, offer_expires_at::text AS offer FROM bookings WHERE id = $1`, [bookingId])
+    expect(row.price).toBe(9000)
+    expect(row.ps).not.toMatch(/paid/)
+    expect(new Date(row.offer).getTime()).toBeGreaterThan(Date.now())
   }, 300_000)
 })
