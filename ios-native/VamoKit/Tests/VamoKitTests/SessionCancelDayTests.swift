@@ -76,6 +76,29 @@ struct CoachCancelMoveWiringTests {
         #expect(!manage.contains("ReasonSheet"))
     }
 
+    @Test func manageSessionOrdersEditMoveThenCancelDay() {
+        let manage = Self.source("ManageSessionScreen.swift")
+        let moveAt = manage.range(of: "CoachMoveSheet(session: s")!.lowerBound
+        let cancelAt = manage.range(of: "CancelSessionSection(session: s")!.lowerBound
+        #expect(moveAt < cancelAt)
+        #expect(manage.contains(".accessibilityIdentifier(\"manage.move\")"))
+        #expect(manage.contains(".accessibilityIdentifier(\"compact.move\")"))
+    }
+
+    @Test func moveSheetMatchesTheMock() {
+        let sheet = Self.source("CoachMoveSheet.swift")
+        #expect(sheet.contains("Just \\(dateShort)"))
+        #expect(sheet.contains("All from then on"))
+        #expect(sheet.contains("SessionMoveClash.isClash(reason: error.reason)"))
+        #expect(sheet.contains("Button(SessionMoveClash.moveAnyway)"))
+        #expect(sheet.contains("api.run(.sessionsMove, input)"))
+        #expect(sheet.contains("api.run(.offeringsMoveDates, input)"))
+        #expect(sheet.contains("addingTimeInterval(86400)"))
+        #expect(sheet.contains("\"Moved.\""))
+        #expect(sheet.contains("families are told"))
+        #expect(sheet.contains("people are told"))
+    }
+
     @Test func cancelDayUsesTheSharedCopy() {
         let screen = Self.source("CancelDayScreen.swift")
         #expect(screen.contains("SessionCancelCopy.dayInput(preview)"))

@@ -681,6 +681,19 @@ public struct PackageInput: Encodable, Sendable {
     }
 }
 
+public struct OfferingMoveInput: Encodable, Sendable {
+    public let offeringId: String
+    public let startDate: String?
+    public let startTime: String?
+    public var allowOverlap: Bool?
+    public var removeEmpty: Bool?
+    public init(offeringId: String, startDate: String? = nil, startTime: String? = nil) {
+        self.offeringId = offeringId
+        self.startDate = startDate
+        self.startTime = startTime
+    }
+}
+
 extension Command where Input == NoInput, Output == ProviderSettings { public static var providerSettings: Self { .init("provider.settings") } }
 extension Command where Input == SessionsListInput, Output == [SessionView] { public static var sessionsList: Self { .init("sessions.list") } }
 extension Command where Input == SessionIdInput, Output == SessionView { public static var sessionsGet: Self { .init("sessions.get") } }
@@ -712,6 +725,8 @@ extension Command where Input == OfferingInput, Output == OfferingSaved {
     public static var offeringsMove: Self { .init("offerings.move") }
 }
 extension Command where Input == OfferingInput, Output == MovePreview { public static var offeringsMovePreview: Self { .init("offerings.movePreview") } }
+extension Command where Input == OfferingMoveInput, Output == Notified { public static var offeringsMoveDates: Self { .init("offerings.move") } }
+extension Command where Input == OfferingMoveInput, Output == MovePreview { public static var offeringsMoveDatesPreview: Self { .init("offerings.movePreview") } }
 extension Command where Input == ArchiveInput, Output == SeriesStopped { public static var offeringsArchive: Self { .init("offerings.archive") } }
 extension Command where Input == ClientsListInput, Output == [Client] { public static var clientsList: Self { .init("clients.list") } }
 extension Command where Input == NoInput, Output == [Invite] { public static var clientsInvites: Self { .init("clients.invites") } }

@@ -1,0 +1,51 @@
+import { readFileSync } from 'fs'
+import { describe, expect, it } from 'vitest'
+
+const manage = readFileSync('ios-native/Vamoverse/ManageSessionScreen.swift', 'utf8')
+const dialog = readFileSync('ios-native/Vamoverse/CoachCancelDialog.swift', 'utf8')
+const move = readFileSync('ios-native/Vamoverse/CoachMoveSheet.swift', 'utf8')
+
+describe('coach session cancel + move (build #11, mock details order)', () => {
+  it('shows Edit / Move before the Cancel section', () => {
+    const moveAt = manage.indexOf('CoachMoveSheet(session: s')
+    const cancelAt = manage.indexOf('CancelSessionSection(session: s')
+    expect(moveAt).toBeGreaterThan(-1)
+    expect(cancelAt).toBeGreaterThan(moveAt)
+    expect(manage).toContain('.accessibilityIdentifier("manage.move")')
+    expect(manage).toContain('.accessibilityIdentifier("compact.move")')
+  })
+
+  it('drives the single-session dialog from roster copy with no reason field', () => {
+    expect(manage).toContain('CoachCancelDialog(title: copy.title, message: copy.body, confirmLabel: copy.confirm)')
+    expect(manage).toContain('SessionCancelCopy.rosterInput(')
+    expect(manage).not.toContain('ReasonSheet')
+    expect(manage).not.toContain('Cancel this lesson / Keep it')
+    expect(manage).not.toContain('Cancel this lesson')
+  })
+
+  it('sends day cancels to the cancel-day screen instead of cancelling inline', () => {
+    expect(manage).toContain('navigator.open(.cancelDay(date: day), isProvider: true)')
+    expect(manage).not.toContain('.sessionsCancelDay')
+  })
+
+  it('the shared dialog is Cancel (red) / Back with no reason field', () => {
+    expect(dialog).toContain('.accessibilityIdentifier("cancel.confirm")')
+    expect(dialog).toContain('Button("Back")')
+    expect(dialog.toLowerCase()).not.toContain('reason')
+  })
+
+  it('the compact Move sheet has the mock segments, clash dialog, and told toast', () => {
+    for (const s of [
+      'Just \\(dateShort)',
+      'All from then on',
+      'addingTimeInterval(86400)',
+      'SessionMoveClash.isClash(reason: error.reason)',
+      'Button(SessionMoveClash.moveAnyway)',
+      'api.run(.sessionsMove, input)',
+      'api.run(.offeringsMoveDates, input)',
+      '"Moved."',
+      'families are told',
+      'people are told',
+    ]) expect(move).toContain(s)
+  })
+})

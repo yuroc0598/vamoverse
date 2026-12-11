@@ -30,6 +30,7 @@ private struct ManageSessionContent: View {
     @Environment(Toasts.self) private var toasts
     @Environment(Navigator.self) private var navigator
     @State private var alert: String?
+    @State private var moving = false
 
     private var s: SessionView { data.session }
     private var scheduled: Bool { s.status == "scheduled" }
@@ -78,6 +79,13 @@ private struct ManageSessionContent: View {
             }
             if scheduled {
                 if s.actions?.change ?? true { EditSessionSection(session: s, reload: reload) { alert = $0 } }
+                if s.actions?.change ?? true {
+                    Section {
+                        Button { moving = true } label: { Text("Move").frame(minHeight: 44) }
+                            .accessibilityIdentifier("manage.move")
+                    }
+                    .sheet(isPresented: $moving) { CoachMoveSheet(session: s, kids: data.roster.contains { $0.junior }, reload: reload) }
+                }
                 if s.actions.map({ $0.cancel || $0.rainOut }) ?? true { CancelSessionSection(session: s, roster: data.roster, reload: reload) { alert = $0 } }
             }
         }
@@ -306,6 +314,7 @@ private struct CompactSessionContent: View {
     @Environment(Navigator.self) private var navigator
     @State private var alert: String?
     @State private var editing = false
+    @State private var moving = false
 
     private var s: SessionView { data.session }
     private var player: RosterEntry? { data.roster.first }
@@ -353,11 +362,12 @@ private struct CompactSessionContent: View {
                                 .buttonStyle(EPButtonStyle(role: .secondary, minHeight: 47))
                                 .frame(maxWidth: .infinity, minHeight: 47)
                                 .accessibilityIdentifier("compact.edit")
-                            Button("Move") { editing.toggle() }
+                            Button("Move") { moving = true }
                                 .buttonStyle(EPButtonStyle(role: .secondary, minHeight: 47))
                                 .frame(maxWidth: .infinity, minHeight: 47)
                                 .accessibilityIdentifier("compact.move")
                         }
+                        .sheet(isPresented: $moving) { CoachMoveSheet(session: s, kids: data.roster.contains { $0.junior }, reload: reload) }
                         if s.actions.map({ $0.cancel || $0.rainOut }) ?? true {
                             CancelSessionSection(session: s, roster: data.roster, reload: reload, alert: { alert = $0 }, compact: true)
                         }
