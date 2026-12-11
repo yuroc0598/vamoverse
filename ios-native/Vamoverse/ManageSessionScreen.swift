@@ -355,7 +355,6 @@ private struct CompactSessionContent: View {
                     Divider().overlay(EP.hairline)
                 }
                 .padding(.horizontal, 17)
-                .padding(.top, 12)
                 VStack(spacing: 9) {
                     if !s.isCancelled {
                         Button { Task { await messagePlayers() } } label: { Text("Message \(firstName)").fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 48) }

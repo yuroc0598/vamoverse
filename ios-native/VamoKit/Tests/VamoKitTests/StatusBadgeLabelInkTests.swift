@@ -75,5 +75,6 @@ struct StatusBadgeLabelInkTests {
         #expect(manage.contains("Avatar(name: player?.playerName ?? s.title, photoUrl: player?.photoUrl, size: 44)"), "frame 08/141 header avatar")
         #expect(manage.contains("EPHero {") && manage.contains(".epNavigationBar()") && manage.contains("CancelSessionSection(session: s, reload: reload, alert: { alert = $0 }, compact: true)") && manage.contains("CancelOutlineStyle") && manage.contains(".accessibilityIdentifier(\"compact.cancelDay\")"), "R4-1 green header band plus outlined red Cancel buttons")
         #expect(manage.components(separatedBy: "Divider().overlay(EP.hairline)").count - 1 == 5, "header bottom hairline plus four row hairlines")
+        #expect(!manage.contains(".padding(.top, 12)"), "header hairline to Date row is ~1pt per r7-141 (gap about 44 hairline to first row line), not 12")
     }
 }
