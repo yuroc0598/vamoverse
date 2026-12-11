@@ -264,7 +264,7 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
           ) : m.kind === 'system' ? (
             <li key={m.id} className="text-center text-xs text-emerald-pearl-readable">
               {m.body}
-              {m.updateAction?.path && <> <Link href={m.updateAction.path} className="inline-flex min-h-11 items-center font-semibold text-emerald-pearl-emerald-green underline">{m.updateAction.label}</Link></>}
+              {m.updateAction && <>{m.updateAction.path && <Link href={m.updateAction.path} className="inline-flex min-h-11 items-center font-semibold text-emerald-pearl-emerald-green underline">{m.updateAction.label}</Link>}</>}
               <time dateTime={m.createdAt} className="block text-[11px] text-emerald-pearl-readable" data-log="chat.time">{messageTime(m.createdAt, zone)}</time>
             </li>
           ) : !group ? (
