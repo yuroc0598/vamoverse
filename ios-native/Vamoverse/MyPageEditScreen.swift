@@ -197,6 +197,7 @@ private struct CoachMyPageEdit: View {
     @State private var role = ""
     @State private var rating = ""
     @State private var renameCourt: Court?
+    @State private var findingCourt = false
 
     static func flagsDefault(_ settings: ProviderSettings) -> String {
         switch (settings.offersCoaching, settings.offersHitting) {
@@ -414,13 +415,16 @@ private struct CoachMyPageEdit: View {
                 editId: "mypageEdit.courtEdit.\(court.id)", removeId: "mypageEdit.courtRemove.\(court.id)")
         }
         if !courts.isEmpty { Divider().padding(.leading, 14) }
-        Button { navigator.open(.calendarCourts, isProvider: true) } label: {
+        Button { findingCourt = true } label: {
             Text(MyPageEditCopy.addCourt).font(.subheadline.weight(.semibold)).foregroundStyle(EP.green)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
         }
         .accessibilityIdentifier("mypageEdit.addCourt")
+        .sheet(isPresented: $findingCourt) {
+            FindCourtSheet(scope: "mypageEdit", useSaved: { _ in _ = Task { await reload() } }, usePlace: { _ in })
+        }
     }
 
     @MainActor

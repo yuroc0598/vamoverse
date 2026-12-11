@@ -85,14 +85,15 @@ export async function checkOverlaps(t: Db, providerId: string, sessionIds: strin
      FROM sessions o JOIN offerings oo ON oo.id = o.offering_id WHERE o.id = ANY($1) ORDER BY o.starts_at`, [ids, businessNow()])
   const when = (c: Clash) => `${timeRangeText(c.startsAt, c.endsAt, c.timezone)} on ${formatDateTime(c.startsAt, c.timezone, { hour: undefined, minute: undefined })}`
   const booked = clashes.find((c) => c.names) ?? clashes.find((c) => c.people)
+  const clashOf = (c: Clash) => ({ title: c.title, startsAt: c.startsAt, endsAt: c.endsAt, timezone: c.timezone })
   // allowBookedOverlap is set from the coach's explicit "Move anyway" by the
   // single-session move/update path and the series move path; series
   // create/update keeps refusing booked clashes per the pass-two pin.
-  if (booked && !choice.allowBookedOverlap) throw fail.conflict(`You already have ${booked.title}${booked.names ? ` with ${booked.names}` : ''} at ${when(booked)}. ${OVERLAP_COPY.pickAnother}`, { reason: 'overlap_booked', sessionId: booked.id })
+  if (booked && !choice.allowBookedOverlap) throw fail.conflict(`You already have ${booked.title}${booked.names ? ` with ${booked.names}` : ''} at ${when(booked)}. ${OVERLAP_COPY.pickAnother}`, { reason: 'overlap_booked', sessionId: booked.id, clash: clashOf(booked) })
   const removable = clashes.filter((c) => !c.started)
   if (!choice.allowOverlap) {
     const choices = { remove: removable.length > 1 ? OVERLAP_COPY.removeThem : OVERLAP_COPY.removeIt, keep: OVERLAP_COPY.keepBoth, cancel: OVERLAP_COPY.cancel }
-    throw fail.conflict(emptyClashText(clashes), { reason: 'overlap_empty', emptySessionIds: removable.map((c) => c.id), choices: removable.length ? choices : { keep: choices.keep, cancel: choices.cancel } })
+    throw fail.conflict(emptyClashText(clashes), { reason: 'overlap_empty', emptySessionIds: removable.map((c) => c.id), clash: clashes.length ? clashOf(clashes[0]) : null, choices: removable.length ? choices : { keep: choices.keep, cancel: choices.cancel } })
   }
   if (choice.removeEmpty) for (const c of removable) await cancelSession(t, providerId, c.id, null)
   return skipped

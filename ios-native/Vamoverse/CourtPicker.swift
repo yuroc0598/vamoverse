@@ -257,7 +257,7 @@ private struct CourtChip: View {
     }
 }
 
-private struct FindCourtSheet: View {
+struct FindCourtSheet: View {
     let scope: String
     let useSaved: (CourtOption) -> Void
     let usePlace: (FoundCourt) -> Void

@@ -68,7 +68,7 @@ describe('Native Edit my page source contract', () => {
   it('edits items through the existing screens and removes only through reversible commands', () => {
     expect(edit).toContain('navigator.open(.lessons(), isProvider: true)')
     expect(edit).toContain('navigator.open(.packEditor(id: pack.id, hittingOnly:')
-    expect(edit).toContain('navigator.open(.calendarCourts, isProvider: true)')
+    expect(edit).toContain('FindCourtSheet')
     expect(edit).toContain('navigator.open(.manageSession(id: group.manageId), isProvider: true)')
     expect(edit).toContain('setOfferingHidden(offering, hidden: !hidden, reload: reload)')
     expect(edit).toContain('MyPageUpdateInput(hideOfferingId: offering.id)')

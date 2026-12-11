@@ -351,5 +351,7 @@ describe('no new bare wall-clock reads in business-logic modules', () => {
     expect(holds).toContain('now = Date.now()')
     const signups = src('src/server/modules/events/signups.ts')
     expect(signups).toContain('businessNow().getTime()) : null')
+    const offerings = src('src/server/modules/schedule/offerings.ts')
+    expect(offerings).toContain('if (startsAt.getTime() <= businessNow().getTime()) throw fail.badRequest')
   })
 })

@@ -178,3 +178,46 @@ describe('series move overlap override', () => {
     await expect(as(maya)('offerings.move', { offeringId: g.offering.id, repeatWeekdays: [5], startDate: daysFromToday(4), allowOverlap: true })).rejects.toThrow()
   })
 })
+
+describe('overlap 409s carry structured clash details', () => {
+  it('overlap_booked details carry clash { title, startsAt, endsAt, timezone }', async () => {
+    clock(DEC1)
+    const coach = await makeProvider('Alex Rivera', { coaching: true })
+    await verifySafety(coach)
+    const [maya, zoe] = await Promise.all([makeUser('Maya Chen'), makeUser('Zoe Patel')])
+    const mk = async (title: string, start: string, end: string) => {
+      const r = await makeSeries(coach, { kind: 'private', capacity: 1, audience: 'all', methods: ['cash'], priceCents: 9000, startTime: '09:00', title })
+      const id = (r.sessionIds as string[])[0]
+      await db.query(`UPDATE sessions SET starts_at = $2, ends_at = $3 WHERE id = $1`, [id, start, end])
+      return id
+    }
+    const a = await mk('Private A', '2026-12-04 11:00:00-08', '2026-12-04 12:00:00-08')
+    const b = await mk('Booked private', '2026-12-04 09:30:00-08', '2026-12-04 10:30:00-08')
+    await as(maya)('bookings.create', { sessionId: a, method: 'cash' })
+    await as(zoe)('bookings.create', { sessionId: b, method: 'cash' })
+    const err = await as(coach)('sessions.move', { sessionId: a, startTime: '09:15' }).catch((e) => e)
+    const clash = (err as { details?: { clash?: { title: string; startsAt: Date; endsAt: Date; timezone: string } } }).details?.clash
+    expect(clash?.title).toBe('Booked private')
+    expect(new Date(clash!.startsAt).toISOString()).toBe('2026-12-04T17:30:00.000Z')
+    expect(new Date(clash!.endsAt).toISOString()).toBe('2026-12-04T18:30:00.000Z')
+    expect(clash?.timezone).toBeTruthy()
+  })
+
+  it('overlap_empty details carry the first clash', async () => {
+    clock(DEC1)
+    const coach = await makeProvider('Alex Rivera', { coaching: true })
+    await verifySafety(coach)
+    const mk = async (title: string, start: string, end: string) => {
+      const r = await makeSeries(coach, { kind: 'private', capacity: 1, audience: 'all', methods: ['cash'], priceCents: 9000, startTime: '09:00', title })
+      const id = (r.sessionIds as string[])[0]
+      await db.query(`UPDATE sessions SET starts_at = $2, ends_at = $3 WHERE id = $1`, [id, start, end])
+      return id
+    }
+    const a = await mk('Private A', '2026-12-04 11:00:00-08', '2026-12-04 12:00:00-08')
+    await mk('Empty private', '2026-12-04 09:30:00-08', '2026-12-04 10:30:00-08')
+    const err = await as(coach)('sessions.move', { sessionId: a, startTime: '09:15' }).catch((e) => e)
+    expect((err as { details?: { reason?: string } }).details?.reason).toBe('overlap_empty')
+    const clash = (err as { details?: { clash?: { title: string } | null } }).details?.clash
+    expect(clash?.title).toBe('Empty private')
+  })
+})
