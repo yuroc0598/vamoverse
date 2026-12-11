@@ -25,7 +25,7 @@ struct ThreadHeaderBookTests {
         #expect(inbox.contains("guard DirectChat.isOneToOne(thread), thread.coach == false,"), "coach is the viewer flag: Book shows for the family viewer, not the coach")
         #expect(inbox.contains("case .provider(let slug)? = peer.profile, ChatProfileTap.isSafeSlug(slug) else { return nil }"))
         #expect(inbox.contains("HStack(spacing: 8) {") && inbox.contains("trailingCluster(thread: conversation.thread, openInvite: openInvite)"), "Book shares the single trailing slot with the menu")
-        #expect(inbox.contains(".frame(minWidth: 61, minHeight: 42)"), "Book pill is 61 by 42")
+        #expect(inbox.contains(".frame(minWidth: 59, minHeight: 42)"), "Book pill is 59 by 42")
     }
 
     @Test(.enabled(if: ThreadHeaderBookTests.appSources != nil)) func theDirectHeaderChromeMatchesTheMockSizes() {

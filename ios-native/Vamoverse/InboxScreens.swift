@@ -1345,8 +1345,8 @@ struct ConversationScreen: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(EP.green)
                         .padding(.horizontal, 6)
-                        .frame(minWidth: 59, minHeight: 42)
                         .fixedSize(horizontal: true, vertical: true)
+                        .frame(minWidth: 59, minHeight: 42)
                         .background(EP.white, in: Capsule())
                 }
                 .accessibilityIdentifier("conversation.book")
