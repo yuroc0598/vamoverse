@@ -166,7 +166,7 @@ struct ChatVisualWiringTests {
     @Test(.enabled(if: ChatVisualWiringTests.appSources != nil)) func theThreadHeaderLeadsWithBackAvatarAndTitleAndBookRendersTheFullPill() {
         let inbox = Self.source("InboxScreens.swift")
         #expect(inbox.contains("leadingCluster(thread: conversation.thread)") && inbox.contains("if let identity = DirectChat.identity(thread) {"), "the 15/113 title leads instead of centering")
-        #expect(inbox.contains("Text(ProviderBookEntry.label)\n                        .font(.subheadline.weight(.semibold))\n                        .foregroundStyle(EP.green)\n                        .padding(.horizontal, 6)"), "Book renders the full 61 pill")
+        #expect(inbox.contains("Text(ProviderBookEntry.label)\n                        .font(.subheadline.weight(.semibold))\n                        .foregroundStyle(EP.green)\n                        .padding(.horizontal, 7)"), "Book renders the full 61 pill")
         #expect(inbox.contains("VStack(alignment: .leading, spacing: 2) {\n                    if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(EP.ink) }\n                    groupBubbleBody(message)"), "the group sender name sits inside the bubble")
         #expect(inbox.contains(".accessibilityIdentifier(\"conversation.updatesToggle\")") && inbox.contains("Image(systemName: \"chevron.right\")"), "the updates row carries its chevron")
         #expect(inbox.contains(".padding(.horizontal, 10)") && inbox.contains("struct ChatRequestActionStyle: ButtonStyle"), "Accept and Decline render 69 and 76 wide")

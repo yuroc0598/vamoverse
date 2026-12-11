@@ -1344,7 +1344,7 @@ struct ConversationScreen: View {
                     Text(ProviderBookEntry.label)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(EP.green)
-                        .padding(.horizontal, 6)
+                        .padding(.horizontal, 7)
                         .fixedSize(horizontal: true, vertical: true)
                         .frame(minWidth: 59, minHeight: 42)
                         .background(EP.white, in: Capsule())
