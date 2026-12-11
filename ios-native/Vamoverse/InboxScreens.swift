@@ -125,8 +125,8 @@ struct MessagesScreen: View {
                         case .invitations: beginInvitations()
                         }
                     } label: {
-                        HStack(spacing: 8) {
-                            Image(systemName: item.systemImage)
+                        HStack(spacing: 10) {
+                            Image(systemName: item.systemImage).frame(width: 16)
                             Text(item.label)
                             if item == .invitations, pendingInvitations > 0 {
                                 Circle().fill(SagePaint.destructive).frame(width: 9, height: 9)
@@ -947,15 +947,15 @@ struct ConversationScreen: View {
                                     .popover(isPresented: $menuOpen) {
                                         VStack(spacing: 0) {
                                             Button { menuOpen = false; showSearch = true } label: {
-                                                Label(ChatSearchCopy.menu, systemImage: "magnifyingglass").frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                                ChatMenuRowLabel(title: ChatSearchCopy.menu, systemImage: "magnifyingglass")
                                             }
                                             .accessibilityIdentifier("group.menu.search")
                                             Button { menuOpen = false; showDetails = true } label: {
-                                                Label(GroupDetailsCopy.details, systemImage: "info.circle").frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                                ChatMenuRowLabel(title: GroupDetailsCopy.details, systemImage: "info.circle")
                                             }
                                             .accessibilityIdentifier("group.menu.details")
                                             Button { menuOpen = false; showSettings = true } label: {
-                                                Label(GroupChatCopy.settings, systemImage: "gearshape").frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                                ChatMenuRowLabel(title: GroupChatCopy.settings, systemImage: "gearshape")
                                             }
                                             .accessibilityIdentifier("group.menu.settings")
                                         }
@@ -1426,15 +1426,15 @@ struct ConversationScreen: View {
             .popover(isPresented: $menuOpen) {
                 VStack(spacing: 0) {
                     Button { menuOpen = false; showSearch = true } label: {
-                        Label(ChatSearchCopy.menu, systemImage: "magnifyingglass").frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        ChatMenuRowLabel(title: ChatSearchCopy.menu, systemImage: "magnifyingglass")
                     }
                     .accessibilityIdentifier("group.menu.search")
                     Button { menuOpen = false; showDetails = true } label: {
-                        Label(GroupDetailsCopy.details, systemImage: "info.circle").frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        ChatMenuRowLabel(title: GroupDetailsCopy.details, systemImage: "info.circle")
                     }
                     .accessibilityIdentifier("group.menu.details")
                     Button { menuOpen = false; showSettings = true } label: {
-                        Label(GroupChatCopy.settings, systemImage: "gearshape").frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        ChatMenuRowLabel(title: GroupChatCopy.settings, systemImage: "gearshape")
                     }
                     .accessibilityIdentifier("group.menu.settings")
                 }
@@ -2021,6 +2021,19 @@ struct NotificationsScreen: View {
     }
 }
 
+
+private struct ChatMenuRowLabel: View {
+    let title: String
+    let systemImage: String
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: systemImage).frame(width: 16)
+            Text(title)
+        }
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+    }
+}
+
 private struct DirectMenuButton: View {
     let openSearch: () -> Void
     let openSettings: () -> Void
@@ -2041,16 +2054,16 @@ private struct DirectMenuButton: View {
             .popover(isPresented: $open) {
                 VStack(spacing: 0) {
                     Button { open = false; openSearch() } label: {
-                        Label(ChatSearchCopy.menu, systemImage: "magnifyingglass").frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        ChatMenuRowLabel(title: ChatSearchCopy.menu, systemImage: "magnifyingglass")
                     }
                     .accessibilityIdentifier("direct.menu.search")
                     Button { open = false; openSettings() } label: {
-                        Label(GroupChatCopy.settings, systemImage: "gearshape").frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        ChatMenuRowLabel(title: GroupChatCopy.settings, systemImage: "gearshape")
                     }
                     .accessibilityIdentifier("direct.menu.settings")
                     if let openInvite {
                         Button { open = false; openInvite() } label: {
-                            Label(GroupChatCopy.invite, systemImage: "envelope").frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            ChatMenuRowLabel(title: GroupChatCopy.invite, systemImage: "envelope")
                         }
                         .accessibilityIdentifier("direct.menu.invite")
                     }
