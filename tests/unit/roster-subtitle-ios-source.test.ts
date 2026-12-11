@@ -24,4 +24,13 @@ describe('roster subtitle Next/Last (build #7)', () => {
     expect(families).toContain('parts.append("Last: none yet")')
     expect(families).toContain('return parts.joined(separator: " · ")')
   })
+
+  it('takes now from the business clock, never the wall clock', () => {
+    expect(families).toContain('now: Date = Business.now()')
+    expect(families).not.toContain('now: Date = Date()')
+    expect(order).toContain('case .at(let when): return when >= now')
+    expect(families).toContain('StudentOrder.hasNextLesson(client, now: now)')
+    expect(families).toContain('public static func scheduleLine(_ client: Client, timeZone: String, now: Date = Business.now())')
+    expect(order).toContain('public static func text(_ client: Client, timeZone: String, now: Date = Business.now())')
+  })
 })

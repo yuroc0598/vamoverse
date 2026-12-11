@@ -17,7 +17,9 @@ struct StudentOrderTests {
         return try VamoJSON.decoder().decode(Client.self, from: Data(json.utf8))
     }
 
-    private func names(_ clients: [Client]) -> [String] { StudentOrder.sorted(clients).map(\.playerName) }
+    private static let businessNow = VamoJSON.parseDate("2026-12-01T00:00:00.000Z")!
+
+    private func names(_ clients: [Client]) -> [String] { StudentOrder.sorted(clients, now: Self.businessNow).map(\.playerName) }
 
     @Test func aPresentDateAnExplicitNullAndAMissingKeyDecodeDifferently() throws {
         #expect(try client("Ana", upcoming: 1, next: .at("2026-12-05T18:00:00.000Z")).nextSession == .at(Date(timeIntervalSince1970: 1_796_493_600)))
@@ -38,7 +40,7 @@ struct StudentOrderTests {
         let lesson = try client("Zoe", upcoming: 1, next: .at("2026-12-20T18:00:00.000Z"))
         let recent = try client("Mia", next: .null, last: "2026-11-28T18:00:00.000Z")
         #expect(names([tournamentOnly, lesson, recent]) == ["Zoe", "Mia", "Aaron"])
-        #expect(StudentOrder.hasNextLesson(tournamentOnly) == false)
+        #expect(StudentOrder.hasNextLesson(tournamentOnly, now: Self.businessNow) == false)
     }
 
     @Test func aTournamentOnlyStudentWhoNeverPlayedSortsAfterEveryoneWithAPastLesson() throws {
@@ -51,8 +53,8 @@ struct StudentOrderTests {
         let legacyUpcoming = try client("Zed", upcoming: 2, next: .absent)
         let legacyPast = try client("Ann", upcoming: 0, next: .absent, last: "2026-11-01T18:00:00.000Z")
         #expect(names([legacyPast, legacyUpcoming]) == ["Zed", "Ann"])
-        #expect(StudentOrder.hasNextLesson(legacyUpcoming))
-        #expect(StudentOrder.hasNextLesson(legacyPast) == false)
+        #expect(StudentOrder.hasNextLesson(legacyUpcoming, now: Self.businessNow))
+        #expect(StudentOrder.hasNextLesson(legacyPast, now: Self.businessNow) == false)
     }
 
     @Test func datedStudentsPrecedeLegacyOnesAndLegacyOnesKeepNameOrder() throws {
@@ -81,14 +83,14 @@ struct StudentOrderTests {
         let b = try client("bea", id: "p2", upcoming: 1, next: .at(when))
         let a = try client("Ana", id: "p1", upcoming: 1, next: .at(when))
         let a2 = try client("Ana", id: "p0", upcoming: 1, next: .at(when))
-        #expect(StudentOrder.sorted([b, a, a2]).map(\.playerId) == ["p0", "p1", "p2"])
+        #expect(StudentOrder.sorted([b, a, a2], now: Self.businessNow).map(\.playerId) == ["p0", "p1", "p2"])
     }
 
     @Test func archivedStudentsNeverCountAsHavingANextLesson() throws {
         let archived = try client("Arch", status: "archived", upcoming: 3, next: .at("2026-12-04T09:00:00.000Z"), last: "2026-11-01T18:00:00.000Z")
         let active = try client("Zed", upcoming: 1, next: .at("2026-12-30T09:00:00.000Z"))
         #expect(names([archived, active]) == ["Zed", "Arch"])
-        #expect(StudentOrder.hasNextLesson(archived) == false)
+        #expect(StudentOrder.hasNextLesson(archived, now: Self.businessNow) == false)
     }
 
     @Test func emptyInputStaysEmpty() {
@@ -98,17 +100,17 @@ struct StudentOrderTests {
     @Test func theFactLineReadsNextForAnUpcomingLessonAndLastLessonOtherwise() throws {
         let zone = "America/Los_Angeles"
         let upcoming = try client("Ann", upcoming: 1, next: .at("2026-12-08T00:00:00.000Z"), last: "2026-11-01T18:00:00.000Z")
-        #expect(StudentFact.text(upcoming, timeZone: zone) == "Next: Mon 4:00 PM")
+        #expect(StudentFact.text(upcoming, timeZone: zone, now: Self.businessNow) == "Next: Mon Dec 7, 4:00 PM")
         let past = try client("Zed", next: .null, last: "2026-11-12T18:30:00.000Z")
-        #expect(StudentFact.text(past, timeZone: zone) == "Last lesson: Nov 12")
+        #expect(StudentFact.text(past, timeZone: zone, now: Self.businessNow) == "Last lesson: Nov 12")
     }
 
     @Test func theFactLineNeverInventsADate() throws {
         let zone = "America/Los_Angeles"
-        #expect(StudentFact.text(try client("Ann", next: .null), timeZone: zone) == nil)
-        #expect(StudentFact.text(try client("Zed", upcoming: 2, next: .absent), timeZone: zone) == nil)
+        #expect(StudentFact.text(try client("Ann", next: .null), timeZone: zone, now: Self.businessNow) == nil)
+        #expect(StudentFact.text(try client("Zed", upcoming: 2, next: .absent), timeZone: zone, now: Self.businessNow) == nil)
         let archived = try client("Arch", status: "archived", upcoming: 3, next: .at("2026-12-04T09:00:00.000Z"), last: "2026-11-01T18:00:00.000Z")
-        #expect(StudentFact.text(archived, timeZone: zone) == "Last lesson: Nov 1")
+        #expect(StudentFact.text(archived, timeZone: zone, now: Self.businessNow) == "Last lesson: Nov 1")
     }
 
     private func person(_ name: String, contact: String? = nil, username: String? = nil) throws -> Client {

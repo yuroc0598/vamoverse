@@ -20,8 +20,10 @@ struct StudentFamiliesTests {
         client("maya", "Maya Chen", junior: false, age: nil, contact: "Maya Chen", handle: nil, rating: "NTRP 3.5", next: nil, last: "2026-11-23T20:00:00.000Z")
     ]
 
+    private static let businessNow = VamoJSON.parseDate("2026-12-01T00:00:00.000Z")!
+
     @Test func siblingsShareOneFamilyHeaderAndALoneStudentHasNone() {
-        let groups = StudentFamilies.groups(Self.roster)
+        let groups = StudentFamilies.groups(Self.roster, now: Self.businessNow)
         let headers = groups.compactMap(\.header)
         #expect(Set(headers) == ["Kim family · Noah 13, Leo 9 · parent Dave", "Ito family · Ethan 12, Ben 7 · parent Ken"] && headers.count == 2)
         #expect(groups.map(\.clients.count).reduce(0, +) == 6)
@@ -32,54 +34,59 @@ struct StudentFamiliesTests {
     @Test func familiesJoinOnlyOnTheStableContactIdNeverOnNameOrHandle() {
         let a = Self.client("a1", "Sam Lee", junior: true, age: 10, contact: "Chris Lee", handle: "chris", rating: nil, next: nil, last: nil, contactId: "usr_1")
         let b = Self.client("b1", "Pat Lee", junior: true, age: 8, contact: "Chris Lee", handle: "chris", rating: nil, next: nil, last: nil, contactId: "usr_2")
-        #expect(StudentFamilies.groups([a, b]).count == 2 && StudentFamilies.groups([a, b]).allSatisfy { $0.header == nil }, "two unrelated guardians with the same display name and handle are not one family")
+        #expect(StudentFamilies.groups([a, b], now: Self.businessNow).count == 2 && StudentFamilies.groups([a, b], now: Self.businessNow).allSatisfy { $0.header == nil }, "two unrelated guardians with the same display name and handle are not one family")
         let sibling = Self.client("a2", "Kit Lee", junior: true, age: 6, contact: "Chris Lee", handle: "other", rating: nil, next: nil, last: nil, contactId: "usr_1")
-        let joined = StudentFamilies.groups([a, sibling])
+        let joined = StudentFamilies.groups([a, sibling], now: Self.businessNow)
         #expect(joined.count == 1 && joined[0].header == "Lee family · Kit 6, Sam 10 · parent Chris", "the same confirmed id joins siblings even when the handle differs")
         let noIdA = Self.client("c1", "Ann Fox", junior: true, age: 9, contact: "Bo Fox", handle: "bo", rating: nil, next: nil, last: nil)
         let noIdB = Self.client("c2", "Al Fox", junior: true, age: 7, contact: "Bo Fox", handle: "bo", rating: nil, next: nil, last: nil)
-        #expect(StudentFamilies.groups([noIdA, noIdB]).count == 2, "rows without a stable id stay ungrouped")
+        #expect(StudentFamilies.groups([noIdA, noIdB], now: Self.businessNow).count == 2, "rows without a stable id stay ungrouped")
         #expect(StudentFamilies.key(noIdA).hasPrefix("solo:") && StudentFamilies.key(a) == "family:usr_1")
     }
 
     @Test func theFiltersSelectNotPaidAndSearchStillNarrows() {
         #expect(StudentFamilies.Filter.allCases.map(\.label) == ["All", "Not paid", "Not back in 30+ days"])
-        #expect(StudentFamilies.shown(Self.roster, filter: .notPaid, query: "").flatMap(\.clients).map(\.playerId) == ["noah"])
-        #expect(StudentFamilies.shown(Self.roster, filter: .all, query: "ito").flatMap(\.clients).map(\.playerId).sorted() == ["ben", "ethan"])
-        #expect(StudentFamilies.shown(Self.roster, filter: .all, query: "").flatMap(\.clients).count == 6)
+        #expect(StudentFamilies.shown(Self.roster, filter: .notPaid, query: "", now: Self.businessNow).flatMap(\.clients).map(\.playerId) == ["noah"])
+        #expect(StudentFamilies.shown(Self.roster, filter: .all, query: "ito", now: Self.businessNow).flatMap(\.clients).map(\.playerId).sorted() == ["ben", "ethan"])
+        #expect(StudentFamilies.shown(Self.roster, filter: .all, query: "", now: Self.businessNow).flatMap(\.clients).count == 6)
     }
 
     @Test func theGroupChipsListEachGroupOnceAndFilterToMembers() {
-        #expect(StudentFamilies.groupChips(Self.roster).map(\.id) == ["jd"])
-        #expect(StudentFamilies.groupChips(Self.roster).map(\.title) == ["Junior Dev"])
-        #expect(StudentFamilies.shown(Self.roster, filter: .all, groupId: "jd", query: "").flatMap(\.clients).map(\.playerId).sorted() == ["leo", "noah"])
-        #expect(StudentFamilies.shown(Self.roster, filter: .all, groupId: "nope", query: "").isEmpty)
+        #expect(StudentFamilies.groupChips(Self.roster, now: Self.businessNow).map(\.id) == ["jd"])
+        #expect(StudentFamilies.groupChips(Self.roster, now: Self.businessNow).map(\.title) == ["Junior Dev"])
+        #expect(StudentFamilies.shown(Self.roster, filter: .all, groupId: "jd", query: "", now: Self.businessNow).flatMap(\.clients).map(\.playerId).sorted() == ["leo", "noah"])
+        #expect(StudentFamilies.shown(Self.roster, filter: .all, groupId: "nope", query: "", now: Self.businessNow).isEmpty)
         #expect(Self.roster.first { $0.playerId == "maya" }?.groups == nil, "rows without the key decode to no groups")
     }
 
     @Test func aFamilyOfOneKeepsNoHeaderEvenWhenTheFilterLeavesOneSibling() {
-        let one = StudentFamilies.shown(Self.roster, filter: .notPaid, query: "")
+        let one = StudentFamilies.shown(Self.roster, filter: .notPaid, query: "", now: Self.businessNow)
         #expect(one.count == 1 && one[0].header == nil)
     }
 
     @Test func theTwoFactLinesAreProfileThenNextAndLast() {
         let noah = Self.roster[0]
         #expect(StudentFamilies.profileLine(noah) == "13 · UTR 4.5" && StudentFamilies.profileLine(Self.roster[5]) == "NTRP 3.5")
-        #expect(StudentFamilies.scheduleLine(noah, timeZone: "America/Los_Angeles") == "Next: Tue Dec 1, 4:30 PM · Last: Nov 28")
-        #expect(StudentFamilies.scheduleLine(Self.roster[5], timeZone: "America/Los_Angeles") == "Nothing booked · Last: Nov 23")
+        #expect(StudentFamilies.scheduleLine(noah, timeZone: "America/Los_Angeles", now: Self.businessNow) == "Next: Tue Dec 1, 4:30 PM · Last: Nov 28")
+        #expect(StudentFamilies.scheduleLine(Self.roster[5], timeZone: "America/Los_Angeles", now: Self.businessNow) == "Nothing booked · Last: Nov 23")
     }
 
     @Test func theRosterSubtitleShowsNextAndLastWithNoneYetFallbacks() {
         let tz = "America/Los_Angeles"
+        let now = Self.businessNow
         let ken = Self.client("ken", "Ken Ito", junior: false, age: nil, contact: "Ken Ito", handle: nil, rating: nil, next: "2026-12-10T02:00:00.000Z", last: "2026-11-20T20:00:00.000Z", lastEnded: "2026-11-26T04:00:00.000Z")
         #expect(ken.lastEndedAt != nil, "the server field decodes when present")
-        #expect(StudentFamilies.scheduleLine(ken, timeZone: tz) == "Next: Wed Dec 9, 6:00 PM · Last: Nov 25", "lastEndedAt wins over lastSessionAt")
+        #expect(StudentFamilies.scheduleLine(ken, timeZone: tz, now: now) == "Next: Wed Dec 9, 6:00 PM · Last: Nov 25", "lastEndedAt wins over lastSessionAt")
         let sarah = Self.client("sarah", "Sarah Lin", junior: false, age: nil, contact: "Sarah Lin", handle: nil, rating: nil, next: "2026-12-10T02:00:00.000Z", last: nil)
         #expect(sarah.lastEndedAt == nil, "the field tolerates an absent key")
-        #expect(StudentFamilies.scheduleLine(sarah, timeZone: tz) == "Next: Wed Dec 9, 6:00 PM · Last: none yet")
-        let quinn = Self.client("quinn", "Quinn Park", junior: false, age: nil, contact: "Quinn Park", handle: nil, rating: nil, next: nil, last: nil)
-        #expect(StudentFamilies.scheduleLine(quinn, timeZone: tz) == "Nothing booked · Last: none yet")
-        #expect(StudentFact.text(ken, timeZone: tz) == "Next: Wed Dec 9, 6:00 PM")
+        #expect(StudentFamilies.scheduleLine(sarah, timeZone: tz, now: now) == "Next: Wed Dec 9, 6:00 PM · Last: none yet")
+        let quinn = Self.client("quinn", "Quinn Park", junior: false, age: nil, contact: "Quinn Park", handle: nil, rating: nil, next: "2026-12-11T02:00:00.000Z", last: nil)
+        let robin = Self.client("robin", "Robin Diaz", junior: false, age: nil, contact: "Robin Diaz", handle: nil, rating: nil, next: "2026-12-11T02:00:00.000Z", last: nil)
+        #expect(StudentFamilies.scheduleLine(quinn, timeZone: tz, now: now) == "Next: Thu Dec 10, 6:00 PM · Last: none yet")
+        #expect(StudentFamilies.scheduleLine(robin, timeZone: tz, now: now) == "Next: Thu Dec 10, 6:00 PM · Last: none yet")
+        let nobody = Self.client("pat", "Pat Fox", junior: false, age: nil, contact: "Pat Fox", handle: nil, rating: nil, next: nil, last: nil)
+        #expect(StudentFamilies.scheduleLine(nobody, timeZone: tz, now: now) == "Nothing booked · Last: none yet")
+        #expect(StudentFact.text(ken, timeZone: tz, now: now) == "Next: Wed Dec 9, 6:00 PM")
     }
 
     @Test func lapsedMeansNoUpcomingAndALastSessionOlderThan30Days() {
@@ -90,7 +97,7 @@ struct StudentFamiliesTests {
         #expect(!StudentFamilies.isLapsed(Self.roster[0], now: now), "Noah has a next lesson")
         let never = Self.client("new", "New Kid", junior: true, age: 8, contact: "Ann Fox", handle: nil, rating: nil, next: nil, last: nil)
         #expect(!StudentFamilies.isLapsed(never, now: now), "no last session means not lapsed")
-        #expect(StudentFamilies.scheduleLine(olivia, timeZone: "America/Los_Angeles") == "Nothing booked · Last: Oct 14")
+        #expect(StudentFamilies.scheduleLine(olivia, timeZone: "America/Los_Angeles", now: now) == "Nothing booked · Last: Oct 14")
         #expect(StudentFamilies.shown(Self.roster + [olivia], filter: .lapsed, query: "", now: now).flatMap(\.clients).map(\.playerId) == ["olivia"])
     }
 
