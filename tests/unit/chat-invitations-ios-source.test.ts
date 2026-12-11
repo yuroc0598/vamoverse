@@ -82,7 +82,7 @@ describe('iOS chat invitations (6.3): the Requests card is gone, invitations liv
 
   it('the 15/113 Book pill holds its width inside the compressed toolbar cluster', () => {
     expect(inbox).toContain('Text(ProviderBookEntry.label)')
-    expect(inbox).toContain('.frame(minWidth: 61, minHeight: 42)')
+    expect(inbox).toContain('.frame(minWidth: 59, minHeight: 42)')
     expect(inbox).toContain('.fixedSize(horizontal: true, vertical: true)')
     expect(inbox).toContain('accessibilityIdentifier("conversation.book")')
   })

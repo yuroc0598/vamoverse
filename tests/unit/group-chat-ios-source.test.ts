@@ -262,3 +262,20 @@ describe('iOS group thread mounts the EPPageHeader route (frames 18/114)', () =>
     expect(header).toContain('EPPageHeader(title: GroupChat.header(conversation.thread)?.title ?? conversation.thread.displayTitle, back: { navigator.pop() }')
   })
 })
+
+describe('iOS direct thread header shows the handle and a 59 Book pill (frames 15/113)', () => {
+  const inbox = readFileSync('ios-native/Vamoverse/InboxScreens.swift', 'utf8')
+  it('sizes the custom leading title to its content so the handle survives a zero-width toolbar proposal', () => {
+    const title = inbox.slice(inbox.indexOf('private struct DirectTitleView'), inbox.indexOf('private struct GroupTitleView'))
+    expect(title).toContain('.fixedSize(horizontal: true, vertical: false)')
+    expect(title).toContain('accessibilityIdentifier("conversation.handle")')
+  })
+  it('leaves the system title empty on direct threads so it cannot double-paint the custom title', () => {
+    expect(inbox).toContain('.navigationTitle(DirectChat.isOneToOne(conversation.thread) ? "" : (GroupChat.header(conversation.thread)?.title ?? conversation.thread.displayTitle))')
+  })
+  it('fixes the Book pill at minWidth 59', () => {
+    const row = inbox.slice(inbox.indexOf('private func clusterRow('), inbox.indexOf('private func requestInvite('))
+    expect(row).toContain('.frame(minWidth: 59, minHeight: 42)')
+    expect(row).toContain('accessibilityIdentifier("conversation.book")')
+  })
+})

@@ -919,7 +919,7 @@ struct ConversationScreen: View {
                             .accessibilityIdentifier("conversation.restricted")
                     }
                 }
-                .navigationTitle(GroupChat.header(conversation.thread)?.title ?? conversation.thread.displayTitle)
+                .navigationTitle(DirectChat.isOneToOne(conversation.thread) ? "" : (GroupChat.header(conversation.thread)?.title ?? conversation.thread.displayTitle))
                 .toolbar {
                     #if compiler(>=6.2)
                     if #available(iOS 26.0, *), scheme == .light {
@@ -1345,7 +1345,7 @@ struct ConversationScreen: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(EP.green)
                         .padding(.horizontal, 6)
-                        .frame(minWidth: 61, minHeight: 42)
+                        .frame(minWidth: 59, minHeight: 42)
                         .fixedSize(horizontal: true, vertical: true)
                         .background(EP.white, in: Capsule())
                 }
@@ -2305,6 +2305,7 @@ private struct DirectTitleView: View {
                 Text(handle).font(.caption).foregroundStyle(EP.text(.secondary, on: .green)).lineLimit(1).truncationMode(.tail).accessibilityIdentifier("conversation.handle")
             }
         }
+        .fixedSize(horizontal: true, vertical: false)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
         .accessibilityIdentifier("conversation.identity")
