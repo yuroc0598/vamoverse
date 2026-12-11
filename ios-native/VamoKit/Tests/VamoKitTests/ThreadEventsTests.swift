@@ -26,6 +26,9 @@ struct ThreadEventsTests {
 
     @Test func onlyThePaymentActionResolvesToADestination() {
         #expect(ChatRowCopy.recapLink(UpdateAction(label: "View payment", path: "/money")) == .money(month: nil))
+        #expect(ChatRowCopy.recapLink(UpdateAction(label: "Check payment", path: "/money")) == .money(month: nil))
+        #expect(ChatRowCopy.recapLink(UpdateAction(label: "View booking", path: "/sessions/abc123")) == .manageSession(id: "abc123"))
+        #expect(ChatRowCopy.recapLink(UpdateAction(label: "View booking", path: "/sessions/")) == nil)
         #expect(ChatRowCopy.recapLink(UpdateAction(label: "View booking", path: "/bookings/9")) == nil)
     }
 
@@ -50,7 +53,7 @@ struct ThreadEventsTests {
 
     @Test func aPaymentSentLineCarriesTheOnlyICanSeeThisNote() {
         let screen = (try? String(contentsOf: Self.screens.appendingPathComponent("InboxScreens.swift"), encoding: .utf8)) ?? ""
-        #expect(screen.contains("if message.updateKind == ChatRowCopy.paymentSentKind {"))
+        #expect(screen.contains("if message.updateKind == ChatRowCopy.paymentSentKind || message.updateKind == ChatRowCopy.paymentReceivedKind {"))
         #expect(screen.contains("Text(\"Only I can see this\")"))
     }
 }

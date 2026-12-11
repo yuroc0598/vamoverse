@@ -1,15 +1,23 @@
 import { formatDateTime } from '@/lib/time'
+import { CHAT_UPDATE_ACTIONS, type ChatUpdateKind } from '@/lib/format'
+import { businessNow } from '../../business-clock'
 import { type Db } from '../../db'
 import { fail } from '../../errors'
 import type { Actor } from '../users/accounts'
 import { requireMember } from './messages'
 import { UPDATE_VISIBLE_SQL } from './visibility'
 
+export interface ThreadEventAction {
+  label: string
+  path: string
+}
+
 export interface ThreadEventRecap {
   id: string
   title: string
   detail: string
   date: string
+  action: ThreadEventAction | null
 }
 
 export interface ThreadEvents {
@@ -31,15 +39,15 @@ export async function threadEvents(db: Db, actor: Actor, threadId: string, at?: 
     `SELECT c.provider_id AS "providerId", c.kind, pr.timezone FROM conversations c JOIN providers pr ON pr.id = c.provider_id WHERE c.id = $1`, [threadId])
   if (!convo || convo.kind !== 'direct') throw fail.notFound('Conversation')
   await requireMember(db, actor, threadId)
-  const dayWhere = at === undefined
-    ? `(m.created_at AT TIME ZONE pr.timezone)::date = (now() AT TIME ZONE pr.timezone)::date`
-    : `(m.created_at AT TIME ZONE pr.timezone)::date = (COALESCE($3::timestamptz, now()) AT TIME ZONE pr.timezone)::date`
-  const params = at === undefined ? [threadId, actor.userId] : [threadId, actor.userId, at]
+  const [viewer] = await db.query<{ timezone: string | null }>(`SELECT timezone FROM users WHERE id = $1`, [actor.userId])
+  const viewerTz = viewer?.timezone ?? convo.timezone
+  const ref = (at ?? businessNow()).toISOString()
   const rows = await db.query<{ id: string; updateKind: string }>(
     `SELECT m.id, m.update_kind AS "updateKind" FROM messages m
      JOIN conversations c ON c.id = m.conversation_id JOIN providers pr ON pr.id = c.provider_id
-     WHERE m.conversation_id = $1 AND m.kind = 'update' AND ${UPDATE_VISIBLE_SQL('m', '$2', 'c', 'pr')} AND ${dayWhere}
-     ORDER BY m.created_at`, params)
+     WHERE m.conversation_id = $1 AND m.kind = 'update' AND ${UPDATE_VISIBLE_SQL('m', '$2', 'c', 'pr')}
+       AND (m.created_at AT TIME ZONE $4)::date = ($3::timestamptz AT TIME ZONE $4)::date
+     ORDER BY m.created_at`, [threadId, actor.userId, ref, viewerTz])
   const labels: string[] = []
   if (rows.some((r) => r.updateKind === 'booking_confirmed')) labels.push('lesson booked')
   if (rows.some((r) => r.updateKind === 'booking_cancelled' || r.updateKind === 'lesson_cancelled')) labels.push('lesson cancelled')
@@ -48,19 +56,22 @@ export async function threadEvents(db: Db, actor: Actor, threadId: string, at?: 
   else if (reminders > 1) labels.push(`payment reminder +${reminders}`)
   const recap: ThreadEventRecap[] = []
   for (const row of rows.filter((r) => r.updateKind === 'booking_confirmed')) {
-    const [b] = await db.query<{ item: string; kind: string; startsAt: Date; coach: string; family: string; coachUserId: string }>(
-      `SELECT o.title AS item, o.kind, s.starts_at AS "startsAt", cu.display_name AS coach, bu.display_name AS family, pr.user_id AS "coachUserId"
+    const [b] = await db.query<{ item: string; kind: string; startsAt: Date; coach: string; family: string; coachUserId: string; sessionId: string }>(
+      `SELECT o.title AS item, o.kind, s.starts_at AS "startsAt", cu.display_name AS coach, bu.display_name AS family, pr.user_id AS "coachUserId",
+        s.id AS "sessionId"
        FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id
        JOIN providers pr ON pr.id = b.provider_id JOIN users cu ON cu.id = pr.user_id JOIN users bu ON bu.id = b.booked_by_user_id
        WHERE b.id = (SELECT subject_id FROM messages WHERE id = $1)`, [row.id])
     if (!b) continue
     const noun = KIND_NOUNS[b.kind] ?? 'lesson'
-    const when = whenText(new Date(b.startsAt), convo.timezone)
+    const when = whenText(new Date(b.startsAt), viewerTz)
+    const base = CHAT_UPDATE_ACTIONS['booking_confirmed' as ChatUpdateKind]
     recap.push({
       id: row.id,
       title: actor.userId === b.coachUserId ? `${b.family} booked ${noun}` : `I booked ${noun} with ${b.coach}`,
       detail: when,
-      date: shortDate(new Date(b.startsAt), convo.timezone),
+      date: shortDate(new Date(b.startsAt), viewerTz),
+      action: base ? { label: base.label, path: `/sessions/${b.sessionId}` } : null,
     })
   }
   return { todayCount: rows.length, labels, recap }

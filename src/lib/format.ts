@@ -648,6 +648,7 @@ export const CHAT_UPDATE_COPY: Record<ChatUpdateKind, ChatUpdateCopy> = {
 
 export const CHAT_UPDATE_ACTIONS: Partial<Record<ChatUpdateKind, { label: string; path: string }>> = {
   payment_remind: { label: 'View payment', path: '/money' },
+  booking_confirmed: { label: 'View booking', path: '/sessions' },
 }
 
 export const CHAT_UPDATE_GROUP_FORBIDDEN = ['kid', 'family', 'amount', 'method', 'item'] as const

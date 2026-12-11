@@ -9,6 +9,7 @@ import { refuseWhileCheckoutPending } from './pending-checkout'
 import { bookingPath } from './links'
 import { markRefundSent, refundSentText} from '../payments/refunds-due'
 import { getOwed, type OwedBooking } from './owed'
+import { postPaymentSentUpdate } from './booking-updates'
 import { fail } from '../../errors'
 
 const day = (o: OwedBooking) => formatDateTime(o.startsAt, o.timezone, { hour: undefined, minute: undefined })
@@ -40,6 +41,7 @@ export async function markBookingSent(t: Db, bookingId: string, method: SentMeth
     body: `${owed.sessionTitle}, ${day(owed)}. Check your ${PAY_METHOD_LABELS[method]} and mark it paid.`,
     link: `/sessions/${owed.sessionId}`, dedupeKey: `payment.sent:${bookingId}:${new Date(sentAt).getTime()}`,
   })
+  await postPaymentSentUpdate(t, booking, { providerId: owed.providerId, title: owed.sessionTitle }, owed.amountCents, method)
 }
 
 export async function bookingRefundSent(t: Db, providerId: string, bookingId: string, byUserId: string, refundId?: string): Promise<boolean> {

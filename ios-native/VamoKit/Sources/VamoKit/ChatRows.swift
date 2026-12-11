@@ -155,8 +155,11 @@ public enum ChatRowCopy {
 
     public static let paymentRemindKind = "payment_remind"
     public static let paymentSentKind = "payment_sent"
+    public static let paymentReceivedKind = "payment_received"
     public static let viewPaymentLabel = "View payment"
     public static let viewPaymentPath = "/money"
+    public static let viewBookingLabel = "View booking"
+    public static let viewBookingPathPrefix = "/sessions/"
 
     public static func actionLink(_ message: ChatMessage) -> AppLink? {
         guard UpdateRuns.isTypedUpdate(message), message.updateKind == paymentRemindKind, let action = message.updateAction,
@@ -165,8 +168,13 @@ public enum ChatRowCopy {
     }
 
     public static func recapLink(_ action: UpdateAction) -> AppLink? {
-        guard action.label == viewPaymentLabel, action.path == viewPaymentPath else { return nil }
-        return .money(month: nil)
+        if action.path == viewPaymentPath { return .money(month: nil) }
+        if action.label == viewBookingLabel, action.path.hasPrefix(viewBookingPathPrefix) {
+            let id = String(action.path.dropFirst(viewBookingPathPrefix.count))
+            guard !id.isEmpty, !id.contains("/"), !id.contains(where: \.isWhitespace) else { return nil }
+            return .manageSession(id: id)
+        }
+        return nil
     }
 
     public static func tapLink(messageId: String, expecting: AppLink, in messages: [ChatMessage], threadKind: String, rendered: GroupContext?, loaded: GroupContext?, current: GroupContext, readSucceeded: Bool) -> AppLink? {

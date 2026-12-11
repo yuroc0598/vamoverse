@@ -25,11 +25,13 @@ describe('thread update strip + recap actions (build #9)', () => {
     expect(screen).toContain('.accessibilityIdentifier("conversation.recap.\\(row.id)")')
     expect(screen).toContain('.accessibilityIdentifier("conversation.recap.action.\\(row.id)")')
     expect(rows).toContain('public static func recapLink(_ action: UpdateAction) -> AppLink?')
+    expect(rows).toContain('return .manageSession(id: id)')
   })
 
   it('notes payment-sent lines as visible only to the viewer', () => {
     expect(rows).toContain('public static let paymentSentKind = "payment_sent"')
-    expect(screen).toContain('if message.updateKind == ChatRowCopy.paymentSentKind {')
+    expect(rows).toContain('public static let paymentReceivedKind = "payment_received"')
+    expect(screen).toContain('if message.updateKind == ChatRowCopy.paymentSentKind || message.updateKind == ChatRowCopy.paymentReceivedKind {')
     expect(screen).toContain('Text("Only I can see this")')
   })
 })

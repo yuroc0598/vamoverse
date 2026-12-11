@@ -10,13 +10,15 @@ import { fail } from '../../errors'
 import { newId } from '../../ids'
 import { isoDate, optionalText, sessionPrice, updateShape, wallTime } from '../../schemas'
 import { getCourt } from '../providers/courts'
-import { OPEN_SQL } from '../bookings/status'
+import { postGroupCourtChanged } from '../messaging/group-events'
+import { OPEN_SQL, OPEN_STATUSES } from '../bookings/status'
 
 const LIVE_BOOKING_SQL = `('held','invited','confirmed','offered','attended','no_show')`
 import { requireProvider, type ProviderSettings } from '../providers/profile'
 import { expand, GENERATION_HORIZON_DAYS, type RecurrenceSpec } from './recurrence'
 import { checkHolidays, checkOverlaps, type OverlapChoice } from './overlap'
 import { cancelSession, lockSession, markMovedByCoach, placeBooking, recordMovedFrom, refreshOfferDeadlines, type Effects } from '../bookings/engine'
+import { postBookingMovedUpdate } from '../bookings/booking-updates'
 import { getPlayer } from '../users/players'
 import { enqueue } from '../notifications/outbox'
 import { bookingPath } from '../bookings/links'
@@ -410,6 +412,15 @@ export async function applyOfferingUpdate(t: Db, providerId: string, input: z.ou
     await checkOverlaps(t, providerId, moved, choice)
     await recordMovedFrom(t, movedFrom)
     await markMovedByCoach(t, moved)
+    if (next.capacity === 1) {
+      for (const id of moved) {
+        const sess = await lockSession(t, id)
+        const bs = await t.query<{ id: string; providerId: string; playerId: string | null; playerName: string; bookedByUserId: string }>(
+          `SELECT id, provider_id AS "providerId", player_id AS "playerId", player_name AS "playerName", booked_by_user_id AS "bookedByUserId"
+           FROM bookings WHERE session_id = $1 AND status = ANY($2)`, [id, OPEN_STATUSES])
+        for (const b of bs) await postBookingMovedUpdate(t, b, sess, movedFrom.get(id)!)
+      }
+    }
     for (const id of moved) await refreshOfferDeadlines(t, await lockSession(t, id))
     const ids = moved
     const from = await seriesFrom(t, ids, current.timezone)
@@ -508,6 +519,7 @@ export async function applyOfferingUpdate(t: Db, providerId: string, input: z.ou
     const freshIds = fresh.map((r) => r.id)
     await checkOverlaps(t, providerId, freshIds, { ...choice, ignoreKeptOf: offeringId, events: true })
   }
+  if (next.courtId && next.courtId !== current.courtId) await postGroupCourtChangedForOffering(t, providerId, offeringId, next)
   if (PLACE_KEYS.some((k) => JSON.stringify(next[k]) !== JSON.stringify(current[k]))) tell(await tellPlace(t, offeringId, next, next.courtId !== current.courtId || (next.locationName ?? null) !== (current.locationName ?? null)))
   const goneMethods = current.methods.filter((m) => m !== 'card' && !next.methods.includes(m))
   if (goneMethods.length) tell(await tellMethodsGone(t, offeringId, goneMethods, next))
@@ -535,6 +547,21 @@ const PLACE_KEYS = ['courtId', 'locationName', 'locationNote'] as const
 async function placeText(t: Db, o: Pick<Offering, 'courtId' | 'locationName' | 'locationNote'>): Promise<string> {
   const court = o.courtId ? (await maybeOne<{ name: string }>(t, `SELECT name FROM courts WHERE id = $1`, [o.courtId]))?.name ?? null : null
   return [o.locationName || court, o.locationNote].filter(Boolean).join(' · ') || SERIES_MOVE_COPY.noPlace
+}
+
+async function postGroupCourtChangedForOffering(t: Db, providerId: string, offeringId: string, next: Offering): Promise<void> {
+  const [sess] = await t.query<{ id: string; startsAt: Date }>(
+    `SELECT s.id, s.starts_at AS "startsAt" FROM sessions s WHERE s.offering_id = $1 AND s.status = 'scheduled' AND s.starts_at > now()
+       AND EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = s.id AND b.status IN ${OPEN_SQL}) ORDER BY s.starts_at LIMIT 1`, [offeringId])
+  if (!sess) return
+  const court = (await maybeOne<{ name: string }>(t, `SELECT name FROM courts WHERE id = $1 AND provider_id = $2`, [next.courtId, providerId]))?.name
+  const place = await placeText(t, next)
+  if (!court || !place) return
+  const [coach] = await t.query<{ name: string }>(
+    `SELECT u.display_name AS name FROM providers pr JOIN users u ON u.id = pr.user_id WHERE pr.id = $1`, [providerId])
+  if (!coach?.name) return
+  await postGroupCourtChanged(t,
+    { id: sess.id, offeringId, title: next.title, providerName: coach.name, timezone: next.timezone, startsAt: sess.startsAt }, court, place)
 }
 
 async function tellPlace(t: Db, offeringId: string, next: Offering, newPlace: boolean): Promise<string[]> {

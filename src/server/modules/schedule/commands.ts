@@ -16,6 +16,8 @@ import { namesOf } from './series-notice'
 const fill = (text: string, values: Record<string, string | number>) => Object.entries(values).reduce((s, [k, v]) => s.replaceAll(`{${k}}`, String(v)), text)
 import { fail } from '../../errors'
 import { lockSession, notifySessionMoved, promoteWaitlist, refreshOfferDeadlines } from '../bookings/engine'
+import { postBookingMovedUpdate } from '../bookings/booking-updates'
+import { OPEN_STATUSES } from '../bookings/status'
 import { postGroupLessonMoved } from '../messaging/group-events'
 import { createThreadRowsInTx, settleAliases } from '../messaging/messages'
 import { getPlayer } from '../users/players'
@@ -54,6 +56,12 @@ async function applySessionUpdate(t: Db, providerId: string, input: z.output<typ
   if (result.moved) await refreshOfferDeadlines(t, result.session)
   const notified = result.moved ? await notifySessionMoved(t, result.session, before.startsAt) : 0
   if (result.moved) await postGroupLessonMoved(t, result.session, before.startsAt)
+  if (result.moved && result.session.capacity === 1) {
+    const moved = await t.query<{ id: string; providerId: string; playerId: string | null; playerName: string; bookedByUserId: string }>(
+      `SELECT id, provider_id AS "providerId", player_id AS "playerId", player_name AS "playerName", booked_by_user_id AS "bookedByUserId"
+       FROM bookings WHERE session_id = $1 AND status = ANY($2)`, [result.session.id, OPEN_STATUSES])
+    for (const b of moved) await postBookingMovedUpdate(t, b, result.session, before.startsAt)
+  }
   if (input.capacity !== undefined) await promoteWaitlist(t, await lockSession(t, input.sessionId))
   return { ...result, notified }
 }

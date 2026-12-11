@@ -91,6 +91,24 @@ export async function postGroupLessonCancelled(t: Db, session: GroupSession, rec
   return guarded(t, input, recipients)
 }
 
+export async function postGroupCourtChanged(t: Db, session: GroupSession, court: string, place: string): Promise<GroupLine> {
+  const threadId = await offeringThreadId(t, session.offeringId)
+  if (!threadId) return { status: 'skipped', reason: 'no_thread' }
+  await t.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`court_changed:${session.id}`])
+  const recipients = (await t.query<{ id: string }>(
+    `SELECT DISTINCT booked_by_user_id AS id FROM bookings WHERE session_id = $1 AND status = ANY($2)`, [session.id, OPEN_STATUSES])).map((r) => r.id)
+  requireRecipients(recipients)
+  const changes = (await maybeOne<{ n: number }>(t,
+    `SELECT count(DISTINCT event_key)::int AS n FROM messages WHERE kind = 'update' AND update_kind = 'court_changed' AND subject_type = 'session' AND subject_id = $1`, [session.id]))?.n ?? 0
+  const params = { coach: usable(first(session.providerName)), title: usable(session.title), day: usable(dayLabel(new Date(session.startsAt), session.timezone, 'long')), court: usable(court), place: usable(place) }
+  if (Object.values(params).some((value) => !value)) return { status: 'skipped', reason: 'unusable_facts' }
+  const input: PostUpdateInput = {
+    kind: 'court_changed', eventKey: `court_changed:${session.id}:c${changes + 1}`, actor: 'coach', target: { conversationId: threadId },
+    params, subject: { type: 'session', id: session.id }, recipients,
+  }
+  return guarded(t, input, recipients)
+}
+
 export async function postGroupCampDayCancelled(t: Db, event: { id: string; kind: string; title: string; timezone: string; creatorName: string }, day: { id: string; startsAt: Date }, recipients: string[]): Promise<GroupLine> {
   requireRecipients(recipients)
   if (event.kind !== 'camp') return { status: 'skipped', reason: 'unsupported_kind' }

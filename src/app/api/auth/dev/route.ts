@@ -8,7 +8,7 @@ import { newId } from '@/server/ids'
 import { ensureActor, findUserIdByContact, normalizePhone } from '@/server/modules/users/accounts'
 import { devPrepare, devSession } from '@/server/modules/users/auth'
 
-const options = { name: z.string().trim().max(80).optional(), verify: z.boolean().default(true), ttlSeconds: z.number().int().min(5).max(60 * 60 * 24 * 30).optional() }
+const options = { name: z.string().trim().max(80).optional(), verify: z.boolean().nullish().transform((v) => v ?? true), ttlSeconds: z.number().int().min(5).max(60 * 60 * 24 * 30).nullish().transform((v) => v ?? undefined) }
 const input = z.union([
   z.object({ email: z.email(), ...options }),
   z.object({ phone: z.string().trim().min(7).max(32), ...options }),

@@ -17,6 +17,7 @@ import { repeatCardBookings } from './repeat-card'
 import { choosePayMethod, type PayChoice } from '../payments/payhow'
 import { cancelOpenCheckouts, createCheckoutPayment, createOffSessionPayment, defaultPaymentMethod, requestRefund, type Payment } from '../payments/core'
 import { reshareOrder } from '../payments/orders'
+import { postBookingCancelledUpdate, postConfirmUpdateOrSystem, postConfirmUpdateOrSystemForIds, postInviteUpdate } from './booking-updates'
 import { cancelOpenPayments, claimKey, recordReceipt, SNAPSHOT_COLUMNS, undoCheck, type MarkPaidUndo, changeReceiptMethod, fixCheck, reverseAllReceipts } from '../payments/receipts'
 import { askBackText, sendsBackText, payLine, claimCoachText, claimFor, claimLeft, claimPreviewText, CLEAR_CLAIM, PAID_WITH_CLAIMED_METHOD, sentClaimOf, type SentClaim } from '../payments/direct'
 import { CHARGE_AFTER_END_HOURS, payDeadline, reconcileBookingClaim } from './owed'
@@ -325,7 +326,14 @@ export async function placeBooking(t: Db, input: {
       allocation = await decideAllocation(t, session, choice, bookedByUserId, 'held')
     }
     paymentId = await applyAllocation(t, id, session, bookedByUserId, allocation, input.order ?? null)
-    if (allocation.status === 'confirmed' && !input.order) await postSystemMessage(t, { kind: 'booked', bookingIds: [id] })
+    if (allocation.status === 'confirmed' && !input.order) {
+      await postConfirmUpdateOrSystem(t,
+        [{ id, providerId: session.providerId, playerId: player.id, playerName: player.displayName, bookedByUserId }],
+        session, input.byProvider ? 'coach' : 'family')
+    } else if (allocation.status === 'invited' && input.byProvider) {
+      await postInviteUpdate(t,
+        { id, providerId: session.providerId, playerId: player.id, playerName: player.displayName, bookedByUserId }, session)
+    }
     const who = player.userId === bookedByUserId ? 'you' : firstName(player.displayName)
     const what = `a ${kindNoun(session.kind)} on ${when(session)}`
     if (!input.quiet && allocation.status === 'confirmed') {
@@ -624,6 +632,7 @@ export async function cancelBooking(t: Db, bookingId: string, opts: { byProvider
   const terms = cancellationTerms(booking, session, { ...opts, claim, ...(await bookingCard(t, booking.id)) })
   const { effects, paymentStatus } = await settleEnd(t, booking, session, terms, 'late_cancel_fee', opts.byProvider)
   await closeBooking(t, booking.id, terms.newStatus, paymentStatus)
+  if (opts.byProvider && !opts.quiet) await postBookingCancelledUpdate(t, booking, session)
   if (booking.orderId) await reshareOrder(t, booking.orderId)
   if (opts.byProvider) await t.query(`UPDATE bookings SET removed_by_provider = true, invite_withdrawn = $2 WHERE id = $1`, [booking.id, booking.status === 'invited'])
   const claimBack = terms.claimBackCents
@@ -699,6 +708,7 @@ export async function cancelSession(t: Db, providerId: string, sessionId: string
     const settled = await settleEnd(t, booking, session, { refundCents: booking.priceCents, returnCredit: true, feeCents: 0 }, 'late_cancel_fee', true)
     addEffects(effects, settled.effects)
     await closeBooking(t, booking.id, 'cancelled', settled.paymentStatus)
+    if (!opts.quiet) await postBookingCancelledUpdate(t, booking, session)
     const outside = booking.paymentStatus === 'paid_external' ? booking.priceCents : claim ? claimLeft(claim) : 0
     const money = booking.paymentStatus === 'paid' ? ' You’ll get a full refund.' : booking.paymentStatus === 'credit' ? ' It goes back on your package.' : askBackText(session.providerName, outside, booking.payMethod)
     if (!opts.quiet) await notifyBooker(t, booking, 'session.cancelled', `Cancelled: ${session.title}, ${when(session)}`, `${reason ? `${reason}. ` : ''}${session.providerName} cancelled this ${OFFERING_NOUNS[session.kind]}.${money}`, `session.cancelled:${booking.id}`)
@@ -795,7 +805,7 @@ export async function approveRequest(t: Db, providerId: string, bookingId: strin
   } else {
     const allocation = await decideAllocation(t, session, choiceOf(booking), booking.bookedByUserId, 'offered')
     await applyAllocation(t, booking.id, session, booking.bookedByUserId, allocation)
-    if (allocation.status === 'confirmed') await postSystemMessage(t, { kind: 'booked', bookingIds: [booking.id] })
+    if (allocation.status === 'confirmed') await postConfirmUpdateOrSystem(t, [booking], session, 'coach')
     const coach = firstName(session.providerName)
     const owes = allocation.status === 'confirmed' && allocation.paymentStatus === 'due' && collectionOf(choiceOf(booking)) === 'direct'
     const payBy = formatDateTime(payDeadline(session, session.cancelWindowHours, booking.payMethod, booking.cardTiming), session.timezone, { hour: undefined, minute: undefined })
@@ -897,7 +907,7 @@ export async function acceptInvite(t: Db, bookingId: string, method?: PayMethod 
   }
   if (allocation.status === 'confirmed') {
     await markInviteNoticesDone(t, booking)
-    await postSystemMessage(t, { kind: 'booked', bookingIds: [booking.id] })
+    await postConfirmUpdateOrSystem(t, [booking], session, 'family')
   }
   return { booking: (await getBooking(t, booking.id))!, needsPayment: allocation.status !== 'confirmed', session }
 }
@@ -1162,7 +1172,7 @@ async function confirmRepeat(t: Db, booking: Booking, session: SessionView, paym
       `${skipped.join(', ')} couldn’t be confirmed; ask ${session.providerName.trim().split(/\s+/)[0]}.`, `booking.partly_confirmed:${paymentId}`)
   }
   const bookingIds = perLesson ? confirmedIds : [booking.id, ...siblings.map((x) => x.id)]
-  await postSystemMessage(t, { kind: 'booked', bookingIds })
+  await postConfirmUpdateOrSystemForIds(t, bookingIds, 'family')
   return { ...noEffects(), dayBeforeBookingIds: bookingIds }
 }
 
@@ -1210,7 +1220,7 @@ export async function onBookingPaid(t: Db, payment: Payment, kind: 'paid' | 'car
       }
     }
     if (booking.status === 'invited') await markInviteNoticesDone(t, booking)
-    if (!booking.orderId) await postSystemMessage(t, { kind: 'booked', bookingIds: [booking.id] })
+    if (!booking.orderId) await postConfirmUpdateOrSystem(t, [booking], session, 'family')
     if (!quiet) await notifyBooker(t, booking, 'booking.confirmed', `You’re booked: ${session.title}`, `${when(session)}${session.locationName ? ` at ${session.locationName}` : ''}.`, `booking.confirmed:${booking.id}`)
     if (quiet) {
       await reconcileBookingClaim(t, booking.id, { byCard: true })
@@ -1294,7 +1304,7 @@ export async function onBookingOrderPaid(t: Db, all: Payment[], kind: 'paid' | '
 }
 
 export async function tellBooked(t: Db, session: SessionView, bookings: Booking[]): Promise<void> {
-  await postSystemMessage(t, { kind: 'booked', bookingIds: bookings.map((b) => b.id) })
+  await postConfirmUpdateOrSystem(t, bookings, session, 'family')
   const names = nameList(bookings.map((b) => firstName(b.playerName)))
   const payer = (await maybeOne<{ name: string }>(t, `SELECT display_name AS name FROM users WHERE id = $1`, [bookings[0].bookedByUserId]))?.name ?? ''
   await notifyBooker(t, bookings[0], 'booking.confirmed', ORDER_COPY.bookedTitle.replace('{title}', session.title),

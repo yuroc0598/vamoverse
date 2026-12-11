@@ -93,6 +93,35 @@ export async function seedMayaAlexDirectThread(): Promise<{ threadId: string; po
   return { threadId, posted, alexUnread: row.n }
 }
 
+export async function seedDirectUpdateStrip(): Promise<{ threadId: string; posted: number; kinds: string[] }> {
+  assertThreadsEnv()
+  const stock = await stockAlexIds()
+  const mayaId = await userIdOf(MAYA)
+  const maya = (await loadActor(db, mayaId))!
+  const alex = (await loadActor(db, stock.userId))!
+  const { threadId } = await runAs(maya)('messages.start', { providerId: stock.providerId }) as { threadId: string }
+  const have = await db.query<{ kind: string }>(
+    `SELECT DISTINCT update_kind AS kind FROM messages WHERE conversation_id = $1 AND kind = 'update'`, [threadId])
+  if (have.length >= 3) return { threadId, posted: 0, kinds: have.map((r) => r.kind) }
+  const [court] = await db.query<{ id: string }>(`SELECT id FROM courts WHERE provider_id = $1 ORDER BY created_at LIMIT 1`, [stock.providerId])
+  const offer = { kind: 'private' as const, title: 'Private lesson', capacity: 1, priceCents: 5000, methods: ['cash'] as ('cash')[], audience: 'adults' as const, durationMinutes: 60 }
+  const mk = async (date: string, time: string) => {
+    const made = await runAs(alex)('offerings.create', { ...offer, startDate: date, startTime: time, ...(court ? { courtId: court.id } : {}) }) as { offering: { id: string } }
+    const [s] = await db.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1`, [made.offering.id])
+    return s.id as string
+  }
+  const first = await mk('2026-12-05', '10:00')
+  await runAs(maya)('bookings.create', { sessionId: first, method: 'cash' })
+  await runAs(alex)('sessions.move', { sessionId: first, startTime: '12:00' })
+  const second = await mk('2026-12-06', '10:00')
+  await runAs(maya)('bookings.create', { sessionId: second, method: 'cash' })
+  await runAs(alex)('sessions.cancel', { sessionId: second })
+  await db.query(`UPDATE messages SET created_at = $2 WHERE conversation_id = $1 AND kind = 'update'`, [threadId, businessNow()])
+  const kinds = (await db.query<{ kind: string }>(
+    `SELECT DISTINCT update_kind AS kind FROM messages WHERE conversation_id = $1 AND kind = 'update'`, [threadId])).map((r) => r.kind)
+  return { threadId, posted: 1, kinds }
+}
+
 export async function seedConnectionAndDirectThread(): Promise<{
   request: { requestId: string; posted: boolean }
   direct: { threadId: string; posted: number; alexUnread: number }
@@ -102,7 +131,9 @@ export async function seedConnectionAndDirectThread(): Promise<{
   const request = await seedPendingConnectionRequest()
   const direct = await seedMayaAlexDirectThread()
   const remind = await seedCampPaymentReminder()
+  const strip = await seedDirectUpdateStrip().catch((error) => { throw new Error(`Update-strip fixture stopped: ${(error as Error).message}`) })
   const stock = await stockAlexIds()
+  void strip
   return { request, direct, remind, badge: await unreadCount(db, stock.userId) }
 }
 
