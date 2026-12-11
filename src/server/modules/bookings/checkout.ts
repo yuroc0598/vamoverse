@@ -104,7 +104,7 @@ export async function cardSetupText(db: Db, booking: Booking, session: Awaited<R
   }
   const dates = repeatRows ?? await db.query<{ startsAt: Date }>(
     `SELECT s.starts_at AS "startsAt" FROM bookings b JOIN sessions s ON s.id = b.session_id
-     WHERE b.offering_id = $1 AND b.player_id IS NOT DISTINCT FROM $2 AND b.status IN ('invited','confirmed') AND s.status = 'scheduled' AND s.starts_at > $3::timestamptz ORDER BY s.starts_at`,
+     WHERE b.offering_id = $1 AND b.player_id IS NOT DISTINCT FROM $2 AND b.status IN ('invited','confirmed') AND s.status = 'scheduled' AND s.starts_at > $3::timestamptz ORDER BY s.starts_at, s.created_at, s.id`,
     [booking.offeringId, booking.playerId, businessNow()])
   const charges = (dates.length ? dates.map((d) => d.startsAt) : [session.startsAt]).map(chargeOn)
   if (charges.length === 1) return INVITE_COPY.saveCardOne.replace('{amount}', amount).replace('{date}', formatDateTime(charges[0], session.timezone, { hour: undefined, minute: undefined }))

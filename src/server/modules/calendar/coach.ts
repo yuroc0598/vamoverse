@@ -156,7 +156,7 @@ export async function loadEntries(db: Db, providerId: string, userId: string, fr
      WHERE s.provider_id = $1 AND s.starts_at >= $2 AND s.starts_at < $3
        AND (s.status <> 'cancelled' OR (NOT s.series_cancel AND EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = s.id AND b.status = 'cancelled')
          AND NOT EXISTS (SELECT 1 FROM sessions l WHERE l.offering_id = s.offering_id AND l.status = 'scheduled' AND (l.starts_at AT TIME ZONE o.timezone)::date = (s.starts_at AT TIME ZONE o.timezone)::date)))
-     ORDER BY s.starts_at`, [providerId, start, end, COACH_CALENDAR_COPY.invitedWho, COACH_CALENDAR_COPY.offeredWho])
+     ORDER BY s.starts_at, s.created_at, s.id`, [providerId, start, end, COACH_CALENDAR_COPY.invitedWho, COACH_CALENDAR_COPY.offeredWho])
   const solo = new Map<string, string>()
   for (const r of await db.query<{ sessionId: string; playerId: string }>(
     `SELECT b.session_id AS "sessionId", min(b.player_id) AS "playerId"
@@ -205,7 +205,7 @@ export async function loadEntries(db: Db, providerId: string, userId: string, fr
      JOIN event_hosts h ON h.event_id = e.id AND h.user_id = $1 AND h.status = 'accepted'
      LEFT JOIN courts c ON c.id = e.court_id
      WHERE e.status IN ('published','completed','cancelled') AND d.starts_at >= $2 AND d.starts_at < $3
-     ORDER BY d.starts_at`, [userId, start, end])
+     ORDER BY d.starts_at, d.id`, [userId, start, end])
   for (const d of days) {
     const kind: CalendarKind = d.kind === 'match' ? 'tournament' : 'camp'
     entries.push({

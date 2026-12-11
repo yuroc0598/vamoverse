@@ -133,7 +133,7 @@ export async function clashText(db: Db, session: Pick<SessionView, 'id' | 'capac
   if (session.capacity !== 1) return null
   const other = await maybeOne<{ player: string; startsAt: Date }>(db,
     `SELECT b.player_name AS player, s.starts_at AS "startsAt" FROM sessions s JOIN bookings b ON b.session_id = s.id AND b.status IN ${SEAT_SQL}
-     WHERE s.provider_id = $1 AND s.id <> $2 AND s.status = 'scheduled' AND s.starts_at < $4 AND s.ends_at > $3 ORDER BY s.starts_at LIMIT 1`,
+     WHERE s.provider_id = $1 AND s.id <> $2 AND s.status = 'scheduled' AND s.starts_at < $4 AND s.ends_at > $3 ORDER BY s.starts_at, s.created_at, s.id LIMIT 1`,
     [session.providerId, session.id, session.startsAt, session.endsAt])
   if (!other) return null
   return ADMIT_COPY.clash.replace('{other}', other.player).replace('{time}', formatTime(other.startsAt, session.timezone))
@@ -845,7 +845,7 @@ async function confirmedNotice(t: Db, booking: Booking, session: SessionView): P
 async function inviteDoneText(t: Db, booking: Booking): Promise<string> {
   const rows = await t.query<{ startsAt: Date; timezone: string }>(
     `SELECT s.starts_at AS "startsAt", o.timezone FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = s.offering_id
-     WHERE (b.id = $1 OR (b.offering_id = $2 AND b.player_id = $3)) AND b.status = 'confirmed' AND s.status = 'scheduled' AND s.starts_at > $4::timestamptz ORDER BY s.starts_at`,
+     WHERE (b.id = $1 OR (b.offering_id = $2 AND b.player_id = $3)) AND b.status = 'confirmed' AND s.status = 'scheduled' AND s.starts_at > $4::timestamptz ORDER BY s.starts_at, s.created_at, s.id`,
     [booking.id, booking.offeringId, booking.playerId, businessNow()])
   if (!rows.length) return BOOKING_COPY.inviteDone
   const tz = rows[0].timezone
@@ -932,7 +932,7 @@ export async function declineInviteSeries(t: Db, bookingId: string): Promise<Boo
   const booking = (await getBooking(t, bookingId))!
   await t.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [booking.providerId])
   const ids = (await t.query<{ id: string }>(`SELECT b.id FROM bookings b JOIN sessions s ON s.id = b.session_id
-    WHERE b.offering_id = $1 AND b.player_id = $2 AND b.status = 'invited' AND s.status = 'scheduled' AND s.starts_at > $3::timestamptz ORDER BY s.starts_at`, [booking.offeringId, booking.playerId, businessNow()])).map((r) => r.id)
+    WHERE b.offering_id = $1 AND b.player_id = $2 AND b.status = 'invited' AND s.status = 'scheduled' AND s.starts_at > $3::timestamptz ORDER BY s.starts_at, s.created_at, s.id`, [booking.offeringId, booking.playerId, businessNow()])).map((r) => r.id)
   if (!ids.includes(bookingId)) throw fail.conflict('This invite was already answered.')
   if (ids.length === 1) return declineInvite(t, bookingId)
   for (const id of ids) await declineInvite(t, id, true)

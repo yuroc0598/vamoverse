@@ -230,7 +230,7 @@ export async function getStudent(db: Db, providerId: string, playerId: string): 
   const lessonsWhere = (where: string) => db.query<{ bookingId: string; title: string; startsAt: Date; endsAt: Date; timezone: string; amountCents: number }>(
     `SELECT b.id AS "bookingId", o.title, s.starts_at AS "startsAt", s.ends_at AS "endsAt", o.timezone, ${unclaimedSql('b', OWED_AMOUNT_SQL, PLAYER_OWES_SQL)} AS "amountCents"
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id
-     WHERE b.player_id = $1 AND b.provider_id = $2 AND ${where} ORDER BY s.starts_at`, [playerId, providerId])
+     WHERE b.player_id = $1 AND b.provider_id = $2 AND ${where} ORDER BY s.starts_at, s.created_at, s.id`, [playerId, providerId])
   const owedLessons = await lessonsWhere(COACH_OWED_SQL)
   const upcomingCents = comingRows.reduce((sum, o) => sum + o.amountCents, 0)
   const owedCamps = await db.query<{ registrationId: string; title: string; startDate: string; endDate: string; amountCents: number }>(

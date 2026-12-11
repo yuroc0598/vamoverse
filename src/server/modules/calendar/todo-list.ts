@@ -291,7 +291,7 @@ async function coachCards(db: Db, actor: Actor, providerId: string, at?: Date | 
   const ended = await db.query<{ id: string; title: string; startsAt: Date; timezone: string }>(
     `SELECT s.id, o.title, s.starts_at AS "startsAt", o.timezone FROM sessions s JOIN offerings o ON o.id = s.offering_id
      WHERE s.provider_id = $1 AND s.status = 'scheduled' AND ${endedWhere}
-       AND EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = s.id AND b.status = 'confirmed') ORDER BY s.starts_at`,
+       AND EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = s.id AND b.status = 'confirmed') ORDER BY s.starts_at, s.created_at, s.id`,
     at === undefined ? [providerId] : [providerId, at])
   for (const s of ended) {
     cards.push({ id: `attendance:${s.id}`, kind: 'attendance', badge: true, path: `/sessions/${s.id}`, person: null,

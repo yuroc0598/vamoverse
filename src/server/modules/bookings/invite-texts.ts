@@ -22,7 +22,7 @@ async function seriesSessions(db: Db, booking: Booking, status: 'invited' | 'con
   if (!booking.offeringId || !booking.playerId) return []
   return db.query<{ id: string; startsAt: Date }>(
     `SELECT b.id, s.starts_at AS "startsAt" FROM bookings b JOIN sessions s ON s.id = b.session_id
-     WHERE b.offering_id = $1 AND b.player_id = $2 AND b.status = $3 AND s.status = 'scheduled' AND s.starts_at > $4::timestamptz ORDER BY s.starts_at`,
+     WHERE b.offering_id = $1 AND b.player_id = $2 AND b.status = $3 AND s.status = 'scheduled' AND s.starts_at > $4::timestamptz ORDER BY s.starts_at, s.created_at, s.id`,
     [booking.offeringId, booking.playerId, status, businessNow()])
 }
 

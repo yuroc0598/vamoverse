@@ -45,12 +45,12 @@ export async function cancelDay(t: Db, providerId: string, userId: string, date:
   const end = zonedToUtc(addDays(date, 1), '00:00', timeZone)
   await t.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [providerId])
   const sessions = await t.query<{ id: string; title: string; startsAt: Date }>(
-    `SELECT s.id, o.title, s.starts_at AS "startsAt" FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE s.provider_id = $1 AND s.status = 'scheduled' AND s.starts_at >= $2 AND s.starts_at < $3 AND s.starts_at > $4::timestamptz ORDER BY s.starts_at`,
+    `SELECT s.id, o.title, s.starts_at AS "startsAt" FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE s.provider_id = $1 AND s.status = 'scheduled' AND s.starts_at >= $2 AND s.starts_at < $3 AND s.starts_at > $4::timestamptz ORDER BY s.starts_at, s.created_at, s.id`,
     [providerId, start, end, businessNow()])
   const days = await t.query<{ id: string; eventId: string; title: string; startsAt: Date }>(
     `SELECT d.id, d.event_id AS "eventId", e.title, d.starts_at AS "startsAt" FROM event_days d JOIN events e ON e.id = d.event_id
      JOIN event_hosts h ON h.event_id = e.id AND h.user_id = $1 AND h.role = 'creator' AND h.status = 'accepted'
-     WHERE e.status = 'published' AND d.status = 'scheduled' AND d.starts_at >= $2 AND d.starts_at < $3 AND d.starts_at > $4::timestamptz ORDER BY d.starts_at`,
+     WHERE e.status = 'published' AND d.status = 'scheduled' AND d.starts_at >= $2 AND d.starts_at < $3 AND d.starts_at > $4::timestamptz ORDER BY d.starts_at, d.id`,
     [userId, start, end, businessNow()])
   if (!sessions.length && !days.length) throw fail.badRequest(DAY_CANCEL_COPY.nothing, { reason: 'nothing_to_cancel' })
   const sessionIds = sessions.map((s) => s.id)

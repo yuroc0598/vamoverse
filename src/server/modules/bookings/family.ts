@@ -59,7 +59,7 @@ export async function repeatSessions(t: Db, session: SessionView, untilDate: str
   if (!weekly?.weekly) throw fail.badRequest(ORDER_COPY.notWeekly, { reason: 'not_weekly' })
   const ids = await t.query<{ id: string }>(
     `SELECT s.id FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE s.offering_id = $1 AND s.status = 'scheduled' AND s.starts_at >= $2
-       AND s.starts_at > $4::timestamptz AND (s.starts_at AT TIME ZONE o.timezone)::date <= $3::date ORDER BY s.starts_at`, [session.offeringId, session.startsAt, untilDate, businessNow()])
+       AND s.starts_at > $4::timestamptz AND (s.starts_at AT TIME ZONE o.timezone)::date <= $3::date ORDER BY s.starts_at, s.created_at, s.id`, [session.offeringId, session.startsAt, untilDate, businessNow()])
   const out: SessionView[] = []
   for (const { id } of ids) out.push(await requireSession(t, id))
   return out
@@ -246,7 +246,7 @@ export async function bookFamily(db: Db, actor: Actor, input: {
       const held = all.booked.filter((b) => b.status === 'held')
       const pending = await t.query<{ id: string; bookingId: string }>(
         `SELECT p.id, p.booking_id AS "bookingId" FROM payments p JOIN bookings b ON b.id = p.booking_id JOIN sessions s ON s.id = b.session_id
-         WHERE p.booking_id = ANY($1::text[]) AND p.status = 'pending' AND p.purpose = 'card_setup' ORDER BY s.starts_at`, [all.booked.map((b) => b.id)])
+         WHERE p.booking_id = ANY($1::text[]) AND p.status = 'pending' AND p.purpose = 'card_setup' ORDER BY s.starts_at, s.created_at, s.id`, [all.booked.map((b) => b.id)])
       if (perLesson && held.length) {
         const cohort = pending[0] ? (await repeatCardBookings(t, pending[0].bookingId)).filter((b) => b.status === 'held') : []
         const ids = new Set(cohort.map((b) => b.id))
