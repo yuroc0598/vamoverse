@@ -39,9 +39,24 @@ struct ChatListTests {
         #expect(ChatList.rightSwipe(thread(unread: 2)) == .read && ChatList.rightSwipe(thread(unread: 2))?.label == "Read")
         #expect(ChatList.rightSwipe(thread(unread: 0)) == .unread && ChatList.rightSwipe(thread(unread: 0))?.label == "Unread")
         #expect(ChatList.leftSwipe(thread(swipeLeft: "delete")) == .delete)
-        #expect(ChatList.leftSwipe(thread(kind: "offering", swipeLeft: "mute")) == .mute)
-        #expect(ChatList.leftSwipe(thread(kind: "offering", muted: true, swipeLeft: "unmute")) == .unmute)
+        #expect(ChatList.leftSwipe(thread(kind: "offering", swipeLeft: "mute")) == nil)
         #expect(ChatList.leftSwipe(thread(swipeLeft: "something_new")) == nil)
+    }
+
+    @Test func muteRowFollowsTheMutedFlagForEveryKnownKind() {
+        #expect(ChatList.muteRow(thread(kind: "direct")) == .mute)
+        #expect(ChatList.muteRow(thread(kind: "direct", muted: true)) == .unmute)
+        #expect(ChatList.muteRow(thread(kind: "offering")) == .mute)
+        #expect(ChatList.muteRow(thread(kind: "offering", muted: true)) == .unmute)
+        #expect(ChatList.muteRow(thread(kind: "channel", muted: true)) == nil)
+        #expect(ChatList.muteRow(thread(kind: "direct"))?.label == "Mute")
+        #expect(ChatList.muteRow(thread(kind: "direct", muted: true))?.label == "Unmute")
+    }
+
+    @Test func menuKeepsReadMuteAndServerDelete() {
+        #expect(ChatList.menuRows(thread(kind: "direct", unread: 2)) == [.read, .mute, .delete])
+        #expect(ChatList.menuRows(thread(kind: "direct", unread: 0, muted: true)) == [.unread, .unmute, .delete])
+        #expect(ChatList.menuRows(thread(kind: "offering", unread: 0, swipeLeft: "mute")) == [.unread, .mute])
     }
 
     @Test func aMissingOrUnknownSwipeLeftShowsNoActionAndNeverDefaultsToDelete() throws {
@@ -68,8 +83,8 @@ struct ChatListTests {
         #expect(ChatList.leftSwipe(thread(kind: "direct", swipeLeft: "delete")) == .delete)
         #expect(ChatList.leftSwipe(thread(kind: "pair", swipeLeft: "delete")) == .delete)
         #expect(ChatList.leftSwipe(thread(kind: "event", past: true, swipeLeft: "delete")) == .delete)   // past groups may be deleted
-        #expect(ChatList.leftSwipe(thread(kind: "offering", swipeLeft: "mute")) == .mute)
-        #expect(ChatList.leftSwipe(thread(kind: "direct", swipeLeft: "mute")) == nil)                      // mute only exists for groups
+        #expect(ChatList.leftSwipe(thread(kind: "offering", swipeLeft: "mute")) == nil)
+        #expect(ChatList.leftSwipe(thread(kind: "direct", swipeLeft: "mute")) == nil)
         #expect(ChatList.leftSwipe(thread(kind: "pair", swipeLeft: "unmute")) == nil)
     }
 
@@ -149,9 +164,9 @@ struct ChatListTests {
         #expect(ChatSearchGate.apply(rows, after: .unread("a", false)).threads.first { $0.id == "a" }?.unread == 0)
         #expect(ChatSearchGate.apply(rows, after: .unread("b", true)).threads.first { $0.id == "b" }?.unread == 1)
         let muted = ChatSearchGate.apply(rows, after: .muted("g", true)).threads.first { $0.id == "g" }
-        #expect(muted?.muted == true && ChatList.leftSwipe(muted!) == .unmute)
+        #expect(muted?.muted == true && ChatList.muteRow(muted!) == .unmute)
         let unmuted = ChatSearchGate.apply(ChatSearchGate.apply(rows, after: .muted("g", true)), after: .muted("g", false)).threads.first { $0.id == "g" }
-        #expect(unmuted?.muted == false && ChatList.leftSwipe(unmuted!) == .mute)
+        #expect(unmuted?.muted == false && ChatList.muteRow(unmuted!) == .mute)
         #expect(ChatSearchGate.apply(rows, after: .hidden("missing")).threads.count == 3)
     }
 

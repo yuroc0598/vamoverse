@@ -70,21 +70,18 @@ public enum ChatList {
         return thread.unread > 0 ? .read : .unread
     }
 
-    public static func leftSwipe(_ thread: MessageThread) -> ChatSwipe? {
+    public static func muteRow(_ thread: MessageThread) -> ChatSwipe? {
         guard isKnownKind(thread.kind) else { return nil }
-        let action: ChatSwipe?
-        switch thread.swipeLeft {
-        case "delete": action = .delete
-        case "mute": action = .mute
-        case "unmute": action = .unmute
-        default: action = nil
-        }
-        if action == .delete || action == .none { return action }
-        return isGroup(thread.kind) ? action : nil
+        return thread.muted ? .unmute : .mute
+    }
+
+    public static func leftSwipe(_ thread: MessageThread) -> ChatSwipe? {
+        guard isKnownKind(thread.kind), thread.swipeLeft == "delete" else { return nil }
+        return .delete
     }
 
     public static func menuRows(_ thread: MessageThread) -> [ChatSwipe] {
-        [rightSwipe(thread), leftSwipe(thread)].compactMap { $0 }
+        [rightSwipe(thread), muteRow(thread), leftSwipe(thread)].compactMap { $0 }
     }
 
     public static func firstName(_ title: String) -> String { title.split(separator: " ").first.map(String.init) ?? title }

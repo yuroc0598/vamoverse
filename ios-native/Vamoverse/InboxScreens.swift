@@ -212,12 +212,11 @@ struct MessagesScreen: View {
             if let right = ChatList.rightSwipe(thread) {
                 Button(right.label) { Task { await apply(right, to: thread) } }.tint(SagePaint.link).accessibilityIdentifier("chat.swipe.\(right.label.lowercased())")
             }
+            if let mute = ChatList.muteRow(thread) {
+                Button(mute.label) { Task { await apply(mute, to: thread) } }.tint(SagePaint.neutralAction).accessibilityIdentifier("chat.swipe.\(mute.label.lowercased())")
+            }
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-            if let left = ChatList.leftSwipe(thread) {
-                Button(left.label, role: left == .delete ? .destructive : nil) { Task { await apply(left, to: thread) } }
-                    .tint(left == .delete ? SagePaint.destructive : SagePaint.neutralAction).accessibilityIdentifier("chat.swipe.\(left.label.lowercased())")
-            }
             Button("More") { moreThread = thread }
                 .tint(SagePaint.neutralAction).accessibilityIdentifier("chat.swipe.more")
         }
