@@ -1198,7 +1198,7 @@ struct ConversationScreen: View {
                     .accessibilityIdentifier("conversation.update.action")
             }
             Text(ChatMessageTime.text(message.createdAt, now: Date(), calendar: ChatMessageTime.calendar())).font(.caption2).foregroundStyle(EP.ink)
-            if message.updateKind == ChatRowCopy.paymentSentKind {
+            if message.updateKind == ChatRowCopy.paymentSentKind || message.updateKind == ChatRowCopy.paymentReceivedKind {
                 Text("Only I can see this").font(.caption2).foregroundStyle(SagePaint.secondaryText)
             }
         }
