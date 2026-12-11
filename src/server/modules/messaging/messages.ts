@@ -7,7 +7,7 @@ import type { Actor } from '../users/accounts'
 import { eitherBlocked, isBlocked } from '../clients/blocks'
 import { canSee } from '../discovery/players'
 import { isConnected, notConnected } from '../connections/connections'
-import { CHAT_UPDATE_ACTIONS, CONNECT_COPY, MESSAGE_COPY, type ChatUpdateKind } from '@/lib/format'
+import { CHAT_UPDATE_ACTIONS, CHAT_UPDATE_SECOND_ACTIONS, CONNECT_COPY, MESSAGE_COPY, type ChatUpdateKind } from '@/lib/format'
 import { assignAliases } from './aliases'
 import { memberRef } from './adult-group-ref'
 import { groupSubtitles, groupThreadPresentation, type EventDateSpan } from './subtitles'
@@ -52,7 +52,7 @@ export interface ThreadPhotoTile { photoUrl: string | null }
 
 export const THREAD_TILE_CAP = 4
 
-export interface Message { id: string; sentVia: string | null; mentionsMe: boolean; mentionSpans?: MentionSpan[]; isAnnouncement?: true; kind: 'text' | 'system'; body: string; createdAt: Date; mine: boolean; fromCoach: boolean; senderName: string; senderUsername: string | null; senderPhotoUrl: string | null; system: { kind: 'booked' | 'joined' } | null; update: { kind: ChatUpdateKind; title: string; action: { label: string; path: string } | null } | null; senderShownAs: ShownAs | null; senderProfile: ProfileTarget | null }
+export interface Message { id: string; sentVia: string | null; mentionsMe: boolean; mentionSpans?: MentionSpan[]; isAnnouncement?: true; kind: 'text' | 'system'; body: string; createdAt: Date; mine: boolean; fromCoach: boolean; senderName: string; senderUsername: string | null; senderPhotoUrl: string | null; system: { kind: 'booked' | 'joined' } | null; update: { kind: ChatUpdateKind; title: string; action: { label: string; path: string } | null; secondAction: { label: string; path: string } | null; bookingId: string | null } | null; senderShownAs: ShownAs | null; senderProfile: ProfileTarget | null }
 
 interface Person { playerId: string; name: string }
 
@@ -464,17 +464,42 @@ export function memberLabel(viewerHost: boolean, s: Shown): string {
 export const memberPhoto = (viewerHost: boolean, s: Shown) => (visible(viewerHost, s) ? s.photoUrl : null)
 const memberUsername = (viewerHost: boolean, s: Shown) => (visible(viewerHost, s) ? s.username ?? null : null)
 
-export type MessageRow = { mentionsMe: boolean; id: string; kind: 'text' | 'system' | 'update'; body: string; senderUserId: string | null; sentVia: string | null; createdAt: Date; mine: boolean; host: boolean; showName: boolean; alias: string | null; name: string | null; username: string | null; photoUrl: string | null; systemKind: 'booked' | 'joined' | null; updateKind: ChatUpdateKind | null; updateTitle: string | null }
+export type MessageRow = { mentionsMe: boolean; id: string; kind: 'text' | 'system' | 'update'; body: string; senderUserId: string | null; sentVia: string | null; createdAt: Date; mine: boolean; host: boolean; showName: boolean; alias: string | null; name: string | null; username: string | null; photoUrl: string | null; systemKind: 'booked' | 'joined' | null; updateKind: ChatUpdateKind | null; updateTitle: string | null; subjectType: string | null; subjectId: string | null }
 
 export const MESSAGE_COLUMNS_SQL = `EXISTS (SELECT 1 FROM chat_message_mentions mmm WHERE mmm.message_id = m.id AND mmm.mentioned_user_id = $2) AS "mentionsMe", m.id, m.kind, m.body, m.sender_user_id AS "senderUserId", m.created_at AS "createdAt", COALESCE(m.sender_user_id = $2, false) AS mine,
        COALESCE(${HOST_SQL('m.sender_user_id')}, false) AS host, COALESCE(sm.show_name, false) AS "showName", sm.alias, u.display_name AS name, u.username,
-       u.avatar_url AS "photoUrl", m.system_kind AS "systemKind", m.update_kind AS "updateKind", m.title AS "updateTitle", m.sent_via AS "sentVia"`
+       u.avatar_url AS "photoUrl", m.system_kind AS "systemKind", m.update_kind AS "updateKind", m.title AS "updateTitle", m.sent_via AS "sentVia", m.subject_type AS "subjectType", m.subject_id AS "subjectId"`
 
 export const MESSAGE_JOINS_SQL = `FROM messages m JOIN conversations c ON c.id = m.conversation_id LEFT JOIN providers pr ON pr.id = c.provider_id
        LEFT JOIN users u ON u.id = m.sender_user_id LEFT JOIN conversation_members sm ON sm.conversation_id = m.conversation_id AND sm.user_id = m.sender_user_id`
 
-export async function presentMessages(db: Db, actor: Actor, convo: Convo, rows: MessageRow[]): Promise<Message[]> {
-  const direct = oneToOne(convo.kind)
+type UpdateButtons = { action: { label: string; path: string } | null; secondAction: { label: string; path: string } | null }
+
+async function resolveUpdateButtons(db: Db, kind: ChatUpdateKind, subjectType: string | null, subjectId: string | null): Promise<UpdateButtons> {
+  const secondAction = CHAT_UPDATE_SECOND_ACTIONS[kind] ?? null
+  const fallback = CHAT_UPDATE_ACTIONS[kind] ?? null
+  const done = (action: UpdateButtons['action']): UpdateButtons => ({ action, secondAction })
+  if (!subjectId) return done(fallback)
+  if (subjectType === 'booking' && (kind === 'booking_confirmed' || kind === 'booking_moved' || kind === 'booking_cancelled')) {
+    const [s] = await db.query<{ id: string }>(`SELECT session_id AS id FROM bookings WHERE id = $1`, [subjectId])
+    return done(s ? { label: 'View booking', path: `/sessions/${s.id}` } : fallback)
+  }
+  if (subjectType === 'booking' && kind === 'waitlist') {
+    const [s] = await db.query<{ id: string }>(`SELECT session_id AS id FROM bookings WHERE id = $1`, [subjectId])
+    return done(s ? { label: 'View lesson', path: `/s/${s.id}` } : fallback)
+  }
+  if (subjectType === 'session' && (kind === 'lesson_moved' || kind === 'lesson_cancelled' || kind === 'court_changed')) {
+    return done({ label: 'View lesson', path: `/s/${subjectId}` })
+  }
+  if (subjectType === 'event_day' && (kind === 'camp_day_cancelled' || kind === 'camp_day_plan')) {
+    const [e] = await db.query<{ id: string }>(`SELECT event_id AS id FROM event_days WHERE id = $1`, [subjectId])
+    const label = kind === 'camp_day_plan' ? 'Day plan' : 'View day'
+    return done(e ? { label, path: `/events/${e.id}/days/${subjectId}` } : fallback)
+  }
+  return done(fallback)
+}
+
+export async function presentMessages(db: Db, actor: Actor, convo: Convo, rows: MessageRow[]): Promise<Message[]> {  const direct = oneToOne(convo.kind)
   const viewerHost = await isHost(db, convo, actor.userId)
   const shownAsFor = (r: (typeof rows)[number]): ShownAs => (direct ? 'real' : shownAsOf(viewerHost, { ...r, name: r.name ?? '' }))
   const peerIds = direct ? [...new Set(rows.flatMap((r) => (r.kind === 'text' && !r.mine && r.senderUserId ? [r.senderUserId] : [])))] : []
@@ -487,6 +512,10 @@ export async function presentMessages(db: Db, actor: Actor, convo: Convo, rows: 
   const textIds = rows.filter((r) => r.kind === 'text').map((r) => r.id)
   const announced = direct || !textIds.length ? new Set<string>()
     : new Set((await db.query<{ id: string }>(`SELECT message_id AS id FROM chat_group_announcements WHERE conversation_id = $1 AND message_id = ANY($2::text[])`, [convo.id, textIds])).map((a) => a.id))
+  const buttons = new Map<string, UpdateButtons>()
+  await Promise.all(rows
+    .filter((r) => r.kind === 'update' && r.updateKind && r.updateTitle)
+    .map(async (r) => { buttons.set(r.id, await resolveUpdateButtons(db, r.updateKind!, r.subjectType, r.subjectId)) }))
   return rows.map((r) => {
     const shown = { ...r, name: r.name ?? '' }
     return {
@@ -495,7 +524,9 @@ export async function presentMessages(db: Db, actor: Actor, convo: Convo, rows: 
       senderUsername: r.kind !== 'text' ? null : direct ? (faceOk(r) ? r.username : null) : memberUsername(viewerHost, shown),
       senderPhotoUrl: r.kind !== 'text' ? null : direct ? (faceOk(r) ? r.photoUrl : null) : memberPhoto(viewerHost, shown),
       system: r.systemKind ? { kind: r.systemKind } : null,
-      update: r.kind === 'update' && r.updateKind && r.updateTitle ? { kind: r.updateKind, title: r.updateTitle, action: CHAT_UPDATE_ACTIONS[r.updateKind] ?? null } : null,
+      update: r.kind === 'update' && r.updateKind && r.updateTitle
+        ? { kind: r.updateKind, title: r.updateTitle, bookingId: r.subjectType === 'booking' ? r.subjectId : null, ...(buttons.get(r.id) ?? { action: CHAT_UPDATE_ACTIONS[r.updateKind] ?? null, secondAction: CHAT_UPDATE_SECOND_ACTIONS[r.updateKind] ?? null }) }
+        : null,
       senderShownAs: r.kind === 'text' ? shownAsFor(r) : null,
       senderProfile: r.kind === 'text' && r.senderUserId && shownAsFor(r) === 'real' && faceOk(r) ? targets.get(r.senderUserId) ?? null : null,
     }
