@@ -1417,20 +1417,36 @@ export async function seedJuniorCampInvite(): Promise<{ eventId: string; registr
     `SELECT id, status FROM event_registrations WHERE event_id = $1 AND player_id = $2 AND status <> 'cancelled'`, [found.id, leo])
   // Leo's invite stays a pending held signup, but the product's 30-minute real-clock hold
   // would expire mid-lane: pin the hold 30 days out on every run, and renew expired rows.
-  if (ex && (ex.status === 'held' || ex.status === 'expired')) {
+  let registrationId = ex && ex.status !== 'cancelled' ? ex.id : null
+  if (registrationId && (ex.status === 'held' || ex.status === 'expired')) {
     await db.query(
       `UPDATE event_registrations SET status = 'held', hold_expires_at = now() + interval '30 days', updated_at = now()
-       WHERE id = $1`, [ex.id])
-    return { eventId: found.id, registrationId: ex.id }
+       WHERE id = $1`, [registrationId])
   }
-  if (ex) return { eventId: found.id, registrationId: ex.id }
-  const made = await runAs(dave)('events.register', { eventId: found.id,
+  if (!registrationId) {
+    const made = await runAs(dave)('events.register', { eventId: found.id,
     entries: [{ playerId: leo, optionId: all3.id }], photoConsent: true, method: 'card' }) as unknown as { registration: { id: string; status: string } }
   if (made.registration.status !== 'held') throw new Error(`Camp-invite fixture stopped: Leo\u2019s signup is ${made.registration.status}, not a pending held signup.`)
   await db.query(
     `UPDATE event_registrations SET hold_expires_at = now() + interval '30 days', updated_at = now() WHERE id = $1`,
     [made.registration.id])
-  return { eventId: found.id, registrationId: made.registration.id }
+    registrationId = made.registration.id
+  }
+  // Frame 257: the invite must be VISIBLE. A held registration joins no camp thread (first-join
+  // records confirmed regs only), so Alex's invite line goes in the Dave↔Alex direct thread.
+  const [direct] = await db.query<{ id: string }>(
+    `SELECT c.id FROM conversations c
+     JOIN conversation_members m1 ON m1.conversation_id = c.id JOIN users u1 ON u1.id = m1.user_id
+     JOIN conversation_members m2 ON m2.conversation_id = c.id JOIN users u2 ON u2.id = m2.user_id
+     WHERE c.kind = 'direct' AND u1.email = 'dave@demo.vamoverse.app' AND u2.email = 'alex@demo.vamoverse.app'`)
+  if (!direct) throw new Error('Camp-invite fixture stopped: the Dave↔Alex direct thread is missing.')
+  const bodies = new Set((await db.query<{ body: string }>(
+    `SELECT body FROM messages WHERE conversation_id = $1`, [direct.id])).map((m) => m.body))
+  if (![...bodies].some((b) => b.includes('Junior Camp') && b.includes('Leo'))) {
+    await coach('messages.send', { threadId: direct.id,
+      body: 'Leo is invited to Junior Camp (Dec 28–30, 9 AM–3 PM). Want me to sign him up?' })
+  }
+  return { eventId: found.id, registrationId }
 }
 
 export async function seedSamPackAndPhoto(): Promise<{ packageId: string; photoUrl: string }> {

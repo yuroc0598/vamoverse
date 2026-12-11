@@ -336,6 +336,8 @@ describe('no new bare wall-clock reads in business-logic modules', () => {
     expect(reg).toContain('hold_expires_at < $2::timestamptz')
     const dayCancel = src('src/server/modules/schedule/day-cancel.ts')
     expect(dayCancel).toContain('r.hold_expires_at < $4::timestamptz')
+    const todo = src('src/server/modules/calendar/todo-list.ts')
+    expect(todo).toContain('s.starts_at > $2::timestamptz')
     const sweep = src('src/server/modules/bookings/sweep.ts')
     expect(sweep).toContain('hold_expires_at < $1::timestamptz')
     const status = src('src/server/modules/payments/order-status.ts')
