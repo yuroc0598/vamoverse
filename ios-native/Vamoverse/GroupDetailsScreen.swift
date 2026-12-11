@@ -586,7 +586,8 @@ private struct DetailsNotificationsRow: View {
     @State private var open = false
 
     var body: some View {
-        Group {
+        VStack(spacing: 0) {
+            Color.clear.frame(width: 1, height: 1).accessibilityHidden(true)
             if let setting = notify.value, NotifyOptions.available(oneToOne: false, setting: setting) {
                 Button { open = true } label: {
                     LocalPushLabel { GroupSettingsRowLabel(title: NotifyCopy.title, summary: NotifyOptions.summary(setting)) }
@@ -599,7 +600,6 @@ private struct DetailsNotificationsRow: View {
                 }
             }
         }
-        .task { await reload() }
         .onAppear { Task { await reload() } }
     }
 

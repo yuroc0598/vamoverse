@@ -170,6 +170,13 @@ private struct LessonDetailBody: View {
                     Button { Task { await message() } } label: { Text("Message \(firstName)").fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 44) }
                         .buttonStyle(EPButtonStyle(role: .secondary))
                         .accessibilityIdentifier("lesson.message")
+                    if !LessonDetail.showsRoster(past) {
+                        Button { pushed = .manage } label: { outlineButtonLabel("Edit") }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("lesson.editBottom")
+                            .padding(.top, 9)
+                            .listRowSeparator(.hidden)
+                    }
                 }
             }
         }

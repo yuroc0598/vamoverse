@@ -20,10 +20,12 @@ struct GroupDetailsNotificationsTests {
         for token in ["DetailsNotificationsRow(threadId: threadId, context: context)",
                       "GroupSettingsRowLabel(title: NotifyCopy.title, summary: NotifyOptions.summary(setting))",
                       ".accessibilityIdentifier(\"details.notifications\")",
+                      "VStack(spacing: 0) {",
                       ".onAppear { Task { await reload() } }",
                       "NotificationsScreen(threadId: threadId, notify: $notify, mute: $mute, context: context, reconcile:"] {
             #expect(details.contains(token), "\(token)")
         }
+        #expect(!details.contains(".task { await reload() }"), "single reload path: no .task competing with .onAppear")
         let inbox = Self.source("InboxScreens.swift")
         #expect(inbox.contains("struct NotificationsScreen: View {"))
         #expect(!inbox.contains("private struct NotificationsScreen: View {"))

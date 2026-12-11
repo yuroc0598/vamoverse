@@ -32,4 +32,11 @@ struct LessonHistoryCompactTests {
         #expect(screen.contains("HStack { Text(\"See all\").fontWeight(.bold); Spacer(minLength: 8); RowChevron() }.frame(minHeight: 44).contentShape(Rectangle())"))
         #expect(screen.contains(".accessibilityIdentifier(\"student.history.seeAll\")") && screen.contains(".accessibilityIdentifier(\"history.seeAll\")"))
     }
+
+    @Test func theLessonWithoutARosterEndsInAManageEditButton() {
+        let screen = Self.source("LessonDetailScreen.swift")
+        #expect(screen.contains("if !LessonDetail.showsRoster(past) {"))
+        #expect(screen.contains("Button { pushed = .manage } label: { outlineButtonLabel(\"Edit\") }"))
+        #expect(screen.contains(".accessibilityIdentifier(\"lesson.editBottom\")"))
+    }
 }
