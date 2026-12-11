@@ -4,6 +4,7 @@ import { processingFeeCents, cardFeeNow } from '@/lib/fees'
 import { collectionOf } from '@/lib/pay-methods'
 import { maybeOne, tx, type Db } from '../../db'
 import { fail } from '../../errors'
+import { businessNow } from '../../business-clock'
 import { createCheckoutPayment, openCheckout } from '../payments/core'
 import { orderHasOpenClaim, orderIsPayLater } from '../payments/orders'
 import { lockBookingOrder } from './orders'
@@ -103,8 +104,8 @@ export async function cardSetupText(db: Db, booking: Booking, session: Awaited<R
   }
   const dates = repeatRows ?? await db.query<{ startsAt: Date }>(
     `SELECT s.starts_at AS "startsAt" FROM bookings b JOIN sessions s ON s.id = b.session_id
-     WHERE b.offering_id = $1 AND b.player_id IS NOT DISTINCT FROM $2 AND b.status IN ('invited','confirmed') AND s.status = 'scheduled' AND s.starts_at > now() ORDER BY s.starts_at`,
-    [booking.offeringId, booking.playerId])
+     WHERE b.offering_id = $1 AND b.player_id IS NOT DISTINCT FROM $2 AND b.status IN ('invited','confirmed') AND s.status = 'scheduled' AND s.starts_at > $3::timestamptz ORDER BY s.starts_at`,
+    [booking.offeringId, booking.playerId, businessNow()])
   const charges = (dates.length ? dates.map((d) => d.startsAt) : [session.startsAt]).map(chargeOn)
   if (charges.length === 1) return INVITE_COPY.saveCardOne.replace('{amount}', amount).replace('{date}', formatDateTime(charges[0], session.timezone, { hour: undefined, minute: undefined }))
   return INVITE_COPY.saveCardText.replace('{amount}', amount).replace('{window}', windowText(session.cancelWindowHours)).replace('{dates}', datesList(charges, session.timezone))

@@ -14,6 +14,7 @@ struct MoneyRowActionBar: View {
     @Environment(Toasts.self) private var toasts
     @State private var bookingPage: HostedPage?
     @State private var checkoutPage: HostedPage?
+    @State private var paySheet: PaySheetSource?
 
     var body: some View {
         let actions = row.actions.compactMap(rowAction) + (messageAction.map { [$0] } ?? [])
@@ -22,6 +23,15 @@ struct MoneyRowActionBar: View {
         }
         .bookingCheckout($bookingPage) { _ in Task { await reload() } }
         .checkoutSession($checkoutPage) { _ in Task { await reload() } }
+        .sheet(item: $paySheet) { source in
+            PackPaySheet(source: source, paid: { await reload() }) { url in
+                if case .balance(let pay) = source, pay.kind == .bookingBalance || pay.kind == .bookingCheckout {
+                    bookingPage = HostedPage.booking(url: url, bookingId: pay.ref, capturedViewer: checkoutScope(session), session: session)
+                } else {
+                    checkoutPage = HostedPage(url: url)
+                }
+            }
+        }
     }
 
     private var messageAction: RowAction? {
@@ -57,6 +67,22 @@ struct MoneyRowActionBar: View {
     }
 
     private func run(_ action: MoneyLedgerAction, method: String? = nil) async {
+        if (action.key == "pay" || action.key == "checkout"),
+           action.command.hasPrefix("bookings.") || action.command.hasPrefix("events.") {
+            let kind: BalancePay.Kind?
+            let ref: String?
+            if action.command.hasPrefix("bookings.") {
+                ref = action.input["bookingId"]
+                kind = action.key == "checkout" ? .bookingCheckout : .bookingBalance
+            } else {
+                ref = action.input["registrationId"]
+                kind = action.key == "checkout" ? .eventCheckout : .eventBalance
+            }
+            if let kind, let ref, !ref.isEmpty {
+                paySheet = .balance(BalancePay(title: row.title, subtitle: row.what, kind: kind, ref: ref, token: nil))
+                return
+            }
+        }
         var input = action.input
         if let method { input["method"] = method }
         let viewer = checkoutScope(session)

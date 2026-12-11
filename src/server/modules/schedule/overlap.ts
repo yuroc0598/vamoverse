@@ -3,6 +3,7 @@ import { nameList, OVERLAP_COPY } from '@/lib/format'
 import { holidayOn } from '@/lib/holidays'
 import type { Db } from '../../db'
 import { fail } from '../../errors'
+import { businessNow } from '../../business-clock'
 const GONE_SQL = `('cancelled','late_cancelled','expired','declined')`
 import { cancelSession } from '../bookings/engine'
 import { timeRangeText } from '../calendar/coach'
@@ -81,7 +82,7 @@ export async function checkOverlaps(t: Db, providerId: string, sessionIds: strin
        (SELECT string_agg(b.player_name, ', ' ORDER BY b.created_at) FROM bookings b WHERE b.session_id = o.id AND b.status IN ('held','invited','confirmed','offered','attended','no_show')) AS names,
        EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = o.id AND b.status NOT IN ${GONE_SQL}) AS people,
        o.starts_at <= $2 AS started
-     FROM sessions o JOIN offerings oo ON oo.id = o.offering_id WHERE o.id = ANY($1) ORDER BY o.starts_at`, [ids, new Date()])
+     FROM sessions o JOIN offerings oo ON oo.id = o.offering_id WHERE o.id = ANY($1) ORDER BY o.starts_at`, [ids, businessNow()])
   const when = (c: Clash) => `${timeRangeText(c.startsAt, c.endsAt, c.timezone)} on ${formatDateTime(c.startsAt, c.timezone, { hour: undefined, minute: undefined })}`
   const booked = clashes.find((c) => c.names) ?? clashes.find((c) => c.people)
   if (booked) throw fail.conflict(`You already have ${booked.title}${booked.names ? ` with ${booked.names}` : ''} at ${when(booked)}. ${OVERLAP_COPY.pickAnother}`, { reason: 'overlap_booked', sessionId: booked.id })

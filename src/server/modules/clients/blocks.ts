@@ -1,5 +1,6 @@
 import { maybeOne, type Db } from '../../db'
 import { fail } from '../../errors'
+import { businessNow } from '../../business-clock'
 import { MESSAGE_COPY } from '@/lib/format'
 import { addEffects, cancelBooking, noEffects, type Effects } from '../bookings/engine'
 import { removeRegistration } from '../events/registrations'
@@ -31,7 +32,7 @@ export async function block(t: Db, providerId: string, userId: string): Promise<
   const bookings = await t.query<{ id: string }>(
     `SELECT b.id FROM bookings b JOIN sessions s ON s.id = b.session_id
      WHERE s.provider_id = $1 AND ${FAMILY_SQL('b.booked_by_user_id', 'b.player_id')}
-       AND b.status IN ('waitlisted','offered','held','invited','requested') AND s.starts_at > now() ORDER BY s.starts_at`, [providerId, userId])
+       AND b.status IN ('waitlisted','offered','held','invited','requested') AND s.starts_at > $3::timestamptz ORDER BY s.starts_at`, [providerId, userId, businessNow()])
   for (const b of bookings) addEffects(effects, (await cancelBooking(t, b.id, { byProvider: true })).effects)
   const regs = await t.query<{ id: string }>(
     `SELECT r.id FROM event_registrations r JOIN events e ON e.id = r.event_id

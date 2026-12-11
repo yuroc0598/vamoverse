@@ -1,4 +1,5 @@
 import { tx, type Db } from '../../db'
+import { businessNow } from '../../business-clock'
 import { runEffects } from '../payments/settlement'
 import { fail } from '../../errors'
 import { newId } from '../../ids'
@@ -31,24 +32,26 @@ export async function reportThread(db: Db, actor: Actor, threadId: string, reaso
 export const GROUP_REPORT_REASONS = ['spam', 'harassment', 'other'] as const
 export type GroupReportReason = (typeof GROUP_REPORT_REASONS)[number]
 
-const groupReportEligibleFrom = (kind: ThreadKind) => `FROM conversations c LEFT JOIN providers pr ON pr.id = c.provider_id
-  WHERE c.id = $1 AND c.archived_at IS NULL AND c.kind NOT IN ('direct', 'pair') AND ${memberCurrentSql(kind)}
+const groupReportEligibleFrom = (kind: ThreadKind, now: string) => `FROM conversations c LEFT JOIN providers pr ON pr.id = c.provider_id
+  WHERE c.id = $1 AND c.archived_at IS NULL AND c.kind NOT IN ('direct', 'pair') AND ${memberCurrentSql(kind, now)}
     AND NOT ${HOST_SQL('$2')} AND c.owner_user_id IS DISTINCT FROM $2`
 
 const groupReportInsert = (kind: ThreadKind) => `INSERT INTO message_reports (id, provider_id, conversation_id, reporter_user_id, reported_user_id, target_type, reason)
   SELECT $3::text, c.provider_id, c.id, $2::text, NULL, 'group_conversation', $4::text
-  ${groupReportEligibleFrom(kind)}
+  ${groupReportEligibleFrom(kind, '$5')}
   ON CONFLICT (conversation_id, reporter_user_id) WHERE target_type = 'group_conversation' AND conversation_id IS NOT NULL DO NOTHING
   RETURNING id`
 
 const groupReportStandingSql = (kind: ThreadKind) => `SELECT EXISTS (SELECT 1 FROM message_reports r WHERE r.conversation_id = c.id AND r.reporter_user_id = $2 AND r.target_type = 'group_conversation') AS duplicate
-  ${groupReportEligibleFrom(kind)}`
+  ${groupReportEligibleFrom(kind, '$3')}`
 
 export type GroupReportStanding = 'duplicate' | 'eligible' | 'ineligible'
 
 export async function groupReportStanding(db: Db, actor: Actor, convo: Convo | null): Promise<GroupReportStanding> {
   if (!convo || convo.archivedAt) return 'ineligible'
-  const rows = await db.query<{ duplicate: boolean }>(groupReportStandingSql(convo.kind), [convo.id, actor.userId])
+  const standingSql = groupReportStandingSql(convo.kind)
+  const rows = await db.query<{ duplicate: boolean }>(standingSql,
+    standingSql.includes('$3') ? [convo.id, actor.userId, businessNow()] : [convo.id, actor.userId])
   if (!rows.length) return 'ineligible'
   return rows[0].duplicate ? 'duplicate' : 'eligible'
 }
@@ -63,7 +66,9 @@ export async function reportGroupConversation(db: Db, actor: Actor, threadId: st
   for (let attempt = 0; attempt < 3; attempt++) {
     const convo = await loadConvo(db, threadId)
     if (!convo) refuseGroupReport('not_found')
-    const inserted = await db.query<{ id: string }>(groupReportInsert(convo.kind), [threadId, actor.userId, newId('rpt'), reason])
+    const insertSql = groupReportInsert(convo.kind)
+    const inserted = await db.query<{ id: string }>(insertSql,
+      insertSql.includes('$5') ? [threadId, actor.userId, newId('rpt'), reason, businessNow()] : [threadId, actor.userId, newId('rpt'), reason])
     if (inserted.length) return { reported: true, alreadyReported: false }
     const standing = await groupReportStanding(db, actor, convo)
     if (standing === 'duplicate') return { reported: true, alreadyReported: true }

@@ -10,6 +10,7 @@ import type { DirectMethod, PayMethod } from '@/lib/pay-methods'
 import { choosePayMethod } from '../payments/payhow'
 import { formatDateTime } from '@/lib/time'
 import { maybeOne, type Db } from '../../db'
+import { businessNow } from '../../business-clock'
 import { AppError, fail } from '../../errors'
 import { newId } from '../../ids'
 import { enqueue } from '../notifications/outbox'
@@ -220,7 +221,7 @@ export async function admitRegistration(t: Db, registrationId: string): Promise<
   const name = reg.playerName.trim().split(/\s+/)[0] || reg.playerName
   if (reg.status !== 'waitlisted') throw fail.conflict(ADMIT_COPY.notWaiting.replace('{name}', name), { reason: 'not_waiting' })
   const span = await eventSpan(t, event.id)
-  if (event.status !== 'published' || !span || new Date(span.lastEndsAt).getTime() <= Date.now()) throw fail.conflict('This has ended or isn’t open.', { reason: 'not_open' })
+  if (event.status !== 'published' || !span || new Date(span.lastEndsAt).getTime() <= businessNow().getTime()) throw fail.conflict('This has ended or isn’t open.', { reason: 'not_open' })
   const before = (await listOptions(t, event)).find((o) => o.id === reg.optionId)
   if (!before) throw fail.notFound('Option')
   if (before.division && before.division.drawStatus !== 'none') throw fail.conflict('The draw is already made for this division.', { reason: 'draw_made' })
@@ -306,7 +307,7 @@ async function reconcileRegistrationClaim(t: Db, id: string, opts: { byCard?: bo
   } : undefined)
 }
 
-function refundPctFor(event: Pick<EventRow, 'refundFullDaysBefore' | 'lateRefundPct'>, firstStartsAt: Date | null, now = Date.now()): number {
+function refundPctFor(event: Pick<EventRow, 'refundFullDaysBefore' | 'lateRefundPct'>, firstStartsAt: Date | null, now = businessNow().getTime()): number {
   if (!firstStartsAt) return 100
   return (new Date(firstStartsAt).getTime() - now) / 86_400_000 >= event.refundFullDaysBefore ? 100 : event.lateRefundPct
 }
@@ -342,7 +343,7 @@ export interface CancelTermsFull extends CancelTerms { outsideBackCents: number;
 type TermsReg = Pick<RegistrationRow, 'status' | 'paidCents' | 'paidExternalCents'> & Partial<ClaimColumns> & { feeLeftCents?: number; payMethod?: string | null }
 type TermsEvent = Pick<EventRow, 'refundFullDaysBefore' | 'lateRefundPct' | 'creatorName'>
 
-export function cancelTermsFor(reg: TermsReg, event: TermsEvent, firstStartsAt: Date | null, now = Date.now()): CancelTermsFull | null {
+export function cancelTermsFor(reg: TermsReg, event: TermsEvent, firstStartsAt: Date | null, now = businessNow().getTime()): CancelTermsFull | null {
   const base = baseCancelTerms(reg, event, firstStartsAt, now)
   if (!base) return null
   const claim = reg.status === 'confirmed' && reg.sentAt ? sentClaimOf(reg as ClaimColumns) : null
@@ -555,7 +556,7 @@ export async function cancelEventDay(t: Db, event: EventRow, dayId: string, reas
   const day = await maybeOne<{ startsAt: Date; status: string; date: string }>(t, `SELECT starts_at AS "startsAt", status, date::text AS date FROM event_days WHERE id = $1 AND event_id = $2 FOR UPDATE`, [dayId, event.id])
   if (!day) throw fail.notFound('Day')
   if (day.status !== 'scheduled') throw fail.conflict('That day is already cancelled.', { reason: 'day_cancelled' })
-  if (new Date(day.startsAt).getTime() <= Date.now()) throw fail.conflict('That day has already started.', { reason: 'started' })
+  if (new Date(day.startsAt).getTime() <= businessNow().getTime()) throw fail.conflict('That day has already started.', { reason: 'started' })
   await refuseSelectedDayCancellation(t, [dayId])
   await t.query(`UPDATE event_days SET status = 'cancelled', cancel_reason = $2 WHERE id = $1`, [dayId, reason])
   const regs = await t.query<RegistrationRow>(
@@ -600,7 +601,7 @@ export async function cancelEventDay(t: Db, event: EventRow, dayId: string, reas
 export async function cancelWholeEvent(t: Db, event: EventRow, reason: string | null): Promise<{ notified: number; refundedCents: number; directRefunds: DirectRefund[]; refundsLine: string; effects: Effects }> {
   if (event.status !== 'published') throw fail.conflict('Only a published event can be cancelled. Delete a draft instead.', { reason: 'not_allowed' })
   await t.query(`UPDATE events SET status = 'cancelled', cancel_reason = $2, updated_at = now() WHERE id = $1`, [event.id, reason])
-  await t.query(`UPDATE event_days SET status = 'cancelled', cancel_reason = COALESCE(cancel_reason, $2) WHERE event_id = $1 AND status = 'scheduled' AND starts_at > now()`, [event.id, reason])
+  await t.query(`UPDATE event_days SET status = 'cancelled', cancel_reason = COALESCE(cancel_reason, $2) WHERE event_id = $1 AND status = 'scheduled' AND starts_at > $3::timestamptz`, [event.id, reason, businessNow()])
   const regs = await t.query<RegistrationRow>(
     `SELECT ${ROW_COLUMNS} FROM event_registrations r JOIN event_options o ON o.id = r.option_id WHERE r.event_id = $1 AND (r.status IN ${REG_OPEN_SQL}
        OR (r.status = 'withdrawn' AND (r.paid_external_cents > 0 OR r.sent_at IS NOT NULL OR EXISTS (SELECT 1 FROM payments p WHERE p.registration_id = r.id
@@ -749,7 +750,7 @@ export async function freedSpotText(t: Db, event: EventRow, reg: Pick<Registrati
 export async function moveTargets(t: Db, event: EventRow, reg: RegistrationRow, canRefund: boolean): Promise<MoveTarget[]> {
   if (reg.status !== 'confirmed') notConfirmed()
   const span = await eventSpan(t, event.id)
-  const started = !span || new Date(span.firstStartsAt).getTime() <= Date.now()
+  const started = !span || new Date(span.firstStartsAt).getTime() <= businessNow().getTime()
   const player = reg.playerId ? await maybeOne<Parameters<typeof eligibilityFor>[1]>(t,
     `SELECT id, user_id AS "userId", guardian_user_id AS "guardianUserId", display_name AS "displayName", birth_date AS "birthDate", birth_year AS "birthYear", gender,
        utr_singles AS "utrSingles", utr_doubles AS "utrDoubles", ntrp, wtn, utr_profile_id AS "utrProfileId", tier FROM players WHERE id = $1`, [reg.playerId]) : null

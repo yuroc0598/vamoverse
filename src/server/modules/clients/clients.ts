@@ -175,7 +175,7 @@ export async function getStudent(db: Db, providerId: string, playerId: string): 
        b.payment_status AS "paymentStatus", b.pay_method AS "payMethod", b.price_cents AS "priceCents", b.card_timing AS "cardTiming", pr.cancel_window_hours AS "windowHours",
        CASE WHEN ${UPCOMING_UNPAID_SQL} THEN ${unclaimedSql('b', OWED_AMOUNT_SQL, PLAYER_OWES_SQL)} ELSE 0 END AS "unpaidCents"
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id JOIN providers pr ON pr.id = b.provider_id
-     WHERE b.player_id = $1 AND b.provider_id = $2 AND s.starts_at > now() AND b.status IN ${OPEN_SQL} ORDER BY s.starts_at LIMIT 60`, [playerId, providerId])
+     WHERE b.player_id = $1 AND b.provider_id = $2 AND s.starts_at > now() AND b.status IN ${OPEN_SQL} ORDER BY s.starts_at LIMIT 60`.replace(/\bnow\(\)/gi, 'COALESCE($3::timestamptz, now())'), [playerId, providerId, businessNow()])
   const comingRows: Omit<NonNullable<StudentPage['comingUp']>['rows'][number], keyof MarkPaidWays>[] = []
   const invitedSeries = new Map<string, typeof lessons>()
   for (const l of lessons) if (l.status === 'invited' && l.weekdays?.length) invitedSeries.set(l.offeringId, [...(invitedSeries.get(l.offeringId) ?? []), l])
@@ -211,10 +211,10 @@ export async function getStudent(db: Db, providerId: string, playerId: string): 
     `SELECT s.id AS "sessionId", b.id AS "bookingId", o.title, s.starts_at AS "startsAt", s.ends_at AS "endsAt", o.timezone,
        (b.removed_by_provider OR s.status = 'cancelled') AS "byCoach", u.display_name AS booker
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id JOIN users u ON u.id = b.booked_by_user_id
-     WHERE b.player_id = $1 AND b.provider_id = $2 AND s.starts_at > now() AND b.status IN ('cancelled','late_cancelled') AND NOT b.invite_withdrawn
+     WHERE b.player_id = $1 AND b.provider_id = $2 AND s.starts_at > $3::timestamptz AND b.status IN ('cancelled','late_cancelled') AND NOT b.invite_withdrawn
        AND NOT (s.status = 'cancelled' AND s.series_cancel)
        AND NOT EXISTS (SELECT 1 FROM bookings x WHERE x.session_id = s.id AND x.player_id = b.player_id AND x.status IN ${OPEN_SQL})
-     ORDER BY s.starts_at LIMIT 20`, [playerId, providerId])
+     ORDER BY s.starts_at LIMIT 20`, [playerId, providerId, businessNow()])
   const whenOf = new Map([...lessons.map((l) => [l.bookingId, new Date(l.startsAt).getTime()] as const), ...gone.map((g) => [g.bookingId, new Date(g.startsAt).getTime()] as const)])
   for (const g of gone) {
     comingRows.push({ sessionId: g.sessionId, bookingId: g.bookingId, title: g.title, whenText: formatSessionRange(g.startsAt, g.endsAt, g.timezone), amountCents: 0, paymentText: null, markPaidConfirm: null,
@@ -299,8 +299,8 @@ export async function studentPrepaid(db: Db, providerId: string, client: Pick<Cl
     `SELECT pp.id, pp.kinds, pp.duration_minutes AS "durationMinutes", pp.credits_total AS total, pp.credits_used AS used, pp.expires_at AS "expiresAt"
      FROM package_purchases pp
      WHERE pp.owner_user_id = $1 AND pp.provider_id = $2 AND pp.status = 'active' AND pp.credits_used < pp.credits_total
-       AND (pp.expires_at IS NULL OR pp.expires_at > now())
-     ORDER BY pp.expires_at NULLS LAST, pp.created_at, pp.id LIMIT 20`, [client.contactUserId, providerId])
+       AND (pp.expires_at IS NULL OR pp.expires_at > $3::timestamptz)
+     ORDER BY pp.expires_at NULLS LAST, pp.created_at, pp.id LIMIT 20`, [client.contactUserId, providerId, businessNow()])
   if (!rows.length) return null
   const zone = (await maybeOne<{ timezone: string }>(db, `SELECT timezone FROM providers WHERE id = $1`, [providerId]))?.timezone ?? 'UTC'
   return {

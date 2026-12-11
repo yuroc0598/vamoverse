@@ -46,6 +46,7 @@ private struct BookingContent: View {
     @State private var viewActive = false
     @State private var controlsLive = false
     @State private var checkout: HostedPage?
+    @State private var paySheet: PaySheetSource?
     @State private var checkingPayment = false
     @State private var confirmCancel = false
     @State private var addingToCalendar = false
@@ -168,6 +169,12 @@ private struct BookingContent: View {
             _ = navigator.takeCheckoutReturn(bookingId: booking.id, viewer: viewer)
             let owner = navigator.beginReturnRefresh(bookingId: booking.id, viewer: viewer)
             Task { await refetchAfterCheckout(owner: owner) }
+        }
+        .sheet(item: $paySheet) { source in
+            PackPaySheet(source: source, paid: { await reload() }) { url in
+                let viewer = checkoutScope(session)
+                checkout = HostedPage.booking(url: url, bookingId: booking.id, capturedViewer: viewer, session: session)
+            }
         }
         .task {
             let viewer = checkoutScope(session)
@@ -404,10 +411,7 @@ private struct BookingContent: View {
     }
 
     private func pay() async {
-        let captured = checkoutScope(session)
-        if let link = await run({ () async throws(APIError) in try await session.api.run(.bookingsCheckout, BookingInput(bookingId: booking.id, token: token)) }) {
-            checkout = HostedPage.booking(url: link.checkoutUrl, bookingId: booking.id, capturedViewer: captured, session: session)
-        }
+        paySheet = .balance(BalancePay(title: detail.session.title, subtitle: detail.order.map { "\($0.playersText) · \($0.totalText)" }, kind: .bookingCheckout, ref: detail.booking.id, token: token))
     }
 
     private enum ClaimOutcome<Value> {
@@ -457,10 +461,7 @@ private struct BookingContent: View {
     }
 
     private func payBalance() async {
-        let captured = checkoutScope(session)
-        if let link = await run({ () async throws(APIError) in try await session.api.run(.bookingsPayBalance, BookingInput(bookingId: booking.id, token: token)) }) {
-            checkout = HostedPage.booking(url: link.checkoutUrl, bookingId: booking.id, capturedViewer: captured, session: session)
-        }
+        paySheet = .balance(BalancePay(title: detail.session.title, subtitle: detail.order.map { "\($0.playersText) · \($0.totalText)" }, kind: .bookingBalance, ref: detail.booking.id, token: token))
     }
 
     private func accept(allInSeries: Bool) async {

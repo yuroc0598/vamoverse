@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { BOOKABLE_LISTED_SQL } from '../providers/setup'
 import type { Db } from '../../db'
+import { businessNow } from '../../business-clock'
 import type { Actor } from '../users/accounts'
 import { getEventRow, REG_OPEN_SQL, type EventKind, type HostRole } from './events'
 import { eventFromPrices, listOptions, toEventCard, type EventCard } from './views'
@@ -15,7 +16,7 @@ export const range = z.object({
   offsetDays: z.number().int().min(-62).max(365).default(0),
 }).transform(({ from, to, days, offsetDays }) => {
   if (from && to) return { from: new Date(from), to: new Date(to) }
-  const start = new Date(Date.now() - 2 * 3_600_000 + offsetDays * DAY_MS)
+  const start = new Date(businessNow().getTime() - 2 * 3_600_000 + offsetDays * DAY_MS)
   return { from: start, to: new Date(start.getTime() + days * DAY_MS) }
 }).refine((r) => r.to > r.from && r.to.getTime() - r.from.getTime() <= 62 * DAY_MS, 'Range must be 1–62 days')
 
@@ -134,7 +135,7 @@ export async function myEventStates(db: Db, userId: string, eventIds: string[]):
 export async function eventCards(db: Db, providerId: string): Promise<EventCard[]> {
   const rows = await db.query<{ id: string }>(
     `SELECT e.id FROM events e JOIN event_hosts h ON h.event_id = e.id AND h.status = 'accepted' JOIN providers pr ON pr.user_id = h.user_id
-     WHERE pr.id = $1 AND e.status = 'published' AND EXISTS (SELECT 1 FROM event_days d WHERE d.event_id = e.id AND d.ends_at > now())
-     ORDER BY (SELECT min(starts_at) FROM event_days d WHERE d.event_id = e.id) LIMIT 20`, [providerId])
+     WHERE pr.id = $1 AND e.status = 'published' AND EXISTS (SELECT 1 FROM event_days d WHERE d.event_id = e.id AND d.ends_at > $2::timestamptz)
+     ORDER BY (SELECT min(starts_at) FROM event_days d WHERE d.event_id = e.id) LIMIT 20`, [providerId, businessNow()])
   return cards(db, rows.map((r) => r.id))
 }

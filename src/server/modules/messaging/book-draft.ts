@@ -1,4 +1,5 @@
 import { maybeOne, type Db } from '../../db'
+import { businessNow } from '../../business-clock'
 import type { Actor } from '../users/accounts'
 import { addDays, todayIn, weekdayOf, zonedParts } from '@/lib/time'
 import { bookThemIn, requireCoachThread } from './messages'
@@ -71,7 +72,7 @@ export async function bookDraft(db: Db, actor: Actor, threadId: string): Promise
     `SELECT body, created_at AS "createdAt" FROM messages WHERE conversation_id = $1 AND kind = 'text' ORDER BY created_at DESC LIMIT 20`, [threadId])
   for (const m of recent) {
     const found = parseDayTime(m.body, zonedParts(new Date(m.createdAt), tz).date)
-    if (found && found.date >= todayIn(tz)) return { players, ...found }
+    if (found && found.date >= todayIn(tz, businessNow())) return { players, ...found }
   }
   return { players, date: null, startTime: null }
 }

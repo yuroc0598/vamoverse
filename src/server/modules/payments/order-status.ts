@@ -4,6 +4,7 @@ import { eventDateRange } from '@/lib/events-format'
 import { formatDateTime } from '@/lib/time'
 import type { PayMethod } from '@/lib/pay-methods'
 import type { Db } from '../../db'
+import { businessNow } from '../../business-clock'
 import type { Actor } from '../users/accounts'
 import { canRemind, COACH_OWED_SQL, EARLY_COACH_SQL, MANUAL_GAP_MS, OWED_AMOUNT_SQL, OWED_SQL, payWindowOpen, PLAYER_OWES_SQL } from '../bookings/owed'
 import { markPaidWaysFor, outsideMethods, type OutsideMethod } from './paid-fix'
@@ -187,7 +188,7 @@ export interface StatusGroup {
 
 const everyone = (group: PendingMember[], test: (m: PendingMember) => boolean) => group.every(test)
 const common = (group: PendingMember[], pick: (m: PendingMember) => string[]) => pick(group[0]).filter((v) => group.every((m) => pick(m).includes(v)))
-const cardTrouble = (m: PendingMember) => m.paymentStatus === 'failed' || (m.method === 'card' && m.startsAt !== null && new Date(m.startsAt).getTime() <= Date.now())
+const cardTrouble = (m: PendingMember) => m.paymentStatus === 'failed' || (m.method === 'card' && m.startsAt !== null && new Date(m.startsAt).getTime() <= businessNow().getTime())
 
 function canRemindNow(m: PendingMember): boolean {
   if (m.kind === 'booking') {

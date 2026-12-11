@@ -8,6 +8,7 @@ import { payOptionsFor, type PayOption } from '../payments/payhow'
 import { allCancelledText, seriesLine, spanText } from './series-span'
 import type { SessionView } from '../schedule/sessions'
 import { BOOKING_COLUMNS, cancellationTerms, isWeekly, payable, type Booking, bookingCard } from './engine'
+import { businessNow } from '../../business-clock'
 import { getSession } from '../schedule/sessions'
 import { collectionOf } from '@/lib/pay-methods'
 import { processingFeeCents } from '@/lib/fees'
@@ -21,8 +22,8 @@ async function seriesSessions(db: Db, booking: Booking, status: 'invited' | 'con
   if (!booking.offeringId || !booking.playerId) return []
   return db.query<{ id: string; startsAt: Date }>(
     `SELECT b.id, s.starts_at AS "startsAt" FROM bookings b JOIN sessions s ON s.id = b.session_id
-     WHERE b.offering_id = $1 AND b.player_id = $2 AND b.status = $3 AND s.status = 'scheduled' AND s.starts_at > now() ORDER BY s.starts_at`,
-    [booking.offeringId, booking.playerId, status])
+     WHERE b.offering_id = $1 AND b.player_id = $2 AND b.status = $3 AND s.status = 'scheduled' AND s.starts_at > $4::timestamptz ORDER BY s.starts_at`,
+    [booking.offeringId, booking.playerId, status, businessNow()])
 }
 
 const CHOSEN = `b.status NOT IN ('invited','offered','held','requested','waitlisted','expired','declined')`
@@ -59,9 +60,9 @@ export async function inviteTexts(db: Db, booking: Booking, session: SessionView
   const n = invited.length
   const date = dayLabel(session)
   const windowMs = session.cancelWindowHours * 3_600_000
-  const soon = invited.find((i) => new Date(i.startsAt).getTime() - Date.now() <= windowMs)
+  const soon = invited.find((i) => new Date(i.startsAt).getTime() - businessNow().getTime() <= windowMs)
   const single = n <= 1
-  const soonOne = single && new Date(session.startsAt).getTime() - Date.now() <= windowMs
+  const soonOne = single && new Date(session.startsAt).getTime() - businessNow().getTime() <= windowMs
   const timingFor = (o: PayOption) => (soon && !single
     ? INVITE_COPY.cardNowRest.replace('{date}', formatDateTime(soon.startsAt, session.timezone, { weekday: undefined, hour: undefined, minute: undefined })).replace('{amount}', formatMoney(o.totalCents)).replace('{window}', windowText(session.cancelWindowHours))
     : soonOne ? INVITE_COPY.pickerNow
@@ -137,7 +138,7 @@ export async function seriesCancelTexts(db: Db, booking: Booking, session: Sessi
     const claim = sentClaimOf(b)
     const money = await bookingCard(db, b.id)
     const card = money.cardCents
-    const terms = cancellationTerms(b, s, { byProvider: false, claim, ...money })
+    const terms = cancellationTerms(b, s, { byProvider: false, claim, ...money }, businessNow().getTime())
     const at = new Date(s.startsAt)
     if (claim) {
       add(`claim:${claim.amountCents}`, at, terms.claimBackCents)

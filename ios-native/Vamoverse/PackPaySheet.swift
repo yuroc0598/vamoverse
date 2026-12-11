@@ -1,20 +1,50 @@
 import SwiftUI
 import VamoKit
 
+struct BalancePay: Identifiable, Sendable, Equatable {
+    enum Kind: String, Sendable { case bookingBalance, bookingCheckout, eventBalance, eventCheckout }
+    let title: String
+    let subtitle: String?
+    let kind: Kind
+    let ref: String
+    let token: String?
+    var id: String { "\(kind.rawValue):\(ref)" }
+}
+
+enum PaySheetSource: Identifiable, Sendable {
+    case pack(pack: CreditPackage, coachFirst: String)
+    case balance(BalancePay)
+    var id: String {
+        switch self {
+        case .pack(let pack, _): return "pack:\(pack.id)"
+        case .balance(let pay): return pay.id
+        }
+    }
+}
+
 struct PackPaySheet: View {
-    let pack: CreditPackage
-    let coachFirst: String
+    let source: PaySheetSource
     let paid: @MainActor () async -> Void
     let checkout: @MainActor (URL) -> Void
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
-    @State private var quote: PackageQuote?
+    @State private var quote: PaySheetQuote?
     @State private var method: PayMethod?
     @State private var busy = false
     @State private var failed = false
     @State private var showingVenmoQr = false
+
+    init(source: PaySheetSource, paid: @MainActor @escaping () async -> Void, checkout: @MainActor @escaping (URL) -> Void) {
+        self.source = source
+        self.paid = paid
+        self.checkout = checkout
+    }
+
+    init(pack: CreditPackage, coachFirst: String, paid: @MainActor @escaping () async -> Void, checkout: @MainActor @escaping (URL) -> Void) {
+        self.init(source: .pack(pack: pack, coachFirst: coachFirst), paid: paid, checkout: checkout)
+    }
 
     private var chosen: PayOption? { quote?.payOptions.first { $0.method == method } }
 
@@ -23,16 +53,18 @@ struct PackPaySheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     if let quote {
-                        Text("\(pack.name) with \(coachFirst)").font(.headline)
+                        Text(quote.title).font(.headline)
                             .accessibilityIdentifier("packs.pay.title")
-                        Text(PackText.publicSummary(pack)).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
-                        Text(VamoFormat.money(pack.priceCents)).font(.title3.bold())
+                        if let subtitle = quote.subtitle {
+                            Text(subtitle).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                        }
+                        Text(VamoFormat.money(quote.amountCents)).font(.title3.bold())
                             .accessibilityIdentifier("packs.pay.amount")
                         Text("How to pay").font(.subheadline.weight(.semibold))
                         PayOptionPicker(options: quote.payOptions, selection: Binding { method ?? "" } set: { method = $0 })
                         methodBlock(quote: quote)
                         totalCard
-                        Button(PackPay.confirmLabel(method: method, totalCents: chosen?.totalCents ?? pack.priceCents)) { Task { await pay() } }
+                        Button(PackPay.confirmLabel(method: method, totalCents: chosen?.totalCents ?? quote.amountCents)) { Task { await pay() } }
                             .buttonStyle(.borderedProminent)
                             .disabled(busy || method == nil)
                             .frame(maxWidth: .infinity)
@@ -53,17 +85,17 @@ struct PackPaySheet: View {
         }
     }
 
-    @ViewBuilder private func methodBlock(quote: PackageQuote) -> some View {
+    @ViewBuilder private func methodBlock(quote: PaySheetQuote) -> some View {
         if let payHow = quote.payHow, let method {
             switch method {
             case "venmo":
-                if let handle = payHow.venmoHandle { venmoBlock(handle: handle, qr: payHow.venmoQr, amountCents: chosen?.priceCents ?? pack.priceCents) }
+                if let handle = payHow.venmoHandle { venmoBlock(title: quote.title, handle: handle, qr: payHow.venmoQr, amountCents: chosen?.priceCents ?? quote.amountCents) }
             case "zelle":
                 if payHow.zelleContact != nil || payHow.zelleQr != nil {
-                    zelleBlock(contact: payHow.zelleContact, qr: payHow.zelleQr, amountCents: chosen?.priceCents ?? pack.priceCents)
+                    zelleBlock(payeeFirst: quote.payeeFirst, contact: payHow.zelleContact, qr: payHow.zelleQr, amountCents: chosen?.priceCents ?? quote.amountCents)
                 }
             case "cash":
-                Text(Labels.shared.pay("cashLine", ["coach": coachFirst])).font(.subheadline)
+                Text(Labels.shared.pay("cashLine", ["coach": quote.payeeFirst])).font(.subheadline)
                     .accessibilityIdentifier("packs.pay.cash")
             default:
                 EmptyView()
@@ -71,10 +103,10 @@ struct PackPaySheet: View {
         }
     }
 
-    private func venmoLinks(handle: String, amountCents: Int) -> (URL, URL)? {
+    private func venmoLinks(title: String, handle: String, amountCents: Int) -> (URL, URL)? {
         let amount = String(format: "%.2f", Double(amountCents) / 100)
         var query = URLComponents()
-        query.queryItems = [URLQueryItem(name: "amount", value: amount), URLQueryItem(name: "note", value: "Vamo · \(pack.name) with \(coachFirst)")]
+        query.queryItems = [URLQueryItem(name: "amount", value: amount), URLQueryItem(name: "note", value: "Vamo · \(title)")]
         guard let tail = query.percentEncodedQuery else { return nil }
         let target = handle.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? handle
         guard let app = URL(string: "venmo://paycharge?txn=pay&recipients=\(target)&\(tail)"),
@@ -82,9 +114,9 @@ struct PackPaySheet: View {
         return (app, web)
     }
 
-    private func venmoBlock(handle: String, qr: String?, amountCents: Int) -> some View {
+    private func venmoBlock(title: String, handle: String, qr: String?, amountCents: Int) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            if let links = venmoLinks(handle: handle, amountCents: amountCents) {
+            if let links = venmoLinks(title: title, handle: handle, amountCents: amountCents) {
                 Button {
                     openURL(links.0) { accepted in if !accepted { openURL(links.1) } }
                 } label: { Label(Labels.shared.pay("payWithVenmo"), systemImage: "arrow.up.forward.app").frame(maxWidth: .infinity) }
@@ -98,16 +130,16 @@ struct PackPaySheet: View {
             }
         }
         .sheet(isPresented: $showingVenmoQr) {
-            if let qr { QRSheet(title: Labels.shared.pay("payWithVenmo"), qr: qr, label: VamoFormat.qrLabel(coach: coachFirst, method: "venmo")) }
+            if let qr { QRSheet(title: Labels.shared.pay("payWithVenmo"), qr: qr, label: VamoFormat.qrLabel(coach: title, method: "venmo")) }
         }
     }
 
-    private func zelleBlock(contact: String?, qr: String?, amountCents: Int) -> some View {
+    private func zelleBlock(payeeFirst: String, contact: String?, qr: String?, amountCents: Int) -> some View {
         let amount = VamoFormat.money(amountCents)
         return VStack(alignment: .leading, spacing: 10) {
             Text(Labels.shared.pay("payWithZelle")).font(.subheadline.weight(.semibold))
             if let qr {
-                QRCodeView(text: qr, label: VamoFormat.qrLabel(coach: coachFirst, method: "zelle"), fallback: "Use the Zelle details below.")
+                QRCodeView(text: qr, label: VamoFormat.qrLabel(coach: payeeFirst, method: "zelle"), fallback: "Use the Zelle details below.")
                     .frame(maxWidth: 260).frame(maxWidth: .infinity)
                     .accessibilityIdentifier("packs.pay.zelleQr")
                 SaveQRButton(qr: qr).frame(maxWidth: .infinity)
@@ -134,12 +166,61 @@ struct PackPaySheet: View {
     private func load() async {
         failed = false
         do throws(APIError) {
-            let fresh = try await session.api.run(.packagesQuote, PackageQuoteInput(packageId: pack.id))
-            method = fresh.suggestedMethod ?? fresh.payOptions.first?.method
-            quote = fresh
+            switch source {
+            case .pack(let pack, let coachFirst):
+                let fresh = try await session.api.run(.packagesQuote, PackageQuoteInput(packageId: pack.id))
+                let payee = coachFirst
+                quote = PaySheetQuote(title: "\(pack.name) with \(coachFirst)", subtitle: PackText.publicSummary(pack), amountCents: pack.priceCents, payeeFirst: payee, payOptions: fresh.payOptions, suggestedMethod: fresh.suggestedMethod, payHow: fresh.payHow)
+                method = fresh.suggestedMethod ?? fresh.payOptions.first?.method
+            case .balance(let pay):
+                quote = try await balanceQuote(pay)
+                method = quote?.suggestedMethod ?? quote?.payOptions.first?.method
+                if quote == nil, pay.kind == .bookingCheckout || pay.kind == .eventCheckout {
+                    await legacyCardCheckout(pay)
+                }
+            }
+            if quote == nil, failed == false, method == nil {
+                switch source {
+                case .balance(let pay) where pay.kind == .bookingCheckout || pay.kind == .eventCheckout:
+                    break
+                default:
+                    failed = true
+                }
+            }
         } catch {
             session.handle(error)
             if quote == nil { failed = true }
+        }
+    }
+
+    private func balanceQuote(_ pay: BalancePay) async throws(APIError) -> PaySheetQuote? {
+        switch pay.kind {
+        case .bookingBalance, .bookingCheckout:
+            let detail = try await session.api.run(.bookingsGet, BookingInput(bookingId: pay.ref, token: pay.token))
+            return BalancePayQuote.make(title: pay.title, subtitle: pay.subtitle, amountCents: detail.balanceDueCents ?? 0, payeeName: detail.howToPay?.payeeName ?? detail.session.providerName, payByCard: detail.payByCard, how: detail.howToPay)
+        case .eventBalance, .eventCheckout:
+            let detail = try await session.api.run(.eventsRegistration, RegistrationInput(registrationId: pay.ref, token: pay.token))
+            return BalancePayQuote.make(title: pay.title, subtitle: pay.subtitle, amountCents: detail.balanceDueCents, payeeName: detail.howToPay?.payeeName ?? "", payByCard: detail.payByCard, how: detail.howToPay)
+        }
+    }
+
+    private func legacyCardCheckout(_ pay: BalancePay) async {
+        do throws(APIError) {
+            let url: URL
+            switch pay.kind {
+            case .bookingCheckout:
+                url = try await session.api.run(.bookingsCheckout, BookingInput(bookingId: pay.ref, token: pay.token)).checkoutUrl
+            case .eventCheckout:
+                url = try await session.api.run(.eventsCheckout, RegistrationInput(registrationId: pay.ref, token: pay.token)).checkoutUrl
+            default:
+                failed = true
+                return
+            }
+            dismiss()
+            checkout(url)
+        } catch {
+            session.handle(error)
+            failed = true
         }
     }
 
@@ -148,18 +229,47 @@ struct PackPaySheet: View {
         busy = true
         defer { busy = false }
         do throws(APIError) {
-            let result = try await session.api.run(.packagesBuy, PackageBuyInput(packageId: pack.id, method: method))
-            if let url = result.checkoutUrl {
-                dismiss()
-                checkout(url)
-            } else {
-                toasts.success(PackPay.doneMessage(method: method, coachFirst: coachFirst, amountCents: chosen?.priceCents ?? pack.priceCents, serverMessage: result.message))
-                await paid()
-                dismiss()
+            switch source {
+            case .pack(let pack, _):
+                let result = try await session.api.run(.packagesBuy, PackageBuyInput(packageId: pack.id, method: method))
+                if let url = result.checkoutUrl {
+                    dismiss()
+                    checkout(url)
+                } else {
+                    await success(PackPay.doneMessage(method: method, coachFirst: quote?.payeeFirst ?? "", amountCents: chosen?.priceCents ?? quote?.amountCents ?? 0, serverMessage: result.message))
+                }
+            case .balance(let pay):
+                if method == "card" {
+                    let url: URL
+                    switch pay.kind {
+                    case .bookingBalance:
+                        url = try await session.api.run(.bookingsPayBalance, BookingInput(bookingId: pay.ref, token: pay.token)).checkoutUrl
+                    case .bookingCheckout:
+                        url = try await session.api.run(.bookingsCheckout, BookingInput(bookingId: pay.ref, token: pay.token)).checkoutUrl
+                    case .eventBalance:
+                        url = try await session.api.run(.eventsPayBalance, RegistrationInput(registrationId: pay.ref, token: pay.token)).checkoutUrl
+                    case .eventCheckout:
+                        url = try await session.api.run(.eventsCheckout, RegistrationInput(registrationId: pay.ref, token: pay.token)).checkoutUrl
+                    }
+                    dismiss()
+                    checkout(url)
+                } else if pay.kind == .bookingBalance || pay.kind == .bookingCheckout {
+                    _ = try await session.api.run(.bookingsMarkSent, MarkSentInput(bookingId: pay.ref, token: pay.token, method: method))
+                    await success(PackPay.doneMessage(method: method, coachFirst: quote?.payeeFirst ?? "", amountCents: chosen?.priceCents ?? quote?.amountCents ?? 0, serverMessage: nil))
+                } else {
+                    _ = try await session.api.run(.eventsMarkSent, EventMarkSentInput(registrationId: pay.ref, token: pay.token, method: method))
+                    await success(PackPay.doneMessage(method: method, coachFirst: quote?.payeeFirst ?? "", amountCents: chosen?.priceCents ?? quote?.amountCents ?? 0, serverMessage: nil))
+                }
             }
         } catch {
             session.handle(error)
             toasts.error(error)
         }
+    }
+
+    private func success(_ message: String) async {
+        toasts.success(message)
+        await paid()
+        dismiss()
     }
 }

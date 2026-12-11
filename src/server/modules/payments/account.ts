@@ -5,6 +5,7 @@ import { openClaims, type ClaimRow } from './claims-list'
 import { formatDateTime } from '@/lib/time'
 import { type OutsideMethod, markPaidWaysFor } from './paid-fix'
 import { maybeOne, type Db } from '../../db'
+import { businessNow } from '../../business-clock'
 import { fail } from '../../errors'
 import type { Actor } from '../users/accounts'
 import { getProcessor } from './processor'
@@ -108,7 +109,7 @@ async function playerLinks(db: Db, providerId: string, ids: { bookingIds: (strin
 }
 
 const cardTrouble = (o: { paymentStatus: string; payMethod: string | null; startsAt: Date | string }) =>
-  o.paymentStatus === 'failed' || o.paymentStatus === 'charging' || (o.payMethod === 'card' && new Date(o.startsAt).getTime() <= Date.now())
+  o.paymentStatus === 'failed' || o.paymentStatus === 'charging' || (o.payMethod === 'card' && new Date(o.startsAt).getTime() <= businessNow().getTime())
 
 export async function moneySummary(db: Db, providerId: string, days = 30): Promise<MoneySummary> {
   const timeZone = await providerTimeZone(db, providerId)

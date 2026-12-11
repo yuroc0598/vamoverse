@@ -3,6 +3,7 @@ import { cardFeeNow, processingFeeCents } from '@/lib/fees'
 import { eventDateRange, optionDaysText } from '@/lib/events-format'
 import { formatDateTime, formatTime } from '@/lib/time'
 import type { Db } from '../../db'
+import { businessNow } from '../../business-clock'
 import { cashWhen, dueAfterFailure, OWED_AMOUNT_SQL, payDeadlineSql, OWED_SQL, PLAYER_OWES_SQL } from '../bookings/owed'
 import { playersText } from './orders'
 import { bookingPath } from '../bookings/links'
@@ -61,7 +62,7 @@ interface Due { method: string | null; failed: boolean; failedAt: Date | null; d
 function dueText(d: Due, amountCents: number): string {
   const cash = d.method === 'cash' && !d.failed
   const due = dueAfterFailure(new Date(cash ? d.startsAt : d.dueAt), d.failedAt)
-  if (new Date(due).getTime() <= Date.now()) return TO_PAY_COPY.wasDue.replace('{when}', day(due, d.timeZone))
+  if (new Date(due).getTime() <= businessNow().getTime()) return TO_PAY_COPY.wasDue.replace('{when}', day(due, d.timeZone))
   if (cash) return d.event ? TO_PAY_COPY.bringCashCamp.replace('{amount}', formatMoney(amountCents)).replace('{when}', day(d.startsAt, d.timeZone)) : TO_PAY_COPY.bringCash.replace('{amount}', formatMoney(amountCents)).replace('{when}', cashWhen(d.startsAt, d.timeZone))
   return TO_PAY_COPY.payBy.replace('{when}', day(due, d.timeZone))
 }
@@ -173,7 +174,7 @@ export async function toPayRead(db: Db, userId: string): Promise<{ toPay: ToPay 
     const item = { ...raw, amountCents: cents, amountText: formatMoney(raw.waiting ? claimCents : cents), ...(orCardHow ? { howText: orCardHow, method: orCard!.ways[0] } : {}), ...(raw.waiting ? { howText: null, method: null } : {}) }
     const waitingLine = claim ? TO_PAY_COPY.waitingConfirm.replace('{coach}', claim).replace('{amount}', formatMoney(claimCents)) : null
     const line = waitingLine ?? (due ? dueText(due, item.amountCents) : item.dueText)
-    const atCourt = Boolean(due && due.method === 'cash' && !due.failed && !claim && new Date(dueAfterFailure(new Date(due.startsAt), due.failedAt)).getTime() > Date.now())
+    const atCourt = Boolean(due && due.method === 'cash' && !due.failed && !claim && new Date(dueAfterFailure(new Date(due.startsAt), due.failedAt)).getTime() > businessNow().getTime())
     return { ...item, dueText: line, howText: line?.startsWith('Bring ') ? null : item.howText, whose: kids.length ? playersText(kids) : '', atCourt }
   })
   if (!items.length) return { toPay: null, solo, regMembers }

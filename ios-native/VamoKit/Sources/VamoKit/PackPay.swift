@@ -14,3 +14,56 @@ public enum PackPay {
         return "Thanks. \(coachFirst) is told you sent \(amount)."
     }
 }
+
+public struct PaySheetQuote: Sendable, Equatable {
+    public let title: String
+    public let subtitle: String?
+    public let amountCents: Int
+    public let payeeFirst: String
+    public let payOptions: [PayOption]
+    public let suggestedMethod: PayMethod?
+    public let payHow: PackPayHow?
+
+    public init(title: String, subtitle: String?, amountCents: Int, payeeFirst: String, payOptions: [PayOption], suggestedMethod: PayMethod?, payHow: PackPayHow?) {
+        self.title = title
+        self.subtitle = subtitle
+        self.amountCents = amountCents
+        self.payeeFirst = payeeFirst
+        self.payOptions = payOptions
+        self.suggestedMethod = suggestedMethod
+        self.payHow = payHow
+    }
+}
+
+public enum BalancePayQuote {
+    public static func ordered(methods: [PayMethod], suggested: PayMethod?) -> [PayMethod] {
+        var rest = methods
+        if let suggested, let index = rest.firstIndex(of: suggested) {
+            rest.remove(at: index)
+            return [suggested] + rest
+        }
+        return rest
+    }
+
+    public static func make(title: String, subtitle: String?, amountCents: Int, payeeName: String, payByCard: PayByCard?, how: HowToPay?) -> PaySheetQuote? {
+        var methods: [PayMethod] = []
+        if payByCard != nil { methods.append("card") }
+        if let how {
+            if how.venmo != nil { methods.append("venmo") }
+            if how.zelle != nil { methods.append("zelle") }
+            if how.cash { methods.append("cash") }
+        }
+        methods = ordered(methods: methods, suggested: how?.method)
+        guard !methods.isEmpty else { return nil }
+        let options = methods.map { method -> PayOption in
+            if method == "card", let card = payByCard {
+                return PayOption(method: "card", priceCents: card.amountCents, processingFeeCents: card.processingFeeCents, totalCents: card.totalCents, cardTiming: nil, timingText: nil)
+            }
+            return PayOption(method: method, priceCents: amountCents, processingFeeCents: 0, totalCents: amountCents, cardTiming: nil, timingText: nil)
+        }
+        let trimmed = payeeName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let first = trimmed.split(separator: " ").first.map(String.init) ?? trimmed
+        let payHow = how.map { PackPayHow(venmoHandle: $0.venmo?.handle, venmoQr: $0.venmo?.qr, zelleQr: $0.zelle?.qr, zelleContact: $0.zelle?.contact, takesCash: $0.cash, methodChoices: []) }
+        return PaySheetQuote(title: title, subtitle: subtitle, amountCents: amountCents, payeeFirst: first, payOptions: options, suggestedMethod: methods.first, payHow: payHow)
+    }
+}

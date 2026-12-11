@@ -1,6 +1,7 @@
 import { COACH_CALENDAR_COPY } from '@/lib/calendar-format'
 import { nameList, SERIES_STATUS_COPY } from '@/lib/format'
 import type { Db } from '../../db'
+import { businessNow } from '../../business-clock'
 import { OPEN_SQL } from '../bookings/status'
 
 const fill = (text: string, values: Record<string, string | number>) => Object.entries(values).reduce((s, [k, v]) => s.replaceAll(`{${k}}`, String(v)), text)
@@ -19,9 +20,9 @@ export async function seriesStatuses(db: Db, offeringIds: string[]): Promise<Map
     `SELECT s.offering_id AS "offeringId", b.player_name AS name, count(*)::int AS total,
        count(*) FILTER (WHERE b.status IN ('confirmed','attended'))::int AS confirmed, bool_or(o.repeat_weekdays IS NOT NULL) AS repeating
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = s.offering_id
-     WHERE s.offering_id = ANY($1) AND o.visibility = 'invite' AND s.status = 'scheduled' AND s.starts_at > now()
+     WHERE s.offering_id = ANY($1) AND o.visibility = 'invite' AND s.status = 'scheduled' AND s.starts_at > $2::timestamptz
        AND b.status IN ('held','invited','confirmed','offered')
-     GROUP BY s.offering_id, b.player_name ORDER BY s.offering_id, min(b.created_at)`, [offeringIds])
+     GROUP BY s.offering_id, b.player_name ORDER BY s.offering_id, min(b.created_at)`, [offeringIds, businessNow()])
   const out = new Map<string, string[]>()
   for (const r of rows) out.set(r.offeringId, [...(out.get(r.offeringId) ?? []), studentText(r, r.repeating)])
   return new Map([...out].map(([id, parts]) => [id, parts.join(', ')]))
@@ -30,8 +31,8 @@ export async function seriesStatuses(db: Db, offeringIds: string[]): Promise<Map
 export async function inviteText(db: Db, where: { offeringId?: string; sessionId?: string }): Promise<string | null> {
   const names = (await db.query<{ name: string }>(
     `SELECT u.display_name AS name FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN users u ON u.id = b.booked_by_user_id
-     WHERE b.status = 'invited' AND s.status = 'scheduled' AND s.starts_at > now() AND ${where.sessionId ? 's.id = $1' : 's.offering_id = $1'}
-     GROUP BY u.id, u.display_name ORDER BY min(b.created_at)`, [where.sessionId ?? where.offeringId])).map((r) => r.name)
+     WHERE b.status = 'invited' AND s.status = 'scheduled' AND s.starts_at > $2::timestamptz AND ${where.sessionId ? 's.id = $1' : 's.offering_id = $1'}
+     GROUP BY u.id, u.display_name ORDER BY min(b.created_at)`, [where.sessionId ?? where.offeringId, businessNow()])).map((r) => r.name)
   return names.length ? fill(SERIES_STATUS_COPY.invited, { who: nameList(names) }) : null
 }
 
@@ -53,6 +54,6 @@ export async function sessionWho(db: Db, sessionIds: string[]): Promise<Map<stri
 export async function emptyInviteDates(db: Db, offeringId: string): Promise<string[]> {
   return (await db.query<{ id: string }>(
     `SELECT s.id FROM sessions s JOIN offerings o ON o.id = s.offering_id
-     WHERE s.offering_id = $1 AND o.visibility = 'invite' AND s.status = 'scheduled' AND s.starts_at > now()
-       AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = s.id AND b.status IN ${OPEN_SQL})`, [offeringId])).map((r) => r.id)
+     WHERE s.offering_id = $1 AND o.visibility = 'invite' AND s.status = 'scheduled' AND s.starts_at > $2::timestamptz
+       AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = s.id AND b.status IN ${OPEN_SQL})`, [offeringId, businessNow()])).map((r) => r.id)
 }

@@ -1,5 +1,6 @@
 import { addDays, formatDateTime, zonedParts } from '@/lib/time'
 import type { Db } from '../../db'
+import { businessNow } from '../../business-clock'
 import { bookingPath } from '../bookings/links'
 import { enqueue } from './outbox'
 
@@ -14,7 +15,7 @@ interface Upcoming {
   hoursAway: number
 }
 
-export function startsDayWord(startsAt: Date | string, timeZone: string, now = new Date()): string {
+export function startsDayWord(startsAt: Date | string, timeZone: string, now = businessNow()): string {
   const day = zonedParts(new Date(startsAt), timeZone).date
   const today = zonedParts(now, timeZone).date
   if (day === today) return 'Today'
@@ -26,10 +27,10 @@ export async function enqueueReminders(db: Db): Promise<number> {
   const rows = await db.query<Upcoming>(
     `SELECT b.id AS "bookingId", b.booked_by_user_id AS "userId", o.title, s.starts_at AS "startsAt", o.timezone,
        COALESCE(c.name, o.location_name) AS location, b.player_name AS "playerName",
-       EXTRACT(EPOCH FROM (s.starts_at - now())) / 3600 AS "hoursAway"
+       EXTRACT(EPOCH FROM (s.starts_at - $1::timestamptz)) / 3600 AS "hoursAway"
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id
      LEFT JOIN courts c ON c.id = o.court_id
-     WHERE b.status = 'confirmed' AND s.status = 'scheduled' AND s.starts_at > now() AND s.starts_at <= now() + interval '24 hours'`)
+     WHERE b.status = 'confirmed' AND s.status = 'scheduled' AND s.starts_at > $1::timestamptz AND s.starts_at <= $1::timestamptz + interval '24 hours'`, [businessNow()])
   for (const r of rows) {
     const twoHour = r.hoursAway <= 2
     await enqueue(db, {

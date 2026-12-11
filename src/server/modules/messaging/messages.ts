@@ -1,6 +1,7 @@
 import { logger } from '@/lib/logger'
 import { inTransaction, maybeOne, tx, type Db } from '../../db'
 import { fail } from '../../errors'
+import { businessNow } from '../../business-clock'
 import { newId } from '../../ids'
 import { enqueue } from '../notifications/outbox'
 import type { Actor } from '../users/accounts'
@@ -105,8 +106,8 @@ export interface Convo {
 const IN_GROUP = `(b.status IN ('confirmed','attended') OR (b.status = 'cancelled' AND s.status = 'cancelled'))`
 const OPEN_REG = `(r.status = 'confirmed' OR (r.status = 'cancelled' AND e.status = 'cancelled'))`
 const ACTIVE = (player: string, provider: string) => `EXISTS (SELECT 1 FROM clients cl WHERE cl.player_id = ${player} AND cl.provider_id = ${provider} AND cl.status = 'active')`
-const UPCOMING_BOOKING = `b.status IN ('confirmed','invited','requested','held','offered') AND s.status = 'scheduled' AND s.starts_at > now()`
-const UPCOMING_REG = `r.status IN ('held','confirmed','waitlisted','offered') AND e.status = 'published' AND (SELECT max(d.ends_at) FROM event_days d WHERE d.event_id = e.id) > now()`
+const UPCOMING_BOOKING = (now: string) => `b.status IN ('confirmed','invited','requested','held','offered') AND s.status = 'scheduled' AND s.starts_at > ${now}`
+const UPCOMING_REG = (now: string) => `r.status IN ('held','confirmed','waitlisted','offered') AND e.status = 'published' AND (SELECT max(d.ends_at) FROM event_days d WHERE d.event_id = e.id) > ${now}`
 export const NOT_BLOCKED = `NOT EXISTS (SELECT 1 FROM provider_blocks bl JOIN conversations cb ON cb.provider_id = bl.provider_id WHERE cb.id = $1 AND bl.user_id = q.u)`
 const GROUP_OFFERING = (o: string) => `${o}.kind IN ('group', 'semi_private')`
 export const PAST_SQL = (now: string = 'now()') => `CASE c.kind
@@ -117,11 +118,11 @@ const SHOWN_SQL = (now: string = 'now()') => `(cm.hidden_at IS NULL OR (c.kind N
   OR EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = c.id AND m.created_at > cm.hidden_at AND ${UPDATE_VISIBLE_SQL('m', 'cm.user_id', 'c', 'pr')}))`
 export const HOST_SQL = (user: string) => `COALESCE(${user} = pr.user_id OR (c.kind = 'event' AND EXISTS (SELECT 1 FROM event_hosts h WHERE h.event_id = c.event_id AND h.user_id = ${user} AND h.status = 'accepted')), false)`
 
-export function qualifyingSql(kind: ThreadKind, childSourcesOnly = false): string | null {
+export function qualifyingSql(kind: ThreadKind, childSourcesOnly = false, now: string = 'now()'): string | null {
   if (kind === 'offering') {
     return `SELECT b.booked_by_user_id AS u, max(b.created_at) AS since FROM conversations c
       JOIN bookings b ON b.offering_id = c.offering_id JOIN sessions s ON s.id = b.session_id${childSourcesOnly ? ' JOIN players cp ON cp.id = b.player_id' : ''}
-      WHERE c.id = $1 AND ${IN_GROUP} AND (${ACTIVE('b.player_id', 'c.provider_id')} OR ${UPCOMING_BOOKING})${childSourcesOnly ? ' AND cp.guardian_user_id = b.booked_by_user_id' : ''} GROUP BY 1`
+      WHERE c.id = $1 AND ${IN_GROUP} AND (${ACTIVE('b.player_id', 'c.provider_id')} OR ${UPCOMING_BOOKING(now)})${childSourcesOnly ? ' AND cp.guardian_user_id = b.booked_by_user_id' : ''} GROUP BY 1`
   }
   if (kind === 'event') {
     const hosts = childSourcesOnly ? '' : `SELECT h.user_id AS u, '-infinity'::timestamptz AS since FROM conversations c JOIN event_hosts h ON h.event_id = c.event_id
@@ -129,27 +130,27 @@ export function qualifyingSql(kind: ThreadKind, childSourcesOnly = false): strin
       UNION ALL
       `
     return `${hosts}SELECT r.booked_by_user_id${childSourcesOnly ? ' AS u' : ''}, max(r.created_at)${childSourcesOnly ? ' AS since' : ''} FROM conversations c JOIN event_registrations r ON r.event_id = c.event_id JOIN events e ON e.id = r.event_id${childSourcesOnly ? ' JOIN players cp ON cp.id = r.player_id' : ''}
-      WHERE c.id = $1 AND ${OPEN_REG} AND (${ACTIVE('r.player_id', 'e.creator_provider_id')} OR ${UPCOMING_REG} OR e.status = 'cancelled')${childSourcesOnly ? ' AND cp.guardian_user_id = r.booked_by_user_id' : ''} GROUP BY 1`
+      WHERE c.id = $1 AND ${OPEN_REG} AND (${ACTIVE('r.player_id', 'e.creator_provider_id')} OR ${UPCOMING_REG(now)} OR e.status = 'cancelled')${childSourcesOnly ? ' AND cp.guardian_user_id = r.booked_by_user_id' : ''} GROUP BY 1`
   }
   if (kind === 'group') {
     return `SELECT COALESCE(p.user_id, p.guardian_user_id) AS u, max(gm.added_at) AS since FROM conversations c
       JOIN student_group_members gm ON gm.group_id = c.group_id JOIN players p ON p.id = gm.player_id
       WHERE c.id = $1${childSourcesOnly ? ' AND p.guardian_user_id IS NOT NULL' : ''} AND (${ACTIVE('p.id', 'c.provider_id')} OR EXISTS (SELECT 1 FROM bookings b JOIN sessions s ON s.id = b.session_id
-        WHERE b.player_id = p.id AND b.provider_id = c.provider_id AND ${UPCOMING_BOOKING})) GROUP BY 1`
+        WHERE b.player_id = p.id AND b.provider_id = c.provider_id AND ${UPCOMING_BOOKING(now)})) GROUP BY 1`
   }
   if (kind === 'direct' || kind === 'pair' || kind === 'adult_group') return null
   return assertNever(kind)
 }
 
 export async function syncMemberRows(db: Db, conversationId: string, kind: ThreadKind): Promise<void> {
-  const sql = qualifyingSql(kind)
+  const sql = qualifyingSql(kind, false, '$2')
   if (!sql) return
   const q = `SELECT pr.user_id AS u, '-infinity'::timestamptz AS since FROM conversations c JOIN providers pr ON pr.id = c.provider_id WHERE c.id = $1
     UNION ALL ${sql}`
   await db.query(
     `UPDATE conversation_members SET left_at = now(), left_by_sync = true WHERE conversation_id = $1 AND left_at IS NULL
-       AND user_id NOT IN (SELECT u FROM (${q}) q WHERE u IS NOT NULL AND ${NOT_BLOCKED})`, [conversationId])
-  const childSql = qualifyingSql(kind, true)
+       AND user_id NOT IN (SELECT u FROM (${q}) q WHERE u IS NOT NULL AND ${NOT_BLOCKED})`, [conversationId, businessNow()])
+  const childSql = qualifyingSql(kind, true, '$2')
   const decided = `COALESCE((SELECT d.show_name FROM chat_first_join d JOIN users du ON du.id = d.user_id JOIN conversations dc ON dc.id = $1
       WHERE d.user_id = fm.u AND d.kind = dc.kind AND d.source_id = COALESCE(dc.offering_id, dc.event_id, dc.group_id)
         AND du.adult_confirmed_at IS NOT NULL AND du.onboarded_at IS NOT NULL AND du.deleted_at IS NULL AND fm.first_since > '-infinity'::timestamptz
@@ -157,10 +158,10 @@ export async function syncMemberRows(db: Db, conversationId: string, kind: Threa
   await db.query(
     `INSERT INTO conversation_members (conversation_id, user_id, show_name)
      SELECT $1, fm.u, ${decided} FROM (SELECT q.u, min(q.since) AS first_since FROM (${q}) q WHERE q.u IS NOT NULL AND ${NOT_BLOCKED} GROUP BY q.u) fm
-     ON CONFLICT DO NOTHING`, [conversationId])
+     ON CONFLICT DO NOTHING`, [conversationId, businessNow()])
   await db.query(
     `UPDATE conversation_members m SET left_at = NULL, left_by_sync = false FROM (SELECT u, max(since) AS since FROM (${q}) q WHERE ${NOT_BLOCKED} GROUP BY u) q
-     WHERE m.conversation_id = $1 AND m.user_id = q.u AND m.left_at IS NOT NULL AND (m.left_by_sync OR q.since > m.left_at)`, [conversationId])
+     WHERE m.conversation_id = $1 AND m.user_id = q.u AND m.left_at IS NOT NULL AND (m.left_by_sync OR q.since > m.left_at)`, [conversationId, businessNow()])
 }
 
 export async function syncMembers(db: Db, conversationId: string, kind: ThreadKind): Promise<void> {
@@ -207,9 +208,9 @@ async function memberAfterSync(sync: typeof syncMembers, db: Db, actor: Actor, c
 
 export type GroupReportAccess = 'ok' | 'not_found' | 'not_group' | 'group_admin'
 
-export function memberCurrentSql(kind: ThreadKind): string {
+export function memberCurrentSql(kind: ThreadKind, now: string = 'now()'): string {
   const active = `EXISTS (SELECT 1 FROM conversation_members cm WHERE cm.conversation_id = $1 AND cm.user_id = $2 AND cm.left_at IS NULL)`
-  const sql = qualifyingSql(kind)
+  const sql = qualifyingSql(kind, false, now)
   if (!sql) return active
   const q = `SELECT pr.user_id AS u, '-infinity'::timestamptz AS since FROM conversations c JOIN providers pr ON pr.id = c.provider_id WHERE c.id = $1
     UNION ALL ${sql}`
@@ -218,7 +219,9 @@ export function memberCurrentSql(kind: ThreadKind): string {
 
 export async function groupReportAccess(db: Db, actor: Actor, convo: Convo | null): Promise<GroupReportAccess> {
   if (!convo || convo.archivedAt) return 'not_found'
-  const row = await maybeOne<{ ok: boolean }>(db, `SELECT ${memberCurrentSql(convo.kind)} AS ok`, [convo.id, actor.userId])
+  const mcsql = memberCurrentSql(convo.kind, '$3')
+  const row = await maybeOne<{ ok: boolean }>(db, `SELECT ${mcsql} AS ok`,
+    mcsql.includes('$3') ? [convo.id, actor.userId, businessNow()] : [convo.id, actor.userId])
   if (!row?.ok) return 'not_found'
   if (oneToOne(convo.kind)) return 'not_group'
   if ((await isHost(db, convo, actor.userId)) || (convo.kind === 'adult_group' && convo.ownerUserId === actor.userId)) return 'group_admin'
@@ -236,11 +239,11 @@ interface Standing { clientRows: number; activeRows: number; upcoming: boolean }
 async function standing(db: Db, providerId: string, userId: string): Promise<Standing> {
   return (await maybeOne<Standing>(db,
     `SELECT count(*)::int AS "clientRows", count(*) FILTER (WHERE c.status = 'active')::int AS "activeRows",
-       EXISTS (SELECT 1 FROM bookings b JOIN sessions s ON s.id = b.session_id WHERE b.provider_id = $1 AND b.booked_by_user_id = $2 AND ${UPCOMING_BOOKING})
+       EXISTS (SELECT 1 FROM bookings b JOIN sessions s ON s.id = b.session_id WHERE b.provider_id = $1 AND b.booked_by_user_id = $2 AND ${UPCOMING_BOOKING('$3')})
        OR EXISTS (SELECT 1 FROM event_registrations r JOIN events e ON e.id = r.event_id
-         WHERE e.creator_provider_id = $1 AND r.booked_by_user_id = $2 AND ${UPCOMING_REG}) AS upcoming
+         WHERE e.creator_provider_id = $1 AND r.booked_by_user_id = $2 AND ${UPCOMING_REG('$3')}) AS upcoming
      FROM clients c JOIN players p ON p.id = c.player_id
-     WHERE c.provider_id = $1 AND (p.user_id = $2 OR p.guardian_user_id = $2)`, [providerId, userId]))!
+     WHERE c.provider_id = $1 AND (p.user_id = $2 OR p.guardian_user_id = $2)`, [providerId, userId, businessNow()]))!
 }
 
 const removed = (s: Standing) => !s.upcoming && s.clientRows > 0 && s.activeRows === 0
@@ -842,14 +845,14 @@ async function leaveBlocker(db: Db, convo: Convo, userId: string): Promise<strin
   if (convo.kind === 'offering') {
     const booked = await maybeOne(db,
       `SELECT 1 FROM bookings b JOIN sessions s ON s.id = b.session_id WHERE b.offering_id = $1 AND b.booked_by_user_id = $2
-         AND b.status IN ('confirmed','invited','requested') AND s.status = 'scheduled' AND s.ends_at > now()`, [convo.offeringId, userId])
+         AND b.status IN ('confirmed','invited','requested') AND s.status = 'scheduled' AND s.ends_at > $3::timestamptz`, [convo.offeringId, userId, businessNow()])
     return booked ? MESSAGE_COPY.leaveBooked : null
   }
   if (convo.kind === 'event') {
     const booked = await maybeOne(db,
       `SELECT 1 FROM event_registrations r JOIN events e ON e.id = r.event_id WHERE r.event_id = $1 AND r.booked_by_user_id = $2
          AND r.status IN ('held','confirmed','waitlisted','offered') AND e.status = 'published'
-         AND (SELECT max(d.ends_at) FROM event_days d WHERE d.event_id = e.id) > now()`, [convo.eventId, userId])
+         AND (SELECT max(d.ends_at) FROM event_days d WHERE d.event_id = e.id) > $3::timestamptz`, [convo.eventId, userId, businessNow()])
     return booked ? MESSAGE_COPY.leaveBooked : null
   }
   return null
@@ -857,9 +860,9 @@ async function leaveBlocker(db: Db, convo: Convo, userId: string): Promise<strin
 
 async function parentNameWarning(db: Db, convo: Convo, viewerHost: boolean, userId: string): Promise<boolean> {
   if (oneToOne(convo.kind) || viewerHost) return false
-  const sql = qualifyingSql(convo.kind, true)
+  const sql = qualifyingSql(convo.kind, true, '$3')
   if (!sql) return false
-  return Boolean(await maybeOne(db, `SELECT 1 FROM (${sql}) q WHERE q.u = $2 AND ${NOT_BLOCKED} LIMIT 1`, [convo.id, userId]))
+  return Boolean(await maybeOne(db, `SELECT 1 FROM (${sql}) q WHERE q.u = $2 AND ${NOT_BLOCKED} LIMIT 1`, [convo.id, userId, businessNow()]))
 }
 
 export async function listMembers(db: Db, actor: Actor, conversationId: string, mentionPicker = false): Promise<{ members: Member[]; muted: boolean; notifyTier: NotifyTier | 'mute'; muteUntil: Date | null; muteChoice: MuteChoice; showName: boolean; showNameParentWarning: boolean; canLeave: boolean; leaveReason: string | null; canReportGroup: boolean }> {

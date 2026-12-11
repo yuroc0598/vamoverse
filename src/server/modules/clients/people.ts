@@ -1,5 +1,6 @@
 import { maybeOne, tx, type Db } from '../../db'
 import { fail } from '../../errors'
+import { businessNow } from '../../business-clock'
 import { newId } from '../../ids'
 import { formatSessionRange } from '@/lib/time'
 import { eventDateRange, REGISTRATION_STATUS_LABELS } from '@/lib/events-format'
@@ -53,15 +54,15 @@ export async function personPage(db: Db, providerId: string, playerId: string): 
   const lessons = await db.query<{ sessionId: string; title: string; startsAt: Date; endsAt: Date; timezone: string; status: string }>(
     `SELECT s.id AS "sessionId", o.title, s.starts_at AS "startsAt", s.ends_at AS "endsAt", o.timezone, b.status
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id
-     WHERE b.player_id = $1 AND b.provider_id = $2 AND s.status = 'scheduled' AND s.starts_at > now()
-       AND b.status IN ('held','invited','requested','confirmed','waitlisted','offered') ORDER BY s.starts_at LIMIT 20`, [playerId, providerId])
+     WHERE b.player_id = $1 AND b.provider_id = $2 AND s.status = 'scheduled' AND s.starts_at > $3::timestamptz
+       AND b.status IN ('held','invited','requested','confirmed','waitlisted','offered') ORDER BY s.starts_at LIMIT 20`, [playerId, providerId, businessNow()])
   const camps = await db.query<{ eventId: string; title: string; startDate: string; endDate: string; status: string }>(
     `SELECT e.id AS "eventId", e.title, r.status,
        (SELECT min(date)::text FROM event_days d WHERE d.event_id = e.id AND d.status = 'scheduled') AS "startDate",
        (SELECT max(date)::text FROM event_days d WHERE d.event_id = e.id AND d.status = 'scheduled') AS "endDate"
      FROM event_registrations r JOIN events e ON e.id = r.event_id
      WHERE r.player_id = $1 AND e.creator_provider_id = $2 AND e.status = 'published' AND r.status IN ('held','confirmed','waitlisted','offered')
-       AND (SELECT max(d.ends_at) FROM event_days d WHERE d.event_id = e.id) > now() ORDER BY 4`, [playerId, providerId])
+       AND (SELECT max(d.ends_at) FROM event_days d WHERE d.event_id = e.id) > $3::timestamptz ORDER BY 4`, [playerId, providerId, businessNow()])
   const past = await db.query<{ sessionId: string; title: string; startsAt: Date; endsAt: Date; timezone: string; came: boolean }>(
     `SELECT s.id AS "sessionId", o.title, s.starts_at AS "startsAt", s.ends_at AS "endsAt", o.timezone, b.status = 'attended' AS came
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id

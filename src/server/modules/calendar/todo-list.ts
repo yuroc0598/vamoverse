@@ -1,6 +1,7 @@
 import { formatMoney, KIND_LABELS, type OfferingKind, PAY_METHOD_LABELS, TODO_COPY, TODO_LIST_COPY as T, TODO_THREAD_COPY } from '@/lib/format'
 import { formatDateTime, formatTime, zonedParts } from '@/lib/time'
 import { maybeOne, type Db } from '../../db'
+import { businessNow } from '../../business-clock'
 import type { Actor } from '../users/accounts'
 import { openClaimChecks } from '../payments/claim-checks'
 import { readClaims } from '../payments/claims-list'
@@ -140,9 +141,9 @@ async function playerCards(db: Db, actor: Actor): Promise<TodoCardX[]> {
        s.starts_at AS "startsAt", o.timezone, (b.moved_at IS NOT NULL AND b.move_answered_at IS NULL) AS moved, b.offer_expires_at AS "offerUntil"
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id JOIN providers pr ON pr.id = b.provider_id JOIN users u ON u.id = pr.user_id
      LEFT JOIN players p ON p.id = b.player_id
-     WHERE (b.booked_by_user_id = $1 OR p.guardian_user_id = $1) AND s.status = 'scheduled' AND s.starts_at > now()
+     WHERE (b.booked_by_user_id = $1 OR p.guardian_user_id = $1) AND s.status = 'scheduled' AND s.starts_at > $2::timestamptz
        AND (b.status IN ('invited','offered') OR (b.status = 'confirmed' AND b.moved_at IS NOT NULL AND b.move_answered_at IS NULL))
-     ORDER BY s.starts_at, b.created_at, b.player_name, b.id`, [actor.userId])
+     ORDER BY s.starts_at, b.created_at, b.player_name, b.id`, [actor.userId, businessNow()])
   const seriesKey = (b: (typeof mine)[number]) => `${b.offeringId}:${b.playerId}`
   const invitesBySeries = new Map<string, (typeof mine)[number][]>()
   for (const b of mine) if (b.status === 'invited' && b.playerId) invitesBySeries.set(seriesKey(b), [...(invitesBySeries.get(seriesKey(b)) ?? []), b])

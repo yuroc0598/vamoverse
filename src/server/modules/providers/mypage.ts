@@ -1,5 +1,6 @@
 import { maybeOne, updateRow, type Db } from '../../db'
 import { fail } from '../../errors'
+import { businessNow } from '../../business-clock'
 import { SESSION_SELECT, type SessionView } from '../schedule/sessions'
 
 export interface MyPageVisibility {
@@ -58,10 +59,10 @@ export async function listMyPageUpcoming(db: Db, providerId: string): Promise<My
   const rows = await db.query<SessionView>(
     `${SESSION_SELECT}
      WHERE s.provider_id = $1 AND s.status = 'scheduled' AND o.status = 'active' AND o.visibility = 'public'
-       AND s.starts_at > now()
+       AND s.starts_at > $2::timestamptz
        AND NOT EXISTS (SELECT 1 FROM my_page_hidden_offerings h WHERE h.provider_id = $1 AND h.offering_id = o.id)
      ORDER BY s.starts_at`,
-    [providerId])
+    [providerId, businessNow()])
   const hidden = new Set((await db.query<{ sessionId: string }>(
     `SELECT session_id AS "sessionId" FROM my_page_hidden_sessions WHERE provider_id = $1`, [providerId])).map((h) => h.sessionId))
   return rows.map((s) => ({ ...s, hidden: hidden.has(s.id) }))

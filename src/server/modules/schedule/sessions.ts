@@ -146,7 +146,7 @@ export async function listProviderSessions(db: Db, providerId: string, from: Dat
 }
 
 export async function listOfferingSessions(db: Db, offeringId: string): Promise<(SessionView & { whoText: string | null; statusLabel: string | null })[]> {
-  const rows = await db.query<SessionView>(`${SESSION_SELECT} WHERE s.offering_id = $1 AND s.status = 'scheduled' AND s.ends_at > now() ORDER BY s.starts_at`, [offeringId])
+  const rows = await db.query<SessionView>(`${SESSION_SELECT} WHERE s.offering_id = $1 AND s.status = 'scheduled' AND s.ends_at > $2::timestamptz ORDER BY s.starts_at`, [offeringId, businessNow()])
   const who = await sessionWho(db, rows.map((r) => r.id))
   return rows.map((r) => ({ ...r, whoText: who.get(r.id) ?? null, statusLabel: sessionStatusLabel(r) }))
 }
@@ -173,10 +173,10 @@ export async function listPublicSessions(db: Db, providerId: string, days = 28):
   return db.query<SessionView>(
     `${SESSION_SELECT}
      WHERE s.provider_id = $1 AND s.status = 'scheduled' AND o.status = 'active' AND o.visibility = 'public'
-       AND s.starts_at > now() AND s.starts_at < now() + make_interval(days => $2)
+       AND s.starts_at > $3::timestamptz AND s.starts_at < $3::timestamptz + make_interval(days => $2)
        AND ${COACH_FREE_SQL}
      ORDER BY s.starts_at`,
-    [providerId, days])
+    [providerId, days, businessNow()])
 }
 
 export type MySessionState = 'booked' | 'invited' | 'waitlisted' | 'requested'

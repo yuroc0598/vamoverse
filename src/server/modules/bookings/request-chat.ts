@@ -1,6 +1,7 @@
 import { MESSAGE_COPY } from '@/lib/format'
 import { maybeOne, tx } from '../../db'
 import { fail } from '../../errors'
+import { businessNow } from '../../business-clock'
 import { eitherBlocked } from '../clients/blocks'
 import { isConnected } from '../connections/connections'
 import { directThread } from '../messaging/messages'
@@ -16,7 +17,7 @@ export async function startForBooking(actor: Actor, bookingId: string): Promise<
     const { booking, session } = await lockBooking(t, bookingId, providerId)
     if (booking.providerId !== providerId || session.providerId !== providerId ||
         session.providerUserId !== userId || booking.offeringId !== session.offeringId) throw fail.notFound('Request')
-    if (booking.status !== 'requested' || session.status !== 'scheduled' || session.offeringStatus !== 'active' || new Date(session.startsAt).getTime() <= Date.now()) {
+    if (booking.status !== 'requested' || session.status !== 'scheduled' || session.offeringStatus !== 'active' || new Date(session.startsAt).getTime() <= businessNow().getTime()) {
       throw fail.conflict(MESSAGE_COPY.requestNotPending, { reason: 'request_not_pending' })
     }
     if (session.kind !== 'hitting' || booking.priceCents <= 0 || session.priceCents <= 0) {

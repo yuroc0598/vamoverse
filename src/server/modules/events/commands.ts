@@ -29,6 +29,7 @@ import {
   getEventRow, refuseUnfinishedPricing, requireEventRow, updateEvent, type EventRow,
 } from './events'
 import { registrationBalanceUrl, registrationCheckoutUrl, registrationOrderBalanceUrl, registrationOrderCheckoutUrl } from './checkout'
+import { campQuote, campQuoteInput } from './quote'
 import { MAX_ORDER_PLAYERS, orderSummary } from '../payments/orders'
 import { registrationPath } from './links'
 import {
@@ -39,7 +40,7 @@ import { attendanceFor, listRegistrations, markAttendance, myRegistrations, regi
 import { markRegistrationSent, registrationRefundSent } from './sent'
 import { inviteHost, leaveEvent, removeHost, respondHost } from './hosts'
 import { eventSchedule, findEvents, hostingEvents, range } from './lists'
-import { fixtureBusinessNow } from '../../business-clock'
+import { businessNow, fixtureBusinessNow } from '../../business-clock'
 import { nextMatchFor, publicName, requireDivision } from './draws'
 import { eventDetail, eventPublic, hostAccess, listDays, permissionsFor, signupCount, toEventCard, type EventPermissions, type HostAccess } from './views'
 
@@ -190,7 +191,7 @@ export const eventCommands = {
     run: async ({ actor, db }, { eventId: id }) => {
       const { access } = await requireRole(db, actor, id, 'creator', 'canPublish')
       refuseUnfinishedPricing((await requireEventRow(db, id)))
-      const future = await maybeOne(db, `SELECT 1 FROM event_days WHERE event_id = $1 AND status = 'scheduled' AND starts_at > now()`, [id])
+      const future = await maybeOne(db, `SELECT 1 FROM event_days WHERE event_id = $1 AND status = 'scheduled' AND starts_at > $2::timestamptz`, [id, businessNow()])
       if (!future) throw fail.badRequest('Add a day in the future before publishing.', { reason: 'schedule_empty' })
       const threadId = await tx(async (t) => {
         const flipped = await t.query<{ title: string; audience: string; providerId: string }>(
@@ -328,6 +329,15 @@ export const eventCommands = {
     mutates: false,
     input: z.object({ kind: z.enum(['camp', 'match']).optional(), area: z.string().trim().max(80).optional(), query: z.string().trim().max(80).optional() }),
     run: ({ db }, input) => findEvents(db, input),
+  }),
+
+  'events.quote': command({
+    summary: 'A camp option with its pay options, the suggested method and the organizer’s pay details, for the shared Pay sheet: same shape as packages.quote.',
+    access: 'user',
+    mutates: false,
+    assistant: false,
+    input: campQuoteInput,
+    run: ({ actor, db }, input) => campQuote(db, actor, input),
   }),
 
   'events.register': command({

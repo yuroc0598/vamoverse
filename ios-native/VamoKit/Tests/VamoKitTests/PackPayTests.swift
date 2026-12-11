@@ -42,3 +42,37 @@ struct PackPayTests {
         #expect(sent.checkoutUrl == nil && sent.message == "Paid.")
     }
 }
+
+struct BalancePayQuoteTests {
+    private func card(_ amount: Int = 45000, fee: Int = 1350) -> PayByCard {
+        PayByCard(amountCents: amount, processingFeeCents: fee, totalCents: amount + fee)
+    }
+
+    private func how(venmo: HowToPay.Venmo? = nil, zelle: HowToPay.Zelle? = nil, cash: Bool = false, method: PayMethod? = nil) -> HowToPay {
+        HowToPay(sentLabel: nil, method: method, payNow: true, amountCents: 45000, amountText: "$450", note: "", payeeName: "Alex Rivera",
+                 venmo: venmo, zelle: zelle, cash: cash, sent: nil, notReceivedAt: nil, canMarkSent: true)
+    }
+
+    @Test func cardStaysAvailableOnlyWithACardQuoteAndTheFeeIsCarried() {
+        let quote = BalancePayQuote.make(title: "Winter Junior Camp", subtitle: nil, amountCents: 45000, payeeName: "Alex Rivera", payByCard: card(), how: nil)!
+        #expect(quote.payOptions.map(\.method) == ["card"])
+        #expect(quote.payOptions.first?.processingFeeCents == 1350 && quote.payOptions.first?.totalCents == 46350)
+        #expect(quote.suggestedMethod == "card" && quote.payeeFirst == "Alex" && quote.payHow == nil)
+    }
+
+    @Test func theLastUsedMethodLeadsAndUnusableChoicesStayOut() {
+        let venmo = HowToPay.Venmo(handle: "alex-tennis", appUrl: URL(string: "venmo://x")!, webUrl: URL(string: "https://venmo.com/x")!, qr: nil)
+        let quote = BalancePayQuote.make(title: "Winter Junior Camp", subtitle: "Noah", amountCents: 45000, payeeName: "Alex Rivera",
+                                         payByCard: card(), how: how(venmo: venmo, cash: true, method: "cash"))!
+        #expect(quote.payOptions.map(\.method) == ["cash", "card", "venmo"])
+        #expect(quote.suggestedMethod == "cash")
+        #expect(quote.payOptions.filter { $0.method != "card" }.allSatisfy { $0.processingFeeCents == 0 && $0.totalCents == 45000 })
+        #expect(quote.payHow?.venmoHandle == "alex-tennis" && quote.payHow?.takesCash == true)
+    }
+
+    @Test func nothingPayableYieldsNoQuote() {
+        #expect(BalancePayQuote.make(title: "Camp", subtitle: nil, amountCents: 45000, payeeName: "Alex", payByCard: nil, how: nil) == nil)
+        #expect(BalancePayQuote.ordered(methods: ["card", "venmo"], suggested: "zelle") == ["card", "venmo"])
+        #expect(BalancePayQuote.ordered(methods: ["card", "venmo"], suggested: "venmo") == ["venmo", "card"])
+    }
+}

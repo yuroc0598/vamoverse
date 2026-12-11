@@ -90,7 +90,7 @@ const startOf = (t: Db, sessionId: string) => maybeOne<{ startsAt: Date; timezon
   `SELECT s.starts_at AS "startsAt", o.timezone FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE s.id = $1`, [sessionId])
 
 const firstStartOf = (t: Db, offeringId: string) => maybeOne<{ id: string; startsAt: Date; timezone: string }>(t,
-  `SELECT s.id, s.starts_at AS "startsAt", o.timezone FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE s.offering_id = $1 AND s.status = 'scheduled' AND s.starts_at > now() ORDER BY s.starts_at LIMIT 1`, [offeringId])
+  `SELECT s.id, s.starts_at AS "startsAt", o.timezone FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE s.offering_id = $1 AND s.status = 'scheduled' AND s.starts_at > $2::timestamptz ORDER BY s.starts_at LIMIT 1`, [offeringId, businessNow()])
 
 export const scheduleCommands = {
   'day.cancelPreview': command({
@@ -192,7 +192,7 @@ export const scheduleCommands = {
       if (input.capacity !== undefined) {
         const waiting = await db.query<{ id: string }>(
           `SELECT DISTINCT s.id FROM sessions s JOIN bookings b ON b.session_id = s.id AND b.status = 'waitlisted'
-           WHERE s.offering_id = $1 AND s.starts_at > now() AND s.status = 'scheduled'`, [input.offeringId])
+           WHERE s.offering_id = $1 AND s.starts_at > $2::timestamptz AND s.status = 'scheduled'`, [input.offeringId, businessNow()])
         for (const { id } of waiting) await tx(async (t) => promoteWaitlist(t, await lockSession(t, id)))
       }
       return { ...result, message }
@@ -228,7 +228,7 @@ export const scheduleCommands = {
       const offerings = await listOfferings(db, actor.providerId)
       const names = await db.query<{ offeringId: string; names: string | null }>(
         `SELECT b.offering_id AS "offeringId", string_agg(DISTINCT b.player_name, ', ') AS names FROM bookings b JOIN sessions s ON s.id = b.session_id
-         WHERE b.provider_id = $1 AND s.starts_at > now() AND b.status IN ('held','invited','confirmed','offered') GROUP BY b.offering_id`, [actor.providerId])
+         WHERE b.provider_id = $1 AND s.starts_at > $2::timestamptz AND b.status IN ('held','invited','confirmed','offered') GROUP BY b.offering_id`, [actor.providerId, businessNow()])
       const byOffering = new Map(names.map((n) => [n.offeringId, n.names]))
       return offerings.filter((o) => o.repeatWeekdays?.length).map((o) => ({ ...o, label: seriesLabel(o, byOffering.get(o.id) ?? null) }))
     },
@@ -353,7 +353,7 @@ export const scheduleCommands = {
     run: async ({ actor, db }, { allowOverlap, removeEmpty, skipEventDays, holidays, ...input }) => {
       await requireOwnOffering(db, actor.providerId, input.offeringId)
       return dryRun(async (t) => {
-        const sessionIds = (await t.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND starts_at > now()`, [input.offeringId])).map((r) => r.id)
+        const sessionIds = (await t.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND starts_at > $2::timestamptz`, [input.offeringId, businessNow()])).map((r) => r.id)
         const booked = await bookedIn(t, sessionIds)
         const before = await firstStartOf(t, input.offeringId)
         await applyOfferingUpdate(t, actor.providerId, input, { allowOverlap, removeEmpty, skipEventDays, holidays }, { allowMove: true })

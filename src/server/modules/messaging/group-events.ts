@@ -1,6 +1,7 @@
 import { formatDateTime, formatTime, zonedParts } from '@/lib/time'
 import { logger } from '@/lib/logger'
 import { maybeOne, type Db } from '../../db'
+import { businessNow } from '../../business-clock'
 import { OPEN_STATUSES } from '../bookings/status'
 import { postUpdate, renderUpdate, UPDATE_VALUE_MAX, type PostUpdateInput, type PostUpdateResult, type UpdateAudience } from './updates'
 import { regDaysSql } from '../events/coverage'
@@ -16,12 +17,12 @@ function usable(value: string | null | undefined): string {
 export const clock = (at: Date, timeZone: string) => formatTime(at, timeZone).replace(/[\u202f\u00a0]/g, ' ').replace(':00 ', ' ')
 export const dated = (at: Date, timeZone: string) => formatDateTime(at, timeZone, { hour: undefined, minute: undefined })
 
-function dayLabel(at: Date, timeZone: string, weekday: 'short' | 'long', now = new Date()): string {
+function dayLabel(at: Date, timeZone: string, weekday: 'short' | 'long', now = businessNow()): string {
   const ahead = at.getTime() - now.getTime()
   return ahead >= -DAY_MS && ahead < 7 * DAY_MS ? new Intl.DateTimeFormat('en-US', { timeZone, weekday }).format(at) : dated(at, timeZone)
 }
 
-export function movedWording(from: Date, to: Date, timeZone: string, now = new Date()): { day: string; from: string; to: string } {
+export function movedWording(from: Date, to: Date, timeZone: string, now = businessNow()): { day: string; from: string; to: string } {
   const day = dayLabel(from, timeZone, 'short', now)
   if (zonedParts(from, timeZone).date !== zonedParts(to, timeZone).date) return { day, from: clock(from, timeZone), to: `${dated(to, timeZone)} at ${clock(to, timeZone)}` }
   const a = clock(from, timeZone)

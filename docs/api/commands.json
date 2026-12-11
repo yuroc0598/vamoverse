@@ -4640,6 +4640,37 @@
       }
     },
     {
+      "name": "events.quote",
+      "access": "user",
+      "mutates": false,
+      "summary": "A camp option with its pay options, the suggested method and the organizer’s pay details, for the shared Pay sheet: same shape as packages.quote.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string"
+          },
+          "optionId": {
+            "type": "string"
+          },
+          "playerIds": {
+            "minItems": 1,
+            "maxItems": 6,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "eventId",
+          "optionId",
+          "playerIds"
+        ]
+      }
+    },
+    {
       "name": "events.refundSent",
       "access": "user",
       "mutates": true,

@@ -92,7 +92,7 @@ async function orderOwed(db: Db, booking: Booking): Promise<{ cents: number; pla
   const siblings = await db.query<{ id: string; playerName: string }>(`SELECT id, player_name AS "playerName" FROM bookings WHERE order_id = $1 ORDER BY order_position, created_at, id`, [booking.orderId])
   const owing: { cents: number; name: string }[] = []
   for (const s of siblings) {
-    const owed = await getOwed(db, s.id)
+    const owed = await getOwed(db, s.id, businessNow())
     if (owed && !owed.sentAt) owing.push({ cents: owed.amountCents, name: s.playerName })
   }
   return owing.length > 1 ? { cents: owing.reduce((n, o) => n + o.cents, 0), players: playersText(owing.map((o) => o.name)) } : null
@@ -143,7 +143,7 @@ async function waitlistText(db: Db, booking: Booking, session: SessionView): Pro
   if (booking.priceCents <= 0) return `${fill(BOOKING_COPY.waitFree)}${ends}`
   const method = booking.payMethod
   if (!method || method === 'card') {
-    const minutes = Math.round((offerExpiry(session).getTime() - businessNow().getTime()) / 60_000)
+    const minutes = Math.round((offerExpiry(session, businessNow().getTime()).getTime() - businessNow().getTime()) / 60_000)
     const window = minutes >= 120 ? `${Math.round(minutes / 60)} hours` : minutes >= 60 ? '1 hour' : `${minutes} minutes`
     return `${fill(BOOKING_COPY.waitCard).replace('{window}', window).replace('{amount}', formatMoney(booking.priceCents + processingFeeCents(booking.priceCents)))}${ends}`
   }
@@ -161,7 +161,7 @@ export async function getBookingDetail(db: Db, actor: Actor, bookingId: string, 
     maybeOne<{ n: number }>(db, `SELECT COALESCE(sum(amount_cents + processing_fee_cents), 0)::int AS n FROM payments WHERE booking_id = $1 AND status IN ('succeeded','partially_refunded','refunded','disputed')`, [booking.id]),
   ])
   const open = OPEN_STATUSES.includes(booking.status) && new Date(session!.startsAt).getTime() > businessNow().getTime()
-  const owed = await getOwed(db, booking.id)
+  const owed = await getOwed(db, booking.id, businessNow())
   const playerIsBooker = booking.playerId ? (await maybeOne<{ userId: string | null }>(db, `SELECT user_id AS "userId" FROM players WHERE id = $1`, [booking.playerId]))?.userId === booking.bookedByUserId : true
   const invited = booking.status === 'invited' && access !== 'provider'
   const { invite, confirmAll } = invited ? await inviteTexts(db, booking, session!, { all: BOOKING_COPY.confirmAll, one: BOOKING_COPY.confirmOne }) : { invite: null, confirmAll: null }
@@ -378,7 +378,7 @@ export async function listRoster(db: Db, providerId: string, sessionId: string):
       .replace('{name}', waiter.playerName).replace('{payer}', waiter.contactName).replace('{amount}', formatMoney(waiter.priceCents))
     : null
   return rows.map(({ owed, playerOwes, owedAmount, cardTiming, utrSingles, utrDoubles, ntrp, wtn, utrProfileId, sentMethod, sentAt, sentCents, sentBackCents, notReceivedAt, refundOpenCents, refundOpenMethod, refundSentCents, refundSentMethod, refundSentAt, cardBackCents, cardFeeBackCents, cardLeftCents, ...r }) => {
-    const remindable = owed && Boolean(session) && payWindowOpen({ ...r, cardTiming, startsAt: session!.startsAt, endsAt: session!.endsAt, cancelWindowHours: session!.cancelWindowHours }) && canRemind({ ...r, playerOwes })
+    const remindable = owed && Boolean(session) && payWindowOpen({ ...r, cardTiming, startsAt: session!.startsAt, endsAt: session!.endsAt, cancelWindowHours: session!.cancelWindowHours }, businessNow().getTime()) && canRemind({ ...r, playerOwes })
     const claim = { sentMethod, sentAt, sentCents, sentBackCents, notReceivedAt }
     const sentClaim = owed && playerOwes ? sentClaimOf(claim) : null
     const early = !owed && scheduled && r.status === 'confirmed' && (r.paymentStatus === 'due' || r.paymentStatus === 'failed')

@@ -6,6 +6,7 @@ import type { PayMethod } from '@/lib/pay-methods'
 import { processingFeeSql } from '@/lib/fees'
 import { payOptionsFor, type PayOption } from '../payments/payhow'
 import { maybeOne, type Db } from '../../db'
+import { businessNow } from '../../business-clock'
 import { fail } from '../../errors'
 import { ageOn, effectiveBirthDate, hasLevel, type Player, type PlayerView } from '../users/players'
 import type { Actor } from '../users/accounts'
@@ -101,10 +102,10 @@ const OPTION_SEATS_SQL = `(SELECT count(*) FROM event_registrations r WHERE r.op
 export async function listDays(db: Db, eventId: string): Promise<EventDayView[]> {
   return db.query<EventDayView>(
     `SELECT d.id, d.date::text AS date, d.starts_at AS "startsAt", d.ends_at AS "endsAt", d.status, d.cancel_reason AS "cancelReason",
-       (d.status = 'scheduled' AND d.starts_at > now()) AS "canCancel",
+       (d.status = 'scheduled' AND d.starts_at > $2::timestamptz) AS "canCancel",
        ARRAY(SELECT skill FROM event_day_focus f WHERE f.event_day_id = d.id ORDER BY ${SKILL_ORDER_SQL}) AS skills,
        ${DAY_SEATS_SQL} AS "seatsTaken"
-     FROM event_days d WHERE d.event_id = $1 ORDER BY d.date`, [eventId])
+     FROM event_days d WHERE d.event_id = $1 ORDER BY d.date`, [eventId, businessNow()])
 }
 
 type DivisionGender = 'boys' | 'girls' | 'men' | 'women' | 'mixed' | 'open'
@@ -216,7 +217,7 @@ export async function currentWaiver(db: Db, eventId: string) {
     `SELECT id, version, body, created_at AS "createdAt" FROM event_waivers WHERE event_id = $1 ORDER BY version DESC LIMIT 1`, [eventId])
 }
 
-export function signupState(e: Pick<EventRow, 'status' | 'signupDeadline'>, firstStartsAt: Date | null, now = Date.now()): { open: boolean; reason: 'not_published' | 'cancelled' | 'deadline_passed' | 'started' | null } {
+export function signupState(e: Pick<EventRow, 'status' | 'signupDeadline'>, firstStartsAt: Date | null, now = businessNow().getTime()): { open: boolean; reason: 'not_published' | 'cancelled' | 'deadline_passed' | 'started' | null } {
   if (e.status === 'cancelled') return { open: false, reason: 'cancelled' }
   if (e.status !== 'published') return { open: false, reason: 'not_published' }
   if (!firstStartsAt || new Date(firstStartsAt).getTime() <= now) return { open: false, reason: 'started' }

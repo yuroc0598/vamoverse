@@ -107,15 +107,19 @@ export async function listOwed(db: Db, providerId: string, limit = 100, at?: Dat
   return db.query<OwedBooking>(where.replace(/\bnow\(\)/gi, 'COALESCE($3::timestamptz, now())'), [providerId, limit, at])
 }
 
-export async function listUpcomingUnpaid(db: Db, providerId: string, limit = 100): Promise<OwedBooking[]> {
-  return db.query<OwedBooking>(`${OWED_SELECT} WHERE b.provider_id = $1 AND ${UPCOMING_UNPAID_SQL} ORDER BY s.starts_at LIMIT $2`, [providerId, limit])
+export async function listUpcomingUnpaid(db: Db, providerId: string, limit = 100, at?: Date | null): Promise<OwedBooking[]> {
+  const where = `${OWED_SELECT} WHERE b.provider_id = $1 AND ${UPCOMING_UNPAID_SQL} ORDER BY s.starts_at LIMIT $2`
+  if (at === undefined) return db.query<OwedBooking>(where, [providerId, limit])
+  return db.query<OwedBooking>(where.replace(/\bnow\(\)/gi, 'COALESCE($3::timestamptz, now())'), [providerId, limit, at])
 }
 
 export const payWindowOpen = (o: { startsAt: Date | string; endsAt: Date | string; paymentStatus: string; status: string; cancelWindowHours: number; payMethod: string | null; cardTiming: string | null }, now = Date.now()) =>
   payDeadline(o, o.cancelWindowHours, o.payMethod, o.cardTiming).getTime() <= now || o.paymentStatus === 'failed' || o.status === 'late_cancelled' || o.status === 'no_show'
 
-export async function getOwed(db: Db, bookingId: string): Promise<OwedBooking | null> {
-  return maybeOne<OwedBooking>(db, `${OWED_SELECT} WHERE b.id = $1 AND ((${OWED_SQL} AND ${PLAYER_OWES_SQL}) OR ${EARLY_CARD_SQL})`, [bookingId])
+export async function getOwed(db: Db, bookingId: string, at?: Date | null): Promise<OwedBooking | null> {
+  const where = `${OWED_SELECT} WHERE b.id = $1 AND ((${OWED_SQL} AND ${PLAYER_OWES_SQL}) OR ${EARLY_CARD_SQL})`
+  if (at === undefined) return maybeOne<OwedBooking>(db, where, [bookingId])
+  return maybeOne<OwedBooking>(db, where.replace(/\bnow\(\)/gi, 'COALESCE($2::timestamptz, now())'), [bookingId, at])
 }
 
 export const whoText = (playerName: string, parentName: string | null) => (parentName && parentName !== playerName ? `${playerName} · parent ${parentName}` : playerName)
@@ -178,8 +182,8 @@ export function reminderTime(endsAt: Date, timeZone: string, index: number): Dat
 
 export async function enqueuePaymentReminders(db: Db, now = new Date()): Promise<number> {
   const candidates = await db.query<OwedBooking>(
-    `${OWED_SELECT} WHERE ${OWED_SQL} AND ${PLAYER_OWES_SQL} AND s.ends_at < now() AND s.ends_at > now() - interval '9 days'
-       AND (SELECT count(*) FROM payment_reminders r WHERE r.booking_id = b.id AND r.kind = 'auto') < ${REMINDER_DAYS.length}`)
+    `${OWED_SELECT} WHERE ${OWED_SQL} AND ${PLAYER_OWES_SQL} AND s.ends_at < $1::timestamptz AND s.ends_at > $1::timestamptz - interval '9 days'
+       AND (SELECT count(*) FROM payment_reminders r WHERE r.booking_id = b.id AND r.kind = 'auto') < ${REMINDER_DAYS.length}`, [now])
   let sent = 0
   for (const o of candidates) {
     const index = REMINDER_DAYS.findIndex((_, i) => {

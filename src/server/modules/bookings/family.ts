@@ -1,5 +1,6 @@
 import { createHash } from 'crypto'
 import { maybeOne, tx, type Db } from '../../db'
+import { businessNow } from '../../business-clock'
 import { AppError, fail } from '../../errors'
 import type { PayMethod } from '@/lib/pay-methods'
 import { ORDER_COPY } from '@/lib/format'
@@ -58,7 +59,7 @@ export async function repeatSessions(t: Db, session: SessionView, untilDate: str
   if (!weekly?.weekly) throw fail.badRequest(ORDER_COPY.notWeekly, { reason: 'not_weekly' })
   const ids = await t.query<{ id: string }>(
     `SELECT s.id FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE s.offering_id = $1 AND s.status = 'scheduled' AND s.starts_at >= $2
-       AND s.starts_at > now() AND (s.starts_at AT TIME ZONE o.timezone)::date <= $3::date ORDER BY s.starts_at`, [session.offeringId, session.startsAt, untilDate])
+       AND s.starts_at > $4::timestamptz AND (s.starts_at AT TIME ZONE o.timezone)::date <= $3::date ORDER BY s.starts_at`, [session.offeringId, session.startsAt, untilDate, businessNow()])
   const out: SessionView[] = []
   for (const { id } of ids) out.push(await requireSession(t, id))
   return out

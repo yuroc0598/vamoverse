@@ -268,6 +268,7 @@ struct RegistrationScreen: View {
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @State private var checkout: HostedPage?
+    @State private var paySheet: PaySheetSource?
     @State private var confirmCancel = false
     @State private var busy = false
     @State private var another: EventPublic?
@@ -317,7 +318,7 @@ struct RegistrationScreen: View {
                     if d.registration.paymentStatus == "charging" {
                         Text("Charging your card…").font(.subheadline).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("registration.charging")
                     } else if d.access == "owner" && ["held", "offered"].contains(d.registration.status) {
-                        Button(d.registration.status == "offered" ? "Take the spot and pay" : "Pay to confirm") { Task { await pay(.eventsCheckout) } }
+                        Button(d.registration.status == "offered" ? "Take the spot and pay" : "Pay to confirm") { Task { await pay(.eventsCheckout, title: d.event.title, subtitle: "\(d.registration.playerName) · \(d.groupLine ?? d.registration.optionLabel)") } }
                             .buttonStyle(.borderedProminent).accessibilityIdentifier("registration.pay")
                     }
                     if d.registration.paymentStatus == "charging" {
@@ -326,15 +327,15 @@ struct RegistrationScreen: View {
                             Text("\(order.playersText) · \(order.totalText)").font(.subheadline.weight(.medium)).accessibilityIdentifier("registration.order")
                         }
                         if how.method == nil, let quote = d.payByCard {
-                            PayByCardButton(quote: quote, id: "registration.payBalance") { Task { await pay(.eventsPayBalance) } }
+                            PayByCardButton(quote: quote, id: "registration.payBalance") { Task { await pay(.eventsPayBalance, title: d.event.title, subtitle: "\(d.registration.playerName) · \(d.groupLine ?? d.registration.optionLabel)") } }
                         }
                         HowToPayCard(how: how, othersBehindDisclosure: true,
-                                     anotherWay: how.method != nil ? d.payByCard.map { quote in AnyView(PayByCardButton(quote: quote, id: "registration.payBalance") { Task { await pay(.eventsPayBalance) } }) } : nil) { await markSent($0, order: d.order, reload) }
+                                     anotherWay: how.method != nil ? d.payByCard.map { quote in AnyView(PayByCardButton(quote: quote, id: "registration.payBalance") { Task { await pay(.eventsPayBalance, title: d.event.title, subtitle: "\(d.registration.playerName) · \(d.groupLine ?? d.registration.optionLabel)") } }) } : nil) { await markSent($0, order: d.order, reload) }
                             .listRowInsets(EdgeInsets())
                             .listRowBackground(Color.clear)
                     } else if d.balanceDueCents > 0 {
                         if let quote = d.payByCard {
-                            PayByCardButton(quote: quote, id: "registration.payBalance") { Task { await pay(.eventsPayBalance) } }
+                            PayByCardButton(quote: quote, id: "registration.payBalance") { Task { await pay(.eventsPayBalance, title: d.event.title, subtitle: "\(d.registration.playerName) · \(d.groupLine ?? d.registration.optionLabel)") } }
                         } else {
                             Text("\(VamoFormat.money(d.balanceDueCents)) left to pay. Please pay by cash, Venmo or Zelle.").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
                         }
@@ -377,6 +378,11 @@ struct RegistrationScreen: View {
             .disabled(busy)
             .refreshable { await reload() }
             .checkoutSession($checkout) { _ in Task { await reload() } }
+            .sheet(item: $paySheet) { source in
+                PackPaySheet(source: source, paid: { await reload() }) { url in
+                    checkout = HostedPage(url: url)
+                }
+            }
             .sheet(item: $another, onDismiss: {
                 guard let result = anotherResult else { return }
                 anotherResult = nil
@@ -418,12 +424,9 @@ struct RegistrationScreen: View {
         another = await perform(session, toasts, refresh: false, { () async throws(APIError) in try await session.api.run(.eventsView, EventIdInput(eventId: eventId)) })
     }
 
-    private func pay(_ command: Command<RegistrationInput, CheckoutLink>) async {
-        busy = true
-        defer { busy = false }
-        if let link = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(command, RegistrationInput(registrationId: registrationId, token: token)) }) {
-            checkout = HostedPage(url: link.checkoutUrl)
-        }
+    private func pay(_ command: Command<RegistrationInput, CheckoutLink>, title: String, subtitle: String) async {
+        let kind: BalancePay.Kind = command.name == "events.checkout" ? .eventCheckout : .eventBalance
+        paySheet = .balance(BalancePay(title: title, subtitle: subtitle, kind: kind, ref: registrationId, token: token))
     }
 
     private func markSent(_ method: PayMethod, order: OrderSummary?, _ reload: @escaping @MainActor () async -> Void) async {
