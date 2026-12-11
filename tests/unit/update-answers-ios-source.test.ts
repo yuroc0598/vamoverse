@@ -25,6 +25,14 @@ describe('Inline update answer buttons (Got it / Remind, OK / Can\'t make it)', 
     expect(inbox).toContain('bookingId: row.bookingId')
   })
 
+  it('drops the stale View payment button once the line is answered, leaving status only', () => {
+    expect(rows).toContain('public static func hidesStaleAction(kind: String?) -> Bool { kind == paymentReceivedKind }')
+    expect(inbox).toContain('!ChatRowCopy.hidesStaleAction(kind: row.kind), let link = ChatRowCopy.recapLink(action, coachSide: coachSide)')
+    expect(inbox).toContain('!ChatRowCopy.hidesStaleAction(kind: row.kind), let secondLink = ChatRowCopy.recapLink(second, coachSide: coachSide)')
+    expect(inbox).toContain('!ChatRowCopy.hidesStaleAction(kind: message.updateKind), let link = ChatRowCopy.actionLink(message, coachSide: coachSide)')
+    expect(inbox).toContain('!ChatRowCopy.hidesStaleAction(kind: message.updateKind), let secondLink = ChatRowCopy.recapLink(second, coachSide: coachSide)')
+  })
+
   it('keeps the existing button slots and navigation identifiers', () => {
     expect(inbox).toContain('firstId: "conversation.update.answer", secondId: "conversation.update.secondAnswer"')
     expect(inbox).toContain('firstId: "conversation.recap.answer.\\(row.id)"')

@@ -170,6 +170,8 @@ public enum ChatRowCopy {
     public static let paymentReceivedKind = "payment_received"
     public static let viewPaymentLabel = "View payment"
     public static let viewPaymentPath = "/money"
+
+    public static func hidesStaleAction(kind: String?) -> Bool { kind == paymentReceivedKind }
     public static let viewBookingLabel = "View booking"
     public static let viewBookingPathPrefix = "/sessions/"
     public static let viewLessonPathPrefix = "/s/"

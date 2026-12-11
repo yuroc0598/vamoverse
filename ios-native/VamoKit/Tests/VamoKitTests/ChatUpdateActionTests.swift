@@ -234,3 +234,13 @@ struct ChatUpdateActionTests {
         #expect(ChatRowCopy.updateShortLabel(nil) == nil)
     }
 }
+
+struct AnsweredUpdateLineTests {
+    @Test func theReceivedLineHidesItsStaleNavigationButtonWhileLiveLinesKeepTheirs() {
+        #expect(ChatRowCopy.hidesStaleAction(kind: "payment_received"))
+        #expect(!ChatRowCopy.hidesStaleAction(kind: "payment_sent"))
+        #expect(!ChatRowCopy.hidesStaleAction(kind: "payment_remind"))
+        #expect(!ChatRowCopy.hidesStaleAction(kind: "booking_moved"))
+        #expect(!ChatRowCopy.hidesStaleAction(kind: nil))
+    }
+}

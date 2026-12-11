@@ -923,12 +923,12 @@ private struct ThreadEventsSummary: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(row.title).font(.subheadline.weight(.medium)).epText(.primary)
                     Text("\(row.detail) · \(row.date)").font(.footnote).epText(.primary)
-                    if let action = row.action, let link = ChatRowCopy.recapLink(action, coachSide: coachSide) {
+                    if let action = row.action, !ChatRowCopy.hidesStaleAction(kind: row.kind), let link = ChatRowCopy.recapLink(action, coachSide: coachSide) {
                         Button(action.label) { navigator.open(link, isProvider: session.account?.isProvider ?? false) }
                             .font(.footnote.weight(.semibold))
                             .accessibilityIdentifier("conversation.recap.action.\(row.id)")
                     }
-                    if let second = row.secondAction, let secondLink = ChatRowCopy.recapLink(second, coachSide: coachSide) {
+                    if let second = row.secondAction, !ChatRowCopy.hidesStaleAction(kind: row.kind), let secondLink = ChatRowCopy.recapLink(second, coachSide: coachSide) {
                         Button(second.label) { navigator.open(secondLink, isProvider: session.account?.isProvider ?? false) }
                             .font(.footnote.weight(.semibold))
                             .accessibilityIdentifier("conversation.recap.secondAction.\(row.id)")
@@ -953,13 +953,13 @@ private struct ThreadEventsSummary: View {
     private func fallbackLine(_ message: ChatMessage) -> some View {
         VStack(spacing: 2) {
             Text(message.body).font(.footnote).multilineTextAlignment(.center).foregroundStyle(ChatMutedStyle())
-            if let action = message.updateAction, let link = ChatRowCopy.actionLink(message, coachSide: coachSide) {
+            if let action = message.updateAction, !ChatRowCopy.hidesStaleAction(kind: message.updateKind), let link = ChatRowCopy.actionLink(message, coachSide: coachSide) {
                 Button(action.label) { openLine(message, link) }
                     .font(.footnote.weight(.semibold))
                     .frame(minHeight: 44)
                     .accessibilityIdentifier("conversation.recap.line.action.\(message.id)")
             }
-            if let second = message.secondAction, let secondLink = ChatRowCopy.recapLink(second, coachSide: coachSide) {
+            if let second = message.secondAction, !ChatRowCopy.hidesStaleAction(kind: message.updateKind), let secondLink = ChatRowCopy.recapLink(second, coachSide: coachSide) {
                 Button(second.label) { openLine(message, secondLink) }
                     .font(.footnote.weight(.semibold))
                     .frame(minHeight: 44)
@@ -1339,13 +1339,13 @@ struct ConversationScreen: View {
         let rendered = loadedContext
         VStack(spacing: 2) {
             Text(message.body).font(.footnote).multilineTextAlignment(.center).foregroundStyle(ChatMutedStyle())
-            if let action = message.updateAction, let link = ChatRowCopy.actionLink(message, coachSide: coachSide) {
+            if let action = message.updateAction, !ChatRowCopy.hidesStaleAction(kind: message.updateKind), let link = ChatRowCopy.actionLink(message, coachSide: coachSide) {
                 Button(action.label) { activateUpdate(message.id, expecting: link, rendered: rendered) }
                     .font(.footnote.weight(.semibold))
                     .frame(minHeight: 44)
                     .accessibilityIdentifier("conversation.update.action")
             }
-            if let second = message.secondAction, let secondLink = ChatRowCopy.recapLink(second, coachSide: coachSide) {
+            if let second = message.secondAction, !ChatRowCopy.hidesStaleAction(kind: message.updateKind), let secondLink = ChatRowCopy.recapLink(second, coachSide: coachSide) {
                 Button(second.label) { activateUpdate(message.id, expecting: secondLink, rendered: rendered) }
                     .font(.footnote.weight(.semibold))
                     .frame(minHeight: 44)
