@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/server/db'
 import { seed } from '../../scripts/seed-data'
-import { seedCalendarFixture, seedCampDayPlan, seedClinicAnnouncements, seedCoachMovedLesson, seedConnectionInvites, seedFreshAccounts, seedSamHitting90, seedJuniorCampInvite, seedMayaCardioDue, seedMayaPrivateOffer, seedSamPackAndPhoto, seedSamPastHitting, seedMayaSecondCardioDue, seedSamBooksAlexPrivate, seedSummerCampThread, seedWinterJuniorCamp } from '../../scripts/calendar-fixture'
+import { seedCalendarFixture, seedCampDayPlan, seedClinicAnnouncements, seedCoachMovedLesson, seedConnectionInvites, seedFreshAccounts, seedSamHitting90, seedJuniorCampInvite, seedMayaCardioDue, seedMayaPrivateOffer, seedSamPackAndPhoto, seedSamPastHitting, seedMayaSecondCardioDue, seedSamBooksAlexPrivate, seedLeoPrivateRescheduleSlots, seedRichStates, seedSummerCampThread, seedWinterJuniorCamp } from '../../scripts/calendar-fixture'
 import { resetDb } from '../helpers/db'
 
 function env() {
@@ -325,5 +325,32 @@ describe('camp coverage fixtures (build #10, frames 180/196/197/203-206)', () =>
     const settled = await snapshot()
     await seedCoachMovedLesson()
     expect(await snapshot()).toEqual(settled)
+  }, 300_000)
+
+  it('adds open reschedule slots in Leo’s own $35 offerings', async () => {
+    env()
+    expect(await seedCalendarFixture()).toBe(true)
+    const { sessionIds } = await seedLeoPrivateRescheduleSlots()
+    expect(sessionIds.length).toBeGreaterThanOrEqual(2)
+    const rows = await db.query<{ price: number; booked: number }>(
+      `SELECT o.price_cents AS price, (SELECT count(*) FROM bookings WHERE session_id = s.id AND status <> 'cancelled') AS booked
+       FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE s.id = ANY($1)`, [sessionIds])
+    expect(rows.every((x) => x.price === 3500 && Number(x.booked) === 0)).toBe(true)
+    const settled = await snapshot()
+    await seedLeoPrivateRescheduleSlots()
+    expect(await snapshot()).toEqual(settled)
+  }, 300_000)
+
+  it('reseeds a booking-less photo student with no client row', async () => {
+    env()
+    expect(await seedCalendarFixture()).toBe(true)
+    await seedRichStates()
+    await db.query(`DELETE FROM clients WHERE player_id IN
+      (SELECT id FROM players WHERE display_name = 'Mia Kim' AND removed_at IS NULL)`)
+    await seedRichStates()
+    const [row] = await db.query<{ source: string; status: string }>(
+      `SELECT source, status FROM clients WHERE player_id IN
+       (SELECT id FROM players WHERE display_name = 'Mia Kim' AND removed_at IS NULL)`)
+    expect(row).toMatchObject({ source: 'join', status: 'active' })
   }, 300_000)
 })

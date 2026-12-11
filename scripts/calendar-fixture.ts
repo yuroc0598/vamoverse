@@ -960,7 +960,7 @@ async function seedStudentPhotos(alexProviderId: string): Promise<void> {
     if (adult) await db.query(`UPDATE users SET avatar_url = $2 WHERE id = $1 AND avatar_url IS NULL`, [player.user, url])
     else await db.query(`UPDATE players SET avatar_url = $2 WHERE id = $1 AND avatar_url IS NULL`, [player.id, url])
     const [client] = await db.query(`SELECT 1 FROM clients WHERE provider_id = $1 AND player_id = $2 AND status = 'active'`, [alexProviderId, player.id])
-    if (!client) await db.query(`INSERT INTO clients (provider_id, player_id, source) VALUES ($1, $2, 'manual') ON CONFLICT (provider_id, player_id) DO UPDATE SET status = 'active'`, [alexProviderId, player.id])
+    if (!client) await db.query(`INSERT INTO clients (provider_id, player_id, source) VALUES ($1, $2, 'join') ON CONFLICT (provider_id, player_id) DO UPDATE SET status = 'active'`, [alexProviderId, player.id])
   }
 }
 
@@ -1050,6 +1050,13 @@ export async function seedJuniorStates(): Promise<{ noted: number }> {
        WHERE s.provider_id = $1 AND o.title = $2 AND s.status = 'scheduled' AND s.ends_at < $3::timestamptz ORDER BY s.starts_at`, [a.id, JUNIOR_TITLE, CALENDAR_FIXTURE_NOW])
   }
   if (past.length !== 3) throw new Error('Junior fixture stopped: Dave juniors do not have exactly three pre-fixture completed lessons; reset to a fresh disposable database and rerun the composer.')
+  // Progress notes require roster rows, but some booking paths bypass addClient: ensure them here
+  // (side-effect-free; existing rows are untouched).
+  for (const j of juniors) {
+    await db.query(
+      `INSERT INTO clients (provider_id, player_id, source) VALUES ($1, $2, 'join')
+       ON CONFLICT (provider_id, player_id) DO UPDATE SET status = 'active'`, [a.id, j.id])
+  }
   let noted = 0
   for (const [i, p] of past.entries()) {
     const plan = JUNIOR_NOTES[i % JUNIOR_NOTES.length]
