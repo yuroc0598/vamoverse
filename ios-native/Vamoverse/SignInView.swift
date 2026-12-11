@@ -353,12 +353,12 @@ private struct SignInPage: View {
                     Button(SignInCopy.forgot) { switchTo(.reset) }.font(.footnote.weight(.semibold)).epText(.accent)
                         .accessibilityIdentifier("signin.forgot")
                 }
-                .padding(.top, 6.5)
+                .padding(.top, 8.5)
                 if flow.message != nil || flow.notice != nil {
                     feedback
                 }
                 PrimaryButton(title: SignInCopy.signIn, id: "signin.submit", disabled: !flow.canLogin(passwordFilled: !password.isEmpty)) { await login() }
-                    .padding(.top, 15)
+                    .padding(.top, 18)
                 HStack(spacing: 12) {
                     EPHairline()
                     Text(SignInCopy.or).font(.footnote).epText(.secondary)

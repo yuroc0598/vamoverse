@@ -158,11 +158,14 @@ describe('6.3 iOS-style date/time rows (compact pill + inline picker)', () => {
     expect(rows).toContain('label: rowID + ".period"')
   })
 
-  it('opens the time wheel on the bound value and never writes on open (fix-#5 158 desync)', () => {
+  it('opens the time wheel on the bound value with a deferred scroll-past-transaction (fix-#9 158 desync)', () => {
     const rows = read('FormDateTimeRow.swift')
     expect(rows).toContain('self._wheel = State(initialValue: Self.initialWheel(for: selection.wrappedValue))')
     expect(rows).toContain('self._centered = State(initialValue: index.wrappedValue)')
-    expect(rows).toContain('.task { centered = nil; centered = index }')
+    expect(rows).toContain('centered = nil')
+    expect(rows).toContain('try? await Task.sleep(nanoseconds: 60_000_000)')
+    expect(rows).toContain('if !Task.isCancelled { centered = index }')
+    expect(rows).not.toContain('.task { centered = nil; centered = index }')
     expect(rows).toContain('init(selection: Binding<Date>, lowerBound: Date? = nil, upperBound: Date? = nil, rowID: String)')
     expect(rows).not.toContain('.onAppear { centered = index }')
     expect(rows).toContain('ForEach([0, 15, 30, 45], id: \\.self)')
