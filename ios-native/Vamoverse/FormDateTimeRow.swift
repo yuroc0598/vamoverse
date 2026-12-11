@@ -330,6 +330,7 @@ struct FormDateTimeRow: View {
         @Binding var index: Int
         var label: String
         @State private var centered: Int?
+        @State private var settled = false
 
         init(values: [String], index: Binding<Int>, label: String) {
             self.values = values
@@ -361,14 +362,11 @@ struct FormDateTimeRow: View {
                 .scrollTargetLayout()
             }
             .scrollTargetBehavior(.viewAligned)
-            .scrollPosition(id: $centered)
-            .task {
-                centered = nil
-                try? await Task.sleep(nanoseconds: 60_000_000)
-                if !Task.isCancelled { centered = index }
-            }
+            .scrollPosition(id: $centered, anchor: .center)
+            .defaultScrollAnchor(.center)
+            .onAppear { DispatchQueue.main.async { settled = true } }
             .frame(width: 84, height: Self.height)
-            .onChange(of: centered) { _, value in if let value, value != index { index = value } }
+            .onChange(of: centered) { _, value in if settled, let value, value != index { index = value } }
             .onChange(of: index) { _, value in if value != centered { centered = value } }
             .accessibilityElement(children: .combine)
             .accessibilityLabel(label)
