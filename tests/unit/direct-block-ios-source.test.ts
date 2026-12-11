@@ -9,9 +9,8 @@ describe("1:1 Settings Block opens its confirm and binds the block command (rele
     expect(inbox).toContain('private var contextValid: Bool { DirectActionGate.contextValid(userId: liveContext().userId) }')
     expect(inbox).toContain('.disabled(machine.activeID != nil || actions.busy)')
     expect(inbox.match(/\.disabled\(machine\.activeID != nil \|\| actions\.busy \|\| !contextValid\)/g)).toHaveLength(1)
-    expect(inbox).toContain('if available.contains(action) && !contextValid {')
-    expect(inbox).toContain('toasts.warn("That didn’t go through — please try again.")')
-    expect(inbox).toContain('Task { await session.reload() }')
+    expect(inbox).toContain('case .none:\n            toasts.warn("That didn’t go through — please try again.")\n            Task { await session.reload() }')
+    expect(inbox).not.toContain('if available.contains(action) && !contextValid {')
     expect(inbox).toContain('.task(id: contextValid) { if !contextValid { await session.reload() } }')
     expect(inbox).toContain('if !contextValid {\n            Task { await session.reload() }\n            return\n        }')
     expect(gate).toContain('public static func contextValid(userId: String?) -> Bool')
@@ -28,6 +27,14 @@ describe("1:1 Settings Block opens its confirm and binds the block command (rele
     expect(inbox).toContain('Button(asking.map(DirectActionCopy.label) ?? "", role: .destructive) { answer(true) }')
     expect(inbox).toContain('case .block: _ = try await session.api.run(.messagesBlock, ThreadActionInput(threadId: threadId))')
     expect(inbox).toContain('toasts.success(DirectActionCopy.done(dispatch.action))')
+  })
+
+  it('merges list-shaped refreshes over the read thread so Block survives (246b)', () => {
+    const models = readFileSync('ios-native/VamoKit/Sources/VamoKit/PlayerModels.swift', 'utf8')
+    expect(models).toContain('public func keepingCapabilities(of known: Thread?) -> Thread')
+    expect(models).toContain('canBlock: canBlock ?? known.canBlock, iBlocked: iBlocked ?? known.iBlocked')
+    expect(models).toContain('peer: peer ?? known.peer')
+    expect(inbox).toContain('fresh.thread.keepingCapabilities(of: conversation?.thread)')
   })
 
   it('shows the family-side mock copy on the person Block dialog (246b)', () => {

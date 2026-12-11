@@ -450,6 +450,11 @@ public struct Conversation: Decodable, Sendable, Equatable {
             let rawMode = (try? c.decodeIfPresent(String.self, forKey: .mode)) ?? nil
             mode = rawMode == "chat" || rawMode == "announcement" ? rawMode : nil
         }
+
+        public func keepingCapabilities(of known: Thread?) -> Thread {
+            guard let known, known.id == id else { return self }
+            return Thread(id: id, title: title, kind: kind, subtitle: subtitle, muted: muted, coach: coach ?? known.coach, cantSend: cantSend, peer: peer ?? known.peer, notify: notify, canBlock: canBlock ?? known.canBlock, iBlocked: iBlocked ?? known.iBlocked, mode: mode, username: username, admin: admin)
+        }
     }
 
     public let thread: Thread

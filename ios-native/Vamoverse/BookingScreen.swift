@@ -323,7 +323,7 @@ private struct BookingContent: View {
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("booking.confirmOne")
                 } else {
-                    Button { Task { await accept(allInSeries: false) } } label: { Text("Confirm").frame(maxWidth: .infinity) }
+                    Button { Task { await accept(allInSeries: false) } } label: { Text("Accept").frame(maxWidth: .infinity) }
                         .buttonStyle(.borderedProminent)
                         .accessibilityIdentifier("booking.confirm")
                 }
@@ -360,7 +360,7 @@ private struct BookingContent: View {
                 }
             }
             if status == "invited" {
-                Button { Task { await decline() } } label: { Text("Can’t make it").frame(maxWidth: .infinity) }.buttonStyle(.bordered)
+                Button { Task { await decline() } } label: { Text("Decline").frame(maxWidth: .infinity) }.buttonStyle(.bordered)
             }
             if detail.calendarUrl != nil {
                 Button { addingToCalendar = true } label: { Label("Add to calendar", systemImage: "calendar.badge.plus").frame(maxWidth: .infinity) }

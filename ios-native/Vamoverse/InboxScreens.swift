@@ -1821,7 +1821,10 @@ struct ConversationScreen: View {
                 if ChatRead.clearsStale(start, current: currentContext(), cancelled: Task.isCancelled, gate: readGate) { clearConversation() }
                 return false
             }
-            if fresh != conversation { conversation = fresh }
+            if fresh != conversation {
+                let kept = Conversation(thread: fresh.thread.keepingCapabilities(of: conversation?.thread), messages: fresh.messages)
+                if kept != conversation { conversation = kept }
+            }
             loadedContext = start.context
             readSucceeded = true
             if DirectChat.isOneToOne(fresh.thread) {
@@ -1925,10 +1928,6 @@ private struct GroupSettingsScreen: View {
             if GroupChat.isAdultGroup(thread) { AdultGroupSettingsMount(threadId: threadId, thread: thread, context: context, store: adultStore, openAddPeople: { push = .addPeople }) }
             if PostingGate.capable(canSetMode: GroupChat.canSetMode(thread), accepted: accepted), !denied { postingRow }
         }
-        .confirmationDialog(GroupChatCopy.showNameConfirmTitle, isPresented: Binding(get: { showIntent != nil }, set: { if !$0 { showIntent = nil } }), titleVisibility: .visible, presenting: showIntent) { intent in
-            Button(GroupChatCopy.showNameConfirmButton) { Task { await setShowName(true, intended: intent.context, warning: intent.warning) } }
-            Button("Cancel", role: .cancel) {}
-        } message: { intent in Text(GroupChatCopy.showNameConfirmText(parentWarning: intent.warning)) }
         .confirmationDialog(GroupChatCopy.leaveConfirmTitle, isPresented: Binding(get: { leaveIntent != nil }, set: { if !$0 { leaveIntent = nil } }), titleVisibility: .visible, presenting: leaveIntent) { intended in
             Button(GroupChatCopy.leaveConfirmButton, role: .destructive) { Task { await leave(intended: intended) } }
             Button("Cancel", role: .cancel) {}
@@ -1950,6 +1949,10 @@ private struct GroupSettingsScreen: View {
                     .epRow()
                     .disabled(writesBusy)
                     .accessibilityIdentifier("group.settings.showName")
+                    .confirmationDialog(GroupChatCopy.showNameConfirmTitle, isPresented: Binding(get: { showIntent != nil }, set: { if !$0 { showIntent = nil } }), titleVisibility: .visible, presenting: showIntent) { intent in
+                        Button(GroupChatCopy.showNameConfirmButton) { Task { await setShowName(true, intended: intent.context, warning: intent.warning) } }
+                        Button("Cancel", role: .cancel) {}
+                    } message: { intent in Text(GroupChatCopy.showNameConfirmText(parentWarning: intent.warning)) }
             }
             if GroupReport.canReport(loaded) {
                 Button { push = .report(context()) } label: {
@@ -2533,10 +2536,8 @@ private struct DirectSettingsScreen: View {
         case .confirm(let wanted): asking = wanted
         case .run: break
         case .none:
-            if available.contains(action) && !contextValid {
-                toasts.warn("That didn’t go through — please try again.")
-                Task { await session.reload() }
-            }
+            toasts.warn("That didn’t go through — please try again.")
+            Task { await session.reload() }
         }
     }
 
