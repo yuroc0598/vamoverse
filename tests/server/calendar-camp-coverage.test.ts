@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/server/db'
 import { seed } from '../../scripts/seed-data'
-import { seedCalendarFixture, seedCampDayPlan, seedClinicAnnouncements, seedCoachMovedLesson, seedConnectionInvites, seedFreshAccounts, seedSamHitting90, seedJuniorCampInvite, seedMayaCardioDue, seedMayaPrivateOffer, seedSamPackAndPhoto, seedSamPastHitting, seedSummerCampThread, seedWinterJuniorCamp } from '../../scripts/calendar-fixture'
+import { seedCalendarFixture, seedCampDayPlan, seedClinicAnnouncements, seedCoachMovedLesson, seedConnectionInvites, seedFreshAccounts, seedSamHitting90, seedJuniorCampInvite, seedMayaCardioDue, seedMayaPrivateOffer, seedSamPackAndPhoto, seedSamPastHitting, seedMayaSecondCardioDue, seedSamBooksAlexPrivate, seedSummerCampThread, seedWinterJuniorCamp } from '../../scripts/calendar-fixture'
 import { resetDb } from '../helpers/db'
 
 function env() {
@@ -64,6 +64,13 @@ describe('camp coverage fixtures (build #10, frames 180/196/197/203-206)', () =>
       `SELECT r.status, r.payment_status AS ps, e.title FROM event_registrations r JOIN events e ON e.id = r.event_id WHERE r.id = $1`, [registrationId])
     expect(reg).toMatchObject({ status: 'held', title: 'Junior Camp' })
     expect(reg.ps).not.toMatch(/paid/)
+    // Renewal: expire the hold, rerun, and the invite comes back held with a far-out expiry.
+    await db.query(`UPDATE event_registrations SET status = 'expired', hold_expires_at = NULL WHERE id = $1`, [registrationId])
+    const renewed = await seedJuniorCampInvite()
+    expect(renewed.registrationId).toBe(registrationId)
+    const [back] = await db.query<{ status: string; far: boolean }>(
+      `SELECT status, (hold_expires_at > now() + interval '7 days') AS far FROM event_registrations WHERE id = $1`, [registrationId])
+    expect(back).toMatchObject({ status: 'held', far: true })
   }, 300_000)
 
   it('gives Sam a 5-session $275 pack and a profile photo', async () => {
@@ -178,11 +185,12 @@ describe('camp coverage fixtures (build #10, frames 180/196/197/203-206)', () =>
     const sessions = await db.query<{ date: string; mins: number }>(
       `SELECT to_char(s.starts_at AT TIME ZONE 'America/Los_Angeles', 'YYYY-MM-DD HH24:MI') AS date, (extract(epoch from (s.ends_at - s.starts_at)) / 60)::int AS mins
        FROM sessions s JOIN offerings o ON o.id = s.offering_id JOIN providers pr ON pr.id = o.provider_id JOIN users u ON u.id = pr.user_id
-       WHERE lower(u.email) = 'sam@demo.vamoverse.app' AND o.duration_minutes = 90 AND s.status = 'scheduled' ORDER BY date`)
+       WHERE lower(u.email) = 'sam@demo.vamoverse.app' AND o.duration_minutes IN (90, 180) AND s.status = 'scheduled' ORDER BY date`)
     expect(sessions.map((x) => x.date)).toContain('2026-12-03 18:00')
     expect(sessions.map((x) => x.date)).toContain('2026-12-05 09:00')
     expect(sessions.map((x) => x.date)).toContain('2026-12-05 19:00')
-    expect(sessions.every((x) => x.mins === 90)).toBe(true)
+    expect(sessions.find((x) => x.date === '2026-12-03 18:00')?.mins).toBe(180)
+    expect(sessions.filter((x) => x.date !== '2026-12-03 18:00').every((x) => x.mins === 90)).toBe(true)
     const [maya] = await db.query<{ ps: string }>(`SELECT payment_status AS ps FROM bookings WHERE session_id = $1 AND status <> 'cancelled'`, [morningId])
     expect(maya.ps).toMatch(/paid/)
     const [ken] = await db.query<{ ps: string; sent: string | null }>(
@@ -215,5 +223,74 @@ describe('camp coverage fixtures (build #10, frames 180/196/197/203-206)', () =>
     const settled = await snapshot()
     await seedSamPastHitting()
     expect(await snapshot()).toEqual(settled)
+  }, 300_000)
+
+  it('seeds the Dec 3 block as an open 6-9 PM session', async () => {
+    env()
+    expect(await seedCalendarFixture()).toBe(true)
+    await seedSamHitting90()
+    const [block] = await db.query<{ at: string; until: string; booked: number }>(
+      `SELECT to_char(s.starts_at AT TIME ZONE 'America/Los_Angeles', 'HH24:MI') AS at,
+         to_char(s.ends_at AT TIME ZONE 'America/Los_Angeles', 'HH24:MI') AS until,
+         (SELECT count(*) FROM bookings WHERE session_id = s.id AND status <> 'cancelled') AS booked
+       FROM sessions s JOIN offerings o ON o.id = s.offering_id
+       JOIN providers pr ON pr.id = o.provider_id JOIN users u ON u.id = pr.user_id
+       WHERE lower(u.email) = 'sam@demo.vamoverse.app' AND o.kind = 'hitting'
+         AND (s.starts_at AT TIME ZONE 'America/Los_Angeles')::date = '2026-12-03'`)
+    expect(block).toMatchObject({ at: '18:00', until: '21:00', booked: 0 })
+  }, 300_000)
+  it('seeds a second unpaid Cardio for Maya on Dec 11', async () => {
+    env()
+    expect(await seedCalendarFixture()).toBe(true)
+    const { bookingId } = await seedMayaSecondCardioDue()
+    const [row] = await db.query<{ st: string; ps: string }>(
+      `SELECT status AS st, payment_status AS ps FROM bookings WHERE id = $1`, [bookingId])
+    expect(row.st).toBe('confirmed')
+    expect(['due', 'awaiting_method']).toContain(row.ps)
+    const settled = await snapshot()
+    await seedMayaSecondCardioDue()
+    expect(await snapshot()).toEqual(settled)
+  }, 300_000)
+  it('seeds Sam booked into an upcoming Alex private with other open slots', async () => {
+    env()
+    expect(await seedCalendarFixture()).toBe(true)
+    const { sessionId, bookingId } = await seedSamBooksAlexPrivate()
+    const [session] = await db.query<{ at: string }>(
+      `SELECT to_char(starts_at AT TIME ZONE 'America/Los_Angeles', 'YYYY-MM-DD HH24:MI') AS at FROM sessions WHERE id = $1`, [sessionId])
+    expect(session.at).toBe('2026-12-06 07:00')
+    const [row] = await db.query<{ st: string; who: string }>(
+      `SELECT b.status AS st, u.email AS who FROM bookings b JOIN players p ON p.id = b.player_id JOIN users u ON u.id = p.user_id WHERE b.id = $1`, [bookingId])
+    expect(row.st).toBe('confirmed')
+    expect(row.who).toBe('sam@demo.vamoverse.app')
+    const settled = await snapshot()
+    await seedSamBooksAlexPrivate()
+    expect(await snapshot()).toEqual(settled)
+  }, 300_000)
+
+  it('keeps an open Dec 12 private single for Maya to book', async () => {
+    env()
+    expect(await seedCalendarFixture()).toBe(true)
+    await seedMayaPrivateOffer()
+    const [slot] = await db.query<{ at: string; booked: number }>(
+      `SELECT to_char(s.starts_at AT TIME ZONE 'America/Los_Angeles', 'YYYY-MM-DD HH24:MI') AS at,
+         (SELECT count(*) FROM bookings WHERE session_id = s.id AND status <> 'cancelled') AS booked
+       FROM sessions s JOIN offerings o ON o.id = s.offering_id
+       JOIN providers pr ON pr.id = o.provider_id JOIN users u ON u.id = pr.user_id
+       WHERE lower(u.email) = 'alex@demo.vamoverse.app' AND o.kind = 'private' AND o.price_cents = 9000
+         AND (s.starts_at AT TIME ZONE 'America/Los_Angeles')::text LIKE '2026-12-12 18:00%'`)
+    expect(slot.at).toBe('2026-12-12 18:00')
+    expect(Number(slot.booked)).toBe(0)
+  }, 300_000)
+  it('heals Noah Dec 1 booking when testers moved it away', async () => {
+    env()
+    expect(await seedCalendarFixture()).toBe(true)
+    const first = await seedCoachMovedLesson()
+    await db.query(`UPDATE bookings SET status = 'cancelled' WHERE id = $1`, [first.bookingId])
+    const healed = await seedCoachMovedLesson()
+    expect(healed.sessionId).toBe(first.sessionId)
+    const [check] = await db.query<{ moved: boolean; answered: string | null }>(
+      `SELECT moved_by_coach AS moved, move_answered_at::text AS answered FROM bookings WHERE id = $1`, [healed.bookingId])
+    expect(check.moved).toBe(true)
+    expect(check.answered).toBeNull()
   }, 300_000)
 })

@@ -6,6 +6,7 @@ import { fixtureBusinessNow } from '../src/server/business-clock'
 import { assertSelfPlayEnv } from './fixture-guard'
 import { db, tx } from '../src/server/db'
 import { newId } from '../src/server/ids'
+import { addClient } from '../src/server/modules/clients/clients'
 import { simulate } from '../src/server/modules/payments/simulator'
 import { ensureActor, loadActor, type Actor } from '../src/server/modules/users/accounts'
 import { devPrepare } from '../src/server/modules/users/auth'
@@ -416,8 +417,37 @@ export async function seedSamHitting90(): Promise<{ morningId: string; eveningId
   if (!court) throw new Error('Sam-hitting fixture stopped: the Fremont Tennis Center court is missing.')
   const [how] = await db.query<{ venmo: string | null }>(`SELECT venmo_handle AS venmo FROM providers WHERE id = $1`, [s.id])
   if (!how?.venmo) await hitter('payHow.update', { venmoHandle: 'sam-okafor' })
+  // Thu Dec 3 is a three-hour open Available block (6-9 PM), not a 90-minute single.
+  // Older lanes may already hold the 90-minute single: stretch it in place so ids stay stable.
+  let [block] = await db.query<{ id: string }>(
+    `SELECT s.id FROM sessions s JOIN offerings o ON o.id = s.offering_id
+     WHERE o.provider_id = $1 AND o.kind = 'hitting' AND s.status = 'scheduled'
+       AND (s.starts_at AT TIME ZONE 'America/Los_Angeles')::text LIKE '2026-12-03 18:00%'`, [s.id])
+  if (!block) {
+    const made = await hitter('offerings.create', { holidays: 'keep',
+      kind: 'hitting', title: 'Paid hitting', capacity: 1, priceCents: 6000, methods: ['card', 'venmo'], audience: 'adults',
+      courtId: court.id, startDate: '2026-12-03', startTime: '18:00', durationMinutes: 180, allowOverlap: true })
+    block = { id: (made as unknown as { sessionId?: string }).sessionId
+      ?? (await db.query<{ id: string }>(
+        `SELECT s.id FROM sessions s WHERE s.offering_id = $1 AND s.status = 'scheduled' ORDER BY s.starts_at LIMIT 1`,
+        [(made as unknown as { offering: { id: string } }).offering.id]))[0].id }
+  }
+  await db.query(
+    `UPDATE offerings SET duration_minutes = 180, updated_at = now()
+     WHERE id = (SELECT offering_id FROM sessions WHERE id = $1)`, [block.id])
+  await db.query(
+    `UPDATE sessions SET starts_at = (DATE '2026-12-03' + time '18:00') AT TIME ZONE 'America/Los_Angeles',
+      ends_at = (DATE '2026-12-03' + time '21:00') AT TIME ZONE 'America/Los_Angeles', updated_at = now()
+     WHERE id = $1`, [block.id])
+  const [blockSpan] = await db.query<{ at: string; until: string; booked: number }>(
+    `SELECT to_char(starts_at AT TIME ZONE 'America/Los_Angeles', 'HH24:MI') AS at,
+       to_char(ends_at AT TIME ZONE 'America/Los_Angeles', 'HH24:MI') AS until,
+       (SELECT count(*) FROM bookings WHERE session_id = s.id AND status <> 'cancelled') AS booked
+     FROM sessions s WHERE s.id = $1`, [block.id])
+  if (blockSpan.at !== '18:00' || blockSpan.until !== '21:00' || Number(blockSpan.booked) !== 0) {
+    throw new Error('Sam-hitting fixture stopped: the Dec 3 block is not an open 6-9 PM session.')
+  }
   const want = [
-    { date: '2026-12-03', time: '18:00' },
     { date: '2026-12-05', time: '09:00' },
     { date: '2026-12-05', time: '19:00' },
   ]
@@ -473,6 +503,91 @@ export async function seedSamHitting90(): Promise<{ morningId: string; eveningId
 
 export const INVITE_LENA = { name: 'Lena Fischer', email: 'lena@demo.vamoverse.app', phone: '+14155550412', note: 'Hi Maya! Found you in Find. Want to hit sometime?' }
 export const INVITE_LEE_NOTE = 'Are you free to hit Sunday morning?'
+
+export async function seedMayaSecondCardioDue(): Promise<{ sessionId: string; bookingId: string }> {
+  assertCalendarFixtureEnv()
+  const [a] = await db.query<{ id: string; userId: string }>(
+    `SELECT pr.id AS id, u.id AS "userId" FROM providers pr JOIN users u ON u.id = pr.user_id WHERE lower(u.email) = 'alex@demo.vamoverse.app'`)
+  if (!a) throw new Error('Second-cardio fixture stopped: the stock coach alex@demo.vamoverse.app is missing.')
+  const alex = (await loadActor(db, a.userId)) as ProviderActor
+  const [offering] = await db.query<{ id: string }>(
+    `SELECT id FROM offerings WHERE provider_id = $1 AND title = 'Cardio Tennis' ORDER BY created_at LIMIT 1`, [a.id])
+  if (!offering) throw new Error('Second-cardio fixture stopped: Cardio Tennis is missing.')
+  let [session] = await db.query<{ id: string }>(
+    `SELECT s.id FROM sessions s WHERE s.offering_id = $1 AND s.status = 'scheduled'
+     AND (s.starts_at AT TIME ZONE 'America/Los_Angeles')::text LIKE '2026-12-11 18:00%'`, [offering.id])
+  if (!session) {
+    await runAs(alex)('offerings.addDate', { offeringId: offering.id, date: '2026-12-11', allowOverlap: true })
+    ;[session] = await db.query<{ id: string }>(
+      `SELECT s.id FROM sessions s WHERE s.offering_id = $1 AND s.status = 'scheduled'
+       AND (s.starts_at AT TIME ZONE 'America/Los_Angeles')::text LIKE '2026-12-11 18:00%'`, [offering.id])
+  }
+  if (!session) throw new Error('Second-cardio fixture stopped: the Dec 11 Cardio Tennis session is missing.')
+  const [m] = await db.query<{ id: string }>(`SELECT id FROM users WHERE lower(email) = 'maya@demo.vamoverse.app'`)
+  if (!m) throw new Error('Second-cardio fixture stopped: Maya is missing.')
+  const maya = (await loadActor(db, m.id))!
+  const [ex] = await db.query<{ id: string }>(
+    `SELECT id FROM bookings WHERE session_id = $1 AND booked_by_user_id = $2 AND status <> 'cancelled'`, [session.id, maya.userId])
+  let bookingId = ex?.id
+  if (!bookingId) {
+    const booked = await runAs(maya)('bookings.create', { sessionId: session.id, method: 'venmo' })
+    bookingId = (booked as unknown as { booking: { id: string } }).booking.id
+  }
+  try {
+    await runAs(alex)('money.remind', { bookingId })
+  } catch (error) {
+    const reason = (error as { details?: { reason?: string } } | null)?.details?.reason
+    if (reason !== 'reminded_today') throw error
+  }
+  const [row] = await db.query<{ st: string; ps: string }>(
+    `SELECT status AS st, payment_status AS ps FROM bookings WHERE id = $1`, [bookingId])
+  if (row.st !== 'confirmed' || !(row.ps === 'due' || row.ps === 'awaiting_method')) {
+    throw new Error('Second-cardio fixture stopped: the Dec 11 booking is not Maya’s unpaid Cardio.')
+  }
+  return { sessionId: session.id, bookingId }
+}
+
+export async function seedSamBooksAlexPrivate(): Promise<{ sessionId: string; bookingId: string }> {
+  assertCalendarFixtureEnv()
+  const [a] = await db.query<{ id: string; userId: string }>(
+    `SELECT pr.id AS id, u.id AS "userId" FROM providers pr JOIN users u ON u.id = pr.user_id WHERE lower(u.email) = 'alex@demo.vamoverse.app'`)
+  if (!a) throw new Error('Sam-books-Alex fixture stopped: the stock coach alex@demo.vamoverse.app is missing.')
+  const alex = (await loadActor(db, a.userId)) as ProviderActor
+  let [session] = await db.query<{ id: string }>(
+    `SELECT s.id FROM sessions s JOIN offerings o ON o.id = s.offering_id
+     WHERE o.provider_id = $1 AND o.kind = 'private' AND s.status = 'scheduled'
+       AND (s.starts_at AT TIME ZONE 'America/Los_Angeles')::text LIKE '2026-12-06 07:00%'`, [a.id])
+  if (!session) {
+    const [ftc] = await db.query<{ id: string }>(
+      `SELECT id FROM courts WHERE provider_id = $1 ORDER BY created_at LIMIT 1`, [a.id])
+    const made = await runAs(alex)('offerings.create', { holidays: 'keep',
+      kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['card', 'venmo'],
+      audience: 'all', courtId: ftc?.id, startDate: '2026-12-06', startTime: '07:00', durationMinutes: 60, allowOverlap: true })
+    session = { id: (made as unknown as { sessionId?: string }).sessionId
+      ?? (await db.query<{ id: string }>(
+        `SELECT s.id FROM sessions s WHERE s.offering_id = $1 AND s.status = 'scheduled' ORDER BY s.starts_at LIMIT 1`,
+        [(made as unknown as { offering: { id: string } }).offering.id]))[0].id }
+  }
+  const [u] = await db.query<{ id: string }>(`SELECT id FROM users WHERE lower(email) = 'sam@demo.vamoverse.app'`)
+  if (!u) throw new Error('Sam-books-Alex fixture stopped: Sam is missing.')
+  const sam = (await loadActor(db, u.id))!
+  const samPlayerId = (await db.query<{ id: string }>(
+    `SELECT p.id FROM players p WHERE p.user_id = $1 AND p.guardian_user_id IS NULL`, [sam.userId]))[0]?.id
+  if (!samPlayerId) throw new Error('Sam-books-Alex fixture stopped: Sam has no player record.')
+  const [ex] = await db.query<{ id: string }>(
+    `SELECT id FROM bookings WHERE session_id = $1 AND player_id = $2 AND status <> 'cancelled'`, [session.id, samPlayerId])
+  let bookingId = ex?.id
+  if (!bookingId) {
+    const booked = await runAs(sam)('bookings.create', { sessionId: session.id, method: 'venmo' })
+    bookingId = (booked as unknown as { booking: { id: string } }).booking.id
+  }
+  const [open] = await db.query<{ n: string }>(
+    `SELECT count(*) AS n FROM sessions s JOIN offerings o ON o.id = s.offering_id
+     WHERE o.provider_id = $1 AND s.status = 'scheduled' AND s.starts_at > now() AND s.id <> $2
+       AND (SELECT count(*) FROM bookings WHERE session_id = s.id AND status <> 'cancelled') < o.capacity`, [a.id, session.id])
+  if (Number(open.n) < 1) throw new Error('Sam-books-Alex fixture stopped: Alex has no other open slot for Reschedule.')
+  return { sessionId: session.id, bookingId }
+}
 
 export async function seedConnectionInvites(): Promise<{ lenaRequestId: string; leeRequestId: string }> {
   assertCalendarFixtureEnv()
@@ -556,6 +671,24 @@ export async function seedMayaPrivateOffer(): Promise<{ sessionId: string; booki
        VALUES ($1, $2, $3, $4, $5, 'Maya Chen', $6, 'invited', 9000, 'due', now() + interval '12 hours', now(), now())`,
       [bookingId, session.id, singleOffering.id, a.id, mayaPlayer.id, m.id])
   }
+  // Frame 266: Alex keeps a truly open private single (Dec 12, 6 PM, 60 min, $90) in both
+  // business- and real-future, so Maya can book it from the Alex thread.
+  let [openSlot] = await db.query<{ id: string }>(
+    `SELECT s.id FROM sessions s JOIN offerings o ON o.id = s.offering_id
+     WHERE o.provider_id = $1 AND o.kind = 'private' AND o.price_cents = 9000 AND s.status = 'scheduled'
+       AND (s.starts_at AT TIME ZONE 'America/Los_Angeles')::text LIKE '2026-12-12 18:00%'`, [a.id])
+  if (!openSlot) {
+    const made = await coach('offerings.create', { holidays: 'keep', kind: 'private', title: 'Private lesson',
+      capacity: 1, priceCents: 9000, methods: ['card', 'venmo', 'zelle'], audience: 'all', courtId: court.id,
+      startDate: '2026-12-12', startTime: '18:00', durationMinutes: 60, allowOverlap: true })
+    openSlot = { id: (made as unknown as { sessionId?: string }).sessionId
+      ?? (await db.query<{ id: string }>(
+        `SELECT s.id FROM sessions s WHERE s.offering_id = $1 AND s.status = 'scheduled' ORDER BY s.starts_at LIMIT 1`,
+        [(made as unknown as { offering: { id: string } }).offering.id]))[0].id }
+  }
+  const [openRow] = await db.query<{ booked: number }>(
+    `SELECT (SELECT count(*) FROM bookings WHERE session_id = $1 AND status <> 'cancelled') AS booked`, [openSlot.id])
+  if (Number(openRow.booked) !== 0) throw new Error('Private-offer fixture stopped: the Dec 12 open slot is taken.')
   const [row] = await db.query<{ st: string; ps: string; price: number; offer: string | null }>(
     `SELECT status AS st, payment_status AS ps, price_cents AS price, offer_expires_at::text AS offer FROM bookings WHERE id = $1`, [bookingId])
   if (row.price !== 9000 || row.ps === 'paid' || row.ps === 'paid_external' || !row.offer) {
@@ -672,6 +805,8 @@ export async function seedRichStates(): Promise<{
   privateOffer: { sessionId: string; bookingId: string }
   samHitting: { morningId: string; eveningId: string }
   samPast: { sessionId: string; bookingId: string }
+  secondCardio: { sessionId: string; bookingId: string }
+  samBooksAlex: { sessionId: string; bookingId: string }
   money: { openSessionId: string; paidSessionId: string }
   child: { guardianId: string; quinnId: string; robinId: string }
   learning: { noted: number }
@@ -693,6 +828,8 @@ export async function seedRichStates(): Promise<{
   const privateOffer = await seedMayaPrivateOffer()
   const samHitting = await seedSamHitting90()
   const samPast = await seedSamPastHitting()
+  const secondCardio = await seedMayaSecondCardioDue()
+  const samBooksAlex = await seedSamBooksAlexPrivate()
   const money = await seedMoneyStates()
   const child = await seedManagedChild()
   const learning = await seedLearningStates()
@@ -705,7 +842,7 @@ export async function seedRichStates(): Promise<{
   await seedSamBioCourts()
   await seedStudentPhotos(stock.providerId)
   await seedGraceLevels(stock.providerId)
-  return { ...thread, fresh, invites, cardioDue, privateOffer, samHitting, samPast, money, child, learning, camp, notify, todo, junior, social: { requestId: social.request.requestId, directThreadId: social.direct.threadId } }
+  return { ...thread, fresh, invites, cardioDue, privateOffer, samHitting, samPast, secondCardio, samBooksAlex, money, child, learning, camp, notify, todo, junior, social: { requestId: social.request.requestId, directThreadId: social.direct.threadId } }
 }
 
 // Synthetic 1x1 grayscale JPEG avatar, self-contained in the seed database (no external URL).
@@ -1132,8 +1269,22 @@ export async function seedWinterJuniorCamp(): Promise<{ eventId: string; orderId
   let orderId = existingOrder[0]?.id
   if (!orderId) {
     const made = await runAs(dave)('events.register', { eventId: found.id,
-      entries: [{ playerId: noah, optionId: all3.id }, { playerId: leo, optionId: all3.id }], photoConsent: true, method: 'card' }) as unknown as { order: { id: string } }
+      entries: [{ playerId: noah, optionId: all3.id }, { playerId: leo, optionId: all3.id }], photoConsent: true, method: 'cash' }) as unknown as { order: { id: string } }
     orderId = made.order.id
+  }
+  if (orderId) {
+    // Rerun renews: upgrade any held/expired rows to the enrolled shape (same order, same price).
+    for (const kid of [noah, leo]) {
+      const [reg] = await db.query<{ id: string; status: string }>(
+        `SELECT id, status FROM event_registrations WHERE event_id = $1 AND player_id = $2 AND status <> 'cancelled'`, [found.id, kid])
+      if (reg && reg.status !== 'confirmed') {
+        await db.query(
+          `UPDATE event_registrations SET status = 'confirmed', payment_status = 'due', pay_method = 'cash',
+             balance_due_cents = 22500, hold_expires_at = NULL, offer_expires_at = NULL, order_id = $1, updated_at = now()
+           WHERE id = $2`, [orderId, reg.id])
+        await tx(async (t) => { await addClient(t, a.id, kid, 'booking') })
+      }
+    }
   }
   await db.query(`UPDATE orders SET created_at = '2026-12-14T10:00:00Z' WHERE id = $1`, [orderId])
   const others: [string, string][] = [
@@ -1148,7 +1299,8 @@ export async function seedWinterJuniorCamp(): Promise<{ eventId: string; orderId
       `SELECT id FROM event_registrations WHERE event_id = $1 AND player_id = $2 AND status <> 'cancelled'`, [found.id, kid])
     if (ex) continue
     const made = await runAs(guardian)('events.register', { eventId: found.id,
-      entries: [{ playerId: kid, optionId: all3.id }], photoConsent: true, method: 'card' }) as unknown as { registration: { id: string }; checkoutUrl: string | null }
+      entries: [{ playerId: kid, optionId: all3.id }], photoConsent: true,
+      method: name === 'Ava Patel' ? 'card' : 'cash' }) as unknown as { registration: { id: string }; checkoutUrl: string | null }
     if (name === 'Ava Patel') {
       const id = checkoutId(made.checkoutUrl)
       if (!id) throw new Error('Junior-camp fixture stopped with a partial state: Ava\u2019s registration produced no checkout.')
@@ -1219,10 +1371,21 @@ export async function seedJuniorCampInvite(): Promise<{ eventId: string; registr
   const leo = await juniorCampKid(dave.userId, 'Leo Kim')
   const [ex] = await db.query<{ id: string; status: string }>(
     `SELECT id, status FROM event_registrations WHERE event_id = $1 AND player_id = $2 AND status <> 'cancelled'`, [found.id, leo])
+  // Leo's invite stays a pending held signup, but the product's 30-minute real-clock hold
+  // would expire mid-lane: pin the hold 30 days out on every run, and renew expired rows.
+  if (ex && (ex.status === 'held' || ex.status === 'expired')) {
+    await db.query(
+      `UPDATE event_registrations SET status = 'held', hold_expires_at = now() + interval '30 days', updated_at = now()
+       WHERE id = $1`, [ex.id])
+    return { eventId: found.id, registrationId: ex.id }
+  }
   if (ex) return { eventId: found.id, registrationId: ex.id }
   const made = await runAs(dave)('events.register', { eventId: found.id,
     entries: [{ playerId: leo, optionId: all3.id }], photoConsent: true, method: 'card' }) as unknown as { registration: { id: string; status: string } }
   if (made.registration.status !== 'held') throw new Error(`Camp-invite fixture stopped: Leo\u2019s signup is ${made.registration.status}, not a pending held signup.`)
+  await db.query(
+    `UPDATE event_registrations SET hold_expires_at = now() + interval '30 days', updated_at = now() WHERE id = $1`,
+    [made.registration.id])
   return { eventId: found.id, registrationId: made.registration.id }
 }
 
@@ -1316,10 +1479,26 @@ export async function seedCoachMovedLesson(): Promise<{ sessionId: string; booki
       `UPDATE sessions SET starts_at = (DATE '2026-12-01' + time '16:30') AT TIME ZONE 'America/Los_Angeles',
         ends_at = (DATE '2026-12-01' + time '18:00') AT TIME ZONE 'America/Los_Angeles', updated_at = now() WHERE id = $1`, [session.id])
   }
-  const [booking] = await db.query<{ id: string }>(
+  let [booking] = await db.query<{ id: string }>(
     `SELECT b.id FROM bookings b JOIN players p ON p.id = b.player_id
      WHERE b.session_id = $1 AND p.display_name = 'Noah Kim' AND b.status = ANY($2)`, [session.id, ['held', 'invited', 'requested', 'confirmed', 'waitlisted', 'offered']])
-  if (!booking) throw new Error('Moved-lesson fixture stopped: Noah has no open booking on the Dec 1 session.')
+  if (!booking) {
+    // Self-healing: testers may have moved or cancelled Noah's Dec 1 booking (e.g. rescheduled to Dec 10).
+    // Recreate it as it was (Dave-booked, confirmed) and reapply the unanswered coach move below.
+    const [d] = await db.query<{ id: string }>(`SELECT id FROM users WHERE lower(email) = 'dave@demo.vamoverse.app'`)
+    if (!d) throw new Error('Moved-lesson fixture stopped: Dave is missing.')
+    const [noah] = await db.query<{ id: string }>(
+      `SELECT p.id FROM players p WHERE p.guardian_user_id = $1 AND p.display_name = 'Noah Kim'`, [d.id])
+    if (!noah) throw new Error('Moved-lesson fixture stopped: Noah Kim is missing.')
+    const [price] = await db.query<{ cents: number }>(`SELECT price_cents AS cents FROM offerings WHERE id = $1`, [offering.id])
+    const healedId = newId('bkg')
+    await db.query(
+      `INSERT INTO bookings (id, session_id, offering_id, provider_id, player_id, player_name, booked_by_user_id,
+         status, price_cents, payment_status, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, 'Noah Kim', $6, 'confirmed', $7, 'due', now(), now())`,
+      [healedId, session.id, offering.id, a.id, noah.id, d.id, price?.cents ?? 4000])
+    booking = { id: healedId }
+  }
   await db.query(
     `UPDATE bookings SET moved_by_coach = true, moved_at = COALESCE(moved_at, now()), move_answered_at = NULL, move_reminded_at = NULL,
        moved_from = CASE WHEN moved_at IS NOT NULL AND move_answered_at IS NULL AND moved_from IS NOT NULL THEN moved_from

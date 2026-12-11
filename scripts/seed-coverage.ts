@@ -8,6 +8,8 @@ import {
   seedJuniorCampInvite,
   seedMayaCardioDue,
   seedMayaPrivateOffer,
+  seedMayaSecondCardioDue,
+  seedSamBooksAlexPrivate,
   seedRichStates,
   seedSamHitting90,
   seedSamPackAndPhoto,
@@ -33,6 +35,8 @@ const run = async () => {
   const fresh = await seedFreshAccounts()
   const invites = await seedConnectionInvites()
   const cardioDue = await seedMayaCardioDue()
+  const secondCardio = await seedMayaSecondCardioDue()
+  const samBooksAlex = await seedSamBooksAlexPrivate()
   const privateOffer = await seedMayaPrivateOffer()
   const samHitting = await seedSamHitting90()
   const samPast = await seedSamPastHitting()
@@ -44,7 +48,7 @@ const run = async () => {
   const moved = await seedCoachMovedLesson()
   const ann = await seedClinicAnnouncements()
   console.log(JSON.stringify({
-    fresh, invites, cardioDue, privateOffer, samHitting, samPast,
+    fresh, invites, cardioDue, secondCardio, samBooksAlex, privateOffer, samHitting, samPast,
     winter: winter.eventId, invite: invite.eventId, sam: sam.packageId,
     summer: summer.eventId, plan: plan.plan, moved: moved.sessionId, ann: ann.threadId,
   }))
