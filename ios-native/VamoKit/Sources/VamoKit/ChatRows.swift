@@ -193,10 +193,10 @@ public enum ChatRowCopy {
         }
     }
 
-    public static func actionLink(_ message: ChatMessage) -> AppLink? {
+    public static func actionLink(_ message: ChatMessage, coachSide: Bool = true) -> AppLink? {
         if UpdateRuns.isTypedUpdate(message), message.updateKind == paymentRemindKind, let action = message.updateAction,
               action.label == viewPaymentLabel, action.path == viewPaymentPath { return .money(month: nil) }
-        if let action = message.updateAction { return recapLink(action) }
+        if let action = message.updateAction { return recapLink(action, coachSide: coachSide) }
         return nil
     }
 
@@ -209,14 +209,14 @@ public enum ChatRowCopy {
         return .event(id: parts[1], option: nil, partner: nil)
     }
 
-    public static func recapLink(_ action: UpdateAction) -> AppLink? {
+    public static func recapLink(_ action: UpdateAction, coachSide: Bool = true) -> AppLink? {
         guard let path = action.path else { return nil }
         if path == viewPaymentPath { return .money(month: nil) }
         if path == viewInvitePath { return .invite }
         if action.label == viewBookingLabel, path.hasPrefix(viewBookingPathPrefix) {
             let id = String(path.dropFirst(viewBookingPathPrefix.count))
             guard !id.isEmpty, !id.contains("/"), !id.contains(where: \.isWhitespace) else { return nil }
-            return .manageSession(id: id)
+            return coachSide ? .manageSession(id: id) : .session(id: id)
         }
         if path.hasPrefix(viewLessonPathPrefix) {
             let id = String(path.dropFirst(viewLessonPathPrefix.count))
@@ -242,10 +242,10 @@ public enum ChatRowCopy {
         return .event(id: parts[1], option: option, partner: nil)
     }
 
-    public static func tapLink(messageId: String, expecting: AppLink, in messages: [ChatMessage], threadKind: String, rendered: GroupContext?, loaded: GroupContext?, current: GroupContext, readSucceeded: Bool) -> AppLink? {
+    public static func tapLink(messageId: String, expecting: AppLink, in messages: [ChatMessage], threadKind: String, rendered: GroupContext?, loaded: GroupContext?, current: GroupContext, readSucceeded: Bool, coachSide: Bool = true) -> AppLink? {
         guard readSucceeded, ChatList.oneToOneKinds.contains(threadKind), let rendered, rendered.accepts(current), ChatRead.visible(loaded: loaded, current: current),
               let message = messages.first(where: { $0.id == messageId }) else { return nil }
-        let links = [actionLink(message), message.secondAction.flatMap(recapLink)].compactMap { $0 }
+        let links = [actionLink(message, coachSide: coachSide), message.secondAction.flatMap { recapLink($0, coachSide: coachSide) }].compactMap { $0 }
         guard links.contains(expecting) else { return nil }
         return expecting
     }

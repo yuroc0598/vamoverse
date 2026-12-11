@@ -1,0 +1,88 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { db } from '@/server/db'
+import { resetDb } from '../helpers/db'
+import { makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
+import { as } from '../helpers/run'
+
+// 227 'Move anyway': the booked-clash 409 must open on the coach's explicit
+// allowOverlap override (the key the client already retries with), and stay
+// shut for everyone else.
+const DEC1 = '2026-12-01T00:25:00Z'
+
+function clock(now: string) {
+  vi.stubEnv('NODE_ENV', 'test')
+  vi.stubEnv('PUSH_MODE', 'off')
+  vi.stubEnv('LOG_SINK', 'off')
+  vi.stubEnv('VAMO_FIXTURE_EGRESS', 'allowlisted-policy')
+  vi.stubEnv('VAMO_FIXTURE_DISPOSABLE_DB', new URL(process.env.DATABASE_URL!).host)
+  vi.stubEnv('VAMO_FIXTURE_OPT_IN', 'self-play')
+  vi.stubEnv('VAMO_FIXTURE_BUSINESS_NOW', now)
+}
+
+beforeEach(resetDb)
+afterEach(() => { vi.unstubAllEnvs() })
+
+async function world() {
+  clock(DEC1)
+  const coach = await makeProvider('Alex Rivera', { coaching: true })
+  await verifySafety(coach)
+  const maya = await makeUser('Maya Chen')
+  const zoe = await makeUser('Zoe Patel')
+  const mk = async (title: string, start: string, end: string) => {
+    const r = await makeSeries(coach, { title, kind: 'private', capacity: 1, audience: 'all', methods: ['cash'], priceCents: 9000, startTime: '09:00' })
+    const id = (r.sessionIds as string[])[0]
+    await db.query(`UPDATE sessions SET starts_at = $2, ends_at = $3 WHERE id = $1`, [id, start, end])
+    return id
+  }
+  const a = await mk('Private A', '2026-12-04 11:00:00-08', '2026-12-04 12:00:00-08')
+  const b = await mk('Private B', '2026-12-04 09:30:00-08', '2026-12-04 10:30:00-08')
+  const booked = await as(maya)('bookings.create', { sessionId: a, method: 'cash' }) as unknown as { booking: { id: string } }
+  await as(zoe)('bookings.create', { sessionId: b, method: 'cash' })
+  return { coach, maya, a, b, bookingId: booked.booking.id }
+}
+
+describe('session move overlap override', () => {
+  it('without the override a booked clash is 409 overlap_booked with the clash detail', async () => {
+    const { coach, a, b } = await world()
+    const err = await as(coach)('sessions.move', { sessionId: a, startTime: '09:15' }).catch((e) => e)
+    expect(err).toMatchObject({ code: 'conflict' })
+    expect((err as { details?: { reason?: string; sessionId?: string } }).details?.reason).toBe('overlap_booked')
+    expect((err as { details?: { reason?: string; sessionId?: string } }).details?.sessionId).toBe(b)
+    expect(String((err as Error).message)).toMatch(/Zoe Patel/)
+  })
+
+  it('with the coach override the move saves and the update line posts', async () => {
+    const { coach, maya, a, b } = await world()
+    await as(coach)('sessions.move', { sessionId: a, startTime: '09:15', allowOverlap: true })
+    const [row] = await db.query<{ startsAt: Date }>(`SELECT starts_at AS "startsAt" FROM sessions WHERE id = $1`, [a])
+    expect(row.startsAt.toISOString()).toBe('2026-12-04T17:15:00.000Z')
+    const [other] = await db.query<{ status: string }>(`SELECT status FROM sessions WHERE id = $1`, [b])
+    expect(other.status).toBe('scheduled')
+    const threadId = (await db.query<{ id: string }>(`SELECT id FROM conversations WHERE provider_id = $1 AND direct_user_id = $2 AND kind = 'direct'`, [coach.providerId, maya.userId]))[0].id
+    const kinds = await db.query<{ kind: string }>(`SELECT DISTINCT update_kind AS kind FROM messages WHERE conversation_id = $1 AND kind = 'update'`, [threadId])
+    expect(kinds.map((r) => r.kind)).toContain('booking_moved')
+  })
+
+  it('the override as non-coach is refused', async () => {
+    const { maya, a } = await world()
+    await expect(as(maya)('sessions.move', { sessionId: a, startTime: '09:15', allowOverlap: true })).rejects.toThrow()
+  })
+
+  it('the update variant honors the same override on empty clashes (booked sessions must go through move)', async () => {
+    const { coach, a } = await world()
+    // A booked session refuses update with move_needed no matter the overlap — the move flow owns booked moves.
+    await expect(as(coach)('sessions.update', { sessionId: a, startTime: '09:15' })).rejects.toMatchObject({ code: 'conflict' })
+    const mk = async (title: string, start: string, end: string) => {
+      const r = await makeSeries(coach, { title, kind: 'private', capacity: 1, audience: 'all', methods: ['cash'], priceCents: 9000, startTime: '09:00' })
+      const id = (r.sessionIds as string[])[0]
+      await db.query(`UPDATE sessions SET starts_at = $2, ends_at = $3 WHERE id = $1`, [id, start, end])
+      return id
+    }
+    const c = await mk('Private C', '2026-12-04 11:00:00-08', '2026-12-04 12:00:00-08')
+    await mk('Private D', '2026-12-04 09:30:00-08', '2026-12-04 10:30:00-08')
+    await expect(as(coach)('sessions.update', { sessionId: c, startTime: '09:15' })).rejects.toMatchObject({ code: 'conflict' })
+    await as(coach)('sessions.update', { sessionId: c, startTime: '09:15', allowOverlap: true })
+    const [row] = await db.query<{ startsAt: Date }>(`SELECT starts_at AS "startsAt" FROM sessions WHERE id = $1`, [c])
+    expect(row.startsAt.toISOString()).toBe('2026-12-04T17:15:00.000Z')
+  })
+})

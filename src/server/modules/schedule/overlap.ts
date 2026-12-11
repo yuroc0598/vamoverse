@@ -85,7 +85,7 @@ export async function checkOverlaps(t: Db, providerId: string, sessionIds: strin
      FROM sessions o JOIN offerings oo ON oo.id = o.offering_id WHERE o.id = ANY($1) ORDER BY o.starts_at`, [ids, businessNow()])
   const when = (c: Clash) => `${timeRangeText(c.startsAt, c.endsAt, c.timezone)} on ${formatDateTime(c.startsAt, c.timezone, { hour: undefined, minute: undefined })}`
   const booked = clashes.find((c) => c.names) ?? clashes.find((c) => c.people)
-  if (booked) throw fail.conflict(`You already have ${booked.title}${booked.names ? ` with ${booked.names}` : ''} at ${when(booked)}. ${OVERLAP_COPY.pickAnother}`, { reason: 'overlap_booked', sessionId: booked.id })
+  if (booked && !choice.allowOverlap) throw fail.conflict(`You already have ${booked.title}${booked.names ? ` with ${booked.names}` : ''} at ${when(booked)}. ${OVERLAP_COPY.pickAnother}`, { reason: 'overlap_booked', sessionId: booked.id })
   const removable = clashes.filter((c) => !c.started)
   if (!choice.allowOverlap) {
     const choices = { remove: removable.length > 1 ? OVERLAP_COPY.removeThem : OVERLAP_COPY.removeIt, keep: OVERLAP_COPY.keepBoth, cancel: OVERLAP_COPY.cancel }
