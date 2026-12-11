@@ -842,13 +842,20 @@ private struct UpdateAnswerButtons: View {
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @State private var answering = false
+    @State private var checkoutPage: HostedPage?
+    @State private var declining = false
 
     private func canAnswer(second: Bool) -> Bool {
         guard let kind, bookingId != nil else { return false }
         switch (kind, second) {
         case (ChatRowCopy.paymentSentKind, _), (ChatRowCopy.bookingMovedKind, _): return true
+        case (ChatRowCopy.inviteKind, true): return true
         default: return false
         }
+    }
+
+    private var showsAccept: Bool {
+        kind == ChatRowCopy.inviteKind && bookingId != nil && second?.path == nil
     }
 
     private func runAnswer(second: Bool) async {
@@ -869,9 +876,33 @@ private struct UpdateAnswerButtons: View {
         case (ChatRowCopy.bookingMovedKind, true):
             result = await perform(session, toasts, refresh: true) { () async throws(APIError) in
                 try await session.api.run(.bookingsCancel, UpdateAnswerInput(bookingId: bookingId)) }
+        case (ChatRowCopy.inviteKind, true):
+            declining = true
+            result = nil
         default: result = nil
         }
         if let result { toasts.success(result.message ?? "Done.") }
+    }
+
+    private func runAccept(bookingId: String) async {
+        answering = true
+        defer { answering = false }
+        let accepted = await perform(session, toasts, refresh: true) { () async throws(APIError) in
+            try await session.api.run(.bookingsAcceptInvite, AcceptInviteInput(bookingId: bookingId, token: nil, allInSeries: false)) }
+        if let url = accepted?.checkoutUrl {
+            checkoutPage = HostedPage(url: url)
+        } else if accepted != nil {
+            toasts.success("Done.")
+        }
+    }
+
+    private func runDecline(bookingId: String) async {
+        declining = false
+        answering = true
+        defer { answering = false }
+        let result: Ignored? = await perform(session, toasts, refresh: true) { () async throws(APIError) in
+            try await session.api.run(.bookingsDeclineInvite, BookingInput(bookingId: bookingId)) }
+        if result != nil { toasts.success("I declined.") }
     }
 
     @ViewBuilder
@@ -886,8 +917,22 @@ private struct UpdateAnswerButtons: View {
     }
 
     var body: some View {
-        slot(first, second: false, id: firstId)
-        slot(second, second: true, id: secondId)
+        Group {
+            slot(first, second: false, id: firstId)
+            if showsAccept, let bookingId {
+                Button("Accept") { Task { await runAccept(bookingId: bookingId) } }
+                    .font(.footnote.weight(.semibold))
+                    .frame(minHeight: tall ? 44 : nil)
+                    .disabled(answering)
+                    .accessibilityIdentifier(firstId + ".accept")
+                    .checkoutSession($checkoutPage) { _ in }
+            }
+            slot(second, second: true, id: secondId)
+        }
+        .confirmationDialog("Decline this invite?", isPresented: $declining, titleVisibility: .visible) {
+            Button("Decline") { if let bookingId { Task { await runDecline(bookingId: bookingId) } } }
+            Button("Back", role: .cancel) { declining = false }
+        }
     }
 }
 
@@ -1337,7 +1382,7 @@ struct ConversationScreen: View {
     private func stripText(_ run: UpdateRun) -> some View {
         ChatUpdateStripText(
             when: UpdateRuns.label(count: run.messages.count, day: run.day, now: Date(), calendar: ChatMessageTime.calendar()),
-            titles: " · " + UpdateRuns.summary(run.messages.compactMap { ChatRowCopy.updateShortLabel($0.updateKind) ?? $0.updateTitle })
+            titles: " · " + UpdateRuns.summary(run.messages.compactMap { ChatRowCopy.updateShortLabel($0.updateKind, bookingId: $0.updateBookingId) ?? $0.updateTitle })
         )
     }
 

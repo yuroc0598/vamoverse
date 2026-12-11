@@ -67,7 +67,8 @@ export async function threadEvents(db: Db, actor: Actor, threadId: string, at?: 
      WHERE m.conversation_id = $1 AND m.kind = 'update' AND ${UPDATE_VISIBLE_SQL('m', '$2', 'c', 'pr')}
        AND (m.created_at AT TIME ZONE $4)::date = ($3::timestamptz AT TIME ZONE $4)::date
      ORDER BY m.created_at`, [threadId, actor.userId, ref, viewerTz])
-  const labels: string[] = rows.map((r) => SHORT_LABELS[r.updateKind] ?? r.updateKind)
+  const labels: string[] = rows.map((r) =>
+    r.updateKind === 'invite' && r.subjectType !== 'registration' ? 'invite' : (SHORT_LABELS[r.updateKind] ?? r.updateKind))
   const recap: ThreadEventRecap[] = []
   for (const row of rows) {
     if (row.updateKind === 'booking_confirmed') {

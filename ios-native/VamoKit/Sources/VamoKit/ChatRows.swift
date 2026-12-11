@@ -168,6 +168,7 @@ public enum ChatRowCopy {
     public static let dayPlanLabel = "Day plan"
     public static let paymentSentKind = "payment_sent"
     public static let paymentReceivedKind = "payment_received"
+    public static let inviteKind = "invite"
     public static let viewPaymentLabel = "View payment"
     public static let viewPaymentPath = "/money"
 
@@ -177,11 +178,11 @@ public enum ChatRowCopy {
     public static let viewLessonPathPrefix = "/s/"
     public static let viewInvitePath = "/crew"
 
-    public static func updateShortLabel(_ kind: String?) -> String? {
+    public static func updateShortLabel(_ kind: String?, bookingId: String? = nil) -> String? {
         switch kind {
         case "booking_confirmed": return "lesson booked"
         case "booking_moved", "lesson_moved": return "lesson moved"
-        case "invite": return "camp invite"
+        case "invite": return bookingId != nil ? "invite" : "camp invite"
         case "booking_cancelled", "lesson_cancelled": return "lesson cancelled"
         case "payment_remind": return "payment reminder"
         case "payment_sent", "payment_received": return "payment sent"

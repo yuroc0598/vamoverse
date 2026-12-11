@@ -220,6 +220,7 @@ struct ChatUpdateActionTests {
         #expect(ChatRowCopy.updateShortLabel("booking_moved") == "lesson moved")
         #expect(ChatRowCopy.updateShortLabel("lesson_moved") == "lesson moved")
         #expect(ChatRowCopy.updateShortLabel("invite") == "camp invite")
+        #expect(ChatRowCopy.updateShortLabel("invite", bookingId: "bkg1") == "invite")
         #expect(ChatRowCopy.updateShortLabel("booking_cancelled") == "lesson cancelled")
         #expect(ChatRowCopy.updateShortLabel("payment_remind") == "payment reminder")
         #expect(ChatRowCopy.updateShortLabel("payment_sent") == "payment sent")
@@ -261,5 +262,14 @@ struct AnsweredUpdateLineTests {
         #expect(message.updateAction == UpdateAction(label: "View lesson", path: "/s/ses9"))
         #expect(ChatRowCopy.actionLink(message, coachSide: false) == .session(id: "ses9"))
         #expect(GroupRowStyle.of(kind: message.kind) == .neutralLine)
+    }
+
+    @Test func anInvitedSideLessonInviteKeepsViewBookingAndTheDeclineMarker() throws {
+        let message = try VamoJSON.decoder().decode(ChatMessage.self, from: Data(#"{"id":"i3","senderName":"","body":"Alex invited me to a private lesson","createdAt":"2026-12-04T18:00:00Z","mine":false,"kind":"system","update":{"kind":"invite","title":"Invite","action":{"label":"View booking","path":"/sessions/ses9"},"secondAction":{"label":"Decline","path":null},"bookingId":"bkg1"}}"#.utf8))
+        #expect(message.updateKind == "invite" && message.updateBookingId == "bkg1")
+        #expect(message.updateAction == UpdateAction(label: "View booking", path: "/sessions/ses9"))
+        #expect(message.secondAction == UpdateAction(label: "Decline", path: nil))
+        #expect(ChatRowCopy.actionLink(message, coachSide: false) == .session(id: "ses9"))
+        #expect(ChatRowCopy.actionLink(message, coachSide: true) == .manageSession(id: "ses9"))
     }
 }

@@ -68,7 +68,7 @@ describe('threadEvents recap covers every kind row-for-row', () => {
     const seen = await as(w.family)('messages.threadEvents', { threadId: w.threadId }) as unknown as {
       todayCount: number; labels: string[]; recap: { kind: string; title: string }[] }
     expect(seen.todayCount).toBe(2)
-    expect(seen.labels).toEqual(['camp invite', 'payment reminder'])
+    expect(seen.labels).toEqual(['invite', 'payment reminder'])
     expect(seen.labels).toHaveLength(seen.todayCount)
     expect(seen.recap.map((r) => [r.kind, r.title])).toEqual([['invite', 'Invite'], ['payment_remind', 'Payment']])
   })

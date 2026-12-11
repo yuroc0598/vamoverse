@@ -544,6 +544,13 @@ export async function resolveUpdateButtons(db: Db, kind: ChatUpdateKind, subject
       : done({ label: 'View payment', path: '/money' }, null)
   }
   if (!subjectId) return done(fallback)
+  if (subjectType === 'booking' && kind === 'invite' && subjectId) {
+    const [s] = await db.query<{ id: string }>(`SELECT session_id AS id FROM bookings WHERE id = $1`, [subjectId])
+    const view = s ? { label: 'View booking', path: `/sessions/${s.id}` } : fallback
+    const [row] = await db.query<{ audience: string }>(`SELECT audience FROM messages WHERE id = $1`, [messageId])
+    if (row?.audience && row.audience !== 'coach') return { action: view, secondAction: { label: 'Decline', path: null } }
+    return done(view, null)
+  }
   if (subjectType === 'booking' && kind === 'booking_moved' && subjectId) {
     const [row] = await db.query<{ audience: string }>(`SELECT audience FROM messages WHERE id = $1`, [messageId])
     if (row?.audience && row.audience !== 'coach') {
