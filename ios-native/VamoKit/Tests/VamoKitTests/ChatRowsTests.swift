@@ -101,6 +101,10 @@ struct ChatRowsTests {
         #expect(UpdateRuns.summary(["A", "B", "C", "D", "E"]) == "A, B, C +2")
     }
 
+    @Test func identicalLabelsAreListedPerUpdateWithNoTimesGrouping() {
+        #expect(UpdateRuns.summary(Array(repeating: "lesson booked", count: 22)) == "lesson booked, lesson booked, lesson booked +19")
+    }
+
     @Test func messageTimeShowsOnlyTheTimeTodayAndKeepsTheTimeOnOlderRows() {
         let now = date("2026-12-04T22:30:00Z")
         #expect(ChatMessageTime.text(date("2026-12-04T17:40:00Z"), now: now, calendar: calendar) == "9:40 AM")

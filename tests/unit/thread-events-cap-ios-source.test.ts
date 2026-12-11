@@ -20,4 +20,9 @@ describe('Collapsed updates row exact string (34 updates)', () => {
     expect(commands).not.toContain('×')
     expect(inbox).not.toContain('×')
   })
+
+  it('lists the strip per update in time order, first 3 then +N', () => {
+    expect(kit('ChatRows.swift')).toContain('titles.prefix(3).joined(separator: ", ")')
+    expect(kit('ChatRows.swift')).toContain('+\\(titles.count - 3)')
+  })
 })
