@@ -23,7 +23,9 @@ describe('Native settings-family strict-layout source contract', () => {
     expect(prefs.match(/EPGroupedCard {/g)).toHaveLength(2)
     expect(prefs).toContain('identifier: "quiet.toggle", change:')
     expect(prefs).toContain('.toggleStyle(EPToggleStyle(showLabel: false))')
-    expect(prefs).toContain('.frame(maxWidth: .infinity, alignment: .trailing)')
+    expect(prefs).not.toContain('.frame(maxWidth: .infinity, alignment: .trailing)')
+    expect(prefs).toContain('.frame(width: 51)')
+    expect(prefs).not.toContain('.padding(.trailing, 16)')
     expect(prefs).toContain('}, minHeight: 49)')
     expect(prefs).toContain('FormDateTimeRow(label: title, selection: Binding(get: { Self.date(clock) }, set: { store.set(patch(Self.clock($0)), session: session, toasts: toasts) }),')
     expect(prefs).toContain('components: [.hourAndMinute], identifier: identifier, compact: true)')
@@ -65,5 +67,14 @@ describe('Native settings-family strict-layout source contract', () => {
     expect(add).not.toContain('EPCardDivider')
     expect(add).toContain('.accessibilityIdentifier("family.consent")')
     expect(readFileSync('ios-native/Vamoverse/JuniorEditScreen.swift', 'utf8')).toContain('PhotoButton(playerId: junior.id, name: junior.displayName, photoUrl: junior.photoUrl, size: 56, saved: saved)')
+  })
+})
+
+describe('New group mounts the EPPageHeader route per step (frames 21/117, 22)', () => {
+  it('shows each step in an EPPageScreen with the shared leading header', () => {
+    expect(picker).toContain('EPPageScreen(title: AdultGroupCopy.pickerTitle, header: {')
+    expect(picker).toContain('EPPageScreen(title: AdultGroupCopy.nameTitle, header: {')
+    expect(picker).toContain('EPPageHeader(title: AdultGroupCopy.newGroup, back: { cancel() }, subtitle: AdultGroupCopy.stepPeople')
+    expect(picker).toContain('EPPageHeader(title: AdultGroupCopy.newGroup, back: { if draft.step == .name, !draft.fixed { draft.back() } else { cancel() } }, subtitle: AdultGroupCopy.stepName')
   })
 })

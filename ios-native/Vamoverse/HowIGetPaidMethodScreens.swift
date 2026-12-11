@@ -49,15 +49,31 @@ struct HowIGetPaidRows: View {
         switch row.id {
         case "venmo", "zelle":
             let kind: PayHowMethodEdit.Kind = row.id == "venmo" ? .venmo : .zelle
-            Button(PayHowMethodEdit.editButton) { editing = kind }
-                .buttonStyle(EPButtonStyle(role: .secondary, fillsWidth: false, minHeight: 44))
+            Button { editing = kind } label: {
+                Text(PayHowMethodEdit.editButton)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(EP.green)
+                    .padding(.horizontal, 16)
+                    .frame(height: 44)
+            }
+                .buttonStyle(.plain)
                 .frame(minHeight: 44)
+                .background(RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.buttonRadius, style: .continuous).fill(EP.white))
+                .overlay(RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.buttonRadius, style: .continuous).strokeBorder(EP.green, lineWidth: EmeraldPearl.Geometry.buttonBorder))
                 .accessibilityLabel("Edit \(HowIGetPaid.subtitleTitle(for: row.id))")
                 .accessibilityIdentifier("getpaid.\(row.id).edit")
         case "card":
-            NavigationLink(value: AppLink.payouts(returned: false)) { Text(PayHowMethodEdit.editButton) }
-                .buttonStyle(EPButtonStyle(role: .secondary, fillsWidth: false, minHeight: 44))
+            NavigationLink(value: AppLink.payouts(returned: false)) {
+                Text(PayHowMethodEdit.editButton)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(EP.green)
+                    .padding(.horizontal, 16)
+                    .frame(height: 44)
+            }
+                .buttonStyle(.plain)
                 .frame(minHeight: 44)
+                .background(RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.buttonRadius, style: .continuous).fill(EP.white))
+                .overlay(RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.buttonRadius, style: .continuous).strokeBorder(EP.green, lineWidth: EmeraldPearl.Geometry.buttonBorder))
                 .accessibilityLabel("Edit Card")
                 .accessibilityIdentifier("getpaid.card.edit")
         case "cash":

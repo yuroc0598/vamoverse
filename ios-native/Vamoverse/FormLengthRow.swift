@@ -73,7 +73,7 @@ struct FormLengthRow: View {
                                         .accessibilityHidden(true)
                                 }
                             }
-                            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                            .frame(maxWidth: .infinity, minHeight: 53, alignment: .leading)
                             .padding(.leading, inCard ? 15 : 0)
                             .padding(.trailing, inCard ? 19 : 0)
                             .contentShape(Rectangle())

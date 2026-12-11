@@ -54,15 +54,20 @@ struct PlayerPicker: View {
     }
 
     @ViewBuilder private var rowsBlock: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 0) {
         if rows.isEmpty && invite == nil {
             Text(PlayerPickerModel.emptyHint(query: query))
                 .font(.footnote)
                 .foregroundStyle(SagePaint.secondaryText)
                 .accessibilityIdentifier(identifier + ".empty")
         }
-        ForEach(rows) { row in
+        ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
             rowButton(row)
+                .overlay(alignment: .bottom) {
+                    if index < rows.count - 1 {
+                        Rectangle().fill(EP.hairline).frame(height: 1).padding(.leading, -28).padding(.trailing, -16)
+                    }
+                }
         }
         if let invite {
             inviteButton(invite)
@@ -95,10 +100,10 @@ struct PlayerPicker: View {
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
             }
-            .padding(.horizontal, 12)
-            .frame(height: 50)
+            .padding(.horizontal, inSheet ? 1 : 12)
+            .frame(height: inSheet ? 44 : 50)
             .background(Color.white)
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(EP.sage, lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(inSheet ? EP.sage : EP.line, lineWidth: 1))
             .contentShape(Rectangle())
             .focused($searchFocused)
             .onTapGesture { searchFocused = true }
@@ -110,11 +115,12 @@ struct PlayerPicker: View {
             }
             if showAdd {
                 Button { onAdd?() } label: {
-                    Text("Add \(addCount)").frame(maxWidth: .infinity, minHeight: 48)
+                    Text("Add \(addCount)").frame(maxWidth: .infinity, minHeight: 42)
                 }
                 .buttonStyle(EPButtonStyle(role: .primary))
                 .disabled(addCount == 0)
                 .padding(.top, 8)
+                .padding(.horizontal, 4)
                 .accessibilityIdentifier(identifier + ".add")
             }
             }
@@ -194,7 +200,7 @@ struct PlayerPicker: View {
                 }
                 Spacer(minLength: 8)
                 if multi {
-                    let on = selected.contains(row.key)
+                    let on = PlayerPickerModel.isSelectedRow(selectedRows: chips, row: row)
                     ZStack {
                         Circle()
                             .strokeBorder(EP.sage, lineWidth: 1.5)
@@ -211,7 +217,7 @@ struct PlayerPicker: View {
                     .accessibilityHidden(true)
                 }
             }
-            .frame(minHeight: 48)
+            .frame(minHeight: 56)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -239,14 +245,12 @@ struct PlayerPicker: View {
                     if let sub = row.subtitle {
                         Text(sub)
                             .font(.system(size: 13))
-                            .foregroundStyle(.primary)
+                            .foregroundStyle(SagePaint.secondaryText)
                     }
                 }
                 Spacer(minLength: 8)
             }
             .frame(minHeight: 40)
-            .padding(8)
-            .background(EP.headerMint, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

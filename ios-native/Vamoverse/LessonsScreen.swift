@@ -49,7 +49,7 @@ struct LessonsScreen: View {
                 if !data.current.isEmpty && currentRows.isEmpty {
                     Text(LessonFilters.noCurrent).epText(.secondary).epRow().accessibilityIdentifier("lessons.current.empty")
                 }
-                ForEach(currentRows) { row($0).epRow().listRowSeparator(.hidden).overlay(alignment: .bottomLeading) { EPHairline().padding(.leading, 10).padding(.trailing, 26).allowsHitTesting(false) } }
+                ForEach(currentRows) { row($0).epRow().listRowSeparator(.hidden).overlay(alignment: .bottomLeading) { EPHairline().padding(.leading, hitting ? 10 : 1).padding(.trailing, hitting ? 26 : 2).allowsHitTesting(false) } }
             } header: { SageCopy {
                 Text("Current").font(.footnote.weight(.bold)).tracking(0.5).textCase(.uppercase).foregroundStyle(SagePaint.secondaryText).padding(.leading, -9.5).accessibilityAddTraits(.isHeader)
             }.frame(maxWidth: .infinity, alignment: .leading).background(EP.white) }
@@ -63,7 +63,7 @@ struct LessonsScreen: View {
                     if pastRows.isEmpty {
                         Text(LessonFilters.noPast).epText(.secondary).epRow().accessibilityIdentifier("lessons.past.empty")
                     }
-                    ForEach(pastRows) { row($0).epRow().listRowSeparator(.hidden).overlay(alignment: .bottomLeading) { EPHairline().padding(.leading, 10).padding(.trailing, 26).allowsHitTesting(false) } }
+                    ForEach(pastRows) { row($0).epRow().listRowSeparator(.hidden).overlay(alignment: .bottomLeading) { EPHairline().padding(.leading, hitting ? 10 : 1).padding(.trailing, hitting ? 26 : 2).allowsHitTesting(false) } }
                 } header: { SageCopy {
                     Text("Past").font(.footnote.weight(.bold)).tracking(0.5).textCase(.uppercase).foregroundStyle(SagePaint.secondaryText).padding(.leading, -9.5).accessibilityAddTraits(.isHeader)
                 }.frame(maxWidth: .infinity, alignment: .leading).background(EP.white) }

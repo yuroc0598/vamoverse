@@ -29,36 +29,17 @@ struct NewGroupScreen: View {
     var body: some View {
         Group {
             switch draft.step {
-            case .picker: picker
-            case .name: namePage
-            }
-        }
-        .navigationTitle(draft.step == .picker ? AdultGroupCopy.pickerTitle : AdultGroupCopy.nameTitle)
-        .navigationBarTitleDisplayMode(.inline)
-        .navigationBarBackButtonHidden(draft.step == .name)
-        .toolbar {
-            ToolbarItem(placement: .principal) {
-                VStack(spacing: 1) {
-                    Text(AdultGroupCopy.newGroup).font(.headline)
-                    Text(draft.step == .picker ? AdultGroupCopy.stepPeople : AdultGroupCopy.stepName).font(.caption).foregroundStyle(SagePaint.secondaryText)
+            case .picker:
+                EPPageScreen(title: AdultGroupCopy.pickerTitle, header: {
+                    EPPageHeader(title: AdultGroupCopy.newGroup, back: { cancel() }, subtitle: AdultGroupCopy.stepPeople, bandHeight: 61, backSize: 41, backLeading: 11, titleSize: 20, titleWeight: .semibold, gap: 12)
+                }) {
+                    picker
                 }
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isHeader)
-            }
-            if draft.step == .name, !draft.fixed {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button { draft.back() } label: {
-                        Image(systemName: "chevron.backward")
-                            .font(.system(size: 17, weight: .semibold))
-                            .foregroundStyle(EP.ink)
-                            .frame(width: 40, height: 40)
-                            .background(Circle().fill(Color.white))
-                            .accessibilityHidden(true)
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(draft.isCreating)
-                    .accessibilityLabel("Back")
-                    .accessibilityIdentifier("newgroup.back")
+            case .name:
+                EPPageScreen(title: AdultGroupCopy.nameTitle, header: {
+                    EPPageHeader(title: AdultGroupCopy.newGroup, back: { if draft.step == .name, !draft.fixed { draft.back() } else { cancel() } }, subtitle: AdultGroupCopy.stepName, bandHeight: 61, backSize: 41, backLeading: 11, titleSize: 20, titleWeight: .semibold, gap: 12)
+                }) {
+                    namePage
                 }
             }
         }
@@ -101,6 +82,17 @@ struct NewGroupScreen: View {
                         Text(AdultGroupCopy.empty).foregroundStyle(SagePaint.secondaryText).frame(maxWidth: .infinity).padding(.vertical, 24)
                             .accessibilityIdentifier("newgroup.empty")
                     } else {
+                        HStack {
+                            Text(AdultGroupCopy.connectionsHeader)
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(SagePaint.secondaryText)
+                            Spacer(minLength: 8)
+                            Text(AdultGroupCopy.selected(draft.selected.count))
+                                .font(.footnote)
+                                .foregroundStyle(SagePaint.secondaryText)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("newgroup.connections")
                         PlayerPicker(students: draft.people.map(PickedPlayer.init(person:)), multi: true,
                                      selected: Set(draft.selected.map { "user:" + $0 }),
                                      identifier: "newgroup.picker",

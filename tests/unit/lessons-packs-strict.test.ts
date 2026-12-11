@@ -13,8 +13,9 @@ describe('Lessons/Packs strict frames', () => {
     expect(lessons).toContain('SagePaint.secondaryText')
   })
 
-  it('keeps the lesson separators at the 26/42 ruling', () => {
-    expect(lessons).toContain('EPHairline().padding(.leading, 10).padding(.trailing, 26).allowsHitTesting(false)')
+  it('keeps the hitter separators at the 26/42 ruling and runs the coach separators at 17/18 from the edges (frame 110)', () => {
+    expect(lessons).toContain('EPHairline().padding(.leading, hitting ? 10 : 1).padding(.trailing, hitting ? 26 : 2).allowsHitTesting(false)')
+    expect(lessons.match(/hitting \? 10 : 1/g)?.length).toBe(2)
   })
 
   it('keeps the white-disc back button and the 8.5pt header inset', () => {
@@ -22,6 +23,14 @@ describe('Lessons/Packs strict frames', () => {
     expect(lessons).toContain('.background(Circle().fill(Color.white))')
     expect(lessons.match(/\.padding\(\.leading, -9\.5\)/g)?.length).toBe(2)
     expect(packs.match(/\.padding\(\.leading, -9\.5\)/g)?.length).toBe(2)
+  })
+
+  it('keeps the pack editor labels free of leading padding (they share the boxes inset)', () => {
+    for (const label of ['Text("Name")', 'Text("Lesson type")', 'Text("Price")', 'Text("Valid for")', 'Text(PackText.showOnProfile)']) {
+      const line = packs.split('\n').find((l) => l.includes(label))
+      expect(line).toBeDefined()
+      expect(line).not.toContain('padding')
+    }
   })
 
   it('keeps the pack editor edge-relative at 17pt with a single toggle label', () => {

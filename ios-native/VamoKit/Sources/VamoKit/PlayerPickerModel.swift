@@ -25,7 +25,7 @@ public struct PickedPlayer: Equatable, Sendable, Identifiable {
 
     public init(student: Client) {
         self.init(key: "player:" + student.playerId, playerId: student.playerId, userId: student.contactUserId,
-                  name: student.playerName, subtitle: PlayerPickerModel.personSubtitle(area: student.area, ntrp: student.ntrp, roleLabel: student.roleLabel),
+                  name: student.playerName, subtitle: PlayerPickerModel.personSubtitle(area: student.area, ntrp: student.ntrp, utr: student.utr, roleLabel: student.roleLabel),
                   photoUrl: student.photoUrl, isStudent: true)
     }
 
@@ -33,14 +33,14 @@ public struct PickedPlayer: Equatable, Sendable, Identifiable {
         let student = result.isStudent ?? false
         self.init(key: result.playerId.map { "player:" + $0 } ?? "user:" + result.userId,
                   playerId: result.playerId, userId: result.userId, name: result.name,
-                  subtitle: PlayerPickerModel.personSubtitle(area: result.area, ntrp: result.ntrp, roleLabel: result.roleLabel),
+                  subtitle: PlayerPickerModel.personSubtitle(area: result.area, ntrp: result.ntrp, utr: result.utr, roleLabel: result.roleLabel),
                   photoUrl: result.photoUrl, isStudent: student)
     }
 
     public init(person: AdultGroupPerson) {
         self.init(key: "user:" + person.userId, playerId: nil, userId: person.userId, name: person.name,
-                  subtitle: PlayerPickerModel.personSubtitle(area: person.area, ntrp: person.ntrp, roleLabel: person.roleLabel),
-                  photoUrl: person.photoUrl, isStudent: false)
+                  subtitle: PlayerPickerModel.personSubtitle(area: person.area, ntrp: person.ntrp, utr: person.utr, roleLabel: person.roleLabel),
+                  photoUrl: person.photoUrl, isStudent: person.isStudent ?? false)
     }
 
     public static func invite(digits: String) -> PickedPlayer {
@@ -57,13 +57,17 @@ public struct PickedPlayer: Equatable, Sendable, Identifiable {
 }
 
 public enum PlayerPickerModel {
-    public static func personSubtitle(area: String?, ntrp: Double?, roleLabel: String?) -> String? {
+    public static func personSubtitle(area: String?, ntrp: Double?, utr: Double? = nil, roleLabel: String?) -> String? {
         var parts: [String] = []
         let a = (area ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         if !a.isEmpty { parts.append(a) }
         if let n = ntrp {
             let whole = Int(n)
             parts.append("NTRP " + (Double(whole) == n ? String(whole) : String(n)))
+        }
+        if let u = utr {
+            let whole = Int(u)
+            parts.append("UTR " + (Double(whole) == u ? String(whole) : String(u)))
         }
         let r = (roleLabel ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         if !r.isEmpty { parts.append(r) }
@@ -74,6 +78,14 @@ public enum PlayerPickerModel {
         if let d = try? c.decode(Double.self, forKey: key) { return d }
         guard let s = try? c.decode(String.self, forKey: key) else { return nil }
         return Double(s.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    public static func isSelectedRow(selectedRows: [PickedPlayer], row: PickedPlayer) -> Bool {
+        selectedRows.contains {
+            $0.key == row.key
+                || ($0.playerId != nil && $0.playerId == row.playerId)
+                || ($0.userId != nil && $0.userId == row.userId)
+        }
     }
 
     public static func firstName(_ name: String) -> String {
@@ -88,11 +100,11 @@ public enum PlayerPickerModel {
         var h: CGFloat = 51 + 8 + 12
         var parts = 0
         if chipsVisible { h += 40; parts += 1 }
-        h += 50; parts += 1
+        h += 44; parts += 1
         let units = min(max(rowUnits, 0), 6)
         h += units > 0 ? CGFloat(units) * 56 - 8 : 28
         if units > 0 { parts += units }
-        if showAdd { h += 48; parts += 1 }
+        if showAdd { h += 42; parts += 1 }
         h += CGFloat(max(parts - 1, 0)) * 8
         return min(h, 640)
     }

@@ -47,7 +47,7 @@ struct GroupDetailsScreen: View {
                         Button { push = .edit } label: {
                             Text(GroupDetailsEditCopy.edit)
                         }
-                        .buttonStyle(EPButtonStyle(role: .secondary, surface: .green, fillsWidth: false))
+                        .buttonStyle(EPButtonStyle(role: .secondary, surface: .green, fillsWidth: false, hPadding: 13))
                         .accessibilityIdentifier("details.edit")
                     }
                     .sharedBackgroundVisibility(.hidden)
@@ -56,7 +56,7 @@ struct GroupDetailsScreen: View {
                         Button { push = .edit } label: {
                             Text(GroupDetailsEditCopy.edit)
                         }
-                        .buttonStyle(EPButtonStyle(role: .secondary, surface: .green, fillsWidth: false))
+                        .buttonStyle(EPButtonStyle(role: .secondary, surface: .green, fillsWidth: false, hPadding: 13))
                         .accessibilityIdentifier("details.edit")
                     }
                 }
@@ -96,6 +96,9 @@ struct GroupDetailsScreen: View {
                 if let place = details.place { fact(GroupDetailsCopy.place, place.note.map { "\(place.name) · \($0)" } ?? place.name) }
                 fact(GroupDetailsCopy.plan, GroupPlanText.shown(details.plan))
                 fact(GroupDetailsCopy.description, details.description ?? GroupDetailsCopy.noDescription)
+            }
+            Section {
+                DetailsNotificationsRow(threadId: threadId, context: context)
             }
             Section {
                 if announcements.items.isEmpty {
@@ -144,6 +147,7 @@ struct GroupDetailsScreen: View {
             } }
         }
         .listStyle(.plain)
+        .environment(\.defaultMinListRowHeight, 20)
         .refreshable { await load() }
     }
 
@@ -155,18 +159,20 @@ struct GroupDetailsScreen: View {
                 Text(value).multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true).lineLimit(1).frame(maxWidth: .infinity, alignment: .trailing)
             }
             .accessibilityElement(children: .combine)
-            .padding(.vertical, 4)
+            .padding(.vertical, 2)
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets(top: 0, leading: 17, bottom: 0, trailing: 17))
         case .stacked:
             VStack(alignment: .leading, spacing: 2) {
                 Text(label).font(.caption).epText(.secondary)
                 Text(value).fixedSize(horizontal: false, vertical: true)
             }
             .accessibilityElement(children: .combine)
-            .padding(.vertical, 4)
+            .padding(.vertical, 2)
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets(top: 0, leading: 17, bottom: 0, trailing: 17))
         }
     }
 
@@ -568,5 +574,40 @@ private struct GroupDetailsTitleView: View {
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
+    }
+}
+
+private struct DetailsNotificationsRow: View {
+    let threadId: String
+    let context: @MainActor () -> GroupContext
+    @Environment(SessionStore.self) private var session
+    @State private var notify = NotifyState()
+    @State private var mute = MuteState()
+    @State private var open = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Color.clear.frame(width: 1, height: 1).accessibilityHidden(true)
+            if let setting = notify.value, NotifyOptions.available(oneToOne: false, setting: setting) {
+                Button { open = true } label: {
+                    LocalPushLabel { GroupSettingsRowLabel(title: NotifyCopy.title, summary: NotifyOptions.summary(setting)) }
+                }
+                .buttonStyle(.plain)
+                .epRow()
+                .accessibilityIdentifier("details.notifications")
+                .navigationDestination(isPresented: $open) {
+                    NotificationsScreen(threadId: threadId, notify: $notify, mute: $mute, context: context, reconcile: { _ in await reload() })
+                }
+            }
+        }
+        .onAppear { Task { await reload() } }
+    }
+
+    private func reload() async {
+        let muteToken = mute.begin()
+        let notifyToken = notify.begin()
+        guard let fresh = try? await session.api.run(.messagesRead, ThreadIdInput(threadId: threadId)), !Task.isCancelled else { return }
+        _ = mute.read(fresh.thread.muted, token: muteToken)
+        _ = notify.read(fresh.thread.notify, token: notifyToken)
     }
 }

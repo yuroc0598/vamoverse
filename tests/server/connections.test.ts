@@ -148,10 +148,10 @@ describe('what connects', () => {
     expect(await db.query(`SELECT status FROM connection_requests WHERE id = $1`, [requestId])).toEqual([{ status: 'accepted' }])
     const { requestId: second } = await as(maya)('connections.request', { userId: dana.userId })
     await as(dana)('connections.accept', { requestId: second })
-    expect((await as(maya)('messages.contacts', {})).others).toEqual([{ label: 'Dana', username: dana.username, target: { userId: dana.userId }, area: null, ntrp: 'Intermediate', roleLabel: 'Player' }])
+    expect((await as(maya)('messages.contacts', {})).others).toEqual([{ label: 'Dana', username: dana.username, target: { userId: dana.userId }, area: null, ntrp: null, utr: null, roleLabel: 'Player' }])
     await as(dana)('account.update', { findVisibility: 'none' })
     await expect(as(maya)('connections.request', { userId: dana.userId })).rejects.toMatchObject({ code: 'conflict', details: { reason: 'connected' } })
-    expect((await as(maya)('messages.contacts', {})).others).toEqual([{ label: 'Dana', username: dana.username, target: { userId: dana.userId }, area: null, ntrp: 'Intermediate', roleLabel: 'Player' }])
+    expect((await as(maya)('messages.contacts', {})).others).toEqual([{ label: 'Dana', username: dana.username, target: { userId: dana.userId }, area: null, ntrp: null, utr: null, roleLabel: 'Player' }])
   })
 
   it('tells a group member whether they can reply privately to the coach', async () => {

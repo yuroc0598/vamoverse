@@ -5,20 +5,25 @@ struct SingleLessonScreen: View {
     var initialDate: String? = nil
     var initialTime: String? = nil
     @Environment(SessionStore.self) private var session
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        Loaded(load: { () async throws(APIError) in
-            (try await session.api.run(.providerSettings), try await session.api.run(.clientsList, ClientsListInput()), try await session.api.run(.courtsList))
-        }, reloadsOnDataChange: false) { data, _ in
-            SingleLessonForm(timezone: data.0.timezone, clients: data.1, courts: data.2, initialDate: initialDate, initialTime: initialTime)
+        EPPageScreen(title: nil, header: {
+            EPPageHeader(title: "New lesson", back: { dismiss() }, bandHeight: 60, backSize: 41, backLeading: 11, titleSize: 20, titleWeight: .semibold, gap: 12)
+        }) {
+            Loaded(load: { () async throws(APIError) in
+                (try await session.api.run(.providerSettings), try await session.api.run(.clientsList, ClientsListInput()), try await session.api.run(.courtsList))
+            }, reloadsOnDataChange: false) { data, _ in
+                SingleLessonForm(timezone: data.0.timezone, payHow: data.0.payHow, clients: data.1, courts: data.2, initialDate: initialDate, initialTime: initialTime)
+            }
         }
-        .navigationTitle("New lesson")
-        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .navigationBar)
     }
 }
 
 private struct SingleLessonForm: View {
     let timezone: String
+    let payHow: PayHow
     let clients: [Client]
     let courts: [Court]
     var initialDate: String? = nil
@@ -46,6 +51,7 @@ private struct SingleLessonForm: View {
     @State private var locationName = ""
     @State private var saving = false
     @State private var pastStart = false
+    @State private var publishError: String? = nil
     @State private var appliedInitial = false
 
     private var isGroup: Bool { kind == "group" }
@@ -66,6 +72,7 @@ private struct SingleLessonForm: View {
 
     private func submit() {
         guard !saving else { return }
+        publishError = nil
         let dayString = Zoned.strings(day, timeZone: timezone).date
         let timeString = Zoned.strings(starts, timeZone: timezone).time
         guard let start = Zoned.date(dayString, timeString, timeZone: timezone), start > Business.now() else { pastStart = true; return }
@@ -75,7 +82,7 @@ private struct SingleLessonForm: View {
             kind: kind, title: isGroup ? "Group lesson" : "Private lesson",
             description: nil, discipline: nil, audience: AgeRange.audience(lo: ageLo, hi: ageHi, fallback: "adults"),
             capacity: isGroup ? (Int(players) ?? 4) : 1,
-            priceCents: cents(price) ?? 0, methods: [], cardTiming: nil,
+            priceCents: cents(price) ?? 0, methods: (cents(price) ?? 0) > 0 ? payHow.methodChoices.filter(\.allowed).map(\.value) : [], cardTiming: nil,
             acceptsCredits: false,
             levelSystem: levelSystem.isEmpty ? nil : levelSystem,
             levelMin: nil, levelMax: nil,
@@ -87,7 +94,7 @@ private struct SingleLessonForm: View {
             repeatEveryWeeks: 1, endDate: nil,
             ageMin: ageLo, ageMax: ageHi)
         input.playerId = !isGroup && !playerId.isEmpty ? playerId : nil
-        if !isGroup && playerId.isEmpty && !invitePhone.isEmpty {
+        if !invitePhone.isEmpty && (isGroup || playerId.isEmpty) {
             guard !inviteName.trimmingCharacters(in: .whitespaces).isEmpty else { inviteNameMissing = true; return }
             inviteNameMissing = false
             input.forPhone = invitePhone
@@ -99,9 +106,19 @@ private struct SingleLessonForm: View {
             do throws(APIError) {
                 let result: OfferingSaved = try await session.api.run(.offeringsCreate, input)
                 if isGroup, let sessionId = result.sessionId {
+                    var failed: [String] = []
                     for pick in groupPlayers {
                         guard let pid = pick.playerId else { continue }
-                        _ = try? await session.api.run(.bookingsAddPlayer, AddPlayerInput(sessionId: sessionId, playerId: pid, allFuture: false))
+                        do throws(APIError) {
+                            _ = try await session.api.run(.bookingsAddPlayer, AddPlayerInput(sessionId: sessionId, playerId: pid, allFuture: false))
+                        } catch {
+                            failed.append(pick.name)
+                        }
+                    }
+                    if !failed.isEmpty {
+                        let message = "Couldn't add \(failed.joined(separator: ", ")) to the session."
+                        publishError = message
+                        toasts.error(APIError(code: "add_player", message: message, status: 0))
                     }
                 }
                 if let sessionId = result.sessionId {
@@ -111,6 +128,7 @@ private struct SingleLessonForm: View {
                 }
             } catch {
                 session.handle(error)
+                publishError = error.plainMessage
                 toasts.error(error)
             }
         }
@@ -120,7 +138,7 @@ private struct SingleLessonForm: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
             Text("Type").font(.caption).foregroundStyle(SagePaint.secondaryText).textCase(.uppercase)
-            EPSegmented(selection: $kind, options: [("private", "Private"), ("group", "Group")], label: "Type", identifier: "lessonForm.kind", buttonHeight: 37)
+            EPSegmented(selection: $kind, options: [("private", "Private"), ("group", "Group")], label: "Type", identifier: "lessonForm.kind", buttonHeight: 44)
             if !isGroup {
                 Group {
                     PlayerPickerField(title: "For", placeholder: "Search a player",
@@ -136,13 +154,6 @@ private struct SingleLessonForm: View {
                             invitePhone = digits
                             inviteNameMissing = false
                         })
-                    if !invitePhone.isEmpty {
-                        FormField("Name for text", text: $inviteName, prompt: "Their name", identifier: "lessonForm.forName", boxed: true, labelWeight: .regular)
-                        if inviteNameMissing {
-                            Text("Add their name for the text.").font(.caption).foregroundStyle(Color.red)
-                                .accessibilityIdentifier("lessonForm.forNameMissing")
-                        }
-                    }
                 }
             }
             if isGroup {
@@ -151,7 +162,20 @@ private struct SingleLessonForm: View {
                         chips: groupPlayers, onRemoveChip: toggleGroup,
                         students: clients.map(PickedPlayer.init(student:)),
                         multi: true, selected: Set(groupPlayers.map(\.key)), identifier: "lessonForm.forGroup",
-                        onPick: toggleGroup, onToggle: toggleGroup, onAdd: {})
+                        onPick: toggleGroup, onToggle: toggleGroup,
+                        onInvitePhone: { digits in
+                            playerId = ""
+                            invitePhone = digits
+                            inviteNameMissing = false
+                        },
+                        onAdd: {})
+                }
+            }
+            if !invitePhone.isEmpty {
+                FormField("Name for text", text: $inviteName, prompt: "Their name", identifier: "lessonForm.forName", boxed: true, labelWeight: .regular)
+                if inviteNameMissing {
+                    Text("Add their name for the text.").font(.caption).foregroundStyle(Color.red)
+                        .accessibilityIdentifier("lessonForm.forNameMissing")
                 }
             }
             VStack(spacing: 0) {
@@ -197,6 +221,10 @@ private struct SingleLessonForm: View {
                     .controlSize(.large)
                     .disabled(saving)
                     .accessibilityIdentifier("lessonForm.submit")
+                if let publishError {
+                    Text(publishError).font(.caption).foregroundStyle(Color.red)
+                        .accessibilityIdentifier("lessonForm.publishError")
+                }
             }
             }
             .padding(.horizontal, 17)

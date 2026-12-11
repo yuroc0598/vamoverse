@@ -77,10 +77,8 @@ describe('6.3 iOS-style date/time rows (compact pill + inline picker)', () => {
     expect(structBody).not.toContain('DatePicker(')
   })
 
-  it('offers an opt-in down chevron on boxed pickers without changing the default box (frame 07)', () => {
-    expect(components).toContain('var chevron = false')
+  it('draws a single down chevron on the boxed picker menu label (frame 07)', () => {
     expect(components).toContain('Image(systemName: "chevron.down")')
-    expect(components).toContain('.allowsHitTesting(false)')
   })
 
   it('formats pill values in VamoKit with the same strings the boxed rows always showed', () => {
@@ -143,29 +141,42 @@ describe('6.3 iOS-style date/time rows (compact pill + inline picker)', () => {
     expect(read('EventForm.swift')).toContain('FormBoxedDate(label: "First day"')
   })
 
-  it('renders the lesson month grid and unified time wheel behind opt-in flags (frames 157/158)', () => {
+  it('renders the lesson month grid and the native wheel behind opt-in flags (frames 157/158, fix-#13 native swap)', () => {
     const rows = read('FormDateTimeRow.swift')
     expect(rows).toContain('var inCard = false')
     expect(rows).toContain('var smallCalendar = false')
     expect(rows).toContain('var customWheel = false')
     expect(rows).toContain('private struct MonthGrid: View')
     expect(rows).toContain('Circle().fill(EP.green).frame(width: 36, height: 36)')
-    expect(rows).toContain('private struct TimeWheel: View')
-    expect(rows).toContain('RoundedRectangle(cornerRadius: 8, style: .continuous)')
-    expect(rows).toContain('.fill(Color(hex: 0xEEF1F0))')
-    expect(rows).toContain('WheelColumn(values: (1...12)')
-    expect(rows).toContain('WheelColumn(values: (0...59)')
-    expect(rows).toContain('label: rowID + ".hour"')
-    expect(rows).toContain('label: rowID + ".minute"')
-    expect(rows).toContain('label: rowID + ".period"')
+    expect(rows).toContain('if customWheel || compact {')
+    expect(rows).toContain('compactTimeWheel')
+    expect(rows).toContain('Picker("Hour", selection: wheelHour)')
+    expect(rows).toContain('Picker("Minute", selection: wheelMinute)')
+    expect(rows).toContain('Picker("Period", selection: wheelPeriod)')
+    expect(rows).toContain('.pickerStyle(.wheel)')
+    expect(rows).toContain('ForEach(1...12, id: \\.self)')
+    expect(rows).toContain('Text("AM").tag(0)')
+    expect(rows).toContain('Text("PM").tag(1)')
+    expect(rows).toContain('.accessibilityIdentifier(rowID + ".wheel")')
+    expect(rows).not.toContain('private struct TimeWheel: View')
+    expect(rows).not.toContain('private struct WheelColumn: View')
+    expect(rows).not.toContain('scrollPosition')
   })
 
-  it('opens the time wheel on the bound value and never writes on open (fix-#5 158 desync)', () => {
+  it('binds the native wheel directly to the selection, one source of truth (fix-#13 158 native swap)', () => {
     const rows = read('FormDateTimeRow.swift')
-    expect(rows).toContain('self._wheel = State(initialValue: Self.initialWheel(for: selection.wrappedValue))')
-    expect(rows).toContain('self._centered = State(initialValue: index.wrappedValue)')
-    expect(rows).toContain('init(selection: Binding<Date>, lowerBound: Date? = nil, upperBound: Date? = nil, rowID: String)')
-    expect(rows).not.toContain('.onAppear { centered = index }')
+    expect(rows).toContain('Binding(get: { readWheel(selection).hour }, set: { var w = readWheel(selection); w.hour = $0; writeWheel(w) })')
+    expect(rows).toContain('Binding(get: { readWheel(selection).minute }, set: { var w = readWheel(selection); w.minute = $0; writeWheel(w) })')
+    expect(rows).toContain('Binding(get: { readWheel(selection).period }, set: { var w = readWheel(selection); w.period = $0; writeWheel(w) })')
+    expect(rows).not.toContain('@State private var wheel')
+    expect(rows).not.toContain('wheel = readWheel(selection)')
+    expect(rows).toContain('ForEach([0, 15, 30, 45], id: \\.self)')
+    expect(rows.match(/minute: min\(\(\(parts\.minute \?\? 0\) \+ 7\) \/ 15, 3\) \* 15/g)).toHaveLength(1)
+    expect(rows).not.toContain('private struct TimeWheel: View')
+    expect(rows).not.toContain('private struct WheelColumn: View')
+    expect(rows).not.toContain('scrollPosition')
+    expect(rows).not.toContain('scrollTarget')
+    expect(rows).not.toContain('contentMargins')
   })
 
   it('leaves the find time sheet on its pinned deferred-commit pattern', () => {
@@ -174,14 +185,15 @@ describe('6.3 iOS-style date/time rows (compact pill + inline picker)', () => {
     expect(find).toContain('"find.times.done"')
   })
 
-  it('pins the F9 content-height sheets and 49pt apply buttons', () => {
+  it('pins the F9 content-height sheets and 46pt apply fills', () => {
     const find = read('FindFilterSheets.swift')
     expect(find).toContain('case .dates: 542')
     expect(find).toContain('case .times: 417')
     expect(find).toContain('case .price: 313')
     expect(find).toContain('FindSheetFrame(title: "Price", height: 313)')
     expect(find).not.toContain('.stroke(EP.sage')
-    expect(find.match(/\.frame\(minHeight: 49\)/g)).toHaveLength(2)
+    expect(find.match(/EPButtonStyle\(role: \.primary, minHeight: 46\)/g)).toHaveLength(3)
+    expect(find).not.toContain('.frame(minHeight: 49)')
     expect(find).toContain('.epSheetPresentation(height: 320)')
     expect(find).not.toContain('presentationDetents(')
   })

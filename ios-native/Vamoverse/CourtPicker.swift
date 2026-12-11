@@ -81,6 +81,12 @@ final class CourtFinder: NSObject, ObservableObject, CLLocationManagerDelegate {
                 let placeId: String? = if #available(iOS 18, *) { item.identifier?.rawValue } else { nil }
                 let id = placeId ?? "\(name)|\(coordinate.latitude)|\(coordinate.longitude)"
                 return FoundCourt(id: id, name: name, address: address, latitude: coordinate.latitude, longitude: coordinate.longitude, placeId: placeId, distanceMi: distanceMi)
+            }.sorted {
+                switch ($0.distanceMi, $1.distanceMi) {
+                case let (a?, b?): return a < b
+                case (nil, _?): return false
+                default: return true
+                }
             }
             self.searching = false
         }
@@ -253,7 +259,6 @@ private struct FindCourtSheet: View {
     @State private var addHome = true
     @State private var saving = false
     @State private var camera = MapCameraPosition.automatic
-    @State private var queryTask: Task<Void, Never>?
 
     private var picked: FoundCourt? { finder.results.first(where: { $0.id == pickedId }) }
 
@@ -264,7 +269,7 @@ private struct FindCourtSheet: View {
                     if finder.searching && finder.results.isEmpty {
                         Text("Searching…").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
                     } else if finder.results.isEmpty {
-                        Text("No courts by that name.").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                        Text("No courts nearby.").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
                     } else {
                         ForEach(finder.results) { result in
                             Button {
@@ -288,6 +293,7 @@ private struct FindCourtSheet: View {
                                             .foregroundStyle(EP.green)
                                     }
                                 }
+                                .frame(minHeight: 38)
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 11)
                                 .background(pickedId == result.id ? EP.courtSelected : Color.clear, in: RoundedRectangle(cornerRadius: 12))
@@ -342,18 +348,7 @@ private struct FindCourtSheet: View {
             }
             .navigationTitle("Find a court")
             .navigationBarTitleDisplayMode(.inline)
-            .searchable(text: $finder.query, prompt: "Name or address")
-            .accessibilityIdentifier("\(scope).search")
             .onAppear { finder.begin() }
-            .onChange(of: finder.query) {
-                queryTask?.cancel()
-                queryTask = Task { @MainActor in
-                    try? await Task.sleep(for: .milliseconds(400))
-                    guard !Task.isCancelled else { return }
-                    finder.search()
-                }
-            }
-            .onSubmit(of: .search) { finder.search() }
         }
     }
 

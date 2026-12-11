@@ -24,5 +24,8 @@ describe('coach-profile pack Buy price (#38 follow-up, 52)', () => {
     expect(visitor).toContain('visitorLabel("Lessons and prices")')
     expect(visitor).toContain('visitorLabel("Where I teach")')
     expect(visitor).toContain('visitorLabel("Credentials")')
+    expect(provider).toContain('Array(certifications.enumerated())')
+    expect(provider.match(/if index > 0 \{ Divider\(\) \}/g)).toHaveLength(3)
+    expect(visitor).not.toContain('Rectangle().fill(EP.hairline)')
   })
 })

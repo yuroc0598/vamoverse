@@ -96,7 +96,7 @@ struct AvailabilityBookScreen: View {
                 push(new)
             }
         }
-        .sheet(item: $confirming) { slot in
+        .navigationDestination(item: $confirming) { slot in
             if let open { confirmation(slot, open) }
         }
         .checkoutSession($checkout) { _ in
@@ -208,7 +208,6 @@ struct AvailabilityBookScreen: View {
 
     private func confirmation(_ slot: OpenAvailability.Slot, _ open: OpenAvailability) -> some View {
         VStack(spacing: 0) {
-            NavigationStack {
                 VStack(spacing: 0) {
                     EPModalTitleBand(title: invite != nil ? "Confirm" : kindTitle)
                     List {
@@ -312,15 +311,13 @@ struct AvailabilityBookScreen: View {
                 .background(EP.white)
             }
             .sagePush()
-            .toolbar(.hidden, for: .navigationBar)
             .task(id: slot.slotToken) {
                 guard invite == nil else { return }
                 slotQuote = try? await session.api.run(.slotQuote, SlotQuoteInput(slotToken: slot.slotToken))
             }
             }
-            }
         }
-        .epSheetPresentation(height: 405)
+
     }
 
     private func load(from: String?) async {

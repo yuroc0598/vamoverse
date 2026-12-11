@@ -11,16 +11,19 @@ struct SignInView: View {
             ScrollViewReader { reader in
                 ScrollView {
                     VStack(spacing: 0) {
-                        SignInPage(phone: session.retainedPhone.map(formatPhone) ?? "", topInset: proxy.safeAreaInsets.top, minHeight: proxy.size.height)
+                        SignInPage(phone: session.retainedPhone.map(formatPhone) ?? "", topInset: 17, minHeight: proxy.size.height + proxy.safeAreaInsets.bottom)
                         legal.id("signin.bottom")
                     }
                 }
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
                     withAnimation { reader.scrollTo("signin.bottom", anchor: .bottom) }
                 }
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+                    withAnimation { reader.scrollTo("signin.top", anchor: .top) }
+                }
             }
         }
-        .background(EP.hero.ignoresSafeArea())
+        .background(EP.white.ignoresSafeArea())
         .epNavigationBar()
         .toolbar(.hidden, for: .navigationBar)
         .scrollDismissesKeyboard(.interactively)
@@ -65,7 +68,7 @@ private struct AuthHero: View {
     var tall = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 22) {
             BrandMark()
             VStack(alignment: .leading, spacing: 6) {
                 EPHeader(title: title, size: .auth)
@@ -111,12 +114,13 @@ private struct BrandMark: View {
 private struct AuthFieldBox<Content: View>: View {
     let label: String
     var focused = false
+    var darkLabel = false
     var spacing: CGFloat = 8
     @ViewBuilder let content: Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
-            Text(label).font(.footnote.weight(.medium)).epText(.secondary)
+            Text(label).font(.footnote.weight(.medium)).epText(darkLabel ? .primary : .secondary)
             EPFieldBox(size: .auth, focused: focused) {
                 HStack(spacing: spacing) { content }
                     .fixedSize(horizontal: false, vertical: true)
@@ -136,6 +140,7 @@ private struct AuthPrefix: View {
             Rectangle()
                 .fill(Color(ep: EmeraldPearl.fieldBoundary(on: .white)))
                 .frame(width: EmeraldPearl.Geometry.hairline, height: 20)
+                .offset(x: 13)
                 .padding(.trailing, 10)
                 .accessibilityHidden(true)
         }
@@ -215,7 +220,7 @@ private struct CodeBoxes: View {
             .accessibilityHidden(true)
             KeypadField(label: SignInCopy.codeLabel, placeholder: "", text: $text, alignment: .natural, keyboard: .numberPad, contentType: .oneTimeCode,
                         focusOnAppear: true, identifier: "signin.code", format: SignInFlow.normalizeCode)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .frame(maxWidth: .infinity, maxHeight: 53)
                 .opacity(0.011)
         }
         .contentShape(Rectangle())
@@ -264,9 +269,10 @@ private struct SignInPage: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            AuthHero(title: title, subtitle: subtitle, topInset: topInset, tall: isCodeStep)
-            EPSheet {
+        ScrollViewReader { stepReader in
+            VStack(spacing: 0) {
+                AuthHero(title: title, subtitle: subtitle, topInset: topInset, tall: isCodeStep)
+                EPSheet {
                 VStack(alignment: .leading, spacing: 16) {
                     if let notice = session.signedOutNotice {
                         Text(notice)
@@ -291,6 +297,10 @@ private struct SignInPage: View {
             }
         }
         .frame(minHeight: minHeight, alignment: .top)
+        .id("signin.top")
+        .onChange(of: flow.step) { _, _ in
+            withAnimation { stepReader.scrollTo("signin.top", anchor: .top) }
+        }
         .disabled(flow.isBusy)
         .onChange(of: session.retainedPhone.map(formatPhone) ?? "", initial: true) { _, phone in
             if flow.phone.isEmpty, !phone.isEmpty { flow.setPhone(phone) }
@@ -304,6 +314,7 @@ private struct SignInPage: View {
             default: anchored = nil
             }
             if let note = flow.notice { AccessibilityNotification.Announcement(note).post() }
+        }
         }
     }
 
@@ -343,10 +354,12 @@ private struct SignInPage: View {
                     Button(SignInCopy.forgot) { switchTo(.reset) }.font(.footnote.weight(.semibold)).epText(.accent)
                         .accessibilityIdentifier("signin.forgot")
                 }
-                .padding(.top, 10)
-                feedback
+                .padding(.top, 8.5)
+                if flow.message != nil || flow.notice != nil {
+                    feedback
+                }
                 PrimaryButton(title: SignInCopy.signIn, id: "signin.submit", disabled: !flow.canLogin(passwordFilled: !password.isEmpty)) { await login() }
-                    .padding(.top, 27)
+                    .padding(.top, 18)
                 HStack(spacing: 12) {
                     EPHairline()
                     Text(SignInCopy.or).font(.footnote).epText(.secondary)
@@ -357,7 +370,9 @@ private struct SignInPage: View {
                     .padding(.top, 19)
                 }
             } else {
-                feedback
+                if flow.message != nil || flow.notice != nil {
+                    feedback
+                }
                 PrimaryButton(title: SignInCopy.sendCode, id: "signin.continue", disabled: !flow.canSend) { await send() }
             }
         }
@@ -366,35 +381,39 @@ private struct SignInPage: View {
     private func codeStep(_ sent: PhoneCodeSent) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             CodeBoxes(text: Binding(get: { flow.code }, set: { flow.setCode($0) })).id(flow.focusToken)
-            feedback
+            if flow.message != nil || flow.notice != nil {
+                feedback
+            }
             PrimaryButton(title: SignInCopy.verify, id: "signin.verify", disabled: !flow.canVerify) { await verify() }
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 let wait = flow.resendWait(now: context.date)
                 HStack {
                     Button { Task { await resend() } } label: {
-                        Text(wait > 0 ? SignInCopy.resendIn(wait) : SignInCopy.resendCode).epText(flow.isBusy ? .secondary : .accent).frame(minHeight: 44)
+                        Text(wait > 0 ? SignInCopy.resendIn(wait) : SignInCopy.resendCode).epText(flow.isBusy ? .secondary : .accent).frame(minHeight: 44, alignment: .top)
                     }
                     .disabled(flow.isBusy || wait > 0)
                     .accessibilityFocused($anchored, equals: .resend)
                     .accessibilityIdentifier("signin.resend")
                     Spacer()
-                    Button { flow.editNumber() } label: { Text(SignInCopy.changeNumber).epText(.accent).frame(minHeight: 44) }.accessibilityIdentifier("signin.changeNumber")
+                    Button { flow.editNumber() } label: { Text(SignInCopy.changeNumber).epText(.accent).frame(minHeight: 44, alignment: .top) }.accessibilityIdentifier("signin.changeNumber")
                 }
                 .font(.subheadline.weight(.bold))
             }
-            .padding(.top, 6)
+            .padding(.top, -1)
         }
     }
 
     private var detailsStep: some View {
         VStack(alignment: .leading, spacing: 16) {
-            AuthFieldBox(label: SignInCopy.nameLabel, focused: nameFocused) {
+            AuthFieldBox(label: SignInCopy.nameLabel, focused: nameFocused, darkLabel: true) {
                 KeypadField(label: SignInCopy.nameLabel, placeholder: "", text: $name, alignment: .natural, keyboard: .default, contentType: .name,
                             focusOnAppear: false, capitalization: .words, identifier: "signin.name", isFocused: $nameFocused)
             }
             PasswordField(label: SignInCopy.passwordLabel, identifier: "signin.newPassword", contentType: .newPassword, text: $newPassword,
                           onSubmit: { Task { await complete() } })
-            feedback
+            if flow.message != nil || flow.notice != nil {
+                feedback
+            }
             PrimaryButton(title: SignInCopy.createAccount, id: "signin.create",
                           disabled: !flow.canComplete(nameFilled: !name.trimmingCharacters(in: .whitespaces).isEmpty, passwordFilled: !newPassword.isEmpty)) { await complete() }
         }
@@ -486,7 +505,7 @@ struct SetPasswordScreen: View {
         GeometryReader { proxy in
             ScrollView {
                 VStack(spacing: 0) {
-                    AuthHero(title: resetting ? SignInCopy.newPasswordTitle : auth("setPasswordTitle", "Choose a password"), subtitle: nil, topInset: proxy.safeAreaInsets.top)
+                    AuthHero(title: resetting ? SignInCopy.newPasswordTitle : auth("setPasswordTitle", "Choose a password"), subtitle: nil, topInset: 17)
                     EPSheet {
                         VStack(alignment: .leading, spacing: 16) {
                             if !resetting {
@@ -530,11 +549,11 @@ struct SetPasswordScreen: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     }
                 }
-                .frame(minHeight: proxy.size.height, alignment: .top)
+                .frame(minHeight: proxy.size.height + proxy.safeAreaInsets.bottom, alignment: .top)
             }
             .scrollDismissesKeyboard(.interactively)
         }
-        .background(EP.hero.ignoresSafeArea())
+        .background(EP.white.ignoresSafeArea())
         .epNavigationBar()
         .toolbar(.hidden, for: .navigationBar)
     }

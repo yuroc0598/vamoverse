@@ -8,7 +8,7 @@ import { newId } from '../src/server/ids'
 import { PLAYERS_COPY } from '../src/lib/format'
 import { canSee } from '../src/server/modules/discovery/players'
 import { ensureActor, loadActor, type Actor } from '../src/server/modules/users/accounts'
-import { claimUsername } from '../src/server/modules/users/usernames'
+import { claimUsername, setUsername } from '../src/server/modules/users/usernames'
 import { mentionRef } from '../src/server/modules/messaging/mentions'
 import { postSystemMessage } from '../src/server/modules/messaging/system'
 import { simulate } from '../src/server/modules/payments/simulator'
@@ -73,7 +73,7 @@ export async function seed(): Promise<boolean> {
       'https://enroll.zellepay.com/qr-codes?data=eyJuYW1lIjoiQWxleCBSaXZlcmEiLCJ0b2tlbiI6ImFsZXhAZGVtby52YW1vdmVyc2UuYXBwIiwiYWN0aW9uIjoicGF5bWVudCJ9'])
   const sam = (await person('sam@demo.vamoverse.app', 'Sam Okafor', '+14155550102', { hitting: true, level: { utrSingles: 10.5, utrProfileId: '2547893' } })) as ProviderActor
   const maya = await person('maya@demo.vamoverse.app', 'Maya Chen', '+14155550103', { level: { ntrp: 3.5 } })
-  const sarah = await person('sarah@demo.vamoverse.app', 'Sarah Patel', '+14155550104', { level: { ntrp: 4 } })
+  const sarah = await person('sarah@demo.vamoverse.app', 'Sarah Patel', '+14155550104', { level: { ntrp: 3.5 } })
   const dave = await person('dave@demo.vamoverse.app', 'Dave Kim', '+14155550105', {
     playsTennis: false, kid: { displayName: 'Mia Kim', birthDate: born(8, 80), gender: 'female', level: { tier: 'orange_ball' } },
   })
@@ -83,8 +83,10 @@ export async function seed(): Promise<boolean> {
   const lee = await account(newId('usr'), 'lee@demo.vamoverse.app', 'Lee Park', '+14155550106')
   await db.query(`UPDATE users SET onboarded_at = now(), adult_confirmed_at = now() WHERE id = $1`, [lee.userId])
   await tx((t) => claimUsername(t, lee.userId, 'Lee Park'))
-  await db.query(`UPDATE users u SET city = v.city FROM (VALUES ('alex', 'San Jose'), ('sam', 'Fremont'), ('maya', 'Palo Alto'), ('sarah', 'San Mateo'),
-    ('dave', 'Mountain View'), ('ken', 'San Francisco'), ('lee', 'Oakland')) v(name, city) WHERE u.email = v.name || '@demo.vamoverse.app'`)
+  await tx((t) => setUsername(t, alex.userId, 'alexrivera.tennis'))
+  await db.query(`UPDATE users u SET city = v.city FROM (VALUES ('alex', 'San Jose'), ('sam', 'Fremont'), ('maya', 'Fremont'), ('sarah', 'Fremont'),
+    ('dave', 'Fremont'), ('ken', 'San Jose'), ('lee', 'Oakland')) v(name, city) WHERE u.email = v.name || '@demo.vamoverse.app'`)
+  await db.query(`UPDATE players SET utr_singles = 5.2 WHERE user_id = (SELECT id FROM users WHERE email = 'ken@demo.vamoverse.app') AND guardian_user_id IS NULL`)
   await account(newId('usr'), 'newbie@demo.vamoverse.app', 'Nico Newbie', '+14155550108')
   const coach = runAs(alex)
   const hitter = runAs(sam)
@@ -130,7 +132,7 @@ export async function seed(): Promise<boolean> {
   })
 
   await runAs(maya)('players.update', { playerId: maya.playerId, ntrp: 3.5, gender: 'female' })
-  await runAs(sarah)('players.update', { playerId: sarah.playerId, ntrp: 4, gender: 'female' })
+  await runAs(sarah)('players.update', { playerId: sarah.playerId, ntrp: 3.5, gender: 'female' })
   const [clinicSession] = await db.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 ORDER BY starts_at LIMIT 1`, [clinic.offering.id])
   for (const [player, method] of [[maya, 'card'], [sarah, 'venmo']] as const) {
     const booked = await runAs(player)('bookings.create', { sessionId: clinicSession.id, method })
@@ -294,6 +296,7 @@ export async function seed(): Promise<boolean> {
   await runAs(sarah)('events.register', { eventId: fall.event.id, optionId: doubles.id, playerId: sarah.playerId, photoConsent: true, partner: { inviteCode: new URL(partnerLink).searchParams.get('partner')! } })
   await db.query(`UPDATE players SET ntrp = 4.5, utr_singles = NULL WHERE id = $1`, [sam.playerId])
   await runAs(sam)('events.register', { eventId: fall.event.id, optionId: doubles.id, playerId: sam.playerId, photoConsent: true, partner: { lookingForPartner: true } })
+  await db.query(`UPDATE players SET ntrp = NULL, utr_singles = 10.5 WHERE id = $1`, [sam.playerId])
 
   await coach('provider.update', { bio: 'I’ve coached in Fremont and San Jose for twelve years: adult doubles, junior development and match play. Lessons are relaxed, focused and fun.' })
   const pastDay = (days: number) => `((now() AT TIME ZONE 'America/Los_Angeles')::date - ${days})`
@@ -610,7 +613,7 @@ type ChatRequestsReport = Awaited<ReturnType<typeof chatRequestsReport>>
 export function assertChatRequestsReport(r: ChatRequestsReport, ids?: { lee: string; maya: string }): void {
   const bad = (why: string): never => { throw new Error(`The requests do not read back exactly (${why}). Nothing is repaired or replayed.`) }
   const { lee, maya, alex, dave } = r.people
-  const expected = [{ from: lee, to: alex, note: CHAT_REQUEST_PLAN[0].note, city: 'Oakland', sender: r.alex, recipient: r.lee }, { from: maya, to: dave, note: CHAT_REQUEST_PLAN[1].note, city: 'Palo Alto', sender: r.dave, recipient: r.maya }]
+  const expected = [{ from: lee, to: alex, note: CHAT_REQUEST_PLAN[0].note, city: 'Oakland', sender: r.alex, recipient: r.lee }, { from: maya, to: dave, note: CHAT_REQUEST_PLAN[1].note, city: 'Fremont', sender: r.dave, recipient: r.maya }]
   if (r.requests.length !== 2) bad('request row count')
   for (const e of expected) {
     const row = r.requests.filter((x) => x.from === e.from.userId && x.to === e.to.userId)

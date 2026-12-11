@@ -56,8 +56,8 @@ struct TodoThreadScreenTests {
         let thread = Self.source("TodoThreadScreen.swift")
         #expect(thread.contains(".background(SagePaint.quietFill, in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.cardRadius, style: .continuous))"), "the tinted grouped card behind Open")
         #expect(thread.contains(".background(EP.green, in: RoundedRectangle(cornerRadius: 10, style: .continuous))") && thread.contains(".frame(minHeight: 36)"), "compact primary pills")
-        #expect(thread.contains(".foregroundStyle(role == .destructive || action.key == \"remind\" ? EP.red : EP.green)"), "secondaries are plain text with Remind in red")
-        #expect(thread.contains(".padding(.horizontal, item.kind == \"attendance\" ? 4 : 6)"), "Everyone came renders 113 wide and small buttons about 50")
+        #expect(thread.contains(".foregroundStyle(role == .destructive ? EP.red : EP.green)"), "secondaries are plain text with Remind in green (frames 12/13 pixels)")
+        #expect(thread.contains(".padding(.horizontal, item.kind == \"attendance\" ? 6 : 10)"), "Everyone came renders about 115 wide and Got it 58 per frame 13 (fix-1 overshot 67 at 14); Remind is green, Decline red (frames 12/13 pixels)")
         #expect(thread.contains("private var shownSecondary: TodoList.Action? { item.kind == \"attendance\" ? nil : item.secondary }"), "attendance rows show only Everyone came")
     }
 }

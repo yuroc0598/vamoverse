@@ -2,12 +2,12 @@ import type { Db } from '../../db'
 import type { Actor } from '../users/accounts'
 import { ratingText, type Level } from '../clients/people'
 import type { Tier } from '@/lib/format'
-import { PICKER_GUARDIAN_SQL, PICKER_PROVIDER_SQL, PICKER_ROLE_SQL, PICKER_SELF_LEVEL_COLS, PICKER_SELF_LEVEL_SQL, type PickerRoleLabel } from '../clients/picker-display'
+import { PICKER_GUARDIAN_SQL, PICKER_PROVIDER_SQL, PICKER_ROLE_SQL, PICKER_SELF_LEVEL_COLS, PICKER_SELF_LEVEL_SQL, pickerRatingNumbers, type PickerRoleLabel } from '../clients/picker-display'
 import { listThreads, type Thread } from './messages'
 
 type Target = { providerId: string } | { playerId: string } | { userId: string }
 
-export interface ContactDisplay { area: string | null; ntrp: string | null; roleLabel: PickerRoleLabel }
+export interface ContactDisplay { area: string | null; ntrp: number | null; utr: number | null; roleLabel: PickerRoleLabel | null }
 
 interface Contact extends ContactDisplay { label: string; username: string; target: Target }
 
@@ -20,7 +20,7 @@ async function coachesOf(db: Db, actor: Actor): Promise<Contact[]> {
      WHERE c.status = 'active' AND p.removed_at IS NULL AND (p.user_id = $1 OR p.guardian_user_id = $1) AND pr.user_id <> $1
        AND NOT EXISTS (SELECT 1 FROM provider_blocks bl WHERE bl.provider_id = pr.id AND bl.user_id = $1)
      ORDER BY name`, [actor.userId])
-  return rows.map((r) => ({ label: r.name, username: r.username, target: { providerId: r.providerId }, area: r.area, ntrp: null, roleLabel: 'Coach' as PickerRoleLabel }))
+  return rows.map((r) => ({ label: r.name, username: r.username, target: { providerId: r.providerId }, area: r.area, ntrp: null, utr: null, roleLabel: 'Coach' as PickerRoleLabel }))
 }
 
 async function familiesOf(db: Db, providerId: string): Promise<(Contact & { names: string[]; firstPlayerId: string })[]> {
@@ -40,15 +40,16 @@ async function familiesOf(db: Db, providerId: string): Promise<(Contact & { name
     return {
     label: r.names.length === 1 && r.names[0] === r.contactName ? r.contactName : `${r.contactName} · ${r.names.join(', ')}`,
     username: r.username, target: { playerId: r.ids[0] }, names: [r.contactName, r.username, ...r.names], firstPlayerId: r.ids[0],
-    area: r.area, ntrp: first ? ratingText(first) : null, roleLabel: (r.hasJunior ? 'Student' : 'Player') as PickerRoleLabel,
+    area: r.area, ...(first ? pickerRatingNumbers({ ntrp: first.ntrp, utrSingles: first.utrSingles }) : { ntrp: null, utr: null }),
+    roleLabel: (r.hasJunior ? 'Student' : 'Player') as PickerRoleLabel,
     }
   })
 }
 
 async function othersOf(db: Db, actor: Actor): Promise<Contact[]> {
-  const rows = await db.query<{ userId: string; name: string; username: string; area: string | null; roleLabel: PickerRoleLabel; selfUtrSingles: number | null; selfUtrDoubles: number | null; selfNtrp: number | null; selfWtn: number | null; selfUtrProfileId: string | null; selfTier: Tier | null }>(
+  const rows = await db.query<{ userId: string; name: string; username: string; area: string | null; roleLabel: PickerRoleLabel | null; selfUtrSingles: number | null; selfUtrDoubles: number | null; selfNtrp: number | null; selfWtn: number | null; selfUtrProfileId: string | null; selfTier: Tier | null }>(
     `SELECT u.id AS "userId", u.display_name AS name, u.username, u.city AS area, ${PICKER_SELF_LEVEL_COLS()},
-       ${PICKER_ROLE_SQL(PICKER_PROVIDER_SQL('u.id'), 'false', PICKER_GUARDIAN_SQL('u.id'))}
+       ${PICKER_ROLE_SQL(PICKER_PROVIDER_SQL('u.id'), 'false', PICKER_GUARDIAN_SQL('u.id'), 'NULL')}
      FROM connections c JOIN users u ON u.id = CASE WHEN c.user_a = $1 THEN c.user_b ELSE c.user_a END
      ${PICKER_SELF_LEVEL_SQL('u.id')}
      WHERE (c.user_a = $1 OR c.user_b = $1)
@@ -58,7 +59,7 @@ async function othersOf(db: Db, actor: Actor): Promise<Contact[]> {
      ORDER BY u.display_name`, [actor.userId])
   return rows.map((r) => ({
     label: r.name, username: r.username, target: { userId: r.userId },
-    area: r.area, ntrp: ratingText({ utrSingles: r.selfUtrSingles, utrDoubles: r.selfUtrDoubles, ntrp: r.selfNtrp, wtn: r.selfWtn, utrProfileId: r.selfUtrProfileId, tier: r.selfTier }), roleLabel: r.roleLabel,
+    area: r.area, ...pickerRatingNumbers({ ntrp: r.selfNtrp, utrSingles: r.selfUtrSingles }), roleLabel: r.roleLabel,
   }))
 }
 
@@ -66,17 +67,17 @@ export async function listContacts(db: Db, actor: Actor): Promise<{ coaches: Con
   const coaches = await coachesOf(db, actor)
   const others = await othersOf(db, actor)
   if (!actor.providerId) return { coaches, students: [], others }
-  return { coaches, students: (await familiesOf(db, actor.providerId)).map(({ label, username, target, area, ntrp, roleLabel }) => ({ label, username, target, area, ntrp, roleLabel })), others }
+  return { coaches, students: (await familiesOf(db, actor.providerId)).map(({ label, username, target, area, ntrp, utr, roleLabel }) => ({ label, username, target, area, ntrp, utr, roleLabel })), others }
 }
 
 export async function searchChat(db: Db, actor: Actor, q: string): Promise<{ threads: Thread[]; people: Found[] }> {
   const needle = q.trim().replace(/^@/, '').toLowerCase()
   const has = (text: string) => text.toLowerCase().includes(needle)
   const threads = (await listThreads(db, actor)).filter((t) => has(t.title) || (t.username !== null && has(t.username)))
-  const people: Found[] = (await coachesOf(db, actor)).filter((c) => has(c.label) || has(c.username)).map((c) => ({ name: c.label, username: c.username, playerId: null, target: c.target, area: c.area, ntrp: c.ntrp, roleLabel: c.roleLabel }))
+  const people: Found[] = (await coachesOf(db, actor)).filter((c) => has(c.label) || has(c.username)).map((c) => ({ name: c.label, username: c.username, playerId: null, target: c.target, area: c.area, ntrp: c.ntrp, utr: c.utr, roleLabel: c.roleLabel }))
   if (actor.providerId) {
     for (const f of await familiesOf(db, actor.providerId)) {
-      if (f.names.some(has)) people.push({ name: f.label, username: f.username, playerId: f.firstPlayerId, target: f.target, area: f.area, ntrp: f.ntrp, roleLabel: f.roleLabel })
+      if (f.names.some(has)) people.push({ name: f.label, username: f.username, playerId: f.firstPlayerId, target: f.target, area: f.area, ntrp: f.ntrp, utr: f.utr, roleLabel: f.roleLabel })
     }
   }
   return { threads, people }

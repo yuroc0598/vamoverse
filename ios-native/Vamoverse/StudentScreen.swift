@@ -8,6 +8,7 @@ struct StudentScreen: View {
     @Environment(Navigator.self) private var navigator
 
     @State private var inviting = false
+    @State private var inviteBook: InviteTargets.Player?
     @State private var sentInvite: InviteSent?
     @State private var historyRow: LessonHistoryRow?
     @State private var historyAll = false
@@ -71,7 +72,7 @@ struct StudentScreen: View {
                 }
                 if let progress = data.progress, ProgressRadar.hasAnyLevel(progress.axes) {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(ProgressRadar.sectionTitle.uppercased()).font(.system(size: 11)).foregroundStyle(SagePaint.secondaryText)
+                        Text(ProgressRadar.sectionTitle.uppercased()).font(.system(size: 12.5)).foregroundStyle(SagePaint.secondaryText)
                         ProgressRadarView(axes: progress.axes)
                         if progress.canSetLevel {
                             Button { levelsShown = true } label: {
@@ -203,7 +204,11 @@ struct StudentScreen: View {
             .navigationDestination(isPresented: $levelsShown) {
                 if let progress = data.progress { SetLevelsScreen(playerId: student.playerId, progress: progress, changed: { _ in Task { await reload() } }).sagePush() }
             }
-            .navigationDestination(isPresented: $inviting) { InviteSheet(playerId: student.playerId, settings: data.settings, finished: { Task { await reload() } }, onSent: { sentInvite = $0 }) }
+            .sheet(isPresented: $inviting) { InviteSheet(playerId: student.playerId, finished: { Task { await reload() } }, onPrivate: { inviteBook = $0 }) }
+            .navigationDestination(item: $inviteBook) { book in
+                AvailabilityBookScreen(slug: data.settings.slug, role: ProviderBookEntry.role(offersCoaching: data.settings.offersCoaching, offersHitting: data.settings.offersHitting), invite: InviteContext(player: book, coachName: data.settings.displayName, methods: data.settings.payHow.methodChoices.filter(\.allowed).map(\.value), done: { inviteBook = nil; Task { await reload() } }, pushSent: { sentInvite = $0 }))
+                    .sagePush()
+            }
             .navigationDestination(item: $sentInvite) { sent in
                 InviteSentScreen(sent: sent, done: { sentInvite = nil; Task { await reload() } })
             }

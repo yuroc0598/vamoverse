@@ -32,8 +32,8 @@ struct TodoLayoutTests {
     @Test(.enabled(if: TodoLayoutTests.appSources != nil)) func theOpenLabelSitsAboveTheCardAndSmallButtonsRemindAndDoneMatchTheMock() {
         let screen = Self.source("TodoThreadScreen.swift")
         #expect(screen.contains("openLabel(thread)\n                    openCard(thread)"), "the 12 Open label sits on white above the card")
-        #expect(screen.contains(".padding(.horizontal, item.kind == \"attendance\" ? 4 : 6)"), "Everyone came renders 113 wide and small buttons about 50")
-        #expect(screen.contains("action.key == \"remind\" ? EP.red : EP.green"), "Remind renders red")
+        #expect(screen.contains(".padding(.horizontal, item.kind == \"attendance\" ? 6 : 10)"), "Everyone came renders about 115 wide and Got it 58 per frame 13 (fix-1 overshot 67 at 14); Remind is green, Decline red (frames 12/13 pixels)")
+        #expect(screen.contains(".foregroundStyle(role == .destructive ? EP.red : EP.green)"), "Remind renders green (frames 12/13 pixels)")
         #expect(screen.contains(".background(SagePaint.quietFill, in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.cardRadius, style: .continuous))"), "done rows sit in a card")
     }
 

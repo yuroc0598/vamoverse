@@ -70,6 +70,7 @@ private struct AgeHandle: View {
     let identifier: String
     let width: CGFloat
     let move: (CGFloat) -> Void
+    @State private var startX: CGFloat? = nil
 
     var body: some View {
         Circle()
@@ -90,8 +91,11 @@ private struct AgeHandle: View {
             .gesture(
                 DragGesture()
                     .onChanged { drag in
-                        move(max(0, min(width, width * AgeRange.fraction(value) + drag.translation.width)))
+                        let base = startX ?? width * AgeRange.fraction(value)
+                        startX = base
+                        move(max(0, min(width, base + drag.translation.width)))
                     }
+                    .onEnded { _ in startX = nil }
             )
     }
 }

@@ -23,7 +23,7 @@ import { presentedKind, type OfferingKind } from '@/lib/format'
 import { formatMoney, INVITE_COPY, MESSAGE_COPY, lessonWhat, studentComingUpTitle, markPaidConfirm, notPaidAmount, paymentLabel, ROSTER_STATUS_LABELS, STUDENT_COPY, upcomingText } from '@/lib/format'
 import { whoText } from '../bookings/owed'
 import { ratingText, type Level } from './people'
-import { PICKER_GUARDIAN_SQL, PICKER_PROVIDER_SQL, PICKER_ROLE_SQL, type PickerRoleLabel } from './picker-display'
+import { PICKER_GUARDIAN_SQL, PICKER_PROVIDER_SQL, PICKER_ROLE_SQL, pickerRatingNumbers, type PickerRoleLabel } from './picker-display'
 import { regDaysSql } from '../events/coverage'
 import { coachLessonHistory, type HistoryRow } from '../progress/lessons'
 
@@ -37,7 +37,9 @@ export interface Client {
   contactUsername: string
   ratingText: string | null
   area: string | null
-  ntrp: string | null
+  ntrp: number | null
+  utr: number | null
+  familyKids: string[]
   roleLabel: PickerRoleLabel
   photoUrl: string | null
   status: 'active' | 'archived'
@@ -57,13 +59,13 @@ export const BOOKED_SQL = (provider: string, player: string) => `(
   OR EXISTS (SELECT 1 FROM event_registrations er WHERE er.provider_id = ${provider} AND er.player_id = ${player} AND er.status NOT IN ('held','expired','declined')))`
 
 export async function listClients(db: Db, providerId: string, opts: { search?: string; includeArchived?: boolean; playerId?: string; booked?: boolean } = {}): Promise<Client[]> {
-  const rows = await db.query<Omit<Client, 'upcoming' | 'upcomingText' | 'whoText' | 'ratingText' | 'ntrp'> & Level & { upcomingLessons: number; upcomingCamps: number; upcomingTournaments: number }>(
+  const rows = await db.query<Omit<Client, 'upcoming' | 'upcomingText' | 'whoText' | 'ratingText' | 'ntrp' | 'utr' | 'familyKids'> & Level & { upcomingLessons: number; upcomingCamps: number; upcomingTournaments: number }>(
     `SELECT p.id AS "playerId", p.display_name AS "playerName", p.guardian_user_id IS NOT NULL AS junior,
        p.utr_singles AS "utrSingles", p.utr_doubles AS "utrDoubles", p.ntrp, p.wtn, p.utr_profile_id AS "utrProfileId", p.tier,
        ${COACH_PHOTO_SQL('c.provider_id', 'p')} AS "photoUrl",
        CASE WHEN p.birth_date IS NOT NULL THEN date_part('year', age(p.birth_date))::int END AS age,
        u.id AS "contactUserId", u.display_name AS "contactName", u.username AS "contactUsername", u.city AS area,
-       ${PICKER_ROLE_SQL(PICKER_PROVIDER_SQL('u.id'), 'p.guardian_user_id IS NOT NULL', PICKER_GUARDIAN_SQL('u.id'))},
+       ${PICKER_ROLE_SQL(PICKER_PROVIDER_SQL('u.id'), 'p.guardian_user_id IS NOT NULL', PICKER_GUARDIAN_SQL('u.id'), "'Player'")},
        CASE WHEN p.removed_at IS NULL THEN c.status ELSE 'archived' END AS status, c.source, c.notes,
        (SELECT count(*) FROM bookings b JOIN sessions s ON s.id = b.session_id
          WHERE b.player_id = p.id AND b.provider_id = c.provider_id AND s.starts_at > now() AND s.status = 'scheduled' AND b.status = 'confirmed')::int AS "upcomingLessons",
@@ -99,11 +101,17 @@ export async function listClients(db: Db, providerId: string, opts: { search?: s
      ORDER BY b.player_id, o.title, o.id`, [providerId, rows.map((r) => r.playerId), businessNow()]) : []
   const groupsOf = new Map<string, { offeringId: string; title: string }[]>()
   for (const m of membership) groupsOf.set(m.playerId, [...(groupsOf.get(m.playerId) ?? []), { offeringId: m.offeringId, title: m.title }])
+  const kids = rows.length ? await db.query<{ guardian: string; name: string }>(
+    `SELECT p.guardian_user_id AS guardian, p.display_name AS name FROM players p
+     WHERE p.guardian_user_id = ANY($1) AND p.removed_at IS NULL ORDER BY p.guardian_user_id, p.birth_date NULLS LAST, p.display_name, p.id`,
+    [rows.map((r) => r.contactUserId)]) : []
+  const kidsOf = new Map<string, string[]>()
+  for (const k of kids) kidsOf.set(k.guardian, [...(kidsOf.get(k.guardian) ?? []), k.name])
   return rows.map(({ upcomingLessons, upcomingCamps, upcomingTournaments, utrSingles, utrDoubles, ntrp, wtn, utrProfileId, tier, ...c }) => {
     const rated = ratingText({ utrSingles, utrDoubles, ntrp, wtn, utrProfileId, tier })
     return {
-    ...c, groups: groupsOf.get(c.playerId) ?? [],
-    ratingText: rated, ntrp: rated, whoText: whoText(c.playerName, c.junior ? c.contactName : null),
+    ...c, groups: groupsOf.get(c.playerId) ?? [], familyKids: kidsOf.get(c.contactUserId) ?? [],
+    ratingText: rated, ...pickerRatingNumbers({ ntrp, utrSingles }), whoText: whoText(c.playerName, c.junior ? c.contactName : null),
     upcoming: upcomingLessons + upcomingCamps + upcomingTournaments,
     upcomingText: upcomingText({ lessons: upcomingLessons, camps: upcomingCamps, tournaments: upcomingTournaments }),
     }

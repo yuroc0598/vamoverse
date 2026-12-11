@@ -9,8 +9,10 @@ const pearl = readFileSync('ios-native/Vamoverse/EmeraldPearl.swift', 'utf8')
 describe('05/105 single-lesson screen (#28)', () => {
   it('renders every locked field with stable identifiers', () => {
     for (const token of [
-      '.navigationTitle("New lesson")',
-      'EPSegmented(selection: $kind, options: [("private", "Private"), ("group", "Group")], label: "Type", identifier: "lessonForm.kind", buttonHeight: 37)',
+      'EPPageScreen(title: nil, header:',
+      'EPPageHeader(title: "New lesson", back: { dismiss() }, bandHeight: 60, backSize: 41, backLeading: 11, titleSize: 20, titleWeight: .semibold, gap: 12)',
+      '.toolbar(.hidden, for: .navigationBar)',
+      'EPSegmented(selection: $kind, options: [("private", "Private"), ("group", "Group")], label: "Type", identifier: "lessonForm.kind", buttonHeight: 44)',
       'PlayerPickerField(title: "For", placeholder: "Search a player",',
       'if isGroup {',
       'PlayerPickerField(title: "For", placeholder: "Search players",',
@@ -30,7 +32,7 @@ describe('05/105 single-lesson screen (#28)', () => {
   })
 
   it('sizes the Type segmented control to the 43pt mock via taller buttons (frame 05)', () => {
-    expect(screen).toContain('identifier: "lessonForm.kind", buttonHeight: 37)')
+    expect(screen).toContain('identifier: "lessonForm.kind", buttonHeight: 44)')
     expect(pearl).toContain('var buttonHeight: CGFloat? = nil')
     expect(pearl).toContain('.buttonStyle(EPSegmentStyle(selected: selection == option.value, buttonHeight: buttonHeight))')
     expect(pearl).toContain('.frame(maxWidth: .infinity, minHeight: buttonHeight ?? EmeraldPearl.Geometry.segmentButtonHeight)')
@@ -49,6 +51,11 @@ describe('05/105 single-lesson screen (#28)', () => {
     expect(screen).toContain('try await session.api.run(.offeringsCreate, input)')
     expect(screen).toContain('slotsPerDay: 1')
     expect(screen).toContain('input.playerId = !isGroup && !playerId.isEmpty ? playerId : nil')
+    expect(screen).toContain('publishError = error.plainMessage')
+    expect(screen).toContain('.accessibilityIdentifier("lessonForm.publishError")')
+    expect(screen).toContain("Couldn't add \\(failed.joined(separator: \", \")) to the session.")
+    expect(screen).toContain('payHow.methodChoices.filter(\\.allowed).map(\\.value)')
+    expect(screen).not.toContain('methods: [], cardTiming: nil')
     expect(screen).toContain('navigator.open(.session(id: sessionId)')
     expect(screen).toContain('start > Business.now()')
     expect(screen).toContain('var initialDate: String? = nil')
@@ -93,7 +100,7 @@ describe('05/105 single-lesson screen (#28)', () => {
   it('renders the Length pill gray closed and mint open at 48 pitch (frames 05/159/160)', () => {
     expect(lengthRow).toContain('.background(expanded ? EP.tintMint : Color(hex: 0xEEF1F0)')
     expect(lengthRow).toContain('.frame(minHeight: 48)')
-    expect(lengthRow).toContain('.frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)')
+    expect(lengthRow).toContain('.frame(maxWidth: .infinity, minHeight: 53, alignment: .leading)')
     expect(lengthRow).not.toContain('.frame(minHeight: 52)')
   })
 
@@ -118,7 +125,7 @@ describe('05/105 single-lesson screen (#28)', () => {
     expect(screen).toContain('Zoned.date(today, "12:00", timeZone: timezone)')
     expect(screen).toContain('.background(EP.white, in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.cardRadius')
     expect(rows).toContain('MonthGrid')
-    expect(rows).toContain('TimeWheel')
+    expect(rows).toContain('compactTimeWheel')
     expect(rows).toContain('identifier + ".calendar"')
     expect(rows).toContain('rowID + ".wheel"')
   })

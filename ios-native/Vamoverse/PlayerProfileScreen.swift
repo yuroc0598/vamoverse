@@ -61,6 +61,7 @@ struct PlayerProfileScreen: View {
                 Text(about).font(.subheadline)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 16)
+                    .padding(.top, 10)
                     .accessibilityIdentifier("player.aboutMe")
             }
             CoachProfilePrepaid(store: coach, userId: userId)

@@ -94,6 +94,8 @@ struct PlayerPickerTests {
         #expect(PlayerPickerModel.personSubtitle(area: nil, ntrp: 4.0, roleLabel: "Coach") == "NTRP 4 · Coach")
         #expect(PlayerPickerModel.personSubtitle(area: "", ntrp: nil, roleLabel: "  ") == nil)
         #expect(PlayerPickerModel.personSubtitle(area: nil, ntrp: nil, roleLabel: nil) == nil)
+        #expect(PlayerPickerModel.personSubtitle(area: "Fremont", ntrp: nil, utr: 10.5, roleLabel: nil) == "Fremont · UTR 10.5")
+        #expect(PlayerPickerModel.personSubtitle(area: nil, ntrp: nil, utr: 8.0, roleLabel: "Player") == "UTR 8 · Player")
     }
 
     @Test func searchResultInitUsesAreaNtrpRoleSubtitle() {
@@ -108,6 +110,13 @@ struct PlayerPickerTests {
         let contact = try VamoJSON.decoder().decode(ChatContact.self, from: Data(#"{"label":"Sam O","username":"sam","area":"Fremont","ntrp":4.0,"roleLabel":"Coach","target":{"kind":"adult","userId":"u9"}}"#.utf8))
         #expect(contact.area == "Fremont" && contact.ntrp == 4.0 && contact.roleLabel == "Coach")
         #expect(PlayerPickerModel.personSubtitle(area: contact.area, ntrp: contact.ntrp, roleLabel: contact.roleLabel) == "Fremont · NTRP 4 · Coach")
+        let utrPerson = try VamoJSON.decoder().decode(AdultGroupPerson.self, from: Data(#"{"userId":"u10","name":"Sam O","area":"Fremont","utr":10.5}"#.utf8))
+        #expect(utrPerson.utr == 10.5)
+        #expect(PickedPlayer(person: utrPerson).subtitle == "Fremont · UTR 10.5")
+        let student = try VamoJSON.decoder().decode(AdultGroupPerson.self, from: Data(#"{"userId":"u11","name":"Maya L","area":"Palo Alto","ntrp":3.5,"roleLabel":"Player","isStudent":true}"#.utf8))
+        #expect(student.isStudent == true)
+        #expect(PickedPlayer(person: student).isStudent == true)
+        #expect(PickedPlayer(person: student).subtitle == "Palo Alto · NTRP 3.5 · Player")
         let found = try VamoJSON.decoder().decode(FoundPerson.self, from: Data(#"{"name":"Sam O","username":"sam","roleLabel":"Player","target":{"kind":"adult","userId":"u9"}}"#.utf8))
         #expect(found.area == nil && found.ntrp == nil && found.roleLabel == "Player")
     }
@@ -140,5 +149,17 @@ extension PlayerPickerTests {
         let picked = PickedPlayer(person: person)
         #expect(picked.key == "user:u9" && picked.userId == "u9" && picked.playerId == nil)
         #expect(picked.subtitle == nil && !picked.isStudent)
+    }
+
+    @Test func selectedRowMatchesAcrossDuplicateIdentitiesButNotDuplicateNames() {
+        let localSam = PickedPlayer(key: "player:p1", playerId: "p1", userId: "u9", name: "Sam O", subtitle: nil, photoUrl: nil, isStudent: true)
+        let serverSam = PickedPlayer(key: "user:u9", playerId: nil, userId: "u9", name: "Sam O", subtitle: nil, photoUrl: nil, isStudent: false)
+        #expect(PlayerPickerModel.isSelectedRow(selectedRows: [localSam], row: localSam))
+        #expect(PlayerPickerModel.isSelectedRow(selectedRows: [localSam], row: serverSam))
+        #expect(PlayerPickerModel.isSelectedRow(selectedRows: [serverSam], row: localSam))
+        #expect(!PlayerPickerModel.isSelectedRow(selectedRows: [], row: serverSam))
+        let otherSam = PickedPlayer(key: "user:u10", playerId: nil, userId: "u10", name: "Sam O", subtitle: nil, photoUrl: nil, isStudent: false)
+        #expect(!PlayerPickerModel.isSelectedRow(selectedRows: [localSam], row: otherSam))
+        #expect(PlayerPickerModel.isSelectedRow(selectedRows: [otherSam], row: otherSam))
     }
 }

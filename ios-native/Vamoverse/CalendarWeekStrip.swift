@@ -17,13 +17,19 @@ struct CalendarWeekStrip: View {
                 let chosen = day == date
                 Button { onDate(day) } label: {
                     VStack(spacing: 1) {
-                        Text(letters[index]).font(.caption2)
-                        Text("\(CivilDate.parse(day)?.day ?? 0)").font(.subheadline.weight(.bold))
+                        VStack(spacing: 1) {
+                            Text(letters[index]).font(.caption2)
+                            Text("\(CivilDate.parse(day)?.day ?? 0)").font(.subheadline.weight(.bold))
+                        }
+                        .foregroundStyle(chosen ? EP.white : EP.ink)
+                        .padding(.horizontal, 6)
+                        .padding(.top, 7)
+                        .frame(height: 32, alignment: .top)
+                        .background(chosen ? EP.green : Color.clear, in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.chipRadius, style: .continuous))
                         Text(hasMarks(day) ? "•" : " ").font(.system(size: 8)).accessibilityHidden(true)
+                            .foregroundStyle(EP.ink)
                     }
-                    .foregroundStyle(chosen ? EP.white : EP.ink)
                     .frame(maxWidth: .infinity, minHeight: AgendaLook.target)
-                    .background(chosen ? EP.green : Color.clear, in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.chipRadius, style: .continuous))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)

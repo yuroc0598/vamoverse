@@ -23,7 +23,8 @@ struct CoachScopeHost<Content: View>: View {
         let resolved = CoachScopeBuilder.resolve(read: sides, viewer: checkoutScope(session) ?? "", choice: choice)
         VStack(spacing: 0) {
             if let scope = resolved.scope, scope.chips.count > 1 {
-                EPGreenRegion { AgendaChipBar(scope: scope, choice: $choice) }
+                EPGreenRegion(content: { AgendaChipBar(scope: scope, choice: $choice) }, bottomPadding: 10)
+                    .padding(.top, EmeraldPearl.Geometry.controlsGap)
             }
             content(resolved.projection)
         }

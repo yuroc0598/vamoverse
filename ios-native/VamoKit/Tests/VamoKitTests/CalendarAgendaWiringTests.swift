@@ -134,7 +134,7 @@ struct CalendarAgendaWiringTests {
         #expect(screen.contains("anchor = date\n                    dayDate = date\n                    choice.reset()\n                    stored = CalendarViewTab.day.rawValue"))
         #expect(screen.contains("CoachAgendaHost(mode: .list, choice: $choice") && screen.contains("CoachAgendaHost(mode: .month, choice: $choice"))
         #expect(!screen.contains("AgendaChipBar") && !Self.source("CalendarDayGrid.swift").contains("Agenda") && screen.contains("private var tab: CalendarViewTab { CalendarViewTab(stored: stored) }"))
-        #expect(screen.contains("@AppStorage(CoachPrefs.calendarView) private var stored = \"day\"") && screen.contains("private var coachHeader: some View {") && screen.contains("CoachAddMenu(framed: true)"))
+        #expect(screen.contains("@AppStorage(CoachPrefs.calendarView) private var stored = \"day\"") && screen.contains("private var coachHeader: some View {") && screen.contains("CoachAddMenu(date:"))
     }
 
     @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func rowsOpenOnlyTheItemsOwnRouteThroughTheNavigatorAndNeverAGuessedOrWebLink() {

@@ -1052,36 +1052,53 @@ private struct FormBoxedChrome: ViewModifier {
     }
 }
 
-struct FormBoxedPicker<SelectionValue: Hashable, Content: View>: View {
+struct FormBoxedPicker<SelectionValue: Hashable>: View {
+    struct Option: Identifiable {
+        let value: SelectionValue
+        let label: String
+        var enabled = true
+        var id: SelectionValue { value }
+    }
     let label: String
     @Binding var selection: SelectionValue
     var identifier: String? = nil
     var labelWeight: Font.Weight = .semibold
-    var chevron = false
-    @ViewBuilder var content: () -> Content
+    var options: [Option]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(label).font(.system(size: 14, weight: labelWeight)).foregroundStyle(EP.text(.primary, on: .white))
-            Picker(label, selection: $selection) { content() }
-                .pickerStyle(.menu)
+            Menu {
+                ForEach(options) { option in
+                    Button(option.label) {
+                        if option.enabled {
+                            selection = option.value
+                        }
+                    }
+                    .disabled(!option.enabled)
+                }
+            } label: {
+                HStack(spacing: 12) {
+                    Text(displayLabel).font(.body).foregroundStyle(EP.text(.primary, on: .white))
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.down")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(EP.text(.primary, on: .white))
+                        .accessibilityHidden(true)
+                }
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 .padding(.horizontal, 12)
-                .background(EP.white, in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.fieldRadius, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.fieldRadius, style: .continuous).strokeBorder(Color(ep: EmeraldPearl.fieldBorder), lineWidth: 1))
-                .accessibilityLabel(label)
-                .accessibilityIdentifier(identifier ?? label)
-                .overlay(alignment: .trailing) {
-                    if chevron {
-                        Image(systemName: "chevron.down")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(EP.text(.primary, on: .white))
-                            .padding(.trailing, 12)
-                            .accessibilityHidden(true)
-                            .allowsHitTesting(false)
-                    }
-                }
+                .contentShape(Rectangle())
+            }
+            .background(EP.white, in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.fieldRadius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.fieldRadius, style: .continuous).strokeBorder(Color(ep: EmeraldPearl.fieldBorder), lineWidth: 1))
+            .accessibilityLabel(label)
+            .accessibilityIdentifier(identifier ?? label)
         }
+    }
+
+    private var displayLabel: String {
+        options.first(where: { $0.value == selection })?.label ?? ""
     }
 }
 

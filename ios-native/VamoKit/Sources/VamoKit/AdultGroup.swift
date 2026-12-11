@@ -17,15 +17,17 @@ public struct AdultGroupPerson: Decodable, Sendable, Equatable, Identifiable {
     public let photoUrl: String?
     public let area: String?
     public let ntrp: Double?
+    public let utr: Double?
     public let roleLabel: String?
+    public let isStudent: Bool?
     public var id: String { userId }
 
-    public init(userId: String, name: String, username: String? = nil, photoUrl: String? = nil, area: String? = nil, ntrp: Double? = nil, roleLabel: String? = nil) {
+    public init(userId: String, name: String, username: String? = nil, photoUrl: String? = nil, area: String? = nil, ntrp: Double? = nil, utr: Double? = nil, roleLabel: String? = nil, isStudent: Bool? = nil) {
         self.userId = userId; self.name = name; self.username = username; self.photoUrl = photoUrl
-        self.area = area; self.ntrp = ntrp; self.roleLabel = roleLabel
+        self.area = area; self.ntrp = ntrp; self.utr = utr; self.roleLabel = roleLabel; self.isStudent = isStudent
     }
 
-    private enum Keys: String, CodingKey { case userId, name, username, photoUrl, area, ntrp, roleLabel }
+    private enum Keys: String, CodingKey { case userId, name, username, photoUrl, area, ntrp, utr, roleLabel, isStudent }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
@@ -35,7 +37,9 @@ public struct AdultGroupPerson: Decodable, Sendable, Equatable, Identifiable {
         photoUrl = try c.decodeIfPresent(String.self, forKey: .photoUrl)
         area = try c.decodeIfPresent(String.self, forKey: .area)
         ntrp = PlayerPickerModel.decodeNtrp(c, forKey: .ntrp)
+        utr = PlayerPickerModel.decodeNtrp(c, forKey: .utr)
         roleLabel = try c.decodeIfPresent(String.self, forKey: .roleLabel)
+        isStudent = try c.decodeIfPresent(Bool.self, forKey: .isStudent)
     }
 }
 

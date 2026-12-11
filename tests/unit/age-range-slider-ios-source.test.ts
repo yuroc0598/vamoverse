@@ -55,4 +55,17 @@ describe('age-range slider replacing the Adults/Kids picker', () => {
     expect(models).toContain('public let ageMin: Int?')
     expect(models).toContain('public let ageMax: Int?')
   })
+
+  it('anchors each thumb drag at gesture start and snaps linearly so 8 and 14 are exact (frame 160)', () => {
+    expect(slider).toContain('@State private var startX: CGFloat? = nil')
+    expect(slider).toContain('let base = startX ?? width * AgeRange.fraction(value)')
+    expect(slider).toContain('base + drag.translation.width')
+    expect(slider).toContain('.onEnded { _ in startX = nil }')
+    expect(slider).not.toContain('width * AgeRange.fraction(value) + drag.translation.width')
+    expect(slider).toContain('round((x / trackWidth)')
+    const min = 5, max = 18, width = 325
+    const value = (x: number) => min + Math.round((x / width) * (max - min))
+    expect(value((3 * width) / 13)).toBe(8)
+    expect(value((9 * width) / 13)).toBe(14)
+  })
 })

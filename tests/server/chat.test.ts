@@ -368,10 +368,10 @@ describe('search in Chat', () => {
     await as(dave)('bookings.create', { sessionId, playerIds: [(await addKid(dave, 'Mia')).id] })
     const zoe = await addKid(ana, 'Zoe')
     await as(ana)('bookings.create', { sessionId, playerIds: [zoe.id] })
-    expect((await as(coach)('messages.search', { q: 'zoe' })).people).toEqual([{ name: 'Ana Ruiz · Zoe', username: ana.username, playerId: zoe.id, target: { playerId: zoe.id }, area: null, ntrp: 'Green ball', roleLabel: 'Student' }])
+    expect((await as(coach)('messages.search', { q: 'zoe' })).people).toEqual([{ name: 'Ana Ruiz · Zoe', username: ana.username, playerId: zoe.id, target: { playerId: zoe.id }, area: null, ntrp: null, utr: null, roleLabel: 'Student' }])
     expect((await as(coach)('messages.search', { q: 'junior' })).threads.map((t) => t.title)).toEqual(['Junior Group'])
     expect((await as(dave)('messages.search', { q: 'ana' })).people).toEqual([])
-    expect((await as(dave)('messages.search', { q: 'alex' })).people).toEqual([{ name: 'Alex Rivera', username: coach.username, playerId: null, target: { providerId: coach.providerId }, area: null, ntrp: null, roleLabel: 'Coach' }])
+    expect((await as(dave)('messages.search', { q: 'alex' })).people).toEqual([{ name: 'Alex Rivera', username: coach.username, playerId: null, target: { providerId: coach.providerId }, area: null, ntrp: null, utr: null, roleLabel: 'Coach' }])
   })
 })
 

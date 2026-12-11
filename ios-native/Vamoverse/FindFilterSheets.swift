@@ -107,8 +107,7 @@ struct FindDateSheet: View {
                 .epText(.secondary)
                 .accessibilityIdentifier("find.dates.hint")
             Button("Apply dates") { apply(pick.range) }
-                .buttonStyle(EPButtonStyle(role: .primary))
-                .frame(minHeight: 49)
+                .buttonStyle(EPButtonStyle(role: .primary, minHeight: 46))
                 .disabled(!pick.canApply)
                 .accessibilityIdentifier("find.dates.apply")
         }
@@ -147,7 +146,7 @@ private struct FindDayCell: View {
                 .foregroundStyle(selected ? EP.ink : (pickable && !outside ? EP.ink : Color.secondary))
                 .frame(maxWidth: .infinity, minHeight: 40)
                 .background {
-                    if selected {
+                    if selected || date == today {
                         RoundedRectangle(cornerRadius: 10, style: .continuous).fill(EP.tintMint)
                     }
                 }
@@ -277,8 +276,7 @@ struct FindTimeSheet: View {
                 case .failure(let error): notice = error.message
                 }
             }
-            .buttonStyle(EPButtonStyle(role: .primary))
-            .frame(minHeight: 49)
+            .buttonStyle(EPButtonStyle(role: .primary, minHeight: 46))
             .accessibilityIdentifier("find.times.apply")
         }
     }
@@ -320,7 +318,7 @@ struct FindPriceSheet: View {
                 .buttonStyle(EPButtonStyle(role: .secondary))
                 .accessibilityIdentifier("find.price.reset")
                 Button("Apply price") { dismiss() }
-                    .buttonStyle(EPButtonStyle(role: .primary))
+                    .buttonStyle(EPButtonStyle(role: .primary, minHeight: 46))
                     .accessibilityIdentifier("find.price.apply")
             }
         }

@@ -55,7 +55,7 @@ struct InvitationsScreen: View {
                         .foregroundStyle(EP.ink)
                     Text(InvitationsCopy.emptyHint)
                         .font(.system(size: 17))
-                        .foregroundStyle(SagePaint.secondaryText)
+                        .foregroundStyle(EP.ink)
                         .multilineTextAlignment(.center)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -68,60 +68,65 @@ struct InvitationsScreen: View {
                             .listRowSeparator(.hidden).accessibilityIdentifier("invitations.noPending")
                     }
                     ForEach(pending) { request in
-                        HStack(alignment: .center, spacing: 12) {
-                            Button { selected = request.requestId } label: {
-                                HStack(alignment: .top, spacing: 12) {
-                                    Avatar(name: request.person.name, photoUrl: request.person.photoUrl, size: 44)
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(request.person.name).fontWeight(.medium).foregroundStyle(.primary)
-                                        if let note = request.note, !note.isEmpty { Text(note).font(.subheadline).foregroundStyle(SagePaint.secondaryText).lineLimit(2) }
-                                        else { Text(RequestsList.detail(request.person)).font(.subheadline).foregroundStyle(SagePaint.secondaryText) }
+                        InvitationSwipeRow(deleteId: "invitations.delete.\(request.requestId)") { model.hide(request.requestId, session: session, toasts: toasts) } content: {                            HStack(alignment: .center, spacing: 12) {
+                                Button { selected = request.requestId } label: {
+                                    HStack(alignment: .top, spacing: 12) {
+                                        Avatar(name: request.person.name, photoUrl: request.person.photoUrl, size: 44)
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(request.person.name).fontWeight(.medium).foregroundStyle(.primary).lineLimit(1)
+                                            if let note = request.note, !note.isEmpty { Text(note).font(.subheadline).foregroundStyle(SagePaint.secondaryText).lineLimit(2) }
+                                            else { Text(RequestsList.detail(request.person)).font(.subheadline).foregroundStyle(SagePaint.secondaryText) }
+                                        }
+                                        Spacer(minLength: 0)
                                     }
-                                    Spacer(minLength: 0)
+                                    .frame(minHeight: 64).contentShape(Rectangle())
                                 }
-                                .frame(minHeight: 64).contentShape(Rectangle())
+                                .buttonStyle(.plain)
+                                .accessibilityIdentifier("invitations.row.\(request.requestId)")
+                                HStack(spacing: 24) {
+                                    Button { model.answer(.accept, request.requestId, session: session, toasts: toasts) } label: {
+                                        Text(RequestsCopy.accept).lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                                    }
+                                        .chatRequestButton(primary: true).frame(minWidth: 78).frame(minHeight: 44)
+                                        .fixedSize(horizontal: true, vertical: false)
+                                        .disabled(model.board.isBusy(request.requestId)).accessibilityIdentifier("invitations.accept.\(request.requestId)")
+                                    Button { model.answer(.decline, request.requestId, session: session, toasts: toasts) } label: {
+                                        Text(RequestsCopy.decline).lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                                    }
+                                        .chatRequestButton(primary: false).frame(minWidth: 81).frame(minHeight: 44)
+                                        .fixedSize(horizontal: true, vertical: false)
+                                        .disabled(model.board.isBusy(request.requestId)).accessibilityIdentifier("invitations.decline.\(request.requestId)")
+                                }
+                                .controlSize(.small)
+                                .fixedSize(horizontal: true, vertical: false)
+                                .layoutPriority(1)
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("invitations.row.\(request.requestId)")
-                            HStack(spacing: 24) {
-                                Button(RequestsCopy.accept) { model.answer(.accept, request.requestId, session: session, toasts: toasts) }
-                                    .chatRequestButton(primary: true).frame(minHeight: 44).disabled(model.board.isBusy(request.requestId)).accessibilityIdentifier("invitations.accept.\(request.requestId)")
-                                Button(RequestsCopy.decline) { model.answer(.decline, request.requestId, session: session, toasts: toasts) }
-                                    .chatRequestButton(primary: false).frame(width: 81).frame(minHeight: 44).disabled(model.board.isBusy(request.requestId)).accessibilityIdentifier("invitations.decline.\(request.requestId)")
-                            }
-                            .controlSize(.small)
                         }
-                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                            Button("Delete", role: .destructive) { model.hide(request.requestId, session: session, toasts: toasts) }
-                                .tint(SagePaint.destructive)
-                                .accessibilityIdentifier("invitations.delete.\(request.requestId)")
-                        }
+                        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
                     }
                 }
                 if !past.isEmpty {
                     Section(header: InvitationsSectionHeader(title: InvitationsCopy.past)) {
                         ForEach(past) { invitation in
-                            HStack(alignment: .center, spacing: 12) {
-                                Avatar(name: invitation.person.name, photoUrl: invitation.person.photoUrl, size: 44)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(invitation.person.name).fontWeight(.medium).foregroundStyle(.primary)
-                                    if let note = invitation.note, !note.isEmpty { Text(note).font(.subheadline).foregroundStyle(SagePaint.secondaryText).lineLimit(2) }
+                            InvitationSwipeRow(deleteId: "invitations.delete.\(invitation.requestId)") { model.hide(invitation.requestId, session: session, toasts: toasts) } content: {
+                                HStack(alignment: .center, spacing: 12) {
+                                    Avatar(name: invitation.person.name, photoUrl: invitation.person.photoUrl, size: 44)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(invitation.person.name).fontWeight(.medium).foregroundStyle(.primary).lineLimit(1)
+                                        if let note = invitation.note, !note.isEmpty { Text(note).font(.subheadline).foregroundStyle(SagePaint.secondaryText).lineLimit(2) }
+                                    }
+                                    Spacer(minLength: 0)
+                                    VStack(alignment: .trailing, spacing: 2) {
+                                        Text(invitation.status.capitalized).font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                                        Text(Self.decidedText(invitation.decidedAt)).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                                    }
                                 }
-                                Spacer(minLength: 0)
-                                VStack(alignment: .trailing, spacing: 2) {
-                                    Text(invitation.status.capitalized).font(.subheadline.weight(.medium)).foregroundStyle(.primary)
-                                    Text(Self.decidedText(invitation.decidedAt)).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
-                                }
-                            }
-                            .frame(minHeight: 64)
-                            .accessibilityElement(children: .combine)
-                            .accessibilityIdentifier("invitations.past.\(invitation.requestId)")
-                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                Button("Delete", role: .destructive) { model.hide(invitation.requestId, session: session, toasts: toasts) }
-                                    .tint(SagePaint.destructive)
-                                    .accessibilityIdentifier("invitations.delete.\(invitation.requestId)")
+                                .frame(minHeight: 64)
+                                .accessibilityElement(children: .combine)
+                                .accessibilityIdentifier("invitations.past.\(invitation.requestId)")
                             }
                         }
+                        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
                     }
                 }
             }
@@ -138,8 +143,54 @@ struct InvitationsScreen: View {
     }
 }
 
-private struct InvitationsSectionHeader: View {
-    let title: String
+private enum InvitationDeleteMetrics {
+    static let width: CGFloat = 87
+    static let height: CGFloat = 77
+    static let margin: CGFloat = 18
+    static var openX: CGFloat { -(width + margin) }
+}
+
+private struct InvitationSwipeRow<Content: View>: View {
+    let deleteId: String
+    let onDelete: () -> Void
+    @ViewBuilder let content: Content
+    @State private var offset: CGFloat = 0
+    @State private var dragging = false
+    @State private var startX: CGFloat = 0
+
+    var body: some View {
+        ZStack(alignment: .trailing) {
+            Button("Delete") { onDelete() }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(EP.ink)
+                .frame(width: InvitationDeleteMetrics.width, height: InvitationDeleteMetrics.height)
+                .background(SagePaint.destructive)
+                .padding(.trailing, InvitationDeleteMetrics.margin)
+                .opacity(offset == 0 ? 0 : 1)
+                .accessibilityIdentifier(deleteId)
+            content
+                .background(EP.white)
+                .padding(.leading, 17).padding(.trailing, 18)
+                .offset(x: offset)
+                .gesture(
+                    DragGesture(minimumDistance: 10)
+                        .onChanged { g in
+                            if !dragging { dragging = true; startX = offset }
+                            offset = min(24, max(InvitationDeleteMetrics.openX - 24, startX + g.translation.width))
+                        }
+                        .onEnded { g in
+                            dragging = false
+                            let landed = startX + g.translation.width
+                            withAnimation(.spring(response: 0.28, dampingFraction: 0.9)) {
+                                offset = landed < InvitationDeleteMetrics.openX / 2 ? InvitationDeleteMetrics.openX : 0
+                            }
+                        }
+                )
+        }
+    }
+}
+
+private struct InvitationsSectionHeader: View {    let title: String
 
     var body: some View {
         Text(title.uppercased()).font(.footnote.weight(.semibold)).foregroundStyle(.primary)

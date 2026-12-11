@@ -58,10 +58,9 @@ describe('court picker everywhere (#court-picker)', () => {
       '@State private var addHome = true',
       '"Add to my home courts"',
       '"Use this court"',
-      '"Name or address"',
       '"Find a court"',
       '"Tap a court to preview it."',
-      '"No courts by that name."',
+      '"No courts nearby."',
       'item.identifier?.rawValue',
       'latitude: picked.latitude, longitude: picked.longitude, placeId: picked.placeId',
       'session.api.run(.courtsSave, input)',
@@ -133,5 +132,15 @@ describe('court picker everywhere (#court-picker)', () => {
     const debug = readFileSync('ios-native/Config/Info-Debug.plist', 'utf8')
     const release = readFileSync('ios-native/Config/Info-Release.plist', 'utf8')
     for (const plist of [debug, release]) expect(plist).toContain('NSLocationWhenInUseUsageDescription')
+  })
+
+  it('shows row distances like "1.2 mi" once a device location exists (166 accepted: simulator has none)', () => {
+    for (const token of [
+      'var distanceText: String?',
+      '"%.1f mi"',
+      'requestWhenInUseAuthorization()',
+      'origin.map { location.distance(from: $0) / 1609.344 }',
+      'if let distance = result.distanceText',
+    ]) expect(picker, token).toContain(token)
   })
 })

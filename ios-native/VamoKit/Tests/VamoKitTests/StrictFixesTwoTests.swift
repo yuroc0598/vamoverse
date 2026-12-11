@@ -50,7 +50,7 @@ struct StrictFixesTwoTests {
         let screen = Self.source("LessonDetailScreen.swift")
         #expect(!screen.contains("SageHeader(ProgressRadar.sectionTitle)"))
         #expect(screen.contains("LessonHistoryFilter.detailLines(row).prefix(1)"))
-        #expect(screen.contains("SageHeader(\"HISTORY\").font(.system(size: 8))"))
+        #expect(screen.contains("SageHeader(\"HISTORY\").font(.system(size: 11))"))
     }
 
     @Test func theFilterChipsAre36WithGrayUnselectedText() {

@@ -212,9 +212,9 @@ describe('calendar states: empty day, booked vs bookable, December dates', () =>
     expect(read.days.find((d) => d.date === '2026-12-14')!.items).toEqual([])
     const dates = (await db.query<{ date: string }>(`SELECT DISTINCT to_char(s.starts_at AT TIME ZONE 'America/Los_Angeles', 'YYYY-MM-DD') AS date
       FROM sessions s WHERE s.provider_id = $1 ORDER BY 1`, [a.providerId])).map((r) => r.date)
-    expect(dates[0]).toBe('2026-11-29')
+    expect(dates[0]).toBe('2026-10-14') // Olivia's past attended lesson for the lapse chip
     expect(dates.filter((d) => d.startsWith('2026-12')).length).toBeGreaterThan(10)
-    expect(dates.every((d) => d >= '2026-11-29' && d <= '2026-12-13')).toBe(true)
+    expect(dates.filter((d) => d !== '2026-10-14').every((d) => d >= '2026-11-29' && d <= '2026-12-13')).toBe(true)
   })
 
   it('shows a fully booked group and a bookable group Maya has not booked', async () => {

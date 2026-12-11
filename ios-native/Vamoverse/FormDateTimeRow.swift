@@ -90,9 +90,7 @@ struct FormDateTimeRow: View {
             }
         }
         if showsTime {
-            if customWheel {
-                TimeWheel(selection: $selection, lowerBound: lowerBound, upperBound: upperBound, rowID: rowID)
-            } else if compact {
+            if customWheel || compact {
                 compactTimeWheel
             } else {
                 timePicker.datePickerStyle(.wheel).labelsHidden()
@@ -101,7 +99,6 @@ struct FormDateTimeRow: View {
     }
 
     private struct WheelTime { var hour: Int; var minute: Int; var period: Int }
-    @State private var wheel = WheelTime(hour: 9, minute: 0, period: 0)
     @Environment(\.timeZone) private var timeZone
 
     private var wheelCalendar: Calendar {
@@ -115,7 +112,7 @@ struct FormDateTimeRow: View {
         let hour24 = parts.hour ?? 9
         var hour12 = hour24 % 12
         if hour12 == 0 { hour12 = 12 }
-        return WheelTime(hour: hour12, minute: parts.minute ?? 0, period: hour24 < 12 ? 0 : 1)
+        return WheelTime(hour: hour12, minute: min(((parts.minute ?? 0) + 7) / 15, 3) * 15, period: hour24 < 12 ? 0 : 1)
     }
 
     private func writeWheel(_ value: WheelTime) {
@@ -124,21 +121,21 @@ struct FormDateTimeRow: View {
         parts.minute = value.minute
         parts.second = 0
         guard let date = wheelCalendar.date(from: parts) else { return }
-        if let lowerBound, date < lowerBound { selection = lowerBound; wheel = readWheel(lowerBound); return }
-        if let upperBound, date > upperBound { selection = upperBound; wheel = readWheel(upperBound); return }
+        if let lowerBound, date < lowerBound { selection = lowerBound; return }
+        if let upperBound, date > upperBound { selection = upperBound; return }
         selection = date
     }
 
     private var wheelHour: Binding<Int> {
-        Binding(get: { wheel.hour }, set: { wheel.hour = $0; writeWheel(wheel) })
+        Binding(get: { readWheel(selection).hour }, set: { var w = readWheel(selection); w.hour = $0; writeWheel(w) })
     }
 
     private var wheelMinute: Binding<Int> {
-        Binding(get: { wheel.minute }, set: { wheel.minute = $0; writeWheel(wheel) })
+        Binding(get: { readWheel(selection).minute }, set: { var w = readWheel(selection); w.minute = $0; writeWheel(w) })
     }
 
     private var wheelPeriod: Binding<Int> {
-        Binding(get: { wheel.period }, set: { wheel.period = $0; writeWheel(wheel) })
+        Binding(get: { readWheel(selection).period }, set: { var w = readWheel(selection); w.period = $0; writeWheel(w) })
     }
 
     private var compactTimeWheel: some View {
@@ -150,7 +147,7 @@ struct FormDateTimeRow: View {
             .frame(maxWidth: .infinity)
             .accessibilityIdentifier(rowID + ".hour")
             Picker("Minute", selection: wheelMinute) {
-                ForEach(0...59, id: \.self) { minute in Text(String(format: "%02d", minute)).tag(minute) }
+                ForEach([0, 15, 30, 45], id: \.self) { minute in Text(String(format: "%02d", minute)).tag(minute) }
             }
             .pickerStyle(.wheel)
             .frame(maxWidth: .infinity)
@@ -165,7 +162,6 @@ struct FormDateTimeRow: View {
         }
         .frame(height: 132)
         .accessibilityIdentifier(rowID + ".wheel")
-        .onAppear { wheel = readWheel(selection) }
     }
 
     @ViewBuilder private var datePicker: some View {
@@ -323,128 +319,6 @@ struct FormDateTimeRow: View {
         }
     }
 
-    private struct WheelColumn: View {
-        static let rowHeight: CGFloat = 37
-        static let height: CGFloat = 203
-        let values: [String]
-        @Binding var index: Int
-        var label: String
-        @State private var centered: Int?
 
-        init(values: [String], index: Binding<Int>, label: String) {
-            self.values = values
-            self._index = index
-            self.label = label
-            self._centered = State(initialValue: index.wrappedValue)
-        }
 
-        private func wheelCell(_ i: Int) -> some View {
-            let active = i == index
-            let weight: Font.Weight = active ? .medium : .regular
-            return Text(values[i])
-                .font(.system(size: 18, weight: weight))
-                .foregroundStyle(EP.text(.primary, on: .white))
-                .frame(maxWidth: .infinity, minHeight: Self.rowHeight)
-                .contentShape(Rectangle())
-                .onTapGesture { index = i }
-        }
-
-        var body: some View {
-            ScrollView(.vertical, showsIndicators: false) {
-                VStack(spacing: 0) {
-                    Color.clear.frame(height: (Self.height - Self.rowHeight) / 2)
-                    ForEach(values.indices, id: \.self) { i in
-                        wheelCell(i)
-                    }
-                    Color.clear.frame(height: (Self.height - Self.rowHeight) / 2)
-                }
-                .scrollTargetLayout()
-            }
-            .scrollTargetBehavior(.viewAligned)
-            .scrollPosition(id: $centered)
-            .frame(width: 84, height: Self.height)
-            .onChange(of: centered) { _, value in if let value, value != index { index = value } }
-            .onChange(of: index) { _, value in if value != centered { centered = value } }
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel(label)
-            .accessibilityValue(values[max(0, min(index, values.count - 1))])
-            .accessibilityAdjustableAction { direction in
-                switch direction {
-                case .increment: index = min(index + 1, values.count - 1)
-                case .decrement: index = max(index - 1, 0)
-                @unknown default: break
-                }
-            }
-            .accessibilityIdentifier(label)
-        }
-    }
-
-    private struct TimeWheel: View {
-        @Binding var selection: Date
-        var lowerBound: Date? = nil
-        var upperBound: Date? = nil
-        var rowID: String
-        @Environment(\.timeZone) private var timeZone
-        @State private var wheel: WheelTime
-
-        init(selection: Binding<Date>, lowerBound: Date? = nil, upperBound: Date? = nil, rowID: String) {
-            self._selection = selection
-            self.lowerBound = lowerBound
-            self.upperBound = upperBound
-            self.rowID = rowID
-            self._wheel = State(initialValue: Self.initialWheel(for: selection.wrappedValue))
-        }
-
-        private static func initialWheel(for date: Date) -> WheelTime {
-            let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
-            let hour24 = parts.hour ?? 9
-            var hour12 = hour24 % 12
-            if hour12 == 0 { hour12 = 12 }
-            return WheelTime(hour: hour12, minute: parts.minute ?? 0, period: hour24 < 12 ? 0 : 1)
-        }
-
-        private var calendar: Calendar {
-            var calendar = Calendar.current
-            calendar.timeZone = timeZone
-            return calendar
-        }
-
-        private func read() -> WheelTime {
-            let parts = calendar.dateComponents([.hour, .minute], from: selection)
-            let hour24 = parts.hour ?? 9
-            var hour12 = hour24 % 12
-            if hour12 == 0 { hour12 = 12 }
-            return WheelTime(hour: hour12, minute: parts.minute ?? 0, period: hour24 < 12 ? 0 : 1)
-        }
-
-        private func write(_ value: WheelTime) {
-            var parts = calendar.dateComponents([.year, .month, .day], from: selection)
-            parts.hour = (value.hour % 12) + value.period * 12
-            parts.minute = value.minute
-            parts.second = 0
-            guard let date = calendar.date(from: parts) else { return }
-            if let lowerBound, date < lowerBound { selection = lowerBound; wheel = read(); return }
-            if let upperBound, date > upperBound { selection = upperBound; wheel = read(); return }
-            selection = date
-        }
-
-        var body: some View {
-            ZStack {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(Color(hex: 0xEEF1F0))
-                    .frame(height: 35)
-                    .padding(.horizontal, 22)
-                HStack(spacing: 1) {
-                    WheelColumn(values: (1...12).map { "\($0)" }, index: Binding(get: { wheel.hour - 1 }, set: { wheel.hour = $0 + 1; write(wheel) }), label: rowID + ".hour")
-                    WheelColumn(values: (0...59).map { String(format: "%02d", $0) }, index: Binding(get: { wheel.minute }, set: { wheel.minute = $0; write(wheel) }), label: rowID + ".minute")
-                    WheelColumn(values: ["AM", "PM"], index: Binding(get: { wheel.period }, set: { wheel.period = $0; write(wheel) }), label: rowID + ".period")
-                    Spacer(minLength: 0)
-                }
-                .padding(.leading, 23)
-            }
-            .frame(height: WheelColumn.height)
-            .accessibilityIdentifier(rowID + ".wheel")
-            .onAppear { wheel = read() }
-        }
-    }
 }

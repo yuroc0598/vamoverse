@@ -15,6 +15,7 @@ struct StudentsScreen: View {
     @State private var filter: StudentFamilies.Filter = .all
     @State private var groupId: String? = nil
     @State private var moreOpen = false
+    @State private var moreCardTop: CGFloat = 400
 
     struct Data: Sendable {
         let clients: [Client]
@@ -47,7 +48,7 @@ struct StudentsScreen: View {
 
     private func chip(_ title: String, id: String, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title).font(.subheadline.weight(.semibold))
+            Text(title).font(.subheadline.weight(.semibold)).lineLimit(1).frame(maxWidth: 94)
                 .foregroundStyle(selected ? EP.white : EP.ink)
                 .padding(.horizontal, 14)
                 .frame(minHeight: 44)
@@ -73,10 +74,10 @@ struct StudentsScreen: View {
                             Text("More").font(.subheadline.weight(.semibold))
                             Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
                         }
-                        .foregroundStyle(chips.dropFirst().contains { groupId == $0.id } ? EP.white : EP.ink)
+                        .foregroundStyle((chips.dropFirst().contains { groupId == $0.id } || filter == .lapsed) ? EP.white : EP.ink)
                         .padding(.horizontal, 14)
                         .frame(minHeight: 44)
-                        .background(chips.dropFirst().contains { groupId == $0.id } ? EP.green : EP.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .background((chips.dropFirst().contains { groupId == $0.id } || filter == .lapsed) ? EP.green : EP.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("students.more")
@@ -86,32 +87,7 @@ struct StudentsScreen: View {
             .padding(.vertical, 4)
         }
         .background(EP.white)
-        .overlay(alignment: .topLeading) {
-            if moreOpen, chips.count > 1 {
-                VStack(spacing: 0) {
-                    ForEach(Array(chips.dropFirst().enumerated()), id: \.element.id) { index, extra in
-                        if index > 0 { Rectangle().fill(EP.hairline).frame(height: 1).padding(.horizontal, 12) }
-                        Button { filter = .all; groupId = extra.id; moreOpen = false } label: {
-                            HStack(spacing: 8) {
-                                Text(extra.title).font(.subheadline).foregroundStyle(EP.ink)
-                                Spacer(minLength: 8)
-                                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(SagePaint.secondaryText).accessibilityHidden(true)
-                            }
-                            .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
-                            .padding(.horizontal, 12)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("students.more.\(extra.id)")
-                    }
-                }
-                .frame(width: 169)
-                .background(EP.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1))
-                .padding(.leading, 160)
-                .offset(y: 52)
-            }
-        }
+        .frame(height: 52)
         .onChange(of: groupId) { _, _ in moreOpen = false }
         .onChange(of: filter) { _, _ in moreOpen = false }
     }
@@ -134,7 +110,9 @@ struct StudentsScreen: View {
             EPPageScreen(title: nil, header: {
                 EPPageHeader(title: isHitterOnly ? "Players" : "Students", back: { navigator.pop() })
             }) {
-                HStack(spacing: 9) {
+                VStack(spacing: 0) {
+                VStack(spacing: 0) {
+                    HStack(spacing: 9) {
                     Spacer()
                     Button(selecting ? "Done" : "Select") {
                         selecting.toggle()
@@ -158,8 +136,13 @@ struct StudentsScreen: View {
                 .padding(.top, 12)
                 searchField
                 chipBar(chips)
-                    .zIndex(1)
-            List {
+                Color.clear.frame(height: 0)
+                    .background(GeometryReader { anchor in
+                        Color.clear.preference(key: MoreCardTopKey.self, value: anchor.frame(in: .named("roster")).maxY)
+                    })
+                }
+                .zIndex(1)
+                List {
                 if selecting, selected.count > eligible.count {
                     Text("Some selected can't be messaged yet.").font(.footnote).foregroundStyle(SagePaint.secondaryText)
                         .accessibilityIdentifier("students.ineligible")
@@ -195,6 +178,52 @@ struct StudentsScreen: View {
                                cancelled: { messaging = false })
                     .sagePush()
             }
+                }
+                .coordinateSpace(name: "roster")
+                .onPreferenceChange(MoreCardTopKey.self) { moreCardTop = $0 }
+                .overlay {
+                    if moreOpen, chips.count > 1 {
+                        VStack(spacing: 0) {
+                            Spacer().frame(height: moreCardTop)
+                            HStack(spacing: 0) {
+                                Spacer().frame(width: 160)
+                                VStack(spacing: 0) {
+                                    ForEach(Array(chips.dropFirst()), id: \.id) { extra in
+                                        Button { filter = .all; groupId = extra.id; moreOpen = false } label: {
+                                            HStack(spacing: 8) {
+                                                Text(extra.title).font(.subheadline).foregroundStyle(EP.ink)
+                                                Spacer(minLength: 8)
+                                                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(SagePaint.secondaryText).accessibilityHidden(true)
+                                            }
+                                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                            .padding(.horizontal, 12)
+                                            .contentShape(Rectangle())
+                                        }
+                                        .buttonStyle(.plain)
+                                        .accessibilityIdentifier("students.more.\(extra.id)")
+                                    }
+                                    Button { filter = .lapsed; groupId = nil; moreOpen = false } label: {
+                                        HStack(spacing: 8) {
+                                            Text(StudentFamilies.Filter.lapsed.label).font(.subheadline).foregroundStyle(EP.ink)
+                                            Spacer(minLength: 8)
+                                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(SagePaint.secondaryText).accessibilityHidden(true)
+                                        }
+                                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                        .padding(.horizontal, 12)
+                                        .contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityIdentifier("students.filter.lapsed")
+                                }
+                                .frame(width: 169)
+                                .background(EP.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1))
+                                Spacer(minLength: 0)
+                            }
+                            Spacer()
+                        }
+                    }
+                }
             }
         }
         .onChange(of: session.signInGeneration) { _, _ in search = "" }
@@ -481,6 +510,11 @@ private struct InviteContent: View {
     }
 }
 
+private struct MoreCardTopKey: PreferenceKey {
+    static let defaultValue: CGFloat = 400
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}
+
 private struct ClientRow: View {
     let client: Client
     let timeZone: String
@@ -499,7 +533,7 @@ private struct ClientRow: View {
                 .accessibilityAddTraits(chosen ? .isSelected : [])
                 .accessibilityIdentifier("student.select.\(client.playerId)")
         } else {
-            Button { navigator.open(AppLink.student(id: client.playerId), isProvider: session.account?.isProvider ?? false) } label: { content }
+            NavigationLink(value: AppLink.student(id: client.playerId)) { content }
                 .buttonStyle(.plain)
                 .listRowSeparator(.hidden)
                 .accessibilityAddTraits(.isLink)
@@ -532,7 +566,7 @@ private struct ClientRow: View {
             }
         }
         .frame(minHeight: 44)
-        if !last { Divider().padding(.leading, 10).padding(.trailing, 26) }
+        if !last { EPCardDivider().padding(.horizontal, 8) }
         }
     }
 }

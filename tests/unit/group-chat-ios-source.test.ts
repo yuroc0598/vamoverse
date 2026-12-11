@@ -40,7 +40,7 @@ describe('the Announcement label sits inside the group bubble on Web and iOS', (
 
   it('renders the same label in the thread bubble and the anchored window, above the text and inside the bubble, with mention styling and the pin menu untouched', () => {
     const bubble = inbox.slice(inbox.indexOf('private func bubble(_ message: ChatMessage, threadKind: String)'), inbox.indexOf('private func avatar(_ message: ChatMessage'))
-    expect(bubble).toContain('VStack(alignment: .leading, spacing: 2) {\n                    if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(SagePaint.secondaryText) }\n                    groupBubbleBody(message)\n                }\n                    .padding(.horizontal, 12).padding(.vertical, 8)\n                    .chatBubbleOrAnnouncementLook(mine: message.mine, announcement: message.isAnnouncement)\n                    .contextMenu { pinMenu(message) }')
+    expect(bubble).toContain('VStack(alignment: .leading, spacing: 2) {\n                    if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(EP.ink) }\n                    groupBubbleBody(message)\n                }\n                    .padding(.horizontal, 12).padding(.vertical, 8)\n                    .chatBubbleOrAnnouncementLook(mine: message.mine, announcement: message.isAnnouncement)\n                    .contextMenu { pinMenu(message) }')
     const content = inbox.slice(inbox.indexOf('private func bubbleContent(_ message: ChatMessage)'), inbox.indexOf('private func avatar(_ message: ChatMessage'))
     expect(content).toContain('if message.isAnnouncement {\n            VStack(alignment: .leading, spacing: GroupLookSpec.announcementLabelGap) {\n                AnnouncementLabel()\n                Text(message.displayText)\n            }\n        } else {\n            Text(message.displayText)\n        }')
     const anchored = details.slice(details.indexOf('private func bubble(_ message: ChatMessage, anchor: Bool)'), details.indexOf('private func load() async', details.indexOf('struct AnchoredMessagesScreen')))
@@ -215,7 +215,7 @@ describe('iOS group Settings wires only the existing member and coach controls t
 
   it('shows one Who can send messages row with the current value and a chevron on Settings, and keeps the two choices, their gates and the setMode call on a titled screen that goes back to Settings', () => {
     const settings = inbox.slice(inbox.indexOf('private struct GroupSettingsScreen'), inbox.indexOf('private struct PostingScreen'))
-    const posting = inbox.slice(inbox.indexOf('private struct PostingScreen'), inbox.indexOf('private struct NotificationsScreen'))
+    const posting = inbox.slice(inbox.indexOf('private struct PostingScreen'), inbox.indexOf('struct NotificationsScreen'))
     expect(settings).toContain('if PostingGate.capable(canSetMode: GroupChat.canSetMode(thread), accepted: accepted), !denied { postingRow }')
     expect(settings).toContain('GroupSettingsRowLabel(title: GroupChatCopy.whoCanSend, summary: shownMode.map { GroupChatCopy.postingValue($0) })')
     const rowLabel = settingsLook.slice(settingsLook.indexOf('struct GroupSettingsRowLabel'))
@@ -248,5 +248,34 @@ describe('iOS group Settings wires only the existing member and coach controls t
     expect(posting).not.toContain('.navigationTitle(')
     expect(posting).toContain('.onChange(of: allowed) { _, stillAllowed in if !stillAllowed { dismiss() } }')
     expect(posting).not.toMatch(/navigator|\.dismiss\(\)|toasts|session\./)
+  })
+})
+
+describe('iOS group thread mounts the EPPageHeader route (frames 18/114)', () => {
+  const thread = readFileSync('ios-native/Vamoverse/InboxScreens.swift', 'utf8')
+  it('routes a loaded visible group thread to groupPage, whose header is the shared EPPageHeader carrying the thread title', () => {
+    expect(thread).toContain('if let conversation, visible, GroupChat.isGroup(conversation.thread) {')
+    expect(thread).toContain('groupPage(conversation)')
+    const page = thread.slice(thread.indexOf('private func groupPage('), thread.indexOf('private func groupHeader('))
+    expect(page).toContain('EPPageScreen(title: nil, header: {')
+    const header = thread.slice(thread.indexOf('private func groupHeader('), thread.indexOf('private func requestInvite('))
+    expect(header).toContain('EPPageHeader(title: GroupChat.header(conversation.thread)?.title ?? conversation.thread.displayTitle, back: { navigator.pop() }')
+  })
+})
+
+describe('iOS direct thread header shows the handle and a 59 Book pill (frames 15/113)', () => {
+  const inbox = readFileSync('ios-native/Vamoverse/InboxScreens.swift', 'utf8')
+  it('sizes the custom leading title to its content so the handle survives a zero-width toolbar proposal', () => {
+    const title = inbox.slice(inbox.indexOf('private struct DirectTitleView'), inbox.indexOf('private struct GroupTitleView'))
+    expect(title).toContain('.fixedSize(horizontal: true, vertical: false)')
+    expect(title).toContain('accessibilityIdentifier("conversation.handle")')
+  })
+  it('leaves the system title empty on direct threads so it cannot double-paint the custom title', () => {
+    expect(inbox).toContain('.navigationTitle(DirectChat.isOneToOne(conversation.thread) ? "" : (GroupChat.header(conversation.thread)?.title ?? conversation.thread.displayTitle))')
+  })
+  it('fixes the Book pill at minWidth 59', () => {
+    const row = inbox.slice(inbox.indexOf('private func clusterRow('), inbox.indexOf('private func requestInvite('))
+    expect(row).toContain('.frame(minWidth: 59, minHeight: 42)')
+    expect(row).toContain('accessibilityIdentifier("conversation.book")')
   })
 })

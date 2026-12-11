@@ -254,14 +254,20 @@ struct EPPageHeader: View {
     var avatar: AnyView? = nil
     var subtitle: String? = nil
     var headerHeight: CGFloat? = nil
+    var bandHeight: CGFloat? = nil
+    var backSize: CGFloat? = nil
+    var backLeading: CGFloat? = nil
+    var titleSize: CGFloat? = nil
+    var titleWeight: Font.Weight? = nil
+    var gap: CGFloat? = nil
 
     var body: some View {
-        HStack(spacing: avatar == nil ? 11 : 9) {
+        HStack(spacing: gap ?? (avatar == nil ? 11 : 9)) {
             Button(action: back) {
                 Image(systemName: "chevron.left")
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(EP.text(.primary, on: .green))
-                    .frame(width: 42, height: 42)
+                    .frame(width: backSize ?? 42, height: backSize ?? 42)
                     .background(Circle().fill(Color.white))
                     .accessibilityHidden(true)
             }
@@ -277,7 +283,7 @@ struct EPPageHeader: View {
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.system(size: 22, weight: .bold))
+                    .font(.system(size: titleSize ?? 22, weight: titleWeight ?? .bold))
                     .foregroundStyle(EP.text(.primary, on: .green))
                     .lineLimit(1)
                     .accessibilityIdentifier("epPageTitle")
@@ -290,9 +296,9 @@ struct EPPageHeader: View {
                 }
             }
         }
-        .padding(.leading, 11)
+        .padding(.leading, backLeading ?? 11)
         .padding(.trailing, 16)
-        .frame(maxWidth: .infinity, minHeight: headerHeight ?? 62, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: bandHeight ?? headerHeight ?? 62, alignment: .leading)
         .background(EP.hero)
         .overlay(alignment: .bottom) {
             Rectangle()
@@ -496,6 +502,7 @@ private struct EPButtonBody: View {
     let surface: EPSurface?
     let fillsWidth: Bool
     var minHeight: CGFloat = EmeraldPearl.Geometry.buttonHeight
+    var hPadding: CGFloat? = nil
     @Environment(\.epSurface) private var inherited
     @Environment(\.isEnabled) private var enabled
 
@@ -508,7 +515,7 @@ private struct EPButtonBody: View {
             .font(.system(size: 16, weight: .semibold))
             .foregroundStyle(Color(ep: spec.foreground))
             .frame(maxWidth: fillsWidth ? .infinity : nil, minHeight: minHeight)
-            .padding(.horizontal, 16)
+            .padding(.horizontal, hPadding ?? 16)
             .background(shape.fill(spec.fill.map { Color(ep: $0) } ?? Color.clear))
             .overlay(shape.strokeBorder(spec.border.map { Color(ep: $0) } ?? Color.clear, lineWidth: EmeraldPearl.Geometry.buttonBorder))
             .contentShape(shape)
@@ -520,9 +527,10 @@ struct EPButtonStyle: ButtonStyle {
     var surface: EPSurface? = nil
     var fillsWidth = true
     var minHeight: CGFloat = EmeraldPearl.Geometry.buttonHeight
+    var hPadding: CGFloat? = nil
 
     func makeBody(configuration: Configuration) -> some View {
-        EPButtonBody(configuration: configuration, role: role, surface: surface, fillsWidth: fillsWidth, minHeight: minHeight)
+        EPButtonBody(configuration: configuration, role: role, surface: surface, fillsWidth: fillsWidth, minHeight: minHeight, hPadding: hPadding)
     }
 }
 
@@ -725,6 +733,8 @@ struct EPSearchField: View {
     var onSubmit: (@MainActor () -> Void)? = nil
     var clearIdentifier: String? = nil
     var clearLabel = "Clear search"
+    var border: Color? = nil
+    var height: CGFloat? = nil
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.controlRadius, style: .continuous)
@@ -748,9 +758,9 @@ struct EPSearchField: View {
             }
         }
         .padding(.horizontal, 12)
-        .frame(minHeight: 50)
+        .frame(minHeight: height ?? 50)
         .background(shape.fill(EP.white))
-        .overlay(shape.strokeBorder(EP.sage, lineWidth: EmeraldPearl.Geometry.hairline))
+        .overlay(shape.strokeBorder(border ?? EP.sage, lineWidth: EmeraldPearl.Geometry.hairline))
     }
 
     @ViewBuilder private var field: some View {
@@ -868,6 +878,30 @@ private struct EPRow: ViewModifier {
     }
 }
 
+struct EPHeaderDotButton: View {
+    let systemName: String
+    var dot = false
+    var dotLabel: String? = nil
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            ZStack(alignment: .topTrailing) {
+                EPHeaderCircleFace(systemName: systemName)
+                if dot {
+                    Circle().fill(SagePaint.destructive).frame(width: 10, height: 10)
+                        .overlay(Circle().stroke(Color.white, lineWidth: 2))
+                        .padding(.top, 3).padding(.trailing, 3)
+                        .accessibilityLabel(dotLabel ?? "")
+                }
+            }
+            .frame(width: 43, height: 43)
+        }
+        .buttonStyle(.plain)
+        .contentShape(Circle())
+    }
+}
+
 struct EPHeaderCircleFace: View {
     let systemName: String
 
@@ -875,7 +909,7 @@ struct EPHeaderCircleFace: View {
         Image(systemName: systemName)
             .font(.body.weight(.semibold))
             .foregroundStyle(EP.green)
-            .frame(width: 42, height: 42)
+            .frame(width: 43, height: 43)
             .background(Circle().fill(Color.white))
             .overlay(Circle().strokeBorder(EP.hairline, lineWidth: 1))
             .contentShape(Circle())

@@ -516,11 +516,20 @@ private struct CoachingQuietContent: View {
         ScrollView {
             EPGroupedCard {
                 if let prefs {
-                    Toggle("Quiet hours", isOn: Binding(get: { prefs.quietHours }, set: { set(NotificationPreferencesPatch(quietHours: $0)) }))
-                        .tint(EP.green)
-                        .toggleStyle(EPToggleStyle())
-                        .frame(minHeight: EmeraldPearl.Geometry.cardRowHeight)
-                        .accessibilityIdentifier("coaching.quiet.toggle")
+                    HStack(spacing: 8) {
+                        Text("Quiet hours")
+                            .font(.system(size: 14, weight: .regular))
+                            .foregroundStyle(EP.text(.primary, on: .white))
+                            .lineLimit(1)
+                        Spacer(minLength: 8)
+                        Toggle("Quiet hours", isOn: Binding(get: { prefs.quietHours }, set: { set(NotificationPreferencesPatch(quietHours: $0)) }))
+                            .labelsHidden()
+                            .tint(EP.green)
+                            .toggleStyle(EPToggleStyle(showLabel: false))
+                            .fixedSize()
+                            .accessibilityIdentifier("coaching.quiet.toggle")
+                    }
+                    .frame(minHeight: EmeraldPearl.Geometry.cardRowHeight)
                     if prefs.quietHours {
                         EPCardDivider()
                         FormDateTimeRow(label: "From", selection: Binding(get: { Self.date(prefs.quietFrom) }, set: { set(NotificationPreferencesPatch(quietFrom: Self.clock($0))) }),

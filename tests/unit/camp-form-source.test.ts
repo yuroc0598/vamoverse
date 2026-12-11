@@ -2,6 +2,7 @@ import { readFileSync } from 'fs'
 import { describe, expect, it } from 'vitest'
 
 const form = readFileSync('ios-native/Vamoverse/EventForm.swift', 'utf8')
+const components = readFileSync('ios-native/Vamoverse/Components.swift', 'utf8')
 const shortForm = form.slice(form.indexOf('private var campShortForm'), form.indexOf('private var campMoreOptions'))
 const moreOptions = form.slice(form.indexOf('private var campMoreOptions'), form.indexOf('private func audienceLabel'))
 
@@ -35,12 +36,15 @@ describe('06 camp short form (option B)', () => {
     expect(shortForm).toContain('Text("PRICE")')
     expect(shortForm).not.toContain('EPSegmented(selection: $d.kind')
     expect(shortForm).not.toContain('Levels for players without a rating')
-    expect(shortForm).toContain(': "Level", selection: $d.levelSystem, chevron: true)')
+    expect(shortForm).toContain(': "Level", selection: $d.levelSystem, options: [')
     expect(shortForm).toContain('scope: "eventForm.place", labelCaps: false)')
   })
 
-  it('uses sentence-case Court labels and chevron pickers across the event forms (frames 06/07)', () => {
-    expect(form.match(/selection: \$d\.audience, chevron: true\)/g)).toHaveLength(2)
+  it('uses sentence-case Court labels and Menu pickers with a single chevron-down across the event forms (frames 06/07)', () => {
+    expect(form.match(/selection: \$d\.audience, options:/g)).toHaveLength(2)
+    expect(components).toContain('Menu {')
+    expect(components).not.toContain('pickerStyle(.menu)')
+    expect(components).toContain('Image(systemName: "chevron.down")')
     expect(form).toContain('scope: "eventForm.court", labelCaps: false)')
     expect(form).toContain('scope: "eventForm.moreCourt", labelCaps: false)')
   })
@@ -57,7 +61,7 @@ describe('06 camp short form (option B)', () => {
     expect(shortForm).toContain('FormField("Min age", text: $d.ageMin')
     expect(shortForm).toContain('FormField("Max age", text: $d.ageMax')
     expect(shortForm).toContain(': "Level", selection: $d.levelSystem')
-    expect(shortForm).toContain('Text(d.kind == "match" ? "None" : "Any level").tag("")')
+    expect(shortForm).toContain('FormBoxedPicker<String>.Option(value: "", label: d.kind == "match" ? "None" : "Any level")')
     expect(form.match(/compact: true/g)).toHaveLength(16)
   })
 
@@ -65,8 +69,8 @@ describe('06 camp short form (option B)', () => {
     expect(form).toContain('FormField("Description (optional)", text: $d.description, multiline: true, boxed: true, multilineHeight: 65, lines: 2...8)')
   })
 
-  it('gives the tournament level picker the same chevron as the camp one (frame 07)', () => {
-    expect(form.match(/selection: \$d\.levelSystem, chevron: true\)/g)).toHaveLength(2)
+  it('gives the tournament level picker the same Menu options as the camp one (frame 07)', () => {
+    expect(form.match(/selection: \$d\.levelSystem, options: \[/g)).toHaveLength(2)
   })
 
   it('keeps exactly one More options row, collapsed by default, behind the short form', () => {

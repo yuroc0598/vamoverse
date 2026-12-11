@@ -72,7 +72,7 @@ struct MyPageRouteWiringTests {
         #expect(screen.contains("if hasLearner {") && screen.contains("navigator.open(.myProgress, isProvider: session.account?.isProvider ?? false)") && screen.contains(".accessibilityIdentifier(\"mypage.progress\")"), "a value push with no target id in the page")
         #expect(!screen.contains("struct PlayerProgressScreen: View {"), "the destination lives in the navigator, not the page")
         let progress = Self.source("PlayerProgressScreen.swift")
-        #expect(progress.contains("struct PlayerProgressScreen: View {") && progress.contains("EPPageHeader(title: \"Progress\", back: { navigator.pop() })"), "the destination is its own F15 screen")
+        #expect(progress.contains("struct PlayerProgressScreen: View {") && progress.contains("EPPageHeader(title: \"Progress\", back: { navigator.pop() })"), "the destination is its own F15 screen without avatar")
         #expect(progress.contains("session.api.run(.progressGet, ProgressInput(playerId: pid))") && progress.contains("session.api.run(.lessonsHistory, LessonsHistoryInput(playerId: pid))"), "radar and history come from the user-scoped reads")
         #expect(progress.contains("ProgressRadarView(axes: axes)") && progress.contains("LessonHistorySection(rows: rows, person:"), "radar and history reuse the learner components")
         let link = Self.source("Navigator.swift")

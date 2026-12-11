@@ -74,10 +74,10 @@ export async function removeStockAlexCalendar(providerId: string): Promise<{ off
 }
 
 export const CALENDAR_FIXTURE_SHAPE = {
-  sessions: 33, bookings: 124, offerings: 19, events: 0,
+  sessions: 34, bookings: 125, offerings: 20, events: 0,
   sessionsByTitle: {
     '3.5 Doubles Clinic': 2, 'Adult Advanced Group (UTR 6–8)': 2, 'Cardio Tennis': 2, 'Group lesson': 4, 'Junior Development': 1, 'Junior Development (10–14)': 4,
-    'Junior Match Play (10–14)': 2, 'Little Aces (6–9)': 3, 'Private lesson': 11, 'Saturday Match Play': 2,
+    'Junior Match Play (10–14)': 2, 'Little Aces (6–9)': 3, 'Olivia’s private lesson': 1, 'Private lesson': 11, 'Saturday Match Play': 2,
   } as Record<string, number>,
 }
 
@@ -190,6 +190,10 @@ export async function seedCalendarFixture(): Promise<boolean> {
     }))!.actor)
   }
   const kids = new Map<string, string>()
+  await db.query(`UPDATE players SET ntrp = 3.0 WHERE user_id = (SELECT id FROM users WHERE email = 'omar.calendar@demo.vamoverse.app') AND guardian_user_id IS NULL`)
+  await db.query(`UPDATE users SET city = 'Fremont' WHERE email = 'omar.calendar@demo.vamoverse.app'`)
+  await db.query(`UPDATE users SET city = 'San Jose' WHERE email = 'ken.calendar@demo.vamoverse.app'`)
+  await db.query(`UPDATE users SET city = 'Fremont' WHERE email = 'sarah.calendar@demo.vamoverse.app'`)
   for (const k of KIDS) {
     const guardian = people.get(k.guardian)!
     const [found] = await db.query<{ id: string }>(`SELECT id FROM players WHERE guardian_user_id = $1 AND display_name = $2 AND removed_at IS NULL`, [guardian.userId, k.name])
@@ -254,6 +258,18 @@ export async function seedCalendarFixture(): Promise<boolean> {
     }
   }
   await runAs(people.get('dave')!)('bookings.markSent', { bookingId: bookings.get('claimed')!, method: 'venmo' })
+  // Olivia Martinez: exactly one past attended lesson, pinned to Oct 14 (47 days before the Nov-30 clock) so the lapse chip counts her.
+  // (Seed-data's Olivia booking is wiped with the stock footprint; rebuild it here on the absolute fixture date.)
+  const olivia = await account('olivia@demo.vamoverse.app', 'Olivia Martinez', '+14155550109')
+  const oliviaLesson = await coach('offerings.create', { holidays: 'keep',
+    kind: 'private', title: 'Olivia’s private lesson', capacity: 1, priceCents: 9000, methods: ['cash'], courtId: ftc,
+    startDate: '2026-12-03', startTime: '10:00', durationMinutes: 60, allowOverlap: true,
+  })
+  const oliviaBooked = await runAs(olivia)('bookings.create', { sessionId: oliviaLesson.sessionId!, method: 'cash' })
+  await coach('bookings.markPaid', { bookingId: oliviaBooked.booking.id, method: 'cash' })
+  await db.query(`UPDATE sessions SET starts_at = '2026-10-14 10:00:00-07:00', ends_at = '2026-10-14 11:00:00-07:00', status = 'completed' WHERE id = $1`, [oliviaLesson.sessionId])
+  await db.query(`UPDATE offerings SET start_date = '2026-10-14', start_time = '10:00' WHERE id = $1`, [oliviaLesson.offering.id])
+  await db.query(`UPDATE bookings SET status = 'attended', payment_status = 'paid_external' WHERE id = $1`, [oliviaBooked.booking.id])
   await coach('offerings.create', { ...base, kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, audience: 'all', courtId: ftc, startDate: '2026-12-03', startTime: '19:00', durationMinutes: 60, forPlayerId: maya.playerId })
 
   const jd = made.get('Junior Development (10–14)|16:00')!
@@ -287,6 +303,8 @@ export async function seedCalendarFixture(): Promise<boolean> {
   await simulate(db, 'connect', mariaActor.providerId)
   await db.query(`UPDATE providers SET safety_status = 'verified', pay_setup_at = now(), timezone = 'America/Los_Angeles' WHERE id = $1`, [mariaActor.providerId])
   await mariaCoach('payHow.update', { takesCash: true, venmoHandle: 'maria-calendar-tennis' })
+  await db.query(`UPDATE players SET utr_singles = 10.1 WHERE user_id = $1 AND guardian_user_id IS NULL`, [mariaActor.userId])
+  await db.query(`UPDATE users SET city = 'Mission Hills' WHERE id = $1`, [mariaActor.userId])
   const mission = await mariaCoach('courts.save', { name: 'Mission Hills Park', address: '1 Mission Hills Rd, Fremont, CA' })
   await ensureCourtActive(mariaCoach, mission.id, 'Mission Hills Park', false)
   const lessons = await mariaCoach('offerings.create', { ...base, methods: ['card', 'venmo'], kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 10000, audience: 'all', courtId: mission.id,

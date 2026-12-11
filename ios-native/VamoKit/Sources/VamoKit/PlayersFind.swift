@@ -150,13 +150,14 @@ public struct FindPlayerResult: Decodable, Sendable, Equatable, Identifiable {
     public let city: String?
     public let area: String?
     public let ntrp: Double?
+    public let utr: Double?
     public let ratingText: String?
     public let isStudent: Bool?
     public let target: PlayerTarget?
 
     public var id: String { userId }
 
-    private enum Keys: String, CodingKey { case userId, playerId, name, username, photoUrl, role, roleLabel, city, area, ntrp, ratingText, isStudent, target }
+    private enum Keys: String, CodingKey { case userId, playerId, name, username, photoUrl, role, roleLabel, city, area, ntrp, utr, ratingText, isStudent, target }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
@@ -170,12 +171,13 @@ public struct FindPlayerResult: Decodable, Sendable, Equatable, Identifiable {
         city = try c.decodeIfPresent(String.self, forKey: .city)
         area = try c.decodeIfPresent(String.self, forKey: .area)
         ntrp = PlayerPickerModel.decodeNtrp(c, forKey: .ntrp)
+        utr = PlayerPickerModel.decodeNtrp(c, forKey: .utr)
         ratingText = try c.decodeIfPresent(String.self, forKey: .ratingText)
         isStudent = try c.decodeIfPresent(Bool.self, forKey: .isStudent)
         target = (try? c.decodeIfPresent(PlayerTarget.self, forKey: .target)) ?? nil
     }
 
-    public init(userId: String, name: String, username: String, photoUrl: String?, role: String, roleLabel: String, city: String?, ratingText: String?, target: PlayerTarget?, playerId: String? = nil, isStudent: Bool? = nil, area: String? = nil, ntrp: Double? = nil) {
+    public init(userId: String, name: String, username: String, photoUrl: String?, role: String, roleLabel: String, city: String?, ratingText: String?, target: PlayerTarget?, playerId: String? = nil, isStudent: Bool? = nil, area: String? = nil, ntrp: Double? = nil, utr: Double? = nil) {
         self.userId = userId
         self.playerId = playerId
         self.name = name
@@ -186,6 +188,7 @@ public struct FindPlayerResult: Decodable, Sendable, Equatable, Identifiable {
         self.city = city
         self.area = area
         self.ntrp = ntrp
+        self.utr = utr
         self.ratingText = ratingText
         self.isStudent = isStudent
         self.target = target

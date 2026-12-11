@@ -46,7 +46,7 @@ struct TodoAttendanceWiringTests {
         #expect(screen.contains("attendanceRow(entry)\n                            .listRowSeparator(.hidden)"), "the 14 attendance rows have no separators")
         #expect(screen.contains("Text(TodoAttendanceCopy.save).padding(.horizontal, 8).padding(.vertical, 2)") && screen.contains("Text(action.label).padding(.horizontal, 8).padding(.vertical, 2)"), "Save and Everyone halves render 173/176 by 47")
         #expect(screen.contains("if case .manageSession(let id) = AppLink.parse(item.path) { return id }"))
-        #expect(screen.contains("EPPageScreen(title: nil, header: {") && screen.contains("EPPageHeader(title: data.session.title, back: { dismiss() })"), "the take screen wears the swept F15 header")
+        #expect(screen.contains("EPPageScreen(title: nil, header: {") && screen.contains("EPPageHeader(title: data.session.title, back: { dismiss() }, subtitle: TodoAttendanceCopy.subtitle(data.session), bandHeight: 61, backSize: 41, backLeading: 11, titleSize: 20, titleWeight: .semibold, gap: 12)"), "the take screen wears the swept F15 header with the 14/116 session subtitle at the shared form size")
         #expect(screen.contains(".accessibilityIdentifier(\"todo.attendance.heading\")") && screen.contains("Text(item.title)"), "116 carries the Record heading")
         #expect(screen.contains(".font(.system(size: 17))") && screen.contains("Circle().fill(EP.tintMint)"), "116 rows use a 17 checkbox and a 32 tint avatar")
     }
@@ -67,7 +67,8 @@ extension TodoAttendanceWiringTests {
         let screen = Self.source("TodoAttendanceScreen.swift")
         #expect(screen.contains(".toolbar(.hidden, for: .navigationBar)") && !screen.contains("ToolbarItem(placement: .principal)"), "116 draws one header from the page bar")
         #expect(screen.contains(".listStyle(.plain)"), "116 rows keep 44 pitch without grouped padding")
-        #expect(screen.contains("HStack(spacing: 8)") && screen.contains(".frame(maxWidth: .infinity, minHeight: 47)"), "Save/Everyone split the row as equal 174 halves, 47 tall")
+        #expect(screen.contains(".environment(\\.defaultMinListRowHeight, 44)"), "the 116 list floor stays at the 44 content height")
+        #expect(screen.contains("HStack(spacing: 8)") && screen.contains("GeometryReader { geo in") && screen.components(separatedBy: ".frame(width: (geo.size.width - 8) / 2)").count - 1 == 2 && screen.contains(".frame(minHeight: 47)"), "Save/Everyone pin equal halves explicitly (frame 14: 174+8+174 on 390, 186 halves on 414)")
         #expect(screen.contains(".listRowInsets(EdgeInsets(top: 0, leading: 17, bottom: 0, trailing: 17))"), "halves keep 17 pt edge margins")
     }
 }

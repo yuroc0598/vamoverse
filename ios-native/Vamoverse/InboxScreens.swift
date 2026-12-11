@@ -38,7 +38,7 @@ struct MessagesScreen: View {
     private var trimmed: String { query.trimmingCharacters(in: .whitespaces) }
 
     var body: some View {
-        EPTabRootScreen(title: "Chat", titleSize: 24, bottomPadding: 8, controlsTopPadding: 0, trailing: { plusMenu }, controls: { searchField }) { threadList }
+        EPTabRootScreen(title: "Chat", titleSize: 24, bottomPadding: 8, controlsTopPadding: 10, trailing: { plusMenu }, controls: { searchField }) { threadList }
         .onAppear { openRequestsFromQR() }
         .onChange(of: navigator.requestsFromQR) { _, _ in openRequestsFromQR() }
         .navigationDestination(isPresented: $showRequests) {
@@ -78,7 +78,7 @@ struct MessagesScreen: View {
     }
 
     private var searchField: some View {
-        EPSearchField(title: "Search", text: $query, identifier: "chat.search", focus: $searchFocused, onSubmit: { searchFocused = false }, clearIdentifier: "chat.search.clear", clearLabel: "Clear")
+        EPSearchField(title: "Search", text: $query, identifier: "chat.search", focus: $searchFocused, onSubmit: { searchFocused = false }, clearIdentifier: "chat.search.clear", clearLabel: "Clear", border: EP.hairline, height: 43)
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
     }
@@ -111,18 +111,7 @@ struct MessagesScreen: View {
     }
 
     private var plusMenu: some View {
-        Button { plusOpen = true } label: {
-            ZStack(alignment: .topTrailing) {
-                EPHeaderCircleFace(systemName: "plus").frame(width: 44, height: 44)
-                if pendingInvitations > 0 {
-                    Circle().fill(SagePaint.destructive).frame(width: 10, height: 10)
-                        .overlay(Circle().stroke(.white, lineWidth: 2))
-                        .offset(x: 1, y: -1)
-                        .accessibilityLabel(InvitationsCopy.pendingDot)
-                }
-            }
-        }
-        .buttonStyle(.plain)
+        EPHeaderDotButton(systemName: "plus", dot: pendingInvitations > 0, dotLabel: InvitationsCopy.pendingDot) { plusOpen = true }
         .accessibilityLabel("Add")
         .accessibilityIdentifier("chat.plus")
         .popover(isPresented: $plusOpen, attachmentAnchor: .point(.bottom), arrowEdge: .top) {
@@ -151,7 +140,7 @@ struct MessagesScreen: View {
                     .accessibilityIdentifier("chat.plus.\(item.label.lowercased().replacingOccurrences(of: " ", with: "-"))")
                 }
             }
-            .padding(.horizontal, 16).frame(minWidth: 280)
+            .padding(.horizontal, 16).frame(minWidth: 205)
             .presentationCompactAdaptation(.popover)
         }
     }
@@ -699,10 +688,6 @@ struct NewMessageScreen: View {
             }.sorted { students.contains($0.username) && !students.contains($1.username) }
             List {
                 HStack(spacing: 8) {
-                    Image(systemName: "magnifyingglass")
-                        .font(.subheadline)
-                        .foregroundStyle(SagePaint.secondaryText)
-                        .accessibilityHidden(true)
                     TextField(PlayerPickerModel.searchPlaceholder, text: $query)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
@@ -710,7 +695,7 @@ struct NewMessageScreen: View {
                     .padding(.horizontal, 12)
                     .frame(height: 44)
                     .background(Color.white)
-                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(EP.line, lineWidth: 1))
+                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(EP.sage, lineWidth: 1))
                     .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
                     .listRowSeparator(.hidden)
                     .accessibilityIdentifier("newmessage.search")
@@ -748,6 +733,10 @@ struct NewMessageScreen: View {
                     }
                     .buttonStyle(.plain)
                     .listRowInsets(EdgeInsets(top: 0, leading: 17, bottom: 0, trailing: 16))
+                    .listRowSeparator(.hidden)
+                    .overlay(alignment: .bottom) {
+                        Rectangle().fill(EP.line).frame(height: 1).frame(maxWidth: .infinity)
+                    }
                     .accessibilityIdentifier("newmessage.row.\(contact.username)")
                 }
             }
@@ -868,6 +857,7 @@ struct ConversationScreen: View {
     @State private var showDetails = false
     @State private var showSearch = false
     @State private var showInvite = false
+    @State private var inviteBook: InviteTargets.Player?
     @State private var invitePlayerId: String?
     @State private var inviteSettings: ProviderSettings?
     @State private var pins: GroupRecordPage<PinRecord>?
@@ -889,7 +879,9 @@ struct ConversationScreen: View {
         let visible = ChatRead.visible(loaded: loadedContext, current: currentContext())
         let openInvite: (() -> Void)? = conversation.flatMap { invitePeerId($0.thread) }.map { pid in { requestInvite(playerId: pid) } }
         return Group {
-            if let conversation, visible {
+            if let conversation, visible, GroupChat.isGroup(conversation.thread) {
+                groupPage(conversation)
+            } else if let conversation, visible {
                 VStack(spacing: 0) {
                     if GroupChat.isGroup(conversation.thread), let pins, pinsFor?.accepts(currentContext()) == true {
                         PinBarView(pins: pins, index: $pinIndex, pinsContext: pinsFor, current: { currentContext() }, stillShown: { pinsFor?.accepts(currentContext()) == true })
@@ -927,7 +919,7 @@ struct ConversationScreen: View {
                             .accessibilityIdentifier("conversation.restricted")
                     }
                 }
-                .navigationTitle(GroupChat.header(conversation.thread)?.title ?? conversation.thread.displayTitle)
+                .navigationTitle(DirectChat.isOneToOne(conversation.thread) ? "" : (GroupChat.header(conversation.thread)?.title ?? conversation.thread.displayTitle))
                 .toolbar {
                     #if compiler(>=6.2)
                     if #available(iOS 26.0, *), scheme == .light {
@@ -1012,9 +1004,15 @@ struct ConversationScreen: View {
                 }
             }
         }
-        .navigationDestination(isPresented: $showInvite) {
-            if let playerId = invitePlayerId, let settings = inviteSettings {
-                InviteSheet(playerId: playerId, settings: settings, finished: {})
+        .sheet(isPresented: $showInvite) {
+            if let playerId = invitePlayerId {
+                InviteSheet(playerId: playerId, finished: {}, onPrivate: { inviteBook = $0 })
+            }
+        }
+        .navigationDestination(item: $inviteBook) { book in
+            if let settings = inviteSettings {
+                AvailabilityBookScreen(slug: settings.slug, role: ProviderBookEntry.role(offersCoaching: settings.offersCoaching, offersHitting: settings.offersHitting), invite: InviteContext(player: book, coachName: settings.displayName, methods: settings.payHow.methodChoices.filter(\.allowed).map(\.value), done: { inviteBook = nil }))
+                    .sagePush()
             }
         }
         .task {
@@ -1084,7 +1082,7 @@ struct ConversationScreen: View {
             if ChatProfileTap.showsAvatar(message, threadKind: threadKind) { avatar(message, threadKind: threadKind) }
             VStack(alignment: message.mine ? .trailing : .leading, spacing: 2) {
                 VStack(alignment: .leading, spacing: 2) {
-                    if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(SagePaint.secondaryText) }
+                    if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(EP.ink) }
                     groupBubbleBody(message)
                 }
                     .padding(.horizontal, 12).padding(.vertical, 8)
@@ -1346,13 +1344,94 @@ struct ConversationScreen: View {
                     Text(ProviderBookEntry.label)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(EP.green)
-                        .padding(.horizontal, 6)
-                        .frame(minWidth: 61, minHeight: 42)
+                        .padding(.horizontal, 7)
+                        .fixedSize(horizontal: true, vertical: true)
+                        .frame(minWidth: 59, minHeight: 42)
                         .background(EP.white, in: Capsule())
                 }
                 .accessibilityIdentifier("conversation.book")
             }
             DirectMenuButton(openSearch: { showSearch = true }, openSettings: { showSettings = true }, openInvite: openInvite)
+        }
+    }
+
+    private func groupPage(_ conversation: Conversation) -> some View {
+        EPPageScreen(title: nil, header: {
+            groupHeader(conversation)
+        }) {
+            VStack(spacing: 0) {
+                if GroupChat.isGroup(conversation.thread), let pins, pinsFor?.accepts(currentContext()) == true {
+                    PinBarView(pins: pins, index: $pinIndex, pinsContext: pinsFor, current: { currentContext() }, stillShown: { pinsFor?.accepts(currentContext()) == true })
+                }
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        LazyVStack(spacing: 8) {
+                            if conversation.messages.isEmpty { Text("Say hello 👋").foregroundStyle(SagePaint.secondaryText).padding(.top, 40) }
+                            if DirectChat.isOneToOne(conversation.thread) {
+                                ForEach(directRows(conversation)) { directRow($0, threadKind: conversation.thread.kind) }
+                            } else {
+                                ForEach(conversation.messages) { groupRow($0, threadKind: conversation.thread.kind) }
+                            }
+                            Color.clear.frame(height: 1).id("bottom")
+                        }
+                        .padding()
+                    }
+                    .chatThreadBackground()
+                    .onAppear { proxy.scrollTo("bottom") }
+                    .onChange(of: conversation.messages.count) { _, _ in withAnimation { proxy.scrollTo("bottom") } }
+                }
+                if DirectChat.isOneToOne(conversation.thread), let events = threadEvents, events.todayCount > 0 {
+                    ThreadEventsSummary(events: events)
+                }
+                switch DirectChat.footer(conversation.thread) {
+                case .composer:
+                    MessageComposer(threadId: threadId, group: GroupChat.isGroup(conversation.thread), liveContext: { currentContext() }) { await refresh() }.equatable()
+                case .restricted(let text):
+                    Text(text)
+                        .font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .padding(.horizontal).padding(.vertical, 8)
+                        .background(.bar)
+                        .accessibilityIdentifier("conversation.restricted")
+                }
+            }
+        }
+    }
+
+    private func groupHeader(_ conversation: Conversation) -> some View {
+        ZStack(alignment: .trailing) {
+            EPPageHeader(title: GroupChat.header(conversation.thread)?.title ?? conversation.thread.displayTitle, back: { navigator.pop() }, subtitle: GroupChat.header(conversation.thread)?.subtitle, bandHeight: 62, backSize: 41, backLeading: 11, titleSize: 20, titleWeight: .semibold, gap: 12)
+            Button { menuOpen = true } label: {
+                Image(systemName: "ellipsis")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(EP.text(.primary, on: .green))
+                    .frame(width: 44, height: 44)
+                    .background(EP.white, in: Circle())
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Chat menu")
+            .accessibilityIdentifier("group.menu")
+            .popover(isPresented: $menuOpen) {
+                VStack(spacing: 0) {
+                    Button { menuOpen = false; showSearch = true } label: {
+                        Label(ChatSearchCopy.menu, systemImage: "magnifyingglass").frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("group.menu.search")
+                    Button { menuOpen = false; showDetails = true } label: {
+                        Text(GroupDetailsCopy.details).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("group.menu.details")
+                    Button { menuOpen = false; showSettings = true } label: {
+                        Label(GroupChatCopy.settings, systemImage: "gearshape").frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("group.menu.settings")
+                }
+                .padding(.horizontal, 16).frame(minWidth: 220)
+                .presentationCompactAdaptation(.popover)
+            }
+            .padding(.trailing, 20)
         }
     }
 
@@ -1843,7 +1922,7 @@ private struct PostingScreen: View {
     }
 }
 
-private struct NotificationsScreen: View {
+struct NotificationsScreen: View {
     let threadId: String
     @Binding var notify: NotifyState
     @Binding var mute: MuteState
@@ -2082,7 +2161,7 @@ private struct DirectSettingsScreen: View {
                         Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(SagePaint.secondaryText).accessibilityHidden(true)
                     }
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    .padding(.leading, DirectSettingsSpec.iconColumn + DirectSettingsSpec.iconGap)
+                    .padding(.leading, 18)
                 }
                 .buttonStyle(.plain)
                 .disabled(machine.activeID != nil || actions.busy)
@@ -2095,6 +2174,7 @@ private struct DirectSettingsScreen: View {
                         .font(.body.bold())
                         .foregroundStyle(EP.ink)
                         .frame(minHeight: 44)
+                        .padding(.leading, 18)
                         .disabled(machine.activeID != nil || actions.busy)
                         .accessibilityIdentifier("direct.settings.mute")
                         .directSettingsRow(icon: nil, position: mutePosition)
@@ -2107,7 +2187,7 @@ private struct DirectSettingsScreen: View {
                     Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(SagePaint.secondaryText).accessibilityHidden(true)
                 }
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                .padding(.leading, DirectSettingsSpec.iconColumn + DirectSettingsSpec.iconGap)
+                .padding(.leading, 18)
             }
             .buttonStyle(.plain)
             .disabled(machine.activeID != nil || actions.busy)
@@ -2119,6 +2199,7 @@ private struct DirectSettingsScreen: View {
                         .font(.body.bold())
                         .foregroundStyle(action == .unblock ? EP.green : EP.ink)
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .padding(.leading, 18)
                 }
                 .buttonStyle(.plain)
                 .disabled(machine.activeID != nil || actions.busy)
@@ -2224,6 +2305,7 @@ private struct DirectTitleView: View {
                 Text(handle).font(.caption).foregroundStyle(EP.text(.secondary, on: .green)).lineLimit(1).truncationMode(.tail).accessibilityIdentifier("conversation.handle")
             }
         }
+        .fixedSize(horizontal: true, vertical: false)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
         .accessibilityIdentifier("conversation.identity")

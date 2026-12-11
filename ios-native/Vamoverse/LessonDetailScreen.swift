@@ -35,7 +35,7 @@ private struct LessonDetailBody: View {
 
     var body: some View {
         EPPageScreen(title: nil, header: {
-            EPPageHeader(title: LessonDetail.title(past), back: { navigator.pop() }, subtitle: LessonDetail.subtitle(past))
+            EPPageHeader(title: LessonDetail.title(past), back: { navigator.pop() }, avatar: AnyView(Avatar(name: past.participant.name, photoUrl: nil, size: 26)), subtitle: LessonDetail.subtitle(past))
         }) {
             List {
             Section {
@@ -50,15 +50,16 @@ private struct LessonDetailBody: View {
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("lesson.fact.\(fact.label.lowercased())")
                 }
-            }
-            if coach {
-                Section {
+                if coach {
                     Button { pushed = .manage } label: {
                         Text("Attendance").frame(maxWidth: .infinity, minHeight: 44)
                     }
                     .buttonStyle(EPButtonStyle(role: .outlined))
                     .accessibilityIdentifier("lesson.attendance")
+                    .padding(.horizontal, 19)
+                    .padding(.top, 12)
                     .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+                    .listRowSeparator(.hidden)
                 }
             }
             if LessonDetail.showsRoster(past) {
@@ -166,9 +167,17 @@ private struct LessonDetailBody: View {
             }
             if coach {
                 Section {
-                    Button { Task { await message() } } label: { Text("Message \(firstName)").fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 44) }
-                        .buttonStyle(EPButtonStyle(role: .secondary))
-                        .accessibilityIdentifier("lesson.message")
+                    VStack(spacing: 9) {
+                        Button { Task { await message() } } label: { Text("Message \(firstName)").fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 48) }
+                            .buttonStyle(EPButtonStyle(role: .secondary))
+                            .accessibilityIdentifier("lesson.message")
+                        if !LessonDetail.showsRoster(past) {
+                            Button { pushed = .manage } label: { outlineButtonLabel("Edit", minHeight: 47) }
+                                .buttonStyle(.plain)
+                                .accessibilityIdentifier("lesson.editBottom")
+                        }
+                    }
+                    .listRowSeparator(.hidden)
                 }
             }
         }
@@ -184,8 +193,8 @@ private struct LessonDetailBody: View {
         .task(id: draft) { await autosave() }
     }
 
-    @ViewBuilder private func outlineButtonLabel(_ title: String) -> some View {
-        Text(title).fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 44)
+    @ViewBuilder private func outlineButtonLabel(_ title: String, minHeight: CGFloat = 44) -> some View {
+        Text(title).fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: minHeight)
             .foregroundStyle(EP.green)
             .background(EP.white, in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.controlRadius, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.controlRadius, style: .continuous).strokeBorder(EP.green, lineWidth: 1))
@@ -488,7 +497,7 @@ struct LessonHistoryListScreen: View {
 
     var body: some View {
         EPPageScreen(title: nil, header: {
-            EPPageHeader(title: "Lesson history", back: { dismiss() }, subtitle: subtitle)
+            EPPageHeader(title: "Lesson history", back: { dismiss() }, avatar: AnyView(Avatar(name: person, photoUrl: rows.first?.photoUrl, size: 26)), subtitle: subtitle ?? person)
         }) {
         ScrollView {
             VStack(spacing: 0) {
@@ -509,7 +518,7 @@ struct LessonHistoryListScreen: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
-                SageHeader(filter.sectionTitle).font(.system(size: 8)).frame(maxWidth: .infinity, alignment: .leading)
+                SageHeader(filter.sectionTitle).font(.system(size: 9)).frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.leading, 18)
                     .padding(.top, 8)
                 if filter.rows(rows).isEmpty {

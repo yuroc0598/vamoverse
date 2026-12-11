@@ -483,8 +483,8 @@ struct ChatPresentationBoundaryTests {
         func live(_ text: String) -> Int { text.components(separatedBy: "GroupContext.live(").count - 1 }
         let beforeConversation = String(screen[..<(try #require(screen.range(of: "struct ConversationScreen: View {")).lowerBound)])
         let conversation = try slice("struct ConversationScreen: View {", to: "private struct GroupSettingsScreen: View {")
-        let groupSettings = try slice("private struct GroupSettingsScreen: View {", to: "private struct NotificationsScreen: View {")
-        let notificationsAndMenu = try slice("private struct NotificationsScreen: View {", to: "private struct DirectSettingsScreen: View {")
+        let groupSettings = try slice("private struct GroupSettingsScreen: View {", to: "struct NotificationsScreen: View {")
+        let notificationsAndMenu = try slice("struct NotificationsScreen: View {", to: "private struct DirectSettingsScreen: View {")
         let directSettings = try slice("private struct DirectSettingsScreen: View {", to: "private struct GroupTitleView: View {")
         let afterDirect = try slice("private struct GroupTitleView: View {", to: nil)
         #expect(live(beforeConversation) == 0 && live(notificationsAndMenu) == 0 && live(afterDirect) == 0, "no other screen builds a group context")

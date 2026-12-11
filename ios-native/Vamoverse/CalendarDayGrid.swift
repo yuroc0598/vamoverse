@@ -596,7 +596,13 @@ struct CalendarDayGridScreen: View {
                     header
                     statusBar
                 }
-            }, bottomPadding: 0)
+            }, bottomPadding: view == .day ? 4 : 5)
+            .overlay(alignment: .bottom) {
+                Rectangle()
+                    .fill(EP.hairline)
+                    .frame(height: 1)
+                    .accessibilityHidden(true)
+            }
             EPSheet { content }
         }
         .task(id: scope) { await load() }
