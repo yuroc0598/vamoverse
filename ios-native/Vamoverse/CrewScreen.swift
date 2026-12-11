@@ -159,11 +159,6 @@ struct StudentsScreen: View {
                         }
                     } }
                 }
-                Color.clear.frame(height: 107)
-                    .listRowSeparator(.hidden)
-                    .listRowInsets(EdgeInsets())
-                    .accessibilityHidden(true)
-                    .accessibilityIdentifier("students.endSpacer")
             }
             .listStyle(.plain)
             .refreshable { await reload() }

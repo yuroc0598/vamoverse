@@ -25,17 +25,6 @@ describe('Native Students and Players source contract', () => {
     expect(crew).toContain('.accessibilityIdentifier("students.invite")')
   })
 
-  it('leaves a tab-bar-plus end spacer after the last section so the final row scrolls above the bar', () => {
-    expect(crew).toContain('Color.clear.frame(height: 107)')
-    expect(crew).toContain('.accessibilityIdentifier("students.endSpacer")')
-    const tail = crew.slice(crew.indexOf('ForEach(groups)'))
-    expect(tail).toContain('students.endSpacer')
-    const spacer = tail.slice(tail.indexOf('Color.clear.frame(height: 107)'), tail.indexOf('students.endSpacer'))
-    expect(spacer).toContain('.listRowSeparator(.hidden)')
-    expect(spacer).toContain('.listRowInsets(EdgeInsets())')
-    expect(spacer).toContain('.accessibilityHidden(true)')
-  })
-
   it('shows Search as a boxed sage-bordered field directly under the header on entry, not a collapsed searchable', () => {
     expect(crew).not.toContain('.searchable(')
     expect(crew).toContain('                searchField')
