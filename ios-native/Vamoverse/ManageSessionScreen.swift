@@ -65,15 +65,17 @@ private struct ManageSessionContent: View {
             Section(header: SageHeader("Details")) { SessionDetails(session: s, coach: true) }
             Section {
                 RosterList(entries: data.roster, timeZone: s.timezone, reload: reload)
-                if scheduled && (s.actions?.addStudent ?? !(s.oneTime == true && s.seatsTaken >= s.capacity)) {
-                    let booked = Set(data.roster.filter { !["cancelled", "late_cancelled", "declined"].contains($0.status) }.compactMap(\.playerId))
-                    AddStudent(sessionId: s.id, oneTime: !(s.actions?.addEveryWeek ?? (s.oneTime != true)), clients: data.clients.filter { !booked.contains($0.playerId) }, reload: reload) { alert = $0 }
-                }
             } header: { SageCopy {
-                Text(s.seatsTaken > s.capacity ? "Players (\(s.seatsTaken) booked · limit \(s.capacity))" : "Players (\(s.seatsTaken)/\(s.capacity))")
+                Text(s.seatsTaken > s.capacity ? "Players (\(s.seatsTaken) booked · limit \(s.capacity))" : "Players (\(s.seatsTaken) of \(s.capacity) spots taken)")
             } } footer: { SageCopy {
                 if s.waitlistCount > 0 || (s.requestedCount ?? 0) > 0 { Text("\(s.waitlistCount) waiting · \(s.requestedCount ?? 0) asking to join") }
             } }
+            if scheduled && (s.actions?.addStudent ?? !(s.oneTime == true && s.seatsTaken >= s.capacity)) {
+                Section(header: SageHeader("Add a student")) {
+                    let booked = Set(data.roster.filter { !["cancelled", "late_cancelled", "declined"].contains($0.status) }.compactMap(\.playerId))
+                    AddStudent(sessionId: s.id, oneTime: !(s.actions?.addEveryWeek ?? (s.oneTime != true)), clients: data.clients.filter { !booked.contains($0.playerId) }, reload: reload) { alert = $0 }
+                }
+            }
             if scheduled {
                 if s.actions?.change ?? true { EditSessionSection(session: s, reload: reload) { alert = $0 } }
                 if s.actions.map({ $0.cancel || $0.rainOut }) ?? true { CancelSessionSection(session: s, reload: reload) { alert = $0 } }
@@ -261,7 +263,7 @@ struct AddStudent: View {
                 if let pid = pick.playerId, clients.contains(where: { $0.playerId == pid }) {
                     playerId = pid
                 }
-            })
+            }, revealRowsOnFocus: true)
             .onChange(of: clients) { _, now in if !now.contains(where: { $0.playerId == playerId }) { playerId = "" } }
             if let picked = clients.first(where: { $0.playerId == playerId }) {
                 Button { playerId = "" } label: {

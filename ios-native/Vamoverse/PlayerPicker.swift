@@ -18,6 +18,7 @@ struct PlayerPicker: View {
     var onAdd: (() -> Void)? = nil
     var onClose: (() -> Void)? = nil
     var onHeight: ((CGFloat) -> Void)? = nil
+    var revealRowsOnFocus = false
     @Environment(SessionStore.self) private var session
     @FocusState private var searchFocused
     @State private var query = ""
@@ -109,7 +110,7 @@ struct PlayerPicker: View {
             if inSheet {
                 ScrollView { rowsBlock }
                     .padding(.horizontal, inSheet ? -16 : 0)
-            } else {
+            } else if !revealRowsOnFocus || searchFocused || typing {
                 rowsBlock
             }
             if showAdd {
