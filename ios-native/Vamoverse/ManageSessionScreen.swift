@@ -522,7 +522,7 @@ private struct EditSessionSection: View {
                     if SessionMoveClash.isClash(reason: error.reason) {
                         clashInput = input
                         clashMove = false
-                        clashMessage = error.message
+                        clashMessage = SessionMoveClash.message(for: error)
                     } else {
                         store.handle(error)
                         toasts.error(error)
@@ -552,7 +552,7 @@ private struct EditSessionSection: View {
                     if SessionMoveClash.isClash(reason: error.reason) {
                         clashInput = input
                         clashMove = true
-                        clashMessage = error.message
+                        clashMessage = SessionMoveClash.message(for: error)
                     } else {
                         store.handle(error)
                         toasts.error(error)
@@ -565,7 +565,7 @@ private struct EditSessionSection: View {
                 } else {
                     clashInput = input
                     clashMove = move
-                    clashMessage = error.message
+                    clashMessage = SessionMoveClash.message(for: error)
                 }
             } else {
                 store.handle(error)

@@ -126,6 +126,7 @@ struct PackEditorScreen: View {
     @State private var fieldError: FieldError?
     @State private var saveTask: Task<Void, Never>?
     @State private var confirmingHide = false
+    @State private var confirmingDelete = false
     let hittingOnly: Bool
 
     init(_ draft: PackDraft, hittingOnly: Bool = false) {
@@ -233,6 +234,14 @@ struct PackEditorScreen: View {
                     .accessibilityIdentifier("packs.hide")
                 }
             }
+            if exists {
+                Group {
+                    Button(role: .destructive) { confirmingDelete = true } label: {
+                        Text(PackText.deleteAction).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("packs.delete")
+                }
+            }
         }
         .padding(.leading, 17)
         .padding(.trailing, 17)
@@ -246,6 +255,10 @@ struct PackEditorScreen: View {
             Button(PackText.cancel, role: .cancel) {}
             Button(PackText.hideConfirm, role: .destructive) { Task { await hide() } }
         } message: { Text(PackText.hideBody) }
+        .alert(PackText.deleteTitle, isPresented: $confirmingDelete) {
+            Button(PackText.cancel, role: .cancel) {}
+            Button(PackText.deleteConfirm, role: .destructive) { Task { await remove() } }
+        } message: { Text(PackText.deleteBody) }
         .onChange(of: draft) { _, _ in scheduleSave() }
         .onDisappear {
             saveTask?.cancel()
@@ -302,6 +315,15 @@ struct PackEditorScreen: View {
         draft = draft.hidden()
         if await flush() {
             toasts.success(PackText.hiddenToast)
+            dismiss()
+        }
+    }
+
+    private func remove() async {
+        saveTask?.cancel()
+        guard !draft.id.isEmpty else { return }
+        if await perform(session, toasts, refresh: false, { () async throws(APIError) in try await session.api.run(.packagesDelete, PackageIdInput(packageId: draft.id)) }) != nil {
+            toasts.success(PackText.deletedToast)
             dismiss()
         }
     }

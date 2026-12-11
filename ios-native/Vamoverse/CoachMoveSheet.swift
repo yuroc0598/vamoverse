@@ -155,7 +155,7 @@ struct CoachMoveSheet: View {
             await reload()
         } catch {
             if SessionMoveClash.isClash(reason: error.reason), !retried {
-                clashMessage = error.message
+                clashMessage = SessionMoveClash.message(for: error)
             } else {
                 store.handle(error)
                 toasts.error(error)
@@ -175,7 +175,7 @@ struct CoachMoveSheet: View {
         } catch {
             if SessionMoveClash.isClash(reason: error.reason) {
                 clashSeries = true
-                clashMessage = error.message
+                clashMessage = SessionMoveClash.message(for: error)
             } else {
                 store.handle(error)
                 toasts.error(error)
@@ -198,7 +198,7 @@ struct CoachMoveSheet: View {
             await reload()
         } catch {
             if SessionMoveClash.isClash(reason: error.reason), !retried {
-                clashMessage = error.message
+                clashMessage = SessionMoveClash.message(for: error)
             } else {
                 store.handle(error)
                 toasts.error(error)

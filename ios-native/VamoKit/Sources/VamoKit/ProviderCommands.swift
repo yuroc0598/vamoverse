@@ -757,6 +757,7 @@ extension Command where Input == NoInput, Output == [SoldPackage] { public stati
 extension Command where Input == NoInput, Output == [OwnPackage] { public static var packagesList: Self { .init("packages.list") } }
 extension Command where Input == PackageInput, Output == Ignored { public static var packagesSave: Self { .init("packages.save") } }
 extension Command where Input == PackageIdInput, Output == Ignored { public static var packagesDeactivate: Self { .init("packages.deactivate") } }
+extension Command where Input == PackageIdInput, Output == Ignored { public static var packagesDelete: Self { .init("packages.delete") } }
 extension Command where Input == NoInput, Output == MyPayments { public static var paymentsMine: Self { .init("payments.mine") } }
 extension Command where Input == NoInput, Output == AccountDetails { public static var accountGet: Self { .init("account.get") } }
 extension Command where Input == AccountUpdateInput, Output == Ignored { public static var accountUpdate: Self { .init("account.update") } }

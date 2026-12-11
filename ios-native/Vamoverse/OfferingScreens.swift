@@ -702,7 +702,7 @@ struct OfferingForm<Header: View>: View {
         if error.reason == "overlap_empty" {
             overlapRequest = request
             overlapChoices = error.overlapChoices
-            overlap = error.message
+            overlap = SessionMoveClash.message(for: error)
             return
         }
         session.handle(error)

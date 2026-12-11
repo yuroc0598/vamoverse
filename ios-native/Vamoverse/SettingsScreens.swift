@@ -1256,8 +1256,7 @@ private struct CourtsSection: View {
     let reload: @MainActor () async -> Void
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
-    @State private var name = ""
-    @State private var saving = false
+    @State private var finding = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -1289,32 +1288,17 @@ private struct CourtsSection: View {
                 }
             }
             .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
-            FormField("Add a court", text: $name, identifier: "courts.name", boxed: true)
+            Button("+ Add a court") { finding = true }
+                .buttonStyle(.plain)
+                .fontWeight(.semibold)
                 .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
                 .padding(.top, 12)
-            Button("Add court", action: add)
-                .buttonStyle(EPButtonStyle(role: .outlined))
-                .disabled(saving || name.trimmingCharacters(in: .whitespaces).isEmpty)
-                .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
-                .padding(.top, 8)
-                .accessibilityIdentifier("courts.add")
+                .accessibilityIdentifier("courts.find")
+                .sheet(isPresented: $finding) {
+                    FindCourtSheet(scope: "settings", useSaved: { _ in _ = Task { await reload() } }, usePlace: { _ in })
+                }
         }
         .padding(.vertical, 12)
-    }
-
-    private func add() {
-        saving = true
-        Task {
-            defer { saving = false }
-            let trimmed = name.trimmingCharacters(in: .whitespaces)
-            guard !trimmed.isEmpty else { return }
-            let input = CourtInput(name: trimmed, address: nil, notes: nil, bookingUrl: nil, bookingNote: nil, id: nil, active: nil)
-            if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.courtsSave, input) }) != nil {
-                toasts.success("Court saved")
-                name = ""
-                await reload()
-            }
-        }
     }
 
     private func remove(_ court: Court) async {

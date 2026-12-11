@@ -28,7 +28,7 @@ describe("Session move clash asks I'm busy then with Move anyway / Back (release
     expect(save).toContain('if SessionMoveClash.isClash(reason: error.reason) {')
     expect(save).toContain('clashInput = input')
     expect(save).toContain('clashMove = false')
-    expect(save).toContain('clashMessage = error.message')
+    expect(save).toContain('clashMessage = SessionMoveClash.message(for: error)')
   })
 
   it('routes a clash from the series move preview into the same dialog, retrying the series with overlap', () => {
@@ -37,7 +37,7 @@ describe("Session move clash asks I'm busy then with Move anyway / Back (release
     expect(preview).toContain('let preview = try await store.api.run(.offeringsMoveDatesPreview, seriesInput)')
     expect(preview).toContain('if SessionMoveClash.isClash(reason: error.reason) {')
     expect(preview).toContain('clashSeries = true')
-    expect(preview).toContain('clashMessage = error.message')
+    expect(preview).toContain('clashMessage = SessionMoveClash.message(for: error)')
     expect(move).toContain('if clashSeries {')
     expect(move).toContain('await commitSeries(overlap: true)')
   })
@@ -60,5 +60,11 @@ describe("Session move clash asks I'm busy then with Move anyway / Back (release
     expect(journeys).toContain('app.alerts["I’m busy then"]')
     expect(journeys).toContain('clash.buttons["Move anyway"].tap()')
     expect(journeys).toContain('message.hasPrefix("You already have ")')
+  })
+
+  it('formats the busy line from structured clash details with server fallback', () => {
+    expect(clash).toContain('public static func clash(from error: APIError) -> Clash?')
+    expect(clash).toContain('public static func message(for error: APIError) -> String')
+    expect(clash).toContain('is at the same time.')
   })
 })
