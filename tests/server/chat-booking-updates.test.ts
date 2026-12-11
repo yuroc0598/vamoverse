@@ -47,7 +47,7 @@ describe('booking engine posts chat updates in-transaction', () => {
     for (const viewer of [coach, maya]) {
       const read = await readAs(viewer, threadId)
       const line = read.messages.find((m) => m.kind === 'system' && m.update?.kind === 'booking_confirmed')
-      expect(line?.update).toMatchObject({ kind: 'booking_confirmed', action: { label: 'View booking', path: '/sessions' } })
+      expect(line?.update).toMatchObject({ kind: 'booking_confirmed', action: { label: 'View booking', path: `/sessions/${s2}` } })
     }
     const events = await as(maya)('messages.threadEvents', { threadId }) as unknown as { todayCount: number }
     expect(events.todayCount).toBeGreaterThanOrEqual(1)
