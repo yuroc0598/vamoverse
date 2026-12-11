@@ -60,6 +60,7 @@ export const BOOKED_SQL = (provider: string, player: string) => `(
   OR EXISTS (SELECT 1 FROM event_registrations er WHERE er.provider_id = ${provider} AND er.player_id = ${player} AND er.status NOT IN ('held','expired','declined')))`
 
 export async function listClients(db: Db, providerId: string, opts: { search?: string; includeArchived?: boolean; playerId?: string; booked?: boolean } = {}): Promise<Client[]> {
+  const now = businessNow()
   const rows = await db.query<Omit<Client, 'upcoming' | 'upcomingText' | 'whoText' | 'ratingText' | 'ntrp' | 'utr' | 'familyKids'> & Level & { upcomingLessons: number; upcomingCamps: number; upcomingTournaments: number }>(
     `SELECT p.id AS "playerId", p.display_name AS "playerName", p.guardian_user_id IS NOT NULL AS junior,
        p.utr_singles AS "utrSingles", p.utr_doubles AS "utrDoubles", p.ntrp, p.wtn, p.utr_profile_id AS "utrProfileId", p.tier,
@@ -69,24 +70,24 @@ export async function listClients(db: Db, providerId: string, opts: { search?: s
        ${PICKER_ROLE_SQL(PICKER_PROVIDER_SQL('u.id'), 'p.guardian_user_id IS NOT NULL', PICKER_GUARDIAN_SQL('u.id'), "'Player'")},
        CASE WHEN p.removed_at IS NULL THEN c.status ELSE 'archived' END AS status, c.source, c.notes,
        (SELECT count(*) FROM bookings b JOIN sessions s ON s.id = b.session_id
-         WHERE b.player_id = p.id AND b.provider_id = c.provider_id AND s.starts_at > now() AND s.status = 'scheduled' AND b.status = 'confirmed')::int AS "upcomingLessons",
+         WHERE b.player_id = p.id AND b.provider_id = c.provider_id AND s.starts_at > $6::timestamptz AND s.status = 'scheduled' AND b.status = 'confirmed')::int AS "upcomingLessons",
        (SELECT count(*) FILTER (WHERE e.kind = 'camp') FROM event_registrations r JOIN events e ON e.id = r.event_id
          WHERE r.player_id = p.id AND r.provider_id = c.provider_id AND e.status = 'published' AND r.status = 'confirmed'
-           AND (SELECT max(d.ends_at) FROM event_days d WHERE d.event_id = e.id AND d.status = 'scheduled') > now())::int AS "upcomingCamps",
+           AND (SELECT max(d.ends_at) FROM event_days d WHERE d.event_id = e.id AND d.status = 'scheduled') > $6::timestamptz)::int AS "upcomingCamps",
        (SELECT count(*) FILTER (WHERE e.kind <> 'camp') FROM event_registrations r JOIN events e ON e.id = r.event_id
          WHERE r.player_id = p.id AND r.provider_id = c.provider_id AND e.status = 'published' AND r.status = 'confirmed'
-           AND (SELECT max(d.ends_at) FROM event_days d WHERE d.event_id = e.id AND d.status = 'scheduled') > now())::int AS "upcomingTournaments",
+           AND (SELECT max(d.ends_at) FROM event_days d WHERE d.event_id = e.id AND d.status = 'scheduled') > $6::timestamptz)::int AS "upcomingTournaments",
        (SELECT max(s.starts_at) FROM bookings b JOIN sessions s ON s.id = b.session_id
          WHERE b.player_id = p.id AND b.provider_id = c.provider_id AND b.status = 'attended') AS "lastSessionAt",
        (SELECT max(s.starts_at) FROM bookings b JOIN sessions s ON s.id = b.session_id
-         WHERE b.player_id = p.id AND b.provider_id = c.provider_id AND b.status IN ('confirmed','attended') AND s.status = 'scheduled' AND s.starts_at <= now()) AS "lastEndedAt",
+         WHERE b.player_id = p.id AND b.provider_id = c.provider_id AND b.status IN ('confirmed','attended') AND s.status = 'scheduled' AND s.starts_at <= $6::timestamptz) AS "lastEndedAt",
        (SELECT min(at) FROM (
          SELECT s.starts_at AS at FROM bookings b JOIN sessions s ON s.id = b.session_id
-           WHERE b.player_id = p.id AND b.provider_id = c.provider_id AND b.status = 'confirmed' AND s.status = 'scheduled' AND s.starts_at > now()
+           WHERE b.player_id = p.id AND b.provider_id = c.provider_id AND b.status = 'confirmed' AND s.status = 'scheduled' AND s.starts_at > $6::timestamptz
          UNION ALL
          SELECT d.starts_at FROM event_registrations r JOIN events e ON e.id = r.event_id JOIN event_options eo ON eo.id = r.option_id JOIN event_days d ON d.id = ANY(${regDaysSql('r', 'eo')})
            WHERE r.player_id = p.id AND r.provider_id = c.provider_id AND r.status = 'confirmed' AND e.kind = 'camp' AND e.status = 'published'
-             AND d.status = 'scheduled' AND d.starts_at > now()) x) AS "nextSessionAt",
+             AND d.status = 'scheduled' AND d.starts_at > $6::timestamptz) x) AS "nextSessionAt",
        (SELECT COALESCE(sum(${unclaimedSql('b', OWED_AMOUNT_SQL, PLAYER_OWES_SQL)}), 0) FROM bookings b JOIN sessions s ON s.id = b.session_id
          WHERE b.player_id = p.id AND b.provider_id = c.provider_id AND ${COACH_OWED_SQL})::int
        + (SELECT COALESCE(sum(${unclaimedSql('r', 'COALESCE(r.balance_due_cents, r.price_cents)')}), 0) FROM event_registrations r
@@ -95,7 +96,7 @@ export async function listClients(db: Db, providerId: string, opts: { search?: s
      WHERE c.provider_id = $1 AND ($2 OR (c.status = 'active' AND p.removed_at IS NULL)) AND ($4::text IS NULL OR p.id = $4)
        AND (NOT $5::boolean OR ${BOOKED_SQL('c.provider_id', 'p.id')})
        AND ($3::text IS NULL OR p.display_name ILIKE '%' || $3 || '%' OR u.display_name ILIKE '%' || $3 || '%' OR u.username ILIKE ltrim($3, '@') || '%')
-     ORDER BY p.display_name`, [providerId, Boolean(opts.includeArchived), opts.search?.trim() || null, opts.playerId ?? null, Boolean(opts.booked)])
+     ORDER BY p.display_name`, [providerId, Boolean(opts.includeArchived), opts.search?.trim() || null, opts.playerId ?? null, Boolean(opts.booked), now])
   const membership = rows.length ? await db.query<{ playerId: string; offeringId: string; title: string }>(
     `SELECT DISTINCT b.player_id AS "playerId", o.id AS "offeringId", o.title
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id
