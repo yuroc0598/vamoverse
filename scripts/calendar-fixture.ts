@@ -360,8 +360,192 @@ export async function seedSamBioCourts(): Promise<void> {
   }
 }
 
+export async function seedMayaCardioDue(): Promise<{ sessionId: string; bookingId: string }> {
+  assertCalendarFixtureEnv()
+  const [a] = await db.query<{ id: string; userId: string }>(
+    `SELECT pr.id AS id, u.id AS "userId" FROM providers pr JOIN users u ON u.id = pr.user_id WHERE lower(u.email) = 'alex@demo.vamoverse.app'`)
+  if (!a) throw new Error('Cardio-due fixture stopped: the stock coach alex@demo.vamoverse.app is missing.')
+  const alex = (await loadActor(db, a.userId)) as ProviderActor
+  const [offering] = await db.query<{ id: string }>(
+    `SELECT id FROM offerings WHERE provider_id = $1 AND title = 'Cardio Tennis' ORDER BY created_at LIMIT 1`, [a.id])
+  if (!offering) throw new Error('Cardio-due fixture stopped: Cardio Tennis is missing.')
+  const [session] = await db.query<{ id: string }>(
+    `SELECT id FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND (starts_at AT TIME ZONE 'America/Los_Angeles')::date = '2026-12-04' ORDER BY starts_at LIMIT 1`,
+    [offering.id])
+  if (!session) throw new Error('Cardio-due fixture stopped: the Dec 4 Cardio Tennis session is missing.')
+  const [m] = await db.query<{ id: string }>(`SELECT id FROM users WHERE lower(email) = 'maya@demo.vamoverse.app'`)
+  if (!m) throw new Error('Cardio-due fixture stopped: Maya is missing.')
+  const maya = (await loadActor(db, m.id))!
+  const [ex] = await db.query<{ id: string }>(
+    `SELECT id FROM bookings WHERE session_id = $1 AND booked_by_user_id = $2 AND status <> 'cancelled'`, [session.id, maya.userId])
+  let bookingId = ex?.id
+  if (!bookingId) {
+    const done = await runAs(maya)('bookings.create', { sessionId: session.id, method: 'venmo' })
+    bookingId = (done.booking as { id: string }).id
+  }
+  const [row] = await db.query<{ st: string; ps: string; price: number }>(
+    `SELECT status AS st, payment_status AS ps, price_cents AS price FROM bookings WHERE id = $1`, [bookingId])
+  if (row.price !== 2500 || row.ps === 'paid' || row.ps === 'paid_external') {
+    throw new Error('Cardio-due fixture stopped: Maya’s Cardio booking is not a $25 due booking.')
+  }
+  await runAs(alex)('money.remind', { bookingId })
+  const [todo] = await db.query<{ id: string }>(
+    `SELECT n.id FROM notifications n WHERE n.user_id = $1 AND n.body LIKE '%$25%' AND n.created_at > now() - interval '1 day'`, [maya.userId])
+  void todo
+  return { sessionId: session.id, bookingId }
+}
+
+export async function seedSamHitting90(): Promise<{ morningId: string; eveningId: string }> {
+  assertCalendarFixtureEnv()
+  const [s] = await db.query<{ id: string; userId: string }>(
+    `SELECT pr.id AS id, u.id AS "userId" FROM providers pr JOIN users u ON u.id = pr.user_id WHERE lower(u.email) = 'sam@demo.vamoverse.app'`)
+  if (!s) throw new Error('Sam-hitting fixture stopped: sam@demo.vamoverse.app is missing.')
+  const sam = (await loadActor(db, s.userId)) as ProviderActor
+  const hitter = runAs(sam)
+  await hitter('courts.save', { name: 'Fremont Tennis Center' })
+  const [court] = await db.query<{ id: string }>(`SELECT id FROM courts WHERE provider_id = $1 AND name = 'Fremont Tennis Center' ORDER BY created_at LIMIT 1`, [s.id])
+  if (!court) throw new Error('Sam-hitting fixture stopped: the Fremont Tennis Center court is missing.')
+  await hitter('payHow.update', { venmoHandle: 'sam-okafor' })
+  const want = [
+    { date: '2026-12-03', time: '18:00' },
+    { date: '2026-12-05', time: '09:00' },
+    { date: '2026-12-05', time: '19:00' },
+  ]
+  const ids: Record<string, string> = {}
+  for (const slot of want) {
+    const key = `${slot.date} ${slot.time}`
+    const [found] = await db.query<{ id: string }>(
+      `SELECT s.id FROM sessions s JOIN offerings o ON o.id = s.offering_id
+       WHERE o.provider_id = $1 AND o.kind = 'hitting' AND o.duration_minutes = 90 AND s.status = 'scheduled'
+         AND (s.starts_at AT TIME ZONE 'America/Los_Angeles')::text LIKE '${slot.date} ${slot.time}%'`, [s.id])
+    if (found) { ids[key] = found.id; continue }
+    const made = await hitter('offerings.create', { holidays: 'keep',
+      kind: 'hitting', title: 'Paid hitting', capacity: 1, priceCents: 6000, methods: ['card', 'venmo'], audience: 'adults',
+      courtId: court.id, startDate: slot.date, startTime: slot.time, durationMinutes: 90, allowOverlap: true })
+    ids[key] = (made as unknown as { sessionId?: string }).sessionId ?? (made as unknown as { offering: { id: string } }).offering.id
+  }
+  const actorByEmail = async (email: string) => {
+    const [u] = await db.query<{ id: string }>(`SELECT id FROM users WHERE lower(email) = $1`, [email])
+    if (!u) throw new Error(`Sam-hitting fixture stopped: ${email} is missing.`)
+    return (await loadActor(db, u.id))!
+  }
+  const bookingFor = async (sessionId: string, userId: string) => {
+    const [ex] = await db.query<{ id: string }>(
+      `SELECT id FROM bookings WHERE session_id = $1 AND booked_by_user_id = $2 AND status <> 'cancelled'`, [sessionId, userId])
+    return ex?.id
+  }
+  const maya = await actorByEmail('maya@demo.vamoverse.app')
+  let mayaId = await bookingFor(ids['2026-12-05 09:00'], maya.userId)
+  if (!mayaId) {
+    const done = await runAs(maya)('bookings.create', { sessionId: ids['2026-12-05 09:00'], method: 'card' })
+    mayaId = (done.booking as { id: string }).id
+    const checkout = (done as unknown as { checkoutUrl: string | null }).checkoutUrl
+    const id = checkout ? checkoutId(checkout) : null
+    if (!id) throw new Error('Sam-hitting fixture stopped with a partial state: Maya’s hitting produced no checkout.')
+    await simulate(db, 'checkout', id)
+  }
+  const ken = await actorByEmail('ken.calendar@demo.vamoverse.app')
+  let kenId = await bookingFor(ids['2026-12-05 19:00'], ken.userId)
+  if (!kenId) {
+    const done = await runAs(ken)('bookings.create', { sessionId: ids['2026-12-05 19:00'], method: 'venmo' })
+    kenId = (done.booking as { id: string }).id
+    await runAs(ken)('bookings.markSent', { bookingId: kenId, token: null, method: 'venmo' })
+  }
+  const [mayaRow] = await db.query<{ ps: string }>(`SELECT payment_status AS ps FROM bookings WHERE id = $1`, [mayaId])
+  if (mayaRow.ps !== 'paid' && mayaRow.ps !== 'paid_external') throw new Error('Sam-hitting fixture stopped: Maya’s Dec 5 hitting is not paid.')
+  const [kenRow] = await db.query<{ ps: string; sent: string | null }>(
+    `SELECT payment_status AS ps, sent_method AS sent FROM bookings WHERE id = $1`, [kenId])
+  if (kenRow.ps === 'paid' || kenRow.ps === 'paid_external' || kenRow.sent !== 'venmo') {
+    throw new Error('Sam-hitting fixture stopped: Ken’s Dec 5 hitting is not an unpaid Venmo claim.')
+  }
+  return { morningId: ids['2026-12-05 09:00'], eveningId: ids['2026-12-05 19:00'] }
+}
+
+export const INVITE_LENA = { name: 'Lena Fischer', email: 'lena@demo.vamoverse.app', phone: '+14155550412', note: 'Hi Maya! Found you in Find. Want to hit sometime?' }
+export const INVITE_LEE_NOTE = 'Are you free to hit Sunday morning?'
+
+export async function seedConnectionInvites(): Promise<{ lenaRequestId: string; leeRequestId: string }> {
+  assertCalendarFixtureEnv()
+  const [lena] = await db.query<{ id: string }>(`SELECT id FROM users WHERE lower(email) = $1`, [INVITE_LENA.email])
+  const lenaActor = lena ? (await loadActor(db, lena.id))!
+    : await managedPerson({ email: INVITE_LENA.email, name: INVITE_LENA.name, phone: INVITE_LENA.phone })
+  const [lee] = await db.query<{ id: string }>(`SELECT id FROM users WHERE lower(email) = 'lee@demo.vamoverse.app'`)
+  if (!lee) throw new Error('Invite fixture stopped: Lee Park is missing.')
+  const leeActor = (await loadActor(db, lee.id))!
+  const [maya] = await db.query<{ id: string }>(`SELECT id FROM users WHERE lower(email) = 'maya@demo.vamoverse.app'`)
+  const [sam] = await db.query<{ id: string }>(`SELECT id FROM users WHERE lower(email) = 'sam@demo.vamoverse.app'`)
+  if (!maya || !sam) throw new Error('Invite fixture stopped: Maya or Sam is missing.')
+  const openTo = async (from: string, to: string) => (await db.query<{ id: string }>(
+    `SELECT id FROM connection_requests WHERE from_user_id = $1 AND to_user_id = $2 AND status = 'pending'`, [from, to]))[0]?.id
+  let lenaRequestId = await openTo(lenaActor.userId, maya.id)
+  if (!lenaRequestId) {
+    lenaRequestId = (await runAs(lenaActor)('connections.request', { userId: maya.id, note: INVITE_LENA.note })).requestId
+  }
+  let leeRequestId = await openTo(leeActor.userId, sam.id)
+  if (!leeRequestId) {
+    await runAs(leeActor)('account.setLevel', { playsTennis: true, level: { ntrp: 3 } })
+    leeRequestId = (await runAs((await loadActor(db, leeActor.userId))!)('connections.request', { userId: sam.id, note: INVITE_LEE_NOTE })).requestId
+  }
+  const [lenaRow] = await db.query<{ note: string | null; status: string }>(
+    `SELECT note, status FROM connection_requests WHERE id = $1`, [lenaRequestId])
+  const [leeRow] = await db.query<{ note: string | null; status: string }>(
+    `SELECT note, status FROM connection_requests WHERE id = $1`, [leeRequestId])
+  if (!lenaRow || lenaRow.status !== 'pending' || lenaRow.note !== INVITE_LENA.note) {
+    throw new Error('Invite fixture stopped: Lena’s invite to Maya is not pending with the mock note.')
+  }
+  if (!leeRow || leeRow.status !== 'pending' || leeRow.note !== INVITE_LEE_NOTE) {
+    throw new Error('Invite fixture stopped: Lee’s invite to Sam is not pending with the mock note.')
+  }
+  return { lenaRequestId, leeRequestId }
+}
+
+export const FRESH_PLAYER = { name: 'Priya Shah', email: 'priya@demo.vamoverse.app', phone: '+14155550410' }
+export const FRESH_COACH = { name: 'Nina Alvarez', email: 'nina@demo.vamoverse.app', phone: '+14155550411' }
+
+export async function seedFreshAccounts(): Promise<{ playerId: string; coachProviderId: string }> {
+  assertCalendarFixtureEnv()
+  const [priya] = await db.query<{ id: string }>(`SELECT id FROM users WHERE lower(email) = $1`, [FRESH_PLAYER.email])
+  const playerActor = priya ? (await loadActor(db, priya.id))!
+    : await managedPerson({ email: FRESH_PLAYER.email, name: FRESH_PLAYER.name, phone: FRESH_PLAYER.phone })
+  const [player] = await db.query<{ id: string }>(
+    `SELECT id FROM players WHERE user_id = $1 AND guardian_user_id IS NULL AND removed_at IS NULL`, [playerActor.userId])
+  if (!player) throw new Error('Fresh-account fixture stopped: Priya Shah has no player record.')
+  const [nina] = await db.query<{ id: string }>(`SELECT id FROM users WHERE lower(email) = $1`, [FRESH_COACH.email])
+  let coachId = nina?.id
+  if (!coachId) {
+    const actor = await ensureActor(db, { id: newId('usr'), email: FRESH_COACH.email, name: FRESH_COACH.name, phone: FRESH_COACH.phone })
+    await devPrepare(db, actor.userId)
+    const fresh = (await loadActor(db, actor.userId))!
+    if (!fresh.onboarded) {
+      await runAs(fresh)('onboarding.complete', {
+        displayName: FRESH_COACH.name, adult: true, offersCoaching: true, offersHitting: false,
+        playsTennis: true, level: { ntrp: 4.0 }, booksForKids: false, kids: [],
+      })
+    }
+    coachId = actor.userId
+  }
+  const coach = (await loadActor(db, coachId))!
+  if (!coach.providerId) throw new Error('Fresh-account fixture stopped: Nina Alvarez is not a provider.')
+  const [check] = await db.query<{ bookings: number; clients: number; courts: number; offerings: number; stripe: boolean }>(
+    `SELECT (SELECT count(*)::int FROM bookings WHERE booked_by_user_id = $1) AS bookings,
+       (SELECT count(*)::int FROM clients c JOIN players p ON p.id = c.player_id WHERE p.user_id = $1) AS clients,
+       (SELECT count(*)::int FROM courts WHERE provider_id = $2) AS courts,
+       (SELECT count(*)::int FROM offerings WHERE provider_id = $2) AS offerings,
+       (SELECT charges_enabled AND stripe_account_id IS NOT NULL FROM providers WHERE id = $2) AS stripe`,
+    [playerActor.userId, coach.providerId])
+  if (check.bookings !== 0 || check.clients !== 0) throw new Error('Fresh-account fixture stopped: Priya Shah is not brand-new.')
+  if (check.courts !== 0 || check.offerings !== 0 || check.stripe) {
+    throw new Error('Fresh-account fixture stopped: Nina Alvarez is not a bare new coach.')
+  }
+  return { playerId: player.id, coachProviderId: coach.providerId }
+}
+
 export async function seedRichStates(): Promise<{
   threadId: string; posted: number
+  fresh: { playerId: string; coachProviderId: string }
+  invites: { lenaRequestId: string; leeRequestId: string }
+  cardioDue: { sessionId: string; bookingId: string }
+  samHitting: { morningId: string; eveningId: string }
   money: { openSessionId: string; paidSessionId: string }
   child: { guardianId: string; quinnId: string; robinId: string }
   learning: { noted: number }
@@ -377,6 +561,10 @@ export async function seedRichStates(): Promise<{
   const rich = marker.length > 0 && sameShape(await currentShape(stock.providerId), RICH_FIXTURE_SHAPE)
   if (!rich) await seedCalendarFixture()
   const thread = await seedClinicThreadBackAndForth()
+  const fresh = await seedFreshAccounts()
+  const invites = await seedConnectionInvites()
+  const cardioDue = await seedMayaCardioDue()
+  const samHitting = await seedSamHitting90()
   const money = await seedMoneyStates()
   const child = await seedManagedChild()
   const learning = await seedLearningStates()
@@ -389,7 +577,7 @@ export async function seedRichStates(): Promise<{
   await seedSamBioCourts()
   await seedStudentPhotos(stock.providerId)
   await seedGraceLevels(stock.providerId)
-  return { ...thread, money, child, learning, camp, notify, todo, junior, social: { requestId: social.request.requestId, directThreadId: social.direct.threadId } }
+  return { ...thread, fresh, invites, cardioDue, samHitting, money, child, learning, camp, notify, todo, junior, social: { requestId: social.request.requestId, directThreadId: social.direct.threadId } }
 }
 
 // Synthetic 1x1 grayscale JPEG avatar, self-contained in the seed database (no external URL).
@@ -449,7 +637,7 @@ export const MONEY_CHILD_SHAPE = {
   sessionsByTitle: { [MONEY_OPEN_TITLE]: 1, [MONEY_PAID_TITLE]: 1, [MANAGED_GROUP_TITLE]: 1 } as Record<string, number>,
 }
 
-const PACK_GROUP_TITLE = 'Cardio 5-pack'
+const PACK_GROUP_TITLE = '6 group lessons'
 const PACK_HIDDEN_TITLE = 'Holiday private 5-pack'
 const MAYA_ABOUT_ME = 'Played junior varsity tennis; working on my serve and returns with Coach Alex.'
 
@@ -553,7 +741,8 @@ export async function seedLearningStates(): Promise<{ noted: number }> {
   const packByName = async (name: string) => db.query<{ id: string; active: boolean }>(
     `SELECT id, active FROM packages WHERE provider_id = $1 AND name = $2`, [a.id, name])
   for (const pack of [
-    { name: PACK_GROUP_TITLE, credits: 5, priceCents: 12000, validDays: 180, durationMinutes: null, kinds: ['group'], active: true },
+    { name: PACK_GROUP_TITLE, credits: 6, priceCents: 24000, validDays: 90, durationMinutes: 90, kinds: ['group'], active: true },
+    { name: '5 flexible lessons', credits: 5, priceCents: 57500, validDays: 365, durationMinutes: 120, kinds: ['private', 'group'], active: true },
     { name: PACK_HIDDEN_TITLE, credits: 5, priceCents: 40000, validDays: 180, durationMinutes: 60, kinds: ['private'], active: false },
   ] as const) {
     const [found] = await packByName(pack.name)
@@ -919,7 +1108,7 @@ export async function seedSamPackAndPhoto(): Promise<{ packageId: string; photoU
   let pack = packs.find((p) => p.name === '5 hitting sessions')
   if (!pack) {
     pack = await runAs(actor)('packages.save', { name: '5 hitting sessions', credits: 5, priceCents: 27500,
-      validDays: 90, durationMinutes: 90, kinds: ['hitting'] }) as unknown as { id: string; name: string }
+      validDays: null, durationMinutes: 90, kinds: ['hitting'] }) as unknown as { id: string; name: string }
   }
   const [row] = await db.query<{ avatar: string | null }>(`SELECT avatar_url AS avatar FROM users WHERE id = $1`, [sam.id])
   let photoUrl = row.avatar
@@ -928,8 +1117,8 @@ export async function seedSamPackAndPhoto(): Promise<{ packageId: string; photoU
   }
   const [check] = await db.query<{ credits: number; price: number; valid: number | null; minutes: number | null }>(
     `SELECT credits, price_cents AS price, valid_days AS valid, duration_minutes AS minutes FROM packages WHERE id = $1`, [pack.id])
-  if (check.credits !== 5 || check.price !== 27500 || check.valid !== 90 || check.minutes !== 90) {
-    throw new Error('Sam fixture stopped: the 5-hitting-sessions pack is not 5 credits, $275, 90 days, 90 minutes.')
+  if (check.credits !== 5 || check.price !== 27500 || check.valid !== null || check.minutes !== 90) {
+    throw new Error('Sam fixture stopped: the 5-hitting-sessions pack is not 5 credits, $275, no expiry, 90 minutes.')
   }
   return { packageId: pack.id, photoUrl: photoUrl! }
 }
@@ -1017,6 +1206,25 @@ export async function seedCoachMovedLesson(): Promise<{ sessionId: string; booki
     throw new Error('Moved-lesson fixture stopped: the move does not record the 4 PM start.')
   }
   return { sessionId: session.id, bookingId: booking.id }
+}
+
+export async function seedCampDayPlan(): Promise<{ eventId: string; dayId: string; plan: string }> {
+  assertCalendarFixtureEnv()
+  const [a] = await db.query<{ id: string; userId: string }>(
+    `SELECT pr.id AS id, u.id AS "userId" FROM providers pr JOIN users u ON u.id = pr.user_id WHERE lower(u.email) = 'alex@demo.vamoverse.app'`)
+  if (!a) throw new Error('Day-plan fixture stopped: the stock coach alex@demo.vamoverse.app is missing.')
+  const alex = (await loadActor(db, a.userId)) as ProviderActor
+  const [camp] = await db.query<{ id: string }>(
+    `SELECT id FROM events WHERE creator_provider_id = $1 AND title = 'Winter Junior Camp'`, [a.id])
+  if (!camp) throw new Error('Day-plan fixture stopped: Winter Junior Camp is missing; seed it first.')
+  const [day] = await db.query<{ id: string }>(`SELECT id FROM event_days WHERE event_id = $1 AND date = '2026-12-23'`, [camp.id])
+  if (!day) throw new Error('Day-plan fixture stopped: the Dec 23 day is missing.')
+  const posted = await runAs(alex)('events.postDayPlan', { eventId: camp.id, dayId: day.id,
+    skills: ['volley', 'strategy'], note: 'Serves and point play. Bring water.' }) as unknown as { plan: string }
+  if (posted.plan !== 'volley, strategy. Serves and point play. Bring water.') {
+    throw new Error('Day-plan fixture stopped: the Dec 23 plan text is not the mock plan.')
+  }
+  return { eventId: camp.id, dayId: day.id, plan: posted.plan }
 }
 
 const SAM_SEED_PHOTO =

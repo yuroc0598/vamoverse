@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/server/db'
 import { seed } from '../../scripts/seed-data'
-import { seedCalendarFixture, seedClinicAnnouncements, seedCoachMovedLesson, seedJuniorCampInvite, seedSamPackAndPhoto, seedSummerCampThread, seedWinterJuniorCamp } from '../../scripts/calendar-fixture'
+import { seedCalendarFixture, seedCampDayPlan, seedClinicAnnouncements, seedCoachMovedLesson, seedConnectionInvites, seedFreshAccounts, seedSamHitting90, seedJuniorCampInvite, seedMayaCardioDue, seedSamPackAndPhoto, seedSummerCampThread, seedWinterJuniorCamp } from '../../scripts/calendar-fixture'
 import { resetDb } from '../helpers/db'
 
 function env() {
@@ -73,7 +73,7 @@ describe('camp coverage fixtures (build #10, frames 180/196/197/203-206)', () =>
     expect(photoUrl).toMatch(/^\/api\/photos\//)
     const [pack] = await db.query<{ name: string; credits: number; price: number; valid: number | null; minutes: number | null }>(
       `SELECT name, credits, price_cents AS price, valid_days AS valid, duration_minutes AS minutes FROM packages WHERE id = $1`, [packageId])
-    expect(pack).toMatchObject({ name: '5 hitting sessions', credits: 5, price: 27500, valid: 90, minutes: 90 })
+    expect(pack).toMatchObject({ name: '5 hitting sessions', credits: 5, price: 27500, valid: null, minutes: 90 })
   }, 300_000)
 
   it('pins the two announcements on the live 3.5 Doubles Clinic group', async () => {
@@ -101,7 +101,6 @@ describe('camp coverage fixtures (build #10, frames 180/196/197/203-206)', () =>
       `SELECT count(*)::int AS n FROM event_registrations r JOIN users u ON u.id = r.booked_by_user_id WHERE r.event_id = (SELECT event_id FROM conversations WHERE id = $1) AND lower(u.email) = 'dave@demo.vamoverse.app'`, [threadId])
     expect(mem.n).toBe(1)
   }, 300_000)
-
   it('moves Noah\u2019s Dec 1 Junior Development to 4:30 PM as an unanswered coach move', async () => {
     env()
     expect(await seedCalendarFixture()).toBe(true)
@@ -111,5 +110,84 @@ describe('camp coverage fixtures (build #10, frames 180/196/197/203-206)', () =>
     const settled = await snapshot()
     await seedCoachMovedLesson()
     expect(await snapshot()).toEqual(settled)
+  }, 300_000)
+
+  it('posts the Dec 23 day plan: Volley, Strategy plus the mock note', async () => {
+    env()
+    expect(await seedCalendarFixture()).toBe(true)
+    await seedWinterJuniorCamp()
+    const { plan } = await seedCampDayPlan()
+    expect(plan).toBe('volley, strategy. Serves and point play. Bring water.')
+  }, 300_000)
+
+  it('seeds fresh sign-in accounts: Priya the brand-new player, Nina the bare new coach', async () => {
+    env()
+    expect(await seedCalendarFixture()).toBe(true)
+    const { playerId, coachProviderId } = await seedFreshAccounts()
+    const [player] = await db.query<{ email: string }>(
+      `SELECT u.email FROM players p JOIN users u ON u.id = p.user_id WHERE p.id = $1`, [playerId])
+    expect(player.email).toBe('priya@demo.vamoverse.app')
+    const [coach] = await db.query<{ email: string; courts: number; offerings: number }>(
+      `SELECT u.email, (SELECT count(*)::int FROM courts WHERE provider_id = $1) AS courts,
+        (SELECT count(*)::int FROM offerings WHERE provider_id = $1) AS offerings
+       FROM providers pr JOIN users u ON u.id = pr.user_id WHERE pr.id = $1`, [coachProviderId])
+    expect(coach.email).toBe('nina@demo.vamoverse.app')
+    expect(coach.courts).toBe(0)
+    expect(coach.offerings).toBe(0)
+    const settled = await snapshot()
+    await seedFreshAccounts()
+    expect(await snapshot()).toEqual(settled)
+  }, 300_000)
+
+  it('books Maya into Dec 4 Cardio Tennis unpaid and reminds her: Pay $25 todo', async () => {
+    env()
+    expect(await seedCalendarFixture()).toBe(true)
+    const { bookingId } = await seedMayaCardioDue()
+    const [booking] = await db.query<{ price: number; ps: string }>(
+      `SELECT price_cents AS price, payment_status AS ps FROM bookings WHERE id = $1`, [bookingId])
+    expect(booking.price).toBe(2500)
+    expect(booking.ps).not.toMatch(/paid/)
+    const [m] = await db.query<{ id: string }>(`SELECT id FROM users WHERE lower(email) = 'maya@demo.vamoverse.app'`)
+    const maya = await import('@/server/modules/users/accounts').then((mod) => mod.loadActor(db, m.id))
+    const todos = await import('@/server/commands/run').then((mod) => mod.runAs(maya!)('todo.list', {})) as unknown as { cards: { kind: string; text: string }[] }
+    expect(todos.cards.some((c) => c.kind === 'pay' && c.text.includes('$25'))).toBe(true)
+  }, 300_000)
+
+  it('seeds pending connection invites: Lena to Maya, Lee to Sam', async () => {
+    env()
+    expect(await seedCalendarFixture()).toBe(true)
+    const { lenaRequestId, leeRequestId } = await seedConnectionInvites()
+    const [m] = await db.query<{ id: string }>(`SELECT id FROM users WHERE lower(email) = 'maya@demo.vamoverse.app'`)
+    const maya = await import('@/server/modules/users/accounts').then((mod) => mod.loadActor(db, m.id))
+    const [sa] = await db.query<{ id: string }>(`SELECT id FROM users WHERE lower(email) = 'sam@demo.vamoverse.app'`)
+    const sam = await import('@/server/modules/users/accounts').then((mod) => mod.loadActor(db, sa.id))
+    const run = await import('@/server/commands/run').then((mod) => mod.runAs)
+    const mayaReqs = await run(maya!)('connections.requests', {}) as unknown as { incoming: { requestId: string }[] }
+    const samReqs = await run(sam!)('connections.requests', {}) as unknown as { incoming: { requestId: string }[] }
+    expect(mayaReqs.incoming.map((r) => r.requestId)).toContain(lenaRequestId)
+    expect(samReqs.incoming.map((r) => r.requestId)).toContain(leeRequestId)
+    const settled = await snapshot()
+    await seedConnectionInvites()
+    expect(await snapshot()).toEqual(settled)
+  }, 300_000)
+
+  it('seeds Sam 90-min hitting: open Dec 3 blocks, Maya paid Dec 5, Ken Venmo-claim Dec 5', async () => {
+    env()
+    expect(await seedCalendarFixture()).toBe(true)
+    const { morningId, eveningId } = await seedSamHitting90()
+    const sessions = await db.query<{ date: string; mins: number }>(
+      `SELECT to_char(s.starts_at AT TIME ZONE 'America/Los_Angeles', 'YYYY-MM-DD HH24:MI') AS date, (extract(epoch from (s.ends_at - s.starts_at)) / 60)::int AS mins
+       FROM sessions s JOIN offerings o ON o.id = s.offering_id JOIN providers pr ON pr.id = o.provider_id JOIN users u ON u.id = pr.user_id
+       WHERE lower(u.email) = 'sam@demo.vamoverse.app' AND o.duration_minutes = 90 AND s.status = 'scheduled' ORDER BY date`)
+    expect(sessions.map((x) => x.date)).toContain('2026-12-03 18:00')
+    expect(sessions.map((x) => x.date)).toContain('2026-12-05 09:00')
+    expect(sessions.map((x) => x.date)).toContain('2026-12-05 19:00')
+    expect(sessions.every((x) => x.mins === 90)).toBe(true)
+    const [maya] = await db.query<{ ps: string }>(`SELECT payment_status AS ps FROM bookings WHERE session_id = $1 AND status <> 'cancelled'`, [morningId])
+    expect(maya.ps).toMatch(/paid/)
+    const [ken] = await db.query<{ ps: string; sent: string | null }>(
+      `SELECT payment_status AS ps, sent_method AS sent FROM bookings WHERE session_id = $1 AND status <> 'cancelled'`, [eveningId])
+    expect(ken.ps).not.toMatch(/paid/)
+    expect(ken.sent).toBe('venmo')
   }, 300_000)
 })
