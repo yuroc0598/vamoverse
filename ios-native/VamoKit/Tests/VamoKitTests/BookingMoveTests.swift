@@ -18,6 +18,15 @@ struct BookingMoveTests {
         #expect(!BookingReschedule.canOffer(status: "confirmed", access: "owner", kind: "private", ended: false, late: true, movedByCoach: false))
     }
 
+    @Test func offerFollowsTheServerLateFlagNeverAnyClientClock() {
+        // Fixture regression (build #10): business-now Dec 1, wall now Dec 11, lesson Dec 3.
+        // The server's cancelTerms.late is computed on the business clock; the client
+        // must trust the flag and never recompute lateness from a device clock.
+        #expect(BookingReschedule.canOffer(status: "confirmed", access: "owner", kind: "private", ended: false, late: false))
+        #expect(!BookingReschedule.canOffer(status: "confirmed", access: "owner", kind: "private", ended: false, late: true))
+        #expect(BookingReschedule.canOffer(status: "confirmed", access: "owner", kind: "private", ended: false, late: true, movedByCoach: true))
+    }
+
     @Test func firstNamesComeFromTheFullName() {
         #expect(BookingReschedule.coachFirst("Alex Rivera") == "Alex")
         #expect(BookingReschedule.coachFirst("  Alex  ") == "Alex")

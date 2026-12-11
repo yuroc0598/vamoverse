@@ -51,7 +51,7 @@ describe('05/105 single-lesson screen (#28)', () => {
     expect(screen).toContain('private func clearErrors()')
     expect(screen).toContain('pastStart = false')
     expect(screen).toContain('inviteNameMissing = false')
-    for (const st of ['day', 'starts', 'length', 'repeatWeekly', 'kind', 'price', 'playerId', 'invitePhone', 'inviteName', 'groupPlayers']) {
+    for (const st of ['day', 'starts', 'length', 'repeatWeekly', 'kind', 'price', 'playerId', 'invitePhone', 'inviteName', 'groupPlayers', 'players', 'courtId', 'locationName', 'levelSystem', 'ageLo', 'ageHi']) {
       expect(screen).toContain(`.onChange(of: ${st}) { clearErrors() }`)
     }
   })
@@ -62,6 +62,7 @@ describe('05/105 single-lesson screen (#28)', () => {
     expect(rows).toContain('selection = date')
     expect(screen).toContain('selection: $kind')
     expect(screen).toContain('text: $price')
+    expect(screen).toContain('text: $players')
     expect(screen).toContain('playerId = pick.playerId ?? ""')
     const rootAt = screen.indexOf('.background(EP.white)')
     expect(screen.indexOf('.onChange(of: day)', rootAt)).toBeGreaterThan(rootAt)

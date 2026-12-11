@@ -247,6 +247,12 @@ private struct SingleLessonForm: View {
         .onChange(of: kind) { clearErrors() }
         .onChange(of: price) { clearErrors() }
         .onChange(of: inviteName) { clearErrors() }
+        .onChange(of: players) { clearErrors() }
+        .onChange(of: courtId) { clearErrors() }
+        .onChange(of: locationName) { clearErrors() }
+        .onChange(of: levelSystem) { clearErrors() }
+        .onChange(of: ageLo) { clearErrors() }
+        .onChange(of: ageHi) { clearErrors() }
     }
 
     private func applyInitial() {
