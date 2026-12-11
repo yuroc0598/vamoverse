@@ -123,8 +123,11 @@ struct ChatUpdateActionTests {
     @Test func theTapOpensMoneyOnlyForTheSameConfirmedViewerThreadAndAcceptedReadWhileTheSameRowAndActionRemain() {
         #expect(tap([payment()]) == .money(month: nil))
         #expect(tap([payment()], kind: "pair") == .money(month: nil))
+        #expect(tap([payment()], kind: "group") == .money(month: nil))
+        #expect(tap([payment()], kind: "offering") == .money(month: nil))
+        #expect(tap([payment()], kind: "event") == .money(month: nil))
         #expect(tap([payment()], ok: false) == nil)
-        for kind in ["offering", "event", "group", "mystery", ""] { #expect(tap([payment()], kind: kind) == nil, "\(kind)") }
+        for kind in ["mystery", ""] { #expect(tap([payment()], kind: kind) == nil, "\(kind)") }
         for other in [GroupContext(userId: "usr_other", threadId: "cnv_1", signInGeneration: 1), GroupContext(userId: "usr_maya", threadId: "cnv_2", signInGeneration: 1),
                       GroupContext(userId: "usr_maya", threadId: "cnv_1", signInGeneration: 2), GroupContext(userId: nil, threadId: "cnv_1", signInGeneration: 1)] {
             #expect(tap([payment()], current: other) == nil)
@@ -262,6 +265,12 @@ struct AnsweredUpdateLineTests {
         #expect(message.updateAction == UpdateAction(label: "View lesson", path: "/s/ses9"))
         #expect(ChatRowCopy.actionLink(message, coachSide: false) == .session(id: "ses9"))
         #expect(GroupRowStyle.of(kind: message.kind) == .neutralLine)
+    }
+
+    @Test func aGroupMemberTapOpensTheLessonInsteadOfNoOp() throws {
+        let message = try VamoJSON.decoder().decode(ChatMessage.self, from: Data(#"{"id":"g7","senderName":"","body":"Alex moved Doubles Clinic","createdAt":"2026-12-04T18:00:00Z","mine":false,"kind":"system","update":{"kind":"lesson_moved","title":"Lesson moved","action":{"label":"View lesson","path":"/s/ses9"},"secondAction":null,"bookingId":null}}"#.utf8))
+        let opening = GroupContext(userId: "usr_maya", threadId: "cnv_1", signInGeneration: 1)
+        #expect(ChatRowCopy.tapLink(messageId: "g7", expecting: .session(id: "ses9"), in: [message], threadKind: "group", rendered: opening, loaded: opening, current: opening, readSucceeded: true) == .session(id: "ses9"))
     }
 
     @Test func anInvitedSideLessonInviteKeepsViewBookingAndTheDeclineMarker() throws {

@@ -246,7 +246,7 @@ public enum ChatRowCopy {
     }
 
     public static func tapLink(messageId: String, expecting: AppLink, in messages: [ChatMessage], threadKind: String, rendered: GroupContext?, loaded: GroupContext?, current: GroupContext, readSucceeded: Bool, coachSide: Bool = true) -> AppLink? {
-        guard readSucceeded, ChatList.oneToOneKinds.contains(threadKind), let rendered, rendered.accepts(current), ChatRead.visible(loaded: loaded, current: current),
+        guard readSucceeded, ChatList.oneToOneKinds.contains(threadKind) || ChatList.isGroup(threadKind), let rendered, rendered.accepts(current), ChatRead.visible(loaded: loaded, current: current),
               let message = messages.first(where: { $0.id == messageId }) else { return nil }
         let links = [actionLink(message, coachSide: coachSide), message.secondAction.flatMap { recapLink($0, coachSide: coachSide) }].compactMap { $0 }
         guard links.contains(expecting) else { return nil }
