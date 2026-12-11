@@ -73,5 +73,9 @@ public enum ProgressRadar {
 
     public static func hasAnyLevel(_ axes: [PlayerProgress.Axis]) -> Bool { axes.contains { $0.tier != nil || $0.lessons > 0 } }
 
+    public static func showsProgress(axes: [PlayerProgress.Axis], hasHistory: Bool, hasComingUp: Bool) -> Bool {
+        hasAnyLevel(axes) || hasHistory || hasComingUp
+    }
+
     public static func replacing(_ progress: PlayerProgress, with updated: PlayerProgress) -> PlayerProgress { updated }
 }

@@ -3,6 +3,14 @@ import Testing
 @testable import VamoKit
 
 struct LearnerHistoryTests {
+    @Test func progressShowsForRosterOrHistoryEvenWithoutLevels() {
+        let bare = [PlayerProgress.Axis(skill: "forehand", label: "Forehand", tier: nil, tierLabel: "", lessons: 0, lessonsText: "")]
+        #expect(!ProgressRadar.showsProgress(axes: bare, hasHistory: false, hasComingUp: false))
+        #expect(ProgressRadar.showsProgress(axes: bare, hasHistory: false, hasComingUp: true))
+        #expect(ProgressRadar.showsProgress(axes: bare, hasHistory: true, hasComingUp: false))
+        let leveled = [PlayerProgress.Axis(skill: "forehand", label: "Forehand", tier: 3, tierLabel: "", lessons: 0, lessonsText: "")]
+        #expect(ProgressRadar.showsProgress(axes: leveled, hasHistory: false, hasComingUp: false))
+    }
     @Test func theCommandAndInputUseTheContractNames() throws {
         #expect(Command<LessonsHistoryInput, LessonsHistory>.lessonsHistory.name == "lessons.history")
         let keys = Set((try JSONSerialization.jsonObject(with: JSONEncoder().encode(LessonsHistoryInput(playerId: "pl"))) as? [String: Any] ?? [:]).keys)

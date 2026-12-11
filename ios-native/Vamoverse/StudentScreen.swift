@@ -70,7 +70,7 @@ struct StudentScreen: View {
                     .padding(.horizontal, 17)
                     .padding(.top, 20)
                 }
-                if let progress = data.progress, ProgressRadar.hasAnyLevel(progress.axes) {
+                if let progress = data.progress, ProgressRadar.showsProgress(axes: progress.axes, hasHistory: !(student.history?.isEmpty ?? true), hasComingUp: student.comingUp != nil) {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(ProgressRadar.sectionTitle.uppercased()).font(.system(size: 12.5)).foregroundStyle(SagePaint.secondaryText)
                         ProgressRadarView(axes: progress.axes)
