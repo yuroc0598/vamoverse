@@ -187,7 +187,11 @@ describe('privacy: the admin is authority but not a privacy exception, and no ac
     const everyone = [w.admin, ...w.people].map((p) => p.userId)
     for (const payload of [adminView, friendView, await as(w.admin)('messages.read', { threadId: made.threadId }), await as(w.admin)('messages.threads', {})]) {
       const text = JSON.stringify(payload)
-      for (const id of everyone) expect(text).not.toContain(id)
+      const members = (payload as { members?: { tap?: { kind?: string; userId?: string } }[] }).members ?? []
+      const allowed = new Set(members.flatMap((m) => (m.tap?.kind === 'player' && m.tap.userId ? [m.tap.userId] : [])))
+      let scrubbed = text
+      for (const id of allowed) scrubbed = scrubbed.split(id).join('')
+      for (const id of everyone) expect(scrubbed).not.toContain(id)
     }
     const visible = adminView.members as { label: string; me: boolean; admin?: boolean; ref?: string; coach: boolean }[]
     expect(visible).toHaveLength(4)

@@ -5,7 +5,7 @@ import { newId } from '../../ids'
 import { enqueue } from '../notifications/outbox'
 import type { Actor } from '../users/accounts'
 import { eitherBlocked, isBlocked } from '../clients/blocks'
-import { canSee } from '../discovery/players'
+import { adultVisibleUsers, canSee } from '../discovery/players'
 import { isConnected, notConnected } from '../connections/connections'
 import { CHAT_UPDATE_ACTIONS, CHAT_UPDATE_SECOND_ACTIONS, CONNECT_COPY, MESSAGE_COPY, type ChatUpdateKind } from '@/lib/format'
 import { assignAliases } from './aliases'
@@ -433,6 +433,7 @@ const visible = (viewerHost: boolean, s: Shown) => viewerHost || s.host || s.sho
 
 export type ShownAs = 'real' | 'alias'
 export type ProfileTarget = { type: 'provider'; slug: string } | { type: 'person'; playerId: string }
+export type MemberTap = { kind: 'student'; playerId: string } | { kind: 'player'; userId: string } | { kind: 'provider'; slug: string } | { kind: 'alias' } | null
 
 export const shownAsOf = (viewerHost: boolean, s: Shown): ShownAs => (visible(viewerHost, s) ? 'real' : 'alias')
 
@@ -453,6 +454,59 @@ export async function profileTargets(db: Db, viewerUserId: string, subjects: { u
     const provider = providers.find((x) => x.userId === userId)
     const person = people.find((x) => x.userId === userId)
     out.set(userId, provider ? { type: 'provider', slug: provider.slug } : person ? { type: 'person', playerId: person.playerId } : null)
+  }
+  return out
+}
+
+export async function memberTaps(db: Db, viewer: Pick<Actor, 'userId' | 'providerId'>, subjects: { userId: string; shownAs: ShownAs }[]): Promise<Map<string, { profile: ProfileTarget | null; tap: MemberTap }>> {
+  const targets = await profileTargets(db, viewer.userId, subjects)
+  const out = new Map<string, { profile: ProfileTarget | null; tap: MemberTap }>()
+  for (const subject of subjects) {
+    const profile = targets.get(subject.userId) ?? null
+    if (profile?.type === 'provider') out.set(subject.userId, { profile, tap: { kind: 'provider', slug: profile.slug } })
+    else if (profile?.type === 'person') out.set(subject.userId, { profile, tap: { kind: 'student', playerId: profile.playerId } })
+    else if (subject.shownAs === 'alias') out.set(subject.userId, { profile, tap: { kind: 'alias' } })
+    else out.set(subject.userId, { profile, tap: null })
+  }
+  const reals = subjects.filter((s) => {
+    const entry = out.get(s.userId)
+    return entry && !entry.profile && entry.tap === null && s.shownAs === 'real'
+  }).map((s) => s.userId)
+  const visible = await adultVisibleUsers(db, viewer.userId, viewer.providerId !== null, reals)
+  for (const userId of reals) {
+    if (visible.has(userId)) out.set(userId, { profile: null, tap: { kind: 'player', userId } })
+  }
+  if (viewer.providerId !== null) {
+    const realIds = subjects.filter((s) => s.shownAs === 'real').map((s) => s.userId)
+    if (realIds.length) {
+      const providerRow = await maybeOne<{ id: string }>(db, `SELECT id FROM providers WHERE user_id = $1`, [viewer.userId])
+      if (providerRow) {
+        const kids = await db.query<{ guardianUserId: string; playerId: string }>(
+          `SELECT DISTINCT ON (p.guardian_user_id) p.guardian_user_id AS "guardianUserId", p.id AS "playerId" FROM players p JOIN clients c ON c.player_id = p.id
+           WHERE c.provider_id = $1 AND c.status = 'active' AND p.removed_at IS NULL AND p.guardian_user_id = ANY($2::text[])
+             AND NOT EXISTS (SELECT 1 FROM users du WHERE du.id = p.guardian_user_id AND du.deleted_at IS NOT NULL) ORDER BY p.guardian_user_id, p.id`,
+          [providerRow.id, realIds])
+        for (const kid of kids) {
+          const entry = out.get(kid.guardianUserId)
+          if (entry && !entry.profile) out.set(kid.guardianUserId, { profile: null, tap: { kind: 'student', playerId: kid.playerId } })
+        }
+      }
+    }
+  }
+  const ids = subjects.map((s) => s.userId)
+  if (ids.length) {
+    const blocked = new Set((await db.query<{ userId: string }>(
+      `SELECT DISTINCT x.id AS "userId" FROM unnest($2::text[]) AS x(id)
+       WHERE EXISTS (SELECT 1 FROM user_blocks WHERE (blocker_user_id = $1 AND blocked_user_id = x.id) OR (blocker_user_id = x.id AND blocked_user_id = $1))
+          OR EXISTS (SELECT 1 FROM provider_blocks pb JOIN providers pr ON pr.id = pb.provider_id
+            WHERE (pr.user_id = $1 AND pb.user_id = x.id) OR (pr.user_id = x.id AND pb.user_id = $1))`,
+      [viewer.userId, ids])).map((r) => r.userId))
+    for (const userId of ids) {
+      if (blocked.has(userId)) {
+        const entry = out.get(userId)
+        if (entry) out.set(userId, { profile: entry.profile, tap: null })
+      }
+    }
   }
   return out
 }
@@ -782,7 +836,7 @@ export async function groupThread(db: Db, providerId: string, groupId: string): 
   return groupConvo(db, { kind: 'group', providerId, title: group.name, mode: group.juniors ? 'announcement' : 'chat', column: 'group_id', value: groupId })
 }
 
-export interface Member { ref?: string; admin?: boolean; mention: string | null; label: string; username: string | null; photoUrl: string | null; me: boolean; coach: boolean; shownAs: ShownAs; profile: ProfileTarget | null; players?: Person[] }
+export interface Member { ref?: string; admin?: boolean; mention: string | null; label: string; username: string | null; photoUrl: string | null; me: boolean; coach: boolean; shownAs: ShownAs; profile: ProfileTarget | null; tap: MemberTap; players?: Person[] }
 
 async function leaveBlocker(db: Db, convo: Convo, userId: string): Promise<string | null> {
   if (convo.kind === 'offering') {
@@ -818,23 +872,25 @@ export async function listMembers(db: Db, actor: Actor, conversationId: string, 
   const mentionable = oneToOne(convo.kind) ? new Set<string>() : new Set(await mentionableUsers(db, conversationId, convo.providerId, actor.userId))
   const memberShownAs = (r: (typeof rows)[number]): ShownAs => (oneToOne(convo.kind) ? 'real' : shownAsOf(viewerHost, { ...r, mine: r.userId === actor.userId }))
   if (mentionPicker) {
+    const taps = await memberTaps(db, actor, rows.map((r) => ({ userId: r.userId, shownAs: memberShownAs(r) })))
     const members = rows.filter((r) => mentionable.has(r.userId)).map((r): Member => {
       const shown = { ...r, mine: false }
       return { mention: mentionRef(conversationId, actor.userId, r.userId), label: memberLabel(viewerHost, shown),
-        photoUrl: memberPhoto(viewerHost, shown), username: null, me: false, coach: r.host, shownAs: memberShownAs(r), profile: null }
+        photoUrl: memberPhoto(viewerHost, shown), username: null, me: false, coach: r.host, shownAs: memberShownAs(r), profile: null, tap: taps.get(r.userId)?.tap ?? null }
     })
     return { members, muted: convo.muted, notifyTier: convo.notifyTier, muteUntil: convo.muteUntil, muteChoice: convo.muteChoice, showName: false, showNameParentWarning: false, canLeave: false, leaveReason: null, canReportGroup: false }
   }
-  const targets = await profileTargets(db, actor.userId, rows.map((r) => ({ userId: r.userId, shownAs: memberShownAs(r) })))
+  const taps = await memberTaps(db, actor, rows.map((r) => ({ userId: r.userId, shownAs: memberShownAs(r) })))
   const members: Member[] = []
   for (const r of rows) {
     const me = r.userId === actor.userId
     const shown = { ...r, mine: me }
     const shownAs = memberShownAs(r)
-    const profile = shownAs === 'real' ? targets.get(r.userId) ?? null : null
+    const entry = taps.get(r.userId)
+    const profile = shownAs === 'real' ? entry?.profile ?? null : null
     const mention = mentionable.has(r.userId) ? mentionRef(conversationId, actor.userId, r.userId) : null
-    const member: Member = oneToOne(convo.kind) ? { mention, label: r.name, username: r.username, photoUrl: r.photoUrl, me, coach: r.host, shownAs, profile }
-      : { mention, label: memberLabel(viewerHost, shown), username: memberUsername(viewerHost, shown), photoUrl: memberPhoto(viewerHost, shown), me, coach: r.host, shownAs, profile }
+    const member: Member = oneToOne(convo.kind) ? { mention, label: r.name, username: r.username, photoUrl: r.photoUrl, me, coach: r.host, shownAs, profile, tap: entry?.tap ?? null }
+      : { mention, label: memberLabel(viewerHost, shown), username: memberUsername(viewerHost, shown), photoUrl: memberPhoto(viewerHost, shown), me, coach: r.host, shownAs, profile, tap: entry?.tap ?? null }
     if (convo.kind === 'adult_group') {
       member.ref = memberRef(conversationId, actor.userId, r.userId)
       member.admin = r.userId === convo.ownerUserId

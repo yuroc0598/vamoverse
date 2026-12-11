@@ -4,7 +4,7 @@ import { db as defaultDb, type Db } from '../db'
 import { fail } from '../errors'
 import { newId } from '../ids'
 import { loadActor, type Actor } from '../modules/users/accounts'
-import { ageOn } from '../modules/users/players'
+import { ageOn, effectiveBirthDate } from '../modules/users/players'
 
 export type McpScope = 'read' | 'write'
 export type McpRole = 'coach' | 'player' | 'parent' | 'hitter'
@@ -126,12 +126,13 @@ export const MINOR_CONSENT_REQUIRED = 'minor_consent_required'
  *  Throws 403 minor_consent_required when the actor is a minor. */
 export async function assertAdultMcpActor(dbh: Db, actor: Actor): Promise<void> {
   if (!actor.adultConfirmed) throw fail.forbidden('Assistant access needs an adult account.', { reason: MINOR_CONSENT_REQUIRED })
-  const [player] = await dbh.query<{ guardian: string | null; born: string | null }>(
-    `SELECT guardian_user_id AS guardian, birth_date AS born FROM players WHERE id = $1`, [actor.playerId])
+  const [player] = await dbh.query<{ guardian: string | null; birthDate: string | null; birthYear: number | null }>(
+    `SELECT guardian_user_id AS guardian, birth_date AS "birthDate", birth_year AS "birthYear" FROM players WHERE id = $1`, [actor.playerId])
   if (!player || player.guardian) throw fail.forbidden('Assistant access needs an adult account.', { reason: MINOR_CONSENT_REQUIRED })
-  if (player.born) {
+  const born = player && effectiveBirthDate(player)
+  if (born) {
     const today = new Date().toISOString().slice(0, 10)
-    if (ageOn(player.born, today) < 18) throw fail.forbidden('Assistant access needs an adult account.', { reason: MINOR_CONSENT_REQUIRED })
+    if (ageOn(born, today) < 18) throw fail.forbidden('Assistant access needs an adult account.', { reason: MINOR_CONSENT_REQUIRED })
   }
 }
 

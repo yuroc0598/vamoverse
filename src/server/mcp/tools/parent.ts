@@ -4,7 +4,7 @@ import { db as defaultDb, type Db } from '../../db'
 import { AppError, fail } from '../../errors'
 import { runCommand } from '../../commands/run'
 import type { Actor } from '../../modules/users/accounts'
-import { ageOn, requireManagedPlayer } from '../../modules/users/players'
+import { ageOn, effectiveBirthDate, requireManagedPlayer } from '../../modules/users/players'
 import { verifyToken, type McpRole, type ToolDeps, type VerifiedToken } from '../auth'
 import { oauthTokenSource } from '../oauth/tokens'
 import {
@@ -106,6 +106,7 @@ interface FamilyRow {
   guardianUserId: string | null
   displayName: string
   birthDate: string | null
+  birthYear: number | null
   tier: string | null
   upcomingCount: number
   settling: boolean
@@ -134,7 +135,7 @@ export const parentHandlers = {
           playerId: r.id,
           displayName: r.displayName,
           junior: r.guardianUserId !== null,
-          ageBand: r.birthDate ? ageBand(ageOn(r.birthDate, today)) : r.guardianUserId !== null ? 'unknown' : 'adult',
+          ageBand: effectiveBirthDate(r) ? ageBand(ageOn(effectiveBirthDate(r)!, today)) : r.guardianUserId !== null ? 'unknown' : 'adult',
           tier: r.tier,
           upcomingCount: r.upcomingCount,
           settling: r.settling,

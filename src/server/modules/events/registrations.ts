@@ -751,7 +751,7 @@ export async function moveTargets(t: Db, event: EventRow, reg: RegistrationRow, 
   const span = await eventSpan(t, event.id)
   const started = !span || new Date(span.firstStartsAt).getTime() <= Date.now()
   const player = reg.playerId ? await maybeOne<Parameters<typeof eligibilityFor>[1]>(t,
-    `SELECT id, user_id AS "userId", guardian_user_id AS "guardianUserId", display_name AS "displayName", birth_date AS "birthDate", gender,
+    `SELECT id, user_id AS "userId", guardian_user_id AS "guardianUserId", display_name AS "displayName", birth_date AS "birthDate", birth_year AS "birthYear", gender,
        utr_singles AS "utrSingles", utr_doubles AS "utrDoubles", ntrp, wtn, utr_profile_id AS "utrProfileId", tier FROM players WHERE id = $1`, [reg.playerId]) : null
   const ageDate = event.kind === 'match' && span ? `${span.startDate.slice(0, 4)}-12-31` : span?.startDate ?? null
   const options = await listOptions(t, event, undefined, new Set(reg.dayIds))

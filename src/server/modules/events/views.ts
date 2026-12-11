@@ -7,7 +7,7 @@ import { processingFeeSql } from '@/lib/fees'
 import { payOptionsFor, type PayOption } from '../payments/payhow'
 import { maybeOne, type Db } from '../../db'
 import { fail } from '../../errors'
-import { ageOn, hasLevel, type Player, type PlayerView } from '../users/players'
+import { ageOn, effectiveBirthDate, hasLevel, type Player, type PlayerView } from '../users/players'
 import type { Actor } from '../users/accounts'
 import {
   REG_OPEN_SQL, REG_SEAT_SQL, eventSpan, getEventRow, refundRuleLabel, type EventKind, type EventLevelLimit,
@@ -354,8 +354,9 @@ export function eligibilityFor(e: LimitSource & Partial<Pick<Limits, 'gender' | 
   if (genders && !genders.includes(player.gender)) return no('gender')
   if (!hasLevel(player) && (e.levelSystem || e.levelTiers?.length)) return no('rating_or_tier_missing')
   if ((e.ageMin !== null || e.ageMax !== null) && opts.ageOnDate) {
-    if (!player.birthDate) return no(e.ageMin !== null ? 'too_young' : 'too_old')
-    const age = ageOn(player.birthDate, opts.ageOnDate)
+    const born = effectiveBirthDate(player)
+    if (!born) return no(e.ageMin !== null ? 'too_young' : 'too_old')
+    const age = ageOn(born, opts.ageOnDate)
     const range = e.ageMin !== null && e.ageMax !== null ? `${e.ageMin}–${e.ageMax}` : e.ageMin !== null ? ATTEND_COPY.andUp.replace('{min}', String(e.ageMin)) : ATTEND_COPY.andUnder.replace('{max}', String(e.ageMax))
     const ageText = ATTEND_COPY.age.replace('{name}', player.displayName.trim().split(/\s+/)[0] || player.displayName).replace('{age}', String(age)).replace('{what}', opts.what ?? 'camp').replace('{range}', range)
     if (e.ageMin !== null && age < e.ageMin) return { ...no('too_young'), message: ageText }

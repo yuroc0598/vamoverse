@@ -13,6 +13,7 @@ export interface Player {
   guardianUserId: string | null
   displayName: string
   birthDate: string | null
+  birthYear: number | null
   gender: 'male' | 'female' | 'nonbinary' | null
   utrSingles: number | null
   utrDoubles: number | null
@@ -64,7 +65,7 @@ export function resolveLevel(current: Pick<Player, 'utrSingles' | 'utrDoubles' |
 }
 
 const PLAYER_COLUMNS = `p.id, p.user_id AS "userId", p.guardian_user_id AS "guardianUserId",
-  p.display_name AS "displayName", p.birth_date AS "birthDate", p.gender,
+  p.display_name AS "displayName", p.birth_date AS "birthDate", p.birth_year AS "birthYear", p.gender,
   p.utr_singles AS "utrSingles", p.utr_doubles AS "utrDoubles", p.ntrp, p.wtn, p.utr_profile_id AS "utrProfileId", p.tier`
 
 export async function getPlayer(db: Db, playerId: string): Promise<Player | null> {
@@ -123,6 +124,12 @@ export function ageOn(birthDate: string, onDate: string): number {
   const [by, bm, bd] = birthDate.split('-').map(Number)
   const [y, m, d] = onDate.split('-').map(Number)
   return y - by - (m < bm || (m === bm && d < bd) ? 1 : 0)
+}
+
+export function effectiveBirthDate(p: Pick<Player, 'birthDate' | 'birthYear'>): string | null {
+  if (p.birthDate) return p.birthDate
+  if (p.birthYear != null) return `${p.birthYear}-12-31`
+  return null
 }
 
 export const playerUpdateInput = z.object({

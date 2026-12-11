@@ -11,7 +11,7 @@ import { fail } from '../../errors'
 import { newId } from '../../ids'
 import { enqueue } from '../notifications/outbox'
 import type { Actor } from '../users/accounts'
-import { ageOn, playerRatings, type Rating } from '../users/players'
+import { ageOn, effectiveBirthDate, playerRatings, type Rating } from '../users/players'
 import type { Tier } from '@/lib/format'
 import { eventSpan, REG_OWED_SQL, type EventRow } from './events'
 import { registrationPath, verifyRegistrationToken } from './links'
@@ -49,7 +49,7 @@ export interface RegistrationRowView {
 }
 
 interface RawRow extends ClaimColumns, RefundSums {
-  registrationId: string; playerId: string | null; playerName: string; junior: boolean; birthDate: string | null
+  registrationId: string; playerId: string | null; playerName: string; junior: boolean; birthDate: string | null; birthYear: number | null
   utrSingles: number | null; utrDoubles: number | null; ntrp: number | null; wtn: number | null; utrProfileId: string | null; tier: Tier | null
   photoConsent: boolean; bookerName: string; optionId: string; optionLabel: string; status: RegistrationView['status']; payMethod: string | null; paymentStatus: string
   priceCents: number; balanceDueCents: number | null; paidCents: number; paidExternalCents: number; feeLeftCents: number;  lastRemindedAt: Date | null; waiverVersion: number | null; waiverAgreedAt: Date | null
@@ -65,7 +65,7 @@ const CLOSED_STATUSES: readonly string[] = ['cancelled', 'withdrawn', 'expired',
 export async function listRegistrations(db: Db, event: EventRow, opts: { optionId?: string; canManageMoney: boolean; canMove: boolean; canWithdraw: boolean; canAttendance: boolean; canRunDraw?: boolean }): Promise<RegistrationRowView[]> {
   const span = await eventSpan(db, event.id)
   const rows = await db.query<RawRow>(
-    `SELECT r.id AS "registrationId", r.player_id AS "playerId", r.player_name AS "playerName", p.guardian_user_id IS NOT NULL AS junior, p.birth_date AS "birthDate",
+    `SELECT r.id AS "registrationId", r.player_id AS "playerId", r.player_name AS "playerName", p.guardian_user_id IS NOT NULL AS junior, p.birth_date AS "birthDate", p.birth_year AS "birthYear",
        p.utr_singles AS "utrSingles", p.utr_doubles AS "utrDoubles", p.ntrp, p.wtn, p.utr_profile_id AS "utrProfileId", p.tier,
        r.photo_consent AS "photoConsent", u.display_name AS "bookerName", r.option_id AS "optionId", o.label AS "optionLabel", r.status,
        r.pay_method AS "payMethod", r.payment_status AS "paymentStatus", r.price_cents AS "priceCents", r.balance_due_cents AS "balanceDueCents", ${claimColumns('r')},
@@ -126,10 +126,11 @@ export async function listRegistrations(db: Db, event: EventRow, opts: { optionI
     const removable = opts.canManageMoney && (open.includes(r.status) || r.status === 'withdrawn')
     const attendance: Record<string, 'present' | 'absent'> = {}
     for (const m of marks) if (m.registrationId === r.registrationId) attendance[m.dayId] = m.status
+    const born = effectiveBirthDate(r)
     return {
       registrationId: r.registrationId, playerId: r.playerId, playerName: r.playerName, junior: r.junior,
-      age: r.birthDate && ageDate ? ageOn(r.birthDate, ageDate) : null,
-      ageText: r.birthDate && ageDate ? (event.kind === 'match' ? EVENT_COPY.ageOnDec31.replace('{age}', String(ageOn(r.birthDate, ageDate))) : String(ageOn(r.birthDate, ageDate))) : null, ratings: playerRatings(r), tier: r.tier, noPhotos: !r.photoConsent,
+      age: born && ageDate ? ageOn(born, ageDate) : null,
+      ageText: born && ageDate ? (event.kind === 'match' ? EVENT_COPY.ageOnDec31.replace('{age}', String(ageOn(born, ageDate))) : String(ageOn(born, ageDate))) : null, ratings: playerRatings(r), tier: r.tier, noPhotos: !r.photoConsent,
       bookerName: r.bookerName, optionId: r.optionId, optionLabel: r.optionLabel, status: r.status, markPaidLabel: sentClaim ? MARK_PAID_COPY.gotIt : MARK_PAID_COPY.button, statusLabel: holds.has(r.registrationId) ? TO_PAY_COPY.heldUntil.replace('{time}', formatTime(holds.get(r.registrationId)!, event.timezone).replace(/\u202f/g, ' ')) : REGISTRATION_STATUS_LABELS[r.status] ?? r.status, whoText: whoText(r.playerName, r.junior ? r.bookerName : null),
       paymentText: signupPaymentText(r, owed, owed ? unclaimed(r.balanceDueCents ?? r.priceCents, sentClaim) : 0),
       freedText: removable ? freedTexts.get(r.registrationId) ?? null : null,
