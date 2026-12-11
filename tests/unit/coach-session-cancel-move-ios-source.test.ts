@@ -48,4 +48,28 @@ describe('coach session cancel + move (build #11, mock details order)', () => {
       'people are told',
     ]) expect(move).toContain(s)
   })
+
+  it('the Move sheet shows New day and New time without scrolling', () => {
+    expect(move).toContain('.navigationTitle("Move")')
+    expect(move).toContain('.presentationDetents([.large])')
+    expect(move).toContain('FormDateTimeRow(label: "New day", selection: $day, identifier: "move.day")')
+    expect(move).toContain('FormDateTimeRow(label: "New time", selection: $time, components: [.hourAndMinute], identifier: "move.time")')
+    expect(move).not.toContain('Text("Move").font(.headline)')
+  })
+
+  it('the clash check runs on the chosen day and time', () => {
+    expect(move.split('Zoned.strings(time, timeZone: session.timezone)')).toHaveLength(3)
+    expect(move.split('Zoned.strings(day, timeZone: session.timezone)')).toHaveLength(3)
+  })
+
+  it('the sheet has Where and the told card', () => {
+    for (const s of [
+      'FormField("Where", text: $place, identifier: "move.where")',
+      '.accessibilityIdentifier("move.toldTitle")',
+      '.accessibilityIdentifier("move.toldNames")',
+      'Silence counts as OK;',
+      'families") will be told',
+      'people") will be told',
+    ]) expect(move).toContain(s)
+  })
 })

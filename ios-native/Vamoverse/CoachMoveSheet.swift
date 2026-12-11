@@ -4,6 +4,7 @@ import VamoKit
 struct CoachMoveSheet: View {
     let session: SessionView
     let kids: Bool
+    let toldNames: [String]
     let reload: @MainActor () async -> Void
     @Environment(SessionStore.self) private var store
     @Environment(Toasts.self) private var toasts
@@ -11,29 +12,35 @@ struct CoachMoveSheet: View {
     @State private var scope = "one"
     @State private var day: Date
     @State private var time: Date
+    @State private var place: String
     @State private var saving = false
     @State private var clashMessage: String?
     @State private var movePrompt: String?
     @State private var retried = false
     @State private var clashSeries = false
 
-    init(session: SessionView, kids: Bool = false, reload: @escaping @MainActor () async -> Void) {
+    init(session: SessionView, kids: Bool = false, toldNames: [String] = [], reload: @escaping @MainActor () async -> Void) {
         self.session = session
         self.kids = kids
+        self.toldNames = toldNames
         self.reload = reload
         _day = State(initialValue: session.startsAt.addingTimeInterval(86400))
         _time = State(initialValue: session.startsAt)
+        _place = State(initialValue: session.locationName ?? "")
     }
 
     private var series: Bool { session.oneTime != true }
     private var dateShort: String { VamoFormat.date(session.startsAt, timeZone: session.timezone) }
 
+    private var toldTitle: String {
+        let count = toldNames.count
+        if kids { return "\(count) \(count == 1 ? "family" : "families") will be told" }
+        return "\(count) \(count == 1 ? "person" : "people") will be told"
+    }
+
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    Text("Move").font(.headline).accessibilityIdentifier("move.title")
-                }
                 if series {
                     Section {
                         EPSegmented(selection: $scope, options: [(value: "one", label: "Just \(dateShort)"), (value: "all", label: "All from then on")], identifier: "move.scope")
@@ -42,6 +49,14 @@ struct CoachMoveSheet: View {
                 Section {
                     FormDateTimeRow(label: "New day", selection: $day, identifier: "move.day")
                     FormDateTimeRow(label: "New time", selection: $time, components: [.hourAndMinute], identifier: "move.time")
+                    FormField("Where", text: $place, identifier: "move.where")
+                }
+                if !toldNames.isEmpty {
+                    Section {
+                        Text(toldTitle).font(.headline).accessibilityIdentifier("move.toldTitle")
+                        Text(toldNames.joined(separator: ", ")).font(.subheadline).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("move.toldNames")
+                        Text("Silence counts as OK; anyone who doesn’t answer gets one reminder. Anyone who can’t make it can cancel for free until it starts.").font(.caption).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("move.toldNote")
+                    }
                 }
             }
             .environment(\.timeZone, TimeZone(identifier: session.timezone) ?? .current)
@@ -56,6 +71,7 @@ struct CoachMoveSheet: View {
                     .background(.bar)
             }
             .sagePush()
+            .navigationTitle("Move")
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Back") { dismiss() } } }
             .navigationBarTitleDisplayMode(.inline)
             .alert(SessionMoveClash.title, isPresented: Binding { clashMessage != nil } set: { if !$0 { clashMessage = nil } }) {
@@ -88,7 +104,7 @@ struct CoachMoveSheet: View {
                 .accessibilityIdentifier("move.series.confirm")
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
     }
 
     private func save() {

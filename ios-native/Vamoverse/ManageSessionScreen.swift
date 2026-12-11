@@ -84,7 +84,7 @@ private struct ManageSessionContent: View {
                         Button { moving = true } label: { Text("Move").frame(minHeight: 44) }
                             .accessibilityIdentifier("manage.move")
                     }
-                    .sheet(isPresented: $moving) { CoachMoveSheet(session: s, kids: data.roster.contains { $0.junior }, reload: reload) }
+                    .sheet(isPresented: $moving) { CoachMoveSheet(session: s, kids: data.roster.contains { $0.junior }, toldNames: data.roster.filter { !["cancelled", "late_cancelled", "declined"].contains($0.status) }.map { $0.junior ? ($0.contactName ?? $0.playerName) : $0.playerName }, reload: reload) }
                 }
                 if s.actions.map({ $0.cancel || $0.rainOut }) ?? true { CancelSessionSection(session: s, roster: data.roster, reload: reload) { alert = $0 } }
             }
@@ -367,7 +367,7 @@ private struct CompactSessionContent: View {
                                 .frame(maxWidth: .infinity, minHeight: 47)
                                 .accessibilityIdentifier("compact.move")
                         }
-                        .sheet(isPresented: $moving) { CoachMoveSheet(session: s, kids: data.roster.contains { $0.junior }, reload: reload) }
+                        .sheet(isPresented: $moving) { CoachMoveSheet(session: s, kids: data.roster.contains { $0.junior }, toldNames: data.roster.filter { !["cancelled", "late_cancelled", "declined"].contains($0.status) }.map { $0.junior ? ($0.contactName ?? $0.playerName) : $0.playerName }, reload: reload) }
                         if s.actions.map({ $0.cancel || $0.rainOut }) ?? true {
                             CancelSessionSection(session: s, roster: data.roster, reload: reload, alert: { alert = $0 }, compact: true)
                         }
