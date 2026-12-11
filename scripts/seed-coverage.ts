@@ -3,9 +3,15 @@ import {
   seedCampDayPlan,
   seedClinicAnnouncements,
   seedCoachMovedLesson,
+  seedConnectionInvites,
+  seedFreshAccounts,
   seedJuniorCampInvite,
+  seedMayaCardioDue,
+  seedMayaPrivateOffer,
   seedRichStates,
+  seedSamHitting90,
   seedSamPackAndPhoto,
+  seedSamPastHitting,
   seedSummerCampThread,
   seedWinterJuniorCamp,
 } from './calendar-fixture'
@@ -13,8 +19,23 @@ import {
 process.env.LOG_SINK = 'off'
 
 const run = async () => {
-  await seedRichStates()
-  console.log('rich states ok')
+  // seedRichStates is single-run per DB (its shape guard refuses re-entry once any
+  // coverage fixture has written). On lanes that already ran it, skip and continue:
+  // every coverage fixture below is idempotent on its own.
+  try {
+    await seedRichStates()
+    console.log('rich states ok')
+  } catch (error) {
+    console.log(`rich states skipped (${error instanceof Error ? error.message : error})`)
+  }
+  // Every coverage fixture is also called explicitly: lanes that ran seedRichStates
+  // before the overlay existed never executed the wired-in ones. All are idempotent.
+  const fresh = await seedFreshAccounts()
+  const invites = await seedConnectionInvites()
+  const cardioDue = await seedMayaCardioDue()
+  const privateOffer = await seedMayaPrivateOffer()
+  const samHitting = await seedSamHitting90()
+  const samPast = await seedSamPastHitting()
   const winter = await seedWinterJuniorCamp()
   const invite = await seedJuniorCampInvite()
   const sam = await seedSamPackAndPhoto()
@@ -23,6 +44,7 @@ const run = async () => {
   const moved = await seedCoachMovedLesson()
   const ann = await seedClinicAnnouncements()
   console.log(JSON.stringify({
+    fresh, invites, cardioDue, privateOffer, samHitting, samPast,
     winter: winter.eventId, invite: invite.eventId, sam: sam.packageId,
     summer: summer.eventId, plan: plan.plan, moved: moved.sessionId, ann: ann.threadId,
   }))

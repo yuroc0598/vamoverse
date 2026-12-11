@@ -388,7 +388,13 @@ export async function seedMayaCardioDue(): Promise<{ sessionId: string; bookingI
   if (row.price !== 2500 || row.ps === 'paid' || row.ps === 'paid_external') {
     throw new Error('Cardio-due fixture stopped: Maya’s Cardio booking is not a $25 due booking.')
   }
-  await runAs(alex)('money.remind', { bookingId })
+  try {
+    await runAs(alex)('money.remind', { bookingId })
+  } catch (error) {
+    // Reruns: the reminder from the first run bars a second one for the manual gap.
+    const reason = (error as { details?: { reason?: string } } | null)?.details?.reason
+    if (reason !== 'reminded_today') throw error
+  }
   const [todo] = await db.query<{ id: string }>(
     `SELECT n.id FROM notifications n WHERE n.user_id = $1 AND n.body LIKE '%$25%' AND n.created_at > now() - interval '1 day'`, [maya.userId])
   void todo
