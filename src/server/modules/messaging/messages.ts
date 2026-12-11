@@ -843,6 +843,19 @@ export async function offeringThread(db: Db, providerId: string, offeringId: str
   return groupConvo(db, { kind: 'offering', providerId, title: offering.title, mode: offering.audience === 'juniors' ? 'announcement' : 'chat', column: 'offering_id', value: offeringId })
 }
 
+export async function startOfferingThread(db: Db, actor: Actor, offeringId: string): Promise<string> {
+  if (actor.providerId) return offeringThread(db, actor.providerId, offeringId)
+  const [row] = await db.query<{ providerId: string; coachUserId: string }>(
+    `SELECT o.provider_id AS "providerId", pr.user_id AS "coachUserId" FROM offerings o JOIN providers pr ON pr.id = o.provider_id
+     WHERE o.id = $1 AND ${GROUP_OFFERING('o')} AND EXISTS (
+       SELECT 1 FROM bookings b JOIN sessions s ON s.id = b.session_id
+       WHERE b.offering_id = o.id AND b.booked_by_user_id = $2 AND (${IN_GROUP} OR (${UPCOMING_BOOKING('$3::timestamptz')})))`,
+    [offeringId, actor.userId, businessNow()])
+  if (!row) throw fail.notFound('Group')
+  if (await eitherBlocked(db, row.coachUserId, actor.userId)) throw fail.notFound('Group')
+  return offeringThread(db, row.providerId, offeringId)
+}
+
 export async function eventThread(db: Db, eventId: string): Promise<string> {
   const event = await maybeOne<{ title: string; providerId: string; audience: string; kind: string }>(db,
     `SELECT title, creator_provider_id AS "providerId", audience, kind FROM events WHERE id = $1`, [eventId])

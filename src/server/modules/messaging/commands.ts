@@ -8,7 +8,7 @@ import { MEMBER_REF_FORMAT } from './adult-group-ref'
 import { updateGroupDetails } from './group-details-edit'
 import { announce, pinMessage, unpin } from './group-actions'
 import { readAround } from './anchored-read'
-import { eventThread, groupThread, leaveThread, listMembers, listThreads, offeringThread, userBlockTarget, readThread, requireCoachThread, sendMessage, setMode, setMuted, setNotify, setShowName, setUnread, hideThread, startForRegistration, startWithClient, startWithProvider, startWithUser } from './messages'
+import { eventThread, groupThread, leaveThread, listMembers, listThreads, startOfferingThread, userBlockTarget, readThread, requireCoachThread, sendMessage, setMode, setMuted, setNotify, setShowName, setUnread, hideThread, startForRegistration, startWithClient, startWithProvider, startWithUser } from './messages'
 import { threadEvents } from './thread-events'
 import { fixtureBusinessNow } from '../../business-clock'
 import { maybeOne, tx } from '../../db'
@@ -84,11 +84,12 @@ export const messagingCommands = {
         if (!host) throw fail.notFound('Event')
         return { threadId: await eventThread(db, input.eventId) }
       }
+      if (input.offeringId) return { threadId: await startOfferingThread(db, actor, input.offeringId) }
       if (!actor.providerId) throw fail.forbidden()
       const provider = { ...actor, providerId: actor.providerId }
       if (input.playerId) return { threadId: await startWithClient(db, provider, input.playerId) }
       if (input.groupId) return { threadId: await groupThread(db, actor.providerId, input.groupId) }
-      return { threadId: await offeringThread(db, actor.providerId, input.offeringId!) }
+      throw fail.badRequest('Choose who to message.')
     },
   }),
 
