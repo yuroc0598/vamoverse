@@ -113,6 +113,7 @@ public struct OfferingInput: Encodable, Sendable {
     public var repeatEveryWeeks: Int
     public var endDate: String?
     public var playerId: String?
+    public var forPlayerId: String?
     public var forPhone: String?
     public var forName: String?
     public var allowOverlap: Bool?
@@ -136,13 +137,14 @@ public struct OfferingInput: Encodable, Sendable {
     private enum Keys: String, CodingKey {
         case offeringId, kind, title, description, discipline, audience, ageMin, ageMax, capacity, priceCents, methods, cardTiming, acceptsCredits, levelSystem,
              levelMin, levelMax, visibility, courtId, locationName, locationNote, startDate, startTime, durationMinutes, slotsPerDay,
-             repeatWeekdays, repeatEveryWeeks, endDate, levelTiers, playerId, forPhone, forName, allowOverlap, removeEmpty, skipEventDays, holidays
+             repeatWeekdays, repeatEveryWeeks, endDate, levelTiers, playerId, forPlayerId, forPhone, forName, allowOverlap, removeEmpty, skipEventDays, holidays
     }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: Keys.self)
         try c.encodeIfPresent(offeringId, forKey: .offeringId)
         try c.encodeIfPresent(playerId, forKey: .playerId)
+        try c.encodeIfPresent(forPlayerId, forKey: .forPlayerId)
         try c.encodeIfPresent(forPhone, forKey: .forPhone)
         try c.encodeIfPresent(forName, forKey: .forName)
         try c.encodeIfPresent(kind, forKey: .kind)

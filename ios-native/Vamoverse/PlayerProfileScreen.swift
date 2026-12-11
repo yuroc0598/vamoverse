@@ -57,6 +57,7 @@ struct PlayerProfileScreen: View {
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("player.profile")
             CoachProfileActions(store: coach, userId: userId)
+            ProfileConnectButton(profile: profile)
             if let about = AboutMe.shown(profile.aboutMe) {
                 Text(about).font(.subheadline)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -68,6 +69,10 @@ struct PlayerProfileScreen: View {
         }
         }
         .toolbar(.hidden, for: .navigationBar)
+    }
+
+    private func firstName(_ name: String) -> String {
+        name.split(separator: " ").first.map(String.init) ?? name
     }
 
     private func failed(_ message: String) -> some View {
@@ -94,5 +99,55 @@ struct PlayerProfileScreen: View {
             session.handle(error)
             load.fail(PlayerProfileText.message(error), ticket: ticket, current: checkoutReadScope(session))
         }
+    }
+}
+
+private struct ProfileConnectButton: View {
+    let profile: PlayerProfile
+    @Environment(SessionStore.self) private var session
+    @Environment(Toasts.self) private var toasts
+    @State private var sent = false
+    @State private var sheet = false
+    @State private var note = ""
+
+    private var first: String { profile.name.split(separator: " ").first.map(String.init) ?? profile.name }
+
+    var body: some View {
+        Group {
+            if profile.connection == nil && !sent {
+                Button { sheet = true } label: { Text("Add").frame(maxWidth: .infinity, minHeight: 44) }
+                    .buttonStyle(EPButtonStyle(role: .secondary))
+                    .accessibilityIdentifier("player.add")
+            } else if profile.connection == "sent" || sent {
+                Button { toasts.success("Waiting for \(first) to accept.") } label: { Text("Requested").frame(maxWidth: .infinity, minHeight: 44) }
+                    .buttonStyle(EPButtonStyle(role: .secondary))
+                    .accessibilityIdentifier("player.requested")
+            }
+        }
+        .padding(.horizontal, 16)
+        .sheet(isPresented: $sheet) {
+            VStack(spacing: 0) {
+                EPModalTitleBand(title: "Add \(first)")
+                MultilineField(label: "Note (optional)", placeholder: "Note (optional)", text: $note)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 12)
+                    .accessibilityIdentifier("player.addNote")
+                Button { Task { await send() } } label: { Text("Send request").frame(maxWidth: .infinity, minHeight: 44) }
+                    .buttonStyle(EPButtonStyle(role: .primary))
+                    .padding(16)
+                    .accessibilityIdentifier("player.sendRequest")
+            }
+            .epSheetPresentation(height: 370)
+        }
+    }
+
+    private func send() async {
+        let trimmed = String(note.trimmingCharacters(in: .whitespacesAndNewlines).prefix(200))
+        guard await perform(session, toasts, { () async throws(APIError) in
+            try await session.api.run(.connectionsRequest, ConnectionSendInput(userId: profile.userId, note: trimmed.isEmpty ? nil : trimmed))
+        }) != nil else { return }
+        sheet = false
+        sent = true
+        toasts.success("Request sent. I'm connected when \(first) accepts.")
     }
 }
