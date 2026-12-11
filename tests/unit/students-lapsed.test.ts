@@ -6,7 +6,7 @@ const screen = readFileSync('ios-native/Vamoverse/CrewScreen.swift', 'utf8')
 
 describe('lapsed-student parity (fix #11)', () => {
   it('defines the lapsed predicate: no upcoming and a last session 30+ days ago', () => {
-    expect(families).toContain('case all, notPaid, lapsed')
+    expect(families).toContain('case all, lapsed')
     expect(families).toContain('case .lapsed: "Not back in 30+ days"')
     expect(families).toContain('public static func isLapsed(_ client: Client, now: Date = Business.now()) -> Bool')
     expect(families).toContain('now.timeIntervalSince(last) >= 30 * 86400')

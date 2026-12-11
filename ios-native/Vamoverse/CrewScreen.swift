@@ -64,7 +64,6 @@ struct StudentsScreen: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 chip("All", id: "students.filter.all", selected: groupId == nil && filter == .all) { filter = .all; groupId = nil }
-                chip("Not paid", id: "students.filter.notPaid", selected: groupId == nil && filter == .notPaid) { filter = .notPaid; groupId = nil }
                 if let first = chips.first {
                     chip(first.title, id: "students.filter.group", selected: groupId == first.id) { filter = .all; groupId = first.id }
                 }

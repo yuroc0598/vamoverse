@@ -45,6 +45,12 @@ struct MeRootWiringTests {
         #expect(settings.contains("identifier: \"profile.name\"") && settings.contains("identifier: \"profile.username\"") && !settings.contains("NameSheet"))
     }
 
+    @Test(.enabled(if: MeRootWiringTests.appSources != nil)) func theSettingsFooterShowsVersionBuildAndCommit() {
+        let me = Self.source("MeScreen.swift")
+        #expect(me.contains("CFBundleShortVersionString") && me.contains("CFBundleVersion") && me.contains("VamoCommit"), "footer reads version/build/commit, commit stamped by packaging")
+        #expect(me.contains(".accessibilityIdentifier(\"settings.version\")") && me.contains(".textSelection(.enabled)"), "footer is selectable")
+    }
+
     @Test(.enabled(if: MeRootWiringTests.appSources != nil)) func theMeTabOffersProgressToPlayersAndJuniors() {
         let me = Self.source("MeScreen.swift")
         #expect(me.contains("case progress") && me.contains("case .progress: \"progress\""))

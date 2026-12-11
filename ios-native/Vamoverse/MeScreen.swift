@@ -349,6 +349,16 @@ private struct SettingsContent: View {
         }
     }
 
+    private var versionFooter: String {
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? ""
+        let buildNumber = info?["CFBundleVersion"] as? String ?? ""
+        let commit = info?["VamoCommit"] as? String ?? ""
+        var text = "Vamoverse \(version) (build \(buildNumber))"
+        if !commit.isEmpty { text += " · \(commit)" }
+        return text
+    }
+
     static func cancelSummary(window: Int, fee: Int) -> String {
         let feeText: String
         switch fee {
@@ -405,6 +415,14 @@ private struct SettingsContent: View {
                 if !actionRows.isEmpty {
                     EPCardRows(rows: actionRows).padding(.top, 20)
                 }
+                Text(versionFooter)
+                    .font(.footnote)
+                    .foregroundStyle(SagePaint.secondaryText)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                    .textSelection(.enabled)
+                    .padding(.top, 16)
+                    .accessibilityIdentifier("settings.version")
             }
             .padding(.bottom, 24)
         }

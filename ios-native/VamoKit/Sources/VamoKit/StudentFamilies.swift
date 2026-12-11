@@ -8,14 +8,13 @@ public enum StudentFamilies {
     }
 
     public enum Filter: String, CaseIterable, Identifiable, Sendable {
-        case all, notPaid, lapsed
+        case all, lapsed
 
         public var id: String { rawValue }
 
         public var label: String {
             switch self {
             case .all: "All"
-            case .notPaid: "Not paid"
             case .lapsed: "Not back in 30+ days"
             }
         }
@@ -23,7 +22,6 @@ public enum StudentFamilies {
         public func includes(_ client: Client, now: Date = Business.now()) -> Bool {
             switch self {
             case .all: true
-            case .notPaid: client.owedCents > 0
             case .lapsed: StudentFamilies.isLapsed(client, now: now)
             }
         }

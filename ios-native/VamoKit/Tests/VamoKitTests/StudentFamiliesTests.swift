@@ -44,9 +44,8 @@ struct StudentFamiliesTests {
         #expect(StudentFamilies.key(noIdA).hasPrefix("solo:") && StudentFamilies.key(a) == "family:usr_1")
     }
 
-    @Test func theFiltersSelectNotPaidAndSearchStillNarrows() {
-        #expect(StudentFamilies.Filter.allCases.map(\.label) == ["All", "Not paid", "Not back in 30+ days"])
-        #expect(StudentFamilies.shown(Self.roster, filter: .notPaid, query: "", now: Self.businessNow).flatMap(\.clients).map(\.playerId) == ["noah"])
+    @Test func theFiltersSelectAllAndSearchStillNarrows() {
+        #expect(StudentFamilies.Filter.allCases.map(\.label) == ["All", "Not back in 30+ days"])
         #expect(StudentFamilies.shown(Self.roster, filter: .all, query: "ito", now: Self.businessNow).flatMap(\.clients).map(\.playerId).sorted() == ["ben", "ethan"])
         #expect(StudentFamilies.shown(Self.roster, filter: .all, query: "", now: Self.businessNow).flatMap(\.clients).count == 6)
     }
@@ -59,8 +58,8 @@ struct StudentFamiliesTests {
         #expect(Self.roster.first { $0.playerId == "maya" }?.groups == nil, "rows without the key decode to no groups")
     }
 
-    @Test func aFamilyOfOneKeepsNoHeaderEvenWhenTheFilterLeavesOneSibling() {
-        let one = StudentFamilies.shown(Self.roster, filter: .notPaid, query: "", now: Self.businessNow)
+    @Test func aFamilyOfOneKeepsNoHeaderEvenWhenTheQueryLeavesOneSibling() {
+        let one = StudentFamilies.shown(Self.roster, filter: .all, query: "noah", now: Self.businessNow)
         #expect(one.count == 1 && one[0].header == nil)
     }
 
@@ -123,9 +122,10 @@ struct StudentFamiliesTests {
 
     @Test(.enabled(if: !((try? String(contentsOf: StudentFamiliesTests.directory.appendingPathComponent("CrewScreen.swift"), encoding: .utf8)) ?? "").isEmpty)) func theStudentsScreenUsesTheGroupsFiltersAndTwoLines() {
         let screen = (try? String(contentsOf: Self.directory.appendingPathComponent("CrewScreen.swift"), encoding: .utf8)) ?? ""
-        for token in ["let groups = StudentFamilies.shown(data.clients, filter: filter, groupId: groupId, query: search)", "chip(\"All\", id: \"students.filter.all\"", "chip(\"Not paid\", id: \"students.filter.notPaid\"", "chip(first.title, id: \"students.filter.group\"", ".accessibilityIdentifier(\"students.more\")", "} header: { SageCopy {\n                        if let header = group.header {", ".accessibilityIdentifier(\"students.family\")", "if let line = StudentFamilies.profileLine(client) {", "StudentFamilies.scheduleLine(client, timeZone: timeZone) ?? StudentFact.text(client, timeZone: timeZone)"] {
+        for token in ["let groups = StudentFamilies.shown(data.clients, filter: filter, groupId: groupId, query: search)", "chip(\"All\", id: \"students.filter.all\"", "chip(first.title, id: \"students.filter.group\"", ".accessibilityIdentifier(\"students.more\")", "} header: { SageCopy {\n                        if let header = group.header {", ".accessibilityIdentifier(\"students.family\")", "if let line = StudentFamilies.profileLine(client) {", "StudentFamilies.scheduleLine(client, timeZone: timeZone) ?? StudentFact.text(client, timeZone: timeZone)"] {
             #expect(screen.contains(token), "\(token)")
         }
         #expect(screen.contains("Text(header).font(.subheadline.weight(.bold))"), "frame 34 family headers read bold, not section-caption gray")
+        #expect(!screen.contains("students.filter.notPaid") && !screen.contains("Not paid"), "no Not paid chip anywhere on Students")
     }
 }

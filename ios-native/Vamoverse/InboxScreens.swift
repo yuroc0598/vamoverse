@@ -2093,8 +2093,6 @@ private struct DirectSettingsScreen: View {
     @State private var machine = MuteMachine()
     @State private var actions = DirectActionMachine()
     @State private var asking: DirectAction?
-    @State private var showSearch = false
-    @Environment(\.dismiss) private var dismiss
     @Environment(Navigator.self) private var navigator
 
     private var available: [DirectAction] { DirectChat.actions(thread) }
@@ -2116,10 +2114,6 @@ private struct DirectSettingsScreen: View {
     }
 
     private var confirmName: String { DirectChat.settingsSubtitle(thread) ?? thread.title }
-
-    private var searchPosition: DirectSettingsPosition {
-        DirectSettingsPosition(isFirst: profileSlug == nil && positions.mute == nil, isLast: available.isEmpty)
-    }
 
     private var profileSlug: String? {
         guard DirectChat.isOneToOne(thread), let peer = thread.peer, peer.shownAs == .real,
@@ -2208,19 +2202,6 @@ private struct DirectSettingsScreen: View {
                         .directSettingsRow(icon: nil, position: mutePosition)
                 }
             }
-            Button { showSearch = true } label: {
-                HStack(spacing: 0) {
-                    Text(ChatSearchCopy.title).font(.body.bold()).foregroundStyle(EP.ink)
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(SagePaint.secondaryText).accessibilityHidden(true)
-                }
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                .padding(.leading, 18)
-            }
-            .buttonStyle(.plain)
-            .disabled(machine.activeID != nil || actions.busy)
-            .accessibilityIdentifier("direct.settings.search")
-            .directSettingsRow(icon: nil, position: searchPosition)
             ForEach(available, id: \.self) { action in
                 Button(role: action == .unblock ? nil : .destructive) { startAction(action) } label: {
                     Text(DirectActionCopy.label(action))
@@ -2243,9 +2224,6 @@ private struct DirectSettingsScreen: View {
             if let asking, let role = DirectChat.role(thread), let text = DirectActionCopy.message(asking, name: confirmName, role: role) { Text(text) }
         }
         .onDisappear { actions.reset(); asking = nil }
-        .navigationDestination(isPresented: $showSearch) {
-            ChatSearchScreen(threadId: threadId, context: liveContext, backToChat: { dismiss() }).sagePush()
-        }
         .toolbar(.hidden, for: .navigationBar)
         .task(id: taskID) { await run(taskID) }
         .task(id: actionTaskID) { await runAction(actionTaskID) }
