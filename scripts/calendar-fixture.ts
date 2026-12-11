@@ -760,6 +760,258 @@ export async function seedCampEvent(): Promise<{ eventId: string }> {
   return { eventId: found.id }
 }
 
+const JUNIOR_CAMP_TITLE = 'Winter Junior Camp'
+const JUNIOR_CAMP_DAYS = ['2026-12-21', '2026-12-22', '2026-12-23']
+const JUNIOR_CAMP_ALL3_PRICE = 22500
+
+const juniorCampKid = async (guardianUserId: string, displayName: string) => {
+  const [kid] = await db.query<{ id: string }>(
+    `SELECT id FROM players WHERE guardian_user_id = $1 AND display_name = $2 AND removed_at IS NULL`, [guardianUserId, displayName])
+  if (!kid) throw new Error(`Junior-camp fixture stopped: ${displayName} is missing.`)
+  return kid.id
+}
+
+const guardianActor = async (email: string) => {
+  const [u] = await db.query<{ id: string }>(`SELECT id FROM users WHERE lower(email) = $1`, [email])
+  if (!u) throw new Error(`Junior-camp fixture stopped: ${email} is missing.`)
+  return (await loadActor(db, u.id))!
+}
+
+export async function seedWinterJuniorCamp(): Promise<{ eventId: string; orderId: string }> {
+  assertCalendarFixtureEnv()
+  const [a] = await db.query<{ id: string; userId: string }>(
+    `SELECT pr.id AS id, u.id AS "userId" FROM providers pr JOIN users u ON u.id = pr.user_id WHERE lower(u.email) = 'alex@demo.vamoverse.app'`)
+  if (!a) throw new Error('Junior-camp fixture stopped: the stock coach alex@demo.vamoverse.app is missing.')
+  const alex = (await loadActor(db, a.userId)) as ProviderActor
+  const coach = runAs(alex)
+  const [court] = await db.query<{ id: string }>(`SELECT id FROM courts WHERE provider_id = $1 AND name = 'Fremont Tennis Center' ORDER BY created_at LIMIT 1`,
+    [a.id])
+  if (!court) throw new Error('Junior-camp fixture stopped: the Fremont Tennis Center court is missing.')
+  let [found] = await db.query<{ id: string; status: string }>(
+    `SELECT id, status FROM events WHERE creator_provider_id = $1 AND title = $2`, [a.id, JUNIOR_CAMP_TITLE])
+  if (!found) {
+    const created = await coach('events.create', { kind: 'camp', title: JUNIOR_CAMP_TITLE,
+      description: 'Three full days of rallies, serves and match play for juniors.', audience: 'juniors', courtId: court.id,
+      methods: ['card', 'cash'], capacity: 20, ageMin: 6, ageMax: 14,
+      refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 },
+      schedule: { startDate: '2026-12-21', endDate: '2026-12-23', weekdays: [1, 2, 3], startTime: '09:00', endTime: '15:00' },
+      options: [
+        { label: 'Sunday Dec 21', priceCents: 8500, dates: ['2026-12-21'] },
+        { label: 'Monday Dec 22', priceCents: 8500, dates: ['2026-12-22'] },
+        { label: 'Tuesday Dec 23', priceCents: 8500, dates: ['2026-12-23'] },
+        { label: 'All 3 days', priceCents: JUNIOR_CAMP_ALL3_PRICE },
+      ] })
+    found = { id: (created.event as { id: string }).id, status: 'draft' }
+  }
+  if (found.status !== 'published') await coach('events.publish', { eventId: found.id })
+  const opts = await db.query<{ id: string; label: string }>(`SELECT id, label FROM event_options WHERE event_id = $1`, [found.id])
+  const all3 = opts.find((o) => o.label === 'All 3 days')
+  if (!all3) throw new Error('Junior-camp fixture stopped: the camp does not have its all-3-days price option.')
+  const dave = await guardianActor('dave@demo.vamoverse.app')
+  const noah = await juniorCampKid(dave.userId, 'Noah Kim')
+  const leo = await juniorCampKid(dave.userId, 'Leo Kim')
+  const existingOrder = await db.query<{ id: string }>(
+    `SELECT o.id FROM orders o JOIN event_registrations r ON r.order_id = o.id WHERE o.payer_user_id = $1 AND r.event_id = $2 LIMIT 1`, [dave.userId, found.id])
+  let orderId = existingOrder[0]?.id
+  if (!orderId) {
+    const made = await runAs(dave)('events.register', { eventId: found.id,
+      entries: [{ playerId: noah, optionId: all3.id }, { playerId: leo, optionId: all3.id }], photoConsent: true, method: 'card' }) as unknown as { order: { id: string } }
+    orderId = made.order.id
+  }
+  await db.query(`UPDATE orders SET created_at = '2026-12-14T10:00:00Z' WHERE id = $1`, [orderId])
+  const others: [string, string][] = [
+    ['sarah.calendar@demo.vamoverse.app', 'Ava Patel'], ['dana.calendar@demo.vamoverse.app', 'Ryan Cole'],
+    ['amy.calendar@demo.vamoverse.app', 'Chloe Wu'], ['rosa.calendar@demo.vamoverse.app', 'Mia Lopez'],
+    ['ken.calendar@demo.vamoverse.app', 'Ben Ito'], ['dana.calendar@demo.vamoverse.app', 'Max Cole'],
+  ]
+  for (const [email, name] of others) {
+    const guardian = await guardianActor(email)
+    const kid = await juniorCampKid(guardian.userId, name)
+    const [ex] = await db.query<{ id: string }>(
+      `SELECT id FROM event_registrations WHERE event_id = $1 AND player_id = $2 AND status <> 'cancelled'`, [found.id, kid])
+    if (ex) continue
+    const made = await runAs(guardian)('events.register', { eventId: found.id,
+      entries: [{ playerId: kid, optionId: all3.id }], photoConsent: true, method: 'card' }) as unknown as { registration: { id: string }; checkoutUrl: string | null }
+    if (name === 'Ava Patel') {
+      const id = checkoutId(made.checkoutUrl)
+      if (!id) throw new Error('Junior-camp fixture stopped with a partial state: Ava\u2019s registration produced no checkout.')
+      await simulate(db, 'checkout', id)
+    }
+  }
+  const [day22] = await db.query<{ id: string; status: string }>(`SELECT id, status FROM event_days WHERE event_id = $1 AND date = '2026-12-22'`, [found.id])
+  if (!day22) throw new Error('Junior-camp fixture stopped: the Dec 22 day is missing.')
+  if (day22.status !== 'cancelled') await coach('events.cancelDay', { eventId: found.id, dayId: day22.id, reason: 'Rain' })
+  const [row] = await db.query<{ status: string; listed: boolean; kind: string; audience: string; capacity: number }>(
+    `SELECT status, listed, kind, audience, capacity FROM events WHERE id = $1`, [found.id])
+  if (row.status !== 'published' || !row.listed || row.kind !== 'camp' || row.audience !== 'juniors' || row.capacity !== 20) {
+    throw new Error('Junior-camp fixture stopped: the camp is not a published, listed juniors camp with capacity 20.')
+  }
+  const days = await db.query<{ date: string; status: string; reason: string | null }>(
+    `SELECT date::text AS date, status, cancel_reason AS reason FROM event_days WHERE event_id = $1 ORDER BY date`, [found.id])
+  if (days.length !== 3 || days[0].status !== 'scheduled' || days[1].status !== 'cancelled' || days[1].reason !== 'Rain' || days[2].status !== 'scheduled') {
+    throw new Error('Junior-camp fixture stopped: Dec 22 is not the Rain-cancelled day.')
+  }
+  const states = await db.query<{ name: string; ps: string }>(
+    `SELECT p.display_name AS name, r.payment_status AS ps FROM event_registrations r JOIN players p ON p.id = r.player_id WHERE r.event_id = $1 AND r.status <> 'cancelled'`, [found.id])
+  if (states.length !== 8) throw new Error(`Junior-camp fixture stopped: expected 8 campers, found ${states.length}.`)
+  const byName = Object.fromEntries(states.map((r) => [r.name, r.ps]))
+  for (const name of ['Noah Kim', 'Leo Kim', 'Ryan Cole', 'Chloe Wu', 'Mia Lopez', 'Ben Ito', 'Max Cole']) {
+    if (byName[name] === 'paid' || byName[name] === 'paid_external') throw new Error(`Junior-camp fixture stopped: ${name} is paid but should be unpaid.`)
+  }
+  if (byName['Ava Patel'] !== 'paid' && byName['Ava Patel'] !== 'paid_external') throw new Error('Junior-camp fixture stopped: Ava is not paid on the camp.')
+  return { eventId: found.id, orderId }
+}
+
+export async function seedJuniorCampInvite(): Promise<{ eventId: string; registrationId: string }> {
+  assertCalendarFixtureEnv()
+  const [a] = await db.query<{ id: string; userId: string }>(
+    `SELECT pr.id AS id, u.id AS "userId" FROM providers pr JOIN users u ON u.id = pr.user_id WHERE lower(u.email) = 'alex@demo.vamoverse.app'`)
+  if (!a) throw new Error('Camp-invite fixture stopped: the stock coach alex@demo.vamoverse.app is missing.')
+  const alex = (await loadActor(db, a.userId)) as ProviderActor
+  const coach = runAs(alex)
+  const [court] = await db.query<{ id: string }>(`SELECT id FROM courts WHERE provider_id = $1 AND name = 'Fremont Tennis Center' ORDER BY created_at LIMIT 1`,
+    [a.id])
+  if (!court) throw new Error('Camp-invite fixture stopped: the Fremont Tennis Center court is missing.')
+  const [junior] = await db.query<{ id: string; status: string }>(
+    `SELECT id, status FROM events WHERE creator_provider_id = $1 AND title = 'Junior Camp'`, [a.id])
+  let found = junior
+  if (found) {
+    const dates = await db.query<{ date: string }>(`SELECT date::text AS date FROM event_days WHERE event_id = $1 ORDER BY date`, [found.id])
+    if (dates.map((d) => d.date).join(',') !== '2026-12-28,2026-12-29,2026-12-30') {
+      throw new Error('Camp-invite fixture stopped: an unrelated Junior Camp already exists.')
+    }
+  }
+  if (!found) {
+    const created = await coach('events.create', { kind: 'camp', title: 'Junior Camp',
+      description: 'Three full days of technique, footwork and match play.', audience: 'juniors', courtId: court.id,
+      methods: ['card', 'cash'], capacity: 20, ageMin: 6, ageMax: 14,
+      refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 },
+      schedule: { startDate: '2026-12-28', endDate: '2026-12-30', weekdays: [1, 2, 3], startTime: '09:00', endTime: '15:00' },
+      options: [
+        { label: 'Monday Dec 28', priceCents: 8500, dates: ['2026-12-28'] },
+        { label: 'Tuesday Dec 29', priceCents: 8500, dates: ['2026-12-29'] },
+        { label: 'Wednesday Dec 30', priceCents: 8500, dates: ['2026-12-30'] },
+        { label: 'All 3 days', priceCents: JUNIOR_CAMP_ALL3_PRICE },
+      ] })
+    found = { id: (created.event as { id: string }).id, status: 'draft' }
+  }
+  if (found.status !== 'published') await coach('events.publish', { eventId: found.id })
+  const [all3] = await db.query<{ id: string }>(`SELECT id FROM event_options WHERE event_id = $1 AND label = 'All 3 days'`, [found.id])
+  if (!all3) throw new Error('Camp-invite fixture stopped: the camp does not have its all-3-days price option.')
+  const dave = await guardianActor('dave@demo.vamoverse.app')
+  const leo = await juniorCampKid(dave.userId, 'Leo Kim')
+  const [ex] = await db.query<{ id: string; status: string }>(
+    `SELECT id, status FROM event_registrations WHERE event_id = $1 AND player_id = $2 AND status <> 'cancelled'`, [found.id, leo])
+  if (ex) return { eventId: found.id, registrationId: ex.id }
+  const made = await runAs(dave)('events.register', { eventId: found.id,
+    entries: [{ playerId: leo, optionId: all3.id }], photoConsent: true, method: 'card' }) as unknown as { registration: { id: string; status: string } }
+  if (made.registration.status !== 'held') throw new Error(`Camp-invite fixture stopped: Leo\u2019s signup is ${made.registration.status}, not a pending held signup.`)
+  return { eventId: found.id, registrationId: made.registration.id }
+}
+
+export async function seedSamPackAndPhoto(): Promise<{ packageId: string; photoUrl: string }> {
+  assertCalendarFixtureEnv()
+  const [sam] = await db.query<{ id: string }>(`SELECT id FROM users WHERE lower(email) = 'sam@demo.vamoverse.app'`)
+  if (!sam) throw new Error('Sam fixture stopped: sam@demo.vamoverse.app is missing.')
+  const actor = (await loadActor(db, sam.id))!
+  if (!actor.providerId) throw new Error('Sam fixture stopped: Sam is not a provider.')
+  const packs = await runAs(actor)('packages.list', {}) as unknown as { id: string; name: string }[]
+  let pack = packs.find((p) => p.name === '5 hitting sessions')
+  if (!pack) {
+    pack = await runAs(actor)('packages.save', { name: '5 hitting sessions', credits: 5, priceCents: 27500,
+      validDays: 90, durationMinutes: 90, kinds: ['hitting'] }) as unknown as { id: string; name: string }
+  }
+  const [row] = await db.query<{ avatar: string | null }>(`SELECT avatar_url AS avatar FROM users WHERE id = $1`, [sam.id])
+  let photoUrl = row.avatar
+  if (!photoUrl) {
+    photoUrl = (await runAs(actor)('photos.set', { image: SAM_SEED_PHOTO }) as unknown as { photoUrl: string }).photoUrl
+  }
+  const [check] = await db.query<{ credits: number; price: number; valid: number | null; minutes: number | null }>(
+    `SELECT credits, price_cents AS price, valid_days AS valid, duration_minutes AS minutes FROM packages WHERE id = $1`, [pack.id])
+  if (check.credits !== 5 || check.price !== 27500 || check.valid !== 90 || check.minutes !== 90) {
+    throw new Error('Sam fixture stopped: the 5-hitting-sessions pack is not 5 credits, $275, 90 days, 90 minutes.')
+  }
+  return { packageId: pack.id, photoUrl: photoUrl! }
+}
+
+export async function seedSummerCampThread(): Promise<{ eventId: string; threadId: string }> {
+  assertCalendarFixtureEnv()
+  const [a] = await db.query<{ id: string; userId: string }>(
+    `SELECT pr.id AS id, u.id AS "userId" FROM providers pr JOIN users u ON u.id = pr.user_id WHERE lower(u.email) = 'alex@demo.vamoverse.app'`)
+  if (!a) throw new Error('Summer-camp fixture stopped: the stock coach alex@demo.vamoverse.app is missing.')
+  const alex = (await loadActor(db, a.userId)) as ProviderActor
+  const coach = runAs(alex)
+  const [court] = await db.query<{ id: string }>(`SELECT id FROM courts WHERE provider_id = $1 AND name = 'Fremont Tennis Center' ORDER BY created_at LIMIT 1`,
+    [a.id])
+  if (!court) throw new Error('Summer-camp fixture stopped: the Fremont Tennis Center court is missing.')
+  let [found] = await db.query<{ id: string; status: string }>(
+    `SELECT id, status FROM events WHERE creator_provider_id = $1 AND title = 'Summer Camp 2026'`, [a.id])
+  if (!found) {
+    const created = await coach('events.create', { kind: 'camp', title: 'Summer Camp 2026',
+      description: 'A week of drills, footwork and match play.', audience: 'juniors', courtId: court.id,
+      methods: ['venmo', 'cash'], capacity: 12, ageMin: 8, ageMax: 14,
+      schedule: { startDate: '2026-12-14', endDate: '2026-12-18', weekdays: [1, 2, 3, 4, 5], startTime: '09:00', endTime: '12:00' },
+      refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 }, options: [{ label: 'Whole week', priceCents: 32500 }] })
+    found = { id: (created.event as { id: string }).id, status: 'draft' }
+  }
+  if (found.status === 'draft') await coach('events.publish', { eventId: found.id })
+  const [opt] = await db.query<{ id: string }>(`SELECT id FROM event_options WHERE event_id = $1 AND label = 'Whole week'`, [found.id])
+  if (!opt) throw new Error('Summer-camp fixture stopped: the camp does not have its whole-week price option.')
+  const dave = await guardianActor('dave@demo.vamoverse.app')
+  const noah = await juniorCampKid(dave.userId, 'Noah Kim')
+  const [ex] = await db.query<{ id: string }>(
+    `SELECT id FROM event_registrations WHERE event_id = $1 AND player_id = $2 AND status <> 'cancelled'`, [found.id, noah])
+  if (!ex) {
+    await runAs(dave)('events.register', { eventId: found.id,
+      entries: [{ playerId: noah, optionId: opt.id }], photoConsent: true, method: 'venmo' })
+  }
+  await db.query(
+    `UPDATE event_days d SET date = v.day, starts_at = (v.day + time '09:00') AT TIME ZONE 'America/Los_Angeles', ends_at = (v.day + time '12:00') AT TIME ZONE 'America/Los_Angeles'
+     FROM (SELECT id, DATE '2026-07-13' + (row_number() OVER (ORDER BY date) - 1)::int AS day FROM event_days WHERE event_id = $1) v WHERE d.id = v.id`, [found.id])
+  await db.query(`UPDATE events SET status = 'completed' WHERE id = $1`, [found.id])
+  const started = await coach('messages.start', { eventId: found.id }) as unknown as { threadId: string }
+  const have = new Set((await db.query<{ body: string }>(`SELECT body FROM messages WHERE conversation_id = $1`, [started.threadId])).map((m) => m.body))
+  if (!have.has('Thanks for a great week at Summer Camp!')) {
+    await coach('messages.send', { threadId: started.threadId, body: 'Thanks for a great week at Summer Camp!' })
+  }
+  const [seen] = await db.query<{ id: string }>(
+    `SELECT c.id FROM conversations c JOIN event_registrations r ON r.event_id = c.event_id WHERE c.event_id = $1 AND c.kind = 'event' AND r.booked_by_user_id = $2 LIMIT 1`,
+    [found.id, dave.userId])
+  if (!seen) throw new Error('Summer-camp fixture stopped: Dave does not see the Summer Camp thread.')
+  return { eventId: found.id, threadId: started.threadId }
+}
+
+const SAM_SEED_PHOTO =
+  'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGPwL0nGihiGlgQAs2xJgTWDuRUAAAAASUVORK5CYII='
+
+const CLINIC_ANNOUNCEMENTS = [
+  'Bring a water bottle. Courts 3\u20134 this week.',
+  'Bring a racquet and arrive 10 minutes early.',
+]
+
+export async function seedClinicAnnouncements(): Promise<{ threadId: string; posted: number }> {
+  assertCalendarFixtureEnv()
+  const stock = await stockAlex()
+  const alex = (await loadActor(db, stock.userId)) as ProviderActor
+  const [offering] = await db.query<{ id: string }>(`SELECT id FROM offerings WHERE provider_id = $1 AND title = '3.5 Doubles Clinic' ORDER BY created_at LIMIT 1`,
+    [stock.providerId])
+  if (!offering) throw new Error('Clinic-announcement fixture stopped: the 3.5 Doubles Clinic offering is missing.')
+  const [upcoming] = await db.query<{ id: string }>(
+    `SELECT id FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND starts_at > now()`, [offering.id])
+  if (!upcoming) {
+    await runAs(alex)('offerings.addDate', { offeringId: offering.id, date: '2026-12-16', allowOverlap: true })
+  }
+  const { threadId } = await runAs(alex)('messages.start', { offeringId: offering.id })
+  const have = new Set((await db.query<{ body: string }>(`SELECT body FROM messages WHERE conversation_id = $1`, [threadId])).map((m) => m.body))
+  let posted = 0
+  for (const body of CLINIC_ANNOUNCEMENTS) {
+    if (have.has(body)) continue
+    await runAs(alex)('messages.announce', { threadId, body })
+    posted += 1
+  }
+  return { threadId, posted }
+}
+
 const NOTIFY_TARGET = { reminder24h: true, reminder2h: true, quietHours: true, quietFrom: '22:00', quietTo: '07:00' } as const
 
 export async function seedNotificationStates(): Promise<{ userId: string }> {

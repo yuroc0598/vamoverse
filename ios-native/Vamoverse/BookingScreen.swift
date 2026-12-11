@@ -39,7 +39,6 @@ private struct BookingContent: View {
     let reload: @MainActor () async -> Void
     let reloadsCompleted: Int
     @Environment(SessionStore.self) private var session
-    @Environment(PushCenter.self) private var push
     @Environment(Toasts.self) private var toasts
     @State private var busy = false
     @State private var claimNotice: ClaimNotice?
@@ -53,7 +52,15 @@ private struct BookingContent: View {
     @State private var method: PayMethod?
     @State private var confirmCancelAll = false
     @State private var newMethod: PayMethod?
+    @State private var showReschedule = false
+    @State private var targets: MoveTargetsResponse?
+    @State private var loadingTargets = false
+    @State private var selectedTarget: MoveTimeOption?
+    @State private var confirmMove = false
     @Environment(Navigator.self) private var navigator
+
+    private var canReschedule: Bool { BookingReschedule.canOffer(detail: detail) }
+    private var rescheduleCoach: String { BookingReschedule.coachFirst(detail.session.providerName) }
 
     private var iPaidControlsPresent: Bool {
         guard let how = detail.howToPay else { return false }
@@ -102,8 +109,11 @@ private struct BookingContent: View {
                         .background(SagePaint.infoFill, in: RoundedRectangle(cornerRadius: 12))
                 }
                 headline
-                if detail.headline.tone == "good" && session.account != nil && push.status == .notDetermined {
-                    Card { PushPrompt(message: "Get a reminder before it starts and a heads-up if anything changes.") }
+                if BookingReschedule.showsFamilyBanner(rescheduledBy: booking.rescheduledBy), let from = booking.rescheduledFrom {
+                    Text(BookingReschedule.movedBanner(fromDay: from, coach: rescheduleCoach))
+                        .font(.subheadline).padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                        .background(SagePaint.infoFill, in: RoundedRectangle(cornerRadius: 12))
+                        .accessibilityIdentifier("booking.movedFrom")
                 }
                 Card {
                     NavigationLink(value: AppLink.provider(slug: detail.session.providerSlug)) { Text(detail.session.providerName).font(.subheadline).tapTarget() }
@@ -169,6 +179,21 @@ private struct BookingContent: View {
                           location: [detail.session.locationName, detail.session.locationAddress].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", "),
                           url: session.api.baseURL.appending(path: "b/\(booking.id)")) { addingToCalendar = false }
                 .ignoresSafeArea()
+        }
+        .sheet(isPresented: $showReschedule) {
+            NavigationStack {
+                RescheduleSheet(detail: detail, accountPlayerId: session.account?.playerId, targets: targets, loading: loadingTargets,
+                                onPick: { selectedTarget = $0; confirmMove = true },
+                                onMessage: { showReschedule = false; Task { await message(detail.session.providerId) } })
+                    .navigationTitle("Reschedule")
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { showReschedule = false } } }
+            }
+        }
+        .alert(moveConfirmTitle, isPresented: $confirmMove) {
+            Button("Move") { Task { await move() } }
+            Button("Back", role: .cancel) {}
+        } message: {
+            Text(moveConfirmBody)
         }
     }
 
@@ -297,6 +322,11 @@ private struct BookingContent: View {
                 Button { addingToCalendar = true } label: { Label("Add to calendar", systemImage: "calendar.badge.plus").frame(maxWidth: .infinity) }
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("booking.calendar")
+            }
+            if canReschedule {
+                Button { Task { await openReschedule() } } label: { Text("Reschedule").frame(maxWidth: .infinity) }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("booking.reschedule")
             }
             if canCancel && status != "invited" {
                 Card {
@@ -463,6 +493,37 @@ private struct BookingContent: View {
         }
     }
 
+    private var moveConfirmTitle: String {
+        guard let target = selectedTarget else { return "" }
+        return BookingReschedule.confirmTitle(dayText: target.dayText, timeText: target.timeText)
+    }
+
+    private var moveConfirmBody: String {
+        guard selectedTarget != nil else { return "" }
+        return BookingReschedule.confirmBody(currentDay: VamoFormat.date(detail.session.startsAt, timeZone: detail.session.timezone), isPaid: detail.paidCents > 0, coach: rescheduleCoach)
+    }
+
+    private func openReschedule() async {
+        showReschedule = true
+        loadingTargets = true
+        defer { loadingTargets = false }
+        if let result = await run({ () async throws(APIError) in try await session.api.run(.bookingsMoveTargets, BookingInput(bookingId: booking.id, token: token)) }) {
+            targets = result
+        }
+    }
+
+    private func move() async {
+        guard let target = selectedTarget else { return }
+        if await run({ () async throws(APIError) in try await session.api.run(.bookingsMove, MoveBookingInput(bookingId: booking.id, sessionId: target.sessionId, token: token)) }) != nil {
+            showReschedule = false
+            confirmMove = false
+            selectedTarget = nil
+            targets = nil
+            toasts.success(BookingReschedule.movedToast(dayText: target.dayText, coach: rescheduleCoach))
+            await reload()
+        }
+    }
+
     private func refetchAfterCheckout(owner: Int?) async {
         defer { navigator.endReturnRefresh(owner) }
         checkingPayment = true
@@ -474,5 +535,64 @@ private struct BookingContent: View {
             try? await Task.sleep(for: .seconds(2))
         }
         await reload()
+    }
+}
+
+private struct RescheduleSheet: View {
+    let detail: BookingDetail
+    let accountPlayerId: String?
+    let targets: MoveTargetsResponse?
+    let loading: Bool
+    let onPick: (MoveTimeOption) -> Void
+    let onMessage: () -> Void
+
+    private var coach: String { BookingReschedule.coachFirst(detail.session.providerName) }
+    private var child: String? { BookingReschedule.childFirstName(playerName: detail.playerName, bookingPlayerId: detail.booking.playerId, accountPlayerId: accountPlayerId) }
+
+    var body: some View {
+        List {
+            Section {
+                if loading && targets == nil {
+                    ProgressView()
+                        .frame(maxWidth: .infinity)
+                        .accessibilityIdentifier("booking.rescheduleLoading")
+                } else if let targets {
+                    if targets.allowed {
+                        Text(targets.times.isEmpty ? BookingReschedule.emptyText(coach: coach) : BookingReschedule.subtitle(coach: coach, childFirstName: child))
+                            .font(.subheadline)
+                            .foregroundStyle(SagePaint.secondaryText)
+                            .accessibilityIdentifier("booking.rescheduleSubtitle")
+                        ForEach(targets.times) { option in
+                            Button { onPick(option) } label: {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("\(option.dayText) · \(option.timeText)")
+                                        .font(.subheadline.weight(.medium))
+                                    if let spots = option.spotsText {
+                                        Text(spots)
+                                            .font(.caption)
+                                            .foregroundStyle(SagePaint.secondaryText)
+                                    }
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.vertical, 8)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("booking.rescheduleOption")
+                        }
+                    } else {
+                        Text(targets.reason ?? BookingReschedule.emptyText(coach: coach))
+                            .font(.subheadline)
+                            .foregroundStyle(SagePaint.secondaryText)
+                            .accessibilityIdentifier("booking.rescheduleSubtitle")
+                    }
+                    if targets.times.isEmpty {
+                        Button(BookingReschedule.messageLabel(coach: coach)) { onMessage() }
+                            .buttonStyle(.bordered)
+                            .accessibilityIdentifier("booking.rescheduleMessage")
+                    }
+                }
+            }
+        }
     }
 }

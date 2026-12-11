@@ -424,8 +424,10 @@ private struct EditSessionSection: View {
     @State private var saving = false
     @State private var filled = false
     @State private var moveIn: String?
-    @State private var overlap: String?
-    @State private var overlapChoices: OverlapChoices?
+    @State private var clashMessage: String?
+    @State private var clashInput: UpdateSessionInput?
+    @State private var clashMove = false
+    @State private var clashRetried = false
     @State private var movePrompt: String?
     @State private var pendingMove: UpdateSessionInput?
 
@@ -467,21 +469,25 @@ private struct EditSessionSection: View {
             Button("Move") { if let pendingMove { Task { await commit(pendingMove, move: true) } } }
                 .accessibilityIdentifier("manage.move.confirm")
         }
-        .alert(overlap ?? "", isPresented: Binding { overlap != nil } set: { if !$0 { overlap = nil } }) {
-            if let remove = overlapChoices?.remove {
-                Button(remove, role: .destructive) {
-                    var retry = input
+        .alert(SessionMoveClash.title, isPresented: Binding { clashMessage != nil } set: { if !$0 { clashMessage = nil } }) {
+            Button(SessionMoveClash.moveAnyway) {
+                if var retry = clashInput {
                     retry.allowOverlap = true
-                    retry.removeEmpty = true
-                    Task { await commit(retry) }
+                    clashRetried = true
+                    let move = clashMove
+                    clashMessage = nil
+                    clashInput = nil
+                    Task { await commit(retry, move: move) }
                 }
             }
-            Button(overlapChoices?.keep ?? "Save anyway") {
-                var retry = input
-                retry.allowOverlap = true
-                Task { await commit(retry) }
+            .accessibilityIdentifier("manage.move.anyway")
+            Button(SessionMoveClash.back, role: .cancel) {
+                clashMessage = nil
+                clashInput = nil
+                clashRetried = false
             }
-            Button(overlapChoices?.cancel ?? "Cancel", role: .cancel) {}
+        } message: {
+            Text(clashMessage ?? "")
         }
     }
 
@@ -504,6 +510,9 @@ private struct EditSessionSection: View {
 
     private func save() {
         saving = true
+        clashMessage = nil
+        clashInput = nil
+        clashRetried = false
         Task {
             let input = self.input
             if capacity > session.capacity {
@@ -532,23 +541,31 @@ private struct EditSessionSection: View {
                     pendingMove = input
                     movePrompt = text
                 } catch {
-                    if error.reason == "overlap_empty" {
-                        overlapChoices = error.overlapChoices
-                        overlap = error.message
+                    if SessionMoveClash.isClash(reason: error.reason) {
+                        clashInput = input
+                        clashMove = true
+                        clashMessage = error.message
                     } else {
                         store.handle(error)
                         toasts.error(error)
                     }
                 }
-            } else if error.reason == "overlap_empty" {
-                overlapChoices = error.overlapChoices
-                overlap = error.message
+            } else if SessionMoveClash.isClash(reason: error.reason) {
+                if clashRetried {
+                    store.handle(error)
+                    toasts.error(error)
+                } else {
+                    clashInput = input
+                    clashMove = move
+                    clashMessage = error.message
+                }
             } else {
                 store.handle(error)
                 toasts.error(error)
             }
             return
         }
+        clashRetried = false
         do {
             if let message = result.message { toasts.success(message) } else if let notified = result.notified, notified > 0 { alert("\(notified) player\(notified == 1 ? "" : "s") notified of the new time.") }
             await reload()

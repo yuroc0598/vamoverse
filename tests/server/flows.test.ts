@@ -166,7 +166,12 @@ describe('F1–F12 walked through the server', () => {
     expect(card).toBeDefined()
     const bookingId = (created as { booking: { id: string } }).booking.id
     expect(await as(emma)('bookings.acceptInvite', { bookingId, method: 'venmo' })).toMatchObject({ confirmed: 1 })
-    expect((await as(emma)('messages.read', { threadId })).messages.filter((m) => m.kind === 'system')).toHaveLength(1)
+    // The coach invite + Emma's acceptance each post a visible update line (plus the join line).
+    const sysbodies = (await as(emma)('messages.read', { threadId })).messages.filter((m) => m.kind === 'system').map((m) => m.body)
+    expect(sysbodies).toHaveLength(3)
+    expect(sysbodies[0]).toContain('joined through')
+    expect(sysbodies[1]).toBe('Alex invited me to Private lesson.')
+    expect(sysbodies[2]).toMatch(/^I booked Private lesson with Alex for /)
   })
 
   it('F7: a stranger finds Alex in Players, asks to connect with a note, Alex accepts and replies with a link, and the stranger books', async () => {

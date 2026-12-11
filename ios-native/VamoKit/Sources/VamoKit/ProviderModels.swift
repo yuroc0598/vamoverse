@@ -14,6 +14,7 @@ public struct ProviderSettings: Decodable, Sendable, Equatable {
     public let displayName: String
     public let offersCoaching: Bool
     public let offersHitting: Bool
+    public let roleLabel: String?
     public let headline: String?
     public let bio: String?
     public let homeArea: String?

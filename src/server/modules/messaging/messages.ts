@@ -58,7 +58,7 @@ interface Person { playerId: string; name: string }
 
 export interface ThreadPeerChild { id: string; name: string; invitable: boolean }
 
-export interface ThreadPeer { label: string; photoUrl: string | null; shownAs: 'real'; profile: ProfileTarget | null; children: ThreadPeerChild[] }
+export interface ThreadPeer { label: string; photoUrl: string | null; shownAs: 'real'; profile: ProfileTarget | null; children?: ThreadPeerChild[] }
 
 export interface ThreadView {
   id: string
@@ -502,8 +502,11 @@ export async function presentMessages(db: Db, actor: Actor, convo: Convo, rows: 
   })
 }
 
-async function peerChildren(db: Db, convo: Convo, peerUserId: string | null): Promise<ThreadPeerChild[]> {
-  if (!peerUserId || convo.kind !== 'direct' || !convo.providerId || !convo.providerUserId) return []
+async function peerChildren(db: Db, convo: Convo, viewerUserId: string, peerUserId: string | null): Promise<ThreadPeerChild[]> {
+  // Privacy: the child list exists ONLY for the coach viewing a guardian
+  // whose kids are clients of that coach (the invite flow). Every other
+  // viewer/relationship gets no `children` key at all.
+  if (!peerUserId || convo.kind !== 'direct' || !convo.providerId || viewerUserId !== convo.providerUserId) return []
   const kids = await db.query<{ id: string; name: string }>(
     `SELECT p.id, p.display_name AS name FROM players p JOIN clients c ON c.player_id = p.id
      WHERE p.guardian_user_id = $1 AND c.provider_id = $2 AND p.removed_at IS NULL
@@ -535,6 +538,7 @@ export async function threadViewOf(db: Db, actor: Actor, convo: Awaited<ReturnTy
   const peerProfile = peerShown ? (await profileTargets(db, actor.userId, [{ userId: other!.id, shownAs: 'real' }])).get(other!.id) ?? null : null
   const blocks = direct ? await blockState(db, convo, actor.userId) : null
   const blocked = Boolean(blocks && (blocks.mine || blocks.theirs))
+  const kids = other && other.id !== actor.userId ? await peerChildren(db, convo, actor.userId, other.id) : []
   return {
 
     id: convo.id, kind: convo.kind, mode: convo.mode, muted: convo.muted, notifyTier: convo.notifyTier, muteUntil: convo.muteUntil, muteChoice: convo.muteChoice, blocked, coach, past: extra.past,
@@ -549,7 +553,7 @@ export async function threadViewOf(db: Db, actor: Actor, convo: Awaited<ReturnTy
     canBlock: Boolean(blocks && (coach || !blocks.theirs)),
     iBlocked: Boolean(blocks?.mine),
     canReportGroup: !direct && (await groupReportAccess(db, actor, convo)) === 'ok',
-    peer: other && other.id !== actor.userId ? { label: other.name, photoUrl: peerShown ? other.photoUrl : null, shownAs: 'real', profile: peerProfile, children: await peerChildren(db, convo, other.id) } : null,
+    peer: other && other.id !== actor.userId ? { label: other.name, photoUrl: peerShown ? other.photoUrl : null, shownAs: 'real', profile: peerProfile, ...(kids.length ? { children: kids } : {}) } : null,
   }
 }
 

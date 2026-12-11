@@ -154,6 +154,8 @@ public enum ChatRowCopy {
     public static let me = "Me"
 
     public static let paymentRemindKind = "payment_remind"
+    public static let dayPlanKind = "camp_day_plan"
+    public static let dayPlanLabel = "Day plan"
     public static let paymentSentKind = "payment_sent"
     public static let paymentReceivedKind = "payment_received"
     public static let viewPaymentLabel = "View payment"
@@ -168,6 +170,15 @@ public enum ChatRowCopy {
               action.label == viewPaymentLabel, action.path == viewPaymentPath { return .money(month: nil) }
         if let action = message.updateAction { return recapLink(action) }
         return nil
+    }
+
+    public static func dayPlanLink(_ message: ChatMessage) -> AppLink? {
+        guard UpdateRuns.isTypedUpdate(message), message.updateKind == dayPlanKind, let action = message.updateAction,
+              action.label == dayPlanLabel else { return nil }
+        let parts = action.path.split(separator: "/").map(String.init)
+        guard parts.count >= 2, parts[0] == "events", !parts[1].isEmpty else { return nil }
+        if parts.count >= 4, parts[2] == "days", !parts[3].isEmpty { return .eventDay(eventId: parts[1], dayId: parts[3]) }
+        return .event(id: parts[1], option: nil, partner: nil)
     }
 
     public static func recapLink(_ action: UpdateAction) -> AppLink? {

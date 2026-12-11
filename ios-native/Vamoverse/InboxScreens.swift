@@ -783,7 +783,7 @@ private struct AliasCard: Identifiable, Equatable {
     var id: String { messageId }
 }
 
-private struct AliasCardSheet: View {
+struct AliasCardSheet: View {
     let name: String
     @Environment(\.dismiss) private var dismiss
 

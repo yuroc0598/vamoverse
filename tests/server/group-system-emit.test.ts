@@ -156,7 +156,7 @@ describe('a real coach cancel posts one generated line and never the free-text r
     expect(await lines(thread2)).toEqual([])
   })
 
-  it('posts nothing for a private lesson, creates no thread, and never changes the real cancel', async () => {
+  it('posts the direct cancel update for a private lesson, creates no thread, and never changes the real cancel', async () => {
     const coach = await makeProvider('Alex Rivera')
     const { sessionIds: [sessionId] } = await makeSeries(coach, { kind: 'private', capacity: 1 })
     const maya = await makeUser('Maya Chen')
@@ -165,7 +165,9 @@ describe('a real coach cancel posts one generated line and never the free-text r
     const done = await as(coach)('sessions.cancel', { sessionId })
     expect(done.cancelled).toBe(1)
     expect((await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM conversations`))[0].n).toBe(threadsBefore)
-    expect((await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM messages WHERE kind = 'update'`))[0].n).toBe(0)
+    // No group line; the direct thread gets the typed cancel (coach + others audiences).
+    expect((await db.query<{ kind: string }>(`SELECT update_kind AS kind FROM messages WHERE kind = 'update' ORDER BY audience`)).map((r) => r.kind))
+      .toEqual(['booking_cancelled', 'booking_cancelled'])
   })
 })
 

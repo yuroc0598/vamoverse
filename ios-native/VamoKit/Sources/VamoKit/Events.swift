@@ -51,6 +51,9 @@ public struct EventDayView: Codable, Sendable, Equatable, Identifiable, Hashable
     public let cancelReason: String?
     public let seatsTaken: Int
     public let canCancel: Bool
+    public let plan: String?
+    public let planSkills: [String]?
+    public let planNote: String?
 }
 
 public struct EventOptionView: Codable, Sendable, Equatable, Identifiable, Hashable {

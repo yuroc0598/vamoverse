@@ -102,27 +102,27 @@ struct RatingScreen: View {
         initialKind = shown.kind
     }
 
-    private enum RatingKind {
+    enum RatingKind {
         case utr, ntrp
 
         var tag: String { self == .utr ? "UTR" : "NTRP" }
     }
 
-    private static func number(_ value: Double) -> String {
+    static func number(_ value: Double) -> String {
         value == value.rounded() ? String(Int(value)) : String(value)
     }
 
-    private static func numberOrEmpty(_ value: Double?) -> String {
+    static func numberOrEmpty(_ value: Double?) -> String {
         value.map(number) ?? ""
     }
 
-    private static func display(_ player: Player) -> (kind: RatingKind, text: String) {
+    static func display(_ player: Player) -> (kind: RatingKind, text: String) {
         if let value = player.utrSingles { return (.utr, "UTR \(number(value))") }
         if let value = player.ntrp { return (.ntrp, "NTRP \(number(value))") }
         return (.utr, "")
     }
 
-    private static func parse(_ raw: String, fallback: RatingKind) -> (RatingKind, Double?)? {
+    static func parse(_ raw: String, fallback: RatingKind) -> (RatingKind, Double?)? {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty { return (fallback, nil) }
         var kind = fallback

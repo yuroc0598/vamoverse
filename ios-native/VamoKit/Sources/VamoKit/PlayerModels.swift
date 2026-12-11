@@ -114,6 +114,9 @@ public struct Booking: Codable, Sendable, Equatable, Identifiable, Hashable {
     public let holdExpiresAt: Date?
     public let offerExpiresAt: Date?
     public let createdAt: Date
+    public let rescheduledFrom: String?
+    public let rescheduledBy: String?
+    public let movedByCoach: Bool?
 
     public static let openStatuses: Set<String> = ["held", "invited", "requested", "confirmed", "waitlisted", "offered"]
     public var isOpen: Bool { Self.openStatuses.contains(status) }

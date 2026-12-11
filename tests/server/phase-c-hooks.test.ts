@@ -43,7 +43,7 @@ describe('a blocked person can’t book with the coach', () => {
 })
 
 describe('the one system line in a family’s chat', () => {
-  it('the first private lesson creates the 1:1 with one line; a group booking creates nothing; coach changes add nothing', async () => {
+  it('the first private lesson creates the 1:1 with one line; later bookings and coach changes post typed updates', async () => {
     const r = await coachAndStudent()
     const kim = await makeUser('Kim Lee')
     await db.query(`UPDATE players SET tier = 'intermediate' WHERE id = $1`, [kim.playerId])
@@ -58,7 +58,9 @@ describe('the one system line in a family’s chat', () => {
     await as(r.coach)('sessions.cancel', { sessionId: r.clinic.sessionIds[0], reason: 'Rain' })
     const { sessionIds: [second] } = await makeSeries(r.coach, { kind: 'private', title: 'Private lesson 2', capacity: 1, methods: ['cash'], priceCents: 9000, startDate: daysFromToday(7), startTime: '10:00', repeatWeekdays: null })
     await as(kim)('bookings.create', { sessionId: second, method: 'cash' })
-    expect(await lines()).toHaveLength(1)
+    const kinds = (await db.query<{ kind: string | null; skind: string | null }>(
+      `SELECT update_kind AS kind, system_kind AS skind FROM messages m JOIN conversations c ON c.id = m.conversation_id WHERE c.kind = 'direct' ORDER BY m.created_at`)).map((r) => r.kind ?? r.skind)
+    expect(kinds).toEqual(['booked', 'booking_moved', 'booking_moved', 'booking_cancelled', 'booking_cancelled', 'booking_confirmed', 'booking_confirmed'])
   })
 })
 

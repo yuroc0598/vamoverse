@@ -219,7 +219,8 @@ describe('offerings.create creates the existing-kind chat inside the create tran
     expect((await threadsOf(maya as unknown as ProviderActor)).filter((t) => t.id === thread.id)).toEqual([])
     expect((await threadsOf(coach)).filter((t) => t.id === thread.id)).toHaveLength(1)
     expect((await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM messages WHERE conversation_id = $1`, [thread.id]))[0].n).toBe(0)
-    expect((await sideEffects()).messages - before.messages).toBeLessThanOrEqual(1)
+    // The coach-side invite posts an `invite` update to the direct thread (coach + others audiences = 2 rows).
+    expect((await sideEffects()).messages - before.messages).toBeLessThanOrEqual(3)
     expect(await offeringThreads(made.offering.id)).toHaveLength(1)
     await as(maya)('bookings.acceptInvite', { bookingId: made.booking!.id })
     expect((await threadsOf(maya as unknown as ProviderActor)).filter((t) => t.id === thread.id)).toHaveLength(1)

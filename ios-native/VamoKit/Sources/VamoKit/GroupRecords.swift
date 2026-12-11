@@ -90,6 +90,39 @@ public struct GroupDetailsMember: Decodable, Sendable, Equatable {
     public let me: Bool
     public let coach: Bool
     public let shownAs: String
+    public let profile: ChatProfileTarget?
+
+    public init(label: String, photoUrl: String? = nil, me: Bool = false, coach: Bool = false, shownAs: String = "real", profile: ChatProfileTarget? = nil) {
+        self.label = label
+        self.photoUrl = photoUrl
+        self.me = me
+        self.coach = coach
+        self.shownAs = shownAs
+        self.profile = profile
+    }
+
+    private enum Keys: String, CodingKey { case label, photoUrl, me, coach, shownAs, profile }
+
+    private struct Target: Decodable {
+        let type: String?
+        let slug: String?
+        let playerId: String?
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        label = try c.decode(String.self, forKey: .label)
+        photoUrl = (try? c.decodeIfPresent(String.self, forKey: .photoUrl)) ?? nil
+        me = (try? c.decodeIfPresent(Bool.self, forKey: .me)) ?? false
+        coach = (try? c.decodeIfPresent(Bool.self, forKey: .coach)) ?? false
+        shownAs = (try? c.decodeIfPresent(String.self, forKey: .shownAs)) ?? ""
+        let target = (try? c.decodeIfPresent(Target.self, forKey: .profile)) ?? nil
+        switch (target?.type, target?.slug, target?.playerId) {
+        case ("provider", let slug?, _): profile = .provider(slug: slug)
+        case ("person", _, let playerId?): profile = .person(playerId: playerId)
+        default: profile = nil
+        }
+    }
 
     public var face: ChatProfileTap.Face { GroupFace.make(label: label, photoUrl: photoUrl, shownAs: shownAs) }
 }

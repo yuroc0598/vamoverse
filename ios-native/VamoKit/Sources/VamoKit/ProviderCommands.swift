@@ -75,6 +75,14 @@ public struct CancelDayInput: Encodable, Sendable {
     public init(date: String, reason: String?) { self.date = date; self.reason = reason }
 }
 
+public struct PostDayPlanInput: Encodable, Sendable {
+    public let eventId: String
+    public let dayId: String
+    public let skills: [String]
+    public let note: String?
+    public init(eventId: String, dayId: String, skills: [String], note: String?) { self.eventId = eventId; self.dayId = dayId; self.skills = skills; self.note = note }
+}
+
 public struct OfferingInput: Encodable, Sendable {
     public var offeringId: String?
     public var kind: String?
@@ -568,6 +576,7 @@ public struct ProviderUpdateInput: Encodable, Sendable {
     public var timezone: String
     public var offersCoaching: Bool
     public var offersHitting: Bool
+    public var roleLabel: String?
     public var ratePrivateCents: Int?
     public var rateSemiPrivateCents: Int?
     public var rateGroupCents: Int?
@@ -579,13 +588,13 @@ public struct ProviderUpdateInput: Encodable, Sendable {
 
     public init(_ s: ProviderSettings) {
         slug = s.slug; headline = s.headline ?? ""; bio = s.bio ?? ""; homeArea = s.homeArea ?? ""; timezone = s.timezone
-        offersCoaching = s.offersCoaching; offersHitting = s.offersHitting
+        offersCoaching = s.offersCoaching; offersHitting = s.offersHitting; roleLabel = s.roleLabel
         ratePrivateCents = s.ratePrivateCents; rateSemiPrivateCents = s.rateSemiPrivateCents; rateGroupCents = s.rateGroupCents; rateHittingCents = s.rateHittingCents
         cancelWindowHours = s.cancelWindowHours; lateCancelFeePct = s.lateCancelFeePct; noShowFeePct = s.noShowFeePct; listed = s.listed
     }
 
     private enum Keys: String, CodingKey {
-        case slug, headline, bio, homeArea, timezone, offersCoaching, offersHitting, ratePrivateCents, rateSemiPrivateCents, rateGroupCents,
+        case slug, headline, bio, homeArea, timezone, offersCoaching, offersHitting, roleLabel, ratePrivateCents, rateSemiPrivateCents, rateGroupCents,
              rateHittingCents, cancelWindowHours, lateCancelFeePct, noShowFeePct, listed
     }
 
@@ -598,6 +607,7 @@ public struct ProviderUpdateInput: Encodable, Sendable {
         try c.encode(timezone, forKey: .timezone)
         try c.encode(offersCoaching, forKey: .offersCoaching)
         try c.encode(offersHitting, forKey: .offersHitting)
+        try c.encodeIfPresent(roleLabel, forKey: .roleLabel)
         try c.encode(ratePrivateCents, forKey: .ratePrivateCents)
         try c.encode(rateSemiPrivateCents, forKey: .rateSemiPrivateCents)
         try c.encode(rateGroupCents, forKey: .rateGroupCents)
@@ -684,6 +694,7 @@ extension Command where Input == CancelSessionInput, Output == DayCancelled { pu
 extension Command where Input == CancelDayInput, Output == DayCancelled { public static var sessionsCancelDay: Self { .init("sessions.cancelDay") } }
 extension Command where Input == DayInput, Output == DayCancelPreview { public static var dayCancelPreview: Self { .init("day.cancelPreview") } }
 extension Command where Input == CancelDayInput, Output == DayCancelDone { public static var dayCancel: Self { .init("day.cancel") } }
+extension Command where Input == PostDayPlanInput, Output == Notified { public static var eventsPostDayPlan: Self { .init("events.postDayPlan") } }
 extension Command where Input == AddPlayerInput, Output == PlayersAdded { public static var bookingsAddPlayer: Self { .init("bookings.addPlayer") } }
 extension Command where Input == BookingInput, Output == Answered {
     public static var bookingsApprove: Self { .init("bookings.approve") }

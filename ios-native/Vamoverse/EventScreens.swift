@@ -145,10 +145,18 @@ struct EventScreen: View {
                 }
                 Section(header: SageHeader("Days")) {
                     ForEach(page.days) { day in
-                        HStack {
-                            Text(VamoFormat.sessionRange(start: day.startsAt, end: day.endsAt, timeZone: e.timezone))
-                                .strikethrough(day.status == "cancelled")
-                            if day.status == "cancelled" { StatusBadge(text: "Cancelled", variant: "error") }
+                        NavigationLink(value: AppLink.eventDay(eventId: e.id, dayId: day.id)) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                HStack {
+                                    Text(VamoFormat.sessionRange(start: day.startsAt, end: day.endsAt, timeZone: e.timezone))
+                                        .strikethrough(day.status == "cancelled")
+                                    if day.status == "cancelled" { StatusBadge(text: "Cancelled", variant: "error") }
+                                }
+                                if let plan = day.plan, !plan.isEmpty {
+                                    Text(plan).font(.caption).foregroundStyle(SagePaint.secondaryText)
+                                        .accessibilityIdentifier("event.day.plan")
+                                }
+                            }
                         }
                         .font(.subheadline)
                     }

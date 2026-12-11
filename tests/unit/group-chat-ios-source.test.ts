@@ -67,7 +67,7 @@ describe('the Announcement label sits inside the group bubble on Web and iOS', (
 })
 
 describe('iOS Details lists the projected members', () => {
-  it('renders Members from the existing groupDetails projection with its own count, truncation footer and no tap, lookup or Photos', () => {
+  it('renders Members from the existing groupDetails projection with its own count, truncation footer and a photo button per tappable member', () => {
     const body = details.slice(details.indexOf('private func content('), details.indexOf('private func fact('))
     const members = body.slice(body.indexOf('ForEach(Array(details.members.enumerated())'))
     expect(body.indexOf('details.announce')).toBeLessThan(body.indexOf('ForEach(Array(details.members.enumerated())'))
@@ -76,7 +76,8 @@ describe('iOS Details lists the projected members', () => {
     expect(members).toContain('Text(member.me ? GroupDetailsCopy.you : GroupDetailsCopy.coach).font(.caption).foregroundStyle(SagePaint.secondaryText)')
     expect(members).toContain('Text(GroupMembers.heading(details)).accessibilityIdentifier("details.members.heading")')
     expect(members).toContain('if let footer = GroupMembers.footer(details) { Text(footer).epText(.secondary).accessibilityIdentifier("details.members.footer") }')
-    expect(members).not.toMatch(/Button|NavigationLink|onTapGesture|session\.api|\.run\(|Photos/)
+    expect(members).toContain('memberFace(index: index, member: member)')
+    expect(members).not.toMatch(/NavigationLink|onTapGesture|session\.api|\.run\(|Photos/)
     expect(records).toContain('public static func members(_ count: Int) -> String { "Members · \\(count)" }')
     expect(records).toContain('if details.membersTruncated && hosts == details.members.count { return nil }')
     expect(records).toContain('return details.memberCount + hosts')

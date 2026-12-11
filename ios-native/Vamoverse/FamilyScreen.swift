@@ -174,6 +174,12 @@ private struct JuniorSection: View {
     private var first: String { String(junior.displayName.split(separator: " ").first ?? Substring(junior.displayName)) }
 
     var body: some View {
+        Section {
+            HStack(spacing: 12) {
+                PhotoButton(playerId: junior.id, name: junior.displayName, photoUrl: junior.photoUrl, size: 56, saved: reload)
+                Text("Only \(first)’s coaches see this photo.").font(.caption).foregroundStyle(SagePaint.secondaryText)
+            }
+        }
         if let axes = progress?.axes, ProgressRadar.hasAnyLevel(axes) {
             Section {
                 ProgressRadarView(axes: axes)

@@ -14,12 +14,14 @@ struct GroupDetailsScreen: View {
     let changed: @MainActor (GroupRecordPage<PinRecord>) -> Void
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
+    @Environment(Navigator.self) private var navigator
     @State private var details: GroupDetails?
     @State private var announcements: GroupRecordPage<AnnouncementRecord>?
     @State private var loadedFor: GroupContext?
     @State private var failed: APIError?
     @State private var loadingMore = false
     @State private var push: GroupDetailsPush?
+    @State private var memberAlias: MemberAliasCard?
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View { chatBody.chatScreen() }
@@ -73,6 +75,7 @@ struct GroupDetailsScreen: View {
         }
         .task(id: context()) { await load() }
         .navigationDestination(item: $push) { destination($0) }
+        .sheet(item: $memberAlias) { card in AliasCardSheet(name: card.name) }
         .onChange(of: context()) { _, _ in push = nil }
     }
 
@@ -125,18 +128,18 @@ struct GroupDetailsScreen: View {
                 }
             } }
             Section {
-                ForEach(Array(details.members.enumerated()), id: \.offset) { _, member in
+                ForEach(Array(details.members.enumerated()), id: \.offset) { index, member in
                     HStack(spacing: 12) {
-                        FaceAvatar(face: member.face, size: 30)
+                        memberFace(index: index, member: member)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(member.label.trimmingCharacters(in: .whitespacesAndNewlines)).fontWeight(.semibold)
                             if member.me || member.coach {
                                 Text(member.me ? GroupDetailsCopy.you : GroupDetailsCopy.coach).font(.caption).foregroundStyle(SagePaint.secondaryText)
                             }
                         }
+                        .accessibilityElement(children: .combine)
                     }
                     .frame(maxWidth: .infinity, minHeight: 61, alignment: .leading)
-                    .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("details.member")
                     .epRow()
                 }
@@ -149,6 +152,32 @@ struct GroupDetailsScreen: View {
         .listStyle(.plain)
         .environment(\.defaultMinListRowHeight, 20)
         .refreshable { await load() }
+    }
+
+    @ViewBuilder private func memberFace(index: Int, member: GroupDetailsMember) -> some View {
+        if GroupMemberTap.isTappable(member) {
+            Button { openMember(member) } label: {
+                FaceAvatar(face: member.face, size: 30)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(GroupMemberTap.openLabel(for: member))
+            .accessibilityIdentifier("group.member.\(index)")
+        } else {
+            FaceAvatar(face: member.face, size: 30)
+        }
+    }
+
+    private func openMember(_ member: GroupDetailsMember) {
+        switch GroupMemberTap.action(for: member) {
+        case .provider(let slug):
+            navigator.open(.provider(slug: slug), isProvider: session.account?.isProvider ?? false)
+        case .aliasCard(let name):
+            memberAlias = MemberAliasCard(name: name)
+        case .inert:
+            break
+        }
     }
 
     @ViewBuilder private func fact(_ label: String, _ value: String) -> some View {
@@ -370,6 +399,11 @@ private struct GroupAnnounceLabelLook: ViewModifier {
             content
         }
     }
+}
+
+private struct MemberAliasCard: Identifiable, Equatable {
+    let name: String
+    var id: String { name }
 }
 
 struct FaceAvatar: View {

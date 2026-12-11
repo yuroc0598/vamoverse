@@ -42,6 +42,7 @@ struct AddMenuCopy {
     static func label(for key: String, fallback: String) -> String {
         switch key {
         case "lesson": return "Lesson"
+        case "hitting": return "Paid hitting"
         case "camp": return "Camp"
         case "tournament": return "Tournament"
         default: return fallback
@@ -222,17 +223,11 @@ struct CoachAddMenu: View {
     @Environment(\.epActive) private var epActive
 
     static func link(_ key: String, date: String?, time: String?) -> AppLink? {
-        switch key {
-        case "lesson": .newLesson(date: date, time: time)
-        case "hitting": .newOffering(kind: "hitting", date: date, time: time)
-        case "camp": .newEvent(kind: "camp", date: date)
-        case "tournament": .newEvent(kind: "match", date: date)
-        default: nil
-        }
+        CoachAddLink.route(key, date: date, time: time)
     }
 
     static func items(navigator: Navigator, date: String?, time: String?) -> [(key: String, label: String, link: AppLink)] {
-        (navigator.coachNav?.add ?? []).filter { ["lesson", "camp", "tournament"].contains($0.key) }.compactMap { item in Self.link(item.key, date: date, time: time).map { (item.key, item.label, $0) } }
+        (navigator.coachNav?.add ?? []).compactMap { item in Self.link(item.key, date: date, time: time).map { (item.key, item.label, $0) } }
     }
 
     private func link(_ key: String) -> AppLink? { Self.link(key, date: date, time: time) }

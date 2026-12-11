@@ -24,6 +24,10 @@ public enum MyPageEditCopy {
     public static let shownNote = "Shown on my page."
     public static let areaTitle = "Area"
     public static let areaField = "Area"
+    public static let ratingField = "Rating"
+    public static let roleField = "Role"
+    public static let roleRatingAreaTitle = "Role · rating · area"
+    public static let ratingAreaTitle = "Rating · area"
     public static let save = "Save"
     public static let saved = "Saved."
 }

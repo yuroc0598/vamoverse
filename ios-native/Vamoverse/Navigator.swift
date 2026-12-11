@@ -246,6 +246,7 @@ struct LinkDestination: View {
         case .event(let id, _, let partner): EventScreen(eventId: id, partnerCode: partner)
         case .registration(let id, let token): RegistrationScreen(registrationId: id, token: token)
         case .eventAttendance(let eventId, let dayId): EventAttendanceScreen(eventId: eventId, dayId: dayId)
+        case .eventDay(let eventId, let dayId): EventDayScreen(eventId: eventId, dayId: dayId)
         case .calendar: CalendarScreen()
         case .draw(let eventId, let optionId): DrawScreen(eventId: eventId, optionId: optionId)
         case .onboarding, .web:

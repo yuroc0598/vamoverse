@@ -815,7 +815,7 @@ struct PhotoButton: View {
     private var first: String { String(name.split(separator: " ").first ?? Substring(name)) }
 
     var body: some View {
-        Button { cameraOff = mine && Self.cameraDenied; choosing = true } label: {
+        Button { cameraOff = Self.cameraDenied; choosing = true } label: {
             Avatar(name: name, photoUrl: photoUrl, size: size, corner: corner)
                 .overlay { if let outline { AvatarClipShape(corner: corner).stroke(outline, lineWidth: 1) } }
                 .overlay { if busy { ProgressView() } }
@@ -838,20 +838,22 @@ struct PhotoButton: View {
         .accessibilityLabel(mine ? "Profile photo" : "\(first)’s photo")
         .accessibilityIdentifier(mine ? "photo.mine" : "photo.kid")
         .confirmationDialog(mine ? "" : "\(first)’s photo", isPresented: $choosing, titleVisibility: mine ? .hidden : .visible) {
-            if mine {
-                if Self.cameraAvailable {
+            ForEach(PhotoSourceRows.rows(hasPhoto: photoUrl != nil, cameraAvailable: Self.cameraAvailable), id: \.self) { row in
+                switch row {
+                case .takePhoto:
                     Button("Take photo") { takePhoto() }
                         .disabled(cameraOff)
-                } else {
+                case .cameraUnavailable:
                     Button("Camera unavailable") {}
                         .disabled(true)
+                case .chooseFromLibrary:
+                    Button("Choose from library") { picking = true }
+                case .remove:
+                    Button(Labels.shared.photoCopy("remove", fallback: "Remove photo"), role: .destructive) { confirmRemove = true }
+                case .cancel:
+                    Button("Cancel", role: .cancel) {}
                 }
-                Button("Choose from library") { picking = true }
-            } else {
-                Button(photoUrl == nil ? Labels.shared.photoCopy("add", fallback: "Add photo") : Labels.shared.photoCopy("change", fallback: "Change photo")) { picking = true }
             }
-            if photoUrl != nil { Button(Labels.shared.photoCopy("remove", fallback: "Remove photo"), role: .destructive) { confirmRemove = true } }
-            Button("Cancel", role: .cancel) {}
         } message: {
             if mine {
                 if cameraOff { Text("Camera access is off.") }

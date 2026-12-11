@@ -387,6 +387,9 @@ final class Journeys: XCTestCase {
         minutes.adjust(toPickerWheelValue: "30")
         app.navigationBars.firstMatch.tap()
         scrolledTo(app.buttons["manage.save"], in: app).tap()
+        let clash = app.alerts["I’m busy then"]
+        XCTAssertTrue(clash.waitForExistence(timeout: 10), "the clash dialog")
+        clash.buttons["Move anyway"].tap()
         let message = toastText(app)
         XCTAssertTrue(message.hasPrefix("You already have "), "toast: \(message)")
     }

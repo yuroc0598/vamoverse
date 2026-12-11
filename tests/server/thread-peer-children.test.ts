@@ -57,16 +57,18 @@ describe('thread peer children', () => {
     expect(await childrenOf(coach, threadId)).toEqual([{ id: kid, name: 'Pip Kim', invitable: false }])
   })
 
-  it('is empty for non-parent peers and from the family side', async () => {
+  it('omits the key entirely for non-parent peers and for non-coach viewers', async () => {
     const coach = await coachWorld()
     const maya = await makeUser('Maya Chen')
     await as(maya)('clients.join', { code: await inviteCode(coach) })
     const soloId = await directThread(db, coach.providerId, maya.userId)
-    expect(await childrenOf(coach, soloId)).toEqual([])
+    const soloPeer = ((await as(coach)('messages.read', { threadId: soloId })) as unknown as { thread: { peer: Record<string, unknown> } }).thread.peer
+    expect('children' in soloPeer).toBe(false)
     const dave = await makeUser('Dave Solo')
     await joinKid(coach, dave, await addKid(dave, 'Solo Kid'))
     const threadId = await directThread(db, coach.providerId, dave.userId)
-    expect(await childrenOf(dave, threadId)).toEqual([])
+    const familyPeer = ((await as(dave)('messages.read', { threadId })) as unknown as { thread: { peer: Record<string, unknown> } }).thread.peer
+    expect('children' in familyPeer).toBe(false)
   })
 })
 
