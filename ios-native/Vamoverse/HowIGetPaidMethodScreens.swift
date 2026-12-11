@@ -57,9 +57,9 @@ struct HowIGetPaidRows: View {
                     .frame(height: 44)
             }
                 .buttonStyle(.plain)
+                .frame(minHeight: 44)
                 .background(RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.buttonRadius, style: .continuous).fill(EP.white))
                 .overlay(RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.buttonRadius, style: .continuous).strokeBorder(EP.green, lineWidth: EmeraldPearl.Geometry.buttonBorder))
-                .frame(minHeight: 44)
                 .accessibilityLabel("Edit \(HowIGetPaid.subtitleTitle(for: row.id))")
                 .accessibilityIdentifier("getpaid.\(row.id).edit")
         case "card":
@@ -71,9 +71,9 @@ struct HowIGetPaidRows: View {
                     .frame(height: 44)
             }
                 .buttonStyle(.plain)
+                .frame(minHeight: 44)
                 .background(RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.buttonRadius, style: .continuous).fill(EP.white))
                 .overlay(RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.buttonRadius, style: .continuous).strokeBorder(EP.green, lineWidth: EmeraldPearl.Geometry.buttonBorder))
-                .frame(minHeight: 44)
                 .accessibilityLabel("Edit Card")
                 .accessibilityIdentifier("getpaid.card.edit")
         case "cash":
