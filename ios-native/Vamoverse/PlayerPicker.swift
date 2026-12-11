@@ -200,7 +200,7 @@ struct PlayerPicker: View {
                 }
                 Spacer(minLength: 8)
                 if multi {
-                    let on = selected.contains(row.key)
+                    let on = PlayerPickerModel.isSelectedRow(selectedRows: chips, row: row)
                     ZStack {
                         Circle()
                             .strokeBorder(EP.sage, lineWidth: 1.5)

@@ -80,6 +80,14 @@ public enum PlayerPickerModel {
         return Double(s.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
+    public static func isSelectedRow(selectedRows: [PickedPlayer], row: PickedPlayer) -> Bool {
+        selectedRows.contains {
+            $0.key == row.key
+                || ($0.playerId != nil && $0.playerId == row.playerId)
+                || ($0.userId != nil && $0.userId == row.userId)
+        }
+    }
+
     public static func firstName(_ name: String) -> String {
         name.split(separator: " ").first.map(String.init) ?? name
     }

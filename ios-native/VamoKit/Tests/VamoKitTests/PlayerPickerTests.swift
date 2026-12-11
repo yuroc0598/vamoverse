@@ -150,4 +150,16 @@ extension PlayerPickerTests {
         #expect(picked.key == "user:u9" && picked.userId == "u9" && picked.playerId == nil)
         #expect(picked.subtitle == nil && !picked.isStudent)
     }
+
+    @Test func selectedRowMatchesAcrossDuplicateIdentitiesButNotDuplicateNames() {
+        let localSam = PickedPlayer(key: "player:p1", playerId: "p1", userId: "u9", name: "Sam O", subtitle: nil, photoUrl: nil, isStudent: true)
+        let serverSam = PickedPlayer(key: "user:u9", playerId: nil, userId: "u9", name: "Sam O", subtitle: nil, photoUrl: nil, isStudent: false)
+        #expect(PlayerPickerModel.isSelectedRow(selectedRows: [localSam], row: localSam))
+        #expect(PlayerPickerModel.isSelectedRow(selectedRows: [localSam], row: serverSam))
+        #expect(PlayerPickerModel.isSelectedRow(selectedRows: [serverSam], row: localSam))
+        #expect(!PlayerPickerModel.isSelectedRow(selectedRows: [], row: serverSam))
+        let otherSam = PickedPlayer(key: "user:u10", playerId: nil, userId: "u10", name: "Sam O", subtitle: nil, photoUrl: nil, isStudent: false)
+        #expect(!PlayerPickerModel.isSelectedRow(selectedRows: [localSam], row: otherSam))
+        #expect(PlayerPickerModel.isSelectedRow(selectedRows: [otherSam], row: otherSam))
+    }
 }

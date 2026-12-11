@@ -39,6 +39,8 @@ describe('unified player picker (mock overlay-pk.js)', () => {
     expect(picker).toContain('.background(EP.tintMint, in: Capsule())')
     expect(picker).toContain('identifier + ".chip."')
     expect(picker).toContain('identifier + ".chipRemove."')
+    expect(picker).toContain('PlayerPickerModel.isSelectedRow(selectedRows: chips, row: row)')
+    expect(model).toContain('public static func isSelectedRow(selectedRows: [PickedPlayer], row: PickedPlayer) -> Bool')
   })
 
   it('offers a text-an-invite row only for an unmatched 10-digit number', () => {
