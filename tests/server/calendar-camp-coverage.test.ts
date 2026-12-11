@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/server/db'
 import { seed } from '../../scripts/seed-data'
-import { seedCalendarFixture, seedClinicAnnouncements, seedJuniorCampInvite, seedSamPackAndPhoto, seedSummerCampThread, seedWinterJuniorCamp } from '../../scripts/calendar-fixture'
+import { seedCalendarFixture, seedClinicAnnouncements, seedCoachMovedLesson, seedJuniorCampInvite, seedSamPackAndPhoto, seedSummerCampThread, seedWinterJuniorCamp } from '../../scripts/calendar-fixture'
 import { resetDb } from '../helpers/db'
 
 function env() {
@@ -100,5 +100,16 @@ describe('camp coverage fixtures (build #10, frames 180/196/197/203-206)', () =>
     const [mem] = await db.query<{ n: number }>(
       `SELECT count(*)::int AS n FROM event_registrations r JOIN users u ON u.id = r.booked_by_user_id WHERE r.event_id = (SELECT event_id FROM conversations WHERE id = $1) AND lower(u.email) = 'dave@demo.vamoverse.app'`, [threadId])
     expect(mem.n).toBe(1)
+  }, 300_000)
+
+  it('moves Noah\u2019s Dec 1 Junior Development to 4:30 PM as an unanswered coach move', async () => {
+    env()
+    expect(await seedCalendarFixture()).toBe(true)
+    const { sessionId } = await seedCoachMovedLesson()
+    const [session] = await db.query<{ starts: string }>(`SELECT (starts_at AT TIME ZONE 'America/Los_Angeles')::text AS starts FROM sessions WHERE id = $1`, [sessionId])
+    expect(session.starts).toContain('16:30')
+    const settled = await snapshot()
+    await seedCoachMovedLesson()
+    expect(await snapshot()).toEqual(settled)
   }, 300_000)
 })

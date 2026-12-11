@@ -981,6 +981,44 @@ export async function seedSummerCampThread(): Promise<{ eventId: string; threadI
   return { eventId: found.id, threadId: started.threadId }
 }
 
+export async function seedCoachMovedLesson(): Promise<{ sessionId: string; bookingId: string }> {
+  // The Dec 1 session is past, so sessions.update refuses it; seed the exact end state a coach move writes.
+  assertCalendarFixtureEnv()
+  const [a] = await db.query<{ id: string; userId: string }>(
+    `SELECT pr.id AS id, u.id AS "userId" FROM providers pr JOIN users u ON u.id = pr.user_id WHERE lower(u.email) = 'alex@demo.vamoverse.app'`)
+  if (!a) throw new Error('Moved-lesson fixture stopped: the stock coach alex@demo.vamoverse.app is missing.')
+  const [offering] = await db.query<{ id: string }>(
+    `SELECT id FROM offerings WHERE provider_id = $1 AND title = 'Junior Development (10–14)' ORDER BY created_at LIMIT 1`, [a.id])
+  if (!offering) throw new Error('Moved-lesson fixture stopped: Junior Development (10–14) is missing.')
+  const [session] = await db.query<{ id: string; starts: string }>(
+    `SELECT id, (starts_at AT TIME ZONE 'America/Los_Angeles')::text AS starts FROM sessions WHERE offering_id = $1 AND (starts_at AT TIME ZONE 'America/Los_Angeles')::date = '2026-12-01' ORDER BY starts_at LIMIT 1`,
+    [offering.id])
+  if (!session) throw new Error('Moved-lesson fixture stopped: the Dec 1 Junior Development session is missing.')
+  if (!session.starts.includes('16:30')) {
+    await db.query(
+      `UPDATE sessions SET starts_at = (DATE '2026-12-01' + time '16:30') AT TIME ZONE 'America/Los_Angeles',
+        ends_at = (DATE '2026-12-01' + time '18:00') AT TIME ZONE 'America/Los_Angeles', updated_at = now() WHERE id = $1`, [session.id])
+  }
+  const [booking] = await db.query<{ id: string }>(
+    `SELECT b.id FROM bookings b JOIN players p ON p.id = b.player_id
+     WHERE b.session_id = $1 AND p.display_name = 'Noah Kim' AND b.status = ANY($2)`, [session.id, ['held', 'invited', 'requested', 'confirmed', 'waitlisted', 'offered']])
+  if (!booking) throw new Error('Moved-lesson fixture stopped: Noah has no open booking on the Dec 1 session.')
+  await db.query(
+    `UPDATE bookings SET moved_by_coach = true, moved_at = COALESCE(moved_at, now()), move_answered_at = NULL, move_reminded_at = NULL,
+       moved_from = CASE WHEN moved_at IS NOT NULL AND move_answered_at IS NULL AND moved_from IS NOT NULL THEN moved_from
+         ELSE (DATE '2026-12-01' + time '16:00') AT TIME ZONE 'America/Los_Angeles' END
+     WHERE id = $1`, [booking.id])
+  const [check] = await db.query<{ moved: boolean; from: string | null; answered: string | null }>(
+    `SELECT moved_by_coach AS moved, (moved_from AT TIME ZONE 'America/Los_Angeles')::text AS "from", move_answered_at::text AS answered FROM bookings WHERE id = $1`, [booking.id])
+  if (!check.moved || check.answered !== null) {
+    throw new Error('Moved-lesson fixture stopped: Noah\u2019s booking is not an unanswered coach move.')
+  }
+  if (check.from === null || !check.from.includes('16:00')) {
+    throw new Error('Moved-lesson fixture stopped: the move does not record the 4 PM start.')
+  }
+  return { sessionId: session.id, bookingId: booking.id }
+}
+
 const SAM_SEED_PHOTO =
   'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGPwL0nGihiGlgQAs2xJgTWDuRUAAAAASUVORK5CYII='
 
