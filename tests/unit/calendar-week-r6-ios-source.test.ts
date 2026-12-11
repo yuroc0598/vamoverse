@@ -138,7 +138,7 @@ describe('6.5 Calendar Week/List header spacing (build #4)', () => {
     expect(grid).toContain('onDismissMenu: { selection.dismissMenu(current: scope) })\n            .padding(.top, 14)')
   })
   it('starts List section headers flush (no top pad)', () => {
-    expect(read('CalendarAgendaViews.swift')).toContain('.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 0).background(EP.white)')
+    expect(read('CalendarAgendaViews.swift')).toContain('.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 0)')
   })
 })
 
@@ -149,5 +149,15 @@ describe('6.5 Calendar List/Week header spacing (build #6)', () => {
   it('holds the Week canvas 14pt below the band without moving the green region', () => {
     const grid = read('CalendarDayGrid.swift')
     expect(grid).toContain('onDismissMenu: { selection.dismissMenu(current: scope) })\n            .padding(.top, 14)')
+  })
+})
+
+describe('6.5 Calendar List first-row spacing (build #8)', () => {
+  it('pulls only the first section header bottom up 8pt, keeping header ink and row pitch', () => {
+    const views = read('CalendarAgendaViews.swift')
+    expect(views).toContain('ForEach(Array(days.enumerated()), id: \\.element.id) { index, day in')
+    expect(views).toContain('.padding(.top, 0).padding(.bottom, index == 0 ? -8 : 0).background(EP.white)')
+    expect(views).not.toContain('epRowInset - 8')
+    expect(views).toContain('EdgeInsets(top: epActive ? 0 : 4, leading: 16, bottom: epActive ? 0 : 4, trailing: 16)')
   })
 })

@@ -176,7 +176,7 @@ struct AgendaSections: View {
             AgendaEmpty(empty: empty).listRowSeparator(.hidden)
         } else {
             let days = CalendarAgenda.agenda(scope.visibleItems(selected), today: scope.today)
-            ForEach(days) { day in
+            ForEach(Array(days.enumerated()), id: \.element.id) { index, day in
                 Section {
                     if day.emptyToday {
                         Text(CalendarAgenda.nothingToday).font(.subheadline).foregroundStyle(epActive ? EP.ink : AgendaLook.sub(scheme == .light)).listRowSeparator(.hidden)
@@ -191,7 +191,7 @@ struct AgendaSections: View {
                 } header: { SageCopy {
                     if epActive {
                         Text(day.title).font(.footnote.weight(.bold)).foregroundStyle(EP.ink).textCase(nil).accessibilityAddTraits(.isHeader)
-                            .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 0).background(EP.white)
+                            .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 0).padding(.bottom, index == 0 ? -8 : 0).background(EP.white)
                     } else {
                         Text(day.title).font(.subheadline.weight(.semibold)).textCase(nil).accessibilityAddTraits(.isHeader)
                     }
