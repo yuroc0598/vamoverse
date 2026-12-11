@@ -59,11 +59,11 @@ describe('Native overflow frames: calendar add menu and invite sent', () => {
     expect(views).toContain('}, bottomPadding: 10)')
   })
 
-  it('hugs the selected day tile to its content instead of filling the strip row (01 tile 35x32)', () => {
+  it('hugs the selected day tile to its content instead of filling the strip row (01 tile 35x34 containing weekday + number)', () => {
     const strip = readFileSync('ios-native/Vamoverse/CalendarWeekStrip.swift', 'utf8')
     expect(strip).toContain('.padding(.horizontal, 6)')
-    expect(strip).toContain('.padding(.top, 7)')
-    expect(strip).toContain('.frame(height: 32, alignment: .top)')
+    expect(strip).toContain('.frame(width: 35, height: 34)')
+    expect(strip).not.toContain('.frame(height: 32, alignment: .top)')
     expect(strip).toContain('.background(chosen ? EP.green : Color.clear')
   })
 
