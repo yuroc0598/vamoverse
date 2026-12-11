@@ -110,7 +110,7 @@ struct StudentsScreen: View {
             EPPageScreen(title: nil, header: {
                 EPPageHeader(title: isHitterOnly ? "Players" : "Students", back: { navigator.pop() })
             }) {
-                Group {
+                VStack(spacing: 0) {
                 VStack(spacing: 0) {
                     HStack(spacing: 9) {
                     Spacer()

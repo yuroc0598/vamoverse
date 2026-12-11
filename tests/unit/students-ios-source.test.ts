@@ -39,6 +39,8 @@ describe('Native Students and Players source contract', () => {
   })
 
   it('floats the More dropdown above the List from the header scope so every row shows', () => {
+    expect(crew).not.toContain('Group {')
+    expect(crew).toContain('VStack(spacing: 0) {\n                VStack(spacing: 0) {')
     expect(crew).toContain('Color.clear.frame(height: 0)')
     expect(crew).toContain('MoreCardTopKey')
     expect(crew).toContain('coordinateSpace(name: "roster")')
