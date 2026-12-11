@@ -192,4 +192,13 @@ describe('unified player picker call sites (payload contract kept)', () => {
     expect(emerald).toContain('.frame(maxWidth: .infinity, minHeight: 51, maxHeight: 51, alignment: .leading)')
     expect(emerald).toContain('.background(EP.hero)')
   })
+
+  it('band, rows and dividers take one unconditional code path in both keyboard states', () => {
+    expect(picker.toLowerCase()).not.toContain('keyboard')
+    expect(picker).not.toContain('presentationDetents')
+    expect(picker).not.toContain('ViewThatFits')
+    expect(picker).not.toContain('searchFocused ?')
+    expect(picker).toContain('.frame(height: 56)')
+    expect(emerald).toContain('minHeight: 51, maxHeight: 51')
+  })
 })
