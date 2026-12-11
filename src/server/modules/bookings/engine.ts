@@ -17,7 +17,7 @@ import { repeatCardBookings } from './repeat-card'
 import { choosePayMethod, type PayChoice } from '../payments/payhow'
 import { cancelOpenCheckouts, createCheckoutPayment, createOffSessionPayment, defaultPaymentMethod, requestRefund, type Payment } from '../payments/core'
 import { reshareOrder } from '../payments/orders'
-import { postBookingCancelledUpdate, postConfirmUpdateOrSystem, postConfirmUpdateOrSystemForIds, postInviteUpdate } from './booking-updates'
+import { postBookingCancelledUpdate, postConfirmUpdateOrSystem, postConfirmUpdateOrSystemForIds, postInviteUpdate, postPaymentReceivedUpdate, postWaitlistUpdate } from './booking-updates'
 import { cancelOpenPayments, claimKey, recordReceipt, SNAPSHOT_COLUMNS, undoCheck, type MarkPaidUndo, changeReceiptMethod, fixCheck, reverseAllReceipts } from '../payments/receipts'
 import { askBackText, sendsBackText, payLine, claimCoachText, claimFor, claimLeft, claimPreviewText, CLEAR_CLAIM, PAID_WITH_CLAIMED_METHOD, sentClaimOf, type SentClaim } from '../payments/direct'
 import { CHARGE_AFTER_END_HOURS, payDeadline, reconcileBookingClaim } from './owed'
@@ -312,6 +312,12 @@ export async function placeBooking(t: Db, input: {
     if (input.byProvider) throw fail.conflict('This session is full. Raise its capacity first.')
     await setChoice(t, id, choosePayMethod(payable(session), input.method))
     await t.query(`UPDATE bookings SET status = 'waitlisted', waitlisted_at = clock_timestamp() WHERE id = $1`, [id])
+    const [{ pos }] = await t.query<{ pos: number }>(
+      `SELECT 1 + count(*)::int AS pos FROM bookings b WHERE b.session_id = $1 AND b.status = 'waitlisted' AND b.id <> $2
+         AND (b.waitlisted_at, b.created_at, b.id) < (SELECT waitlisted_at, created_at, id FROM bookings WHERE id = $2)`,
+      [session.id, id])
+    await postWaitlistUpdate(t,
+      { id, providerId: session.providerId, playerId: player.id, playerName: player.displayName, bookedByUserId }, session, pos)
     await notifyProvider(t, session, 'booking.waitlisted', ADMIT_COPY.waitingNotice.replace('{name}', player.displayName).replace('{what}', `${session.title} · ${when(session)}`), '', `booking.waitlisted:${id}`)
   } else {
     if (await oneOnOneClash(t, session)) throw fail.conflict(BOOKING_COPY.coachBusy.replace('{coach}', firstName(session.providerName)), { reason: 'coach_busy' })
@@ -1056,6 +1062,7 @@ export async function markPaidExternally(t: Db, providerId: string, bookingId: s
     await notifyBooker(t, booking, 'payment.received', `Payment received: ${session.title}`,
       CLAIMS_COPY.gotIt.replace('{coach}', firstName(session.providerName)).replace('{amount}', formatMoney(owed.cents)).replace('{method}', PAY_METHOD_LABELS[how as 'venmo']).replace('{what}', session.title), `payment.got:${receiptId}`)
   }
+  await postPaymentReceivedUpdate(t, booking, session, owed.cents, String(receiptId).replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 60) || 'receipt')
   return (await getBooking(t, bookingId))!
 }
 

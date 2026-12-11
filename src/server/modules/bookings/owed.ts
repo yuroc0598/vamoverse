@@ -8,6 +8,7 @@ import { enqueue } from '../notifications/outbox'
 import { claimColumns, clearClaimIfSettled, paidByCardTooText, sentClaimOf, type ClaimColumns } from '../payments/direct'
 import { providerTimeZone } from '../providers/profile'
 import { bookingPath } from './links'
+import { postDisputeUpdate, postPaymentRemindUpdate } from './booking-updates'
 
 export const CHARGE_AFTER_END_HOURS = 2
 
@@ -160,6 +161,12 @@ export async function remindNow(db: Db, providerId: string, bookingId: string, b
     `INSERT INTO payment_reminders (id, booking_id, kind, sent_by_user_id) VALUES ($1, $2, 'manual', $3) RETURNING sent_at AS "sentAt"`,
     [id, bookingId, byUserId])
   await send(db, owed, `unpaid-manual:${id}`)
+  const lite = { id: bookingId, providerId: owed.providerId, playerId: null, playerName: owed.playerName, bookedByUserId: owed.bookedByUserId }
+  const session = { providerId: owed.providerId, providerName: owed.providerName, title: owed.sessionTitle }
+  const familyName = owed.payerName ?? owed.playerName
+  const suffix = id.replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 60) || 'manual'
+  await postPaymentRemindUpdate(db, lite, session, owed.amountCents, suffix, familyName)
+  await postDisputeUpdate(db, lite, session, owed.amountCents, suffix, familyName)
   return { remindedAt: sentAt, nextAllowedAt: new Date(new Date(sentAt).getTime() + MANUAL_GAP_MS) }
 }
 

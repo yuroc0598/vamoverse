@@ -10,6 +10,7 @@ import { command } from '../../commands/define'
 import { appUrl } from '../../config'
 import { dryRun, maybeOne, tx, type Db } from '../../db'
 import { movingIn } from '../bookings/waitlist-preview'
+import { postCampDayPlan } from './day-plan'
 import { fail } from '../../errors'
 import { newId } from '../../ids'
 import { optionalText, personName } from '../../schemas'
@@ -665,6 +666,18 @@ export const eventCommands = {
         const summary = `Day cancelled; ${done.notified} told. ${done.refundsLine}`
         return { result: { notified: done.notified, refundedCents: done.refundedCents, owedReducedCents: done.owedReducedCents, directRefunds: done.directRefunds, summary }, effects: done.effects }
       })
+    },
+  }),
+
+  'events.postDayPlan': command({
+    summary: 'Post a camp day’s plan (skills plus an optional note): one update per day, the latest text wins and re-posts edit it in place.',
+    access: 'user',
+    mutates: true,
+    assistant: false,
+    input: z.object({ eventId: z.string(), dayId: z.string(), skills: z.array(z.string()).min(1).max(8), note: z.string().trim().max(120).nullish() }),
+    run: async ({ actor, db }, { eventId: id, dayId, skills, note }) => {
+      const { event } = await requirePerms(db, actor, id, 'canEditEvent')
+      return tx((t) => postCampDayPlan(t, event, { eventId: id, dayId, skills, note: note ?? null }))
     },
   }),
 

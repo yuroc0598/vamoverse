@@ -118,7 +118,6 @@ describe('booking engine posts typed chat updates', () => {
 
 describe('chat update kind coverage guard', () => {
   it('every CHAT_UPDATE_COPY kind has a production postUpdate caller', () => {
-    const ALLOWED_PENDING: readonly string[] = ['camp_day_plan']
     const roots = ['src/server/modules', 'src/server/commands', 'src/server/jobs.ts']
     const sources: string[] = []
     const walk = (dir: string) => {
@@ -134,7 +133,7 @@ describe('chat update kind coverage guard', () => {
       if (st.isDirectory()) walk(full)
       else sources.push(readFileSync(full, 'utf8'))
     }
-    const missing = CHAT_UPDATE_KINDS.filter((kind) => !ALLOWED_PENDING.includes(kind) && !sources.some((src) => src.includes(`kind: '${kind}'`)))
+    const missing = CHAT_UPDATE_KINDS.filter((kind) => !sources.some((src) => src.includes(`kind: '${kind}'`)))
     expect(missing).toEqual([])
   })
 })

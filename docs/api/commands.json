@@ -4580,6 +4580,48 @@
       }
     },
     {
+      "name": "events.postDayPlan",
+      "access": "user",
+      "mutates": true,
+      "summary": "Post a camp day’s plan (skills plus an optional note): one update per day, the latest text wins and re-posts edit it in place.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string"
+          },
+          "dayId": {
+            "type": "string"
+          },
+          "skills": {
+            "minItems": 1,
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "eventId",
+          "dayId",
+          "skills"
+        ]
+      }
+    },
+    {
       "name": "events.publish",
       "access": "user",
       "mutates": true,

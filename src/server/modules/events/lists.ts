@@ -57,6 +57,7 @@ export async function hostingEvents(db: Db, actor: Actor, scope: 'upcoming' | 'p
 export interface EventDaySlot {
   eventId: string; dayId: string; kind: EventKind; title: string; startsAt: Date; endsAt: Date; timezone: string
   status: 'scheduled' | 'cancelled'; role: HostRole | 'attendee'; seatsTaken: number | null; locationName: string | null
+  plan: string | null; planSkills: string[]; planNote: string | null
 }
 
 export async function eventSchedule(db: Db, actor: Actor, from: Date, to: Date): Promise<EventDaySlot[]> {
@@ -65,7 +66,8 @@ export async function eventSchedule(db: Db, actor: Actor, from: Date, to: Date):
        d.status, COALESCE(h.role, 'attendee') AS role,
        CASE WHEN h.role IS NOT NULL THEN (SELECT count(*) FROM event_registrations r2 JOIN event_options o2 ON o2.id = r2.option_id
          WHERE o2.event_id = e.id AND d.id = ANY(${regDaysSql('r2', 'o2')}) AND r2.status IN ('held','confirmed','offered'))::int END AS "seatsTaken",
-       COALESCE(c.name, e.location_name) AS "locationName"
+       COALESCE(c.name, e.location_name) AS "locationName",
+       d.plan, d.plan_skills AS "planSkills", d.plan_note AS "planNote"
      FROM event_days d JOIN events e ON e.id = d.event_id LEFT JOIN courts c ON c.id = e.court_id
      LEFT JOIN event_hosts h ON h.event_id = e.id AND h.user_id = $1 AND h.status = 'accepted'
      WHERE d.starts_at >= $2 AND d.starts_at < $3 AND e.status IN ('draft','published','completed','cancelled')

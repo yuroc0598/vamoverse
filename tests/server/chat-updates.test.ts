@@ -165,8 +165,9 @@ describe('the typed writer', () => {
     const sample: Record<ChatUpdateKind, Record<string, string>> = {
       lesson_moved: { coach: 'Alex', title: 'Clinic', day: 'Wed', from: '3 PM', to: '4 PM' }, court_changed: { coach: 'Alex', title: 'Clinic', day: 'Wed', court: 'Court 2', place: 'Fremont' },
       lesson_cancelled: { coach: 'Alex', title: 'Clinic', day: 'Wed' }, camp_day_cancelled: { coach: 'Alex', title: 'Camp', day: 'Tue' },
-      camp_day_plan: { coach: 'Alex', title: 'Camp', day: 'Wed' },
+      camp_day_plan: { coach: 'Alex', title: 'Camp', day: 'Wed', text: 'serves and point play' },
       booking_confirmed: {}, booking_moved: {}, booking_cancelled: {}, invite: {}, payment_remind: {}, payment_sent: {},
+      payment_received: {}, dispute: {}, refund: {}, waitlist: {},
     }
     for (const kind of CHAT_UPDATE_KINDS.filter((k) => CHAT_UPDATE_COPY[k].scope === 'group')) {
       const out = renderUpdate(kind, 'coach', sample[kind])
@@ -190,7 +191,7 @@ describe('viewer-safe reads', () => {
     expect(mayaSees.map((m) => m.body)).toEqual(['Alex moved Leo’s private lesson from 5 PM to 6 PM on Thu, Dec 3. Can I make it?'])
     expect((await seenBy(w.coach, w.group)).map((m) => m.body)).toEqual(['I moved Wed’s Clinic from 3:30 PM to 4:30 PM.'])
     expect((await seenBy(w.sam, w.group)).map((m) => m.body)).toEqual(['Alex moved Wed’s Clinic from 3:30 PM to 4:30 PM.'])
-    expect(mayaSees[0]).toMatchObject({ kind: 'system', mine: false, senderName: '', senderUsername: null, senderPhotoUrl: null, update: { kind: 'booking_moved', title: 'Lesson moved', action: null } })
+    expect(mayaSees[0]).toMatchObject({ kind: 'system', mine: false, senderName: '', senderUsername: null, senderPhotoUrl: null, update: { kind: 'booking_moved', title: 'Lesson moved', action: { label: 'View booking', path: '/sessions' } } })
     await expect(as(w.outsider)('messages.read', { threadId: w.direct })).rejects.toMatchObject({ code: 'not_found' })
   })
 
@@ -344,7 +345,7 @@ describe('corrections to the dormant core', () => {
 
   it('has no free-text slot: a coach reason or plan is not a parameter of any generated line', () => {
     const base = { coach: 'Alex', title: 'Clinic', day: 'Wed' }
-    for (const kind of ['lesson_cancelled', 'camp_day_cancelled', 'camp_day_plan'] as const) {
+    for (const kind of ['lesson_cancelled', 'camp_day_cancelled'] as const) {
       expect(() => renderUpdate(kind, 'coach', { ...base, reason: ' because of rain' })).toThrow(/does not take reason/)
       expect(() => renderUpdate(kind, 'coach', { ...base, plan: 'serves' })).toThrow(/does not take plan/)
     }

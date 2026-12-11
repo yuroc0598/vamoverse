@@ -2,7 +2,8 @@ import { formatDateTime, formatTime, zonedParts } from '@/lib/time'
 import { logger } from '@/lib/logger'
 import { maybeOne, type Db } from '../../db'
 import { OPEN_STATUSES } from '../bookings/status'
-import { postUpdate, UPDATE_VALUE_MAX, type PostUpdateInput, type PostUpdateResult, type UpdateAudience } from './updates'
+import { postUpdate, renderUpdate, UPDATE_VALUE_MAX, type PostUpdateInput, type PostUpdateResult, type UpdateAudience } from './updates'
+import { regDaysSql } from '../events/coverage'
 
 const CONTROL = /[\u0000-\u001f\u007f\u2028\u2029]/g
 const DAY_MS = 86_400_000
@@ -107,6 +108,32 @@ export async function postGroupCourtChanged(t: Db, session: GroupSession, court:
     params, subject: { type: 'session', id: session.id }, recipients,
   }
   return guarded(t, input, recipients)
+}
+
+export async function postGroupCampDayPlan(t: Db, event: { id: string; kind: string; title: string; timezone: string; creatorName: string }, day: { id: string; startsAt: Date }, text: string): Promise<GroupLine> {
+  if (event.kind !== 'camp') return { status: 'skipped', reason: 'unsupported_kind' }
+  const threadId = await eventThreadId(t, event.id)
+  if (!threadId) return { status: 'skipped', reason: 'no_thread' }
+  const recipients = (await t.query<{ id: string }>(
+    `SELECT DISTINCT r.booked_by_user_id AS id FROM event_registrations r JOIN event_options o ON o.id = r.option_id
+     WHERE r.event_id = $1 AND $2 = ANY(${regDaysSql('r', 'o')}) AND r.status IN ('held','confirmed','offered')`, [event.id, day.id])).map((r) => r.id)
+  requireRecipients(recipients)
+  const params = { coach: usable(first(event.creatorName)), title: usable(event.title), day: usable(dayLabel(new Date(day.startsAt), event.timezone, 'long')), text: usable(text) }
+  if (Object.values(params).some((value) => !value)) return { status: 'skipped', reason: 'unusable_facts' }
+  const key = `camp_day_plan:${day.id}:plan`
+  const rendered = renderUpdate('camp_day_plan', 'coach', params)
+  const existing = await t.query<{ audience: string }>(
+    `SELECT audience FROM messages WHERE conversation_id = $1 AND event_key = $2 AND kind = 'update'`, [threadId, key])
+  if (!existing.length) {
+    return guarded(t, {
+      kind: 'camp_day_plan', eventKey: key, actor: 'coach', target: { conversationId: threadId },
+      params, subject: { type: 'event_day', id: day.id }, recipients,
+    }, recipients)
+  }
+  await t.query(
+    `UPDATE messages SET body = CASE audience WHEN 'coach' THEN $3 ELSE $4 END, title = $5, created_at = now()
+     WHERE conversation_id = $1 AND event_key = $2 AND kind = 'update'`, [threadId, key, rendered.coach, rendered.others, rendered.title])
+  return { status: 'posted', audiences: ['coach', 'others'] }
 }
 
 export async function postGroupCampDayCancelled(t: Db, event: { id: string; kind: string; title: string; timezone: string; creatorName: string }, day: { id: string; startsAt: Date }, recipients: string[]): Promise<GroupLine> {

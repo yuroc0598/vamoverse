@@ -18,6 +18,8 @@ export interface ThreadEventRecap {
   detail: string
   date: string
   action: ThreadEventAction | null
+  secondAction: ThreadEventAction | null
+  bookingId: string | null
 }
 
 export interface ThreadEvents {
@@ -49,16 +51,26 @@ export async function threadEvents(db: Db, actor: Actor, threadId: string, at?: 
        AND (m.created_at AT TIME ZONE $4)::date = ($3::timestamptz AT TIME ZONE $4)::date
      ORDER BY m.created_at`, [threadId, actor.userId, ref, viewerTz])
   const labels: string[] = []
-  if (rows.some((r) => r.updateKind === 'booking_confirmed')) labels.push('lesson booked')
-  if (rows.some((r) => r.updateKind === 'booking_cancelled' || r.updateKind === 'lesson_cancelled')) labels.push('lesson cancelled')
+  const has = (kind: string): boolean => rows.some((r) => r.updateKind === kind)
+  if (has('booking_confirmed')) labels.push('lesson booked')
+  if (has('booking_moved') || has('lesson_moved')) labels.push('lesson moved')
+  if (has('invite')) labels.push('camp invite')
+  if (has('booking_cancelled') || has('lesson_cancelled')) labels.push('lesson cancelled')
   const reminders = rows.filter((r) => r.updateKind === 'payment_remind').length
   if (reminders === 1) labels.push('payment reminder')
   else if (reminders > 1) labels.push(`payment reminder +${reminders}`)
+  if (has('payment_sent') || has('payment_received')) labels.push('payment sent')
+  if (has('dispute')) labels.push('payment not received')
+  if (has('refund')) labels.push('refund sent')
+  if (has('waitlist')) labels.push('waitlist update')
+  if (has('court_changed')) labels.push('court changed')
+  if (has('camp_day_cancelled')) labels.push('camp day cancelled')
+  if (has('camp_day_plan')) labels.push('day plan posted')
   const recap: ThreadEventRecap[] = []
   for (const row of rows.filter((r) => r.updateKind === 'booking_confirmed')) {
-    const [b] = await db.query<{ item: string; kind: string; startsAt: Date; coach: string; family: string; coachUserId: string; sessionId: string }>(
+    const [b] = await db.query<{ item: string; kind: string; startsAt: Date; coach: string; family: string; coachUserId: string; sessionId: string; bookingId: string }>(
       `SELECT o.title AS item, o.kind, s.starts_at AS "startsAt", cu.display_name AS coach, bu.display_name AS family, pr.user_id AS "coachUserId",
-        s.id AS "sessionId"
+        s.id AS "sessionId", b.id AS "bookingId"
        FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id
        JOIN providers pr ON pr.id = b.provider_id JOIN users cu ON cu.id = pr.user_id JOIN users bu ON bu.id = b.booked_by_user_id
        WHERE b.id = (SELECT subject_id FROM messages WHERE id = $1)`, [row.id])
@@ -72,6 +84,8 @@ export async function threadEvents(db: Db, actor: Actor, threadId: string, at?: 
       detail: when,
       date: shortDate(new Date(b.startsAt), viewerTz),
       action: base ? { label: base.label, path: `/sessions/${b.sessionId}` } : null,
+      secondAction: null,
+      bookingId: b.bookingId,
     })
   }
   return { todayCount: rows.length, labels, recap }

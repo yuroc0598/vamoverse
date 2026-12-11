@@ -114,15 +114,86 @@ export async function postConfirmUpdateOrSystemForIds(t: Db, bookingIds: string[
   if (missing.length) await postSystemMessage(t, { kind: 'booked', bookingIds: missing })
 }
 
+export async function postPaymentReceivedUpdate(
+  t: Db, booking: BookingLite, session: Pick<SessionView, 'providerId' | 'providerName' | 'title'>, amountCents: number, keySuffix: string,
+): Promise<boolean> {
+  const { familyUserId, familyName } = await parties(t, booking)
+  const r = await postUpdate(t, {
+    kind: 'payment_received', eventKey: `payment_received:${booking.id}:${keySuffix}`, actor: 'coach',
+    target: { direct: { providerId: session.providerId, familyUserId } },
+    params: { family: familyName, item: session.title, amount: formatMoney(amountCents), coach: first(session.providerName) },
+    subject: { type: 'booking', id: booking.id },
+  })
+  return r.posted.length > 0
+}
+
+export async function postRefundUpdate(
+  t: Db, booking: BookingLite,
+  session: Pick<SessionView, 'providerId' | 'providerName' | 'startsAt' | 'timezone'>,
+  amountCents: number, keySuffix: string,
+): Promise<boolean> {
+  const { familyUserId, familyName } = await parties(t, booking)
+  const item = `${formatDateTime(new Date(session.startsAt), session.timezone, { weekday: undefined, hour: undefined, minute: undefined })}’s lesson`
+  const r = await postUpdate(t, {
+    kind: 'refund', eventKey: `refund:${booking.id}:${keySuffix}`, actor: 'coach',
+    target: { direct: { providerId: session.providerId, familyUserId } },
+    params: { family: familyName, item, amount: formatMoney(amountCents), coach: first(session.providerName) },
+    subject: { type: 'booking', id: booking.id },
+  })
+  return r.posted.length > 0
+}
+
+export async function postWaitlistUpdate(
+  t: Db, booking: BookingLite, session: Pick<SessionView, 'providerId' | 'title'>, position: number,
+): Promise<boolean> {
+  const { familyUserId, familyName } = await parties(t, booking)
+  const r = await postUpdate(t, {
+    kind: 'waitlist', eventKey: `waitlist:${booking.id}:spot`, actor: 'system',
+    target: { direct: { providerId: session.providerId, familyUserId } },
+    params: { family: familyName, position: String(position), item: session.title },
+    subject: { type: 'booking', id: booking.id },
+  })
+  return r.posted.length > 0
+}
+
+export async function postPaymentRemindUpdate(
+  t: Db, booking: BookingLite,
+  session: Pick<SessionView, 'providerId' | 'providerName' | 'title'>,
+  amountCents: number, keySuffix: string, familyName: string,
+): Promise<boolean> {
+  const { familyUserId } = await parties(t, booking)
+  const r = await postUpdate(t, {
+    kind: 'payment_remind', eventKey: `payment_remind:${booking.id}:${keySuffix}`, actor: 'coach',
+    target: { direct: { providerId: session.providerId, familyUserId } },
+    params: { family: first(familyName), item: session.title, coach: first(session.providerName), amount: formatMoney(amountCents) },
+    subject: { type: 'booking', id: booking.id },
+  })
+  return r.posted.length > 0
+}
+
+export async function postDisputeUpdate(
+  t: Db, booking: BookingLite,
+  session: Pick<SessionView, 'providerId' | 'providerName' | 'title'>,
+  amountCents: number, keySuffix: string, familyName: string,
+): Promise<boolean> {
+  const { familyUserId } = await parties(t, booking)
+  const r = await postUpdate(t, {
+    kind: 'dispute', eventKey: `dispute:${booking.id}:${keySuffix}`, actor: 'coach',
+    target: { direct: { providerId: session.providerId, familyUserId } },
+    params: { family: first(familyName), item: session.title, coach: first(session.providerName), amount: formatMoney(amountCents) },
+    subject: { type: 'booking', id: booking.id },
+  })
+  return r.posted.length > 0
+}
 export async function postPaymentSentUpdate(
   t: Db, booking: Pick<BookingLite, 'id' | 'providerId' | 'playerId' | 'playerName' | 'bookedByUserId'>,
-  session: Pick<SessionView, 'providerId' | 'title'>, amountCents: number, method: SentMethod,
+  session: Pick<SessionView, 'providerId' | 'providerName' | 'title'>, amountCents: number, method: SentMethod,
 ): Promise<boolean> {
   const { familyUserId, familyName } = await parties(t, booking)
   const r = await postUpdate(t, {
     kind: 'payment_sent', eventKey: `payment_sent:${booking.id}:sent`, actor: 'family',
     target: { direct: { providerId: session.providerId, familyUserId } },
-    params: { family: familyName, item: session.title, amount: formatMoney(amountCents), method: PAY_METHOD_LABELS[method] },
+    params: { family: familyName, item: session.title, amount: formatMoney(amountCents), method: PAY_METHOD_LABELS[method], coach: first(session.providerName) },
     subject: { type: 'booking', id: booking.id },
   })
   return r.posted.length > 0
