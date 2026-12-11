@@ -13,14 +13,12 @@ async function groupBooked() {
 }
 
 describe('messages.start offering gate negatives (269b review)', () => {
-  it('a provider-blocked family still gets the id but cannot read (sync excludes blocks)', async () => {
+  it('a provider-blocked family gets not_found instead of the thread id (fail-closed)', async () => {
     const { coach, clinic } = await groupBooked()
     const maya = await makeUser('Maya Chen')
     await as(maya)('bookings.create', { sessionId: clinic.sessionIds[0] })
     await db.query(`INSERT INTO provider_blocks (provider_id, user_id) VALUES ($1, $2)`, [coach.providerId, maya.userId])
-    const mine = await as(maya)('messages.start', { offeringId: clinic.offering.id })
-    expect(typeof mine.threadId).toBe('string')
-    await expect(as(maya)('messages.read', { threadId: mine.threadId })).rejects.toThrow()
+    await expect(as(maya)('messages.start', { offeringId: clinic.offering.id })).rejects.toMatchObject({ code: 'not_found' })
   })
 
   it('a cancelled booking no longer opens the thread', async () => {
