@@ -140,7 +140,7 @@ export async function register(t: Db, actor: Actor, input: RegisterInput, ip: st
        looking_for_partner, partner_invite_code, waiting_partner_registration_id, order_id, fee_share_cents, order_position)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25)`,
     [id, event.id, option.id, event.creatorProviderId, player.id, player.displayName, actor.userId, status, choice.payMethod, price, paymentStatus,
-      status === 'held' ? new Date(Date.now() + HOLD_MS) : null, waitlist ? new Date() : null, input.photoConsent,
+      status === 'held' ? new Date(businessNow().getTime() + HOLD_MS) : null, waitlist ? new Date() : null, input.photoConsent,
       waiver?.id ?? null, waiver ? input.waiver!.signatureName : null, waiver ? actor.userId : null, waiver ? new Date() : null, waiver ? ip : null,
       doubles && looking, doubles ? newPartnerCode() : null, partnerOf && waitlist ? partnerOf : null, opts.order?.id ?? null, opts.order?.feeShareCents ?? null, opts.order?.position ?? null])
   if (status === 'confirmed') await addEventStudent(t, event, player.id)
@@ -185,7 +185,7 @@ async function giveEventSpot(t: Db, event: EventRow, reg: RegistrationRow, optio
   const kid = firstName(reg.playerName)
   if (reg.payMethod === 'card') {
     const start = new Date(span.firstStartsAt).getTime()
-    const expires = new Date(Math.min(start, Math.max(Date.now() + HOLD_MS, Math.min(Date.now() + OFFER_MS, start - 3_600_000))))
+    const expires = new Date(Math.min(start, Math.max(businessNow().getTime() + HOLD_MS, Math.min(businessNow().getTime() + OFFER_MS, start - 3_600_000))))
     await t.query(`UPDATE event_registrations SET status = 'offered', price_cents = $2, offer_expires_at = $3, updated_at = now() WHERE id = $1`, [reg.id, price, expires])
     await addEventStudent(t, event, reg.playerId)
     await notifyBooker(t, reg, 'event.waitlist_offered', admitted ? ADMIT_COPY.noticeOffered.replace('{coach}', coach).replace('{title}', event.title) : `A spot opened: ${event.title}`, `${reg.playerName} · ${option.label}.${payLine(price, event.creatorName, 'card', formatDateTime(expires, event.timezone)) || ` Take it by ${formatDateTime(expires, event.timezone)}.`}`, `event.offered:${reg.id}`)
@@ -509,13 +509,13 @@ export async function letGoHeldRegistration(t: Db, userId: string, id: string): 
 
 export async function expireRegistrationHolds(db: Db, tx: <T>(fn: (t: Db) => Promise<T>) => Promise<T>): Promise<number> {
   const due = await db.query<{ id: string }>(
-    `SELECT id FROM event_registrations WHERE (status = 'held' AND hold_expires_at < now()) OR (status = 'offered' AND offer_expires_at < now()) LIMIT 500`)
+    `SELECT id FROM event_registrations WHERE (status = 'held' AND hold_expires_at < $1::timestamptz) OR (status = 'offered' AND offer_expires_at < $1::timestamptz) LIMIT 500`, [businessNow()])
   await forEachIsolated(due, 'events.expire_hold_failed', (r) => r.id, async ({ id }) => {
     await tx(async (t) => {
       const { event, reg } = await lockRegistration(t, id)
       const rows = await t.query(
         `UPDATE event_registrations SET status = 'expired', hold_expires_at = NULL, offer_expires_at = NULL, updated_at = now()
-         WHERE id = $1 AND ((status = 'held' AND hold_expires_at < now()) OR (status = 'offered' AND offer_expires_at < now())) RETURNING id`, [id])
+         WHERE id = $1 AND ((status = 'held' AND hold_expires_at < $2::timestamptz) OR (status = 'offered' AND offer_expires_at < $2::timestamptz)) RETURNING id`, [id, businessNow()])
       if (!rows.length) return
       await cancelPendingCheckouts(t, id)
       await onEntryClosing(t, id)

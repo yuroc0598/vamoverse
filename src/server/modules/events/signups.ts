@@ -118,8 +118,8 @@ export async function listRegistrations(db: Db, event: EventRow, opts: { optionI
       if (full) freedTexts.set(r.registrationId, await freedSpotText(db, event, full))
     }
   }
-  const holds = new Map((await db.query<{ id: string; until: Date }>(`SELECT id, hold_expires_at AS until FROM event_registrations WHERE id = ANY($1) AND status = 'held' AND hold_expires_at > now()`,
-    [rows.filter((r) => r.status === 'held').map((r) => r.registrationId)])).map((h) => [h.id, h.until]))
+  const holds = new Map((await db.query<{ id: string; until: Date }>(`SELECT id, hold_expires_at AS until FROM event_registrations WHERE id = ANY($1) AND status = 'held' AND hold_expires_at > $2::timestamptz`,
+    [rows.filter((r) => r.status === 'held').map((r) => r.registrationId), businessNow()])).map((h) => [h.id, h.until]))
   return rows.map((r) => {
     const owed = r.status === 'confirmed' && (r.paymentStatus === 'due' || r.paymentStatus === 'failed')
     const remindable = owed && opts.canManageMoney && (!r.lastRemindedAt || Date.now() - new Date(r.lastRemindedAt).getTime() >= MANUAL_GAP_MS)
@@ -290,7 +290,7 @@ export async function registrationDetail(db: Db, actor: Actor, id: string, token
     orderStatus: await orderStatusFor(db, actor, { kind: 'registration', id }, access === 'owner' ? 'pay' : 'receive'),
     hold: access === 'owner' && reg.status === 'held'
       ? await heldFor(db, 'registration_id', id, (await maybeOne<{ until: Date | null }>(db, `SELECT hold_expires_at AS until FROM event_registrations WHERE id = $1`, [id]))?.until ?? null, event.timezone,
-        (await maybeOne<{ self: boolean }>(db, `SELECT p.user_id IS NOT NULL AND p.user_id = r.booked_by_user_id AS self FROM event_registrations r JOIN players p ON p.id = r.player_id WHERE r.id = $1`, [id]))?.self ? null : reg.playerName.trim().split(/\s+/)[0]) : null,
+        (await maybeOne<{ self: boolean }>(db, `SELECT p.user_id IS NOT NULL AND p.user_id = r.booked_by_user_id AS self FROM event_registrations r JOIN players p ON p.id = r.player_id WHERE r.id = $1`, [id]))?.self ? null : reg.playerName.trim().split(/\s+/)[0], businessNow().getTime()) : null,
     pendingPayment: Boolean(pending), refundedCents: refunded?.n ?? 0, balanceDueCents: unclaimed(owed, sentClaimOf(reg)), canPayBalance,
     ...refunds, paidCents: paid?.n ?? 0, payByCard: canPayBalance ? cardQuote(owedNow) : null,
     howToPay: access === 'owner' ? await registrationHowToPay(db, event, together ? { ...reg, playerName: together.players } : reg, together?.cents) : null,

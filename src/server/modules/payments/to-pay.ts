@@ -98,8 +98,8 @@ export async function toPayRead(db: Db, userId: string): Promise<{ toPay: ToPay 
      SELECT NULL, r.id, r.order_id, r.player_name, e.title || ' · ' || o.label, NULL, ARRAY(SELECT d.date::text FROM event_days d WHERE d.id = ANY(${regDaysSql('r', 'o')}) AND d.status = 'scheduled' ORDER BY d.date), o.label, e.timezone, r.hold_expires_at,
        (SELECT COALESCE(sum(x.amount_cents + x.processing_fee_cents), 0)::int FROM payments x WHERE x.registration_id = r.id AND x.status = 'pending' AND x.purpose <> 'card_setup'), r.order_position, (p.user_id = $1 OR r.player_id IS NULL), r.player_id, (p.guardian_user_id = $1)
      FROM event_registrations r JOIN events e ON e.id = r.event_id JOIN event_options o ON o.id = r.option_id LEFT JOIN players p ON p.id = r.player_id
-     WHERE (r.booked_by_user_id = $1 OR p.guardian_user_id = $1) AND r.status = 'held' AND r.hold_expires_at > now()
-     ORDER BY until, pos`, [userId])
+     WHERE (r.booked_by_user_id = $1 OR p.guardian_user_id = $1) AND r.status = 'held' AND r.hold_expires_at > $2::timestamptz
+     ORDER BY until, pos`, [userId, businessNow()])
   const rows: (Omit<ToPayItem, 'whose' | 'atCourt'> & { self: boolean; playerId: string | null; managed: boolean; due: Due | null; card: Card; orCard: OrCard; claim: string | null; claimCents: number })[] = [
     ...held.filter((h) => h.amountCents > 0).map((h) => ({
       names: first(h.playerName), self: h.self, playerId: h.playerId, managed: h.managed, coachName: '', note: null, waiting: false, cardFailed: false, feeKind: null,

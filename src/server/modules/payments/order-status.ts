@@ -97,7 +97,7 @@ async function pendingMembers(db: Db, actor: StatusViewer, scope?: StatusScope, 
        AND ($3::text[] IS NULL OR b.id = ANY($3) OR b.order_id IN (SELECT x.order_id FROM bookings x WHERE x.id = ANY($3) AND x.order_id IS NOT NULL))`, [actor.userId, actor.providerId ?? null, bookingIds])
   const registrations = await db.query<PendingRaw>(
     `SELECT r.id, r.order_id AS "orderId",
-       (${PAYER_SQL('r', 'pl', '$1')} AND (${REG_OWED_SQL} OR (r.status = 'held' AND r.hold_expires_at > now()))) AS "asPayer",
+       (${PAYER_SQL('r', 'pl', '$1')} AND (${REG_OWED_SQL} OR (r.status = 'held' AND r.hold_expires_at > $4::timestamptz))) AS "asPayer",
        (r.provider_id = $2 AND ${REG_OWED_SQL}) AS "asProvider",
        false AS "asEarly",
        r.status, r.payment_status AS "paymentStatus", r.pay_method AS "payMethod", NULL::text AS "cardTiming",
@@ -116,8 +116,8 @@ async function pendingMembers(db: Db, actor: StatusViewer, scope?: StatusScope, 
      FROM event_registrations r JOIN events e ON e.id = r.event_id JOIN event_options o ON o.id = r.option_id
        JOIN providers pr ON pr.id = r.provider_id JOIN providers ep ON ep.id = e.creator_provider_id JOIN users pu ON pu.id = pr.user_id JOIN users ub ON ub.id = r.booked_by_user_id LEFT JOIN players pl ON pl.id = r.player_id
      WHERE (${PAYER_SQL('r', 'pl', '$1')} OR r.provider_id = $2)
-       AND (${REG_OWED_SQL} OR (r.status = 'held' AND r.hold_expires_at > now()))
-       AND ($3::text[] IS NULL OR r.id = ANY($3) OR r.order_id IN (SELECT x.order_id FROM event_registrations x WHERE x.id = ANY($3) AND x.order_id IS NOT NULL))`, [actor.userId, actor.providerId ?? null, registrationIds])
+       AND (${REG_OWED_SQL} OR (r.status = 'held' AND r.hold_expires_at > $4::timestamptz))
+       AND ($3::text[] IS NULL OR r.id = ANY($3) OR r.order_id IN (SELECT x.order_id FROM event_registrations x WHERE x.id = ANY($3) AND x.order_id IS NOT NULL))`, [actor.userId, actor.providerId ?? null, registrationIds, businessNow()])
   const members: PendingMember[] = []
   const add = (kind: PendingMember['kind'], raw: PendingRaw) => {
     const held = raw.status === 'held'

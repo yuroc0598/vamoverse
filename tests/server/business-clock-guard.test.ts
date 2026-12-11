@@ -62,8 +62,6 @@ const SKIP_RES = [
   /window_start = CASE/,
   /safety_reviewed_at = now/,
   /pay_setup_at = now/,
-  /hold_expires_at\s*[<>=]+\s*now\(\)/,
-  /offer_expires_at\s*[<>=]+\s*now\(\)/,
   /VALUES\s*\([^;]*\bnow\(\)/,
   /SELECT \$1, u\.id.*now\(\) FROM users/,
   /createdAt: new Date\(\)/,
@@ -81,10 +79,20 @@ const ALLOW: Record<string, { patterns: string[]; total: number; why: string }> 
     total: 4,
     why: 'checkout expiry fallback + payment-processing windows (wall time).',
   },
+  'src/server/modules/payments/to-pay.ts': {
+    patterns: ['b\\.hold_expires_at > now'],
+    total: 1,
+    why: 'bookings held-and-unexpired read (wall-created holds); REG held read is business-bound ($2).',
+  },
+  'src/server/modules/bookings/sweep.ts': {
+    patterns: ['hold_expires_at < now'],
+    total: 1,
+    why: 'bookings hold-expiry probe (wall-created holds); REG probe is business-bound ($1).',
+  },
   'src/server/modules/bookings/engine.ts': {
-    patterns: ['now = Date\\.now', 'HOLD_MS', 'ends_at < now', 'starts_at > now'],
-    total: 5,
-    why: '30-min hold / 12-h offer window defaults (wall-created, wall-read action windows) + the wall-based completion sweep + series-accept candidate selection (fake-timer-pinned by pass-two).',
+    patterns: ['now = Date\\.now', 'HOLD_MS', 'ends_at < now', 'starts_at > now', 'hold_expires_at < now', 'offer_expires_at < now'],
+    total: 9,
+    why: '30-min hold / 12-h offer window defaults (wall-created, wall-read action windows) + the wall-based completion sweep + series-accept candidate selection (fake-timer-pinned by pass-two) + bookings hold/offer expiry sweep (wall-created, wall-read pair).',
   },
   'src/server/modules/bookings/commands.ts': {
     patterns: ['undoUntil.*Date\\.now'],
@@ -142,9 +150,9 @@ const ALLOW: Record<string, { patterns: string[]; total: number; why: string }> 
     why: '24-h manual-reminder throttle (rate-limit class).',
   },
   'src/server/modules/events/registrations.ts': {
-    patterns: ['HOLD_MS|OFFER_MS', 'waitlist \\? new Date', 'waiver \\? new Date'],
-    total: 5,
-    why: '30-min hold / 12-h offer action windows (wall-created, wall-read) + creation stamps.',
+    patterns: ['waitlist \\? new Date', 'waiver \\? new Date'],
+    total: 2,
+    why: 'creation stamps; hold/offer windows are business-created AND business-read (bound binds).',
   },
   'src/server/modules/payments/ledger.ts': {
     patterns: ['Date\\.now'],
@@ -177,9 +185,9 @@ const ALLOW: Record<string, { patterns: string[]; total: number; why: string }> 
     why: 'Stripe test simulator clock.',
   },
   'src/server/modules/payments/order-status.ts': {
-    patterns: ['MANUAL_GAP_MS'],
-    total: 1,
-    why: '24-h manual-reminder throttle.',
+    patterns: ['MANUAL_GAP_MS', 'b\\.hold_expires_at > now'],
+    total: 3,
+    why: '24-h manual-reminder throttle + bookings held-and-unexpired reads (wall-created holds); REG hold reads are business-bound ($4).',
   },
   'src/server/modules/payments/account.ts': {
     patterns: ['const to = new Date', 'created_at > now'],
@@ -188,8 +196,8 @@ const ALLOW: Record<string, { patterns: string[]; total: number; why: string }> 
   },
   'src/server/modules/payments/holds.ts': {
     patterns: ['Date\\.now'],
-    total: 1,
-    why: 'hold-expiry read; expiries are wall-created 30-min windows.',
+    total: 2,
+    why: 'hold-notice now defaults (wall for bookings; events callers pass business time explicitly).',
   },
   'src/server/modules/payments/settlement.ts': {
     patterns: ['date_trunc', 'created_at < now'],
@@ -317,5 +325,26 @@ describe('no new bare wall-clock reads in business-logic modules', () => {
     for (const [file, entry] of Object.entries(ALLOW)) {
       expect(counts[file] ?? 0, file).toBe(entry.total)
     }
+  })
+
+  it('hold/offer windows anchored to business creation are read on the business clock', () => {
+    const src = (rel: string) => readFileSync(rel, 'utf8')
+    const reg = src('src/server/modules/events/registrations.ts')
+    expect(reg).toContain('new Date(businessNow().getTime() + HOLD_MS)')
+    expect(reg).toContain('businessNow().getTime() + OFFER_MS')
+    expect(reg).toContain('hold_expires_at < $1::timestamptz')
+    expect(reg).toContain('hold_expires_at < $2::timestamptz')
+    const dayCancel = src('src/server/modules/schedule/day-cancel.ts')
+    expect(dayCancel).toContain('r.hold_expires_at < $4::timestamptz')
+    const sweep = src('src/server/modules/bookings/sweep.ts')
+    expect(sweep).toContain('hold_expires_at < $1::timestamptz')
+    const status = src('src/server/modules/payments/order-status.ts')
+    expect(status).toContain('r.hold_expires_at > $4::timestamptz')
+    const topay = src('src/server/modules/payments/to-pay.ts')
+    expect(topay).toContain('r.hold_expires_at > $2::timestamptz')
+    const holds = src('src/server/modules/payments/holds.ts')
+    expect(holds).toContain('now = Date.now()')
+    const signups = src('src/server/modules/events/signups.ts')
+    expect(signups).toContain('businessNow().getTime()) : null')
   })
 })

@@ -62,8 +62,8 @@ export async function cancelDay(t: Db, providerId: string, userId: string, date:
        FROM bookings b JOIN sessions s ON s.id = b.session_id WHERE b.session_id = ANY($1) AND b.status = ANY($3)
        UNION ALL
        SELECT COALESCE(r.player_id, r.id), r.booked_by_user_id, r.player_name, NULL, r.id, NULL, ${regDaysSql('r', 'o')}, (SELECT min(d.starts_at) FROM event_days d WHERE d.id = ANY($2) AND d.id = ANY(${regDaysSql('r', 'o')})), r.created_at
-       FROM event_registrations r JOIN event_options o ON o.id = r.option_id WHERE ${regDaysSql('r', 'o')} && $2::text[] AND r.status IN ('held','confirmed','offered') AND NOT (r.status = 'held' AND r.hold_expires_at < now()) AND NOT (r.status = 'offered' AND r.offer_expires_at < now())
-     ) p ORDER BY at, made`, [sessionIds, dayIds, OPEN_STATUSES])
+       FROM event_registrations r JOIN event_options o ON o.id = r.option_id WHERE ${regDaysSql('r', 'o')} && $2::text[] AND r.status IN ('held','confirmed','offered') AND NOT (r.status = 'held' AND r.hold_expires_at < $4::timestamptz) AND NOT (r.status = 'offered' AND r.offer_expires_at < $4::timestamptz)
+     ) p ORDER BY at, made`, [sessionIds, dayIds, OPEN_STATUSES, businessNow()])
   const firstNames = (list: { name: string }[]) => [...new Set(list.map((p) => p.name.trim().split(/\s+/)[0]))]
   const item = (kind: 'lesson' | 'camp_day', title: string, at: Date, who: { name: string }[]) => {
     const timeText = formatTime(at, timeZone).replace(/\u202f/g, ' ')
