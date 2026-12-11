@@ -615,6 +615,53 @@ export async function seedSamBooksAlexPrivate(): Promise<{ sessionId: string; bo
   return { sessionId: session.id, bookingId }
 }
 
+export async function seedLeoPrivateRescheduleSlots(): Promise<{ sessionIds: string[] }> {
+  // Frame 207: Reschedule only offers the same offering, and Leo's $35 junior-private lessons are
+  // single-session offerings. Add open slots to Leo's own offerings via addDate (their own times).
+  // addDateBack refuses real-past dates, so both slots are real-future (Dec 11/12).
+  assertCalendarFixtureEnv()
+  const [a] = await db.query<{ id: string; userId: string }>(
+    `SELECT pr.id AS id, u.id AS "userId" FROM providers pr JOIN users u ON u.id = pr.user_id WHERE lower(u.email) = 'alex@demo.vamoverse.app'`)
+  if (!a) throw new Error('Leo-slots fixture stopped: the stock coach alex@demo.vamoverse.app is missing.')
+  const alex = (await loadActor(db, a.userId)) as ProviderActor
+  const offerings = await db.query<{ id: string }>(
+    `SELECT DISTINCT o.id FROM offerings o JOIN sessions s ON s.offering_id = o.id JOIN bookings b ON b.session_id = s.id
+     JOIN players p ON p.id = b.player_id
+     WHERE o.provider_id = $1 AND o.kind = 'private' AND o.price_cents = 3500 AND p.display_name = 'Leo Kim'
+       AND b.status <> 'cancelled'`, [a.id])
+  if (!offerings.length) throw new Error('Leo-slots fixture stopped: Leo has no $35 junior-private offering.')
+  const sessionIds: string[] = []
+  for (const o of offerings) {
+    let opens = 0
+    for (const date of ['2026-12-11', '2026-12-12', '2026-12-13', '2026-12-14']) {
+      if (opens >= 2) break
+      const [has] = await db.query<{ id: string }>(
+        `SELECT s.id FROM sessions s WHERE s.offering_id = $1 AND s.status = 'scheduled'
+         AND (s.starts_at AT TIME ZONE 'America/Los_Angeles')::date = $2`, [o.id, date])
+      if (has) {
+        const [taken] = await db.query<{ n: number }>(
+          `SELECT count(*) AS n FROM bookings WHERE session_id = $1 AND status <> 'cancelled'`, [has.id])
+        if (Number(taken.n) === 0) { sessionIds.push(has.id); opens++ }
+        continue
+      }
+      try {
+        const added = await runAs(alex)('offerings.addDate', { offeringId: o.id, date, allowOverlap: true })
+        sessionIds.push((added as unknown as { sessionId: string }).sessionId)
+        opens++
+      } catch (error) {
+        if (!(error instanceof Error) || !error.message.includes('already have')) throw error
+      }
+    }
+  }
+  if (sessionIds.length < 2) throw new Error('Leo-slots fixture stopped: fewer than 2 open slots fit Leo’s offerings.')
+  for (const id of sessionIds) {
+    const [row] = await db.query<{ booked: number }>(
+      `SELECT (SELECT count(*) FROM bookings WHERE session_id = $1 AND status <> 'cancelled') AS booked`, [id])
+    if (Number(row.booked) !== 0) throw new Error('Leo-slots fixture stopped: a reschedule slot is taken.')
+  }
+  return { sessionIds }
+}
+
 export async function seedConnectionInvites(): Promise<{ lenaRequestId: string; leeRequestId: string }> {
   assertCalendarFixtureEnv()
   const [lena] = await db.query<{ id: string }>(`SELECT id FROM users WHERE lower(email) = $1`, [INVITE_LENA.email])
