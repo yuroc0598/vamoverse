@@ -36,7 +36,9 @@ struct LessonHistoryCompactTests {
     @Test func theLessonWithoutARosterEndsInAManageEditButton() {
         let screen = Self.source("LessonDetailScreen.swift")
         #expect(screen.contains("if !LessonDetail.showsRoster(past) {"))
-        #expect(screen.contains("Button { pushed = .manage } label: { outlineButtonLabel(\"Edit\") }"))
+        #expect(screen.contains("Button { pushed = .manage } label: { outlineButtonLabel(\"Edit\", minHeight: 47) }"))
         #expect(screen.contains(".accessibilityIdentifier(\"lesson.editBottom\")"))
+        #expect(screen.contains("VStack(spacing: 9) {"), "Message and Edit share one row so the gap is 9, not List row spacing")
+        #expect(screen.contains("minHeight: 48) }"), "Message is 48 tall per r7-124")
     }
 }

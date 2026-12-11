@@ -167,16 +167,17 @@ private struct LessonDetailBody: View {
             }
             if coach {
                 Section {
-                    Button { Task { await message() } } label: { Text("Message \(firstName)").fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 44) }
-                        .buttonStyle(EPButtonStyle(role: .secondary))
-                        .accessibilityIdentifier("lesson.message")
-                    if !LessonDetail.showsRoster(past) {
-                        Button { pushed = .manage } label: { outlineButtonLabel("Edit") }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("lesson.editBottom")
-                            .padding(.top, 9)
-                            .listRowSeparator(.hidden)
+                    VStack(spacing: 9) {
+                        Button { Task { await message() } } label: { Text("Message \(firstName)").fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 48) }
+                            .buttonStyle(EPButtonStyle(role: .secondary))
+                            .accessibilityIdentifier("lesson.message")
+                        if !LessonDetail.showsRoster(past) {
+                            Button { pushed = .manage } label: { outlineButtonLabel("Edit", minHeight: 47) }
+                                .buttonStyle(.plain)
+                                .accessibilityIdentifier("lesson.editBottom")
+                        }
                     }
+                    .listRowSeparator(.hidden)
                 }
             }
         }
@@ -192,8 +193,8 @@ private struct LessonDetailBody: View {
         .task(id: draft) { await autosave() }
     }
 
-    @ViewBuilder private func outlineButtonLabel(_ title: String) -> some View {
-        Text(title).fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 44)
+    @ViewBuilder private func outlineButtonLabel(_ title: String, minHeight: CGFloat = 44) -> some View {
+        Text(title).fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: minHeight)
             .foregroundStyle(EP.green)
             .background(EP.white, in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.controlRadius, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.controlRadius, style: .continuous).strokeBorder(EP.green, lineWidth: 1))
