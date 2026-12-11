@@ -219,6 +219,11 @@ struct PackPaySheet: View {
             return BalancePayQuote.make(title: pay.title, subtitle: pay.subtitle, amountCents: detail.balanceDueCents ?? 0, payeeName: detail.howToPay?.payeeName ?? detail.session.providerName, payByCard: detail.payByCard, how: detail.howToPay)
         case .eventBalance, .eventCheckout:
             let detail = try await session.api.run(.eventsRegistration, RegistrationInput(registrationId: pay.ref, token: pay.token))
+            if pay.kind == .eventCheckout, let playerId = detail.registration.playerId,
+               let quoted = try? await session.api.run(.eventsQuote, EventsQuoteInput(eventId: detail.registration.eventId, optionId: detail.registration.optionId, playerIds: [playerId])) {
+                let payee = detail.howToPay?.payeeName.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                return PackPayQuote.mapSignup(title: pay.title, subtitle: pay.subtitle, payeeFirst: payee.split(separator: " ").first.map(String.init) ?? payee, quote: quoted)
+            }
             return BalancePayQuote.make(title: pay.title, subtitle: pay.subtitle, amountCents: detail.balanceDueCents, payeeName: detail.howToPay?.payeeName ?? "", payByCard: detail.payByCard, how: detail.howToPay)
         }
     }

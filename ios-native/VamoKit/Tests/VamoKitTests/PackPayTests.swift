@@ -135,4 +135,15 @@ struct SharedPaySheetModelTests {
         #expect(balance.payOptions.first?.totalCents == signup.payOptions.first?.totalCents)
         checkInvariants(balance)
     }
+
+    @Test func heldConfirmQuotesThroughTheSignupShape() throws {
+        let held = try decode(EventQuote.self, ["event": ["id": "evt_1", "title": "Winter Junior Camp"],
+                                                 "option": ["id": "opt_1", "label": "Full week", "priceCents": 22500], "playerCount": 1,
+                                                 "payOptions": [cardOptions(price: 22500, fee: 675)], "suggestedMethod": "card",
+                                                 "payHow": ["venmoHandle": "alex-tennis", "venmoQr": NSNull(), "zelleQr": NSNull(), "zelleContact": NSNull(), "takesCash": false,
+                                                            "methodChoices": [["value": "card", "allowed": true]]]])
+        let confirm = PackPayQuote.mapSignup(title: "Winter Junior Camp", subtitle: "Pay to confirm", payeeFirst: "Alex", quote: held)
+        #expect(confirm.amountCents == 22500)
+        checkInvariants(confirm)
+    }
 }
