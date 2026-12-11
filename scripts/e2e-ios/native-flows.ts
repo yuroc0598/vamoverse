@@ -1472,6 +1472,16 @@ export const nativeJourneys: NativeStep[] = [
     },
   },
   {
+    name: 'A player views a hitter’s photo large from his public page without edit options',
+    test: 'Journeys/test78b_PlayerViewsAProvidersPhotoLarge',
+    prepare: async (db) => {
+      const sam = await one<{ id: string; url: string | null }>(db, `SELECT id, avatar_url AS url FROM users WHERE email = 'sam@demo.vamoverse.app'`)
+      if (!sam.url) throw new Error("Sam has no seeded photo; reseed the lane before running test78b")
+      return {}
+    },
+    check: async () => "Sam’s photo sheet with no Take photo or Remove photo",
+  },
+  {
     name: 'A coach changes a private lesson price in a small sheet from Me → Lessons, and Prices and Cancel rules open short pages',
     test: 'Journeys/test79_CoachChangesAPriceAndOpensShortPricePages',
     prepare: async (db, shared) => {

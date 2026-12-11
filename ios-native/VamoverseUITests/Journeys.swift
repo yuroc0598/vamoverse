@@ -2351,6 +2351,19 @@ final class Journeys: XCTestCase {
     }
 
     @MainActor
+    func test78b_PlayerViewsAProvidersPhotoLarge() {
+        let app = launch(as: "maya@demo.vamoverse.app", open: "/p/sam-okafor")
+        let photo = app.buttons["provider.photo"]
+        XCTAssertTrue(photo.waitForExistence(timeout: 20), "Sam's photo on his page")
+        photo.tap()
+        XCTAssertTrue(app.staticTexts["Sam’s photo"].waitForExistence(timeout: 5), "the view-only photo sheet")
+        XCTAssertFalse(app.buttons["Take photo"].exists, "no Take photo on someone else's photo")
+        XCTAssertFalse(app.buttons["Remove photo"].exists, "no Remove on someone else's photo")
+        app.buttons["provider.photo.cancel"].tap()
+        XCTAssertTrue(app.buttons["provider.photo"].waitForExistence(timeout: 5), "back on Sam's page")
+    }
+
+    @MainActor
     func test79_CoachChangesAPriceAndOpensShortPricePages() {
         let price = env("VAMO_PRICE")
         let app = launch(as: "alex@demo.vamoverse.app")

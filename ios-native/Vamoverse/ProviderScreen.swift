@@ -23,6 +23,7 @@ struct ProviderScreen: View {
     @State private var busy = false
     @State private var booking = false
     @State private var payPack: CreditPackage?
+    @State private var showingPhoto = false
 
     struct Data: Sendable {
         let schedule: PublicSchedule
@@ -197,8 +198,27 @@ struct ProviderScreen: View {
     private func header(_ provider: PublicSchedule.Provider, joined: Bool, isSelf: Bool, reload: @escaping @MainActor () async -> Void) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 14) {
-                Avatar(name: provider.displayName, photoUrl: provider.avatarUrl, size: 56)
-                    .accessibilityIdentifier("provider.photo")
+                Button { showingPhoto = true } label: {
+                    Avatar(name: provider.displayName, photoUrl: provider.avatarUrl, size: 56)
+                }
+                .accessibilityIdentifier("provider.photo")
+                .accessibilityLabel("\(providerFirstName(provider.displayName))’s photo")
+                .sheet(isPresented: $showingPhoto) {
+                    VStack(spacing: 12) {
+                        Text("\(providerFirstName(provider.displayName))’s photo")
+                            .font(.headline)
+                            .accessibilityAddTraits(.isHeader)
+                        Avatar(name: provider.displayName, photoUrl: provider.avatarUrl, size: 96)
+                        Button("Cancel", role: .cancel) { showingPhoto = false }
+                            .frame(maxWidth: .infinity, minHeight: 48)
+                            .contentShape(Rectangle())
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("provider.photo.cancel")
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 24)
+                    .presentationDetents([.medium])
+                }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(provider.displayName).font(.system(size: 18, weight: .bold))
                     Text(([provider.offersCoaching ? "Coach" : nil, provider.offersHitting ? "Hitting partner" : nil].compactMap { $0 }
