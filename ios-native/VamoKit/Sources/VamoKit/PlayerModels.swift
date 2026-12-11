@@ -225,6 +225,8 @@ public struct BookingDetail: Decodable, Sendable, Equatable {
     public let cancelTerms: CancelTerms?
     public let headline: Headline
     public let prepaidLessonsLeft: Int?
+    public let rescheduledFrom: String?
+    public let rescheduledBy: String?
 }
 
 public struct SessionPage: Decodable, Sendable, Equatable {

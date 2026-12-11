@@ -53,6 +53,8 @@ public struct MoveBookingInput: Encodable, Sendable, Equatable {
 public struct MoveBookingResult: Decodable, Sendable, Equatable {
     public let booking: Booking
     public let message: String
+    public let rescheduledFrom: String?
+    public let rescheduledBy: String?
 }
 
 extension Command where Input == BookingInput, Output == MoveTargetsResponse {

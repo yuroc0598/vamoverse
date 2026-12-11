@@ -61,6 +61,8 @@ private struct BookingContent: View {
 
     private var canReschedule: Bool { BookingReschedule.canOffer(detail: detail) }
     private var rescheduleCoach: String { BookingReschedule.coachFirst(detail.session.providerName) }
+    private var rescheduleFrom: String? { detail.rescheduledFrom ?? booking.rescheduledFrom }
+    private var rescheduleBy: String? { detail.rescheduledBy ?? booking.rescheduledBy }
 
     private var iPaidControlsPresent: Bool {
         guard let how = detail.howToPay else { return false }
@@ -109,7 +111,7 @@ private struct BookingContent: View {
                         .background(SagePaint.infoFill, in: RoundedRectangle(cornerRadius: 12))
                 }
                 headline
-                if BookingReschedule.showsFamilyBanner(rescheduledBy: booking.rescheduledBy), let from = booking.rescheduledFrom {
+                if BookingReschedule.showsFamilyBanner(rescheduledBy: rescheduleBy), let from = rescheduleFrom {
                     Text(BookingReschedule.movedBanner(fromDay: from, coach: rescheduleCoach))
                         .font(.subheadline).padding(12).frame(maxWidth: .infinity, alignment: .leading)
                         .background(SagePaint.infoFill, in: RoundedRectangle(cornerRadius: 12))

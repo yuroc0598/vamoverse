@@ -22,6 +22,8 @@ describe('family reschedule (207/218)', () => {
   it('tolerantly decodes the family-move banner fields on Booking', () => {
     expect(models).toContain('public let rescheduledFrom: String?')
     expect(models).toContain('public let rescheduledBy: String?')
+    expect(move).toContain('public let rescheduledFrom: String?')
+    expect(move).toContain('public let rescheduledBy: String?')
   })
 
   it('hides Reschedule once past the free-cancel deadline unless the coach moved it, plus camps and providers', () => {
@@ -54,6 +56,7 @@ describe('family reschedule (207/218)', () => {
   it('shows the moved-here banner only for the family mover', () => {
     expect(screen).toContain('.accessibilityIdentifier("booking.movedFrom")')
     expect(screen).toContain('showsFamilyBanner(rescheduledBy:')
+    expect(screen).toContain('detail.rescheduledFrom ?? booking.rescheduledFrom')
     expect(move).toContain('Moved here from \\(fromDay).')
     expect(move).toContain('was told.')
   })

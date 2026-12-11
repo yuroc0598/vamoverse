@@ -82,4 +82,12 @@ struct BookingMoveTests {
         #expect(BookingReschedule.showsFamilyBanner(rescheduledBy: got.rescheduledBy))
         #expect(BookingReschedule.movedBanner(fromDay: got.rescheduledFrom!, coach: "Alex") == "Moved here from Mon, Dec 1. Alex was told.")
     }
+
+    @Test func moveResultCarriesTopLevelRescheduleFields() throws {
+        let json = "{\"booking\":\(bookingJSON(extra: "")),\"message\":\"Moved to Wed, Dec 3. Alex has been told.\",\"rescheduledFrom\":\"Mon, Dec 1\",\"rescheduledBy\":\"family\"}"
+        let got = try VamoJSON.decoder().decode(MoveBookingResult.self, from: Data(json.utf8))
+        #expect(got.rescheduledFrom == "Mon, Dec 1")
+        #expect(got.rescheduledBy == "family")
+        #expect(BookingReschedule.showsFamilyBanner(rescheduledBy: got.rescheduledBy))
+    }
 }
