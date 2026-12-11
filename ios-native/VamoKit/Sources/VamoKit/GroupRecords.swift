@@ -91,17 +91,19 @@ public struct GroupDetailsMember: Decodable, Sendable, Equatable {
     public let coach: Bool
     public let shownAs: String
     public let profile: ChatProfileTarget?
+    public let tap: MemberTap?
 
-    public init(label: String, photoUrl: String? = nil, me: Bool = false, coach: Bool = false, shownAs: String = "real", profile: ChatProfileTarget? = nil) {
+    public init(label: String, photoUrl: String? = nil, me: Bool = false, coach: Bool = false, shownAs: String = "real", profile: ChatProfileTarget? = nil, tap: MemberTap? = nil) {
         self.label = label
         self.photoUrl = photoUrl
         self.me = me
         self.coach = coach
         self.shownAs = shownAs
         self.profile = profile
+        self.tap = tap
     }
 
-    private enum Keys: String, CodingKey { case label, photoUrl, me, coach, shownAs, profile }
+    private enum Keys: String, CodingKey { case label, photoUrl, me, coach, shownAs, profile, tap }
 
     private struct Target: Decodable {
         let type: String?
@@ -122,9 +124,24 @@ public struct GroupDetailsMember: Decodable, Sendable, Equatable {
         case ("person", _, let playerId?): profile = .person(playerId: playerId)
         default: profile = nil
         }
+        tap = (try? c.decodeIfPresent(MemberTap.self, forKey: .tap)) ?? nil
     }
 
     public var face: ChatProfileTap.Face { GroupFace.make(label: label, photoUrl: photoUrl, shownAs: shownAs) }
+}
+
+public struct MemberTap: Decodable, Sendable, Equatable {
+    public let kind: String?
+    public let slug: String?
+    public let playerId: String?
+    public let userId: String?
+
+    public init(kind: String? = nil, slug: String? = nil, playerId: String? = nil, userId: String? = nil) {
+        self.kind = kind
+        self.slug = slug
+        self.playerId = playerId
+        self.userId = userId
+    }
 }
 
 public struct GroupDetailsCan: Decodable, Sendable, Equatable {

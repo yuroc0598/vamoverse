@@ -171,6 +171,10 @@ struct GroupDetailsScreen: View {
 
     private func openMember(_ member: GroupDetailsMember) {
         switch GroupMemberTap.action(for: member) {
+        case .student(let id):
+            navigator.open(.student(id: id), isProvider: session.account?.isProvider ?? false)
+        case .player(let id):
+            navigator.open(.player(userId: id), isProvider: session.account?.isProvider ?? false)
         case .provider(let slug):
             navigator.open(.provider(slug: slug), isProvider: session.account?.isProvider ?? false)
         case .aliasCard(let name):

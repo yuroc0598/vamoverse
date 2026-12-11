@@ -3,8 +3,8 @@ import Testing
 @testable import VamoKit
 
 struct GroupMemberTapTests {
-    private func member(_ label: String = "Alex Rivera", me: Bool = false, coach: Bool = false, shownAs: String = "real", photo: String? = nil, profile: ChatProfileTarget? = .provider(slug: "alex-rivera")) -> GroupDetailsMember {
-        GroupDetailsMember(label: label, photoUrl: photo, me: me, coach: coach, shownAs: shownAs, profile: profile)
+    private func member(_ label: String = "Alex Rivera", me: Bool = false, coach: Bool = false, shownAs: String = "real", photo: String? = nil, profile: ChatProfileTarget? = .provider(slug: "alex-rivera"), tap: MemberTap? = nil) -> GroupDetailsMember {
+        GroupDetailsMember(label: label, photoUrl: photo, me: me, coach: coach, shownAs: shownAs, profile: profile, tap: tap)
     }
 
     private func decode(_ object: [String: Any]) throws -> GroupDetailsMember {
@@ -64,5 +64,35 @@ struct GroupMemberTapTests {
     @Test func theTapLabelNamesTheTrimmedMember() {
         #expect(GroupMemberTap.openLabel(for: member("  Alex Rivera ")) == "Open profile: Alex Rivera")
         #expect(GroupMemberTap.openLabel(for: member("Bold Heron", shownAs: "alias", profile: nil)) == "Open profile: Bold Heron")
+    }
+
+    @Test func anExplicitTapBeatsTheLegacyProjection() {
+        #expect(GroupMemberTap.action(for: member("Maya Chen", profile: .person(playerId: "ply_1"), tap: MemberTap(kind: "student", playerId: "ply_0123456789abcdef0123456789abcdef"))) == .student(playerId: "ply_0123456789abcdef0123456789abcdef"))
+        #expect(GroupMemberTap.action(for: member("Rae Outsider", profile: nil, tap: MemberTap(kind: "player", userId: "usr_abc123"))) == .player(userId: "usr_abc123"))
+        #expect(GroupMemberTap.action(for: member("Alex Rivera", coach: true, tap: MemberTap(kind: "provider", slug: "alex-rivera"))) == .provider(slug: "alex-rivera"))
+        #expect(GroupMemberTap.action(for: member("Bold Heron", shownAs: "alias", tap: MemberTap(kind: "alias"))) == .aliasCard(name: "Bold Heron"))
+        #expect(GroupMemberTap.isTappable(member("Maya Chen", profile: .person(playerId: "ply_1"), tap: MemberTap(kind: "student", playerId: "ply_1"))))
+    }
+
+    @Test func aTapWithAnUnusableTargetStaysInert() {
+        #expect(GroupMemberTap.action(for: member("Maya Chen", tap: MemberTap(kind: "student"))) == .inert)
+        #expect(GroupMemberTap.action(for: member("Maya Chen", tap: MemberTap(kind: "student", playerId: "../crew")))) == .inert)
+        #expect(GroupMemberTap.action(for: member("Rae Outsider", tap: MemberTap(kind: "player", userId: ""))) == .inert)
+        #expect(GroupMemberTap.action(for: member("Alex Rivera", tap: MemberTap(kind: "provider", slug: "Alex-Rivera"))) == .inert)
+        #expect(GroupMemberTap.action(for: member("Maya Chen", tap: MemberTap(kind: "crew", playerId: "ply_1"))) == .inert)
+        #expect(GroupMemberTap.action(for: member("Maya Chen", tap: MemberTap())) == .inert)
+        #expect(GroupMemberTap.action(for: member("Maya Chen", me: true, tap: MemberTap(kind: "student", playerId: "ply_1"))) == .inert)
+    }
+
+    @Test func anAbsentTapFallsBackToTheLegacyProjection() throws {
+        #expect(GroupMemberTap.action(for: member("Alex Rivera", tap: nil)) == .provider(slug: "alex-rivera"))
+        #expect(GroupMemberTap.action(for: member("Bold Heron", shownAs: "alias", profile: nil, tap: nil)) == .aliasCard(name: "Bold Heron"))
+        #expect(GroupMemberTap.action(for: member("Maya Chen", profile: .person(playerId: "ply_1"), tap: nil)) == .inert)
+        let plain = try decode(["label": "Alex Rivera", "photoUrl": NSNull(), "me": false, "coach": true, "shownAs": "real"])
+        #expect(plain.tap == nil && GroupMemberTap.action(for: plain) == .inert)
+        let tapped = try decode(["label": "Maya Chen", "photoUrl": NSNull(), "me": false, "coach": false, "shownAs": "real",
+                                 "profile": ["type": "person", "playerId": "ply_1"],
+                                 "tap": ["kind": "student", "playerId": "ply_1"]])
+        #expect(tapped.tap == MemberTap(kind: "student", playerId: "ply_1") && GroupMemberTap.action(for: tapped) == .student(playerId: "ply_1"))
     }
 }
