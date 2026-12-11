@@ -31,4 +31,21 @@ describe("177 Rating · area sheet (build #10)", () => {
     expect(screen).toContain('try await session.api.run(.providerUpdate, input)')
     expect(screen).toContain('try await session.api.run(.accountPatch, patch)')
   })
+
+  it('shows ratings without the source suffix on the page summaries', () => {
+    const page = readFileSync('ios-native/Vamoverse/MyPageScreen.swift', 'utf8')
+    const format = readFileSync('ios-native/VamoKit/Sources/VamoKit/Formatting.swift', 'utf8')
+    expect(format).toContain('public static func ratingShort(_ r: Rating) -> String')
+    expect(format).toContain('public static func levelShortSummary(ratings: [Rating]?, tier: String?) -> String?')
+    expect(screen).toContain('VamoFormat.levelShortSummary(ratings: $0.ratings, tier: $0.tier)')
+    expect(page).toContain('VamoFormat.levelShortSummary(ratings: $0.ratings, tier: $0.tier)')
+    expect(page).toContain('VamoFormat.levelShortSummary(ratings: publicProvider.ratings, tier: publicProvider.tier)')
+  })
+
+  it('reads the server-resolved role label for coach summaries', () => {
+    const page = readFileSync('ios-native/Vamoverse/MyPageScreen.swift', 'utf8')
+    expect(models).toContain('public let roleLabel: String?')
+    expect(screen).toContain('let role = provider?.roleLabel ?? Self.roleText(settings)')
+    expect(page).toContain('let roleName = publicProvider.roleLabel ?? (settings.offersCoaching ? "Coach" : "Paid hitter")')
+  })
 })

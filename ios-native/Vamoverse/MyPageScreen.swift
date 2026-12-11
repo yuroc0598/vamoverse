@@ -180,7 +180,7 @@ struct MyPageScreen: View {
     private func memberContent(account: AccountDetails, family: [Player]) -> some View {
         let current = currentKey
         let roleName = verdict.flatMap { $0.key == current ? $0 : nil }?.role?.rawValue
-        let level = family.first { $0.userId == session.account?.userId }.flatMap { VamoFormat.levelSummary(ratings: $0.ratings, tier: $0.tier) }
+        let level = family.first { $0.userId == session.account?.userId }.flatMap { VamoFormat.levelShortSummary(ratings: $0.ratings, tier: $0.tier) }
         let detail = ([roleName, account.city, level].compactMap { $0 }.filter { !$0.isEmpty }).joined(separator: " · ")
         return VStack(spacing: 0) {
             band(shareUrl: memberShare())
@@ -205,8 +205,8 @@ struct MyPageScreen: View {
     private func providerContent(account: AccountDetails, settings: ProviderSettings, page: MyPageState,
                                 publicProvider: PublicSchedule.Provider, events: [EventCard], courts: [Court],
                                 certs: [Certification], offerings: [Offering], packs: [OwnPackage]) -> some View {
-        let level = VamoFormat.levelSummary(ratings: publicProvider.ratings, tier: publicProvider.tier)
-        let roleName = settings.offersCoaching ? "Coach" : "Paid hitter"
+        let level = VamoFormat.levelShortSummary(ratings: publicProvider.ratings, tier: publicProvider.tier)
+        let roleName = publicProvider.roleLabel ?? (settings.offersCoaching ? "Coach" : "Paid hitter")
         let detail = ([roleName] + [level].compactMap { $0 } + [settings.homeArea].compactMap { $0 }).joined(separator: " · ")
         VStack(spacing: 0) {
             band(shareUrl: session.api.baseURL.appending(path: "p/\(settings.slug)"))

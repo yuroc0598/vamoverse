@@ -335,8 +335,9 @@ private struct CoachMyPageEdit: View {
     }
 
     private func coachLine(_ settings: ProviderSettings, provider: PublicSchedule.Provider?) -> String {
-        let level = provider.flatMap { VamoFormat.levelSummary(ratings: $0.ratings, tier: $0.tier) }
-        return ([Self.roleText(settings), level, settings.homeArea].compactMap { $0 }.filter { !$0.isEmpty }).joined(separator: " · ")
+        let level = provider.flatMap { VamoFormat.levelShortSummary(ratings: $0.ratings, tier: $0.tier) }
+        let role = provider?.roleLabel ?? Self.roleText(settings)
+        return ([role, level, settings.homeArea].compactMap { $0 }.filter { !$0.isEmpty }).joined(separator: " · ")
     }
 
     @MainActor
@@ -512,7 +513,7 @@ private struct PlayerMyPageEdit: View {
             let account = data.0
             let selfPlayer = data.1.first { $0.userId == session.account?.userId }
             let isPlayer = selfPlayer != nil
-            let level = selfPlayer.flatMap { VamoFormat.levelSummary(ratings: $0.ratings, tier: $0.tier) }
+            let level = selfPlayer.flatMap { VamoFormat.levelShortSummary(ratings: $0.ratings, tier: $0.tier) }
             let roleLine = ([MyPage.role(data.2)?.rawValue, level, account.city].compactMap { $0 }.filter { !$0.isEmpty }).joined(separator: " · ")
             ScrollView {
                 VStack(alignment: .leading, spacing: 6) {

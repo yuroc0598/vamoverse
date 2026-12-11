@@ -34,7 +34,7 @@ describe('Native player My page source contract', () => {
     expect(screen).not.toMatch(/\.clientsGet|AppLink\.provider|AdultQR|MeShareScreen|PhotoButton/)
     expect(screen).toContain('.familyList')
     expect(screen).toContain('family.first { $0.userId == session.account?.userId }')
-    expect(screen).toContain('VamoFormat.levelSummary(ratings: $0.ratings, tier: $0.tier)')
+    expect(screen).toContain('VamoFormat.levelShortSummary(ratings: $0.ratings, tier: $0.tier)')
     expect(screen).toContain('([roleName, account.city, level]')
     const member = screen.slice(screen.indexOf('private func memberContent'), screen.indexOf('private func memberShare'))
     expect(member).not.toContain('learnerButtons()')

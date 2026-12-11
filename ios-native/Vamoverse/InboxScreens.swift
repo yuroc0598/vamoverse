@@ -9,6 +9,7 @@ struct MessagesScreen: View {
     @State private var search: SearchState = .idle
     @State private var searchGate = ChatSearchGate()
     @State private var deleting: MessageThread?
+    @State private var moreThread: MessageThread?
     @State private var showRequests = false
     @State private var requests: RequestsModel?
     @State private var showInvitations = false
@@ -106,6 +107,7 @@ struct MessagesScreen: View {
             } message: { thread in
                 Text(ChatList.deleteMessage(thread))
             }
+            .sheet(item: $moreThread) { thread in menuSheet(thread) }
             .refreshable { await reload() }
         }
     }
@@ -216,7 +218,28 @@ struct MessagesScreen: View {
                 Button(left.label, role: left == .delete ? .destructive : nil) { Task { await apply(left, to: thread) } }
                     .tint(left == .delete ? SagePaint.destructive : SagePaint.neutralAction).accessibilityIdentifier("chat.swipe.\(left.label.lowercased())")
             }
+            Button("More") { moreThread = thread }
+                .tint(SagePaint.neutralAction).accessibilityIdentifier("chat.swipe.more")
         }
+    }
+
+    private func menuSheet(_ thread: MessageThread) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(thread.title).font(.headline).padding(.horizontal, 16).padding(.vertical, 12)
+                .accessibilityIdentifier("chat.menu.title")
+            ForEach(ChatList.menuRows(thread), id: \.self) { swipe in
+                Button(swipe.label, role: swipe == .delete ? .destructive : nil) {
+                    moreThread = nil
+                    Task { await apply(swipe, to: thread) }
+                }
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
+                .accessibilityIdentifier("chat.menu.\(swipe.label.lowercased())")
+                Divider()
+            }
+        }
+        .padding(.bottom, 12)
+        .presentationDetents([.medium])
     }
 
     @ViewBuilder private var searchSections: some View {

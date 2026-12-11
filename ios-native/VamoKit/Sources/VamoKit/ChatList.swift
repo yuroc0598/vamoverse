@@ -5,7 +5,7 @@ public struct ChatSections: Sendable, Equatable {
     public var isEmpty: Bool { threads.isEmpty }
 }
 
-public enum ChatSwipe: Sendable, Equatable {
+public enum ChatSwipe: Sendable, Equatable, Hashable {
     case read
     case unread
     case delete
@@ -81,6 +81,10 @@ public enum ChatList {
         }
         if action == .delete || action == .none { return action }
         return isGroup(thread.kind) ? action : nil
+    }
+
+    public static func menuRows(_ thread: MessageThread) -> [ChatSwipe] {
+        [rightSwipe(thread), leftSwipe(thread)].compactMap { $0 }
     }
 
     public static func firstName(_ title: String) -> String { title.split(separator: " ").first.map(String.init) ?? title }

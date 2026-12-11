@@ -202,7 +202,7 @@ struct StudentScreen: View {
             .navigationDestination(item: $historyRow) { row in LessonDetailScreen(sessionId: row.sessionId, playerId: row.playerId).sagePush() }
             .navigationDestination(isPresented: $historyAll) { LessonHistoryListScreen(rows: student.history ?? [], person: student.playerName, subtitle: student.playerName).sagePush() }
             .navigationDestination(isPresented: $levelsShown) {
-                if let progress = data.progress { SetLevelsScreen(playerId: student.playerId, progress: progress, changed: { _ in Task { await reload() } }).sagePush() }
+                if let progress = data.progress { SetLevelsScreen(playerId: student.playerId, name: student.playerName, progress: progress, changed: { _ in Task { await reload() } }).sagePush() }
             }
             .sheet(isPresented: $inviting) { InviteSheet(playerId: student.playerId, finished: { Task { await reload() } }, onPrivate: { inviteBook = $0 }) }
             .navigationDestination(item: $inviteBook) { book in

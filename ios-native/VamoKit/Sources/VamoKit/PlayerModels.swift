@@ -290,6 +290,7 @@ public struct PublicSchedule: Decodable, Sendable, Equatable {
         public let certifications: [PublicCertification]?
         public let ratings: [Rating]?
         public let tier: String?
+        public let roleLabel: String?
         public let aboutMe: String?
     }
 
