@@ -805,6 +805,8 @@ private struct AliasCardSheet: View {
 
 private struct ThreadEventsSummary: View {
     let events: ThreadEvents
+    @Environment(Navigator.self) private var navigator
+    @Environment(SessionStore.self) private var session
     @State private var collapsed = false
 
     var body: some View {
@@ -826,6 +828,11 @@ private struct ThreadEventsSummary: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(row.title).font(.subheadline.weight(.medium)).epText(.primary)
                     Text("\(row.detail) · \(row.date)").font(.footnote).epText(.primary)
+                    if let action = row.action, let link = ChatRowCopy.recapLink(action) {
+                        Button(action.label) { navigator.open(link, isProvider: session.account?.isProvider ?? false) }
+                            .font(.footnote.weight(.semibold))
+                            .accessibilityIdentifier("conversation.recap.action.\(row.id)")
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(12)
@@ -903,7 +910,7 @@ struct ConversationScreen: View {
                         .onAppear { proxy.scrollTo("bottom") }
                         .onChange(of: conversation.messages.count) { _, _ in withAnimation { proxy.scrollTo("bottom") } }
                     }
-                    if DirectChat.isOneToOne(conversation.thread), let events = threadEvents, events.todayCount > 0 {
+                    if DirectChat.isOneToOne(conversation.thread), let events = threadEvents, events.todayCount >= 2 {
                         ThreadEventsSummary(events: events)
                     }
                     switch DirectChat.footer(conversation.thread) {
@@ -1191,6 +1198,9 @@ struct ConversationScreen: View {
                     .accessibilityIdentifier("conversation.update.action")
             }
             Text(ChatMessageTime.text(message.createdAt, now: Date(), calendar: ChatMessageTime.calendar())).font(.caption2).foregroundStyle(EP.ink)
+            if message.updateKind == ChatRowCopy.paymentSentKind {
+                Text("Only I can see this").font(.caption2).foregroundStyle(SagePaint.secondaryText)
+            }
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .contain)
@@ -1380,7 +1390,7 @@ struct ConversationScreen: View {
                     .onAppear { proxy.scrollTo("bottom") }
                     .onChange(of: conversation.messages.count) { _, _ in withAnimation { proxy.scrollTo("bottom") } }
                 }
-                if DirectChat.isOneToOne(conversation.thread), let events = threadEvents, events.todayCount > 0 {
+                if DirectChat.isOneToOne(conversation.thread), let events = threadEvents, events.todayCount >= 2 {
                     ThreadEventsSummary(events: events)
                 }
                 switch DirectChat.footer(conversation.thread) {

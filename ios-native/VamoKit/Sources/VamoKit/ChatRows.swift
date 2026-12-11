@@ -34,9 +34,25 @@ public enum ChatMessageTime {
     }
 }
 
-public struct UpdateAction: Sendable, Equatable {
+public struct UpdateAction: Sendable, Equatable, Decodable {
     public let label: String
     public let path: String
+
+    private enum CodingKeys: String, CodingKey { case label, path }
+
+    init(label: String, path: String) { self.label = label; self.path = path }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        guard let label = try c.decodeIfPresent(String.self, forKey: .label),
+              !label.isEmpty, label == label.trimmingCharacters(in: .whitespacesAndNewlines),
+              let path = try c.decodeIfPresent(String.self, forKey: .path),
+              path.hasPrefix("/"), !path.hasPrefix("//"), !path.contains(where: \.isWhitespace) else {
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "update action needs an exact label and a root-relative path"))
+        }
+        self.label = label
+        self.path = path
+    }
 
     public static func make(kind: String?, title: String?, label: String?, path: String?) -> UpdateAction? {
         func filled(_ text: String?) -> Bool { !(text?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true) }
@@ -116,7 +132,7 @@ public enum UpdateRuns {
         let yesterday = calendar.date(byAdding: .day, value: -1, to: now).map { ChatMessageTime.civilDay($0, calendar: calendar) }
         let when: String
         if day == today { when = "today" } else if day == yesterday { when = "yesterday" } else { when = dateLabel(day, today: today) }
-        return "\(count) updates \(when)"
+        return "\(count) update\(count == 1 ? "" : "s") \(when)"
     }
 
     private static let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
@@ -138,12 +154,18 @@ public enum ChatRowCopy {
     public static let me = "Me"
 
     public static let paymentRemindKind = "payment_remind"
+    public static let paymentSentKind = "payment_sent"
     public static let viewPaymentLabel = "View payment"
     public static let viewPaymentPath = "/money"
 
     public static func actionLink(_ message: ChatMessage) -> AppLink? {
         guard UpdateRuns.isTypedUpdate(message), message.updateKind == paymentRemindKind, let action = message.updateAction,
               action.label == viewPaymentLabel, action.path == viewPaymentPath else { return nil }
+        return .money(month: nil)
+    }
+
+    public static func recapLink(_ action: UpdateAction) -> AppLink? {
+        guard action.label == viewPaymentLabel, action.path == viewPaymentPath else { return nil }
         return .money(month: nil)
     }
 

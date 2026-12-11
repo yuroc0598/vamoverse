@@ -82,6 +82,18 @@ public struct ThreadEventRecap: Decodable, Sendable, Equatable, Identifiable {
     public let title: String
     public let detail: String
     public let date: String
+    public let action: UpdateAction?
+
+    private enum CodingKeys: String, CodingKey { case id, title, detail, date, action }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        title = try c.decode(String.self, forKey: .title)
+        detail = try c.decode(String.self, forKey: .detail)
+        date = try c.decode(String.self, forKey: .date)
+        action = try? c.decodeIfPresent(UpdateAction.self, forKey: .action)
+    }
 }
 
 public struct ThreadEvents: Decodable, Sendable, Equatable {

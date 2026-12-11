@@ -83,8 +83,11 @@ struct ChatRowsTests {
     @Test func labelsSayTodayYesterdayOrTheDateByTheSameLocalCalendar() {
         let now = date("2026-12-04T22:30:00Z")
         #expect(UpdateRuns.label(count: 3, day: "2026-12-04", now: now, calendar: calendar) == "3 updates today")
+        #expect(UpdateRuns.label(count: 1, day: "2026-12-04", now: now, calendar: calendar) == "1 update today")
         #expect(UpdateRuns.label(count: 2, day: "2026-12-03", now: now, calendar: calendar) == "2 updates yesterday")
+        #expect(UpdateRuns.label(count: 1, day: "2026-12-03", now: now, calendar: calendar) == "1 update yesterday")
         #expect(UpdateRuns.label(count: 4, day: "2026-12-02", now: now, calendar: calendar) == "4 updates Dec 2")
+        #expect(UpdateRuns.label(count: 1, day: "2026-12-02", now: now, calendar: calendar) == "1 update Dec 2")
         #expect(UpdateRuns.label(count: 2, day: "2025-12-31", now: now, calendar: calendar) == "2 updates Dec 31, 2025")
         #expect(UpdateRuns.label(count: 2, day: "2026-12-04", now: date("2026-12-05T07:59:00Z"), calendar: calendar) == "2 updates today")
         #expect(UpdateRuns.label(count: 2, day: "2026-12-04", now: date("2026-12-05T08:01:00Z"), calendar: calendar) == "2 updates yesterday")
