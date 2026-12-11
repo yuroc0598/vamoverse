@@ -59,6 +59,7 @@ struct PlayerPicker: View {
             Text(PlayerPickerModel.emptyHint(query: query))
                 .font(.footnote)
                 .foregroundStyle(SagePaint.secondaryText)
+                .padding(.leading, inSheet ? 28 : 0)
                 .accessibilityIdentifier(identifier + ".empty")
         }
         ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
@@ -71,8 +72,6 @@ struct PlayerPicker: View {
             inviteButton(invite)
         }
         }
-        .padding(.leading, inSheet ? 28 : 0)
-        .padding(.trailing, inSheet ? 16 : 0)
     }
 
     var body: some View {
@@ -218,6 +217,8 @@ struct PlayerPicker: View {
                 }
             }
             .frame(height: 56)
+            .padding(.leading, inSheet ? 28 : 0)
+            .padding(.trailing, inSheet ? 16 : 0)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -251,6 +252,8 @@ struct PlayerPicker: View {
                 Spacer(minLength: 8)
             }
             .frame(minHeight: 40)
+            .padding(.leading, inSheet ? 28 : 0)
+            .padding(.trailing, inSheet ? 16 : 0)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

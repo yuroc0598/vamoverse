@@ -41,7 +41,7 @@ public enum StudentFact {
     public static func text(_ client: Client, timeZone: String) -> String? {
         if StudentOrder.hasNextLesson(client) {
             guard case .at(let when) = client.nextSession else { return nil }
-            return "Next: \(VamoFormat.weekdayTime(when, timeZone: timeZone))"
+            return "Next: \(VamoFormat.weekdayMonthDayTime(when, timeZone: timeZone))"
         }
         return client.lastSessionAt.map { last($0, timeZone: timeZone) }
     }

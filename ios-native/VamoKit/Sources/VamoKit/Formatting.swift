@@ -133,6 +133,11 @@ public enum VamoFormat {
         "\(weekdays[parts(date, timeZone).weekday]) \(time(date, timeZone: timeZone))"
     }
 
+    public static func weekdayMonthDayTime(_ date: Date, timeZone: String) -> String {
+        let p = parts(date, timeZone)
+        return "\(weekdays[p.weekday]) \(months[p.month]) \(p.day), \(time(date, timeZone: timeZone))"
+    }
+
     public static func monthDay(_ date: Date, timeZone: String) -> String {
         let p = parts(date, timeZone)
         return "\(months[p.month]) \(p.day)"

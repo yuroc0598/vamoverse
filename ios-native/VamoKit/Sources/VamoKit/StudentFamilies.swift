@@ -96,11 +96,15 @@ public enum StudentFamilies {
     public static func scheduleLine(_ client: Client, timeZone: String) -> String? {
         var parts: [String] = []
         if StudentOrder.hasNextLesson(client) {
-            if case .at(let when) = client.nextSession { parts.append("Next: \(VamoFormat.weekdayTime(when, timeZone: timeZone))") }
+            if case .at(let when) = client.nextSession { parts.append("Next: \(VamoFormat.weekdayMonthDayTime(when, timeZone: timeZone))") }
         } else {
             parts.append("Nothing booked")
         }
-        if let last = client.lastSessionAt { parts.append("Last: \(VamoFormat.monthDay(last, timeZone: timeZone))") }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+        if let last = client.lastEndedAt ?? client.lastSessionAt {
+            parts.append("Last: \(VamoFormat.monthDay(last, timeZone: timeZone))")
+        } else {
+            parts.append("Last: none yet")
+        }
+        return parts.joined(separator: " · ")
     }
 }

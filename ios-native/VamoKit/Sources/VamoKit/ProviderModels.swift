@@ -177,6 +177,7 @@ public struct Client: Decodable, Sendable, Equatable, Identifiable {
     public let notes: String?
     public let upcoming: Int
     public let lastSessionAt: Date?
+    public let lastEndedAt: Date?
     public let nextSession: NextSession
     public let owedCents: Int
     public let groups: [ClientGroup]?
@@ -184,7 +185,7 @@ public struct Client: Decodable, Sendable, Equatable, Identifiable {
 
     private enum CodingKeys: String, CodingKey {
         case playerId, playerName, photoUrl, junior, age, upcomingText, contactName, contactUsername, contactUserId, ratingText, area, ntrp, utr, roleLabel, whoText
-        case status, notes, upcoming, lastSessionAt, nextSessionAt, owedCents, groups
+        case status, notes, upcoming, lastSessionAt, lastEndedAt, nextSessionAt, owedCents, groups
     }
 
     public init(from decoder: any Decoder) throws {
@@ -208,6 +209,7 @@ public struct Client: Decodable, Sendable, Equatable, Identifiable {
         notes = try c.decodeIfPresent(String.self, forKey: .notes)
         upcoming = try c.decode(Int.self, forKey: .upcoming)
         lastSessionAt = try c.decodeIfPresent(Date.self, forKey: .lastSessionAt)
+        lastEndedAt = try c.decodeIfPresent(Date.self, forKey: .lastEndedAt)
         if c.contains(.nextSessionAt) {
             nextSession = try c.decodeNil(forKey: .nextSessionAt) ? .noUpcoming : .at(try c.decode(Date.self, forKey: .nextSessionAt))
         } else {

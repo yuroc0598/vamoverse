@@ -3,10 +3,11 @@ import Testing
 @testable import VamoKit
 
 struct StudentFamiliesTests {
-    private static func client(_ id: String, _ name: String, junior: Bool, age: Int?, contact: String, handle: String?, rating: String?, next: String?, last: String?, owed: Int = 0, contactId: String? = nil, groups: String? = nil) -> Client {
+    private static func client(_ id: String, _ name: String, junior: Bool, age: Int?, contact: String, handle: String?, rating: String?, next: String?, last: String?, owed: Int = 0, contactId: String? = nil, groups: String? = nil, lastEnded: String? = nil) -> Client {
         let nextField = next.map { #","nextSessionAt":"\#($0)""# } ?? #","nextSessionAt":null"#
         let lastField = last.map { #""\#($0)""# } ?? "null"
-        let json = #"{"playerId":"\#(id)","playerName":"\#(name)","photoUrl":null,"junior":\#(junior),"age":\#(age.map(String.init) ?? "null"),"upcomingText":null,"contactName":"\#(contact)","contactUsername":\#(handle.map { "\"\($0)\"" } ?? "null"),"contactUserId":\#(contactId.map { "\"\($0)\"" } ?? "null"),"ratingText":\#(rating.map { "\"\($0)\"" } ?? "null"),"whoText":null,"groups":\#(groups ?? "null"),"status":"active","notes":null,"upcoming":1,"lastSessionAt":\#(lastField)\#(nextField),"owedCents":\#(owed)}"#
+        let lastEndedField = lastEnded.map { #","lastEndedAt":"\#($0)""# } ?? ""
+        let json = #"{"playerId":"\#(id)","playerName":"\#(name)","photoUrl":null,"junior":\#(junior),"age":\#(age.map(String.init) ?? "null"),"upcomingText":null,"contactName":"\#(contact)","contactUsername":\#(handle.map { "\"\($0)\"" } ?? "null"),"contactUserId":\#(contactId.map { "\"\($0)\"" } ?? "null"),"ratingText":\#(rating.map { "\"\($0)\"" } ?? "null"),"whoText":null,"groups":\#(groups ?? "null"),"status":"active","notes":null,"upcoming":1,"lastSessionAt":\#(lastField)\#(lastEndedField)\#(nextField),"owedCents":\#(owed)}"#
         return try! VamoJSON.decoder().decode(Client.self, from: Data(json.utf8))
     }
 
@@ -64,8 +65,21 @@ struct StudentFamiliesTests {
     @Test func theTwoFactLinesAreProfileThenNextAndLast() {
         let noah = Self.roster[0]
         #expect(StudentFamilies.profileLine(noah) == "13 · UTR 4.5" && StudentFamilies.profileLine(Self.roster[5]) == "NTRP 3.5")
-        #expect(StudentFamilies.scheduleLine(noah, timeZone: "America/Los_Angeles") == "Next: Tue, Dec 1, 4:30 PM · Last: Nov 28" || StudentFamilies.scheduleLine(noah, timeZone: "America/Los_Angeles")?.hasPrefix("Next: ") == true)
+        #expect(StudentFamilies.scheduleLine(noah, timeZone: "America/Los_Angeles") == "Next: Tue Dec 1, 4:30 PM · Last: Nov 28")
         #expect(StudentFamilies.scheduleLine(Self.roster[5], timeZone: "America/Los_Angeles") == "Nothing booked · Last: Nov 23")
+    }
+
+    @Test func theRosterSubtitleShowsNextAndLastWithNoneYetFallbacks() {
+        let tz = "America/Los_Angeles"
+        let ken = Self.client("ken", "Ken Ito", junior: false, age: nil, contact: "Ken Ito", handle: nil, rating: nil, next: "2026-12-10T02:00:00.000Z", last: "2026-11-20T20:00:00.000Z", lastEnded: "2026-11-26T04:00:00.000Z")
+        #expect(ken.lastEndedAt != nil, "the server field decodes when present")
+        #expect(StudentFamilies.scheduleLine(ken, timeZone: tz) == "Next: Wed Dec 9, 6:00 PM · Last: Nov 25", "lastEndedAt wins over lastSessionAt")
+        let sarah = Self.client("sarah", "Sarah Lin", junior: false, age: nil, contact: "Sarah Lin", handle: nil, rating: nil, next: "2026-12-10T02:00:00.000Z", last: nil)
+        #expect(sarah.lastEndedAt == nil, "the field tolerates an absent key")
+        #expect(StudentFamilies.scheduleLine(sarah, timeZone: tz) == "Next: Wed Dec 9, 6:00 PM · Last: none yet")
+        let quinn = Self.client("quinn", "Quinn Park", junior: false, age: nil, contact: "Quinn Park", handle: nil, rating: nil, next: nil, last: nil)
+        #expect(StudentFamilies.scheduleLine(quinn, timeZone: tz) == "Nothing booked · Last: none yet")
+        #expect(StudentFact.text(ken, timeZone: tz) == "Next: Wed Dec 9, 6:00 PM")
     }
 
     @Test func lapsedMeansNoUpcomingAndALastSessionOlderThan30Days() {
