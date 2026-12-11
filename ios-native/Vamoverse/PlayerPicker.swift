@@ -59,7 +59,6 @@ struct PlayerPicker: View {
             Text(PlayerPickerModel.emptyHint(query: query))
                 .font(.footnote)
                 .foregroundStyle(SagePaint.secondaryText)
-                .padding(.leading, inSheet ? 28 : 0)
                 .accessibilityIdentifier(identifier + ".empty")
         }
         ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
@@ -72,7 +71,8 @@ struct PlayerPicker: View {
             inviteButton(invite)
         }
         }
-        
+        .padding(.leading, inSheet ? 28 : 0)
+        .padding(.trailing, inSheet ? 16 : 0)
     }
 
     var body: some View {
@@ -88,8 +88,7 @@ struct PlayerPicker: View {
                     }
                 }
                 .padding(.vertical, 8)
-                .padding(.leading, inSheet ? 28 : 0)
-                .padding(.trailing, inSheet ? 16 : 0)
+                .padding(.leading, inSheet ? 12 : 0)
             }
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass")
@@ -100,7 +99,7 @@ struct PlayerPicker: View {
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
             }
-            .padding(.horizontal, inSheet ? 17 : 12)
+            .padding(.horizontal, inSheet ? 1 : 12)
             .frame(height: inSheet ? 44 : 50)
             .background(Color.white)
             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(inSheet ? EP.sage : EP.line, lineWidth: 1))
@@ -110,6 +109,7 @@ struct PlayerPicker: View {
             .accessibilityIdentifier(identifier + ".search")
             if inSheet {
                 ScrollView { rowsBlock }
+                    .padding(.horizontal, inSheet ? -16 : 0)
             } else {
                 rowsBlock
             }
@@ -120,10 +120,11 @@ struct PlayerPicker: View {
                 .buttonStyle(EPButtonStyle(role: .primary))
                 .disabled(addCount == 0)
                 .padding(.top, 8)
-                .padding(.horizontal, inSheet ? 20 : 4)
+                .padding(.horizontal, 4)
                 .accessibilityIdentifier(identifier + ".add")
             }
             }
+            .padding(.horizontal, inSheet ? 16 : 0)
         }
         .task { await loadTitles() }
         .onAppear {
@@ -217,8 +218,6 @@ struct PlayerPicker: View {
                 }
             }
             .frame(height: 56)
-            .padding(.leading, inSheet ? 28 : 0)
-            .padding(.trailing, inSheet ? 16 : 0)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -252,8 +251,6 @@ struct PlayerPicker: View {
                 Spacer(minLength: 8)
             }
             .frame(minHeight: 40)
-            .padding(.leading, inSheet ? 28 : 0)
-            .padding(.trailing, inSheet ? 16 : 0)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
