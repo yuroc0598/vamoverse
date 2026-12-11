@@ -30,7 +30,7 @@ async function world() {
   return { coach, maya, dana, pat, kid, threadId, mayaPlayer }
 }
 
-const membersOf = (who: Actor, threadId: string) => as(who)('messages.members', { threadId })
+const detailsOf = (who: Actor, threadId: string) => as(who)('messages.groupDetails', { threadId })
 describe('member photo tap targets (182)', () => {
   it('gives the coach a student tap for their own active client, keeping the person profile', async () => {
     const w = await world()
@@ -38,13 +38,14 @@ describe('member photo tap targets (182)', () => {
     const maya = details.members.find((m) => m.label === 'Maya Chen')!
     expect(maya.profile).toEqual({ type: 'person', playerId: w.mayaPlayer })
     expect(maya.tap).toEqual({ kind: 'student', playerId: w.mayaPlayer })
-    const viaMembers = await membersOf(w.coach, w.threadId)
-    expect(viaMembers.members.find((m) => m.label === 'Maya Chen')?.tap).toEqual({ kind: 'student', playerId: w.mayaPlayer })
+    const viaMembers = await as(w.coach)('messages.members', { threadId: w.threadId })
+    const mayaMember = viaMembers.members.find((m) => m.label === 'Maya Chen')!
+    expect('tap' in mayaMember).toBe(false)
   })
 
   it('gives a parent of a junior client the junior student tap, and other adults a player tap', async () => {
     const w = await world()
-    const members = (await membersOf(w.coach, w.threadId)).members
+    const members = (await detailsOf(w.coach, w.threadId)).members
     const dana = members.find((m) => m.label === 'Dana Cruz')!
     expect(dana.profile).toBeNull()
     expect(dana.tap).toEqual({ kind: 'student', playerId: w.kid.id })
@@ -55,18 +56,18 @@ describe('member photo tap targets (182)', () => {
 
   it('gives nicknames an alias tap and blocked or hidden adults null', async () => {
     const w = await world()
-    const asMaya = await membersOf(w.maya, w.threadId)
+    const asMaya = await detailsOf(w.maya, w.threadId)
     const aliases = asMaya.members.filter((m) => !m.me && m.shownAs === 'alias')
     expect(aliases.length).toBeGreaterThan(0)
     for (const m of aliases) expect(m.tap).toEqual({ kind: 'alias' })
     await db.query(`INSERT INTO user_blocks (blocker_user_id, blocked_user_id) VALUES ($1, $2)`, [w.coach.userId, w.dana.userId])
-    const blocked = (await membersOf(w.coach, w.threadId)).members.find((m) => m.label === 'Dana Cruz')!
+    const blocked = (await detailsOf(w.coach, w.threadId)).members.find((m) => m.label === 'Dana Cruz')!
     expect(blocked.tap).toBeNull()
   })
 
   it('never gives a parent viewer student targets', async () => {
     const w = await world()
-    const members = (await membersOf(w.pat, w.threadId)).members
+    const members = (await detailsOf(w.pat, w.threadId)).members
     expect(members.some((m) => m.tap !== null && (m.tap as { kind: string }).kind === 'student')).toBe(false)
   })
 

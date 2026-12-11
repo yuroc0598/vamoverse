@@ -846,7 +846,7 @@ export async function groupThread(db: Db, providerId: string, groupId: string): 
   return groupConvo(db, { kind: 'group', providerId, title: group.name, mode: group.juniors ? 'announcement' : 'chat', column: 'group_id', value: groupId })
 }
 
-export interface Member { ref?: string; admin?: boolean; mention: string | null; label: string; username: string | null; photoUrl: string | null; me: boolean; coach: boolean; shownAs: ShownAs; profile: ProfileTarget | null; tap: MemberTap; players?: Person[] }
+export interface Member { ref?: string; admin?: boolean; mention: string | null; label: string; username: string | null; photoUrl: string | null; me: boolean; coach: boolean; shownAs: ShownAs; profile: ProfileTarget | null; tap?: MemberTap; players?: Person[] }
 
 async function leaveBlocker(db: Db, convo: Convo, userId: string): Promise<string | null> {
   if (convo.kind === 'offering') {
@@ -882,25 +882,23 @@ export async function listMembers(db: Db, actor: Actor, conversationId: string, 
   const mentionable = oneToOne(convo.kind) ? new Set<string>() : new Set(await mentionableUsers(db, conversationId, convo.providerId, actor.userId))
   const memberShownAs = (r: (typeof rows)[number]): ShownAs => (oneToOne(convo.kind) ? 'real' : shownAsOf(viewerHost, { ...r, mine: r.userId === actor.userId }))
   if (mentionPicker) {
-    const taps = await memberTaps(db, actor, rows.map((r) => ({ userId: r.userId, shownAs: memberShownAs(r) })))
     const members = rows.filter((r) => mentionable.has(r.userId)).map((r): Member => {
       const shown = { ...r, mine: false }
       return { mention: mentionRef(conversationId, actor.userId, r.userId), label: memberLabel(viewerHost, shown),
-        photoUrl: memberPhoto(viewerHost, shown), username: null, me: false, coach: r.host, shownAs: memberShownAs(r), profile: null, tap: taps.get(r.userId)?.tap ?? null }
+        photoUrl: memberPhoto(viewerHost, shown), username: null, me: false, coach: r.host, shownAs: memberShownAs(r), profile: null }
     })
     return { members, muted: convo.muted, notifyTier: convo.notifyTier, muteUntil: convo.muteUntil, muteChoice: convo.muteChoice, showName: false, showNameParentWarning: false, canLeave: false, leaveReason: null, canReportGroup: false }
   }
-  const taps = await memberTaps(db, actor, rows.map((r) => ({ userId: r.userId, shownAs: memberShownAs(r) })))
+  const targets = await profileTargets(db, actor.userId, rows.map((r) => ({ userId: r.userId, shownAs: memberShownAs(r) })))
   const members: Member[] = []
   for (const r of rows) {
     const me = r.userId === actor.userId
     const shown = { ...r, mine: me }
     const shownAs = memberShownAs(r)
-    const entry = taps.get(r.userId)
-    const profile = shownAs === 'real' ? entry?.profile ?? null : null
+    const profile = shownAs === 'real' ? targets.get(r.userId) ?? null : null
     const mention = mentionable.has(r.userId) ? mentionRef(conversationId, actor.userId, r.userId) : null
-    const member: Member = oneToOne(convo.kind) ? { mention, label: r.name, username: r.username, photoUrl: r.photoUrl, me, coach: r.host, shownAs, profile, tap: entry?.tap ?? null }
-      : { mention, label: memberLabel(viewerHost, shown), username: memberUsername(viewerHost, shown), photoUrl: memberPhoto(viewerHost, shown), me, coach: r.host, shownAs, profile, tap: entry?.tap ?? null }
+    const member: Member = oneToOne(convo.kind) ? { mention, label: r.name, username: r.username, photoUrl: r.photoUrl, me, coach: r.host, shownAs, profile }
+      : { mention, label: memberLabel(viewerHost, shown), username: memberUsername(viewerHost, shown), photoUrl: memberPhoto(viewerHost, shown), me, coach: r.host, shownAs, profile }
     if (convo.kind === 'adult_group') {
       member.ref = memberRef(conversationId, actor.userId, r.userId)
       member.admin = r.userId === convo.ownerUserId

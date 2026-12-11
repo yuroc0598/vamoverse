@@ -21,3 +21,7 @@ describe('open Available block sheet (271)', () => {
     expect(coach).toContain('try await session.api.run(.sessionsCancel, CancelSessionInput(sessionId: sid, reason: nil))')
   })
 })
+  it('repeating sessions confirm removal with Just this time', () => {
+    expect(coach).toContain('.confirmationDialog("Remove available time?", isPresented: $confirmingRemove')
+    expect(coach).toContain('Button("Just this time", role: .destructive)')
+  })

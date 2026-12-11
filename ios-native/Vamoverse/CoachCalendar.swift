@@ -183,6 +183,7 @@ struct AvailableSessionSheet: View {
     @State private var start = Date()
     @State private var end = Date()
     @State private var saving = false
+    @State private var confirmingRemove = false
 
     private var line: String {
         [item.dayText, item.timeText].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
@@ -197,7 +198,9 @@ struct AvailableSessionSheet: View {
                 Button("Edit time") { editing = true }
                     .buttonStyle(.bordered).frame(maxWidth: .infinity)
                     .accessibilityIdentifier("calendar.openAvailable.edit")
-                Button(role: .destructive) { Task { await remove() } } label: { Text("Remove").foregroundStyle(SagePaint.destructive) }
+                Button(role: .destructive) {
+                    if view?.oneTime != true { confirmingRemove = true } else { Task { await remove() } }
+                } label: { Text("Remove").foregroundStyle(SagePaint.destructive) }
                     .buttonStyle(.bordered).frame(maxWidth: .infinity)
                     .accessibilityIdentifier("calendar.openAvailable.remove")
                 Spacer()
@@ -207,6 +210,10 @@ struct AvailableSessionSheet: View {
         }
         .accessibilityIdentifier("calendar.openAvailableSheet")
         .task { await load() }
+        .confirmationDialog("Remove available time?", isPresented: $confirmingRemove, titleVisibility: .visible) {
+            Button("Just this time", role: .destructive) { Task { await remove() } }
+            Button("Back", role: .cancel) {}
+        }
         .sheet(isPresented: $editing) {
             VStack(spacing: 0) {
                 EPModalTitleBand(title: "Edit time", close: { editing = false })
