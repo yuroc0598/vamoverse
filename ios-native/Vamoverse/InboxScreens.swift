@@ -894,6 +894,8 @@ private struct UpdateAnswerButtons: View {
 
 private struct ThreadEventsSummary: View {
     let events: ThreadEvents
+    let lines: [ChatMessage]
+    let openLine: (ChatMessage, AppLink) -> Void
     @Environment(Navigator.self) private var navigator
     @Environment(SessionStore.self) private var session
     @State private var collapsed = false
@@ -911,7 +913,7 @@ private struct ThreadEventsSummary: View {
                     Text("\(events.todayCount) updates today" + (summary.isEmpty ? "" : " · " + summary))
                         .font(.subheadline.weight(.semibold)).epText(.primary)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).epText(.secondary)
+                    Image(systemName: collapsed ? "chevron.right" : "minus").font(.footnote.weight(.semibold)).epText(.secondary)
                         .accessibilityHidden(true)
                 }
                 .contentShape(Rectangle())
@@ -919,6 +921,9 @@ private struct ThreadEventsSummary: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("conversation.updatesToggle")
             if !collapsed {
+                if events.recap.isEmpty {
+                    ForEach(lines) { message in fallbackLine(message) }
+                } else {
                 ForEach(events.recap) { row in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(row.title).font(.subheadline.weight(.medium)).epText(.primary)
@@ -942,11 +947,36 @@ private struct ThreadEventsSummary: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("conversation.recap.\(row.id)")
                 }
+                }
             }
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .epRow()
+    }
+
+    private func fallbackLine(_ message: ChatMessage) -> some View {
+        VStack(spacing: 2) {
+            Text(message.body).font(.footnote).multilineTextAlignment(.center).foregroundStyle(ChatMutedStyle())
+            if let action = message.updateAction, let link = ChatRowCopy.actionLink(message) {
+                Button(action.label) { openLine(message, link) }
+                    .font(.footnote.weight(.semibold))
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("conversation.recap.line.action.\(message.id)")
+            }
+            if let second = message.secondAction, let secondLink = ChatRowCopy.recapLink(second) {
+                Button(second.label) { openLine(message, secondLink) }
+                    .font(.footnote.weight(.semibold))
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("conversation.recap.line.secondAction.\(message.id)")
+            }
+            UpdateAnswerButtons(kind: message.updateKind, bookingId: message.updateBookingId, first: message.updateAction, second: message.secondAction,
+                                firstId: "conversation.recap.line.answer.\(message.id)", secondId: "conversation.recap.line.secondAnswer.\(message.id)", tall: true)
+            Text(ChatMessageTime.text(message.createdAt, now: Date(), calendar: ChatMessageTime.calendar())).font(.caption2).foregroundStyle(EP.ink)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("conversation.recap.line.\(message.id)")
     }
 }
 
@@ -1015,7 +1045,7 @@ struct ConversationScreen: View {
                         .onChange(of: conversation.messages.count) { _, _ in withAnimation { proxy.scrollTo("bottom") } }
                     }
                     if DirectChat.isOneToOne(conversation.thread), let events = threadEvents, events.todayCount >= 2 {
-                        ThreadEventsSummary(events: events)
+                        ThreadEventsSummary(events: events, lines: todayUpdates(conversation), openLine: { message, link in activateUpdate(message.id, expecting: link, rendered: loadedContext) })
                     }
                     switch DirectChat.footer(conversation.thread) {
                     case .composer:
@@ -1251,6 +1281,14 @@ struct ConversationScreen: View {
 
     private func directRows(_ conversation: Conversation) -> [ChatRow] {
         UpdateRuns.group(conversation.messages, calendar: ChatMessageTime.calendar(), cut: UpdateRuns.Cut(older: conversation.messages.count >= UpdateRuns.windowRows, newer: false))
+    }
+
+    private func todayUpdates(_ conversation: Conversation) -> [ChatMessage] {
+        let calendar = ChatMessageTime.calendar()
+        let today = ChatMessageTime.civilDay(Date(), calendar: calendar)
+        return conversation.messages.filter {
+            UpdateRuns.isTypedUpdate($0) && ChatMessageTime.civilDay($0.createdAt, calendar: calendar) == today
+        }
     }
 
     @ViewBuilder
@@ -1537,7 +1575,7 @@ struct ConversationScreen: View {
                     .onChange(of: conversation.messages.count) { _, _ in withAnimation { proxy.scrollTo("bottom") } }
                 }
                 if DirectChat.isOneToOne(conversation.thread), let events = threadEvents, events.todayCount >= 2 {
-                    ThreadEventsSummary(events: events)
+                    ThreadEventsSummary(events: events, lines: todayUpdates(conversation), openLine: { message, link in activateUpdate(message.id, expecting: link, rendered: loadedContext) })
                 }
                 switch DirectChat.footer(conversation.thread) {
                 case .composer:

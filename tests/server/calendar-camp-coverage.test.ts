@@ -71,13 +71,19 @@ describe('camp coverage fixtures (build #10, frames 180/196/197/203-206)', () =>
     const [back] = await db.query<{ status: string; far: boolean }>(
       `SELECT status, (hold_expires_at > now() + interval '7 days') AS far FROM event_registrations WHERE id = $1`, [registrationId])
     expect(back).toMatchObject({ status: 'held', far: true })
-    const [line] = await db.query<{ body: string }>(
-      `SELECT m.body FROM messages m JOIN conversations c ON c.id = m.conversation_id
+    const lines = await db.query<{ body: string; kind: string; updateKind: string | null; title: string | null }>(
+      `SELECT m.body, m.kind, m.update_kind AS "updateKind", m.title FROM messages m JOIN conversations c ON c.id = m.conversation_id
        JOIN conversation_members m1 ON m1.conversation_id = c.id JOIN users u1 ON u1.id = m1.user_id
        JOIN conversation_members m2 ON m2.conversation_id = c.id JOIN users u2 ON u2.id = m2.user_id
        WHERE c.kind = 'direct' AND u1.email = 'dave@demo.vamoverse.app' AND u2.email = 'alex@demo.vamoverse.app'
-         AND m.body LIKE '%Junior Camp%' AND m.body LIKE '%Leo%'`)
-    expect(line?.body).toMatch(/Junior Camp/)
+         AND m.update_kind = 'invite' AND m.subject_type = 'registration' AND m.subject_id = $1`, [renewed.registrationId])
+    expect(lines.map((x) => x.body).sort()).toEqual([
+      'Alex invited me to Junior Camp for Leo.',
+      'I invited Dave to Junior Camp for Leo.',
+    ])
+    const settled = await snapshot()
+    await seedJuniorCampInvite()
+    expect(await snapshot()).toEqual(settled)
   }, 300_000)
 
   it('gives Sam a 5-session $275 pack and a profile photo', async () => {

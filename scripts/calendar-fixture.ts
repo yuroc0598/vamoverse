@@ -7,6 +7,7 @@ import { assertSelfPlayEnv } from './fixture-guard'
 import { db, tx } from '../src/server/db'
 import { newId } from '../src/server/ids'
 import { addClient } from '../src/server/modules/clients/clients'
+import { postUpdate } from '../src/server/modules/messaging/updates'
 import { simulate } from '../src/server/modules/payments/simulator'
 import { ensureActor, loadActor, type Actor } from '../src/server/modules/users/accounts'
 import { devPrepare } from '../src/server/modules/users/auth'
@@ -1419,9 +1420,16 @@ export async function seedJuniorCampInvite(): Promise<{ eventId: string; registr
   // would expire mid-lane: pin the hold 30 days out on every run, and renew expired rows.
   let registrationId = ex && ex.status !== 'cancelled' ? ex.id : null
   if (registrationId && (ex.status === 'held' || ex.status === 'expired')) {
-    await db.query(
-      `UPDATE event_registrations SET status = 'held', hold_expires_at = now() + interval '30 days', updated_at = now()
-       WHERE id = $1`, [registrationId])
+    // Renew only when the hold is gone or short; otherwise leave the row untouched (idempotent).
+    const [stale] = await db.query<{ id: string }>(
+      `SELECT id FROM event_registrations
+       WHERE id = $1 AND (status = 'expired' OR hold_expires_at IS NULL OR hold_expires_at < now() + interval '7 days')`,
+      [registrationId])
+    if (stale) {
+      await db.query(
+        `UPDATE event_registrations SET status = 'held', hold_expires_at = now() + interval '30 days', updated_at = now()
+         WHERE id = $1`, [registrationId])
+    }
   }
   if (!registrationId) {
     const made = await runAs(dave)('events.register', { eventId: found.id,
@@ -1432,19 +1440,18 @@ export async function seedJuniorCampInvite(): Promise<{ eventId: string; registr
     [made.registration.id])
     registrationId = made.registration.id
   }
-  // Frame 257: the invite must be VISIBLE. A held registration joins no camp thread (first-join
-  // records confirmed regs only), so Alex's invite line goes in the Dave↔Alex direct thread.
-  const [direct] = await db.query<{ id: string }>(
-    `SELECT c.id FROM conversations c
-     JOIN conversation_members m1 ON m1.conversation_id = c.id JOIN users u1 ON u1.id = m1.user_id
-     JOIN conversation_members m2 ON m2.conversation_id = c.id JOIN users u2 ON u2.id = m2.user_id
-     WHERE c.kind = 'direct' AND u1.email = 'dave@demo.vamoverse.app' AND u2.email = 'alex@demo.vamoverse.app'`)
-  if (!direct) throw new Error('Camp-invite fixture stopped: the Dave↔Alex direct thread is missing.')
-  const bodies = new Set((await db.query<{ body: string }>(
-    `SELECT body FROM messages WHERE conversation_id = $1`, [direct.id])).map((m) => m.body))
-  if (![...bodies].some((b) => b.includes('Junior Camp') && b.includes('Leo'))) {
-    await coach('messages.send', { threadId: direct.id,
-      body: 'Leo is invited to Junior Camp (Dec 28–30, 9 AM–3 PM). Want me to sign him up?' })
+  // Frame 257: the invite must be VISIBLE with the mock's verbatim pair (Dave sees
+  // "Alex invited me to Junior Camp for Leo.", Alex sees "I invited Dave to Junior Camp for
+  // Leo."). A held registration joins no camp thread (first-join records confirmed regs only),
+  // so post the product's invite update into the Dave↔Alex direct thread (deduped by event key).
+  const posted = await tx(async (t) => postUpdate(t, {
+    kind: 'invite', eventKey: `invite:${registrationId}:invited`, actor: 'coach',
+    target: { direct: { providerId: a.id, familyUserId: dave.userId } },
+    params: { family: 'Dave', item: 'Junior Camp for Leo', coach: 'Alex' },
+    subject: { type: 'registration', id: registrationId },
+  }))
+  if (posted.posted.length === 0 && posted.skipped === 'no_thread') {
+    throw new Error('Camp-invite fixture stopped: the Dave↔Alex direct thread is missing.')
   }
   return { eventId: found.id, registrationId }
 }

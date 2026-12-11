@@ -250,4 +250,12 @@ struct GroupOwnFaceTests {
         #expect(GroupDetailsCopy.pinPosition(index: 0, count: 2) == "1 of 2" && GroupDetailsCopy.pinPosition(index: 1, count: 2) == "2 of 2")
         #expect(GroupDetailsCopy.nextPin(index: 0, count: 2) == "1 of 2 ›")
     }
+
+    @Test func threeSameDayUpdatesCollapseToOneRowWhoseExpansionShowsAllThreeLines() {
+        let rows = UpdateRuns.group([update("a", "2026-12-04T18:00:00Z"), update("b", "2026-12-04T19:00:00Z"), update("c", "2026-12-04T20:00:00Z")], calendar: calendar, cut: loaded)
+        #expect(rows.count == 1)
+        guard case .run(let run) = rows[0] else { Issue.record("expected a run"); return }
+        #expect(run.messages.count == 3)
+        #expect(UpdateRuns.label(count: run.messages.count, day: run.day, now: date("2026-12-04T22:30:00Z"), calendar: calendar) == "3 updates today")
+    }
 }
