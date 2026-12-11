@@ -24,8 +24,8 @@ describe('thread update strip + recap actions (build #9)', () => {
   it('renders the recap action button only when it resolves to a destination', () => {
     expect(screen).toContain('.accessibilityIdentifier("conversation.recap.\\(row.id)")')
     expect(screen).toContain('.accessibilityIdentifier("conversation.recap.action.\\(row.id)")')
-    expect(rows).toContain('public static func recapLink(_ action: UpdateAction) -> AppLink?')
-    expect(rows).toContain('return .manageSession(id: id)')
+    expect(rows).toContain('public static func recapLink(_ action: UpdateAction, coachSide: Bool = true) -> AppLink?')
+    expect(rows).toContain('return coachSide ? .manageSession(id: id) : .session(id: id)')
     expect(rows).toContain('return .session(id: id)')
     expect(rows).toContain('return .eventAttendance(eventId: parts[1], dayId: parts[3])')
     expect(rows).toContain('return .event(id: parts[1], option: option, partner: nil)')

@@ -49,6 +49,7 @@ private struct BookingContent: View {
     @State private var paySheet: PaySheetSource?
     @State private var checkingPayment = false
     @State private var confirmCancel = false
+    @State private var confirmMoveCant = false
     @State private var addingToCalendar = false
     @State private var method: PayMethod?
     @State private var confirmCancelAll = false
@@ -127,13 +128,19 @@ private struct BookingContent: View {
                             Button { Task { await answerMove() } } label: { Text(ask.okLabel).frame(maxWidth: .infinity) }
                                 .buttonStyle(EPButtonStyle(role: .primary))
                                 .accessibilityIdentifier("booking.moveOk")
-                            Button { confirmCancel = true } label: { Text(ask.cantLabel).frame(maxWidth: .infinity) }
+                            Button { confirmMoveCant = true } label: { Text(ask.cantLabel).frame(maxWidth: .infinity) }
                                 .buttonStyle(EPButtonStyle(role: .secondary))
                                 .accessibilityIdentifier("booking.moveCant")
                         }
                     }
                     .padding(12).frame(maxWidth: .infinity, alignment: .leading)
                     .background(SagePaint.infoFill, in: RoundedRectangle(cornerRadius: 12))
+                    .confirmationDialog(SessionCancelCopy.playerTitle(kind: detail.session.kind), isPresented: $confirmMoveCant, titleVisibility: .visible) {
+                        Button(SessionCancelCopy.playerConfirm(kind: detail.session.kind), role: .destructive) { Task { await cancel() } }
+                        Button("Back", role: .cancel) {}
+                    } message: {
+                        Text(cancelSentence)
+                    }
                 }
                 Card {
                     NavigationLink(value: AppLink.provider(slug: detail.session.providerSlug)) { Text(detail.session.providerName).font(.subheadline).tapTarget() }

@@ -18,7 +18,9 @@ describe('coach-moved banner with OK / Can\'t go (256.2)', () => {
   it('the banner shows the server text with OK and Can\'t-go into the cancel flow', () => {
     expect(screen).toContain('if let ask = detail.moveAsk')
     expect(screen).toContain('.accessibilityIdentifier("booking.moveAsk")')
-    expect(screen).toContain('Button { confirmCancel = true } label: { Text(ask.cantLabel)')
     expect(screen).toContain('.accessibilityIdentifier("booking.moveCant")')
+    expect(screen).toContain('Button { confirmMoveCant = true } label: { Text(ask.cantLabel)')
+    expect(screen).toContain('.confirmationDialog(SessionCancelCopy.playerTitle(kind: detail.session.kind), isPresented: $confirmMoveCant')
+    expect(screen).toContain('Button(SessionCancelCopy.playerConfirm(kind: detail.session.kind), role: .destructive) { Task { await cancel() } }')
   })
 })
