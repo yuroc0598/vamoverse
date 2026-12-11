@@ -43,15 +43,20 @@ describe("1:1 Settings clean room (release 6.5 #246/246b)", () => {
     expect(screen).not.toContain('.confirmationDialog(asking')
   })
 
-  it('sequences Report reasons through a pushed screen before the Send report alert', () => {
+  it('presents Send report? over the reasons list: Back stays, Report sends and pops', () => {
     expect(inbox).toContain('struct ReportReasonScreen: View')
     expect(inbox).toContain('.navigationDestination(isPresented: $reportPush)')
     expect(inbox).toContain('if wanted == .report { reportPush = true } else { asking = wanted }')
-    expect(inbox).toContain('asking = .report')
-    expect(inbox).toContain('try? await Task.sleep(for: .milliseconds(400))')
+    expect(inbox).toContain('@State private var pending: DirectReportReason?')
+    expect(inbox).toContain('.alert("Send report?", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }))')
+    expect(inbox).toContain('Button("Back", role: .cancel) { pending = nil }')
+    expect(inbox).toContain('reportReason = reason')
+    expect(inbox).toContain('reportPush = false')
+    expect(inbox).toContain('_ = actions.confirm(true, available: available, current: liveContext())')
+    expect(inbox).not.toContain('reportArmed')
+    expect(inbox).not.toContain('try? await Task.sleep(for: .milliseconds(400))')
     expect(inbox).not.toContain('muteLocal')
     expect(inbox).toContain('.navigationTitle(DirectActionCopy.label(.report))')
-    expect(inbox).toContain('.accessibilityIdentifier("direct.report.reasons")')
     expect(inbox).toContain('.accessibilityIdentifier("direct.report.reasons")')
   })
 

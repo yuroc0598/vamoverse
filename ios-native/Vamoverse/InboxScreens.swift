@@ -2426,7 +2426,6 @@ private struct DirectSettingsScreen: View {
     @State private var asking: DirectAction?
     @State private var reportReason: DirectReportReason?
     @State private var reportPush = false
-    @State private var reportArmed = false
     @State private var muteFlip = OptimisticToggle(shown: false)
     @Environment(Navigator.self) private var navigator
 
@@ -2488,16 +2487,11 @@ private struct DirectSettingsScreen: View {
             if let asking, let role = DirectChat.role(thread), let text = DirectActionCopy.message(asking, name: confirmName, role: role) { Text(text) }
         }
         .navigationDestination(isPresented: $reportPush) {
-            ReportReasonScreen(picked: { reportReason = $0; reportArmed = true })
-                .onDisappear {
-                    if reportArmed {
-                        reportArmed = false
-                        Task {
-                            try? await Task.sleep(for: .milliseconds(400))
-                            asking = .report
-                        }
-                    }
-                }
+            ReportReasonScreen(confirmed: { reason in
+                reportReason = reason
+                reportPush = false
+                _ = actions.confirm(true, available: available, current: liveContext())
+            })
         }
         .task(id: actionTaskID) { await runAction(actionTaskID) }
         .task(id: DirectChat.role(thread) == nil) { if DirectChat.role(thread) == nil { await reconcile(liveContext()) } }
@@ -2578,14 +2572,14 @@ private struct DirectSettingsScreen: View {
 
 }
 private struct ReportReasonScreen: View {
-    let picked: (DirectReportReason) -> Void
+    let confirmed: (DirectReportReason) -> Void
     @Environment(\.dismiss) private var dismiss
+    @State private var pending: DirectReportReason?
 
     var body: some View {
         List(DirectReportReason.allCases, id: \.self) { reason in
             Button {
-                picked(reason)
-                dismiss()
+                pending = reason
             } label: {
                 HStack {
                     Text(reason.rawValue).font(.system(size: 15)).foregroundStyle(EP.ink)
@@ -2598,6 +2592,17 @@ private struct ReportReasonScreen: View {
         }
         .navigationTitle(DirectActionCopy.label(.report))
         .accessibilityIdentifier("direct.report.reasons")
+        .alert("Send report?", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } })) {
+            Button("Report", role: .destructive) {
+                if let reason = pending {
+                    pending = nil
+                    confirmed(reason)
+                }
+            }
+            Button("Back", role: .cancel) { pending = nil }
+        } message: {
+            Text("We’ll take a look.")
+        }
     }
 }
 
