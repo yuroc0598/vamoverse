@@ -97,6 +97,17 @@ struct EventScreen: View {
                 if page.viewer.isHost {
                     Section { NavigationLink(value: AppLink.manageEvent(id: e.id)) { Text("Manage this \(Labels.shared.eventNoun(e.kind))").fontWeight(.medium) } }
                 }
+                if page.viewer.isHost {
+                    Section("Manage") {
+                        NavigationLink(value: AppLink.manageEvent(id: e.id, tab: "signups")) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Sign-ups & exports").fontWeight(.medium)
+                                Text("Full sign-up list, CSV export, partner pairing and refunds").font(.caption).foregroundStyle(SagePaint.secondaryText)
+                            }
+                        }
+                        .accessibilityIdentifier("event.signupsExports")
+                    }
+                }
                 if let invite = page.partnerInvite {
                     Section {
                         Text(invite.valid ? "\(invite.partnerName) invited you to play \(invite.optionLabel) together. Sign up below with their code." : "This partner link no longer works. You can still sign up and look for a partner.")
@@ -306,6 +317,7 @@ private struct EventManageContent: View {
     let detail: EventDetail
     let reload: @MainActor () async -> Void
     @Environment(SessionStore.self) private var session
+    @Environment(CapabilitiesStore.self) private var capabilities
     @Environment(Toasts.self) private var toasts
     @Environment(Navigator.self) private var navigator
     @State private var inviteContact = ""
@@ -356,10 +368,7 @@ private struct EventManageContent: View {
                 if can.canMessage {
                     Button { Task { await messageEveryone() } } label: { Label("Message everyone", systemImage: "message") }
                 }
-                if can.canViewSignups {
-                    NavigationLink(value: AppLink.manageEvent(id: e.id, tab: "signups")) { Label("Sign-ups (\(detail.counts.confirmed + detail.counts.held + detail.counts.waitlisted))", systemImage: "person.3") }
-                        .accessibilityIdentifier("event.signups")
-                }
+
             }
             Section(header: SageHeader(VamoFormat.upperFirst(Labels.shared.eventOptionNoun(e.kind)) + "s")) {
                 ForEach(detail.options) { option in
@@ -380,7 +389,7 @@ private struct EventManageContent: View {
                 ForEach(detail.days) { day in
                     HStack {
                         if can.canAttendance && day.status != "cancelled" {
-                            NavigationLink(value: AppLink.eventAttendance(eventId: e.id, dayId: day.id)) {
+                            NavigationLink(value: capabilities.enabled(.eventDetails) ? AppLink.manageSession(id: day.id) : AppLink.eventAttendance(eventId: e.id, dayId: day.id)) {
                                 Text(VamoFormat.sessionRange(start: day.startsAt, end: day.endsAt, timeZone: e.timezone)).font(.subheadline)
                             }
                         } else {

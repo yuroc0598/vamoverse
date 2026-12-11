@@ -30,11 +30,11 @@ async function setup() {
 }
 
 describe('one formatter for the payer and provider wording', () => {
-  it('says I paid with the whole amount for the payer, and Sent by the method for the provider', () => {
-    expect(orderStatusLabel({ side: 'pay', state: 'sent', amountCents: 8000, person: 'Alex', method: 'venmo' })).toBe('I paid $80 · waiting for Alex')
+  it('says You paid with the whole amount for the payer, and Sent by the method for the provider', () => {
+    expect(orderStatusLabel({ side: 'pay', state: 'sent', amountCents: 8000, person: 'Alex', method: 'venmo' })).toBe('You paid $80 · waiting for Alex')
     expect(orderStatusLabel({ side: 'pay', state: 'due', amountCents: 8000, person: 'Alex', method: 'venmo' })).toBe('To pay')
     expect(orderStatusLabel({ side: 'pay', state: 'failed', amountCents: 8000, person: 'Alex', method: 'card' })).toBe('To pay')
-    expect(orderStatusLabel({ side: 'receive', state: 'sent', amountCents: 8000, person: 'Dave', method: 'venmo' })).toBe('Sent by Venmo · waiting for me')
+    expect(orderStatusLabel({ side: 'receive', state: 'sent', amountCents: 8000, person: 'Dave', method: 'venmo' })).toBe('Sent by Venmo · waiting for you')
     expect(orderStatusLabel({ side: 'receive', state: 'due', amountCents: 8000, person: 'Dave', method: 'venmo' })).toBe('Waiting for payment')
   })
 })
@@ -45,7 +45,7 @@ describe('a lesson with an open claim reads the same on the lesson detail, Calen
     const sessionId = await lesson({ kind: 'private', capacity: 1, priceCents: 9000 })
     const booked = await as(dave)('bookings.create', { sessionId, playerIds: [mia], method: 'venmo' })
     await as(dave)('bookings.markSent', { bookingId: booked.booking.id, method: 'venmo' })
-    const label = 'I paid $90 · waiting for Alex'
+    const label = 'You paid $90 · waiting for Alex'
     const detail = await as(dave)('bookings.get', { bookingId: booked.booking.id })
     expect(detail.orderStatus).toEqual({ ref: booked.booking.id, scope: 'booking', side: 'pay', state: 'sent', held: false, method: 'venmo', amountCents: 9000, person: 'Alex', label })
     expect((await calendar(dave)).items.filter((i) => i.link.bookingId === booked.booking.id).map((i) => i.pay)).toEqual([{ key: 'sent', label }])
@@ -59,7 +59,7 @@ describe('a lesson with an open claim reads the same on the lesson detail, Calen
     const booked = await as(dave)('bookings.create', { sessionId, playerIds: [mia], method: 'venmo' })
     await as(dave)('bookings.markSent', { bookingId: booked.booking.id, method: 'venmo' })
     await startSession(sessionId)
-    const label = 'Sent by Venmo · waiting for me'
+    const label = 'Sent by Venmo · waiting for you'
     const detail = await as(coach)('bookings.get', { bookingId: booked.booking.id })
     expect(detail.orderStatus).toMatchObject({ scope: 'booking', side: 'receive', state: 'sent', method: 'venmo', amountCents: 9000, label, person: 'Dave' })
     expect((await ledger(coach)).pending).toEqual([expect.objectContaining({ kind: 'booking', side: 'receive', state: 'sent', method: 'venmo', label: 'Dave says they paid $90', amountCents: 9000 })])
@@ -73,7 +73,7 @@ describe('a lesson with an open claim reads the same on the lesson detail, Calen
     const sessionId = await lesson()
     const booked = await as(dave)('bookings.create', { sessionId, playerIds: [mia, leo], method: 'venmo', requestId: 'req-status-order-1' })
     await as(dave)('orders.markSent', { orderId: booked.order!.id, method: 'venmo' })
-    const label = 'I paid $80 · waiting for Alex'
+    const label = 'You paid $80 · waiting for Alex'
     const details = await Promise.all(booked.bookings.map((b) => as(dave)('bookings.get', { bookingId: b.id })))
     expect(details.map((d) => d.orderStatus)).toEqual(Array(2).fill(expect.objectContaining({ ref: booked.order!.id, scope: 'order', state: 'sent', amountCents: 8000, label })))
     expect((await calendar(dave)).items.filter((i) => booked.bookings.some((b) => b.id === i.link.bookingId)).map((i) => i.pay)).toEqual(Array(2).fill({ key: 'sent', label }))

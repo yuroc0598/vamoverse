@@ -32,7 +32,7 @@ export async function bookingCheckoutUrl(db: Db, bookingId: string): Promise<str
     booking = await requireBooking(db, repeat.bookingId)
     session = await requireSession(db, booking.sessionId)
   }
-  let pending = repeat ?? await maybeOne<{ id: string }>(db, `SELECT id FROM payments WHERE booking_id = $1 AND status = 'pending' AND mode = 'checkout' ORDER BY created_at DESC LIMIT 1`, [booking.id])
+  let pending = repeat ?? await maybeOne<{ id: string }>(db, `SELECT id FROM payments WHERE booking_id = $1 AND status = 'pending' AND mode = 'checkout' ORDER BY created_at DESC, id DESC LIMIT 1`, [booking.id])
   if (!pending) {
     const now = collectionOf(booking) === 'card_now'
     const id = await tx((t) => createCheckoutPayment(t, {
@@ -71,7 +71,7 @@ export async function balanceCheckoutUrl(db: Db, bookingId: string): Promise<str
     const amountCents = owed.amountCents
     let pending = await maybeOne<{ id: string }>(t,
       `SELECT id FROM payments WHERE booking_id = $1 AND status = 'pending' AND mode = 'checkout' AND purpose = $2 AND amount_cents = $3
-       ORDER BY created_at DESC LIMIT 1`, [bookingId, purpose, amountCents])
+       ORDER BY created_at DESC, id DESC LIMIT 1`, [bookingId, purpose, amountCents])
     if (!pending) {
       pending = { id: await createCheckoutPayment(t, {
         providerId: owed.providerId, payerUserId: owed.bookedByUserId, bookingId, purpose, amountCents,

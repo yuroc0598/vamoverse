@@ -258,7 +258,7 @@ describe('Native account pages source contract', () => {
     expect(photo).toContain('status == .denied || status == .restricted')
     expect(photo).toContain('AVCaptureDevice.requestAccess(for: .video)')
     expect(photo).toContain('.fullScreenCover(isPresented: $camera) {')
-    expect(photo).not.toContain('"Your photo"')
+    expect(photo).toContain('mine ? "Your photo"')
     expect(photo).toContain('.sheet(isPresented: $choosing) {')
     expect(photo).toContain('let rows = PhotoSourceRows.rows(hasPhoto: photoUrl != nil, cameraAvailable: Self.cameraAvailable)')
     expect(photo).toContain('case .chooseFromLibrary:')

@@ -52,7 +52,7 @@ async function bookedRows(db: Db, sessionIds: string[]): Promise<StopRow[]> {
   if (!sessionIds.length) return []
   return db.query<StopRow>(
     `SELECT ${MONEY_ROW_SQL}, b.status, b.id AS "bookingId", s.id AS "sessionId", s.starts_at AS "startsAt", o.timezone FROM bookings b JOIN users u ON u.id = b.booked_by_user_id JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = s.offering_id
-     WHERE b.session_id = ANY($1) AND b.status IN ${OPEN_SQL} ORDER BY s.starts_at, b.created_at`, [sessionIds])
+     WHERE b.session_id = ANY($1) AND b.status IN ${OPEN_SQL} ORDER BY s.starts_at, b.created_at, b.id`, [sessionIds])
 }
 
 const inviteeName = (rows: { playerName: string; payerName: string }[]) => { const names = [...new Set(rows.map((r) => { const n = r.payerName || r.playerName; return n.trim().split(/\s+/)[0] || n }))]; return names.length > 2 ? fill(STOP_SERIES_COPY.families, { count: names.length }) : nameList(names) }

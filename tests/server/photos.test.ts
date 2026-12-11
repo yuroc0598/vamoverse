@@ -62,7 +62,7 @@ describe('profile photos', () => {
     expect((await as(dave)('family.list', {})).find((p) => p.id === mia.id)).toMatchObject({ photoUrl: null })
   })
 
-  it('shows a kid’s photo only to their coach, never to other families, in groups with Show my name on, or in search', async () => {
+  it('shows a kid’s photo only to their coach, never to other families, in groups with Show your name on, or in search', async () => {
     const coach = await makeProvider('Alex Rivera')
     await verifySafety(coach)
     const { offering, sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Juniors', audience: 'juniors', capacity: 6, repeatWeekdays: null, levelTiers: ['green_ball'] })
@@ -84,7 +84,7 @@ describe('profile photos', () => {
     expect(JSON.stringify(await as(coach)('people.get', { playerId: mia.id }))).not.toContain(kidPhoto)
   })
 
-  it('keeps group members on the generated avatar until they turn on Show my name; coaches and 1:1s see the photo', async () => {
+  it('keeps group members on the generated avatar until they turn on Show your name; coaches and 1:1s see the photo', async () => {
     const coach = await makeProvider('Alex Rivera')
     const { offering, sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Clinic', capacity: 6, repeatWeekdays: null })
     const [maya, dana] = [await makeUser('Maya'), await makeUser('Dana')]

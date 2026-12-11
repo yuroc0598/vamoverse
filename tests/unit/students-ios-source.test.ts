@@ -98,7 +98,7 @@ describe('Native student detail source contract', () => {
   })
 
   it('keeps the existing upcoming list, Message, payments and camps, and moves the private notes editor here from the roster row with the same command', () => {
-    for (const kept of ['student.message', 'student.header', 'student.comingUp', 'AppLink.manageSession(id: sessionId)', 'AppLink.manageEvent(id: camp.eventId, tab: "signups")']) expect(detail).toContain(kept)
+    for (const kept of ['student.message', 'student.header', 'student.comingUp', 'AppLink.manageSession(id: sessionId)', 'AppLink.event(id: camp.eventId']) expect(detail).toContain(kept)
     expect(detail).toContain('StudentNotesEditor(playerId: student.playerId, notes: student.notes, reload: reload)')
     expect(detail).toContain('ClientNotesInput(playerId: playerId, notes: draft.isEmpty ? nil : draft)')
     expect(detail).toContain('try await session.api.run(.clientsUpdate')

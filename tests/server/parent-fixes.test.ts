@@ -87,11 +87,11 @@ describe('a coach’s move names the kid and the old time', () => {
     const { bookings: [booking] } = await as(f.dave)('bookings.create', { sessionId, playerIds: [f.leo], method: 'cash', requestId: 'req-leo-move-day' })
     await as(coach)('sessions.move', { sessionId, startTime: '16:30' })
     const sameDay = (await as(f.dave)('bookings.get', { bookingId: booking.id })).moveAsk!.text
-    expect(sameDay).toMatch(/^Alex moved Leo’s Junior Development from [A-Z][a-z]{2} 3:30 to 4:30 PM\. Can you make it\?$/)
+    expect(sameDay).toMatch(/^Alex moved Leo’s Junior Development from [A-Z][a-z]{2} 3:30 to 4:30 PM\.$/)
     expect((await db.query<{ body: string }>(`SELECT body FROM notifications WHERE user_id = $1 AND kind = 'session.moved'`, [f.dave.userId]))[0].body).toBe(`${sameDay} Tap to answer.`)
     await as(coach)('sessions.move', { sessionId, date: daysFromToday(6) })
     expect((await as(f.dave)('bookings.get', { bookingId: booking.id })).moveAsk!.text)
-      .toMatch(/^Alex moved Leo’s Junior Development from [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}, 3:30\s?PM to [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}, 4:30\s?PM\. Can you make it\?$/)
+      .toMatch(/^Alex moved Leo’s Junior Development from [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}, 3:30\s?PM to [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}, 4:30\s?PM\.$/)
   })
 })
 
@@ -99,7 +99,7 @@ describe('camp page: who can sign up', () => {
   it('a kid outside the age range is refused with a plain reason, and greyed out on the page; an adult isn’t listed for a junior camp', async () => {
     const c = await coachWithCamp(['card'])
     const dave = await makeUser('Dave Kim')
-    const leo = (await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${y - 7}-01-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!.id
+    const leo = (await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${y - 7}-12-31`, guardianConsent: true, level: { tier: 'green_ball' } }))!.id
     const noah = (await as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: `${y - 12}-01-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!.id
     const page = await as(dave)('events.view', { eventId: c.eventId })
     expect(page.family.map((m) => m.displayName)).toEqual(['Leo Kim', 'Noah Kim'])
@@ -119,7 +119,7 @@ describe('camp page: who can sign up', () => {
     await as(coach)('events.publish', { eventId: made.event.id })
     const optionId = (await as(coach)('events.get', { eventId: made.event.id })).options[0].id
     const dave = await makeUser('Dave Kim')
-    const leo = (await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${y - 9}-01-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!.id
+    const leo = (await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${y - 9}-12-31`, guardianConsent: true, level: { tier: 'green_ball' } }))!.id
     const noah = (await as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: `${y - 12}-01-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!.id
     const error = await as(dave)('events.register', { eventId: made.event.id, photoConsent: true, method: 'card', requestId: 'req-age-order', entries: [{ playerId: noah, optionId }, { playerId: leo, optionId }] }).catch((e) => e)
     expect(error).toMatchObject({ code: 'forbidden', details: { reason: 'too_young', playerId: leo } })

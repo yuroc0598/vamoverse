@@ -185,7 +185,8 @@ public enum ChatRowCopy {
         case "invite": return bookingId != nil ? "invite" : "camp invite"
         case "booking_cancelled", "lesson_cancelled": return "lesson cancelled"
         case "payment_remind": return "payment reminder"
-        case "payment_sent", "payment_received": return "payment sent"
+        case "payment_sent": return "payment sent"
+        case "payment_received": return "payment received"
         case "dispute": return "payment not received"
         case "refund": return "refund sent"
         case "waitlist": return "waitlist update"
@@ -255,6 +256,14 @@ public enum ChatRowCopy {
 
     public static func author(_ message: ChatMessage) -> String? {
         message.mine ? nil : message.senderName.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
+
+public enum EventDetailsLink {
+    public static func sessionId(for thread: Conversation.Thread, coachSide: Bool) -> String? {
+        guard coachSide, thread.kind != ChatList.adultGroupKind, ChatList.isGroup(thread.kind),
+              let id = thread.nextOccurrenceSessionId?.trimmingCharacters(in: .whitespacesAndNewlines), !id.isEmpty else { return nil }
+        return id
     }
 }
 

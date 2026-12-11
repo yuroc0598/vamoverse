@@ -8,6 +8,7 @@ struct VamoverseApp: App {
     @State private var toasts = Toasts()
     @State private var navigator = Navigator()
     @State private var push = PushCenter()
+    @State private var capabilities = CapabilitiesStore()
 
     init() { AppClock.start() }
 
@@ -18,7 +19,11 @@ struct VamoverseApp: App {
                 .environment(toasts)
                 .environment(navigator)
                 .environment(push)
+                .environment(capabilities)
                 .toastOverlay(toasts)
+                .onAppear {
+                    Task { await capabilities.refresh(api: session.api) }
+                }
                 .onAppear {
                     ActivitySetup.start()
                     #if targetEnvironment(simulator) && VAMO_FIXTURE_CLOCK
@@ -41,6 +46,7 @@ struct RootView: View {
     @Environment(Navigator.self) private var navigator
     @Environment(PushCenter.self) private var push
     @Environment(Toasts.self) private var toasts
+    @Environment(CapabilitiesStore.self) private var capabilities
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -88,12 +94,14 @@ struct RootView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active, session.account != nil { Task { await session.reload() } }
             if phase == .active { Task { await session.flushSignOutProofs() } }
+            if phase == .active { Task { await capabilities.refresh(api: session.api) } }
             if phase == .active { Activity.foreground() } else if phase == .background { Activity.background() }
         }
         .onChange(of: activityScreen.key, initial: true) { _, _ in Activity.screen(activityScreen.link, tab: activityScreen.tab) }
         .onOpenURL(perform: open)
         .onChange(of: session.account?.userId) { _, id in
             if id != nil, let link = navigator.resume?.link { navigator.pending = link }
+            if id != nil { Task { await capabilities.refresh(api: session.api) } }
         }
         .onChange(of: session.setupRequired) { _, _ in
             let here = navigator.currentLink

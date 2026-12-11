@@ -84,7 +84,7 @@ struct MoneyLedgerScreen: View {
     private func statusRow(_ status: MoneyLedgerRead.Status) -> some View {
         let message: String = switch status {
         case .loading: "Loading payments…"
-        case .failed: "I couldn’t load payments."
+        case .failed: "Couldn’t load payments."
         case .incomplete: "Some payments aren’t shown yet."
         case .empty: selection.empty
         case .loaded: ""

@@ -37,7 +37,7 @@ export const availabilityCommands = {
     access: 'provider',
     mutates: true,
     input: availabilityAddInput,
-    run: ({ actor, db }, input) => addAvailability(db, actor.providerId, input),
+    run: ({ actor, db }, input) => addAvailability(db, actor.providerId, input, businessNow),
   }),
 
   'availability.block': command({
@@ -45,7 +45,7 @@ export const availabilityCommands = {
     access: 'provider',
     mutates: true,
     input: availabilityBlockInput,
-    run: ({ actor, db }, input) => blockAvailability(db, actor.providerId, input),
+    run: ({ actor, db }, input) => blockAvailability(db, actor.providerId, input, businessNow),
   }),
 
   'availability.edit': command({
@@ -53,7 +53,7 @@ export const availabilityCommands = {
     access: 'provider',
     mutates: true,
     input: availabilityEditInput,
-    run: ({ actor, db }, input) => editAvailability(db, actor.providerId, input),
+    run: ({ actor, db }, input) => editAvailability(db, actor.providerId, input, businessNow),
   }),
 
   'availability.setGap': command({
@@ -62,7 +62,7 @@ export const availabilityCommands = {
     mutates: true,
     chatBoundary: 'web-session',
     input: availabilityGapInput,
-    run: ({ actor, db }, input) => setAvailabilityGap(db, actor.providerId, input),
+    run: ({ actor, db }, input) => setAvailabilityGap(db, actor.providerId, input, businessNow),
   }),
 
   'availability.remove': command({
@@ -70,6 +70,6 @@ export const availabilityCommands = {
     access: 'provider',
     mutates: true,
     input: availabilityRemoveInput,
-    run: ({ actor, db }, input) => removeAvailability(db, actor.providerId, input),
+    run: ({ actor, db }, input) => removeAvailability(db, actor.providerId, input, businessNow),
   }),
 }

@@ -9,7 +9,7 @@ const sheet = readFileSync('ios-native/Vamoverse/InviteSheet.swift', 'utf8')
 
 describe('invite header button (player / parent / coach threads)', () => {
   it('header Invite shows when Book does not and candidates exist', () => {
-    expect(inbox).toContain('if bookSlug(thread) == nil, !inviteCandidates(thread).isEmpty')
+    expect(inbox).toContain('if thread.pairBlocked != true, bookSlug(thread) == nil, !inviteCandidates(thread).isEmpty')
     expect(inbox).toContain('.accessibilityIdentifier("conversation.invite")')
     expect(inbox).toContain('Button { beginInvite(thread) }')
   })

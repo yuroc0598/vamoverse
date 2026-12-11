@@ -44,7 +44,7 @@ public enum CalendarSyncProvider: String, CaseIterable, Sendable, Identifiable {
 extension CalendarSyncCopy {
     public static let done = "Done"
     public static let disconnectTitle = "Disconnect calendar?"
-    public static let disconnectMessage = "My bookings stay in Vamoverse."
+    public static let disconnectMessage = "Your bookings stay in Vamoverse."
     public static let back = "Back"
     public static let connectedToast = "Calendar connected."
     public static let disconnectedToast = "Calendar disconnected."

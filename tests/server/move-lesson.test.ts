@@ -55,7 +55,7 @@ describe('moving one lesson, with a preview', () => {
     expect(await remindMoved(db)).toBe(1)
     expect(await remindMoved(db)).toBe(0)
     const reminders = await db.query<{ userId: string; title: string; body: string }>(`SELECT user_id AS "userId", title, body FROM notifications WHERE kind = 'session.move_reminder'`)
-    expect(reminders).toEqual([{ userId: r.sam.userId, title: expect.stringMatching(/^Reminder: Clinic is now /), body: 'Can you make it? Tap OK, or cancel free any time before it starts.' }])
+    expect(reminders).toEqual([{ userId: r.sam.userId, title: expect.stringMatching(/^Reminder: Clinic is now /), body: 'Tap OK, or cancel free any time before it starts.' }])
 
     const late = await bookedLesson()
     await db.query(`UPDATE sessions SET starts_at = now() + interval '30 hours', ends_at = now() + interval '31 hours' WHERE id = $1`, [late.sessionId])

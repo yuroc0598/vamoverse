@@ -20,7 +20,7 @@ export interface HoursBlock { weekday: number; startTime: string; endTime: strin
 export async function getHours(db: Db, providerId: string): Promise<{ timezone: string; gapMinutes: number; hours: HoursBlock[] }> {
   const hours = await db.query<HoursBlock>(
     `SELECT weekday, to_char(start_time, 'HH24:MI') AS "startTime", to_char(end_time, 'HH24:MI') AS "endTime", court_id AS "courtId"
-     FROM provider_hours WHERE provider_id = $1 ORDER BY weekday, start_time`, [providerId])
+     FROM provider_hours WHERE provider_id = $1 ORDER BY weekday, start_time, id`, [providerId])
   const row = (await maybeOne<{ gap: number }>(db, `SELECT gap_minutes AS gap FROM providers WHERE id = $1`, [providerId]))!
   return { timezone: await providerTimeZone(db, providerId), gapMinutes: row.gap, hours }
 }
@@ -41,7 +41,7 @@ export async function setHours(db: Db, providerId: string, input: z.output<typeo
     await t.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [providerId])
     const stored = await t.query<StoredHour>(
       `SELECT weekday, to_char(start_time, 'HH24:MI') AS "startTime", to_char(end_time, 'HH24:MI') AS "endTime", court_id AS "courtId", court_explicit AS "courtExplicit"
-       FROM provider_hours WHERE provider_id = $1 ORDER BY weekday, start_time FOR UPDATE`, [providerId])
+       FROM provider_hours WHERE provider_id = $1 ORDER BY weekday, start_time, id FOR UPDATE`, [providerId])
     const counts = new Map((await t.query<{ weekday: number; startTime: string; n: number }>(
       `SELECT weekday, to_char(rule_start_time, 'HH24:MI') AS "startTime", count(*)::int AS n FROM provider_availability_skips WHERE provider_id = $1 GROUP BY 1, 2`, [providerId]))
       .map((r) => [`${r.weekday}:${r.startTime}`, r.n]))

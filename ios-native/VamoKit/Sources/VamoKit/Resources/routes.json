@@ -435,6 +435,8 @@
     "/messages/:id/info/notifications",
     "/messages/:id/info/posting",
     "/messages/todo",
-    "/messages/todo/:id"
+    "/messages/todo/:id",
+    "/settings/connections",
+    "/oauth/consent"
   ]
 }

@@ -37,7 +37,7 @@ async function openTimes(db: Db, booking: Booking, from: SessionView, player: Pl
        AND s.starts_at > $9::timestamptz AND s.starts_at < $9::timestamptz + make_interval(days => $5) AND ($6::text IS NULL OR s.id = $6)
        AND NOT EXISTS (SELECT 1 FROM bookings x WHERE x.session_id = s.id AND x.status IN ${SEAT_SQL}
          AND ((x.player_id IS NOT NULL AND x.player_id = $7) OR (x.player_id IS NULL AND x.booked_by_user_id = $8)))
-     ORDER BY s.starts_at LIMIT 200`,
+     ORDER BY s.starts_at, s.id LIMIT 200`,
     [booking.providerId, from.kind, from.id, booking.priceCents, LOOK_AHEAD_DAYS, onlyId ?? null, booking.playerId, booking.bookedByUserId, businessNow()])
   const out: SessionView[] = []
   for (const s of rows) {

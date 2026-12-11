@@ -143,11 +143,11 @@ struct AdultGroupTests {
 
     @Test func pinnedCopyIsExact() {
         #expect(AdultGroupCopy.empty == "No eligible connections yet.", "empty")
-        #expect(AdultGroupCopy.refused == "Couldn’t create the group. My draft is still here.", "refused")
-        #expect(AdultGroupCopy.selectionGone == "One of my selections is no longer available. I can go back to choose again.", "selection gone")
+        #expect(AdultGroupCopy.refused == "Couldn’t create the group. Your draft is still here.", "refused")
+        #expect(AdultGroupCopy.selectionGone == "One of your selections is no longer available. You can go back to choose again.", "selection gone")
         #expect(AdultGroupCopy.continueLabel == "Continue" && AdultGroupCopy.createLabel == "Create group" && AdultGroupCopy.cancel == "Cancel", "labels")
         #expect(AdultGroupCopy.groupNameLabel == "Group name" && AdultGroupCopy.admin == "Admin", "field and marker")
-        #expect(AdultGroupCopy.unconfirmed == "Couldn’t confirm whether the group was created. My draft is still here.", "unknown outcome")
+        #expect(AdultGroupCopy.unconfirmed == "Couldn’t confirm whether the group was created. Your draft is still here.", "unknown outcome")
         #expect(AdultGroupCopy.retry == "Retry", "retry label")
         #expect(AdultGroupCopy.unavailable == "New groups aren’t available right now.", "create refusal")
         #expect(AdultGroupCopy.addUnavailable == "Adding people isn’t available right now.", "add refusal")
@@ -193,7 +193,7 @@ struct AdultGroupTests {
 
     @Test func postingMapsToTheModeStrings() {
         #expect(AdultGroupPosting(mode: "chat") == .everyone && AdultGroupPosting.everyone.label == "Everyone", "everyone")
-        #expect(AdultGroupPosting(mode: "announcement") == .adminOnly && AdultGroupPosting.adminOnly.label == "Only me", "only me")
+        #expect(AdultGroupPosting(mode: "announcement") == .adminOnly && AdultGroupPosting.adminOnly.label == "Only you", "only me")
         #expect(AdultGroupPosting(mode: "other") == nil && AdultGroupPosting(mode: nil) == nil, "unknown")
         #expect(AdultGroupPosting.everyone.rawValue == "chat" && AdultGroupPosting.adminOnly.rawValue == "announcement", "wire values")
     }

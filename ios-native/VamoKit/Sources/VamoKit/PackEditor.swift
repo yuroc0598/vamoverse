@@ -230,7 +230,7 @@ public enum PackText {
     public static let deleteConfirm = "Delete"
     public static let deletedToast = "Pack deleted"
     public static let cancel = "Cancel"
-    public static let showOnProfile = "Show on my profile"
+    public static let showOnProfile = "Show on your profile"
 
     public static func state(active isActive: Bool) -> String { isActive ? active : hidden }
 

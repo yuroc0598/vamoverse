@@ -18,7 +18,7 @@ struct InvitationsTests {
     @Test func thePlusMenuEndsWithInvitations() {
         #expect(ChatPlusItem.invitations.label == "Invitations", "menu label")
         #expect(ChatPlusItem.invitations.systemImage == "envelope", "menu icon")
-        #expect(ChatPlusItem.items().last == .invitations && ChatPlusItem.items(newGroup: false).last == .invitations, "last in both shapes")
+        #expect(ChatPlusItem.items(connector: false).last == .invitations && ChatPlusItem.items(newGroup: false, connector: false).last == .invitations, "last in both shapes")
     }
 
     @Test func olderPayloadsWithoutPastStillDecodeWithAnEmptyPast() throws {

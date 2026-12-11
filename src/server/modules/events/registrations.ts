@@ -14,15 +14,16 @@ import { businessNow } from '../../business-clock'
 import { AppError, fail } from '../../errors'
 import { newId } from '../../ids'
 import { enqueue } from '../notifications/outbox'
-import { addClient } from '../clients/clients'
+import { addClient, removeInvite } from '../clients/clients'
 import { cancelOpenCheckouts, createCheckoutPayment, requestRefund } from '../payments/core'
 import type { Effects } from '../bookings/engine'
 import type { Actor } from '../users/accounts'
 import { assertJuniorBookable } from '../users/guardians'
 import { getPlayer, requireManagedPlayer } from '../users/players'
 import { requireConnectedPlayer } from '../connections/connections'
-import { requireCanReach } from '../clients/blocks'
+import { isBlocked, requireCanReach, requireReportPairNotBlocked, providerUserId } from '../clients/blocks'
 import { postUpdate } from '../messaging/updates'
+import { remindedTodayError } from '../bookings/owed'
 import { eventSpan, getEventRow, refuseUnfinishedPricing, requireEventRow, REG_OPEN_SQL, REG_SEAT_SQL, type EventRow } from './events'
 import { registrationPath } from './links'
 import { entryForCode, newPartnerCode, onEntryClosing, pairRegistrations, pairWaitingPartner } from './pairing'
@@ -183,17 +184,27 @@ const INVITE_CONFIRM_BEFORE_MS = 24 * 3_600_000
 
 export interface InviteToOptionInput { eventId: string; optionId: string; playerId: string }
 
-export async function inviteToOption(t: Db, actor: Actor, input: InviteToOptionInput): Promise<{ registrationId: string; expiresAt: Date }> {
+export async function inviteToOption(t: Db, actor: Actor, input: InviteToOptionInput, opts?: { joinInvite: { providerId: string; inviteId: string } }): Promise<{ registrationId: string; expiresAt: Date }> {
   const event = await requireEventRow(t, input.eventId, { forUpdate: true })
   if (event.kind !== 'camp') throw fail.forbidden('Invites are for camps.', { reason: 'event_not_camp' })
-  if (event.creatorProviderId !== actor.providerId) throw fail.forbidden('Only the camp organizer can invite.', { reason: 'not_organizer' })
+  const joinProviderId = opts?.joinInvite?.providerId
+  if (!joinProviderId) {
+    if (event.creatorProviderId !== actor.providerId) throw fail.forbidden('Only the camp organizer can invite.', { reason: 'not_organizer' })
+  } else {
+    const link = await maybeOne<{ y: number }>(t, `SELECT 1 AS y FROM event_phone_invites WHERE option_id = $1 AND invite_id = $2`, [input.optionId, opts.joinInvite.inviteId])
+    if (!link) throw fail.conflict('This invite was cancelled.', { reason: 'invite_cancelled' })
+  }
+  const actingProviderId = joinProviderId ?? actor.providerId!
   const options = await listOptions(t, event)
   const option = options.find((o) => o.id === input.optionId)
   if (!option) throw fail.notFound('Option')
   const player = await getPlayer(t, input.playerId)
   if (!player) throw fail.notFound('Player')
-  await requireConnectedPlayer(t, actor.providerId, player.id)
-  await requireCanReach(t, actor.providerId, player.userId ?? player.guardianUserId!)
+  if (!joinProviderId) {
+    await requireConnectedPlayer(t, actingProviderId, player.id)
+    await requireReportPairNotBlocked(t, await providerUserId(t, actingProviderId), player.userId ?? player.guardianUserId!)
+    await requireCanReach(t, actingProviderId, player.userId ?? player.guardianUserId!)
+  }
   const span0 = await eventSpan(t, event.id)
   const eligibility = eligibilityFor(limitsFor(event, option), player, { ageOnDate: span0?.startDate ?? null, seatsLeft: option.seatsLeft, open: true, alreadyRegistered: false, what: 'camp' })
   if (!eligibility.eligible) throw fail.forbidden(eligibility.message ?? 'Not eligible.', { reason: eligibility.reason ?? 'not_eligible', playerId: player.id })
@@ -224,7 +235,129 @@ export async function inviteToOption(t: Db, actor: Actor, input: InviteToOptionI
       coach: firstName(coach?.name ?? ''), headline: 'Camp invite' },
     subject: { type: 'registration', id },
   })
+  if (opts?.joinInvite) await markEventInviteDelivered(t, option.id, opts.joinInvite.inviteId)
   return { registrationId: id, expiresAt }
+}
+
+const INVITE_REMIND_GAP_MS = 24 * 3_600_000
+
+async function phonePlayers(t: Db, userId: string): Promise<{ self: { id: string } | null; junior: { id: string } | null }> {
+  const self = await maybeOne<{ id: string }>(t, `SELECT id FROM players WHERE user_id = $1 AND removed_at IS NULL`, [userId])
+  const juniors = await t.query<{ id: string }>(`SELECT id FROM players WHERE guardian_user_id = $1 AND removed_at IS NULL`, [userId])
+  return { self, junior: juniors.length === 1 ? juniors[0] : null }
+}
+
+function pickPhonePlayer(p: { self: { id: string } | null; junior: { id: string } | null }, juniorsEvent: boolean): { id: string } | null {
+  // Juniors event: only an unambiguous junior converts; a parent self-player must
+  // not (ineligible — and a silent throw would strand the invite). Adults: self first.
+  if (juniorsEvent) return p.junior
+  return p.self ?? p.junior
+}
+
+export async function playerForVerifiedPhone(t: Db, phone: string, juniorsEvent: boolean): Promise<{ id: string } | null> {
+  const user = await maybeOne<{ id: string }>(t, `SELECT id FROM users WHERE phone = $1 AND phone_verified_at IS NOT NULL`, [phone])
+  return user ? pickPhonePlayer(await phonePlayers(t, user.id), juniorsEvent) : null
+}
+
+export async function holdEventPhoneInvite(t: Db, providerId: string, eventId: string, optionId: string, phone: string, name: string): Promise<{ inviteId: string; alreadyInvited: boolean }> {
+  const existing = await maybeOne<{ id: string }>(t, `SELECT id FROM client_invites WHERE provider_id = $1 AND phone = $2 AND status = 'pending'`, [providerId, phone])
+  const inviteId = existing?.id ?? newId('inv')
+  if (!existing) await t.query(`INSERT INTO client_invites (id, provider_id, name, phone) VALUES ($1, $2, $3, $4)`, [inviteId, providerId, name, phone])
+  const linked = await maybeOne<{ y: number }>(t, `SELECT 1 AS y FROM event_phone_invites WHERE option_id = $1 AND invite_id = $2`, [optionId, inviteId])
+  if (!linked) await t.query(`INSERT INTO event_phone_invites (event_id, option_id, invite_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, [eventId, optionId, inviteId])
+  return { inviteId, alreadyInvited: Boolean(existing && linked) }
+}
+
+async function markEventInviteDelivered(t: Db, optionId: string, inviteId: string): Promise<void> {
+  await t.query(`UPDATE event_phone_invites SET delivered_at = now() WHERE option_id = $1 AND invite_id = $2`, [optionId, inviteId])
+}
+
+export async function deliverWaitingEvents(t: Db, providerId: string, userId: string, inviteIds: string[]): Promise<number> {
+  if (!inviteIds.length) return 0
+  const verified = await maybeOne<{ phone: string }>(t, `SELECT phone FROM users WHERE id = $1 AND phone_verified_at IS NOT NULL`, [userId])
+  if (!verified || await isBlocked(t, providerId, userId)) return 0
+  const account = await phonePlayers(t, userId)
+  if (!account.self && !account.junior) return 0
+  const waiting = await t.query<{ eventId: string; optionId: string; inviteId: string }>(
+    `SELECT w.event_id AS "eventId", w.option_id AS "optionId", w.invite_id AS "inviteId" FROM event_phone_invites w
+     JOIN client_invites i ON i.id = w.invite_id
+     WHERE w.invite_id = ANY($1::text[]) AND w.delivered_at IS NULL AND i.provider_id = $2 AND i.phone = $3`,
+    [inviteIds, providerId, verified.phone])
+  let delivered = 0
+  const actor = { userId, providerId: null as string | null }
+  for (const w of waiting) {
+    try {
+      const event = await requireEventRow(t, w.eventId)
+      if (event.creatorProviderId !== providerId || event.kind !== 'camp') { await markEventInviteDelivered(t, w.optionId, w.inviteId); continue }
+      const span = await eventSpan(t, event.id)
+      if (!span || new Date(span.lastEndsAt).getTime() <= businessNow().getTime()) { await markEventInviteDelivered(t, w.optionId, w.inviteId); continue }
+      if (event.status !== 'published') continue
+      // Serialize concurrent joins on the option row, then re-read seats and dupes
+      // in this tx so the second joiner sees the first joiner's registration.
+      await t.query(`SELECT id FROM event_options WHERE id = $1 FOR UPDATE`, [w.optionId])
+      const option = (await listOptions(t, event)).find((o) => o.id === w.optionId)
+      if (!option) { await markEventInviteDelivered(t, w.optionId, w.inviteId); continue }
+      const player = pickPhonePlayer(account, event.audience === 'juniors')
+      if (!player) continue
+      const dupe = await maybeOne<{ status: string }>(t,
+        `SELECT status FROM event_registrations WHERE option_id = $1 AND player_id = $2 AND status IN ${REG_OPEN_SQL}`, [option.id, player.id])
+      if (dupe) { await markEventInviteDelivered(t, w.optionId, w.inviteId); delivered += 1; continue }
+      if (option.seatsLeft > 0) {
+        await inviteToOption(t, actor as never, { eventId: event.id, optionId: option.id, playerId: player.id }, { joinInvite: { providerId, inviteId: w.inviteId } })
+      } else {
+        await t.query(
+          `INSERT INTO event_registrations (id, event_id, option_id, provider_id, player_id, player_name, booked_by_user_id, status, pay_method, price_cents,
+             payment_status, hold_expires_at, waitlisted_at, photo_consent, waiver_id, waiver_signature_name, waiver_agreed_by_user_id, waiver_agreed_at, waiver_ip,
+             looking_for_partner, partner_invite_code, waiting_partner_registration_id, order_id, fee_share_cents, order_position, offer_expires_at)
+           VALUES ($1,$2,$3,$4,$5,(SELECT display_name FROM players WHERE id = $5),$6,'waitlisted',NULL,$7,'none',NULL,now(),false,NULL,NULL,NULL,NULL,NULL,false,NULL,NULL,NULL,NULL,NULL,NULL)`,
+          [newId('reg'), event.id, option.id, providerId, player.id, userId, option.currentPriceCents])
+        await markEventInviteDelivered(t, w.optionId, w.inviteId)
+      }
+      delivered += 1
+    } catch { /* leave pending for a later join */ }
+  }
+  return delivered
+}
+
+export async function remindInvite(t: Db, actor: Actor, registrationId: string): Promise<{ message: string }> {
+  const event = await requireEventRow(t, (await requireRegistration(t, registrationId)).eventId)
+  if (event.creatorProviderId !== actor.providerId) throw fail.forbidden('Only the camp organizer can remind.', { reason: 'not_organizer' })
+  const { reg } = await lockRegistration(t, registrationId)
+  if (reg.status !== 'invited') throw fail.conflict('Only pending invites can be reminded.', { reason: 'not_invited' })
+  const [last] = await t.query<{ sentAt: Date }>(
+    `SELECT max(sent_at) AS "sentAt" FROM payment_reminders WHERE registration_id = $1 AND NOT skipped`, [registrationId])
+  if (last?.sentAt && Date.now() - new Date(last.sentAt).getTime() < INVITE_REMIND_GAP_MS) throw remindedTodayError(last.sentAt, event.timezone)
+  const name = reg.playerName.trim().split(/\s+/)[0] || reg.playerName
+  await t.query(`INSERT INTO payment_reminders (id, registration_id, kind, sent_by_user_id) VALUES ($1, $2, 'manual', $3)`,
+    [newId('prm'), registrationId, actor.userId])
+  await notifyBooker(t, reg, 'event.invited', `${event.title}: invite reminder`, `${event.title} is holding a spot for ${reg.playerName}. Sign up when ready.`, `event.invited:${reg.id}`)
+  return { message: `Reminder sent to ${name}.` }
+}
+
+export async function cancelInvite(t: Db, actor: Actor, target: { registrationId?: string; inviteId?: string }): Promise<{ message: string }> {
+  if (target.inviteId && !target.registrationId) {
+    const link = await maybeOne<{ eventId: string }>(t, `SELECT event_id AS "eventId" FROM event_phone_invites WHERE invite_id = $1 AND delivered_at IS NULL`, [target.inviteId])
+    if (!link) throw fail.notFound('Invite')
+    const event = await requireEventRow(t, link.eventId, { forUpdate: true })
+    if (event.creatorProviderId !== actor.providerId) throw fail.forbidden('Only the camp organizer can cancel invites.', { reason: 'not_organizer' })
+    await t.query(`DELETE FROM event_phone_invites WHERE invite_id = $1`, [target.inviteId])
+    const leftover = await maybeOne<{ y: number }>(t,
+      `SELECT 1 AS y FROM event_phone_invites WHERE invite_id = $1 UNION ALL SELECT 1 AS y FROM offering_phone_invites WHERE invite_id = $1 AND delivered_at IS NULL LIMIT 1`, [target.inviteId])
+    if (!leftover) await removeInvite(t, actor.providerId, target.inviteId)
+    return { message: 'Invite cancelled.' }
+  }
+  const registrationId = target.registrationId!
+  const event = await requireEventRow(t, (await requireRegistration(t, registrationId)).eventId, { forUpdate: true })
+  if (event.creatorProviderId !== actor.providerId) throw fail.forbidden('Only the camp organizer can cancel invites.', { reason: 'not_organizer' })
+  const { reg } = await lockRegistration(t, registrationId)
+  if (reg.status !== 'invited') throw fail.conflict('Only pending invites can be cancelled.', { reason: 'not_invited' })
+  const name = reg.playerName.trim().split(/\s+/)[0] || reg.playerName
+  await t.query(`UPDATE event_registrations SET status = 'withdrawn', cancelled_at = now(), cancelled_by_user_id = $2, offer_expires_at = NULL, updated_at = now() WHERE id = $1`, [registrationId, actor.userId])
+  await t.query(`INSERT INTO event_registration_changes (id, registration_id, by_user_id, kind, before, after) VALUES ($1, $2, $3, 'withdraw', $4, $5)`,
+    [newId('erc'), registrationId, actor.userId, JSON.stringify({ status: 'invited' }), JSON.stringify({ status: 'withdrawn' })])
+  await notifyBooker(t, reg, 'event.invite_cancelled', `${event.title}: invite cancelled`, `The invite for ${reg.playerName} is off.`, `event.invite_cancelled:${registrationId}`)
+  await promoteEventWaitlist(t, event)
+  return { message: 'Invite cancelled.' }
 }
 
 export async function promoteEventWaitlist(t: Db, event: EventRow): Promise<void> {
@@ -234,7 +367,7 @@ export async function promoteEventWaitlist(t: Db, event: EventRow): Promise<void
     `SELECT ${ROW_COLUMNS} FROM event_registrations r JOIN event_options o ON o.id = r.option_id
      WHERE r.event_id = $1 AND r.status = 'waitlisted'
        AND NOT EXISTS (SELECT 1 FROM provider_blocks pb WHERE pb.provider_id = $2 AND pb.user_id = r.booked_by_user_id)
-     ORDER BY r.waitlisted_at, r.created_at FOR UPDATE OF r`, [event.id, event.creatorProviderId])
+     ORDER BY r.waitlisted_at, r.created_at, r.id FOR UPDATE OF r`, [event.id, event.creatorProviderId])
   for (const reg of waiting) {
     const option = (await listOptions(t, event)).find((o) => o.id === reg.optionId)
     if (!option || option.seatsLeft <= 0 || (option.division && option.division.drawStatus !== 'none')) continue
@@ -300,7 +433,7 @@ async function refundUpTo(t: Db, regId: string, cents: number, effects: Effects,
   if (cents <= 0) return { cents: 0, backCents: 0 }
   const payments = await t.query<{ id: string; refundable: number }>(
     `SELECT id, amount_cents - refund_requested_cents AS refundable FROM payments
-     WHERE registration_id = $1 AND status IN ('succeeded','partially_refunded') AND amount_cents > refund_requested_cents ORDER BY created_at DESC`, [regId])
+     WHERE registration_id = $1 AND status IN ('succeeded','partially_refunded') AND amount_cents > refund_requested_cents ORDER BY created_at DESC, id DESC`, [regId])
   let left = cents
   let backCents = 0
   for (const p of payments) {
@@ -852,7 +985,7 @@ export async function freedSpotText(t: Db, event: EventRow, reg: Pick<Registrati
   if (!['held', 'confirmed', 'offered'].includes(reg.status)) return null
   const waiter = await maybeOne<{ playerName: string; payer: string; payMethod: string | null }>(t,
     `SELECT r.player_name AS "playerName", u.display_name AS payer, r.pay_method AS "payMethod" FROM event_registrations r JOIN users u ON u.id = r.booked_by_user_id
-     WHERE r.option_id = $1 AND r.status = 'waitlisted' ORDER BY r.waitlisted_at, r.created_at LIMIT 1`, [reg.optionId])
+     WHERE r.option_id = $1 AND r.status = 'waitlisted' ORDER BY r.waitlisted_at, r.created_at, r.id LIMIT 1`, [reg.optionId])
   if (!waiter) return null
   const freed = new Set(reg.dayIds.filter((d) => !takingDayIds.includes(d)))
   const option = (await listOptions(t, event, undefined, freed)).find((o) => o.id === reg.optionId)
@@ -901,7 +1034,7 @@ export async function moveTargets(t: Db, event: EventRow, reg: RegistrationRow, 
     if (full) {
       const size = await admitSize(t, event, o.id, freed, groupCount > 1)
       const daily = size.event !== null && groupCount > 1
-      const waiting = (await t.query<{ name: string }>(`SELECT player_name AS name FROM event_registrations WHERE option_id = $1 AND status = 'waitlisted' ORDER BY waitlisted_at, created_at`, [o.id])).map((r) => r.name)
+      const waiting = (await t.query<{ name: string }>(`SELECT player_name AS name FROM event_registrations WHERE option_id = $1 AND status = 'waitlisted' ORDER BY waitlisted_at, created_at, id`, [o.id])).map((r) => r.name)
       fullText = `${moveFullText({ group: o.label, capacity: size.limit, taken: size.taken, name, count: daily ? size.event! : size.size, kids: event.audience === 'juniors', daily, waiting })} `
     }
     const price = o.currentPriceCents
@@ -925,7 +1058,7 @@ interface SwitchDone { registrationId: string; refundedCents: number; summary: s
 
 async function priorSwitch(t: Db, id: string, toOptionId: string): Promise<SwitchDone | null> {
   const row = await maybeOne<{ after: SwitchDone & { optionId: string } }>(t,
-    `SELECT after FROM event_registration_changes WHERE registration_id = $1 AND kind = 'move' AND after ? 'registrationId' ORDER BY at DESC LIMIT 1`, [id])
+    `SELECT after FROM event_registration_changes WHERE registration_id = $1 AND kind = 'move' AND after ? 'registrationId' ORDER BY at DESC, id DESC LIMIT 1`, [id])
   if (!row || row.after.optionId !== toOptionId) return null
   return { registrationId: row.after.registrationId, refundedCents: row.after.refundedCents, summary: row.after.summary }
 }
@@ -934,7 +1067,7 @@ export async function movedTo(db: Db, id: string): Promise<{ registrationId: str
   return maybeOne(db,
     `SELECT n.id AS "registrationId", o.label AS "optionLabel" FROM event_registration_changes c
      JOIN event_registrations n ON n.id = c.after->>'registrationId' JOIN event_options o ON o.id = n.option_id
-     WHERE c.registration_id = $1 AND c.kind = 'move' ORDER BY c.at DESC LIMIT 1`, [id])
+     WHERE c.registration_id = $1 AND c.kind = 'move' ORDER BY c.at DESC, c.id DESC LIMIT 1`, [id])
 }
 
 export async function moveRegistration(t: Db, id: string, toOptionId: string, canRefund: boolean, byUserId: string, refund: Refund | undefined): Promise<SwitchDone & { effects: Effects }> {

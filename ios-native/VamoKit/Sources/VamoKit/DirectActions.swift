@@ -36,7 +36,7 @@ public enum DirectActionCopy {
         switch (action, role) {
         case (.block, _): "Messages from this account will be blocked."
         case (.report, _): "We’ll take a look."
-        case (.unblock, _): "Messaging will be available again."
+        case (.unblock, _): "You’ll be able to message, book and invite each other again."
         }
     }
 
@@ -52,18 +52,28 @@ public enum DirectActionCopy {
 public struct ThreadActionInput: Encodable, Sendable, Equatable {
     public let threadId: String
     public let reason: String?
-    public init(threadId: String, reason: String? = nil) { self.threadId = threadId; self.reason = reason }
+    public let evidenceMessageIds: [String]?
+    public init(threadId: String, reason: String? = nil, evidenceMessageIds: [String]? = nil) { self.threadId = threadId; self.reason = reason; self.evidenceMessageIds = evidenceMessageIds }
 }
 
 public enum DirectReportReason: String, Sendable, CaseIterable {
     case spam = "Spam"
     case harassment = "Harassment"
     case other = "Something else"
+
+    public var wireValue: String {
+        switch self {
+        case .spam: return "spam"
+        case .harassment: return "harassment"
+        case .other: return "other"
+        }
+    }
 }
 
 public struct ThreadBlockResult: Decodable, Sendable, Equatable { public let blocked: Bool }
 public struct ThreadReportResult: Decodable, Sendable, Equatable {
     public let reported: Bool
+    public let alreadyReported: Bool?
     public let blocked: Bool?
 }
 

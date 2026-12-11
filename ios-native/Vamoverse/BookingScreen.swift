@@ -60,6 +60,7 @@ private struct BookingContent: View {
     @State private var selectedTarget: MoveTimeOption?
     @State private var confirmMove = false
     @Environment(Navigator.self) private var navigator
+    @State private var planFocus: SessionFocus?
 
     private var canReschedule: Bool { BookingReschedule.canOffer(detail: detail) }
     private var rescheduleCoach: String { BookingReschedule.coachFirst(detail.session.providerName) }
@@ -160,6 +161,7 @@ private struct BookingContent: View {
                     }
                     RefundNotes(direct: detail.refundDirect, sent: detail.refundSent, id: "booking")
                 }
+                planSection
                 actions
             }
             .padding()
@@ -180,6 +182,7 @@ private struct BookingContent: View {
             if let line, viewActive { AccessibilityNotification.Announcement(line).post() }
         }
         .onAppear { viewActive = true }
+        .task { await loadPlan() }
         .onDisappear {
             viewActive = false
             invalidateClaim()
@@ -252,6 +255,24 @@ private struct BookingContent: View {
     }
 
     @ViewBuilder
+    private var planSection: some View {
+        Group {
+            if let focus = planFocus, !(focus.skills ?? []).isEmpty {
+                EventPlanChips(focus: SessionFocus(skills: focus.skills, text: focus.text, canEdit: false), note: focus.text) { _ in }
+                    .accessibilityIdentifier("booking.plan")
+            }
+        }
+    }
+
+    private func loadPlan() async {
+        if let focus = detail.focus, !(focus.skills ?? []).isEmpty {
+            planFocus = focus
+            return
+        }
+        guard let page = try? await session.api.run(.sessionsView, SessionIdInput(sessionId: detail.session.id)) else { return }
+        planFocus = page.focus
+    }
+
     private var actions: some View {
         VStack(spacing: 10) {
             if let claim = detail.claimState {

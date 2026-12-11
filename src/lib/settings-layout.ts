@@ -20,6 +20,7 @@ export interface SettingsLabels {
   notifications: string
   calendarSync: string
   addChild: string
+  connectAgent: string | null
   termsPrivacy: string
   helpHeading: string
   help: string
@@ -48,6 +49,7 @@ const link = (key: string, title: string, href: string): SettingsItem => ({ kind
 export function settingsLayout(labels: SettingsLabels): SettingsLayout {
   const account: SettingsItem[] = [link('profile', labels.profile, ACCOUNT_PROFILE), link('notifications', labels.notifications, NOTIFICATIONS), link('privacy', labels.privacy, PRIVACY), link('password', labels.password, PASSWORD)]
   const general: SettingsItem[] = [link('calendarSync', labels.calendarSync, CALENDAR_SYNC)]
+  if (labels.connectAgent) general.push(link('connectAgent', labels.connectAgent, '/settings/connections'))
   return {
     sections: [
       { key: 'account', title: labels.account, items: account },

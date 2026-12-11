@@ -1,7 +1,7 @@
 import Foundation
 
 public enum SessionMoveClash {
-    public static let title = "I’m busy then"
+    public static let title = "You're busy then"
     public static let moveAnyway = "Move anyway"
     public static let back = "Back"
 

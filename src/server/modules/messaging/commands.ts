@@ -342,13 +342,19 @@ export const messagingCommands = {
   }),
 
   'messages.report': command({
-    summary: 'Report the other person in a 1:1 chat (either side). We save the report, and they are blocked.',
+    summary: 'Report the other person in a 1:1 chat (either side). With reportV3 on: reason + 1-20 evidence messages, a pending report, and a pairwise block. Off: 6.5 report-only behavior.',
     access: 'user',
     mutates: true,
-    input: z.object({ threadId: z.string(), reason: z.string().trim().max(500).optional() }),
-    run: async ({ actor, db }, { threadId, reason }) => {
-      await reportThread(db, actor, threadId, reason ?? null)
-      return { reported: true, blocked: true }
+    input: z.object({
+      threadId: z.string(),
+      reason: z.string().trim().max(500).optional(),
+      evidenceMessageIds: z.array(z.string()).optional(),
+    }),
+    run: async ({ actor, db }, { threadId, reason, evidenceMessageIds }) => {
+      const res = await reportThread(db, actor, threadId, reason ?? null, evidenceMessageIds)
+      // Flag OFF returns the exact 6.5 shape.
+      if (!res.blocked) return { reported: true, blocked: false }
+      return { reported: true, alreadyReported: res.alreadyReported, blocked: res.blocked }
     },
   }),
 

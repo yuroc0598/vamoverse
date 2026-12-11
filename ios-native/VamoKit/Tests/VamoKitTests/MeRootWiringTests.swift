@@ -19,7 +19,7 @@ struct MeRootWiringTests {
         let me = Self.source("MeScreen.swift")
         #expect(me.contains("private static let leftOffRoot: Set<String> = [\"publicPage\", \"packages\", \"prices\", \"cancelRules\"]"))
         #expect(me.contains("let rows = block.rows.filter { !Self.leftOffRoot.contains($0.key) }") && me.contains("for block in layout.rootBlocks {"))
-        #expect(me.contains("NavigationLink(value: link) { nameBlock }") && me.contains(".accessibilityHint(\"Open my public page\")"))
+        #expect(me.contains("NavigationLink(value: link) { nameBlock }") && me.contains(".accessibilityHint(\"Open your public page\")"))
         #expect(me.contains("case .myPublicPage: return .myPublicPage") && me.contains("case .provider(let slug, _): return .provider(slug: slug)"), "the server's /me/public resolves to the owner page, not a provider slug")
         #expect(!me.contains("providerSlug"))
         #expect(me.contains("NavigationLink(value: AppLink.account) { nameBlock }") && me.contains("guard account.isProvider,"))

@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { openClaimLabel } from '@/lib/order-status-label'
 
-const base = { side: 'pay', state: 'sent', held: false, label: 'I paid $120 · waiting for Alex' } as const
+const base = { side: 'pay', state: 'sent', held: false, label: 'You paid $120 · waiting for Alex' } as const
 
 describe('openClaimLabel', () => {
   it('returns the authorized payer-side sent label verbatim', () => {
-    expect(openClaimLabel(base)).toBe('I paid $120 · waiting for Alex')
-    expect(openClaimLabel({ ...base, label: 'I paid $270 · waiting for Alex' })).toBe('I paid $270 · waiting for Alex')
+    expect(openClaimLabel(base)).toBe('You paid $120 · waiting for Alex')
+    expect(openClaimLabel({ ...base, label: 'You paid $270 · waiting for Alex' })).toBe('You paid $270 · waiting for Alex')
   })
 
   it('leaves every other state to the existing headline', () => {
@@ -16,7 +16,7 @@ describe('openClaimLabel', () => {
   })
 
   it('never replaces coach copy', () => {
-    expect(openClaimLabel({ ...base, side: 'receive', label: 'Sent by Venmo · waiting for me' })).toBeNull()
+    expect(openClaimLabel({ ...base, side: 'receive', label: 'Sent by Venmo · waiting for you' })).toBeNull()
   })
 
   it('falls back to the existing headline when there is no status or no label', () => {

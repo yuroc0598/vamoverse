@@ -67,9 +67,10 @@ public struct CalendarListItem: Decodable, Sendable, Equatable, Identifiable {
     public let status: CalendarTag?
     public let clash: String?
     public let link: CalendarListLink
+    public let invitees: [SessionInvitee]?
 
     private enum Keys: String, CodingKey {
-        case id, kind, startsAt, endsAt, timezone, zoneNote, date, title, place, who, whose, pay, payTag, status, clash, link
+        case id, kind, startsAt, endsAt, timezone, zoneNote, date, title, place, who, whose, pay, payTag, status, clash, link, invitees
     }
 
     public init(from decoder: Decoder) throws {
@@ -90,10 +91,11 @@ public struct CalendarListItem: Decodable, Sendable, Equatable, Identifiable {
         status = try c.decodeIfPresent(CalendarTag.self, forKey: .status)
         clash = try c.decodeIfPresent(String.self, forKey: .clash)
         link = try c.decode(CalendarListLink.self, forKey: .link)
+        invitees = try c.decodeIfPresent([SessionInvitee].self, forKey: .invitees)
     }
 
     public init(id: String, kind: String, startsAt: Date, endsAt: Date, timezone: String, zoneNote: String? = nil, date: String, title: String, place: String? = nil,
-                who: String? = nil, whose: CalendarWhose, pay: CalendarTag? = nil, status: CalendarTag? = nil, clash: String? = nil, link: CalendarListLink) {
+                who: String? = nil, whose: CalendarWhose, pay: CalendarTag? = nil, status: CalendarTag? = nil, clash: String? = nil, link: CalendarListLink, invitees: [SessionInvitee]? = nil) {
         self.id = id
         self.kind = kind
         self.startsAt = startsAt
@@ -109,9 +111,17 @@ public struct CalendarListItem: Decodable, Sendable, Equatable, Identifiable {
         self.status = status
         self.clash = clash
         self.link = link
+        self.invitees = invitees
     }
 
     public var isCancelled: Bool { status?.key == "cancelled" }
+
+    public var waitingTag: String? {
+        guard let first = invitees?.first else { return nil }
+        if let phone = first.phone, !phone.isEmpty { return "Waiting for \(phone)" }
+        guard let name = first.name, !name.isEmpty else { return nil }
+        return "Waiting for \(name)"
+    }
 
     public var route: AppLink? {
         if whose.key == "teach" {

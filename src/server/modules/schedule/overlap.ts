@@ -39,7 +39,7 @@ async function eventDays(t: Db, providerId: string, sessionIds: string[], choice
      JOIN events e ON e.id = d.event_id AND e.status = 'published'
      WHERE n.provider_id = $1 AND n.id = ANY($2) AND n.status = 'scheduled'
        AND EXISTS (SELECT 1 FROM event_hosts h JOIN providers hp ON hp.user_id = h.user_id WHERE h.event_id = e.id AND h.status = 'accepted' AND hp.id = $1)
-     ORDER BY n.starts_at, d.starts_at`, [providerId, sessionIds])
+     ORDER BY n.starts_at, d.starts_at, n.id, d.id`, [providerId, sessionIds])
   if (!rows.length) return []
   const ids = [...new Set(rows.map((r) => r.sessionId))]
   const canSkip = !rows.some((r) => r.booked)
@@ -79,10 +79,10 @@ export async function checkOverlaps(t: Db, providerId: string, sessionIds: strin
   if (!ids.length) return skipped
   const clashes = await t.query<Clash>(
     `SELECT o.id, oo.title, o.starts_at AS "startsAt", o.ends_at AS "endsAt", oo.timezone,
-       (SELECT string_agg(b.player_name, ', ' ORDER BY b.created_at) FROM bookings b WHERE b.session_id = o.id AND b.status IN ('held','invited','confirmed','offered','attended','no_show')) AS names,
+       (SELECT string_agg(b.player_name, ', ' ORDER BY b.created_at, b.id) FROM bookings b WHERE b.session_id = o.id AND b.status IN ('held','invited','confirmed','offered','attended','no_show')) AS names,
        EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = o.id AND b.status NOT IN ${GONE_SQL}) AS people,
        o.starts_at <= $2 AS started
-     FROM sessions o JOIN offerings oo ON oo.id = o.offering_id WHERE o.id = ANY($1) ORDER BY o.starts_at`, [ids, businessNow()])
+     FROM sessions o JOIN offerings oo ON oo.id = o.offering_id WHERE o.id = ANY($1) ORDER BY o.starts_at, o.id`, [ids, businessNow()])
   const when = (c: Clash) => `${timeRangeText(c.startsAt, c.endsAt, c.timezone)} on ${formatDateTime(c.startsAt, c.timezone, { hour: undefined, minute: undefined })}`
   const booked = clashes.find((c) => c.names) ?? clashes.find((c) => c.people)
   const clashOf = (c: Clash) => ({ title: c.title, startsAt: c.startsAt, endsAt: c.endsAt, timezone: c.timezone })
@@ -104,7 +104,7 @@ export async function checkHolidays(t: Db, sessionIds: string[], choice: Overlap
   const rows = await t.query<{ id: string; offeringId: string; startsAt: Date; timezone: string; booked: boolean }>(
     `SELECT s.id, s.offering_id AS "offeringId", s.starts_at AS "startsAt", o.timezone,
        EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = s.id) AS booked
-     FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE s.id = ANY($1) AND s.status = 'scheduled' ORDER BY s.starts_at`, [sessionIds])
+     FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE s.id = ANY($1) AND s.status = 'scheduled' ORDER BY s.starts_at, s.id`, [sessionIds])
   const hits = rows.flatMap((r) => {
     const date = zonedParts(new Date(r.startsAt), r.timezone).date
     const name = holidayOn(date)

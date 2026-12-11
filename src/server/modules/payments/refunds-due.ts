@@ -27,9 +27,9 @@ export interface RefundSums { refundOpenCents: number; refundOpenMethod: DirectM
 
 export const refundSumsSql = (col: 'booking_id' | 'registration_id', ref: string) => `
   (SELECT COALESCE(sum(d.amount_cents), 0) FROM refunds_due d WHERE d.${col} = ${ref} AND d.sent_at IS NULL)::int AS "refundOpenCents",
-  (SELECT d.method FROM refunds_due d WHERE d.${col} = ${ref} AND d.sent_at IS NULL ORDER BY d.created_at LIMIT 1) AS "refundOpenMethod",
+  (SELECT d.method FROM refunds_due d WHERE d.${col} = ${ref} AND d.sent_at IS NULL ORDER BY d.created_at, d.id LIMIT 1) AS "refundOpenMethod",
   (SELECT COALESCE(sum(d.amount_cents), 0) FROM refunds_due d WHERE d.${col} = ${ref} AND d.sent_at IS NOT NULL)::int AS "refundSentCents",
-  (SELECT d.method FROM refunds_due d WHERE d.${col} = ${ref} AND d.sent_at IS NOT NULL ORDER BY d.sent_at DESC LIMIT 1) AS "refundSentMethod",
+  (SELECT d.method FROM refunds_due d WHERE d.${col} = ${ref} AND d.sent_at IS NOT NULL ORDER BY d.sent_at DESC, d.id DESC LIMIT 1) AS "refundSentMethod",
   (SELECT max(d.sent_at) FROM refunds_due d WHERE d.${col} = ${ref}) AS "refundSentAt"`
 
 export function refundViews(s: RefundSums, ctx: { playerName: string; payeeName: string; timeZone: string; forPlayer?: boolean }): { refundDirect: RefundDue | null; refundSent: RefundSent | null } {

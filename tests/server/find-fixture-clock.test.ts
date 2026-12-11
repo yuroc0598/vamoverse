@@ -165,7 +165,7 @@ describe('find.search with the fixture business clock', () => {
     const eventSql = queries.find((q) => /FROM events e JOIN providers pr/.test(q.sql) && /first_day/.test(q.sql))!
     expect(eventSql.params![7]).toBe(120)
     expect(new Date(eventSql.params![8] as Date).toISOString()).toBe('2026-12-01T00:25:00.000Z')
-    const sessionSql = queries.find((q) => /ORDER BY s\.starts_at LIMIT 400/.test(q.sql))!
+    const sessionSql = queries.find((q) => /ORDER BY s\.starts_at(, s\.id|, id)? LIMIT 400/.test(q.sql))!
     expect(new Date(sessionSql.params![15] as Date).toISOString()).toBe('2026-12-01T00:25:00.000Z')
     expect(sessionSql.params![8]).toBe(14)
     const peopleSql = queries.find((q) => /FROM providers pr JOIN users u ON u.id = pr.user_id LEFT JOIN players pl/.test(q.sql) && /LIMIT 200/.test(q.sql))!
@@ -201,7 +201,7 @@ describe('find.search with the fixture business clock', () => {
     const eventSql = queries.find((q) => /FROM events e JOIN providers pr/.test(q.sql) && /first_day/.test(q.sql))!
     expect(eventSql.params![7]).toBe(120)
     expect(eventSql.params![8]).toBeNull()
-    const sessionSql = queries.find((q) => /ORDER BY s\.starts_at LIMIT 400/.test(q.sql))!
+    const sessionSql = queries.find((q) => /ORDER BY s\.starts_at(, s\.id|, id)? LIMIT 400/.test(q.sql))!
     expect(sessionSql.params![15]).toBeNull()
     expect(sessionSql.params![8]).toBe(14)
     const peopleSql = queries.find((q) => /FROM providers pr JOIN users u ON u.id = pr.user_id LEFT JOIN players pl/.test(q.sql) && /LIMIT 200/.test(q.sql))!

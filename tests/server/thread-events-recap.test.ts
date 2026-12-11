@@ -36,7 +36,7 @@ describe('threadEvents recap covers every kind row-for-row', () => {
     const w = await world()
     await post(w, 'booking_confirmed', 't1', 'family', CONFIRM, w.bookingId)
     await post(w, 'booking_moved', 't1', 'coach',
-      { item: 'a private lesson', coach: 'Thread Coach', from: '9', to: '10 AM', day: 'Sun, Jan 10', date: ' Sun, Jan 10', mine: 'my lesson' }, w.bookingId)
+      { item: 'a private lesson', coach: 'Thread Coach', from: '9', to: '10 AM', day: 'Sun, Jan 10', date: ' Sun, Jan 10', mine: 'your lesson' }, w.bookingId)
     await post(w, 'payment_sent', 't1', 'family',
       { family: 'Thread Fan', item: 'private lesson', amount: '$90', method: 'Cash', coach: 'Thread Coach' }, w.bookingId)
     const seen = await as(w.family)('messages.threadEvents', { threadId: w.threadId }) as unknown as {
@@ -47,15 +47,15 @@ describe('threadEvents recap covers every kind row-for-row', () => {
     expect(seen.recap).toHaveLength(3)
     expect(seen.recap.map((r) => r.kind)).toEqual(['booking_confirmed', 'booking_moved', 'payment_sent'])
     expect(seen.recap[0]).toMatchObject({
-      title: 'I booked a private lesson with Thread Coach', bookingId: w.bookingId,
+      title: 'You booked a private lesson with Thread Coach', bookingId: w.bookingId,
       action: { label: 'View booking', path: `/sessions/${w.sessionId}` }, secondAction: null,
     })
     expect(seen.recap[1]).toMatchObject({
-      title: 'Lesson moved', detail: 'Thread Coach moved my lesson to 10 AM Sun, Jan 10. Can I make it?',
+      title: 'Lesson moved', detail: 'Thread Coach moved your lesson to 10 AM Sun, Jan 10.',
       bookingId: w.bookingId, action: { label: 'View booking', path: `/sessions/${w.sessionId}` },
     })
     expect(seen.recap[2]).toEqual(expect.objectContaining({
-      title: 'Payment', detail: 'I sent $90 · waiting for Thread Coach.', bookingId: w.bookingId,
+      title: 'Payment', detail: 'You sent $90 · waiting for Thread Coach.', bookingId: w.bookingId,
       action: { label: 'View payment', path: '/money' }, secondAction: null,
     }))
   })

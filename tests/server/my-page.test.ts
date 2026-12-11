@@ -148,7 +148,7 @@ describe('the Me header and Settings → Profile Back', () => {
     const coach = await makeProvider('Alex Rivera')
     await signIn(coach.userId)
     const provider = renderToStaticMarkup((await MePage()) as ReactElement)
-    expect(provider).toContain('aria-label="Open my public page"')
+    expect(provider).toContain('aria-label="Open your public page"')
     expect(provider).not.toContain('href="/me/my-page"')
   })
 

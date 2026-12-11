@@ -5,7 +5,7 @@ const manage = readFileSync('ios-native/Vamoverse/ManageSessionScreen.swift', 'u
 const clash = readFileSync('ios-native/VamoKit/Sources/VamoKit/SessionMoveClash.swift', 'utf8')
 const journeys = readFileSync('ios-native/VamoverseUITests/Journeys.swift', 'utf8')
 
-describe("Session move clash asks I'm busy then with Move anyway / Back (release 6.5 #227)", () => {
+describe("Session move clash asks You're busy then with Move anyway / Back (release 6.5 #227)", () => {
   it('routes both overlap reasons to the mock clash dialog instead of a bare toast', () => {
     expect(manage).toContain('SessionMoveClash.isClash(reason: error.reason)')
     expect(manage).toContain('.alert(SessionMoveClash.title, isPresented: Binding { clashMessage != nil }')
@@ -42,22 +42,22 @@ describe("Session move clash asks I'm busy then with Move anyway / Back (release
     expect(move).toContain('await commitSeries(overlap: true)')
   })
 
-  it('asks I’m busy then with Move anyway / Back on the web booked clash instead of a bare toast', () => {
+  it('asks You’re busy then with Move anyway / Back on the web booked clash instead of a bare toast', () => {
     const api = readFileSync('src/lib/client/api.ts', 'utf8')
     expect(api).toContain("} else if (error.reason === 'overlap_booked') {")
-    expect(api).toContain("await choose(error.message, { move: 'Move anyway', cancel: 'Back' }, ['move', 'cancel'], 'I’m busy then')")
+    expect(api).toContain("await choose(error.message, { move: 'Move anyway', cancel: 'Back' }, ['move', 'cancel'], 'You’re busy then')")
     expect(api).toContain("next = { ...next, allowOverlap: true }")
   })
 
   it('keeps the mock copy for the clash dialog in a tested VamoKit helper', () => {
-    expect(clash).toContain('public static let title = "I’m busy then"')
+    expect(clash).toContain('public static let title = "You\'re busy then"')
     expect(clash).toContain('public static let moveAnyway = "Move anyway"')
     expect(clash).toContain('public static let back = "Back"')
     expect(clash).toContain('reason == "overlap_booked" || reason == "overlap_empty"')
   })
 
   it('drives the overlap E2E through the dialog: Move anyway, then the server refusal toast', () => {
-    expect(journeys).toContain('app.alerts["I’m busy then"]')
+    expect(journeys).toContain('app.alerts["You\'re busy then"]')
     expect(journeys).toContain('clash.buttons["Move anyway"].tap()')
     expect(journeys).toContain('message.hasPrefix("You already have ")')
   })

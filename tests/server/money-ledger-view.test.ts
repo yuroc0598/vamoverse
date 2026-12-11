@@ -57,7 +57,7 @@ describe('money.ledger: one list from the viewer’s side', () => {
     expect((await ledger(dave)).pending).toEqual([expect.objectContaining({ state: 'due', label: 'To pay', amountCents: -9000 })])
     expect((await ledger(coach)).pending).toEqual([expect.objectContaining({ state: 'due', label: 'Waiting for payment', amountCents: 9000, person: 'Dave' })])
     await as(dave)('bookings.markSent', { bookingId: booked.booking.id, method: 'venmo' })
-    expect((await ledger(dave)).pending).toEqual([expect.objectContaining({ state: 'sent', label: 'I paid $90 · waiting for Alex', amountCents: -9000, method: 'venmo', actions: [] })])
+    expect((await ledger(dave)).pending).toEqual([expect.objectContaining({ state: 'sent', label: 'You paid $90 · waiting for Alex', amountCents: -9000, method: 'venmo', actions: [] })])
     expect((await ledger(coach)).pending).toEqual([expect.objectContaining({ state: 'sent', label: 'Dave says they paid $90', amountCents: 9000, method: 'venmo', actions: [expect.objectContaining({ key: 'gotIt', command: 'bookings.markPaid' }), expect.objectContaining({ key: 'remind', command: 'money.remind' })] })])
     await db.query(`UPDATE bookings SET sent_at = now() - interval '1 year' WHERE id = $1`, [booked.booking.id])
     expect((await ledger(dave)).pending).toEqual([expect.objectContaining({ state: 'sent', amountCents: -9000, actions: [] })])
@@ -104,7 +104,7 @@ describe('money.ledger: one list from the viewer’s side', () => {
     expect(whole.pending[0].title).toContain('Mia and Leo')
     expect((await ledger(coach)).pending).toEqual([expect.objectContaining({ kind: 'order', ref: booked.order!.id, amountCents: 8000, side: 'receive' })])
     await as(dave)('orders.markSent', { orderId: booked.order!.id, method: 'venmo' })
-    expect((await ledger(dave)).pending).toEqual([expect.objectContaining({ kind: 'order', state: 'sent', amountCents: -8000, label: 'I paid $80 · waiting for Alex' })])
+    expect((await ledger(dave)).pending).toEqual([expect.objectContaining({ kind: 'order', state: 'sent', amountCents: -8000, label: 'You paid $80 · waiting for Alex' })])
   })
 
   it('a pay-later (card after the lesson) order keeps one row per kid and is never collapsed', async () => {
@@ -217,7 +217,9 @@ describe('money.ledger: one list from the viewer’s side', () => {
     expect(await as(coach)('events.refundSent', { ...a, refundId: b.refundId })).toEqual({ sent: false })
     expect(await as(coach)('events.refundSent', a)).toEqual({ sent: true })
     expect((await ledger(coach)).pending).toEqual([expect.objectContaining({ ref: b.registrationId })])
-    expect((await ledger(dave)).pending).toEqual([expect.objectContaining({ ref: a.registrationId, amountCents: 24000, destination: { kind: 'event', path: `/r/${a.registrationId}` } })])
+    const [evd] = await db.query<{ id: string }>(
+      `SELECT id FROM event_days WHERE event_id = $1 ORDER BY starts_at LIMIT 1`, [made.event.id])
+    expect((await ledger(dave)).pending).toEqual([expect.objectContaining({ ref: a.registrationId, amountCents: 24000, destination: { kind: 'event', path: `/sessions/${evd.id}` } })])
     expect(await as(dave)('money.refundGotIt', { refundId: a.refundId })).toEqual({ acknowledged: true })
     const completed = completedRows(await ledger(dave))
     expect(completed).toHaveLength(2)

@@ -18,7 +18,7 @@ describe('Native Settings source contract', () => {
   it('gives Help and Terms & privacy an icon, and leaves the legal rows and Contact us copy as they were (F15 page headers)', () => {
     expect(me).toContain('SettingsNavRow(link: .help, title: "Help & support", symbol: HubSymbol.help, identifier: "me.help")')
     expect(me).toContain('SettingsNavRow(link: .legal, title: "Terms & privacy", symbol: HubSymbol.legal, identifier: "me.legal")')
-    expect(me).toContain('EPRowLabel(title: "Who can find me", subtitle: current.label, minHeight: 54) { EPChevron() }')
+    expect(me).toContain('EPRowLabel(title: "Who can find you", subtitle: current.label, minHeight: 54) { EPChevron() }')
     expect(me).toContain('ForEach(Array(LegalDocument.documents(base: session.api.baseURL).enumerated()), id: \\.element.id)')
     expect(readFileSync('ios-native/Vamoverse/HelpSupportScreens.swift', 'utf8')).toContain('EPPageHeader(title: ContactUsCopy.title, back: { dismiss() })')
     expect(look).toContain('struct HubLabel: View')
@@ -106,11 +106,11 @@ describe('Native Settings source contract', () => {
     expect(row).toContain('NavigationLink(value: AppLink.parse(path)) { label.foregroundStyle(Color.primary) }')
   })
 
-  it('shows the current visibility value on the Who can find me row (r7 frame 73) and keeps the chooser page with its selected mark and the saved state', () => {
+  it('shows the current visibility value on the Who can find you row (r7 frame 73) and keeps the chooser page with its selected mark and the saved state', () => {
     const row = me.slice(me.indexOf('private struct FindVisibilityRow'))
-    expect(row).toContain('EPRowLabel(title: "Who can find me", subtitle: current.label, minHeight: 54) { EPChevron() }')
+    expect(row).toContain('EPRowLabel(title: "Who can find you", subtitle: current.label, minHeight: 54) { EPChevron() }')
     expect(row).toContain('EPRowLabel(title: option.label, minHeight: 44) {')
-    expect(row).toContain('EPRowLabel(title: "Show my name and photo in new groups", minHeight: 58) {')
+    expect(row).toContain('EPRowLabel(title: "Show your name and photo in new groups", minHeight: 58) {')
     expect(me).toContain('EPRowLabel(title: "Read \\(document.title.lowercased())", minHeight: 48) { EPChevron() }')
     expect(row).toContain('if option == shown {\n                                    Image(systemName: "checkmark")')
     expect(row).toContain('ForEach(Array(FindVisibility.allCases.enumerated()), id: \\.element) { index, option in')
@@ -130,7 +130,8 @@ describe('Native Settings source contract', () => {
     expect(body).not.toContain('ForEach(settings.top)')
     const general = body.slice(body.indexOf('private var generalRows'), body.indexOf('private var helpRows'))
     expect(general).not.toContain('Start coaching')
-    expect(general.trimStart().startsWith('private var generalRows: [AnyView] {\n        settings.general.compactMap { item in')).toBe(true)
+    expect(general.trimStart().startsWith('private var generalRows: [AnyView] {\n        var rows: [AnyView] = settings.general.compactMap { item in')).toBe(true)
+    expect(general).toContain('rows.append(AnyView(SettingsNavRow(link: .aiConnect, title: ConnectorCopy.settingsRow, symbol: "sparkles", identifier: "settings.connectAgents")))')
     expect(body.indexOf('EPCardHeading(title: "General")')).toBeLessThan(body.indexOf('if !actionRows.isEmpty {'))
     expect(look).toContain('case "start": "paperplane"')
   })
@@ -146,9 +147,9 @@ describe('Native Settings source contract', () => {
     expect(account).not.toMatch(/AppLink\.family\([^)]*kid:/)
   })
 
-  it('draws the Who can find me title in the primary role on the shared Emerald row, with one chevron, while the other rows and the icon are unchanged', () => {
+  it('draws the Who can find you title in the primary role on the shared Emerald row, with one chevron, while the other rows and the icon are unchanged', () => {
     const row = me.slice(me.indexOf('private struct FindVisibilityRow'), me.indexOf('private struct FindVisibilityScreen'))
-    expect(row).toContain('EPRowLabel(title: "Who can find me", subtitle: current.label, minHeight: 54) { EPChevron() }')
+    expect(row).toContain('EPRowLabel(title: "Who can find you", subtitle: current.label, minHeight: 54) { EPChevron() }')
     expect(row).not.toContain('HubLabel(')
     expect(row).not.toContain('chevron.up.chevron.down')
     expect((row.match(/EPChevron\(\)/g) ?? []).length).toBe(1)

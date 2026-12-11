@@ -19,8 +19,10 @@ beforeAll(() => { process.env.LOG_SINK = 'table' })
 afterAll(async () => {
   await flushActivity()
   delete process.env.LOG_SINK
+  vi.unstubAllEnvs()
 })
 beforeEach(async () => {
+  vi.stubEnv('VAMO_REPORT_V3', '0')
   await flushActivity()
   await resetDb()
 })

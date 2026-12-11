@@ -48,6 +48,7 @@ struct AgendaRow: View {
     let item: CalendarListItem
     let zone: String
     let notes: [String]
+    @Environment(CapabilitiesStore.self) private var capabilities
     @Environment(\.colorScheme) private var scheme
     @Environment(\.epActive) private var epActive
     @Environment(Navigator.self) private var navigator
@@ -63,8 +64,20 @@ struct AgendaRow: View {
         [item.place, item.who].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
+    // E3: camp-day rows (eventId present) open the event-details page when the
+    // capability is on; Attendance stays for flag OFF and from within the page.
+    // The route carries the day id (camp days have no ses_ row; the loader
+    // resolves roster/thread/price from the event id, ses_ only via view echo).
+    private var effectiveRoute: AppLink? {
+        if capabilities.enabled(.eventDetails), item.link.eventId != nil,
+           let id = item.link.dayId ?? item.link.sessionId {
+            return .manageSession(id: id)
+        }
+        return item.route
+    }
+
     var body: some View {
-        if let route = item.route {
+        if let route = effectiveRoute {
             Button { navigator.open(route, isProvider: session.account?.isProvider ?? false) } label: { content }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("calendar.agenda.row.\(item.id)")
@@ -94,6 +107,7 @@ struct AgendaRow: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(item.title).font(.footnote.weight(.bold)).strikethrough(item.isCancelled)
                 if !sub.isEmpty { Text(sub).font(.footnote).foregroundStyle(EP.readable) }
+                if let waiting = item.waitingTag { Text(waiting).font(.footnote).foregroundStyle(EP.readable).accessibilityIdentifier("calendar.agenda.waiting.\(item.id)") }
                 if let zoneNote = item.zoneNote { Text(zoneNote).font(.footnote).foregroundStyle(EP.readable) }
                 if let clash = item.clash { Text(clash).font(.footnote.weight(.bold)).foregroundStyle(EP.ink) }
                 ForEach(notes, id: \.self) { note in Text(note).font(.footnote.weight(.medium)) }

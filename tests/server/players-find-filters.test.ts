@@ -93,7 +93,7 @@ describe('players.search: server-side filters before the limit', () => {
     await expect(as(w.viewer)('players.search', { query: '', limit: 51 })).rejects.toBeTruthy()
   })
 
-  it('keeps blocks and Who can find me ahead of every filter', async () => {
+  it('keeps blocks and Who can find you ahead of every filter', async () => {
     const w = await world()
     await db.query(`INSERT INTO user_blocks (blocker_user_id, blocked_user_id) VALUES ($1, $2)`, [w.quinn.userId, w.viewer.userId])
     await as(w.pat)('account.update', { findVisibility: 'none' })

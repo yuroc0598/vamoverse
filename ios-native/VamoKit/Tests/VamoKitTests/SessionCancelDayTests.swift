@@ -37,7 +37,7 @@ struct SessionCancelDayTests {
         #expect(input.directCount == 2)
         let copy = SessionCancelCopy.make(input)
         #expect(copy.title == "Cancel everything on Mon, Dec 7?")
-        #expect(copy.body == "Private lesson at 5 PM and 3.5 Doubles Clinic at 6 PM. 8 players will be told. 6 paid by card get a full refund. 2 paid by Venmo or Zelle: I’ll need to send the refund myself.")
+        #expect(copy.body == "Private lesson at 5 PM and 3.5 Doubles Clinic at 6 PM. 8 players will be told. 6 paid by card get a full refund. 2 paid by Venmo or Zelle: You’ll need to send the refund yourself.")
         #expect(copy.confirm == "Cancel day")
     }
 
@@ -53,7 +53,7 @@ struct SessionCancelDayTests {
         )
         let copy = SessionCancelCopy.make(SessionCancelCopy.dayInput(old))
         #expect(copy.title == "Cancel everything on Mon, Dec 7?")
-        #expect(copy.body == "Private lesson at 5 PM. 1 player will be told: Maya. 1 paid by card gets a full refund. 1 paid by Venmo or Zelle: I’ll need to send the refund myself.")
+        #expect(copy.body == "Private lesson at 5 PM. 1 player will be told: Maya. 1 paid by card gets a full refund. 1 paid by Venmo or Zelle: You’ll need to send the refund yourself.")
     }
 }
 

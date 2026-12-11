@@ -1,0 +1,639 @@
+import SwiftUI
+import VamoKit
+
+struct EventDetailsScreen: View {
+    let sessionId: String
+    @Environment(SessionStore.self) private var session
+
+    struct Data: Sendable {
+        let view: SessionView
+        let rosterSessionId: String
+        let priceCents: Int
+        let eventDetail: EventDetail?
+        let roster: [RosterEntry]
+        let clients: [Client]
+        let plan: String?
+        let announcements: [AnnouncementRecord]
+        let threadId: String?
+        let regByPlayer: [String: String]
+        let summary: EventRosterSummary?
+    }
+
+    var body: some View {
+        Loaded(load: load) { data, reload in
+            EventDetailsContent(data: data, reload: reload)
+        }
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func load() async throws(APIError) -> Data {
+        let view = try await session.api.run(.sessionsGet, SessionIdInput(sessionId: sessionId))
+        let rosterSessionId = view.id.isEmpty ? sessionId : view.id
+        let sessionRows = (try? await session.api.run(.sessionsRoster, SessionIdInput(sessionId: rosterSessionId))) ?? []
+        var regRows: [RegistrationRow] = []
+        async let clients = (try? await session.api.run(.clientsList, ClientsListInput())) ?? []
+        var plan: String? = nil
+        var announcements: [AnnouncementRecord] = []
+        var threadId: String? = nil
+        let threadInput = view.eventId.map { StartThreadInput(eventId: $0) } ?? StartThreadInput(offeringId: view.offeringId)
+        if let started = try? await session.api.run(.messagesStart, threadInput),
+           let details = try? await session.api.run(.messagesGroupDetails, ThreadIdInput(threadId: started.threadId)) {
+            plan = details.plan
+            announcements = details.announcements.items
+            threadId = started.threadId
+        }
+                var regByPlayer: [String: String] = [:]
+        if let eventId = view.eventId,
+           let rows = try? await session.api.run(.eventsRegistrations, RegistrationsInput(eventId: eventId, optionId: view.optionId)) {
+            regRows = rows
+            for row in rows {
+                if let pid = row.playerId { regByPlayer[pid] = row.registrationId }
+            }
+        }
+        var summary: EventRosterSummary? = nil
+        if let eventId = view.eventId {
+            summary = try? await session.api.run(.eventsRosterSummary, EventRosterSummaryInput(eventId: eventId, optionId: view.optionId))
+        }
+        var price = view.priceFromCents ?? view.priceCents
+        if price == 0, let eventId = view.eventId,
+           let detail = try? await session.api.run(.eventsGet, EventIdInput(eventId: eventId)) {
+            price = detail.priceFromCents ?? detail.event.priceFromCents ?? detail.options.map(\.currentPriceCents).min() ?? 0
+        }
+        var eventDetail: EventDetail? = nil
+        if let eventId = view.eventId {
+            eventDetail = try? await session.api.run(.eventsGet, EventIdInput(eventId: eventId))
+        }
+        let roster = sessionRows.isEmpty && view.eventId != nil ? regRows.map(RosterEntry.init(eventRegistration:)) : sessionRows
+        return Data(view: view, rosterSessionId: rosterSessionId, priceCents: price, eventDetail: eventDetail, roster: roster, clients: await clients, plan: plan, announcements: announcements, threadId: threadId, regByPlayer: regByPlayer, summary: summary)
+    }
+}
+
+private struct EventDetailsContent: View {
+    let data: EventDetailsScreen.Data
+    let reload: @MainActor () async -> Void
+    @Environment(SessionStore.self) private var session
+    @Environment(Navigator.self) private var navigator
+    @Environment(Toasts.self) private var toasts
+    @State private var menuEntry: RosterEntry?
+    @State private var query = ""
+    @State private var announcing = false
+    @State private var confirmingCancel = false
+    @State private var confirmingDay = false
+    @State private var focusTold = false
+
+    private var taken: Int { data.roster.filter { $0.status != "invited" && $0.status != "waitlisted" && $0.status != "withdrawn" && $0.status != "cancelled" && $0.status != "late_cancelled" }.count }
+    private var visibleRoster: [RosterEntry] { data.roster.filter { $0.status != "cancelled" && $0.status != "late_cancelled" } }
+    private var invited: Int { data.roster.filter { $0.status == "invited" }.count }
+    private var spotsText: String {
+        if let summary = data.summary {
+            return "\(summary.taken) of \(summary.capacity ?? data.view.capacity) spots taken"
+        }
+        return "\(data.view.seatsTaken) of \(data.view.capacity) spots taken"
+    }
+    private var excludedIds: Set<String> { Set(visibleRoster.compactMap(\.playerId)) }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                header
+                detailsSection
+                planSection
+                announcementsSection
+                playersSection
+                photosSection
+                actionsSection
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+        }
+        // Integration (v66): camp-option invites call the event commands; lesson
+        // invites are a new one-time offering (offerings.create) and stay parked.
+        .sheet(item: $menuEntry) { entry in
+            EventPlayerMenuSheet(entry: entry, eventTitle: data.view.title, eventFree: data.priceCents == 0,
+                                 onRemind: { await remind(entry) },
+                                 onMarkPaid: { await markPaid(entry) },
+                                 onRemove: { await remove(entry) },
+                                 onCancelInvite: { await cancelInvite(entry) },
+                                 onChanged: { Task { await reload() } })
+            .epSheetPresentation(height: 340)
+        }
+    }
+
+    private func campScope() async -> (eventId: String, optionId: String)? {
+        guard let eventId = data.view.eventId else { return nil }
+        if let optionId = data.view.optionId { return (eventId, optionId) }
+        guard let optionId = await optionIdForSessionDay(eventId: eventId) else { return nil }
+        return (eventId, optionId)
+    }
+
+    private func optionIdForSessionDay(eventId: String) async -> String? {
+        guard let detail = try? await session.api.run(.eventsGet, EventIdInput(eventId: eventId)) else { return nil }
+        var tzCal = Calendar(identifier: .gregorian)
+        tzCal.timeZone = TimeZone(identifier: data.view.timezone) ?? .current
+        let comps = tzCal.dateComponents([.year, .month, .day], from: data.view.startsAt)
+        let key = String(format: "%04d-%02d-%02d", comps.year ?? 0, comps.month ?? 0, comps.day ?? 0)
+        if detail.options.count == 1, let only = detail.options.first { return only.id }
+        guard let day = detail.days.first(where: { $0.date == key }) else { return nil }
+        return detail.options.first(where: { $0.dayIds.contains(day.id) })?.id
+    }
+
+    private func invite(_ client: Client) async {
+        if data.view.eventId != nil {
+            guard let scope = await campScope() else { return }
+            let result: EventInviteToOptionResult? = await perform(session, toasts, { () async throws(APIError) in
+                try await session.api.run(.eventsInviteToOption,
+                    EventInviteToOptionInput(eventId: scope.eventId, optionId: scope.optionId, playerId: client.playerId))
+            })
+            if result != nil {
+                let payer = client.junior ? client.contactName : client.playerName
+                toasts.success("Invite sent to \(EventPlayerStatus.firstName(payer)).")
+                query = ""
+                await reload()
+            }
+            return
+        }
+        let result: SessionInviteResult? = await perform(session, toasts, { () async throws(APIError) in
+            try await session.api.run(.bookingsInvite,
+                SessionInviteInput(sessionId: data.view.id, playerId: client.playerId))
+        })
+        if result != nil {
+            toasts.success(result?.message ?? "Invite sent.")
+            query = ""
+            await reload()
+        }
+    }
+
+    private func invitePhone(_ phone: String) async {
+        if data.view.eventId != nil {
+            guard let scope = await campScope() else { return }
+            let result: EventInviteByPhoneResult? = await perform(session, toasts, { () async throws(APIError) in
+                try await session.api.run(.eventsInviteByPhone,
+                    EventInviteByPhoneInput(eventId: scope.eventId, optionId: scope.optionId, phone: phone))
+            })
+            if result != nil {
+                toasts.success("Invite texted.")
+                query = ""
+                await reload()
+            }
+            return
+        }
+        guard data.view.oneTime == true else { return }
+        let result: SessionInvitePhoneResult? = await perform(session, toasts, { () async throws(APIError) in
+            try await session.api.run(.bookingsInvitePhone,
+                SessionInvitePhoneInput(sessionId: data.view.id, phone: phone))
+        })
+        if result != nil {
+            toasts.success(result?.message ?? "Invite texted.")
+            query = ""
+            await reload()
+        }
+    }
+
+    // B-lite: phone control only on one-time sessions; camps always offer it.
+    private var phoneInviteEnabled: Bool {
+        data.view.eventId != nil || data.view.oneTime == true
+    }
+
+    private func regId(_ entry: RosterEntry) -> String? {
+        entry.registrationId ?? (entry.playerId.flatMap { data.regByPlayer[$0] })
+    }
+
+    private func remind(_ entry: RosterEntry) async -> Bool {
+        if entry.status == "invited" {
+            guard let registrationId = regId(entry) else {
+                toasts.warn(GroupChatCopy.notApplied)
+                return false
+            }
+            guard await perform(session, toasts, { () async throws(APIError) in
+                try await session.api.run(.eventsRemindInvite, RegistrationIdInput(registrationId: registrationId))
+            }) != nil else { return false }
+            await reload()
+            return true
+        }
+        if let registrationId = regId(entry) {
+            let result: EventRemindResult? = await perform(session, toasts, { () async throws(APIError) in
+                try await session.api.run(.eventsRemindRegistration, RegistrationIdInput(registrationId: registrationId))
+            })
+            guard result != nil else { return false }
+            if let msg = result?.message, !msg.isEmpty { toasts.success(msg) }
+            await reload()
+            return true
+        }
+        guard await perform(session, toasts, { () async throws(APIError) in
+            try await session.api.run(.moneyRemind, RemindInput(bookingId: entry.bookingId))
+        }) != nil else { return false }
+        await reload()
+        return true
+    }
+
+    private func markPaid(_ entry: RosterEntry) async -> Bool {
+        if let registrationId = regId(entry) {
+            let result: MarkPaidResult? = await perform(session, toasts, { () async throws(APIError) in
+                try await session.api.run(.eventsMarkPaid, MarkPaidInput(registrationId: registrationId, method: entry.markPaidMethod))
+            })
+            guard result != nil else { return false }
+            toasts.success(result?.message ?? "Marked as paid.")
+            await reload()
+            return true
+        } else {
+            guard await perform(session, toasts, { () async throws(APIError) in
+                try await session.api.run(.bookingsMarkPaid, MarkPaidInput(bookingId: entry.bookingId, method: entry.markPaidMethod))
+            }) != nil else { return false }
+            await reload()
+            return true
+        }
+    }
+
+    private func remove(_ entry: RosterEntry) async -> Bool {
+        if let registrationId = regId(entry) {
+            let result: EventRemoveRegistrationResult? = await perform(session, toasts, { () async throws(APIError) in
+                try await session.api.run(.eventsRemoveRegistration, EventRemoveRegistrationInput(registrationId: registrationId, refund: "policy"))
+            })
+            guard result != nil else { return false }
+            toasts.success(result?.result?.message ?? "Removed.")
+            await reload()
+            return true
+        } else {
+            guard await perform(session, toasts, { () async throws(APIError) in
+                try await session.api.run(.bookingsCancel, CancelBookingInput(bookingId: entry.bookingId))
+            }) != nil else { return false }
+            await reload()
+            return true
+        }
+    }
+
+    private func cancelInvite(_ entry: RosterEntry) async -> Bool {
+        if let registrationId = entry.registrationId {
+            let result: EventCancelInviteResult? = await perform(session, toasts, { () async throws(APIError) in
+                try await session.api.run(.eventsCancelInvite, RegistrationIdInput(registrationId: registrationId))
+            })
+            guard result != nil else { return false }
+            await reload()
+            return true
+        } else {
+            guard await perform(session, toasts, { () async throws(APIError) in
+                try await session.api.run(.bookingsCancel, CancelBookingInput(bookingId: entry.bookingId))
+            }) != nil else { return false }
+            await reload()
+            return true
+        }
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(data.view.title).font(.title3.weight(.bold))
+                .accessibilityIdentifier("eventDetails.title")
+            Text(VamoFormat.date(data.view.startsAt, timeZone: data.view.timezone) + " · " + VamoFormat.time(data.view.startsAt, timeZone: data.view.timezone) + "–" + VamoFormat.time(data.view.endsAt, timeZone: data.view.timezone))
+                .font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                .accessibilityIdentifier("eventDetails.subtitle")
+        }
+    }
+
+    private var detailsSection: some View {
+        Section {
+            factRow("Time", VamoFormat.time(data.view.startsAt, timeZone: data.view.timezone) + "–" + VamoFormat.time(data.view.endsAt, timeZone: data.view.timezone))
+            factRow("Place", data.view.locationName ?? "—")
+            if data.priceCents > 0 {
+                factRow("Price", VamoFormat.money(data.priceCents) + " per player")
+            }
+            factRow("Spots", spotsText)
+            if let desc = data.view.description, !desc.isEmpty {
+                factRow("Description", desc)
+            } else {
+                factRow("Description", "No description")
+            }
+        } header: {
+            HStack {
+                SageHeader("Details")
+                Spacer(minLength: 8)
+                Button("Edit") {
+                    if let eventId = data.view.eventId {
+                        navigator.open(.editEvent(id: eventId), isProvider: true)
+                    } else {
+                        navigator.open(.offering(id: data.view.offeringId), isProvider: true)
+                    }
+                }
+                    .buttonStyle(EPButtonStyle(role: .primary, fillsWidth: false))
+                    .accessibilityIdentifier("eventDetails.edit")
+            }
+        }
+    }
+
+    private var planSection: some View {
+        if let detail = data.eventDetail, !detail.days.isEmpty {
+            return AnyView(eventPlanSection(detail))
+        }
+        return AnyView(sessionPlanSection)
+    }
+
+    // E3: one row per camp day (mock line 2455), each with that day's skill chips.
+    private func eventPlanSection(_ detail: EventDetail) -> some View {
+        Section {
+            ForEach(detail.days) { day in
+                let skills = day.planSkills ?? []
+                if detail.permissions.canEditEvent || !skills.isEmpty || (day.planNote?.isEmpty == false) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(VamoFormat.date(day.startsAt, timeZone: data.view.timezone)).font(.subheadline.weight(.semibold))
+                            .accessibilityIdentifier("eventDetails.planDay.\(day.id)")
+                        EventPlanChips(focus: SessionFocus(skills: skills, canEdit: detail.permissions.canEditEvent), note: day.planNote) { next in
+                            await postDayPlan(eventId: detail.event.id, day: day, skills: next)
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+            }
+        } header: { SageHeader("Plan") }
+    }
+
+    private func postDayPlan(eventId: String, day: EventDayView, skills: [String]) async {
+        let result: Notified? = await perform(session, toasts, { () async throws(APIError) in
+            try await session.api.run(.eventsPostDayPlan, PostDayPlanInput(eventId: eventId, dayId: day.id, skills: skills, note: day.planNote))
+        })
+        if result != nil {
+            if !focusTold { focusTold = true; toasts.success("Saved. Families see it on this day.") }
+            await reload()
+        }
+    }
+
+    // Coach always sees the editable section (c7 behavior); families see read-only
+    // chips iff content exists, hidden iff empty.
+    private var sessionPlanSection: some View {
+        let skills = data.view.focus?.skills ?? []
+        let note = data.plan ?? data.view.focus?.text
+        let editable = data.view.focus?.canEdit ?? session.account?.isProvider ?? false
+        if !editable && skills.isEmpty && (note?.isEmpty ?? true) {
+            return AnyView(EmptyView().accessibilityHidden(true))
+        }
+        return AnyView(EventPlanChips(focus: SessionFocus(skills: data.view.focus?.skills, text: data.view.focus?.text, canEdit: editable), note: note) { skills in
+            let result = await perform(session, toasts, { () async throws(APIError) in
+                try await session.api.run(.sessionsSetFocus, SetFocusInput(sessionId: data.view.id, skills: skills))
+            })
+            if result != nil {
+                if !focusTold { focusTold = true; toasts.success("Saved. Families see it on this day.") }
+                await reload()
+            }
+        })
+    }
+    private var announcementsSection: some View {
+        Section {
+            if data.announcements.isEmpty {
+                Text("No announcements yet.").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                    .accessibilityIdentifier("eventDetails.announcementsEmpty")
+            } else {
+                ForEach(data.announcements) { item in
+                    announcementRow(item)
+                }
+            }
+        } header: {
+            HStack {
+                SageHeader("Announcements")
+                Spacer(minLength: 8)
+                if data.threadId != nil {
+                    Button { announcing = true } label: { Text("Announce") }
+                        .buttonStyle(EPButtonStyle(role: .primary, fillsWidth: false))
+                        .accessibilityIdentifier("eventDetails.announce")
+                }
+            }
+        }
+    }
+
+    private func announcementRow(_ item: AnnouncementRecord) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Avatar(name: item.author.label, photoUrl: item.author.photoUrl, size: 32).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.text).font(.subheadline.weight(.semibold))
+                Text(VamoFormat.dateTime(item.sentAt, timeZone: data.view.timezone) + (item.pinned ? " · Pinned" : ""))
+                    .font(.caption).foregroundStyle(SagePaint.secondaryText)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Spacer(minLength: 4)
+            Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(SagePaint.secondaryText).accessibilityHidden(true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityIdentifier("eventDetails.announcement")
+    }
+    private var playersSection: some View {
+        Section {
+            playerSearch
+            ForEach(visibleRoster) { entry in
+                EventPlayerRow(entry: entry, onMenu: { menuEntry = $0 }, onOpenStudent: { entry in if let pid = entry.playerId { navigator.open(.student(id: pid), isProvider: session.account?.isProvider ?? false) } })
+            }
+        } header: {
+            HStack {
+                SageHeader("Players")
+                Spacer(minLength: 8)
+                Text(spotsText).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                    .accessibilityIdentifier("eventDetails.spots")
+            }
+        }
+    }
+
+    private var playerSearch: some View {
+        EventInviteSearch(eventTitle: data.view.title, clients: data.clients, excludedIds: excludedIds, query: $query, phoneEnabled: phoneInviteEnabled, audience: data.view.audience,
+                          onInvite: { await invite($0) },
+                          onInvitePhone: { await invitePhone($0) })
+    }
+
+    private var photosSection: some View {
+        Section {
+            Text("No shared photos.").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                .accessibilityIdentifier("eventDetails.photosEmpty")
+        } header: { SageHeader("Photos") }
+    }
+
+    private var actionsSection: some View {
+        VStack(spacing: 12) {
+            if data.view.eventId != nil {
+                HStack(spacing: 12) {
+                    Button { Task { await messageGroup() } } label: { Text("Message group").frame(maxWidth: .infinity, minHeight: 44) }
+                        .buttonStyle(EPButtonStyle(role: .secondary))
+                        .accessibilityIdentifier("eventDetails.message")
+                    Button { if let id = data.view.eventId { navigator.open(.event(id: id), isProvider: true) } } label: { Text("Camp details").frame(maxWidth: .infinity, minHeight: 44) }
+                        .buttonStyle(EPButtonStyle(role: .secondary))
+                        .disabled(data.view.eventId == nil)
+                        .accessibilityIdentifier("eventDetails.campDetails")
+                }
+                HStack(spacing: 12) {
+                    Button { confirmingCancel = true } label: { Text("Cancel").frame(maxWidth: .infinity, minHeight: 44) }
+                        .buttonStyle(EPButtonStyle(role: .destructive))
+                        .accessibilityIdentifier("eventDetails.cancel")
+                    Button { confirmingDay = true } label: { Text("Cancel day").frame(maxWidth: .infinity, minHeight: 44) }
+                        .buttonStyle(EPButtonStyle(role: .destructive))
+                        .accessibilityIdentifier("eventDetails.cancelDay")
+                }
+            } else {
+                Button { Task { await messageGroup() } } label: { Text("Message group").frame(maxWidth: .infinity, minHeight: 44) }
+                    .buttonStyle(EPButtonStyle(role: .secondary))
+                    .accessibilityIdentifier("eventDetails.message")
+                Button { confirmingCancel = true } label: { Text("Cancel").frame(maxWidth: .infinity, minHeight: 44) }
+                    .buttonStyle(EPButtonStyle(role: .destructive))
+                    .accessibilityIdentifier("eventDetails.cancel")
+            }
+        }
+        .confirmationDialog("Cancel this session?", isPresented: $confirmingCancel, titleVisibility: .visible) {
+            Button("Cancel session", role: .destructive) { Task { await cancelSession() } }
+            Button("Back", role: .cancel) {}
+        }
+        .overlay {
+            if confirmingDay {
+                EPConfirmCard(
+                    title: EventCancelCopy.dayTitle(day: cancelDayLabel),
+                    message: EventCancelCopy.body(event: cancelEventName, dayOrdinal: cancelDayOrdinal, time: cancelTimeLabel, breakdown: cancelBreakdown),
+                    actionLabel: "Cancel day",
+                    cardId: "eventDetails.cancelDay.card",
+                    goId: "eventDetails.cancelDay.go",
+                    backId: "eventDetails.cancelDay.back",
+                    onAction: { Task { await cancelEventDay() } },
+                    onBack: { confirmingDay = false }
+                )
+            }
+        }
+        .overlay {
+            if confirmingCancel, data.view.eventId != nil {
+                EPConfirmCard(
+                    title: EventCancelCopy.sessionTitle(event: cancelEventName, day: cancelDayLabel),
+                    message: EventCancelCopy.body(event: cancelEventName, dayOrdinal: cancelDayOrdinal, time: cancelTimeLabel, breakdown: cancelBreakdown),
+                    actionLabel: "Cancel",
+                    cardId: "eventDetails.cancel.card",
+                    goId: "eventDetails.cancel.go",
+                    backId: "eventDetails.cancel.back",
+                    onAction: { Task { await cancelSession() } },
+                    onBack: { confirmingCancel = false }
+                )
+            }
+        }
+        .sheet(isPresented: $announcing) {
+            if let tid = data.threadId {
+                EventAnnounceSheet(threadId: tid, onPosted: { Task { await reload() } })
+            }
+        }
+    }
+
+    private var dayString: String {
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd"
+        f.timeZone = TimeZone(identifier: data.view.timezone)
+        return f.string(from: data.view.startsAt)
+    }
+
+    private func factRow(_ label: String, _ value: String) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(label).font(.subheadline)
+            Spacer(minLength: 12)
+            Text(value).font(.subheadline).multilineTextAlignment(.trailing)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func messageGroup() async {
+        let input = data.view.eventId.map { StartThreadInput(eventId: $0) } ?? StartThreadInput(offeringId: data.view.offeringId)
+        if let started = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesStart, input) }) {
+            navigator.open(.conversation(id: started.threadId), isProvider: true)
+        }
+    }
+
+    private var cancelEventName: String { data.view.eventTitle ?? data.view.title }
+    private var cancelDayLabel: String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "EEE, MMM d"
+        f.timeZone = TimeZone(identifier: data.view.timezone)
+        return f.string(from: data.view.startsAt)
+    }
+    private var cancelTimeLabel: String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "h a"
+        f.timeZone = TimeZone(identifier: data.view.timezone)
+        return f.string(from: data.view.startsAt)
+    }
+    private var cancelDayOrdinal: Int {
+        guard let days = data.eventDetail?.days, !days.isEmpty else { return 1 }
+        if let i = days.firstIndex(where: { $0.id == data.view.id }) { return i + 1 }
+        if let i = days.firstIndex(where: { $0.date == dayString }) { return i + 1 }
+        return 1
+    }
+    private var cancelBreakdown: EventCancelCopy.Breakdown {
+        let booked = data.roster.filter { !["cancelled", "late_cancelled", "expired", "withdrawn"].contains($0.status) }
+        let paid = booked.filter { $0.paymentStatus.hasPrefix("paid") }
+        return EventCancelCopy.Breakdown(
+            toldNames: booked.map { EventCancelCopy.firstName($0.contactName ?? $0.playerName) },
+            toldCount: booked.count,
+            cardPaid: paid.filter { $0.payMethod == "card" }.count,
+            manualPaid: paid.filter { $0.payMethod == "venmo" || $0.payMethod == "zelle" || $0.payMethod == "cash" }.count,
+            unpaidNames: booked.filter { !$0.paymentStatus.hasPrefix("paid") }.map { EventCancelCopy.firstName($0.contactName ?? $0.playerName) }
+        )
+    }
+
+    private func cancelSession() async {
+        guard await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.sessionsCancel, CancelSessionInput(sessionId: data.view.id, reason: nil)) }) != nil else { return }
+        toasts.success("Session cancelled.")
+        confirmingCancel = false
+            await reload()
+    }
+
+    private func cancelEventDay() async {
+        guard let eventId = data.view.eventId else { return }
+        let result: EventCancelled? = await perform(session, toasts, { () async throws(APIError) in
+            try await session.api.run(.eventsCancelDay, EventDayInput(eventId: eventId, dayId: data.view.id))
+        })
+        if result != nil {
+            confirmingDay = false
+            toasts.success(EventCancelCopy.cancelledToast)
+            navigator.open(.coachCalendar(view: "day"), isProvider: true)
+        }
+    }
+}
+
+struct EventPlayerRow: View {
+    let entry: RosterEntry
+    var onMenu: ((RosterEntry) -> Void)? = nil
+    var onOpenStudent: ((RosterEntry) -> Void)? = nil
+
+    private var statusText: String {
+        // BE1 status map (temp 9c33b47b's shared EventPlayerStatus replaces this at integration).
+        switch entry.status {
+        case "invited": return "Invited"
+        case "waitlisted", "waitlist": return "Waitlist"
+        default:
+            if entry.paymentStatus.hasPrefix("paid") { return "Paid" }
+            if entry.priceCents == 0 { return "Booked" }
+            return "Not paid"
+        }
+    }
+
+    private var statusColor: Color {
+        switch statusText {
+        case "Paid", "Booked": return EP.green
+        default: return SagePaint.secondaryText
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Avatar(name: entry.playerName, photoUrl: entry.photoUrl, size: 40).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Button { onOpenStudent?(entry) } label: {
+                    Text(entry.playerName).font(.subheadline.weight(.semibold))
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("eventPlayer.name")
+                if entry.junior, let contact = entry.contactName, !contact.isEmpty {
+                    Text("Parent \(contact)").font(.caption).foregroundStyle(SagePaint.secondaryText)
+                }
+            }
+            Spacer(minLength: 8)
+            Text(statusText).font(.subheadline).foregroundStyle(statusColor)
+                .accessibilityIdentifier("eventPlayer.status")
+            Button { onMenu?(entry) } label: {
+                Image(systemName: "ellipsis").font(.subheadline.weight(.semibold))
+                    .frame(width: 32, height: 32)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("eventPlayer.menu")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityIdentifier("eventPlayer.row")
+    }
+}
+

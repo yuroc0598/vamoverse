@@ -74,7 +74,7 @@ describe('@username', () => {
     expect((await as(dana)('messages.search', { q: '@ace' })).threads.map((t) => t.id)).toEqual([threadId])
   })
 
-  it('stays hidden in groups until Show my name is on, like the name and photo', async () => {
+  it('stays hidden in groups until Show your name is on, like the name and photo', async () => {
     const coach = await makeProvider('Alex Rivera')
     const { offering, sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Clinic', capacity: 6, repeatWeekdays: null })
     const [maya, dana] = [await makeUser('Maya Chen'), await makeUser('Dana Cruz')]
@@ -156,7 +156,7 @@ describe('removing a kid', () => {
     await as(dave)('family.removeJunior', { playerId: mia.id })
 
     expect((await as(dave)('family.list', {})).map((p) => p.displayName)).toEqual(['Dave Kim', 'Leo Kim'])
-    expect((await as(dave)('me.get', {})).groups[1].rows.map((r) => r.title)).toEqual(['Leo Kim', 'Add my child'])
+    expect((await as(dave)('me.get', {})).groups[1].rows.map((r) => r.title)).toEqual(['Leo Kim', 'Add your child'])
     await expect(as(dave)('bookings.create', { sessionId, playerIds: [mia.id] })).rejects.toMatchObject({ code: 'not_found' })
     expect(await db.query(`SELECT 1 FROM photos WHERE player_id = $1`, [mia.id])).toEqual([])
 

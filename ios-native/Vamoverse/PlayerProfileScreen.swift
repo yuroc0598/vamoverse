@@ -148,6 +148,6 @@ private struct ProfileConnectButton: View {
         }) != nil else { return }
         sheet = false
         sent = true
-        toasts.success("Request sent. I'm connected when \(first) accepts.")
+        toasts.success("Request sent. You’ll be connected when \(first) accepts.")
     }
 }

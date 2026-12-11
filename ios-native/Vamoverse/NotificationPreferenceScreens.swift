@@ -116,7 +116,7 @@ struct NotificationPreferenceSections: View {
             .navigationDestination(isPresented: $quiet) { NotificationQuietHoursScreen(store: store) }
         } else if store.loadFailed {
             VStack(alignment: .leading, spacing: 8) {
-                Text("I couldn’t load these settings.").font(.subheadline).epText(.secondary)
+                Text("Couldn’t load these settings.").font(.subheadline).epText(.secondary)
                 Button("Try again") { Task { await store.load(session) } }
                     .buttonStyle(EPButtonStyle(role: .outlined, fillsWidth: false))
                     .accessibilityIdentifier("notifications.retry")
@@ -152,7 +152,7 @@ struct NotificationRemindersScreen: View {
             }
             } else if store.loadFailed {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("I couldn’t load these settings.").font(.subheadline).epText(.secondary)
+                    Text("Couldn’t load these settings.").font(.subheadline).epText(.secondary)
                     Button("Try again") { Task { await store.load(session) } }
                         .buttonStyle(EPButtonStyle(role: .outlined, fillsWidth: false))
                         .accessibilityIdentifier("reminders.retry")
@@ -193,7 +193,7 @@ struct NotificationQuietHoursScreen: View {
             }
             } else if store.loadFailed {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("I couldn’t load these settings.").font(.subheadline).epText(.secondary)
+                    Text("Couldn’t load these settings.").font(.subheadline).epText(.secondary)
                     Button("Try again") { Task { await store.load(session) } }
                         .buttonStyle(EPButtonStyle(role: .outlined, fillsWidth: false))
                         .accessibilityIdentifier("quiet.retry")

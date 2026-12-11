@@ -45,7 +45,7 @@ describe('per-audience update payload matrix (#13)', () => {
 
     await as(coach)('sessions.move', { sessionId: juniorSession, startTime: '15:00' })
     await postBookingCancelledUpdate(db, lite, sess)
-    await postInviteUpdate(db, lite, { providerId: coach.providerId, providerName: 'Alex Rivera', title: 'Private lesson' })
+    await postInviteUpdate(db, lite, sess)
     await postWaitlistUpdate(db, lite, { providerId: coach.providerId, title: 'Private lesson' }, 2)
     await postPaymentRemindUpdate(db, lite, sess, 9000, 't1', 'Dave Kim')
     await postPaymentSentUpdate(db, lite, sess, 9000, 'venmo')
@@ -106,8 +106,8 @@ describe('per-audience update payload matrix (#13)', () => {
 
     const bodies = await bodiesOf(juniorThread)
     const fam = (kind: string) => bodies.find((b) => b.kind === kind && b.audience === 'others')!.body
-    expect(fam('booking_confirmed')).toMatch(/I booked Noah’s private lesson with Alex for .+ at .+\./)
-    expect(fam('invite')).toMatch(/Alex invited me to Private lesson\./)
+    expect(fam('booking_confirmed')).toMatch(/You booked Noah’s private lesson with Alex for .+ at .+\./)
+    expect(fam('invite')).toMatch(/^Alex invited you to a private lesson \w{3} at /)
     expect(fam('waitlist')).toMatch(/waitlist/i)
 
     const paths: string[] = []
@@ -145,7 +145,7 @@ describe('per-audience update payload matrix (#13)', () => {
       expect(recap.labels).toEqual(['lesson booked', 'lesson moved'])
     }
     const bodies = await bodiesOf(thread)
-    expect(bodies.find((b) => b.kind === 'booking_confirmed' && b.audience === 'others')!.body).toMatch(/I booked a private lesson with Alex for .+ at .+\./)
+    expect(bodies.find((b) => b.kind === 'booking_confirmed' && b.audience === 'others')!.body).toMatch(/You booked a private lesson with Alex for .+ at .+\./)
 
     const hitCoach = await makeProvider('Sam Hitter', { hitting: true })
     const hal = await makeUser('Hal Hitter')

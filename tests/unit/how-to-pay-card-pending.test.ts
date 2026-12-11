@@ -40,7 +40,7 @@ const { HowToPayCard, CARD_PENDING_REASON, cardScope, refusalApplies } = await i
 const { useCommand } = await import('@/lib/client/api')
 const { PAY_COPY } = await import('@/lib/format')
 
-const LINE = 'My card payment is still processing.'
+const LINE = 'Your card payment is still processing.'
 
 const howToPay = {
   method: 'venmo', amountCents: 6000, amountText: '$60.00', note: 'Lesson', payeeName: 'Alex Rivera',
@@ -162,7 +162,7 @@ describe('F1: the typed card_checkout_pending refusal at the booking I-paid acti
       expect(ui.refresh).not.toHaveBeenCalled()
       expect(buttons(after).map(textOf)).toEqual(beforeButtons)
       expect(markup(after).replace(regions(after)[0]!, regions(before)[0]!)).toBe(beforeMarkup)
-      expect(markup(after).match(/My card payment is still processing\./g)).toHaveLength(1)
+      expect(markup(after).match(/Your card payment is still processing\./g)).toHaveLength(1)
       expect(paidButton(after).props.disabled).toBeFalsy()
     })
   }
@@ -233,7 +233,7 @@ describe('one stable status region, mounted before the refusal and updated in pl
       expect(after.indexOf('role="status"')).toBe(before.indexOf('role="status"'))
       expect(after).toContain(`<p role="status" class="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">${LINE}</p>`)
       expect(after).not.toMatch(/aria-live|aria-atomic|role="alert"/)
-      expect(after.match(/My card payment is still processing\./g)).toHaveLength(1)
+      expect(after.match(/Your card payment is still processing\./g)).toHaveLength(1)
       expect(ui.toastError).not.toHaveBeenCalled()
     })
 
@@ -743,7 +743,7 @@ describe('per-request binding: a refusal belongs to the request that dispatched 
       q.refuse(0)
       await inflightA
       expect(lines(render(props(target(Bt))))).toHaveLength(1)
-      expect(markup(render(props(target(Bt)))).match(/My card payment is still processing\./g)).toHaveLength(1)
+      expect(markup(render(props(target(Bt)))).match(/Your card payment is still processing\./g)).toHaveLength(1)
       expect(ui.toastError).not.toHaveBeenCalled()
     })
 

@@ -142,13 +142,15 @@ describe('P3 blocks: a person block in either direction also hides the pair from
 
     it(`${label}: clients.get still answers with every other key unchanged, and its lesson history leaves the blocked pair out`, async () => {
       const w = await world()
-      const split = (page: { history: { sessionId: string }[] }) => { const { history, ...rest } = page; return { history, rest: JSON.stringify(rest) } }
+      const split = (page: { history: { sessionId: string }[]; blocked?: string }) => { const { history, blocked, ...rest } = page; return { history, blocked, rest: JSON.stringify(rest) } }
       const before = split(await as(w.coach)('clients.get', { playerId: w.maya.playerId }))
+      expect(before.blocked).toBe('none')
       expect(ids(before.history)).toEqual([w.mine, w.clinic])
       await block(w, w.maya)
       const after = split(await as(w.coach)('clients.get', { playerId: w.maya.playerId }))
       expect(after.history).toEqual([])
       expect(after.rest).toBe(before.rest)
+      expect(after.blocked).toBe(label.startsWith('the learner blocked the coach') ? 'byThem' : 'byMe')
       expect(JSON.stringify(await as(w.coach)('clients.get', { playerId: w.maya.playerId }))).not.toContain('CANARY-MAYA-CLINIC')
     })
   }

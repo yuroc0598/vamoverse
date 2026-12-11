@@ -79,8 +79,10 @@ describe('the Web pin strip is author face, text and the exact counter, with no 
 describe('iOS Group thread wires only the Group gaps', () => {
   it('shows no Me label, the real time and a trailing inert own portrait for own group text, announcements included, through a Group-only guarded face', () => {
     const bubble = inbox.slice(inbox.indexOf('private func bubble(_ message: ChatMessage, threadKind: String)'), inbox.indexOf('private func directRows'))
+    expect(bubble).toContain('if ChatProfileTap.showsAvatar(message, threadKind: threadKind) { avatar(message, threadKind: threadKind) }')
+    expect(bubble).toContain('if !message.mine { Text(message.senderName)')
     expect(bubble).toContain('if message.mine { groupOwnFace(message, threadKind: threadKind) }')
-    expect(bubble).toContain('.contextMenu { pinMenu(message) }\n                Text(ChatMessageTime.text(message.createdAt, now: Date(), calendar: ChatMessageTime.calendar())).font(.caption2).foregroundStyle(EP.ink)\n            }\n            if message.mine { groupOwnFace(message, threadKind: threadKind) }')
+    expect(bubble).toContain('.contextMenu { pinMenu(message) }\n                Text(ChatMessageTime.text(message.createdAt, now: Date(), calendar: ChatMessageTime.calendar())).font(.caption2).foregroundStyle(EP.ink)\n                sentViaLabel(message)\n            }\n            if message.mine { groupOwnFace(message, threadKind: threadKind) }')
     expect(bubble).not.toContain('if message.kind == "text" {\n                    Text(ChatMessageTime')
     expect(bubble).not.toContain('ChatRowCopy.me')
     expect(bubble).toContain('private func groupBubbleBody(_ message: ChatMessage) -> some View {\n        bubbleContent(message)\n    }')

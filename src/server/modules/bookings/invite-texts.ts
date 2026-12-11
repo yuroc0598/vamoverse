@@ -33,13 +33,13 @@ export async function suggestedMethod(db: Db, who: { userId: string; providerId:
   if (who.offeringId && who.playerId) {
     const series = await db.query<{ method: PayMethod }>(
       `SELECT b.pay_method AS method FROM bookings b WHERE b.offering_id = $1 AND b.player_id = $2 AND b.pay_method IS NOT NULL AND b.id IS DISTINCT FROM $3 AND ${CHOSEN}
-       ORDER BY b.updated_at DESC LIMIT 5`, [who.offeringId, who.playerId, who.exceptId ?? null])
+       ORDER BY b.updated_at DESC, b.id DESC LIMIT 5`, [who.offeringId, who.playerId, who.exceptId ?? null])
     const fromSeries = series.map((r) => r.method).find((m) => methods.includes(m))
     if (fromSeries) return fromSeries
   }
   const rows = await db.query<{ method: PayMethod }>(
     `SELECT b.pay_method AS method FROM bookings b WHERE b.booked_by_user_id = $1 AND b.provider_id = $2 AND b.pay_method IS NOT NULL AND b.id IS DISTINCT FROM $3 AND ${CHOSEN}
-     ORDER BY b.updated_at DESC LIMIT 5`, [who.userId, who.providerId, who.exceptId ?? null])
+     ORDER BY b.updated_at DESC, b.id DESC LIMIT 5`, [who.userId, who.providerId, who.exceptId ?? null])
   return rows.map((r) => r.method).find((m) => methods.includes(m)) ?? null
 }
 

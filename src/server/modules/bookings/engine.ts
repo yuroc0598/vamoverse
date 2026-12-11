@@ -364,7 +364,7 @@ export async function promoteWaitlist(t: Db, session: SessionView): Promise<void
   const waiting = await t.query<Booking>(
     `SELECT ${BOOKING_COLUMNS} FROM bookings b WHERE b.session_id = $1 AND b.status = 'waitlisted'
        AND NOT EXISTS (SELECT 1 FROM provider_blocks pb WHERE pb.provider_id = $2 AND pb.user_id = b.booked_by_user_id)
-     ORDER BY b.waitlisted_at, b.created_at FOR UPDATE`, [session.id, session.providerId])
+     ORDER BY b.waitlisted_at, b.created_at, b.id FOR UPDATE`, [session.id, session.providerId])
   const given: { candidate: Booking; allocation: Allocation }[] = []
   for (const candidate of waiting) {
     const genders = await seatGenders(t, session.id)
@@ -381,7 +381,7 @@ async function tellFamilies(t: Db, session: SessionView, given: { candidate: Boo
   for (const g of given) families.set(g.candidate.bookedByUserId, [...(families.get(g.candidate.bookedByUserId) ?? []), g])
   for (const [userId, list] of families) {
     const waitingKids = (await t.query<{ name: string }>(
-      `SELECT player_name AS name FROM bookings WHERE session_id = $1 AND booked_by_user_id = $2 AND status = 'waitlisted' ORDER BY waitlisted_at`, [session.id, userId])).map((r) => firstName(r.name))
+      `SELECT player_name AS name FROM bookings WHERE session_id = $1 AND booked_by_user_id = $2 AND status = 'waitlisted' ORDER BY waitlisted_at, id`, [session.id, userId])).map((r) => firstName(r.name))
     if (list.length === 1 && !waitingKids.length) { await tellSpot(t, session, list[0].candidate, list[0].allocation); continue }
     const names = list.map((g) => firstName(g.candidate.playerName))
     const nameText = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')}${ORDER_COPY.and}${names[names.length - 1]}`
@@ -875,7 +875,7 @@ export async function chargeDayBefore(db: Db, bookingIds?: string[]): Promise<Ef
      WHERE b.status = 'confirmed' AND b.payment_status = 'due' AND b.card_timing = 'day_before' AND b.sent_at IS NULL AND s.status = 'scheduled'
        AND s.starts_at <= $2::timestamptz + (SELECT make_interval(hours => pr.cancel_window_hours) FROM providers pr WHERE pr.id = b.provider_id) AND s.ends_at > $2::timestamptz AND ($1::text[] IS NULL OR b.id = ANY($1))
        AND NOT EXISTS (SELECT 1 FROM payments p WHERE p.booking_id = b.id AND p.purpose = 'booking' AND p.status IN ('pending','succeeded','partially_refunded','refunded'))
-     ORDER BY s.starts_at LIMIT 200`, [bookingIds ?? null, businessNow()])
+     ORDER BY s.starts_at, s.id LIMIT 200`, [bookingIds ?? null, businessNow()])
   await forEachIsolated(due, 'bookings.day_before_failed', (r) => r.id, async (r) => {
     addEffects(effects, await tx((t) => queueDayBefore(t, r.id)))
   })
@@ -1140,7 +1140,7 @@ export async function completeSessions(db: Db): Promise<Effects> {
   const effects = noEffects()
   const due = await db.query<{ id: string; providerId: string }>(
     `SELECT id, provider_id AS "providerId" FROM sessions WHERE status = 'scheduled' AND ends_at < now() - make_interval(hours => ${CHARGE_AFTER_END_HOURS})
-     ORDER BY ends_at LIMIT 200`)
+     ORDER BY ends_at, id LIMIT 200`)
   await forEachIsolated(due, 'sessions.complete_failed', (s) => s.id, async (s) => {
     addEffects(effects, await tx(async (t) => {
       const sessionEffects = noEffects()
@@ -1160,7 +1160,7 @@ async function confirmRepeat(t: Db, booking: Booking, session: SessionView, paym
   const siblings = perLesson ? (await repeatCardBookings(t, booking.id)).filter((b) => b.id !== booking.id && !['waitlisted', 'requested', 'offered'].includes(b.status))
     : await t.query<{ id: string; status: string; sessionId: string }>(
       `SELECT b.id, b.status, b.session_id AS "sessionId" FROM bookings b JOIN sessions s ON s.id = b.session_id
-       WHERE b.booked_by_user_id = $1 AND b.offering_id = $2 AND b.id <> $3 AND b.created_at = (SELECT created_at FROM bookings WHERE id = $3) AND b.status NOT IN ('waitlisted', 'requested', 'offered') ORDER BY s.starts_at`,
+       WHERE b.booked_by_user_id = $1 AND b.offering_id = $2 AND b.id <> $3 AND b.created_at = (SELECT created_at FROM bookings WHERE id = $3) AND b.status NOT IN ('waitlisted', 'requested', 'offered') ORDER BY s.starts_at, s.id`,
       [booking.bookedByUserId, booking.offeringId, booking.id])
   const confirmedIds = [booking.id]
   const skipped: string[] = []
@@ -1205,7 +1205,7 @@ export async function onBookingPaid(t: Db, payment: Payment, kind: 'paid' | 'car
     if (seriesOn && booking.status === 'held') addEffects(effects, await confirmRepeat(t, booking, session, payment.id, alsoConfirmed))
     if (series) {
       const others = await t.query<{ id: string }>(`SELECT b.id FROM bookings b JOIN sessions s ON s.id = b.session_id
-        WHERE b.offering_id = $1 AND b.player_id = $2 AND b.id <> $3 AND b.status = 'invited' AND s.status = 'scheduled' AND s.starts_at > now() ORDER BY s.starts_at`, [booking.offeringId, booking.playerId, booking.id])
+        WHERE b.offering_id = $1 AND b.player_id = $2 AND b.id <> $3 AND b.status = 'invited' AND s.status = 'scheduled' AND s.starts_at > now() ORDER BY s.starts_at, s.id`, [booking.offeringId, booking.playerId, booking.id])
       const skipped: string[] = []
       for (const o of others) {
         await t.query('SAVEPOINT accept_sibling')

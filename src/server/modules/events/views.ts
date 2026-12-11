@@ -27,7 +27,7 @@ export type HostAccess = { role: HostRole; status: 'invited' | 'accepted' }
 export async function hostAccess(db: Db, eventId: string, userId: string): Promise<HostAccess | null> {
   return maybeOne<HostAccess>(db,
     `SELECT role, status FROM event_hosts WHERE event_id = $1 AND user_id = $2 AND status IN ('invited','accepted')
-     ORDER BY status = 'accepted' DESC LIMIT 1`, [eventId, userId])
+     ORDER BY status = 'accepted' DESC, id LIMIT 1`, [eventId, userId])
 }
 
 export function permissionsFor(access: HostAccess | null, event: Pick<EventRow, 'kind' | 'status'>, hasSignups: boolean): EventPermissions {
@@ -58,7 +58,7 @@ export async function listHosts(db: Db, eventId: string, opts: { acceptedOnly?: 
     `SELECT h.id AS "hostId", h.user_id AS "userId", u.display_name AS "userName", pr.slug, h.role, h.status, h.invite_email AS email, h.invite_phone AS phone
      FROM event_hosts h LEFT JOIN users u ON u.id = h.user_id LEFT JOIN providers pr ON pr.user_id = h.user_id AND pr.listed
      WHERE h.event_id = $1 AND h.status IN ${opts.acceptedOnly ? `('accepted')` : `('invited','accepted')`}
-     ORDER BY h.role = 'creator' DESC, h.invited_at`, [eventId])
+     ORDER BY h.role = 'creator' DESC, h.invited_at, h.id`, [eventId])
   return rows.map((r) => r.status === 'accepted'
     ? { hostId: r.hostId, userId: r.userId, name: r.userName ?? maskContact(r.email, r.phone), slug: r.slug, role: r.role, status: r.status }
     : { hostId: r.hostId, userId: null, name: maskContact(r.email, r.phone), slug: null, role: r.role, status: r.status })
@@ -105,7 +105,7 @@ export async function listDays(db: Db, eventId: string): Promise<EventDayView[]>
        (d.status = 'scheduled' AND d.starts_at > $2::timestamptz) AS "canCancel",
        ARRAY(SELECT skill FROM event_day_focus f WHERE f.event_day_id = d.id ORDER BY ${SKILL_ORDER_SQL}) AS skills,
        ${DAY_SEATS_SQL} AS "seatsTaken"
-     FROM event_days d WHERE d.event_id = $1 ORDER BY d.date`, [eventId, businessNow()])
+     FROM event_days d WHERE d.event_id = $1 ORDER BY d.date, d.id`, [eventId, businessNow()])
 }
 
 type DivisionGender = 'boys' | 'girls' | 'men' | 'women' | 'mixed' | 'open'
@@ -288,7 +288,7 @@ export interface EventDetail {
   waiver: { id: string; version: number; body: string; createdAt: Date } | null
   myRole: HostRole | 'invited'; permissions: EventPermissions
   counts: { confirmed: number; held: number; waitlisted: number; owedCents: number; text: string }
-  shareUrl: string
+  shareUrl: string; priceFromCents: number
 }
 
 export async function eventDetail(db: Db, eventId: string, access: HostAccess, appUrl: string): Promise<EventDetail> {
@@ -306,6 +306,7 @@ export async function eventDetail(db: Db, eventId: string, access: HostAccess, a
       text: [EVENT_COUNTS_COPY.signedUp.replace('{n}', String(counts.confirmed)), counts.held ? EVENT_COUNTS_COPY.paying.replace('{n}', String(counts.held)) : null,
         counts.waitlisted ? EVENT_COUNTS_COPY.waiting.replace('{n}', String(counts.waitlisted)) : null, counts.owedCents ? EVENT_COUNTS_COPY.notPaid.replace('{amount}', formatMoney(counts.owedCents)) : null].filter(Boolean).join(' · ') },
     shareUrl: `${appUrl}/e/${eventId}`,
+    priceFromCents: priceFrom(options),
   }
 }
 
@@ -426,7 +427,7 @@ export async function eventPublic(db: Db, eventId: string, actor: Actor | null, 
     const players = await listFamily(db, actor)
     myRegistrations = await db.query<RegistrationView>(
       `SELECT ${REGISTRATION_COLUMNS} ${REGISTRATION_FROM} LEFT JOIN players p ON p.id = r.player_id
-       WHERE r.event_id = $1 AND (r.booked_by_user_id = $2 OR p.user_id = $2 OR p.guardian_user_id = $2) ORDER BY r.created_at`, [eventId, actor.userId])
+       WHERE r.event_id = $1 AND (r.booked_by_user_id = $2 OR p.user_id = $2 OR p.guardian_user_id = $2) ORDER BY r.created_at, r.id`, [eventId, actor.userId])
     const open = new Set(myRegistrations.filter((r) => ['held', 'confirmed', 'waitlisted', 'offered'].includes(r.status)).map((r) => `${r.optionId}:${r.playerId}`))
     const ageDate = e.kind === 'match' && span ? `${span.startDate.slice(0, 4)}-12-31` : span?.startDate ?? null
     family = []

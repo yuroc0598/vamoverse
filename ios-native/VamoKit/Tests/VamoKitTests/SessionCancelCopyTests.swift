@@ -15,7 +15,7 @@ struct SessionCancelCopyTests {
             isDay: false
         ))
         #expect(copy.title == "Cancel 3.5 Doubles Clinic on Wed, Dec 9?")
-        #expect(copy.body == "3.5 Doubles Clinic at 6 PM. 6 players will be told. 4 paid by card get a full refund. 1 paid by Venmo or Zelle: I’ll need to send the refund myself. Omar hadn’t paid yet, so there’s nothing to refund.")
+        #expect(copy.body == "3.5 Doubles Clinic at 6 PM. 6 players will be told. 4 paid by card get a full refund. 1 paid by Venmo or Zelle: You’ll need to send the refund yourself. Omar hadn’t paid yet, so there’s nothing to refund.")
         #expect(copy.confirm == "Cancel")
     }
 
@@ -47,7 +47,7 @@ struct SessionCancelCopyTests {
             isDay: true
         ))
         #expect(copy.title == "Cancel everything on Mon, Dec 7?")
-        #expect(copy.body == "Private lesson at 5 PM and 3.5 Doubles Clinic at 6 PM. 8 players will be told. 6 paid by card get a full refund. 2 paid by Venmo or Zelle: I’ll need to send the refund myself.")
+        #expect(copy.body == "Private lesson at 5 PM and 3.5 Doubles Clinic at 6 PM. 8 players will be told. 6 paid by card get a full refund. 2 paid by Venmo or Zelle: You’ll need to send the refund yourself.")
         #expect(copy.confirm == "Cancel day")
     }
 
@@ -73,7 +73,7 @@ struct SessionCancelCopyTests {
             unpaidNames: [],
             isDay: false
         ))
-        #expect(three.body == "3.5 Doubles Clinic at 6 PM. 3 players will be told: Maya, Ken and Sam. 3 paid by Venmo or Zelle: I’ll need to send the refund myself.")
+        #expect(three.body == "3.5 Doubles Clinic at 6 PM. 3 players will be told: Maya, Ken and Sam. 3 paid by Venmo or Zelle: You’ll need to send the refund yourself.")
     }
 
     @Test func emptyRosterSaysNoOneIsBooked() {
@@ -111,7 +111,7 @@ struct SessionCancelCopyTests {
         #expect(input.unpaidNames == ["Omar"])
         let copy = SessionCancelCopy.make(input)
         #expect(copy.title == "Cancel 3.5 Doubles Clinic on Wed, Dec 9?")
-        #expect(copy.body == "3.5 Doubles Clinic at 6 PM. 6 players will be told. 4 paid by card get a full refund. 1 paid by Venmo or Zelle: I’ll need to send the refund myself. Omar hadn’t paid yet, so there’s nothing to refund.")
+        #expect(copy.body == "3.5 Doubles Clinic at 6 PM. 6 players will be told. 4 paid by card get a full refund. 1 paid by Venmo or Zelle: You’ll need to send the refund yourself. Omar hadn’t paid yet, so there’s nothing to refund.")
         #expect(copy.confirm == "Cancel")
     }
 

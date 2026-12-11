@@ -36,6 +36,7 @@ async function callConsentEndpoint(cookie: string, body: Record<string, unknown>
 
 function effectiveScopes(decision: ConsentDecision, registered: AssistantScope[]): AssistantScope[] {
   let scopes: AssistantScope[]
+  const hint = decision.oauthQuery ? normalizeScopes(new URLSearchParams(decision.oauthQuery).get('scope')) : []
   if (decision.scope) {
     scopes = normalizeScopes(decision.scope)
   } else if (decision.oauthQuery) {
@@ -44,7 +45,7 @@ function effectiveScopes(decision: ConsentDecision, registered: AssistantScope[]
   } else {
     scopes = registered
   }
-  return scopes.filter((s) => registered.includes(s))
+  return scopes.filter((s) => registered.includes(s) && (!hint.length || hint.includes(s)))
 }
 
 export async function approveAssistantConsent(

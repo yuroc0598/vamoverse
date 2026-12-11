@@ -77,7 +77,7 @@ struct ThreadEventsTests {
     @Test func aPaymentSentLineCarriesTheOnlyICanSeeThisNote() {
         let screen = (try? String(contentsOf: Self.screens.appendingPathComponent("InboxScreens.swift"), encoding: .utf8)) ?? ""
         #expect(screen.contains("if message.updateKind == ChatRowCopy.paymentSentKind || message.updateKind == ChatRowCopy.paymentReceivedKind {"))
-        #expect(screen.contains("Text(\"Only I can see this\")"))
+        #expect(screen.contains("Text(\"Only you can see this\")"))
     }
 
     @Test func theCollapsedRowShowsTheFirstThreeLabelsThenTheOverflowCount() {

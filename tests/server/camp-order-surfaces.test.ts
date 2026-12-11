@@ -14,7 +14,7 @@ const y = new Date().getUTCFullYear()
 const TABLES = ['event_registrations', 'orders', 'payments', 'payment_refunds', 'outside_receipts', 'refunds_due', 'claim_checks', 'notifications', 'payment_reminders']
 const businessSnapshot = async () => JSON.stringify(await Promise.all(TABLES.map((t) => db.query(`SELECT * FROM ${t} ORDER BY ${t}::text`))))
 const CHARACTERIZED_CARD_TOTAL_CENTS = 48000 + processingFeeCents(48000)
-const OPEN_CLAIM_LABEL = 'I paid $480 · waiting for Alex'
+const OPEN_CLAIM_LABEL = 'You paid $480 · waiting for Alex'
 const ledgerOf = (f: Family) => moneyLedger(db, { userId: f.dave.userId } as never, { timezone: 'America/Los_Angeles' })
 const attempt = (promise: Promise<unknown>) => promise.then(() => 'done', () => 'refused')
 
@@ -94,7 +94,7 @@ describe('3-day family camp paid by card: one order status on every surface, and
   })
 })
 
-describe('3-day family camp with an open “I paid” claim: one order status on every surface, and nothing pays or claims twice', () => {
+describe('3-day family camp with an open “You paid” claim: one order status on every surface, and nothing pays or claims twice', () => {
   it('with the claim open: no Pay in To do, the same tag on all three days for both kids, the same claim on both registrations, and the coach sees one claim card', async () => {
     const f = await campFamily('venmo')
     const open = await surfaces(f)

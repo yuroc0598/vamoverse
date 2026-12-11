@@ -50,7 +50,7 @@ const regStatus = async (id: string) =>
   (await db.query<{ status: string }>(`SELECT status FROM event_registrations WHERE id = $1`, [id]))[0].status
 
 describe('camp invite (frame 257)', () => {
-  it('coach invite holds a seat, posts a Camp invite update, and shows an open-only To-do card', async () => {
+  it('coach invite holds no seat, posts a Camp invite update, and shows an open-only To-do card', async () => {
     const c = await coach()
     const { eventId, optionId } = await juniorCamp(c, 4)
     const { parent, kid } = await junior('Dave Rivera', 'Leo Kim')
@@ -62,13 +62,13 @@ describe('camp invite (frame 257)', () => {
     expect(reg).toMatchObject({ status: 'invited', bookedBy: parent.userId, price: 27000 })
     expect(new Date(reg.expires).getTime()).toBeGreaterThan(businessNow().getTime())
     const left = (await as(c)('events.get', { eventId })).options[0].seatsLeft as number
-    expect(left).toBe(3)
+    expect(left).toBe(4)
 
     const lines = await db.query<{ body: string; title: string | null }>(
       `SELECT m.body, m.title FROM messages m WHERE m.update_kind = 'invite' AND m.subject_type = 'registration' AND m.subject_id = $1 ORDER BY m.body`, [invite.registrationId])
     expect(lines.map((x) => x.body)).toEqual([
-      'Alex invited me to Junior Camp for Leo.',
-      'I invited Dave to Junior Camp for Leo.',
+      'Alex invited you to Junior Camp for Leo.',
+      'You invited Dave to Junior Camp for Leo.',
     ])
     for (const l of lines) expect(l.title).toBe('Camp invite')
 
@@ -76,7 +76,7 @@ describe('camp invite (frame 257)', () => {
     expect(cards).toHaveLength(1)
     expect(cards[0]).toMatchObject({
       id: `event_invite:${invite.registrationId}`,
-      text: 'Alex Rivera invited me to Junior Camp for Leo.',
+      text: 'Alex Rivera invited you to Junior Camp for Leo.',
       path: `/events/${eventId}?option=${optionId}`,
       badge: true,
     })
@@ -116,13 +116,13 @@ describe('camp invite (frame 257)', () => {
     expect(cards).toHaveLength(0)
   })
 
-  it('expiry sweep releases the invited seat on the business clock', async () => {
+  it('expiry sweep expires the invite on the business clock', async () => {
     const c = await coach()
     const { eventId, optionId } = await juniorCamp(c, 1)
     const { parent, kid } = await junior('Dave Rivera', 'Leo Kim')
     await connectTo(parent, c)
     const invite = await as(c)('events.inviteToOption', { eventId, optionId, playerId: kid.id })
-    expect((await as(c)('events.get', { eventId })).options[0].seatsLeft).toBe(0)
+    expect((await as(c)('events.get', { eventId })).options[0].seatsLeft).toBe(1)
 
     await db.query(`UPDATE event_registrations SET offer_expires_at = $1 WHERE id = $2`, [new Date(businessNow().getTime() - 1000), invite.registrationId])
     expect(await expireRegistrationHolds(db, tx)).toBeGreaterThanOrEqual(1)

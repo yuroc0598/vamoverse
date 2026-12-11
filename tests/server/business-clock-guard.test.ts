@@ -150,9 +150,9 @@ const ALLOW: Record<string, { patterns: string[]; total: number; why: string }> 
     why: '24-h manual-reminder throttle (rate-limit class).',
   },
   'src/server/modules/events/registrations.ts': {
-    patterns: ['waitlist \\? new Date', 'waiver \\? new Date'],
-    total: 2,
-    why: 'creation stamps; hold/offer windows are business-created AND business-read (bound binds).',
+    patterns: ['waitlist \\? new Date', 'waiver \\? new Date', 'INVITE_REMIND_GAP_MS'],
+    total: 3,
+    why: 'creation stamps; hold/offer windows are business-created AND business-read (bound binds); invite-reminder 24-h throttle (wall rate limit).',
   },
   'src/server/modules/payments/ledger.ts': {
     patterns: ['Date\\.now'],

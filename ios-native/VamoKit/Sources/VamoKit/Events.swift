@@ -105,6 +105,7 @@ public struct EventView: Codable, Sendable, Equatable, Hashable {
     public let refund: Refund
     public let refundSummary: String
     public let listed: Bool
+    public let priceFromCents: Int?
     public let cancelReason: String?
     public let startDate: String?
     public let endDate: String?
@@ -155,6 +156,7 @@ public struct EventDetail: Codable, Sendable, Equatable {
     }
 
     public let event: EventView
+    public let priceFromCents: Int?
     public let days: [EventDayView]
     public let options: [EventOptionView]
     public let hosts: [EventHostView]

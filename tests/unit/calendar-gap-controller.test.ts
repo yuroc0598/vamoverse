@@ -97,7 +97,7 @@ describe('the Time between lessons controller', () => {
     expect(controller.state).toMatchObject({ phase: 'checking' })
     calls[1].settle(days(30, 6))
     await run
-    expect(controller.state).toEqual({ snapshot: { gapMinutes: 30, revision: 6 }, phase: 'idle', note: { tone: 'error', text: 'I couldn’t confirm that change. My current setting is shown.' } })
+    expect(controller.state).toEqual({ snapshot: { gapMinutes: 30, revision: 6 }, phase: 'idle', note: { tone: 'error', text: 'Couldn’t confirm that change. Your current setting is shown.' } })
     expect(JSON.stringify(views)).not.toContain('Saved')
     expect(calls).toHaveLength(2)
   })

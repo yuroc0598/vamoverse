@@ -55,11 +55,11 @@ struct MyPageEditTests {
     }
 
     @Test func editCopyMatchesTheMockWording() {
-        #expect(MyPageEditCopy.title == "Edit my page" && MyPageEditCopy.autosaved == "Changes save automatically.")
-        #expect(MyPageEditCopy.upcoming == "Upcoming · open spots" && MyPageEditCopy.sectionOff == "Off: not shown on my page.")
-        #expect(MyPageEditCopy.hiddenNote == "Hidden from my page. It stays on the calendar.")
+        #expect(MyPageEditCopy.title == "Edit your page" && MyPageEditCopy.autosaved == "Changes save automatically.")
+        #expect(MyPageEditCopy.upcoming == "Upcoming · open spots" && MyPageEditCopy.sectionOff == "Off: not shown on your page.")
+        #expect(MyPageEditCopy.hiddenNote == "Hidden from your page. It stays on the calendar.")
         #expect(MyPageEditCopy.hide == "Hide" && MyPageEditCopy.removed == "Removed.")
-        #expect(MyPageEditCopy.show == "Show" && MyPageEditCopy.shownNote == "Shown on my page.")
+        #expect(MyPageEditCopy.show == "Show" && MyPageEditCopy.shownNote == "Shown on your page.")
     }
 
     @Test func editRouteRoundTripsOnItsOwnPath() {

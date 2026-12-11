@@ -62,7 +62,7 @@ async function activeThread(db: Db, userId: string): Promise<{ threadId: string;
      FROM assistant_messages m JOIN users u ON u.id = m.user_id
      WHERE m.user_id = $1 AND m.created_at > now() - make_interval(hours => $2)
        AND (u.assistant_reset_at IS NULL OR m.created_at > u.assistant_reset_at)
-     ORDER BY m.created_at DESC LIMIT 1`, [userId, THREAD_IDLE_HOURS])
+     ORDER BY m.created_at DESC, m.id DESC LIMIT 1`, [userId, THREAD_IDLE_HOURS])
 }
 
 async function currentThread(db: Db, userId: string): Promise<string> {
@@ -72,7 +72,7 @@ async function currentThread(db: Db, userId: string): Promise<string> {
 
 async function history(db: Db, userId: string, threadId: string): Promise<StoredMessage[]> {
   return db.query<StoredMessage>(
-    `SELECT role, content FROM assistant_messages WHERE user_id = $1 AND thread_id = $2 ORDER BY created_at`, [userId, threadId])
+    `SELECT role, content FROM assistant_messages WHERE user_id = $1 AND thread_id = $2 ORDER BY created_at, id`, [userId, threadId])
 }
 
 async function append(db: Db, userId: string, threadId: string, message: StoredMessage): Promise<void> {
@@ -224,7 +224,7 @@ export async function visibleHistory(db: Db, actor: Actor): Promise<{ threadId: 
     return text ? [{ role: m.role, text }] : []
   })
   const open = await maybeOne<{ id: string; actions: StoredAction[] }>(db,
-    `SELECT id, actions FROM assistant_pending_actions WHERE user_id = $1 AND thread_id = $2 AND consumed_at IS NULL AND expires_at > now() ORDER BY created_at DESC LIMIT 1`,
+    `SELECT id, actions FROM assistant_pending_actions WHERE user_id = $1 AND thread_id = $2 AND consumed_at IS NULL AND expires_at > now() ORDER BY created_at DESC, id DESC LIMIT 1`,
     [actor.userId, last.threadId])
   return { threadId: last.threadId, messages, pendingAction: open ? { id: open.id, actions: open.actions.map(toCard) } : null }
 }

@@ -216,7 +216,7 @@ describe('Money r6 native shell and totals', () => {
     expect(screen).toContain('MoneyLedgerRowView(row: row, isPending: false, reload: refresh, open: { detail = MoneyPaymentDetailID(id: $0) }).epRow()')
   })
 
-  it('puts How I get paid at the top of the white sheet for the ledger and keeps the old strip above the report and receipts views', () => {
+  it('puts How you get paid at the top of the white sheet for the ledger and keeps the old strip above the report and receipts views', () => {
     expect(screen).toContain('HowIGetPaidEntry(host: entryHost, embedded: true).epRow()')
     expect(money).toContain('MoneyLedgerScreen(entryHost: isProvider ? host : nil)')
     expect(money).toContain('if isProvider, !showsLedger { HowIGetPaidEntry(host: host) }')

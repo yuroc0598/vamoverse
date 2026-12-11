@@ -306,6 +306,8 @@ public struct ClientDetail: Decodable, Sendable, Equatable {
     public let lastSessionAt: Date?
     public let notPaid: NotPaid?
     public let threadTarget: ThreadTarget?
+    /// Pair-block state from `clients.get` (BE 16f-7, additive). Absent => unblocked.
+    public let blocked: String?
 }
 
 extension Command where Input == PlayerIdInput, Output == ClientDetail { public static var clientsGet: Self { .init("clients.get") } }
@@ -725,6 +727,7 @@ extension Command where Input == CancelDayInput, Output == DayCancelled { public
 extension Command where Input == DayInput, Output == DayCancelPreview { public static var dayCancelPreview: Self { .init("day.cancelPreview") } }
 extension Command where Input == CancelDayInput, Output == DayCancelDone { public static var dayCancel: Self { .init("day.cancel") } }
 extension Command where Input == PostDayPlanInput, Output == Notified { public static var eventsPostDayPlan: Self { .init("events.postDayPlan") } }
+extension Command where Input == SetFocusInput, Output == FocusView { public static var sessionsSetFocus: Self { .init("sessions.setFocus") } }
 extension Command where Input == AddPlayerInput, Output == PlayersAdded { public static var bookingsAddPlayer: Self { .init("bookings.addPlayer") } }
 extension Command where Input == BookingInput, Output == Answered {
     public static var bookingsApprove: Self { .init("bookings.approve") }

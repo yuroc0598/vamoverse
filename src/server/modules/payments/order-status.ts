@@ -8,7 +8,7 @@ import { businessNow } from '../../business-clock'
 import type { Actor } from '../users/accounts'
 import { canRemind, COACH_OWED_SQL, EARLY_COACH_SQL, MANUAL_GAP_MS, OWED_AMOUNT_SQL, OWED_SQL, payWindowOpen, PLAYER_OWES_SQL } from '../bookings/owed'
 import { markPaidWaysFor, outsideMethods, type OutsideMethod } from './paid-fix'
-import { REG_OWED_SQL } from '../events/events'
+import { REG_OWED_SQL, campDayViewPath } from '../events/events'
 import { regDaysSql } from '../events/coverage'
 import { orderPaymentSnapshot, REGISTRATION_OUTSIDE_CENTS_SQL } from './order-payment-snapshot'
 
@@ -260,18 +260,20 @@ function actionsOf(group: PendingMember[], whole: boolean, orderLive: number, mo
   return out
 }
 
-function destinationOf(group: PendingMember[], whole: boolean, orderLive: number): StatusDestination | null {
+async function destinationOf(db: Db, group: PendingMember[], whole: boolean, orderLive: number): Promise<StatusDestination | null> {
   const lead = group[0]
   if (lead.state === 'held') return null
+  const eventPath = async (eventId: string, fallback: string): Promise<string> =>
+    (await campDayViewPath(db, eventId, businessNow())) ?? fallback
   if (whole) {
     if (lead.role !== 'receive') return null
     if (lead.kind === 'booking') return lead.sessionId && group.every((m) => m.sessionId === lead.sessionId) ? { kind: 'lesson', path: `/sessions/${lead.sessionId}` } : null
-    return lead.eventId && group.every((m) => m.eventId === lead.eventId) ? { kind: 'event', path: `/events/${lead.eventId}` } : null
+    return lead.eventId && group.every((m) => m.eventId === lead.eventId) ? { kind: 'event', path: await eventPath(lead.eventId, `/events/${lead.eventId}`) } : null
   }
   if (!confinedTo(group, whole, orderLive)) return null
-  if (lead.role === 'pay') return lead.kind === 'booking' ? { kind: 'lesson', path: `/b/${lead.id}` } : { kind: 'event', path: `/r/${lead.id}` }
+  if (lead.role === 'pay') return lead.kind === 'booking' ? { kind: 'lesson', path: `/b/${lead.id}` } : { kind: 'event', path: lead.eventId ? await eventPath(lead.eventId, `/r/${lead.id}`) : `/r/${lead.id}` }
   if (lead.kind === 'booking') return lead.sessionId ? { kind: 'lesson', path: `/sessions/${lead.sessionId}` } : null
-  return lead.eventId ? { kind: 'event', path: `/events/${lead.eventId}` } : null
+  return lead.eventId ? { kind: 'event', path: await eventPath(lead.eventId, `/events/${lead.eventId}`) } : null
 }
 
 export function orderStatusLabel(i: { side: 'pay' | 'receive'; state: 'due' | 'sent' | 'failed'; amountCents: number; person: string; method: string | null }): string {
@@ -279,7 +281,7 @@ export function orderStatusLabel(i: { side: 'pay' | 'receive'; state: 'due' | 's
   return i.state === 'sent' ? LEDGER_COPY.sentWaiting.replace('{method}', methodLabel(i.method ?? 'venmo')) : LEDGER_COPY.waitingForPayment
 }
 
-function groupStatus(group: PendingMember[], orderId: string | null, orderLive = 0, money = false, shared = false): StatusGroup {
+async function groupStatus(db: Db, group: PendingMember[], orderId: string | null, orderLive = 0, money = false, shared = false): Promise<StatusGroup> {
   const lead = group[0]
   const pay = lead.role === 'pay'
   const state = lead.state === 'held' ? 'due' : lead.state
@@ -294,7 +296,7 @@ function groupStatus(group: PendingMember[], orderId: string | null, orderLive =
     ref: whole ? orderId! : lead.id, scope: whole ? 'order' : lead.kind, side: pay ? 'pay' : 'receive', state, held: lead.state === 'held', method: shown, amountCents, person: lead.person,
     label: orderStatusLabel({ side: pay ? 'pay' : 'receive', state, amountCents, person: lead.person, method: lead.state === 'sent' ? lead.sentMethod ?? lead.method : lead.method }),
   }
-  return { status, members: group, orderId: whole ? orderId : null, actions: actionsOf(group, whole, orderLive, money, shared, amountCents), destination: money && !whole && shared ? null : destinationOf(group, whole, orderLive) }
+  return { status, members: group, orderId: whole ? orderId : null, actions: actionsOf(group, whole, orderLive, money, shared, amountCents), destination: money && !whole && shared ? null : await destinationOf(db, group, whole, orderLive) }
 }
 
 export interface PendingGroups { groups: StatusGroup[]; omitted: number }
@@ -311,7 +313,8 @@ export async function pendingGroups(db: Db, actor: StatusViewer, scope?: StatusS
     const key = `${m.orderId}:${m.role}`
     byOrder.set(key, [...(byOrder.get(key) ?? []), m])
   }
-  const groups: StatusGroup[] = single.map((m) => groupStatus([m], null, 0))
+  const groups: StatusGroup[] = []
+  for (const m of single) groups.push(await groupStatus(db, [m], null, 0))
   let omitted = 0
   for (const [key, group] of byOrder) {
     const orderId = key.split(':')[0]
@@ -320,9 +323,9 @@ export async function pendingGroups(db: Db, actor: StatusViewer, scope?: StatusS
     const covers = group.length === live
     const later = group.filter(payLater).length
     if (covers && later === group.length) {
-      for (const m of group) groups.push(groupStatus([m], null, live, money, shared))
+      for (const m of group) groups.push(await groupStatus(db, [m], null, live, money, shared))
     } else if (covers && later === 0 && group.every((m) => m.state === group[0].state && m.method === group[0].method)) {
-      groups.push(groupStatus(group, group.length > 1 || (money && shared) ? orderId : null, live, money, shared))
+      groups.push(await groupStatus(db, group, group.length > 1 || (money && shared) ? orderId : null, live, money, shared))
     } else omitted += group.length
   }
   return { groups, omitted }

@@ -7,7 +7,7 @@ const appLink = readFileSync('ios-native/VamoKit/Sources/VamoKit/AppLink.swift',
 const navigator = readFileSync('ios-native/Vamoverse/Navigator.swift', 'utf8')
 const screen = readFileSync('ios-native/Vamoverse/MyPageScreen.swift', 'utf8')
 
-describe('Native Edit my page source contract', () => {
+describe('Native Edit your page source contract', () => {
   it('adds one .myPageEdit link on the web edit path and pushes the new screen from the Me stack', () => {
     expect(appLink).toContain('    case myPageEdit\n')
     expect(appLink).toContain('case .myPageEdit: "/me/my-page/edit"')
@@ -45,7 +45,7 @@ describe('Native Edit my page source contract', () => {
     expect(kit).toContain('public static let autosaved = "Changes save automatically."')
     expect(kit).toContain('public static let seeMyPage = "See my page ›"')
     expect(kit).toContain('public static let upcoming = "Upcoming · open spots"')
-    expect(kit).toContain('public static let sectionOff = "Off: not shown on my page."')
+    expect(kit).toContain('public static let sectionOff = "Off: not shown on your page."')
   })
 
   it('toggles Credentials and Upcoming through mypage.update and hides one session with the mock toast, never deleting it', () => {
@@ -60,7 +60,7 @@ describe('Native Edit my page source contract', () => {
     expect(edit).toContain('.accessibilityIdentifier("mypageEdit.credsOff")')
     expect(edit).toContain('.accessibilityIdentifier("mypageEdit.upcomingOff")')
     expect(edit).toContain('MyPageSeries.groupedSessions(page.upcoming)')
-    expect(kit).toContain('public static let hiddenNote = "Hidden from my page. It stays on the calendar."')
+    expect(kit).toContain('public static let hiddenNote = "Hidden from your page. It stays on the calendar."')
     expect(kit).toContain('public static var mypageGet: Self { .init("mypage.get") }')
     expect(kit).toContain('public static var mypageUpdate: Self { .init("mypage.update") }')
   })
@@ -88,7 +88,7 @@ describe('Native Edit my page source contract', () => {
     expect(models).toContain('public let showUpcoming: Bool?')
   })
 
-  it('reads the viewer About me on My page without new navigation', () => {
+  it('reads the viewer About you on My page without new navigation', () => {
     expect(screen.match(/NavigationLink/g)).toHaveLength(4)
     expect(edit).toContain('struct MyPageAboutSection: View')
     expect(edit).toContain('.accessibilityIdentifier("mypage.about")')

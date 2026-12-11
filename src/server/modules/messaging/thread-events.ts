@@ -66,7 +66,7 @@ export async function threadEvents(db: Db, actor: Actor, threadId: string, at?: 
      JOIN conversations c ON c.id = m.conversation_id JOIN providers pr ON pr.id = c.provider_id
      WHERE m.conversation_id = $1 AND m.kind = 'update' AND ${UPDATE_VISIBLE_SQL('m', '$2', 'c', 'pr')}
        AND (m.created_at AT TIME ZONE $4)::date = ($3::timestamptz AT TIME ZONE $4)::date
-     ORDER BY m.created_at`, [threadId, actor.userId, ref, viewerTz])
+     ORDER BY m.created_at, m.id`, [threadId, actor.userId, ref, viewerTz])
   const labels: string[] = rows.map((r) =>
     r.updateKind === 'invite' && r.subjectType !== 'registration' ? 'invite' : (SHORT_LABELS[r.updateKind] ?? r.updateKind))
   const recap: ThreadEventRecap[] = []
@@ -85,7 +85,7 @@ export async function threadEvents(db: Db, actor: Actor, threadId: string, at?: 
       recap.push({
         id: row.id,
         kind: 'booking_confirmed',
-        title: actor.userId === b.coachUserId ? `${b.family} booked ${noun}` : `I booked ${noun} with ${b.coach}`,
+        title: actor.userId === b.coachUserId ? `${b.family} booked ${noun}` : `You booked ${noun} with ${b.coach}`,
         detail: when,
         date: shortDate(new Date(b.startsAt), viewerTz),
         action: base ? { label: base.label, path: `/sessions/${b.sessionId}` } : null,

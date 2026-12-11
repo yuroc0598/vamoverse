@@ -385,7 +385,7 @@ final class Journeys: XCTestCase {
         minutes.adjust(toPickerWheelValue: "30")
         app.navigationBars.firstMatch.tap()
         scrolledTo(app.buttons["manage.save"], in: app).tap()
-        let clash = app.alerts["I’m busy then"]
+        let clash = app.alerts["You're busy then"]
         XCTAssertTrue(clash.waitForExistence(timeout: 10), "the clash dialog")
         clash.buttons["Move anyway"].tap()
         let message = toastText(app)
@@ -2552,5 +2552,200 @@ final class Journeys: XCTestCase {
         edit.tap()
         XCTAssertTrue(app.buttons["calendar.form.save"].waitForExistence(timeout: 10), "the edit form opens with Save")
         XCTAssertTrue(app.buttons["calendar.form.start"].exists, "the Start row of the editor")
+    }
+
+    @MainActor
+    func test85_CoachSeesEventDetailsPage() throws {
+        let app = launch(as: "alex@demo.vamoverse.app", open: "/sessions/\(env("VAMO_EVENT_SESSION"))")
+        XCTAssertTrue(app.staticTexts["eventDetails.title"].waitForExistence(timeout: 20), "the event name")
+        XCTAssertEqual(app.staticTexts["eventDetails.title"].label, env("VAMO_EVENT_TITLE"))
+        XCTAssertTrue(app.staticTexts["eventDetails.subtitle"].exists, "the day and time range")
+        XCTAssertTrue(app.buttons["eventDetails.edit"].exists, "Edit in Details")
+        XCTAssertTrue(app.staticTexts["eventDetails.spots"].exists, "N of M spots taken")
+        XCTAssertTrue(app.textFields["eventDetails.search"].exists, "Invite by name or phone number")
+        XCTAssertTrue(app.buttons["eventDetails.message"].exists, "Message group")
+        XCTAssertTrue(app.buttons["eventDetails.cancel"].exists, "Cancel on its own row")
+        XCTAssertTrue(app.staticTexts["eventPlayer.status"].firstMatch.waitForExistence(timeout: 10), "a player status")
+        scrolledTo(app.buttons["eventDetails.edit"], in: app).tap()
+        XCTAssertTrue(app.textFields["eventForm.title"].waitForExistence(timeout: 10), "Edit opens the offering form")
+    }
+
+    @MainActor
+    func test86_EventPlayerMenuPerStatus() throws {
+        let app = launch(as: "alex@demo.vamoverse.app", open: "/sessions/\(env("VAMO_EVENT_SESSION"))")
+        XCTAssertTrue(app.staticTexts["eventDetails.title"].waitForExistence(timeout: 20), "the event page")
+        let menus = app.buttons.matching(identifier: "eventPlayer.menu")
+        guard menus.count > 0 else { throw XCTSkip("no player rows in the seed") }
+        menus.firstMatch.tap()
+        XCTAssertTrue(app.buttons["event.menu.close"].waitForExistence(timeout: 5), "the player sheet")
+        let remind = app.buttons["event.menu.remind"].exists
+        let markpaid = app.buttons["event.menu.markpaid"].exists
+        let cancelinvite = app.buttons["event.menu.cancelinvite"].exists
+        let remove = app.buttons["event.menu.remove"].exists
+        if cancelinvite {
+            XCTAssertTrue(remind && !markpaid && remove, "invited rows offer reminder, no mark paid, cancel invite plus remove")
+        } else if markpaid {
+            XCTAssertTrue(remind && remove, "unpaid rows offer reminder, mark paid and remove")
+        } else {
+            XCTAssertTrue(!remind && remove, "paid rows offer remove only")
+        }
+        app.buttons["event.menu.close"].tap()
+    }
+
+    @MainActor
+    func test87_EventPlayerRemoveConfirm() throws {
+        let app = launch(as: "alex@demo.vamoverse.app", open: "/sessions/\(env("VAMO_EVENT_SESSION"))")
+        XCTAssertTrue(app.staticTexts["eventDetails.title"].waitForExistence(timeout: 20), "the event page")
+        let before = app.staticTexts["eventDetails.spots"].label
+        app.buttons.matching(identifier: "eventPlayer.menu").firstMatch.tap()
+        XCTAssertTrue(app.buttons["event.menu.close"].waitForExistence(timeout: 5), "the player sheet")
+        guard app.buttons["event.menu.remove"].exists else { throw XCTSkip("first row has no Remove in the seed") }
+        app.buttons["event.menu.remove"].tap()
+        let confirm = app.alerts.firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "the remove confirmation")
+        XCTAssertTrue(confirm.label.contains("from \(env("VAMO_EVENT_TITLE"))?"), "remove dialog: \(confirm.label)")
+        confirm.buttons["Back"].tap()
+        XCTAssertTrue(app.buttons["event.menu.close"].waitForExistence(timeout: 5), "Back returns to the sheet")
+        app.buttons["event.menu.remove"].tap()
+        XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 5), "the remove confirmation again")
+        app.alerts.firstMatch.buttons["Remove"].tap()
+        waitFor(app.buttons["toast"], named: "the removed message", "label == %@", "\(env("VAMO_EVENT_FIRST")) removed.")
+        XCTAssertNotEqual(app.staticTexts["eventDetails.spots"].label, before, "both spot counts go down")
+    }
+
+    @MainActor
+    func test88_EventPlayerMarkPaidAndRemind() throws {
+        let app = launch(as: "alex@demo.vamoverse.app", open: "/sessions/\(env("VAMO_EVENT_SESSION"))")
+        XCTAssertTrue(app.staticTexts["eventDetails.title"].waitForExistence(timeout: 20), "the event page")
+        let menus = app.buttons.matching(identifier: "eventPlayer.menu")
+        var acted = false
+        for i in 0..<menus.count {
+            menus.element(boundBy: i).tap()
+            guard app.buttons["event.menu.close"].waitForExistence(timeout: 5) else { continue }
+            if app.buttons["event.menu.markpaid"].exists {
+                app.buttons["event.menu.markpaid"].tap()
+                waitFor(app.buttons["toast"], named: "the paid message", "label == %@", "\(env("VAMO_EVENT_PAYER")) sees it as paid.")
+                acted = true
+                break
+            }
+            if app.buttons["event.menu.remind"].exists && !app.buttons["event.menu.cancelinvite"].exists {
+                app.buttons["event.menu.remind"].tap()
+                waitFor(app.buttons["toast"], named: "the reminder message", "label BEGINSWITH %@", "Reminder sent to")
+                acted = true
+                break
+            }
+            app.buttons["event.menu.close"].tap()
+        }
+        XCTAssertTrue(acted, "an unpaid row for mark paid or remind in the seed")
+    }
+
+    @MainActor
+    func test89_EventInviteSearchRenders() throws {
+        let app = launch(as: "alex@demo.vamoverse.app", open: "/sessions/\(env("VAMO_EVENT_SESSION"))")
+        XCTAssertTrue(app.staticTexts["eventDetails.title"].waitForExistence(timeout: 20), "the event page")
+        let search = app.textFields["eventDetails.search"]
+        scrolledTo(search, in: app).tap()
+        search.typeText(env("VAMO_EVENT_SEARCH"))
+        let invite = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "event.invite.")).firstMatch
+        XCTAssertTrue(invite.waitForExistence(timeout: 10), "an Invite suggestion with avatar, name and parent line")
+        search.tap()
+        search.typeText("zzz-no-such-player")
+        XCTAssertTrue(app.staticTexts["event.invite.empty"].waitForExistence(timeout: 10), "no match tells you to enter a phone number")
+        search.tap()
+        search.typeText("5550100")
+        XCTAssertTrue(app.staticTexts["event.invite.phoneRow"].waitForExistence(timeout: 10), "the text-an-invite row at 7 digits")
+        XCTAssertTrue(app.buttons["event.invite.phone"].exists, "Invite on the phone row")
+    }
+
+    @MainActor
+    func test89b_EventInviteActions() throws {
+        let app = launch(as: "alex@demo.vamoverse.app", open: "/sessions/\(env("VAMO_EVENT_SESSION"))")
+        XCTAssertTrue(app.staticTexts["eventDetails.title"].waitForExistence(timeout: 20), "the event page")
+        let search = app.textFields["eventDetails.search"]
+        scrolledTo(search, in: app).tap()
+        search.typeText(env("VAMO_EVENT_SEARCH"))
+        let invite = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "event.invite.")).firstMatch
+        XCTAssertTrue(invite.waitForExistence(timeout: 10), "an Invite suggestion")
+        invite.tap()
+        waitFor(app.buttons["toast"], named: "the invite message", "label BEGINSWITH %@", "Invite sent to")
+        search.tap()
+        search.typeText("5550100")
+        XCTAssertTrue(app.staticTexts["event.invite.phoneRow"].waitForExistence(timeout: 10), "the text-an-invite row")
+        app.buttons["event.invite.phone"].tap()
+        waitFor(app.buttons["toast"], named: "the texted message", "label == %@", "Invite texted.")
+    }
+
+    @MainActor
+    func testE2_CoachOpensEventDetailsFromChat() throws {
+        let app = launch(as: "alex@demo.vamoverse.app", open: "/sessions/\(env("VAMO_EVENT_SESSION"))")
+        XCTAssertTrue(app.staticTexts["eventDetails.title"].waitForExistence(timeout: 20), "the event page")
+        scrolledTo(app.buttons["eventDetails.message"], in: app).tap()
+        let composer = app.textViews["conversation.composer"]
+        XCTAssertTrue(composer.waitForExistence(timeout: 15), "the event conversation")
+        app.buttons["group.menu"].tap()
+        app.buttons["group.menu.details"].tap()
+        XCTAssertTrue(app.staticTexts["eventDetails.title"].waitForExistence(timeout: 15), "chat Details opens the same event page")
+        XCTAssertEqual(app.staticTexts["eventDetails.title"].label, env("VAMO_EVENT_TITLE"))
+    }
+
+    @MainActor
+    func test90b_EventWaitlistRenders() throws {
+        let app = launch(as: "alex@demo.vamoverse.app", open: "/sessions/\(env("VAMO_EVENT_SESSION"))")
+        XCTAssertTrue(app.staticTexts["eventDetails.title"].waitForExistence(timeout: 20), "the event page")
+        let row = app.descendants(matching: .any)["event.waitlist.\(env("VAMO_EVENT_WAITLIST"))"]
+        XCTAssertTrue(scrolledTo(row, in: app).waitForExistence(timeout: 10), "the Waitlist row")
+        app.buttons["event.waitlist.\(env("VAMO_EVENT_WAITLIST")).more"].tap()
+        XCTAssertTrue(app.buttons["event.menu.remove"].waitForExistence(timeout: 5), "Remove on a waitlisted row")
+        app.buttons["event.menu.close"].tap()
+    }
+
+    @MainActor
+    func test90_EventWaitlistRowAndNameTap() throws {
+        let app = launch(as: "alex@demo.vamoverse.app", open: "/sessions/\(env("VAMO_EVENT_SESSION"))")
+        XCTAssertTrue(app.staticTexts["eventDetails.title"].waitForExistence(timeout: 20), "the event page")
+        let names = app.buttons.matching(identifier: "eventPlayer.name")
+        guard names.count > 0 else { throw XCTSkip("no player rows in the seed") }
+        names.firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["student.header"].waitForExistence(timeout: 10), "the student's page")
+    }
+
+    @MainActor
+    func test91_ConnectorSettingsToAllow() throws {
+        let app = launch(as: "maya@demo.vamoverse.app")
+        openMe(app)
+        openSettings(app, file: #filePath, line: #line)
+        let row = scrolledTo(app.buttons["settings.connectAgents"], in: app)
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "Connect AI agents last in General")
+        row.tap()
+        let addOther = app.buttons["connect.add.other"]
+        let allDone = app.staticTexts["All your agents are connected."]
+        XCTAssertTrue(addOther.waitForExistence(timeout: 10) || allDone.waitForExistence(timeout: 2), "the Connect page")
+        guard addOther.exists else { return }
+        addOther.tap()
+        XCTAssertTrue(app.buttons["connect.next"].waitForExistence(timeout: 10), "the provider steps")
+        XCTAssertTrue(app.buttons["connect.copyAddress"].exists, "Copy on the address box")
+        app.buttons["connect.next"].tap()
+        XCTAssertTrue(app.staticTexts["connect.signingIn"].waitForExistence(timeout: 10), "the Allow screen")
+        XCTAssertTrue(app.buttons["connect.allow"].exists, "Allow")
+        XCTAssertTrue(app.buttons["connect.cancel"].exists, "Cancel")
+        app.buttons["connect.cancel"].tap()
+        XCTAssertTrue(app.buttons["connect.next"].waitForExistence(timeout: 10), "Cancel returns to the steps")
+    }
+
+    @MainActor
+    func test92_ConnectorEmptyStateListsAllAgentsOnce() throws {
+        let app = launch(as: "maya@demo.vamoverse.app")
+        openMe(app)
+        openSettings(app, file: #filePath, line: #line)
+        scrolledTo(app.buttons["settings.connectAgents"], in: app).tap()
+        XCTAssertTrue(app.staticTexts["connect.empty"].waitForExistence(timeout: 10) || app.buttons["connect.add.claude"].waitForExistence(timeout: 10), "the Connect page")
+        if app.staticTexts["connect.empty"].exists {
+            XCTAssertTrue(app.buttons["connect.add.claude"].exists, "Claude offered")
+            XCTAssertTrue(app.buttons["connect.add.chatgpt"].exists, "ChatGPT offered")
+            XCTAssertTrue(app.buttons["connect.add.other"].exists, "Other assistant offered")
+        }
+        let manageCount = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "connect.manage.")).count
+        let addCount = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "connect.add.")).count
+        XCTAssertLessThanOrEqual(manageCount + addCount, 3, "no agent listed twice")
     }
 }

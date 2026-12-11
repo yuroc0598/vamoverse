@@ -35,11 +35,53 @@ describe('thread update strip + recap actions (build #9)', () => {
   it('notes payment-sent lines as visible only to the viewer', () => {
     expect(rows).toContain('public static let paymentSentKind = "payment_sent"')
     expect(rows).toContain('public static let paymentReceivedKind = "payment_received"')
-    expect(screen).toContain('if message.updateKind == ChatRowCopy.paymentSentKind || message.updateKind == ChatRowCopy.paymentReceivedKind {')
-    expect(screen).toContain('Text("Only I can see this")')
+    expect(screen).toContain('? "Only you can see this" : nil')
+    expect(screen).toContain('.joined(separator: " · ")')
   })
 
   it('renders the inline second action through the same tap verification', () => {
     expect(screen).toContain('.accessibilityIdentifier("conversation.update.secondAction")')
+  })
+
+  it('shows answer buttons only to the recipient, never the sender', () => {
+    expect(screen).toContain('canAct: Bool = true')
+    expect(screen).toContain('if canAct { slot(first, second: false, id: firstId) }')
+    expect(screen).toContain('if canAct, showsAccept, let bookingId {')
+    expect(screen).toContain('if canAct { slot(second, second: true, id: secondId) }')
+    expect(screen).toContain('canAct: !message.mine')
+    expect(screen).toContain('let link = !message.mine && !stale ? ChatRowCopy.actionLink(message, coachSide: coachSide) : nil')
+    expect(screen).toContain('!ChatRowCopy.hidesStaleAction(kind: message.updateKind)')
+  })
+
+  it('renders the v4 system line: centered 12.5pt grey, 56pt margins, whole-row 44pt tap', () => {
+    expect(screen).toContain('Text(message.body).font(.system(size: 12.5)).multilineTextAlignment(.center).foregroundStyle(ChatMutedStyle())')
+    expect(screen).toContain('.padding(.horizontal, 56)')
+    expect(screen).toContain('.frame(maxWidth: .infinity, minHeight: 44)')
+    expect(screen).toContain('+ Text(action.label + " ›").font(.system(size: 12.5, weight: .semibold)).foregroundStyle(EP.green)')
+    expect(screen).toContain('Text(meta).font(.system(size: 11)).foregroundStyle(ChatMutedStyle())')
+  })
+
+  it('renders answer rows as pill-button cards driven by the same predicates', () => {
+    expect(screen).toContain('static func answersShown(kind: String?, bookingId: String?, first: UpdateAction?, second: UpdateAction?, canAct: Bool) -> Bool')
+    expect(screen).toContain('let answers = UpdateAnswerButtons.answersShown(')
+    expect(screen).toContain('.background(primary ? EP.green : EP.white, in: RoundedRectangle(cornerRadius: 18))')
+    expect(screen).toContain('RoundedRectangle(cornerRadius: 18).stroke(EP.green, lineWidth: 1)')
+    expect(screen).toContain('.contentShape(RoundedRectangle(cornerRadius: 18))')
+    expect(screen).toContain('.frame(maxWidth: .infinity, minHeight: 44)')
+    expect(screen).toContain('card: true')
+  })
+
+  it('renders the ruled collapse strip with a Hide label when open', () => {
+    expect(screen).toContain('Rectangle().fill(EP.line).frame(height: 1)')
+    expect(screen).toContain('Text(open ? "Hide \\(run.messages.count) updates ⌃"')
+    expect(screen).toContain('UpdateRuns.label(count: run.messages.count, day: run.day')
+    expect(screen).toContain('.accessibilityIdentifier("conversation.updates")')
+  })
+
+  it('anchors 1:1 rows with stable ids and settles without animation', () => {
+    expect(screen).toContain('directRow($0, threadKind: conversation.thread.kind).id($0.id)')
+    expect(screen).toContain('if let last = conversation.flatMap({ directRows($0).last }) {')
+    expect(screen).toContain('proxy.scrollTo(last.id, anchor: .bottom)')
+    expect(screen).not.toContain('withAnimation { proxy.scrollTo("bottom") }')
   })
 })

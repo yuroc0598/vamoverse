@@ -20,7 +20,7 @@ describe('retired pages keep their address and land on Calendar', () => {
     expect(target(Schedule)).toBe('/calendar')
   })
 
-  it('sends the old Getting paid settings page to How I get paid', async () => {
+  it('sends the old Getting paid settings page to How you get paid', async () => {
     const { default: GettingPaid } = await import('@/app/(app)/settings/getting-paid/page')
     expect(target(GettingPaid)).toBe('/money/how-i-get-paid')
   })

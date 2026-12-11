@@ -36,7 +36,7 @@ struct CalendarProviderSyncTests {
         #expect(CalendarSyncCopy.connectedLabel("Tennis") == "Connected · Tennis")
         #expect(CalendarSyncCopy.connect == "Connect" && CalendarSyncCopy.switch == "Switch" && CalendarSyncCopy.disconnect == "Disconnect")
         #expect(CalendarSyncCopy.chooseCalendar == "Choose calendar")
-        #expect(CalendarSyncCopy.disconnectTitle == "Disconnect calendar?" && CalendarSyncCopy.disconnectMessage == "My bookings stay in Vamoverse." && CalendarSyncCopy.back == "Back")
+        #expect(CalendarSyncCopy.disconnectTitle == "Disconnect calendar?" && CalendarSyncCopy.disconnectMessage == "Your bookings stay in Vamoverse." && CalendarSyncCopy.back == "Back")
         #expect(CalendarSyncCopy.connectedToast == "Calendar connected." && CalendarSyncCopy.disconnectedToast == "Calendar disconnected.")
         #expect(CalendarSyncCopy.outlookInstruction == "Copy the link. In Outlook on the web, go to Calendar → Add calendar → Subscribe from web, then paste it.")
     }

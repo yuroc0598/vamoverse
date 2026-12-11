@@ -1448,8 +1448,36 @@ export async function seedWinterJuniorCamp(): Promise<{ eventId: string; orderId
   return { eventId: found.id, orderId }
 }
 
-export async function seedJuniorCampInvite(): Promise<{ eventId: string; registrationId: string }> {
+const ONE_TIME_CLINIC_TITLE = 'One-time Clinic'
+
+// Non-repeating clinic (no repeatWeekdays + default slotsPerDay 1): its
+// sessions are oneTime, so B-lite phone invites verify on lanes. Created here
+// (not in the stock seed) so the calendar fixture's stock-shape guard holds.
+export async function seedOneTimeClinic(): Promise<{ offeringId: string; sessionId: string }> {
   assertCalendarFixtureEnv()
+  const [a] = await db.query<{ id: string; userId: string }>(
+    `SELECT pr.id AS id, u.id AS "userId" FROM providers pr JOIN users u ON u.id = pr.user_id WHERE lower(u.email) = 'alex@demo.vamoverse.app'`)
+  if (!a) throw new Error('One-time-clinic fixture stopped: the stock coach alex@demo.vamoverse.app is missing.')
+  const alex = (await loadActor(db, a.userId)) as ProviderActor
+  const coach = runAs(alex)
+  const [court] = await db.query<{ id: string }>(`SELECT id FROM courts WHERE provider_id = $1 AND name = 'Fremont Tennis Center' ORDER BY created_at LIMIT 1`,
+    [a.id])
+  if (!court) throw new Error('One-time-clinic fixture stopped: the Fremont Tennis Center court is missing.')
+  const [found] = await db.query<{ id: string }>(`SELECT id FROM offerings WHERE provider_id = $1 AND title = $2`, [a.id, ONE_TIME_CLINIC_TITLE])
+  if (found) {
+    const [ses] = await db.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 ORDER BY starts_at LIMIT 1`, [found.id])
+    return { offeringId: found.id, sessionId: ses.id }
+  }
+  const created = await coach('offerings.create', { holidays: 'keep',
+    kind: 'group', title: ONE_TIME_CLINIC_TITLE, capacity: 4, priceCents: 4000, methods: ['card', 'venmo', 'zelle'],
+    discipline: 'doubles', levelSystem: 'ntrp', levelMin: 3, levelMax: 4, courtId: court.id,
+    startDate: '2026-12-19', startTime: '10:00', durationMinutes: 90,
+  } as never)
+  const [ses] = await db.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 ORDER BY starts_at LIMIT 1`, [(created as unknown as { offering: { id: string } }).offering.id])
+  return { offeringId: (created as unknown as { offering: { id: string } }).offering.id, sessionId: ses.id }
+}
+
+export async function seedJuniorCampInvite(): Promise<{ eventId: string; registrationId: string }> {  assertCalendarFixtureEnv()
   const [a] = await db.query<{ id: string; userId: string }>(
     `SELECT pr.id AS id, u.id AS "userId" FROM providers pr JOIN users u ON u.id = pr.user_id WHERE lower(u.email) = 'alex@demo.vamoverse.app'`)
   if (!a) throw new Error('Camp-invite fixture stopped: the stock coach alex@demo.vamoverse.app is missing.')

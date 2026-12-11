@@ -18,7 +18,7 @@ export async function heldFor(db: Db, col: 'booking_id' | 'registration_id', id:
     `SELECT p.purpose, sum(g.amount_cents + g.processing_fee_cents)::int AS cents, array_agg(COALESCE(b.player_name, r.player_name) ORDER BY COALESCE(b.order_position, r.order_position), g.created_at, g.id) AS names
      FROM payments p JOIN payments g ON g.status = 'pending' AND (g.id = COALESCE(p.checkout_lead_id, p.id) OR g.checkout_lead_id = COALESCE(p.checkout_lead_id, p.id))
      LEFT JOIN bookings b ON b.id = g.booking_id LEFT JOIN event_registrations r ON r.id = g.registration_id
-     WHERE p.${col} = $1 AND p.status = 'pending' GROUP BY p.id, p.purpose, p.created_at ORDER BY p.created_at DESC LIMIT 1`, [id])
+     WHERE p.${col} = $1 AND p.status = 'pending' GROUP BY p.id, p.purpose, p.created_at ORDER BY p.created_at DESC, p.id DESC LIMIT 1`, [id])
   const names = [...new Set((pending?.names ?? []).filter(Boolean).map((n) => n.trim().split(/\s+/)[0]))]
   const whose = names.length > 1 ? HOLD_COPY.several.replace('{names}', nameList(names)) : kid ? HOLD_COPY.kids.replace('{kid}', kid) : HOLD_COPY.your
   const fill = (text: string) => text.replace('{whose}', whose).replace('{time}', clock(new Date(expiresAt!), timeZone))

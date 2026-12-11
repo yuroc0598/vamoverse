@@ -32,7 +32,7 @@ struct ChatOwnLabelTests {
     }
 
     @Test func theListPreviewPrefixAndTheAvatarNameFallbackKeepTheirMe() {
-        #expect(ChatList.mePrefix == "Me: " && ChatRowCopy.me == "Me")
+        #expect(ChatList.mePrefix == "You: " && ChatRowCopy.me == "Me")
         #expect(ChatProfileTap.ownFace(Self.message(mine: true, name: " "), threadKind: "direct") == .generated(name: "Me"))
     }
 

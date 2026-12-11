@@ -147,7 +147,7 @@ struct PackEditorTests {
     }
 
     @Test func theCopyIsTheApprovedCopy() {
-        #expect(PackText.heading == "Packs" && PackText.newPack == "New pack" && PackText.showOnProfile == "Show on my profile")
+        #expect(PackText.heading == "Packs" && PackText.newPack == "New pack" && PackText.showOnProfile == "Show on your profile")
         #expect(PackText.hideAction == "Hide pack" && PackText.hideTitle == "Hide pack?" && PackText.hideConfirm == "Hide pack" && PackText.cancel == "Cancel" && PackText.hiddenToast == "Pack hidden")
         #expect(PackText.hideBody == "Existing buyers keep their credits. This pack will be removed from your profile and will no longer be available to buy.")
         #expect(!PackText.hideBody.contains("delete") && !PackText.hiddenToast.contains("deleted"))

@@ -40,7 +40,7 @@ public enum SignInCopy {
     public static let backToSignIn = "Back to sign in"
     public static let codeSent = "Code sent."
     public static let mismatch = "That number and password don’t match."
-    public static let fallback = "I couldn’t continue. Try again."
+    public static let fallback = "Couldn’t continue. Try again."
     public static let startAgain = "Start again from Sign in."
     public static let expired = "That code has expired. Send a new one."
     public static let resetUnconfirmed = "We couldn’t confirm the change. Sign in with your new password, or ask for a new code if that doesn’t work."

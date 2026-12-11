@@ -90,7 +90,7 @@ struct SettingsRegroupWiringTests {
     @Test(.enabled(if: SettingsRegroupWiringTests.appSources != nil)) func theAddAChildFormIsOneGroupedCardWithAPrimaryPillAndTheSameFieldsAndSubmit() {
         let family = Self.source("FamilyScreen.swift")
         let section = Self.section(of: family, from: "private struct AddJuniorSection: View {", to: "struct PlayerProfileForm: View {")
-        #expect(family.contains("case .add: \"Add my child\""))
+        #expect(family.contains("case .add: \"Add your child\""))
         #expect(section.contains("VStack(alignment: .leading, spacing: 12)") && section.contains("FormBoxedDate(label: \"Birth date\", selection: $birthDate, identifier: \"family.birthDate\")"))
         for field in ["FormField(\"Junior’s name\", text: $name, contentType: .name, capitalization: .words, boxed: true)", "FormField(\"Birth year\", text: $year, keyboard: .numberPad, boxed: true)", ".accessibilityIdentifier(\"family.consent\")"] {
             #expect(section.contains(field), "\(field)")

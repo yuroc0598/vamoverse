@@ -105,7 +105,7 @@ describe('Block this time: Once, through the real handler', () => {
     const before = ui.read.revision!
     const { settled, outcome } = await ui.block(await ui.draftAt(D, 9, { note: `  ${NOTE}  ` }))
     expect(outcome).toMatchObject({ ok: true })
-    expect(settled).toMatchObject({ mode: null, selection: 'dismiss', toast: 'Blocked. My page skips it.' })
+    expect(settled).toMatchObject({ mode: null, selection: 'dismiss', toast: 'Blocked. Your page skips it.' })
     expect(ui.read.revision).toBeGreaterThan(before)
     expect(ui.busy(D)).toHaveLength(1)
     expect(ui.busy(D)[0]).toMatchObject({ label: 'Busy', weekly: false })
@@ -213,7 +213,7 @@ describe('Block this time: Weekly and the repeated hour', () => {
     const ui = await session(c, dates)
     const { outcome, settled } = await ui.block(await ui.draftAt(D, 10, { recurrence: 'weekly', until: addDays(D, 14) }))
     expect(outcome).toMatchObject({ ok: true })
-    expect(settled?.toast).toMatch(/^Every [A-Z][a-z]+day until .+\. My page skips it\.$/)
+    expect(settled?.toast).toMatch(/^Every [A-Z][a-z]+day until .+\. Your page skips it\.$/)
     expect([0, 7, 14, 21, 28].map((i) => ui.busy(dates[i]).length)).toEqual([1, 1, 1, 0, 0])
     expect(ui.busy(dates[7])[0]).toMatchObject({ weekly: true, label: 'Busy' })
   })

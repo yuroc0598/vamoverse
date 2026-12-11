@@ -6,6 +6,7 @@ struct StudentScreen: View {
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @Environment(Navigator.self) private var navigator
+    @Environment(CapabilitiesStore.self) private var capabilities
 
     @State private var inviting = false
     @State private var inviteBook: InviteTargets.Player?
@@ -45,18 +46,33 @@ struct StudentScreen: View {
                     }
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("student.header")
+                    let pairBlocked = capabilities.enabled(.reportV3) && PairBlocked(student.blocked).isBlocked
+                    if pairBlocked {
+                        Text(PairBlocked(student.blocked) == .byMe ? "You can’t book, invite or message \(student.playerName). To undo this, unblock them in chat Settings." : "You can’t book or message \(student.playerName).")
+                            .font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(12)
+                            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(.systemGray6)))
+                            .accessibilityIdentifier("student.blockedNote")
+                    }
                     if let target = student.threadTarget {
                         HStack(spacing: 8) {
                             Button { Task { await message(target.playerId) } } label: { Text("Message").fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 48) }
                                 .buttonStyle(EPButtonStyle(role: .secondary))
+                                .disabled(pairBlocked)
+                                .opacity(pairBlocked ? 0.4 : 1)
                                 .accessibilityIdentifier("student.message")
                             Button { inviting = true } label: { Text("Invite").fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 48) }
                                 .buttonStyle(EPButtonStyle(role: .primary))
+                                .disabled(pairBlocked)
+                                .opacity(pairBlocked ? 0.4 : 1)
                                 .accessibilityIdentifier("student.invite")
                         }
                     } else {
                         Button { inviting = true } label: { Text("Invite").fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 48) }
                             .buttonStyle(EPButtonStyle(role: .primary))
+                            .disabled(pairBlocked)
+                            .opacity(pairBlocked ? 0.4 : 1)
                             .accessibilityIdentifier("student.invite")
                     }
                     }
@@ -168,7 +184,7 @@ struct StudentScreen: View {
                     VStack(alignment: .leading, spacing: 8) {
                         SageHeader(student.campsTitle ?? Labels.shared.find("events"))
                         ForEach(student.camps) { camp in
-                            NavigationLink(value: AppLink.manageEvent(id: camp.eventId, tab: "signups")) {
+                            NavigationLink(value: AppLink.event(id: camp.eventId, option: nil, partner: nil)) {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(camp.title).fontWeight(.medium)
                                     Text([camp.dateText, camp.statusLabel].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(SagePaint.secondaryText)

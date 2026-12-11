@@ -13,7 +13,7 @@ const y = new Date().getUTCFullYear()
 const TABLES = ['bookings', 'event_registrations', 'orders', 'payments', 'payment_refunds', 'outside_receipts', 'refunds_due', 'claim_checks', 'notifications', 'payment_reminders']
 const businessSnapshot = async () => JSON.stringify(await Promise.all(TABLES.map((t) => db.query(`SELECT * FROM ${t} ORDER BY ${t}::text`))))
 const ledgerOf = (actor: Actor) => moneyLedger(db, actor, { timezone: 'America/Los_Angeles' })
-const CLAIM = (cents: number) => `I paid $${cents / 100} · waiting for Alex`
+const CLAIM = (cents: number) => `You paid $${cents / 100} · waiting for Alex`
 
 async function world() {
   const coach = await makeProvider('Alex Rivera')

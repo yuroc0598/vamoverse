@@ -53,14 +53,14 @@ describe('a lesson for someone who isn’t on Vamoverse yet', () => {
     expect(await db.query(`SELECT count(*)::int AS n FROM bookings WHERE offering_id = ANY($1)`, [[made.offering.id, weekly.offering.id]])).toEqual([{ n: 0 }])
 
     const jo = await verifyMobile(await makeUser('Jo Park'), JO)
-    expect(await as(jo)('clients.join', { code: await inviteCode(coach) })).toEqual({ providerName: 'Alex Rivera', invitedLessons: 2 })
+    expect(await as(jo)('clients.join', { code: await inviteCode(coach) })).toEqual({ providerName: 'Alex Rivera', invitedLessons: 2, invitedEvents: 0 })
     expect(await pendingNames(coach)).toEqual([])
     const statuses = await db.query<{ status: string }>(`SELECT status FROM bookings WHERE player_id = $1`, [jo.playerId])
     expect(statuses.length).toBe(1 + weekly.sessionsCreated)
     expect(new Set(statuses.map((s) => s.status))).toEqual(new Set(['invited']))
     const cards = (await as(jo)('todo.list', {})).cards
     expect(cards.filter((c) => c.kind === 'invite' || c.kind === 'invite_series').length).toBe(2)
-    expect(await as(jo)('clients.join', { code: await inviteCode(coach) })).toEqual({ providerName: 'Alex Rivera', invitedLessons: 0 })
+    expect(await as(jo)('clients.join', { code: await inviteCode(coach) })).toEqual({ providerName: 'Alex Rivera', invitedLessons: 0, invitedEvents: 0 })
     await flushTexts()
     expect(sms).toHaveBeenCalledTimes(1)
   })

@@ -211,7 +211,7 @@ private struct MeList: View {
                     NavigationLink(value: link) { nameBlock }
                         .buttonStyle(.plain)
                         .accessibilityElement(children: .combine)
-                        .accessibilityHint("Open my public page")
+                        .accessibilityHint("Open your public page")
                         .accessibilityIdentifier("me.name")
                 } else {
                     NavigationLink(value: AppLink.account) { nameBlock }
@@ -326,6 +326,7 @@ private struct SettingsContent: View {
     let store: MeSnapshotStore
     let reload: @MainActor () async -> Void
     @Environment(SessionStore.self) private var session
+    @Environment(CapabilitiesStore.self) private var capabilities
     @State private var providerSettings: ProviderSettings?
 
     private var settings: SettingsLayout { MeLayout(data.page).settings }
@@ -340,12 +341,16 @@ private struct SettingsContent: View {
     }
 
     private var generalRows: [AnyView] {
-        settings.general.compactMap { item in
+        var rows: [AnyView] = settings.general.compactMap { item in
             switch item {
             case .link(let entry): AnyView(SettingsLink(entry: entry))
             case .visibility: nil
             }
         }
+        if capabilities.enabled(.connector) {
+            rows.append(AnyView(SettingsNavRow(link: .aiConnect, title: ConnectorCopy.settingsRow, symbol: "sparkles", identifier: "settings.connectAgents")))
+        }
+        return rows
     }
 
     private var coachingRows: [AnyView] {
@@ -485,6 +490,12 @@ private struct PrivacyContent: View {
             }
             .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
             .padding(.vertical, 12)
+            PrivacyFindBySection(overall: data.details.findVisibility)
+                .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
+#if VAMO_DIAG
+            Text("diag privacy-mount:1").font(.system(size: 8)).foregroundStyle(SagePaint.secondaryText)
+                .accessibilityIdentifier("me.privacy.mount")
+#endif
         }
         .refreshable { await reload() }
         .navigationDestination(isPresented: $choosingVisibility) {
@@ -650,10 +661,10 @@ private struct FindVisibilityRow: View {
 
     var body: some View {
         Button(action: open) {
-            EPRowLabel(title: "Who can find me", subtitle: current.label, minHeight: 54) { EPChevron() }
+            EPRowLabel(title: "Who can find you", subtitle: current.label, minHeight: 54) { EPChevron() }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Who can find me")
+        .accessibilityLabel("Who can find you")
         .accessibilityValue(current.label)
         .accessibilityIdentifier("me.findVisibility")
     }
@@ -677,7 +688,7 @@ private struct FindVisibilityScreen: View {
     var body: some View {
         let shown = choice.shown
         EPPageScreen(title: nil, header: {
-            EPPageHeader(title: "Who can find me", back: { dismiss() })
+            EPPageHeader(title: "Who can find you", back: { dismiss() })
         }) {
             ScrollView {
                 EPGroupedCard {
@@ -740,6 +751,9 @@ private struct ShowNameInNewGroupsRow: View {
     @Environment(Toasts.self) private var toasts
     @State private var choice: OptimisticChoice<Bool>
     @State private var visible = true
+#if VAMO_DIAG
+    @State private var pickDiag = "pick:idle"
+#endif
 
     init(current: Bool, store: MeSnapshotStore) {
         self.current = current
@@ -748,23 +762,37 @@ private struct ShowNameInNewGroupsRow: View {
     }
 
     var body: some View {
-        EPRowLabel(title: "Show my name and photo in new groups", minHeight: 58) {
-            Toggle("Show my name and photo in new groups", isOn: Binding(get: { choice.shown }, set: { pick($0) }))
-                .labelsHidden()
-                .tint(EP.green)
+        EPRowLabel(title: "Show your name and photo in new groups", minHeight: 58) {
+            SwitchButton(on: choice.shown, action: { pick(!choice.shown) }, label: "Show your name and photo in new groups")
                 .disabled(choice.isSaving)
                 .accessibilityIdentifier("me.showNameInNewGroups")
         }
         .onChange(of: current) { _, value in choice.sync(value) }
         .onAppear { visible = true }
         .onDisappear { visible = false }
+#if VAMO_DIAG
+        Text(pickDiag).font(.system(size: 8)).foregroundStyle(SagePaint.secondaryText)
+            .accessibilityIdentifier("me.showNameInNewGroups.diag")
+#endif
     }
 
     private func pick(_ value: Bool) {
         let viewer = meScope(session)
-        guard let token = choice.begin(value) else { return }
+#if VAMO_DIAG
+        pickDiag = "pick:begin viewer=\(viewer ?? "nil")"
+#endif
+        guard let token = choice.begin(value) else {
+#if VAMO_DIAG
+            pickDiag = "pick:busy viewer=\(viewer ?? "nil")"
+#endif
+            return
+        }
         Task {
-            guard SaveEffects.maySend(startedFor: viewer, current: meScope(session)) else {
+            let nowScope = meScope(session)
+#if VAMO_DIAG
+            pickDiag = "pick:send=\(SaveEffects.maySend(startedFor: viewer, current: nowScope)) viewer=\(viewer ?? "nil") now=\(nowScope ?? "nil")"
+#endif
+            guard SaveEffects.maySend(startedFor: viewer, current: nowScope) else {
                 choice.discard(token)
                 return
             }
@@ -844,7 +872,7 @@ struct PhotoButton: View {
         .accessibilityIdentifier(mine ? "photo.mine" : "photo.kid")
         .sheet(isPresented: $choosing) {
             VStack(spacing: 0) {
-                Text(mine ? "My photo" : "\(first)’s photo")
+                Text(mine ? "Your photo" : "\(first)’s photo")
                     .font(.headline)
                     .padding(.top, 20)
                     .accessibilityAddTraits(.isHeader)

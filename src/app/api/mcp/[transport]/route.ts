@@ -14,12 +14,12 @@ import {
   type McpRole,
   type ToolDeps,
 } from '@/server/mcp/auth'
+import { connectorOffResponse } from '@/server/modules/connect/flag'
 import { coachToolRoles, registerCoachTools } from '@/server/mcp/tools/coach'
 import { hitterToolRoles, registerHitterTools } from '@/server/mcp/tools/hitter'
 import { parentToolDefs, registerParentTools } from '@/server/mcp/tools/parent'
 import { playerToolDefs, registerPlayerTools } from '@/server/mcp/tools/player'
 import { oauthTokenSource } from '@/server/mcp/oauth/tokens'
-import { connectorOffResponse } from '@/server/modules/connect/flag'
 
 export const MCP_RESOURCE_METADATA_PATH = '/.well-known/oauth-protected-resource/api/mcp'
 

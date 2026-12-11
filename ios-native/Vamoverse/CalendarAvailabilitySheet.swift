@@ -127,7 +127,7 @@ struct AvailabilityFormView: View {
                 Group {
                     Text(message).foregroundStyle(SagePaint.error).accessibilityIdentifier("calendar.form.formError")
                     if form.routeToOffer {
-                        Button("What I offer", action: routeToOffer).accessibilityIdentifier("calendar.form.routeToOffer")
+                        Button("What you offer", action: routeToOffer).accessibilityIdentifier("calendar.form.routeToOffer")
                     }
                 }
             }

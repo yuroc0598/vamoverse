@@ -14,7 +14,7 @@ struct SessionMoveClashTests {
     }
 
     @Test func clashCopyMatchesTheApprovedMock() {
-        #expect(SessionMoveClash.title == "I’m busy then")
+        #expect(SessionMoveClash.title == "You're busy then")
         #expect(SessionMoveClash.moveAnyway == "Move anyway")
         #expect(SessionMoveClash.back == "Back")
     }

@@ -465,6 +465,17 @@
       }
     },
     {
+      "name": "app.capabilities",
+      "access": "user",
+      "mutates": false,
+      "summary": "Which app surfaces are on for this build: connector (Connect AI agents), eventDetails (event details redesign) and privacy (find-me-by switches). Clients gate UI on these; every connect.* still enforces connector_off server-side.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
       "name": "assistant.history",
       "access": "user",
       "mutates": false,
@@ -1920,6 +1931,63 @@
       }
     },
     {
+      "name": "bookings.invite",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Invite a client-list player to one session: a pending ‘Invited’ row on the roster; they Accept (join + pay like a booking) or Decline in chat. Repeat call returns the same pending booking.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string"
+          },
+          "playerId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sessionId",
+          "playerId"
+        ]
+      }
+    },
+    {
+      "name": "bookings.invitePhone",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Text a one-time session invite to a phone number: pending ‘Invited’ row once they join; cancel with clients.removeInvite. Recurring series are refused (seriesScoped:false) — phone holds are offering-scoped in 6.6.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "minLength": 7,
+            "maxLength": 32
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "sessionId",
+          "phone"
+        ]
+      }
+    },
+    {
       "name": "bookings.markNotPaid",
       "access": "provider",
       "mutates": true,
@@ -2883,6 +2951,112 @@
       }
     },
     {
+      "name": "connect.allow",
+      "access": "user",
+      "mutates": true,
+      "summary": "Allow an AI agent: records a pre-approval for a day. The agent signs in afterwards; the consent page approves within the chosen level.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "clientKey": {
+            "type": "string",
+            "enum": [
+              "claude",
+              "chatgpt",
+              "other"
+            ]
+          },
+          "scopes": {
+            "minItems": 1,
+            "maxItems": 2,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "read",
+                "write"
+              ]
+            }
+          }
+        },
+        "required": [
+          "clientKey",
+          "scopes"
+        ]
+      }
+    },
+    {
+      "name": "connect.clients",
+      "access": "user",
+      "mutates": false,
+      "summary": "The agents you can add (Claude, ChatGPT, Other): name, address, and how to start connecting.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "connect.list",
+      "access": "user",
+      "mutates": false,
+      "summary": "Your connected AI agents: name, level (read only, or read and change), connected date, last used.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "connect.revoke",
+      "access": "user",
+      "mutates": true,
+      "summary": "Disconnect an AI agent at once: its access is revoked immediately.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "clientId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "clientId"
+        ]
+      }
+    },
+    {
+      "name": "connect.updateScopes",
+      "access": "user",
+      "mutates": true,
+      "summary": "Change an agent’s level: Read only, or Read and change. Narrowing applies at once; adding access needs the Allow screen again.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "clientId": {
+            "type": "string"
+          },
+          "scopes": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "read",
+                "write"
+              ]
+            }
+          }
+        },
+        "required": [
+          "clientId",
+          "scopes"
+        ]
+      }
+    },
+    {
       "name": "connections.accept",
       "access": "user",
       "mutates": true,
@@ -3519,6 +3693,24 @@
           "eventId",
           "dayId"
         ]
+      }
+    },
+    {
+      "name": "events.cancelInvite",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Cancel a pending camp invite (organizer only): withdraws it and tells the family the invite is off.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "registrationId": {
+            "type": "string"
+          },
+          "inviteId": {
+            "type": "string"
+          }
+        }
       }
     },
     {
@@ -4332,6 +4524,45 @@
       }
     },
     {
+      "name": "events.inviteByPhone",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Text a camp-option invite to a phone number (organizer only): a verified player on that number joins as an invited registration, otherwise they get a join text and convert on join. No seat is held until they join.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string"
+          },
+          "optionId": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "minLength": 7,
+            "maxLength": 20
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "eventId",
+          "optionId",
+          "phone"
+        ]
+      }
+    },
+    {
       "name": "events.inviteHost",
       "access": "user",
       "mutates": true,
@@ -5006,6 +5237,42 @@
       }
     },
     {
+      "name": "events.remindInvite",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Remind a pending camp invite (organizer only): re-notifies the family. Rate-limited like payment reminders.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "registrationId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "registrationId"
+        ]
+      }
+    },
+    {
+      "name": "events.remindRegistration",
+      "access": "user",
+      "mutates": true,
+      "summary": "Remind an unpaid signer to pay (organizer only): records a manual payment reminder and notifies the payer.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "registrationId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "registrationId"
+        ]
+      }
+    },
+    {
       "name": "events.removeHost",
       "access": "user",
       "mutates": true,
@@ -5073,6 +5340,27 @@
         "required": [
           "eventId",
           "accept"
+        ]
+      }
+    },
+    {
+      "name": "events.rosterSummary",
+      "access": "user",
+      "mutates": false,
+      "summary": "Spots summary for the roster header (hosts): taken excludes invites, waitlist is separate.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string"
+          },
+          "optionId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "eventId"
         ]
       }
     },
@@ -7315,6 +7603,61 @@
       }
     },
     {
+      "name": "me.privacy.get",
+      "access": "user",
+      "mutates": false,
+      "summary": "Who can find you: per-channel switches (name, phone, email). Only you can see this.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "me.privacy.set",
+      "access": "user",
+      "mutates": true,
+      "summary": "Set who can find you per channel. Juniors cap at connections (a guardian never widens to everyone).",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "findByName": {
+            "type": "string",
+            "enum": [
+              "everyone",
+              "connections",
+              "none"
+            ]
+          },
+          "findByUsername": {
+            "type": "string",
+            "enum": [
+              "everyone",
+              "connections",
+              "none"
+            ]
+          },
+          "findByPhone": {
+            "type": "string",
+            "enum": [
+              "everyone",
+              "connections",
+              "none"
+            ]
+          },
+          "findByEmail": {
+            "type": "string",
+            "enum": [
+              "everyone",
+              "connections",
+              "none"
+            ]
+          }
+        }
+      }
+    },
+    {
       "name": "messages.addGroupMembers",
       "access": "user",
       "mutates": true,
@@ -7829,7 +8172,7 @@
       "name": "messages.report",
       "access": "user",
       "mutates": true,
-      "summary": "Report the other person in a 1:1 chat (either side). We save the report, and they are blocked.",
+      "summary": "Report the other person in a 1:1 chat (either side). With reportV3 on: reason + 1-20 evidence messages, a pending report, and a pairwise block. Off: 6.5 report-only behavior.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -7840,6 +8183,12 @@
           "reason": {
             "type": "string",
             "maxLength": 500
+          },
+          "evidenceMessageIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [

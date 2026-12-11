@@ -77,7 +77,7 @@ struct PayHowMethodEditTests {
     @Test(.enabled(if: PayHowMethodEditTests.appSources != nil)) func howIGetPaidListsEachMethodWithItsOwnEditAndAJustCashToggleThatSendsOnlyCash() {
         let screens = Self.source("HowIGetPaidMethodScreens.swift")
         let main = Self.source("HowIGetPaidScreen.swift")
-        #expect(main.contains("EPPageHeader(title: \"How I get paid\", back: { dismiss() })") && main.contains("HowIGetPaidRows(paid: paid, store: store)"))
+        #expect(main.contains("EPPageHeader(title: \"How you get paid\", back: { dismiss() })") && main.contains("HowIGetPaidRows(paid: paid, store: store)"))
         #expect(!main.contains("getpaid.edit"), "the shared Edit methods row is replaced by one Edit per method")
         #expect(screens.contains("Text(HowIGetPaid.subtitleTitle(for: row.id))"))
         #expect(screens.contains("case \"venmo\", \"zelle\":") && screens.contains("case \"card\":") && screens.contains("case \"cash\":"))

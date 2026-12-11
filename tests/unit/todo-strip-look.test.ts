@@ -7,7 +7,7 @@ import { TodoStrip } from '@/components/todo-strip'
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => undefined, refresh: () => undefined }) }))
 
 const card = (id: string, person: { name: string; photoUrl: string | null } | null) => ({
-  id, kind: 'move_ok', badge: true, path: '/b/1', person, text: 'Alex moved Leo’s lesson to 6 PM Thu, Dec 3. Can I make it?',
+  id, kind: 'move_ok', badge: true, path: '/b/1', person, text: 'Alex moved Leo’s lesson to 6 PM Thu, Dec 3.',
   actions: [
     { key: 'ok', label: 'OK', style: 'primary', command: 'bookings.moveAnswer', input: { bookingId: 'b1', answer: 'ok' }, path: null, confirm: null },
     { key: 'cant', label: 'Can’t make it', style: 'secondary', command: null, input: null, path: '/b/1', confirm: null },

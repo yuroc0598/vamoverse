@@ -16,7 +16,7 @@ public enum ClaimRefusal: Equatable, Sendable {
     case other
 
     public static let cardCheckoutPendingReason = "card_checkout_pending"
-    public static let cardCheckoutPendingLine = "My card payment is still processing."
+    public static let cardCheckoutPendingLine = "Your card payment is still processing."
 
     public static func classify(_ error: APIError) -> ClaimRefusal {
         error.status == 409 && error.code == "conflict" && error.reason == cardCheckoutPendingReason ? .cardCheckoutPending : .other

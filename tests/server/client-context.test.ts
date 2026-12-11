@@ -190,7 +190,7 @@ describe('players.clientContext: the shared predicate, the limit and the untouch
     expect(profileSql).toContain(`WHERE ${ADULT_VISIBLE_WHERE}`)
     const contextSeen = await spy(() => ctx(w.alex, w.maya.userId))
     expect(contextSeen.sql.some((q) => q.includes(ADULT_VISIBLE_WHERE))).toBe(true)
-    expect(Object.keys(profileSeen.result).sort()).toEqual(['aboutMe', 'city', 'connection', 'name', 'photoUrl', 'ratingText', 'role', 'roleLabel', 'target', 'userId', 'username'])
+    expect(Object.keys(profileSeen.result).sort()).toEqual(['aboutMe', 'blocked', 'city', 'connection', 'name', 'photoUrl', 'ratingText', 'role', 'roleLabel', 'target', 'userId', 'username'])
     expect(JSON.stringify(profileSeen.result)).not.toContain(w.maya.playerId)
   })
 

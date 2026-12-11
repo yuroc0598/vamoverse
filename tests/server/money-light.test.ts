@@ -44,7 +44,7 @@ describe('Money: r6 Emerald header and white sheet', () => {
     expect(html).toContain('>Money</h1>')
     expect(html).not.toContain('text-2xl')
     expect(html).not.toContain('rounded-2xl')
-    expect(html).not.toContain('How I get paid')
+    expect(html).not.toContain('How you get paid')
     const controls = html.slice(html.indexOf('data-ep-controls'), html.indexOf('data-ep-sheet'))
     expect(controls).toContain('>Completed<')
     expect(controls).toContain('>Pending<')
@@ -68,7 +68,7 @@ describe('Money: r6 Emerald header and white sheet', () => {
     expect(html).not.toMatch(/max-md:-mx-4|max-md:border-b|max-md:px-4/)
   })
 
-  it('the provider keeps How I get paid and the ledger inside the sheet after the title, and the report view keeps its old header', async () => {
+  it('the provider keeps How you get paid and the ledger inside the sheet after the title, and the report view keeps its old header', async () => {
     const coach = await makeProvider('Alex Rivera')
     await signIn(coach.userId)
     type Node = { type?: unknown; props?: { className?: string; children?: unknown; title?: string; howIGetPaid?: { type?: { name?: string } } | null } } | null | undefined | false | string
@@ -96,13 +96,13 @@ describe('Money: r6 Emerald header and white sheet', () => {
     expect(JSON.stringify(reportTree.map((n) => (n && typeof n === 'object' ? n.props?.className ?? '' : '')))).not.toContain('max-md:')
   })
 
-  it('the provider entry is a flat 55px row with a hairline, linking to the existing How I get paid page', async () => {
+  it('the provider entry is a flat 55px row with a hairline, linking to the existing How you get paid page', async () => {
     const coach = await makeProvider('Alex Rivera')
     const html = renderToStaticMarkup((await HowIGetPaidRow({ actor: coach })) as ReactElement)
     expect(html).toContain('href="/money/how-i-get-paid"')
     expect(html).toContain('min-h-[55px]')
     expect(html).toContain('border-b')
-    expect(html).toContain('How I get paid')
+    expect(html).toContain('How you get paid')
     expect(html).not.toContain('rounded-2xl')
     expect(html).not.toContain('bg-white')
   })

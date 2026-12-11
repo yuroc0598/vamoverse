@@ -63,9 +63,9 @@ describe('Block this time: the draft follows the r4 sheet', () => {
   it('repeat summary and success copy use the r4 sentences', () => {
     expect(repeatSummary(DAY, '')).toBe('Every Wednesday. No end date.')
     expect(repeatSummary(DAY, '2030-07-03')).toBe('Every Wednesday until Wed, Jul 3.')
-    expect(blockedMessage({ date: DAY, until: '', recurrence: 'once' })).toBe('Blocked. My page skips it.')
-    expect(blockedMessage({ date: DAY, until: '', recurrence: 'weekly' })).toBe('Every Wednesday. No end date. My page skips it.')
-    expect(blockedMessage({ date: DAY, until: '2030-07-03', recurrence: 'weekly' })).toBe('Every Wednesday until Wed, Jul 3. My page skips it.')
+    expect(blockedMessage({ date: DAY, until: '', recurrence: 'once' })).toBe('Blocked. Your page skips it.')
+    expect(blockedMessage({ date: DAY, until: '', recurrence: 'weekly' })).toBe('Every Wednesday. No end date. Your page skips it.')
+    expect(blockedMessage({ date: DAY, until: '2030-07-03', recurrence: 'weekly' })).toBe('Every Wednesday until Wed, Jul 3. Your page skips it.')
   })
 })
 
@@ -91,8 +91,8 @@ describe('Block this time: planning and settling', () => {
   const no = (reason: string, field: 'start' | 'end' | 'until' | 'recurrence' | 'none', over: Partial<Extract<WriteOutcome, { ok: false }>> = {}): WriteOutcome => ({ ok: false, reason, field, message: `server says ${reason}`, status: 409, revision: 4, asOf: 'a4', days: [{ date: DAY, tag: 'fresh' } as never], details: {}, ...over })
 
   it('success closes the sheet with the success message and merges only the returned days', () => {
-    const s = settleBlock({ outcome: ok, read, message: 'Blocked. My page skips it.' })
-    expect(s).toMatchObject({ mode: null, issue: null, banner: null, selection: 'dismiss', toast: 'Blocked. My page skips it.', clearTarget: true })
+    const s = settleBlock({ outcome: ok, read, message: 'Blocked. Your page skips it.' })
+    expect(s).toMatchObject({ mode: null, issue: null, banner: null, selection: 'dismiss', toast: 'Blocked. Your page skips it.', clearTarget: true })
     expect((s.read.days as unknown as { tag: string }[]).map((d) => d.tag)).toEqual(['busy-now', 'keep'])
   })
 
@@ -142,14 +142,14 @@ describe('Block this time: the sheet and the menu', () => {
   it('shows the title, the sentence, Start, End, Once / Weekly, the note and Block, in that order, with no Court field', () => {
     const m = html()
     const at = (t: string) => m.indexOf(t)
-    expect([at('>Block this time<'), at('Wed, Jun 12. People can’t book me then.'), at('>Start<'), at('>End<'), at('>Once<'), at('>Weekly<'), at('placeholder="Note (only I can see it)"'), at('>Block<')].every((n, i, all) => n > -1 && (i === 0 || n > all[i - 1]))).toBe(true)
+    expect([at('>Block this time<'), at('Wed, Jun 12. People can’t book you then.'), at('>Start<'), at('>End<'), at('>Once<'), at('>Weekly<'), at('placeholder="Note (only you can see it)"'), at('>Block<')].every((n, i, all) => n > -1 && (i === 0 || n > all[i - 1]))).toBe(true)
     expect(m).toContain('role="dialog"')
     expect(m).toContain('aria-modal="true"')
     expect(m).not.toContain('>Court<')
     expect(m).toContain('Just this day.')
     expect(m).not.toContain('Until (optional)')
     expect(m).toContain('maxLength="200"')
-    expect(m).toContain('aria-label="Note (only I can see it)"')
+    expect(m).toContain('aria-label="Note (only you can see it)"')
   })
 
   it('Weekly adds the repeat sentence and Until (optional) with the first eligible date; Clear date appears only when a date is set', () => {

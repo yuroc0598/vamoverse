@@ -31,6 +31,7 @@ private struct ManageSessionContent: View {
     @Environment(Navigator.self) private var navigator
     @State private var alert: String?
     @State private var moving = false
+    @State private var confirmingInvite = false
 
     private var s: SessionView { data.session }
     private var scheduled: Bool { s.status == "scheduled" }
@@ -50,6 +51,7 @@ private struct ManageSessionContent: View {
                     if s.isCancelled { StatusBadge(text: "Cancelled", variant: "error").accessibilityIdentifier("manage.cancelled") }
                     if let who = s.whoText { Text(who).font(.subheadline) }
                     if let invite = s.inviteText { Text(invite).font(.subheadline).foregroundStyle(SagePaint.secondaryText) }
+                    if s.invitePending, let banner = s.invitees?.first?.banner { Text(banner).font(.subheadline).accessibilityIdentifier("manage.inviteBanner") }
                     if s.actions?.editSeries != false && !s.isCancelled {
                         NavigationLink(value: AppLink.offering(id: s.offeringId)) { Text(s.oneTime == true ? "Edit details" : "All lessons in this series").font(.subheadline).tapTarget() }
                     }
@@ -65,9 +67,13 @@ private struct ManageSessionContent: View {
             }
             Section(header: SageHeader("Details")) { SessionDetails(session: s, coach: true) }
             Section {
-                RosterList(entries: data.roster, timeZone: s.timezone, reload: reload)
+                RosterList(entries: data.roster, timeZone: s.timezone, hidePayActions: s.invitePending, reload: reload)
             } header: { SageCopy {
-                Text(s.seatsTaken > s.capacity ? "Players (\(s.seatsTaken) booked · limit \(s.capacity))" : "Players (\(s.seatsTaken) of \(s.capacity) spots taken)")
+                if s.invitePending {
+                    Text("Players")
+                } else {
+                    Text(s.seatsTaken > s.capacity ? "Players (\(s.seatsTaken) booked · limit \(s.capacity))" : "Players (\(s.seatsTaken) of \(s.capacity) spots taken)")
+                }
             } } footer: { SageCopy {
                 if s.waitlistCount > 0 || (s.requestedCount ?? 0) > 0 { Text("\(s.waitlistCount) waiting · \(s.requestedCount ?? 0) asking to join") }
             } }
@@ -86,7 +92,20 @@ private struct ManageSessionContent: View {
                     }
                     .sheet(isPresented: $moving) { CoachMoveSheet(session: s, kids: data.roster.contains { $0.junior }, toldNames: data.roster.filter { !["cancelled", "late_cancelled", "declined"].contains($0.status) }.map { $0.junior ? ($0.contactName ?? $0.playerName) : $0.playerName }, reload: reload) }
                 }
-                if s.actions.map({ $0.cancel || $0.rainOut }) ?? true { CancelSessionSection(session: s, roster: data.roster, reload: reload) { alert = $0 } }
+                if s.invitePending {
+                    Section {
+                        Button(role: .destructive) { confirmingInvite = true } label: { Text("Cancel invite").frame(maxWidth: .infinity, minHeight: 47) }
+                            .buttonStyle(CancelOutlineStyle())
+                            .accessibilityIdentifier("manage.cancelInvite")
+                    }
+                    .alert(cancelInviteTitle, isPresented: $confirmingInvite) {
+                        Button("Cancel invite", role: .destructive) { Task { await cancelInvite() } }
+                            .accessibilityIdentifier("manage.cancelInvite.go")
+                        Button("Back", role: .cancel) {}
+                    } message: {
+                        Text(cancelInviteMessage)
+                    }
+                } else if s.actions.map({ $0.cancel || $0.rainOut }) ?? true { CancelSessionSection(session: s, roster: data.roster, reload: reload) { alert = $0 } }
             }
         }
         .alert(alert ?? "", isPresented: Binding { alert != nil } set: { if !$0 { alert = nil } }) { Button("OK") {} }
@@ -101,11 +120,33 @@ private struct ManageSessionContent: View {
             navigator.open(.conversation(id: started.threadId), isProvider: true)
         }
     }
+    private var cancelInviteTitle: String {
+        if let subject = s.invitees?.first?.subject { return "Cancel the invite to \(subject)?" }
+        return "Cancel this invite?"
+    }
+
+    private var cancelInviteMessage: String {
+        guard let subject = s.invitees?.first?.subject else { return "" }
+        return "\(s.title), \(VamoFormat.date(s.startsAt, timeZone: s.timezone)) \(VamoFormat.time(s.startsAt, timeZone: s.timezone)). \(subject) hasn\u{2019}t accepted, so nothing was paid. \(subject) is told."
+    }
+
+    private func cancelInvite() async {
+        if let bookingId = s.invitees?.compactMap(\.bookingId).first {
+            guard await perform(store, toasts, { () async throws(APIError) in try await store.api.run(.bookingsCancel, CancelBookingInput(bookingId: bookingId)) }) != nil else { return }
+        } else if let inviteId = s.invitees?.compactMap(\.inviteId).first {
+            guard await perform(store, toasts, { () async throws(APIError) in try await store.api.run(.clientsRemoveInvite, InviteIdInput(inviteId: inviteId)) }) != nil else { return }
+        } else {
+            return
+        }
+        toasts.success("Invite cancelled.")
+        navigator.pop(showing: .calendar, matching: { if case .calendar = $0 { return true }; return false })
+    }
 }
 
 private struct RosterList: View {
     let entries: [RosterEntry]
     let timeZone: String
+    var hidePayActions = false
     let reload: @MainActor () async -> Void
     @Environment(SessionStore.self) private var store
     @Environment(Toasts.self) private var toasts
@@ -186,7 +227,7 @@ private struct RosterList: View {
                 await act(.refundSent(e.bookingId), success: Labels.shared.pay("refundSentButton"))
             })
         }
-        if can?.markPaid == true {
+        if can?.markPaid == true && !hidePayActions {
             list.append(.markPaid(e.markPaidConfirm ?? "Mark \(e.playerName) paid?", label: e.markPaidLabel, methods: e.markPaidMethods, preferred: e.markPaidMethod) { method in await markPaid(e.bookingId, method) })
         }
         if (e.owedCents ?? 0) > 0 && (can?.remind == true || e.remindedText != nil) {
@@ -406,6 +447,7 @@ private struct CompactSessionContent: View {
             navigator.open(.conversation(id: started.threadId), isProvider: true)
         }
     }
+
 }
 
 private struct EditSessionSection: View {

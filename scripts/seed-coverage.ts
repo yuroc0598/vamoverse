@@ -1,5 +1,6 @@
 import { closeDb } from '../src/server/db'
 import {
+
   seedCampDayPlan,
   seedClinicAnnouncements,
   seedCoachMovedLesson,
@@ -9,6 +10,7 @@ import {
   seedMayaCardioDue,
   seedMayaPrivateOffer,
   seedMayaSecondCardioDue,
+  seedOneTimeClinic,
   seedSamBooksAlexPrivate,
   seedLeoPrivateRescheduleSlots,
   seedRichStates,
@@ -18,6 +20,10 @@ import {
   seedSummerCampThread,
   seedWinterJuniorCamp,
 } from './calendar-fixture'
+import { seedEventDetailsStates } from './seed-event-details'
+import { seedConnectorStates } from './seed-connector'
+
+process.env.VAMO_SEED_SILENT = '1'
 
 process.env.LOG_SINK = 'off'
 
@@ -44,15 +50,20 @@ const run = async () => {
   const samPast = await seedSamPastHitting()
   const winter = await seedWinterJuniorCamp()
   const invite = await seedJuniorCampInvite()
+  const oneTimeClinic = await seedOneTimeClinic()
   const sam = await seedSamPackAndPhoto()
   const summer = await seedSummerCampThread()
   const plan = await seedCampDayPlan()
   const moved = await seedCoachMovedLesson()
   const ann = await seedClinicAnnouncements()
+  const details = await seedEventDetailsStates()
+  const connector = await seedConnectorStates()
   console.log(JSON.stringify({
     fresh, invites, cardioDue, secondCardio, samBooksAlex, leoSlots, privateOffer, samHitting, samPast,
-    winter: winter.eventId, invite: invite.eventId, sam: sam.packageId,
+    winter: winter.eventId, invite: invite.eventId, oneTimeClinic: oneTimeClinic.sessionId, sam: sam.packageId,
     summer: summer.eventId, plan: plan.plan, moved: moved.sessionId, ann: ann.threadId,
+    details: { clinic: details.clinic, jd: details.jd, match: details.match, waitlisted: details.waitlisted.length },
+    connector: { grants: connector.alex, message: connector.mayaMessageId },
   }))
 }
 

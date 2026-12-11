@@ -273,7 +273,7 @@ private struct BookPanel: View {
     private var paySection: some View {
         Group {
             if prepaidAvailable || (!creditPays && payOptions.count > 1) {
-                Text("How I’ll pay").font(.subheadline.weight(.medium))
+                Text("How you’ll pay").font(.subheadline.weight(.medium))
                 if prepaidAvailable {
                     PrepaidOptionRow(left: page.credits, selected: creditPays) { prepaid = true }
                 }
@@ -314,7 +314,7 @@ private struct BookPanel: View {
         } label: {
             HStack {
                 Image(systemName: on ? "checkmark.circle.fill" : "circle").foregroundStyle(on ? Color.accentColor : Color.secondary)
-                Text(player.isJunior ? player.displayName : "\(player.displayName) (me)").foregroundStyle(.primary)
+                Text(player.isJunior ? player.displayName : "\(player.displayName) (you)").foregroundStyle(.primary)
                 Spacer()
             }
             .contentShape(Rectangle())

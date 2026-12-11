@@ -21,7 +21,6 @@ import {
   registeredClient,
 } from './mcp-oauth-helpers'
 
-afterEach(() => { vi.unstubAllEnvs() })
 beforeEach(async () => {
   vi.stubEnv('VAMO_CONNECTOR', '1')
   dropOAuthAuthCache()
@@ -46,6 +45,8 @@ async function consentCode(cookie: string, clientId: string, scope = 'read write
   expect(authRes.status).toBe(302)
   return new URL(authRes.headers.get('location') ?? '', TEST_ORIGIN).search.slice(1)
 }
+
+afterEach(() => { vi.unstubAllEnvs() })
 
 describe('mcp oauth consent and revoke', () => {
   it('refuses a minor at consent and audits the denial', async () => {

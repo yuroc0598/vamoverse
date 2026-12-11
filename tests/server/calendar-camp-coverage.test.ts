@@ -78,8 +78,8 @@ describe('camp coverage fixtures (build #10, frames 180/196/197/203-206)', () =>
        WHERE c.kind = 'direct' AND u1.email = 'dave@demo.vamoverse.app' AND u2.email = 'alex@demo.vamoverse.app'
          AND m.update_kind = 'invite' AND m.subject_type = 'registration' AND m.subject_id = $1`, [renewed.registrationId])
     expect(lines.map((x) => x.body).sort()).toEqual([
-      'Alex invited me to Junior Camp for Leo.',
-      'I invited Dave to Junior Camp for Leo.',
+      'Alex invited you to Junior Camp for Leo.',
+      'You invited Dave to Junior Camp for Leo.',
     ])
     const settled = await snapshot()
     await seedJuniorCampInvite()
@@ -319,9 +319,9 @@ describe('camp coverage fixtures (build #10, frames 180/196/197/203-206)', () =>
        JOIN conversation_members m1 ON m1.conversation_id = c.id JOIN users u1 ON u1.id = m1.user_id
        JOIN conversation_members m2 ON m2.conversation_id = c.id JOIN users u2 ON u2.id = m2.user_id
        WHERE c.kind = 'direct' AND u1.email = 'dave@demo.vamoverse.app' AND u2.email = 'alex@demo.vamoverse.app'
-         AND m.update_kind = 'booking_moved' AND m.body LIKE '%Can I make it?%'`)
+         AND m.update_kind = 'booking_moved' AND m.body LIKE '%4:30 PM%'`)
     expect(move?.body).toContain('4:30 PM')
-    expect(move?.body).toMatch(/Can I make it\?/)
+    expect(move?.body).not.toMatch(/Can I make it\?/)
     const settled = await snapshot()
     await seedCoachMovedLesson()
     expect(await snapshot()).toEqual(settled)

@@ -17,7 +17,7 @@ extension Command where Input == AboutMeInput, Output == Ignored {
 }
 
 public enum AboutMe {
-    public static let title = "About me"
+    public static let title = "About you"
     public static let limit = 500
     public static let caption = "Changes save automatically."
     public static let visibilityNote = "Your intro appears on your profile wherever it is already visible. It is not shown on children’s profiles or in search."

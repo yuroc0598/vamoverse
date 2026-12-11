@@ -215,7 +215,7 @@ export async function requireOwnOffering(db: Db, providerId: string, offeringId:
 }
 
 export async function listOfferings(db: Db, providerId: string): Promise<Offering[]> {
-  return db.query<Offering>(`SELECT ${OFFERING_COLUMNS} FROM offerings o WHERE o.provider_id = $1 AND o.status = 'active' ORDER BY o.created_at DESC`, [providerId])
+  return db.query<Offering>(`SELECT ${OFFERING_COLUMNS} FROM offerings o WHERE o.provider_id = $1 AND o.status = 'active' ORDER BY o.created_at DESC, o.id DESC`, [providerId])
 }
 
 export interface EventOverlap { eventId: string; title: string; date: string }

@@ -103,24 +103,35 @@ describe('availability.days with the fixture business clock', () => {
     await expect(read(c, '2026-12-07', '2026-12-07')).rejects.toThrow(/exact UTC ISO instant/)
   })
 
-  it('keeps every write on the real clock: a day the fixture read shows as open and writable is still refused as past by add, block and gap', async () => {
+  it('writes follow the business clock (6.6): a day the fixture read shows as open and writable is written by add, block and gap', async () => {
     const c = await world()
     fixtureClock()
     const shown = await read(c, '2026-12-07', '2026-12-07')
     expect(shown.days[0]).toMatchObject({ past: false, writable: true, blockable: true })
     const revision = (shown as unknown as { revision: number }).revision
-    const oneOff = { date: '2026-12-07', startsAt: at('2026-12-07', '15:00').toISOString(), endsAt: at('2026-12-07', '16:00').toISOString(), court: { mode: 'default' } as never, revision }
-    const add = await as(c)('availability.add', { ...oneOff, recurrence: 'once' } as never).then(() => 'written', (e: { status?: number; details?: { reason?: string } }) => `${e.status}:${e.details?.reason}`)
-    const block = await as(c)('availability.block', { ...oneOff, recurrence: 'once' } as never).then(() => 'written', (e: { status?: number; details?: { reason?: string } }) => `${e.status}:${e.details?.reason}`)
+    const oneOff = { date: '2026-12-07', startsAt: at('2026-12-07', '13:00').toISOString(), endsAt: at('2026-12-07', '14:00').toISOString(), court: { mode: 'default' } as never, revision }
+    await as(c)('availability.add', { ...oneOff, recurrence: 'once' } as never)
+    expect(windows(await read(c, '2026-12-07', '2026-12-07'), '2026-12-07')).toContain('13:00-14:00')
+    const r1 = await read(c, '2026-12-07', '2026-12-07')
+    await as(c)('availability.block', { date: '2026-12-07', startsAt: at('2026-12-07', '14:00').toISOString(), endsAt: at('2026-12-07', '15:00').toISOString(), recurrence: 'once', revision: (r1 as unknown as { revision: number }).revision } as never)
+    const r2 = await read(c, '2026-12-07', '2026-12-07')
+    await as(c)('availability.setGap', { gapMinutes: 15, revision: (r2 as unknown as { revision: number }).revision } as never)
+    const [gap] = await db.query<{ gap: number }>(`SELECT gap_minutes AS gap FROM providers WHERE id = $1`, [c.providerId])
+    expect(gap.gap).toBe(15)
+    const past = await as(c)('availability.add', { date: '2026-11-30', startsAt: at('2026-11-30', '15:00').toISOString(), endsAt: at('2026-11-30', '16:00').toISOString(), court: { mode: 'default' } as never, recurrence: 'once', revision: (r2 as unknown as { revision: number }).revision + 1 } as never).then(() => 'written', (e: { status?: number; details?: { reason?: string } }) => `${e.status}:${e.details?.reason}`)
+    expect(past).toBe('400:start_passed')
+  })
+  it('with the fixture off, writes still refuse past days by the wall clock (CTO 09:25: flag OFF identical to wall)', async () => {
+    const c = await world()
+    // No fixtureClock(): wall now is Dec 8 (fake timers + now() rewrite), so Dec 7 is past.
+    const shown = await read(c, '2026-12-07', '2026-12-07')
+    expect(shown.days[0]).toMatchObject({ past: true, writable: false })
+    const revision = (shown as unknown as { revision: number }).revision
+    const fmt = (p: Promise<unknown>) => p.then(() => 'written', (e: { status?: number; details?: { reason?: string } }) => `${e.status}:${e.details?.reason}`)
+    const add = await fmt(as(c)('availability.add', { date: '2026-12-07', startsAt: at('2026-12-07', '13:00').toISOString(), endsAt: at('2026-12-07', '14:00').toISOString(), court: { mode: 'default' } as never, recurrence: 'once', revision } as never))
     expect(add).toBe('400:start_passed')
+    const block = await fmt(as(c)('availability.block', { date: '2026-12-07', startsAt: at('2026-12-07', '14:00').toISOString(), endsAt: at('2026-12-07', '15:00').toISOString(), recurrence: 'once', revision } as never))
     expect(block).toBe('400:start_passed')
-    const gapDays = await db.query<{ date: string }>(`SELECT date FROM provider_availability_skips WHERE provider_id = $1`, [c.providerId]).then(() => 'written', () => 'skipped-entry')
-    expect(gapDays).toBe('skipped-entry')
-    const occ = shown.days[0].occurrences.find((o) => o.key.startsWith('r:'))!
-    const remove = await as(c)('availability.remove', { occurrenceRef: occ.key, scope: 'once', visible: { startsAt: at('2026-12-07', '15:00').toISOString(), endsAt: at('2026-12-07', '16:00').toISOString() }, revision } as never).then(() => 'written', (e: { status?: number; details?: { reason?: string } }) => `${e.status}:${e.details?.reason}`)
-    expect(remove).toBe('409:target_past')
-    expect(await db.query(`SELECT 1 FROM provider_hours WHERE starts_on = '2026-12-07'`)).toHaveLength(0)
-    expect((await read(c, '2026-12-07', '2026-12-07')).days[0].occupied).toHaveLength(2)
   })
 
   it('keeps the provider scope and the 42-day bound: a player cannot read it and 43 days is refused, in both modes', async () => {

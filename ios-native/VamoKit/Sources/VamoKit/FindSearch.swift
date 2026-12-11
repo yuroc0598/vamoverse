@@ -161,7 +161,7 @@ public struct FindFilters: Equatable, Sendable {
 
     public func levelLabel(_ viewer: FindViewer) -> String? {
         if viewer.isGuardian { return activeChild(viewer).map { "\($0.firstName)’s level" } }
-        return "My level"
+        return "Your level"
     }
 
     public func matchesLevel(_ viewer: FindViewer) -> Bool {

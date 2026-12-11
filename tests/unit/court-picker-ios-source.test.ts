@@ -56,7 +56,7 @@ describe('court picker everywhere (#court-picker)', () => {
       'RoundedRectangle(cornerRadius: 12)',
       'Image(systemName: addHome ? "checkmark.square.fill" : "square")',
       '@State private var addHome = true',
-      '"Add to my home courts"',
+      '"Add to your home courts"',
       '"Use this court"',
       '"Find a court"',
       '"Tap a court to preview it."',
@@ -64,7 +64,7 @@ describe('court picker everywhere (#court-picker)', () => {
       'item.identifier?.rawValue',
       'latitude: picked.latitude, longitude: picked.longitude, placeId: picked.placeId',
       'session.api.run(.courtsSave, input)',
-      '"Added to my home courts."',
+      '"Added to your home courts."',
       'NSLocationWhenInUseUsageDescription',
     ]) expect(picker, token).toContain(token)
   })

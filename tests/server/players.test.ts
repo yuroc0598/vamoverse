@@ -1,11 +1,12 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/server/db'
 import { resetDb } from '../helpers/db'
 import { makeProvider, makeSeries, makeUser } from '../helpers/factories'
 import { as } from '../helpers/run'
 import type { Actor } from '@/server/modules/users/accounts'
 
-beforeEach(resetDb)
+beforeEach(async () => { vi.stubEnv('VAMO_REPORT_V3', '0'); await resetDb() })
+afterEach(() => { vi.unstubAllEnvs() })
 
 const names = async (who: Actor, query: string) => (await as(who)('players.search', { query })).results.map((r) => r.name)
 const phoneOf = async (who: Actor) => (await db.query<{ phone: string }>(`SELECT phone FROM users WHERE id = $1`, [who.userId]))[0].phone
@@ -72,7 +73,7 @@ describe('players search', () => {
     expect((await as(dana)('players.search', { query: 'Maya' })).phone).toBeNull()
   })
 
-  it('follows Who can find me: everyone by default, connections, or none, which hides from everyone', async () => {
+  it('follows Who can find you: everyone by default, connections, or none, which hides from everyone', async () => {
     const coach = await makeProvider('Alex Rivera')
     const sam = await makeProvider('Sam Hit', { coaching: false, hitting: true })
     const { sessionIds: [sessionId] } = await makeSeries(coach, { capacity: 4, repeatWeekdays: null })
@@ -144,12 +145,15 @@ describe('chats between two players', () => {
     expect((await as(dana)('messages.read', { threadId })).thread).toMatchObject({ title: 'Maya', canBlock: true, blocked: false, bookThemIn: null })
   })
 
-  it('lets either player block or report, so the other can’t write, and Unblock undoes only your own block', async () => {
+  it('lets either player report without blocking, then block; a block stops writes, and Unblock undoes only your own block', async () => {
     const [maya, dana] = [await makeUser('Maya'), await makeUser('Dana')]
     const threadId = await connectPair(maya, dana)
     await as(maya)('messages.send', { threadId, body: 'Hi' })
-    expect(await as(dana)('messages.report', { threadId, reason: 'Spam' })).toEqual({ reported: true, blocked: true })
+    expect(await as(dana)('messages.report', { threadId, reason: 'Spam' })).toEqual({ reported: true, blocked: false })
     expect(await db.query(`SELECT provider_id, reported_user_id FROM message_reports`)).toEqual([{ provider_id: null, reported_user_id: maya.userId }])
+    expect(await db.query(`SELECT 1 FROM user_blocks`)).toEqual([])
+    await as(maya)('messages.send', { threadId, body: 'Hello?' })
+    expect(await as(dana)('messages.block', { threadId })).toEqual({ blocked: true })
     await expect(as(maya)('messages.send', { threadId, body: 'Hello?' })).rejects.toMatchObject({ code: 'forbidden', message: 'You can’t message Dana.' })
     expect((await as(maya)('messages.read', { threadId })).thread).toMatchObject({ blocked: true, canBlock: false, cantSend: 'You can’t message Dana.' })
     expect((await as(dana)('messages.read', { threadId })).thread).toMatchObject({ blocked: true, canBlock: true, cantSend: 'You blocked Maya.' })
@@ -171,14 +175,17 @@ describe('chats between two players', () => {
     for (const body of ['Hi Maya', 'alexrivera.com', 'Want a lesson?', 'Hello?']) await as(coach)('messages.send', { threadId, body })
   })
 
-  it('lets the player block and report a coach who wrote to them, and keeps blocks from either side out of the coach’s 1:1', async () => {
+  it('lets the player report a coach without blocking, then block; keeps blocks from either side out of the coach’s 1:1', async () => {
     const coach = await makeProvider('Alex Rivera')
     const maya = await makeUser('Maya')
     const threadId = await connectPair(coach, maya)
     await as(coach)('messages.send', { threadId, body: 'Hi Maya' })
     expect((await as(maya)('messages.read', { threadId })).thread).toMatchObject({ canBlock: true, blocked: false })
-    expect(await as(maya)('messages.report', { threadId, reason: 'Pushy' })).toEqual({ reported: true, blocked: true })
+    expect(await as(maya)('messages.report', { threadId, reason: 'Pushy' })).toEqual({ reported: true, blocked: false })
     expect(await db.query(`SELECT reported_user_id FROM message_reports`)).toEqual([{ reported_user_id: coach.userId }])
+    expect(await db.query(`SELECT 1 FROM user_blocks`)).toEqual([])
+    await as(coach)('messages.send', { threadId, body: 'Hello?' })
+    expect(await as(maya)('messages.block', { threadId })).toEqual({ blocked: true })
     await expect(as(coach)('messages.send', { threadId, body: 'Hello?' })).rejects.toMatchObject({ code: 'forbidden', message: 'You can’t message Maya.' })
     expect((await as(coach)('messages.read', { threadId })).thread).toMatchObject({ blocked: true, canBlock: true, iBlocked: false })
     expect((await as(maya)('messages.read', { threadId })).thread).toMatchObject({ blocked: true, canBlock: true, cantSend: 'You blocked Alex Rivera.' })

@@ -48,6 +48,7 @@ public struct ProviderSettings: Decodable, Sendable, Equatable {
 
 public struct RosterEntry: Decodable, Sendable, Equatable, Identifiable {
     public let bookingId: String
+    public let registrationId: String?
     public let playerId: String?
     public let playerName: String
     public let photoUrl: String?
@@ -92,6 +93,44 @@ public struct RosterActions: Decodable, Sendable, Equatable {
     public let decline: Bool
     public let attendance: Bool
     public let refundSent: Bool
+}
+
+extension RosterEntry {
+    public init(eventRegistration row: RegistrationRow) {
+        self.bookingId = "evt:\(row.registrationId)"
+        self.registrationId = row.registrationId
+        self.playerId = row.playerId
+        self.playerName = row.playerName
+        self.photoUrl = nil
+        self.junior = row.junior
+        self.contactName = row.junior ? row.bookerName : nil
+        self.whoText = row.whoText
+        self.noShowConfirm = nil
+        self.removeConfirm = nil
+        self.cancelConfirm = nil
+        self.ratings = row.ratings
+        self.tier = row.tier
+        self.status = row.status
+        self.payMethod = row.payMethod
+        self.paymentStatus = row.paymentStatus
+        self.priceCents = row.priceCents
+        self.owedCents = row.owedCents
+        self.lastRemindedAt = row.lastRemindedAt
+        self.remindedText = row.remindedText
+        self.canRemind = nil
+        self.actions = RosterActions(admit: row.actions.admit, markPaid: row.actions.markPaid, waive: row.actions.waive, remind: row.actions.remind, remove: row.actions.remove, approve: false, decline: false, attendance: row.actions.attendance, refundSent: row.actions.refundSent)
+        self.paymentText = row.paymentText
+        self.markPaidConfirm = row.markPaidConfirm
+        self.markPaidMethods = nil
+        self.markPaidMethod = nil
+        self.markPaidLabel = nil
+        self.paidFix = nil
+        self.admitLabel = row.admitLabel
+        self.admitConfirm = row.admitConfirm
+        self.sentClaim = nil
+        self.refundDirect = nil
+        self.refundSent = nil
+    }
 }
 
 public struct Offering: Decodable, Sendable, Equatable, Identifiable, Hashable {

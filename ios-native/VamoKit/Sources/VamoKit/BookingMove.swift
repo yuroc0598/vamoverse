@@ -91,7 +91,7 @@ public enum BookingReschedule: Sendable {
         if let childFirstName {
             return "\(coach)’s availability \(childFirstName) isn’t already in."
         }
-        return "\(coach)’s availability I’m not already in."
+        return "\(coach)’s availability you're not already in."
     }
 
     public static func emptyText(coach: String) -> String {
@@ -107,7 +107,7 @@ public enum BookingReschedule: Sendable {
     }
 
     public static func confirmBody(currentDay: String, isPaid: Bool, coach: String) -> String {
-        "My \(currentDay) spot opens up for others.\(isPaid ? " My payment moves over." : "") \(coach) is told."
+        "Your \(currentDay) spot opens up for others.\(isPaid ? " My payment moves over." : "") \(coach) is told."
     }
 
     public static func movedToast(dayText: String, coach: String) -> String {

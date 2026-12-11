@@ -49,16 +49,16 @@ describe('a camp registration Remind in the existing direct chat', () => {
     await as(w.coach)('money.remind', { registrationId: w.registrationId })
     expect(await counts()).toEqual({ reminders: 1, notices: 1, updates: 2, threads: 1 })
     expect(await lines(threadId)).toEqual([
-      { audience: 'coach', body: 'I reminded Dave to pay $240 for Junior Camp.', recipient: w.coach.userId, subjectType: 'registration', subjectId: w.registrationId },
-      { audience: 'others', body: 'Alex reminded me to pay $240 for Junior Camp.', recipient: w.dave.userId, subjectType: 'registration', subjectId: w.registrationId },
+      { audience: 'coach', body: 'You reminded Dave to pay $240 for Junior Camp.', recipient: w.coach.userId, subjectType: 'registration', subjectId: w.registrationId },
+      { audience: 'others', body: 'Alex reminded you to pay $240 for Junior Camp.', recipient: w.dave.userId, subjectType: 'registration', subjectId: w.registrationId },
     ])
     const action = { label: 'View payment', path: '/money' }
     const coachSees = await seen(w.coach, threadId)
     const daveSees = await seen(w.dave, threadId)
     expect(coachSees).toHaveLength(1)
     expect(daveSees).toHaveLength(1)
-    expect(coachSees[0]).toMatchObject({ body: 'I reminded Dave to pay $240 for Junior Camp.', update: { kind: 'payment_remind', action } })
-    expect(daveSees[0]).toMatchObject({ body: 'Alex reminded me to pay $240 for Junior Camp.', update: { kind: 'payment_remind', action } })
+    expect(coachSees[0]).toMatchObject({ body: 'You reminded Dave to pay $240 for Junior Camp.', update: { kind: 'payment_remind', action } })
+    expect(daveSees[0]).toMatchObject({ body: 'Alex reminded you to pay $240 for Junior Camp.', update: { kind: 'payment_remind', action } })
     expect(JSON.stringify([coachSees, daveSees])).not.toContain('Mia')
     const row = await pendingRow(w.coach)
     expect(row.remindedText).toMatch(/^Reminded /)
@@ -118,7 +118,7 @@ describe('a camp registration Remind in the existing direct chat', () => {
     const threadId = await withThread(w)
     await db.query(`UPDATE events SET title = $1`, [`Junior\u0007 Camp`])
     await as(w.coach)('money.remind', { registrationId: w.registrationId })
-    expect((await lines(threadId)).map((line) => line.body)).toEqual(['I reminded Dave to pay $240 for Junior Camp.', 'Alex reminded me to pay $240 for Junior Camp.'])
+    expect((await lines(threadId)).map((line) => line.body)).toEqual(['You reminded Dave to pay $240 for Junior Camp.', 'Alex reminded you to pay $240 for Junior Camp.'])
     expect((await counts()).reminders).toBe(1)
   })
 
@@ -218,9 +218,9 @@ describe('a camp registration Remind in the existing direct chat', () => {
     const item = `${new Intl.DateTimeFormat('en-US', { timeZone: sess.timezone, weekday: 'short' }).format(new Date(sess.startsAt))}\u2019s private lesson`
     const rows = await lines(threadId)
     expect(rows.map((r) => `${r.audience}|${r.body}`).sort()).toEqual([
-      `coach|I haven\u2019t received $90 for ${item}.`,
-      `coach|I reminded Dave to pay $90 for ${item}.`,
-      `others|Alex reminded me to pay $90 for ${item}.`,
+      `coach|You haven\u2019t received $90 for ${item}.`,
+      `coach|You reminded Dave to pay $90 for ${item}.`,
+      `others|Alex reminded you to pay $90 for ${item}.`,
     ])
     for (const r of rows) {
       expect(r.subjectType).toBe('booking')

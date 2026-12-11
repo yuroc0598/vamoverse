@@ -64,9 +64,9 @@ struct HowIGetPaidEntry: View {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     if embedded {
-                        Text("How I get paid").epText(.primary)
+                        Text("How you get paid").epText(.primary)
                     } else {
-                        Text("How I get paid").foregroundStyle(.primary)
+                        Text("How you get paid").foregroundStyle(.primary)
                     }
                     if case .loaded(let paid) = store.presentation(session), let subtitle = HowIGetPaid.subtitle(paid) {
                         if embedded {
@@ -96,7 +96,7 @@ struct HowIGetPaidScreen: View {
 
     var body: some View {
         EPPageScreen(title: nil, header: {
-            EPPageHeader(title: "How I get paid", back: { dismiss() })
+            EPPageHeader(title: "How you get paid", back: { dismiss() })
         }) {
             Group {
                 switch store.presentation(session) {

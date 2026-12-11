@@ -41,7 +41,7 @@ describe('Settings → Coaching (coach only)', () => {
   })
 
   it('manages home courts with the mock frames: note, move up/down, rename, remove, add', () => {
-    expect(coaching).toContain('These show first when I create a lesson or make time available.')
+    expect(coaching).toContain('These show first when you create a lesson or make time available.')
     expect(coaching).toContain('.courtsReorder, CourtsReorderInput(courtIds: ids)')
     expect(coaching).toContain('.courtsDelete, CourtIdInput(courtId: court.id)')
     expect(coaching).toContain('Court removed.')
@@ -53,7 +53,7 @@ describe('Settings → Coaching (coach only)', () => {
   })
 
   it('keeps Time between lessons on availability.setGap with 0/15/30 and the mock note', () => {
-    expect(coaching).toContain('Time I keep free between back-to-back lessons.')
+    expect(coaching).toContain('Time you keep free between back-to-back lessons.')
     expect(coaching).toContain('.availabilitySetGap, AvailabilitySetGapInput(gapMinutes:')
     expect(coaching).toContain('GapSnapshot.choices')
     expect(coaching).toContain('ForEach(Array(GapSnapshot.choices.enumerated())')

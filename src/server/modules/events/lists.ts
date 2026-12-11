@@ -40,7 +40,7 @@ export async function hostingEvents(db: Db, actor: Actor, scope: 'upcoming' | 'p
      WHERE ${where} AND ($2::text IS NULL OR e.kind = $2) ORDER BY (SELECT min(starts_at) FROM event_days d WHERE d.event_id = e.id) ${scope === 'past' ? 'DESC' : 'ASC'} LIMIT 100`, endsParams)
   const invites = await db.query<{ id: string }>(
     `SELECT e.id FROM events e JOIN event_hosts h ON h.event_id = e.id AND h.user_id = $1 AND h.status = 'invited'
-     WHERE e.status IN ('draft','published') AND ($2::text IS NULL OR e.kind = $2) ORDER BY h.invited_at DESC`, [actor.userId, kind])
+     WHERE e.status IN ('draft','published') AND ($2::text IS NULL OR e.kind = $2) ORDER BY h.invited_at DESC, e.id DESC`, [actor.userId, kind])
   const list = await cards(db, rows.map((r) => r.id))
   const events = []
   for (const [i, c] of list.entries()) {
@@ -136,6 +136,6 @@ export async function eventCards(db: Db, providerId: string): Promise<EventCard[
   const rows = await db.query<{ id: string }>(
     `SELECT e.id FROM events e JOIN event_hosts h ON h.event_id = e.id AND h.status = 'accepted' JOIN providers pr ON pr.user_id = h.user_id
      WHERE pr.id = $1 AND e.status = 'published' AND EXISTS (SELECT 1 FROM event_days d WHERE d.event_id = e.id AND d.ends_at > $2::timestamptz)
-     ORDER BY (SELECT min(starts_at) FROM event_days d WHERE d.event_id = e.id) LIMIT 20`, [providerId, businessNow()])
+     ORDER BY (SELECT min(starts_at) FROM event_days d WHERE d.event_id = e.id), e.id LIMIT 20`, [providerId, businessNow()])
   return cards(db, rows.map((r) => r.id))
 }

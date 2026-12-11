@@ -69,9 +69,9 @@ describe('the typed writer', () => {
     const weekday = new Intl.DateTimeFormat('en-US', { timeZone: sess.timezone, weekday: 'long' }).format(at)
     const time = new Intl.DateTimeFormat('en-US', { timeZone: sess.timezone, hour: 'numeric', minute: '2-digit' }).format(at).replace(/[ ‪‬]/g, ' ').replace(':00 ', ' ')
     expect(bodies).toHaveLength(2)
-    expect(bodies[1]).toMatchObject({ audience: 'others', body: `Alex moved Noah’s ${weekday} group to ${time}. Can I make it?` })
+    expect(bodies[1]).toMatchObject({ audience: 'others', body: `Alex moved Noah’s ${weekday} group to ${time}.` })
     expect(bodies[1].body).not.toMatch(/from|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec/)
-    expect(bodies[0].body).toMatch(/^I moved Clinic from .* to .* on .*\.$/)
+    expect(bodies[0].body).toMatch(/^You moved Clinic from .* to .* on .*\.$/)
   })
 
   it('a cross-day private move never doubles the date on either side', async () => {
@@ -87,10 +87,10 @@ describe('the typed writer', () => {
       `SELECT audience, body FROM messages WHERE conversation_id = $1 AND kind = 'update' AND update_kind = 'booking_moved' ORDER BY created_at`, [threadId])
     expect(bodies).toHaveLength(2)
     const family = bodies.find((b) => b.audience === 'others')!.body
-    expect(family).toMatch(/^Alex moved my lesson to \d{1,2}(:\d{2})? (AM|PM) \w+, \w+ \d{1,2}\. Can I make it\?$/)
+    expect(family).toMatch(/^Alex moved your lesson to \d{1,2}(:\d{2})? (AM|PM) \w+, \w+ \d{1,2}\.$/)
     expect(family).not.toMatch(/(Mon|Tue|Wed|Thu|Fri|Sat|Sun).*\1/)
     const side = bodies.find((b) => b.audience === 'coach')!.body
-    expect(side).toMatch(/^I moved .* from .* to \d{1,2}(:\d{2})? (AM|PM) on \w+, \w+ \d{1,2}\.$/)
+    expect(side).toMatch(/^You moved .* from .* to \d{1,2}(:\d{2})? (AM|PM) on \w+, \w+ \d{1,2}\.$/)
   })
 
   it('an unanswered move carries OK / Can\u2019t make it answer actions for the asked viewer, parent or self', async () => {
@@ -132,14 +132,14 @@ describe('the typed writer', () => {
     const [coachRow, familyRow] = await rows(w.direct)
     expect([coachRow.audience, coachRow.recipient]).toEqual(['coach', w.coach.userId])
     expect([familyRow.audience, familyRow.recipient]).toEqual(['others', w.maya.userId])
-    expect(coachRow.body).toBe('I moved Leo’s private lesson from 5 PM to 6 PM on Thu, Dec 3.')
-    expect(familyRow.body).toBe('Alex moved Leo’s lesson to 6 PM Thu, Dec 3. Can I make it?')
+    expect(coachRow.body).toBe('You moved Leo’s private lesson from 5 PM to 6 PM on Thu, Dec 3.')
+    expect(familyRow.body).toBe('Alex moved Leo’s lesson to 6 PM Thu, Dec 3.')
     expect([coachRow.title, familyRow.title]).toEqual(['Lesson moved', 'Lesson moved'])
     await postUpdate(db, { ...directMoved(w, 'titled'), eventKey: 'booking_moved:bkg_1:titled',
       params: { ...directMoved(w, 'titled').params, headline: 'Thu lesson moved' } })
     expect((await rows(w.direct)).slice(2).map((r) => r.title)).toEqual(['Thu lesson moved', 'Thu lesson moved'])
     const confirmed = (actor: 'coach' | 'family' | 'system') => renderUpdate('booking_confirmed', actor, { family: 'Dave', item: 'Leo’s private lesson', coach: 'Alex', when: 'Thu 5 PM' })
-    expect(confirmed('family')).toMatchObject({ coach: 'Dave booked Leo’s private lesson for Thu 5 PM.', others: 'I booked Leo’s private lesson with Alex for Thu 5 PM.' })
+    expect(confirmed('family')).toMatchObject({ coach: 'Dave booked Leo’s private lesson for Thu 5 PM.', others: 'You booked Leo’s private lesson with Alex for Thu 5 PM.' })
     expect(confirmed('coach').others).toBe('Leo’s private lesson with Alex is booked for Thu 5 PM.')
     expect(confirmed('system').coach).toBe(confirmed('family').coach)
     const before = await rows(w.direct)
@@ -152,7 +152,7 @@ describe('the typed writer', () => {
     expect(await postUpdate(db, groupMoved(w, 't1'))).toEqual({ posted: ['coach', 'others'], skipped: null })
     const stored = await rows(w.group)
     expect(stored.map((r) => [r.audience, r.recipient])).toEqual([['coach', null], ['others', null]])
-    expect(stored.map((r) => r.body)).toEqual(['I moved Wed’s Clinic from 3:30 PM to 4:30 PM.', 'Alex moved Wed’s Clinic from 3:30 PM to 4:30 PM.'])
+    expect(stored.map((r) => r.body)).toEqual(['You moved Wed’s Clinic from 3:30 PM to 4:30 PM.', 'Alex moved Wed’s Clinic from 3:30 PM to 4:30 PM.'])
   })
 
   it('is idempotent per transition: retries add nothing, A→B→A→B is three distinct transitions', async () => {
@@ -267,10 +267,10 @@ describe('viewer-safe reads', () => {
     expect(threads.find((t) => t.id === w.group)).toMatchObject({ lastMessage: 'Lesson moved', unread: 2 })
     expect(identityLeaks(JSON.parse(JSON.stringify(threads)), { names: ['Leo', 'Leo Cruz'], ids: [] }, [])).toEqual([])
     expect(JSON.stringify(threads)).not.toMatch(/Can I make it|PM/)
-    expect((await seenBy(w.coach, w.direct)).map((m) => m.body)).toEqual(['I moved Leo’s private lesson from 5 PM to 6 PM on Thu, Dec 3.'])
+    expect((await seenBy(w.coach, w.direct)).map((m) => m.body)).toEqual(['You moved Leo’s private lesson from 5 PM to 6 PM on Thu, Dec 3.'])
     const mayaSees = await seenBy(w.maya, w.direct)
-    expect(mayaSees.map((m) => m.body)).toEqual(['Alex moved Leo’s lesson to 6 PM Thu, Dec 3. Can I make it?'])
-    expect((await seenBy(w.coach, w.group)).map((m) => m.body)).toEqual(['I moved Wed’s Clinic from 3:30 PM to 4:30 PM.'])
+    expect(mayaSees.map((m) => m.body)).toEqual(['Alex moved Leo’s lesson to 6 PM Thu, Dec 3.'])
+    expect((await seenBy(w.coach, w.group)).map((m) => m.body)).toEqual(['You moved Wed’s Clinic from 3:30 PM to 4:30 PM.'])
     expect((await seenBy(w.sam, w.group)).map((m) => m.body)).toEqual(['Alex moved Wed’s Clinic from 3:30 PM to 4:30 PM.'])
     expect(mayaSees[0]).toMatchObject({ kind: 'system', mine: false, senderName: '', senderUsername: null, senderPhotoUrl: null, update: { kind: 'booking_moved', title: 'Lesson moved', action: { label: 'View booking', path: '/sessions' } } })
     await expect(as(w.outsider)('messages.read', { threadId: w.direct })).rejects.toMatchObject({ code: 'not_found' })

@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { businessNow } from '../../business-clock'
 import { setupFlow } from '../providers/setup'
-import { eitherBlocked, isBlocked, requireCanReach } from '../clients/blocks'
+import { eitherBlocked, isBlocked, pairBlockState, providerUserId, requireCanReach } from '../clients/blocks'
 import { isConnected, requireConnectedPlayer } from '../connections/connections'
 import { command } from '../../commands/define'
 import { isoDate, optionalText, personName, profileSlug } from '../../schemas'
@@ -321,7 +321,7 @@ export const scheduleCommands = {
     run: async ({ actor, db }, input) => {
       await requireOwnSession(db, actor.providerId, input.sessionId)
       return dryRun(async (t) => {
-        const before = await t.query<{ id: string; name: string }>(`SELECT id, player_name AS name FROM bookings WHERE session_id = $1 AND status = 'waitlisted' ORDER BY waitlisted_at, created_at`, [input.sessionId])
+        const before = await t.query<{ id: string; name: string }>(`SELECT id, player_name AS name FROM bookings WHERE session_id = $1 AND status = 'waitlisted' ORDER BY waitlisted_at, created_at, id`, [input.sessionId])
         await applySessionUpdate(t, actor.providerId, input, { allowMove: true })
         return movingIn(t, 'bookings', before)
       })
@@ -405,7 +405,8 @@ export const scheduleCommands = {
       const eventStates = actor ? await myEventStates(db, actor.userId, cards.map((e) => e.id)) : null
       const events = eventStates ? cards.map((e) => ({ ...e, mine: eventStates.get(e.id) ?? null })) : cards
       const courts = (await listCourts(db, provider.id, { activeOnly: true })).map((c) => ({ id: c.id, name: c.name }))
-      return { provider, openTimes, canTakeBookings, sessions, events, courts, signedOutNote: actor ? null : BOOKING_COPY.signedOutNote }
+      return { provider, openTimes, canTakeBookings, sessions, events, courts, signedOutNote: actor ? null : BOOKING_COPY.signedOutNote,
+        blocked: actor ? await pairBlockState(db, actor.userId, await providerUserId(db, provider.id)) : 'none' as const }
     },
   }),
 }

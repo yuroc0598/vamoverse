@@ -48,21 +48,21 @@ describe('the first-child entry lives in Settings → Profile, only for adults w
       const profile = await html(who.userId, ProfilePage)
       expect(profile).toContain('href="/settings/family?from=profile#add"')
       expect(profile).not.toContain('href="/settings/family#add"')
-      expect(profile).toContain('>Add my child<')
+      expect(profile).toContain('>Add your child<')
     }
   })
 
-  it('an adult who has not confirmed adulthood is not offered Add my child, even with no children', async () => {
+  it('an adult who has not confirmed adulthood is not offered Add your child, even with no children', async () => {
     const player = await makeUser('Maya Chen')
-    expect(await html(player.userId, ProfilePage)).toContain('>Add my child<')
+    expect(await html(player.userId, ProfilePage)).toContain('>Add your child<')
     await db.query(`UPDATE users SET adult_confirmed_at = NULL WHERE id = $1`, [player.userId])
     const profile = await html(player.userId, ProfilePage)
     expect(profile).not.toContain('/settings/family#add')
     expect(profile).not.toContain('/settings/family?from=profile')
-    expect(profile).not.toContain('Add my child')
+    expect(profile).not.toContain('Add your child')
   })
 
-  it('a parent with a child sees no Add my child link in Settings or Profile', async () => {
+  it('a parent with a child sees no Add your child link in Settings or Profile', async () => {
     const dave = await makeUser('Dave Kim')
     await as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: `${new Date().getUTCFullYear() - 10}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } } as never)
     for (const page of [await html(dave.userId), await html(dave.userId, ProfilePage)]) {
@@ -71,10 +71,10 @@ describe('the first-child entry lives in Settings → Profile, only for adults w
     }
   })
 
-  it('shows Who can find me with no visible value while the chooser and its checked state stay', async () => {
+  it('shows Who can find you with no visible value while the chooser and its checked state stay', async () => {
     const coach = await makeProvider('Alex Rivera')
     const page = await html(coach.userId, PrivacyPage)
-    expect(page).toContain('Who can find me')
+    expect(page).toContain('Who can find you')
     expect(page).toMatch(/<span class="sr-only">Everyone<\/span>/)
     expect(page).not.toContain('text-[13px] font-normal text-[#66676c]')
   })

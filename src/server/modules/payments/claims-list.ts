@@ -45,7 +45,7 @@ export async function readClaims(db: Db, providerId: string): Promise<{ title: s
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id
      JOIN users u ON u.id = b.booked_by_user_id LEFT JOIN players pl ON pl.id = b.player_id
      WHERE b.provider_id = $1 AND b.sent_at IS NOT NULL AND b.not_received_at IS NULL AND b.payment_status IN ('due','failed')
-       AND b.status IN ('confirmed','attended','late_cancelled','no_show') ORDER BY s.starts_at`, [providerId])
+       AND b.status IN ('confirmed','attended','late_cancelled','no_show') ORDER BY s.starts_at, s.id`, [providerId])
   const camps = await db.query<{ orderId: string | null; sentAt: Date; id: string; eventId: string; playerName: string; payerName: string | null; payerLabel: string; payerIsPlayer: boolean; photoUrl: string | null; title: string; label: string; startDate: string | null; endDate: string | null; cents: number; method: 'venmo' | 'zelle'; methods: string[] }>(
     `SELECT r.order_id AS "orderId", r.sent_at AS "sentAt", r.id, r.event_id AS "eventId", r.player_name AS "playerName", CASE WHEN pl.guardian_user_id IS NOT NULL THEN u.display_name END AS "payerName",
        u.display_name AS "payerLabel", (pl.guardian_user_id IS NULL AND pl.user_id = r.booked_by_user_id) AS "payerIsPlayer",
@@ -54,7 +54,7 @@ export async function readClaims(db: Db, providerId: string): Promise<{ title: s
      FROM event_registrations r JOIN events e ON e.id = r.event_id JOIN event_options o ON o.id = r.option_id
      JOIN users u ON u.id = r.booked_by_user_id LEFT JOIN players pl ON pl.id = r.player_id
      WHERE e.creator_provider_id = $1 AND r.sent_at IS NOT NULL AND r.not_received_at IS NULL AND r.payment_status IN ('due','failed') AND r.status = 'confirmed'
-     ORDER BY o.label`, [providerId])
+     ORDER BY o.label, o.id`, [providerId])
   const said = (cents: number, method: string) => CLAIMS_COPY.says.replace('{amount}', formatMoney(cents)).replace('{method}', PAY_METHOD_LABELS[method as 'venmo'] ?? method)
   const rows: (ClaimRowInternal & { sentAt: Date })[] = [
     ...lessons.map((l) => ({

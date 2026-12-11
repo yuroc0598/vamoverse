@@ -19,17 +19,20 @@ struct DirectActionGateTests {
         #expect(!DirectActionGate.contextValid(userId: ""))
     }
 
-    @Test(.enabled(if: !DirectActionGateTests.source("InboxScreens.swift").isEmpty)) func blockRowStaysTappableWithoutAConfirmedContextAndSaysSoWhileItRevalidates() {
+    @Test(.enabled(if: !DirectActionGateTests.source("InboxScreens.swift").isEmpty)) func blockRowAlwaysReachesItsHandlerAndEveryDeadTapSaysSo() {
         let inbox = Self.source("InboxScreens.swift")
         #expect(inbox.contains("private var contextValid: Bool { DirectActionGate.contextValid(userId: liveContext().userId) }"))
-        #expect(inbox.contains(".disabled(machine.activeID != nil || actions.busy)"))
-        #expect(inbox.contains("if available.contains(action) && !contextValid {\n                toasts.warn(\"That didn’t go through — please try again.\")\n                Task { await session.reload() }\n            }"))
-        #expect(inbox.contains(".task(id: contextValid) { if !contextValid { await session.reload() } }"))
-        #expect(inbox.contains("if !contextValid {\n            Task { await session.reload() }\n            return\n        }"))
+        #expect(inbox.contains("ForEach(available, id: \\.self) { action in"))
+        #expect(inbox.contains(".buttonStyle(.borderless)\n                .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))\n                .accessibilityIdentifier(\"direct.settings.\\(action.rawValue)\")"))
+        #expect(!inbox.contains(".disabled(machine.activeID"))
+        #expect(!inbox.contains(".disabled(actions.busy"))
+        #expect(inbox.contains("EPConfirmCard("))
+        #expect(inbox.contains("guard !muteFlip.busy, !actions.busy || (actions.confirming != nil && asking == nil) else { return }"))
+        #expect(inbox.contains("switch actions.tap(action, available: available, context: liveContext(), muteBusy: muteFlip.busy) {"))
+        #expect(inbox.contains("if let asking, let title = DirectActionCopy.title(asking, name: confirmName) {"))
         #expect(inbox.contains(".navigationDestination(isPresented: $showSettings)"))
-        #expect(inbox.contains("DirectSettingsScreen(threadId: threadId, thread: conversation.thread, mute: $muteState)"))
-        #expect(inbox.contains(".alert(asking.flatMap { DirectActionCopy.title($0, name: confirmName) } ?? \"\""))
-        #expect(inbox.contains("chatBody.chatScreen()\n        }\n        .alert(asking.flatMap"))
+        #expect(inbox.contains("DirectSettingsScreen(threadId: threadId, thread: conversation.thread, messages: conversation.messages, mute: $muteState)"))
+        #expect(inbox.contains("var body: some View { chatBody.chatScreen() }"))
     }
 
     @Test(.enabled(if: !DirectActionGateTests.source("InboxScreens.swift").isEmpty)) func confirmingBlockBindsTheBlockCommand() {

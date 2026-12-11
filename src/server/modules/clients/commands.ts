@@ -7,6 +7,7 @@ import { inviteTargets, inviteTargetsInput } from './invite-targets'
 import { textInvites, textInvitesInput } from './text-invites'
 import { tx } from '../../db'
 import { deliverWaitingLessons } from '../schedule/phone-invites'
+import { deliverWaitingEvents } from '../events/registrations'
 
 const groupName = z.string().trim().min(1).max(60)
 const playerIds = z.array(z.string()).min(1).max(500)
@@ -17,7 +18,7 @@ export const clientCommands = {
     access: 'provider',
     mutates: false,
     input: z.object({ playerId: z.string() }),
-    run: ({ actor, db }, { playerId }) => personPage(db, actor.providerId, playerId),
+    run: ({ actor, db }, { playerId }) => personPage(db, actor, playerId),
   }),
 
   'invites.page': command({
@@ -190,7 +191,7 @@ export const clientCommands = {
     input: z.object({ code: z.string().min(1).max(40), playerId: z.string().optional() }),
     run: ({ actor }, { code, playerId }) => tx(async (t) => {
       const joined = await joinCrew(t, actor, code, playerId)
-      return { providerName: joined.providerName, invitedLessons: await deliverWaitingLessons(t, joined.providerId, actor.userId, joined.joinedInviteIds) }
+      return { providerName: joined.providerName, invitedLessons: await deliverWaitingLessons(t, joined.providerId, actor.userId, joined.joinedInviteIds), invitedEvents: await deliverWaitingEvents(t, joined.providerId, actor.userId, joined.joinedInviteIds) }
     }),
   }),
 

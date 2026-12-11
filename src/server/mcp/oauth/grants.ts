@@ -14,7 +14,7 @@ export async function listAssistantGrants(db: Db, userId: string): Promise<Conne
   const rows = await db.query<{ clientId: string; clientName: string; scopes: string[]; createdAt: Date; lastUsedAt: Date | null }>(
     `SELECT client_id AS "clientId", client_name AS "clientName", scopes,
             created_at AS "createdAt", last_used_at AS "lastUsedAt"
-       FROM assistant_grants WHERE user_id = $1 AND revoked_at IS NULL ORDER BY created_at`,
+       FROM assistant_grants WHERE user_id = $1 AND revoked_at IS NULL ORDER BY created_at, client_id`,
     [userId],
   )
   return rows.map((row) => ({

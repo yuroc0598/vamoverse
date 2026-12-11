@@ -110,7 +110,7 @@ describe('four-role booking e2e', () => {
     expect(ev.todayCount).toBeGreaterThanOrEqual(before)
     expect(ev.labels).toContain('lesson booked')
     const familyRecap = ev.recap.find((r) => r.kind === 'booking_confirmed')!
-    expect(familyRecap.title).toMatch(/^I booked/)
+    expect(familyRecap.title).toMatch(/^You booked/)
     const coachEv = await checkEvents(coach, threadId)
     const coachRecap = coachEv.recap.find((r) => r.kind === 'booking_confirmed')!
     expect(coachRecap.title).toContain('Dave Kim')
@@ -130,10 +130,10 @@ describe('four-role booking e2e', () => {
     const ev2 = await checkEvents(dave, threadId)
     expect(ev2.labels.join(' ')).toMatch(/mov/)
     const movedRecapFamily = ev2.recap.find((r) => r.kind === 'booking_moved')!
-    expect(movedRecapFamily.detail).toMatch(/Can I make it\?/)
+    expect(movedRecapFamily.detail).toMatch(/^Alex moved/)
     const ev2Coach = await checkEvents(coach, threadId)
     const movedRecapCoach = ev2Coach.recap.find((r) => r.kind === 'booking_moved')!
-    expect(movedRecapCoach.detail).toMatch(/^I moved/)
+    expect(movedRecapCoach.detail).toMatch(/^You moved/)
   })
 
   it('family reschedule moves the booking to a listed target', async () => {
@@ -331,8 +331,8 @@ describe('four-role booking e2e', () => {
     const lines = await db.query<{ body: string; title: string }>(
       `SELECT m.body, m.title FROM messages m WHERE m.update_kind = 'invite' AND m.subject_type = 'registration' AND m.subject_id = $1 ORDER BY m.body`, [invite.registrationId])
     expect(lines.map((x) => x.body)).toEqual([
-      'Alex invited me to Junior Camp for Leo.',
-      'I invited Dave to Junior Camp for Leo.',
+      'Alex invited you to Junior Camp for Leo.',
+      'You invited Dave to Junior Camp for Leo.',
     ])
     const cards = (await todoCards(db, dave)).filter((k) => k.kind === 'event_invite')
     expect(cards).toHaveLength(1)

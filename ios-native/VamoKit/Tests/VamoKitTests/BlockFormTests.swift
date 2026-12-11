@@ -45,10 +45,10 @@ struct BlockFormTests {
     private func targeting(_ revision: Int64 = 7) -> CalendarForm.Targeting { .init(revision: revision, role: .private, scope: scope) }
 
     @Test func theBlockCopyIsTheUXStringsAndTheWeeklySummariesAreFormattedByTheModel() {
-        #expect(BlockCopy.title == "Block this time" && BlockCopy.once == "Blocked. My page skips it." && BlockCopy.justThisDay == "Just this day." && BlockCopy.notePlaceholder == "Note (only I can see it)")
+        #expect(BlockCopy.title == "Block this time" && BlockCopy.once == "Blocked. Your page skips it." && BlockCopy.justThisDay == "Just this day." && BlockCopy.notePlaceholder == "Note (only you can see it)")
         #expect(BlockCopy.onceLabel == "Once" && BlockCopy.weeklyLabel == "Weekly" && BlockCopy.untilLabel == "Until (optional)" && BlockCopy.clearDate == "Clear date" && BlockCopy.action == "Block")
         #expect(BlockCopy.shortDate("2026-12-04") == "Fri, Dec 4" && BlockCopy.shortDate("2026-12-07") == "Mon, Dec 7" && BlockCopy.shortDate("2027-01-01") == "Fri, Jan 1" && BlockCopy.shortDate("2026-02-30") == nil)
-        #expect(BlockCopy.subtitle(date: "2026-12-04") == "Fri, Dec 4. People can’t book me then." && BlockCopy.subtitle(date: "nope") == nil)
+        #expect(BlockCopy.subtitle(date: "2026-12-04") == "Fri, Dec 4. People can’t book you then." && BlockCopy.subtitle(date: "nope") == nil)
         #expect(BlockCopy.repeatSummary(date: "2026-12-04", until: nil) == "Every Friday. No end date.")
         #expect(BlockCopy.repeatSummary(date: "2026-12-04", until: "2027-02-12") == "Every Friday until Fri, Feb 12.")
         #expect(BlockCopy.weekly(date: "2026-12-04", until: nil) == "Every Friday. No end date. My page skips it.")
@@ -177,7 +177,7 @@ struct BlockFormTests {
             #expect(!text.contains("Dentist") && !text.contains("biopsy"), "\(text.prefix(80))")
         }
         #expect(String(describing: form.note) == "PrivateNote(redacted)")
-        #expect(PrivateNote.limit == 200 && BlockCopy.notePlaceholder.contains("only I can see it"))
+        #expect(PrivateNote.limit == 200 && BlockCopy.notePlaceholder.contains("only you can see it"))
     }
 
     @Test func theNoteNeverEntersTheModelLayoutsLabelsOrRefusalsNoMatterWhatTheFormHolds() throws {

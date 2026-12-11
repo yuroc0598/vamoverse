@@ -15,9 +15,13 @@ struct DirectActionsTests {
         return (try? String(contentsOf: root.appendingPathComponent(name), encoding: .utf8)) ?? ""
     }
 
-    @Test(.enabled(if: DirectActionsTests.appSources != nil)) func theBlockRowStaysTappableWithoutAConfirmedContextAndSaysSoWhileItRevalidates() {
+    @Test(.enabled(if: DirectActionsTests.appSources != nil)) func theBlockRowAlwaysReachesItsHandlerAndEveryDeadTapSaysSo() {
         let inbox = Self.appSource("InboxScreens.swift")
-        #expect(inbox.contains(".disabled(machine.activeID != nil || actions.busy)"))
+        #expect(inbox.contains("ForEach(available, id: \\.self) { action in"))
+        #expect(inbox.contains(".buttonStyle(.borderless)\n                .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))\n                .accessibilityIdentifier(\"direct.settings.\\(action.rawValue)\")"))
+        #expect(!inbox.contains(".disabled(machine.activeID"))
+        #expect(!inbox.contains(".disabled(actions.busy"))
+        #expect(inbox.contains("guard !muteFlip.busy, !actions.busy || (actions.confirming != nil && asking == nil) else { return }"))
         #expect(inbox.contains("toasts.warn(\"That didn’t go through — please try again.\")"))
         #expect(inbox.contains(".task(id: contextValid) { if !contextValid { await session.reload() } }"))
     }
@@ -88,10 +92,10 @@ struct DirectActionsTests {
         #expect(DirectActionCopy.cancel == "Cancel")
     }
 
-    @Test func personMessagesAreTheFamilySideMockCopyAndReportSaysItBlocks() {
-        #expect(DirectActionCopy.message(.block, name: "Maya Chen", role: .person) == "They can’t message me, book with me or join my groups.")
-        #expect(DirectActionCopy.message(.report, name: "Maya Chen", role: .person) == "This sends a report and blocks Maya Chen. They can’t message me, book with me or join my groups.")
-        #expect(DirectActionCopy.message(.unblock, name: "Maya Chen", role: .person) == nil)
+    @Test func personMessagesAreTheSharedCopyAndReportStatesNoBlock() {
+        #expect(DirectActionCopy.message(.block, name: "Maya Chen", role: .person) == "Messages from this account will be blocked.")
+        #expect(DirectActionCopy.message(.report, name: "Maya Chen", role: .person) == "We’ll take a look.")
+        #expect(DirectActionCopy.message(.unblock, name: "Maya Chen", role: .person) == "You’ll be able to message, book and invite each other again.")
     }
 
     @Test func aTapWithoutAConfirmedUserIdIssuesNothingAndLeavesTheMachineIdle() {
@@ -108,20 +112,20 @@ struct DirectActionsTests {
         #expect(machine.phase == .idle)
     }
 
-    @Test func coachToFamilyMessagesNameTheBookingAndRefundConsequenceAndReportSaysItBlocks() {
-        let consequence = "They won’t be able to message you or make new bookings with you. This may cancel pending bookings or registrations, with refunds where applicable."
-        #expect(DirectActionCopy.message(.block, name: "Dana Cruz", role: .coachToFamily) == consequence)
-        #expect(DirectActionCopy.message(.report, name: "Dana Cruz", role: .coachToFamily) == "This sends a report and blocks Dana Cruz. \(consequence)")
-        #expect(DirectActionCopy.message(.unblock, name: "Dana Cruz", role: .coachToFamily) == nil)
+    @Test func coachToFamilyMessagesUseTheSharedCopyAndReportStatesNoBlock() {
+        #expect(DirectActionCopy.message(.block, name: "Dana Cruz", role: .coachToFamily) == "Messages from this account will be blocked.")
+        #expect(DirectActionCopy.message(.report, name: "Dana Cruz", role: .coachToFamily) == "We’ll take a look.")
+        #expect(DirectActionCopy.message(.unblock, name: "Dana Cruz", role: .coachToFamily) == "You’ll be able to message, book and invite each other again.")
     }
 
-    @Test func noMessageUsesTheOldClientListWordingAndEveryReportMessageSaysBlocks() {
+    @Test func noMessageUsesTheOldClientListWordingAndNoReportMessageImpliesBlock() {
         for role in [DirectRole.person, .coachToFamily] {
             for action in [DirectAction.block, .report] {
                 let text = DirectActionCopy.message(action, name: "Sam", role: role) ?? ""
                 #expect(!text.contains("client list") && !text.contains("We’ll look at it") && !text.contains("reach you"))
             }
-            #expect((DirectActionCopy.message(.report, name: "Sam", role: role) ?? "").contains("blocks Sam"))
+            let report = DirectActionCopy.message(.report, name: "Sam", role: role) ?? ""
+            #expect(!report.contains("block") && !report.contains("Block"))
         }
     }
 

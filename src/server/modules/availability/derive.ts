@@ -139,13 +139,13 @@ export async function readAvailability(db: Db, providerId: string, input: z.outp
   const courts = await listCourts(db, providerId, { activeOnly: true })
   const rules = await db.query<HourRule>(
     `SELECT id, weekday, to_char(start_time, 'HH24:MI') AS "startTime", to_char(end_time, 'HH24:MI') AS "endTime", court_id AS "courtId", court_explicit AS "courtExplicit", starts_on::text AS "startsOn"
-     FROM provider_hours WHERE provider_id = $1 ORDER BY weekday, start_time`, [providerId])
+     FROM provider_hours WHERE provider_id = $1 ORDER BY weekday, start_time, id`, [providerId])
   const skips = new Set((await db.query<{ weekday: number; startTime: string; onDate: string }>(
     `SELECT weekday, to_char(rule_start_time, 'HH24:MI') AS "startTime", on_date::text AS "onDate" FROM provider_availability_skips WHERE provider_id = $1 AND on_date >= $2 AND on_date <= $3`, [providerId, input.from, input.to]))
     .map((k) => `${k.weekday}:${k.startTime}:${k.onDate}`))
   const onceRows = await db.query<OnceRow>(
     `SELECT id, on_date::text AS "onDate", to_char(start_time, 'HH24:MI') AS "startTime", to_char(end_time, 'HH24:MI') AS "endTime", court_id AS "courtId", court_explicit AS "courtExplicit"
-     FROM provider_availability_once WHERE provider_id = $1 AND on_date >= $2 AND on_date <= $3 ORDER BY on_date, start_time`, [providerId, input.from, input.to])
+     FROM provider_availability_once WHERE provider_id = $1 AND on_date >= $2 AND on_date <= $3 ORDER BY on_date, start_time, id`, [providerId, input.from, input.to])
   const activeOn = (date: string): ActiveRow[] => [
     ...rules.filter((r) => r.weekday === weekdayOf(date) && (!r.startsOn || date >= r.startsOn) && !skips.has(`${r.weekday}:${r.startTime}:${date}`))
       .map((r): ActiveRow => ({ ruleRef: r.id ? `r:${r.id}` : `legacy:${r.weekday}:${r.startTime}`, recurrence: 'weekly', startTime: r.startTime, endTime: r.endTime, courtId: r.courtId, courtExplicit: r.courtExplicit })),

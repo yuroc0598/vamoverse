@@ -46,7 +46,7 @@ describe('claim answers and the family’s page', () => {
     await as(dave)('events.markSent', { registrationId: signed.registration.id, method: 'venmo' })
     await as(dave)('events.cancelRegistration', { registrationId: signed.registration.id })
     const toAlex = (await notes(coach.userId)).filter((n) => n.kind === 'payment.claim_check')
-    expect(toAlex).toEqual([{ kind: 'payment.claim_check', title: 'Dave Kim cancelled their Junior Camp sign-up', body: 'Dave says they sent $375 by Venmo. Did you get it? Answer on Money.' }])
+    expect(toAlex).toEqual([{ kind: 'payment.claim_check', title: 'Dave Kim cancelled their Junior Camp sign-up', body: 'Dave says they sent $375 by Venmo. Answer on Money.' }])
     const page = await as(dave)('events.registration', { registrationId: signed.registration.id })
     expect(page.claimState).toMatchObject({ text: 'Alex is checking that your $375 arrived. If it did, Alex sends it back by Venmo.', messageLabel: null })
     const [check] = (await as(coach)('money.summary', {})).claimChecks!.rows

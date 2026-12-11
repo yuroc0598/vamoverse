@@ -10,8 +10,9 @@ describe('Strip collapsed row uses short labels, not titles', () => {
   it('maps update kinds to the server short-label table with title fallback', () => {
     expect(rows).toContain('public static func updateShortLabel(_ kind: String?, bookingId: String? = nil) -> String?')
     expect(rows).toContain('case "booking_confirmed": return "lesson booked"')
-    expect(rows).toContain('case "payment_sent", "payment_received": return "payment sent"')
-    expect(inbox).toContain('UpdateRuns.summary(run.messages.compactMap { ChatRowCopy.updateShortLabel($0.updateKind, bookingId: $0.updateBookingId) ?? $0.updateTitle })')
+    expect(rows).toContain('case "payment_sent": return "payment sent"')
+    expect(rows).toContain('case "payment_received": return "payment received"')
+    expect(inbox).toContain('Text(events.collapsedSummary)')
     expect(inbox).not.toContain('UpdateRuns.summary(run.messages.compactMap(\\.updateTitle))')
   })
 })
