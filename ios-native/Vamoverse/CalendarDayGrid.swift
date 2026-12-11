@@ -596,7 +596,7 @@ struct CalendarDayGridScreen: View {
                     header
                     statusBar
                 }
-            }, bottomPadding: view == .day ? 4 : 0)
+            }, bottomPadding: view == .day ? 4 : 5)
             .overlay(alignment: .bottom) {
                 Rectangle()
                     .fill(EP.hairline)

@@ -51,8 +51,9 @@ describe('Native overflow frames: calendar add menu and invite sent', () => {
     expect(look).not.toContain('epChipLook')
     const host = readFileSync('ios-native/Vamoverse/CoachScopeHost.swift', 'utf8')
     expect(host).toContain('.padding(.top, EmeraldPearl.Geometry.controlsGap)')
+    expect(host).toContain('EPGreenRegion(content: { AgendaChipBar(scope: scope, choice: $choice) }, bottomPadding: 10)')
     const day = readFileSync('ios-native/Vamoverse/CalendarDayGrid.swift', 'utf8')
-    expect(day).toContain('}, bottomPadding: view == .day ? 4 : 0)')
+    expect(day).toContain('}, bottomPadding: view == .day ? 4 : 5)')
     const views = readFileSync('ios-native/Vamoverse/CalendarAgendaViews.swift', 'utf8')
     expect(views).toContain('EPGreenRegion(content: { AgendaChipBar(scope: scope, choice: $choice) }, bottomPadding: 12)')
     expect(views).toContain('}, bottomPadding: 10)')
@@ -61,7 +62,8 @@ describe('Native overflow frames: calendar add menu and invite sent', () => {
   it('hugs the selected day tile to its content instead of filling the strip row (01 tile 35x32)', () => {
     const strip = readFileSync('ios-native/Vamoverse/CalendarWeekStrip.swift', 'utf8')
     expect(strip).toContain('.padding(.horizontal, 6)')
-    expect(strip).toContain('.padding(.vertical, 2)')
+    expect(strip).toContain('.padding(.top, 7)')
+    expect(strip).toContain('.padding(.bottom, 1)')
     expect(strip).toContain('.background(chosen ? EP.green : Color.clear')
   })
 

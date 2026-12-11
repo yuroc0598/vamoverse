@@ -124,9 +124,9 @@ describe('Calendar Week: read-only roles (ReadOnlyWeekView)', () => {
     expect(grid).not.toContain('emptySlots(entries: layout.layout.entries, now: Date())')
   })
 
-  it('lands the day header stack on the locked frames: 4pt day bottom pad for grid 282, flush week, 3pt strip gap, 8pt marks (01, fix-#5 follow-up)', () => {
+  it('lands the day header stack on the locked frames: 4pt day bottom pad, 5pt week pad for grid 232, 3pt strip gap, 8pt marks (01, fix-#5 follow-up)', () => {
     const grid = read('CalendarDayGrid.swift')
-    expect(grid).toContain('}, bottomPadding: view == .day ? 4 : 0)')
+    expect(grid).toContain('}, bottomPadding: view == .day ? 4 : 5)')
     expect(grid).toContain('VStack(alignment: .leading, spacing: 3) {')
     expect(read('CalendarWeekStrip.swift')).toContain('Text(hasMarks(day) ? "•" : " ").font(.system(size: 8))')
   })
