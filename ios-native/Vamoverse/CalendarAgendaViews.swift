@@ -413,6 +413,7 @@ struct CoachAgendaHost: View {
                         AgendaSections(scope: scope, selected: selected, zone: snapshot.zone, notes: [:])
                     }
                     .listStyle(.plain)
+                    .padding(.top, -16)
                     .refreshable { await load(loadKey) }
                 }
             }

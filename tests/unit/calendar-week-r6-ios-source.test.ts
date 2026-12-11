@@ -141,3 +141,13 @@ describe('6.5 Calendar Week/List header spacing (build #4)', () => {
     expect(read('CalendarAgendaViews.swift')).toContain('.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 0).background(EP.white)')
   })
 })
+
+describe('6.5 Calendar List/Week header spacing (build #6)', () => {
+  it('pulls the agenda List up 16pt so first header ink lands on the mock', () => {
+    expect(read('CalendarAgendaViews.swift')).toContain('.listStyle(.plain)\n                    .padding(.top, -16)')
+  })
+  it('holds the Week canvas 14pt below the band without moving the green region', () => {
+    const grid = read('CalendarDayGrid.swift')
+    expect(grid).toContain('onDismissMenu: { selection.dismissMenu(current: scope) })\n            .padding(.top, 14)')
+  })
+})
