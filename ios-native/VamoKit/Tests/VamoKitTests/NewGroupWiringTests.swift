@@ -146,6 +146,6 @@ struct NewGroupWiringTests {
         let screen = Self.source("NewGroupScreens.swift")
         #expect(screen.contains("init(scope: NewGroupScope, fixedUserIds: Set<String>") && screen.contains("if draft.step == .name, !draft.fixed"), "fixed members start on the name step with no picker to return to")
         let inbox = Self.source("InboxScreens.swift")
-        #expect(inbox.contains(".accessibilityIdentifier(\"direct.menu.invite\")") && inbox.contains("invitePeerId($0.thread)") && inbox.contains("InviteSheet(playerId: playerId, settings: settings"), "person-peer threads offer the same invite sheet")
+        #expect(inbox.contains(".accessibilityIdentifier(\"conversation.invite\"") && inbox.contains("inviteCandidates(_ thread:") && inbox.contains("onSent:"), "person-peer threads offer the header Invite")e same invite sheet")
     }
 }

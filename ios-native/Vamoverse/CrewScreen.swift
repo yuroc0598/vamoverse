@@ -269,6 +269,7 @@ private struct InviteContent: View {
     @State private var preview: ImportPreview?
     @State private var phoneName = ""
     @State private var phone = ""
+    @State private var phoneBoxFocused = false
     @State private var sendingPhone = false
     @State private var phoneError: String?
     @State private var resending: String?
@@ -310,7 +311,7 @@ private struct InviteContent: View {
             } }
 
             Section {
-                FormField("Phone number", text: $phone, keyboard: .phonePad, contentType: .telephoneNumber, identifier: "invite.phone.number")
+                FormField("Phone number", text: $phone, keyboard: .phonePad, contentType: .telephoneNumber, identifier: "invite.phone.number", tapFocus: $phoneBoxFocused)
                 if let phoneError { Text(phoneError).font(.caption).foregroundStyle(SagePaint.error).accessibilityIdentifier("invite.phone.error") }
                 FormField("Name (optional)", text: $phoneName, contentType: .name, capitalization: .words, identifier: "invite.phone.name")
                 Button(sendingPhone ? "Saving…" : "Send") { endEditingThen { Task { await invitePhone() } } }

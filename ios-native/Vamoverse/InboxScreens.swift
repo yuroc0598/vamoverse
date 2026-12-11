@@ -871,6 +871,9 @@ struct ConversationScreen: View {
     @State private var showInvite = false
     @State private var inviteBook: InviteTargets.Player?
     @State private var invitePlayerId: String?
+    @State private var inviteKids: [PeerChild]?
+    @State private var inviteAddressee: String?
+    @State private var sentInvite: InviteSent?
     @State private var inviteSettings: ProviderSettings?
     @State private var pins: GroupRecordPage<PinRecord>?
     @State private var pinsFor: GroupContext?
@@ -889,7 +892,6 @@ struct ConversationScreen: View {
 
     private var chatBody: some View {
         let visible = ChatRead.visible(loaded: loadedContext, current: currentContext())
-        let openInvite: (() -> Void)? = conversation.flatMap { invitePeerId($0.thread) }.map { pid in { requestInvite(playerId: pid) } }
         return Group {
             if let conversation, visible, GroupChat.isGroup(conversation.thread) {
                 groupPage(conversation)
@@ -973,7 +975,7 @@ struct ConversationScreen: View {
                         }
                     }
                     if DirectChat.isOneToOne(conversation.thread), !DirectChat.menu(conversation.thread, muted: muteState.value).isEmpty {
-                        trailingCluster(thread: conversation.thread, openInvite: openInvite)
+                        trailingCluster(thread: conversation.thread)
                     }
                 }
             } else if let failed {
@@ -1018,7 +1020,16 @@ struct ConversationScreen: View {
         }
         .sheet(isPresented: $showInvite) {
             if let playerId = invitePlayerId {
-                InviteSheet(playerId: playerId, finished: {}, onPrivate: { inviteBook = $0 })
+                InviteSheet(playerId: playerId, finished: {}, onPrivate: { inviteBook = $0 }, onSent: { sentInvite = $0; showInvite = false }, addressee: inviteAddressee)
+            }
+        }
+        .navigationDestination(item: $sentInvite) { sent in
+            InviteSentScreen(sent: sent, done: { sentInvite = nil })
+        }
+        .sheet(isPresented: Binding(get: { inviteKids != nil }, set: { if !$0 { inviteKids = nil } })) {
+            InviteKidsChooser(kids: inviteKids ?? []) { id in
+                inviteKids = nil
+                DispatchQueue.main.async { requestInvite(playerId: id) }
             }
         }
         .navigationDestination(item: $inviteBook) { book in
@@ -1318,10 +1329,23 @@ struct ConversationScreen: View {
         }
     }
 
-    private func invitePeerId(_ thread: Conversation.Thread) -> String? {
-        guard DirectChat.isOneToOne(thread), let peer = thread.peer, peer.shownAs == .real,
-              case .person(let playerId)? = peer.profile else { return nil }
-        return playerId
+    private func inviteCandidates(_ thread: Conversation.Thread) -> [(id: String, name: String)] {
+        guard DirectChat.isOneToOne(thread), let peer = thread.peer, peer.shownAs == .real else { return [] }
+        let kids = peer.children.filter { $0.invitable }.map { (id: $0.id, name: $0.name) }
+        if !kids.isEmpty { return kids }
+        if case .person(let playerId)? = peer.profile { return [(id: playerId, name: peer.label)] }
+        return []
+    }
+
+    private func beginInvite(_ thread: Conversation.Thread) {
+        let candidates = inviteCandidates(thread)
+        guard !candidates.isEmpty else { return }
+        inviteAddressee = thread.peer?.label
+        if candidates.count == 1 {
+            requestInvite(playerId: candidates[0].id)
+        } else {
+            inviteKids = (thread.peer?.children ?? []).filter { $0.invitable }
+        }
     }
 
     private func leadingCluster(thread: Conversation.Thread) -> some View {
@@ -1345,21 +1369,33 @@ struct ConversationScreen: View {
     }
 
     @ToolbarContentBuilder
-    private func trailingCluster(thread: Conversation.Thread, openInvite: (() -> Void)?) -> some ToolbarContent {
+    private func trailingCluster(thread: Conversation.Thread) -> some ToolbarContent {
         #if compiler(>=6.2)
         if #available(iOS 26.0, *), scheme == .light {
-            ToolbarItem(placement: .topBarTrailing) { clusterRow(thread: thread, openInvite: openInvite) }
+            ToolbarItem(placement: .topBarTrailing) { clusterRow(thread: thread) }
                 .sharedBackgroundVisibility(.hidden)
         } else {
-            ToolbarItem(placement: .topBarTrailing) { clusterRow(thread: thread, openInvite: openInvite) }
+            ToolbarItem(placement: .topBarTrailing) { clusterRow(thread: thread) }
         }
         #else
-        ToolbarItem(placement: .topBarTrailing) { clusterRow(thread: thread, openInvite: openInvite) }
+        ToolbarItem(placement: .topBarTrailing) { clusterRow(thread: thread) }
         #endif
     }
 
-    private func clusterRow(thread: Conversation.Thread, openInvite: (() -> Void)?) -> some View {
+    private func clusterRow(thread: Conversation.Thread) -> some View {
         HStack(spacing: 8) {
+            if bookSlug(thread) == nil, !inviteCandidates(thread).isEmpty {
+                Button { beginInvite(thread) } label: {
+                    Text(GroupChatCopy.invite)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(EP.green)
+                        .padding(.horizontal, 7)
+                        .fixedSize(horizontal: true, vertical: true)
+                        .frame(minWidth: 59, minHeight: 42)
+                        .background(EP.white, in: Capsule())
+                }
+                .accessibilityIdentifier("conversation.invite")
+            }
             if let slug = bookSlug(thread) {
                 Button { navigator.open(.provider(slug: slug), isProvider: session.account?.isProvider ?? false) } label: {
                     Text(ProviderBookEntry.label)
@@ -1372,7 +1408,7 @@ struct ConversationScreen: View {
                 }
                 .accessibilityIdentifier("conversation.book")
             }
-            DirectMenuButton(openSearch: { showSearch = true }, openSettings: { showSettings = true }, openInvite: openInvite)
+            DirectMenuButton(openSearch: { showSearch = true }, openSettings: { showSettings = true })
         }
     }
 
@@ -2045,10 +2081,34 @@ private struct ChatMenuRowLabel: View {
     }
 }
 
+private struct InviteKidsChooser: View {
+    let kids: [PeerChild]
+    let onPick: (String) -> Void
+    var body: some View {
+        VStack(spacing: 0) {
+            EPModalTitleBand(title: "Invite")
+            ForEach(kids) { kid in
+                Button { onPick(kid.id) } label: {
+                    HStack(spacing: 10) {
+                        Text(kid.name).font(.subheadline.weight(.bold))
+                        Spacer(minLength: 8)
+                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(SagePaint.secondaryText).accessibilityHidden(true)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .padding(.horizontal, 16)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("invite.kid.\(kid.id)")
+            }
+        }
+        .epSheetPresentation(height: 370)
+    }
+}
+
 private struct DirectMenuButton: View {
     let openSearch: () -> Void
     let openSettings: () -> Void
-    var openInvite: (() -> Void)? = nil
     @State private var open = false
 
     var body: some View {
@@ -2072,12 +2132,6 @@ private struct DirectMenuButton: View {
                         ChatMenuRowLabel(title: GroupChatCopy.settings, systemImage: "gearshape")
                     }
                     .accessibilityIdentifier("direct.menu.settings")
-                    if let openInvite {
-                        Button { open = false; openInvite() } label: {
-                            ChatMenuRowLabel(title: GroupChatCopy.invite, systemImage: "envelope")
-                        }
-                        .accessibilityIdentifier("direct.menu.invite")
-                    }
                 }
                 .padding(.horizontal, 16).frame(minWidth: 220)
                 .foregroundStyle(EP.ink)

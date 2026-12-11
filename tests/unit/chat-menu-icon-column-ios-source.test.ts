@@ -15,7 +15,6 @@ describe('chat menu leading-icon column (fixed 16pt)', () => {
     expect(inbox).toContain('ChatMenuRowLabel(title: ChatSearchCopy.menu')
     expect(inbox).toContain('ChatMenuRowLabel(title: GroupDetailsCopy.details')
     expect(inbox).toContain('ChatMenuRowLabel(title: GroupChatCopy.settings')
-    expect(inbox).toContain('ChatMenuRowLabel(title: GroupChatCopy.invite')
     expect(inbox).toContain('Image(systemName: item.systemImage).frame(width: 16)')
   })
 

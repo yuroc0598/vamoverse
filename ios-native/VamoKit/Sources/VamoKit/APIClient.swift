@@ -101,6 +101,14 @@ public final class APIClient: Sendable {
         return try await post(path: "api/auth/dev", body: body, label: "auth.dev", bearer: nil, headers: headers)
     }
 
+    public func devSignInPhone(phone: String, verify: Bool? = nil, devKey: String? = nil, ttlSeconds: Int? = nil) async throws(APIError) -> AuthSession {
+        struct Body: Encodable { let phone: String; let verify: Bool?; let ttlSeconds: Int? }
+        let body: Data
+        do { body = try VamoJSON.encoder().encode(Body(phone: phone, verify: verify, ttlSeconds: ttlSeconds)) } catch { throw .decoding("auth.dev", error, status: 0) }
+        let headers = devKey.map { ["x-vamo-dev-key": $0] } ?? [:]
+        return try await post(path: "api/auth/dev", body: body, label: "auth.dev", bearer: nil, headers: headers)
+    }
+
     private struct Envelope<T: Decodable>: Decodable {
         let data: T
     }

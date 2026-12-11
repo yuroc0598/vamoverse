@@ -116,6 +116,7 @@ private struct AuthFieldBox<Content: View>: View {
     var focused = false
     var darkLabel = false
     var spacing: CGFloat = 8
+    var tapFocus: Binding<Bool>? = nil
     @ViewBuilder let content: Content
 
     var body: some View {
@@ -126,6 +127,7 @@ private struct AuthFieldBox<Content: View>: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(height: CGFloat(EmeraldPearl.Geometry.authFieldHeight))
             }
+            .modifier(TapToFocus(focus: tapFocus))
         }
     }
 }
@@ -333,7 +335,7 @@ private struct SignInPage: View {
     }
 
     private var phoneField: some View {
-        AuthFieldBox(label: SignInCopy.phoneLabel, focused: phoneFocused, spacing: 10) {
+        AuthFieldBox(label: SignInCopy.phoneLabel, focused: phoneFocused, spacing: 10, tapFocus: $phoneFocused) {
             AuthPrefix()
             KeypadField(label: SignInCopy.phoneLabel, placeholder: "(415) 555-0101", text: Binding(get: { flow.phone }, set: { flow.setPhone($0) }), alignment: .natural,
                         keyboard: .phonePad, contentType: flow.intent == .login ? .username : .telephoneNumber, focusOnAppear: flow.focusToken > 0 || flow.intent == .code || flow.intent == .signUp,

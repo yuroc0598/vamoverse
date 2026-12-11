@@ -175,8 +175,15 @@ final class SessionStore {
 
     func devSignIn(email: String) async throws(APIError) {
         guard AppConfig.usesDevSignIn else { throw APIError(code: "forbidden", message: "Development sign-in is off in this build.", status: 403) }
-        let signedIn = try await api.devSignIn(email: email.trimmingCharacters(in: .whitespaces), verify: AppConfig.devAutoVerify, devKey: AppConfig.devKey,
+        let contact = email.trimmingCharacters(in: .whitespaces)
+        let signedIn: AuthSession
+        if contact.contains("@") {
+            signedIn = try await api.devSignIn(email: contact, verify: AppConfig.devAutoVerify, devKey: AppConfig.devKey,
                                                ttlSeconds: AppConfig.devTokenSeconds)
+        } else {
+            signedIn = try await api.devSignInPhone(phone: contact, verify: AppConfig.devAutoVerify, devKey: AppConfig.devKey,
+                                                    ttlSeconds: AppConfig.devTokenSeconds)
+        }
         signInGeneration += 1
         let generation = signInGeneration
         tokens.save(signedIn)

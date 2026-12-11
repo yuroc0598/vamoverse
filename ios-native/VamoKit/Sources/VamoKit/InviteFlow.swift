@@ -134,6 +134,20 @@ public struct InviteSent: Hashable, Sendable, Identifiable {
             Row(label: "Price", value: slot.priceText)])
     }
 
+    public static func makeGroup(addressee: String, sessionTitle: String, startsAtISO: String?, priceCents: Int?, fallbackWhen: String) -> InviteSent {
+        var rows = [Row(label: "Session", value: sessionTitle)]
+        if let iso = startsAtISO, let start = ISO8601DateFormatter().date(from: iso),
+           let end = Calendar(identifier: .gregorian).date(byAdding: .hour, value: 1, to: start) {
+            rows.append(Row(label: "When", value: whenText(start: start, end: end, zone: TimeZone.current.identifier)))
+        } else {
+            rows.append(Row(label: "When", value: fallbackWhen))
+        }
+        if let cents = priceCents {
+            rows.append(Row(label: "Price", value: VamoFormat.money(cents)))
+        }
+        return InviteSent(heading: "Invite sent to \(addressee)", waiting: waitingText, rows: rows)
+    }
+
     public static func whenText(start: Date, end: Date, zone: String) -> String {
         let tz = TimeZone(identifier: zone) ?? .gmt
         var calendar = Calendar(identifier: .gregorian)

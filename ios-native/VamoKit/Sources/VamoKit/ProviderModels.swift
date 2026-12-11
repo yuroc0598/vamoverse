@@ -559,6 +559,20 @@ public struct PlayersAdded: Decodable, Sendable, Equatable {
     public struct Result: Decodable, Sendable, Equatable {
         public let sessionId: String
         public let status: String
+        public let bookingId: String?
+        public let startsAt: String?
+        public let priceCents: Int?
+
+        private enum Keys: String, CodingKey { case sessionId, status, bookingId, startsAt, priceCents }
+
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: Keys.self)
+            sessionId = try c.decode(String.self, forKey: .sessionId)
+            status = try c.decode(String.self, forKey: .status)
+            bookingId = (try? c.decodeIfPresent(String.self, forKey: .bookingId)) ?? nil
+            startsAt = (try? c.decodeIfPresent(String.self, forKey: .startsAt)) ?? nil
+            priceCents = (try? c.decodeIfPresent(Int.self, forKey: .priceCents)) ?? nil
+        }
     }
 
     public let added: Int

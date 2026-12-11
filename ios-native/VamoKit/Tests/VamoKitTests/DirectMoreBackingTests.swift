@@ -20,16 +20,16 @@ struct DirectMoreBackingTests {
         let cluster = Self.section(of: inbox, from: "private func trailingCluster(thread:", to: "private func clusterRow(thread:")
         #expect(!cluster.isEmpty)
         #expect(cluster.contains("if #available(iOS 26.0, *), scheme == .light {"))
-        #expect(cluster.contains("ToolbarItem(placement: .topBarTrailing) { clusterRow(thread: thread, openInvite: openInvite) }\n                .sharedBackgroundVisibility(.hidden)"))
+        #expect(cluster.contains("ToolbarItem(placement: .topBarTrailing) { clusterRow(thread: thread) }\n                .sharedBackgroundVisibility(.hidden)"))
         #expect(cluster.components(separatedBy: "sharedBackgroundVisibility").count - 1 == 1 && cluster.components(separatedBy: ".hidden").count - 1 == 1)
         #expect(cluster.components(separatedBy: "ToolbarItem(placement: .topBarTrailing)").count - 1 == 3, "one trailing item per branch")
         let row = Self.section(of: inbox, from: "private func clusterRow(thread:", to: "private struct DirectMenuButton: View {")
-        #expect(row.contains("HStack(spacing: 8) {") && row.contains("if let slug = bookSlug(thread) {") && row.contains("DirectMenuButton(openSearch: { showSearch = true }, openSettings: { showSettings = true }, openInvite: openInvite)"), "Book and the menu share the single trailing slot")
+        #expect(row.contains("HStack(spacing: 8) {") && row.contains("if let slug = bookSlug(thread) {") && row.contains("DirectMenuButton(openSearch: { showSearch = true }, openSettings: { showSettings = true })"), "Book and the menu share the single trailing slot")
     }
 
     @Test(.enabled(if: !DirectMoreBackingTests.inbox.isEmpty)) func onlyTheLightSchemeAsksForTheHiddenBackingAndNothingElseInTheAppGainsTheModifier() {
         let inbox = Self.inbox
-        #expect(inbox.contains("trailingCluster(thread: conversation.thread, openInvite: openInvite)"))
+        #expect(inbox.contains("trailingCluster(thread: conversation.thread)"))
         #expect(inbox.components(separatedBy: "trailingCluster(thread: conversation.thread").count - 1 == 1 && inbox.components(separatedBy: "leadingCluster(thread: conversation.thread)").count - 1 == 3 && inbox.components(separatedBy: "sharedBackgroundVisibility").count - 1 == 2, "leading and trailing clusters hide the glass; nothing else gains the modifier")
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Vamoverse", isDirectory: true)
         let names = (try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? []
