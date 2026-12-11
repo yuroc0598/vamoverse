@@ -28,9 +28,10 @@ export interface VerifiedToken {
 }
 
 /** Token-source boundary: resolves a raw bearer to a user without touching grants or roles.
- *  The default reads auth_sessions access_hash rows; a Better Auth token store swaps in here. */
+ *  The default reads auth_sessions access_hash rows; a Better Auth token store swaps in here.
+ *  OAuth sources also return the token's clientId so the grant match is per-agent, never per-user. */
 export interface TokenSource {
-  resolve(raw: string): Promise<{ userId: string; expiresAt: Date } | null>
+  resolve(raw: string): Promise<{ userId: string; expiresAt: Date; clientId?: string } | null>
 }
 
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex')
@@ -55,12 +56,18 @@ const asScope = (s: string): McpScope | null => (s === 'read' || s === 'write' ?
 const asRole = (s: string): McpRole | null =>
   s === 'coach' || s === 'player' || s === 'parent' || s === 'hitter' ? s : null
 
-async function activeGrant(dbh: Db, userId: string): Promise<McpGrant | null> {
-  const [row] = await dbh.query<{ clientId: string; clientName: string; scopes: string[]; roles: string[] }>(
-    `SELECT client_id AS "clientId", client_name AS "clientName", scopes, roles FROM assistant_grants
-     WHERE user_id = $1 AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1`,
-    [userId],
-  )
+async function activeGrant(dbh: Db, userId: string, clientId?: string | null): Promise<McpGrant | null> {
+  const [row] = clientId
+    ? await dbh.query<{ clientId: string; clientName: string; scopes: string[]; roles: string[] }>(
+      `SELECT client_id AS "clientId", client_name AS "clientName", scopes, roles FROM assistant_grants
+       WHERE user_id = $1 AND client_id = $2 AND revoked_at IS NULL`,
+      [userId, clientId],
+    )
+    : await dbh.query<{ clientId: string; clientName: string; scopes: string[]; roles: string[] }>(
+      `SELECT client_id AS "clientId", client_name AS "clientName", scopes, roles FROM assistant_grants
+       WHERE user_id = $1 AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1`,
+      [userId],
+    )
   if (!row) return null
   return {
     clientId: row.clientId,
@@ -89,8 +96,9 @@ async function computedRoles(dbh: Db, actor: Actor): Promise<McpRole[]> {
 }
 
 /** Validates a raw bearer end to end. Returns null for anything invalid/expired — never throws for bad tokens.
- *  A user whose grants are all revoked is cut off entirely (null → 401); a user who never
- *  granted gets empty scopes (downstream scope checks → 403). */
+ *  An agent token is matched to its own (user_id, client_id) grant only: no live grant → 401,
+ *  never another agent's scopes. A user whose grants are all revoked is cut off entirely (null → 401);
+ *  a user who never granted gets empty scopes (downstream scope checks → 403). */
 export async function verifyToken(
   dbh: Db,
   raw: string,
@@ -100,8 +108,9 @@ export async function verifyToken(
   if (!resolved) return null
   const actor = await loadActor(dbh, resolved.userId)
   if (!actor) return null
-  const grant = await activeGrant(dbh, actor.userId)
+  const grant = await activeGrant(dbh, actor.userId, resolved.clientId ?? null)
   if (!grant) {
+    if (resolved.clientId) return null
     const [revoked] = await dbh.query<{ one: number }>(
       `SELECT 1 AS one FROM assistant_grants WHERE user_id = $1 AND revoked_at IS NOT NULL LIMIT 1`, [actor.userId])
     if (revoked) return null

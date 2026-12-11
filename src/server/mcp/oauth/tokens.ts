@@ -35,7 +35,7 @@ export function oauthTokenSource(dbh: Db = db): TokenSource {
     async resolve(raw: string) {
       if (!raw) return null
       const ref = await resolveOAuthToken(dbh, raw)
-      return ref ? { userId: ref.userId, expiresAt: ref.expiresAt } : null
+      return ref ? { userId: ref.userId, clientId: ref.clientId, expiresAt: ref.expiresAt } : null
     },
   }
 }
