@@ -353,18 +353,22 @@ struct FormDateTimeRow: View {
         var body: some View {
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(spacing: 0) {
-                    Color.clear.frame(height: (Self.height - Self.rowHeight) / 2)
                     ForEach(values.indices, id: \.self) { i in
                         wheelCell(i)
                     }
-                    Color.clear.frame(height: (Self.height - Self.rowHeight) / 2)
                 }
                 .scrollTargetLayout()
             }
+            .contentMargins(.vertical, (Self.height - Self.rowHeight) / 2, for: .scrollContent)
             .scrollTargetBehavior(.viewAligned)
             .scrollPosition(id: $centered, anchor: .center)
             .defaultScrollAnchor(.center)
-            .onAppear { DispatchQueue.main.async { settled = true } }
+            .onAppear {
+                Task {
+                    try? await Task.sleep(nanoseconds: 350_000_000)
+                    if !Task.isCancelled { settled = true }
+                }
+            }
             .frame(width: 84, height: Self.height)
             .onChange(of: centered) { _, value in if settled, let value, value != index { index = value } }
             .onChange(of: index) { _, value in if value != centered { centered = value } }
