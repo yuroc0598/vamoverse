@@ -50,12 +50,13 @@ export interface Client {
   upcomingText: string
   whoText: string
   lastSessionAt: Date | null
+  lastEndedAt: Date | null
   nextSessionAt: Date | null
   owedCents: number
 }
 
 export const BOOKED_SQL = (provider: string, player: string) => `(
-  EXISTS (SELECT 1 FROM bookings bk WHERE bk.provider_id = ${provider} AND bk.player_id = ${player} AND bk.status NOT IN ('held','invited','expired','declined'))
+  EXISTS (SELECT 1 FROM bookings bk WHERE bk.provider_id = ${provider} AND bk.player_id = ${player} AND bk.status NOT IN ('held','invited','expired','declined','requested'))
   OR EXISTS (SELECT 1 FROM event_registrations er WHERE er.provider_id = ${provider} AND er.player_id = ${player} AND er.status NOT IN ('held','expired','declined')))`
 
 export async function listClients(db: Db, providerId: string, opts: { search?: string; includeArchived?: boolean; playerId?: string; booked?: boolean } = {}): Promise<Client[]> {
@@ -77,6 +78,8 @@ export async function listClients(db: Db, providerId: string, opts: { search?: s
            AND (SELECT max(d.ends_at) FROM event_days d WHERE d.event_id = e.id AND d.status = 'scheduled') > now())::int AS "upcomingTournaments",
        (SELECT max(s.starts_at) FROM bookings b JOIN sessions s ON s.id = b.session_id
          WHERE b.player_id = p.id AND b.provider_id = c.provider_id AND b.status = 'attended') AS "lastSessionAt",
+       (SELECT max(s.starts_at) FROM bookings b JOIN sessions s ON s.id = b.session_id
+         WHERE b.player_id = p.id AND b.provider_id = c.provider_id AND b.status IN ('confirmed','attended') AND s.status = 'scheduled' AND s.starts_at <= now()) AS "lastEndedAt",
        (SELECT min(at) FROM (
          SELECT s.starts_at AS at FROM bookings b JOIN sessions s ON s.id = b.session_id
            WHERE b.player_id = p.id AND b.provider_id = c.provider_id AND b.status = 'confirmed' AND s.status = 'scheduled' AND s.starts_at > now()
