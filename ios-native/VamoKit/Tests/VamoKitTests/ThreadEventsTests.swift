@@ -30,6 +30,7 @@ struct ThreadEventsTests {
         #expect(ChatRowCopy.recapLink(UpdateAction(label: "View booking", path: "/sessions/abc123")) == .manageSession(id: "abc123"))
         #expect(ChatRowCopy.recapLink(UpdateAction(label: "View booking", path: "/sessions/")) == nil)
         #expect(ChatRowCopy.recapLink(UpdateAction(label: "View lesson", path: "/s/ses9")) == .session(id: "ses9"))
+        #expect(ChatRowCopy.recapLink(UpdateAction(label: "View lesson", path: "/s/ses9"), coachSide: false) == .session(id: "ses9"))
         #expect(ChatRowCopy.recapLink(UpdateAction(label: "View lesson", path: "/sessions/ses9")) == nil)
         #expect(ChatRowCopy.recapLink(UpdateAction(label: "View invite", path: "/crew")) == .invite)
         #expect(ChatRowCopy.recapLink(UpdateAction(label: "Day plan", path: "/events/ev1/days/d2")) == .eventAttendance(eventId: "ev1", dayId: "d2"))

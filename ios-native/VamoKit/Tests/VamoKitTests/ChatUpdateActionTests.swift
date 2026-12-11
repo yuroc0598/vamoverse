@@ -254,4 +254,12 @@ struct AnsweredUpdateLineTests {
         #expect(!ChatRowCopy.hidesStaleAction(kind: "booking_moved"))
         #expect(!ChatRowCopy.hidesStaleAction(kind: nil))
     }
+
+    @Test func aGroupAudienceMovedRowKeepsItsViewLessonAction() throws {
+        let message = try VamoJSON.decoder().decode(ChatMessage.self, from: Data(#"{"id":"g7","senderName":"","body":"Alex moved Doubles Clinic","createdAt":"2026-12-04T18:00:00Z","mine":false,"kind":"system","update":{"kind":"lesson_moved","title":"Lesson moved","action":{"label":"View lesson","path":"/s/ses9"},"secondAction":null,"bookingId":null}}"#.utf8))
+        #expect(message.updateKind == "lesson_moved")
+        #expect(message.updateAction == UpdateAction(label: "View lesson", path: "/s/ses9"))
+        #expect(ChatRowCopy.actionLink(message, coachSide: false) == .session(id: "ses9"))
+        #expect(GroupRowStyle.of(kind: message.kind) == .neutralLine)
+    }
 }

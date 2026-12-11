@@ -1248,12 +1248,27 @@ struct ConversationScreen: View {
     }
 
     private func groupNeutralLine(_ message: ChatMessage) -> some View {
+        let rendered = loadedContext
         VStack(spacing: 2) {
             Text(message.displayText).font(.footnote).multilineTextAlignment(.center).foregroundStyle(ChatMutedStyle())
+            if let action = message.updateAction, !ChatRowCopy.hidesStaleAction(kind: message.updateKind), let link = ChatRowCopy.actionLink(message, coachSide: coachSide) {
+                Button(action.label) { activateUpdate(message.id, expecting: link, rendered: rendered) }
+                    .font(.footnote.weight(.semibold))
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("conversation.update.action")
+            }
+            if let second = message.secondAction, !ChatRowCopy.hidesStaleAction(kind: message.updateKind), let secondLink = ChatRowCopy.recapLink(second, coachSide: coachSide) {
+                Button(second.label) { activateUpdate(message.id, expecting: secondLink, rendered: rendered) }
+                    .font(.footnote.weight(.semibold))
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("conversation.update.secondAction")
+            }
+            UpdateAnswerButtons(kind: message.updateKind, bookingId: message.updateBookingId, first: message.updateAction, second: message.secondAction,
+                                firstId: "conversation.update.answer", secondId: "conversation.update.secondAnswer", tall: true)
             Text(ChatMessageTime.text(message.createdAt, now: Date(), calendar: ChatMessageTime.calendar())).font(.caption2).foregroundStyle(ChatMutedStyle())
         }
         .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
     }
 
     @ViewBuilder
