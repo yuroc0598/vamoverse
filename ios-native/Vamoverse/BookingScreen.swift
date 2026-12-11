@@ -295,9 +295,18 @@ private struct BookingContent: View {
                 Card {
                     Text(detail.invite?.payTitle ?? Labels.shared.inviteCopy("howPay", fallback: "How will you pay?")).font(.subheadline.weight(.medium))
                     PayOptionPicker(options: invitePay, selection: Binding { method ?? "" } set: { method = $0 })
+                    if let chosen {
+                        if chosen.method == "card", chosen.processingFeeCents > 0 {
+                            Text("Card fee \(VamoFormat.money(chosen.processingFeeCents))").font(.caption).foregroundStyle(SagePaint.secondaryText).frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        Text("Total \(VamoFormat.money(chosen.totalCents))").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityIdentifier("booking.offer.total")
+                    }
                 }
             } else if status == "invited", let only = invitePay.first {
                 Text(PayText.fee(only.processingFeeCents)).font(.caption).foregroundStyle(SagePaint.secondaryText).frame(maxWidth: .infinity, alignment: .leading)
+                Text("Total \(VamoFormat.money(only.totalCents))").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("booking.offer.total")
             }
             if status == "invited", let card = cardOneAtATime {
                 Button { Task { await accept(allInSeries: false) } } label: { Text(card.label).frame(maxWidth: .infinity) }
