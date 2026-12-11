@@ -14,6 +14,7 @@ import { groupSubtitles, groupThreadPresentation, type EventDateSpan } from './s
 import { mentionSpansFor, type MentionSpan } from './mention-labels'
 import { checkMentionSpans, mentionableUsers, mentionRef, invalidMention, resolveMentionRefs } from './mentions'
 import { UPDATE_VISIBLE_SQL } from './visibility'
+import { inviteTargets } from '../clients/invite-targets'
 import { PHOTO_USER_OK } from '../users/photo-policy'
 import { ARRIVAL_ELIGIBLE_SQL, MUTED_SQL, MUTE_CHOICE_SQL, MUTE_INTERVALS, MUTE_UNTIL_SQL, NOTIFY_TIER_SQL, plainSendPushes, type MuteChoice, type MuteFor, type NotifyTier } from './notify-tier'
 
@@ -55,7 +56,9 @@ export interface Message { id: string; sentVia: string | null; mentionsMe: boole
 
 interface Person { playerId: string; name: string }
 
-export interface ThreadPeer { label: string; photoUrl: string | null; shownAs: 'real'; profile: ProfileTarget | null }
+export interface ThreadPeerChild { id: string; name: string; invitable: boolean }
+
+export interface ThreadPeer { label: string; photoUrl: string | null; shownAs: 'real'; profile: ProfileTarget | null; children: ThreadPeerChild[] }
 
 export interface ThreadView {
   id: string
@@ -499,6 +502,25 @@ export async function presentMessages(db: Db, actor: Actor, convo: Convo, rows: 
   })
 }
 
+async function peerChildren(db: Db, convo: Convo, peerUserId: string | null): Promise<ThreadPeerChild[]> {
+  if (!peerUserId || convo.kind !== 'direct' || !convo.providerId || !convo.providerUserId) return []
+  const kids = await db.query<{ id: string; name: string }>(
+    `SELECT p.id, p.display_name AS name FROM players p JOIN clients c ON c.player_id = p.id
+     WHERE p.guardian_user_id = $1 AND c.provider_id = $2 AND p.removed_at IS NULL
+     GROUP BY p.id, p.display_name ORDER BY p.display_name`, [peerUserId, convo.providerId])
+  const provider = { providerId: convo.providerId, userId: convo.providerUserId }
+  const out: ThreadPeerChild[] = []
+  for (const k of kids) {
+    let invitable = false
+    try {
+      const t = await inviteTargets(db, provider, { playerId: k.id })
+      invitable = t.private.available || t.groups.length > 0 || t.events.length > 0
+    } catch { invitable = false }
+    out.push({ id: k.id, name: k.name, invitable })
+  }
+  return out
+}
+
 export async function threadViewOf(db: Db, actor: Actor, convo: Awaited<ReturnType<typeof requireMember>>, at?: Date | null): Promise<ThreadView> {
   const conversationId = convo.id
   const direct = oneToOne(convo.kind)
@@ -527,7 +549,7 @@ export async function threadViewOf(db: Db, actor: Actor, convo: Awaited<ReturnTy
     canBlock: Boolean(blocks && (coach || !blocks.theirs)),
     iBlocked: Boolean(blocks?.mine),
     canReportGroup: !direct && (await groupReportAccess(db, actor, convo)) === 'ok',
-    peer: other && other.id !== actor.userId ? { label: other.name, photoUrl: peerShown ? other.photoUrl : null, shownAs: 'real', profile: peerProfile } : null,
+    peer: other && other.id !== actor.userId ? { label: other.name, photoUrl: peerShown ? other.photoUrl : null, shownAs: 'real', profile: peerProfile, children: await peerChildren(db, convo, other.id) } : null,
   }
 }
 

@@ -387,14 +387,14 @@ export const bookingCommands = {
       const sessionIds = allFuture
         ? (await db.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND starts_at >= $2 ORDER BY starts_at`, [first.offeringId, first.startsAt])).map((r) => r.id)
         : [sessionId]
-      const results: { sessionId: string; status: string; bookingId?: string; reason?: string; message?: string }[] = []
+      const results: { sessionId: string; status: string; bookingId?: string; startsAt?: string; priceCents?: number; reason?: string; message?: string }[] = []
       const quiet = sessionIds.length > 1
       for (const id of sessionIds) {
         results.push(await tx(async (t) => {
           const session = await lockSession(t, id)
           const placed = await placeBooking(t, { session, player, bookedByUserId: player.userId ?? player.guardianUserId!, useCredit: true, byProvider: true, quiet })
           await addClient(t, session.providerId, player.id, 'booking')
-          return { sessionId: id, status: placed.booking.status as string, bookingId: placed.booking.id }
+          return { sessionId: id, status: placed.booking.status as string, bookingId: placed.booking.id, startsAt: new Date(session.startsAt).toISOString(), priceCents: session.priceCents }
         }).catch(async (error) => {
           const reason = error instanceof Error ? error.message : 'Could not add'
           const session = await requireSession(db, id)
