@@ -2490,6 +2490,10 @@ private struct DirectSettingsScreen: View {
             ReportReasonScreen(confirmed: { reason in
                 reportReason = reason
                 reportPush = false
+                if actions.confirming == nil {
+                    actions.reset()
+                    _ = actions.tap(.report, available: available, context: liveContext())
+                }
                 _ = actions.confirm(true, available: available, current: liveContext())
             })
         }
